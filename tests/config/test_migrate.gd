@@ -1,0 +1,146 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The migration steps: the retired keys, the schema split and the legacy placement files.
+##
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_migrate.gd
+
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
+const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
+const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
+
+
+func run() -> void:
+	_check_migration()
+	_check_placement_migration()
+	if failures == 0:
+		print("CONFIG_MIGRATE_PASS")
+	finish()
+
+
+## Retired keys and deprecations run on every file; the only version step is the schema-11 split.
+func _check_migration() -> void:
+	var current: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"pose1_forward": 0.3,
+		"relationship": {"ignore_gates": true, "promiscuity": "any"},
+		"features": {"act_chat": true, "hud_readouts": true},
+		"anatomy": {"genital_yaw_deg": 1.0, "skin_tone": 0.4},
+	}, DOCUMENT.SCHEMA_VERSION)
+	check(current.has("pose1_forward"), "a current file skips a dropped pre-0.7 rename")
+	var relationship: Dictionary = current.get("relationship", {})
+	check(not relationship.has("ignore_gates"), "a retired setting is erased on a current file")
+	check(str(relationship.get("promiscuity", "")) == "any",
+		"a retired setting leaves its neighbour alone")
+	var features: Dictionary = current.get("features", {})
+	check(not features.has("act_chat"), "a retired key is erased on a current file")
+	check(bool(features.get("hud_readouts", false)), "a live key survives the retired-key pass")
+	check(near(float((current.get("anatomy", {}) as Dictionary).get("skin_tone", 0.0)), 0.4),
+		"a stored skin tone is kept as a number")
+
+	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.
+	var older: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION - 1,
+		"default": {"act_prompts": {"cue": ["old"]}, "event_prompts": {"climax": "old"}},
+		"characters": {"fluttershy": {"act_prompts": {"cue": ["old"]},
+			"event_prompts": {"climax": "old"}}},
+	}, DOCUMENT.SCHEMA_VERSION - 1)
+	var prompt_paths: Array = []
+	for path: String in _flatten_paths(older):
+		if path.ends_with("act_prompts") or path.ends_with("event_prompts"):
+			prompt_paths.append(path)
+	check(prompt_paths.is_empty(),
+		"no prompt override survives the schema-11 step: %s" % str(prompt_paths))
+	var unchanged: Dictionary = {"version": DOCUMENT.SCHEMA_VERSION, "default": {"cue_gap": 15.0},
+		"characters": {"fluttershy": {"cue_gap": 16.0}}}
+	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION) == unchanged,
+		"a current file has no structural step")
+
+
+## Every leaf path of a nested settings document.
+func _flatten_paths(value: Variant, prefix := "") -> Dictionary:
+	var out: Dictionary = {}
+	if value is Dictionary:
+		for key: Variant in (value as Dictionary).keys():
+			var name := str(key)
+			var path := name if prefix.is_empty() else prefix + "." + name
+			out.merge(_flatten_paths((value as Dictionary)[key], path))
+	else:
+		out[prefix] = value
+	return out
+
+
+## The placement a body fit resolves before the player's saved row.
+func _default_placement(id: String, fit := "") -> TYPES.Block:
+	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+
+
+## The old placement files import into the one block and collapse rows equal to the default.
+func _check_placement_migration() -> void:
+	var folder := "user://mods/data/unfplap"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var mare_path := folder.path_join("anatomy_place.json")
+	var anon_path := folder.path_join("anon_place.json")
+	# Read the player-part block before the legacy files exist: a service read would load and
+	# archive them.
+	var anon_default := C.char("anon").placement.raw()
+	var fluttershy := _default_placement("fluttershy").raw()
+	fluttershy["offset_y"] = float(fluttershy["offset_y"]) + 0.005
+	var applejack := _default_placement("applejack").raw()
+	var dash := _default_placement("rainbow_dash").raw()
+	dash["pitch_deg"] = float(dash["pitch_deg"]) + 3.0
+	var mare := FileAccess.open(mare_path, FileAccess.WRITE)
+	mare.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
+		"fluttershy": _legacy_row(fluttershy),
+		"applejack": _legacy_row(applejack),
+		"rainbow_dash": _legacy_row(dash),
+	}, "\t"))
+	mare.close()
+	anon_default["scale"] = float(anon_default["scale"]) + 0.1
+	var anon := FileAccess.open(anon_path, FileAccess.WRITE)
+	anon.store_string(JSON.stringify(_legacy_row(anon_default), "\t"))
+	anon.close()
+	var legacy := MIGRATIONS.normalize_anatomy_placement({}, folder,
+		Callable(C, "_default_block"))
+	var data: Dictionary = legacy["data"]
+	var placement: Dictionary = (data.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(placement.has("fluttershy"), "a differing mare row imports")
+	check(not placement.has("applejack"), "a row equal to the default collapses")
+	check(placement.has("anon"), "the anon row imports")
+	check(near(float((placement["fluttershy"] as Dictionary).get("offset_y", 0.0)),
+		float(fluttershy["offset_y"])), "the imported mare row keeps its value")
+	check(near(float((placement["anon"] as Dictionary).get("scale", 0.0)),
+		float(anon_default["scale"])), "the imported anon row keeps its value")
+	var dash_row: Dictionary = placement.get("rainbow_dash", {})
+	check(dash_row.size() == 1 and near(float(dash_row.get("pitch_deg", 0.0)),
+		float(dash["pitch_deg"])), "a one-key legacy row stores only that key")
+	MIGRATIONS.archive(str(legacy["mare_path"]))
+	MIGRATIONS.archive(str(legacy["anon_path"]))
+	check(not FileAccess.file_exists(mare_path), "the old mare file is archived")
+	check(not FileAccess.file_exists(anon_path), "the old anon file is archived")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(mare_path + ".migrated"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(anon_path + ".migrated"))
+	# A current schema still imports a legacy file that appears after the bump.
+	var late_values := _default_placement("rarity").raw()
+	late_values["pitch_deg"] = float(late_values["pitch_deg"]) + 3.0
+	var late := FileAccess.open(mare_path, FileAccess.WRITE)
+	late.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
+		"rarity": _legacy_row(late_values)}, "\t"))
+	late.close()
+	C._reload()
+	check(near(float(C.char("rarity").placement_for("").raw().get("pitch_deg", 0.0)),
+		float(late_values["pitch_deg"])),
+		"a current settings file still imports a late legacy placement")
+	check(not FileAccess.file_exists(mare_path), "the late legacy file is archived")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(mare_path + ".migrated"))
+
+
+## One row of the old placement file, from a resolved placement block.
+func _legacy_row(placement: Dictionary) -> Dictionary:
+	return {
+		"position": [float(placement["offset_x"]), float(placement["offset_y"]),
+			float(placement["offset_z"])],
+		"pitch": float(placement["pitch_deg"]),
+		"scale": float(placement["scale"]),
+	}

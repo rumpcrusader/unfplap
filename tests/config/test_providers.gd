@@ -6,6 +6,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 
 var _owner: Node
 
@@ -19,6 +21,7 @@ func run() -> void:
 	_check_stacking()
 	_check_owner_teardown()
 	_check_validation()
+	_check_player_precedence()
 	C.reset_providers()
 	_owner.free()
 	if failures == 0:
@@ -91,3 +94,73 @@ func _check_validation() -> void:
 		"unknown_key": true})
 	check(unknown.ok and not unknown.warnings.is_empty(), "an unknown key is only a warning")
 	C.unregister_provider(_owner.get_instance_id(), "warned")
+
+
+## The placement read one character record uses.
+func _placement_for(id: String) -> Callable:
+	return func(fit_id: String) -> TYPES.Block: return C.char(id).placement_for(fit_id)
+
+
+## A cross-mod provider layer wins over the catalog and the global default, and the player's sparse
+## override wins per field. Unregistering restores the catalog/global values.
+func _check_player_precedence() -> void:
+	var id := "provider_precedence_mare"
+	PROVIDERS.reset()
+	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	var registered := PROVIDERS.register(1,
+		PROVIDERS.Descriptor.from_dict({
+			"id": id,
+			"source": "precedence_test",
+			"preferences": {"intensity": "rough", "notes": "Provider note."},
+			"poses": {"standing": {"bow": 9.0}},
+			"placement": {"tail_y": 0.09},
+		}))
+	check(registered.ok, "the precedence provider registers")
+
+	var profile := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
+	check(profile.preferences.str_value("intensity", "") == "rough",
+		"the provider preference beats the global default")
+	var standing: Dictionary = PROFILE.template_for(id, C._read()).rows("poses").raw().get(
+		"standing", {})
+	check(near(float(standing.get("bow", 0.0)), 9.0),
+		"the provider pose beats the catalog pose")
+	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.09),
+		"the provider placement beats the global default")
+
+	# The player's edit wins for the field it changed, and only that field.
+	C._save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
+	var live_characters: Dictionary = C._read().get("characters", {})
+	var characters := TYPES.Block.of(live_characters)
+	var player := PROFILE.profile_for(base, characters, id, _placement_for(id))
+	check(player.preferences.str_value("intensity", "") == "soft",
+		"a player preference beats the provider")
+	check(player.preferences.str_value("notes", "") == "Provider note.",
+		"the provider preference survives the player's edit")
+
+	var placed := C.char(id).placement_for("").raw()
+	placed["tail_y"] = 0.11
+	C._save_anatomy_placement(id, TYPES.Block.of(placed))
+	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
+		"a player placement beats the provider")
+
+	PROVIDERS.unregister(1, id)
+	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
+		"the player placement survives the provider leaving")
+	C._save_anatomy_placement(id, PROFILE.placement_default(id, "", C._placement_values(),
+		C._placement_declared()))
+	check(not C.char(id).has_placement_override(""),
+		"removing the player placement returns to the global default")
+	var restored := PROFILE.profile_for(base, characters, id, _placement_for(id))
+	check(restored.preferences.str_value("intensity", "") == "soft",
+		"the player preference survives the provider leaving")
+	check(restored.preferences.str_value("notes", "")
+		== base.rows("preferences").str_value("notes", ""),
+		"the provider note falls back to the global default")
+	var restored_standing: Dictionary = PROFILE.template_for(id, C._read()).rows("poses").raw().get(
+		"standing", {})
+	var base_standing: Dictionary = base.rows("poses").raw().get("standing", {})
+	check(near(float(restored_standing.get("bow", 0.0)), float(base_standing.get("bow", 0.0))),
+		"the provider pose falls back to the catalog")
+
+	C._reset_preferences(id)
+	PROVIDERS.reset()

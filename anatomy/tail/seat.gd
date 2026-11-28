@@ -337,7 +337,7 @@ func report_all() -> String:
 		if source == "override":
 			exceptions += 1
 	if not lines.is_empty():
-		var base := C.anatomy_placement_default("")
+		var base := C.char("default").placement
 		LOG.debug("tail seats default %s\n\t%s", [ANATOMY_PLACEMENT.text(base.raw()),
 			"\n\t".join(lines)])
 	return "tail seats: %d live, %d exceptions (see log)" % [count, exceptions]
@@ -770,7 +770,7 @@ func _log_perf() -> void:
 
 
 func _source(row: SeatRow) -> String:
-	if C.anatomy_placement_has_override(row.id, row.fit_id):
+	if C.char(row.id).has_placement_override(row.fit_id):
 		return "override"
 	return "auto"
 

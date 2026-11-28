@@ -7,11 +7,13 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const ROSTER := preload("res://mods/unfplap/config/roster.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 
 func run() -> void:
 	C.reset_providers()
+	_check_roster()
 	_check_cast()
 	_check_lookup()
 	_check_track()
@@ -19,6 +21,14 @@ func run() -> void:
 	if failures == 0:
 		print("CONFIG_CHARACTERS_PASS")
 	finish()
+
+
+## The shipped roster: one display name and one editable template per ordered mare.
+func _check_roster() -> void:
+	check(ROSTER.ORDER.size() == ROSTER.NAMES.size(),
+		"every pony has a display name")
+	check(ROSTER.ORDER.size() == ROSTER.TEMPLATES.size(),
+		"every editable pony has a preference template")
 
 
 func _check_cast() -> void:
@@ -45,8 +55,8 @@ func _check_lookup() -> void:
 	check(not unknown.known, "an unknown id is not known")
 	check(unknown.name == "Not A Real Mare", "an unknown id still gets a display name")
 	check(C.chars.size() == before, "a queried unknown id does not join the cast")
-	check(unknown.preferences.raw() == C.default_preferences_for(
-		TYPES.Block.of(C.defaults().raw().get("default", {})), "not_a_real_mare").raw(),
+	check(unknown.preferences.raw() == PROFILE.default_preferences_for(
+		TYPES.Block.of(C._defaults().get("default", {})), "not_a_real_mare").raw(),
 		"an unknown id resolves the global profile")
 
 

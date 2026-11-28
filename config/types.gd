@@ -233,6 +233,8 @@ class CharacterConfiguration extends RefCounted:
 	var _raw: Dictionary = {}
 	## The placement read for a body fit, since a disguise can borrow another body's row.
 	var _placement_for: Callable
+	## The override question for a body fit, read from the player's saved placement rows.
+	var _placement_override_for: Callable
 
 	var id: String:
 		get:
@@ -306,6 +308,11 @@ class CharacterConfiguration extends RefCounted:
 		if _placement_for.is_valid():
 			return _placement_for.call(fit_id)
 		return _placement
+
+	## Whether the player saved a placement row for her body fit that differs from its default.
+	func has_placement_override(fit_id: String) -> bool:
+		return bool(_placement_override_for.call(fit_id)) \
+			if _placement_override_for.is_valid() else false
 
 	## The whole merged template, detached; the JSON edge for a caller that needs a raw block.
 	func raw() -> Dictionary:

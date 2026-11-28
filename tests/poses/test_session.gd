@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const SESSION := preload("res://mods/unfplap/poses/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -1192,7 +1193,7 @@ func _check_settings_group_edge() -> void:
 	check(target.has("nuzzle_scale"), "the target snapshot uses the missionary settings block")
 	check(not target.has("gaps") and not target.has("chin_up_deg"),
 		"the target snapshot does not use the standing block")
-	check(_same_config(target, C.pose("twilight_sparkle", CATALOG.MISSIONARY).raw()),
+	check(_same_config(target, PROFILE.pose("twilight_sparkle", CATALOG.MISSIONARY, C._read()).raw()),
 		"the target snapshot is the target group's pose config")
 	target["stale_marker"] = 1
 	session.apply_live_settings()

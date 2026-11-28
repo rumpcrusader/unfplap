@@ -315,9 +315,9 @@ func _check_facade() -> void:
 
 	# Consent reads one resolved key: the shared table decides the keys, the settings resolve
 	# the values.
-	check(gate.consent(pony, "anal") == C.consent("rarity").bool_value("anal", false),
+	check(gate.consent(pony, "anal") == C.char("rarity").consent.bool_value("anal", false),
 		"consent reads the resolved anal key")
-	check(gate.consent(pony, "public") == C.consent("rarity").bool_value("public", false),
+	check(gate.consent(pony, "public") == C.char("rarity").consent.bool_value("public", false),
 		"consent reads the resolved public key")
 	check(not gate.consent(pony, "unknown"), "an unknown consent key reads false")
 	var nameless := FakePony.new()

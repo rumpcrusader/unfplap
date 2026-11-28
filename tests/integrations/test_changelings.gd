@@ -14,6 +14,7 @@ const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILES := preload("res://mods/unfplap/config/roster.gd")
@@ -22,6 +23,16 @@ const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+
+
+## The placement a body fit resolves before the player's saved row.
+func _default_placement(id: String, fit := "") -> TYPES.Block:
+	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+
+
+## The placement a pony's record resolves for a body fit.
+func _placement(id: String, fit := "") -> TYPES.Block:
+	return C.char(id).placement_for(fit)
 
 
 
@@ -199,8 +210,8 @@ func run() -> void:
 	var installed: Array = adapter.call("installed_character_ids")
 	check(installed.size() == 1 and str(installed[0]) == "chrysalis",
 		"the installed list names her while the pack is on")
-	check(C.character_name("chrysalis") == "Queen Chrysalis", "the provider name")
-	var preferences := C.preferences("chrysalis").raw()
+	check(C.char("chrysalis").name == "Queen Chrysalis", "the provider name")
+	var preferences := C.char("chrysalis").preferences.raw()
 	check(str(preferences.get("intensity", "")) == "firm", "approved intensity")
 	check(str(preferences.get("pattern", "")) == "teasing", "approved pattern")
 	check((preferences.get("touch", []) as Array) == ["caress", "kiss"], "approved touch")
@@ -209,7 +220,7 @@ func run() -> void:
 	check(str(preferences.get("warmth", "")) == "slow", "approved warmth")
 	check(str(preferences.get("tolerance", "")) == "normal", "approved tolerance")
 	check(str(preferences.get("notes", "")).begins_with("You "), "second-person notes")
-	var placed := C.anatomy_placement_default("chrysalis").raw()
+	var placed := _default_placement("chrysalis").raw()
 	check(near(float(placed.get("offset_y", 0.0)), 0.49), "provider placement Y")
 	check(near(float(placed.get("offset_z", 0.0)), 0.271), "provider placement Z")
 	check(near(float(placed.get("pitch_deg", 0.0)), 8.0), "provider placement pitch")
@@ -246,7 +257,7 @@ func run() -> void:
 	check(bool(adapter.call("has_tail_placement", own)),
 		"her own body reports a source-owned tail placement")
 	check(IDENTITY.body_fit_id(own) == "chrysalis", "the body-fit fallback reads the metadata")
-	check(near(float(C.anatomy_placement("chrysalis", "chrysalis").raw()
+	check(near(float(_placement("chrysalis", "chrysalis").raw()
 		.get("offset_y", 0.0)), 0.49), "her fit resolves the provider placement")
 	var own_form: BODY_FORM.BodyForm = body_change.call("form_for", own)
 	check(own_form.pony_id == "chrysalis" and own_form.is_own(),
@@ -264,7 +275,7 @@ func run() -> void:
 
 	# The tail keys apply from the pack's modelled root, like the seat from its reference dock.
 	check(near(wrapper.position.y, 0.04), "her baked tail default is applied")
-	var tail_values := C.anatomy_placement("chrysalis", "chrysalis").raw()
+	var tail_values := _placement("chrysalis", "chrysalis").raw()
 	tail_values["tail_y"] = 0.05
 	tail_values["tail_z"] = 0.02
 	tail_values["tail_tilt_deg"] = 10.0
@@ -279,7 +290,7 @@ func run() -> void:
 		"the report names the applied offset")
 
 	C._save_anatomy_placement("chrysalis",
-		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
+		_default_placement("chrysalis", "chrysalis"), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.04), "reset returns her tail to the baked default")
 
@@ -352,8 +363,8 @@ func run() -> void:
 		"a disguise has no source-owned tail placement")
 	check(adapter.call("presented_form_id", disguise) == "fluttershy",
 		"a disguise presents the copied form id")
-	check(C.anatomy_placement("chrysalis", "fluttershy").raw()
-		== C.anatomy_placement("fluttershy").raw(), "a disguise does not borrow her placement")
+	check(_placement("chrysalis", "fluttershy").raw()
+		== _placement("fluttershy").raw(), "a disguise does not borrow her placement")
 	var disguise_form: BODY_FORM.BodyForm = body_change.call("form_for", disguise)
 	check(disguise_form.pony_id == "chrysalis" and disguise_form.form_id == "fluttershy",
 		"a borrowed regular form keeps the stable identity and the shape id")
@@ -395,7 +406,7 @@ func run() -> void:
 	check(bool(adapter.call("handles_pony", own)), "the source handles her own body")
 	check(bool(adapter.call("handles_pony", disguise)), "the source handles a disguise")
 	check(not bool(adapter.call("handles_pony", other)), "the source leaves other mares alone")
-	var service_tail := C.anatomy_placement("chrysalis", "chrysalis").raw()
+	var service_tail := _placement("chrysalis", "chrysalis").raw()
 	service_tail["tail_y"] = 0.03
 	C._save_anatomy_placement("chrysalis", TYPES.Block.of(service_tail), "chrysalis")
 	check(bool(body_change.call("has_tail_placement", own)),
@@ -408,7 +419,7 @@ func run() -> void:
 		"chrysalis custom tail offset=(0.000,0.030,0.000)"),
 		"the service forwards the tail report")
 	C._save_anatomy_placement("chrysalis",
-		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
+		_default_placement("chrysalis", "chrysalis"), "chrysalis")
 	body_change.call("apply_tail_placement", own)
 
 	# A true-form change: the old body is captured, the new own body is claimed, and completion
@@ -851,7 +862,7 @@ func run() -> void:
 	check(not bool(body_change.call("active")), "the service sees no active source")
 	check((body_change.call("installed_character_ids") as Array).is_empty(),
 		"the service lists no installed mare without the pack")
-	check(C.character_name("chrysalis") != "Queen Chrysalis",
+	check(C.char("chrysalis").name != "Queen Chrysalis",
 		"the provider name is gone with the layer")
 
 	# On again: idempotent registration and listing.

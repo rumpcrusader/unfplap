@@ -26,7 +26,8 @@ TEST_TRUE_CALL = re.compile(r"\bcheck\(\s*true\b")
 TEST_NUMERIC_LITERAL = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])")
 TEST_SETTING_DEFAULT = re.compile(r"[A-Za-z_][\w.]*\.default\b")
 # The suites that name a shipped data document, and the names a read must go through a loader for.
-SHIPPED_DOCUMENT_TEST_READS = ("tests/config/test_api.gd", "tests/test_prompts.gd")
+SHIPPED_DOCUMENT_TEST_READS = ("tests/config/test_document.gd", "tests/config/test_file.gd",
+                               "tests/test_prompts.gd")
 SHIPPED_DOCUMENT_NAME = re.compile(
     r"DEFAULTS_FILE|SETTINGS_FILE|CHARACTERS_FILE|PROMPTS_FILE"
     r"|settings\.json|characters\.json|prompts\.json")
@@ -35,7 +36,8 @@ SHIPPED_DOCUMENT_NAME = re.compile(
 # loader, a fixture or a copied asset whose bytes are the contract. The map is the whole allow-list,
 # so a new read is a review instead of a copy-paste, and no suite greps production source or docs.
 TEST_FILE_READS = {
-    "tests/config/test_api.gd": "the shipped defaults document and its backups",
+    "tests/config/test_document.gd": "the two player files it writes",
+    "tests/config/test_file.gd": "the player file it writes",
     "tests/test_api.gd": "docs/api.md",
     "tests/poses/test_pose_bake.gd": "the shipped standing asset bytes",
     "tests/poses/test_pose_edge.gd": "the pose edge JSON fixtures",

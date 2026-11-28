@@ -572,9 +572,11 @@ static func reset_placement_default(data: Dictionary, paths: Dictionary,
 # ---------------------------------------------------------------- the character record
 ## Build one record for any id; an unknown id gets the global defaults and `known: false`.
 static func build_character(id: String, data: Dictionary, generation: int, revision: int,
-		placement_for: Callable, known: bool) -> TYPES.CharacterConfiguration:
+		placement_for: Callable, known: bool,
+		placement_override_for := Callable()) -> TYPES.CharacterConfiguration:
 	var c := TYPES.CharacterConfiguration.new()
 	c._placement_for = placement_for
+	c._placement_override_for = placement_override_for
 	fill_character(c, id, data, generation, revision, known)
 	return c
 

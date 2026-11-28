@@ -73,7 +73,7 @@ func run(pose: String, bed_in: Variant, act_source: String, skip_presentation :=
 	session.apply_start()
 	context.reactions.apply_radius()
 	session.aftercare_min = int(session.profile["aftercare_min"])
-	session.cue_gap = C.cue_gap_value(float(session.profile["cue_gap"]))
+	session.cue_gap = C.char(session.pony_id).cue_gap
 	context.view.reset()
 	session.bed = context.gate.resolve_bed(pose, act_source, bed_in)
 	if bool(POSE_SPECS.scene(pose).get("requires_bed", false)) and session.bed == null:

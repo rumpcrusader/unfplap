@@ -357,6 +357,7 @@ func shutdown() -> void:
 ## restart. Not named `reload`, which `Script` already defines.
 func _reload() -> void:
 	_loaded = false
+	# The engine's own `load` would win over a bare call here, so the boot load is named in full.
 	self.load()
 
 
@@ -484,7 +485,7 @@ func _assert_parity() -> void:
 # ---------------------------------------------------------------- section state
 ## A section's open state, remembered in the user settings under `ui.sections`. The Debug block
 ## starts collapsed; every other section starts open.
-func section_open(tab: String, group: String) -> bool:
+func _section_open(tab: String, group: String) -> bool:
 	var ui: Variant = _read().get("ui")
 	var sections: Variant = (ui as Dictionary).get("sections") if ui is Dictionary else null
 	if not sections is Dictionary:
@@ -492,7 +493,7 @@ func section_open(tab: String, group: String) -> bool:
 	return bool((sections as Dictionary).get(tab + "/" + group, group != "Debug"))
 
 
-func set_section_open(tab: String, group: String, open: bool) -> void:
+func _set_section_open(tab: String, group: String, open: bool) -> void:
 	var data := _draft()
 	var ui: Variant = data.get("ui")
 	if not ui is Dictionary:
@@ -623,21 +624,6 @@ func palm_scale_for(size: String) -> float:
 
 
 # ---------------------------------------------------------------- the merged view
-## The merged settings view, detached from the live cache. Public callers (the tools, the suites)
-## own the copy; the mod's internal readers use the shared view.
-func data() -> TYPES.Block:
-	return TYPES.Block.of(_draft())
-
-
-## The shipped settings document, the global profile and the code-owned section state. Detached,
-## and empty when a shipped document is invalid.
-func defaults() -> TYPES.Block:
-	var base := _defaults()
-	if base.is_empty():
-		return TYPES.Block.of({})
-	return TYPES.Block.of(base.duplicate(true))
-
-
 func _read() -> Dictionary:
 	if not _loaded:
 		_load()
@@ -893,7 +879,7 @@ func char(id: String) -> TYPES.CharacterConfiguration:
 			_char_stamp[id] = _stamp()
 		return c
 	return PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
-		_placement_for(id), PROFILE.is_known(id))
+		_placement_for(id), PROFILE.is_known(id), _placement_override_for(id))
 
 
 ## Add or refresh a live adult mare in the merged cast, then notify.
@@ -951,7 +937,8 @@ func _rebuild_chars() -> void:
 			next[id] = existing
 		else:
 			next[id] = PROFILE.build_character(id, _read(), generation,
-				PROVIDERS.revision, _placement_for(id), PROFILE.is_known(id))
+				PROVIDERS.revision, _placement_for(id), PROFILE.is_known(id),
+				_placement_override_for(id))
 		_char_stamp[id] = _stamp()
 	_chars = next
 
@@ -962,7 +949,17 @@ func _placement_for(id: String) -> Callable:
 		var service: Variant = owner.get_ref()
 		if service == null:
 			return TYPES.Block.of({})
-		return service.anatomy_placement(id, fit_id)
+		return service._anatomy_placement(id, fit_id)
+
+
+## The same handle for the override question the tail seat asks of a record.
+func _placement_override_for(id: String) -> Callable:
+	var owner: WeakRef = weakref(self)
+	return func(fit_id: String) -> bool:
+		var service: Variant = owner.get_ref()
+		if service == null:
+			return false
+		return service._anatomy_placement_has_override(id, fit_id)
 
 
 # ---------------------------------------------------------------- provider actions
@@ -1011,72 +1008,10 @@ func _on_providers_changed() -> void:
 
 
 # ---------------------------------------------------------------- per-character reads
-func preferences(id: String) -> TYPES.Block:
-	return PROFILE.preferences(id, _read())
-
-
-func default_preferences_for(base: TYPES.Block, id: String) -> TYPES.Block:
-	return PROFILE.default_preferences_for(base, id)
-
-
+## The profile a mare returns to when her saved override is removed. The frozen cross-mod API
+## suite reads it to prove a provider layer stays that default after a player edit.
 func default_preferences(id: String) -> TYPES.Block:
 	return PROFILE.default_preferences(id, _read())
-
-
-func preferences_match(a: TYPES.Block, b: TYPES.Block) -> bool:
-	return PROFILE.preferences_match(a, b)
-
-
-## integration: her consent for the optional anatomy actions.
-func consent(id: String) -> TYPES.Block:
-	return TYPES.Block.of(PROFILE.consent(id, _read(), generation, PROVIDERS.revision))
-
-
-## The identity half of a mare's resolved profile.
-func profile_identity(id: String) -> TYPES.Block:
-	return TYPES.Block.of(PROFILE.profile_identity(id, _read(), generation,
-		PROVIDERS.revision))
-
-
-func profile_participation(id: String) -> TYPES.Block:
-	return PROFILE.profile_participation(id, _read(), generation, PROVIDERS.revision)
-
-
-func profile_has_assertion(id: String) -> bool:
-	return PROFILE.profile_has_assertion(id, _read(), generation, PROVIDERS.revision)
-
-
-func profile_eligible(id: String) -> bool:
-	return PROFILE.profile_eligible(id, _read(), generation, PROVIDERS.revision)
-
-
-
-
-
-
-
-
-func character_name(id: String) -> String:
-	return PROFILE.character_name(id)
-
-
-func aftercare_min(id: String) -> int:
-	return PROFILE.aftercare_min(id, _read())
-
-
-func cue_gap_value(value: float) -> float:
-	return PROFILE.cue_gap_value(value)
-
-
-
-
-## The merged default + per-character template actually used at runtime.
-func template_for(id: String) -> TYPES.Block:
-	return PROFILE.template_for(id, _read())
-
-
-func pose(id: String, pose_id: String) -> TYPES.Block:
-	return PROFILE.pose(id, pose_id, _read())
 
 
 # ---------------------------------------------------------------- per-character writes
@@ -1101,22 +1036,27 @@ func _reset_participation(id: String) -> void:
 
 
 # ---------------------------------------------------------------- anatomy placement
-func anatomy_placement_default(id: String, fit_id: String = "") -> TYPES.Block:
+## The placement a mare gets before her player override; the `anon` scope is the player-part block,
+## which is one global block and never per-mare.
+func _anatomy_placement_default(id: String, fit_id: String = "") -> TYPES.Block:
+	if id == "anon":
+		return PROFILE.anon_placement(_anon_values(), _anon_declared())
 	return PROFILE.placement_default(id, fit_id, _placement_values(), _placement_declared())
 
 
-func anatomy_placement(id: String, fit_id: String = "") -> TYPES.Block:
+## The placement a mare actually uses. A record's `placement` and `placement_for(fit_id)` both
+## read through here, so the `anon` scope resolves its own fields.
+func _anatomy_placement(id: String, fit_id: String = "") -> TYPES.Block:
+	if id == "anon":
+		return PROFILE.anon_placement(_anon_values(), _anon_declared())
 	return PROFILE.placement(id, fit_id, _read(), _placement_values(), _placement_declared())
 
 
-func anatomy_placement_has_override(id: String, fit_id: String = "") -> bool:
+func _anatomy_placement_has_override(id: String, fit_id: String = "") -> bool:
+	if id == "anon":
+		return false
 	return PROFILE.placement_has_override(id, fit_id, _read(), _placement_values(),
 		_placement_declared())
-
-
-## The player-part placement. It is one global block, never per-mare.
-func anon_placement() -> TYPES.Block:
-	return PROFILE.anon_placement(_anon_values(), _anon_declared())
 
 
 ## Store only the keys that differ from the mare's default. An empty diff removes the override.
@@ -1177,8 +1117,8 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 	var draft := TYPES.PlacementDraft.new()
 	draft._id = id
 	draft._fit_id = fit_id
-	draft._values = (anatomy_placement_default("", fit_id) if id == "default"
-		else anatomy_placement(id, fit_id)).raw()
+	draft._values = (_anatomy_placement_default("", fit_id) if id == "default"
+		else _anatomy_placement(id, fit_id)).raw()
 	var owner: WeakRef = weakref(self)
 	draft._save = func(values: Dictionary) -> void:
 		var service: Variant = owner.get_ref()
@@ -1195,11 +1135,11 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 		if id == "default":
 			service._reset_anatomy_placement_default()
 		else:
-			service._save_anatomy_placement(id, service.anatomy_placement_default(id, fit_id), fit_id)
+			service._save_anatomy_placement(id, service._anatomy_placement_default(id, fit_id), fit_id)
 	draft._has_override = func() -> bool:
 		var service: Variant = owner.get_ref()
 		return service != null and id != "default" \
-			and service.anatomy_placement_has_override(id, fit_id)
+			and service._anatomy_placement_has_override(id, fit_id)
 	return draft
 
 
@@ -1217,16 +1157,17 @@ func _ui_context(debug_builder: Callable) -> TYPES.UiContext:
 	var ctx := TYPES.UiContext.new()
 	ctx.declarations = _decl_order
 	ctx.store = Callable(self, "_store")
-	ctx.section_open = Callable(self, "section_open")
-	ctx.set_section_open = Callable(self, "set_section_open")
+	ctx.section_open = Callable(self, "_section_open")
+	ctx.set_section_open = Callable(self, "_set_section_open")
 	ctx.reload = Callable(self, "_reload")
 	ctx.debug = Callable(LOG, "debug")
 	ctx.debug_builder = debug_builder
 	ctx.chars = chars
 	ctx.save_character = Callable(self, "_save_character")
 	ctx.reset_character = Callable(self, "_reset_character")
-	ctx.default_preferences = Callable(self, "default_preferences")
-	ctx.preferences_match = Callable(self, "preferences_match")
+	ctx.default_preferences = func(id: String) -> TYPES.Block:
+		return PROFILE.default_preferences(id, _read())
+	ctx.preferences_match = Callable(PROFILE, "preferences_match")
 	return ctx
 
 

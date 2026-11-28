@@ -153,7 +153,7 @@ func run() -> void:
 
 	# The resolved profile carries the stored consent and participation blocks; a deprecated
 	# participation key is still accepted and returned.
-	var consent: Dictionary = C.consent("rarity").raw()
+	var consent: Dictionary = C.char("rarity").consent.raw()
 	var profile: ELIGIBILITY.Profile = main.eligibility.get_profile("rarity")
 	check(profile.consent.public == bool(consent.get("public", false))
 		and profile.consent.anal == bool(consent.get("anal", false))

@@ -22,15 +22,18 @@ A player value wins over the shipped value, and an absent player key is filled f
 A declaration owns the dotted path, label, help, tab, group, bounds or options and the debug flag;
 its value lives only in the shipped document. The declaration and the field carry the same name, so
 a mistyped read is a gate failure rather than a runtime one. There is no public setter: the page,
-the characters form, the placement handle and the two live controls write through the service's one
-funnel, which validates the value and assigns the field. A player-facing number is kept inside its declared bounds. A debug number keeps whatever
+the characters form, the debug placement editor and the two live controls write through the
+service's one funnel, which validates the value and assigns the field. A player-facing number is kept inside its declared bounds. A debug number keeps whatever
 was stored, and its range only shapes the spin box. A choice or list validates its members instead
 of clamping, and a non-finite number falls back to the shipped default. One declaration, one shipped
 value and one field read are the whole setting; a service carries no private default, no table copy
 and no cache. A service reads its field at use, hot or cold; there is no per-act settings snapshot
 and no per-service cache. The act's reaction, camera and dialogue configs are built once at the act
 start from the same fields because those services hold state; every feature, presentation and act
-value is read where it is used.
+value is read where it is used. The debug placement editor is one service handle over the anatomy
+operations the debug executor binds: it nudges and saves the selected row without exposing a draft.
+Inside the service the documents stay plain dictionaries; only the declarations, the merged record
+and the two debug handles are typed.
 
 ## Panels
 
@@ -55,11 +58,13 @@ an opted-out mare stays selectable.
 
 ## The merged cast
 
-`chars` is the only cast the mod sees: the game's adult mares in alphabetical order, then provider
-ids, then the player's saved ids, then the live adult mares a runtime has reported. The one
-`default` entry is the global profile and enumerators skip it; `anon` is an internal placement
-scope, never an entry. A lookup returns a complete record whether or not the id is already in the
-cast, so a caller never branches on known/unknown, and a queried unknown id does not join the cast.
+`chars` is the only cast the mod sees: the game catalogue's adult mares that carry a shipped profile,
+in alphabetical order, then provider ids, then the player's saved ids, then the live adult mares a
+runtime has reported. A pony whose identity flags miss her written age carries no profile and never
+enters as a base entry. The one `default` entry is the global profile and enumerators skip it;
+`anon` is an internal placement scope, never an entry. A lookup returns a complete record whether or
+not the id is already in the cast, so a caller never branches on known/unknown, and a queried
+unknown id does not join the cast.
 A record exposes her name, the resolved preference, consent, participation and identity blocks, her
 pose blocks, her placement for a body fit, the timing values and the raw merged template. A base
 mare's name is the one the game gives her; a provider or live mare takes her provider's name.

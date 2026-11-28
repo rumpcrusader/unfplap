@@ -49,7 +49,7 @@ game's bond record, raising her only as far as dating and leaving the romance ti
 missing bond store refuses before anything changes.
 
 The remaining actions change the live game state through the service that owns it, or edit whichever
-placement the anatomy editor selects, which shares the aimed-mare rule with every other action. The
+placement the placement editor selects, which shares the aimed-mare rule with every other action. The
 pose actions reload the authored base or toggle an internal variant and never end the act. A hull
 rebuild asks the garment pack to rebuild its depth field and is inert without the pack. Every action
 returns one line for its surface while the detailed rows go to the log.

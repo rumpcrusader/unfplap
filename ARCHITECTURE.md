@@ -256,7 +256,7 @@ One rule is architecture's own: `shared/log.gd`, `shared/perf.gd`, `api.gd`, `do
    member also owns `<id>/game.gd`, whose typed accessors are its only base-game reads.
 4. Add `docs/<id>.md`; nothing else.
 5. Add its suites under `tests/`, keeping pure-core tests separate from facade tests.
-6. Contribute the service's settings as declarations in `config/api.gd` and its debug actions
+6. Contribute the service's settings as declarations in `config/catalog/` and its debug actions
    to `debug/api.gd`; document the behaviour in the service doc.
 7. A World service extends `shared/service.gd` (or the body-change source base for a provider),
    overrides the lifecycle hooks it needs and adds one line to the entry's world build; a Pony

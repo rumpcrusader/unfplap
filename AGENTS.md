@@ -186,7 +186,7 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   `scripts/lint.sh`.
 - A doc names settings and behaviour, not copied numeric defaults; the shipped
   `config/settings.json` is the source for the default and the declaration in
-  `config/api.gd` for the bounds.
+  `config/catalog/` for the bounds.
 - `docs/api.md` is the only cross-mod API contract. `README.md` is human-owned: do not edit it;
   report the needed change with exact replacement text.
 

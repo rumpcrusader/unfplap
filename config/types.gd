@@ -419,72 +419,31 @@ class ProviderResult extends RefCounted:
 		}
 
 
-## One debug placement edit: the resolved values, the typed nudge ops and the one save handle.
-## The editor holds it for one action; the service owns the write.
-class PlacementDraft extends RefCounted:
-
-	var _id := ""
-	var _fit_id := ""
-	var _values: Dictionary = {}
-	var _save: Callable
-	var _reset: Callable
-	var _has_override: Callable
-
-	func values() -> Dictionary:
-		return _values
-
-
-	func text() -> String:
-		return PLACEMENT.text(_values)
+## The anatomy operations the debug placement editor calls, bound by the debug executor.
+class PlacementPort extends RefCounted:
+	## (Node pony) -> the body fit a placement row is keyed by.
+	var body_fit_id: Callable
+	## (Node pony) -> whether her tail has a dock.
+	var can_dock: Callable
+	## (Node pony) -> whether her tail has a seat.
+	var can_seat: Callable
+	## -> the anatomy tail report, empty without one.
+	var tail_report: Callable
+	## Re-apply the live placement and reseat the tails after an edit.
+	var refresh: Callable
 
 
-	func has_override() -> bool:
-		return bool(_has_override.call()) if _has_override.is_valid() else false
+## The debug placement editor the service hands out: the actions and the text report, with no
+## public draft. The implementation stays inside `config/ui/placement.gd`.
+class PlacementEditor extends RefCounted:
+	var _debug: Callable
+	var _show: Callable
+
+	## One placement action; `tail_owned` is the body-change answer for a source-owned tail.
+	func debug(pony: Node, op: String, value: float, tail_owned: bool) -> String:
+		return str(_debug.call(pony, op, value, tail_owned))
 
 
-	## Apply one named nudge to the values; false when the op is not one this editor knows.
-	func nudge(op: String, value: float) -> bool:
-		match op:
-			"x":
-				_values["offset_x"] = float(_values.get("offset_x", 0.0)) + value
-			"y":
-				_values["offset_y"] = float(_values.get("offset_y", 0.0)) + value
-			"z":
-				_values["offset_z"] = float(_values.get("offset_z", 0.0)) + value
-			"pitch":
-				_values["pitch_deg"] = float(_values.get("pitch_deg", 0.0)) + value
-			"scale":
-				_values["scale"] = maxf(0.05, float(_values.get("scale", 1.0)) + value)
-			"tail_up":
-				_values["tail_y"] = float(_values.get("tail_y", 0.0)) + value
-			"tail_down":
-				_values["tail_y"] = float(_values.get("tail_y", 0.0)) - value
-			"tail_forward":
-				_values["tail_z"] = float(_values.get("tail_z", 0.0)) - value
-			"tail_back":
-				_values["tail_z"] = float(_values.get("tail_z", 0.0)) + value
-			"dock_up":
-				_values["dock_y"] = float(_values.get("dock_y", 0.0)) + value
-			"dock_down":
-				_values["dock_y"] = float(_values.get("dock_y", 0.0)) - value
-			"dock_scale_up":
-				_values["dock_scale"] = minf(float(_values.get("dock_scale", 1.0)) + value, 4.0)
-			"dock_scale_down":
-				_values["dock_scale"] = maxf(float(_values.get("dock_scale", 1.0)) - value, 0.05)
-			"tail_tilt_left":
-				_values["tail_tilt_deg"] = float(_values.get("tail_tilt_deg", 0.0)) + value
-			"tail_tilt_right":
-				_values["tail_tilt_deg"] = float(_values.get("tail_tilt_deg", 0.0)) - value
-			_:
-				return false
-		return true
-
-
-	func save() -> void:
-		if _save.is_valid():
-			_save.call(_values)
-
-
-	func reset() -> void:
-		if _reset.is_valid():
-			_reset.call()
+	## The placement text plus the anatomy tail report.
+	func show(pony: Node) -> String:
+		return str(_show.call(pony))

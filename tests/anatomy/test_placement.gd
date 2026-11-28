@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/api.gd")
-const PLACEMENT_EDITOR := preload("res://mods/unfplap/debug_actions/placement.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
@@ -311,29 +310,36 @@ func run() -> void:
 	root.add_child(service)
 	var target_before := C.edit_target
 	C._set_value("edit_target", "mare")
-	var editor := PLACEMENT_EDITOR.new(service)
-	check(str(editor.placement_id(editor_pony)) == "editor_mare",
-		"the editor reads the named pony")
-	check(editor.placement_debug(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
-		"the editor draws the placement text")
+	var port := TYPES.PlacementPort.new()
+	port.body_fit_id = Callable(service, "debug_body_fit_id")
+	port.can_dock = Callable(service, "debug_can_dock")
+	port.can_seat = Callable(service, "debug_can_seat")
+	port.tail_report = Callable(service, "debug_tail_report")
+	port.refresh = Callable(service, "debug_placement_refresh")
+	var editor := C.placement_editor(port)
+	check(C.placement_editor(port) == editor, "the service builds the editor once")
+	check(editor.debug(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
+		"the editor reads the named pony and draws the placement text")
 
 	# The Default target applies on the action itself and Reset restores the shipped block, so the
 	# editor has no save step left.
 	C._set_value("edit_target", "default")
 	var shipped_y := float(C._decl("offset_y").default)
-	check(str(editor.placement_debug(editor_pony, "y", 0.01, false)).begins_with("default"),
+	check(str(editor.debug(editor_pony, "y", 0.01, false)).begins_with("default"),
 		"the editor nudges the global default")
 	check(near(float(_default_placement("").raw()["offset_y"]),
 		shipped_y + 0.01), "a default nudge is applied without a save action")
-	check(str(editor.placement_debug(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
+	check(str(editor.debug(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
 		"the editor has no save action")
-	editor.placement_debug(editor_pony, "reset", 0.0, false)
+	editor.debug(editor_pony, "reset", 0.0, false)
 	check(near(float(_default_placement("").raw()["offset_y"]), shipped_y),
 		"reset restores the shipped default placement")
 	C._set_value("edit_target", target_before)
 	service.shutdown()
 	root.remove_child(service)
 	service.free()
+	# The service caches the editor for the process; this suite's port points at the freed service.
+	C._placement_editor = null
 	root.remove_child(editor_pony)
 	editor_pony.free()
 	root.remove_child(editor_player.camera)

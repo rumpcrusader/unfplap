@@ -29,7 +29,6 @@ const DEBUG_PONY := preload("res://mods/unfplap/debug_actions/pony.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug_actions/idle_stretch.gd")
 const DEBUG_SKELETON := preload("res://mods/unfplap/debug_actions/skeleton.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug_actions/wheel.gd")
-const PLACEMENT_EDITOR := preload("res://mods/unfplap/debug_actions/placement.gd")
 ## The debug name action cycles these shipped adult mares, so the lab can test more than one fit
 ## without a text prompt. Player-named shapes belong to the dialogue path.
 const FORM_DEBUG_SHAPES := ["fluttershy", "rarity", "applejack", "pinkie_pie", "twilight_sparkle"]
@@ -72,8 +71,9 @@ var negotiation: NEGOTIATION = null
 ## The services the buttons act through. The anatomy facade is typed; the pack's one hull rebuild is
 ## a bound Callable so this node never imports a pack file.
 var anatomy: ANATOMY = null
-## The placement editor, built with the anatomy facade the entry hands in.
-var _placement: PLACEMENT_EDITOR = null
+## The placement editor, built from the anatomy facade the entry hands in. It stays untyped
+## because a world service may not preload the config service's private type module.
+var _placement = null
 var pantyhose: Node = null
 var hud: Node = null
 ## The act frame the live reads name; `wire()` is the only writer.
@@ -110,7 +110,7 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 	self.initiation = initiation
 	self.negotiation = negotiation
 	self.anatomy = anatomy
-	_placement = PLACEMENT_EDITOR.new(anatomy)
+	_placement = C.placement_editor(_placement_port())
 	self.pantyhose = pantyhose
 	self.act_owner = owner
 	self.hud = hud
@@ -772,7 +772,19 @@ func _debug_force_tolerance(kind: String) -> String:
 	return "Neglect %s queued." % kind
 
 
-## integration: the anatomy API owns the placement editor; the action names the pony.
+## The anatomy operations the placement editor calls, bound once at wire time.
+func _placement_port():
+	var port := C.placement_port()
+	if anatomy != null:
+		port.body_fit_id = Callable(anatomy, "debug_body_fit_id")
+		port.can_dock = Callable(anatomy, "debug_can_dock")
+		port.can_seat = Callable(anatomy, "debug_can_seat")
+		port.tail_report = Callable(anatomy, "debug_tail_report")
+		port.refresh = Callable(anatomy, "debug_placement_refresh")
+	return port
+
+
+## integration: the config service owns the placement editor; the action names the pony.
 func _placement_debug(op: String, value := 0.0) -> String:
 	if anatomy == null:
 		return "Anatomy service unavailable."
@@ -782,7 +794,7 @@ func _placement_debug(op: String, value := 0.0) -> String:
 	var tail_owned := is_instance_valid(body_change) and body_change.has_tail_placement(target)
 	if _placement == null:
 		return "Anatomy service unavailable."
-	var report := _placement.placement_debug(target, op, value, tail_owned)
+	var report: String = _placement.debug(target, op, value, tail_owned)
 	if op != "text" and is_instance_valid(body_change):
 		body_change.apply_tail_placement(target)
 	return report
@@ -868,7 +880,7 @@ func action_placement_show() -> String:
 	if anatomy == null:
 		return "Anatomy service unavailable."
 	var target := _aim() as Node3D
-	var report := _placement.placement_show(target) if _placement != null else ""
+	var report: String = _placement.show(target) if _placement != null else ""
 	if is_instance_valid(body_change):
 		var custom := str(body_change.tail_placement_report())
 		if not custom.is_empty():

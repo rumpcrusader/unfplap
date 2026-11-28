@@ -13,6 +13,7 @@ const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
+const UI_PLACEMENT := preload("res://mods/unfplap/config/ui/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/config/placement.gd")
 const SIZES := preload("res://mods/unfplap/config/sizes.gd")
 ## Cross-mod provider layers, merged over the shipped roster.
@@ -312,6 +313,8 @@ var _chars: Dictionary[String, TYPES.CharacterConfiguration] = {}
 var _chars_generation := -1
 var _chars_revision := -1
 var _char_stamp: Dictionary = {}
+## The debug placement editor, built once from the anatomy port the executor binds.
+var _placement_editor: TYPES.PlacementEditor = null
 
 
 func _init() -> void:
@@ -971,9 +974,17 @@ func _reset_participation(id: String) -> void:
 
 
 # ---------------------------------------------------------------- the placement handle
-## The debug editor's one typed handle: the resolved values, a nudge, the save and the reset.
-func placement_draft(id: String, fit_id: String = "") -> PLACEMENT.PlacementDraft:
-	return PLACEMENT.draft(self, id, fit_id)
+## One empty anatomy port. The debug executor fills the five callables it can provide, then hands
+## the port to `placement_editor`.
+func placement_port() -> TYPES.PlacementPort:
+	return TYPES.PlacementPort.new()
+
+
+## The debug placement editor, built once from the anatomy port the debug executor binds.
+func placement_editor(port: TYPES.PlacementPort) -> TYPES.PlacementEditor:
+	if _placement_editor == null:
+		_placement_editor = UI_PLACEMENT.make(self, port)
+	return _placement_editor
 
 
 # ---------------------------------------------------------------- change notification

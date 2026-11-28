@@ -55,16 +55,17 @@ an opted-out mare stays selectable.
 
 ## The merged cast
 
-`chars` is the only cast the mod sees: the base cast in roster order, then provider ids, then the
-player's saved ids, then the live adult mares a runtime has reported. The one `default` entry is the
-global profile and enumerators skip it; `anon` is an internal placement scope, never an entry. A
-lookup returns a complete record whether or not the id is already in the cast, so a caller never
-branches on known/unknown, and a queried unknown id does not join the cast. A record exposes her
-name, the resolved preference, consent, participation and identity blocks, her pose blocks, her
-placement for a body fit, the timing values and the raw merged template. Provider ids, names and
-sources are layers in that same merge: the shipped roster, then provider layers in registration
-order, then the player's sparse differences. A layer belongs to the Node that registered it and
-leaves with it.
+`chars` is the only cast the mod sees: the game's adult mares in alphabetical order, then provider
+ids, then the player's saved ids, then the live adult mares a runtime has reported. The one
+`default` entry is the global profile and enumerators skip it; `anon` is an internal placement
+scope, never an entry. A lookup returns a complete record whether or not the id is already in the
+cast, so a caller never branches on known/unknown, and a queried unknown id does not join the cast.
+A record exposes her name, the resolved preference, consent, participation and identity blocks, her
+pose blocks, her placement for a body fit, the timing values and the raw merged template. A base
+mare's name is the one the game gives her; a provider or live mare takes her provider's name.
+Provider ids, names and sources are layers in that same merge: the shipped profiles, then provider
+layers in registration order, then the player's sparse differences. A layer belongs to the Node that
+registered it and leaves with it.
 
 ## Change notification
 
@@ -107,7 +108,7 @@ clear returns to the provider's default without touching the assertion.
 
 ## Providers
 
-A provider is another mod's layer over the shipped roster. It registers one descriptor for an owner
+A provider is another mod's layer over the shipped profiles. It registers one descriptor for an owner
 Node: the id, a source mod id, an optional display name and any of the preference, consent,
 eligibility, participation, placement, pose and timing fields. The descriptor carries a schema
 version, so a provider asking for a newer one is refused rather than half-applied. `default` and

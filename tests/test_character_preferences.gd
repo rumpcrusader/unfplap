@@ -1,11 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The base-game character catalog is an explicit, adult, well-formed preference profile for every
-## roster mare. One validation pass per row, plus the settings merge for one catalog mare.
+## shipped template. One validation pass per row, plus the settings merge for one catalog mare.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_character_preferences.gd
 
-const PROFILES := preload("res://mods/unfplap/config/roster.gd")
-const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
+const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -28,36 +28,24 @@ const STALLIONS := [
 func run() -> void:
 	var seen: Dictionary = {}
 	var duplicates: PackedStringArray = []
-	for id: Variant in PROFILES.ORDER:
+	for id: Variant in PROFILE.TEMPLATES:
 		var key := str(id)
 		if seen.has(key):
 			duplicates.append(key)
 		seen[key] = true
-	check(duplicates.is_empty(), "roster ids are unique: " + ", ".join(duplicates))
+	check(duplicates.is_empty(), "template ids are unique: " + ", ".join(duplicates))
 
-	var unordered: PackedStringArray = []
-	for id: Variant in PROFILES.NAMES:
-		if not seen.has(str(id)):
-			unordered.append("name " + str(id))
-	for id: Variant in PROFILES.TEMPLATES:
-		if not seen.has(str(id)):
-			unordered.append("template " + str(id))
-	check(unordered.is_empty(), "every name and template has an order row: " + ", ".join(unordered))
-
-	var incomplete: PackedStringArray = []
-	for id: Variant in PROFILES.ORDER:
-		if not PROFILES.NAMES.has(id):
-			incomplete.append("name " + str(id))
-		if not PROFILES.TEMPLATES.has(id):
-			incomplete.append("template " + str(id))
-	check(incomplete.is_empty(), "every order row has a display name and a template: "
-		+ ", ".join(incomplete))
+	var unnamed: PackedStringArray = []
+	for id: Variant in PROFILE.TEMPLATES:
+		if GAME.pony_display_name(str(id)).strip_edges().is_empty():
+			unnamed.append(str(id))
+	check(unnamed.is_empty(), "every template has a display name: " + ", ".join(unnamed))
 
 	var unresolved: PackedStringArray = []
-	for id: Variant in PROFILES.ORDER:
+	for id: Variant in PROFILE.TEMPLATES:
 		var problem := _row_problem(str(id))
 		check(problem.is_empty(), "row %s: %s" % [str(id), problem])
-		var template: Dictionary = PROFILES.TEMPLATES.get(id, {})
+		var template: Dictionary = PROFILE.TEMPLATES.get(id, {})
 		var notes := str((template.get("preferences", {}) as Dictionary).get("notes", ""))
 		if str(PREFERENCES.resolve(template.get("preferences", {})).get("notes", "")) \
 				!= notes.strip_edges():
@@ -83,9 +71,9 @@ func _row_problem(id: String) -> String:
 		return "a young or mislabelled pony is not romanceable"
 	if id in STALLIONS:
 		return "a stallion is not an adult mare"
-	if str(PROFILES.NAMES.get(id, "")).strip_edges().is_empty():
+	if str(GAME.pony_display_name(id)).strip_edges().is_empty():
 		return "no display name"
-	var template: Variant = PROFILES.TEMPLATES.get(id, null)
+	var template: Variant = PROFILE.TEMPLATES.get(id, null)
 	if not template is Dictionary or (template as Dictionary).is_empty():
 		return "no shipped template"
 	var preference: Variant = (template as Dictionary).get("preferences", null)

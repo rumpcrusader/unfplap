@@ -11,8 +11,12 @@ const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const ROSTER := preload("res://mods/unfplap/config/roster.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
+
+## The shipped per-mare templates, read once from `config/characters.json`. Read-only: callers
+## copy a template before merging. A provider layer is applied by `config/api.gd`, never here.
+static var TEMPLATES: Dictionary = DEFAULTS.characters_block("characters")
 
 ## Resolved identity facts per mare, rebuilt on a settings generation or provider revision change;
 ## resolving a whole template per mare per scan was the idle offer scan's largest cost.
@@ -26,15 +30,21 @@ static var _consent_generation := -1
 static var _consent_revision := -1
 
 
-## Whether the mod knows the id: a base mare or a provider mare.
+## Whether the mod knows the id: a base adult mare, a shipped template or a provider mare.
 static func is_known(id: String) -> bool:
-	return ROSTER.NAMES.has(id) or ROSTER.TEMPLATES.has(id) or PROVIDERS.has(id)
+	return GAME.pony_is_adult_mare(id) or TEMPLATES.has(id) or PROVIDERS.has(id)
 
 
-## The roster order the Characters selector lists, before the merged cast replaces it.
+## The base cast: every adult mare in the game's catalogue with a shipped profile, in alphabetical
+## order. The shipped profile is the mod's written adult set, so the two base ponies whose identity
+## flags miss their written age carry none and stay out. Provider ids, player overrides and live
+## mares are added by the facade and never filtered here.
 static func character_order() -> Array[String]:
 	var out: Array[String] = []
-	out.assign(ROSTER.ORDER)
+	for id: String in GAME.catalogue_ids():
+		if TEMPLATES.has(id) and GAME.pony_is_adult_mare(id):
+			out.append(id)
+	out.sort()
 	return out
 
 
@@ -62,7 +72,7 @@ static func merge_chain(base: Dictionary, characters: Dictionary, id: String) ->
 	var selected: Dictionary = base.duplicate(true)
 	# A known mare's whole template is the base for provider and player layers, so removing a
 	# saved override returns to her shipped template instead of the global default.
-	var character_default: Variant = ROSTER.TEMPLATES.get(id, {})
+	var character_default: Variant = TEMPLATES.get(id, {})
 	if character_default is Dictionary and not (character_default as Dictionary).is_empty():
 		selected = DOCUMENT.merge(selected, character_default)
 	var provided := PROVIDERS.template_for(id)
@@ -295,13 +305,14 @@ static func reset_participation(id: String, data: Dictionary) -> Dictionary:
 	return data
 
 
+## A provider name is a layer only where the base game has no mare: it never renames one.
 static func character_name(id: String) -> String:
-	if ROSTER.NAMES.has(id):
-		return str(ROSTER.NAMES[id])
+	if GAME.pony_is_adult_mare(id) or TEMPLATES.has(id):
+		return GAME.pony_display_name(id)
 	var provided := PROVIDERS.name_for(id)
 	if not provided.is_empty():
 		return provided
-	return id.replace("_", " ").capitalize()
+	return GAME.pony_display_name(id)
 
 
 ## Save only the preference block; poses are preserved. Only keys that differ from her
@@ -385,7 +396,7 @@ static func normalize_character_overrides(data: Dictionary) -> Dictionary:
 					entry["profile"] = cleaned_profile
 			else:
 				entry.erase("profile")
-		var built_in: Variant = ROSTER.TEMPLATES.get(id, {})
+		var built_in: Variant = TEMPLATES.get(id, {})
 		var template: Dictionary = {}
 		if built_in is Dictionary and not (built_in as Dictionary).is_empty():
 			template = built_in

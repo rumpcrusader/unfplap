@@ -26,10 +26,9 @@ func _stress_ids() -> Array[String]:
 		return _stress_ids_cache
 	var catalogue: Dictionary = POPULATION_CONFIG.catalogue()
 	var ids: Array[String] = []
-	# Use the anatomy roster, not the raw catalogue: it excludes the profile-marked
-	# schoolfilly/stallion entries (Twist, Fiddly Twang) and includes the adult specials
-	# (Sunset Shimmer) that the mod actually supports.
-	for id: String in CHARACTERS.ORDER:
+	# The base cast is the game's own adult mares; the raw catalogue also holds fillies and
+	# stallions, which are filtered out.
+	for id: String in CHARACTERS.character_order():
 		if catalogue.has(id):
 			ids.append(id)
 	ids.sort()

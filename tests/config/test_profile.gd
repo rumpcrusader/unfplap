@@ -12,7 +12,6 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
-const CHARACTERS := preload("res://mods/unfplap/config/roster.gd")
 
 
 func run() -> void:
@@ -237,7 +236,7 @@ func _check_profile_identity() -> void:
 ## A saved character block holds only real differences from the built-in template, so a provider
 ## can update the fields the player never edited.
 func _check_character_overrides() -> void:
-	var full: Dictionary = CHARACTERS.TEMPLATES["fluttershy"].duplicate(true)
+	var full: Dictionary = PROFILE.TEMPLATES["fluttershy"].duplicate(true)
 	var data := {"characters": {"fluttershy": full}}
 	var normalized := PROFILE.normalize_character_overrides(data)
 	check(not normalized.has("characters")

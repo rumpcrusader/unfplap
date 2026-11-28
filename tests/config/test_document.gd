@@ -13,7 +13,6 @@ const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const POSE_CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const CHARACTERS := preload("res://mods/unfplap/config/roster.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 
@@ -145,9 +144,9 @@ func _check_characters() -> void:
 	if templates is Dictionary:
 		var ids: Array = (templates as Dictionary).keys()
 		ids.sort()
-		var expected_ids: Array = CHARACTERS.ORDER.duplicate()
+		var expected_ids: Array = PROFILE.TEMPLATES.keys()
 		expected_ids.sort()
-		check(ids == expected_ids, "the characters block covers the whole roster")
+		check(ids == expected_ids, "the characters block covers every shipped template")
 		var bad_blocks: Array = []
 		var bad_fields: Array = []
 		var bad_preferences: Array = []
@@ -277,7 +276,7 @@ func _check_player_document() -> void:
 ## A schema-10 character block moves into the character document and normalizes once; a current
 ## character document is not normalized a second time.
 func _check_import() -> void:
-	var full: Dictionary = CHARACTERS.TEMPLATES["fluttershy"].duplicate(true)
+	var full: Dictionary = PROFILE.TEMPLATES["fluttershy"].duplicate(true)
 	var moved: Dictionary = {}
 	var imported := DOCUMENT.import_player({"characters": {"fluttershy": full}}, moved, false)
 	check(bool(imported["split"]), "a schema-10 character block imports")

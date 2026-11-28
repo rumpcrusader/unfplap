@@ -6,29 +6,40 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const ROSTER := preload("res://mods/unfplap/config/roster.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 
 func run() -> void:
 	C.reset_providers()
-	_check_roster()
+	_check_base_cast()
 	_check_cast()
 	_check_lookup()
 	_check_track()
+	_check_provider_mare()
 	_check_record()
 	if failures == 0:
 		print("CONFIG_CHARACTERS_PASS")
 	finish()
 
 
-## The shipped roster: one display name and one editable template per ordered mare.
-func _check_roster() -> void:
-	check(ROSTER.ORDER.size() == ROSTER.NAMES.size(),
-		"every pony has a display name")
-	check(ROSTER.ORDER.size() == ROSTER.TEMPLATES.size(),
-		"every editable pony has a preference template")
+## The base cast is the game's own catalogue: every adult mare, alphabetically, named by the game.
+func _check_base_cast() -> void:
+	var order := PROFILE.character_order()
+	check(not order.is_empty(), "the game catalogue yields a base cast")
+	var sorted := order.duplicate()
+	sorted.sort()
+	check(order == sorted, "the base cast is alphabetical")
+	check(GAME.pony_is_adult_mare("fluttershy"), "a base adult mare is in the base cast")
+	check(not GAME.pony_is_adult_mare("big_mcintosh"), "a stallion is not a base mare")
+	check(not GAME.pony_is_adult_mare("apple_bloom"), "a filly is not a base mare")
+	check(not GAME.pony_is_adult_mare("not_a_real_mare"), "an id outside the catalogue is no mare")
+	check(not "twist" in order and not "fiddly_twang" in order,
+		"a mislabelled schoolfilly with no shipped profile stays out of the cast")
+	check(C.char("trixie").name == "Trixie Lulamoon", "a base mare takes the game's display name")
+	check(C.char("not_a_real_mare").name == "Not A Real Mare",
+		"an id outside the catalogue takes the game's fallback name")
 
 
 func _check_cast() -> void:
@@ -37,7 +48,7 @@ func _check_cast() -> void:
 	check(C.char("default").default, "the default entry marks itself")
 	check(not cast.has("anon"), "the player-part scope is never an entry")
 	check(cast.has("fluttershy"), "the base cast is present")
-	check(cast.size() >= ROSTER.ORDER.size(), "the base cast is in the cast")
+	check(cast.size() >= PROFILE.character_order().size(), "the base cast is in the cast")
 	var names: Array[String] = []
 	for id: String in cast:
 		names.append(id)
@@ -73,6 +84,33 @@ func _check_track() -> void:
 	C.track("")
 	C.track("anon")
 	check(not C.chars.has("anon"), "the player-part scope is never tracked")
+
+
+func _check_provider_mare() -> void:
+	var owner := Node.new()
+	root.add_child(owner)
+	var registered := C.register_provider(owner, {
+		"id": "chrysalis", "source": "config_test", "name": "Queen Chrysalis",
+		"eligible": true, "preferences": {"intensity": "rough"},
+	})
+	check(registered.ok, "a provider mare outside the base catalogue registers")
+	check(C.chars.has("chrysalis"), "a provider mare joins the cast")
+	check(C.char("chrysalis").name == "Queen Chrysalis", "a provider mare keeps her provider name")
+	check(C.char("chrysalis").has_assertion and C.char("chrysalis").eligible,
+		"a provider mare keeps her eligible assertion")
+	check(not GAME.pony_is_adult_mare("chrysalis"),
+		"the provider mare is not a base catalogue adult")
+	var before := C.chars.size()
+	C.track("chrysalis")
+	check(C.chars.size() == before, "tracking a provider mare does not duplicate her")
+	check(C.char("chrysalis").eligible, "tracking keeps the provider assertion")
+	C.track("live_provider_mare")
+	check(C.chars.has("live_provider_mare"), "a live mare outside every catalogue still joins")
+	check(C.chars.size() == before + 1, "the live mare adds one entry")
+	C.unregister_provider(owner.get_instance_id(), "chrysalis")
+	check(C.chars.has("chrysalis"), "a tracked mare stays after her provider layer leaves")
+	check(not C.char("chrysalis").has_assertion, "the provider assertion leaves with its layer")
+	owner.free()
 
 
 func _check_record() -> void:

@@ -17,7 +17,6 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const PROFILES := preload("res://mods/unfplap/config/roster.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
@@ -230,9 +229,9 @@ func run() -> void:
 	check(near(float(placed.get("tail_tilt_deg", 0.0)), 0.0), "provider tail tilt")
 
 	# No base-catalog change, and no ghost entry once the pack is off.
-	check(PROFILES.ORDER.size() == 103, "the base roster stays 103")
-	check(not "chrysalis" in PROFILES.ORDER, "she is not a base-roster pony")
-	check(not "chrysalis" in PROFILES.ORDER, "she is not in the base order")
+	check(PROFILE.character_order().size() > 90, "the game catalogue keeps a full base cast")
+	check(not "chrysalis" in PROFILE.character_order(), "she is not a base-cast pony")
+	check(not "chrysalis" in PROFILE.character_order(), "she is not in the base order")
 
 	# Her own body uses her fit and exposes the visible spring-tail root. The adapter owns the
 	# placement wrapper above the chain, so the anatomy editor can move it without a seat row.

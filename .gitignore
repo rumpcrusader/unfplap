@@ -37,3 +37,6 @@ tools/pose_lab.tscn
 assets/audio/
 assets/anatomy/
 sources/
+
+# redesign
+tests/_redesign/

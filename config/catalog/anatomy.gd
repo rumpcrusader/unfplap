@@ -9,7 +9,7 @@ const ANATOMY := TYPES.ANATOMY
 static func declarations() -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 
-	## The one gate `SETTINGS.anatomy_on()` reads: `never` detaches, `act` keeps her attached but shown
+	## The one gate the anatomy pill reads: `never` detaches, `act` keeps her attached but shown
 	## only while an act holds the mesh, `always` shows her whenever she is presented.
 	out.append(TYPES.choice("anatomy_mode", "anatomy.anatomy_mode",
 		["never", "act", "always"], ["Never", "During act only", "Always"], "Anatomy",

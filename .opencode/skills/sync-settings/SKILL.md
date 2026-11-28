@@ -134,7 +134,7 @@ Do not stage the doc yet.
 After the data commit, update the owning doc when the promotion changes a contract:
 `docs/config.md` for a declared setting or a character profile,
 `docs/poses.md` for a pose default and `docs/anatomy.md` for a placement row. A prompt value has
-no promotion path: `config/prompts.json` is edited by hand and owned by the settings service. Docs
+no promotion path: `config/prompts.json` is edited by hand and owned by the config service. Docs
 name the setting and its bounds, never the shipped value; a default lives only in the shipped
 document.
 

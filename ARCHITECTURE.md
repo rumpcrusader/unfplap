@@ -82,7 +82,7 @@ prefer delegation over inherited public methods.
 - A service owns its mutable state; another service reads it through the facade, not its fields.
 - Save data lives under the owning service's `Mods.state("unfplap")` key or the settings file, with
   one writer per key.
-- Per-character blocks are owned by the domain service that understands them. The settings service
+- Per-character blocks are owned by the domain service that understands them. The config service
   owns the file and the generic block storage, not the consent, preference, participation or pose
   semantics.
 - A per-act service reads its read-only config fields at use, hot or cold. There is no bulk

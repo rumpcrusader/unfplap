@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The dynamic act gate: the pure truth table, the act-key readiness row, the typed verdict, the
-## consent keys, the cycle note and the attach warm. No world file is touched; SETTINGS uses a
+## consent keys, the cycle note and the attach warm. No world file is touched; the config service uses a
 ## throwaway XDG data dir in the test runner.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act_gate/test_act_gate.gd
 

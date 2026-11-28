@@ -2,7 +2,7 @@
 
 The outside-act smack service owns the pack sound of the game's own flank smack outside an act, and
 the handoff of that sound player to the act and back. It reads only the pony nodes the roster hands
-it and the `pack_smack_sound` setting through the settings service, and it does no per-frame work.
+it and the `pack_smack_sound` setting through the config service, and it does no per-frame work.
 
 ## A stream swap
 

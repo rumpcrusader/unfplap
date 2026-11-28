@@ -21,9 +21,9 @@ A player value wins over the shipped value, and an absent player key is filled f
 
 A declaration owns the dotted path, label, help, tab, group, bounds or options and the debug flag;
 its value lives only in the shipped document. The declaration and the field carry the same name, so
-a mistyped read is a gate failure rather than a runtime one. There is no public setter: the page and
-the placement handle write through the service's one funnel, which validates the value and assigns
-the field. A player-facing number is kept inside its declared bounds. A debug number keeps whatever
+a mistyped read is a gate failure rather than a runtime one. There is no public setter: the page,
+the characters form, the placement handle and the two live controls write through the service's one
+funnel, which validates the value and assigns the field. A player-facing number is kept inside its declared bounds. A debug number keeps whatever
 was stored, and its range only shapes the spin box. A choice or list validates its members instead
 of clamping, and a non-finite number falls back to the shipped default. One declaration, one shipped
 value and one field read are the whole setting; a service carries no private default, no table copy
@@ -99,9 +99,9 @@ unsupported; the invalid copy is the recovery path.
 The default profile resolves the shipped default, then provider layers, then the player's saved
 differences. A per-mare profile resolves the same way over her own template, which is why removing
 an override returns her to the shipped profile. A live adult mare enters the cast once, when her
-body is prepared and eligibility has accepted her; a young or male body never does. Identity facts and the resolved consent block are
-memoised per settings generation and provider revision, so a scan pays a lookup instead of building
-a template; consent is handed out as a detached copy. A provider can assert a pony's eligibility,
+body is prepared and eligibility has accepted her; a young or male body never does. Identity facts
+and the resolved consent block are memoised per settings generation and provider revision, so a scan
+pays a lookup instead of building a template; consent is handed out as a detached copy. A provider can assert a pony's eligibility,
 and that assertion is never a player value. The player's saved block is a sparse difference, and a
 clear returns to the provider's default without touching the assertion.
 
@@ -133,6 +133,6 @@ preloaded script constant would resolve the built-in instead.
 A setting is contributed from the service that owns its behaviour: one declaration in the
 catalog module for its tab, one value in the shipped document, one field read at the use site. A setting
 whose value is not one of the generic widgets is declared hidden and drawn by hand. A rule table or
-constant set that repeats setting values is a default copy too; build it from the declared handles
+constant set that repeats setting values is a default copy too; build it from the declared fields
 where it is used. A value that must stay playable gets a declared bound and a help line saying why,
 never a consumer-side clamp.

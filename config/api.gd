@@ -1050,17 +1050,10 @@ func profile_eligible(id: String) -> bool:
 	return PROFILE.profile_eligible(id, _read(), generation, PROVIDERS.revision)
 
 
-## Provider mod ids that registered a layer for one mare, in resolution order.
-func provider_sources(id: String) -> Array[String]:
-	return PROVIDERS.sources(id)
 
 
-func default_participation_for(base: TYPES.Block, id: String) -> TYPES.Block:
-	return PROFILE.default_participation_for(base, id)
 
 
-func default_participation(id: String) -> TYPES.Block:
-	return PROFILE.default_participation(id, _read())
 
 
 func character_name(id: String) -> String:
@@ -1075,8 +1068,6 @@ func cue_gap_value(value: float) -> float:
 	return PROFILE.cue_gap_value(value)
 
 
-func cue_gap(id: String) -> float:
-	return PROFILE.cue_gap(id, _read())
 
 
 ## The merged default + per-character template actually used at runtime.
@@ -1214,9 +1205,6 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 
 # ---------------------------------------------------------------- change notification
 ## Mark the placement view dirty without writing a player file. The cross-mod API calls this when a
-## provider registers or leaves.
-func bump_placement_revision() -> void:
-	placement_revision += 1
 
 
 ## One pass: every subscriber re-reads what it caches, in registration order.

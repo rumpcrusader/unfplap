@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Eligibility API adapter: the capability targets, the typed identity record, witness age, the
-## profile snapshots and the provider profile layer. No world file is touched; SETTINGS uses
+## profile snapshots and the provider profile layer. No world file is touched; the config service uses
 ## a throwaway XDG data dir in the test runner.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/eligibility/test_eligibility_api.gd
 

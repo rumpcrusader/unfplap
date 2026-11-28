@@ -569,6 +569,7 @@ CONFIG_WRITE_CASES = (
     ("field write", "C.pace = 1.0", 1),
     ("compound write", "C.pace += 1.0", 1),
     ("chars write", 'C.chars["fluttershy"] = null', 1),
+    ("chars mutate", 'C.chars.erase("fluttershy")', 1),
     ("signal emit", "C.updated.emit()", 1),
     ("dynamic set", 'C.set("pace", 1.0)', 1),
 )

@@ -8,6 +8,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const POSE_CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -20,6 +21,7 @@ func run() -> void:
 	_check_shipped_settings()
 	_check_characters()
 	_check_player_document()
+	_check_import()
 	_check_typed_rows()
 	_check_migration_diff()
 	_check_player_file_recovery()
@@ -270,6 +272,24 @@ func _check_player_document() -> void:
 	var moved: Dictionary = (split_characters.get("anatomy", {}) as Dictionary).get("placement", {})
 	check(moved.has("fluttershy") and not moved.has("default") and not moved.has("anon"),
 		"the character document holds only the per-mare placement rows")
+
+
+## A schema-10 character block moves into the character document and normalizes once; a current
+## character document is not normalized a second time.
+func _check_import() -> void:
+	var full: Dictionary = CHARACTERS.TEMPLATES["fluttershy"].duplicate(true)
+	var moved: Dictionary = {}
+	var imported := DOCUMENT.import_player({"characters": {"fluttershy": full}}, moved, false)
+	check(bool(imported["split"]), "a schema-10 character block imports")
+	if bool(imported["split"]):
+		moved = PROFILE.normalize_character_overrides(moved)
+	check(not moved.has("characters") or (moved["characters"] as Dictionary).is_empty(),
+		"an imported full-template file normalizes once")
+	var current: Dictionary = {"characters": {"fluttershy": full}}
+	var ignored := DOCUMENT.import_player({}, current, true)
+	check(not bool(ignored["split"])
+		and (current.get("characters", {}) as Dictionary).has("fluttershy"),
+		"a current character document is not normalized twice")
 
 
 ## Every leaf path of a nested settings document.

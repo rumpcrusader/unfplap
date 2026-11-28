@@ -37,9 +37,12 @@ func _check_field_parity() -> void:
 			continue
 		fields[name] = true
 	var declared: Dictionary = {}
+	var paths: Dictionary = {}
 	for setting: TYPES.Declaration in C._decl_order:
 		check(not declared.has(setting.name), "declaration names are unique: %s" % setting.name)
+		check(not paths.has(setting.path), "declaration paths are unique: %s" % setting.path)
 		declared[setting.name] = true
+		paths[setting.path] = true
 		check(fields.has(setting.name), "declaration %s has a field" % setting.name)
 		check(setting.tab in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
 			TYPES.INTEGRATIONS], "declaration %s names a tab" % setting.name)

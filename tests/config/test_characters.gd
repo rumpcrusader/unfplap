@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
+const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
@@ -67,7 +68,7 @@ func _check_lookup() -> void:
 	check(unknown.name == "Not A Real Mare", "an unknown id still gets a display name")
 	check(C.chars.size() == before, "a queried unknown id does not join the cast")
 	check(unknown.preferences == PROFILE.default_preferences_for(
-		C._defaults().get("default", {}), "not_a_real_mare"),
+		DOCUMENT.shipped_base(C._decl_order).get("default", {}), "not_a_real_mare"),
 		"an unknown id resolves the global profile")
 
 

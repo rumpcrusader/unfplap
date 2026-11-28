@@ -7,6 +7,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
+const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -103,7 +104,8 @@ func _check_placement_migration() -> void:
 	anon.store_string(JSON.stringify(_legacy_row(anon_default), "\t"))
 	anon.close()
 	var legacy := MIGRATIONS.normalize_anatomy_placement({}, folder,
-		Callable(C, "_default_block"))
+		func(prefix: String) -> Dictionary:
+			return DOCUMENT.default_block(C._decl_order, prefix))
 	var data: Dictionary = legacy["data"]
 	var placement: Dictionary = (data.get("anatomy", {}) as Dictionary).get("placement", {})
 	check(placement.has("fluttershy"), "a differing mare row imports")
@@ -129,6 +131,16 @@ func _check_placement_migration() -> void:
 	late.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
 		"rarity": _legacy_row(late_values)}, "\t"))
 	late.close()
+	# The load pipeline folds the file into its own document and names it for the caller's archive.
+	var loaded := DOCUMENT.load(FILE_IO.paths(), C._decl_order)
+	var loaded_placement: Dictionary = ((loaded["data"] as Dictionary).get("anatomy", {})
+		as Dictionary).get("placement", {})
+	check(loaded_placement.has("rarity"),
+		"the load pipeline imports a legacy placement row")
+	check(str(loaded["mare_path"]) == mare_path,
+		"the load pipeline names the legacy file it read")
+	check(FileAccess.file_exists(mare_path),
+		"the load pipeline leaves the archive to its caller")
 	C._reload()
 	check(near(float(C.char("rarity").placement_for("").get("pitch_deg", 0.0)),
 		float(late_values["pitch_deg"])),

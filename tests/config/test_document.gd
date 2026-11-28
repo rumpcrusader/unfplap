@@ -18,8 +18,10 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 func run() -> void:
 	_check_shipped_settings()
+	_check_shipped_base()
 	_check_characters()
 	_check_player_document()
+	_check_load_pipeline()
 	_check_import()
 	_check_migration_diff()
 	_check_player_file_recovery()
@@ -44,6 +46,114 @@ func _check_shipped_settings() -> void:
 		"the shipped settings document holds no character block")
 	check(_flatten_paths(SHIPPED_DATA.settings()) == _flatten_paths(document),
 		"the settings loader reads the shipped settings document")
+
+
+## The shipped base is the shipped settings, the shipped global profile and the section state the
+## code owns; every declaration takes its default from the same document.
+func _check_shipped_base() -> void:
+	var base := DOCUMENT.shipped_base(C._decl_order)
+	check(not base.is_empty(), "the shipped base builds from the shipped documents")
+	check(DOCUMENT.shipped_valid(), "the shipped documents are usable")
+	var ui: Variant = base.get("ui")
+	check(ui is Dictionary and (ui as Dictionary).has("sections"),
+		"the shipped base carries the code-owned section state")
+	var profile: Variant = base.get("default")
+	check(profile is Dictionary and not (profile as Dictionary).is_empty(),
+		"the shipped base carries the global profile")
+	var missing: Array = []
+	for d: TYPES.Declaration in C._decl_order:
+		if DOCUMENT.read_path(base, d.path, null) == null:
+			missing.append(d.path)
+	check(missing.is_empty(), "every declaration's path is in the shipped base: %s"
+		% str(missing))
+	var resolved: Array = []
+	for d: TYPES.Declaration in C._decl_order:
+		if d.default == null:
+			resolved.append(d.path)
+	check(resolved.is_empty(), "every declaration resolved its shipped default: %s"
+		% str(resolved))
+
+
+## The load pipeline answers one merged document from a fresh folder, an existing pair, a corrupt
+## file and a schema-10 split, and leaves the writing to its caller.
+func _check_load_pipeline() -> void:
+	var root := "user://config_load"
+
+	var fresh_paths := _pair(root.path_join("fresh"))
+	var fresh := DOCUMENT.load(fresh_paths, C._decl_order)
+	var fresh_data: Dictionary = fresh["data"]
+	check(not fresh_data.is_empty(), "a fresh player loads the shipped base")
+	check(int(fresh_data.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
+		"a fresh load stamps the schema")
+	check(fresh_data.has("debug_mode"), "a fresh load materialises a declared setting")
+	check(not fresh_data.has("characters"), "a fresh load carries no character block")
+	check(str(fresh["mare_path"]).is_empty() and str(fresh["anon_path"]).is_empty(),
+		"a fresh load imports no legacy placement")
+	check(not FileAccess.file_exists(fresh_paths["settings"]),
+		"a load leaves the writing to its caller")
+
+	var existing_paths := _pair(root.path_join("existing"))
+	_write_json(existing_paths["settings"], {"version": DOCUMENT.SCHEMA_VERSION,
+		"debug_mode": true})
+	_write_json(existing_paths["characters"], {"version": DOCUMENT.SCHEMA_VERSION,
+		"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}}})
+	var existing := DOCUMENT.load(existing_paths, C._decl_order)
+	var existing_data: Dictionary = existing["data"]
+	check(bool(existing_data.get("debug_mode", false)),
+		"an existing player keeps the saved value")
+	check((existing_data.get("characters", {}) as Dictionary).has("fluttershy"),
+		"an existing player keeps the character document")
+	check(int(existing_data.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
+		"an existing player is stamped current")
+
+	var corrupt_folder := root.path_join("corrupt")
+	var corrupt_paths := _pair(corrupt_folder)
+	_write_text(corrupt_paths["settings"], "{ broken")
+	var corrupt := DOCUMENT.load(corrupt_paths, C._decl_order)
+	check(not (corrupt["data"] as Dictionary).is_empty(),
+		"a corrupt settings file falls back to the shipped base")
+	check(_backups_in(corrupt_folder, "settings.json").size() == 1,
+		"a corrupt settings file is preserved once by the load")
+	check(not FileAccess.file_exists(corrupt_paths["settings"]),
+		"the preserved settings file is free for the fresh write")
+
+	var split_paths := _pair(root.path_join("split"))
+	_write_json(split_paths["settings"], {
+		"version": DOCUMENT.SCHEMA_VERSION - 1,
+		"debug_mode": true,
+		"default": {"preferences": {"intensity": "rough"},
+			"act_prompts": {"cue": ["old"]}},
+		"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}},
+		"anatomy": {"placement": {"default": {"offset_x": 0.01},
+			"anon": {"scale": 1.1}, "fluttershy": {"tail_y": 0.02}}},
+	})
+	var split := DOCUMENT.load(split_paths, C._decl_order)
+	var split_data: Dictionary = split["data"]
+	var split_profile: Dictionary = split_data.get("default", {})
+	check(str((split_profile.get("preferences", {}) as Dictionary).get("intensity", ""))
+		== "rough", "a schema-10 default profile reaches the merged document")
+	check(not split_profile.has("act_prompts"),
+		"a schema-10 prompt override is dropped by the load")
+	var split_settings := DOCUMENT.settings_document(split_data)
+	check(not split_settings.has("default") and not split_settings.has("characters"),
+		"the split keeps the profile out of the settings document")
+	var kept: Dictionary = (split_settings.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(kept.has("default") and kept.has("anon") and not kept.has("fluttershy"),
+		"the split keeps the declared placement rows in the settings document")
+	var split_characters := DOCUMENT.characters_document(split_data)
+	var roster: Dictionary = split_characters.get("characters", {})
+	check(str(((roster.get("fluttershy", {}) as Dictionary).get("preferences", {})
+		as Dictionary).get("intensity", "")) == "soft",
+		"the split moves the per-mare profile to the character document")
+	var moved: Dictionary = (split_characters.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(moved.has("fluttershy") and not moved.has("default") and not moved.has("anon"),
+		"the split moves the per-mare placement row")
+
+
+## The two player paths under one folder.
+func _pair(folder: String) -> Dictionary:
+	return {"settings": folder.path_join("settings.json"),
+		"characters": folder.path_join("characters.json")}
 
 
 ## The global `default` profile: three timing numbers, the preference schema and the pose schema.
@@ -222,7 +332,7 @@ func _check_characters() -> void:
 ## The player files split by kind: declared settings in `settings.json`, the profile differences
 ## and the per-mare rows in `characters.json`. An untouched profile writes no character file.
 func _check_player_document() -> void:
-	var shipped: Dictionary = C._defaults()
+	var shipped: Dictionary = DOCUMENT.shipped_base(C._decl_order)
 	var untouched := DOCUMENT.settings_document(shipped)
 	check(not untouched.has("default"), "an untouched profile stores no default block")
 	check(int(untouched.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
@@ -479,8 +589,13 @@ func _check_player_recovery() -> void:
 
 
 func _write_json(path: String, data: Dictionary) -> void:
+	_write_text(path, JSON.stringify(data, "\t") + "\n")
+
+
+func _write_text(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(JSON.stringify(data, "\t") + "\n")
+	file.store_string(text)
 	file.close()
 
 
@@ -490,18 +605,19 @@ func _read_json(path: String) -> Dictionary:
 
 
 func _settings_backups(folder: String) -> Array:
-	var out: Array = []
-	for name: String in DirAccess.get_files_at(ProjectSettings.globalize_path(folder)):
-		if name.begins_with("settings.json.") and name.ends_with(".invalid"):
-			out.append(folder.path_join(name))
-	return out
+	return _backups_in(folder, "settings.json")
 
 
 func _character_backups(folder: String) -> Array:
+	return _backups_in(folder, "characters.json")
+
+
+## The preserved copies of one document, in the order the folder lists them.
+func _backups_in(folder: String, name: String) -> Array:
 	var out: Array = []
-	for name: String in DirAccess.get_files_at(ProjectSettings.globalize_path(folder)):
-		if name.begins_with("characters.json.") and name.ends_with(".invalid"):
-			out.append(folder.path_join(name))
+	for entry: String in DirAccess.get_files_at(ProjectSettings.globalize_path(folder)):
+		if entry.begins_with(name + ".") and entry.ends_with(".invalid"):
+			out.append(folder.path_join(entry))
 	return out
 
 

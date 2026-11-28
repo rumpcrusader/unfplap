@@ -1,6 +1,6 @@
 extends RefCounted
 ## Scope: process
-## Holds the shipped and player documents, the merged cast and the settings page for the process.
+## Holds the merged player document, the merged cast and the settings page for the process.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const CATALOG := preload("res://mods/unfplap/config/catalog.gd")
@@ -298,9 +298,6 @@ var _decl_order: Array[TYPES.Declaration] = []
 ## The merged player view, parsed, migrated and written back on the first call.
 var _cache: Dictionary = {}
 var _loaded := false
-var _shipped_valid := true
-var _shipped_error := ""
-var _shipped_problems := 0
 var _game_settings: Node = null
 var _game_change := Callable()
 ## The merged cast, built lazily and refreshed in place; `default` is the one global entry.
@@ -314,14 +311,13 @@ var _placement_editor: TYPES.PlacementEditor = null
 
 func _init() -> void:
 	_decl_order = CATALOG.build()
+	# The shipped defaults are resolved before any field is read; the base document itself is built
+	# again by the load, which is where the player files join it.
+	DOCUMENT.shipped_base(_decl_order)
 	for d: TYPES.Declaration in _decl_order:
 		if _decls.has(d.name):
 			LOG.error("config: duplicate declaration %s", [d.name])
 		_decls[d.name] = d
-		d.default = _shipped_value(d.path)
-		if d.default != null and not _shipped_type_ok(d, d.default):
-			_shipped_fail("wrong shipped default type for %s" % d.path)
-			d.default = null
 		# A weak handle, so the catalogue never keeps the service alive through a cycle.
 		d._owner = weakref(self)
 	_assert_parity()
@@ -334,7 +330,7 @@ func _init() -> void:
 func load() -> bool:
 	if not _loaded:
 		_load()
-	return _shipped_valid
+	return DOCUMENT.shipped_valid()
 
 
 ## Bind the game's settings page; the page reads the declarations and writes through the funnel.
@@ -585,190 +581,21 @@ func _draft() -> Dictionary:
 func _load() -> void:
 	_loaded = true
 	generation += 1
-	var base := _defaults()
-	# A missing or malformed shipped document is a shipped-data error: never read, migrate or
-	# write a partial profile on top of it.
-	if base.is_empty():
-		_cache = {}
-		return
 	var paths := FILE_IO.paths()
-	var path := str(paths["settings"])
-	var characters_path := str(paths["characters"])
-	var stored := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
-	var data: Dictionary = stored["settings"]
-	var characters: Dictionary = stored["characters"]
-	var moved := DOCUMENT.import_player(data, characters, bool(stored["characters_present"]))
-	if bool(moved["split"]):
-		characters = PROFILE.normalize_character_overrides(characters)
-	if bool(moved["recovered"]):
-		LOG.warning("config: kept the character data in %s and erased it from %s", [
-			characters_path, path])
-	var before := DOCUMENT.attach_characters(data.duplicate(true), characters)
-	data = DOCUMENT.attach_characters(data, characters)
-	var file_version := int(stored["settings_version"])
-	data = MIGRATIONS.migrate(data, file_version)
-	# A current file still imports a legacy placement file that appeared after the schema bump
-	# (for example a copied profile); the files are archived after the write below.
-	var legacy := MIGRATIONS.normalize_anatomy_placement(data, path.get_base_dir(),
-		Callable(self, "_default_block"))
-	data = legacy["data"]
-	_log_migration(path, before, data, file_version)
-	data = DOCUMENT.merge(base, data)
-	data["version"] = DOCUMENT.SCHEMA_VERSION
+	var loaded := DOCUMENT.load(paths, _decl_order)
+	var data: Dictionary = loaded["data"]
 	_cache = data
+	# A missing or malformed shipped document is a shipped-data error: the load answers nothing, so
+	# no partial profile is read, migrated, written or hooked over it.
+	if data.is_empty():
+		return
 	placement_revision += 1
 	_apply_values_from(data)
 	_hook_game()
 	if FILE_IO.write_pair(paths, DOCUMENT.settings_document(data),
 			DOCUMENT.characters_document(data)):
-		MIGRATIONS.archive(str(legacy["mare_path"]))
-		MIGRATIONS.archive(str(legacy["anon_path"]))
-
-
-## The default block under a dotted prefix. Private to the placement migration.
-func _default_block(prefix: String) -> Dictionary:
-	var out: Dictionary = {}
-	for d: TYPES.Declaration in _decl_order:
-		if d.path.begins_with(prefix):
-			DOCUMENT.write_path(out, d.path.substr(prefix.length()), d.default)
-	return out
-
-
-## Report a migration only when it actually changed the player document. The merge below adds the
-## defaults, which is not a migration, so the diff runs on the migrated player data alone.
-func _log_migration(path: String, before: Dictionary, after: Dictionary,
-		file_version: int) -> void:
-	var schema_changed := file_version != DOCUMENT.SCHEMA_VERSION
-	var diff := DOCUMENT.migration_diff(before, after)
-	var changed: Array = diff["changed"]
-	var added: Array = diff["added"]
-	var removed: Array = diff["removed"]
-	var total := changed.size() + added.size() + removed.size()
-	# A fresh profile has no player data to migrate; the empty `anatomy` block the structural
-	# chain creates is not a migration.
-	if before.is_empty():
-		return
-	if not schema_changed and total == 0:
-		return
-	if schema_changed:
-		LOG.warning("config: migrated %s (schema %d -> %d)", [
-			path, file_version, DOCUMENT.SCHEMA_VERSION])
-	if total == 0:
-		return
-	var rows: Array = []
-	for key: Variant in changed:
-		rows.append("changed %s: %s -> %s" % [str(key), _short_leaf(before, str(key)),
-			_short_leaf(after, str(key))])
-	for key: Variant in added:
-		rows.append("added %s: %s" % [str(key), _short_leaf(after, str(key))])
-	for key: Variant in removed:
-		rows.append("removed %s: %s" % [str(key), _short_leaf(before, str(key))])
-	var lines := PackedStringArray()
-	for index: int in mini(rows.size(), 12):
-		lines.append("\t" + str(rows[index]))
-	if rows.size() > 12:
-		lines.append("\t… %d more" % (rows.size() - 12))
-	LOG.warning("config: %d migration change%s (%d changed, %d added, %d removed)\n%s", [
-		total, "" if total == 1 else "s", changed.size(), added.size(), removed.size(),
-		"\n".join(lines)])
-
-
-## One leaf value read back out of a document for the migration log.
-func _short_leaf(data: Dictionary, path: String) -> String:
-	var value: Variant = DOCUMENT.read_path(data, path, null)
-	if value == null:
-		return "null"
-	var text := JSON.stringify(value)
-	return text if text.length() <= 80 else text.substr(0, 79) + "…"
-
-
-## The shipped defaults document, parsed once by the defaults data module. Empty, plus one logged
-## error per problem, when the file is missing or malformed; whether it is usable is tracked apart.
-func _shipped() -> Dictionary:
-	var document := SHIPPED_DATA.settings()
-	if not SHIPPED_DATA.valid():
-		_shipped_fail(SHIPPED_DATA.error())
-	return document
-
-
-func _shipped_value(path: String) -> Variant:
-	var document := _shipped()
-	if not SHIPPED_DATA.valid():
-		return null
-	var node: Variant = document
-	for part: String in path.split(".", false):
-		if not node is Dictionary or not (node as Dictionary).has(part):
-			_shipped_fail("no shipped default for %s" % path)
-			return null
-		node = (node as Dictionary)[part]
-	return node
-
-
-## The shipped characters document, parsed once by the defaults data module: the global profile,
-## the character templates and the placement rows. It never reaches the player file.
-func _characters() -> Dictionary:
-	var document := SHIPPED_DATA.characters()
-	if not SHIPPED_DATA.characters_valid():
-		_shipped_fail(SHIPPED_DATA.characters_error())
-	return document
-
-
-## The JSON value must match the declaration kind. The schema test checks the same rules; this
-## keeps a hand-edited or stale document from silently coercing at run time.
-func _shipped_type_ok(d: TYPES.Declaration, value: Variant) -> bool:
-	match d.kind:
-		TYPES.KIND_FLAG:
-			return value is bool
-		TYPES.KIND_NUM:
-			return value is int or value is float
-		TYPES.KIND_CHOICE:
-			return value is String and d.options.has(value)
-		TYPES.KIND_LIST:
-			if not value is Array:
-				return false
-			for item: Variant in value:
-				if not item is String or not d.options.has(item):
-					return false
-			return true
-		TYPES.KIND_COLOR:
-			return value is String and _is_hex_color(str(value))
-	return false
-
-
-func _is_hex_color(value: String) -> bool:
-	var re := RegEx.new()
-	re.compile("^[0-9a-f]{6}([0-9a-f]{2})?$")
-	return re.search(value.strip_edges().lstrip("#").to_lower()) != null
-
-
-func _shipped_fail(message: String) -> void:
-	_shipped_problems += 1
-	_shipped_valid = false
-	if _shipped_error.is_empty():
-		_shipped_error = message
-	if _shipped_problems <= 8:
-		LOG.error("config: %s", [message])
-	elif _shipped_problems == 9:
-		LOG.error("config: further shipped-default problems suppressed")
-
-
-## The one block that is code rather than shipped data: the section state.
-func _code_defaults() -> Dictionary:
-	# Built-in character templates are not materialized here: the profile merge seeds them, and
-	# the saved `characters` block holds only the player's real differences. That is what lets a
-	# provider pack update a default mare without overwriting a player's edits.
-	return {"ui": {"sections": {}}}
-
-
-func _defaults() -> Dictionary:
-	var shipped := _shipped()
-	# The characters document is content, not settings, but the mod cannot resolve a mare without
-	# it; its global profile joins the merged view so a fresh profile reads one document.
-	_characters()
-	if not _shipped_valid:
-		return {}
-	return DOCUMENT.merge(DOCUMENT.merge(_code_defaults(), shipped),
-		{"default": SHIPPED_DATA.characters_block("default")})
+		MIGRATIONS.archive(str(loaded["mare_path"]))
+		MIGRATIONS.archive(str(loaded["anon_path"]))
 
 
 # ---------------------------------------------------------------- the merged cast

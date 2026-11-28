@@ -6,17 +6,15 @@ extends RefCounted
 ## builders. The page never preloads the facade: it reads the context the service builds.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
+const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
+const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
+const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
+const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
-const CHARACTERS_UI := preload("res://mods/unfplap/config/characters_ui.gd")
-const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/shared/integrations.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 
-## Choices at most in a pill track, and the longest label one may hold: past either, the row keeps
-## a dropdown, which cannot overflow the card.
-const MOST_PILLS := 4
-const PILL_LABEL_CHARS := 18
 ## General's last player row: Enable debug governs the Debug blocks and is drawn after the tab's
 ## sections.
 const GENERAL_TAIL := ["debug_mode"]
@@ -35,45 +33,6 @@ static var _context: TYPES.UiContext = null
 static var _listener := func() -> void: refresh_debug_visibility()
 
 
-## The game's own Controls capture, reduced to the one button the mod needs. It owns the key
-## events only while `capturing`; Escape cancels and puts the old label back.
-class KeyCaptureButton extends Button:
-	signal captured(code: int)
-
-	var capturing := false
-	var normal_text := ""
-
-	func _init() -> void:
-		theme_type_variation = "Key"
-		focus_mode = Control.FOCUS_ALL
-		clip_text = true
-		alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	func set_key_text(value: String) -> void:
-		normal_text = value
-		text = value
-
-	func start_capture() -> void:
-		capturing = true
-		text = "Press a key…"
-
-	func _input(event: InputEvent) -> void:
-		if not capturing or disabled or not is_visible_in_tree():
-			return
-		if not event is InputEventKey:
-			return
-		var key := event as InputEventKey
-		if not key.pressed or key.echo:
-			return
-		var code := key.physical_keycode if key.physical_keycode != 0 else key.keycode
-		if code == KEY_ESCAPE:
-			capturing = false
-			text = normal_text
-			get_viewport().set_input_as_handled()
-			return
-		capturing = false
-		captured.emit(code)
-		get_viewport().set_input_as_handled()
 
 
 ## Fill `list` with one tab's settings: the player sections, then the tab's debug rows in one
@@ -83,7 +42,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	_context = ctx
 	var player: Array[TYPES.Declaration] = []
 	var debug: Array[TYPES.Declaration] = []
-	for setting: TYPES.Declaration in _decls_for(ctx, tab):
+	for setting: TYPES.Declaration in decls_for(ctx, tab):
 		if setting.hidden:
 			continue
 		(debug if setting.debug else player).append(setting)
@@ -97,7 +56,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 			var setting := player[index]
 			if setting != null and setting.name == "anatomy_mode":
 				player.remove_at(index)
-				_add_row(list, setting, font_size, page, ctx)
+				WIDGETS.add_row(list, setting, font_size, page, ctx)
 				break
 		gate_note = STYLE.label(
 			"Choose During act only or Always to configure the anatomy.", "Faint",
@@ -125,7 +84,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	debug_section.add_theme_constant_override("separation", 6)
 	debug_section.visible = _debug_enabled()
 	var open := bool(ctx.section_open.call(tab, "Debug"))
-	var header := _heading("Debug", font_size, false, open)
+	var header := WIDGETS.heading("Debug", font_size, false, open)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
@@ -145,7 +104,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 
 
 ## The declarations of one tab, in page order.
-static func _decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declaration]:
+static func decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 	for setting: TYPES.Declaration in ctx.declarations:
 		if setting.tab == tab:
@@ -154,7 +113,7 @@ static func _decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declara
 
 
 ## The declaration behind a name; null when the name is not in the catalogue.
-static func _decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
+static func decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
 	if ctx == null:
 		return null
 	for setting: TYPES.Declaration in ctx.declarations:
@@ -164,7 +123,7 @@ static func _decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
 
 
 ## The declaration behind a dotted path; null when the path is not in the catalogue.
-static func _decl_by_path(ctx: TYPES.UiContext, path: String) -> TYPES.Declaration:
+static func decl_by_path(ctx: TYPES.UiContext, path: String) -> TYPES.Declaration:
 	if ctx == null:
 		return null
 	for setting: TYPES.Declaration in ctx.declarations:
@@ -174,12 +133,12 @@ static func _decl_by_path(ctx: TYPES.UiContext, path: String) -> TYPES.Declarati
 
 
 static func _anatomy_enabled() -> bool:
-	var setting := _decl(_context, "anatomy_mode")
+	var setting := decl(_context, "anatomy_mode")
 	return setting != null and setting.get_choice() != "never"
 
 
 static func _debug_enabled() -> bool:
-	var setting := _decl(_context, "debug_mode")
+	var setting := decl(_context, "debug_mode")
 	return setting != null and setting.get_bool()
 
 
@@ -232,79 +191,6 @@ static func _set_enabled_deep(root: Node, enabled: bool) -> void:
 					slider.set_meta("unfplap_editable", slider.editable)
 				slider.editable = bool(slider.get_meta("unfplap_editable")) if enabled else false
 		_set_enabled_deep(child, enabled)
-
-
-## The catalog-driven Integrations tab: one collapsible section per supported mod, open by default.
-## There is no installed/mismatch state; only the catalog decides what is listed.
-static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
-		ctx: TYPES.UiContext, actions_builder := Callable()) -> Control:
-	_context = ctx
-	_build_experimental_notice(list, font_size)
-	var providers: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
-	if providers.is_empty():
-		list.add_child(STYLE.label("No supported integrations in this build.", "Faint",
-			font_size - 5))
-	var drawn: Dictionary = {}
-	for provider: Dictionary in providers:
-		var mod_id := str(provider.get("mod_id", ""))
-		var title := "%s by %s" % [str(provider.get("mod_name", "")),
-			str(provider.get("author", ""))]
-		var section_key := "Mods/" + (mod_id if not mod_id.is_empty() else title)
-		var open := bool(ctx.section_open.call(TYPES.INTEGRATIONS, section_key))
-		if list.get_child_count() > 0:
-			list.add_child(HSeparator.new())
-		var header := _heading(title, font_size, false, open)
-		list.add_child(header)
-		var body := VBoxContainer.new()
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_theme_constant_override("separation", 6)
-		body.visible = open
-		header.toggled.connect(func(on: bool) -> void:
-			ctx.set_section_open.call(TYPES.INTEGRATIONS, section_key, on)
-			body.visible = on)
-		list.add_child(body)
-		_add_integration_version(body, provider, font_size)
-		var features: Variant = provider.get("features", [])
-		if features is Array:
-			for raw: Variant in features as Array:
-				var name := str(raw)
-				var setting := _decl(ctx, name)
-				if setting == null or setting.debug or drawn.has(name):
-					continue
-				drawn[name] = true
-				_add_row(body, setting, font_size, page, ctx)
-	# A declaration without a catalog entry must never become an invisible setting.
-	for setting: TYPES.Declaration in _decls_for(ctx, TYPES.INTEGRATIONS):
-		if setting.debug or drawn.has(setting.name):
-			continue
-		drawn[setting.name] = true
-		_add_row(list, setting, font_size, page, ctx)
-	# Debug-only integration switches and actions stay behind Enable debug, in the tab's one
-	# Debug block.
-	return build(list, TYPES.INTEGRATIONS, font_size, page, ctx, actions_builder, true)
-
-
-## The Integrations tab opens with the blue Experimental banner. It is the tab's only status
-## block: the provider sections below stay catalog-driven and carry no installed/mismatch state.
-static func _build_experimental_notice(list: VBoxContainer, font_size: int) -> void:
-	var panel := PanelContainer.new()
-	panel.name = "IntegrationsExperimental"
-	var style := STYLE.box(Color(STYLE.sky(), 0.16), Color(STYLE.sky(), 0.8), 1)
-	panel.add_theme_stylebox_override("panel", STYLE.rounded(style))
-	var label := STYLE.label("Experimental", "", font_size - 4)
-	label.add_theme_color_override("font_color", STYLE.sky())
-	panel.add_child(label)
-	list.add_child(panel)
-
-
-static func _add_integration_version(parent: VBoxContainer, provider: Dictionary,
-		font_size: int) -> void:
-	var hint := STYLE.label("Verified with version: %s" % str(provider.get("verified_version", "")),
-		"Faint", font_size - 5)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(hint)
-
-
 ## One section pass. `prefix` separates the Debug block's section state from the player sections.
 static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		settings: Array[TYPES.Declaration], font_size: int, page: Node,
@@ -334,7 +220,7 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		loose_rows.add_theme_constant_override("separation", 6)
 		list.add_child(loose_rows)
 		for setting: TYPES.Declaration in loose:
-			_add_row(loose_rows, setting, font_size, page, ctx)
+			WIDGETS.add_row(loose_rows, setting, font_size, page, ctx)
 	# One heading per section name. A section whose declarations are interleaved with another
 	# group folds its rows back into the first heading instead of drawing a duplicate.
 	var sections: Dictionary = {}
@@ -351,7 +237,7 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 			if list.get_child_count() > 0:
 				list.add_child(HSeparator.new())
 			var open := bool(ctx.section_open.call(tab, section_key))
-			var header := _heading(section_name, font_size, false, open)
+			var header := WIDGETS.heading(section_name, font_size, false, open)
 			header.toggled.connect(func(on: bool) -> void:
 				ctx.set_section_open.call(tab, section_key, on)
 				for box: Variant in section_rows:
@@ -366,7 +252,7 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		if split.size() > 1:
 			var sub_key := prefix + group
 			var sub_open := bool(ctx.section_open.call(tab, sub_key))
-			var sub_header := _heading(split[1].strip_edges(), font_size, true, sub_open)
+			var sub_header := WIDGETS.heading(split[1].strip_edges(), font_size, true, sub_open)
 			sub_header.toggled.connect(func(on: bool) -> void:
 				ctx.set_section_open.call(tab, sub_key, on)
 				rows.visible = on)
@@ -376,11 +262,11 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 			_build_missionary_size(rows, font_size, page, ctx)
 		else:
 			for setting: TYPES.Declaration in _settings_in(settings, group):
-				_add_row(rows, setting, font_size, page, ctx)
+				WIDGETS.add_row(rows, setting, font_size, page, ctx)
 	for index: int in tail.size():
 		if index == 0 and list.get_child_count() > 0:
 			list.add_child(HSeparator.new())
-		_add_row(list, tail[index], font_size, page, ctx)
+		WIDGETS.add_row(list, tail[index], font_size, page, ctx)
 
 
 ## One dropdown picks which pony size's preset the geometry rows below edit; the act itself always
@@ -394,15 +280,15 @@ static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: 
 		for child: Node in values.get_children():
 			values.remove_child(child)
 			child.queue_free()
-		var size: String = _decl(ctx, "size_group").get_choice()
+		var size: String = decl(ctx, "size_group").get_choice()
 		for base: String in TYPES.MISSIONARY_SIZE_BASES:
-			var setting := _decl_by_path(ctx,
+			var setting := decl_by_path(ctx,
 				"presentation.missionary.size.%s.%s" % [size, base])
 			if setting != null:
-				_add_row(values, setting, font_size, page, ctx)
+				WIDGETS.add_row(values, setting, font_size, page, ctx)
 	var on_size := func() -> void:
 		rebuild.call()
-	_size_selector(parent, _decl(ctx, "size_group"), font_size, page, ctx, on_size)
+	_size_selector(parent, decl(ctx, "size_group"), font_size, page, ctx, on_size)
 	parent.add_child(values)
 	rebuild.call()
 
@@ -411,20 +297,20 @@ static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: 
 ## widget is skipped and this hand-built capture takes its place.
 static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
 		ctx: TYPES.UiContext) -> void:
-	var setting := _decl(ctx, "act_key")
+	var setting := decl(ctx, "act_key")
 	if setting == null:
 		return
 	var card := PanelContainer.new()
-	var idle := _row_box(page, false)
-	var hover := _row_box(page, true)
+	var idle := WIDGETS.row_box(page, false)
+	var hover := WIDGETS.row_box(page, true)
 	card.add_theme_stylebox_override("panel", idle)
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.mouse_entered.connect(func() -> void:
 		card.add_theme_stylebox_override("panel", hover)
-		_redraw(page))
+		WIDGETS.redraw(page))
 	card.mouse_exited.connect(func() -> void:
 		card.add_theme_stylebox_override("panel", idle)
-		_redraw(page))
+		WIDGETS.redraw(page))
 	list.add_child(card)
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", 4)
@@ -443,7 +329,7 @@ static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
 	var help := STYLE.label(setting.help, "Faint", font_size - 5)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(help)
-	var button := KeyCaptureButton.new()
+	var button := KEY_CAPTURE.KeyCaptureButton.new()
 	button.add_theme_font_size_override("font_size", font_size - 2)
 	button.custom_minimum_size = Vector2(font_size * 7.0, font_size * 2.0)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -451,12 +337,12 @@ static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
 	if is_instance_valid(page) and bool(page.get("xr")):
 		button.disabled = true
 	button.captured.connect(func(code: int) -> void:
-		_store(ctx, setting, float(code), page)
+		WIDGETS.store(ctx, setting, float(code), page)
 		button.set_key_text(_act_key_label(setting))
-		_redraw(page))
+		WIDGETS.redraw(page))
 	button.pressed.connect(func() -> void:
 		button.start_capture()
-		_redraw(page))
+		WIDGETS.redraw(page))
 	row.add_child(button)
 
 
@@ -469,7 +355,7 @@ static func _act_key_label(setting: TYPES.Declaration) -> String:
 static func _size_selector(parent: VBoxContainer, setting: TYPES.Declaration,
 		font_size: int, page: Node, ctx: TYPES.UiContext, changed: Callable) -> void:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _row_box(page, false))
+	card.add_theme_stylebox_override("panel", WIDGETS.row_box(page, false))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	card.add_child(row)
@@ -490,7 +376,7 @@ static func _size_selector(parent: VBoxContainer, setting: TYPES.Declaration,
 	option.add_theme_font_size_override("font_size", font_size - 2)
 	option.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	option.item_selected.connect(func(index: int) -> void:
-		_store(ctx, setting, str(option.get_item_metadata(index)), page)
+		WIDGETS.store(ctx, setting, str(option.get_item_metadata(index)), page)
 		if changed.is_valid():
 			changed.call())
 	row.add_child(option)
@@ -614,7 +500,7 @@ static func _inject_now(page: Node, ctx: TYPES.UiContext) -> void:
 	# Supported mods and their one-switch-per-integration list; always visible, even when the
 	# other mod is absent.
 	var integrations_list := _settings_tab_list("Integrations", tabs_box)
-	_collect_debug_section(build_integrations(integrations_list, font_size, page, ctx,
+	_collect_debug_section(INTEGRATIONS_UI.build_integrations(integrations_list, font_size, page, ctx,
 		ctx.debug_builder))
 	# Style the bar after it exists with its tabs: the container re-applies its theme to the
 	# internal TabBar when the tree changes, which would shadow overrides set before that.
@@ -799,291 +685,6 @@ static func _settings_in(settings: Array[TYPES.Declaration],
 		if setting != null and setting.group == group:
 			out.append(setting)
 	return out
-
-
-## A collapsible section heading in the menu's open-row look: the `Tab` variation accents it while
-## open. A subheading is smaller and indented.
-static func _heading(text: String, font_size: int, sub: bool, open := true) -> Button:
-	var button := Button.new()
-	button.text = ("        " + text) if sub else text
-	button.toggle_mode = true
-	button.button_pressed = open
-	button.theme_type_variation = "Tab"
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.clip_text = true
-	button.add_theme_font_size_override("font_size", maxi(12, font_size - (5 if sub else 2)))
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	return button
-
-
-static func _add_row(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> void:
-	if setting == null:
-		return
-	var card := PanelContainer.new()
-	var idle := _row_box(page, false)
-	var hover := _row_box(page, true)
-	card.add_theme_stylebox_override("panel", idle)
-	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	card.mouse_entered.connect(func() -> void:
-		card.add_theme_stylebox_override("panel", hover)
-		_redraw(page))
-	card.mouse_exited.connect(func() -> void:
-		card.add_theme_stylebox_override("panel", idle)
-		_redraw(page))
-	parent.add_child(card)
-	var block := VBoxContainer.new()
-	block.add_theme_constant_override("separation", 4)
-	card.add_child(block)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	block.add_child(row)
-	var texts := VBoxContainer.new()
-	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_theme_constant_override("separation", 1)
-	row.add_child(texts)
-	var label := STYLE.label(setting.label, "", font_size)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	texts.add_child(label)
-	if not setting.help.is_empty():
-		var help := STYLE.label(setting.help, "Faint", font_size - 5)
-		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		texts.add_child(help)
-	match setting.kind:
-		TYPES.KIND_FLAG:
-			row.add_child(_check(setting, font_size, page, ctx))
-		TYPES.KIND_NUM:
-			if setting.slider:
-				row.add_child(_slider(setting, font_size, page, ctx))
-			else:
-				row.add_child(_spin(setting, font_size, page, ctx))
-		TYPES.KIND_CHOICE:
-			row.add_child(_choice(setting, font_size, page, ctx))
-		TYPES.KIND_COLOR:
-			row.add_child(_color(setting, font_size, page, ctx))
-		TYPES.KIND_LIST:
-			_add_list(block, setting, font_size, page, ctx)
-
-
-## A row's card: the page's own idle/hover box when it exposes them (it stores both at setup),
-## else the same box built from the menu style.
-static func _row_box(page: Node, hover: bool) -> StyleBox:
-	var stored: Variant = null
-	if is_instance_valid(page):
-		stored = page.get("_row_hover" if hover else "_row_idle")
-	if stored is StyleBox:
-		return stored as StyleBox
-	if hover:
-		return STYLE.rounded(STYLE.box(Color(1, 1, 1, 0.085), Color(STYLE.pink(), 0.45), 1, 16, 16, 9))
-	return STYLE.rounded(STYLE.box(Color(1, 1, 1, 0.045), Color(1, 1, 1, 0.07), 1, 16, 16, 9))
-
-
-## A switch and its Off/On state, as the page's boolean rows show them.
-static func _check(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> HBoxContainer:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var state := STYLE.label("", "Muted", font_size - 2)
-	state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(state)
-	var check := CheckButton.new()
-	check.button_pressed = setting.get_bool()
-	check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	check.set_meta("no_lift", true)
-	check.toggled.connect(func(on: bool) -> void:
-		state.text = "On" if on else "Off"
-		_store(ctx, setting, on, page))
-	state.text = "On" if check.button_pressed else "Off"
-	box.add_child(check)
-	return box
-
-
-## A colour swatch; its popup is Godot's ColorPicker with HSV/RGB sliders and the hex field.
-static func _color(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> ColorPickerButton:
-	var button := ColorPickerButton.new()
-	button.custom_minimum_size = Vector2(float(font_size) * 5.0, float(font_size) * 1.6)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.edit_alpha = false
-	button.color = setting.get_color()
-	button.color_changed.connect(func(color: Color) -> void:
-		_store(ctx, setting, color, page))
-	return button
-
-
-static func _spin(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> SpinBox:
-	var scale := setting.scale
-	if is_zero_approx(scale):
-		scale = 1.0
-	var spin := SpinBox.new()
-	spin.min_value = setting.low * scale
-	spin.max_value = setting.high * scale
-	spin.step = setting.step if setting.step > 0.0 else 0.01 * scale
-	spin.suffix = setting.unit
-	spin.add_theme_font_size_override("font_size", font_size - 2)
-	spin.custom_minimum_size.x = float(font_size) * 10.0
-	spin.value = setting.get_num() * scale
-	spin.value_changed.connect(func(value: float) -> void:
-		_store(ctx, setting, value / scale, page))
-	return spin
-
-
-## A number as the page's own slider row: the track, then its value beside it. The stored value
-## keeps the schema units; `scale` only changes what the player sees.
-static func _slider(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> HBoxContainer:
-	var scale := setting.scale
-	if is_zero_approx(scale):
-		scale = 1.0
-	var unit := setting.unit
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var slider := HSlider.new()
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.scrollable = false
-	slider.focus_mode = Control.FOCUS_ALL
-	slider.min_value = setting.low * scale
-	slider.max_value = setting.high * scale
-	slider.step = setting.step if setting.step > 0.0 else 0.01 * scale
-	slider.custom_minimum_size = Vector2(float(font_size) * 9.0, font_size * 1.6)
-	slider.value = setting.get_num() * scale
-	var value := STYLE.label("", "Muted", font_size - 2)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	value.custom_minimum_size.x = float(font_size) * 3.0
-	value.text = _slider_text(slider.value, unit)
-	slider.value_changed.connect(func(at: float) -> void:
-		value.text = _slider_text(at, unit)
-		_store(ctx, setting, at / scale, page))
-	box.add_child(slider)
-	box.add_child(value)
-	return box
-
-
-static func _slider_text(value: float, unit: String) -> String:
-	var rounded := roundf(value)
-	var text := String.num(rounded, 0) if absf(value - rounded) < 0.001 else String.num(value, 1)
-	return text + unit
-
-
-## A choice: a few short values as the page's Segment pills in one track, otherwise the themed
-## dropdown, which cannot overflow the row.
-static func _choice(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> Control:
-	var texts: Array[String] = []
-	for index: int in setting.options.size():
-		texts.append(setting.labels[index] if index < setting.labels.size()
-			else setting.options[index])
-	if _pills_fit(texts, font_size, page):
-		return _pills(setting, texts, font_size, page, ctx)
-	var option := OptionButton.new()
-	for index: int in setting.options.size():
-		option.add_item(texts[index])
-		option.set_item_metadata(index, setting.options[index])
-	var current := setting.get_choice()
-	for index: int in option.item_count:
-		if str(option.get_item_metadata(index)) == current:
-			option.select(index)
-			break
-	option.add_theme_font_size_override("font_size", font_size - 2)
-	option.item_selected.connect(func(index: int) -> void:
-		_store(ctx, setting, str(option.get_item_metadata(index)), page))
-	return option
-
-
-## A few short choices fit side by side, measured as the page measures them: the pills, their
-## padding and the track's, against the room a row's control has.
-static func _pills_fit(texts: Array[String], font_size: int, page: Node) -> bool:
-	if texts.size() < 2 or texts.size() > MOST_PILLS:
-		return false
-	for text: String in texts:
-		if text.length() > PILL_LABEL_CHARS:
-			return false
-	var room := 0.0
-	if is_instance_valid(page) and typeof(page.get("_room")) == TYPE_FLOAT:
-		room = float(page.get("_room"))
-	if room <= 0.0:
-		return true
-	var width := 10.0 + 4.0 * (texts.size() - 1)
-	for text: String in texts:
-		width += STYLE.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			font_size - 4).x + 30.0
-	return width <= room
-
-
-## Every value a pill in one track, the chosen one lit, one press picks another.
-static func _pills(setting: TYPES.Declaration, texts: Array[String], font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> Control:
-	var track := PanelContainer.new()
-	track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	track.add_theme_stylebox_override("panel", STYLE.rounded(STYLE.box(
-		Color(0.05, 0.02, 0.09, 0.4), Color(1, 1, 1, 0.1), 1, 99, 4, 4)))
-	var pills := HBoxContainer.new()
-	pills.add_theme_constant_override("separation", 4)
-	track.add_child(pills)
-	var current := setting.get_choice()
-	for index: int in setting.options.size():
-		var pill := Button.new()
-		pill.text = texts[index]
-		pill.theme_type_variation = "Segment"
-		pill.toggle_mode = true
-		pill.custom_minimum_size = Vector2(0, font_size * 1.75)
-		pill.add_theme_font_size_override("font_size", font_size - 4)
-		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		pill.button_pressed = setting.options[index] == current
-		pill.pressed.connect(func() -> void:
-			_choose_pill(pills, index, setting, page, ctx))
-		pills.add_child(pill)
-	return track
-
-
-static func _choose_pill(pills: HBoxContainer, index: int, setting: TYPES.Declaration,
-		page: Node, ctx: TYPES.UiContext) -> void:
-	for at: int in pills.get_child_count():
-		(pills.get_child(at) as Button).set_pressed_no_signal(at == index)
-	_store(ctx, setting, setting.options[index], page)
-
-
-## A set of options stored as an array: one check per option, saved as the checked list.
-static func _add_list(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	parent.add_child(row)
-	var selected := setting.get_list()
-	var checks: Dictionary = {}
-	for option: String in setting.options:
-		var check := CheckButton.new()
-		check.text = option.capitalize()
-		check.button_pressed = selected.has(option)
-		check.add_theme_font_size_override("font_size", font_size - 3)
-		row.add_child(check)
-		checks[option] = check
-	for key: String in checks:
-		(checks[key] as CheckButton).toggled.connect(func(_on: bool) -> void:
-			var values: Array[String] = []
-			for name: String in checks:
-				if (checks[name] as CheckButton).button_pressed:
-					values.append(name)
-			_store(ctx, setting, values, page))
-
-
-static func _store(ctx: TYPES.UiContext, setting: TYPES.Declaration, value: Variant,
-		page: Node) -> void:
-	ctx.store.call(setting, value)
-	_redraw(page)
-
-
-## Canvas hosts (the title screen, the pause menu) draw on demand, so an edit asks for a repaint.
-static func _redraw(page: Node) -> void:
-	if is_instance_valid(page) and page.has_method("_redraw"):
-		GAME.settings_page_redraw(page)
-
-
 static func _debug(ctx: TYPES.UiContext, text: String) -> void:
 	if ctx != null and ctx.debug.is_valid():
 		ctx.debug.call(text)

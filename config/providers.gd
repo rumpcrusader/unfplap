@@ -147,7 +147,7 @@ class Placement extends RefCounted:
 		return out
 
 
-## Add one validated provider layer; the same owner and id replaces it in place.
+## Validate one descriptor and store its layer.
 static func register(owner_id: int, descriptor: Descriptor) -> TYPES.ProviderResult:
 	var warnings: Array[String] = []
 	var errors: Array[String] = []

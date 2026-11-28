@@ -29,6 +29,7 @@ const DEBUG_PONY := preload("res://mods/unfplap/debug_actions/pony.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug_actions/idle_stretch.gd")
 const DEBUG_SKELETON := preload("res://mods/unfplap/debug_actions/skeleton.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug_actions/wheel.gd")
+const PLACEMENT_EDITOR := preload("res://mods/unfplap/debug_actions/placement.gd")
 ## The debug name action cycles these shipped adult mares, so the lab can test more than one fit
 ## without a text prompt. Player-named shapes belong to the dialogue path.
 const FORM_DEBUG_SHAPES := ["fluttershy", "rarity", "applejack", "pinkie_pie", "twilight_sparkle"]
@@ -71,6 +72,8 @@ var negotiation: NEGOTIATION = null
 ## The services the buttons act through. The anatomy facade is typed; the pack's one hull rebuild is
 ## a bound Callable so this node never imports a pack file.
 var anatomy: ANATOMY = null
+## The placement editor, built with the anatomy facade the entry hands in.
+var _placement: PLACEMENT_EDITOR = null
 var pantyhose: Node = null
 var hud: Node = null
 ## The act frame the live reads name; `wire()` is the only writer.
@@ -91,7 +94,7 @@ var _form_shape_index := 0
 
 
 func _ready() -> void:
-	DEBUG_TABLE.target = self
+	DEBUG_TABLE.bind_target(self)
 	if host == null:
 		host = _host()
 	CHANGE.on_changed(Callable(self, "apply_settings"))
@@ -107,6 +110,7 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 	self.initiation = initiation
 	self.negotiation = negotiation
 	self.anatomy = anatomy
+	_placement = PLACEMENT_EDITOR.new(anatomy)
 	self.pantyhose = pantyhose
 	self.act_owner = owner
 	self.hud = hud
@@ -120,8 +124,8 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
-	if DEBUG_TABLE.target == self:
-		DEBUG_TABLE.target = null
+	if DEBUG_TABLE.bound_target() == self:
+		DEBUG_TABLE.bind_target(null)
 
 
 ## A settings edit: the wheel closes when debug mode goes off, and the skeleton overlay follows its
@@ -776,7 +780,9 @@ func _placement_debug(op: String, value := 0.0) -> String:
 	if not is_instance_valid(target):
 		return "No placement pony targeted."
 	var tail_owned := is_instance_valid(body_change) and body_change.has_tail_placement(target)
-	var report := anatomy.debug_placement(target, op, value, tail_owned)
+	if _placement == null:
+		return "Anatomy service unavailable."
+	var report := _placement.placement_debug(target, op, value, tail_owned)
 	if op != "text" and is_instance_valid(body_change):
 		body_change.apply_tail_placement(target)
 	return report
@@ -862,7 +868,7 @@ func action_placement_show() -> String:
 	if anatomy == null:
 		return "Anatomy service unavailable."
 	var target := _aim() as Node3D
-	var report := anatomy.debug_show(target)
+	var report := _placement.placement_show(target) if _placement != null else ""
 	if is_instance_valid(body_change):
 		var custom := str(body_change.tail_placement_report())
 		if not custom.is_empty():

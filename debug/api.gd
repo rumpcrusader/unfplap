@@ -9,8 +9,18 @@ const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const AIM_RANGE_M := 8.0
 const AIM_TUBE_M := 1.5
 
-## The node that runs the actions; it publishes itself here on entry, so no caller passes it.
-static var target: Node = null
+## The node that runs the actions; it binds itself here on entry, so no caller passes it.
+static var _target: Node = null
+
+
+## Bind the node that runs the actions; the debug executor calls this on entry.
+static func bind_target(node: Node) -> void:
+	_target = node
+
+
+## The bound action node, or null before the executor enters.
+static func bound_target() -> Node:
+	return _target
 
 ## Debug actions; `method` runs on `target`. The registry claims no global hotkeys, so only a
 ## settings button or a wheel slot fires one; entries sharing a `row` must stay adjacent. The
@@ -468,4 +478,4 @@ static func nearest_pony(view: Camera3D) -> Node:
 static func _node(node: Node) -> Node:
 	if is_instance_valid(node):
 		return node
-	return target if is_instance_valid(target) else null
+	return _target if is_instance_valid(_target) else null

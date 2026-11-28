@@ -1,7 +1,7 @@
 extends RefCounted
 ## The hand-built Characters preference form, drawn with the setting rows' own card, switch and
-## pill pieces so it does not read as a different panel. The entry hands it the live off-roster ids
-## and a participation lookup.
+## pill pieces so it does not read as a different panel. The page context carries the merged cast
+## and the two write handles; the form never reaches the service itself.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
@@ -11,8 +11,6 @@ const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 ## Height cap of the unfolded pony list; the page scrolls the rest.
 const PICKER_LIST_HEIGHT := 260.0
-## The picker groups its entries on a "group/name" text, so off-roster mares share one header.
-const OTHER_MARES := "Other mares"
 
 ## The tri-state preference row: one pill per state.
 const PREFERENCE_STATES: Array[String] = ["dislike", "none", "like"]
@@ -37,7 +35,6 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 	selector.font_size = font_size - 2
 	selector.list_height = PICKER_LIST_HEIGHT
 	stack.add_child(selector)
-	var last_id := ""
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
@@ -81,7 +78,6 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 		talk[action] = _preference_pills(form, label, PREFERENCE_STATES, font_size,
 			PREFERENCE_STATE_LABELS)
 	# integration: per-mare consent for the optional anatomy actions.
-	# One row of checks, the same widget the list settings (Ignore body parts) use.
 	var consent_buttons := _check_row(form, "Okay with", "consent", CONSENT.KEYS,
 		CONSENT.LABELS, font_size)
 	# integration: per-mare participation. A subtractive capability layer; a provider's `eligible`
@@ -124,12 +120,10 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 		"reset": reset,
 		"refreshing": false,
 		"ctx": ctx,
-		"participation": ctx.participation,
 	}
 	refs.merge(consent_buttons)
 	refs.merge(participation_buttons)
 	selector.item_selected.connect(func(index: int) -> void:
-		last_id = str(selector.get_item_metadata(index))
 		_refresh_preference_form(refs)
 		_show_selector_name(selector))
 	for pills: HBoxContainer in [intensity, pattern, warmth, tolerance, teat_size]:
@@ -142,7 +136,6 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 			for pill: Node in pills.get_children():
 				(pill as Button).pressed.connect(_choose_preference_pill.bind(
 					pills, str(pill.get_meta("value")), refs))
-	# integration: consent edits stage with the rest of the preset.
 	for button: CheckButton in consent_buttons.values():
 		button.toggled.connect(func(_on: bool) -> void: _mark_preference_dirty(refs))
 	for button: CheckButton in participation_buttons.values():
@@ -153,10 +146,10 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 	reset.pressed.connect(func() -> void: _reset_preference_form(refs))
 	var fill_selector := func() -> void:
 		var current := _selected_preference_id(refs)
-		if current.is_empty():
-			current = last_id
 		selector.clear()
-		for id: String in ctx.character_order:
+		for id: String in ctx.chars.keys():
+			if id == "default":
+				continue
 			_add_character_selector_item(selector, id, current, ctx)
 		if selector.selected < 0 and selector.item_count > 0:
 			selector.select(0)
@@ -169,11 +162,10 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 	fill_selector.call()
 
 
-## One selector entry; the metadata carries the stable pony id, so an off-roster mare edits the
-## same form. The group prefix only becomes the picker's section header.
+## One selector entry; the metadata carries the stable pony id.
 static func _add_character_selector_item(selector: Control, id: String, current: String,
 		ctx: TYPES.UiContext) -> void:
-	var display := str(ctx.character_name.call(id))
+	var display := str(ctx.chars[id].name)
 	selector.add_item(display)
 	var index := int(selector.item_count) - 1
 	selector.set_item_metadata(index, id)
@@ -182,15 +174,12 @@ static func _add_character_selector_item(selector: Control, id: String, current:
 		_show_selector_name(selector)
 
 
-## The picker's head shows the whole entry text, which carries the group prefix. Put the plain
-## pony name back on the closed row.
+## The picker's head shows the whole entry text; put the plain pony name back on the closed row.
 static func _show_selector_name(selector: Control) -> void:
 	var index := int(selector.selected)
 	if index < 0:
 		return
-	var text := str(selector.get_item_text(index))
-	var named := text.get_slice("/", 1) if text.contains("/") else text
-	(selector.head() as Button).text = named
+	(selector.head() as Button).text = str(selector.get_item_text(index))
 
 
 ## A form row's name, with a setting row's type and width so the control sits at the right edge.
@@ -305,7 +294,8 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 		return
 	refs["refreshing"] = true
 	var ctx := refs["ctx"] as TYPES.UiContext
-	var preferences: TYPES.Block = ctx.preferences.call(id)
+	var record: TYPES.CharacterConfiguration = ctx.chars[id]
+	var preferences := record.preferences
 	_select_preference_value(refs.get("intensity"), preferences.str_value("intensity", "firm"))
 	_select_preference_value(refs.get("pattern"), preferences.str_value("pattern", "steady"))
 	_select_preference_value(refs.get("warmth"), preferences.str_value("warmth", "normal"))
@@ -319,33 +309,30 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 	var notes: Variant = refs.get("notes")
 	if notes is TextEdit:
 		(notes as TextEdit).text = preferences.str_value("notes", "")
-	var consent: TYPES.Block = ctx.consent.call(id)
+	var consent := record.consent
 	for key: String in CONSENT.KEYS:
 		var button: Variant = refs.get("consent_" + key)
 		if button is CheckButton:
 			(button as CheckButton).set_pressed_no_signal(consent.bool_value(key, false))
-	var resolved := TYPES.Block.of({})
-	var value: Variant = ctx.participation.call(id)
-	if value is TYPES.Block:
-		resolved = value
 	for key: String in PARTICIPATION.KEYS:
 		var button: Variant = refs.get("participation_" + key)
 		if button is CheckButton:
-			(button as CheckButton).set_pressed_no_signal(resolved.bool_value(key, true))
-	var sources: Array[String] = ctx.sources.call(id)
+			(button as CheckButton).set_pressed_no_signal(
+				record.participation.bool_value(key, true))
+	var sources := record.sources
 	var participation_hint: Variant = refs.get("participation_hint")
 	if participation_hint is Label:
 		(participation_hint as Label).visible = not sources.is_empty()
 		if not sources.is_empty():
 			(participation_hint as Label).text = "Overridden by %s" % ", ".join(sources)
-	var show_assertion := bool(ctx.has_assertion.call(id))
+	var show_assertion := record.has_assertion
 	var assertion_label: Variant = refs.get("assertion_label")
 	var assertion_hint: Variant = refs.get("assertion_hint")
 	if assertion_label is Label:
 		(assertion_label as Label).visible = show_assertion
 		if show_assertion:
 			(assertion_label as Label).text = "Provider assertion: %s" % (
-				"eligible" if ctx.eligible.call(id) else "not eligible")
+				"eligible" if record.eligible else "not eligible")
 	if assertion_hint is Label:
 		(assertion_hint as Label).visible = show_assertion
 		if show_assertion:
@@ -353,7 +340,7 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 				", ".join(sources) if not sources.is_empty() else "a provider")
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Editing %s" % str(ctx.character_name.call(id))
+		(status as Label).text = "Editing %s" % record.name
 	refs["refreshing"] = false
 	_update_preference_reset(refs)
 
@@ -373,17 +360,15 @@ static func _mark_preference_dirty(refs: Dictionary) -> void:
 		(status as Label).text = "Unsaved changes"
 
 
-## Disable Reset while the saved preset already matches her own character template.
+## Disable Reset while the saved preset already matches her own character default.
 static func _update_preference_reset(refs: Dictionary) -> void:
 	var reset: Variant = refs.get("reset")
 	if not reset is Button:
 		return
 	var id := _selected_preference_id(refs)
 	var ctx := refs["ctx"] as TYPES.UiContext
-	var disabled := id.is_empty() or (
-		bool(ctx.preferences_match.call(ctx.preferences.call(id),
-			ctx.default_preferences.call(id)))
-		and _participation_matches(id, ctx))
+	var disabled := id.is_empty() or bool(ctx.preferences_match.call(
+		ctx.chars[id].preferences, ctx.default_preferences.call(id)))
 	(reset as Button).disabled = disabled
 
 
@@ -439,18 +424,6 @@ static func _preference_participation_values(refs: Dictionary) -> Dictionary:
 	return out
 
 
-static func _participation_matches(id: String, ctx: TYPES.UiContext) -> bool:
-	var resolved := TYPES.Block.of({})
-	var value: Variant = ctx.participation.call(id)
-	if value is TYPES.Block:
-		resolved = value
-	var defaults: TYPES.Block = ctx.default_participation.call(id)
-	for key: String in PARTICIPATION.KEYS:
-		if resolved.bool_value(key, true) != defaults.bool_value(key, true):
-			return false
-	return true
-
-
 static func _save_preference_form(refs: Dictionary) -> void:
 	if bool(refs.get("refreshing", false)):
 		return
@@ -458,18 +431,13 @@ static func _save_preference_form(refs: Dictionary) -> void:
 	if id.is_empty():
 		return
 	var ctx := refs["ctx"] as TYPES.UiContext
-	var preferences := TYPES.Block.of(_preference_form_values(refs))
-	# A preset identical to her own character default needs no saved override.
-	if ctx.preferences_match.call(preferences, ctx.default_preferences.call(id)):
-		ctx.reset_preferences.call(id)
-	else:
-		ctx.save_preferences.call(id, preferences)
-	ctx.save_consent.call(id, TYPES.Block.of(_preference_consent_values(refs)))
-	ctx.save_participation.call(id, TYPES.Block.of(_preference_participation_values(refs)))
+	ctx.save_character.call(id, TYPES.Block.of(_preference_form_values(refs)),
+		TYPES.Block.of(_preference_consent_values(refs)),
+		TYPES.Block.of(_preference_participation_values(refs)))
 	_refresh_preference_form(refs)
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Saved %s" % str(ctx.character_name.call(id))
+		(status as Label).text = "Saved %s" % ctx.chars[id].name
 	_debug(refs, "preference saved id=%s" % id)
 
 
@@ -478,12 +446,11 @@ static func _reset_preference_form(refs: Dictionary) -> void:
 	if id.is_empty():
 		return
 	var ctx := refs["ctx"] as TYPES.UiContext
-	ctx.reset_preferences.call(id)
-	ctx.reset_participation.call(id)
+	ctx.reset_character.call(id)
 	_refresh_preference_form(refs)
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Reset %s to its character default" % str(ctx.character_name.call(id))
+		(status as Label).text = "Reset %s to its character default" % ctx.chars[id].name
 	_debug(refs, "preference reset id=%s" % id)
 
 

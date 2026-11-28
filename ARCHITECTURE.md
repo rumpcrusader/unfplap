@@ -93,6 +93,13 @@ prefer delegation over inherited public methods.
   improve the config service. The one static import is
   `static var C := preload("res://mods/unfplap/config/api.gd").CFG`.
 
+**The config service is the one exception to the private-field rule.** Every setting is a
+read-only field on its process instance, because a hot consumer reads it every frame; the handle is
+imported as `static var C := preload("res://mods/unfplap/config/api.gd").CFG` and no public setter
+exists. The page, the characters form and the placement handle write through the service's one
+funnel. Every other service keeps its fields private. `config/` has exactly one `api.gd`; every
+other file under it is a plain module.
+
 **No sentinel defaults.** A value the caller must supply has no initialiser: an empty id or a
 placeholder time that can reach storage or a comparison is a defect in the type, not a case in the
 reader. A default exists only where the default is the truth — `false`, an empty set, a zero count.

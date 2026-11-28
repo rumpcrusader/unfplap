@@ -47,7 +47,7 @@ capture is not one of the generic widgets. Each section remembers its open state
 The Characters form edits one mare's profile: her preferences, consent and participation, plus her
 Teat size look. Auto keeps the size chosen for her, and a new size shows up the next time she is
 spawned, because it is a look rather than a scoring axis. The form uses the game's own picker over
-the base roster. Edits stage until Save preset,
+the merged cast in one mixed list, skipping the global default entry. Edits stage until Save preset,
 and Reset to default returns her to her provider or shipped template. Only differences from the
 resolved profile are stored, so a later template or provider update still reaches a mare the player
 has not edited. Participation is subtractive, and the character list asks a target with no veto, so
@@ -105,6 +105,21 @@ a template; consent is handed out as a detached copy. A provider can assert a po
 and that assertion is never a player value. The player's saved block is a sparse difference, and a
 clear returns to the provider's default without touching the assertion.
 
+## Providers
+
+A provider is another mod's layer over the shipped roster. It registers one descriptor for an owner
+Node: the id, a source mod id, an optional display name and any of the preference, consent,
+eligibility, participation, placement, pose and timing fields. The descriptor carries a schema
+version, so a provider asking for a newer one is refused rather than half-applied. `default` and
+`anon` are reserved and can never be a mare id. An unknown key is a warning and changes nothing; a
+wrong type, an invalid option, a missing source or a reserved id is an error and writes nothing.
+
+A layer belongs to the owner that registered it: the same owner and id replaces it in place, and a
+layer leaves when the owner unregisters or its Node exits the tree. Layers stack in registration
+order, and the later layer wins per key; the player's saved differences still win over all of them.
+Provider data is in memory only. The merged cast and the provider era follow every layer change, so
+a consumer that reads the cast or the identity sees the new layer without a reload.
+
 ## Invalid shipped data
 
 A shipped document that cannot be used at all is fatal to the load: one problem is logged, the
@@ -115,8 +130,8 @@ preloaded script constant would resolve the built-in instead.
 
 ## Extending a setting
 
-A setting is contributed from the service that owns its behaviour: one declaration where the
-player should see it, one value in the shipped document, one typed read at the use site. A setting
+A setting is contributed from the service that owns its behaviour: one declaration in the
+catalog module for its tab, one value in the shipped document, one field read at the use site. A setting
 whose value is not one of the generic widgets is declared hidden and drawn by hand. A rule table or
 constant set that repeats setting values is a default copy too; build it from the declared handles
 where it is used. A value that must stay playable gets a declared bound and a help line saying why,

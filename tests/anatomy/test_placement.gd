@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/api.gd")
+const PLACEMENT_EDITOR := preload("res://mods/unfplap/debug_actions/placement.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
@@ -293,23 +294,23 @@ func run() -> void:
 	root.add_child(service)
 	var target_before := C.edit_target
 	C._set_value("edit_target", "mare")
-	check(service._parts.placement_editor != null, "the API owns the placement editor")
-	check(str(service._parts.placement_editor.placement_id(editor_pony)) == "editor_mare",
+	var editor := PLACEMENT_EDITOR.new(service)
+	check(str(editor.placement_id(editor_pony)) == "editor_mare",
 		"the editor reads the named pony")
-	check(service.debug_placement(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
-		"the API delegates the placement text")
+	check(editor.placement_debug(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
+		"the editor draws the placement text")
 
 	# The Default target applies on the action itself and Reset restores the shipped block, so the
 	# editor has no save step left.
 	C._set_value("edit_target", "default")
 	var shipped_y := float(C._decl("offset_y").default)
-	check(str(service.debug_placement(editor_pony, "y", 0.01, false)).begins_with("default"),
+	check(str(editor.placement_debug(editor_pony, "y", 0.01, false)).begins_with("default"),
 		"the editor nudges the global default")
 	check(near(float(C.anatomy_placement_default("").raw()["offset_y"]),
 		shipped_y + 0.01), "a default nudge is applied without a save action")
-	check(str(service.debug_placement(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
+	check(str(editor.placement_debug(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
 		"the editor has no save action")
-	service.debug_placement(editor_pony, "reset", 0.0, false)
+	editor.placement_debug(editor_pony, "reset", 0.0, false)
 	check(near(float(C.anatomy_placement_default("").raw()["offset_y"]), shipped_y),
 		"reset restores the shipped default placement")
 	C._set_value("edit_target", target_before)

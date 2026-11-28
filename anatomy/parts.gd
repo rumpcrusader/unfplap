@@ -6,7 +6,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
-const PLACEMENT_EDITOR := preload("res://mods/unfplap/anatomy/placement_editor.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
 const TAIL_VISIBILITY := preload("res://mods/unfplap/anatomy/tail/visibility.gd")
@@ -16,7 +15,6 @@ var rig: RIG
 var player_host: PLAYER_HOST
 var tail_seat: TAIL_SEAT
 var tail_visibility: TAIL_VISIBILITY
-var placement_editor: PLACEMENT_EDITOR
 
 ## pony -> controller
 var controllers: Dictionary[Node, CONTROLLER] = {}
@@ -37,8 +35,6 @@ func setup(owner_node: Node, rig_node: RIG) -> void:
 	tail_seat.name = "UnfplapTailSeat"
 	tail_seat.setup(rig)
 	owner.add_child(tail_seat)
-	placement_editor = PLACEMENT_EDITOR.new()
-	placement_editor.setup(self, rig)
 
 
 func controller(pony: Node) -> CONTROLLER:

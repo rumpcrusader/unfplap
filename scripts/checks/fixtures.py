@@ -9,6 +9,13 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+from .config import (
+    import_failures,
+    member_failures,
+    nested_facade_failures,
+    process_facade_field_failures,
+    write_failures,
+)
 from .context import ROOT
 from .docs import (
     check_docs,
@@ -57,7 +64,7 @@ ALLOWED = (
     ("eligibility/scene.gd", "world/api.gd"),
     ("act_gate/api.gd", "eligibility/api.gd"),
     ("config/api.gd", "config/game.gd"),
-    ("config/ui.gd", "config/game.gd"),
+    ("config/ui/page.gd", "config/game.gd"),
     ("config/game.gd", "res://world/ui/menu_style.gd"),
     ("debug/ui.gd", "debug/game.gd"),
     ("hud/api.gd", "hud/game.gd"),
@@ -542,6 +549,66 @@ def scope_case_count() -> int:
     ))
 
 
+CONFIG_IMPORT_CASES = (
+    ("exact import", "alpha/x.gd",
+     'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', 0),
+    ("const import", "alpha/x.gd",
+     'const C := preload("res://mods/unfplap/config/api.gd")\n', 1),
+    ("missing CFG", "alpha/x.gd",
+     'static var C := preload("res://mods/unfplap/config/api.gd")\n', 1),
+    ("the facade itself", "config/api.gd",
+     'static var CFG := new()\n', 0),
+)
+CONFIG_MEMBER_CASES = (
+    ("known member", "C.pace", {"pace"}, 0),
+    ("unknown member", "C.pace_rate", {"pace"}, 1),
+    ("chars member", "C.chars.keys()", {"chars"}, 0),
+)
+CONFIG_WRITE_CASES = (
+    ("plain read", "var p := C.pace", 0),
+    ("field write", "C.pace = 1.0", 1),
+    ("compound write", "C.pace += 1.0", 1),
+    ("chars write", 'C.chars["fluttershy"] = null', 1),
+    ("signal emit", "C.updated.emit()", 1),
+    ("dynamic set", 'C.set("pace", 1.0)', 1),
+)
+CONFIG_FIELD_CASES = (
+    ("process public field", "alpha/api.gd", "process", "var target: Node = null\n", 1),
+    ("process private field", "alpha/api.gd", "process", "var _target: Node = null\n", 0),
+    ("world public field", "alpha/api.gd", "world", "var target: Node = null\n", 0),
+    ("config public field", "config/api.gd", "process", "var pace: float = 0.0\n", 0),
+)
+CONFIG_FACADE_CASES = (
+    ("service root", "alpha/api.gd", 0),
+    ("cross-mod facade", "api.gd", 0),
+    ("nested facade", "alpha/ui/api.gd", 1),
+)
+
+
+def expect_count(label: str, failures: list[str], wanted: int) -> int:
+    if len(failures) == wanted:
+        return 0
+    print("FAIL %s: wanted %d findings, got %s" % (label, wanted, failures))
+    return 1
+
+
+def config_cases() -> int:
+    """Both directions for the config import form, member read, write and facade rules."""
+    failures = 0
+    for label, path, text, wanted in CONFIG_IMPORT_CASES:
+        failures += expect_count(label, import_failures(path, text), wanted)
+    for label, line, members, wanted in CONFIG_MEMBER_CASES:
+        failures += expect_count(label, member_failures("alpha/x.gd", line + "\n", members),
+            wanted)
+    for label, line, wanted in CONFIG_WRITE_CASES:
+        failures += expect_count(label, write_failures("alpha/x.gd", line + "\n"), wanted)
+    for label, path, scope, text, wanted in CONFIG_FIELD_CASES:
+        failures += expect_count(label, process_facade_field_failures(path, scope, text), wanted)
+    for label, path, wanted in CONFIG_FACADE_CASES:
+        failures += expect_count(label, nested_facade_failures(path), wanted)
+    return failures
+
+
 def game_layer_cases() -> int:
     """A game.gd lives only in a whitelisted service directory."""
     failures = 0
@@ -573,11 +640,14 @@ def main() -> int:
     failures += game_layer_cases()
     failures += scope_cases()
     failures += wiring_cases()
+    failures += config_cases()
     if failures:
         print("ARCH_RULES_FAIL %d" % failures)
         return 1
     print("ARCH_RULES_PASS %d" % (
         len(ALLOWED) + len(FORBIDDEN) + len(GAME_ALLOWED) + len(REEXPORTS)
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(PRELOAD_CASES)
-        + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()))
+        + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
+        + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
+        + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

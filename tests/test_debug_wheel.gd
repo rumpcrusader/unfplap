@@ -180,7 +180,7 @@ func _check_dispatch() -> void:
 	var node: Node = DEBUG_ACTION_NODE.new()
 	root.add_child(node)
 	await process_frame
-	check(DEBUG_ACTIONS.target == node, "the actions node registers itself")
+	check(DEBUG_ACTIONS.bound_target() == node, "the actions node registers itself")
 	check(DEBUG_ACTIONS.run_action("show_data") == "Player not ready.",
 		"the registry dispatch reaches the actions node")
 	check(DEBUG_ACTIONS.action_short("show_data") == "Show data",
@@ -193,7 +193,7 @@ func _check_dispatch() -> void:
 		"the live wheel input refuses while the headless gate is closed")
 	root.remove_child(node)
 	node.free()
-	check(DEBUG_ACTIONS.target == null, "the actions node clears the registry on exit")
+	check(DEBUG_ACTIONS.bound_target() == null, "the actions node clears the registry on exit")
 	check(DEBUG_ACTIONS.run_action("show_data").is_empty(), "a freed node is no target")
 
 

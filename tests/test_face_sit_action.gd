@@ -69,7 +69,7 @@ func _check_action() -> void:
 	check(is_instance_valid(actions), "the entry builds the debug actions node")
 	if not is_instance_valid(actions):
 		return
-	check(DEBUG_ACTIONS.target == actions, "the registry dispatches to the actions node")
+	check(DEBUG_ACTIONS.bound_target() == actions, "the registry dispatches to the actions node")
 	actions.get("host").act = func() -> Node: return runtime
 
 	runtime.view_id = CATALOG.STANDING

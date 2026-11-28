@@ -22,6 +22,8 @@ const KIND_CHOICE := 2
 const KIND_LIST := 3
 const KIND_COLOR := 4
 
+const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
+
 
 ## One setting, declared once in a catalog module. It carries the page's words, the JSON path and
 ## the bounds or options; its value lives in the one `Config` field of the same name.
@@ -327,23 +329,12 @@ class UiContext extends RefCounted:
 	var reload: Callable
 	var debug: Callable
 	var debug_builder: Callable
-	## The Characters form reads and writes one mare through these handles.
-	var character_order: Array[String] = []
-	var character_name: Callable
-	var preferences: Callable
-	var consent: Callable
-	var participation: Callable
+	## The Characters form reads the merged cast and writes one mare through these handles.
+	var chars: Dictionary[String, CharacterConfiguration] = {}
+	var save_character: Callable
+	var reset_character: Callable
 	var default_preferences: Callable
-	var default_participation: Callable
 	var preferences_match: Callable
-	var save_preferences: Callable
-	var reset_preferences: Callable
-	var save_consent: Callable
-	var save_participation: Callable
-	var reset_participation: Callable
-	var has_assertion: Callable
-	var eligible: Callable
-	var sources: Callable
 
 
 ## A flag declaration.
@@ -419,3 +410,74 @@ class ProviderResult extends RefCounted:
 			"ok": ok, "id": id, "source": source, "replaced": replaced,
 			"warnings": warnings, "errors": errors,
 		}
+
+
+## One debug placement edit: the resolved values, the typed nudge ops and the one save handle.
+## The editor holds it for one action; the service owns the write.
+class PlacementDraft extends RefCounted:
+
+	var _id := ""
+	var _fit_id := ""
+	var _values: Dictionary = {}
+	var _save: Callable
+	var _reset: Callable
+	var _has_override: Callable
+
+	func values() -> Dictionary:
+		return _values
+
+
+	func text() -> String:
+		return PLACEMENT.text(_values)
+
+
+	func has_override() -> bool:
+		return bool(_has_override.call()) if _has_override.is_valid() else false
+
+
+	## Apply one named nudge to the values; false when the op is not one this editor knows.
+	func nudge(op: String, value: float) -> bool:
+		match op:
+			"x":
+				_values["offset_x"] = float(_values.get("offset_x", 0.0)) + value
+			"y":
+				_values["offset_y"] = float(_values.get("offset_y", 0.0)) + value
+			"z":
+				_values["offset_z"] = float(_values.get("offset_z", 0.0)) + value
+			"pitch":
+				_values["pitch_deg"] = float(_values.get("pitch_deg", 0.0)) + value
+			"scale":
+				_values["scale"] = maxf(0.05, float(_values.get("scale", 1.0)) + value)
+			"tail_up":
+				_values["tail_y"] = float(_values.get("tail_y", 0.0)) + value
+			"tail_down":
+				_values["tail_y"] = float(_values.get("tail_y", 0.0)) - value
+			"tail_forward":
+				_values["tail_z"] = float(_values.get("tail_z", 0.0)) - value
+			"tail_back":
+				_values["tail_z"] = float(_values.get("tail_z", 0.0)) + value
+			"dock_up":
+				_values["dock_y"] = float(_values.get("dock_y", 0.0)) + value
+			"dock_down":
+				_values["dock_y"] = float(_values.get("dock_y", 0.0)) - value
+			"dock_scale_up":
+				_values["dock_scale"] = minf(float(_values.get("dock_scale", 1.0)) + value, 4.0)
+			"dock_scale_down":
+				_values["dock_scale"] = maxf(float(_values.get("dock_scale", 1.0)) - value, 0.05)
+			"tail_tilt_left":
+				_values["tail_tilt_deg"] = float(_values.get("tail_tilt_deg", 0.0)) + value
+			"tail_tilt_right":
+				_values["tail_tilt_deg"] = float(_values.get("tail_tilt_deg", 0.0)) - value
+			_:
+				return false
+		return true
+
+
+	func save() -> void:
+		if _save.is_valid():
+			_save.call(_values)
+
+
+	func reset() -> void:
+		if _reset.is_valid():
+			_reset.call()

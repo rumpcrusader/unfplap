@@ -12,7 +12,7 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
-const UI := preload("res://mods/unfplap/config/ui.gd")
+const UI := preload("res://mods/unfplap/config/ui/page.gd")
 ## Cross-mod provider layers, merged over the shipped roster.
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
@@ -382,6 +382,16 @@ func _store_by_name(name: String, value: Variant) -> void:
 	var d: TYPES.Declaration = _decls.get(name)
 	if d != null:
 		_store(d, value)
+
+
+## The debug placement-target pill's one action.
+func select_placement_target(value: String) -> void:
+	_set_value("edit_target", value)
+
+
+## The act's live shape control keeps the waveform the player last chose.
+func set_auto_shape(value: String) -> void:
+	_set_value("curve", value)
 
 
 ## The declaration behind a name; the tests read its bounds and shipped value from here.
@@ -1170,6 +1180,38 @@ func _anon_declared() -> Dictionary:
 	}
 
 
+# ---------------------------------------------------------------- the placement handle
+## The debug editor's one typed handle: the resolved values, a nudge, the save and the reset.
+func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
+	var draft := TYPES.PlacementDraft.new()
+	draft._id = id
+	draft._fit_id = fit_id
+	draft._values = (anatomy_placement_default("", fit_id) if id == "default"
+		else anatomy_placement(id, fit_id)).raw()
+	var owner: WeakRef = weakref(self)
+	draft._save = func(values: Dictionary) -> void:
+		var service: Variant = owner.get_ref()
+		if service == null:
+			return
+		if id == "default":
+			service.save_anatomy_placement_default(TYPES.Block.of(values))
+		else:
+			service.save_anatomy_placement(id, TYPES.Block.of(values), fit_id)
+	draft._reset = func() -> void:
+		var service: Variant = owner.get_ref()
+		if service == null:
+			return
+		if id == "default":
+			service.reset_anatomy_placement_default()
+		else:
+			service.save_anatomy_placement(id, service.anatomy_placement_default(id, fit_id), fit_id)
+	draft._has_override = func() -> bool:
+		var service: Variant = owner.get_ref()
+		return service != null and id != "default" \
+			and service.anatomy_placement_has_override(id, fit_id)
+	return draft
+
+
 # ---------------------------------------------------------------- change notification
 ## Mark the placement view dirty without writing a player file. The cross-mod API calls this when a
 ## provider registers or leaves.
@@ -1192,20 +1234,30 @@ func _ui_context(debug_builder: Callable) -> TYPES.UiContext:
 	ctx.reload = Callable(self, "_reload")
 	ctx.debug = Callable(LOG, "debug")
 	ctx.debug_builder = debug_builder
-	ctx.character_order = PROFILE.character_order()
-	ctx.character_name = Callable(self, "character_name")
-	ctx.preferences = Callable(self, "preferences")
-	ctx.consent = Callable(self, "consent")
-	ctx.participation = Callable(self, "profile_participation")
+	ctx.chars = chars
+	ctx.save_character = Callable(self, "_save_character")
+	ctx.reset_character = Callable(self, "_reset_character")
 	ctx.default_preferences = Callable(self, "default_preferences")
-	ctx.default_participation = Callable(self, "default_participation")
 	ctx.preferences_match = Callable(self, "preferences_match")
-	ctx.save_preferences = Callable(self, "save_preferences")
-	ctx.reset_preferences = Callable(self, "reset_preferences")
-	ctx.save_consent = Callable(self, "save_consent")
-	ctx.save_participation = Callable(self, "save_participation")
-	ctx.reset_participation = Callable(self, "reset_participation")
-	ctx.has_assertion = Callable(self, "profile_has_assertion")
-	ctx.eligible = Callable(self, "profile_eligible")
-	ctx.sources = Callable(self, "provider_sources")
 	return ctx
+
+
+## One mare's staged form: the sparse preference, consent and participation blocks.
+func _save_character(id: String, preferences: TYPES.Block, consent: TYPES.Block,
+		participation: TYPES.Block) -> void:
+	var data := _draft()
+	if PROFILE.preferences_match(preferences, PROFILE.default_preferences(id, data)):
+		data = PROFILE.reset_preferences(id, data)
+	else:
+		data = PROFILE.save_preferences(id, preferences, data)
+	data = PROFILE.save_consent(id, consent, data)
+	data = PROFILE.save_participation(id, participation, data)
+	_commit(data)
+
+
+## Reset one mare's preference and participation overrides; consent stays a player choice.
+func _reset_character(id: String) -> void:
+	var data := _draft()
+	data = PROFILE.reset_preferences(id, data)
+	data = PROFILE.reset_participation(id, data)
+	_commit(data)

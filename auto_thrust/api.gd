@@ -111,7 +111,7 @@ func readout() -> Readout:
 ## The layer's shape key: the next waveform, kept in the settings after the act.
 func _cycle_shape() -> void:
 	var next := AUTO_THRUST.next_shape(_generator.shape)
-	C._set_value("curve", next)
+	C.set_auto_shape(next)
 	_generator.set_shape(next)
 	LOG.debug("auto shape %s", [_generator.shape])
 

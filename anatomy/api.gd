@@ -12,6 +12,7 @@ const PARTS := preload("res://mods/unfplap/anatomy/parts.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
+const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 
 ## The anatomy action status line. The entry connects it to the HUD.
 signal status(text: String, seconds: float)
@@ -430,16 +431,30 @@ func _add_coat_target(targets: Array, material: ShaderMaterial, body: MeshInstan
 
 # --------------------------------------------------------------------------- debug
 
-func debug_placement(pony: Node3D, op: String, value: float, tail_owned: bool) -> String:
-	if _parts == null or not is_instance_valid(_parts.placement_editor):
+## The body fit a placement row is keyed by, so the debug editor never reads the rig itself.
+func debug_body_fit_id(pony: Node3D) -> String:
+	if not is_instance_valid(pony):
 		return ""
-	return _parts.placement_editor.placement_debug(pony, op, value, tail_owned)
+	return IDENTITY.body_fit_id(pony)
 
 
-func debug_show(pony: Node3D) -> String:
-	if _parts == null or not is_instance_valid(_parts.placement_editor):
-		return ""
-	return _parts.placement_editor.placement_show(pony)
+func debug_can_dock(pony: Node) -> bool:
+	return _parts != null and _parts.can_dock(pony)
+
+
+func debug_can_seat(pony: Node) -> bool:
+	return _parts != null and _parts.can_seat(pony)
+
+
+func debug_tail_report() -> String:
+	return _parts.tail_report() if _parts != null else ""
+
+
+## Re-apply the live placement and reseat the tails after a debug edit.
+func debug_placement_refresh() -> void:
+	if _parts != null:
+		_parts.apply_live()
+		_parts.refresh_tails()
 
 
 # --------------------------------------------------------------------------- lifecycle

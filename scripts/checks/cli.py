@@ -5,6 +5,7 @@ import argparse
 import sys
 
 from .act import check_act_owners
+from .config import check_config
 from .context import ROOT, SERVICES, TYPING_DEBT, load_json
 from .docs import (
     audit_surface,
@@ -94,6 +95,7 @@ STEPS = (
     ("wiring", check_wiring),
     ("tests", check_tests),
     ("preloads", _preloads_group),
+    ("config", check_config),
 )
 GROUPS = tuple(name for name, _step in STEPS)
 

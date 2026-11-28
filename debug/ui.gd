@@ -95,7 +95,7 @@ static func _placement_target_row(font_size: int) -> Control:
 
 
 static func _select_placement_target(value: String, buttons: Array) -> void:
-	C._set_value("edit_target", value)
+	C.select_placement_target(value)
 	for other: Variant in buttons:
 		if other is Button:
 			(other as Button).set_pressed_no_signal(str(other.get_meta("value")) == value)

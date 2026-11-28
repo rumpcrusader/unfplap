@@ -19,9 +19,11 @@ const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CHARACTERS := preload("res://mods/unfplap/config/roster.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const SETTINGS_UI := preload("res://mods/unfplap/config/ui.gd")
+const SETTINGS_UI := preload("res://mods/unfplap/config/ui/page.gd")
+const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
+const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
-const CHARACTERS_UI := preload("res://mods/unfplap/config/characters_ui.gd")
+const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
@@ -246,7 +248,7 @@ func _check_act_key() -> void:
 
 func _find_capture(node: Node) -> Button:
 	for child: Node in node.find_children("*", "Button", true, false):
-		if child is SETTINGS_UI.KeyCaptureButton:
+		if child is KEY_CAPTURE.KeyCaptureButton:
 			return child as Button
 	return null
 
@@ -960,7 +962,7 @@ func _check_integrations_panel() -> void:
 	var debug_before := C.debug_mode
 	C._set_value("debug_mode", false)
 	var list := VBoxContainer.new()
-	var debug_section: Control = SETTINGS_UI.build_integrations(list, 16, null, _context())
+	var debug_section: Control = INTEGRATIONS_UI.build_integrations(list, 16, null, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
 	var notice := _find_named(list, "IntegrationsExperimental")
@@ -986,7 +988,7 @@ func _check_integrations_panel() -> void:
 	list.free()
 	C._set_value("debug_mode", true)
 	var debug_list := VBoxContainer.new()
-	var shown: Control = SETTINGS_UI.build_integrations(debug_list, 16, null, _context())
+	var shown: Control = INTEGRATIONS_UI.build_integrations(debug_list, 16, null, _context())
 	check(shown is Control and (shown as Control).visible,
 		"Enable debug shows the Integrations Debug block")
 	var debug_labels: Array = []

@@ -5,7 +5,6 @@ extends "res://mods/unfplap/shared/service.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const ACT_GATE := preload("res://mods/unfplap/act_gate/api.gd")
@@ -185,40 +184,6 @@ func prompt_note(id: String) -> String:
 	return ""
 
 
-## The base roster as the typed array the anatomy id helper takes.
-func _base_order() -> Array[String]:
-	var order: Array[String] = []
-	order.assign(CHARACTERS.ORDER)
-	return order
-
-
-## Live adult mares outside the base roster, for the Characters selector.
-## A despawned mare keeps her saved preset; an installed source still lists hers.
-func live_character_ids() -> Array[String]:
-	var service: ELIGIBILITY = _eligibility
-	var ids: Array[String] = []
-	for pony: Node in live_ponies():
-		if pony is Node3D and is_instance_valid(service) \
-				and service.eligible(pony, ELIGIBILITY.Target.CHARACTER):
-			ids.append(PONY_ID.of(pony))
-	var out: Array[String] = PONY_ID.off_roster(ids, _base_order())
-	for id: String in installed_character_ids():
-		if not id in CHARACTERS.ORDER and not out.has(id):
-			out.append(id)
-	out.sort_custom(func(a: String, b: String) -> bool:
-		return C.character_name(a).naturalnocasecmp_to(
-			C.character_name(b)) < 0)
-	return out
-
-
-## Mares an active installed source lists while she is away.
-## The source owns its installation gate; the base roster is unchanged.
-func installed_character_ids() -> Array[String]:
-	if not is_instance_valid(_body_change):
-		return []
-	return _body_change.installed_character_ids()
-
-
 ## Adopt the body the suspended act's source reports when the spawn hook arrives too late for the
 ## pending swap. The runtime calls this from its watcher after the adoption grace.
 func adopt_pending_body(pony: Node) -> bool:
@@ -296,6 +261,9 @@ func _prepare(pony: Node) -> void:
 		_stock_smack.pony_ready(pony)
 	if is_instance_valid(_eligibility):
 		_eligibility.warm(pony)
+		# Only an accepted adult mare is reported to the config cast.
+		if _eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER):
+			C.track(PONY_ID.of(pony))
 	if is_instance_valid(_act_gate):
 		_act_gate.warm(pony)
 

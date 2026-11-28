@@ -854,7 +854,9 @@ func _adopt_target_config() -> void:
 ## The pose block for a settings group. Standing folds in its typed chin, neck and tail settings;
 ## other groups use the live settings block unchanged.
 func _config_for_group(group: String) -> Dictionary:
-	var config := C.pose(_pony_id(), group).raw()
+	var record := C.char(_pony_id())
+	var block: Variant = record.poses.get(group)
+	var config: Dictionary = block.raw() if block != null else CATALOG.defaults(group)
 	if group != CATALOG.STANDING:
 		return config
 	config["chin_up_deg"] = C.chin_up_deg

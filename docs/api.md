@@ -179,7 +179,7 @@ A failure carries the same keys with `ok: false` and the reason in `errors`, suc
 `preferences.intensity: expected one of soft, firm, rough`. Unknown keys at any level and unknown
 list values are warnings. Wrong types, unknown enum values, an unsupported `schema`, a missing or
 reserved `id`, a missing `source`, a non-finite number, and a non-positive placement scale are
-errors. A registration with errors writes nothing; warnings still register. `docs/registry.md` owns
+errors. A registration with errors writes nothing; warnings still register. `docs/config.md` owns
 the layer and validation rules.
 
 Registration is metadata only: it does not spawn a pony, grant a relationship or start an act. A
@@ -209,7 +209,7 @@ Provider layers stack in registration order, and a later provider wins per field
 reveals the one beneath it; unregistering the last restores the shipped and global values. The
 player's saved data outranks every provider layer and stays when a provider leaves, so a removal
 returns her to her player-edited state. `eligible` is provider-only and never a player value, and a
-built-in display name beats a provider's, which beats a humanized id (`docs/registry.md`,
+built-in display name beats a provider's, which beats a humanized id (`docs/config.md`,
 `docs/eligibility.md`).
 
 ### unregister_mare

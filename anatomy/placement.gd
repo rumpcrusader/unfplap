@@ -59,7 +59,7 @@ func clear_mesh() -> void:
 func load(fit_id: String = "") -> void:
 	read_settings()
 	var fit := fit_id if not fit_id.is_empty() else _body_fit_id()
-	var saved := C.anatomy_placement(_pony_id(), fit)
+	var saved := C.char(_pony_id()).placement_for(fit)
 	_apply_values(Vector3(saved.num("offset_x"), saved.num("offset_y"),
 		saved.num("offset_z")), saved.num("pitch_deg"), saved.num("scale"))
 	_place_revision = C.placement_revision

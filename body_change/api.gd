@@ -270,8 +270,10 @@ func apply_form(body: Node3D, form: BODY_FORM.BodyForm) -> void:
 		# body is the binding's call.
 		body.tree_exiting.connect(_unbind_on_exit.bind(body), CONNECT_ONE_SHOT)
 		_notify_bind(body, form)
+		CHANGE.notify()
 	elif action == "refresh":
 		_notify_refresh(body, form)
+		CHANGE.notify()
 
 
 func bind_body(body: Node3D) -> void:

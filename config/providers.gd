@@ -1,12 +1,13 @@
 extends RefCounted
-## Scope: process
-## In-memory provider registry for mare templates.
+## In-memory provider layers, owned by the Node that registered each one. Nothing is written to
+## a file.
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 
 ## The descriptor shape this build understands. A provider asking for a newer schema is rejected
 ## rather than silently half-applied.
@@ -146,24 +147,8 @@ class Placement extends RefCounted:
 		return out
 
 
-## One registration result: the API's documented return shape, built once here.
-class Result extends RefCounted:
-	var ok := false
-	var id := ""
-	var source := ""
-	var replaced := false
-	var warnings: Array[String] = []
-	var errors: Array[String] = []
-
-	func to_dict() -> Dictionary:
-		return {
-			"ok": ok, "id": id, "source": source, "replaced": replaced,
-			"warnings": warnings, "errors": errors,
-		}
-
-
 ## Add one validated provider layer; the same owner and id replaces it in place.
-static func register(owner_id: int, descriptor: Descriptor) -> Result:
+static func register(owner_id: int, descriptor: Descriptor) -> TYPES.ProviderResult:
 	var warnings: Array[String] = []
 	var errors: Array[String] = []
 	var block: Dictionary = descriptor.values if descriptor != null else {}
@@ -237,7 +222,7 @@ static func register(owner_id: int, descriptor: Descriptor) -> Result:
 				else:
 					template[key] = float(raw) if key != "aftercare_min" else int(raw)
 
-	var result := Result.new()
+	var result := TYPES.ProviderResult.new()
 	result.id = id
 	result.source = source
 	result.warnings = warnings
@@ -271,7 +256,7 @@ static func register(owner_id: int, descriptor: Descriptor) -> Result:
 ## Write the identity half of one owner's layer, preserving the rest of its template.
 ## A missing layer is created with identity keys only; no `eligible` clears the assertion.
 static func set_profile(owner_id: int, source: String, id: String,
-		identity: Identity) -> Result:
+		identity: Identity) -> TYPES.ProviderResult:
 	var warnings: Array[String] = []
 	var errors: Array[String] = []
 	var key := id.strip_edges()
@@ -287,7 +272,7 @@ static func set_profile(owner_id: int, source: String, id: String,
 			patch["consent"] = _validate_consent(identity.consent, warnings, errors)
 		if identity.has_profile:
 			patch["profile"] = _validate_profile(identity.profile, warnings, errors)
-	var result := Result.new()
+	var result := TYPES.ProviderResult.new()
 	result.id = key
 	result.source = source
 	result.warnings = warnings

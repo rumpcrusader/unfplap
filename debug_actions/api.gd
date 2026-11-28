@@ -311,7 +311,7 @@ func action_form_idle() -> String:
 
 
 func _form_change_request(true_form: bool, shape_id: String) -> String:
-	var label := "her true form" if true_form else C.character_name(shape_id)
+	var label := "her true form" if true_form else C.char(shape_id).name
 	var act: Node = _act()
 	if is_instance_valid(act):
 		var session: Variant = act.get("act")

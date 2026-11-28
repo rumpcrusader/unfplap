@@ -13,8 +13,8 @@ const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui.gd")
-## Cross-mod provider layers. Provider data is in memory only.
-const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+## Cross-mod provider layers, merged over the shipped roster.
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 ## The one instance every consumer reads by preload: `preload(".../config/api.gd").CFG`.
 static var CFG := new()
@@ -278,8 +278,10 @@ var caption_mode := ""
 var anon_height_scale := 1.0
 ## The game's Ponese TTS switch.
 var tts_enabled := false
-## Bumped on every provider layer change; the eligibility service's cache era.
-var provider_revision := 0
+## The provider layer era; the eligibility service's cache key. Read live from the layer store.
+var provider_revision: int:
+	get:
+		return PROVIDERS.revision
 ## Bumped on every load and every write; a cached read compares it.
 var generation := 0
 ## Bumped whenever the placement view can have changed; the anatomy controller re-reads on it.
@@ -877,10 +879,10 @@ func char(id: String) -> TYPES.CharacterConfiguration:
 	if existing is TYPES.CharacterConfiguration:
 		var c := existing as TYPES.CharacterConfiguration
 		if int(_char_stamp.get(id, -1)) != _stamp():
-			PROFILE.refresh_character(c, _read(), generation, MARE_REGISTRY.revision, true)
+			PROFILE.refresh_character(c, _read(), generation, PROVIDERS.revision, true)
 			_char_stamp[id] = _stamp()
 		return c
-	return PROFILE.build_character(id, _read(), generation, MARE_REGISTRY.revision,
+	return PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
 		_placement_for(id), PROFILE.is_known(id))
 
 
@@ -891,24 +893,24 @@ func track(id: String) -> void:
 	var existing: Variant = _chars.get(id)
 	if existing is TYPES.CharacterConfiguration:
 		PROFILE.refresh_character(existing as TYPES.CharacterConfiguration, _read(), generation,
-			MARE_REGISTRY.revision, true)
+			PROVIDERS.revision, true)
 	else:
-		_chars[id] = PROFILE.build_character(id, _read(), generation, MARE_REGISTRY.revision,
+		_chars[id] = PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
 			_placement_for(id), true)
 	_char_stamp[id] = _stamp()
 	CHANGE.notify()
 
 
 func _stamp() -> int:
-	return generation * 1000003 + MARE_REGISTRY.revision
+	return generation * 1000003 + PROVIDERS.revision
 
 
 func _ensure_chars() -> void:
-	if _chars_generation == generation and _chars_revision == MARE_REGISTRY.revision:
+	if _chars_generation == generation and _chars_revision == PROVIDERS.revision:
 		return
 	_rebuild_chars()
 	_chars_generation = generation
-	_chars_revision = MARE_REGISTRY.revision
+	_chars_revision = PROVIDERS.revision
 
 
 ## Base cast first, then provider ids, player override ids and the live mares already tracked.
@@ -918,7 +920,7 @@ func _rebuild_chars() -> void:
 	for id: String in PROFILE.character_order():
 		if not ids.has(id):
 			ids.append(id)
-	for id: String in MARE_REGISTRY.ids():
+	for id: String in PROVIDERS.ids():
 		if not ids.has(id):
 			ids.append(id)
 	var roster: Variant = _read().get("characters", {})
@@ -935,11 +937,11 @@ func _rebuild_chars() -> void:
 		var existing: Variant = _chars.get(id)
 		if existing is TYPES.CharacterConfiguration:
 			PROFILE.refresh_character(existing as TYPES.CharacterConfiguration, _read(),
-				generation, MARE_REGISTRY.revision, true)
+				generation, PROVIDERS.revision, true)
 			next[id] = existing
 		else:
 			next[id] = PROFILE.build_character(id, _read(), generation,
-				MARE_REGISTRY.revision, _placement_for(id), PROFILE.is_known(id))
+				PROVIDERS.revision, _placement_for(id), PROFILE.is_known(id))
 		_char_stamp[id] = _stamp()
 	_chars = next
 
@@ -962,17 +964,16 @@ func register_provider(owner: Node, descriptor: Dictionary) -> TYPES.ProviderRes
 	if not is_instance_valid(owner) or not owner.is_inside_tree():
 		out.errors.append("owner: must be a valid Node inside the scene tree")
 		return out
-	var result := MARE_REGISTRY.register(owner.get_instance_id(),
-		MARE_REGISTRY.Descriptor.from_dict(descriptor))
-	_copy_result(out, result)
-	if out.ok:
+	var result := PROVIDERS.register(owner.get_instance_id(),
+		PROVIDERS.Descriptor.from_dict(descriptor))
+	if result.ok:
 		_on_providers_changed()
-	return out
+	return result
 
 
 ## Remove one provider layer owned by `owner_id`.
 func unregister_provider(owner_id: int, id: String) -> bool:
-	var removed := MARE_REGISTRY.unregister(owner_id, id)
+	var removed := PROVIDERS.unregister(owner_id, id)
 	if removed:
 		_on_providers_changed()
 	return removed
@@ -980,7 +981,7 @@ func unregister_provider(owner_id: int, id: String) -> bool:
 
 ## Remove every layer owned by one Node; called when a provider leaves the tree.
 func unregister_owner(owner_id: int) -> int:
-	var removed := MARE_REGISTRY.unregister_owner(owner_id)
+	var removed := PROVIDERS.unregister_owner(owner_id)
 	if removed > 0:
 		_on_providers_changed()
 	return removed
@@ -988,21 +989,11 @@ func unregister_owner(owner_id: int) -> int:
 
 ## Drop every provider layer.
 func reset_providers() -> void:
-	MARE_REGISTRY.reset()
+	PROVIDERS.reset()
 	_on_providers_changed()
 
 
-func _copy_result(out: TYPES.ProviderResult, result: MARE_REGISTRY.Result) -> void:
-	out.ok = result.ok
-	out.id = result.id
-	out.source = result.source
-	out.replaced = result.replaced
-	out.warnings = result.warnings
-	out.errors = result.errors
-
-
 func _on_providers_changed() -> void:
-	provider_revision = MARE_REGISTRY.revision
 	placement_revision += 1
 	_chars_generation = -1
 	_char_stamp.clear()
@@ -1028,30 +1019,30 @@ func preferences_match(a: TYPES.Block, b: TYPES.Block) -> bool:
 
 ## integration: her consent for the optional anatomy actions.
 func consent(id: String) -> TYPES.Block:
-	return TYPES.Block.of(PROFILE.consent(id, _read(), generation, MARE_REGISTRY.revision))
+	return TYPES.Block.of(PROFILE.consent(id, _read(), generation, PROVIDERS.revision))
 
 
 ## The identity half of a mare's resolved profile.
 func profile_identity(id: String) -> TYPES.Block:
 	return TYPES.Block.of(PROFILE.profile_identity(id, _read(), generation,
-		MARE_REGISTRY.revision))
+		PROVIDERS.revision))
 
 
 func profile_participation(id: String) -> TYPES.Block:
-	return PROFILE.profile_participation(id, _read(), generation, MARE_REGISTRY.revision)
+	return PROFILE.profile_participation(id, _read(), generation, PROVIDERS.revision)
 
 
 func profile_has_assertion(id: String) -> bool:
-	return PROFILE.profile_has_assertion(id, _read(), generation, MARE_REGISTRY.revision)
+	return PROFILE.profile_has_assertion(id, _read(), generation, PROVIDERS.revision)
 
 
 func profile_eligible(id: String) -> bool:
-	return PROFILE.profile_eligible(id, _read(), generation, MARE_REGISTRY.revision)
+	return PROFILE.profile_eligible(id, _read(), generation, PROVIDERS.revision)
 
 
 ## Provider mod ids that registered a layer for one mare, in resolution order.
 func provider_sources(id: String) -> Array[String]:
-	return MARE_REGISTRY.sources(id)
+	return PROVIDERS.sources(id)
 
 
 func default_participation_for(base: TYPES.Block, id: String) -> TYPES.Block:

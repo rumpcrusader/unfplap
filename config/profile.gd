@@ -11,8 +11,8 @@ const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
-const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const ROSTER := preload("res://mods/unfplap/config/roster.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 ## Resolved identity facts per mare, rebuilt on a settings generation or provider revision change;
 ## resolving a whole template per mare per scan was the idle offer scan's largest cost.
@@ -28,13 +28,13 @@ static var _consent_revision := -1
 
 ## Whether the mod knows the id: a base mare or a provider mare.
 static func is_known(id: String) -> bool:
-	return CHARACTERS.NAMES.has(id) or CHARACTERS.TEMPLATES.has(id) or MARE_REGISTRY.has(id)
+	return ROSTER.NAMES.has(id) or ROSTER.TEMPLATES.has(id) or PROVIDERS.has(id)
 
 
 ## The roster order the Characters selector lists, before the merged cast replaces it.
 static func character_order() -> Array[String]:
 	var out: Array[String] = []
-	out.assign(CHARACTERS.ORDER)
+	out.assign(ROSTER.ORDER)
 	return out
 
 
@@ -62,10 +62,10 @@ static func merge_chain(base: Dictionary, characters: Dictionary, id: String) ->
 	var selected: Dictionary = base.duplicate(true)
 	# A known mare's whole template is the base for provider and player layers, so removing a
 	# saved override returns to her shipped template instead of the global default.
-	var character_default: Variant = CHARACTERS.TEMPLATES.get(id, {})
+	var character_default: Variant = ROSTER.TEMPLATES.get(id, {})
 	if character_default is Dictionary and not (character_default as Dictionary).is_empty():
 		selected = DOCUMENT.merge(selected, character_default)
-	var provided := MARE_REGISTRY.template_for(id)
+	var provided := PROVIDERS.template_for(id)
 	if not provided.is_empty():
 		selected = DOCUMENT.merge(selected, provided.to_dict())
 	if characters.has(id):
@@ -296,9 +296,9 @@ static func reset_participation(id: String, data: Dictionary) -> Dictionary:
 
 
 static func character_name(id: String) -> String:
-	if CHARACTERS.NAMES.has(id):
-		return str(CHARACTERS.NAMES[id])
-	var provided := MARE_REGISTRY.name_for(id)
+	if ROSTER.NAMES.has(id):
+		return str(ROSTER.NAMES[id])
+	var provided := PROVIDERS.name_for(id)
 	if not provided.is_empty():
 		return provided
 	return id.replace("_", " ").capitalize()
@@ -385,7 +385,7 @@ static func normalize_character_overrides(data: Dictionary) -> Dictionary:
 					entry["profile"] = cleaned_profile
 			else:
 				entry.erase("profile")
-		var built_in: Variant = CHARACTERS.TEMPLATES.get(id, {})
+		var built_in: Variant = ROSTER.TEMPLATES.get(id, {})
 		var template: Dictionary = {}
 		if built_in is Dictionary and not (built_in as Dictionary).is_empty():
 			template = built_in
@@ -484,7 +484,7 @@ static func placement_default(id: String, fit_id: String, values: Dictionary,
 	var shipped_block: Dictionary = DEFAULTS.characters_block("anatomy.placement")
 	var shipped: Variant = shipped_block.get(key, {})
 	var placed := PLACEMENT.merge(base, shipped)
-	var provided := MARE_REGISTRY.placement(key)
+	var provided := PROVIDERS.placement(key)
 	if provided.is_empty():
 		return TYPES.Block.of(placed)
 	return TYPES.Block.of(PLACEMENT.merge(placed, provided.to_dict()))
@@ -570,8 +570,7 @@ static func reset_placement_default(data: Dictionary, paths: Dictionary,
 
 
 # ---------------------------------------------------------------- the character record
-## Build one complete character record for any id; an unknown id gets the global defaults and
-## `known: false`, so a caller never branches on known/unknown.
+## Build one record for any id; an unknown id gets the global defaults and `known: false`.
 static func build_character(id: String, data: Dictionary, generation: int, revision: int,
 		placement_for: Callable, known: bool) -> TYPES.CharacterConfiguration:
 	var c := TYPES.CharacterConfiguration.new()
@@ -595,7 +594,7 @@ static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Di
 	c._name = character_name(id)
 	c._known = known
 	c._default = id == "default"
-	c._sources = MARE_REGISTRY.sources(id)
+	c._sources = PROVIDERS.sources(id)
 	c._has_assertion = identity.has("eligible")
 	c._eligible = bool(identity.get("eligible", false))
 	c._preferences = TYPES.Block.of(PREFERENCES.resolve(template.rows("preferences").raw()))

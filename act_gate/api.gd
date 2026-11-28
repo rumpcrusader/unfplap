@@ -203,7 +203,7 @@ func consent(pony: Node, key: String) -> bool:
 	var id := PONY_ID.of(pony)
 	if id.is_empty():
 		return false
-	var profile := C.consent(id)
+	var profile := C.char(id).consent
 	match key:
 		"public":
 			return profile.bool_value("public", false)
@@ -284,8 +284,8 @@ func _identity_facts(pony: Node) -> Dictionary:
 ## The provider's tri-state assertion wins for unfplap's own registration fact; without one,
 ## the base game's adult table decides. Base-game willingness and romance still read the game.
 func _registered_adult(id: String, adults: Variant) -> bool:
-	if C.profile_has_assertion(id):
-		return C.profile_eligible(id)
+	if C.char(id).has_assertion:
+		return C.char(id).eligible
 	return adults is Dictionary and bool((adults as Dictionary).get(id, false))
 
 

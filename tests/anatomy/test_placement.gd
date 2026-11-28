@@ -12,7 +12,7 @@ const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
-const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -103,7 +103,7 @@ func run() -> void:
 
 	# A provider placement wins over the catalog/global default; a player's sparse row still wins.
 	var placed_id := "provider_placement_mare"
-	MARE_REGISTRY.register(2, MARE_REGISTRY.Descriptor.from_dict({
+	PROVIDERS.register(2, PROVIDERS.Descriptor.from_dict({
 		"id": placed_id, "source": "anatomy_test", "placement": {"tail_y": 0.09}}))
 	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.09),
 		"a provider placement beats the global default")
@@ -112,7 +112,7 @@ func run() -> void:
 	C.save_anatomy_placement(placed_id, TYPES.Block.of(placement_override))
 	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"a player placement beats the provider")
-	MARE_REGISTRY.unregister(2, placed_id)
+	PROVIDERS.unregister(2, placed_id)
 	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"the player placement survives the provider leaving")
 	C.save_anatomy_placement(placed_id,
@@ -123,7 +123,7 @@ func run() -> void:
 	# A body fit selects the provider/catalog default while the player override stays on the
 	# stable pony id. A disguise therefore uses the copied pony's fit, not her own.
 	var fit_owner := "chrysalis"
-	MARE_REGISTRY.register(3, MARE_REGISTRY.Descriptor.from_dict({
+	PROVIDERS.register(3, PROVIDERS.Descriptor.from_dict({
 		"id": fit_owner, "source": "anatomy_test",
 		"placement": {"offset_y": 0.51, "offset_z": 0.271, "scale": 0.462}}))
 	var own_fit := C.anatomy_placement(fit_owner, fit_owner).raw()
@@ -146,7 +146,7 @@ func run() -> void:
 		C.anatomy_placement_default(fit_owner, fit_owner), fit_owner)
 	check(not C.anatomy_placement_has_override(fit_owner, fit_owner),
 		"clearing the fit override returns to the provider placement")
-	MARE_REGISTRY.unregister(3, fit_owner)
+	PROVIDERS.unregister(3, fit_owner)
 
 	# Tail seat: an eligible pony with no measurable body gets no seat row, but still reports as
 	# seatable.
@@ -235,7 +235,7 @@ func run() -> void:
 
 	# The form's fit selects the row the placement reads.
 	var fit_provider := "form_fit_mare"
-	MARE_REGISTRY.register(5, MARE_REGISTRY.Descriptor.from_dict({
+	PROVIDERS.register(5, PROVIDERS.Descriptor.from_dict({
 		"id": fit_provider, "source": "anatomy_test",
 		"placement": {"offset_x": 0.123}}))
 	var fit_place := ANATOMY_PLACEMENT.new()
@@ -246,7 +246,7 @@ func run() -> void:
 	fit_place.load(fit_provider)
 	check(near(fit_place.base_place().origin.x, 0.123),
 		"the form fit selects the placement row")
-	MARE_REGISTRY.unregister(5, fit_provider)
+	PROVIDERS.unregister(5, fit_provider)
 	fit_mesh.free()
 	C._set_value("dock_style", dock_before)
 	place.free()

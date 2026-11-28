@@ -60,7 +60,7 @@ START_LEDGER_ORDER = (
     'POSE_SPECS.start_setup(pose) == "standing_place"',
     "session.reset_stool_state()",
     "session.posture_owned = false",
-    "session.profile = C.template_for(",
+    "session.profile = C.char(session.pony_id).raw()",
     "session.bed = context.gate.resolve_bed(",
     "var setup_name := POSE_SPECS.start_setup(pose)",
     "_build_pose()",

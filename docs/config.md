@@ -46,12 +46,25 @@ capture is not one of the generic widgets. Each section remembers its open state
 
 The Characters form edits one mare's profile: her preferences, consent and participation, plus her
 Teat size look. Auto keeps the size chosen for her, and a new size shows up the next time she is
-spawned, because it is a look rather than a scoring axis. The form uses the game's own picker and
-lists the base roster until the merged cast replaces it. Edits stage until Save preset, and Reset to
-default returns her to her provider or shipped template. Only differences from the resolved profile
-are stored, so a later template or provider update still reaches a mare the player has not edited.
-Participation is subtractive, and the character list asks a target with no veto, so an opted-out
-mare stays selectable.
+spawned, because it is a look rather than a scoring axis. The form uses the game's own picker over
+the base roster. Edits stage until Save preset,
+and Reset to default returns her to her provider or shipped template. Only differences from the
+resolved profile are stored, so a later template or provider update still reaches a mare the player
+has not edited. Participation is subtractive, and the character list asks a target with no veto, so
+an opted-out mare stays selectable.
+
+## The merged cast
+
+`chars` is the only cast the mod sees: the base cast in roster order, then provider ids, then the
+player's saved ids, then the live adult mares a runtime has reported. The one `default` entry is the
+global profile and enumerators skip it; `anon` is an internal placement scope, never an entry. A
+lookup returns a complete record whether or not the id is already in the cast, so a caller never
+branches on known/unknown, and a queried unknown id does not join the cast. A record exposes her
+name, the resolved preference, consent, participation and identity blocks, her pose blocks, her
+placement for a body fit, the timing values and the raw merged template. Provider ids, names and
+sources are layers in that same merge: the shipped roster, then provider layers in registration
+order, then the player's sparse differences. A layer belongs to the Node that registered it and
+leaves with it.
 
 ## Change notification
 
@@ -85,7 +98,8 @@ unsupported; the invalid copy is the recovery path.
 
 The default profile resolves the shipped default, then provider layers, then the player's saved
 differences. A per-mare profile resolves the same way over her own template, which is why removing
-an override returns her to the shipped profile. Identity facts and the resolved consent block are
+an override returns her to the shipped profile. A live adult mare enters the cast once, when her
+body is prepared and eligibility has accepted her; a young or male body never does. Identity facts and the resolved consent block are
 memoised per settings generation and provider revision, so a scan pays a lookup instead of building
 a template; consent is handed out as a detached copy. A provider can assert a pony's eligibility,
 and that assertion is never a player value. The player's saved block is a sparse difference, and a

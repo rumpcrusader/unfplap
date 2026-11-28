@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -89,7 +89,7 @@ func _check_surface() -> void:
 		signals.append(str(row.get("name", "")))
 	signals.sort()
 	check(signals == SIGNALS, "public signal surface: %s" % str(signals))
-	var descriptor_keys: Array = REGISTRY.TOP_KEYS.duplicate()
+	var descriptor_keys: Array = PROVIDERS.TOP_KEYS.duplicate()
 	descriptor_keys.sort()
 	var expected_keys: Array = DESCRIPTOR_KEYS.duplicate()
 	expected_keys.sort()

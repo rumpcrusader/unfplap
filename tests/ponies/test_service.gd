@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -431,17 +432,11 @@ func _check_world_close() -> void:
 	_free(f)
 
 
-## The installed list and the live pass: one per runtime, not only the act's.
+## The live pass and the merged cast: a live adult mare joins `C.chars`.
 func _check_character_lists() -> void:
 	var f := _bind()
 	var roster: PONIES = f["roster"]
 	var world: HANDLES = f["world"]
-	var body_change: FakeBodyChange = f["body_change"]
-	body_change.installed = ["chrysalis"]
-	var installed: Array[String] = roster.installed_character_ids()
-	check(installed == ["chrysalis"], "the installed list comes from the body-change service")
-	check(roster.live_character_ids().has("chrysalis"),
-		"an installed mare is listed without a live body")
 	var real_eligibility := ELIGIBILITY.new()
 	roster.wire(world.anatomy, real_eligibility, world.act_gate, world.body_change, world.estrus,
 		world.stock_smack, world.act_owner)
@@ -449,17 +444,11 @@ func _check_character_lists() -> void:
 	root.add_child(pony)
 	roster.attach(pony)
 	var runtime: FakeRuntime = roster.runtime_for(pony)
-	check(roster.live_character_ids().has("sunny_star"),
-		"a live adult mare with a runtime is listed")
+	check(C.chars.has("sunny_star"), "a live adult mare joins the merged cast")
+	check(not C.char("sunny_star").default, "a live mare is not the global entry")
 	roster.apply_live_settings()
 	check(runtime.live_settings == 1, "the live pass reaches a runtime that is not acting")
-	var bare := PONIES.new()
-	bare.wire(null, null, null, null, null, null, null)
-	check(bare.installed_character_ids().is_empty(),
-		"without the service the installed list is empty")
-	bare.free()
 	real_eligibility.free()
-
 	roster.shutdown()
 	root.remove_child(pony)
 	pony.free()

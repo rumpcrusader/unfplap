@@ -13,10 +13,10 @@ const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const API := preload("res://mods/unfplap/api.gd")
-const REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const PROFILES := preload("res://mods/unfplap/shared/character_preferences.gd")
+const PROFILES := preload("res://mods/unfplap/config/roster.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
@@ -144,7 +144,7 @@ func _own_body() -> FakePony:
 
 
 func run() -> void:
-	REGISTRY.reset()
+	PROVIDERS.reset()
 	var main := FixtureHost.new()
 	main.name = "FixtureHost"
 	main.eligibility = FakeEligibility.new()
@@ -194,7 +194,7 @@ func run() -> void:
 	# With the pack installed she is a registered provider mare and an installed list entry.
 	gate.on = true
 	adapter.call("refresh")
-	check(REGISTRY.has("chrysalis"), "the adapter registers Queen Chrysalis")
+	check(PROVIDERS.has("chrysalis"), "the adapter registers Queen Chrysalis")
 	check(adapter.is_processing(), "an active pack arms the adapter's own observation")
 	var installed: Array = adapter.call("installed_character_ids")
 	check(installed.size() == 1 and str(installed[0]) == "chrysalis",
@@ -844,7 +844,7 @@ func run() -> void:
 	# The pack off unregisters the provider and empties the installed list.
 	gate.on = false
 	body_change.call("on_world", null)
-	check(not REGISTRY.has("chrysalis"), "the layer is gone when the pack is off")
+	check(not PROVIDERS.has("chrysalis"), "the layer is gone when the pack is off")
 	check(not adapter.is_processing(), "a missing pack stops the adapter's observation")
 	check((adapter.call("installed_character_ids") as Array).is_empty(),
 		"no ghost entry without the pack")
@@ -858,7 +858,7 @@ func run() -> void:
 	gate.on = true
 	body_change.call("on_world", null)
 	body_change.call("on_world", null)
-	check(REGISTRY.has("chrysalis"), "the layer returns with the pack")
+	check(PROVIDERS.has("chrysalis"), "the layer returns with the pack")
 	check(adapter.is_processing(), "the adapter observes again once the pack returns")
 	var again: Array = adapter.call("installed_character_ids")
 	check(again.size() == 1 and str(again[0]) == "chrysalis",
@@ -884,5 +884,5 @@ func run() -> void:
 	recorder.free()
 	root.remove_child(main)
 	main.free()
-	REGISTRY.reset()
+	PROVIDERS.reset()
 	finish()

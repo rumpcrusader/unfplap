@@ -18,7 +18,7 @@ SETTINGS_DECLARATION = re.compile(
 CHANGELINGS_VOCAB = re.compile(
     r"chrysalis|shoeshine|queen_chrysalis|chrysalis_own", re.IGNORECASE)
 CHANGELINGS_SOURCE = "integrations/changelings"
-CHANGELINGS_CATALOG = {"shared/character_preferences.gd"}
+CHANGELINGS_CATALOG = {"config/roster.gd"}
 
 
 def check_sources(failure: Failure) -> None:

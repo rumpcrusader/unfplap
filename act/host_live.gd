@@ -78,7 +78,7 @@ func start_pose_id() -> String:
 
 
 func shape_name(shape_id: String) -> String:
-	return C.character_name(shape_id)
+	return C.char(shape_id).name
 
 
 func reaction_line(reaction: int, event_id: String, fallback: String,

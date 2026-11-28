@@ -29,7 +29,7 @@ ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources"}
 # under `shared/` is not a facade and keeps its own name.
 FACADE_NAMES = ("api.gd",)
 # A store holds a resolved document another service reads directly, with no scene work of its own.
-STORE_SERVICES = {"registry"}
+STORE_SERVICES = set()
 ORCHESTRATORS = {"main.gd", "runtime.gd", "api.gd"}
 # The two Other trees, owned by the runtime without being the runtime itself: the act modules and
 # the VR act handle.

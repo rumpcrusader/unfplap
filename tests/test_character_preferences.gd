@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## roster mare. One validation pass per row, plus the settings merge for one catalog mare.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_character_preferences.gd
 
-const PROFILES := preload("res://mods/unfplap/shared/character_preferences.gd")
+const PROFILES := preload("res://mods/unfplap/config/roster.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")

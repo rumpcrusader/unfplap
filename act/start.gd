@@ -68,8 +68,8 @@ func run(pose: String, bed_in: Variant, act_source: String, skip_presentation :=
 	context.face.end_face()
 	session.pose_id = pose
 	session.source = act_source
-	session.profile = C.template_for(session.pony_id).raw()
-	session.preferences = C.preferences(session.pony_id).raw()
+	session.profile = C.char(session.pony_id).raw()
+	session.preferences = C.char(session.pony_id).preferences.raw()
 	session.apply_start()
 	context.reactions.apply_radius()
 	session.aftercare_min = int(session.profile["aftercare_min"])

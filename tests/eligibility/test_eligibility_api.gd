@@ -12,7 +12,7 @@ const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 
 class FakeIdentity extends RefCounted:
@@ -171,14 +171,14 @@ func run() -> void:
 	# The provider layer lives in the registry: the identity half is written there and the
 	# capability reads the resolved profile. The write also moves the record's era.
 	var owner_id := main.get_instance_id()
-	var identity := MARE_REGISTRY.Identity.new()
+	var identity := PROVIDERS.Identity.new()
 	identity.has_eligible = true
 	identity.eligible = true
 	identity.has_profile = true
 	identity.profile = {"participation": {"anatomy": false}}
-	var written: MARE_REGISTRY.Result = MARE_REGISTRY.set_profile(
+	var written: TYPES.ProviderResult = PROVIDERS.set_profile(
 		owner_id, "eligibility_test", "rarity", identity)
-	check(written is MARE_REGISTRY.Result, "a profile write answers the typed registry result")
+	check(written is TYPES.ProviderResult, "a profile write answers the typed registry result")
 	check(written.ok, "the registry stores a provider identity layer")
 	var read_back: ELIGIBILITY.Profile = main.eligibility.get_profile("rarity")
 	check(read_back.eligible == ELIGIBILITY.EligibilityAssertion.ELIGIBLE,
@@ -190,7 +190,7 @@ func run() -> void:
 		"the provider veto leaves the act target")
 	check(main.eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER),
 		"the provider veto leaves the character target")
-	var refused := MARE_REGISTRY.set_profile(0, "eligibility_test", "rarity", identity)
+	var refused := PROVIDERS.set_profile(0, "eligibility_test", "rarity", identity)
 	check(not refused.ok
 		and refused.errors == ["owner: must be a valid Node inside the scene tree"],
 		"the registry rejects a zero owner with its own validation string")
@@ -217,22 +217,22 @@ func run() -> void:
 	check(not main.eligibility.eligible(filly, ELIGIBILITY.Target.ACT),
 		"a filly is not an act target without an assertion")
 
-	var filly_layer := MARE_REGISTRY.Identity.new()
+	var filly_layer := PROVIDERS.Identity.new()
 	filly_layer.has_eligible = true
 	filly_layer.eligible = true
-	check(MARE_REGISTRY.set_profile(owner_id, "eligibility_test", "scootaloo", filly_layer).ok,
+	check(PROVIDERS.set_profile(owner_id, "eligibility_test", "scootaloo", filly_layer).ok,
 		"the registry writes the filly provider layer")
 	check(main.eligibility.eligible(filly, ELIGIBILITY.Target.ACT),
 		"the provider eligible assertion opens the identity target")
 
 	# A provider not-eligible assertion overrides a base-game adult.
 	identity.eligible = false
-	check(MARE_REGISTRY.set_profile(owner_id, "eligibility_test", "rarity", identity).ok,
+	check(PROVIDERS.set_profile(owner_id, "eligibility_test", "rarity", identity).ok,
 		"the registry rewrites the eligible assertion")
 	check(not main.eligibility.eligible(pony, ELIGIBILITY.Target.ACT),
 		"the provider not-eligible assertion closes the identity target")
 	identity.eligible = true
-	MARE_REGISTRY.set_profile(owner_id, "eligibility_test", "rarity", identity)
+	PROVIDERS.set_profile(owner_id, "eligibility_test", "rarity", identity)
 
 	# The attach warm builds the identity record once per era; a second warm is a no-op.
 	var warm := ELIGIBILITY.new()

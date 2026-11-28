@@ -16,8 +16,8 @@ const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const POSE_CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
-const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
+const CHARACTERS := preload("res://mods/unfplap/config/roster.gd")
+const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SETTINGS_UI := preload("res://mods/unfplap/config/ui.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
@@ -429,7 +429,7 @@ func _check_characters() -> void:
 				bad_blocks.append(str(id))
 				continue
 			for key: Variant in (entry as Dictionary).keys():
-				if not str(key) in MARE_REGISTRY.TEMPLATE_KEYS:
+				if not str(key) in PROVIDERS.TEMPLATE_KEYS:
 					bad_fields.append("%s.%s" % [str(id), str(key)])
 			var preferences: Variant = (entry as Dictionary).get("preferences")
 			if not preferences is Dictionary:
@@ -469,7 +469,7 @@ func _check_characters() -> void:
 		var bad_keys: Array = []
 		var bad_values: Array = []
 		for id: Variant in (placement as Dictionary).keys():
-			if str(id) in MARE_REGISTRY.RESERVED_IDS:
+			if str(id) in PROVIDERS.RESERVED_IDS:
 				reserved_ids.append(str(id))
 			var row: Variant = (placement as Dictionary)[id]
 			if not row is Dictionary:
@@ -1238,7 +1238,7 @@ func _check_profiles() -> void:
 ## decision, and the typed profile shares the same participation block.
 func _check_profile_identity() -> void:
 	var id := "typed_identity_mare"
-	MARE_REGISTRY.reset()
+	PROVIDERS.reset()
 	check(not C.profile_has_assertion(id), "without a provider the identity has no assertion")
 	var identity := C.profile_identity(id)
 	check(identity.rows("participation").bool_value("acts", false),
@@ -1250,7 +1250,7 @@ func _check_profile_identity() -> void:
 		"the profile facets share the participation block")
 	check(profile.consent.keys().size() == CONSENT.KEYS.size(),
 		"the profile carries the consent keys")
-	MARE_REGISTRY.register(1, MARE_REGISTRY.Descriptor.from_dict({
+	PROVIDERS.register(1, PROVIDERS.Descriptor.from_dict({
 		"id": id,
 		"source": "identity_test",
 		"eligible": true,
@@ -1263,7 +1263,7 @@ func _check_profile_identity() -> void:
 		"the typed identity carries the assertion")
 	check(not asserted.participation.bool_value("acts", true),
 		"the provider participation reaches the typed profile")
-	MARE_REGISTRY.reset()
+	PROVIDERS.reset()
 	check(not C.profile_has_assertion(id),
 		"the assertion clears when the provider leaves")
 
@@ -1272,10 +1272,10 @@ func _check_profile_identity() -> void:
 ## override wins per field. Unregistering restores the catalog/global values.
 func _check_provider_precedence() -> void:
 	var id := "provider_precedence_mare"
-	MARE_REGISTRY.reset()
+	PROVIDERS.reset()
 	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
-	var registered := MARE_REGISTRY.register(1,
-		MARE_REGISTRY.Descriptor.from_dict({
+	var registered := PROVIDERS.register(1,
+		PROVIDERS.Descriptor.from_dict({
 			"id": id,
 			"source": "precedence_test",
 			"preferences": {"intensity": "rough", "notes": "Provider note."},
@@ -1309,7 +1309,7 @@ func _check_provider_precedence() -> void:
 	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"a player placement beats the provider")
 
-	MARE_REGISTRY.unregister(1, id)
+	PROVIDERS.unregister(1, id)
 	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"the player placement survives the provider leaving")
 	C.save_anatomy_placement(id, C.anatomy_placement_default(id))
@@ -1328,7 +1328,7 @@ func _check_provider_precedence() -> void:
 		"the provider pose falls back to the catalog")
 
 	C.reset_preferences(id)
-	MARE_REGISTRY.reset()
+	PROVIDERS.reset()
 
 
 ## A saved character block holds only real differences from the built-in template, so a provider

@@ -293,7 +293,7 @@ func pose_gaps() -> Dictionary:
 		var gaps: Variant = context.pose.view().pose_config.get("gaps", {})
 		if gaps is Dictionary and not (gaps as Dictionary).is_empty():
 			return gaps
-	var row := C.pose(session.pony_id, CATALOG.STANDING)
+	var row := C.char(session.pony_id).poses[CATALOG.STANDING]
 	return row.rows("gaps").raw()
 
 

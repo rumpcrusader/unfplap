@@ -220,7 +220,7 @@ func refresh_form(pony: Node, form: BODY_FORM.BodyForm) -> void:
 	row.fit_id = fit_id
 	if not _seated(row):
 		return
-	var placement := C.anatomy_placement(row.id, fit_id)
+	var placement := C.char(row.id).placement_for(fit_id)
 	var tail_moved := false
 	var dock_stale := false
 	for pair: Array in PLACEMENT_KEYS:
@@ -277,7 +277,7 @@ func refresh_all() -> void:
 			_forget(pony)
 			continue
 		checked += 1
-		var placement := C.anatomy_placement(row.id, row.fit_id)
+		var placement := C.char(row.id).placement_for(row.fit_id)
 		var changed := false
 		var tail_moved := false
 		var dock_stale := false
@@ -327,7 +327,7 @@ func report_all() -> String:
 		if not _seated(row):
 			continue
 		var source := _source(row)
-		var placement := C.anatomy_placement(row.id, row.fit_id)
+		var placement := C.char(row.id).placement_for(row.fit_id)
 		var target := row.target(reference(pony))
 		lines.append("%s anchor=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f) %s applied=(%.3f,%.3f,%.3f) source=%s" % [
 			row.id, row.anchor.x, row.anchor.y, row.anchor.z, target.x, target.y, target.z,
@@ -425,7 +425,7 @@ func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
 	if id.is_empty():
 		id = str(identity.get("id"))
 	var fit_id := _fit_id(pony, form)
-	var placement := C.anatomy_placement(id, fit_id)
+	var placement := C.char(id).placement_for(fit_id)
 	var hair := rig.hair_skeleton_of(pony)
 	var original_skin: Skin = dock.skin
 	# Far ponies' docks may be parked with an empty skeleton path and the real one in

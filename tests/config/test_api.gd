@@ -1159,7 +1159,7 @@ func _check_api_names() -> void:
 
 ## The change notification is the one path a settings edit takes to the services: `apply_live()`
 ## reaches every subscriber once, `off_changed()` releases it, and a freed subscriber is dropped
-## instead of called. The order itself is `tests/test_settings_change.gd`.
+## instead of called. The order itself is `tests/config/test_change.gd`.
 func _check_change_notification() -> void:
 	var base := CHANGE.listener_count()
 	var first := ChangeSpy.new()

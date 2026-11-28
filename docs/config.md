@@ -70,10 +70,10 @@ leaves with it.
 
 Every edit ends in one pass, and that pass is the only way a change reaches a service. One real
 signal carries it, in connection order; a callable registered twice keeps one place, a released
-listener is dropped, and a listener removed during the pass is not called in that pass. The game's
-own four values are read-only mirrors refreshed from the game's `Settings` autoload, and that
-refresh emits the same signal; the game key stays internal. A provider layer and a settled body
-change notify the same signal. The entry never relays a change itself.
+listener is dropped, and a listener removed during the emission is still called in it and gone from
+the next. The game's own four values are read-only mirrors refreshed from the game's `Settings`
+autoload, and that refresh emits the same signal; the game key stays internal. A provider layer and
+a settled body change notify the same signal. The entry never relays a change itself.
 
 ## Persistence and migration
 

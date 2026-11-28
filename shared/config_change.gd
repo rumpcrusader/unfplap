@@ -21,17 +21,15 @@ static func on_changed(cb: Callable) -> void:
 
 ## Leave the config notification. A callable that is not registered is ignored.
 static func off_changed(cb: Callable) -> void:
-	if updated.is_connected(cb):
+	if cb.is_valid() and updated.is_connected(cb):
 		updated.disconnect(cb)
 
 
-## Every live listener, in connection order. A listener removed mid-pass is not called, so the
-## pass checks each connection before it calls it instead of leaning on one emission.
+## Every live listener, in connection order. One emission, so the engine's own rules apply: a
+## freed target is dropped, a disconnect during the pass is honoured, and a one-shot or an
+## awaited connection behaves as the caller asked.
 static func notify() -> void:
-	for connection: Dictionary in updated.get_connections():
-		var cb: Callable = connection["callable"]
-		if cb.is_valid() and updated.is_connected(cb):
-			cb.call()
+	_signals.updated.emit()
 
 
 ## How many listeners are connected.

@@ -21,7 +21,6 @@ func run() -> void:
 	_check_characters()
 	_check_player_document()
 	_check_import()
-	_check_typed_rows()
 	_check_migration_diff()
 	_check_player_file_recovery()
 	_check_player_split()
@@ -304,31 +303,6 @@ func _flatten_paths(value: Variant, prefix := "") -> Dictionary:
 	return out
 
 
-## The typed wrapper is the JSON edge: a round trip keeps the values and the nested block.
-func _check_typed_rows() -> void:
-	var document := {"intensity": "soft", "count": 2, "ratio": 0.5, "on": true,
-		"nested": {"acts": false, "label": "x"}, "list": [1, 2]}
-	var parsed: Variant = JSON.parse_string(JSON.stringify(document))
-	check(parsed is Dictionary, "the settings document round-trips through JSON")
-	var data: Dictionary = parsed if parsed is Dictionary else {}
-	var rows := TYPES.Block.of(data)
-	check(rows.str_value("intensity") == "soft", "the wrapper reads a string")
-	check(rows.num("count") == 2.0 and near(rows.num("ratio"), 0.5),
-		"the wrapper reads a number")
-	check(rows.bool_value("on") and not rows.bool_value("missing"),
-		"the wrapper reads a bool")
-	check(rows.str_value("missing", "fallback") == "fallback",
-		"a missing value takes the fallback")
-	check(rows.has("nested") and not rows.has("absent"), "the wrapper answers presence")
-	check(not rows.rows("nested").bool_value("acts", true),
-		"the wrapper reads a nested document")
-	check(rows.rows("absent").raw().is_empty(), "an absent nested document reads as empty")
-	var keys := rows.keys()
-	check(keys.size() == document.size() and "nested" in keys,
-		"the wrapper lists the document keys")
-	check(rows.raw() == parsed, "the wrapper hands back the same document")
-
-
 ## The migration log is a leaf-path diff: changed, added and removed paths, with `version` ignored.
 func _check_migration_diff() -> void:
 	var before := {"version": 3, "controls": {"act_key": "o"}, "thrust": {"travel": 0.5},
@@ -398,7 +372,7 @@ func _check_player_file_recovery() -> void:
 	C._reload()
 	var character_backups := _character_backups(folder)
 	check(character_backups.size() == 1, "a malformed character file is preserved once")
-	check(C.char("fluttershy").preferences.str_value("intensity", "") == "soft",
+	check(str(C.char("fluttershy").preferences.get("intensity", "")) == "soft",
 		"the settings profile moves into a fresh character file")
 	var rebuilt := _read_json(characters_path)
 	check(((rebuilt.get("characters", {}) as Dictionary).has("fluttershy")),
@@ -460,9 +434,9 @@ func _check_player_split() -> void:
 	var anatomy_block: Dictionary = characters_file.get("anatomy", {})
 	var placement: Dictionary = anatomy_block.get("placement", {})
 	check(placement.has("fluttershy"), "the per-mare placement row moves")
-	check(C.char("fluttershy").preferences.str_value("intensity", "") == "soft",
+	check(str(C.char("fluttershy").preferences.get("intensity", "")) == "soft",
 		"the moved profile is live")
-	check(near(float(C.char("fluttershy").placement_for("").raw()["tail_y"]), 0.02),
+	check(near(float(C.char("fluttershy").placement_for("").get("tail_y", 0.0)), 0.02),
 		"the moved placement is live")
 
 	# A current pair reloads with no migration: the second load writes the same bytes.
@@ -495,7 +469,7 @@ func _check_player_recovery() -> void:
 	var settings_file := _read_json(path)
 	check(not settings_file.has("default") and not settings_file.has("characters"),
 		"the recovery erases the old copies from the settings document")
-	check(C.char("fluttershy").preferences.str_value("intensity", "") == "soft",
+	check(str(C.char("fluttershy").preferences.get("intensity", "")) == "soft",
 		"the new character document wins the recovery")
 	var characters_file := _read_json(characters_path)
 	var roster: Dictionary = characters_file.get("characters", {})

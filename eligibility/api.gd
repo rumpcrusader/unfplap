@@ -131,7 +131,7 @@ func eligible_id(id: String) -> bool:
 	var identity := _scene.shape_identity(mare_id)
 	if identity == null:
 		return false
-	var profile: Dictionary = C.char(mare_id).identity.raw()
+	var profile: Dictionary = C.char(mare_id).identity
 	var facts := FACTS.empty()
 	facts["id"] = mare_id
 	facts["has_identity"] = true
@@ -164,11 +164,11 @@ func witness_age(pony: Node) -> Age:
 ## This is the cross-mod read side and the stored consent block.
 func get_profile(id: String) -> Profile:
 	var mare_id := id.strip_edges()
-	var resolved := C.char(mare_id).identity
+	var resolved: Dictionary = C.char(mare_id).identity
 	var out := Profile.new()
-	out.eligible = _eligible_from_value(resolved.raw().get("eligible", null))
-	out.participation = _typed_participation(resolved.rows("participation").raw())
-	out.consent = _typed_consent(C.char(mare_id).consent.raw())
+	out.eligible = _eligible_from_value(resolved.get("eligible", null))
+	out.participation = _typed_participation(resolved.get("participation", {}))
+	out.consent = _typed_consent(C.char(mare_id).consent)
 	return out
 
 
@@ -189,7 +189,7 @@ func _identity_record(pony: Node) -> IDENTITY_RECORD.IdentityRecord:
 	record.is_filly = identity != null and identity.get("filly") == true
 	record.is_stallion = identity != null and identity.get("stallion") == true
 	record.id = PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
-	var profile: Dictionary = C.char(record.id).identity.raw()
+	var profile: Dictionary = C.char(record.id).identity
 	var assertion: Variant = profile.get("eligible", null)
 	record.has_eligible_assertion = assertion is bool
 	record.eligible = assertion is bool and bool(assertion)

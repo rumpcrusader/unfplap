@@ -31,7 +31,7 @@ func run() -> void:
 
 
 ## The page context the service builds for a bound page.
-func _context() -> TYPES.UiContext:
+func _context() -> Dictionary:
 	return C._ui_context(Callable())
 
 

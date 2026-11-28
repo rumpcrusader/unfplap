@@ -2,7 +2,6 @@ extends RefCounted
 ## The anatomy placement chain over the player document: the resolved row, the sparse save and the
 ## debug draft. The facade passes itself in, and the one write still runs through its funnel.
 
-const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const SHIPPED := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -14,7 +13,7 @@ const KEYS: Array[String] = ["offset_x", "offset_y", "offset_z", "pitch_deg", "s
 
 ## The placement a mare gets before her player override; the `anon` scope is the player-part block,
 ## which is one global block and never per-mare.
-static func default_for(config, id: String, fit_id: String = "") -> TYPES.Block:
+static func default_for(config, id: String, fit_id: String = "") -> Dictionary:
 	if id == "anon":
 		return PROFILE.anon_placement(anon_values(config), anon_declared(config))
 	return PROFILE.placement_default(id, fit_id, values(config), declared(config))
@@ -22,7 +21,7 @@ static func default_for(config, id: String, fit_id: String = "") -> TYPES.Block:
 
 ## The placement a mare actually uses. A record's `placement` and `placement_for(fit_id)` both read
 ## through here, so the `anon` scope resolves its own fields.
-static func anatomy(config, id: String, fit_id: String = "") -> TYPES.Block:
+static func anatomy(config, id: String, fit_id: String = "") -> Dictionary:
 	if id == "anon":
 		return PROFILE.anon_placement(anon_values(config), anon_declared(config))
 	return PROFILE.placement(id, fit_id, config._read(), values(config), declared(config))
@@ -36,13 +35,13 @@ static func has_override(config, id: String, fit_id: String = "") -> bool:
 
 
 ## Store only the keys that differ from the mare's default. An empty diff removes the override.
-static func save(config, id: String, placement_values: TYPES.Block, fit_id: String = "") -> void:
+static func save(config, id: String, placement_values: Dictionary, fit_id: String = "") -> void:
 	config._commit(PROFILE.save_placement(id, placement_values, fit_id, config._draft(),
 		values(config), declared(config)))
 
 
 ## Persist the global default from one placement action.
-static func save_default(config, placement_values: TYPES.Block) -> void:
+static func save_default(config, placement_values: Dictionary) -> void:
 	config._commit(PROFILE.save_placement_default(placement_values, config._draft(),
 		paths(config), declared(config)))
 
@@ -96,8 +95,8 @@ static func draft(config, id: String, fit_id: String = "") -> PlacementDraft:
 	made._id = id
 	made._fit_id = fit_id
 	made._values = (default_for(config, "", fit_id) if id == "default"
-		else anatomy(config, id, fit_id)).raw()
-	made._save = func(block: TYPES.Block) -> void:
+		else anatomy(config, id, fit_id))
+	made._save = func(block: Dictionary) -> void:
 		if id == "default":
 			save_default(config, block)
 		else:
@@ -175,7 +174,7 @@ class PlacementDraft extends RefCounted:
 
 	func save() -> void:
 		if _save.is_valid():
-			_save.call(TYPES.Block.of(_values))
+			_save.call(_values)
 
 
 	func reset() -> void:

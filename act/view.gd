@@ -180,7 +180,7 @@ func apply_live(session: ACT_SESSION) -> void:
 		return
 	refresh(context.facts, session)
 	if not session.pony_id.is_empty():
-		var live_preferences: Dictionary = C.char(session.pony_id).preferences.raw()
+		var live_preferences: Dictionary = C.char(session.pony_id).preferences
 		if not live_preferences.is_empty():
 			session.preferences = live_preferences
 	context.integrations.apply_live_settings()

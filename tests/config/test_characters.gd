@@ -66,8 +66,8 @@ func _check_lookup() -> void:
 	check(not unknown.known, "an unknown id is not known")
 	check(unknown.name == "Not A Real Mare", "an unknown id still gets a display name")
 	check(C.chars.size() == before, "a queried unknown id does not join the cast")
-	check(unknown.preferences.raw() == PROFILE.default_preferences_for(
-		TYPES.Block.of(C._defaults().get("default", {})), "not_a_real_mare").raw(),
+	check(unknown.preferences == PROFILE.default_preferences_for(
+		C._defaults().get("default", {}), "not_a_real_mare"),
 		"an unknown id resolves the global profile")
 
 
@@ -119,14 +119,14 @@ func _check_record() -> void:
 	check(record.name == "Fluttershy", "the record carries her name")
 	check(record.known, "a base mare is known")
 	check(not record.sources.is_empty() == false, "a base mare has no provider source")
-	check(not record.preferences.raw().is_empty(), "the preference block resolves")
+	check(not record.preferences.is_empty(), "the preference block resolves")
 	check(record.consent.has("public"), "the consent block resolves")
-	check(record.participation.bool_value("acts", true), "the participation block resolves")
+	check(bool(record.participation.get("acts", true)), "the participation block resolves")
 	check(not record.identity.has("eligible") or record.has_assertion,
 		"the identity carries the assertion only when a provider set one")
 	check(record.poses.has("missionary") and record.poses.has("standing"),
 		"the public poses are in the record")
-	check(not record.placement.raw().is_empty(), "the placement block resolves")
-	check(near(record.placement_for("").raw().get("offset_y", 0.0),
-		record.placement.raw().get("offset_y", 0.0)), "the default fit matches her placement")
+	check(not record.placement.is_empty(), "the placement block resolves")
+	check(near(float(record.placement_for("").get("offset_y", 0.0)),
+		float(record.placement.get("offset_y", 0.0))), "the default fit matches her placement")
 	check(not record.raw().is_empty(), "the merged template is available")

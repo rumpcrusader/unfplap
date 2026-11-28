@@ -1,7 +1,7 @@
 extends RefCounted
-## The typed values the config service hands out: one declaration, a read-only document block and
-## the page's typed context. The JSON edge is `Block.of` and `Block.raw`: the service stores plain
-## dictionaries and wraps them here.
+## The typed values the config service hands out: one declaration, the merged character record and
+## the two debug handles. Documents stay plain dictionaries, and the JSON edge is the document
+## module.
 
 ## The page's tabs, in panel order. A declaration names one of these as its tab.
 const GENERAL := "general"
@@ -21,8 +21,6 @@ const KIND_NUM := 1
 const KIND_CHOICE := 2
 const KIND_LIST := 3
 const KIND_COLOR := 4
-
-const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 
 ## One setting, declared once in a catalog module. It carries the page's words, the JSON path and
@@ -74,10 +72,6 @@ class Declaration extends RefCounted:
 		return bool(get_value())
 
 
-	func set_bool(on: bool) -> void:
-		set_value(on)
-
-
 	## A debug declaration keeps whatever was stored; every other number stays in range.
 	func get_num() -> float:
 		var value: Variant = get_value()
@@ -87,17 +81,9 @@ class Declaration extends RefCounted:
 		return number if debug else clampf(number, low, high)
 
 
-	func set_num(value: float) -> void:
-		set_value(value)
-
-
 	func get_choice() -> String:
 		var value := str(get_value())
 		return value if options.has(value) else str(default)
-
-
-	func set_choice(value: String) -> void:
-		set_value(value)
 
 
 	func get_list() -> Array[String]:
@@ -109,19 +95,11 @@ class Declaration extends RefCounted:
 		return out
 
 
-	func set_list(values: Array) -> void:
-		set_value(values)
-
-
 	func get_color() -> Color:
 		var value: Variant = get_value()
 		if value is Color:
 			return value
 		return Color.from_string(str(value), Color.from_string(str(default), Color.WHITE))
-
-
-	func set_color(value: Color) -> void:
-		set_value(value)
 
 
 	## A debug declaration is shown only behind debug mode and never clamps its own value.
@@ -162,54 +140,6 @@ class Declaration extends RefCounted:
 		return self
 
 
-## A read-only view of one stored document block, so a caller never indexes a raw dictionary.
-class Block extends RefCounted:
-	## The wrapped document; shared, never copied, and treated as read-only.
-	var _data: Dictionary
-
-
-	static func of(data: Dictionary) -> Block:
-		var out := Block.new()
-		out._data = data
-		return out
-
-
-	func raw() -> Dictionary:
-		return _data
-
-
-	func has(key: String) -> bool:
-		return _data.has(key)
-
-
-	func bool_value(key: String, fallback := false) -> bool:
-		var value: Variant = _data.get(key)
-		return value if value is bool else fallback
-
-
-	func num(key: String, fallback := 0.0) -> float:
-		var value: Variant = _data.get(key)
-		return float(value) if value is float or value is int else fallback
-
-
-	func str_value(key: String, fallback := "") -> String:
-		var value: Variant = _data.get(key)
-		return str(value) if value is String else fallback
-
-
-	## A nested document, or an empty view when the key is absent or not a document.
-	func rows(key: String) -> Block:
-		var value: Variant = _data.get(key)
-		return Block.of(value if value is Dictionary else {})
-
-
-	func keys() -> Array[String]:
-		var out: Array[String] = []
-		for key: Variant in _data.keys():
-			out.append(str(key))
-		return out
-
-
 ## One mare's complete resolved configuration: the global default, her shipped template, provider
 ## layers and the player's saved differences, already merged. Getter-only properties, so a consumer
 ## can read it but never edit the service through it.
@@ -221,12 +151,12 @@ class CharacterConfiguration extends RefCounted:
 	var _sources: Array[String] = []
 	var _has_assertion := false
 	var _eligible := false
-	var _preferences: Block
-	var _consent: Block
-	var _participation: Block
-	var _identity: Block
-	var _poses: Dictionary[String, Block] = {}
-	var _placement: Block
+	var _preferences: Dictionary = {}
+	var _consent: Dictionary = {}
+	var _participation: Dictionary = {}
+	var _identity: Dictionary = {}
+	var _poses: Dictionary[String, Dictionary] = {}
+	var _placement: Dictionary = {}
 	var _cue_gap := 12.0
 	var _aftercare_min := 10
 	var _smack_zone_radius := 0.035
@@ -267,27 +197,27 @@ class CharacterConfiguration extends RefCounted:
 		get:
 			return _eligible
 
-	var preferences: Block:
+	var preferences: Dictionary:
 		get:
 			return _preferences
 
-	var consent: Block:
+	var consent: Dictionary:
 		get:
 			return _consent
 
-	var participation: Block:
+	var participation: Dictionary:
 		get:
 			return _participation
 
-	var identity: Block:
+	var identity: Dictionary:
 		get:
 			return _identity
 
-	var poses: Dictionary[String, Block]:
+	var poses: Dictionary[String, Dictionary]:
 		get:
 			return _poses
 
-	var placement: Block:
+	var placement: Dictionary:
 		get:
 			return _placement
 
@@ -304,7 +234,7 @@ class CharacterConfiguration extends RefCounted:
 			return _smack_zone_radius
 
 	## The placement row her actual body fit uses.
-	func placement_for(fit_id: String) -> Block:
+	func placement_for(fit_id: String) -> Dictionary:
 		if _placement_for.is_valid():
 			return _placement_for.call(fit_id)
 		return _placement
@@ -317,31 +247,6 @@ class CharacterConfiguration extends RefCounted:
 	## The whole merged template, detached; the JSON edge for a caller that needs a raw block.
 	func raw() -> Dictionary:
 		return _raw
-
-
-## One page section: the tab and group that name it, and whether the player left it open.
-class Section extends RefCounted:
-	var tab: String
-	var group: String
-	var open := true
-
-
-## What the settings page needs from the service, built once per bound page. The page never preloads
-## the facade: it reads the declaration list and calls these handles.
-class UiContext extends RefCounted:
-	var declarations: Array[Declaration] = []
-	var store: Callable
-	var section_open: Callable
-	var set_section_open: Callable
-	var reload: Callable
-	var debug: Callable
-	var debug_builder: Callable
-	## The Characters form reads the merged cast and writes one mare through these handles.
-	var chars: Dictionary[String, CharacterConfiguration] = {}
-	var save_character: Callable
-	var reset_character: Callable
-	var default_preferences: Callable
-	var preferences_match: Callable
 
 
 ## A flag declaration.

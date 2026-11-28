@@ -28,7 +28,7 @@ static func heading(text: String, font_size: int, sub: bool, open := true) -> Bu
 
 
 static func add_row(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> void:
+		page: Node, ctx: Dictionary) -> void:
 	if setting == null:
 		return
 	var card := PanelContainer.new()
@@ -92,7 +92,7 @@ static func row_box(page: Node, hover: bool) -> StyleBox:
 
 ## A switch and its Off/On state, as the page's boolean rows show them.
 static func check(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> HBoxContainer:
+		ctx: Dictionary) -> HBoxContainer:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -113,7 +113,7 @@ static func check(setting: TYPES.Declaration, font_size: int, page: Node,
 
 ## A colour swatch; its popup is Godot's ColorPicker with HSV/RGB sliders and the hex field.
 static func color(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> ColorPickerButton:
+		ctx: Dictionary) -> ColorPickerButton:
 	var button := ColorPickerButton.new()
 	button.custom_minimum_size = Vector2(float(font_size) * 5.0, float(font_size) * 1.6)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -125,7 +125,7 @@ static func color(setting: TYPES.Declaration, font_size: int, page: Node,
 
 
 static func spin(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> SpinBox:
+		ctx: Dictionary) -> SpinBox:
 	var scale := setting.scale
 	if is_zero_approx(scale):
 		scale = 1.0
@@ -145,7 +145,7 @@ static func spin(setting: TYPES.Declaration, font_size: int, page: Node,
 ## A number as the page's own slider row: the track, then its value beside it. The stored value
 ## keeps the schema units; `scale` only changes what the player sees.
 static func slider(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> HBoxContainer:
+		ctx: Dictionary) -> HBoxContainer:
 	var scale := setting.scale
 	if is_zero_approx(scale):
 		scale = 1.0
@@ -184,7 +184,7 @@ static func slider_text(value: float, unit: String) -> String:
 ## A choice: a few short values as the page's Segment pills in one track, otherwise the themed
 ## dropdown, which cannot overflow the row.
 static func choice(setting: TYPES.Declaration, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> Control:
+		ctx: Dictionary) -> Control:
 	var texts: Array[String] = []
 	for index: int in setting.options.size():
 		texts.append(setting.labels[index] if index < setting.labels.size()
@@ -228,7 +228,7 @@ static func pills_fit(texts: Array[String], font_size: int, page: Node) -> bool:
 
 ## Every value a pill in one track, the chosen one lit, one press picks another.
 static func pills(setting: TYPES.Declaration, texts: Array[String], font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> Control:
+		page: Node, ctx: Dictionary) -> Control:
 	var track := PanelContainer.new()
 	track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	track.add_theme_stylebox_override("panel", STYLE.rounded(STYLE.box(
@@ -253,7 +253,7 @@ static func pills(setting: TYPES.Declaration, texts: Array[String], font_size: i
 
 
 static func choose_pill(pills: HBoxContainer, index: int, setting: TYPES.Declaration,
-		page: Node, ctx: TYPES.UiContext) -> void:
+		page: Node, ctx: Dictionary) -> void:
 	for at: int in pills.get_child_count():
 		(pills.get_child(at) as Button).set_pressed_no_signal(at == index)
 	store(ctx, setting, setting.options[index], page)
@@ -261,7 +261,7 @@ static func choose_pill(pills: HBoxContainer, index: int, setting: TYPES.Declara
 
 ## A set of options stored as an array: one check per option, saved as the checked list.
 static func add_list(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
-		page: Node, ctx: TYPES.UiContext) -> void:
+		page: Node, ctx: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	parent.add_child(row)
@@ -283,7 +283,7 @@ static func add_list(parent: VBoxContainer, setting: TYPES.Declaration, font_siz
 			store(ctx, setting, values, page))
 
 
-static func store(ctx: TYPES.UiContext, setting: TYPES.Declaration, value: Variant,
+static func store(ctx: Dictionary, setting: TYPES.Declaration, value: Variant,
 		page: Node) -> void:
 	ctx.store.call(setting, value)
 	redraw(page)

@@ -73,7 +73,7 @@ func _flatten_paths(value: Variant, prefix := "") -> Dictionary:
 
 
 ## The placement a body fit resolves before the player's saved row.
-func _default_placement(id: String, fit := "") -> TYPES.Block:
+func _default_placement(id: String, fit := "") -> Dictionary:
 	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
@@ -85,11 +85,11 @@ func _check_placement_migration() -> void:
 	var anon_path := folder.path_join("anon_place.json")
 	# Read the player-part block before the legacy files exist: a service read would load and
 	# archive them.
-	var anon_default := C.char("anon").placement.raw()
-	var fluttershy := _default_placement("fluttershy").raw()
+	var anon_default := C.char("anon").placement
+	var fluttershy := _default_placement("fluttershy")
 	fluttershy["offset_y"] = float(fluttershy["offset_y"]) + 0.005
-	var applejack := _default_placement("applejack").raw()
-	var dash := _default_placement("rainbow_dash").raw()
+	var applejack := _default_placement("applejack")
+	var dash := _default_placement("rainbow_dash")
 	dash["pitch_deg"] = float(dash["pitch_deg"]) + 3.0
 	var mare := FileAccess.open(mare_path, FileAccess.WRITE)
 	mare.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
@@ -123,14 +123,14 @@ func _check_placement_migration() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(mare_path + ".migrated"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(anon_path + ".migrated"))
 	# A current schema still imports a legacy file that appears after the bump.
-	var late_values := _default_placement("rarity").raw()
+	var late_values := _default_placement("rarity")
 	late_values["pitch_deg"] = float(late_values["pitch_deg"]) + 3.0
 	var late := FileAccess.open(mare_path, FileAccess.WRITE)
 	late.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
 		"rarity": _legacy_row(late_values)}, "\t"))
 	late.close()
 	C._reload()
-	check(near(float(C.char("rarity").placement_for("").raw().get("pitch_deg", 0.0)),
+	check(near(float(C.char("rarity").placement_for("").get("pitch_deg", 0.0)),
 		float(late_values["pitch_deg"])),
 		"a current settings file still imports a late legacy placement")
 	check(not FileAccess.file_exists(mare_path), "the late legacy file is archived")

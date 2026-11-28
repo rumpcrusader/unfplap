@@ -144,7 +144,7 @@ func run() -> void:
 		"the act and anatomy targets accept an adult mare")
 	check(main.eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER),
 		"the character target accepts an adult mare")
-	C._save_participation("rarity", TYPES.Block.of({"acts": false}))
+	C._save_participation("rarity", {"acts": false})
 	check(not main.eligibility.eligible(pony, ELIGIBILITY.Target.ACT),
 		"a participation opt-out closes the act target")
 	check(main.eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER),
@@ -153,7 +153,7 @@ func run() -> void:
 
 	# The resolved profile carries the stored consent and participation blocks; a deprecated
 	# participation key is still accepted and returned.
-	var consent: Dictionary = C.char("rarity").consent.raw()
+	var consent: Dictionary = C.char("rarity").consent
 	var profile: ELIGIBILITY.Profile = main.eligibility.get_profile("rarity")
 	check(profile.consent.public == bool(consent.get("public", false))
 		and profile.consent.anal == bool(consent.get("anal", false))

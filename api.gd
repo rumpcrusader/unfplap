@@ -100,7 +100,7 @@ func describe_mare(id: String) -> Dictionary:
 	var poses: Dictionary = {}
 	for pose_key: String in CATALOG.all():
 		if record.poses.has(pose_key):
-			poses[pose_key] = record.poses[pose_key].raw()
+			poses[pose_key] = record.poses[pose_key]
 		else:
 			poses[pose_key] = {}
 	return {
@@ -110,11 +110,11 @@ func describe_mare(id: String) -> Dictionary:
 		"known": record.known,
 		"registered": not record.sources.is_empty(),
 		"sources": record.sources,
-		"preferences": record.preferences.raw(),
-		"consent": record.consent.raw(),
+		"preferences": record.preferences,
+		"consent": record.consent,
 		"eligible": record.eligible if record.has_assertion else null,
-		"profile": {"participation": record.participation.raw()},
-		"placement": record.placement.raw(),
+		"profile": {"participation": record.participation},
+		"placement": record.placement,
 		"poses": poses,
 		"cue_gap": record.cue_gap,
 		"aftercare_min": record.aftercare_min,

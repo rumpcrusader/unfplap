@@ -245,7 +245,7 @@ func _check_facade() -> void:
 		"relation", "cycle", "history", "history_offers", "public"],
 		"the verdict keeps the policy rows and their order")
 
-	C._save_participation("rarity", TYPES.Block.of({"acts": false}))
+	C._save_participation("rarity", {"acts": false})
 	check(not gate.ready(pony), "a participation opt-out closes the act key")
 	var opted_out: ACT_GATE.Verdict = gate.get_verdict(pony, ACT_GATE.Mode.START)
 	check(not bool(opted_out.facts.participation.acts), "the opt-out reaches the facts")
@@ -315,9 +315,9 @@ func _check_facade() -> void:
 
 	# Consent reads one resolved key: the shared table decides the keys, the settings resolve
 	# the values.
-	check(gate.consent(pony, "anal") == C.char("rarity").consent.bool_value("anal", false),
+	check(gate.consent(pony, "anal") == bool(C.char("rarity").consent.get("anal", false)),
 		"consent reads the resolved anal key")
-	check(gate.consent(pony, "public") == C.char("rarity").consent.bool_value("public", false),
+	check(gate.consent(pony, "public") == bool(C.char("rarity").consent.get("public", false)),
 		"consent reads the resolved public key")
 	check(not gate.consent(pony, "unknown"), "an unknown consent key reads false")
 	var nameless := FakePony.new()

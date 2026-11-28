@@ -183,9 +183,9 @@ func _check_groups() -> void:
 	var path_id := C._decl("path_id")
 	check(path_id != null and str(path_id.group) == "Missionary",
 		"the missionary caress path folds into the Missionary section")
-	check(PROFILE.pose("", "standing_oral", C._read()).raw().is_empty(),
+	check(PROFILE.pose("", "standing_oral", C._read()).is_empty(),
 		"the internal oral pose has no settings block of its own")
-	check(PROFILE.pose("", "bed_facesit", C._read()).raw().is_empty(),
+	check(PROFILE.pose("", "bed_facesit", C._read()).is_empty(),
 		"the internal face-sit pose has no settings block of its own")
 	check(near(C.missionary_size().palm_scale, C.canon),
 		"the palm scale resolves a size without a path read")

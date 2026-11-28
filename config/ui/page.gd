@@ -27,7 +27,7 @@ static var _debug_sections: Array = []
 static var _anatomy_gates: Array = []
 static var _switch_guard := false
 ## The context the bound page reads; the change listener needs it to re-read Enable debug.
-static var _context: TYPES.UiContext = null
+static var _context: Dictionary = {}
 ## The settings change listener. A static module has no instance, so the callable is a closure
 ## over this file's own `refresh_debug_visibility()`.
 static var _listener := func() -> void: refresh_debug_visibility()
@@ -38,7 +38,7 @@ static var _listener := func() -> void: refresh_debug_visibility()
 ## Fill `list` with one tab's settings: the player sections, then the tab's debug rows in one
 ## block. The block is always drawn, so toggling debug mode needs no rebuild of the panel.
 static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
-		ctx: TYPES.UiContext, actions_builder := Callable(), debug_only := false) -> Control:
+		ctx: Dictionary, actions_builder := Callable(), debug_only := false) -> Control:
 	_context = ctx
 	var player: Array[TYPES.Declaration] = []
 	var debug: Array[TYPES.Declaration] = []
@@ -104,7 +104,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 
 
 ## The declarations of one tab, in page order.
-static func decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declaration]:
+static func decls_for(ctx: Dictionary, tab: String) -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 	for setting: TYPES.Declaration in ctx.declarations:
 		if setting.tab == tab:
@@ -113,7 +113,7 @@ static func decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declarat
 
 
 ## The declaration behind a name; null when the name is not in the catalogue.
-static func decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
+static func decl(ctx: Dictionary, name: String) -> TYPES.Declaration:
 	if ctx == null:
 		return null
 	for setting: TYPES.Declaration in ctx.declarations:
@@ -123,7 +123,7 @@ static func decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
 
 
 ## The declaration behind a dotted path; null when the path is not in the catalogue.
-static func decl_by_path(ctx: TYPES.UiContext, path: String) -> TYPES.Declaration:
+static func decl_by_path(ctx: Dictionary, path: String) -> TYPES.Declaration:
 	if ctx == null:
 		return null
 	for setting: TYPES.Declaration in ctx.declarations:
@@ -194,7 +194,7 @@ static func _set_enabled_deep(root: Node, enabled: bool) -> void:
 ## One section pass. `prefix` separates the Debug block's section state from the player sections.
 static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		settings: Array[TYPES.Declaration], font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> void:
+		ctx: Dictionary) -> void:
 	# The act key is a hidden number because no declaration widget captures a key; it stays the first
 	# row of General, with no section heading.
 	if tab == TYPES.GENERAL and prefix.is_empty():
@@ -272,7 +272,7 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 ## One dropdown picks which pony size's preset the geometry rows below edit; the act itself always
 ## reads the game's current preset, so this only chooses the edit target.
 static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> void:
+		ctx: Dictionary) -> void:
 	var values := VBoxContainer.new()
 	values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	values.add_theme_constant_override("separation", 6)
@@ -296,7 +296,7 @@ static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: 
 ## The Act Key row: the hidden `act_key` declaration is a physical keycode, so the generic number
 ## widget is skipped and this hand-built capture takes its place.
 static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
-		ctx: TYPES.UiContext) -> void:
+		ctx: Dictionary) -> void:
 	var setting := decl(ctx, "act_key")
 	if setting == null:
 		return
@@ -353,7 +353,7 @@ static func _act_key_label(setting: TYPES.Declaration) -> String:
 ## The dropdown above the per-size rows, drawn in the page's row card. It always uses a dropdown,
 ## never the Segment pills the generic choice row would pick.
 static func _size_selector(parent: VBoxContainer, setting: TYPES.Declaration,
-		font_size: int, page: Node, ctx: TYPES.UiContext, changed: Callable) -> void:
+		font_size: int, page: Node, ctx: Dictionary, changed: Callable) -> void:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", WIDGETS.row_box(page, false))
 	var row := HBoxContainer.new()
@@ -385,7 +385,7 @@ static func _size_selector(parent: VBoxContainer, setting: TYPES.Declaration,
 
 ## The settings-page injection entry point. The title and pause hosts add the page to the tree
 ## before calling `setup()`, so the actual injection is deferred and retries for a few frames.
-static func inject(page: Node, ctx: TYPES.UiContext) -> void:
+static func inject(page: Node, ctx: Dictionary) -> void:
 	_context = ctx
 	if not is_instance_valid(page) or page.has_meta("unfplap_tab") \
 			or page.has_meta("unfplap_pending"):
@@ -394,7 +394,7 @@ static func inject(page: Node, ctx: TYPES.UiContext) -> void:
 	_inject_after_layout.call_deferred(page, ctx)
 
 
-static func _inject_after_layout(page: Node, ctx: TYPES.UiContext) -> void:
+static func _inject_after_layout(page: Node, ctx: Dictionary) -> void:
 	var loop := Engine.get_main_loop() as SceneTree
 	for attempt: int in 10:
 		if not is_instance_valid(page) or not page.is_inside_tree():
@@ -431,7 +431,7 @@ static func _page_ready(page: Node) -> bool:
 
 ## No game-script extension is used. If the page's internals are unavailable it skips rather
 ## than risking a release-breaking extension.
-static func _inject_now(page: Node, ctx: TYPES.UiContext) -> void:
+static func _inject_now(page: Node, ctx: Dictionary) -> void:
 	if not is_instance_valid(page) or page.has_meta("unfplap_tab"):
 		return
 	if not _page_ready(page):
@@ -665,7 +665,7 @@ static func clear_pages() -> void:
 	_injected.clear()
 	_debug_sections.clear()
 	_anatomy_gates.clear()
-	_context = null
+	_context = {}
 
 
 static func _groups_of(settings: Array[TYPES.Declaration]) -> Array[String]:
@@ -685,6 +685,6 @@ static func _settings_in(settings: Array[TYPES.Declaration],
 		if setting != null and setting.group == group:
 			out.append(setting)
 	return out
-static func _debug(ctx: TYPES.UiContext, text: String) -> void:
+static func _debug(ctx: Dictionary, text: String) -> void:
 	if ctx != null and ctx.debug.is_valid():
 		ctx.debug.call(text)

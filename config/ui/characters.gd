@@ -22,7 +22,7 @@ const PREFERENCE_STATE_LABELS := {
 
 
 ## Fill the Characters tab from the page context.
-static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> void:
+static func build(list: VBoxContainer, font_size: int, ctx: Dictionary) -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	list.add_child(stack)
@@ -164,7 +164,7 @@ static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> 
 
 ## One selector entry; the metadata carries the stable pony id.
 static func _add_character_selector_item(selector: Control, id: String, current: String,
-		ctx: TYPES.UiContext) -> void:
+		ctx: Dictionary) -> void:
 	var display := str(ctx.chars[id].name)
 	selector.add_item(display)
 	var index := int(selector.item_count) - 1
@@ -293,32 +293,31 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 		refs["refreshing"] = false
 		return
 	refs["refreshing"] = true
-	var ctx := refs["ctx"] as TYPES.UiContext
+	var ctx: Dictionary = refs["ctx"]
 	var record: TYPES.CharacterConfiguration = ctx.chars[id]
 	var preferences := record.preferences
-	_select_preference_value(refs.get("intensity"), preferences.str_value("intensity", "firm"))
-	_select_preference_value(refs.get("pattern"), preferences.str_value("pattern", "steady"))
-	_select_preference_value(refs.get("warmth"), preferences.str_value("warmth", "normal"))
-	_select_preference_value(refs.get("tolerance"), preferences.str_value("tolerance", "normal"))
-	_select_preference_value(refs.get("teat_size"), preferences.str_value("teat_size", "auto"))
-	var raw := preferences.raw()
-	_set_preference_actions(refs.get("touch"), raw.get("touch", []), PREFERENCES.TOUCHES,
-		raw.get("dislikes", []))
-	_set_preference_actions(refs.get("talk"), raw.get("talk", []), PREFERENCES.TALKS,
-		raw.get("dislikes", []))
+	_select_preference_value(refs.get("intensity"), str(preferences.get("intensity", "firm")))
+	_select_preference_value(refs.get("pattern"), str(preferences.get("pattern", "steady")))
+	_select_preference_value(refs.get("warmth"), str(preferences.get("warmth", "normal")))
+	_select_preference_value(refs.get("tolerance"), str(preferences.get("tolerance", "normal")))
+	_select_preference_value(refs.get("teat_size"), str(preferences.get("teat_size", "auto")))
+	_set_preference_actions(refs.get("touch"), preferences.get("touch", []), PREFERENCES.TOUCHES,
+		preferences.get("dislikes", []))
+	_set_preference_actions(refs.get("talk"), preferences.get("talk", []), PREFERENCES.TALKS,
+		preferences.get("dislikes", []))
 	var notes: Variant = refs.get("notes")
 	if notes is TextEdit:
-		(notes as TextEdit).text = preferences.str_value("notes", "")
+		(notes as TextEdit).text = str(preferences.get("notes", ""))
 	var consent := record.consent
 	for key: String in CONSENT.KEYS:
 		var button: Variant = refs.get("consent_" + key)
 		if button is CheckButton:
-			(button as CheckButton).set_pressed_no_signal(consent.bool_value(key, false))
+			(button as CheckButton).set_pressed_no_signal(bool(consent.get(key, false)))
 	for key: String in PARTICIPATION.KEYS:
 		var button: Variant = refs.get("participation_" + key)
 		if button is CheckButton:
 			(button as CheckButton).set_pressed_no_signal(
-				record.participation.bool_value(key, true))
+				bool(record.participation.get(key, true)))
 	var sources := record.sources
 	var participation_hint: Variant = refs.get("participation_hint")
 	if participation_hint is Label:
@@ -366,7 +365,7 @@ static func _update_preference_reset(refs: Dictionary) -> void:
 	if not reset is Button:
 		return
 	var id := _selected_preference_id(refs)
-	var ctx := refs["ctx"] as TYPES.UiContext
+	var ctx: Dictionary = refs["ctx"]
 	var disabled := id.is_empty() or bool(ctx.preferences_match.call(
 		ctx.chars[id].preferences, ctx.default_preferences.call(id)))
 	(reset as Button).disabled = disabled
@@ -430,10 +429,9 @@ static func _save_preference_form(refs: Dictionary) -> void:
 	var id := _selected_preference_id(refs)
 	if id.is_empty():
 		return
-	var ctx := refs["ctx"] as TYPES.UiContext
-	ctx.save_character.call(id, TYPES.Block.of(_preference_form_values(refs)),
-		TYPES.Block.of(_preference_consent_values(refs)),
-		TYPES.Block.of(_preference_participation_values(refs)))
+	var ctx: Dictionary = refs["ctx"]
+	ctx.save_character.call(id, _preference_form_values(refs),
+		_preference_consent_values(refs), _preference_participation_values(refs))
 	_refresh_preference_form(refs)
 	var status: Variant = refs.get("status")
 	if status is Label:
@@ -445,7 +443,7 @@ static func _reset_preference_form(refs: Dictionary) -> void:
 	var id := _selected_preference_id(refs)
 	if id.is_empty():
 		return
-	var ctx := refs["ctx"] as TYPES.UiContext
+	var ctx: Dictionary = refs["ctx"]
 	ctx.reset_character.call(id)
 	_refresh_preference_form(refs)
 	var status: Variant = refs.get("status")
@@ -465,6 +463,7 @@ static func _picked_preference_value(control: Variant, fallback: String) -> Stri
 
 
 static func _debug(refs: Dictionary, text: String) -> void:
-	var ctx := refs.get("ctx") as TYPES.UiContext
-	if ctx != null and ctx.debug.is_valid():
-		ctx.debug.call(text)
+	var ctx: Dictionary = refs.get("ctx", {})
+	var sink: Callable = ctx.get("debug", Callable())
+	if sink.is_valid():
+		sink.call(text)

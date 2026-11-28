@@ -294,7 +294,7 @@ func pose_gaps() -> Dictionary:
 		if gaps is Dictionary and not (gaps as Dictionary).is_empty():
 			return gaps
 	var row := C.char(session.pony_id).poses[CATALOG.STANDING]
-	return row.rows("gaps").raw()
+	return row.get("gaps", {})
 
 
 ## Her centre to Anon: the tuned gap, his height scale and the body's entrance offset. The standing

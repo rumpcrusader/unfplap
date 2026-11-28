@@ -44,14 +44,14 @@ func _check_registration() -> void:
 	var record := C.char("layer_mare")
 	check(record.known, "a provider mare is known")
 	check(record.sources == ["pack_a"], "the source is reported")
-	check(record.preferences.str_value("intensity", "") == "soft", "the preference layer applies")
+	check(str(record.preferences.get("intensity", "")) == "soft", "the preference layer applies")
 	check(near(record.cue_gap, 15.0), "the timing layer applies")
-	check(near(record.placement.raw().get("tail_y", 0.0), 0.09), "the placement layer applies")
+	check(near(float(record.placement.get("tail_y", 0.0)), 0.09), "the placement layer applies")
 	# The same owner replaces its own layer in place.
 	var replaced := C.register_provider(_owner, {"id": "layer_mare", "source": "pack_a",
 		"preferences": {"intensity": "rough"}})
 	check(replaced.ok and replaced.replaced, "the same owner replaces its layer")
-	check(C.char("layer_mare").preferences.str_value("intensity", "") == "rough",
+	check(str(C.char("layer_mare").preferences.get("intensity", "")) == "rough",
 		"the replacement wins")
 	check(C.char("layer_mare").sources == ["pack_a"], "the source is not duplicated")
 
@@ -64,7 +64,7 @@ func _check_stacking() -> void:
 		"preferences": {"intensity": "firm"}})
 	var record := C.char("layer_mare")
 	check(record.sources == ["pack_a", "pack_b"], "layers stack in registration order")
-	check(record.preferences.str_value("intensity", "") == "firm", "the later layer wins")
+	check(str(record.preferences.get("intensity", "")) == "firm", "the later layer wins")
 	C.unregister_provider(second.get_instance_id(), "layer_mare")
 	check(C.char("layer_mare").sources == ["pack_a"], "removing a layer reveals the one beneath")
 	second.free()
@@ -99,7 +99,7 @@ func _check_validation() -> void:
 
 ## The placement read one character record uses.
 func _placement_for(id: String) -> Callable:
-	return func(fit_id: String) -> TYPES.Block: return C.char(id).placement_for(fit_id)
+	return func(fit_id: String) -> Dictionary: return C.char(id).placement_for(fit_id)
 
 
 ## A cross-mod provider layer wins over the catalog and the global default, and the player's sparse
@@ -107,7 +107,7 @@ func _placement_for(id: String) -> Callable:
 func _check_player_precedence() -> void:
 	var id := "provider_precedence_mare"
 	PROVIDERS.reset()
-	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	var base := DEFAULTS.characters_block("default")
 	var registered := PROVIDERS.register(1,
 		PROVIDERS.Descriptor.from_dict({
 			"id": id,
@@ -118,47 +118,47 @@ func _check_player_precedence() -> void:
 		}))
 	check(registered.ok, "the precedence provider registers")
 
-	var profile := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
-	check(profile.preferences.str_value("intensity", "") == "rough",
+	var profile := PROFILE.profile_for(base, {}, id, _placement_for(id))
+	check(str(profile.preferences.get("intensity", "")) == "rough",
 		"the provider preference beats the global default")
-	var standing: Dictionary = PROFILE.template_for(id, C._read()).rows("poses").raw().get(
+	var standing: Dictionary = (PROFILE.template_for(id, C._read()).get("poses", {}) as Dictionary).get(
 		"standing", {})
 	check(near(float(standing.get("bow", 0.0)), 9.0),
 		"the provider pose beats the catalog pose")
-	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.09),
+	check(near(float(C.char(id).placement_for("").get("tail_y", 0.0)), 0.09),
 		"the provider placement beats the global default")
 
 	# The player's edit wins for the field it changed, and only that field.
-	C._save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
+	C._save_preferences(id, {"intensity": "soft", "warmth": "slow"})
 	var live_characters: Dictionary = C._read().get("characters", {})
-	var characters := TYPES.Block.of(live_characters)
+	var characters := live_characters
 	var player := PROFILE.profile_for(base, characters, id, _placement_for(id))
-	check(player.preferences.str_value("intensity", "") == "soft",
+	check(str(player.preferences.get("intensity", "")) == "soft",
 		"a player preference beats the provider")
-	check(player.preferences.str_value("notes", "") == "Provider note.",
+	check(str(player.preferences.get("notes", "")) == "Provider note.",
 		"the provider preference survives the player's edit")
 
-	var placed := C.char(id).placement_for("").raw()
+	var placed := C.char(id).placement_for("")
 	placed["tail_y"] = 0.11
-	PLACEMENT_CHAIN.save(C, id, TYPES.Block.of(placed))
-	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
+	PLACEMENT_CHAIN.save(C, id, placed)
+	check(near(float(C.char(id).placement_for("").get("tail_y", 0.0)), 0.11),
 		"a player placement beats the provider")
 
 	PROVIDERS.unregister(1, id)
-	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
+	check(near(float(C.char(id).placement_for("").get("tail_y", 0.0)), 0.11),
 		"the player placement survives the provider leaving")
 	PLACEMENT_CHAIN.save(C, id, PLACEMENT_CHAIN.default_for(C, id, ""))
 	check(not C.char(id).has_placement_override(""),
 		"removing the player placement returns to the global default")
 	var restored := PROFILE.profile_for(base, characters, id, _placement_for(id))
-	check(restored.preferences.str_value("intensity", "") == "soft",
+	check(str(restored.preferences.get("intensity", "")) == "soft",
 		"the player preference survives the provider leaving")
-	check(restored.preferences.str_value("notes", "")
-		== base.rows("preferences").str_value("notes", ""),
+	check(str(restored.preferences.get("notes", ""))
+		== str((base.get("preferences", {}) as Dictionary).get("notes", "")),
 		"the provider note falls back to the global default")
-	var restored_standing: Dictionary = PROFILE.template_for(id, C._read()).rows("poses").raw().get(
+	var restored_standing: Dictionary = (PROFILE.template_for(id, C._read()).get("poses", {}) as Dictionary).get(
 		"standing", {})
-	var base_standing: Dictionary = base.rows("poses").raw().get("standing", {})
+	var base_standing: Dictionary = (base.get("poses", {}) as Dictionary).get("standing", {})
 	check(near(float(restored_standing.get("bow", 0.0)), float(base_standing.get("bow", 0.0))),
 		"the provider pose falls back to the catalog")
 

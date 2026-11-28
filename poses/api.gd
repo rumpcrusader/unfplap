@@ -856,7 +856,7 @@ func _adopt_target_config() -> void:
 func _config_for_group(group: String) -> Dictionary:
 	var record := C.char(_pony_id())
 	var block: Variant = record.poses.get(group)
-	var config: Dictionary = block.raw() if block != null else CATALOG.defaults(group)
+	var config: Dictionary = block if block is Dictionary else CATALOG.defaults(group)
 	if group != CATALOG.STANDING:
 		return config
 	config["chin_up_deg"] = C.chin_up_deg

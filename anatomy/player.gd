@@ -701,5 +701,5 @@ func encounter(on: bool) -> void:
 
 func _load_place() -> void:
 	var placement := C.char("anon").placement
-	_pos = Vector3(0.0, placement.num("offset_y"), placement.num("offset_z"))
-	_scale = maxf(0.05, placement.num("scale"))
+	_pos = Vector3(0.0, float(placement.get("offset_y", 0.0)), float(placement.get("offset_z", 0.0)))
+	_scale = maxf(0.05, float(placement.get("scale", 0.0)))

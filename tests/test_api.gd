@@ -263,11 +263,11 @@ func _check_custom_mare() -> void:
 		"replacement does not duplicate the source")
 
 	# The player's saved difference still wins over the provider template.
-	C._save_preferences("test_mare", TYPES.Block.of({"intensity": "firm"}))
+	C._save_preferences("test_mare", {"intensity": "firm"})
 	var overridden: Dictionary = api.describe_mare("test_mare")
 	check(str((overridden.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
 		"player preference wins over the provider")
-	check(PROFILE.default_preferences("test_mare", C._read()).str_value("intensity", "") == "rough",
+	check(str(PROFILE.default_preferences("test_mare", C._read()).get("intensity", "")) == "rough",
 		"the provider remains the reset default")
 	C._reset_preferences("test_mare")
 	check(str((api.describe_mare("test_mare").get("preferences", {}) as Dictionary)
@@ -299,7 +299,7 @@ func _check_custom_mare() -> void:
 func _check_base_provider() -> void:
 	# A player difference saved before the provider exists must not pin the provider's other
 	# fields; only the edited key is stored.
-	C._save_preferences("fluttershy", TYPES.Block.of({"intensity": "rough"}))
+	C._save_preferences("fluttershy", {"intensity": "rough"})
 	var result: Dictionary = api.register_mare(owner, {
 		"id": "fluttershy",
 		"source": "base_pack",

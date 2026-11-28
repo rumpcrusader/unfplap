@@ -62,8 +62,8 @@ static func profile_characters(data: Dictionary) -> Dictionary:
 
 ## The merged default + per-character template actually used at runtime, with pose defaults
 ## filled and preferences resolved.
-static func template_for(id: String, data: Dictionary) -> TYPES.Block:
-	return TYPES.Block.of(merge_chain(profile_base(data), profile_characters(data), id))
+static func template_for(id: String, data: Dictionary) -> Dictionary:
+	return merge_chain(profile_base(data), profile_characters(data), id)
 
 
 ## Merge for `template_for`: the built-in template, then provider layers, then the saved player
@@ -87,26 +87,25 @@ static func merge_chain(base: Dictionary, characters: Dictionary, id: String) ->
 
 
 ## The resolved preference block for a mare.
-static func preferences(id: String, data: Dictionary) -> TYPES.Block:
-	var template := template_for(id, data)
-	return TYPES.Block.of(PREFERENCES.resolve(template.rows("preferences").raw()))
+static func preferences(id: String, data: Dictionary) -> Dictionary:
+	return PREFERENCES.resolve(template_for(id, data).get("preferences", {}))
 
 
 ## The preference profile a character returns to when her saved override is removed: her built-in
 ## template plus any provider layer for a known or registered mare, the global default otherwise.
-static func default_preferences_for(base: TYPES.Block, id: String) -> TYPES.Block:
-	var template := merge_chain(base.raw(), {}, id)
-	return TYPES.Block.of(PREFERENCES.resolve(template.get("preferences", {})))
+static func default_preferences_for(base: Dictionary, id: String) -> Dictionary:
+	var template := merge_chain(base, {}, id)
+	return PREFERENCES.resolve(template.get("preferences", {}))
 
 
-static func default_preferences(id: String, data: Dictionary) -> TYPES.Block:
-	return default_preferences_for(TYPES.Block.of(profile_base(data)), id)
+static func default_preferences(id: String, data: Dictionary) -> Dictionary:
+	return default_preferences_for(profile_base(data), id)
 
 
 ## Compare two preference profiles. Arrays are sets, so a reordered saved list still matches.
-static func preferences_match(a: TYPES.Block, b: TYPES.Block) -> bool:
-	var left := PREFERENCES.resolve(a.raw())
-	var right := PREFERENCES.resolve(b.raw())
+static func preferences_match(a: Dictionary, b: Dictionary) -> bool:
+	var left := PREFERENCES.resolve(a)
+	var right := PREFERENCES.resolve(b)
 	for key: String in ["intensity", "pattern", "warmth", "tolerance", "notes", "teat_size"]:
 		if str(left.get(key, "")) != str(right.get(key, "")):
 			return false
@@ -127,14 +126,14 @@ static func consent(id: String, data: Dictionary, generation: int, revision: int
 	if cached is Dictionary:
 		return (cached as Dictionary).duplicate(true)
 	var template := template_for(id, data)
-	var resolved := CONSENT.resolve(id, template.rows("consent").raw())
+	var resolved := CONSENT.resolve(id, template.get("consent", {}))
 	_consent_cache[id] = resolved
 	return resolved.duplicate(true)
 
 
 ## integration: save only the consent block. Preferences and poses are preserved. Like
 ## preferences, only differences from her resolved consent defaults are stored.
-static func save_consent(id: String, values: TYPES.Block, data: Dictionary) -> Dictionary:
+static func save_consent(id: String, values: Dictionary, data: Dictionary) -> Dictionary:
 	var characters: Variant = data.get("characters", {})
 	if not characters is Dictionary:
 		characters = {}
@@ -145,7 +144,7 @@ static func save_consent(id: String, values: TYPES.Block, data: Dictionary) -> D
 	var character: Dictionary = entry
 	var base := profile_base(data)
 	var defaults := profile_consent(base, id)
-	var cleaned := CONSENT.clean(values.raw())
+	var cleaned := CONSENT.clean(values)
 	var diff: Dictionary = {}
 	for key: String in CONSENT.KEYS:
 		if cleaned.has(key) and bool(cleaned[key]) != bool(defaults.get(key, false)):
@@ -210,8 +209,8 @@ static func profile_identity(id: String, data: Dictionary, generation: int,
 ## The resolved participation block for a mare: built-in default, provider layer, then her saved
 ## differences. It is a subtractive layer, so `true` means "does not veto".
 static func profile_participation(id: String, data: Dictionary, generation: int,
-		revision: int) -> TYPES.Block:
-	return TYPES.Block.of(profile_identity(id, data, generation, revision).get("participation", {}))
+		revision: int) -> Dictionary:
+	return profile_identity(id, data, generation, revision).get("participation", {})
 
 
 ## Whether a provider asserted an eligibility value for the mare; without one the game decides.
@@ -229,17 +228,17 @@ static func profile_eligible(id: String, data: Dictionary, generation: int, revi
 
 ## The participation block a character returns to when her saved override is removed: her
 ## built-in template plus any provider layer, the global default otherwise.
-static func default_participation_for(base: TYPES.Block, id: String) -> TYPES.Block:
-	return TYPES.Block.of(profile_participation_for(base.raw(), id))
+static func default_participation_for(base: Dictionary, id: String) -> Dictionary:
+	return profile_participation_for(base, id)
 
 
-static func default_participation(id: String, data: Dictionary) -> TYPES.Block:
-	return default_participation_for(TYPES.Block.of(profile_base(data)), id)
+static func default_participation(id: String, data: Dictionary) -> Dictionary:
+	return default_participation_for(profile_base(data), id)
 
 
 ## Save only the participation block; preferences, consent and poses are preserved, and
 ## only keys that differ from her resolved default are stored.
-static func save_participation(id: String, values: TYPES.Block, data: Dictionary) -> Dictionary:
+static func save_participation(id: String, values: Dictionary, data: Dictionary) -> Dictionary:
 	var characters: Variant = data.get("characters", {})
 	if not characters is Dictionary:
 		characters = {}
@@ -250,7 +249,7 @@ static func save_participation(id: String, values: TYPES.Block, data: Dictionary
 	var character: Dictionary = entry
 	var base := profile_base(data)
 	var defaults := profile_participation_for(base, id)
-	var cleaned := PARTICIPATION.clean(values.raw())
+	var cleaned := PARTICIPATION.clean(values)
 	var diff: Dictionary = {}
 	for key: String in PARTICIPATION.KEYS:
 		if cleaned.has(key) and bool(cleaned[key]) != bool(defaults.get(key, true)):
@@ -317,7 +316,7 @@ static func character_name(id: String) -> String:
 
 ## Save only the preference block; poses are preserved. Only keys that differ from her
 ## resolved default are stored, so a provider update still reaches the rest.
-static func save_preferences(id: String, preferences: TYPES.Block, data: Dictionary) -> Dictionary:
+static func save_preferences(id: String, preferences: Dictionary, data: Dictionary) -> Dictionary:
 	var characters: Variant = data.get("characters", {})
 	if not characters is Dictionary:
 		characters = {}
@@ -327,10 +326,10 @@ static func save_preferences(id: String, preferences: TYPES.Block, data: Diction
 		entry = {}
 	var character: Dictionary = entry
 	var base := profile_base(data)
-	var defaults := default_preferences_for(TYPES.Block.of(base), id)
+	var defaults := default_preferences_for(base, id)
 	# A partial input changes only the keys it names; missing keys keep the resolved default.
-	var intended := PREFERENCES.resolve(DOCUMENT.merge(defaults.raw(), preferences.raw()))
-	var diff := DOCUMENT.preferences_diff(intended, defaults.raw())
+	var intended := PREFERENCES.resolve(DOCUMENT.merge(defaults, preferences))
+	var diff := DOCUMENT.preferences_diff(intended, defaults)
 	if diff.is_empty():
 		character.erase("preferences")
 	else:
@@ -462,7 +461,7 @@ static func clean_profile(profile: Dictionary, base: Dictionary, id: String) -> 
 
 
 static func aftercare_min(id: String, data: Dictionary) -> int:
-	return clampi(int(template_for(id, data).raw().get("aftercare_min", 10)), 0, 100)
+	return clampi(int(template_for(id, data).get("aftercare_min", 10)), 0, 100)
 
 
 ## A cue line cannot repeat faster than this per mare. Values outside the band are clamped so
@@ -472,23 +471,23 @@ static func cue_gap_value(value: float) -> float:
 
 
 static func cue_gap(id: String, data: Dictionary) -> float:
-	return cue_gap_value(float(template_for(id, data).raw().get("cue_gap", 12.0)))
+	return cue_gap_value(float(template_for(id, data).get("cue_gap", 12.0)))
 
 
-static func pose(id: String, pose_id: String, data: Dictionary) -> TYPES.Block:
-	var poses: Dictionary = template_for(id, data).rows("poses").raw()
+static func pose(id: String, pose_id: String, data: Dictionary) -> Dictionary:
+	var poses: Dictionary = template_for(id, data).get("poses", {})
 	if poses.has(pose_id):
 		var value: Variant = poses[pose_id]
 		if value is Dictionary:
-			return TYPES.Block.of((value as Dictionary).duplicate(true))
-	return TYPES.Block.of(CATALOG.defaults(pose_id))
+			return (value as Dictionary).duplicate(true)
+	return CATALOG.defaults(pose_id)
 
 
 # ---------------------------------------------------------------- anatomy placement
 ## The placement a mare gets from the global default and the shipped per-mare table, before any
 ## player override; `fit_id` picks the body-fit row, and an empty value falls back to `id`.
 static func placement_default(id: String, fit_id: String, values: Dictionary,
-		declared: Dictionary) -> TYPES.Block:
+		declared: Dictionary) -> Dictionary:
 	var key := fit_id if not fit_id.is_empty() else id
 	var base := PLACEMENT.sanitize(values, declared)
 	# The id is an opaque key, not a path segment: a provider id may contain a dot.
@@ -497,23 +496,23 @@ static func placement_default(id: String, fit_id: String, values: Dictionary,
 	var placed := PLACEMENT.merge(base, shipped)
 	var provided := PROVIDERS.placement(key)
 	if provided.is_empty():
-		return TYPES.Block.of(placed)
-	return TYPES.Block.of(PLACEMENT.merge(placed, provided.to_dict()))
+		return placed
+	return PLACEMENT.merge(placed, provided.to_dict())
 
 
 ## The placement a mare actually uses: her player override, then the shipped per-mare default, then
 ## the global default. The override is keyed by her stable id, so a changed body keeps her edit.
 static func placement(id: String, fit_id: String, data: Dictionary, values: Dictionary,
-		declared: Dictionary) -> TYPES.Block:
-	var base := placement_default(id, fit_id, values, declared).raw()
+		declared: Dictionary) -> Dictionary:
+	var base := placement_default(id, fit_id, values, declared)
 	var anatomy: Variant = data.get("anatomy", {})
 	if not anatomy is Dictionary:
-		return TYPES.Block.of(base)
+		return base
 	var placement_block: Variant = (anatomy as Dictionary).get("placement", {})
 	if not placement_block is Dictionary:
-		return TYPES.Block.of(base)
+		return base
 	var over: Variant = (placement_block as Dictionary).get(id, {})
-	return TYPES.Block.of(PLACEMENT.merge(base, over))
+	return PLACEMENT.merge(base, over)
 
 
 static func placement_has_override(id: String, fit_id: String, data: Dictionary,
@@ -527,22 +526,22 @@ static func placement_has_override(id: String, fit_id: String, data: Dictionary,
 	var over: Variant = (placement_block as Dictionary).get(id, {})
 	if not over is Dictionary or (over as Dictionary).is_empty():
 		return false
-	var base := placement_default(id, fit_id, values, declared).raw()
+	var base := placement_default(id, fit_id, values, declared)
 	return not PLACEMENT.same(PLACEMENT.merge(base, over), base)
 
 
 ## The player-part placement. It is one global block, never per-mare.
-static func anon_placement(values: Dictionary, declared: Dictionary) -> TYPES.Block:
-	return TYPES.Block.of(PLACEMENT.sanitize(values, declared))
+static func anon_placement(values: Dictionary, declared: Dictionary) -> Dictionary:
+	return PLACEMENT.sanitize(values, declared)
 
 
 ## Store only the keys that differ from the mare's default. An empty diff removes the override.
-static func save_placement(id: String, placement_values: TYPES.Block, fit_id: String,
+static func save_placement(id: String, placement_values: Dictionary, fit_id: String,
 		data: Dictionary, values: Dictionary, declared: Dictionary) -> Dictionary:
 	if id.is_empty() or id == "default" or id == "anon":
 		return data
-	var base := placement_default(id, fit_id, values, declared).raw()
-	var current := PLACEMENT.sanitize(placement_values.raw(), base)
+	var base := placement_default(id, fit_id, values, declared)
+	var current := PLACEMENT.sanitize(placement_values, base)
 	var over := PLACEMENT.diff(current, base)
 	var anatomy: Variant = data.get("anatomy", {})
 	var block: Dictionary = anatomy if anatomy is Dictionary else {}
@@ -564,9 +563,9 @@ static func save_placement(id: String, placement_values: TYPES.Block, fit_id: St
 
 
 ## Persist the global default from one placement action; `paths` maps each block key to its path.
-static func save_placement_default(placement_values: TYPES.Block, data: Dictionary,
+static func save_placement_default(placement_values: Dictionary, data: Dictionary,
 		paths: Dictionary, declared: Dictionary) -> Dictionary:
-	var current := PLACEMENT.sanitize(placement_values.raw(), declared)
+	var current := PLACEMENT.sanitize(placement_values, declared)
 	for key: String in paths:
 		DOCUMENT.write_path(data, str(paths[key]), current[key])
 	return data
@@ -602,7 +601,7 @@ static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Di
 		generation: int, revision: int, known: bool) -> void:
 	var template := template_for(id, data)
 	var identity := profile_identity(id, data, generation, revision)
-	var poses := template.rows("poses")
+	var poses: Dictionary = template.get("poses", {})
 	c._id = id
 	c._name = character_name(id)
 	c._known = known
@@ -610,19 +609,20 @@ static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Di
 	c._sources = PROVIDERS.sources(id)
 	c._has_assertion = identity.has("eligible")
 	c._eligible = bool(identity.get("eligible", false))
-	c._preferences = TYPES.Block.of(PREFERENCES.resolve(template.rows("preferences").raw()))
-	c._consent = TYPES.Block.of(consent(id, data, generation, revision))
-	c._identity = TYPES.Block.of(identity)
-	c._participation = TYPES.Block.of(identity.get("participation", {}))
-	var built: Dictionary[String, TYPES.Block] = {}
+	c._preferences = PREFERENCES.resolve(template.get("preferences", {}))
+	c._consent = consent(id, data, generation, revision)
+	c._identity = identity
+	c._participation = identity.get("participation", {})
+	var built: Dictionary[String, Dictionary] = {}
 	for pose_id: String in CATALOG.all():
-		built[pose_id] = TYPES.Block.of(poses.rows(pose_id).raw())
+		var row: Variant = poses.get(pose_id, {})
+		built[pose_id] = row if row is Dictionary else {}
 	c._poses = built
 	c._placement = c.placement_for("")
 	c._cue_gap = cue_gap(id, data)
 	c._aftercare_min = aftercare_min(id, data)
-	c._smack_zone_radius = maxf(0.0, float(template.raw().get("smack_zone_radius", 0.035)))
-	c._raw = template.raw()
+	c._smack_zone_radius = maxf(0.0, float(template.get("smack_zone_radius", 0.035)))
+	c._raw = template
 
 
 ## The four resolved views of one explicit merge, for a caller that supplies its own documents.
@@ -630,8 +630,8 @@ static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Di
 static var _profile_for_era := -1000000
 
 
-static func profile_for(base: TYPES.Block, characters: TYPES.Block, id: String,
+static func profile_for(base: Dictionary, characters: Dictionary, id: String,
 		placement_for: Callable) -> TYPES.CharacterConfiguration:
 	_profile_for_era -= 1
-	var data := {"default": base.raw(), "characters": characters.raw()}
+	var data := {"default": base, "characters": characters}
 	return build_character(id, data, _profile_for_era, 0, placement_for, is_known(id))

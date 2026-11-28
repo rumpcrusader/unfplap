@@ -13,7 +13,7 @@ const STYLE := GAME.MenuStyle
 ## The catalog-driven Integrations tab: one collapsible section per supported mod, open by default.
 ## There is no installed/mismatch state; only the catalog decides what is listed.
 static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
-		ctx: TYPES.UiContext, actions_builder := Callable()) -> Control:
+		ctx: Dictionary, actions_builder := Callable()) -> Control:
 	experimental_notice(list, font_size)
 	var providers: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
 	if providers.is_empty():

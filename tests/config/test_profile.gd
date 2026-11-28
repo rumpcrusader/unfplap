@@ -32,66 +32,66 @@ func run() -> void:
 	finish()
 
 
-func _base() -> TYPES.Block:
-	return TYPES.Block.of(DEFAULTS.characters_block("default"))
+func _base() -> Dictionary:
+	return DEFAULTS.characters_block("default")
 
 
 ## The placement a body fit resolves before the player's saved row.
-func _default_placement(id: String, fit := "") -> TYPES.Block:
+func _default_placement(id: String, fit := "") -> Dictionary:
 	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 func _check_merge_chain() -> void:
-	var off_roster: Dictionary = PROFILE.merge_chain(_base().raw(), {}, "a_modded_mare")
+	var off_roster: Dictionary = PROFILE.merge_chain(_base(), {}, "a_modded_mare")
 	check((off_roster.get("preferences", {}) as Dictionary)
-		== PROFILE.default_preferences_for(_base(), "a_modded_mare").raw(),
+		== PROFILE.default_preferences_for(_base(), "a_modded_mare"),
 		"an off-roster mare uses the global preference profile")
 	check(not (off_roster.get("poses", {}) as Dictionary).is_empty(),
 		"an off-roster mare gets the pose defaults")
-	var own: Dictionary = PROFILE.merge_chain(_base().raw(),
+	var own: Dictionary = PROFILE.merge_chain(_base(),
 		{"fluttershy": {"cue_gap": 15.0}}, "fluttershy")
 	check(near(float(own.get("cue_gap", 0.0)), 15.0), "a saved override wins over her template")
-	check(not PROFILE.template_for("fluttershy", C._read()).raw().is_empty(), "a known mare has a live template")
+	check(not PROFILE.template_for("fluttershy", C._read()).is_empty(), "a known mare has a live template")
 
 
 func _check_sparse_override() -> void:
 	var id := "profile_mare"
-	var default: TYPES.Block = PROFILE.default_preferences(id, C._read())
-	check(C.char(id).preferences.raw() == default.raw(), "a fresh mare reads her default")
-	C._save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
-	check(C.char(id).preferences.str_value("intensity", "") == "soft", "the player preference applies")
-	check(C.char(id).preferences.str_value("pattern", "")
-		== default.str_value("pattern", ""), "an unedited key keeps the default")
+	var default: Dictionary = PROFILE.default_preferences(id, C._read())
+	check(C.char(id).preferences == default, "a fresh mare reads her default")
+	C._save_preferences(id, {"intensity": "soft", "warmth": "slow"})
+	check(str(C.char(id).preferences.get("intensity", "")) == "soft", "the player preference applies")
+	check(str(C.char(id).preferences.get("pattern", ""))
+		== str(default.get("pattern", "")), "an unedited key keeps the default")
 	check(not PROFILE.preferences_match(C.char(id).preferences, default),
 		"a real edit differs from the default")
 	C._reset_preferences(id)
-	check(C.char(id).preferences.raw() == default.raw(), "a reset returns to the default")
-	C._save_consent(id, TYPES.Block.of({"public": true}))
-	check(C.char(id).consent.bool_value("public", false), "the consent override applies")
+	check(C.char(id).preferences == default, "a reset returns to the default")
+	C._save_consent(id, {"public": true})
+	check(bool(C.char(id).consent.get("public", false)), "the consent override applies")
 	C._reset_participation(id)
-	check(C.char(id).participation.bool_value("acts", true),
+	check(bool(C.char(id).participation.get("acts", true)),
 		"a reset returns to the resolved participation")
 
 
 func _check_placement() -> void:
 	var id := "profile_placement_mare"
-	var default := _default_placement(id).raw()
-	var placed := C.char(id).placement_for("").raw()
+	var default := _default_placement(id)
+	var placed := C.char(id).placement_for("")
 	check(placed == default, "a fresh mare uses the global placement")
 	placed["tail_y"] = float(placed["tail_y"]) + 0.02
-	PLACEMENT_CHAIN.save(C, id, TYPES.Block.of(placed))
+	PLACEMENT_CHAIN.save(C, id, placed)
 	check(C.char(id).has_placement_override(""), "a differing row is an override")
-	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)),
+	check(near(float(C.char(id).placement_for("").get("tail_y", 0.0)),
 		float(placed["tail_y"])), "the override reads back")
 	PLACEMENT_CHAIN.save(C, id, _default_placement(id))
 	check(not C.char(id).has_placement_override(""), "the default removes the override")
-	var anon := C.char("anon").placement.raw()
+	var anon := C.char("anon").placement
 	check(not anon.is_empty(), "the player part has its own placement")
 
 
 ## The placement read one character record uses.
 func _placement_for(id: String) -> Callable:
-	return func(fit_id: String) -> TYPES.Block: return C.char(id).placement_for(fit_id)
+	return func(fit_id: String) -> Dictionary: return C.char(id).placement_for(fit_id)
 
 
 ## Whether the player saved a differing placement row for that body fit.
@@ -101,25 +101,25 @@ func _has_override(id: String, fit := "") -> bool:
 
 ## The global default placement and the player-part block.
 func _check_default_placement() -> void:
-	var base := _default_placement("").raw()
+	var base := _default_placement("")
 	for key: String in PLACEMENT.KEYS:
 		check(base.has(key), "the placement default carries %s" % key)
 	var nudged := base.duplicate(true)
 	nudged["offset_y"] = float(base["offset_y"]) + 0.1
 	nudged["scale"] = float(base["scale"]) + 0.1
-	PLACEMENT_CHAIN.save_default(C, TYPES.Block.of(nudged))
-	var applied := _default_placement("").raw()
+	PLACEMENT_CHAIN.save_default(C, nudged)
+	var applied := _default_placement("")
 	check(near(float(applied["offset_y"]), float(nudged["offset_y"])),
 		"a placement action applies the default immediately")
 	check(near(float(applied["scale"]), float(nudged["scale"])),
 		"a placement action applies the whole default block")
 	PLACEMENT_CHAIN.reset_default(C)
-	var restored := _default_placement("").raw()
+	var restored := _default_placement("")
 	check(near(float(restored["offset_y"]), float(base["offset_y"]))
 		and near(float(restored["scale"]), float(base["scale"])),
 		"reset restores the shipped default placement")
 
-	var anon := C.char("anon").placement.raw()
+	var anon := C.char("anon").placement
 	for key: String in ["offset_x", "offset_y", "offset_z", "pitch_deg", "scale"]:
 		check(anon.has(key), "the anon placement carries %s" % key)
 	check(near(float(anon["offset_x"]), 0.0) and near(float(anon["pitch_deg"]), 0.0),
@@ -129,18 +129,18 @@ func _check_default_placement() -> void:
 
 ## Tail and dock placement share the anatomy block and disappear at the default.
 func _check_tail_seat() -> void:
-	var default := _default_placement("octavia_melody").raw()
+	var default := _default_placement("octavia_melody")
 	for key: String in PLACEMENT.KEYS:
 		check(default.has(key), "a mare with no override resolves %s" % key)
-	var maud_before := C.char("maud_pie").placement_for("").raw()
+	var maud_before := C.char("maud_pie").placement_for("")
 	var values := default.duplicate(true)
 	values["tail_y"] = float(default["tail_y"]) + 0.012
 	values["tail_z"] = float(default["tail_z"]) + 0.007
 	values["dock_y"] = float(default["dock_y"]) - 0.008
 	values["dock_scale"] = float(default["dock_scale"]) + 0.06
 	values["tail_tilt_deg"] = float(default["tail_tilt_deg"]) + 7.0
-	PLACEMENT_CHAIN.save(C, "octavia_melody", TYPES.Block.of(values))
-	var placed := C.char("octavia_melody").placement_for("").raw()
+	PLACEMENT_CHAIN.save(C, "octavia_melody", values)
+	var placed := C.char("octavia_melody").placement_for("")
 	check(near(float(placed["tail_y"]), float(values["tail_y"]))
 		and near(float(placed["tail_z"]), float(values["tail_z"])),
 		"a tail placement override reads back")
@@ -151,7 +151,7 @@ func _check_tail_seat() -> void:
 		"a tail tilt override reads back")
 	check(_has_override("octavia_melody"),
 		"a non-default tail/dock placement is an override")
-	check(near(float(C.char("maud_pie").placement_for("").raw()["tail_y"]),
+	check(near(float(C.char("maud_pie").placement_for("").get("tail_y", 0.0)),
 		float(maud_before["tail_y"])), "tail placement overrides are per mare")
 	PLACEMENT_CHAIN.save(C, "octavia_melody",
 		_default_placement("octavia_melody"))
@@ -167,30 +167,30 @@ func _check_tail_seat() -> void:
 
 ## Per-mare profiles share the file and the merge; a few representative checks.
 func _check_profiles() -> void:
-	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
-	var modded: Dictionary = PROFILE.merge_chain(base.raw(), {}, "a_modded_mare")
+	var base := DEFAULTS.characters_block("default")
+	var modded: Dictionary = PROFILE.merge_chain(base, {}, "a_modded_mare")
 	check((modded["preferences"] as Dictionary)
-		== PROFILE.default_preferences_for(base, "a_modded_mare").raw(),
+		== PROFILE.default_preferences_for(base, "a_modded_mare"),
 		"an off-roster mare uses the global preference profile")
 	check(not (modded.get("poses", {}) as Dictionary).is_empty(),
 		"an off-roster mare gets the pose defaults")
 	var modded_override := PROFILE.profile_for(base,
-		TYPES.Block.of({"a_modded_mare": {"preferences": {"intensity": "soft"}}}),
+		{"a_modded_mare": {"preferences": {"intensity": "soft"}}},
 		"a_modded_mare", _placement_for("a_modded_mare"))
-	check(modded_override.preferences.str_value("intensity", "") == "soft",
+	check(str(modded_override.preferences.get("intensity", "")) == "soft",
 		"an off-roster mare keeps a saved preference override")
-	check(modded_override.participation.bool_value("acts", true),
+	check(bool(modded_override.participation.get("acts", true)),
 		"the typed profile carries her participation")
 	check(modded_override.consent.has("public"),
 		"the typed profile carries her consent")
 	check(not modded_override.identity.has("eligible"),
 		"an off-roster mare has no provider assertion")
-	check(_default_placement("a_modded_mare").raw() == _default_placement("").raw(),
+	check(_default_placement("a_modded_mare") == _default_placement(""),
 		"an off-roster mare uses the global anatomy placement")
-	var override: Dictionary = PROFILE.merge_chain(base.raw(),
+	var override: Dictionary = PROFILE.merge_chain(base,
 		{"fluttershy": {"cue_gap": 15.0}}, "fluttershy")
 	check(near(float(override.get("cue_gap", 0.0)), 15.0), "a character override wins")
-	check(not PROFILE.template_for("fluttershy", C._read()).raw().is_empty(),
+	check(not PROFILE.template_for("fluttershy", C._read()).is_empty(),
 		"live template")
 
 
@@ -203,15 +203,15 @@ func _check_profile_identity() -> void:
 	var revision := C.provider_revision
 	check(not PROFILE.profile_has_assertion(id, C._read(), generation, revision),
 		"without a provider the identity has no assertion")
-	var identity := TYPES.Block.of(PROFILE.profile_identity(id, C._read(), generation, revision))
-	check(identity.rows("participation").bool_value("acts", false),
+	var identity: Dictionary = PROFILE.profile_identity(id, C._read(), generation, revision)
+	check(bool((identity.get("participation", {}) as Dictionary).get("acts", false)),
 		"the identity carries participation")
 	check(not identity.has("eligible"), "an absent assertion is not stored")
-	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
-	var profile := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
-	check(profile.identity.rows("participation").raw() == profile.participation.raw(),
+	var base := DEFAULTS.characters_block("default")
+	var profile := PROFILE.profile_for(base, {}, id, _placement_for(id))
+	check(profile.identity.get("participation", {}) == profile.participation,
 		"the profile facets share the participation block")
-	check(profile.consent.keys().size() == CONSENT.KEYS.size(),
+	check(profile.consent.size() == CONSENT.KEYS.size(),
 		"the profile carries the consent keys")
 	PROVIDERS.register(1, PROVIDERS.Descriptor.from_dict({
 		"id": id,
@@ -224,10 +224,10 @@ func _check_profile_identity() -> void:
 	check(PROFILE.profile_has_assertion(id, C._read(), generation, revision)
 		and PROFILE.profile_eligible(id, C._read(), generation, revision),
 		"a provider assertion is readable")
-	var asserted := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
-	check(asserted.identity.bool_value("eligible", false),
+	var asserted := PROFILE.profile_for(base, {}, id, _placement_for(id))
+	check(bool(asserted.identity.get("eligible", false)),
 		"the typed identity carries the assertion")
-	check(not asserted.participation.bool_value("acts", true),
+	check(not bool(asserted.participation.get("acts", true)),
 		"the provider participation reaches the typed profile")
 	PROVIDERS.reset()
 	check(not PROFILE.profile_has_assertion(id, C._read(), C.generation, C.provider_revision),
@@ -268,7 +268,7 @@ func _check_character_overrides() -> void:
 	check(not custom_consent_normalized.has("characters"),
 		"a custom mare's unchanged consent also normalizes away")
 
-	var edited := PROFILE.default_preferences("fluttershy", C._read()).raw()
+	var edited := PROFILE.default_preferences("fluttershy", C._read())
 	edited["intensity"] = "soft"
 	var edited_data := {"characters": {"fluttershy": {"preferences": edited}}}
 	var edited_norm := PROFILE.normalize_character_overrides(edited_data)
@@ -290,12 +290,12 @@ func _check_character_overrides() -> void:
 	check((custom_norm["characters"] as Dictionary).has("a_modded_mare"),
 		"a custom mare block is untouched")
 
-	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
-	var fluttershy: Dictionary = PROFILE.merge_chain(base.raw(), {}, "fluttershy")
+	var base := DEFAULTS.characters_block("default")
+	var fluttershy: Dictionary = PROFILE.merge_chain(base, {}, "fluttershy")
 	check(not (fluttershy.get("poses", {}) as Dictionary).is_empty(),
 		"built-in poses seed without a saved block")
 
-	C._save_preferences("fluttershy", TYPES.Block.of({"intensity": "soft"}))
+	C._save_preferences("fluttershy", {"intensity": "soft"})
 	var saved: Dictionary = C._read().get("characters", {})
 	var entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var stored: Dictionary = entry.get("preferences", {})
@@ -305,39 +305,39 @@ func _check_character_overrides() -> void:
 
 	# The teat size is a per-mare field: it saves as its own difference, merges over the template
 	# and resets with the rest of the profile.
-	C._save_preferences("fluttershy", TYPES.Block.of({"teat_size": "large"}))
+	C._save_preferences("fluttershy", {"teat_size": "large"})
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	stored = entry.get("preferences", {})
 	check(str(stored.get("teat_size", "")) == "large" and not stored.has("notes"),
 		"a saved teat size stores only its own difference")
-	check(C.char("fluttershy").preferences.str_value("teat_size", "") == "large",
+	check(str(C.char("fluttershy").preferences.get("teat_size", "")) == "large",
 		"the saved teat size merges over the template")
 	check(not PROFILE.preferences_match(C.char("fluttershy").preferences,
 		PROFILE.default_preferences("fluttershy", C._read())),
 		"a changed teat size is a real preset difference")
 	C._reset_preferences("fluttershy")
-	check(C.char("fluttershy").preferences.str_value("teat_size", "") == "auto",
+	check(str(C.char("fluttershy").preferences.get("teat_size", "")) == "auto",
 		"a reset restores the automatic teat size")
 
 	var consent := C.char("fluttershy").consent
-	var mutated := consent.raw().duplicate(true)
-	mutated["anal"] = not consent.bool_value("anal", false)
-	check(C.char("fluttershy").consent.raw() == consent.raw(),
+	var mutated := consent.duplicate(true)
+	mutated["anal"] = not bool(consent.get("anal", false))
+	check(C.char("fluttershy").consent == consent,
 		"a consent caller cannot mutate the memoized block")
 	C._save_consent("fluttershy", consent)
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	check(not entry.has("consent"), "saving the resolved consent stores nothing")
-	var changed := consent.raw().duplicate(true)
-	changed["public"] = not consent.bool_value("public", false)
-	C._save_consent("fluttershy", TYPES.Block.of(changed))
+	var changed := consent.duplicate(true)
+	changed["public"] = not bool(consent.get("public", false))
+	C._save_consent("fluttershy", changed)
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	var consent_diff: Dictionary = entry.get("consent", {})
 	check(consent_diff.has("public") and not consent_diff.has("anal"),
 		"a consent save stores only the changed key")
-	check(C.char("fluttershy").consent.bool_value("public")
+	check(bool(C.char("fluttershy").consent.get("public", false))
 		== bool(changed.get("public", false)),
 		"a consent save invalidates the memoized block")
 	C._save_consent("fluttershy", consent)
@@ -360,12 +360,12 @@ func _check_participation() -> void:
 
 	var resolved := PROFILE.profile_participation("fluttershy", C._read(),
 		C.generation, C.provider_revision)
-	check(resolved.bool_value("acts", false), "the base participation is all allowed")
-	check(resolved.bool_value("anatomy", false), "the base participation is all allowed")
-	check(resolved.bool_value("tail", false), "the base participation is all allowed")
+	check(bool(resolved.get("acts", false)), "the base participation is all allowed")
+	check(bool(resolved.get("anatomy", false)), "the base participation is all allowed")
+	check(bool(resolved.get("tail", false)), "the base participation is all allowed")
 
 	C._save_participation("fluttershy",
-		TYPES.Block.of({"acts": false, "anatomy": true, "tail": true}))
+		{"acts": false, "anatomy": true, "tail": true})
 	var saved: Variant = C._read().get("characters", {})
 	var saved_entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var saved_profile: Dictionary = (saved_entry.get("profile", {}) as Dictionary).get("participation", {})
@@ -374,10 +374,10 @@ func _check_participation() -> void:
 	check(not saved_profile.has("tail"), "an unchanged participation is not stored")
 	var opted_out := PROFILE.profile_participation("fluttershy", C._read(),
 		C.generation, C.provider_revision)
-	check(not opted_out.bool_value("acts", true), "the memoized profile invalidates on a save")
+	check(not bool(opted_out.get("acts", true)), "the memoized profile invalidates on a save")
 	C._reset_participation("fluttershy")
 	var after: Variant = C._read().get("characters", {})
 	check(not (after as Dictionary).has("fluttershy"), "reset removes the participation block")
 	var restored := PROFILE.profile_participation("fluttershy", C._read(),
 		C.generation, C.provider_revision)
-	check(restored.bool_value("acts", false), "the memoized profile invalidates on a reset")
+	check(bool(restored.get("acts", false)), "the memoized profile invalidates on a reset")

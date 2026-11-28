@@ -890,10 +890,10 @@ func _rebuild_chars() -> void:
 
 func _placement_for(id: String) -> Callable:
 	var owner: WeakRef = weakref(self)
-	return func(fit_id: String) -> TYPES.Block:
+	return func(fit_id: String) -> Dictionary:
 		var service: Variant = owner.get_ref()
 		if service == null:
-			return TYPES.Block.of({})
+			return {}
 		return PLACEMENT.anatomy(service, id, fit_id)
 
 
@@ -953,7 +953,7 @@ func _on_providers_changed() -> void:
 
 
 # ---------------------------------------------------------------- per-character writes
-func _save_preferences(id: String, preferences: TYPES.Block) -> void:
+func _save_preferences(id: String, preferences: Dictionary) -> void:
 	_commit(PROFILE.save_preferences(id, preferences, _draft()))
 
 
@@ -961,11 +961,11 @@ func _reset_preferences(id: String) -> void:
 	_commit(PROFILE.reset_preferences(id, _draft()))
 
 
-func _save_consent(id: String, values: TYPES.Block) -> void:
+func _save_consent(id: String, values: Dictionary) -> void:
 	_commit(PROFILE.save_consent(id, values, _draft()))
 
 
-func _save_participation(id: String, values: TYPES.Block) -> void:
+func _save_participation(id: String, values: Dictionary) -> void:
 	_commit(PROFILE.save_participation(id, values, _draft()))
 
 
@@ -994,27 +994,27 @@ func _apply_live() -> void:
 
 
 # ---------------------------------------------------------------- the page context
-func _ui_context(debug_builder: Callable) -> TYPES.UiContext:
-	var ctx := TYPES.UiContext.new()
-	ctx.declarations = _decl_order
-	ctx.store = Callable(self, "_store")
-	ctx.section_open = Callable(self, "_section_open")
-	ctx.set_section_open = Callable(self, "_set_section_open")
-	ctx.reload = Callable(self, "_reload")
-	ctx.debug = Callable(LOG, "debug")
-	ctx.debug_builder = debug_builder
-	ctx.chars = chars
-	ctx.save_character = Callable(self, "_save_character")
-	ctx.reset_character = Callable(self, "_reset_character")
-	ctx.default_preferences = func(id: String) -> TYPES.Block:
-		return PROFILE.default_preferences(id, _read())
-	ctx.preferences_match = Callable(PROFILE, "preferences_match")
-	return ctx
+func _ui_context(debug_builder: Callable) -> Dictionary:
+	return {
+		"declarations": _decl_order,
+		"store": Callable(self, "_store"),
+		"section_open": Callable(self, "_section_open"),
+		"set_section_open": Callable(self, "_set_section_open"),
+		"reload": Callable(self, "_reload"),
+		"debug": Callable(LOG, "debug"),
+		"debug_builder": debug_builder,
+		"chars": chars,
+		"save_character": Callable(self, "_save_character"),
+		"reset_character": Callable(self, "_reset_character"),
+		"default_preferences": func(id: String) -> Dictionary:
+			return PROFILE.default_preferences(id, _read()),
+		"preferences_match": Callable(PROFILE, "preferences_match"),
+	}
 
 
 ## One mare's staged form: the sparse preference, consent and participation blocks.
-func _save_character(id: String, preferences: TYPES.Block, consent: TYPES.Block,
-		participation: TYPES.Block) -> void:
+func _save_character(id: String, preferences: Dictionary, consent: Dictionary,
+		participation: Dictionary) -> void:
 	var data := _draft()
 	if PROFILE.preferences_match(preferences, PROFILE.default_preferences(id, data)):
 		data = PROFILE.reset_preferences(id, data)

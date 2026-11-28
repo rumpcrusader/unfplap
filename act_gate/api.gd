@@ -206,11 +206,11 @@ func consent(pony: Node, key: String) -> bool:
 	var profile := C.char(id).consent
 	match key:
 		"public":
-			return profile.bool_value("public", false)
+			return bool(profile.get("public", false))
 		"anal":
-			return profile.bool_value("anal", false)
+			return bool(profile.get("anal", false))
 		"oral":
-			return profile.bool_value("oral", false)
+			return bool(profile.get("oral", false))
 	return false
 
 

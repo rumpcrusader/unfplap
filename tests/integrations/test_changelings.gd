@@ -26,12 +26,12 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 
 ## The placement a body fit resolves before the player's saved row.
-func _default_placement(id: String, fit := "") -> TYPES.Block:
+func _default_placement(id: String, fit := "") -> Dictionary:
 	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 ## The placement a pony's record resolves for a body fit.
-func _placement(id: String, fit := "") -> TYPES.Block:
+func _placement(id: String, fit := "") -> Dictionary:
 	return C.char(id).placement_for(fit)
 
 
@@ -211,7 +211,7 @@ func run() -> void:
 	check(installed.size() == 1 and str(installed[0]) == "chrysalis",
 		"the installed list names her while the pack is on")
 	check(C.char("chrysalis").name == "Queen Chrysalis", "the provider name")
-	var preferences := C.char("chrysalis").preferences.raw()
+	var preferences := C.char("chrysalis").preferences
 	check(str(preferences.get("intensity", "")) == "firm", "approved intensity")
 	check(str(preferences.get("pattern", "")) == "teasing", "approved pattern")
 	check((preferences.get("touch", []) as Array) == ["caress", "kiss"], "approved touch")
@@ -220,7 +220,7 @@ func run() -> void:
 	check(str(preferences.get("warmth", "")) == "slow", "approved warmth")
 	check(str(preferences.get("tolerance", "")) == "normal", "approved tolerance")
 	check(str(preferences.get("notes", "")).begins_with("You "), "second-person notes")
-	var placed := _default_placement("chrysalis").raw()
+	var placed := _default_placement("chrysalis")
 	check(near(float(placed.get("offset_y", 0.0)), 0.49), "provider placement Y")
 	check(near(float(placed.get("offset_z", 0.0)), 0.271), "provider placement Z")
 	check(near(float(placed.get("pitch_deg", 0.0)), 8.0), "provider placement pitch")
@@ -257,7 +257,7 @@ func run() -> void:
 	check(bool(adapter.call("has_tail_placement", own)),
 		"her own body reports a source-owned tail placement")
 	check(IDENTITY.body_fit_id(own) == "chrysalis", "the body-fit fallback reads the metadata")
-	check(near(float(_placement("chrysalis", "chrysalis").raw()
+	check(near(float(_placement("chrysalis", "chrysalis")
 		.get("offset_y", 0.0)), 0.49), "her fit resolves the provider placement")
 	var own_form: BODY_FORM.BodyForm = body_change.call("form_for", own)
 	check(own_form.pony_id == "chrysalis" and own_form.is_own(),
@@ -275,11 +275,11 @@ func run() -> void:
 
 	# The tail keys apply from the pack's modelled root, like the seat from its reference dock.
 	check(near(wrapper.position.y, 0.04), "her baked tail default is applied")
-	var tail_values := _placement("chrysalis", "chrysalis").raw()
+	var tail_values := _placement("chrysalis", "chrysalis")
 	tail_values["tail_y"] = 0.05
 	tail_values["tail_z"] = 0.02
 	tail_values["tail_tilt_deg"] = 10.0
-	PLACEMENT_CHAIN.save(C, "chrysalis", TYPES.Block.of(tail_values), "chrysalis")
+	PLACEMENT_CHAIN.save(C, "chrysalis", tail_values, "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.05) and near(wrapper.position.z, 0.02),
 		"the saved tail keys move the wrapper")
@@ -363,8 +363,8 @@ func run() -> void:
 		"a disguise has no source-owned tail placement")
 	check(adapter.call("presented_form_id", disguise) == "fluttershy",
 		"a disguise presents the copied form id")
-	check(_placement("chrysalis", "fluttershy").raw()
-		== _placement("fluttershy").raw(), "a disguise does not borrow her placement")
+	check(_placement("chrysalis", "fluttershy")
+		== _placement("fluttershy"), "a disguise does not borrow her placement")
 	var disguise_form: BODY_FORM.BodyForm = body_change.call("form_for", disguise)
 	check(disguise_form.pony_id == "chrysalis" and disguise_form.form_id == "fluttershy",
 		"a borrowed regular form keeps the stable identity and the shape id")
@@ -406,9 +406,9 @@ func run() -> void:
 	check(bool(adapter.call("handles_pony", own)), "the source handles her own body")
 	check(bool(adapter.call("handles_pony", disguise)), "the source handles a disguise")
 	check(not bool(adapter.call("handles_pony", other)), "the source leaves other mares alone")
-	var service_tail := _placement("chrysalis", "chrysalis").raw()
+	var service_tail := _placement("chrysalis", "chrysalis")
 	service_tail["tail_y"] = 0.03
-	PLACEMENT_CHAIN.save(C, "chrysalis", TYPES.Block.of(service_tail), "chrysalis")
+	PLACEMENT_CHAIN.save(C, "chrysalis", service_tail, "chrysalis")
 	check(bool(body_change.call("has_tail_placement", own)),
 		"the service forwards the tail-placement check")
 	check(not bool(body_change.call("has_tail_placement", other)),

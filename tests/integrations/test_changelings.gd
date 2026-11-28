@@ -268,7 +268,7 @@ func run() -> void:
 	tail_values["tail_y"] = 0.05
 	tail_values["tail_z"] = 0.02
 	tail_values["tail_tilt_deg"] = 10.0
-	C.save_anatomy_placement("chrysalis", TYPES.Block.of(tail_values), "chrysalis")
+	C._save_anatomy_placement("chrysalis", TYPES.Block.of(tail_values), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.05) and near(wrapper.position.z, 0.02),
 		"the saved tail keys move the wrapper")
@@ -278,7 +278,7 @@ func run() -> void:
 	check(tail_report.contains("chrysalis custom tail offset=(0.000,0.050,0.020)"),
 		"the report names the applied offset")
 
-	C.save_anatomy_placement("chrysalis",
+	C._save_anatomy_placement("chrysalis",
 		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.04), "reset returns her tail to the baked default")
@@ -397,7 +397,7 @@ func run() -> void:
 	check(not bool(adapter.call("handles_pony", other)), "the source leaves other mares alone")
 	var service_tail := C.anatomy_placement("chrysalis", "chrysalis").raw()
 	service_tail["tail_y"] = 0.03
-	C.save_anatomy_placement("chrysalis", TYPES.Block.of(service_tail), "chrysalis")
+	C._save_anatomy_placement("chrysalis", TYPES.Block.of(service_tail), "chrysalis")
 	check(bool(body_change.call("has_tail_placement", own)),
 		"the service forwards the tail-placement check")
 	check(not bool(body_change.call("has_tail_placement", other)),
@@ -407,7 +407,7 @@ func run() -> void:
 	check(str(body_change.call("tail_placement_report")).contains(
 		"chrysalis custom tail offset=(0.000,0.030,0.000)"),
 		"the service forwards the tail report")
-	C.save_anatomy_placement("chrysalis",
+	C._save_anatomy_placement("chrysalis",
 		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
 	body_change.call("apply_tail_placement", own)
 

@@ -238,14 +238,14 @@ func _check_live_settings() -> void:
 	var saved := C.captions_on_top
 	hud.set("_captions_on_top", saved)
 	C._set_value("captions_on_top", not saved)
-	C.apply_live()
+	C._apply_live()
 	check(bool(hud.get("_captions_on_top")) == (not saved),
 		"apply_live() re-reads the caption mode on the live HUD")
 	C._set_value("captions_on_top", saved)
 	root.remove_child(hud)
 	hud.free()
 	check(CHANGE.listener_count() == base, "a freed HUD leaves the settings notification")
-	C.apply_live()
+	C._apply_live()
 	root.remove_child(game)
 	game.free()
 	_restore(real_settings, "Settings")

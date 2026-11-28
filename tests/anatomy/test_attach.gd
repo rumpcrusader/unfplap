@@ -74,11 +74,11 @@ func run() -> void:
 	check(eligibility.calls == 4, "each present asks the gate once")
 
 	# The deprecated tail key changes nothing for anatomy: the tail follows the anatomy capability.
-	C.save_participation("twilight_sparkle", TYPES.Block.of({"tail": false}))
+	C._save_participation("twilight_sparkle", TYPES.Block.of({"tail": false}))
 	api.present(pony)
 	check(is_instance_valid(api._parts.controller(pony)),
 		"a deprecated tail opt-out leaves the anatomy controller")
-	C.reset_participation("twilight_sparkle")
+	C._reset_participation("twilight_sparkle")
 
 	# A live capability edit re-asks the gate for every remembered body: the listener withdraws
 	# and re-attaches without another roster pass.

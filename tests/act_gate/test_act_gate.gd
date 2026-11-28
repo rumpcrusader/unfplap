@@ -245,12 +245,12 @@ func _check_facade() -> void:
 		"relation", "cycle", "history", "history_offers", "public"],
 		"the verdict keeps the policy rows and their order")
 
-	C.save_participation("rarity", TYPES.Block.of({"acts": false}))
+	C._save_participation("rarity", TYPES.Block.of({"acts": false}))
 	check(not gate.ready(pony), "a participation opt-out closes the act key")
 	var opted_out: ACT_GATE.Verdict = gate.get_verdict(pony, ACT_GATE.Mode.START)
 	check(not bool(opted_out.facts.participation.acts), "the opt-out reaches the facts")
 	check(not bool(opted_out.show), "the opt-out hides the hint")
-	C.reset_participation("rarity")
+	C._reset_participation("rarity")
 
 	# Base clearance reads only the relationship facts it uses; willingness, history and cycle
 	# stay on the full verdict.

@@ -220,13 +220,13 @@ func run() -> void:
 	# The Ponese mute is audio's own: a settings edit reaches the open act without an act call.
 	voice.volume_db = -6.0
 	C._set_value("mute_ponese_audio", true)
-	C.apply_live()
+	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"muting Ponese silences the live voice player")
 	check(VOICE.status_line(WORLD.director().voice_facts("rarity", C.tts_enabled)).begins_with("voice "),
 		"the debug line names the live voice routing")
 	C._set_value("mute_ponese_audio", false)
-	C.apply_live()
+	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0),
 		"unmuting Ponese restores the voice player")
 
@@ -234,10 +234,10 @@ func run() -> void:
 	director.characters = {"rarity": {"profile": {
 		"voice_status": "character voice", "tts_speaker_id": 5}}}
 	C._set_value("mute_ponese_audio", true)
-	C.apply_live()
+	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0), "a generated-voice pony is not muted")
 	C._set_value("mute_ponese_audio", false)
-	C.apply_live()
+	C._apply_live()
 
 	# The game's TTS switch arrives through the accessor: the shipped autoload answering true
 	# leaves the generated voice alone, and an absent autoload reads as TTS off.
@@ -250,11 +250,11 @@ func run() -> void:
 		root.remove_child(game_settings)
 	check(not GAME.tts_enabled(null), "an absent settings autoload reads as TTS off")
 	C._set_value("mute_ponese_audio", true)
-	C.apply_live()
+	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"a missing TTS switch reads as TTS off, so the mute reaches the generated voice")
 	C._set_value("mute_ponese_audio", false)
-	C.apply_live()
+	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0), "the mute off gives the volume back")
 	if game_settings != null:
 		root.add_child(game_settings)
@@ -275,7 +275,7 @@ func run() -> void:
 	audio.end_act()
 
 	C._set_value("mute_ponese_audio", before)
-	C.apply_live()
+	C._apply_live()
 	service.shutdown()
 	root.remove_child(director)
 	director.free()

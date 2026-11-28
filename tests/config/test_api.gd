@@ -572,13 +572,13 @@ func _check_placement() -> void:
 	var nudged := base.duplicate(true)
 	nudged["offset_y"] = float(base["offset_y"]) + 0.1
 	nudged["scale"] = float(base["scale"]) + 0.1
-	C.save_anatomy_placement_default(TYPES.Block.of(nudged))
+	C._save_anatomy_placement_default(TYPES.Block.of(nudged))
 	var applied := C.anatomy_placement_default("").raw()
 	check(near(float(applied["offset_y"]), float(nudged["offset_y"])),
 		"a placement action applies the default immediately")
 	check(near(float(applied["scale"]), float(nudged["scale"])),
 		"a placement action applies the whole default block")
-	C.reset_anatomy_placement_default()
+	C._reset_anatomy_placement_default()
 	var restored := C.anatomy_placement_default("").raw()
 	check(near(float(restored["offset_y"]), float(base["offset_y"]))
 		and near(float(restored["scale"]), float(base["scale"])),
@@ -604,7 +604,7 @@ func _check_tail_seat() -> void:
 	values["dock_y"] = float(default["dock_y"]) - 0.008
 	values["dock_scale"] = float(default["dock_scale"]) + 0.06
 	values["tail_tilt_deg"] = float(default["tail_tilt_deg"]) + 7.0
-	C.save_anatomy_placement("octavia_melody", TYPES.Block.of(values))
+	C._save_anatomy_placement("octavia_melody", TYPES.Block.of(values))
 	var placed := C.anatomy_placement("octavia_melody").raw()
 	check(near(float(placed["tail_y"]), float(values["tail_y"]))
 		and near(float(placed["tail_z"]), float(values["tail_z"])),
@@ -618,7 +618,7 @@ func _check_tail_seat() -> void:
 		"a non-default tail/dock placement is an override")
 	check(near(float(C.anatomy_placement("maud_pie").raw()["tail_y"]),
 		float(maud_before["tail_y"])), "tail placement overrides are per mare")
-	C.save_anatomy_placement("octavia_melody",
+	C._save_anatomy_placement("octavia_melody",
 		C.anatomy_placement_default("octavia_melody"))
 	check(not C.anatomy_placement_has_override("octavia_melody"),
 		"returning to the default removes the override")
@@ -1169,7 +1169,7 @@ func _check_change_notification() -> void:
 	CHANGE.on_changed(first_call)
 	CHANGE.on_changed(Callable(second, "changed"))
 	check(CHANGE.listener_count() == base + 2, "a settings listener keeps one place")
-	C.apply_live()
+	C._apply_live()
 	check(first.calls == 1 and second.calls == 1, "apply_live() notifies every subscriber once")
 	CHANGE.off_changed(first_call)
 	CHANGE.off_changed(Callable(second, "changed"))
@@ -1179,7 +1179,7 @@ func _check_change_notification() -> void:
 	released = null
 	CHANGE.on_changed(released_call)
 	check(CHANGE.listener_count() == base, "a freed callable is never registered")
-	C.apply_live()
+	C._apply_live()
 	check(CHANGE.listener_count() == base, "a settings pass leaves the list as it found it")
 
 
@@ -1296,7 +1296,7 @@ func _check_provider_precedence() -> void:
 		"the provider placement beats the global default")
 
 	# The player's edit wins for the field it changed, and only that field.
-	C.save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
+	C._save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
 	var live_characters: Dictionary = C.data().raw().get("characters", {})
 	var characters := TYPES.Block.of(live_characters)
 	var player := PROFILE.profile_for(base, characters, id, _placement_for(id))
@@ -1307,14 +1307,14 @@ func _check_provider_precedence() -> void:
 
 	var placed := C.anatomy_placement(id).raw()
 	placed["tail_y"] = 0.11
-	C.save_anatomy_placement(id, TYPES.Block.of(placed))
+	C._save_anatomy_placement(id, TYPES.Block.of(placed))
 	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"a player placement beats the provider")
 
 	PROVIDERS.unregister(1, id)
 	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"the player placement survives the provider leaving")
-	C.save_anatomy_placement(id, C.anatomy_placement_default(id))
+	C._save_anatomy_placement(id, C.anatomy_placement_default(id))
 	check(not C.anatomy_placement_has_override(id),
 		"removing the player placement returns to the global default")
 	var restored := PROFILE.profile_for(base, characters, id, _placement_for(id))
@@ -1329,7 +1329,7 @@ func _check_provider_precedence() -> void:
 	check(near(float(restored_standing.get("bow", 0.0)), float(base_standing.get("bow", 0.0))),
 		"the provider pose falls back to the catalog")
 
-	C.reset_preferences(id)
+	C._reset_preferences(id)
 	PROVIDERS.reset()
 
 
@@ -1408,17 +1408,17 @@ func _check_character_overrides() -> void:
 	check(not (fluttershy.get("poses", {}) as Dictionary).is_empty(),
 		"built-in poses seed without a saved block")
 
-	C.save_preferences("fluttershy", TYPES.Block.of({"intensity": "soft"}))
+	C._save_preferences("fluttershy", TYPES.Block.of({"intensity": "soft"}))
 	var saved: Dictionary = C.data().raw().get("characters", {})
 	var entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var stored: Dictionary = entry.get("preferences", {})
 	check(stored.has("intensity") and not stored.has("notes"),
 		"a save stores only the preference difference")
-	C.reset_preferences("fluttershy")
+	C._reset_preferences("fluttershy")
 
 	# The teat size is a per-mare field: it saves as its own difference, merges over the template
 	# and resets with the rest of the profile.
-	C.save_preferences("fluttershy", TYPES.Block.of({"teat_size": "large"}))
+	C._save_preferences("fluttershy", TYPES.Block.of({"teat_size": "large"}))
 	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	stored = entry.get("preferences", {})
@@ -1429,7 +1429,7 @@ func _check_character_overrides() -> void:
 	check(not C.preferences_match(C.preferences("fluttershy"),
 		C.default_preferences("fluttershy")),
 		"a changed teat size is a real preset difference")
-	C.reset_preferences("fluttershy")
+	C._reset_preferences("fluttershy")
 	check(C.preferences("fluttershy").str_value("teat_size", "") == "auto",
 		"a reset restores the automatic teat size")
 
@@ -1438,13 +1438,13 @@ func _check_character_overrides() -> void:
 	mutated["anal"] = not consent.bool_value("anal", false)
 	check(C.consent("fluttershy").raw() == consent.raw(),
 		"a consent caller cannot mutate the memoized block")
-	C.save_consent("fluttershy", consent)
+	C._save_consent("fluttershy", consent)
 	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	check(not entry.has("consent"), "saving the resolved consent stores nothing")
 	var changed := consent.raw().duplicate(true)
 	changed["public"] = not consent.bool_value("public", false)
-	C.save_consent("fluttershy", TYPES.Block.of(changed))
+	C._save_consent("fluttershy", TYPES.Block.of(changed))
 	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	var consent_diff: Dictionary = entry.get("consent", {})
@@ -1453,7 +1453,7 @@ func _check_character_overrides() -> void:
 	check(C.consent("fluttershy").bool_value("public")
 		== bool(changed.get("public", false)),
 		"a consent save invalidates the memoized block")
-	C.save_consent("fluttershy", consent)
+	C._save_consent("fluttershy", consent)
 
 
 ## A participation block is a subtractive capability layer. A player's `eligible` assertion is
@@ -1476,7 +1476,7 @@ func _check_participation() -> void:
 	check(resolved.bool_value("anatomy", false), "the base participation is all allowed")
 	check(resolved.bool_value("tail", false), "the base participation is all allowed")
 
-	C.save_participation("fluttershy",
+	C._save_participation("fluttershy",
 		TYPES.Block.of({"acts": false, "anatomy": true, "tail": true}))
 	var saved: Variant = C.data().raw().get("characters", {})
 	var saved_entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
@@ -1486,7 +1486,7 @@ func _check_participation() -> void:
 	check(not saved_profile.has("tail"), "an unchanged participation is not stored")
 	var opted_out := C.profile_participation("fluttershy")
 	check(not opted_out.bool_value("acts", true), "the memoized profile invalidates on a save")
-	C.reset_participation("fluttershy")
+	C._reset_participation("fluttershy")
 	var after: Variant = C.data().raw().get("characters", {})
 	check(not (after as Dictionary).has("fluttershy"), "reset removes the participation block")
 	var restored := C.profile_participation("fluttershy")

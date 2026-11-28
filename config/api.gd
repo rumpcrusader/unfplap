@@ -1080,23 +1080,23 @@ func pose(id: String, pose_id: String) -> TYPES.Block:
 
 
 # ---------------------------------------------------------------- per-character writes
-func save_preferences(id: String, preferences: TYPES.Block) -> void:
+func _save_preferences(id: String, preferences: TYPES.Block) -> void:
 	_commit(PROFILE.save_preferences(id, preferences, _draft()))
 
 
-func reset_preferences(id: String) -> void:
+func _reset_preferences(id: String) -> void:
 	_commit(PROFILE.reset_preferences(id, _draft()))
 
 
-func save_consent(id: String, values: TYPES.Block) -> void:
+func _save_consent(id: String, values: TYPES.Block) -> void:
 	_commit(PROFILE.save_consent(id, values, _draft()))
 
 
-func save_participation(id: String, values: TYPES.Block) -> void:
+func _save_participation(id: String, values: TYPES.Block) -> void:
 	_commit(PROFILE.save_participation(id, values, _draft()))
 
 
-func reset_participation(id: String) -> void:
+func _reset_participation(id: String) -> void:
 	_commit(PROFILE.reset_participation(id, _draft()))
 
 
@@ -1120,19 +1120,19 @@ func anon_placement() -> TYPES.Block:
 
 
 ## Store only the keys that differ from the mare's default. An empty diff removes the override.
-func save_anatomy_placement(id: String, values: TYPES.Block, fit_id: String = "") -> void:
+func _save_anatomy_placement(id: String, values: TYPES.Block, fit_id: String = "") -> void:
 	_commit(PROFILE.save_placement(id, values, fit_id, _draft(), _placement_values(),
 		_placement_declared()))
 
 
 ## Persist the global default from one placement action.
-func save_anatomy_placement_default(values: TYPES.Block) -> void:
+func _save_anatomy_placement_default(values: TYPES.Block) -> void:
 	_commit(PROFILE.save_placement_default(values, _draft(), _placement_paths(),
 		_placement_declared()))
 
 
 ## Restore the shipped placement defaults.
-func reset_anatomy_placement_default() -> void:
+func _reset_anatomy_placement_default() -> void:
 	_commit(PROFILE.reset_placement_default(_draft(), _placement_paths(), _placement_declared()))
 
 
@@ -1185,17 +1185,17 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 		if service == null:
 			return
 		if id == "default":
-			service.save_anatomy_placement_default(TYPES.Block.of(values))
+			service._save_anatomy_placement_default(TYPES.Block.of(values))
 		else:
-			service.save_anatomy_placement(id, TYPES.Block.of(values), fit_id)
+			service._save_anatomy_placement(id, TYPES.Block.of(values), fit_id)
 	draft._reset = func() -> void:
 		var service: Variant = owner.get_ref()
 		if service == null:
 			return
 		if id == "default":
-			service.reset_anatomy_placement_default()
+			service._reset_anatomy_placement_default()
 		else:
-			service.save_anatomy_placement(id, service.anatomy_placement_default(id, fit_id), fit_id)
+			service._save_anatomy_placement(id, service.anatomy_placement_default(id, fit_id), fit_id)
 	draft._has_override = func() -> bool:
 		var service: Variant = owner.get_ref()
 		return service != null and id != "default" \
@@ -1208,7 +1208,7 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 
 
 ## One pass: every subscriber re-reads what it caches, in registration order.
-func apply_live() -> void:
+func _apply_live() -> void:
 	CHANGE.notify()
 
 

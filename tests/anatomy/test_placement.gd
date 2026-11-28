@@ -90,11 +90,11 @@ func run() -> void:
 	meta_place.set_mesh(meta_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
 	var rel_override := C.anatomy_placement("relationship_id").raw()
 	rel_override["offset_x"] = 0.321
-	C.save_anatomy_placement("relationship_id", TYPES.Block.of(rel_override))
+	C._save_anatomy_placement("relationship_id", TYPES.Block.of(rel_override))
 	meta_place.load()
 	check(near(meta_place.base_place().origin.x, 0.321),
 		"anatomy placement uses the relationship id")
-	C.save_anatomy_placement("relationship_id",
+	C._save_anatomy_placement("relationship_id",
 		C.anatomy_placement_default("relationship_id"))
 	meta_mesh.free()
 
@@ -110,13 +110,13 @@ func run() -> void:
 		"a provider placement beats the global default")
 	var placement_override := C.anatomy_placement(placed_id).raw()
 	placement_override["tail_y"] = 0.11
-	C.save_anatomy_placement(placed_id, TYPES.Block.of(placement_override))
+	C._save_anatomy_placement(placed_id, TYPES.Block.of(placement_override))
 	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"a player placement beats the provider")
 	PROVIDERS.unregister(2, placed_id)
 	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"the player placement survives the provider leaving")
-	C.save_anatomy_placement(placed_id,
+	C._save_anatomy_placement(placed_id,
 		C.anatomy_placement_default(placed_id))
 	check(not C.anatomy_placement_has_override(placed_id),
 		"clearing the player placement returns to the global default")
@@ -137,13 +137,13 @@ func run() -> void:
 		== C.anatomy_placement("fluttershy").raw(),
 		"the fit default leaves a base mare unchanged")
 	own_fit["offset_y"] = float(own_fit.get("offset_y", 0.0)) + 0.02
-	C.save_anatomy_placement(fit_owner, TYPES.Block.of(own_fit), fit_owner)
+	C._save_anatomy_placement(fit_owner, TYPES.Block.of(own_fit), fit_owner)
 	check(near(float(C.anatomy_placement(fit_owner, fit_owner).raw().get("offset_y", 0.0)),
 		0.53), "the player override follows the stable id")
 	check(C.anatomy_placement("fluttershy", "fluttershy").raw()
 		== C.anatomy_placement("fluttershy").raw(),
 		"another mare's fit stays unchanged by the override")
-	C.save_anatomy_placement(fit_owner,
+	C._save_anatomy_placement(fit_owner,
 		C.anatomy_placement_default(fit_owner, fit_owner), fit_owner)
 	check(not C.anatomy_placement_has_override(fit_owner, fit_owner),
 		"clearing the fit override returns to the provider placement")

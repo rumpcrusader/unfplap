@@ -1144,10 +1144,7 @@ func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
 
 
 # ---------------------------------------------------------------- change notification
-## Mark the placement view dirty without writing a player file. The cross-mod API calls this when a
-
-
-## One pass: every subscriber re-reads what it caches, in registration order.
+## The notify alias the suites drive one change pass with; every real write notifies itself.
 func _apply_live() -> void:
 	CHANGE.notify()
 

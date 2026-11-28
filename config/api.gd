@@ -22,11 +22,6 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 ## The one instance every consumer reads by preload: `preload(".../config/api.gd").CFG`.
 static var CFG := new()
 
-const ID := "unfplap"
-const FILE := "settings.json"
-## The player's character file: the profile difference and the per-mare rows.
-const CHARACTERS_FILE := "characters.json"
-
 # ---------------------------------------------------------------- global settings
 # One field per declaration, here and in `config/catalog/`. A field is read-only by contract:
 # only the funnel assigns it, so no caller needs a setter.
@@ -415,7 +410,8 @@ func _write(data: Dictionary) -> void:
 	generation += 1
 	placement_revision += 1
 	_apply_values_from(_cache)
-	if not _write_files(_cache):
+	if not FILE_IO.write_pair(FILE_IO.paths(), DOCUMENT.settings_document(_cache),
+			DOCUMENT.characters_document(_cache)):
 		LOG.error("config: the new value is live in memory but was not saved")
 
 
@@ -595,13 +591,13 @@ func _load() -> void:
 	if base.is_empty():
 		_cache = {}
 		return
-	var path := _path()
-	var characters_path := _characters_path()
-	var stored := _read_player_file(path)
-	var stored_characters := _read_player_file(characters_path)
-	var data: Dictionary = stored["data"]
-	var characters: Dictionary = stored_characters["data"]
-	var moved := DOCUMENT.import_player(data, characters, bool(stored_characters["present"]))
+	var paths := FILE_IO.paths()
+	var path := str(paths["settings"])
+	var characters_path := str(paths["characters"])
+	var stored := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
+	var data: Dictionary = stored["settings"]
+	var characters: Dictionary = stored["characters"]
+	var moved := DOCUMENT.import_player(data, characters, bool(stored["characters_present"]))
 	if bool(moved["split"]):
 		characters = PROFILE.normalize_character_overrides(characters)
 	if bool(moved["recovered"]):
@@ -609,7 +605,7 @@ func _load() -> void:
 			characters_path, path])
 	var before := DOCUMENT.attach_characters(data.duplicate(true), characters)
 	data = DOCUMENT.attach_characters(data, characters)
-	var file_version := int(stored["version"])
+	var file_version := int(stored["settings_version"])
 	data = MIGRATIONS.migrate(data, file_version)
 	# A current file still imports a legacy placement file that appeared after the schema bump
 	# (for example a copied profile); the files are archived after the write below.
@@ -623,49 +619,10 @@ func _load() -> void:
 	placement_revision += 1
 	_apply_values_from(data)
 	_hook_game()
-	if _write_files(data):
+	if FILE_IO.write_pair(paths, DOCUMENT.settings_document(data),
+			DOCUMENT.characters_document(data)):
 		MIGRATIONS.archive(str(legacy["mare_path"]))
 		MIGRATIONS.archive(str(legacy["anon_path"]))
-
-
-## Read one player document, preserving an unusable one so the fresh write cannot destroy it.
-func _read_player_file(path: String) -> Dictionary:
-	var out := FILE_IO.read(path, DOCUMENT.SCHEMA_VERSION)
-	var problem := str(out["problem"])
-	if not problem.is_empty():
-		var backup := FILE_IO.preserve(path)
-		LOG.error("config: %s %s; preserved as %s and starting from defaults", [
-			path, problem, backup if not backup.is_empty() else "(could not preserve)"])
-	return out
-
-
-## Write both player files; the pair is not atomic. An empty character document removes its file.
-func _write_files(data: Dictionary) -> bool:
-	var ok := FILE_IO.write(_path(), DOCUMENT.settings_document(data))
-	var characters := DOCUMENT.characters_document(data)
-	var path := _characters_path()
-	if characters.is_empty():
-		if not FILE_IO.remove(path):
-			LOG.error("config: could not remove the stale %s", [path])
-			ok = false
-	elif not FILE_IO.write(path, characters):
-		ok = false
-	return ok
-
-
-func _path() -> String:
-	var loop := Engine.get_main_loop() as SceneTree
-	if loop != null and loop.root != null:
-		var mods := GAME.mods_node(loop.root)
-		var folder := GAME.mods_data_folder(mods, ID)
-		if not folder.is_empty():
-			return folder.path_join(FILE)
-	return "user://mods/data/%s/%s" % [ID, FILE]
-
-
-## The player's character document sits beside the settings document.
-func _characters_path() -> String:
-	return _path().get_base_dir().path_join(CHARACTERS_FILE)
 
 
 ## The default block under a dotted prefix. Private to the placement migration.

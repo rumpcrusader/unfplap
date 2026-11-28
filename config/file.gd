@@ -1,6 +1,76 @@
 extends RefCounted
-## The player files as bytes: read, preserve an unusable file, and write through a temp file. No
-## logging and no schema rule lives here; the caller decides what a problem means.
+## The player files: their two paths beside the game's mods folder, the pair read and written
+## together, and the raw read, preserve, write and remove. No schema or document rule lives here.
+
+const GAME := preload("res://mods/unfplap/config/game.gd")
+const LOG := preload("res://mods/unfplap/shared/log.gd")
+
+const ID := "unfplap"
+const FILE := "settings.json"
+## The player's character file: the profile difference and the per-mare rows.
+const CHARACTERS_FILE := "characters.json"
+
+
+## The settings document path: the game's mods data folder for this mod, or the user folder when
+## the tree is not up yet.
+static func settings_path() -> String:
+	var loop := Engine.get_main_loop() as SceneTree
+	if loop != null and loop.root != null:
+		var mods := GAME.mods_node(loop.root)
+		var folder := GAME.mods_data_folder(mods, ID)
+		if not folder.is_empty():
+			return folder.path_join(FILE)
+	return "user://mods/data/%s/%s" % [ID, FILE]
+
+
+## The character document sits beside the settings document.
+static func characters_path() -> String:
+	return settings_path().get_base_dir().path_join(CHARACTERS_FILE)
+
+
+## Both paths together, so one load reads and writes the same pair.
+static func paths() -> Dictionary:
+	return {"settings": settings_path(), "characters": characters_path()}
+
+
+## Read both player documents. An unusable one is moved aside and logged, so the fresh write cannot
+## destroy it; the two are checked separately, so a bad character file never discards the settings.
+static func read_pair(paths: Dictionary, schema_version: int) -> Dictionary:
+	var stored := _read_preserved(str(paths["settings"]), schema_version)
+	var stored_characters := _read_preserved(str(paths["characters"]), schema_version)
+	return {
+		"settings": stored["data"],
+		"characters": stored_characters["data"],
+		"settings_present": bool(stored["present"]),
+		"characters_present": bool(stored_characters["present"]),
+		"settings_version": int(stored["version"]),
+	}
+
+
+## Write both player documents; the pair is not atomic. An empty character document removes its
+## file, so a player with no character data keeps no stale one.
+static func write_pair(paths: Dictionary, settings_document: Dictionary,
+		characters_document: Dictionary) -> bool:
+	var ok := write(str(paths["settings"]), settings_document)
+	var path := str(paths["characters"])
+	if characters_document.is_empty():
+		if not remove(path):
+			LOG.error("config: could not remove the stale %s", [path])
+			ok = false
+	elif not write(path, characters_document):
+		ok = false
+	return ok
+
+
+## One player document read, preserving an unusable one so the fresh write cannot destroy it.
+static func _read_preserved(path: String, schema_version: int) -> Dictionary:
+	var out := read(path, schema_version)
+	var problem := str(out["problem"])
+	if not problem.is_empty():
+		var backup := preserve(path)
+		LOG.error("config: %s %s; preserved as %s and starting from defaults", [
+			path, problem, backup if not backup.is_empty() else "(could not preserve)"])
+	return out
 
 
 ## One player document read. `problem` is empty for a usable file; `data` is empty and `present`

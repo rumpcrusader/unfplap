@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The player files as bytes: a read's problem report, the atomic write that creates its folder,
-## the preserved invalid copy and the removal. No schema or log rule lives here.
+## The player files as bytes: the two paths, the pair read and written together, a read's problem
+## report, the atomic write that creates its folder, the preserved invalid copy and the removal.
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_file.gd
 
@@ -12,12 +12,14 @@ const FOLDER := "user://config_file_suite"
 
 func run() -> void:
 	_clear()
+	_check_paths()
 	_check_read()
 	_check_write()
 	_check_missing_folder()
 	_check_write_failure()
 	_check_preserve()
 	_check_remove()
+	_check_pair()
 	_clear()
 	if failures == 0:
 		print("CONFIG_FILE_PASS")
@@ -49,6 +51,79 @@ func _write_text(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+## The two paths sit in one folder, and the character document is named beside the settings one.
+func _check_paths() -> void:
+	var settings_path := FILE_IO.settings_path()
+	check(settings_path.begins_with("user://"),
+		"the settings path is a user path without a live mods host")
+	check(settings_path.ends_with(FILE_IO.FILE), "the settings path names the settings document")
+	check(FILE_IO.characters_path() == settings_path.get_base_dir()
+		.path_join(FILE_IO.CHARACTERS_FILE),
+		"the character document sits beside the settings document")
+	var pair := FILE_IO.paths()
+	check(str(pair["settings"]) == settings_path
+		and str(pair["characters"]) == FILE_IO.characters_path(),
+		"the pair names the two documents")
+
+
+## Both documents read and written as one pair: a fresh pair, an existing pair, an empty character
+## document and one unusable file that leaves the other alone.
+func _check_pair() -> void:
+	var folder := FOLDER.path_join("pair")
+	var paths := {"settings": folder.path_join("settings.json"),
+		"characters": folder.path_join("characters.json")}
+	var fresh := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
+	check((fresh["settings"] as Dictionary).is_empty()
+		and (fresh["characters"] as Dictionary).is_empty(),
+		"a fresh pair reads as two empty documents")
+	check(not bool(fresh["settings_present"]) and not bool(fresh["characters_present"]),
+		"a fresh pair reports neither file present")
+	check(int(fresh["settings_version"]) == 0, "a fresh pair carries no schema")
+
+	var settings_document := {"version": DOCUMENT.SCHEMA_VERSION, "debug_mode": true}
+	var characters_document := {"version": DOCUMENT.SCHEMA_VERSION,
+		"characters": {"fluttershy": {}}}
+	check(FILE_IO.write_pair(paths, settings_document, characters_document),
+		"a pair write succeeds")
+	var stored := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
+	check(bool(stored["settings_present"]) and bool(stored["characters_present"]),
+		"a pair read reports both files present")
+	check(int(stored["settings_version"]) == DOCUMENT.SCHEMA_VERSION,
+		"a pair read reports the settings schema")
+	check(bool((stored["settings"] as Dictionary).get("debug_mode", false)),
+		"a pair read hands back the settings document")
+	check((stored["characters"] as Dictionary).has("characters"),
+		"a pair read hands back the character document")
+
+	check(FILE_IO.write_pair(paths, settings_document, {}),
+		"a pair write without character data succeeds")
+	check(not FileAccess.file_exists(paths["characters"]),
+		"an empty character document removes its file")
+	var removed := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
+	check(not bool(removed["characters_present"]) and bool(removed["settings_present"]),
+		"the removed character file is absent and the settings file stays")
+
+	_write_text(paths["characters"], "{ broken")
+	var recovered := FILE_IO.read_pair(paths, DOCUMENT.SCHEMA_VERSION)
+	check(bool(recovered["settings_present"]) and not bool(recovered["characters_present"]),
+		"a broken character file does not discard the settings file")
+	check((recovered["characters"] as Dictionary).is_empty(),
+		"a broken character file reads as no document")
+	check(_invalid_copies(folder, "characters.json").size() == 1,
+		"a broken character file is preserved once")
+	check(not FileAccess.file_exists(paths["characters"]),
+		"the preserved character file is free for the fresh write")
+
+
+## The preserved copies of one document in a folder.
+func _invalid_copies(folder: String, name: String) -> Array:
+	var out: Array = []
+	for entry: String in DirAccess.get_files_at(ProjectSettings.globalize_path(folder)):
+		if entry.begins_with(name + ".") and entry.ends_with(".invalid"):
+			out.append(folder.path_join(entry))
+	return out
 
 
 ## A read answers a usable document, and reports why it is not usable otherwise.

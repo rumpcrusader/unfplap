@@ -353,6 +353,8 @@ func shutdown() -> void:
 	UI.clear_pages()
 	_unhook_game()
 	reset_providers()
+	# The editor holds the anatomy port the debug executor bound; the teardown drops both.
+	_placement_editor = null
 
 
 ## Reload the player file now; the page calls this when it opens, so a hand edit applies without a

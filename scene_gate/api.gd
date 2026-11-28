@@ -7,7 +7,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_GATE := preload("res://mods/unfplap/act_gate/api.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_SESSION := preload("res://mods/unfplap/poses/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const STATE_IDLE := ACT_STATE.State.IDLE

@@ -10,7 +10,7 @@ const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const INPUT := preload("res://mods/unfplap/input/api.gd")
 const OFFER := preload("res://mods/unfplap/offer/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 
@@ -273,7 +273,7 @@ func _check_choices() -> void:
 		"any captured key gets its label")
 	check(ACT_KEYS.code(KEY_F) == KEY_F, "a captured key is kept")
 	check(ACT_KEYS.code(0) == KEY_6, "an invalid code falls back to 6")
-	check(bool(SETTINGS.act_key.hidden), "the setting is drawn by the hand-built capture row")
+	check(bool(C._decl("act_key").hidden), "the setting is drawn by the hand-built capture row")
 
 
 func _key(code: int, pressed := true) -> InputEventKey:
@@ -308,8 +308,8 @@ func _owner() -> ACT_OWNER:
 
 
 func _check_action() -> void:
-	var before := int(SETTINGS.act_key.get_num())
-	SETTINGS.act_key.set_num(float(KEY_6))
+	var before := int(C.act_key)
+	C._set_value("act_key", float(KEY_6))
 	var scene := _world()
 	var main := Node.new()
 	root.add_child(main)
@@ -326,13 +326,13 @@ func _check_action() -> void:
 		"the act action is stashed by the game's typing guard")
 	check(_action_key() == KEY_6, "the default action is 6")
 
-	SETTINGS.act_key.set_num(float(KEY_Y))
+	C._set_value("act_key", float(KEY_Y))
 	service.call("apply_settings")
 	check(_action_key() == KEY_Y, "a captured Y rebinds the action")
-	SETTINGS.act_key.set_num(float(KEY_O))
+	C._set_value("act_key", float(KEY_O))
 	service.call("apply_settings")
 	check(_action_key() == KEY_O, "a captured O rebinds the action")
-	SETTINGS.act_key.set_num(float(KEY_6))
+	C._set_value("act_key", float(KEY_6))
 	service.call("apply_settings")
 	check(_action_key() == KEY_6, "a captured 6 restores the default")
 
@@ -368,15 +368,15 @@ func _check_action() -> void:
 	main.queue_free()
 	offer.queue_free()
 	runtime.queue_free()
-	SETTINGS.act_key.set_num(float(before))
+	C._set_value("act_key", float(before))
 	await process_frame
 
 
 ## The act input shield: foreign keys are consumed and their polled state cleared, the act's own
 ## polled keys keep theirs, and typing, T, Esc, F1-F12 and a paused/menu tree stay live.
 func _check_shield() -> void:
-	var before := SETTINGS.act_input_shield.get_bool()
-	SETTINGS.act_input_shield.set_bool(true)
+	var before := C.act_input_shield
+	C._set_value("act_input_shield", true)
 	var scene := _world()
 	var main := Node.new()
 	root.add_child(main)
@@ -407,13 +407,13 @@ func _check_shield() -> void:
 	await _release(KEY_P)
 
 	# With the shield off, a key outside the act's old interaction list still passes.
-	SETTINGS.act_input_shield.set_bool(false)
+	C._set_value("act_input_shield", false)
 	service.call("apply_settings")
 	await _hold(service, KEY_P)
 	_reset_handled()
 	service.call("_input", _key(KEY_P))
 	check(not root.is_input_handled(), "with the shield off a foreign key passes")
-	SETTINGS.act_input_shield.set_bool(true)
+	C._set_value("act_input_shield", true)
 	service.call("apply_settings")
 	await _release(KEY_P)
 
@@ -481,7 +481,7 @@ func _check_shield() -> void:
 	owner.free()
 	main.queue_free()
 	runtime.queue_free()
-	SETTINGS.act_input_shield.set_bool(before)
+	C._set_value("act_input_shield", before)
 	await process_frame
 
 
@@ -692,8 +692,8 @@ func _fire_hold(service: Node, runtime: Node) -> void:
 ## V/N emit their command ids through the runtime; a non-ready or refused command does not
 ## dispatch, and the key is consumed either way. B is retired: it is an ordinary blocked key.
 func _check_act_commands() -> void:
-	var before := SETTINGS.act_input_shield.get_bool()
-	SETTINGS.act_input_shield.set_bool(true)
+	var before := C.act_input_shield
+	C._set_value("act_input_shield", true)
 	var scene := _world()
 	var main := Node.new()
 	root.add_child(main)
@@ -752,7 +752,7 @@ func _check_act_commands() -> void:
 	owner.free()
 	main.queue_free()
 	runtime.queue_free()
-	SETTINGS.act_input_shield.set_bool(before)
+	C._set_value("act_input_shield", before)
 	await process_frame
 
 

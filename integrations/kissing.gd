@@ -7,7 +7,7 @@ extends "res://mods/unfplap/integrations/provider.gd"
 
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const REQUIRED := ["feelings", "excitement", "beat"]
 
@@ -45,7 +45,7 @@ func holds_excitement() -> bool:
 
 
 func available(context: RefCounted) -> bool:
-	if not SETTINGS.kissing_reactions.get_bool():
+	if not C.kissing_reactions:
 		return false
 	var bindings: Variant = context.get("bindings")
 	if not (bindings is Dictionary):

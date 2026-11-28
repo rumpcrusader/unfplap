@@ -22,6 +22,10 @@ from .failure import Failure, rel
 # A public accessor module outside a facade joins the weak-signature scan.
 TYPING_EXTRA = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
 
+# The config facade's documented weak members: the page's builder callable and the JSON provider
+# descriptor are the cross-mod and entry contracts, not a typing concession elsewhere.
+WEAK_ALLOWED = {("config", "bind_page"), ("config", "register_provider")}
+
 DUCK_CALL = re.compile(r'\.call\("[A-Za-z_]')
 DUCK_SET = re.compile(r'\.set\("')
 # The per-pony handles are read through `runtime.get("...")`; a new site is a locator a typed
@@ -84,6 +88,8 @@ def typing_debt() -> list[dict[str, str]]:
     debt = []
     for sid in SERVICES:
         for row in public_functions(sid):
+            if (sid, row["func"]) in WEAK_ALLOWED:
+                continue
             if weak_signature(row["signature"]):
                 debt.append(row)
     for name in TYPING_EXTRA:

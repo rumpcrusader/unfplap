@@ -18,7 +18,7 @@ const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const CATALOG_STANDING := "standing"
 const CATALOG_STANDING_TEST := "standing_test"
@@ -532,8 +532,8 @@ func run() -> void:
 	# aborts it: the root and the facing come back once and the view is idle.
 	runtime8.act.pose_id = CATALOG_STANDING
 	runtime8.act._set_state(2)
-	var oral_setting := SETTINGS.anatomy_oral.get_bool()
-	SETTINGS.anatomy_oral.set_bool(true)
+	var oral_setting := C.anatomy_oral
+	C._set_value("anatomy_oral", true)
 	var anatomy8: ANATOMY_API = ANATOMY_API.new()
 	var world8: HANDLES = f8["world"]
 	world8.anatomy = anatomy8
@@ -563,7 +563,7 @@ func run() -> void:
 	# The oral feature gate refuses before the edge starts and leaves her where she is.
 	runtime8.act.pose_id = CATALOG_STANDING
 	runtime8.act._set_state(2)
-	SETTINGS.anatomy_oral.set_bool(false)
+	C._set_value("anatomy_oral", false)
 	runtime8.act.start._build_pose()
 	var refused_from: Vector3 = pony8.global_position
 	runtime8.act.input._toggle_oral()
@@ -571,7 +571,7 @@ func run() -> void:
 		"the oral feature gate refuses before the edge starts")
 	check(pony8.global_position.is_equal_approx(refused_from),
 		"the refused oral edge moves nothing")
-	SETTINGS.anatomy_oral.set_bool(oral_setting)
+	C._set_value("anatomy_oral", oral_setting)
 	runtime8.act.exit.run(false)
 
 	# AnonPony and headset/VR move her in front of the player; the player stays where he is.

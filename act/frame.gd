@@ -8,7 +8,7 @@ const ACT_SESSION := preload("res://mods/unfplap/act/session.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
@@ -269,7 +269,7 @@ func scene_rig(_pose_input: PoseInput, form: Variant = null) -> Rig:
 	rig.anon_scale = context.camera.same_height_scale()
 	rig.entrance = context.camera.entrance_offset_for(rig.form)
 	rig.gaps = pose_gaps()
-	rig.gap = gap_for(rig) + SETTINGS.gap_offset_m.get_num()
+	rig.gap = gap_for(rig) + C.gap_offset_m
 	rig.her_eye = context.camera.pony_eye_height()
 	rig.head_clearance = context.camera.head_clearance_m()
 	rig.neck_height = neck_height_for(rig.pony)
@@ -293,7 +293,7 @@ func pose_gaps() -> Dictionary:
 		var gaps: Variant = context.pose.view().pose_config.get("gaps", {})
 		if gaps is Dictionary and not (gaps as Dictionary).is_empty():
 			return gaps
-	var row := SETTINGS.pose(session.pony_id, CATALOG.STANDING)
+	var row := C.pose(session.pony_id, CATALOG.STANDING)
 	return row.rows("gaps").raw()
 
 

@@ -6,7 +6,7 @@ import re
 PRELOAD_CALL = re.compile(r"(?<![\w.])preload\(")
 LOAD_CALL = re.compile(r"(?<![\w.])load\(")
 GD_CONST = re.compile(
-    r'^const\s+([A-Za-z_]\w*)\s*(?::\s*[\w.\[\]]+\s*)?(?::=|=)\s*'
+    r'^(?:const|static var)\s+([A-Za-z_]\w*)\s*(?::\s*[\w.\[\]]+\s*)?(?::=|=)\s*'
     r'(?:preload\(\s*)?"([^"]+\.gd)"',
     re.MULTILINE,
 )
@@ -14,7 +14,8 @@ GD_LITERAL = re.compile(r'^"([^"]+\.gd)"')
 CALLABLE_TARGET = re.compile(
     r"Callable\(\s*([A-Za-z_]\w*)\s*,\s*\"([A-Za-z_]\w*)\"\s*\)")
 PRELOAD_CONST = re.compile(
-    r"^const\s+(\w+)\s*(?::\s*[\w.\[\]]+\s*)?(?::=|=)\s*preload\(\s*\"(res://[^\"]+\.gd)\"\s*\)",
+    r"^(?:const|static var)\s+(\w+)\s*(?::\s*[\w.\[\]]+\s*)?(?::=|=)\s*"
+    r"preload\(\s*\"(res://[^\"]+\.gd)\"\s*\)",
     re.MULTILINE)
 TYPED_VAR = re.compile(r"^var\s+(\w+)\s*:\s*([A-Za-z_]\w*)", re.MULTILINE)
 INFERRED_VAR = re.compile(r"^var\s+(\w+)\s*:=\s*([A-Za-z_]\w*)\.new\(", re.MULTILINE)

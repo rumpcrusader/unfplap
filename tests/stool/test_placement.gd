@@ -6,7 +6,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const FRAME := preload("res://mods/unfplap/act/frame.gd")
 
 
@@ -24,7 +24,7 @@ class FakeMain extends Node:
 
 
 func run() -> void:
-	SETTINGS.stool_height_m.set_num(0.20)
+	C._set_value("stool_height_m", 0.20)
 	var floor := StaticBody3D.new()
 	floor.collision_layer = 1
 	var floor_shape := CollisionShape3D.new()

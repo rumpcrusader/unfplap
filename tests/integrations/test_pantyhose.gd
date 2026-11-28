@@ -7,7 +7,7 @@ const HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const INTEGRATION := preload("res://mods/unfplap/integrations/pantyhose.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")
@@ -540,8 +540,8 @@ func _check_bulge() -> void:
 	var anatomy: FakeAnatomy = scene["anatomy"]
 	var integration: Node = scene["integration"]
 	# The lift checks pin the lift on its own; the cloth jiggle has its own checks below.
-	var jiggle_before := SETTINGS.pantyhose_jiggle.get_bool()
-	SETTINGS.pantyhose_jiggle.set_bool(false)
+	var jiggle_before := C.pantyhose_jiggle
+	C._set_value("pantyhose_jiggle", false)
 	integration.call("apply_live_settings")
 	var pony := _pony("rarity")
 	game.mares = [pony]
@@ -571,10 +571,10 @@ func _check_bulge() -> void:
 	check(z_axis is Vector3 and near((z_axis as Vector3).length(), 0.5, 0.00001),
 		"the basis carries the placement scale")
 	# The shader works in anatomy-local metres, so a margin is divided by the anatomy scale.
-	var margin := float(SETTINGS.pantyhose_hull_margin_mm.default) / 1000.0 / 0.5
+	var margin := float(C._decl("pantyhose_hull_margin_mm").default) / 1000.0 / 0.5
 	check(near(float(garment.get_instance_shader_parameter("hull_margin")), margin, 0.00001),
 		"the outer margin is anatomy-local")
-	var min_margin := float(SETTINGS.pantyhose_hull_min_margin_mm.default) / 1000.0 / 0.5
+	var min_margin := float(C._decl("pantyhose_hull_min_margin_mm").default) / 1000.0 / 0.5
 	check(near(float(garment.get_instance_shader_parameter("hull_min_margin")), min_margin, 0.00001),
 		"the minimum margin is anatomy-local")
 	anatomy.xform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.5),
@@ -594,17 +594,17 @@ func _check_bulge() -> void:
 	anatomy.visible = true
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) != null, "the override returns")
-	var before := SETTINGS.pantyhose_bulge.get_bool()
-	SETTINGS.pantyhose_bulge.set_bool(false)
+	var before := C.pantyhose_bulge
+	C._set_value("pantyhose_bulge", false)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) == null,
 		"turning the bulge off restores the cloth")
-	SETTINGS.pantyhose_bulge.set_bool(before)
+	C._set_value("pantyhose_bulge", before)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) != null, "turning the bulge on lifts it again")
-	SETTINGS.pantyhose_jiggle.set_bool(jiggle_before)
+	C._set_value("pantyhose_jiggle", jiggle_before)
 	integration.call("apply_live_settings")
 	garment.free()
 	pony.free()
@@ -1042,9 +1042,9 @@ func _check_jiggle_without_lift() -> void:
 	var game: FakeGame = scene["game"]
 	var anatomy: FakeAnatomy = scene["anatomy"]
 	var integration: Node = scene["integration"]
-	var bulge_before := SETTINGS.pantyhose_bulge.get_bool()
-	var jiggle_before := SETTINGS.pantyhose_jiggle.get_bool()
-	SETTINGS.pantyhose_jiggle.set_bool(true)
+	var bulge_before := C.pantyhose_bulge
+	var jiggle_before := C.pantyhose_jiggle
+	C._set_value("pantyhose_jiggle", true)
 	integration.call("apply_live_settings")
 	var pony := _pony("fluttershy")
 	game.mares = [pony]
@@ -1064,19 +1064,19 @@ func _check_jiggle_without_lift() -> void:
 	anatomy.visible = true
 	integration.call("scan")
 	check(near(_inst_float(garment, "hull_on"), 1.0, 0.00001), "the lift returns with the anatomy")
-	SETTINGS.pantyhose_jiggle.set_bool(false)
+	C._set_value("pantyhose_jiggle", false)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) is ShaderMaterial,
 		"turning the jiggle off keeps the lift in place")
 	check(near(_inst_float(garment, "garment_jiggle_amount"), 0.0, 0.00001),
 		"turning the jiggle off clears the cloth wobble")
-	SETTINGS.pantyhose_jiggle.set_bool(true)
+	C._set_value("pantyhose_jiggle", true)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(near(_inst_float(garment, "garment_jiggle_amount"), 0.02, 0.0001),
 		"turning the jiggle on takes the live wobble again")
-	SETTINGS.pantyhose_bulge.set_bool(false)
+	C._set_value("pantyhose_bulge", false)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) is ShaderMaterial,
@@ -1086,7 +1086,7 @@ func _check_jiggle_without_lift() -> void:
 		"turning the lift off keeps the wobble")
 	check(_inst_vec3(garment, "garment_jiggle_up").distance_to(Vector3.UP) < 0.0001,
 		"the up axis is written without a lift too")
-	SETTINGS.pantyhose_jiggle.set_bool(false)
+	C._set_value("pantyhose_jiggle", false)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(garment.get_surface_override_material(0) == null,
@@ -1095,8 +1095,8 @@ func _check_jiggle_without_lift() -> void:
 		"both flags off clear the cloth wobble")
 	check(_inst_vec3(garment, "garment_jiggle_up").is_equal_approx(Vector3.UP),
 		"both flags off restore the up default")
-	SETTINGS.pantyhose_bulge.set_bool(bulge_before)
-	SETTINGS.pantyhose_jiggle.set_bool(jiggle_before)
+	C._set_value("pantyhose_bulge", bulge_before)
+	C._set_value("pantyhose_jiggle", jiggle_before)
 	integration.call("apply_live_settings")
 	garment.free()
 	pony.free()
@@ -1240,14 +1240,14 @@ func _check_undress() -> void:
 	check(coordinator.commits.size() == commits and wardrobe.calls.is_empty(),
 		"a mare with only her winter scarf is not touched")
 
-	var before := SETTINGS.pantyhose_undress.get_bool()
-	SETTINGS.pantyhose_undress.set_bool(false)
+	var before := C.pantyhose_undress
+	C._set_value("pantyhose_undress", false)
 	integration.call("apply_live_settings")
 	wardrobe.wanted_map = {"panties-lace": 0}
 	integration.act_started(pony)
 	check(coordinator.commits.size() == commits and wardrobe.calls.is_empty(),
 		"the undress flag can keep her dressed")
-	SETTINGS.pantyhose_undress.set_bool(before)
+	C._set_value("pantyhose_undress", before)
 	integration.call("apply_live_settings")
 	integration.set("mod_active", func() -> bool: return false)
 	integration.act_started(pony)
@@ -1305,22 +1305,22 @@ func _check_debug() -> void:
 	var result := str(integration.call("rebuild_hull"))
 	check(result.contains("rebuilt"), "the rebuild button reports its result")
 	check(anatomy.rebuilds == 1, "the rebuild clears the shared hull cache once")
-	var before := SETTINGS.pantyhose_hull_width.get_num()
-	SETTINGS.pantyhose_hull_width.set_num(16.0)
+	var before := C.pantyhose_hull_width
+	C._set_value("pantyhose_hull_width", 16.0)
 	integration.call("apply_live_settings")
 	check(anatomy.rebuilds == 1, "a width edit waits for the debounce")
 	integration.call("_process", 0.4)
 	check(anatomy.rebuilds == 2, "the debounce rebuilds once")
-	SETTINGS.pantyhose_hull_width.set_num(before)
+	C._set_value("pantyhose_hull_width", before)
 	integration.call("apply_live_settings")
 	integration.call("_process", 0.4)
-	var show_before := SETTINGS.pantyhose_hull_show.get_bool()
-	SETTINGS.pantyhose_hull_show.set_bool(true)
+	var show_before := C.pantyhose_hull_show
+	C._set_value("pantyhose_hull_show", true)
 	integration.call("apply_live_settings")
 	integration.call("scan")
 	check(not bool(integration.call("overlay_active")),
 		"the hull overlay is a no-op in headless")
-	SETTINGS.pantyhose_hull_show.set_bool(show_before)
+	C._set_value("pantyhose_hull_show", show_before)
 	integration.call("apply_live_settings")
 	pony.free()
 	_free_world(scene)

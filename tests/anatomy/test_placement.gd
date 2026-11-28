@@ -14,8 +14,8 @@ const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
 const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
 
@@ -87,37 +87,37 @@ func run() -> void:
 	var meta_mesh := MeshInstance3D.new()
 	meta_mesh.mesh = BoxMesh.new()
 	meta_place.set_mesh(meta_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
-	var rel_override := SETTINGS.anatomy_placement("relationship_id").raw()
+	var rel_override := C.anatomy_placement("relationship_id").raw()
 	rel_override["offset_x"] = 0.321
-	SETTINGS.save_anatomy_placement("relationship_id", ROWS.Rows.of(rel_override))
+	C.save_anatomy_placement("relationship_id", TYPES.Block.of(rel_override))
 	meta_place.load()
 	check(near(meta_place.base_place().origin.x, 0.321),
 		"anatomy placement uses the relationship id")
-	SETTINGS.save_anatomy_placement("relationship_id",
-		SETTINGS.anatomy_placement_default("relationship_id"))
+	C.save_anatomy_placement("relationship_id",
+		C.anatomy_placement_default("relationship_id"))
 	meta_mesh.free()
 
-	var default_place := SETTINGS.anatomy_placement_default("").raw()
-	var modded_place := SETTINGS.anatomy_placement_default("not_a_base_mare").raw()
+	var default_place := C.anatomy_placement_default("").raw()
+	var modded_place := C.anatomy_placement_default("not_a_base_mare").raw()
 	check(modded_place == default_place, "an off-roster mare uses the global anatomy placement")
 
 	# A provider placement wins over the catalog/global default; a player's sparse row still wins.
 	var placed_id := "provider_placement_mare"
 	MARE_REGISTRY.register(2, MARE_REGISTRY.Descriptor.from_dict({
 		"id": placed_id, "source": "anatomy_test", "placement": {"tail_y": 0.09}}))
-	check(near(float(SETTINGS.anatomy_placement(placed_id).raw()["tail_y"]), 0.09),
+	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.09),
 		"a provider placement beats the global default")
-	var placement_override := SETTINGS.anatomy_placement(placed_id).raw()
+	var placement_override := C.anatomy_placement(placed_id).raw()
 	placement_override["tail_y"] = 0.11
-	SETTINGS.save_anatomy_placement(placed_id, ROWS.Rows.of(placement_override))
-	check(near(float(SETTINGS.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
+	C.save_anatomy_placement(placed_id, TYPES.Block.of(placement_override))
+	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"a player placement beats the provider")
 	MARE_REGISTRY.unregister(2, placed_id)
-	check(near(float(SETTINGS.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
+	check(near(float(C.anatomy_placement(placed_id).raw()["tail_y"]), 0.11),
 		"the player placement survives the provider leaving")
-	SETTINGS.save_anatomy_placement(placed_id,
-		SETTINGS.anatomy_placement_default(placed_id))
-	check(not SETTINGS.anatomy_placement_has_override(placed_id),
+	C.save_anatomy_placement(placed_id,
+		C.anatomy_placement_default(placed_id))
+	check(not C.anatomy_placement_has_override(placed_id),
 		"clearing the player placement returns to the global default")
 
 	# A body fit selects the provider/catalog default while the player override stays on the
@@ -126,25 +126,25 @@ func run() -> void:
 	MARE_REGISTRY.register(3, MARE_REGISTRY.Descriptor.from_dict({
 		"id": fit_owner, "source": "anatomy_test",
 		"placement": {"offset_y": 0.51, "offset_z": 0.271, "scale": 0.462}}))
-	var own_fit := SETTINGS.anatomy_placement(fit_owner, fit_owner).raw()
+	var own_fit := C.anatomy_placement(fit_owner, fit_owner).raw()
 	check(near(float(own_fit.get("offset_y", 0.0)), 0.51),
 		"the body fit resolves the provider placement")
-	var disguise_fit := SETTINGS.anatomy_placement(fit_owner, "fluttershy").raw()
-	check(disguise_fit == SETTINGS.anatomy_placement("fluttershy").raw(),
+	var disguise_fit := C.anatomy_placement(fit_owner, "fluttershy").raw()
+	check(disguise_fit == C.anatomy_placement("fluttershy").raw(),
 		"a copied body uses the target pony's fit")
-	check(SETTINGS.anatomy_placement("fluttershy", "fluttershy").raw()
-		== SETTINGS.anatomy_placement("fluttershy").raw(),
+	check(C.anatomy_placement("fluttershy", "fluttershy").raw()
+		== C.anatomy_placement("fluttershy").raw(),
 		"the fit default leaves a base mare unchanged")
 	own_fit["offset_y"] = float(own_fit.get("offset_y", 0.0)) + 0.02
-	SETTINGS.save_anatomy_placement(fit_owner, ROWS.Rows.of(own_fit), fit_owner)
-	check(near(float(SETTINGS.anatomy_placement(fit_owner, fit_owner).raw().get("offset_y", 0.0)),
+	C.save_anatomy_placement(fit_owner, TYPES.Block.of(own_fit), fit_owner)
+	check(near(float(C.anatomy_placement(fit_owner, fit_owner).raw().get("offset_y", 0.0)),
 		0.53), "the player override follows the stable id")
-	check(SETTINGS.anatomy_placement("fluttershy", "fluttershy").raw()
-		== SETTINGS.anatomy_placement("fluttershy").raw(),
+	check(C.anatomy_placement("fluttershy", "fluttershy").raw()
+		== C.anatomy_placement("fluttershy").raw(),
 		"another mare's fit stays unchanged by the override")
-	SETTINGS.save_anatomy_placement(fit_owner,
-		SETTINGS.anatomy_placement_default(fit_owner, fit_owner), fit_owner)
-	check(not SETTINGS.anatomy_placement_has_override(fit_owner, fit_owner),
+	C.save_anatomy_placement(fit_owner,
+		C.anatomy_placement_default(fit_owner, fit_owner), fit_owner)
+	check(not C.anatomy_placement_has_override(fit_owner, fit_owner),
 		"clearing the fit override returns to the provider placement")
 	MARE_REGISTRY.unregister(3, fit_owner)
 
@@ -201,11 +201,11 @@ func run() -> void:
 		float(default_place["offset_x"]),
 		float(default_place["offset_y"]),
 		float(default_place["offset_z"]))
-	var dock_before := SETTINGS.dock_style.get_choice()
-	SETTINGS.dock_style.set_choice("coat")
+	var dock_before := C.dock_style
+	C._set_value("dock_style", "coat")
 	place.placement.apply(false, 0.0, null)
 	var dock_on: Transform3D = place_mesh.transform
-	SETTINGS.dock_style.set_choice("hide")
+	C._set_value("dock_style", "hide")
 	place.placement.apply(false, 0.0, null)
 	var dock_off: Transform3D = place_mesh.transform
 	check(dock_on.is_equal_approx(dock_off), "the dock switch never moves the anatomy")
@@ -248,7 +248,7 @@ func run() -> void:
 		"the form fit selects the placement row")
 	MARE_REGISTRY.unregister(5, fit_provider)
 	fit_mesh.free()
-	SETTINGS.dock_style.set_choice(dock_before)
+	C._set_value("dock_style", dock_before)
 	place.free()
 
 	# Saved placements migrate once onto the current default: v0 rows get all three shifts, v1 the
@@ -291,8 +291,8 @@ func run() -> void:
 	WORLD.bind_world(editor_world)
 	var service: ANATOMY_API = ANATOMY_API.new()
 	root.add_child(service)
-	var target_before := SETTINGS.edit_target.get_choice()
-	SETTINGS.edit_target.set_choice("mare")
+	var target_before := C.edit_target
+	C._set_value("edit_target", "mare")
 	check(service._parts.placement_editor != null, "the API owns the placement editor")
 	check(str(service._parts.placement_editor.placement_id(editor_pony)) == "editor_mare",
 		"the editor reads the named pony")
@@ -301,18 +301,18 @@ func run() -> void:
 
 	# The Default target applies on the action itself and Reset restores the shipped block, so the
 	# editor has no save step left.
-	SETTINGS.edit_target.set_choice("default")
-	var shipped_y := float(SETTINGS.offset_y.default)
+	C._set_value("edit_target", "default")
+	var shipped_y := float(C._decl("offset_y").default)
 	check(str(service.debug_placement(editor_pony, "y", 0.01, false)).begins_with("default"),
 		"the editor nudges the global default")
-	check(near(float(SETTINGS.anatomy_placement_default("").raw()["offset_y"]),
+	check(near(float(C.anatomy_placement_default("").raw()["offset_y"]),
 		shipped_y + 0.01), "a default nudge is applied without a save action")
 	check(str(service.debug_placement(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
 		"the editor has no save action")
 	service.debug_placement(editor_pony, "reset", 0.0, false)
-	check(near(float(SETTINGS.anatomy_placement_default("").raw()["offset_y"]), shipped_y),
+	check(near(float(C.anatomy_placement_default("").raw()["offset_y"]), shipped_y),
 		"reset restores the shipped default placement")
-	SETTINGS.edit_target.set_choice(target_before)
+	C._set_value("edit_target", target_before)
 	service.shutdown()
 	root.remove_child(service)
 	service.free()

@@ -29,13 +29,12 @@ const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/integrations/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const STOCK_SMACK := preload("res://mods/unfplap/stock_smack/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 const OFFER := preload("res://mods/unfplap/offer/api.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
-const SETTINGS_UI := preload("res://mods/unfplap/config/ui.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const PONY_PATH := "res://world/characters/locomotion/pony_locomotion.gd"
 const SETTINGS_PAGE_PATH := "res://world/ui/settings_page.gd"
@@ -118,14 +117,14 @@ func _ready() -> void:
 	# Load, migrate, merge and write the player file before any getter runs: the hot read path
 	# must never touch the disk. A broken shipped document is a build error, so log it once and
 	# install no hooks; the settings module already named the first offending path.
-	if not SETTINGS.load_settings():
+	if not C.load():
 		LOG.error("shipped settings data is invalid; the mod is not loading")
 		set_process(false)
 		return
 	add_to_group("pony_prompt_notes")
 	# The two debug switches: each module binds its own read and keeps its gate in step.
-	LOG.bind(Callable(SETTINGS.debug_mode, "get_bool"))
-	PERF.bind(Callable(SETTINGS.debug_perf, "get_bool"), self)
+	LOG.bind(func() -> bool: return C.debug_mode)
+	PERF.bind(func() -> bool: return C.debug_perf, self)
 	_build_process()
 	_build_world()
 	# The boot cross-checks run after the attach loop: the World scope set and the four hooks.
@@ -350,9 +349,7 @@ func _new_runtime(pony: Node) -> Node:
 ## The settings page hook: no game-script extension is used, the settings UI owns the deferred
 ## injection. Every callable it takes is a facade's, so the page never calls back into the entry.
 func _on_settings_page(page: Node) -> void:
-	SETTINGS_UI.inject(page, Callable(DEBUG_TABLE, "build_settings_block"),
-		Callable(ponies, "live_character_ids"), Callable(SETTINGS, "profile_participation"),
-		Callable(SETTINGS, "apply_live"), Callable(LOG, "debug"))
+	C.bind_page(page, Callable(DEBUG_TABLE, "build_settings_block"))
 
 
 func _process(delta: float) -> void:
@@ -413,4 +410,4 @@ func _shutdown() -> void:
 		service.shutdown()
 		service.queue_free()
 	_services.clear()
-	SETTINGS_UI.clear_pages()
+	C.shutdown()

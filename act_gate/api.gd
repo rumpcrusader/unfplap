@@ -8,7 +8,7 @@ const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CYCLE_STATE := preload("res://mods/unfplap/shared/cycle_state.gd")
 const CLEARANCE := preload("res://mods/unfplap/shared/clearance.gd")
@@ -181,7 +181,7 @@ func relationship_ok(pony: Node) -> bool:
 	var relations := WORLD.relationship()
 	var romance := relations.eligible_for_romance(relations.bonds_of(pony), id)
 	var love := _love_level(rel, id)
-	var floor_ok := POLICY.level_ok(str(SETTINGS.promiscuity.get_choice()), love)
+	var floor_ok := POLICY.level_ok(str(C.promiscuity), love)
 	return CLEARANCE.relationship_ok(true, romance, floor_ok)
 
 
@@ -203,7 +203,7 @@ func consent(pony: Node, key: String) -> bool:
 	var id := PONY_ID.of(pony)
 	if id.is_empty():
 		return false
-	var profile := SETTINGS.consent(id)
+	var profile := C.consent(id)
 	match key:
 		"public":
 			return profile.bool_value("public", false)
@@ -227,7 +227,7 @@ func cycle_note(pony: Node) -> String:
 ## The debug override wins even with the feature off, so the lab can force heat.
 static func cycle_phase_for(pony: Node) -> String:
 	var relations := WORLD.relationship()
-	return CYCLE_STATE.phase(pony, SETTINGS.estrus_cycle.get_bool(),
+	return CYCLE_STATE.phase(pony, C.estrus_cycle,
 		relations.day(relations.bonds_of(pony)))
 
 
@@ -284,8 +284,8 @@ func _identity_facts(pony: Node) -> Dictionary:
 ## The provider's tri-state assertion wins for unfplap's own registration fact; without one,
 ## the base game's adult table decides. Base-game willingness and romance still read the game.
 func _registered_adult(id: String, adults: Variant) -> bool:
-	if SETTINGS.profile_has_assertion(id):
-		return SETTINGS.profile_eligible(id)
+	if C.profile_has_assertion(id):
+		return C.profile_eligible(id)
 	return adults is Dictionary and bool((adults as Dictionary).get(id, false))
 
 
@@ -308,7 +308,7 @@ func _read_relationship(pony: Node, id: String, out: Dictionary) -> void:
 
 
 func _read_settings(out: Dictionary) -> void:
-	out["promiscuity"] = SETTINGS.promiscuity.get_choice()
+	out["promiscuity"] = C.promiscuity
 
 
 func _read_player(out: Dictionary) -> void:

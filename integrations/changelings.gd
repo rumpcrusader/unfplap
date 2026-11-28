@@ -5,7 +5,8 @@ extends "res://mods/unfplap/body_change/source.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
@@ -528,7 +529,7 @@ func _build_form(body: Node3D, shape: String) -> BODY_FORM.BodyForm:
 
 
 func _shape_name(shape: String) -> String:
-	var name := SETTINGS.character_name(shape).strip_edges()
+	var name := C.character_name(shape).strip_edges()
 	return name if not name.is_empty() else shape
 
 
@@ -605,7 +606,7 @@ func _apply_tail_placement_now(pony: Node, root: Node3D) -> bool:
 	if not is_instance_valid(wrapper) or not wrapper.is_inside_tree():
 		return false
 	# The keys are absolute from the pack's modelled tail; her placement bakes that reference.
-	var placement := SETTINGS.anatomy_placement(ID, ID)
+	var placement := C.anatomy_placement(ID, ID)
 	var offset := Vector3(0.0, placement.num("tail_y"), placement.num("tail_z"))
 	var tilt := deg_to_rad(placement.num("tail_tilt_deg"))
 	var parent := wrapper.get_parent() as Node3D
@@ -801,7 +802,7 @@ func _same_relationship(a: Node, b: Node) -> bool:
 ## mares, both already gated for age.
 func _shape_candidates() -> Array[String]:
 	var out: Array[String] = []
-	for id: String in SETTINGS.CHARACTER_ORDER:
+	for id: String in CHARACTERS.ORDER:
 		if not id.is_empty() and not out.has(id):
 			out.append(id)
 	for id: String in _ponies.live_character_ids():
@@ -842,7 +843,7 @@ func _copyable(shape_id: String) -> bool:
 ## 0 for no match. A whole name beats the id's words, which beat one distinctive word; a name
 ## inside a sentence needs an imperative.
 func _name_score(key: String, id: String) -> int:
-	var name := _normalize(SETTINGS.character_name(id))
+	var name := _normalize(C.character_name(id))
 	var ident := _normalize(id.replace("_", " "))
 	var best := 0
 	var request := _has_shape_request(key)
@@ -955,7 +956,7 @@ func _prepare_change_body(pony: Node) -> void:
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(pony):
 		return
 	_ponies.prepare_late(pony)
-	SETTINGS.apply_live()
+	C.apply_live()
 	WORLD.refresh_body_lod(pony)
 
 

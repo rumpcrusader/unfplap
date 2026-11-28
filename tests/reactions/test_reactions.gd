@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const REACTIONS := preload("res://mods/unfplap/reactions/api.gd")
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
@@ -118,11 +118,11 @@ func tune(block := {}, family := "", size := 1.0, climax := 5.0) -> RefCounted:
 ## The complete `jiggle.*` block the runtime snapshot passes; overrides replace keys.
 func jiggle_block(overrides := {}) -> Dictionary:
 	var block := {
-		"radius": float(SETTINGS.radius.default),
-		"center_height_m": float(SETTINGS.center_height_m.default),
-		"center_back_m": float(SETTINGS.center_back_m.default),
-		"intensity": float(SETTINGS.intensity.default),
-		"smack_intensity": float(SETTINGS.smack_intensity.default),
+		"radius": float(C._decl("radius").default),
+		"center_height_m": float(C._decl("center_height_m").default),
+		"center_back_m": float(C._decl("center_back_m").default),
+		"intensity": float(C._decl("intensity").default),
+		"smack_intensity": float(C._decl("smack_intensity").default),
 	}
 	block.merge(overrides, true)
 	return block
@@ -173,8 +173,8 @@ func _check_body_coat_target() -> void:
 	anatomy.material = ShaderMaterial.new()
 	anatomy.outline = ShaderMaterial.new()
 	flank._jiggle_targets = []
-	var was_on := SETTINGS.body_coat_deform.get_bool()
-	SETTINGS.body_coat_deform.set_bool(true)
+	var was_on := C.body_coat_deform
+	C._set_value("body_coat_deform", true)
 	var pony := FakePony.new()
 	var reactions := REACTIONS.new()
 	reactions.wire(anatomy)
@@ -200,10 +200,10 @@ func _check_body_coat_target() -> void:
 	check(flank._jiggle_targets.size() == 3, "the near coat target joins the jiggle targets")
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 3, "the near coat target is not duplicated")
-	SETTINGS.body_coat_deform.set_bool(false)
+	C._set_value("body_coat_deform", false)
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 3, "the coat target is skipped when the flag is off")
-	SETTINGS.body_coat_deform.set_bool(was_on)
+	C._set_value("body_coat_deform", was_on)
 	root.remove_child(near_mesh)
 	near_mesh.free()
 	reactions.free()

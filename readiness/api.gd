@@ -5,7 +5,7 @@ extends Node
 ## after it; the score, the history and the impression are `summary`'s, the automatic stroke is
 ## `auto_thrust`'s.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
 const TOLERANCE := preload("res://mods/unfplap/readiness/tolerance.gd")
@@ -310,7 +310,7 @@ func talk(text: String) -> void:
 	elif _profile.talk.has(category):
 		_observe_like(category)
 	var now := _clock
-	if now - _last_talk_at < SETTINGS.talk_cooldown_seconds.get_num():
+	if now - _last_talk_at < C.talk_cooldown_seconds:
 		_report_tolerance(event)
 		return
 	_last_talk_at = now
@@ -318,22 +318,22 @@ func talk(text: String) -> void:
 	if _profile.talk.has(category):
 		_act_liked_talk += 1
 		_cue("She likes that." if _readout.satisfaction < ASSIST_CAP
-			else "She needs you to move.", SETTINGS.override_seconds.get_num())
-		_receptive_until = now + SETTINGS.receptive_seconds.get_num()
+			else "She needs you to move.", C.override_seconds)
+		_receptive_until = now + C.receptive_seconds
 		if _readout.satisfaction < ASSIST_CAP:
 			heat(minf(TALK_HEAT, ASSIST_CAP - _readout.satisfaction))
 		LOG.debug("talk like category=%s readiness=%.0f", [category, _readout.satisfaction])
 	elif _profile.dislikes.has(category):
 		_act_dislikes += 1
 		heat(-TALK_HEAT)
-		_overwhelmed_left = SETTINGS.overwhelmed_seconds.get_num()
+		_overwhelmed_left = C.overwhelmed_seconds
 		_readout.overwhelmed = _overwhelmed_left > 0.0
-		_cue("She didn't like that.", SETTINGS.override_seconds.get_num())
+		_cue("She didn't like that.", C.override_seconds)
 		overwhelmed.emit()
 		LOG.debug("talk dislike category=%s readiness=%.0f", [
 			category, _readout.satisfaction])
 	else:
-		_cue("She listens.", SETTINGS.override_seconds.get_num())
+		_cue("She listens.", C.override_seconds)
 	_report_tolerance(event)
 
 
@@ -633,7 +633,7 @@ func _touch(kind: String) -> void:
 		_observe_like(kind)
 	var now := _clock
 	# One shared scoring cooldown: alternating caress/kiss/smack must not bypass the cap.
-	if now - _last_touch_at < SETTINGS.touch_cooldown_seconds.get_num():
+	if now - _last_touch_at < C.touch_cooldown_seconds:
 		_report_tolerance(event)
 		return
 	_last_touch_at = now
@@ -641,17 +641,17 @@ func _touch(kind: String) -> void:
 	if _profile.touch.has(kind):
 		_act_liked_touch += 1
 		_cue("She likes that." if _readout.satisfaction < ASSIST_CAP
-			else "She needs more than your hands.", SETTINGS.override_seconds.get_num())
-		_receptive_until = now + SETTINGS.receptive_seconds.get_num()
+			else "She needs more than your hands.", C.override_seconds)
+		_receptive_until = now + C.receptive_seconds
 		if _readout.satisfaction < ASSIST_CAP:
 			heat(minf(TOUCH_HEAT, ASSIST_CAP - _readout.satisfaction))
 		LOG.debug("touch like kind=%s readiness=%.0f", [kind, _readout.satisfaction])
 	elif _profile.dislikes.has(kind):
 		_act_dislikes += 1
 		heat(-TOUCH_HEAT)
-		_overwhelmed_left = SETTINGS.overwhelmed_seconds.get_num()
+		_overwhelmed_left = C.overwhelmed_seconds
 		_readout.overwhelmed = _overwhelmed_left > 0.0
-		_cue("She doesn't like that.", SETTINGS.override_seconds.get_num())
+		_cue("She doesn't like that.", C.override_seconds)
 		overwhelmed.emit()
 		LOG.debug("touch dislike kind=%s readiness=%.0f", [kind, _readout.satisfaction])
 	# A neutral touch sets no override; the live base cue stays on screen.
@@ -692,8 +692,8 @@ func _sync_tolerance() -> void:
 func _sync_scale() -> void:
 	_readout.shaft_m = _thrust.shaft_length_m()
 	_readout.reach_m = _thrust.reach()
-	_readout.travel = SETTINGS.travel.get_num()
-	_readout.up_is_deep = SETTINGS.orientation.get_choice() == "up"
+	_readout.travel = C.travel
+	_readout.up_is_deep = C.orientation == "up"
 	_readout.depth = _thrust.depth
 	_readout.penetration_m = _thrust.penetration_m
 

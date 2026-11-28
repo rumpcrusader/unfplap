@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## anatomy, lets the cloth follow the rump wobble and starts each act undressed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -131,15 +131,15 @@ func _exit_tree() -> void:
 ## Cache every setting this adapter reads. The settings change notification calls this on every
 ## edit; there is no per-frame settings read.
 func apply_live_settings() -> void:
-	_undress = SETTINGS.pantyhose_undress.get_bool()
-	_bulge = SETTINGS.pantyhose_bulge.get_bool()
-	_jiggle_enabled = SETTINGS.pantyhose_jiggle.get_bool()
-	_hull_margin_mm = SETTINGS.pantyhose_hull_margin_mm.get_num()
-	_hull_min_margin_mm = SETTINGS.pantyhose_hull_min_margin_mm.get_num()
-	_show_hull = SETTINGS.pantyhose_hull_show.get_bool()
-	var width := int(SETTINGS.pantyhose_hull_width.get_num())
-	var height := int(SETTINGS.pantyhose_hull_height.get_num())
-	var smoothing := int(SETTINGS.pantyhose_hull_smoothing.get_num())
+	_undress = C.pantyhose_undress
+	_bulge = C.pantyhose_bulge
+	_jiggle_enabled = C.pantyhose_jiggle
+	_hull_margin_mm = C.pantyhose_hull_margin_mm
+	_hull_min_margin_mm = C.pantyhose_hull_min_margin_mm
+	_show_hull = C.pantyhose_hull_show
+	var width := int(C.pantyhose_hull_width)
+	var height := int(C.pantyhose_hull_height)
+	var smoothing := int(C.pantyhose_hull_smoothing)
 	if width != _hull_width or height != _hull_height or smoothing != _hull_smoothing:
 		_hull_width = width
 		_hull_height = height

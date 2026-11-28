@@ -9,7 +9,7 @@ const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 
@@ -119,7 +119,7 @@ func run() -> void:
 		check(part.aim_normal.is_equal_approx(Vector3(0.0, 0.0, 1.0)),
 			"the part aims along the resolved opening normal")
 		check(is_zero_approx(part.aim_pitch_deg), "the afterglow clears the anal aim tilt")
-		check(near(part.bed_inset_m, SETTINGS.part_inset_m.get_num()),
+		check(near(part.bed_inset_m, C.part_inset_m),
 			"the held bed act keeps the missionary inset")
 	act.call("teardown")
 	act.free()

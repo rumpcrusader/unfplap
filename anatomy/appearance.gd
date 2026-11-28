@@ -2,7 +2,7 @@ extends RefCounted
 ## The anatomy material, skin tones, teats and the midline skin strip. It owns the skinned part
 ## meshes and their visibility; the controller owns placement and shape state.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TEAT_JIGGLE := preload("res://mods/unfplap/anatomy/teat_jiggle.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
@@ -102,14 +102,14 @@ func apply_material(missionary: bool) -> void:
 	var tones := _skin_tones()
 	material.set_shader_parameter("skin_color", tones[0])
 	material.set_shader_parameter("skin_shadow", tones[1])
-	var inner_color := SETTINGS.vulva_inner_color.get_color()
-	var clitoris_color := SETTINGS.clitoris_color.get_color()
+	var inner_color := C.vulva_inner_color
+	var clitoris_color := C.clitoris_color
 	material.set_shader_parameter("inner_color", inner_color)
 	material.set_shader_parameter("inner_shadow", inner_color.darkened(0.22))
 	material.set_shader_parameter("clitoris_color", clitoris_color)
 	material.set_shader_parameter("clitoris_shadow", clitoris_color.darkened(0.22))
 	material.set_shader_parameter("fold_coloring",
-		0.0 if missionary and SETTINGS.disable_fold_coloring.get_bool() else 1.0)
+		0.0 if missionary and C.disable_fold_coloring else 1.0)
 	var world_scale := maxf(mesh.global_transform.basis.get_scale().x, 0.001)
 	material.set_shader_parameter("vulva_centre", GEOMETRY.WINKING_OPENING)
 	material.set_shader_parameter("anal_centre", GEOMETRY.ANAL_SHADER_CENTRE)
@@ -118,8 +118,8 @@ func apply_material(missionary: bool) -> void:
 	material.set_shader_parameter("lip_radius", shapes.lip_radius())
 	material.set_shader_parameter("lip_outer", shapes.lip_radius() * GEOMETRY.LIP_OUTER_FACTOR)
 	material.set_shader_parameter("lip_vertical",
-		clampf(SETTINGS.lip_vertical.get_num(), 0.0, 1.0))
-	material.set_shader_parameter("vulva_height", SETTINGS.vulva_height.get_num())
+		clampf(C.lip_vertical, 0.0, 1.0))
+	material.set_shader_parameter("vulva_height", C.vulva_height)
 	var identity := rig.identity_of(pony)
 	var coat_fill: Variant = identity.get("coat_fill") if identity != null else null
 	var coat_shade: Variant = identity.get("coat_shade") if identity != null else null
@@ -206,7 +206,7 @@ func _skin_tones() -> Array:
 	var base: Color = fill if fill is Color else Color(0.8, 0.8, 0.8)
 	var dark: Color = shade if shade is Color else Color(0.68, 0.68, 0.68)
 	# The old Coat / Darker / Dark values are the three anchors of one 0…1 slider.
-	var tone := SETTINGS.skin_tone.get_num()
+	var tone := C.skin_tone
 	var darker_fill := base.darkened(0.1)
 	var darker_shade := dark.darkened(0.16)
 	if tone <= 0.5:
@@ -303,7 +303,7 @@ func _teat_size() -> float:
 	var identity := rig.identity_of(pony)
 	# Her Characters-tab preset (Teat size) wins over the automatic size.
 	var id := PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
-	var chosen := SETTINGS.preferences(id).str_value("teat_size", "auto") \
+	var chosen := C.preferences(id).str_value("teat_size", "auto") \
 		if not id.is_empty() else "auto"
 	if PREFERENCES.TEAT_SIZE_VALUES.has(chosen):
 		return float(PREFERENCES.TEAT_SIZE_VALUES[chosen])

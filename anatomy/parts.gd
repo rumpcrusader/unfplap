@@ -2,7 +2,7 @@ extends RefCounted
 ## Keeps each presented body's controller and form, plus the shared tail and player pieces.
 ## The API constructs it; nothing else reaches into it.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
@@ -130,7 +130,7 @@ func refresh_all() -> void:
 			continue
 		handle.refresh()
 	if is_instance_valid(tail_visibility):
-		tail_visibility.set_enabled(SETTINGS.debug_hide_tails.get_bool())
+		tail_visibility.set_enabled(C.debug_hide_tails)
 
 
 func apply_live() -> void:

@@ -10,8 +10,8 @@ const IDENTITY_RECORD := preload("res://mods/unfplap/eligibility/identity_record
 const FACTS := preload("res://mods/unfplap/eligibility/facts.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 
 
@@ -144,16 +144,16 @@ func run() -> void:
 		"the act and anatomy targets accept an adult mare")
 	check(main.eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER),
 		"the character target accepts an adult mare")
-	SETTINGS.save_participation("rarity", ROWS.Rows.of({"acts": false}))
+	C.save_participation("rarity", TYPES.Block.of({"acts": false}))
 	check(not main.eligibility.eligible(pony, ELIGIBILITY.Target.ACT),
 		"a participation opt-out closes the act target")
 	check(main.eligibility.eligible(pony, ELIGIBILITY.Target.CHARACTER),
 		"an opt-out keeps the character target editable")
-	SETTINGS.reset_participation("rarity")
+	C.reset_participation("rarity")
 
 	# The resolved profile carries the stored consent and participation blocks; a deprecated
 	# participation key is still accepted and returned.
-	var consent: Dictionary = SETTINGS.consent("rarity").raw()
+	var consent: Dictionary = C.consent("rarity").raw()
 	var profile: ELIGIBILITY.Profile = main.eligibility.get_profile("rarity")
 	check(profile.consent.public == bool(consent.get("public", false))
 		and profile.consent.anal == bool(consent.get("anal", false))

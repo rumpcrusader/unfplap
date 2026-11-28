@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const HEAT := preload("res://mods/unfplap/anatomy/heat.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 func run() -> void:
@@ -23,7 +23,7 @@ func run() -> void:
 	var heat := HEAT.new()
 	heat.setup(shapes)
 
-	var rest_open := clampf(SETTINGS.heat_rest_open.get_num(), 0.0, 1.0)
+	var rest_open := clampf(C.heat_rest_open, 0.0, 1.0)
 	heat.set_rest(rest_open)
 	check(is_equal_approx(float(shapes.wink_amount()), rest_open),
 		"the heat rest is the configured share of the open shape")

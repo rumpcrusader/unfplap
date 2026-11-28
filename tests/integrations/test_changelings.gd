@@ -14,8 +14,8 @@ const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const REGISTRY := preload("res://mods/unfplap/registry/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILES := preload("res://mods/unfplap/shared/character_preferences.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
@@ -199,8 +199,8 @@ func run() -> void:
 	var installed: Array = adapter.call("installed_character_ids")
 	check(installed.size() == 1 and str(installed[0]) == "chrysalis",
 		"the installed list names her while the pack is on")
-	check(SETTINGS.character_name("chrysalis") == "Queen Chrysalis", "the provider name")
-	var preferences := SETTINGS.preferences("chrysalis").raw()
+	check(C.character_name("chrysalis") == "Queen Chrysalis", "the provider name")
+	var preferences := C.preferences("chrysalis").raw()
 	check(str(preferences.get("intensity", "")) == "firm", "approved intensity")
 	check(str(preferences.get("pattern", "")) == "teasing", "approved pattern")
 	check((preferences.get("touch", []) as Array) == ["caress", "kiss"], "approved touch")
@@ -209,7 +209,7 @@ func run() -> void:
 	check(str(preferences.get("warmth", "")) == "slow", "approved warmth")
 	check(str(preferences.get("tolerance", "")) == "normal", "approved tolerance")
 	check(str(preferences.get("notes", "")).begins_with("You "), "second-person notes")
-	var placed := SETTINGS.anatomy_placement_default("chrysalis").raw()
+	var placed := C.anatomy_placement_default("chrysalis").raw()
 	check(near(float(placed.get("offset_y", 0.0)), 0.49), "provider placement Y")
 	check(near(float(placed.get("offset_z", 0.0)), 0.271), "provider placement Z")
 	check(near(float(placed.get("pitch_deg", 0.0)), 8.0), "provider placement pitch")
@@ -221,7 +221,7 @@ func run() -> void:
 	# No base-catalog change, and no ghost entry once the pack is off.
 	check(PROFILES.ORDER.size() == 103, "the base roster stays 103")
 	check(not "chrysalis" in PROFILES.ORDER, "she is not a base-roster pony")
-	check(not "chrysalis" in SETTINGS.CHARACTER_ORDER, "she is not in the base order")
+	check(not "chrysalis" in PROFILES.ORDER, "she is not in the base order")
 
 	# Her own body uses her fit and exposes the visible spring-tail root. The adapter owns the
 	# placement wrapper above the chain, so the anatomy editor can move it without a seat row.
@@ -246,7 +246,7 @@ func run() -> void:
 	check(bool(adapter.call("has_tail_placement", own)),
 		"her own body reports a source-owned tail placement")
 	check(IDENTITY.body_fit_id(own) == "chrysalis", "the body-fit fallback reads the metadata")
-	check(near(float(SETTINGS.anatomy_placement("chrysalis", "chrysalis").raw()
+	check(near(float(C.anatomy_placement("chrysalis", "chrysalis").raw()
 		.get("offset_y", 0.0)), 0.49), "her fit resolves the provider placement")
 	var own_form: BODY_FORM.BodyForm = body_change.call("form_for", own)
 	check(own_form.pony_id == "chrysalis" and own_form.is_own(),
@@ -264,11 +264,11 @@ func run() -> void:
 
 	# The tail keys apply from the pack's modelled root, like the seat from its reference dock.
 	check(near(wrapper.position.y, 0.04), "her baked tail default is applied")
-	var tail_values := SETTINGS.anatomy_placement("chrysalis", "chrysalis").raw()
+	var tail_values := C.anatomy_placement("chrysalis", "chrysalis").raw()
 	tail_values["tail_y"] = 0.05
 	tail_values["tail_z"] = 0.02
 	tail_values["tail_tilt_deg"] = 10.0
-	SETTINGS.save_anatomy_placement("chrysalis", ROWS.Rows.of(tail_values), "chrysalis")
+	C.save_anatomy_placement("chrysalis", TYPES.Block.of(tail_values), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.05) and near(wrapper.position.z, 0.02),
 		"the saved tail keys move the wrapper")
@@ -278,8 +278,8 @@ func run() -> void:
 	check(tail_report.contains("chrysalis custom tail offset=(0.000,0.050,0.020)"),
 		"the report names the applied offset")
 
-	SETTINGS.save_anatomy_placement("chrysalis",
-		SETTINGS.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
+	C.save_anatomy_placement("chrysalis",
+		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.04), "reset returns her tail to the baked default")
 
@@ -352,8 +352,8 @@ func run() -> void:
 		"a disguise has no source-owned tail placement")
 	check(adapter.call("presented_form_id", disguise) == "fluttershy",
 		"a disguise presents the copied form id")
-	check(SETTINGS.anatomy_placement("chrysalis", "fluttershy").raw()
-		== SETTINGS.anatomy_placement("fluttershy").raw(), "a disguise does not borrow her placement")
+	check(C.anatomy_placement("chrysalis", "fluttershy").raw()
+		== C.anatomy_placement("fluttershy").raw(), "a disguise does not borrow her placement")
 	var disguise_form: BODY_FORM.BodyForm = body_change.call("form_for", disguise)
 	check(disguise_form.pony_id == "chrysalis" and disguise_form.form_id == "fluttershy",
 		"a borrowed regular form keeps the stable identity and the shape id")
@@ -395,9 +395,9 @@ func run() -> void:
 	check(bool(adapter.call("handles_pony", own)), "the source handles her own body")
 	check(bool(adapter.call("handles_pony", disguise)), "the source handles a disguise")
 	check(not bool(adapter.call("handles_pony", other)), "the source leaves other mares alone")
-	var service_tail := SETTINGS.anatomy_placement("chrysalis", "chrysalis").raw()
+	var service_tail := C.anatomy_placement("chrysalis", "chrysalis").raw()
 	service_tail["tail_y"] = 0.03
-	SETTINGS.save_anatomy_placement("chrysalis", ROWS.Rows.of(service_tail), "chrysalis")
+	C.save_anatomy_placement("chrysalis", TYPES.Block.of(service_tail), "chrysalis")
 	check(bool(body_change.call("has_tail_placement", own)),
 		"the service forwards the tail-placement check")
 	check(not bool(body_change.call("has_tail_placement", other)),
@@ -407,8 +407,8 @@ func run() -> void:
 	check(str(body_change.call("tail_placement_report")).contains(
 		"chrysalis custom tail offset=(0.000,0.030,0.000)"),
 		"the service forwards the tail report")
-	SETTINGS.save_anatomy_placement("chrysalis",
-		SETTINGS.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
+	C.save_anatomy_placement("chrysalis",
+		C.anatomy_placement_default("chrysalis", "chrysalis"), "chrysalis")
 	body_change.call("apply_tail_placement", own)
 
 	# A true-form change: the old body is captured, the new own body is claimed, and completion
@@ -851,7 +851,7 @@ func run() -> void:
 	check(not bool(body_change.call("active")), "the service sees no active source")
 	check((body_change.call("installed_character_ids") as Array).is_empty(),
 		"the service lists no installed mare without the pack")
-	check(SETTINGS.character_name("chrysalis") != "Queen Chrysalis",
+	check(C.character_name("chrysalis") != "Queen Chrysalis",
 		"the provider name is gone with the layer")
 
 	# On again: idempotent registration and listing.

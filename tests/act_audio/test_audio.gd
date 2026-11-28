@@ -9,7 +9,7 @@ const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -63,8 +63,8 @@ class FakeDirector extends Node:
 
 
 func run() -> void:
-	var before := SETTINGS.mute_ponese_audio.get_bool()
-	SETTINGS.mute_ponese_audio.set_bool(false)
+	var before := C.mute_ponese_audio
+	C._set_value("mute_ponese_audio", false)
 	var service: Node = AUDIO.new()
 	root.add_child(service)
 	var audio: AUDIO.ActAudio = AUDIO.ActAudio.new(service)
@@ -219,45 +219,47 @@ func run() -> void:
 
 	# The Ponese mute is audio's own: a settings edit reaches the open act without an act call.
 	voice.volume_db = -6.0
-	SETTINGS.mute_ponese_audio.set_bool(true)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", true)
+	C.apply_live()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"muting Ponese silences the live voice player")
-	check(VOICE.status_line(WORLD.director().voice_facts("rarity", SETTINGS.tts_enabled())).begins_with("voice "),
+	check(VOICE.status_line(WORLD.director().voice_facts("rarity", C.tts_enabled)).begins_with("voice "),
 		"the debug line names the live voice routing")
-	SETTINGS.mute_ponese_audio.set_bool(false)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", false)
+	C.apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0),
 		"unmuting Ponese restores the voice player")
 
 	# A generated character voice is not a Ponese voice and is left alone.
 	director.characters = {"rarity": {"profile": {
 		"voice_status": "character voice", "tts_speaker_id": 5}}}
-	SETTINGS.mute_ponese_audio.set_bool(true)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", true)
+	C.apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0), "a generated-voice pony is not muted")
-	SETTINGS.mute_ponese_audio.set_bool(false)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", false)
+	C.apply_live()
 
 	# The game's TTS switch arrives through the accessor: the shipped autoload answering true
 	# leaves the generated voice alone, and an absent autoload reads as TTS off.
 	var game_settings: Node = root.get_node_or_null("Settings")
 	check(GAME.tts_enabled(game_settings), "the shipped switch leaves the generated voice alone")
-	var saved_settings: Node = SETTINGS._game_settings
-	SETTINGS._game_settings = null
+	var saved_settings: Node = C._game_settings
+	C._game_settings = null
+	C._refresh_game()
 	if game_settings != null:
 		root.remove_child(game_settings)
 	check(not GAME.tts_enabled(null), "an absent settings autoload reads as TTS off")
-	SETTINGS.mute_ponese_audio.set_bool(true)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", true)
+	C.apply_live()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"a missing TTS switch reads as TTS off, so the mute reaches the generated voice")
-	SETTINGS.mute_ponese_audio.set_bool(false)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", false)
+	C.apply_live()
 	check(is_equal_approx(voice.volume_db, -6.0), "the mute off gives the volume back")
 	if game_settings != null:
 		root.add_child(game_settings)
-	SETTINGS._game_settings = saved_settings
+	C._game_settings = saved_settings
+	C._refresh_game()
 
 	# The act's end silences it and the next act reuses the same pool and players.
 	## The process pool is a private cache; this pins its reuse on purpose.
@@ -272,8 +274,8 @@ func run() -> void:
 		"a new act reuses the breath child")
 	audio.end_act()
 
-	SETTINGS.mute_ponese_audio.set_bool(before)
-	SETTINGS.apply_live()
+	C._set_value("mute_ponese_audio", before)
+	C.apply_live()
 	service.shutdown()
 	root.remove_child(director)
 	director.free()

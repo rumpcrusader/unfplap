@@ -358,8 +358,8 @@ PRELOAD_CASES = (
      "const A := preload(\"res://a.gd\")\nconst B := preload(\"res://b.gd\")\n\nvar x := 1\n", 0),
     ("preload array", "extends RefCounted\n## Header.\n\nconst A := [\n"
      "\tpreload(\"res://a.gd\"),\n\tpreload(\"res://b.gd\"),\n]\n", 0),
-    ("preload after const", "extends RefCounted\n## Header.\n\nconst A := 1\n"
-     "const B := preload(\"res://b.gd\")\n", 1),
+    ("preload after plain const", "extends RefCounted\n## Header.\n\nconst A := 1\n"
+     "const B := preload(\"res://b.gd\")\n", 0),
     ("preload after var", "extends RefCounted\n## Header.\n\nvar x := 1\n"
      "const A := preload(\"res://a.gd\")\n", 1),
     ("preload in class", "extends RefCounted\n## Header.\n\nclass Inner:\n"

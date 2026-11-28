@@ -10,7 +10,7 @@ const OFFER := preload("res://mods/unfplap/offer/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
 const AGREEMENT := preload("res://mods/unfplap/shared/agreement.gd")
@@ -159,7 +159,7 @@ class Targets extends "res://mods/unfplap/tests/support/fakes/targets.gd":
 
 
 func run() -> void:
-	SETTINGS.load_settings()
+	C.load()
 	_check_sensor_transition()
 	_check_fingerprint()
 	_check_blocked_stool()

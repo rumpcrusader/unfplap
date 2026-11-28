@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const THRUST_STATE := preload("res://mods/unfplap/readiness/thrust_state.gd")
 
 const PROFILE := {
@@ -115,8 +115,8 @@ func _check_start() -> void:
 	check(readout.seeks_touch and readout.seeks_talk, "the start reads her seeking flags")
 	check(near(readout.reach_m, 0.2) and near(readout.shaft_m, 0.2),
 		"the start reads the depth scale")
-	check(near(readout.travel, SETTINGS.travel.get_num()), "the start reads the stroke travel")
-	check(readout.up_is_deep == (SETTINGS.orientation.get_choice() == "up"),
+	check(near(readout.travel, C.travel), "the start reads the stroke travel")
+	check(readout.up_is_deep == (C.orientation == "up"),
 		"the start reads the mouse orientation")
 	readiness.free()
 
@@ -175,7 +175,7 @@ func _check_touch_and_talk() -> void:
 	readiness.kiss()
 	check(near(readiness.readout().satisfaction, before), "the shared cooldown blocks a chunk")
 	check(readiness.readout().last_touch == "caress", "the cooldown keeps the last scored touch")
-	readiness._process(SETTINGS.touch_cooldown_seconds.get_num())
+	readiness._process(C.touch_cooldown_seconds)
 	before = readiness.readout().satisfaction
 	readiness.smack()
 	check(readiness.readout().satisfaction < before, "a disliked smack lowers the meter")
@@ -185,7 +185,7 @@ func _check_touch_and_talk() -> void:
 		"the dislike arrives as one tolerance decision")
 	check(near(readiness.readout().distress, 1.0), "the meter counts the dislike")
 	# Talk is scored on its own cooldown; his words are kept once per turn.
-	readiness._process(SETTINGS.talk_cooldown_seconds.get_num())
+	readiness._process(C.talk_cooldown_seconds)
 	before = readiness.readout().satisfaction
 	readiness.talk("you are beautiful")
 	check(readiness.readout().satisfaction > before, "a liked talk adds the meter")
@@ -256,7 +256,7 @@ func _check_tolerance() -> void:
 	var readiness: READINESS = made["readiness"]
 	var sink: Sink = made["sink"]
 	for i: int in 3:
-		readiness._process(SETTINGS.touch_cooldown_seconds.get_num())
+		readiness._process(C.touch_cooldown_seconds)
 		readiness.smack()
 	check(sink.tolerance.size() == 2, "the warning and the stop are one decision each")
 	check(int(sink.tolerance[0]["warning"]) == 1, "the strict tier warns first")
@@ -267,12 +267,12 @@ func _check_tolerance() -> void:
 	var decaying := _act({"dislikes": ["smack"]})
 	var meter: READINESS = decaying["readiness"]
 	for i: int in 2:
-		meter._process(SETTINGS.touch_cooldown_seconds.get_num())
+		meter._process(C.touch_cooldown_seconds)
 		meter.smack()
 	var before := meter.readout().distress
-	meter._process(SETTINGS.decay_seconds.get_num() * 0.5)
+	meter._process(C.decay_seconds * 0.5)
 	check(near(meter.readout().distress, before), "the decay waits for its interval")
-	meter._process(SETTINGS.decay_seconds.get_num())
+	meter._process(C.decay_seconds)
 	check(meter.readout().distress < before, "the decay forgives over time")
 	meter.free()
 

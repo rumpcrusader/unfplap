@@ -2,7 +2,7 @@ extends RefCounted
 ## Debug aim markers for the two openings and the player tip.
 ## Debug-only: they stay out of the act's normal state.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 
@@ -21,7 +21,7 @@ func setup(parent_node: Node, anatomy_node: CONTROLLER) -> void:
 
 
 func tick(part: PLAYER) -> void:
-	if not SETTINGS.debug_aim_points.get_bool():
+	if not C.debug_aim_points:
 		if is_instance_valid(_vulva):
 			clear()
 		return
@@ -50,7 +50,7 @@ func clear() -> void:
 
 
 func _build() -> void:
-	if not is_instance_valid(parent) or not SETTINGS.debug_aim_points.get_bool():
+	if not is_instance_valid(parent) or not C.debug_aim_points:
 		return
 	_vulva = _sphere(Color(1.0, 0.1, 0.75))
 	_anus = _sphere(Color(1.0, 0.35, 0.05))

@@ -3,7 +3,7 @@ extends RefCounted
 ## controller. It owns nodes only; the controller still owns placement, shapes, coat and
 ## appearance setup and teardown.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
@@ -160,12 +160,12 @@ func apply_visibility(act_visible: bool) -> void:
 	if not _owned_marked:
 		mark_owned()
 	var far := rig.far_mesh_shown(pony)
-	var teats_on := SETTINGS.teats.get_bool()
-	var strip_on := SETTINGS.skin_strip.get_bool()
+	var teats_on := C.teats
+	var strip_on := C.skin_strip
 	var show := not far and act_visible
 	var teats_show := show and teats_on
 	var strip_show := show and strip_on
-	var dock_style := SETTINGS.dock_style.get_choice()
+	var dock_style := C.dock_style
 	var style_changed := dock_style != _dock_style
 	_dock_style = dock_style
 	if _visibility_init and show == _shown and teats_show == _teats_shown \
@@ -196,11 +196,11 @@ func fluid() -> CLIMAX_FLUID:
 
 
 func idle_discharge(count: int) -> void:
-	if not SETTINGS.anatomy_fluid.get_bool():
+	if not C.anatomy_fluid:
 		return
 	if not is_instance_valid(pony) or not pony.is_inside_tree() or not is_instance_valid(mesh):
 		return
-	var amount := maxf(SETTINGS.drip.get_num(), 0.0)
+	var amount := maxf(C.drip, 0.0)
 	if amount <= 0.0:
 		return
 	var node := fluid()
@@ -209,8 +209,8 @@ func idle_discharge(count: int) -> void:
 	node.ground_y = pony.global_position.y
 	var shots := maxi(1, int(round(float(count) * amount)))
 	node.spray(_hole_point(), _discharge_direction(), shots,
-		IDLE_FLUID_SPEED * amount, maxf(SETTINGS.fluid_size.get_num(), 0.0001),
-		IDLE_FLUID_COLOR, IDLE_FLUID_CLEAR_S, SETTINGS.fluid_y_speed.get_num())
+		IDLE_FLUID_SPEED * amount, maxf(C.fluid_size, 0.0001),
+		IDLE_FLUID_COLOR, IDLE_FLUID_CLEAR_S, C.fluid_y_speed)
 
 
 func _apply_dock(anatomy_shown: bool) -> void:
@@ -221,7 +221,7 @@ func _apply_dock(anatomy_shown: bool) -> void:
 		return
 	# A dock the game hid before anatomy attached (the princesses' fitted body hides it) stays
 	# hidden: the anatomy must not re-show a dock the body art does not use.
-	dock.visible = dock_was_visible and SETTINGS.dock_style.get_choice() != "hide"
+	dock.visible = dock_was_visible and C.dock_style != "hide"
 
 
 func _hole_point() -> Vector3:

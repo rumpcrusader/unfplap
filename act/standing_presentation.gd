@@ -7,7 +7,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
 const TAIL := preload("res://mods/unfplap/poses/tail_pose.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
@@ -121,7 +121,7 @@ func present_standing() -> bool:
 func _attach_present_pose() -> void:
 	if not is_instance_valid(pony):
 		return
-	_pose_cfg = SETTINGS.pose(str(facts.pony_id), CATALOG.STANDING).raw()
+	_pose_cfg = C.pose(str(facts.pony_id), CATALOG.STANDING).raw()
 	# The act stance bows and bends the forelegs for the thrust; seen from behind it reads as her
 	# front legs tucked between her hind. The invitation is a natural stand with the rump
 	# presented, so the act-only bow, foreleg bend and wide hind stance are removed.
@@ -129,10 +129,10 @@ func _attach_present_pose() -> void:
 	_pose_cfg["foreleg"] = 0.0
 	_pose_cfg["foreleg_spread"] = 0.172
 	_pose_cfg["hind_spread"] = 0.0
-	_pose_cfg["chin_up_deg"] = SETTINGS.chin_up_deg.get_num()
-	_pose_cfg["neck_down_deg"] = SETTINGS.neck_down_deg.get_num()
-	_pose_cfg["tail_aside"] = deg_to_rad(SETTINGS.yaw_deg.get_num())
-	_pose_cfg["tail_lift"] = deg_to_rad(SETTINGS.tail_pitch_deg.get_num())
+	_pose_cfg["chin_up_deg"] = C.chin_up_deg
+	_pose_cfg["neck_down_deg"] = C.neck_down_deg
+	_pose_cfg["tail_aside"] = deg_to_rad(C.yaw_deg)
+	_pose_cfg["tail_lift"] = deg_to_rad(C.tail_pitch_deg)
 	var skeleton: Variant = pony.get("skeleton")
 	if skeleton is Skeleton3D:
 		_present_pose = POSE.new()

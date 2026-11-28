@@ -8,7 +8,7 @@ const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const HIP := preload("res://mods/unfplap/poses/anon_hip_thrust.gd")
 const RIG := preload("res://mods/unfplap/poses/pose_rig.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const REACH_PLAN := preload("res://mods/unfplap/shared/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
@@ -270,7 +270,7 @@ func apply(bed_frame: Transform3D, body_scale: float) -> void:
 	# Being human, his body keeps its own scale and only his placement follows her size. The debug
 	# `Anon size match` blends that body toward hers: 0 human, 1 uniform with her.
 	var body := _scale
-	var match_factor := clampf(SETTINGS.anon_size_match.get_num(), 0.0, 1.0)
+	var match_factor := clampf(C.anon_size_match, 0.0, 1.0)
 	if match_factor > 0.0:
 		body = _scale * lerpf(1.0, body_scale, match_factor)
 	avatar.global_transform = Transform3D(placed.basis * Basis.from_scale(body), placed.origin)
@@ -667,13 +667,13 @@ func _solve_hand(name: String, target: Vector3, hand_basis: Basis, natural := fa
 	var stretch := 1.0
 	if caress:
 		PERF.begin("caress_arm")
-		var shoulder_cap := maxf(float(SETTINGS.caress_reach_shoulder_m.get_num()), 0.0)
+		var shoulder_cap := maxf(float(C.caress_reach_shoulder_m), 0.0)
 		var plan := REACH_PLAN.plan(shoulder, upper_len, lower_len, target, 1.0,
 			shoulder_cap, 0.0)
 		shoulder = plan["shoulder_origin"]
 		target = plan["target"]
 		stretch = float(plan.get("stretch", 1.0))
-		if bool(SETTINGS.caress_debug.get_bool()):
+		if bool(C.caress_debug):
 			var key := pole_key if not pole_key.is_empty() else name
 			var reachable := bool(plan.get("reachable", true))
 			var state := "ok" if reachable else "clamped"

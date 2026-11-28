@@ -4,7 +4,7 @@ extends RefCounted
 ## No scene access.
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var tier := "normal"
 var distress := 0.0
@@ -14,28 +14,22 @@ var last_dislike := ""
 var _decay_left := 0.0
 
 
-## The live setting behind each rule key, declared once so `rules()` needs no path strings.
-static var _RULES := {
-	"decay_amount": SETTINGS.tolerance_decay_amount,
-	"decay_seconds": SETTINGS.decay_seconds,
-	"dislike_amount": SETTINGS.dislike_amount,
-	"forgiving_warning": SETTINGS.forgiving_warning,
-	"like_relief": SETTINGS.like_relief,
-	"normal_cooldown_s": SETTINGS.normal_cooldown_s,
-	"normal_stop": SETTINGS.normal_stop,
-	"normal_warning_1": SETTINGS.normal_warning_1,
-	"normal_warning_2": SETTINGS.normal_warning_2,
-	"strict_cooldown_s": SETTINGS.strict_cooldown_s,
-	"strict_stop": SETTINGS.strict_stop,
-	"strict_warning": SETTINGS.strict_warning,
-}
-
-
+## The live rules, read at use from the config fields so a settings edit is picked up at once.
 static func rules() -> Dictionary:
-	var out: Dictionary = {}
-	for key: String in _RULES:
-		out[key] = _RULES[key].get_num()
-	return out
+	return {
+		"decay_amount": C.tolerance_decay_amount,
+		"decay_seconds": C.decay_seconds,
+		"dislike_amount": C.dislike_amount,
+		"forgiving_warning": C.forgiving_warning,
+		"like_relief": C.like_relief,
+		"normal_cooldown_s": C.normal_cooldown_s,
+		"normal_stop": C.normal_stop,
+		"normal_warning_1": C.normal_warning_1,
+		"normal_warning_2": C.normal_warning_2,
+		"strict_cooldown_s": C.strict_cooldown_s,
+		"strict_stop": C.strict_stop,
+		"strict_warning": C.strict_warning,
+	}
 
 
 func reset(tolerance: String) -> void:

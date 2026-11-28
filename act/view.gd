@@ -15,7 +15,7 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const REACTIONS_CONTEXT := preload("res://mods/unfplap/reactions/context.gd")
 const CAMERA_CONFIG := preload("res://mods/unfplap/camera/config.gd")
 const SUMMARY := preload("res://mods/unfplap/summary/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DEBUG_PONY := preload("res://mods/unfplap/debug_actions/pony.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
@@ -128,8 +128,8 @@ func sync_hud(facts: ACT_FACTS, session: ACT_SESSION, max_climaxes: int,
 	facts.summary_hud = str(summary.get("hud", ""))
 	facts.cycle_heat = cycle_heat
 	facts.close_earned = bool(afterglow.close_caress_earned) if afterglow != null else false
-	facts.hud_readouts = SETTINGS.hud_readouts.get_bool()
-	facts.hud_controls = SETTINGS.act_controls.get_bool()
+	facts.hud_readouts = C.hud_readouts
+	facts.hud_controls = C.act_controls
 	facts.hole_ready = bool(anatomy.can_target_vulva()) if anatomy != null else false
 	facts.oral_ready = bool(anatomy.can_target_mouth()) if anatomy != null else false
 	var auto: Variant = context.auto.readout() if context.auto != null else null
@@ -157,16 +157,16 @@ func close_hint(session: ACT_SESSION, pose_family: String) -> String:
 func apply_start(session: ACT_SESSION) -> void:
 	var tuning := REACTIONS_CONTEXT.new()
 	tuning.fill({
-		"radius": SETTINGS.radius.get_num(),
-		"center_height_m": SETTINGS.center_height_m.get_num(),
-		"center_back_m": SETTINGS.center_back_m.get_num(),
-		"intensity": SETTINGS.intensity.get_num(),
-		"smack_intensity": SETTINGS.smack_intensity.get_num(),
+		"radius": C.radius,
+		"center_height_m": C.center_height_m,
+		"center_back_m": C.center_back_m,
+		"intensity": C.intensity,
+		"smack_intensity": C.smack_intensity,
 	}, session.start_family(), context.camera.jiggle_size_scale(), ACT_STATE.CLIMAX_SECONDS)
 	context.reactions.configure(tuning)
 	context.camera.configure(CAMERA_CONFIG.Config.from_dict({
-		"surge": SETTINGS.surge.get_num(),
-		"bob": SETTINGS.bob.get_num(),
+		"surge": C.surge,
+		"bob": C.bob,
 	}))
 	_apply_dialogue()
 
@@ -180,7 +180,7 @@ func apply_live(session: ACT_SESSION) -> void:
 		return
 	refresh(context.facts, session)
 	if not session.pony_id.is_empty():
-		var live_preferences: Dictionary = SETTINGS.preferences(session.pony_id).raw()
+		var live_preferences: Dictionary = C.preferences(session.pony_id).raw()
 		if not live_preferences.is_empty():
 			session.preferences = live_preferences
 	context.integrations.apply_live_settings()
@@ -193,7 +193,7 @@ func apply_live(session: ACT_SESSION) -> void:
 	if family == "standing" and is_instance_valid(host.pony):
 		context.standing_anon.refresh_palm()
 	context.face.ensure_bound(host.pony, host.node)
-	context.face.sync_settings(SETTINGS.face_debug.get_bool())
+	context.face.sync_settings(C.face_debug)
 	if is_instance_valid(context.hud):
 		sync_hud(context.facts, session, session.climax_limit(), session.cycle_heat,
 			session.pose_family())
@@ -203,13 +203,13 @@ func apply_live(session: ACT_SESSION) -> void:
 ## The cue pacing the pure scheduler reads; built once at the act start and on each reset.
 func _apply_dialogue() -> void:
 	var pacing := DIALOGUE.Pacing.new()
-	pacing.base_stable = SETTINGS.base_stable_seconds.get_num()
-	pacing.override_stable = SETTINGS.override_stable_seconds.get_num()
-	pacing.utterance_gap = SETTINGS.utterance_gap_seconds.get_num()
-	pacing.demand_gap = SETTINGS.demand_gap_seconds.get_num()
-	pacing.demand_repeat = SETTINGS.demand_repeat_seconds.get_num()
-	pacing.max_age = SETTINGS.max_age_seconds.get_num()
-	pacing.release_hold = SETTINGS.release_hold_seconds.get_num()
+	pacing.base_stable = C.base_stable_seconds
+	pacing.override_stable = C.override_stable_seconds
+	pacing.utterance_gap = C.utterance_gap_seconds
+	pacing.demand_gap = C.demand_gap_seconds
+	pacing.demand_repeat = C.demand_repeat_seconds
+	pacing.max_age = C.max_age_seconds
+	pacing.release_hold = C.release_hold_seconds
 	context.dialogue.configure(pacing)
 
 
@@ -233,16 +233,16 @@ func _face_values(session: ACT_SESSION) -> FACE.ActValues:
 	values.event_id = session.event_id
 	values.first_time = session.first_time
 	values.tolerance = str(session.preferences.get("tolerance", "normal"))
-	values.climax_mode = SETTINGS.climax_mode.get_choice()
+	values.climax_mode = C.climax_mode
 	values.summary = BEAT.Summary.from_dict(outcome)
-	values.blush_arc = SETTINGS.blush_arc.get_bool()
+	values.blush_arc = C.blush_arc
 	return values
 
 
 func face_beat(moment: String, session: ACT_SESSION) -> void:
 	context.face.ensure_bound(host.pony, host.node)
 	context.face.act_beat_for(moment, _face_values(session),
-		SETTINGS.face_debug.get_bool())
+		C.face_debug)
 
 
 func face_rows(session: ACT_SESSION) -> Array[String]:
@@ -301,7 +301,7 @@ func debug_context(session: ACT_SESSION) -> Dictionary:
 		"penetration_reach": readout.reach_m,
 		"preferences": PREFERENCES.describe(session.preferences),
 		"voice_status_line": VOICE.status_line(WORLD.director().voice_facts(session.pony_id,
-			SETTINGS.tts_enabled())),
+			C.tts_enabled)),
 	}, context.world.act_gate)
 
 

@@ -2,7 +2,7 @@ extends RefCounted
 ## One mare's anatomy placement: the saved transform, the calibrated lift and the pose trims.
 ## It owns placement state only; the controller supplies the mesh, the bone bind and the depth.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
@@ -35,10 +35,10 @@ func setup(pony_node: Node3D) -> void:
 
 ## Read the vulva trims once. A live edit applies on the next settings refresh, not mid-frame.
 func read_settings() -> void:
-	var size := SETTINGS.pony_size_name()
-	_vulva_shift_mm = SETTINGS.vulva_shift_mm_for(size)
-	_depth_shift_mm = SETTINGS.vulva_depth_shift_mm_for(size)
-	_vulva_pitch_deg = SETTINGS.vulva_pitch_deg_for(size)
+	var size := C.pony_size
+	_vulva_shift_mm = C.vulva_shift_mm_for(size)
+	_depth_shift_mm = C.vulva_depth_shift_mm_for(size)
+	_vulva_pitch_deg = C.vulva_pitch_deg_for(size)
 
 
 func set_mesh(mesh_node: MeshInstance3D, bind: Transform3D,
@@ -59,10 +59,10 @@ func clear_mesh() -> void:
 func load(fit_id: String = "") -> void:
 	read_settings()
 	var fit := fit_id if not fit_id.is_empty() else _body_fit_id()
-	var saved := SETTINGS.anatomy_placement(_pony_id(), fit)
+	var saved := C.anatomy_placement(_pony_id(), fit)
 	_apply_values(Vector3(saved.num("offset_x"), saved.num("offset_y"),
 		saved.num("offset_z")), saved.num("pitch_deg"), saved.num("scale"))
-	_place_revision = SETTINGS.placement_revision
+	_place_revision = C.placement_revision
 
 
 func apply(missionary: bool, depth: float, bed_frame: Variant) -> void:

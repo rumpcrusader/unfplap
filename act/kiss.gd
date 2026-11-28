@@ -10,7 +10,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const KISS_LEGS := preload("res://mods/unfplap/act/kiss_legs.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const STATE_ACTIVE := ACT_STATE.State.ACTIVE
@@ -138,9 +138,9 @@ func _kiss_mouth_offset() -> Vector3:
 	var forward := KISS_MOUTH_FORWARD_M
 	var right := 0.0
 	if _pose_family() == "standing":
-		drop = SETTINGS.mouth_drop.get_num()
-		forward = SETTINGS.mouth_forward.get_num()
-		right = SETTINGS.mouth_right.get_num()
+		drop = C.mouth_drop
+		forward = C.mouth_forward
+		right = C.mouth_right
 	return Vector3(right, -drop, -forward) * _kiss_height_scale()
 
 
@@ -148,7 +148,7 @@ func _kiss_mouth_offset() -> Vector3:
 func _kiss_side_m() -> float:
 	var side := MOTION.KISS_LEAN_SIDE_M
 	if _pose_family() == "standing":
-		side = SETTINGS.lean_side.get_num()
+		side = C.lean_side
 	return side * _kiss_height_scale()
 
 

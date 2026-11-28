@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const GAME := preload("res://mods/unfplap/hud/game.gd")
@@ -146,13 +146,11 @@ func _check_caption_conditions() -> void:
 	var game := FakeGameSettings.new()
 	game.name = "Settings"
 	root.add_child(game)
-	# The settings service caches the autoload for its game channel; point it at this fake.
-	SETTINGS._game_settings = null
-	var game_base := CHANGE.game_listener_count()
+	# The config caches the autoload for its four mirrors; point it at this fake.
+	C._game_settings = null
+	C._hook_game()
 	var hud: CanvasLayer = HUD.new()
 	root.add_child(hud)
-	check(CHANGE.game_listener_count() == game_base + 1,
-		"the HUD joins the game-setting channel")
 	hud.set("_captions_on_top", true)
 	var caption := FakeCaption.new()
 	caption.name = "SpeechCaption"
@@ -180,12 +178,13 @@ func _check_caption_conditions() -> void:
 	hud.call("caption_tick", HUD.STATE_ACTIVE)
 	check(card.position.y == BOTTOM_Y, "the mode being off leaves the caption at the bottom")
 	hud.call("apply_settings")
-	check(bool(hud.get("_captions_on_top")) == SETTINGS.captions_on_top.get_bool(),
+	check(bool(hud.get("_captions_on_top")) == C.captions_on_top,
 		"a settings edit caches the player's caption mode")
 	hud.set("_captions_on_top", true)
 
 	# The game's own speech setting decides whether this caption is the explicit bottom one.
 	game.speech = "over_head"
+	game.changed.emit("access/speech_text")
 	card.position.y = BOTTOM_Y
 	hud.call("caption_tick", HUD.STATE_ACTIVE)
 	check(card.position.y == BOTTOM_Y, "an overhead caption is never moved")
@@ -219,8 +218,7 @@ func _check_caption_conditions() -> void:
 	caption.free()
 	root.remove_child(hud)
 	hud.free()
-	check(CHANGE.game_listener_count() == game_base,
-		"a freed HUD leaves the game-setting channel")
+	C._unhook_game()
 	root.remove_child(game)
 	game.free()
 	_restore(real_settings, "Settings")
@@ -237,17 +235,17 @@ func _check_live_settings() -> void:
 	var hud: CanvasLayer = HUD.new()
 	root.add_child(hud)
 	check(CHANGE.listener_count() == base + 1, "the HUD joins the settings notification")
-	var saved := SETTINGS.captions_on_top.get_bool()
+	var saved := C.captions_on_top
 	hud.set("_captions_on_top", saved)
-	SETTINGS.captions_on_top.set_bool(not saved)
-	SETTINGS.apply_live()
+	C._set_value("captions_on_top", not saved)
+	C.apply_live()
 	check(bool(hud.get("_captions_on_top")) == (not saved),
 		"apply_live() re-reads the caption mode on the live HUD")
-	SETTINGS.captions_on_top.set_bool(saved)
+	C._set_value("captions_on_top", saved)
 	root.remove_child(hud)
 	hud.free()
 	check(CHANGE.listener_count() == base, "a freed HUD leaves the settings notification")
-	SETTINGS.apply_live()
+	C.apply_live()
 	root.remove_child(game)
 	game.free()
 	_restore(real_settings, "Settings")
@@ -399,7 +397,7 @@ func _check_dance_notice() -> void:
 	var hud := NoticeHud.new()
 	root.add_child(hud)
 	var label := hud.get("_toast_label") as Label
-	var key_label := ACT_KEYS.label(int(SETTINGS.act_key.get_num()))
+	var key_label := ACT_KEYS.label(int(C.act_key))
 
 	hud.call("on_world", null)
 	hud.call("on_player", null)
@@ -407,7 +405,7 @@ func _check_dance_notice() -> void:
 	hud.call("on_player", null)
 	check(hud.shown.size() == shown and bool(hud.get("_dance_hint_shown")),
 		"the key notice is one per world")
-	if int(SETTINGS.act_key.get_num()) == KEY_Y:
+	if int(C.act_key) == KEY_Y:
 		check(not label.visible, "no notice while the act key is the Dance Mod's own Y")
 	else:
 		check(label.visible and label.text == "Dance Mod uses Y; %s starts the act." % key_label,

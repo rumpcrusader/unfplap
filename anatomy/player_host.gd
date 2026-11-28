@@ -2,7 +2,7 @@ extends RefCounted
 ## Owns the one `anatomy/player.gd` node and its warm/body resolution.
 ## The public surface is `api.AnonBody`; nothing outside anatomy reaches this module.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 
@@ -41,7 +41,7 @@ func on_world_closed() -> void:
 
 
 func refresh() -> void:
-	var enabled := SETTINGS.anatomy_on() and is_instance_valid(player)
+	var enabled := C.anatomy_mode != "never" and is_instance_valid(player)
 	if not enabled:
 		if is_instance_valid(_part):
 			_part.encounter(false)
@@ -70,7 +70,7 @@ func _queue_warm() -> void:
 
 func _warm_now() -> void:
 	_warm_queued = false
-	if not SETTINGS.anatomy_on() or not is_instance_valid(_part):
+	if not C.anatomy_mode != "never" or not is_instance_valid(_part):
 		return
 	if _part.prepare():
 		_warm_part = _part

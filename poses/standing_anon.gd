@@ -8,7 +8,7 @@ const HIP_THRUST := preload("res://mods/unfplap/poses/anon_hip_thrust.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
 const CHEST_BACK := preload("res://mods/unfplap/poses/chest_back.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const THRUST_MAX_M := 0.045
@@ -120,12 +120,12 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 
 ## Lower Anon's standing hips; use this when his body sits too high.
 func _hip_drop() -> float:
-	return SETTINGS.hip_drop_m.get_num()
+	return C.hip_drop_m
 
 
 ## The kiss's lateral distance at Anon's height.
 func _kiss_side_m() -> float:
-	return SETTINGS.lean_side.get_num() * float(facts.anon_height_scale)
+	return C.lean_side * float(facts.anon_height_scale)
 
 
 func _sway_offset() -> Vector3:

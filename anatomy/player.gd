@@ -2,7 +2,7 @@ extends Node
 ## The player part: the human player's mesh on his Hips, its placement, shaping and throb.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const SKIN := Color(0.34, 0.66, 0.34)
@@ -205,13 +205,13 @@ func _apply_ready() -> void:
 
 
 func _read_settings() -> void:
-	_setting_scale = SETTINGS.player_scale.get_num()
-	_girth_base = maxf(SETTINGS.part_base_scale.get_num(), 0.01)
-	_girth_mid = maxf(SETTINGS.part_mid_scale.get_num(), 0.01)
-	_girth_head = maxf(SETTINGS.part_head_scale.get_num(), 0.01)
-	_part_length_scale = maxf(SETTINGS.part_length_scale.get_num(), 0.01)
-	_throb_gain = maxf(SETTINGS.part_throb.get_num(), 0.0)
-	_part_front_m = SETTINGS.part_front_m.get_num()
+	_setting_scale = C.player_scale
+	_girth_base = maxf(C.part_base_scale, 0.01)
+	_girth_mid = maxf(C.part_mid_scale, 0.01)
+	_girth_head = maxf(C.part_head_scale, 0.01)
+	_part_length_scale = maxf(C.part_length_scale, 0.01)
+	_throb_gain = maxf(C.part_throb, 0.0)
+	_part_front_m = C.part_front_m
 
 
 ## integration: the user-facing scale sits on top of the saved placement.
@@ -700,6 +700,6 @@ func encounter(on: bool) -> void:
 
 
 func _load_place() -> void:
-	var placement := SETTINGS.anon_placement()
+	var placement := C.anon_placement()
 	_pos = Vector3(0.0, placement.num("offset_y"), placement.num("offset_z"))
 	_scale = maxf(0.05, placement.num("scale"))

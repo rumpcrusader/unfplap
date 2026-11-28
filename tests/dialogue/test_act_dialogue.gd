@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/dialogue/test_act_dialogue.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -102,8 +102,8 @@ func _mods() -> FakeMods:
 
 
 func run() -> void:
-	var previous_speech_feel := SETTINGS.act_speech_feel.get_bool()
-	SETTINGS.act_speech_feel.set_bool(false)
+	var previous_speech_feel := C.act_speech_feel
+	C._set_value("act_speech_feel", false)
 	var facts := FACTS.new()
 	var main := FakeMain.new()
 	WORLD.bind_world(main.game)
@@ -298,7 +298,7 @@ func run() -> void:
 	main.game.free()
 	main.free()
 	pony.free()
-	SETTINGS.act_speech_feel.set_bool(previous_speech_feel)
+	C._set_value("act_speech_feel", previous_speech_feel)
 	if failures == 0:
 		print("ACT_DIALOGUE_PASS")
 	finish()

@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## must reach every intensity and pattern class the preference system uses.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/auto_thrust/test_generator.gd
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const AUTO := preload("res://mods/unfplap/auto_thrust/auto_thrust.gd")
 const THRUST := preload("res://mods/unfplap/readiness/thrust.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
@@ -210,15 +210,15 @@ func run() -> void:
 	check(near(float(bounds.get("pace")), AUTO.PACE_MAX), "auto pace clamps at the maximum")
 
 	# Schema bounds are the player contract, so they must match the generator.
-	check(near(SETTINGS.pace.low, AUTO.PACE_MIN),
+	check(near(C._decl("pace").low, AUTO.PACE_MIN),
 		"auto pace low matches")
-	check(near(SETTINGS.pace.high, AUTO.PACE_MAX),
+	check(near(C._decl("pace").high, AUTO.PACE_MAX),
 		"auto pace high matches")
-	check(near(SETTINGS.pace.step, 0.25),
+	check(near(C._decl("pace").step, 0.25),
 		"auto pace steps by a quarter")
-	check(near(SETTINGS.max_depth.low, AUTO.DEPTH_MIN),
+	check(near(C._decl("max_depth").low, AUTO.DEPTH_MIN),
 		"auto depth low matches")
-	check(near(SETTINGS.max_depth.high, AUTO.DEPTH_MAX),
+	check(near(C._decl("max_depth").high, AUTO.DEPTH_MAX),
 		"auto depth high matches")
 	check(near(AUTO.PACE_STEP, 0.25), "wheel pace step is fixed")
 

@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
 ## Show data, gates the wheel and draws the skeleton overlay.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -311,7 +311,7 @@ func action_form_idle() -> String:
 
 
 func _form_change_request(true_form: bool, shape_id: String) -> String:
-	var label := "her true form" if true_form else SETTINGS.character_name(shape_id)
+	var label := "her true form" if true_form else C.character_name(shape_id)
 	var act: Node = _act()
 	if is_instance_valid(act):
 		var session: Variant = act.get("act")
@@ -878,7 +878,7 @@ func shape_source_active() -> bool:
 
 ## The persisted Anatomy debug flag is the only switch; the overlay is live only while debug is on.
 func sync_skeleton_overlay() -> void:
-	var enabled := LOG.enabled and SETTINGS.skeleton_overlay.get_bool()
+	var enabled := LOG.enabled and C.skeleton_overlay
 	if enabled:
 		if not is_instance_valid(_debug_skeleton):
 			_debug_skeleton = DEBUG_SKELETON.new()

@@ -30,7 +30,7 @@ const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MEMORY := preload("res://mods/unfplap/memory/api.gd")
 
 
@@ -466,11 +466,11 @@ func _fixture() -> Dictionary:
 	runtime.act.context.readiness.readout().depth = 0.42
 	runtime.act.context.readiness.readout().penetration_m = 0.11
 	runtime.act.context.readiness.readout().climaxes = 1
-	var previous_limit := SETTINGS.max_pony_climaxes.get_num()
-	SETTINGS.max_pony_climaxes.set_num(3)
+	var previous_limit := C.max_pony_climaxes
+	C._set_value("max_pony_climaxes", 3)
 	runtime.act.event_id = "intimacy_test_mare_1"
 	runtime.act.serial = 1
-	runtime.act.preferences = SETTINGS.preferences("test_mare").raw()
+	runtime.act.preferences = C.preferences("test_mare").raw()
 	runtime.act.context.handover.set_form_hint_debug(true)
 	WORLD.bind_world(host)
 	roster.factory = func(_pony_node: Node) -> Node: return runtime
@@ -531,7 +531,7 @@ func _free_fixture(made: Dictionary) -> void:
 		owner.free()
 	# The roster queues the runtime; one frame lets the engine delete it and run its one exit.
 	await process_frame
-	SETTINGS.max_pony_climaxes.set_num(float(made.get("limit_previous", 3.0)))
+	C._set_value("max_pony_climaxes", float(made.get("limit_previous", 3.0)))
 
 
 func run() -> void:
@@ -658,20 +658,20 @@ func _check_auto_survives_swap() -> void:
 	var runtime: Node = f["runtime"]
 	var source: FakeSource = f["source"]
 	var auto: Variant = runtime.act.context.auto
-	var saved := {"pace": SETTINGS.pace.get_num(), "max": SETTINGS.max_depth.get_num(),
-		"min": SETTINGS.min_depth.get_num(), "shape": SETTINGS.curve.get_choice()}
-	SETTINGS.pace.set_num(2.75)
-	SETTINGS.max_depth.set_num(0.7)
-	SETTINGS.min_depth.set_num(0.3)
-	SETTINGS.curve.set_choice("saw")
+	var saved := {"pace": C.pace, "max": C.max_depth,
+		"min": C.min_depth, "shape": C.curve}
+	C._set_value("pace", 2.75)
+	C._set_value("max_depth", 0.7)
+	C._set_value("min_depth", 0.3)
+	C._set_value("curve", "saw")
 	auto.start_act()
 	auto.toggle(runtime.act.context.readiness.readout().depth)
 	check(auto.readout().on, "auto is on before the swap")
 	# A settings edit while the stroke runs is not a new act: the live values stay the act's.
-	SETTINGS.pace.set_num(1.0)
-	SETTINGS.max_depth.set_num(0.5)
-	SETTINGS.min_depth.set_num(0.0)
-	SETTINGS.curve.set_choice("hold")
+	C._set_value("pace", 1.0)
+	C._set_value("max_depth", 0.5)
+	C._set_value("min_depth", 0.0)
+	C._set_value("curve", "hold")
 	source.changing = true
 	runtime.act.swap.suspend(source.active_change())
 	check(not auto.readout().on, "the swap interrupts the running stroke")
@@ -688,10 +688,10 @@ func _check_auto_survives_swap() -> void:
 		"auto keeps its peak depth across the swap")
 	check(auto.readout().shape == "saw", "auto keeps its shape across the swap")
 	check(not runtime.act.context.handover.auto_on, "the pending auto restore is cleared")
-	SETTINGS.pace.set_num(float(saved["pace"]))
-	SETTINGS.max_depth.set_num(float(saved["max"]))
-	SETTINGS.min_depth.set_num(float(saved["min"]))
-	SETTINGS.curve.set_choice(str(saved["shape"]))
+	C._set_value("pace", float(saved["pace"]))
+	C._set_value("max_depth", float(saved["max"]))
+	C._set_value("min_depth", float(saved["min"]))
+	C._set_value("curve", str(saved["shape"]))
 	await _free_fixture(f)
 
 
@@ -1488,6 +1488,9 @@ func _check_idle_body_binding() -> void:
 	runtime.act._set_state(ACT_STATE.State.IDLE)
 	runtime.act.pose_id = ""
 	runtime.act.source = ""
+	# The fixture's live setting write refreshed the ACTIVE view once; clear the leftover stance
+	# so the idle bind itself is what the check measures.
+	runtime.act.context.facts.player_eye_height = 0.0
 	var own := body_change.default_form(old_pony)
 	body_change.apply_form(old_pony, own)
 	check(int(runtime.act.state) == ACT_STATE.State.IDLE, "an idle form bind leaves the state idle")

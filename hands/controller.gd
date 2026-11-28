@@ -3,7 +3,7 @@ extends "res://mods/unfplap/hands/port.gd"
 
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -193,7 +193,7 @@ func frozen() -> bool:
 
 
 func debug() -> bool:
-	return facts != null and SETTINGS.caress_debug.get_bool()
+	return facts != null and C.caress_debug
 
 
 func smack_owns(side: MODEL.Side) -> bool:
@@ -302,11 +302,11 @@ func _smack_config() -> MODEL.SmackPresentation:
 	var out := MODEL.SmackPresentation.new()
 	if _pose_family() != "standing":
 		return out
-	out.raise_m = SETTINGS.raise_m.get_num()
-	out.pitch_deg = SETTINGS.smack_pitch_deg.get_num()
-	out.arc_m = SETTINGS.arc_m.get_num()
-	out.height_m = SETTINGS.height_m.get_num()
-	out.hind_m = SETTINGS.hind_m.get_num()
-	out.raise_speed = SETTINGS.raise_speed.get_num()
-	out.return_speed = SETTINGS.return_speed.get_num()
+	out.raise_m = C.raise_m
+	out.pitch_deg = C.smack_pitch_deg
+	out.arc_m = C.arc_m
+	out.height_m = C.height_m
+	out.hind_m = C.hind_m
+	out.raise_speed = C.raise_speed
+	out.return_speed = C.return_speed
 	return out

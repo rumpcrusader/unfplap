@@ -4,7 +4,7 @@ extends Node
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const DURATION := 300.0
@@ -33,7 +33,7 @@ func _ready() -> void:
 	pony.set_meta("unfplap_mood_face", true)
 	_apply_face()
 	_apply_blush()
-	if SETTINGS.face_debug.get_bool():
+	if C.face_debug:
 		LOG.debug("mood face start mood=%s face=%s blush=%.2f", [mood, face, blush])
 
 
@@ -107,7 +107,7 @@ func _finish(reason := "") -> void:
 	_clear_face()
 	if is_instance_valid(pony):
 		pony.remove_meta("unfplap_mood_face")
-	if SETTINGS.face_debug.get_bool():
+	if C.face_debug:
 		LOG.debug("mood face end reason=%s mood=%s face=%s", [reason, mood, face])
 	finished.emit(reason)
 	queue_free()

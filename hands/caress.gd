@@ -8,7 +8,7 @@ const PATH_BASE := preload("res://mods/unfplap/hands/path_base.gd")
 const PLACEMENT := preload("res://mods/unfplap/hands/placement.gd")
 const ANCHORS := preload("res://mods/unfplap/hands/paths/anchors.gd")
 const DEBUG_DRAW := preload("res://mods/unfplap/hands/debug_draw.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -242,17 +242,17 @@ func _context(side: MODEL.Side) -> MODEL.CaressContext:
 	context.phase = _phase[index]
 	context.scale = scale
 	context.size = float(_facts.size_scale) if _facts != null else 1.0
-	context.oval = Vector2(SETTINGS.oval_across_m.get_num(),
-		SETTINGS.oval_up_m.get_num()) * scale
-	context.hover = PLACEMENT.palm_clearance_for(scale, SETTINGS.hover_m.get_num())
+	context.oval = Vector2(C.oval_across_m,
+		C.oval_up_m) * scale
+	context.hover = PLACEMENT.palm_clearance_for(scale, C.hover_m)
 	context.profile = _caress_profile()
 	context.reach = _caress_reach(side)
 	context.delta = float(_facts.physics_delta) if _facts != null else 0.016
-	context.contact_smooth = SETTINGS.contact_smooth.get_num()
-	context.normal_deg_s = SETTINGS.normal_deg_s.get_num()
+	context.contact_smooth = C.contact_smooth
+	context.normal_deg_s = C.normal_deg_s
 	context.debug = _host().debug()
-	context.path_id = SETTINGS.path_id.get_choice()
-	context.reach_shoulder_m = SETTINGS.caress_reach_shoulder_m.get_num()
+	context.path_id = C.path_id
+	context.reach_shoulder_m = C.caress_reach_shoulder_m
 	return context
 
 

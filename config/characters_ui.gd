@@ -3,8 +3,7 @@ extends RefCounted
 ## pill pieces so it does not read as a different panel. The entry hands it the live off-roster ids
 ## and a participation lookup.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
@@ -24,9 +23,8 @@ const PREFERENCE_STATE_LABELS := {
 }
 
 
-## Fill the Characters tab; `changed` applies a saved preset to a live act.
-static func build(list: VBoxContainer, font_size: int, live_character_ids: Callable,
-		participation: Callable, changed: Callable, debug: Callable = Callable()) -> void:
+## Fill the Characters tab from the page context.
+static func build(list: VBoxContainer, font_size: int, ctx: TYPES.UiContext) -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	list.add_child(stack)
@@ -125,10 +123,8 @@ static func build(list: VBoxContainer, font_size: int, live_character_ids: Calla
 		"status": status,
 		"reset": reset,
 		"refreshing": false,
-		"live_character_ids": live_character_ids,
-		"participation": participation,
-		"changed": changed,
-		"debug": debug,
+		"ctx": ctx,
+		"participation": ctx.participation,
 	}
 	refs.merge(consent_buttons)
 	refs.merge(participation_buttons)
@@ -160,14 +156,8 @@ static func build(list: VBoxContainer, font_size: int, live_character_ids: Calla
 		if current.is_empty():
 			current = last_id
 		selector.clear()
-		for id: String in SETTINGS.CHARACTER_ORDER:
-			_add_character_selector_item(selector, id, current)
-		var live := refs["live_character_ids"] as Callable
-		if live.is_valid():
-			var ids: Variant = live.call()
-			if ids is Array:
-				for raw: Variant in ids:
-					_add_character_selector_item(selector, str(raw), current, OTHER_MARES)
+		for id: String in ctx.character_order:
+			_add_character_selector_item(selector, id, current, ctx)
 		if selector.selected < 0 and selector.item_count > 0:
 			selector.select(0)
 		if selector.item_count == 0:
@@ -182,9 +172,9 @@ static func build(list: VBoxContainer, font_size: int, live_character_ids: Calla
 ## One selector entry; the metadata carries the stable pony id, so an off-roster mare edits the
 ## same form. The group prefix only becomes the picker's section header.
 static func _add_character_selector_item(selector: Control, id: String, current: String,
-		group := "") -> void:
-	var display := SETTINGS.character_name(id)
-	selector.add_item(display if group.is_empty() else "%s/%s" % [group, display])
+		ctx: TYPES.UiContext) -> void:
+	var display := str(ctx.character_name.call(id))
+	selector.add_item(display)
 	var index := int(selector.item_count) - 1
 	selector.set_item_metadata(index, id)
 	if id == current:
@@ -314,7 +304,8 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 		refs["refreshing"] = false
 		return
 	refs["refreshing"] = true
-	var preferences := SETTINGS.preferences(id)
+	var ctx := refs["ctx"] as TYPES.UiContext
+	var preferences: TYPES.Block = ctx.preferences.call(id)
 	_select_preference_value(refs.get("intensity"), preferences.str_value("intensity", "firm"))
 	_select_preference_value(refs.get("pattern"), preferences.str_value("pattern", "steady"))
 	_select_preference_value(refs.get("warmth"), preferences.str_value("warmth", "normal"))
@@ -328,35 +319,33 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 	var notes: Variant = refs.get("notes")
 	if notes is TextEdit:
 		(notes as TextEdit).text = preferences.str_value("notes", "")
-	var consent := SETTINGS.consent(id)
+	var consent: TYPES.Block = ctx.consent.call(id)
 	for key: String in CONSENT.KEYS:
 		var button: Variant = refs.get("consent_" + key)
 		if button is CheckButton:
 			(button as CheckButton).set_pressed_no_signal(consent.bool_value(key, false))
-	var resolved := ROWS.Rows.of({})
-	var participation := refs["participation"] as Callable
-	if participation.is_valid():
-		var value: Variant = participation.call(id)
-		if value is ROWS.Rows:
-			resolved = value
+	var resolved := TYPES.Block.of({})
+	var value: Variant = ctx.participation.call(id)
+	if value is TYPES.Block:
+		resolved = value
 	for key: String in PARTICIPATION.KEYS:
 		var button: Variant = refs.get("participation_" + key)
 		if button is CheckButton:
 			(button as CheckButton).set_pressed_no_signal(resolved.bool_value(key, true))
-	var sources := SETTINGS.provider_sources(id)
+	var sources: Array[String] = ctx.sources.call(id)
 	var participation_hint: Variant = refs.get("participation_hint")
 	if participation_hint is Label:
 		(participation_hint as Label).visible = not sources.is_empty()
 		if not sources.is_empty():
 			(participation_hint as Label).text = "Overridden by %s" % ", ".join(sources)
-	var show_assertion := SETTINGS.profile_has_assertion(id)
+	var show_assertion := bool(ctx.has_assertion.call(id))
 	var assertion_label: Variant = refs.get("assertion_label")
 	var assertion_hint: Variant = refs.get("assertion_hint")
 	if assertion_label is Label:
 		(assertion_label as Label).visible = show_assertion
 		if show_assertion:
 			(assertion_label as Label).text = "Provider assertion: %s" % (
-				"eligible" if SETTINGS.profile_eligible(id) else "not eligible")
+				"eligible" if ctx.eligible.call(id) else "not eligible")
 	if assertion_hint is Label:
 		(assertion_hint as Label).visible = show_assertion
 		if show_assertion:
@@ -364,7 +353,7 @@ static func _refresh_preference_form(refs: Dictionary) -> void:
 				", ".join(sources) if not sources.is_empty() else "a provider")
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Editing %s" % SETTINGS.character_name(id)
+		(status as Label).text = "Editing %s" % str(ctx.character_name.call(id))
 	refs["refreshing"] = false
 	_update_preference_reset(refs)
 
@@ -390,9 +379,11 @@ static func _update_preference_reset(refs: Dictionary) -> void:
 	if not reset is Button:
 		return
 	var id := _selected_preference_id(refs)
+	var ctx := refs["ctx"] as TYPES.UiContext
 	var disabled := id.is_empty() or (
-		SETTINGS.preferences_match(SETTINGS.preferences(id), SETTINGS.default_preferences(id))
-		and _participation_matches(id, refs["participation"] as Callable))
+		bool(ctx.preferences_match.call(ctx.preferences.call(id),
+			ctx.default_preferences.call(id)))
+		and _participation_matches(id, ctx))
 	(reset as Button).disabled = disabled
 
 
@@ -448,13 +439,12 @@ static func _preference_participation_values(refs: Dictionary) -> Dictionary:
 	return out
 
 
-static func _participation_matches(id: String, participation: Callable) -> bool:
-	var resolved := ROWS.Rows.of({})
-	if participation.is_valid():
-		var value: Variant = participation.call(id)
-		if value is ROWS.Rows:
-			resolved = value
-	var defaults := SETTINGS.default_participation(id)
+static func _participation_matches(id: String, ctx: TYPES.UiContext) -> bool:
+	var resolved := TYPES.Block.of({})
+	var value: Variant = ctx.participation.call(id)
+	if value is TYPES.Block:
+		resolved = value
+	var defaults: TYPES.Block = ctx.default_participation.call(id)
 	for key: String in PARTICIPATION.KEYS:
 		if resolved.bool_value(key, true) != defaults.bool_value(key, true):
 			return false
@@ -467,21 +457,19 @@ static func _save_preference_form(refs: Dictionary) -> void:
 	var id := _selected_preference_id(refs)
 	if id.is_empty():
 		return
-	var preferences := ROWS.Rows.of(_preference_form_values(refs))
+	var ctx := refs["ctx"] as TYPES.UiContext
+	var preferences := TYPES.Block.of(_preference_form_values(refs))
 	# A preset identical to her own character default needs no saved override.
-	if SETTINGS.preferences_match(preferences, SETTINGS.default_preferences(id)):
-		SETTINGS.reset_preferences(id)
+	if ctx.preferences_match.call(preferences, ctx.default_preferences.call(id)):
+		ctx.reset_preferences.call(id)
 	else:
-		SETTINGS.save_preferences(id, preferences)
-	SETTINGS.save_consent(id, ROWS.Rows.of(_preference_consent_values(refs)))
-	SETTINGS.save_participation(id, ROWS.Rows.of(_preference_participation_values(refs)))
-	var changed := refs["changed"] as Callable
-	if changed.is_valid():
-		changed.call()
+		ctx.save_preferences.call(id, preferences)
+	ctx.save_consent.call(id, TYPES.Block.of(_preference_consent_values(refs)))
+	ctx.save_participation.call(id, TYPES.Block.of(_preference_participation_values(refs)))
 	_refresh_preference_form(refs)
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Saved %s" % SETTINGS.character_name(id)
+		(status as Label).text = "Saved %s" % str(ctx.character_name.call(id))
 	_debug(refs, "preference saved id=%s" % id)
 
 
@@ -489,15 +477,13 @@ static func _reset_preference_form(refs: Dictionary) -> void:
 	var id := _selected_preference_id(refs)
 	if id.is_empty():
 		return
-	SETTINGS.reset_preferences(id)
-	SETTINGS.reset_participation(id)
+	var ctx := refs["ctx"] as TYPES.UiContext
+	ctx.reset_preferences.call(id)
+	ctx.reset_participation.call(id)
 	_refresh_preference_form(refs)
-	var changed := refs["changed"] as Callable
-	if changed.is_valid():
-		changed.call()
 	var status: Variant = refs.get("status")
 	if status is Label:
-		(status as Label).text = "Reset %s to its character default" % SETTINGS.character_name(id)
+		(status as Label).text = "Reset %s to its character default" % str(ctx.character_name.call(id))
 	_debug(refs, "preference reset id=%s" % id)
 
 
@@ -512,6 +498,6 @@ static func _picked_preference_value(control: Variant, fallback: String) -> Stri
 
 
 static func _debug(refs: Dictionary, text: String) -> void:
-	var callback := refs["debug"] as Callable
-	if callback.is_valid():
-		callback.call(text)
+	var ctx := refs.get("ctx") as TYPES.UiContext
+	if ctx != null and ctx.debug.is_valid():
+		ctx.debug.call(text)

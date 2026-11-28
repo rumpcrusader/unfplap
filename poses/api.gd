@@ -20,7 +20,7 @@ const ORAL_TURN := preload("res://mods/unfplap/poses/oral_turn.gd")
 const FACE_CONTACT := preload("res://mods/unfplap/poses/face_contact.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const REGISTRY := preload("res://mods/unfplap/poses/registry.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## One pose request's verdict; `ok` is true only for the accepted code.
@@ -396,7 +396,7 @@ func _begin(start: PoseStart) -> bool:
 	_pose_node.target_amount = 1.0
 	_space.begin(bed, pony)
 	if str(_view.frame) != "bed":
-		_pose_node.size_name = SETTINGS.pony_size_name()
+		_pose_node.size_name = C.pony_size
 	_diag.log_base()
 	(skeleton as Skeleton3D).add_child(_pose_node)
 	var family := str(_view.family)
@@ -538,7 +538,7 @@ func _request_views() -> Array[String]:
 ## Why the bed face-sit cannot start right now, or "" when it can: the anatomy master, the live act
 ## body and the anatomy bridge, and no running kiss.
 func _face_ready() -> String:
-	if not SETTINGS.anatomy_on() or _act_body_host.node() == null:
+	if not C.anatomy_mode != "never" or _act_body_host.node() == null:
 		return "the anatomy is not available"
 	var anatomy_body: Variant = _facts.missionary_body() if _facts != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
@@ -854,13 +854,13 @@ func _adopt_target_config() -> void:
 ## The pose block for a settings group. Standing folds in its typed chin, neck and tail settings;
 ## other groups use the live settings block unchanged.
 func _config_for_group(group: String) -> Dictionary:
-	var config := SETTINGS.pose(_pony_id(), group).raw()
+	var config := C.pose(_pony_id(), group).raw()
 	if group != CATALOG.STANDING:
 		return config
-	config["chin_up_deg"] = SETTINGS.chin_up_deg.get_num()
-	config["neck_down_deg"] = SETTINGS.neck_down_deg.get_num()
-	config["tail_aside"] = deg_to_rad(SETTINGS.yaw_deg.get_num())
-	config["tail_lift"] = deg_to_rad(SETTINGS.tail_pitch_deg.get_num())
+	config["chin_up_deg"] = C.chin_up_deg
+	config["neck_down_deg"] = C.neck_down_deg
+	config["tail_aside"] = deg_to_rad(C.yaw_deg)
+	config["tail_lift"] = deg_to_rad(C.tail_pitch_deg)
 	return config
 
 
@@ -1103,11 +1103,11 @@ func aim_look(point: Vector3, climaxing: bool) -> void:
 func _feature(name: String) -> bool:
 	match name:
 		"anatomy_oral":
-			return SETTINGS.anatomy_oral.get_bool()
+			return C.anatomy_oral
 		"missionary_body_motion":
-			return SETTINGS.missionary_body_motion.get_bool()
+			return C.missionary_body_motion
 		"standing_body_sway":
-			return SETTINGS.standing_body_sway.get_bool()
+			return C.standing_body_sway
 		"thrust_ear_twitch":
-			return SETTINGS.thrust_ear_twitch.get_bool()
+			return C.thrust_ear_twitch
 	return false

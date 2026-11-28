@@ -27,7 +27,7 @@ const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LAB_POPULATION := preload("res://world/population/pony_population_config.gd")
-const MOD_SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
 const TEST_IDS := ["twilight_sparkle", "fluttershy", "rarity", "derpy_hooves", "applejack",
 	"tempest_shadow", "lily_valley", "minuette"]
 ## Strangers start at friendship 0 (Stranger level), with no romance tier and no dating record.
@@ -698,7 +698,7 @@ func _cycle_ids() -> Array[String]:
 	for id: String in TEST_IDS:
 		if catalogue.has(id):
 			ids.append(id)
-	for id: String in MOD_SETTINGS.CHARACTER_ORDER:
+	for id: String in CHARACTERS.ORDER:
 		if ids.has(id) or not catalogue.has(id):
 			continue
 		ids.append(id)

@@ -3,9 +3,9 @@ extends RefCounted
 ##
 ## The only file allowed to create a declaration-drawn setting widget: a row that needs one is
 ## declared, never hand-built. The Characters form and the Integrations tab have their own
-## builders.
+## builders. The page never preloads the facade: it reads the context the service builds.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const CHARACTERS_UI := preload("res://mods/unfplap/config/characters_ui.gd")
@@ -28,6 +28,8 @@ static var _debug_sections: Array = []
 ## Anatomy tab content that depends on the visibility pill, so Never can grey it out live.
 static var _anatomy_gates: Array = []
 static var _switch_guard := false
+## The context the bound page reads; the change listener needs it to re-read Enable debug.
+static var _context: TYPES.UiContext = null
 ## The settings change listener. A static module has no instance, so the callable is a closure
 ## over this file's own `refresh_debug_visibility()`.
 static var _listener := func() -> void: refresh_debug_visibility()
@@ -77,10 +79,11 @@ class KeyCaptureButton extends Button:
 ## Fill `list` with one tab's settings: the player sections, then the tab's debug rows in one
 ## block. The block is always drawn, so toggling debug mode needs no rebuild of the panel.
 static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
-		changed: Callable, actions_builder := Callable(), debug_only := false) -> Control:
-	var player: Array = []
-	var debug: Array = []
-	for setting: SETTINGS.Setting in SETTINGS.tab_settings(tab):
+		ctx: TYPES.UiContext, actions_builder := Callable(), debug_only := false) -> Control:
+	_context = ctx
+	var player: Array[TYPES.Declaration] = []
+	var debug: Array[TYPES.Declaration] = []
+	for setting: TYPES.Declaration in _decls_for(ctx, tab):
 		if setting.hidden:
 			continue
 		(debug if setting.debug else player).append(setting)
@@ -88,26 +91,26 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		player.clear()
 	var gate: VBoxContainer = null
 	var gate_note: Label = null
-	if tab == SETTINGS.ANATOMY:
+	if tab == TYPES.ANATOMY:
 		# The visibility pill stays interactive; everything it governs sits in one container.
 		for index: int in range(player.size() - 1, -1, -1):
-			var setting := player[index] as SETTINGS.Setting
+			var setting := player[index]
 			if setting != null and setting.name == "anatomy_mode":
 				player.remove_at(index)
-				_add_row(list, setting, font_size, page, changed)
+				_add_row(list, setting, font_size, page, ctx)
 				break
 		gate_note = STYLE.label(
 			"Choose During act only or Always to configure the anatomy.", "Faint",
 			font_size - 5)
 		gate_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		gate_note.visible = SETTINGS.anatomy_mode.get_choice() == "never"
+		gate_note.visible = _anatomy_enabled() == false
 		list.add_child(gate_note)
 		gate = VBoxContainer.new()
 		gate.name = "AnatomyGateContent"
 		gate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gate.add_theme_constant_override("separation", 6)
 		list.add_child(gate)
-	_build_sections(gate if gate != null else list, tab, "", player, font_size, page, changed)
+	_build_sections(gate if gate != null else list, tab, "", player, font_size, page, ctx)
 	var host: VBoxContainer = gate if gate != null else list
 	var debug_section: Control = null
 	if debug.is_empty():
@@ -120,20 +123,20 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	debug_section.name = "DebugSection"
 	debug_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	debug_section.add_theme_constant_override("separation", 6)
-	debug_section.visible = SETTINGS.debug_mode.get_bool()
-	var open := SETTINGS.section_open(tab, "Debug")
+	debug_section.visible = _debug_enabled()
+	var open := bool(ctx.section_open.call(tab, "Debug"))
 	var header := _heading("Debug", font_size, false, open)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
 	body.visible = open
 	header.toggled.connect(func(on: bool) -> void:
-		SETTINGS.set_section_open(tab, "Debug", on)
+		ctx.set_section_open.call(tab, "Debug", on)
 		body.visible = on)
 	debug_section.add_child(header)
 	debug_section.add_child(body)
 	host.add_child(debug_section)
-	_build_sections(body, tab, "Debug/", debug, font_size, page, changed)
+	_build_sections(body, tab, "Debug/", debug, font_size, page, ctx)
 	if actions_builder.is_valid():
 		actions_builder.call(body, font_size, tab)
 	if gate != null:
@@ -141,15 +144,54 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	return debug_section
 
 
+## The declarations of one tab, in page order.
+static func _decls_for(ctx: TYPES.UiContext, tab: String) -> Array[TYPES.Declaration]:
+	var out: Array[TYPES.Declaration] = []
+	for setting: TYPES.Declaration in ctx.declarations:
+		if setting.tab == tab:
+			out.append(setting)
+	return out
+
+
+## The declaration behind a name; null when the name is not in the catalogue.
+static func _decl(ctx: TYPES.UiContext, name: String) -> TYPES.Declaration:
+	if ctx == null:
+		return null
+	for setting: TYPES.Declaration in ctx.declarations:
+		if setting.name == name:
+			return setting
+	return null
+
+
+## The declaration behind a dotted path; null when the path is not in the catalogue.
+static func _decl_by_path(ctx: TYPES.UiContext, path: String) -> TYPES.Declaration:
+	if ctx == null:
+		return null
+	for setting: TYPES.Declaration in ctx.declarations:
+		if setting.path == path:
+			return setting
+	return null
+
+
+static func _anatomy_enabled() -> bool:
+	var setting := _decl(_context, "anatomy_mode")
+	return setting != null and setting.get_choice() != "never"
+
+
+static func _debug_enabled() -> bool:
+	var setting := _decl(_context, "debug_mode")
+	return setting != null and setting.get_bool()
+
+
 static func _register_anatomy_gate(content: VBoxContainer, note: Label) -> void:
 	_anatomy_gates.append({"content": content, "note": note})
-	_set_enabled_deep(content, SETTINGS.anatomy_mode.get_choice() != "never")
+	_set_enabled_deep(content, _anatomy_enabled())
 
 
 ## Grey out and disable the Anatomy content while the visibility pill is Never. The stored
 ## mouse filter and disabled state are restored when the pill moves to Act or Always.
 static func _refresh_anatomy_gates() -> void:
-	var enabled := SETTINGS.anatomy_mode.get_choice() != "never"
+	var enabled := _anatomy_enabled()
 	var live: Array = []
 	for entry: Dictionary in _anatomy_gates:
 		var content: Variant = entry.get("content")
@@ -195,7 +237,8 @@ static func _set_enabled_deep(root: Node, enabled: bool) -> void:
 ## The catalog-driven Integrations tab: one collapsible section per supported mod, open by default.
 ## There is no installed/mismatch state; only the catalog decides what is listed.
 static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
-		changed: Callable, actions_builder := Callable()) -> Control:
+		ctx: TYPES.UiContext, actions_builder := Callable()) -> Control:
+	_context = ctx
 	_build_experimental_notice(list, font_size)
 	var providers: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
 	if providers.is_empty():
@@ -207,7 +250,7 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 		var title := "%s by %s" % [str(provider.get("mod_name", "")),
 			str(provider.get("author", ""))]
 		var section_key := "Mods/" + (mod_id if not mod_id.is_empty() else title)
-		var open := SETTINGS.section_open(SETTINGS.INTEGRATIONS, section_key)
+		var open := bool(ctx.section_open.call(TYPES.INTEGRATIONS, section_key))
 		if list.get_child_count() > 0:
 			list.add_child(HSeparator.new())
 		var header := _heading(title, font_size, false, open)
@@ -217,7 +260,7 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 		body.add_theme_constant_override("separation", 6)
 		body.visible = open
 		header.toggled.connect(func(on: bool) -> void:
-			SETTINGS.set_section_open(SETTINGS.INTEGRATIONS, section_key, on)
+			ctx.set_section_open.call(TYPES.INTEGRATIONS, section_key, on)
 			body.visible = on)
 		list.add_child(body)
 		_add_integration_version(body, provider, font_size)
@@ -225,20 +268,20 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 		if features is Array:
 			for raw: Variant in features as Array:
 				var name := str(raw)
-				var setting := SETTINGS.by_name(name)
+				var setting := _decl(ctx, name)
 				if setting == null or setting.debug or drawn.has(name):
 					continue
 				drawn[name] = true
-				_add_row(body, setting, font_size, page, changed)
+				_add_row(body, setting, font_size, page, ctx)
 	# A declaration without a catalog entry must never become an invisible setting.
-	for setting: SETTINGS.Setting in SETTINGS.tab_settings(SETTINGS.INTEGRATIONS):
+	for setting: TYPES.Declaration in _decls_for(ctx, TYPES.INTEGRATIONS):
 		if setting.debug or drawn.has(setting.name):
 			continue
 		drawn[setting.name] = true
-		_add_row(list, setting, font_size, page, changed)
+		_add_row(list, setting, font_size, page, ctx)
 	# Debug-only integration switches and actions stay behind Enable debug, in the tab's one
 	# Debug block.
-	return build(list, SETTINGS.INTEGRATIONS, font_size, page, changed, actions_builder, true)
+	return build(list, TYPES.INTEGRATIONS, font_size, page, ctx, actions_builder, true)
 
 
 ## The Integrations tab opens with the blue Experimental banner. It is the tab's only status
@@ -263,26 +306,26 @@ static func _add_integration_version(parent: VBoxContainer, provider: Dictionary
 
 
 ## One section pass. `prefix` separates the Debug block's section state from the player sections.
-static func _build_sections(list: VBoxContainer, tab: String, prefix: String, settings: Array,
-		font_size: int, page: Node, changed: Callable) -> void:
+static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
+		settings: Array[TYPES.Declaration], font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> void:
 	# The act key is a hidden number because no declaration widget captures a key; it stays the first
 	# row of General, with no section heading.
-	if tab == SETTINGS.GENERAL and prefix.is_empty():
-		_build_act_key_row(list, font_size, page, changed)
+	if tab == TYPES.GENERAL and prefix.is_empty():
+		_build_act_key_row(list, font_size, page, ctx)
 	# An ungrouped setting sits at the top of the tab (or Debug block) with no heading; a group too
 	# small for its own heading merges into the parent.
-	var loose: Array = []
-	for raw: Variant in settings:
-		var setting := raw as SETTINGS.Setting
+	var loose: Array[TYPES.Declaration] = []
+	for setting: TYPES.Declaration in settings:
 		if setting != null and setting.group.is_empty():
 			loose.append(setting)
 	# Enable debug is the last player row of General: it governs the Debug block every section
 	# ends with. Hold it out of the top run and draw it after the sections below.
-	var tail: Array = []
-	if tab == SETTINGS.GENERAL and prefix.is_empty():
+	var tail: Array[TYPES.Declaration] = []
+	if tab == TYPES.GENERAL and prefix.is_empty():
 		for name: String in GENERAL_TAIL:
 			for index: int in range(loose.size() - 1, -1, -1):
-				if (loose[index] as SETTINGS.Setting).name == name:
+				if loose[index].name == name:
 					tail.append(loose[index])
 					loose.remove_at(index)
 	if not loose.is_empty():
@@ -290,8 +333,8 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String, se
 		loose_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		loose_rows.add_theme_constant_override("separation", 6)
 		list.add_child(loose_rows)
-		for raw: Variant in loose:
-			_add_row(loose_rows, raw as SETTINGS.Setting, font_size, page, changed)
+		for setting: TYPES.Declaration in loose:
+			_add_row(loose_rows, setting, font_size, page, ctx)
 	# One heading per section name. A section whose declarations are interleaved with another
 	# group folds its rows back into the first heading instead of drawing a duplicate.
 	var sections: Dictionary = {}
@@ -307,10 +350,10 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String, se
 			sections[section_name] = section_rows
 			if list.get_child_count() > 0:
 				list.add_child(HSeparator.new())
-			var open := SETTINGS.section_open(tab, section_key)
+			var open := bool(ctx.section_open.call(tab, section_key))
 			var header := _heading(section_name, font_size, false, open)
 			header.toggled.connect(func(on: bool) -> void:
-				SETTINGS.set_section_open(tab, section_key, on)
+				ctx.set_section_open.call(tab, section_key, on)
 				for box: Variant in section_rows:
 					if is_instance_valid(box):
 						(box as CanvasItem).visible = on)
@@ -318,32 +361,32 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String, se
 		var rows := VBoxContainer.new()
 		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rows.add_theme_constant_override("separation", 6)
-		rows.visible = SETTINGS.section_open(tab, section_key)
+		rows.visible = bool(ctx.section_open.call(tab, section_key))
 		section_rows.append(rows)
 		if split.size() > 1:
 			var sub_key := prefix + group
-			var sub_open := SETTINGS.section_open(tab, sub_key)
+			var sub_open := bool(ctx.section_open.call(tab, sub_key))
 			var sub_header := _heading(split[1].strip_edges(), font_size, true, sub_open)
 			sub_header.toggled.connect(func(on: bool) -> void:
-				SETTINGS.set_section_open(tab, sub_key, on)
+				ctx.set_section_open.call(tab, sub_key, on)
 				rows.visible = on)
 			list.add_child(sub_header)
 		list.add_child(rows)
-		if group == SETTINGS.MISSIONARY_SIZE_GROUP:
-			_build_missionary_size(rows, font_size, page, changed)
+		if group == TYPES.MISSIONARY_SIZE_GROUP:
+			_build_missionary_size(rows, font_size, page, ctx)
 		else:
-			for raw: Variant in _settings_in(settings, group):
-				_add_row(rows, raw as SETTINGS.Setting, font_size, page, changed)
+			for setting: TYPES.Declaration in _settings_in(settings, group):
+				_add_row(rows, setting, font_size, page, ctx)
 	for index: int in tail.size():
 		if index == 0 and list.get_child_count() > 0:
 			list.add_child(HSeparator.new())
-		_add_row(list, tail[index] as SETTINGS.Setting, font_size, page, changed)
+		_add_row(list, tail[index], font_size, page, ctx)
 
 
 ## One dropdown picks which pony size's preset the geometry rows below edit; the act itself always
 ## reads the game's current preset, so this only chooses the edit target.
 static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: Node,
-		changed: Callable) -> void:
+		ctx: TYPES.UiContext) -> void:
 	var values := VBoxContainer.new()
 	values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	values.add_theme_constant_override("separation", 6)
@@ -351,16 +394,15 @@ static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: 
 		for child: Node in values.get_children():
 			values.remove_child(child)
 			child.queue_free()
-		var size: String = SETTINGS.size_group.get_choice()
-		for base: String in SETTINGS.MISSIONARY_SIZE_BASES:
-			var setting := SETTINGS.by_path(
+		var size: String = _decl(ctx, "size_group").get_choice()
+		for base: String in TYPES.MISSIONARY_SIZE_BASES:
+			var setting := _decl_by_path(ctx,
 				"presentation.missionary.size.%s.%s" % [size, base])
 			if setting != null:
-				_add_row(values, setting, font_size, page, changed)
+				_add_row(values, setting, font_size, page, ctx)
 	var on_size := func() -> void:
-		changed.call()
 		rebuild.call()
-	_size_selector(parent, SETTINGS.size_group, font_size, page, on_size)
+	_size_selector(parent, _decl(ctx, "size_group"), font_size, page, ctx, on_size)
 	parent.add_child(values)
 	rebuild.call()
 
@@ -368,8 +410,9 @@ static func _build_missionary_size(parent: VBoxContainer, font_size: int, page: 
 ## The Act Key row: the hidden `act_key` declaration is a physical keycode, so the generic number
 ## widget is skipped and this hand-built capture takes its place.
 static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
-		changed: Callable) -> void:
-	if SETTINGS.act_key == null:
+		ctx: TYPES.UiContext) -> void:
+	var setting := _decl(ctx, "act_key")
+	if setting == null:
 		return
 	var card := PanelContainer.new()
 	var idle := _row_box(page, false)
@@ -394,24 +437,22 @@ static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 1)
 	row.add_child(texts)
-	var label := STYLE.label(SETTINGS.act_key.label, "", font_size)
+	var label := STYLE.label(setting.label, "", font_size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(label)
-	var help := STYLE.label(SETTINGS.act_key.help, "Faint", font_size - 5)
+	var help := STYLE.label(setting.help, "Faint", font_size - 5)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(help)
 	var button := KeyCaptureButton.new()
 	button.add_theme_font_size_override("font_size", font_size - 2)
 	button.custom_minimum_size = Vector2(font_size * 7.0, font_size * 2.0)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.set_key_text(_act_key_label())
+	button.set_key_text(_act_key_label(setting))
 	if is_instance_valid(page) and bool(page.get("xr")):
 		button.disabled = true
 	button.captured.connect(func(code: int) -> void:
-		SETTINGS.act_key.set_num(float(code))
-		button.set_key_text(_act_key_label())
-		if changed.is_valid():
-			changed.call()
+		_store(ctx, setting, float(code), page)
+		button.set_key_text(_act_key_label(setting))
 		_redraw(page))
 	button.pressed.connect(func() -> void:
 		button.start_capture()
@@ -419,14 +460,14 @@ static func _build_act_key_row(list: VBoxContainer, font_size: int, page: Node,
 	row.add_child(button)
 
 
-static func _act_key_label() -> String:
-	return ACT_KEYS.label(int(SETTINGS.act_key.get_num()))
+static func _act_key_label(setting: TYPES.Declaration) -> String:
+	return ACT_KEYS.label(int(setting.get_num()))
 
 
 ## The dropdown above the per-size rows, drawn in the page's row card. It always uses a dropdown,
 ## never the Segment pills the generic choice row would pick.
-static func _size_selector(parent: VBoxContainer, setting: SETTINGS.ChoiceSetting,
-		font_size: int, page: Node, changed: Callable) -> void:
+static func _size_selector(parent: VBoxContainer, setting: TYPES.Declaration,
+		font_size: int, page: Node, ctx: TYPES.UiContext, changed: Callable) -> void:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", _row_box(page, false))
 	var row := HBoxContainer.new()
@@ -449,28 +490,25 @@ static func _size_selector(parent: VBoxContainer, setting: SETTINGS.ChoiceSettin
 	option.add_theme_font_size_override("font_size", font_size - 2)
 	option.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	option.item_selected.connect(func(index: int) -> void:
-		_store(setting, str(option.get_item_metadata(index)), page, changed))
+		_store(ctx, setting, str(option.get_item_metadata(index)), page)
+		if changed.is_valid():
+			changed.call())
 	row.add_child(option)
 	parent.add_child(card)
 
 
 ## The settings-page injection entry point. The title and pause hosts add the page to the tree
 ## before calling `setup()`, so the actual injection is deferred and retries for a few frames.
-static func inject(page: Node, actions_builder: Callable, live_character_ids: Callable,
-		participation: Callable, changed: Callable, debug: Callable = Callable()) -> void:
-	# Opening the page re-reads settings.json, so hand-edited values apply without a restart.
-	SETTINGS.reload_file()
+static func inject(page: Node, ctx: TYPES.UiContext) -> void:
+	_context = ctx
 	if not is_instance_valid(page) or page.has_meta("unfplap_tab") \
 			or page.has_meta("unfplap_pending"):
 		return
 	page.set_meta("unfplap_pending", true)
-	_inject_after_layout.call_deferred(page, actions_builder, live_character_ids, participation,
-		changed, debug)
+	_inject_after_layout.call_deferred(page, ctx)
 
 
-static func _inject_after_layout(page: Node, actions_builder: Callable,
-		live_character_ids: Callable, participation: Callable, changed: Callable,
-		debug: Callable) -> void:
+static func _inject_after_layout(page: Node, ctx: TYPES.UiContext) -> void:
 	var loop := Engine.get_main_loop() as SceneTree
 	for attempt: int in 10:
 		if not is_instance_valid(page) or not page.is_inside_tree():
@@ -482,14 +520,14 @@ static func _inject_after_layout(page: Node, actions_builder: Callable,
 			return
 		if _page_ready(page):
 			page.remove_meta("unfplap_pending")
-			_inject_now(page, actions_builder, live_character_ids, participation, changed, debug)
+			_inject_now(page, ctx)
 			return
 		if loop == null:
 			break
 		await loop.process_frame
 	if is_instance_valid(page):
 		page.remove_meta("unfplap_pending")
-	_debug(debug, "settings tab: page internals unavailable; skipped")
+	_debug(ctx, "settings tab: page internals unavailable; skipped")
 
 
 static func _page_ready(page: Node) -> bool:
@@ -507,15 +545,14 @@ static func _page_ready(page: Node) -> bool:
 
 ## No game-script extension is used. If the page's internals are unavailable it skips rather
 ## than risking a release-breaking extension.
-static func _inject_now(page: Node, actions_builder: Callable, live_character_ids: Callable,
-		participation: Callable, changed: Callable, debug: Callable) -> void:
+static func _inject_now(page: Node, ctx: TYPES.UiContext) -> void:
 	if not is_instance_valid(page) or page.has_meta("unfplap_tab"):
 		return
 	if not _page_ready(page):
-		_debug(debug, "settings tab: page internals unavailable; skipped")
+		_debug(ctx, "settings tab: page internals unavailable; skipped")
 		return
 	if not page.has_method("_button") or not page.has_method("_redraw"):
-		_debug(debug, "settings tab: page API unavailable; skipped")
+		_debug(ctx, "settings tab: page API unavailable; skipped")
 		return
 	var side_scroll := page.get("_side_scroll") as ScrollContainer
 	var content := page.get("_content") as VBoxContainer
@@ -523,11 +560,11 @@ static func _inject_now(page: Node, actions_builder: Callable, live_character_id
 	var title := page.get("_tab_title") as Label
 	var icon := page.get("_tab_icon") as Control
 	if side_scroll.get_child_count() == 0:
-		_debug(debug, "settings tab: sidebar unavailable; skipped")
+		_debug(ctx, "settings tab: sidebar unavailable; skipped")
 		return
 	var side := side_scroll.get_child(0) as VBoxContainer
 	if side == null:
-		_debug(debug, "settings tab: sidebar layout unavailable; skipped")
+		_debug(ctx, "settings tab: sidebar layout unavailable; skipped")
 		return
 	var font_size := int(page.get("font_size"))
 	if font_size <= 0:
@@ -559,26 +596,26 @@ static func _inject_now(page: Node, actions_builder: Callable, live_character_id
 	tabs_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ui.add_child(tabs_box)
 	var general_list := _settings_tab_list("General", tabs_box)
-	_collect_debug_section(build(general_list, SETTINGS.GENERAL, font_size, page, changed,
-		actions_builder))
+	_collect_debug_section(build(general_list, TYPES.GENERAL, font_size, page, ctx,
+		ctx.debug_builder))
 	var anatomy_list := _settings_tab_list("Anatomy", tabs_box)
-	_collect_debug_section(build(anatomy_list, SETTINGS.ANATOMY, font_size, page, changed,
-		actions_builder))
+	_collect_debug_section(build(anatomy_list, TYPES.ANATOMY, font_size, page, ctx,
+		ctx.debug_builder))
 	var poses_list := _settings_tab_list("Poses", tabs_box)
-	_collect_debug_section(build(poses_list, SETTINGS.POSES, font_size, page, changed,
-		actions_builder))
+	_collect_debug_section(build(poses_list, TYPES.POSES, font_size, page, ctx,
+		ctx.debug_builder))
 	var world_list := _settings_tab_list("World", tabs_box)
-	_collect_debug_section(build(world_list, SETTINGS.WORLD, font_size, page, changed,
-		actions_builder))
+	_collect_debug_section(build(world_list, TYPES.WORLD, font_size, page, ctx,
+		ctx.debug_builder))
 	# Character preference is a per-mare profile form, not a global setting, so it keeps its own
 	# hand-built Characters tab instead of a schema section.
 	var char_list := _settings_tab_list("Characters", tabs_box)
-	CHARACTERS_UI.build(char_list, font_size, live_character_ids, participation, changed, debug)
+	CHARACTERS_UI.build(char_list, font_size, ctx)
 	# Supported mods and their one-switch-per-integration list; always visible, even when the
 	# other mod is absent.
 	var integrations_list := _settings_tab_list("Integrations", tabs_box)
-	_collect_debug_section(build_integrations(integrations_list, font_size, page, changed,
-		actions_builder))
+	_collect_debug_section(build_integrations(integrations_list, font_size, page, ctx,
+		ctx.debug_builder))
 	# Style the bar after it exists with its tabs: the container re-applies its theme to the
 	# internal TabBar when the tree changes, which would shadow overrides set before that.
 	_style_tabs(tabs_box, font_size)
@@ -596,7 +633,7 @@ static func _inject_now(page: Node, actions_builder: Callable, live_character_id
 	_injected.append({"page": page, "button": button, "ui": ui})
 	# The Debug blocks follow `debug_mode` from now on, without asking the entry.
 	CHANGE.on_changed(_listener)
-	_debug(debug, "settings tab injected")
+	_debug(ctx, "settings tab injected")
 
 
 ## Keep the Debug block a build returned, so `debug_mode` can show or hide it live.
@@ -607,7 +644,7 @@ static func _collect_debug_section(control: Variant) -> void:
 
 ## Show or hide every Debug block after `debug_mode` changed.
 static func refresh_debug_visibility() -> void:
-	var on := SETTINGS.debug_mode.get_bool()
+	var on := _debug_enabled()
 	for section: Variant in _debug_sections:
 		if is_instance_valid(section):
 			(section as Control).visible = on
@@ -742,12 +779,12 @@ static func clear_pages() -> void:
 	_injected.clear()
 	_debug_sections.clear()
 	_anatomy_gates.clear()
+	_context = null
 
 
-static func _groups_of(settings: Array) -> Array[String]:
+static func _groups_of(settings: Array[TYPES.Declaration]) -> Array[String]:
 	var out: Array[String] = []
-	for raw: Variant in settings:
-		var setting := raw as SETTINGS.Setting
+	for setting: TYPES.Declaration in settings:
 		if setting == null or setting.group.is_empty():
 			continue
 		if not out.has(setting.group):
@@ -755,10 +792,10 @@ static func _groups_of(settings: Array) -> Array[String]:
 	return out
 
 
-static func _settings_in(settings: Array, group: String) -> Array:
-	var out: Array = []
-	for raw: Variant in settings:
-		var setting := raw as SETTINGS.Setting
+static func _settings_in(settings: Array[TYPES.Declaration],
+		group: String) -> Array[TYPES.Declaration]:
+	var out: Array[TYPES.Declaration] = []
+	for setting: TYPES.Declaration in settings:
 		if setting != null and setting.group == group:
 			out.append(setting)
 	return out
@@ -779,8 +816,8 @@ static func _heading(text: String, font_size: int, sub: bool, open := true) -> B
 	return button
 
 
-static func _add_row(parent: VBoxContainer, setting: SETTINGS.Setting, font_size: int,
-		page: Node, changed: Callable) -> void:
+static func _add_row(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
+		page: Node, ctx: TYPES.UiContext) -> void:
 	if setting == null:
 		return
 	var card := PanelContainer.new()
@@ -813,20 +850,20 @@ static func _add_row(parent: VBoxContainer, setting: SETTINGS.Setting, font_size
 		var help := STYLE.label(setting.help, "Faint", font_size - 5)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		texts.add_child(help)
-	if setting is SETTINGS.FlagSetting:
-		row.add_child(_check(setting as SETTINGS.FlagSetting, font_size, page, changed))
-	elif setting is SETTINGS.NumSetting:
-		var number := setting as SETTINGS.NumSetting
-		if number.slider:
-			row.add_child(_slider(number, font_size, page, changed))
-		else:
-			row.add_child(_spin(number, font_size, page, changed))
-	elif setting is SETTINGS.ChoiceSetting:
-		row.add_child(_choice(setting as SETTINGS.ChoiceSetting, font_size, page, changed))
-	elif setting is SETTINGS.ColorSetting:
-		row.add_child(_color(setting as SETTINGS.ColorSetting, font_size, page, changed))
-	elif setting is SETTINGS.ListSetting:
-		_add_list(block, setting as SETTINGS.ListSetting, font_size, page, changed)
+	match setting.kind:
+		TYPES.KIND_FLAG:
+			row.add_child(_check(setting, font_size, page, ctx))
+		TYPES.KIND_NUM:
+			if setting.slider:
+				row.add_child(_slider(setting, font_size, page, ctx))
+			else:
+				row.add_child(_spin(setting, font_size, page, ctx))
+		TYPES.KIND_CHOICE:
+			row.add_child(_choice(setting, font_size, page, ctx))
+		TYPES.KIND_COLOR:
+			row.add_child(_color(setting, font_size, page, ctx))
+		TYPES.KIND_LIST:
+			_add_list(block, setting, font_size, page, ctx)
 
 
 ## A row's card: the page's own idle/hover box when it exposes them (it stores both at setup),
@@ -843,8 +880,8 @@ static func _row_box(page: Node, hover: bool) -> StyleBox:
 
 
 ## A switch and its Off/On state, as the page's boolean rows show them.
-static func _check(setting: SETTINGS.FlagSetting, font_size: int, page: Node,
-		changed: Callable) -> HBoxContainer:
+static func _check(setting: TYPES.Declaration, font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> HBoxContainer:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -857,27 +894,27 @@ static func _check(setting: SETTINGS.FlagSetting, font_size: int, page: Node,
 	check.set_meta("no_lift", true)
 	check.toggled.connect(func(on: bool) -> void:
 		state.text = "On" if on else "Off"
-		_store(setting, on, page, changed))
+		_store(ctx, setting, on, page))
 	state.text = "On" if check.button_pressed else "Off"
 	box.add_child(check)
 	return box
 
 
 ## A colour swatch; its popup is Godot's ColorPicker with HSV/RGB sliders and the hex field.
-static func _color(setting: SETTINGS.ColorSetting, font_size: int, page: Node,
-		changed: Callable) -> ColorPickerButton:
+static func _color(setting: TYPES.Declaration, font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> ColorPickerButton:
 	var button := ColorPickerButton.new()
 	button.custom_minimum_size = Vector2(float(font_size) * 5.0, float(font_size) * 1.6)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.edit_alpha = false
 	button.color = setting.get_color()
 	button.color_changed.connect(func(color: Color) -> void:
-		_store(setting, color, page, changed))
+		_store(ctx, setting, color, page))
 	return button
 
 
-static func _spin(setting: SETTINGS.NumSetting, font_size: int, page: Node,
-		changed: Callable) -> SpinBox:
+static func _spin(setting: TYPES.Declaration, font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> SpinBox:
 	var scale := setting.scale
 	if is_zero_approx(scale):
 		scale = 1.0
@@ -890,14 +927,14 @@ static func _spin(setting: SETTINGS.NumSetting, font_size: int, page: Node,
 	spin.custom_minimum_size.x = float(font_size) * 10.0
 	spin.value = setting.get_num() * scale
 	spin.value_changed.connect(func(value: float) -> void:
-		_store(setting, value / scale, page, changed))
+		_store(ctx, setting, value / scale, page))
 	return spin
 
 
 ## A number as the page's own slider row: the track, then its value beside it. The stored value
 ## keeps the schema units; `scale` only changes what the player sees.
-static func _slider(setting: SETTINGS.NumSetting, font_size: int, page: Node,
-		changed: Callable) -> HBoxContainer:
+static func _slider(setting: TYPES.Declaration, font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> HBoxContainer:
 	var scale := setting.scale
 	if is_zero_approx(scale):
 		scale = 1.0
@@ -921,7 +958,7 @@ static func _slider(setting: SETTINGS.NumSetting, font_size: int, page: Node,
 	value.text = _slider_text(slider.value, unit)
 	slider.value_changed.connect(func(at: float) -> void:
 		value.text = _slider_text(at, unit)
-		_store(setting, at / scale, page, changed))
+		_store(ctx, setting, at / scale, page))
 	box.add_child(slider)
 	box.add_child(value)
 	return box
@@ -935,14 +972,14 @@ static func _slider_text(value: float, unit: String) -> String:
 
 ## A choice: a few short values as the page's Segment pills in one track, otherwise the themed
 ## dropdown, which cannot overflow the row.
-static func _choice(setting: SETTINGS.ChoiceSetting, font_size: int, page: Node,
-		changed: Callable) -> Control:
+static func _choice(setting: TYPES.Declaration, font_size: int, page: Node,
+		ctx: TYPES.UiContext) -> Control:
 	var texts: Array[String] = []
 	for index: int in setting.options.size():
 		texts.append(setting.labels[index] if index < setting.labels.size()
 			else setting.options[index])
 	if _pills_fit(texts, font_size, page):
-		return _pills(setting, texts, font_size, page, changed)
+		return _pills(setting, texts, font_size, page, ctx)
 	var option := OptionButton.new()
 	for index: int in setting.options.size():
 		option.add_item(texts[index])
@@ -954,7 +991,7 @@ static func _choice(setting: SETTINGS.ChoiceSetting, font_size: int, page: Node,
 			break
 	option.add_theme_font_size_override("font_size", font_size - 2)
 	option.item_selected.connect(func(index: int) -> void:
-		_store(setting, str(option.get_item_metadata(index)), page, changed))
+		_store(ctx, setting, str(option.get_item_metadata(index)), page))
 	return option
 
 
@@ -979,8 +1016,8 @@ static func _pills_fit(texts: Array[String], font_size: int, page: Node) -> bool
 
 
 ## Every value a pill in one track, the chosen one lit, one press picks another.
-static func _pills(setting: SETTINGS.ChoiceSetting, texts: Array[String], font_size: int,
-		page: Node, changed: Callable) -> Control:
+static func _pills(setting: TYPES.Declaration, texts: Array[String], font_size: int,
+		page: Node, ctx: TYPES.UiContext) -> Control:
 	var track := PanelContainer.new()
 	track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	track.add_theme_stylebox_override("panel", STYLE.rounded(STYLE.box(
@@ -999,21 +1036,21 @@ static func _pills(setting: SETTINGS.ChoiceSetting, texts: Array[String], font_s
 		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		pill.button_pressed = setting.options[index] == current
 		pill.pressed.connect(func() -> void:
-			_choose_pill(pills, index, setting, page, changed))
+			_choose_pill(pills, index, setting, page, ctx))
 		pills.add_child(pill)
 	return track
 
 
-static func _choose_pill(pills: HBoxContainer, index: int, setting: SETTINGS.ChoiceSetting,
-		page: Node, changed: Callable) -> void:
+static func _choose_pill(pills: HBoxContainer, index: int, setting: TYPES.Declaration,
+		page: Node, ctx: TYPES.UiContext) -> void:
 	for at: int in pills.get_child_count():
 		(pills.get_child(at) as Button).set_pressed_no_signal(at == index)
-	_store(setting, setting.options[index], page, changed)
+	_store(ctx, setting, setting.options[index], page)
 
 
 ## A set of options stored as an array: one check per option, saved as the checked list.
-static func _add_list(parent: VBoxContainer, setting: SETTINGS.ListSetting, font_size: int,
-		page: Node, changed: Callable) -> void:
+static func _add_list(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
+		page: Node, ctx: TYPES.UiContext) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	parent.add_child(row)
@@ -1032,14 +1069,12 @@ static func _add_list(parent: VBoxContainer, setting: SETTINGS.ListSetting, font
 			for name: String in checks:
 				if (checks[name] as CheckButton).button_pressed:
 					values.append(name)
-			_store(setting, values, page, changed))
+			_store(ctx, setting, values, page))
 
 
-static func _store(setting: SETTINGS.Setting, value: Variant, page: Node,
-		changed: Callable) -> void:
-	setting.set_value(value)
-	if changed.is_valid():
-		changed.call()
+static func _store(ctx: TYPES.UiContext, setting: TYPES.Declaration, value: Variant,
+		page: Node) -> void:
+	ctx.store.call(setting, value)
 	_redraw(page)
 
 
@@ -1049,6 +1084,6 @@ static func _redraw(page: Node) -> void:
 		GAME.settings_page_redraw(page)
 
 
-static func _debug(callback: Callable, text: String) -> void:
-	if callback.is_valid():
-		callback.call(text)
+static func _debug(ctx: TYPES.UiContext, text: String) -> void:
+	if ctx != null and ctx.debug.is_valid():
+		ctx.debug.call(text)

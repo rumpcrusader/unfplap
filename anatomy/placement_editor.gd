@@ -2,7 +2,7 @@ extends RefCounted
 ## The Anatomy Placement editor: the placement actions and the text report.
 ## The caller names the pony; the editor no longer selects one or reads the debug facade.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
@@ -25,7 +25,7 @@ func _parts() -> PARTS:
 
 
 func placement_id(pony: Node) -> String:
-	if SETTINGS.edit_target.get_choice() == "default":
+	if C.edit_target == "default":
 		return "default"
 	if not is_instance_valid(pony):
 		return ""
@@ -34,8 +34,8 @@ func placement_id(pony: Node) -> String:
 
 func placement_values(id: String, fit_id: String = "") -> Dictionary:
 	if id == "default":
-		return SETTINGS.anatomy_placement_default("").raw()
-	return SETTINGS.anatomy_placement(id, fit_id).raw()
+		return C.anatomy_placement_default("").raw()
+	return C.anatomy_placement(id, fit_id).raw()
 
 
 func placement_refresh() -> void:
@@ -59,17 +59,17 @@ func placement_debug(pony: Node, op: String, value := 0.0, tail_owned := false) 
 	if id != "default" and op.begins_with("tail_"):
 		if not tail_owned and not _parts().can_seat(pony):
 			return "%s: tail seat unavailable (no hair tail or dock)." % id
-	var rows := (SETTINGS.anatomy_placement_default("") if id == "default"
-		else SETTINGS.anatomy_placement(id, fit_id))
+	var rows := (C.anatomy_placement_default("") if id == "default"
+		else C.anatomy_placement(id, fit_id))
 	var values := rows.raw()
 	match op:
 		"reset":
 			if id == "default":
-				SETTINGS.reset_anatomy_placement_default()
-				SETTINGS.apply_live()
+				C.reset_anatomy_placement_default()
+				C.apply_live()
 			else:
-				SETTINGS.save_anatomy_placement(id,
-					SETTINGS.anatomy_placement_default(id, fit_id), fit_id)
+				C.save_anatomy_placement(id,
+					C.anatomy_placement_default(id, fit_id), fit_id)
 				placement_refresh()
 			return "%s %s" % [id, PLACEMENT.text(placement_values(id, fit_id))]
 		"text":
@@ -78,10 +78,10 @@ func placement_debug(pony: Node, op: String, value := 0.0, tail_owned := false) 
 			if not _nudge_placement(values, op, value):
 				return "Unknown placement action."
 			if id == "default":
-				SETTINGS.save_anatomy_placement_default(rows)
-				SETTINGS.apply_live()
+				C.save_anatomy_placement_default(rows)
+				C.apply_live()
 			else:
-				SETTINGS.save_anatomy_placement(id, rows, fit_id)
+				C.save_anatomy_placement(id, rows, fit_id)
 				placement_refresh()
 			return "%s %s" % [id, PLACEMENT.text(values)]
 

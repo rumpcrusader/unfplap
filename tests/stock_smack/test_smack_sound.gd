@@ -5,12 +5,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const STOCK := preload("res://mods/unfplap/stock_smack/api.gd")
 const CUES := preload("res://mods/unfplap/shared/smack_cues.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 func run() -> void:
-	var before := SETTINGS.pack_smack_sound.get_bool()
-	SETTINGS.pack_smack_sound.set_bool(true)
+	var before := C.pack_smack_sound
+	C._set_value("pack_smack_sound", true)
 
 	var service: Node = STOCK.new()
 	root.add_child(service)
@@ -33,13 +33,13 @@ func run() -> void:
 	check(CUES.STOCK_VOLUME_DB > CUES.VOLUME_DB, "the outside-act level is louder than the act's")
 	check(near(player.pitch_scale, 1.0), "the native pitch is neutral before the pool varies it")
 
-	SETTINGS.pack_smack_sound.set_bool(false)
+	C._set_value("pack_smack_sound", false)
 	service.apply_settings()
 	check(player.stream == stock_stream, "turning the switch off restores the stock stream")
 	check(near(player.volume_db, -10.0) and near(player.pitch_scale, 1.2),
 		"turning the switch off restores the stock level and pitch")
 
-	SETTINGS.pack_smack_sound.set_bool(true)
+	C._set_value("pack_smack_sound", true)
 	service.apply_settings()
 	check(player.stream is AudioStreamRandomizer, "turning the switch on installs the pack stream")
 
@@ -55,7 +55,7 @@ func run() -> void:
 	service.pony_ready(other)
 	check(other_player.stream is AudioStreamRandomizer, "a new pony joins while the switch is on")
 
-	SETTINGS.pack_smack_sound.set_bool(false)
+	C._set_value("pack_smack_sound", false)
 	service.apply_settings()
 	check(other_player.stream == other_stock, "a later off also restores the newer pony")
 	var late := _pony()
@@ -64,7 +64,7 @@ func run() -> void:
 	var late_stock := late_player.stream
 	service.pony_ready(late)
 	check(late_player.stream == late_stock, "a pony seen while off keeps the stock stream")
-	SETTINGS.pack_smack_sound.set_bool(true)
+	C._set_value("pack_smack_sound", true)
 	service.apply_settings()
 	check(late_player.stream is AudioStreamRandomizer,
 		"turning the switch on reaches a pony seen while off")
@@ -89,7 +89,7 @@ func run() -> void:
 	late.free()
 	root.remove_child(bare)
 	bare.free()
-	SETTINGS.pack_smack_sound.set_bool(before)
+	C._set_value("pack_smack_sound", before)
 
 	finish()
 

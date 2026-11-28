@@ -1,68 +1,39 @@
 extends RefCounted
-## The settings change notification: two static listener lists, because GDScript has no static
-## signals. The mod channel re-reads a cache after an edit; the game channel carries the game's own
-## setting key. Order is registration order, and a freed listener is dropped on the next notify.
+## The config change notification: one real signal, emitted once per edit. A listener re-reads what
+## it caches; order is connection order, and a freed listener is dropped by the signal itself.
 ##
 ## It sits here because shared modules cannot import services, and the log sink subscribes too.
+## The two wrapper functions keep the frozen log sink's own call shape.
 
-static var _listeners: Array[Callable] = []
-static var _game_listeners: Array[Callable] = []
+class Signals extends RefCounted:
+	signal updated
+
+static var _signals := Signals.new()
+static var updated: Signal = _signals.updated
 
 
-## Join the mod-settings notification; a repeated callable still counts once.
+## Join the config notification; a repeated callable still counts once.
 static func on_changed(cb: Callable) -> void:
-	if not cb.is_valid() or _listeners.has(cb):
+	if not cb.is_valid() or updated.is_connected(cb):
 		return
-	_listeners.append(cb)
+	updated.connect(cb)
 
 
-## Leave the mod-settings notification. A callable that is not registered is ignored.
+## Leave the config notification. A callable that is not registered is ignored.
 static func off_changed(cb: Callable) -> void:
-	_listeners.erase(cb)
+	if updated.is_connected(cb):
+		updated.disconnect(cb)
 
 
-## Every live mod listener, in registration order. Leaving mid-pass means not being called; a freed
-## object's callable is dropped.
+## Every live listener, in connection order. A listener removed mid-pass is not called, so the
+## pass checks each connection before it calls it instead of leaning on one emission.
 static func notify() -> void:
-	var live: Array[Callable] = []
-	for cb: Callable in _listeners:
-		if cb.is_valid():
-			live.append(cb)
-	_listeners = live
-	for cb: Callable in _listeners.duplicate():
-		if cb.is_valid() and _listeners.has(cb):
+	for connection: Dictionary in updated.get_connections():
+		var cb: Callable = connection["callable"]
+		if cb.is_valid() and updated.is_connected(cb):
 			cb.call()
 
 
-## Join the game-setting notification; a repeated callable still counts once.
-static func on_game_changed(cb: Callable) -> void:
-	if not cb.is_valid() or _game_listeners.has(cb):
-		return
-	_game_listeners.append(cb)
-
-
-## Leave the game-setting notification. A callable that is not registered is ignored.
-static func off_game_changed(cb: Callable) -> void:
-	_game_listeners.erase(cb)
-
-
-## Call every live game listener with the key the game changed, in registration order.
-static func notify_game(key: String) -> void:
-	var live: Array[Callable] = []
-	for cb: Callable in _game_listeners:
-		if cb.is_valid():
-			live.append(cb)
-	_game_listeners = live
-	for cb: Callable in _game_listeners.duplicate():
-		if cb.is_valid() and _game_listeners.has(cb):
-			cb.call(key)
-
-
-## How many listeners the list holds, a released one included until the next notify.
+## How many listeners are connected.
 static func listener_count() -> int:
-	return _listeners.size()
-
-
-## How many game listeners the list holds, a released one included until the next notify.
-static func game_listener_count() -> int:
-	return _game_listeners.size()
+	return updated.get_connections().size()

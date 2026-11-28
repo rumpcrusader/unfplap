@@ -3,7 +3,7 @@ extends RefCounted
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
@@ -52,9 +52,9 @@ func bind(facade_node: SERVICE, pony_node: Node3D, player_node: Node3D,
 func applies() -> bool:
 	if facade == null:
 		return false
-	if not SETTINGS.standing_stool.get_bool():
+	if not C.standing_stool:
 		return false
-	if not SETTINGS.anatomy_on():
+	if not C.anatomy_mode != "never":
 		return false
 	if not WORLD.ready() or not is_instance_valid(pony):
 		return false

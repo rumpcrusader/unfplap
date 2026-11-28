@@ -4,7 +4,7 @@ extends Node
 ## bystanders.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
 const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
@@ -390,7 +390,7 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		if not face_note.is_empty() and not purpose.contains("[face"):
 			purpose += face_note
 		# integration: optional speech feel, independent of the always-on line angles.
-		if SETTINGS.act_speech_feel.get_bool():
+		if C.act_speech_feel:
 			purpose += _speech_feel_note()
 		purpose += _line_variety()
 	_serial += 1

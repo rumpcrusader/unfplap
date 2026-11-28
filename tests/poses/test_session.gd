@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/poses/test_session.gd
 
 const SESSION := preload("res://mods/unfplap/poses/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -169,15 +169,15 @@ func _session(pose: String) -> Dictionary:
 
 func _check_config() -> void:
 	var previous := {
-		"chin": SETTINGS.chin_up_deg.get_num(),
-		"neck": SETTINGS.neck_down_deg.get_num(),
-		"yaw": SETTINGS.yaw_deg.get_num(),
-		"pitch": SETTINGS.tail_pitch_deg.get_num(),
+		"chin": C.chin_up_deg,
+		"neck": C.neck_down_deg,
+		"yaw": C.yaw_deg,
+		"pitch": C.tail_pitch_deg,
 	}
-	SETTINGS.chin_up_deg.set_num(40.0)
-	SETTINGS.neck_down_deg.set_num(20.0)
-	SETTINGS.yaw_deg.set_num(50.0)
-	SETTINGS.tail_pitch_deg.set_num(30.0)
+	C._set_value("chin_up_deg", 40.0)
+	C._set_value("neck_down_deg", 20.0)
+	C._set_value("yaw_deg", 50.0)
+	C._set_value("tail_pitch_deg", 30.0)
 	var made := _session(CATALOG.STANDING)
 	var session: SESSION = made["session"]
 	var pony: FakePony = made["pony"]
@@ -210,10 +210,10 @@ func _check_config() -> void:
 		"the live settings edit keeps the live config object")
 	check(near(float(session._pose_config.get("chin_up_deg", 0.0)), 40.0),
 		"the live edit re-reads the standing chin setting")
-	SETTINGS.chin_up_deg.set_num(float(previous["chin"]))
-	SETTINGS.neck_down_deg.set_num(float(previous["neck"]))
-	SETTINGS.yaw_deg.set_num(float(previous["yaw"]))
-	SETTINGS.tail_pitch_deg.set_num(float(previous["pitch"]))
+	C._set_value("chin_up_deg", float(previous["chin"]))
+	C._set_value("neck_down_deg", float(previous["neck"]))
+	C._set_value("yaw_deg", float(previous["yaw"]))
+	C._set_value("tail_pitch_deg", float(previous["pitch"]))
 	session.release_pose()
 	body.free()
 	root.remove_child(pony)
@@ -340,7 +340,7 @@ func _check_standing_begin() -> void:
 		"the standing begin installs the standing asset")
 	check(is_same(session.view().authored, session._pose_node.authored),
 		"the view carries the live rendered asset")
-	check(session._pose_node.size_name == SETTINGS.pony_size_name(),
+	check(session._pose_node.size_name == C.pony_size,
 		"the begin carries the live size name to the pose node")
 	check(session.view().family == "standing" and session.view().pose_state == VIEW.STEADY,
 		"the standing begin fills the view")
@@ -763,7 +763,7 @@ func _check_state_machine() -> void:
 ## The standing oral pair: the forward turn, the contact switch at 0.9, the control lock, the
 ## speech/viseme events, the settled delta, the afterglow contact release and the reverse restore.
 func _check_oral_edge() -> void:
-	var previous_oral := SETTINGS.anatomy_oral.get_bool()
+	var previous_oral := C.anatomy_oral
 	var made := _live_session(CATALOG.STANDING)
 	var session: SESSION = made["session"]
 	var pony: FakePony = made["pony"]
@@ -779,7 +779,7 @@ func _check_oral_edge() -> void:
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	var frame_start: Transform3D = session._space._ground_frame
-	SETTINGS.anatomy_oral.set_bool(true)
+	C._set_value("anatomy_oral", true)
 	var forward: SESSION.PoseResult = session.request_pose(CATALOG.STANDING_ORAL, "oral", "oral")
 	check(forward.ok, "the oral forward request is accepted")
 	check(view.edge_id == "standing__standing_oral",
@@ -890,7 +890,7 @@ func _check_oral_edge() -> void:
 	refused._facts.anatomy_mouth = refused_pony.to_global(Vector3.UP)
 	refused._facts.anatomy_opening = Vector3(1.0, 0.0, 1.0)
 	var before: Vector3 = refused_pony.global_position
-	SETTINGS.anatomy_oral.set_bool(false)
+	C._set_value("anatomy_oral", false)
 	for case: Dictionary in [
 		{"consent": "oral"},
 		{"consent": ""},
@@ -907,7 +907,7 @@ func _check_oral_edge() -> void:
 	check(refused._run == null and refused_view.contact_kind == "opening",
 		"a refused oral request starts no edge and keeps the opening contact")
 	_free_live(refused_made)
-	SETTINGS.anatomy_oral.set_bool(previous_oral)
+	C._set_value("anatomy_oral", previous_oral)
 
 
 ## The bed face-sit pair: the forward edge from missionary, the contact switch starting the face
@@ -922,20 +922,20 @@ func _check_facesit_edge() -> void:
 	session._space._bed_frame = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.65, 0.0))
 	session._facts.missionary_anon = func() -> Variant: return points
 	session._facts.anatomy_opening = points.opening
-	var previous_anatomy := SETTINGS.anatomy_mode.get_choice()
-	SETTINGS.anatomy_mode.set_choice("act")
+	var previous_anatomy := C.anatomy_mode
+	C._set_value("anatomy_mode", "act")
 	session._act_body_host._body = FakeActBody.new()
 	session._facts.kiss_active = true
 	var kiss_refused: SESSION.PoseResult = session.request_pose(CATALOG.BED_FACESIT, "facesit")
 	check(kiss_refused.code == "refused" and kiss_refused.reason == "a kiss is running",
 		"a running kiss refuses the face-sit")
 	session._facts.kiss_active = false
-	SETTINGS.anatomy_mode.set_choice("never")
+	C._set_value("anatomy_mode", "never")
 	var anatomy_refused: SESSION.PoseResult = session.request_pose(CATALOG.BED_FACESIT, "facesit")
 	check(anatomy_refused.code == "refused"
 		and anatomy_refused.reason == "the anatomy is not available",
 		"the anatomy master off refuses the face-sit")
-	SETTINGS.anatomy_mode.set_choice("act")
+	C._set_value("anatomy_mode", "act")
 	var body: Variant = session._act_body_host._body
 	session._act_body_host._body = null
 	var body_refused: SESSION.PoseResult = session.request_pose(CATALOG.BED_FACESIT, "facesit")
@@ -1028,7 +1028,7 @@ func _check_facesit_edge() -> void:
 	check(session.request_command(ACT_COMMANDS.KISS),
 		"the missionary control set returns after the face-sit")
 	_free_live(made)
-	SETTINGS.anatomy_mode.set_choice(previous_anatomy)
+	C._set_value("anatomy_mode", previous_anatomy)
 
 
 ## Every refusal code, in the order the state module reports it, plus the synthetic asset and
@@ -1192,7 +1192,7 @@ func _check_settings_group_edge() -> void:
 	check(target.has("nuzzle_scale"), "the target snapshot uses the missionary settings block")
 	check(not target.has("gaps") and not target.has("chin_up_deg"),
 		"the target snapshot does not use the standing block")
-	check(_same_config(target, SETTINGS.pose("twilight_sparkle", CATALOG.MISSIONARY).raw()),
+	check(_same_config(target, C.pose("twilight_sparkle", CATALOG.MISSIONARY).raw()),
 		"the target snapshot is the target group's pose config")
 	target["stale_marker"] = 1
 	session.apply_live_settings()

@@ -2,7 +2,7 @@ extends Node
 ## integration: per-act anatomy behaviour. It reads the act's pose view and stage, and drives the
 ## anatomy meshes, the Anon part and the fluid. It never touches thrust scoring or the camera.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SHAPE_DRIVE := preload("res://mods/unfplap/anatomy/act/shape_drive.gd")
 const DEBUG := preload("res://mods/unfplap/anatomy/act/debug.gd")
 const ORAL := preload("res://mods/unfplap/anatomy/act/oral.gd")
@@ -85,14 +85,14 @@ func setup(pony_node: Node3D, anatomy_node: CONTROLLER, rig_node: RIG,
 	anatomy = anatomy_node
 	rig = rig_node
 	status = status_callable
-	_part_inset_m = SETTINGS.part_inset_m.get_num()
+	_part_inset_m = C.part_inset_m
 	_part_handle = null
 	if is_instance_valid(anatomy):
 		_part_handle = anatomy.part()
 	_oral = ORAL.new()
 	_oral.setup(pony, anatomy, rig)
 	reset()
-	_debug_aim = SETTINGS.debug_mode.get_bool()
+	_debug_aim = C.debug_mode
 	_debug = DEBUG.new()
 	_debug.setup(anatomy, anatomy)
 
@@ -482,7 +482,7 @@ func climax() -> void:
 	if is_instance_valid(anatomy):
 		anatomy.clear_part()
 		_start_wink(CLIMAX_WINK_S, CLIMAX_WINKS)
-	if not SETTINGS.anatomy_fluid.get_bool():
+	if not C.anatomy_fluid:
 		return
 	var fluid := _fluid_node()
 	if not is_instance_valid(fluid):

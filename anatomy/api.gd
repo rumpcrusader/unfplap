@@ -2,7 +2,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The anatomy presentation service: roster verbs, act presentation, tail seat and the player part.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
@@ -45,9 +45,15 @@ class ActPresentation extends RefCounted:
 	var _stage: ActStage = null
 	var _target := Target.VULVA
 	var _ended := false
+	## The two player switches, read live through the owning facade's closures.
+	var _holes_on: Callable
+	var _oral_on: Callable
 
-	func _init(controller: CONTROLLER, act: ACT, view: PoseView) -> void:
+	func _init(controller: CONTROLLER, act: ACT, view: PoseView, holes_on: Callable,
+			oral_on: Callable) -> void:
 		_controller = controller
+		_holes_on = holes_on
+		_oral_on = oral_on
 		_act = act
 		_view = view
 		if _act != null:
@@ -100,14 +106,14 @@ class ActPresentation extends RefCounted:
 	func can_target_vulva() -> bool:
 		if _ended or _phase() not in [Phase.ACTIVE, Phase.CLIMAX]:
 			return false
-		if not SETTINGS.anatomy_holes.get_bool():
+		if not bool(_holes_on.call()):
 			return false
 		return _contact() not in ["mouth", "face"]
 
 	func can_target_mouth() -> bool:
 		if _ended or _phase() != Phase.ACTIVE:
 			return false
-		if not SETTINGS.anatomy_oral.get_bool() or _family() != "standing":
+		if not bool(_oral_on.call()) or _family() != "standing":
 			return false
 		return _contact() != "face"
 
@@ -302,7 +308,8 @@ func begin_act(pony: Node3D, view: PoseView) -> ActPresentation:
 	var act := controller.begin_act(view, view.bed_frame)
 	if act == null:
 		return null
-	return ActPresentation.new(controller, act, view)
+	return ActPresentation.new(controller, act, view,
+		func() -> bool: return C.anatomy_holes, func() -> bool: return C.anatomy_oral)
 
 
 # --------------------------------------------------------------------------- anon / stool

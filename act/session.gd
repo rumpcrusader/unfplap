@@ -16,7 +16,7 @@ const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const PONY_IDENTITY := preload("res://mods/unfplap/shared/pony_identity.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MEMORY := preload("res://mods/unfplap/memory/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const STOOL_ACT := preload("res://mods/unfplap/stool/act.gd")
@@ -430,7 +430,7 @@ func reload_pose_asset() -> String:
 
 ## The debug face preview. A speaking line still wins.
 func force_act_face(face: String) -> bool:
-	context.face.sync_settings(SETTINGS.face_debug.get_bool())
+	context.face.sync_settings(C.face_debug)
 	return context.face.force_face(face)
 
 
@@ -879,11 +879,11 @@ func event_id_value() -> String:
 
 
 func climax_limit() -> int:
-	return int(SETTINGS.max_pony_climaxes.get_num())
+	return int(C.max_pony_climaxes)
 
 
 func cue_reaction_max_age() -> float:
-	return SETTINGS.reaction_max_age_seconds.get_num()
+	return C.reaction_max_age_seconds
 
 
 func current_pose_id() -> String:
@@ -913,7 +913,7 @@ func rest_context() -> Dictionary:
 
 ## The form handover's cue override lifetime.
 func form_cue_override(text: String) -> void:
-	context.readiness.cue(text, SETTINGS.override_seconds.get_num())
+	context.readiness.cue(text, C.override_seconds)
 
 
 func form_set_face(smile: float) -> void:

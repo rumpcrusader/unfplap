@@ -440,7 +440,12 @@ def static_state_failures(path: str, scope: str, text: str) -> list[str]:
     if scope not in NODE_SCOPES or path == WORLD_STATIC:
         return []
     out: list[str] = []
+    lines = text.splitlines()
     for match in STATIC_VAR.finditer(text):
+        line = lines[line_of(text, match.start()) - 1]
+        # The config handle is the mandated import form on every consumer, a facade included.
+        if "config/api.gd" in line and ".CFG" in line:
+            continue
         out.append(
             "%s:%d declares `static var %s`; a %s facade is an instance, not a registry" % (
                 path, line_of(text, match.start()), match.group(1), scope))

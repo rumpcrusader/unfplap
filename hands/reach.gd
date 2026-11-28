@@ -6,7 +6,7 @@ const MODEL := preload("res://mods/unfplap/hands/model.gd")
 const PORT := preload("res://mods/unfplap/hands/port.gd")
 const FLANK_PATH := preload("res://mods/unfplap/hands/paths/standing.gd")
 const PLACEMENT := preload("res://mods/unfplap/hands/placement.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## Ease the hand from its rest frame onto the shoulder instead of teleporting it.
@@ -122,7 +122,7 @@ func _hold() -> void:
 	if _hand_started <= 0:
 		engine.reset_hand(side, reach_key)
 	var clearance := PLACEMENT.palm_clearance_for(_host().body_scale(),
-		SETTINGS.hover_m.get_num())
+		C.hover_m)
 	var context := _coat_context(reach_key, delta)
 	# Palm flat on the shoulder coat: the shared hull frame keeps the fingers forward with the
 	# palm inward.
@@ -196,9 +196,9 @@ func _shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
 
 
 func _coat_context(key: String, delta: float) -> MODEL.CoatContext:
-	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), SETTINGS.hover_m.get_num())
-	_coat.contact_smooth = SETTINGS.contact_smooth.get_num()
-	_coat.normal_deg_s = SETTINGS.normal_deg_s.get_num()
+	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), C.hover_m)
+	_coat.contact_smooth = C.contact_smooth
+	_coat.normal_deg_s = C.normal_deg_s
 	_coat.debug = _host().debug()
 	_coat.ignore.clear()
 	_coat.radial = true

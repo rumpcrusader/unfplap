@@ -6,7 +6,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT := preload("res://mods/unfplap/stool/act.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
@@ -107,8 +107,8 @@ class FakeMain extends Node:
 
 
 func _fixture() -> Dictionary:
-	SETTINGS.anatomy_mode.set_choice("always")
-	SETTINGS.standing_stool.set_bool(true)
+	C._set_value("anatomy_mode", "always")
+	C._set_value("standing_stool", true)
 	var facade := FakeFacade.new()
 	var pony := Node3D.new()
 	var player := Node3D.new()
@@ -137,7 +137,7 @@ func _fixture() -> Dictionary:
 
 
 func _free(made: Dictionary) -> void:
-	SETTINGS.anatomy_mode.set_choice("never")
+	C._set_value("anatomy_mode", "never")
 	var pony: Node3D = made["pony"]
 	var player: Node3D = made["player"]
 	var main: FakeMain = made["main"]

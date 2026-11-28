@@ -5,7 +5,7 @@ extends Node
 ## The facade pushes the switch, so this node processes only while the toggle is on.
 
 const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const GROUP := "ai_characters"
 ## Only the chain root is collapsed; every child bone inherits its scale, so the whole tail
@@ -28,7 +28,7 @@ func setup(rig_node: RIG) -> void:
 
 func _ready() -> void:
 	set_process(false)
-	set_enabled(SETTINGS.debug_hide_tails.get_bool())
+	set_enabled(C.debug_hide_tails)
 
 
 ## The Debug switch. Called by the anatomy facade on every settings refresh.

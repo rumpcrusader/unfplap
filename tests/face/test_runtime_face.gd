@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 const FACE := preload("res://mods/unfplap/face/api.gd")
 const SUMMARY := preload("res://mods/unfplap/summary/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 class FakeExpressions extends Node:
@@ -103,10 +103,10 @@ func _fixture() -> Dictionary:
 
 
 func run() -> void:
-	var previous_face_debug := SETTINGS.face_debug.get_bool()
-	var previous_climax_mode := SETTINGS.climax_mode.get_choice()
-	SETTINGS.face_debug.set_bool(false)
-	SETTINGS.climax_mode.set_choice("auto")
+	var previous_face_debug := C.face_debug
+	var previous_climax_mode := C.climax_mode
+	C._set_value("face_debug", false)
+	C._set_value("climax_mode", "auto")
 	var f := _fixture()
 	var runtime: Node = f["runtime"]
 	var pony: Node3D = f["pony"]
@@ -143,7 +143,7 @@ func run() -> void:
 	check(float(runtime.act.context.face.stare_release_until) > float(runtime.act.clock_s()),
 		"warm climax releases the stare")
 
-	SETTINGS.climax_mode.set_choice("wide")
+	C._set_value("climax_mode", "wide")
 	runtime.act.face_beat("climax")
 	check(expressions.dialogue_face == "", "forced wide climax clears the act face")
 
@@ -231,8 +231,8 @@ func run() -> void:
 
 	pony.free()
 	runtime.free()
-	SETTINGS.face_debug.set_bool(previous_face_debug)
-	SETTINGS.climax_mode.set_choice(previous_climax_mode)
+	C._set_value("face_debug", previous_face_debug)
+	C._set_value("climax_mode", previous_climax_mode)
 	if failures == 0:
 		print("RUNTIME_FACE_PASS")
 	finish()

@@ -7,7 +7,7 @@ const ACT_GATE := preload("res://mods/unfplap/act_gate/api.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
@@ -93,10 +93,10 @@ class FakeNav extends Node:
 
 
 func run() -> void:
-	SETTINGS.anatomy_mode.set_choice("always")
-	SETTINGS.standing_stool.set_bool(true)
-	SETTINGS.stool_gap_m.set_num(0.20)
-	SETTINGS.stool_height_m.set_num(0.20)
+	C._set_value("anatomy_mode", "always")
+	C._set_value("standing_stool", true)
+	C._set_value("stool_gap_m", 0.20)
+	C._set_value("stool_height_m", 0.20)
 	var fake_gate := FakeGate.new()
 	var main := FakeMain.new()
 	var pony := TestPony.new()
@@ -134,7 +134,7 @@ func run() -> void:
 	var stool: Variant = main.stool.new_act()
 	stool.bind(main.stool, pony, player, anatomy)
 
-	check(main.stool.enabled() == SETTINGS.standing_stool.get_bool(),
+	check(main.stool.enabled() == C.standing_stool,
 		"the facade reads the feature switch")
 	check(stool.applies(), "the gate applies with anatomy and a human player")
 	check(is_equal_approx(runtime.presentation.stool_gap_m(), 0.40), "the live gap is 40 cm")
@@ -181,11 +181,11 @@ func run() -> void:
 	check(gate.ready_calls == 3,
 		"the recovered scene reads Base clearance once")
 
-	SETTINGS.anatomy_mode.set_choice("never")
+	C._set_value("anatomy_mode", "never")
 	check(not stool.required(), "anatomy off disables the gate")
-	SETTINGS.anatomy_mode.set_choice("always")
-	SETTINGS.stool_gap_m.set_num(0.20)
-	SETTINGS.stool_height_m.set_num(0.20)
+	C._set_value("anatomy_mode", "always")
+	C._set_value("stool_gap_m", 0.20)
+	C._set_value("stool_height_m", 0.20)
 	runtime.free()
 	world.act_gate = null
 	main.anatomy.free()
@@ -196,6 +196,6 @@ func run() -> void:
 	player.free()
 	game.free()
 	inventory.free()
-	SETTINGS.anatomy_mode.set_choice("never")
+	C._set_value("anatomy_mode", "never")
 
 	finish()

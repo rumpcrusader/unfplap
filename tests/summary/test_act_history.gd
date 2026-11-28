@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/summary/test_act_history.gd
 
 const HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 
@@ -26,20 +26,20 @@ func run() -> void:
 	var second_rules: Dictionary = HISTORY.rules()
 	check(is_same(first_rules, second_rules), "the rules table is reused within one generation")
 	var saved_reminder := int(first_rules.get("reminder_hurt", 2))
-	SETTINGS.reminder_hurt.set_num(float(saved_reminder + 1))
+	C._set_value("reminder_hurt", float(saved_reminder + 1))
 	var rebuilt: Dictionary = HISTORY.rules()
 	check(not is_same(first_rules, rebuilt), "a settings write rebuilds the rules table")
 	check(int(rebuilt.get("reminder_hurt", -1)) == saved_reminder + 1,
 		"the rebuilt table carries the live setting")
-	SETTINGS.reminder_hurt.set_num(float(saved_reminder))
+	C._set_value("reminder_hurt", float(saved_reminder))
 
 	var saved_normal := int(rebuilt.get("normal_cooldown_s", 300))
-	SETTINGS.normal_cooldown_s.set_num(float(saved_normal + 30))
+	C._set_value("normal_cooldown_s", float(saved_normal + 30))
 	var rebuilt_normal: Dictionary = HISTORY.rules()
 	check(int(rebuilt_normal["normal_cooldown_s"]) == saved_normal + 30,
 		"the act-history cooldown follows tolerance.normal_cooldown_s")
 	check(rebuilt_normal.has("strict_cooldown_s"), "the strict cooldown is mapped")
-	SETTINGS.normal_cooldown_s.set_num(float(saved_normal))
+	C._set_value("normal_cooldown_s", float(saved_normal))
 
 	var rules: Dictionary = HISTORY.rules()
 	var reminder := int(rules.get("reminder_hurt", 2))

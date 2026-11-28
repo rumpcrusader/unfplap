@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/poses/test_modifier_profile.gd
 
 const SESSION := preload("res://mods/unfplap/poses/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
@@ -50,9 +50,9 @@ func _start(raw: Dictionary) -> SESSION.PoseStart:
 
 func run() -> void:
 	var previous := {
-		"missionary_body_motion": SETTINGS.missionary_body_motion.get_bool(),
-		"standing_body_sway": SETTINGS.standing_body_sway.get_bool(),
-		"thrust_ear_twitch": SETTINGS.thrust_ear_twitch.get_bool(),
+		"missionary_body_motion": C.missionary_body_motion,
+		"standing_body_sway": C.standing_body_sway,
+		"thrust_ear_twitch": C.thrust_ear_twitch,
 	}
 	var pony := FakePony.new()
 	root.add_child(pony)
@@ -68,9 +68,9 @@ func run() -> void:
 	facts.pony = pony
 	facts.pony_id = "twilight_sparkle"
 	facts.bed = bed
-	SETTINGS.missionary_body_motion.set_bool(true)
-	SETTINGS.standing_body_sway.set_bool(true)
-	SETTINGS.thrust_ear_twitch.set_bool(false)
+	C._set_value("missionary_body_motion", true)
+	C._set_value("standing_body_sway", true)
+	C._set_value("thrust_ear_twitch", false)
 	var session: SESSION = SESSION.new(facts)
 	check(session.begin_act(_start({"pose_id": CATALOG.MISSIONARY})),
 		"the missionary pose begins")
@@ -111,13 +111,13 @@ func run() -> void:
 	# session's `apply_live_settings()` path. A changed gate removes or installs its owner against
 	# the unchanged view, even on a shared keep.
 	_fill(view, CATALOG.STANDING, CATALOG.STANDING, CATALOG.STANDING, "standing", "standing")
-	SETTINGS.standing_body_sway.set_bool(false)
+	C._set_value("standing_body_sway", false)
 	session.apply_live_settings()
 	check(session._mods._body_sway == null and sway.is_queued_for_deletion(),
 		"the live feature refresh removes the disabled owner")
-	check(not SETTINGS.standing_body_sway.get_bool(),
+	check(not C.standing_body_sway,
 		"the live feature refresh reads the typed setting")
-	SETTINGS.standing_body_sway.set_bool(true)
+	C._set_value("standing_body_sway", true)
 	session.apply_live_settings()
 	sway = session._mods._body_sway
 	check(sway != null and sway.get_parent() == body,
@@ -162,9 +162,9 @@ func run() -> void:
 	body.free()
 	hair.free()
 	session.free()
-	SETTINGS.missionary_body_motion.set_bool(previous["missionary_body_motion"])
-	SETTINGS.standing_body_sway.set_bool(previous["standing_body_sway"])
-	SETTINGS.thrust_ear_twitch.set_bool(previous["thrust_ear_twitch"])
+	C._set_value("missionary_body_motion", previous["missionary_body_motion"])
+	C._set_value("standing_body_sway", previous["standing_body_sway"])
+	C._set_value("thrust_ear_twitch", previous["thrust_ear_twitch"])
 
 	if failures == 0:
 		print("MODIFIER_PROFILE_PASS")

@@ -7,8 +7,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/anatomy/api.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 
 
 class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
@@ -74,11 +74,11 @@ func run() -> void:
 	check(eligibility.calls == 4, "each present asks the gate once")
 
 	# The deprecated tail key changes nothing for anatomy: the tail follows the anatomy capability.
-	SETTINGS.save_participation("twilight_sparkle", ROWS.Rows.of({"tail": false}))
+	C.save_participation("twilight_sparkle", TYPES.Block.of({"tail": false}))
 	api.present(pony)
 	check(is_instance_valid(api._parts.controller(pony)),
 		"a deprecated tail opt-out leaves the anatomy controller")
-	SETTINGS.reset_participation("twilight_sparkle")
+	C.reset_participation("twilight_sparkle")
 
 	# A live capability edit re-asks the gate for every remembered body: the listener withdraws
 	# and re-attaches without another roster pass.

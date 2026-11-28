@@ -3,7 +3,7 @@ extends RefCounted
 ## The frame owns the player; this module owns the view and its live offsets.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
@@ -85,13 +85,13 @@ func tick() -> void:
 		float(facts.lean) - float(facts.back) + MOTION.lean_distance(
 			float(facts.lean_view_forward), lean_scale)
 		+ float(facts.lean_distance_m) + float(facts.anon_torso_forward)
-		+ SETTINGS.camera_forward_m.get_num(), _lateral_offset(lean_scale))
+		+ C.camera_forward_m, _lateral_offset(lean_scale))
 	if bool(facts.free_camera_active) and is_instance_valid(camera):
 		camera.rotation.z = (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * float(facts.lean_view_side) \
 			+ deg_to_rad(MOTION.LEAN_ROLL_DEG) * float(facts.lean_view_forward)) * lean_scale
 		camera.rotation.x = clampf(
 			float(facts.look_pitch) - deg_to_rad(MOTION.LEAN_PITCH_DEG) * absf(float(facts.lean_view_forward)) * lean_scale
-			+ deg_to_rad(SETTINGS.camera_pitch_deg.get_num()),
+			+ deg_to_rad(C.camera_pitch_deg),
 			-1.5, 1.5)
 
 
@@ -103,12 +103,12 @@ func _lateral_offset(lean_scale: float) -> float:
 
 ## The kiss's lateral distance at Anon's height.
 func _kiss_side_m() -> float:
-	return SETTINGS.lean_side.get_num() * float(facts.anon_height_scale)
+	return C.lean_side * float(facts.anon_height_scale)
 
 
 ## The camera's over-the-shoulder yaw at a full kiss lean.
 func _kiss_camera_yaw_deg() -> float:
-	return SETTINGS.camera_yaw_deg.get_num()
+	return C.camera_yaw_deg
 
 
 ## The render-time eye write: the act body's posed head for the position, the authored look path
@@ -309,7 +309,7 @@ func _apply_standing_lean_look() -> void:
 	var pitch := clampf(
 		float(facts.look_pitch) - deg_to_rad(MOTION.LEAN_PITCH_DEG) \
 			* absf(float(facts.lean_view_forward)) * lean_scale
-		+ deg_to_rad(SETTINGS.camera_pitch_deg.get_num()),
+		+ deg_to_rad(C.camera_pitch_deg),
 		-1.5, 1.5)
 	body.rotation.y = yaw
 	var anon := WORLD.anon()
@@ -379,7 +379,7 @@ func _lock_body_facing() -> void:
 
 
 func _glance_back_fade() -> float:
-	return MOTION.glance_back_fade_for(SETTINGS.glance_back_speed.get_num())
+	return MOTION.glance_back_fade_for(C.glance_back_speed)
 
 
 ## Every few seconds she turns her head back toward Anon. The game's secondary gaze owns the turn;

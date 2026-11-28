@@ -11,7 +11,7 @@ const POSES := preload("res://mods/unfplap/poses/api.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
@@ -192,7 +192,7 @@ func gaze_point() -> Vector3:
 		var point := body.eye_point()
 		if point.is_finite():
 			var aim := point
-			aim.y += SETTINGS.gaze_offset_mm_for(SETTINGS.pony_size_name()) / 1000.0
+			aim.y += C.gaze_offset_mm_for(C.pony_size) / 1000.0
 			if view != null and view.has_method("head_look_point_at"):
 				return view.head_look_point_at(aim)
 	return Vector3.INF
@@ -355,7 +355,7 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 	# roughly twelvefold and the shot crept with nobody leaning.
 	lean_sway = 0.0
 	lean_block_logged = false
-	if SETTINGS.idle_camera_sway.get_bool():
+	if C.idle_camera_sway:
 		hold_rock_clock += delta
 		lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
 	tick_lean_action()
@@ -393,8 +393,8 @@ func _kiss_ramp(delta: float) -> void:
 	var drop := MOTION.KISS_LEAN_DROP_M
 	var forward := MOTION.KISS_LEAN_M
 	if pose_family() == "standing":
-		drop = SETTINGS.lean_drop.get_num()
-		forward = SETTINGS.lean_forward.get_num()
+		drop = C.lean_drop
+		forward = C.lean_forward
 	var height := float(facts.anon_height_scale)
 	facts.lean_drop_m = drop * height * amount
 	facts.lean_distance_m = forward * height * amount
@@ -458,7 +458,7 @@ func standing_lean_scale() -> float:
 func anon_torso_angle() -> float:
 	if facts == null or pose_family() != "standing":
 		return 0.0
-	return deg_to_rad(SETTINGS.torso_angle_deg.get_num())
+	return deg_to_rad(C.torso_angle_deg)
 
 
 func anon_torso_forward() -> float:
@@ -643,7 +643,7 @@ func motion_ready() -> bool:
 ## Debug: the player camera replaces the act shot so the pose can be inspected. The mouse drives
 ## this look instead of thrust because the act holds `controls_locked`.
 func free_look_active() -> bool:
-	return int(facts.state) != STATE_IDLE and SETTINGS.free_look.get_bool()
+	return int(facts.state) != STATE_IDLE and C.free_look
 
 
 ## Accumulated free-look rotation as (pitch, yaw), radians, from the act's starting view.
@@ -672,7 +672,7 @@ func tick_free_look() -> void:
 
 ## The current body preset; the settings facade owns the game read, and a missing node is `canon`.
 func size_name() -> String:
-	return SETTINGS.pony_size_name()
+	return C.pony_size
 
 
 func size_scale() -> float:
@@ -688,7 +688,7 @@ func size_scale() -> float:
 
 ## Anon's chosen height over the 6 ft rig every offset was tuned on (1.0 at default).
 func anon_height_scale() -> float:
-	return clampf(SETTINGS.anon_height_scale(), 0.6, 1.4)
+	return clampf(C.anon_height_scale, 0.6, 1.4)
 
 
 ## "Same height as Anon" now sizes the pony from Anon's chosen height too. Other presets keep
@@ -699,7 +699,7 @@ func same_height_scale() -> float:
 
 ## Absolute hand scale for the current body preset, from the per-size caress setting.
 func palm_scale_factor() -> float:
-	return SETTINGS.palm_scale_for(size_name())
+	return C.palm_scale_for(size_name())
 
 
 func player_eye_height() -> float:
@@ -734,7 +734,7 @@ func pony_eye_height() -> float:
 ## The player-head clearance for the bed view: the pad over her skull and muzzle radii at the
 ## current size preset.
 func head_clearance_m() -> float:
-	return SETTINGS.head_clearance_mm_for(SETTINGS.pony_size_name()) / 1000.0
+	return C.head_clearance_mm_for(C.pony_size) / 1000.0
 
 
 ## How far the presented form's entrance sits from the mare's every standing offset was tuned on,

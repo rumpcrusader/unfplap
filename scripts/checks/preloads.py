@@ -52,7 +52,8 @@ def preload_block_problems(text: str) -> list[tuple[int, str]]:
         if not line.strip() or line.lstrip().startswith("#"):
             cursor += 1
             continue
-        if not line.startswith("const "):
+        if not (line.startswith("const ")
+                or (line.startswith("static var ") and PRELOAD_CALL.search(_code_part(line)))):
             break
         start = cursor
         depth = _bracket_delta(line)
@@ -61,9 +62,8 @@ def preload_block_problems(text: str) -> list[tuple[int, str]]:
                 break
             cursor += 1
             depth += _bracket_delta(lines[cursor])
-        if not any(PRELOAD_CALL.search(_code_part(lines[at])) for at in range(start, cursor + 1)):
-            break
-        allowed.update(range(start, cursor + 1))
+        if any(PRELOAD_CALL.search(_code_part(lines[at])) for at in range(start, cursor + 1)):
+            allowed.update(range(start, cursor + 1))
         cursor += 1
 
     for number, line in enumerate(lines, start=1):

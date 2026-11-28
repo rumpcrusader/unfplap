@@ -4,7 +4,7 @@ extends Node
 ## movement the mouse would and the act feeds it into the same tracker, so scoring, intensity,
 ## pattern and presentation stay one path. Nothing here is about her.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const AUTO_THRUST := preload("res://mods/unfplap/auto_thrust/auto_thrust.gd")
 const AUTO_PANEL := preload("res://mods/unfplap/auto_thrust/auto_panel.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -32,8 +32,8 @@ var _panel: AUTO_PANEL = AUTO_PANEL.new()
 func start_act() -> void:
 	_readout.on = false
 	_readout.active = false
-	_generator.reset(SETTINGS.pace.get_num(), SETTINGS.max_depth.get_num(),
-		SETTINGS.curve.get_choice(), SETTINGS.min_depth.get_num())
+	_generator.reset(C.pace, C.max_depth,
+		C.curve, C.min_depth)
 	_panel.reset()
 	_sync()
 
@@ -111,7 +111,7 @@ func readout() -> Readout:
 ## The layer's shape key: the next waveform, kept in the settings after the act.
 func _cycle_shape() -> void:
 	var next := AUTO_THRUST.next_shape(_generator.shape)
-	SETTINGS.curve.set_choice(next)
+	C._set_value("curve", next)
 	_generator.set_shape(next)
 	LOG.debug("auto shape %s", [_generator.shape])
 

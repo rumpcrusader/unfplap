@@ -12,7 +12,7 @@ const ACT_VIEW := preload("res://mods/unfplap/act/view.gd")
 const ACT_SETUP := preload("res://mods/unfplap/act/setup.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -68,12 +68,12 @@ func run(pose: String, bed_in: Variant, act_source: String, skip_presentation :=
 	context.face.end_face()
 	session.pose_id = pose
 	session.source = act_source
-	session.profile = SETTINGS.template_for(session.pony_id).raw()
-	session.preferences = SETTINGS.preferences(session.pony_id).raw()
+	session.profile = C.template_for(session.pony_id).raw()
+	session.preferences = C.preferences(session.pony_id).raw()
 	session.apply_start()
 	context.reactions.apply_radius()
 	session.aftercare_min = int(session.profile["aftercare_min"])
-	session.cue_gap = SETTINGS.cue_gap_value(float(session.profile["cue_gap"]))
+	session.cue_gap = C.cue_gap_value(float(session.profile["cue_gap"]))
 	context.view.reset()
 	session.bed = context.gate.resolve_bed(pose, act_source, bed_in)
 	if bool(POSE_SPECS.scene(pose).get("requires_bed", false)) and session.bed == null:

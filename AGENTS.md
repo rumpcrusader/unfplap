@@ -90,7 +90,9 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   *Test: would the consumer otherwise have to reimplement business logic or reach inside?*
 - **Internals stay internal.** State, wiring and composition are private; the boundary exposes only
   typed handles that behave like views of the service. No public fields, no reach-ins, no “just this
-  once” access. *Test: can the internal representation change without touching a consumer?*
+  once” access; the config service's read-only setting fields are the one exception, and its only
+  write is the internal funnel. *Test: can the internal representation change without touching a
+  consumer?*
 - **The contract is typed.** Every public member carries explicit parameter and return types; the
   compiler and the architecture gate enforce it. Weak types and typing debt are defects, not
   concessions. *Test: would a wrong call fail at parse time rather than at runtime?*
@@ -125,15 +127,16 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   reachable, and `GAME.X` is the one allowed re-export.
 - **The top preload block is the dependency manifest.** Every script dependency is a top-level
   `const … := preload(...)` in the contiguous block directly below the doc header, in every `.gd`
-  including `tests/` and `tools/`. A late or nested preload and a `load()` of a script are gate
-  failures; a runtime asset `load(path)` stays allowed.
-- **Settings reads.** A service reads its typed handles at use, hot or cold. There is no bulk
-  act snapshot and no per-act cache: feature flags, presentation values and act values are
+  including `tests/` and `tools/`. The one static import is the config handle,
+  `static var C := preload("res://mods/unfplap/config/api.gd").CFG`. A late or nested preload and a
+  `load()` of a script are gate failures; a runtime asset `load(path)` stays allowed.
+- **Config reads.** A service reads its read-only config fields at use, hot or cold. There is no
+  bulk act snapshot and no per-act cache: feature flags, presentation values and act values are
   read where they are used. The act's reaction, camera and dialogue configs are built once at
-  the act start from the same typed handles because those services hold state. No default
-  copies, no private settings module, no per-service cache; if a hot path regresses, improve
-  the settings service. One declaration in `config/api.gd`, one shipped value in
-  `config/settings.json`, one typed read; the framework is `docs/config.md`.
+  the act start from the same fields because those services hold state. No default copies, no
+  private settings module, no per-service cache; if a hot path regresses, improve the config
+  service. One declaration in `config/catalog/`, one shipped value in `config/settings.json`, one
+  field read; the framework is `docs/config.md`.
 - **No game-file edits and no JSON merges.** Everything lives under `res://mods/unfplap/`.
 - **The cross-mod API is frozen.** `api.gd` and `docs/api.md` are edited only with the user's
   explicit approval; that approval starts the task and the edit follows the same-commit rule.

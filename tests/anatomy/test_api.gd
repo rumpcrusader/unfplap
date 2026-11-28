@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 class FakeController extends "res://mods/unfplap/anatomy/controller.gd":
@@ -50,11 +50,12 @@ func run() -> void:
 	# The target gates read the stage, the view and the feature switches; consent is not here.
 	var controller := FakeController.new()
 	var act: ACT = ACT.new()
-	var presentation := ANATOMY.ActPresentation.new(controller, act, view)
-	var holes := SETTINGS.anatomy_holes.get_bool()
-	var oral := SETTINGS.anatomy_oral.get_bool()
-	SETTINGS.anatomy_holes.set_bool(true)
-	SETTINGS.anatomy_oral.set_bool(true)
+	var presentation := ANATOMY.ActPresentation.new(controller, act, view,
+		func() -> bool: return C.anatomy_holes, func() -> bool: return C.anatomy_oral)
+	var holes := C.anatomy_holes
+	var oral := C.anatomy_oral
+	C._set_value("anatomy_holes", true)
+	C._set_value("anatomy_oral", true)
 	view.family = "standing"
 	view.contact_kind = "opening"
 	stage.phase = ANATOMY.Phase.ACTIVE
@@ -74,8 +75,8 @@ func run() -> void:
 	view.contact_kind = "face"
 	check(not presentation.can_target_vulva(), "a face contact blocks the openings")
 	check(not presentation.can_target_mouth(), "a face contact blocks the mouth target")
-	SETTINGS.anatomy_holes.set_bool(holes)
-	SETTINGS.anatomy_oral.set_bool(oral)
+	C._set_value("anatomy_holes", holes)
+	C._set_value("anatomy_oral", oral)
 
 	presentation.end()
 	check(controller.endings == 1, "the handle owns the one act teardown")

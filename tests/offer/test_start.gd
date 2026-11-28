@@ -9,7 +9,7 @@ const OFFER := preload("res://mods/unfplap/offer/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const FAKE_GATE := preload("res://mods/unfplap/tests/support/fakes/fake_act_gate.gd")
@@ -151,7 +151,7 @@ class FakePlayer extends Node3D:
 
 
 func run() -> void:
-	SETTINGS.load_settings()
+	C.load()
 	check_answers()
 	check_act_key()
 	check_blocked()

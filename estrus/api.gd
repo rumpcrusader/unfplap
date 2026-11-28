@@ -2,7 +2,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The optional cycle service: one phase per mare, her wink timer and the idle rest.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CYCLE_STATE := preload("res://mods/unfplap/shared/cycle_state.gd")
@@ -125,10 +125,10 @@ func _refresh(pony: Node, session: Session, delta: float, force: bool) -> void:
 
 
 func _snapshot() -> void:
-	_enabled = SETTINGS.estrus_cycle.get_bool()
-	_wink_min = maxf(SETTINGS.wink_min_s.get_num(), 0.05)
-	_wink_max = maxf(SETTINGS.wink_max_s.get_num(), 0.05)
-	_rest_open = clampf(SETTINGS.heat_rest_open.get_num(), 0.0, 1.0)
+	_enabled = C.estrus_cycle
+	_wink_min = maxf(C.wink_min_s, 0.05)
+	_wink_max = maxf(C.wink_max_s, 0.05)
+	_rest_open = clampf(C.heat_rest_open, 0.0, 1.0)
 
 
 func _on_settings_changed() -> void:

@@ -16,7 +16,7 @@ const HUD := preload("res://mods/unfplap/hud/api.gd")
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
 const SUMMARY := preload("res://mods/unfplap/summary/api.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const FAKE_GATE := preload("res://mods/unfplap/tests/support/fakes/fake_act_gate.gd")
@@ -325,8 +325,8 @@ func _check_hole_command() -> void:
 
 ## The cross-mod reports: the progress change key, the final IDLE, and the one committed result.
 func _check_report() -> void:
-	var previous_limit := SETTINGS.max_pony_climaxes.get_num()
-	SETTINGS.max_pony_climaxes.set_num(0)
+	var previous_limit := C.max_pony_climaxes
+	C._set_value("max_pony_climaxes", 0)
 	var made := _frame()
 	var session: RefCounted = made["session"]
 	var context: RefCounted = made["context"]
@@ -484,7 +484,7 @@ func _check_report() -> void:
 	summary.free()
 	dialogue.free()
 	_free_frame(made)
-	SETTINGS.max_pony_climaxes.set_num(previous_limit)
+	C._set_value("max_pony_climaxes", previous_limit)
 
 
 ## The literal change sequence: the form at act start first, then one entry per change, repeats

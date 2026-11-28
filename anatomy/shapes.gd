@@ -3,7 +3,7 @@ extends RefCounted
 ## shaft mask and the anal keys. It owns the tweens on the anatomy node and exposes the
 ## opening queries the act and coat use.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -45,11 +45,11 @@ func setup(pony_node: Node3D, host_node: Node) -> void:
 
 ## Read the shape tuning once; a live edit applies on the next refresh.
 func read_settings() -> void:
-	_vulva_hug_mm = SETTINGS.vulva_hug_mm.get_num()
-	_vulva_hug_mm_missionary = SETTINGS.vulva_hug_mm_for(SETTINGS.pony_size_name())
-	_anal_hug_mm = SETTINGS.anal_hug_mm.get_num()
-	_anal_aim_mm = SETTINGS.anal_aim_mm.get_num()
-	_anal_scale = SETTINGS.anal_scale.get_num()
+	_vulva_hug_mm = C.vulva_hug_mm
+	_vulva_hug_mm_missionary = C.vulva_hug_mm_for(C.pony_size)
+	_anal_hug_mm = C.anal_hug_mm
+	_anal_aim_mm = C.anal_aim_mm
+	_anal_scale = C.anal_scale
 
 
 func set_mesh(mesh_node: MeshInstance3D) -> void:
@@ -240,11 +240,11 @@ func wink_burst(count: int, discharge_count: int, rest_open: float,
 	# AFTERGLOW/RESTORE can still hold the act's grip. Clear it so the idle wink reads as a wink.
 	if _fill > 0.0 or _wide > 0.0:
 		clear_part()
-	var open_a := clampf(SETTINGS.wink_open_min.get_num(), 0.0, 1.0)
-	var open_b := clampf(SETTINGS.wink_open_max.get_num(), 0.0, 1.0)
+	var open_a := clampf(C.wink_open_min, 0.0, 1.0)
+	var open_b := clampf(C.wink_open_max, 0.0, 1.0)
 	var open_min := minf(open_a, open_b)
 	var open_max := maxf(open_a, open_b)
-	var timing := maxf(SETTINGS.wink_timing.get_num(), 0.01)
+	var timing := maxf(C.wink_timing, 0.01)
 	_tween = host.create_tween()
 	_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var from := _wink_amount

@@ -2,9 +2,10 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The roster that owns one runtime per pony body.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const ACT_GATE := preload("res://mods/unfplap/act_gate/api.gd")
@@ -187,7 +188,7 @@ func prompt_note(id: String) -> String:
 ## The base roster as the typed array the anatomy id helper takes.
 func _base_order() -> Array[String]:
 	var order: Array[String] = []
-	order.assign(SETTINGS.CHARACTER_ORDER)
+	order.assign(CHARACTERS.ORDER)
 	return order
 
 
@@ -202,11 +203,11 @@ func live_character_ids() -> Array[String]:
 			ids.append(PONY_ID.of(pony))
 	var out: Array[String] = PONY_ID.off_roster(ids, _base_order())
 	for id: String in installed_character_ids():
-		if not id in SETTINGS.CHARACTER_ORDER and not out.has(id):
+		if not id in CHARACTERS.ORDER and not out.has(id):
 			out.append(id)
 	out.sort_custom(func(a: String, b: String) -> bool:
-		return SETTINGS.character_name(a).naturalnocasecmp_to(
-			SETTINGS.character_name(b)) < 0)
+		return C.character_name(a).naturalnocasecmp_to(
+			C.character_name(b)) < 0)
 	return out
 
 

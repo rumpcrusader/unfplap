@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ADAPTER := preload("res://mods/unfplap/integrations/act.gd")
 const FACADE := preload("res://mods/unfplap/integrations/api.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
@@ -122,8 +122,8 @@ func _setup(feature := true) -> Dictionary:
 	pony.add_child(affection)
 	var facts := FakeFacts.new()
 	facts.pony = pony
-	var previous := SETTINGS.kissing_reactions.get_bool()
-	SETTINGS.kissing_reactions.set_bool(feature)
+	var previous := C.kissing_reactions
+	C._set_value("kissing_reactions", feature)
 	facts.beat = beat
 	root.add_child(pony)
 	return {
@@ -150,7 +150,7 @@ func _free_scene(scene: Dictionary) -> void:
 	if pony is Node and is_instance_valid(pony):
 		(pony as Node).free()
 	if scene.has("kissing_previous"):
-		SETTINGS.kissing_reactions.set_bool(bool(scene["kissing_previous"]))
+		C._set_value("kissing_reactions", bool(scene["kissing_previous"]))
 
 
 func run() -> void:
@@ -269,13 +269,13 @@ func _check_live_toggle() -> void:
 	var excitement: Variant = scene["excitement"]
 	service.begin()
 	check(service.active_ids().has("kissing"), "the provider starts before the edit")
-	SETTINGS.kissing_reactions.set_bool(false)
+	C._set_value("kissing_reactions", false)
 	service.apply_live_settings()
 	check(service.active_ids().is_empty(), "turning the flag off stops the provider live")
 	check(not beat.paused, "turning the flag off releases the beat")
 	check(facts.beat_holders.is_empty(), "turning the flag off drops the provider hold")
 	check(near(excitement._until, 1.25, 0.00001), "turning the flag off restores the cause")
-	SETTINGS.kissing_reactions.set_bool(true)
+	C._set_value("kissing_reactions", true)
 	service.apply_live_settings()
 	check(service.active_ids().has("kissing"), "turning the flag on starts the provider live")
 	check(beat.paused, "turning the flag on takes the shared hold")
@@ -297,7 +297,7 @@ func _check_two_owners() -> void:
 	service.begin()
 	check(facts.beat_holders.has("kissing"), "the provider takes its hold")
 	facts.hold_beat("kiss")
-	SETTINGS.kissing_reactions.set_bool(false)
+	C._set_value("kissing_reactions", false)
 	service.apply_live_settings()
 	check(beat.paused, "releasing the provider hold keeps the Beat held by the kiss")
 	check(facts.beat_holders.has("kiss"), "the kiss owner remains")
@@ -306,7 +306,7 @@ func _check_two_owners() -> void:
 	check(facts.beat_holders.is_empty(), "no owner remains")
 	service.reset()
 	beat.paused = true
-	SETTINGS.kissing_reactions.set_bool(true)
+	C._set_value("kissing_reactions", true)
 	service.begin()
 	check(beat.paused, "a pre-paused Beat stays paused while held")
 	service.reset()
@@ -342,7 +342,7 @@ func _check_climax_fidgets() -> void:
 	facts.state = 3
 	facts.mood = "climax"
 	facts.satisfaction = 100.0
-	SETTINGS.kissing_reactions.set_bool(true)
+	C._set_value("kissing_reactions", true)
 	service.begin()
 	service.tick(0.1)
 	check(int(fidgets._root) == 7, "the climax restores the root sway")

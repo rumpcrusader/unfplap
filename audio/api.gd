@@ -5,7 +5,7 @@ extends "res://mods/unfplap/shared/service.gd"
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POOL := preload("res://mods/unfplap/audio/pool.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -17,6 +17,8 @@ var _pool: POOL = null
 var _sound: SOUND = null
 ## The live Ponese mute the open handles receive on every change.
 var _muted := false
+## The game's Ponese TTS switch, pushed to each open handle on every change.
+var _tts := false
 ## The handles a running act opened; `end_act()` and the world close remove them.
 var _handles: Array[ActAudio] = []
 
@@ -30,7 +32,8 @@ func _ready() -> void:
 	_sound.name = "UnfplapActSound"
 	add_child(_sound)
 	_sound.build()
-	_muted = SETTINGS.mute_ponese_audio.get_bool()
+	_muted = C.mute_ponese_audio
+	_tts = C.tts_enabled
 	CHANGE.on_changed(Callable(self, "_on_settings_changed"))
 
 
@@ -56,11 +59,14 @@ func shutdown() -> void:
 ## The settings edit reaches every open act without an act call: a changed mute restores the
 ## saved voice volume and applies the new policy.
 func _on_settings_changed() -> void:
-	var want := SETTINGS.mute_ponese_audio.get_bool()
-	if want == _muted:
+	var want := C.mute_ponese_audio
+	var speech := C.tts_enabled
+	if want == _muted and speech == _tts:
 		return
 	_muted = want
+	_tts = speech
 	for handle: ActAudio in _handles.duplicate():
+		handle.tts = _tts
 		handle._on_voice_setting()
 
 
@@ -85,6 +91,8 @@ class ActAudio extends RefCounted:
 	var _voice_player: AudioStreamPlayer3D = null
 	var _voice_volume_saved := 0.0
 	var _open := false
+	## The game's Ponese TTS switch, refreshed by the owning service on every settings change.
+	var tts := false
 
 	func _init(world: SELF = null) -> void:
 		_world = world
@@ -95,6 +103,7 @@ class ActAudio extends RefCounted:
 				or not is_instance_valid(_world._sound):
 			return
 		_bind(body, id, bed)
+		tts = _world._tts
 		_open = true
 		if not _world._handles.has(self):
 			_world._handles.append(self)
@@ -231,7 +240,7 @@ class ActAudio extends RefCounted:
 		_restore_voice()
 		if not _open or _world == null or not is_instance_valid(_pony) or not _world._muted:
 			return
-		var info: Dictionary = VOICE.classify(WORLD.director().voice_facts(_id, SETTINGS.tts_enabled()))
+		var info: Dictionary = VOICE.classify(WORLD.director().voice_facts(_id, tts))
 		if not bool(info.get("effective_ponese", false)):
 			return
 		_voice_player = _find_voice_player(_pony)

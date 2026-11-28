@@ -13,7 +13,7 @@ const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const COAT := preload("res://mods/unfplap/anatomy/coat.gd")
 const COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const STILL_ZONES := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
 
@@ -158,7 +158,7 @@ func run() -> void:
 		"56 mm puts the anal aim on the extreme ring")
 	var aim: Vector3 = v2_anatomy.call("hole_point", 1.0)
 	var aim_offset: Vector3 = v2_mi.global_transform.basis.y.normalized() \
-		* (SETTINGS.anal_aim_mm.get_num() / 1000.0)
+		* (C.anal_aim_mm / 1000.0)
 	check(aim.distance_to(v2_mi.global_transform * GEOMETRY.V2_ANAL_RING_EXTREME
 		+ aim_offset) < 0.0001, "the anal act aims at the deformed V2 ring")
 	v2_anatomy.shapes.apply_anal_local(0.080)
@@ -475,8 +475,8 @@ func run() -> void:
 	appearance.apply_material(false)
 	check(appearance_mesh.get_surface_override_material(0) is ShaderMaterial,
 		"the material rebuilds on a re-set mesh")
-	var saved_fold := SETTINGS.disable_fold_coloring.get_bool()
-	SETTINGS.disable_fold_coloring.set_bool(true)
+	var saved_fold := C.disable_fold_coloring
+	C._set_value("disable_fold_coloring", true)
 	appearance.apply_material(true)
 	var appearance_material := appearance_mesh.get_surface_override_material(0) as ShaderMaterial
 	check(appearance_material != null and is_zero_approx(
@@ -487,7 +487,7 @@ func run() -> void:
 	check(appearance_material != null and is_equal_approx(
 		float(appearance_material.get_shader_parameter("fold_coloring")), 1.0),
 		"a non-missionary rebuild restores the fold coloring")
-	SETTINGS.disable_fold_coloring.set_bool(saved_fold)
+	C._set_value("disable_fold_coloring", saved_fold)
 	_check_fold_coloring_act_edge()
 
 	# The generated teats carry their sway weight in CUSTOM0.x, so they get their own material with

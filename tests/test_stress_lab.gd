@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/test_lab.gd"
 ## Run with ./lab-stress.sh. Fillies are excluded.
 
 const POPULATION_CONFIG := preload("res://world/population/pony_population_config.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LINE_SPACING_M := 0.80
 const LINE_FIRST_BACK_M := 0.80
 ## The base spawner needs 3 m between residents. The final line is tighter, so every non-live
@@ -29,7 +29,7 @@ func _stress_ids() -> Array[String]:
 	# Use the anatomy roster, not the raw catalogue: it excludes the profile-marked
 	# schoolfilly/stallion entries (Twist, Fiddly Twang) and includes the adult specials
 	# (Sunset Shimmer) that the mod actually supports.
-	for id: String in SETTINGS.CHARACTER_ORDER:
+	for id: String in CHARACTERS.ORDER:
 		if catalogue.has(id):
 			ids.append(id)
 	ids.sort()
@@ -42,10 +42,10 @@ func run() -> void:
 	if is_instance_valid(game):
 		print("[unfplap stress] %d adult mares; fillies excluded" % _stress_ids().size())
 		print("[unfplap stress] anatomy flags: mode=%s holes=%s oral=%s fluid=%s" % [
-			SETTINGS.anatomy_mode.get_choice(),
-			str(SETTINGS.anatomy_holes.get_bool()),
-			str(SETTINGS.anatomy_oral.get_bool()),
-			str(SETTINGS.anatomy_fluid.get_bool()),
+			C.anatomy_mode,
+			str(C.anatomy_holes),
+			str(C.anatomy_oral),
+			str(C.anatomy_fluid),
 		])
 
 

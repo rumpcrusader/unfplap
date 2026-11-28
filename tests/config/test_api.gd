@@ -7,8 +7,17 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_settings.gd
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
+const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
+const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const POSE_CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
+const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
+const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
+const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SETTINGS_UI := preload("res://mods/unfplap/config/ui.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
@@ -119,9 +128,36 @@ func run() -> void:
 	finish()
 
 
+## The page context the service builds for a bound page.
+func _context() -> TYPES.UiContext:
+	return C._ui_context(Callable())
+
+
+## The placement read one character record uses.
+func _placement_for(id: String) -> Callable:
+	return func(fit_id: String) -> TYPES.Block: return C.anatomy_placement(id, fit_id)
+
+
+## The declaration behind a dotted path, for a test that names a path rather than a member.
+func _decl_by_path(path: String) -> TYPES.Declaration:
+	for setting: TYPES.Declaration in C._decl_order:
+		if setting.path == path:
+			return setting
+	return null
+
+
+## One tab's declarations, in page order.
+func _decls_in(tab: String) -> Array[TYPES.Declaration]:
+	var out: Array[TYPES.Declaration] = []
+	for setting: TYPES.Declaration in C._decl_order:
+		if setting.tab == tab:
+			out.append(setting)
+	return out
+
+
 ## Every declaration is well formed and reachable.
 func _check_registry() -> void:
-	var all: Array = SETTINGS.all_settings()
+	var all: Array = C._decl_order
 	var names := {}
 	var paths := {}
 	var tabs := {}
@@ -135,13 +171,13 @@ func _check_registry() -> void:
 		# legal too: the label alone can say what the row does.
 		if str(setting.label).is_empty():
 			complete = false
-		if str(setting.tab) not in [SETTINGS.GENERAL, SETTINGS.ANATOMY, SETTINGS.POSES,
-				SETTINGS.WORLD, SETTINGS.INTEGRATIONS]:
+		if str(setting.tab) not in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES,
+				TYPES.WORLD, TYPES.INTEGRATIONS]:
 			complete = false
 		tabs[setting.tab] = int(tabs.get(setting.tab, 0)) + 1
 	check(complete, "every setting has a unique name and path, a label and tab")
-	for tab: String in [SETTINGS.GENERAL, SETTINGS.ANATOMY, SETTINGS.POSES, SETTINGS.WORLD,
-			SETTINGS.INTEGRATIONS]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
+			TYPES.INTEGRATIONS]:
 		check(int(tabs.get(tab, 0)) > 0, "%s tab has settings" % tab)
 	# Poses holds every pose row: the two player switches at the top and the debug tuning blocks.
 	# A feature flag that belongs to a pose section follows that section into Poses.
@@ -153,13 +189,13 @@ func _check_registry() -> void:
 		var pose_row := path.begins_with("presentation.missionary.") \
 			or path.begins_with("presentation.standing.")
 		if pose_row:
-			if str(setting.tab) != SETTINGS.POSES:
+			if str(setting.tab) != TYPES.POSES:
 				not_in_poses.append(path)
 			if not bool(setting.debug):
 				not_debug.append(path)
 		elif path.begins_with("features.") and (str(setting.group) == "Missionary"
 				or str(setting.group).begins_with("Standing")):
-			if str(setting.tab) != SETTINGS.POSES:
+			if str(setting.tab) != TYPES.POSES:
 				misrouted.append(path)
 	check(not_in_poses.is_empty(), "every pose row is in Poses: %s" % str(not_in_poses))
 	check(not_debug.is_empty(), "every pose row is debug-only in Poses: %s" % str(not_debug))
@@ -167,31 +203,31 @@ func _check_registry() -> void:
 	# Auto Thrust is a player section, not part of the Debug block.
 	var misplaced_thrust: Array = []
 	for name: String in ["min_depth", "max_depth", "pace", "curve"]:
-		var row: Variant = SETTINGS.by_name(name)
-		if row == null or str(row.tab) != SETTINGS.GENERAL \
+		var row: Variant = C._decl(name)
+		if row == null or str(row.tab) != TYPES.GENERAL \
 				or str(row.group) != "Auto Thrust" or bool(row.debug):
 			misplaced_thrust.append(name)
 	check(misplaced_thrust.is_empty(),
 		"Auto Thrust stays a player section in General: %s" % str(misplaced_thrust))
-	var climax: Variant = SETTINGS.by_path("presentation.act.climax_mode")
-	check(climax != null and str(climax.tab) == SETTINGS.GENERAL,
+	var climax: Variant = _decl_by_path("presentation.act.climax_mode")
+	check(climax != null and str(climax.tab) == TYPES.GENERAL,
 		"the climax face stays in General")
-	var overlay: Variant = SETTINGS.by_path("anatomy.skeleton_overlay")
+	var overlay: Variant = _decl_by_path("anatomy.skeleton_overlay")
 	check(overlay != null and bool(overlay.debug), "the skeleton overlay is a debug flag")
-	check(SETTINGS.by_name("hud_readouts") != null, "a setting is reachable by name")
-	check(SETTINGS.by_path("features.hud_readouts") != null, "a setting is reachable by path")
+	check(C._decl("hud_readouts") != null, "a setting is reachable by name")
+	check(_decl_by_path("features.hud_readouts") != null, "a setting is reachable by path")
 
 
 ## The act key is a hidden physical-key setting; the General row captures any key.
 func _check_act_key() -> void:
-	var before := int(SETTINGS.act_key.get_num())
-	check(bool(SETTINGS.act_key.hidden), "the act key is drawn by the hand-built capture row")
-	SETTINGS.act_key.set_num(float(KEY_F))
-	check(int(SETTINGS.act_key.get_num()) == KEY_F, "a captured key is stored")
-	SETTINGS.reload_file()
-	check(int(SETTINGS.act_key.get_num()) == KEY_F, "a captured key survives a reload")
+	var before := int(C.act_key)
+	check(bool(C._decl("act_key").hidden), "the act key is drawn by the hand-built capture row")
+	C._set_value("act_key", float(KEY_F))
+	check(int(C.act_key) == KEY_F, "a captured key is stored")
+	C._reload()
+	check(int(C.act_key) == KEY_F, "a captured key survives a reload")
 	var list := VBoxContainer.new()
-	SETTINGS_UI.build(list, SETTINGS.GENERAL, 16, null, Callable())
+	SETTINGS_UI.build(list, TYPES.GENERAL, 16, null, _context())
 	root.add_child(list)
 	var capture := _find_capture(list)
 	check(capture != null, "the General tab has the Act Key capture")
@@ -201,11 +237,11 @@ func _check_act_key() -> void:
 		event.physical_keycode = KEY_G
 		event.pressed = true
 		capture.call("_input", event)
-		check(int(SETTINGS.act_key.get_num()) == KEY_G, "the capture stores any key")
+		check(int(C.act_key) == KEY_G, "the capture stores any key")
 		check(capture.text == "G", "the capture label follows the key")
 	list.queue_free()
-	SETTINGS.act_key.set_num(float(before))
-	check(int(SETTINGS.act_key.get_num()) == before, "the original act key is restored")
+	C._set_value("act_key", float(before))
+	check(int(C.act_key) == before, "the original act key is restored")
 
 
 func _find_capture(node: Node) -> Button:
@@ -219,7 +255,7 @@ func _find_capture(node: Node) -> Button:
 ## of the declared kind, inside the declared bounds. The test never names a value, so changing a
 ## shipped default does not touch this file.
 func _check_shipped_defaults() -> void:
-	var text := FileAccess.get_file_as_string(SETTINGS.DEFAULTS_FILE)
+	var text := FileAccess.get_file_as_string("res://mods/unfplap/config/settings.json")
 	check(not text.is_empty(), "the shipped settings document exists")
 	var parsed: Variant = JSON.parse_string(text)
 	check(parsed is Dictionary, "the shipped settings document is a JSON object")
@@ -230,7 +266,7 @@ func _check_shipped_defaults() -> void:
 		"the shipped settings document holds no character block")
 	var leaves := _flatten_paths(document)
 	var declared := {}
-	for setting: Variant in SETTINGS.all_settings():
+	for setting: Variant in C._decl_order:
 		declared[str(setting.path)] = setting
 	var missing: Array = []
 	var dead: Array = []
@@ -247,36 +283,36 @@ func _check_shipped_defaults() -> void:
 			continue
 		var setting: Variant = declared[path]
 		var value: Variant = leaves[path]
-		if setting is SETTINGS.FlagSetting:
-			check(value is bool, "%s is a flag" % path)
-		elif setting is SETTINGS.NumSetting:
-			check(value is int or value is float, "%s is a number" % path)
-			if (value is int or value is float) and not bool(setting.debug):
-				var n := setting as SETTINGS.NumSetting
-				check(float(value) >= n.low and float(value) <= n.high,
-					"%s is inside its declared bounds" % path)
-		elif setting is SETTINGS.ChoiceSetting:
-			check(value is String, "%s is a choice string" % path)
-			if value is String:
-				check((setting as SETTINGS.ChoiceSetting).options.has(value),
-					"%s is one of its declared options" % path)
-		elif setting is SETTINGS.ListSetting:
-			check(value is Array, "%s is a list" % path)
-			if value is Array:
-				for item: Variant in value:
-					check(item is String and (setting as SETTINGS.ListSetting).options.has(item),
-						"%s holds only its declared options" % path)
-		elif setting is SETTINGS.ColorSetting:
-			check(value is String and _is_hex_color(str(value)), "%s is a hex colour" % path)
-		else:
-			fail("%s has a known setting kind" % path)
-	check(_flatten_paths(SETTINGS._shipped()) == leaves,
+		match setting.kind:
+			TYPES.KIND_FLAG:
+				check(value is bool, "%s is a flag" % path)
+			TYPES.KIND_NUM:
+				check(value is int or value is float, "%s is a number" % path)
+				if (value is int or value is float) and not bool(setting.debug):
+					check(float(value) >= setting.low and float(value) <= setting.high,
+						"%s is inside its declared bounds" % path)
+			TYPES.KIND_CHOICE:
+				check(value is String, "%s is a choice string" % path)
+				if value is String:
+					check(setting.options.has(value),
+						"%s is one of its declared options" % path)
+			TYPES.KIND_LIST:
+				check(value is Array, "%s is a list" % path)
+				if value is Array:
+					for item: Variant in value:
+						check(item is String and setting.options.has(item),
+							"%s holds only its declared options" % path)
+			TYPES.KIND_COLOR:
+				check(value is String and _is_hex_color(str(value)), "%s is a hex colour" % path)
+			_:
+				fail("%s has a known setting kind" % path)
+	check(_flatten_paths(DEFAULTS.document()) == leaves,
 		"the settings loader reads the shipped settings document")
-	var copy := SETTINGS.defaults().raw()
+	var copy := C.defaults().raw()
 	check(not copy.is_empty(), "defaults() returns the shipped document")
 	if copy is Dictionary:
 		copy["debug_mode"] = not bool(copy.get("debug_mode", false))
-		check(bool(SETTINGS.defaults().raw().get("debug_mode", false))
+		check(bool(C.defaults().raw().get("debug_mode", false))
 			!= bool(copy.get("debug_mode", false)),
 			"defaults() is detached from the shipped document")
 
@@ -298,21 +334,21 @@ func _check_default_profile(profile: Variant) -> void:
 		# value is the resolver's own fallback (the teat size's `auto`) may be absent; it still
 		# resolves, so the schema check runs on the resolver's output.
 		for key: Variant in (preferences as Dictionary).keys():
-			check(str(key) in SETTINGS.PREFERENCES.KEYS,
+			check(str(key) in PREFERENCES.KEYS,
 				"default.preferences has no unknown field: %s" % str(key))
-		var resolved: Dictionary = SETTINGS.PREFERENCES.resolve({})
-		for key: String in SETTINGS.PREFERENCES.KEYS:
+		var resolved: Dictionary = PREFERENCES.resolve({})
+		for key: String in PREFERENCES.KEYS:
 			check(resolved.has(key), "the profile resolver fills %s" % key)
 		check(str(resolved.get("teat_size", "")) == "auto",
 			"an unsaved profile keeps the automatic teat size")
 		check(str((preferences as Dictionary).get("intensity", ""))
-			in SETTINGS.PREFERENCES.INTENSITIES, "default.preferences.intensity is an option")
+			in PREFERENCES.INTENSITIES, "default.preferences.intensity is an option")
 		check(str((preferences as Dictionary).get("pattern", ""))
-			in SETTINGS.PREFERENCES.PATTERNS, "default.preferences.pattern is an option")
+			in PREFERENCES.PATTERNS, "default.preferences.pattern is an option")
 		check(str((preferences as Dictionary).get("warmth", ""))
-			in SETTINGS.PREFERENCES.WARMTHS, "default.preferences.warmth is an option")
+			in PREFERENCES.WARMTHS, "default.preferences.warmth is an option")
 		check(str((preferences as Dictionary).get("tolerance", ""))
-			in SETTINGS.PREFERENCES.TOLERANCES, "default.preferences.tolerance is an option")
+			in PREFERENCES.TOLERANCES, "default.preferences.tolerance is an option")
 		for key: String in ["touch", "dislikes", "talk"]:
 			check((preferences as Dictionary).get(key) is Array,
 				"default.preferences.%s is a list" % key)
@@ -323,17 +359,17 @@ func _check_default_profile(profile: Variant) -> void:
 	if poses is Dictionary:
 		var pose_ids: Array = (poses as Dictionary).keys()
 		pose_ids.sort()
-		var expected_poses: Array = SETTINGS.CATALOG.all().duplicate()
+		var expected_poses: Array = POSE_CATALOG.all().duplicate()
 		expected_poses.sort()
 		check(pose_ids == expected_poses, "default.poses has exactly the catalog poses")
-		for pose_id: String in SETTINGS.CATALOG.all():
+		for pose_id: String in POSE_CATALOG.all():
 			var row: Variant = (poses as Dictionary).get(pose_id, {})
 			check(row is Dictionary, "default.poses.%s is a block" % pose_id)
 			if not row is Dictionary:
 				continue
 			var row_keys: Array = (row as Dictionary).keys()
 			row_keys.sort()
-			var expected_keys: Array = SETTINGS.CATALOG.POSE_KEYS[pose_id].duplicate()
+			var expected_keys: Array = POSE_CATALOG.POSE_KEYS[pose_id].duplicate()
 			expected_keys.sort()
 			check(row_keys == expected_keys, "default.poses.%s has the pose schema" % pose_id)
 			for key: Variant in (row as Dictionary).keys():
@@ -342,13 +378,13 @@ func _check_default_profile(profile: Variant) -> void:
 				var value: Variant = (row as Dictionary)[key]
 				check(value is int or value is float,
 					"default.poses.%s.%s is a number" % [pose_id, str(key)])
-			if pose_id == SETTINGS.CATALOG.STANDING:
+			if pose_id == POSE_CATALOG.STANDING:
 				var gaps: Variant = (row as Dictionary).get("gaps")
 				check(gaps is Dictionary, "default.poses.standing.gaps is a block")
 				if gaps is Dictionary:
 					var gap_keys: Array = (gaps as Dictionary).keys()
 					gap_keys.sort()
-					var expected_gaps: Array = SETTINGS.CATALOG.GAP_KEYS.duplicate()
+					var expected_gaps: Array = POSE_CATALOG.GAP_KEYS.duplicate()
 					expected_gaps.sort()
 					check(gap_keys == expected_gaps,
 						"the standing gaps hold exactly the four sizes")
@@ -357,19 +393,19 @@ func _check_default_profile(profile: Variant) -> void:
 ## The characters document holds the global profile, the per-mare templates and the placement
 ## rows. It is validated here and must never appear in the settings document or the player file.
 func _check_characters() -> void:
-	var characters := SETTINGS.DEFAULTS.characters()
+	var characters := DEFAULTS.characters()
 	check(not characters.is_empty(), "the shipped characters document exists")
-	check(SETTINGS.DEFAULTS.characters_valid(), "the shipped characters document parses")
+	check(DEFAULTS.characters_valid(), "the shipped characters document parses")
 	check(not characters.has("act_prompts"), "the characters document has no prompt catalog")
 	check(not characters.has("event_prompts"), "the characters document has no event prompts")
 	check(not characters.has("character_templates"),
 		"the characters document has no template catalog")
-	var settings_document := SETTINGS.DEFAULTS.document()
+	var settings_document := DEFAULTS.document()
 	check(not settings_document.has("act_prompts"),
 		"the settings document has no prompt catalog")
 	check(not settings_document.has("characters"),
 		"the settings document has no character block")
-	check(not SETTINGS._settings_document(SETTINGS.data().raw()).has("characters"),
+	check(not DOCUMENT.settings_document(C.data().raw()).has("characters"),
 		"the player document has no character block")
 	_check_default_profile(characters.get("default"))
 
@@ -378,7 +414,7 @@ func _check_characters() -> void:
 	if templates is Dictionary:
 		var ids: Array = (templates as Dictionary).keys()
 		ids.sort()
-		var expected_ids: Array = SETTINGS.CHARACTER_ORDER.duplicate()
+		var expected_ids: Array = CHARACTERS.ORDER.duplicate()
 		expected_ids.sort()
 		check(ids == expected_ids, "the characters block covers the whole roster")
 		var bad_blocks: Array = []
@@ -393,14 +429,14 @@ func _check_characters() -> void:
 				bad_blocks.append(str(id))
 				continue
 			for key: Variant in (entry as Dictionary).keys():
-				if not str(key) in SETTINGS.MARE_REGISTRY.TEMPLATE_KEYS:
+				if not str(key) in MARE_REGISTRY.TEMPLATE_KEYS:
 					bad_fields.append("%s.%s" % [str(id), str(key)])
 			var preferences: Variant = (entry as Dictionary).get("preferences")
 			if not preferences is Dictionary:
 				bad_preferences.append(str(id))
 			else:
 				for key: Variant in (preferences as Dictionary).keys():
-					if not str(key) in SETTINGS.PREFERENCES.KEYS:
+					if not str(key) in PREFERENCES.KEYS:
 						bad_preference_fields.append("%s.preferences.%s"
 							% [str(id), str(key)])
 			var poses: Variant = (entry as Dictionary).get("poses", {})
@@ -408,7 +444,7 @@ func _check_characters() -> void:
 				bad_pose_blocks.append(str(id))
 			else:
 				for pose_id: Variant in (poses as Dictionary).keys():
-					if not str(pose_id) in SETTINGS.CATALOG.all():
+					if not str(pose_id) in POSE_CATALOG.all():
 						bad_pose_ids.append("%s.poses.%s" % [str(id), str(pose_id)])
 		check(bad_blocks.is_empty(), "every character template is a block: %s"
 			% str(bad_blocks))
@@ -433,14 +469,14 @@ func _check_characters() -> void:
 		var bad_keys: Array = []
 		var bad_values: Array = []
 		for id: Variant in (placement as Dictionary).keys():
-			if str(id) in SETTINGS.MARE_REGISTRY.RESERVED_IDS:
+			if str(id) in MARE_REGISTRY.RESERVED_IDS:
 				reserved_ids.append(str(id))
 			var row: Variant = (placement as Dictionary)[id]
 			if not row is Dictionary:
 				bad_blocks.append(str(id))
 				continue
 			for key: Variant in (row as Dictionary).keys():
-				if not str(key) in SETTINGS.PLACEMENT.KEYS:
+				if not str(key) in PLACEMENT.KEYS:
 					bad_keys.append("%s.%s" % [str(id), str(key)])
 				var value: Variant = (row as Dictionary)[key]
 				if not (value is int or value is float):
@@ -457,24 +493,24 @@ func _check_characters() -> void:
 ## The player files split by kind: declared settings in `settings.json`, the profile differences
 ## and the per-mare rows in `characters.json`. An untouched profile writes no character file.
 func _check_player_document() -> void:
-	var shipped: Dictionary = SETTINGS.defaults().raw()
-	var untouched := SETTINGS._settings_document(shipped)
+	var shipped: Dictionary = C.defaults().raw()
+	var untouched := DOCUMENT.settings_document(shipped)
 	check(not untouched.has("default"), "an untouched profile stores no default block")
-	check(int(untouched.get("version", 0)) == SETTINGS.SCHEMA_VERSION,
+	check(int(untouched.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
 		"the settings document carries the current schema")
 	check(untouched.has("debug_mode"), "declared settings stay materialised")
 	check(not untouched.has("characters"), "the settings document has no character block")
-	check(SETTINGS._characters_document(shipped).is_empty(),
+	check(DOCUMENT.characters_document(shipped).is_empty(),
 		"an untouched profile writes no character document")
 
 	var changed := shipped.duplicate(true)
 	var profile: Dictionary = changed["default"]
 	(profile["preferences"] as Dictionary)["intensity"] = "rough"
 	(profile["poses"]["standing"] as Dictionary)["bow"] = 3.5
-	var settings_doc := SETTINGS._settings_document(changed)
+	var settings_doc := DOCUMENT.settings_document(changed)
 	check(not settings_doc.has("default"), "a changed profile stays out of the settings document")
-	var characters := SETTINGS._characters_document(changed)
-	check(int(characters.get("version", 0)) == SETTINGS.SCHEMA_VERSION,
+	var characters := DOCUMENT.characters_document(changed)
+	check(int(characters.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
 		"the character document carries the current schema")
 	var diff: Dictionary = characters.get("default", {})
 	var preference: Dictionary = diff.get("preferences", {})
@@ -485,7 +521,7 @@ func _check_player_document() -> void:
 	check(near(float(standing.get("bow", 0.0)), 3.5), "a changed pose value is stored")
 	check(not standing.has("foreleg"), "an untouched pose key is not pinned")
 
-	var merged := SETTINGS._merge(shipped, SETTINGS._attach_characters(settings_doc, characters))
+	var merged := DOCUMENT.merge(shipped, DOCUMENT.attach_characters(settings_doc, characters))
 	check(near(float((merged["default"]["poses"]["standing"] as Dictionary)["bow"]), 3.5),
 		"the sparse default merges back to the resolved value")
 	check(str((merged["default"]["preferences"] as Dictionary).get("notes", ""))
@@ -496,12 +532,12 @@ func _check_player_document() -> void:
 	var anatomy: Dictionary = placed["anatomy"]
 	var rows: Dictionary = anatomy["placement"]
 	rows["fluttershy"] = {"tail_y": 0.021}
-	var split_settings := SETTINGS._settings_document(placed)
+	var split_settings := DOCUMENT.settings_document(placed)
 	var kept: Dictionary = (split_settings.get("anatomy", {}) as Dictionary).get("placement", {})
 	check(kept.has("default") and kept.has("anon"),
 		"the declared placement rows stay in the settings document")
 	check(not kept.has("fluttershy"), "a per-mare placement row leaves the settings document")
-	var split_characters := SETTINGS._characters_document(placed)
+	var split_characters := DOCUMENT.characters_document(placed)
 	var moved: Dictionary = (split_characters.get("anatomy", {}) as Dictionary).get("placement", {})
 	check(moved.has("fluttershy") and not moved.has("default") and not moved.has("anon"),
 		"the character document holds only the per-mare placement rows")
@@ -528,25 +564,25 @@ func _is_hex_color(value: String) -> bool:
 
 ## Anatomy placement is one default block plus partial per-mare overrides.
 func _check_placement() -> void:
-	var base := SETTINGS.anatomy_placement_default("").raw()
-	for key: String in SETTINGS.PLACEMENT.KEYS:
+	var base := C.anatomy_placement_default("").raw()
+	for key: String in PLACEMENT.KEYS:
 		check(base.has(key), "the placement default carries %s" % key)
 	var nudged := base.duplicate(true)
 	nudged["offset_y"] = float(base["offset_y"]) + 0.1
 	nudged["scale"] = float(base["scale"]) + 0.1
-	SETTINGS.save_anatomy_placement_default(ROWS.Rows.of(nudged))
-	var applied := SETTINGS.anatomy_placement_default("").raw()
+	C.save_anatomy_placement_default(TYPES.Block.of(nudged))
+	var applied := C.anatomy_placement_default("").raw()
 	check(near(float(applied["offset_y"]), float(nudged["offset_y"])),
 		"a placement action applies the default immediately")
 	check(near(float(applied["scale"]), float(nudged["scale"])),
 		"a placement action applies the whole default block")
-	SETTINGS.reset_anatomy_placement_default()
-	var restored := SETTINGS.anatomy_placement_default("").raw()
+	C.reset_anatomy_placement_default()
+	var restored := C.anatomy_placement_default("").raw()
 	check(near(float(restored["offset_y"]), float(base["offset_y"]))
 		and near(float(restored["scale"]), float(base["scale"])),
 		"reset restores the shipped default placement")
 
-	var anon := SETTINGS.anon_placement().raw()
+	var anon := C.anon_placement().raw()
 	for key: String in ["offset_x", "offset_y", "offset_z", "pitch_deg", "scale"]:
 		check(anon.has(key), "the anon placement carries %s" % key)
 	check(near(float(anon["offset_x"]), 0.0) and near(float(anon["pitch_deg"]), 0.0),
@@ -556,18 +592,18 @@ func _check_placement() -> void:
 
 ## Tail and dock placement share the anatomy block and disappear at the default.
 func _check_tail_seat() -> void:
-	var default := SETTINGS.anatomy_placement_default("octavia_melody").raw()
-	for key: String in SETTINGS.PLACEMENT.KEYS:
+	var default := C.anatomy_placement_default("octavia_melody").raw()
+	for key: String in PLACEMENT.KEYS:
 		check(default.has(key), "a mare with no override resolves %s" % key)
-	var maud_before := SETTINGS.anatomy_placement("maud_pie").raw()
+	var maud_before := C.anatomy_placement("maud_pie").raw()
 	var values := default.duplicate(true)
 	values["tail_y"] = float(default["tail_y"]) + 0.012
 	values["tail_z"] = float(default["tail_z"]) + 0.007
 	values["dock_y"] = float(default["dock_y"]) - 0.008
 	values["dock_scale"] = float(default["dock_scale"]) + 0.06
 	values["tail_tilt_deg"] = float(default["tail_tilt_deg"]) + 7.0
-	SETTINGS.save_anatomy_placement("octavia_melody", ROWS.Rows.of(values))
-	var placed := SETTINGS.anatomy_placement("octavia_melody").raw()
+	C.save_anatomy_placement("octavia_melody", TYPES.Block.of(values))
+	var placed := C.anatomy_placement("octavia_melody").raw()
 	check(near(float(placed["tail_y"]), float(values["tail_y"]))
 		and near(float(placed["tail_z"]), float(values["tail_z"])),
 		"a tail placement override reads back")
@@ -576,15 +612,15 @@ func _check_tail_seat() -> void:
 		"a dock placement override reads back")
 	check(near(float(placed["tail_tilt_deg"]), float(values["tail_tilt_deg"])),
 		"a tail tilt override reads back")
-	check(SETTINGS.anatomy_placement_has_override("octavia_melody"),
+	check(C.anatomy_placement_has_override("octavia_melody"),
 		"a non-default tail/dock placement is an override")
-	check(near(float(SETTINGS.anatomy_placement("maud_pie").raw()["tail_y"]),
+	check(near(float(C.anatomy_placement("maud_pie").raw()["tail_y"]),
 		float(maud_before["tail_y"])), "tail placement overrides are per mare")
-	SETTINGS.save_anatomy_placement("octavia_melody",
-		SETTINGS.anatomy_placement_default("octavia_melody"))
-	check(not SETTINGS.anatomy_placement_has_override("octavia_melody"),
+	C.save_anatomy_placement("octavia_melody",
+		C.anatomy_placement_default("octavia_melody"))
+	check(not C.anatomy_placement_has_override("octavia_melody"),
 		"returning to the default removes the override")
-	var data := SETTINGS.data().raw()
+	var data := C.data().raw()
 	var anatomy: Variant = data.get("anatomy", {})
 	var placement: Variant = (anatomy as Dictionary).get("placement", {}) \
 		if anatomy is Dictionary else {}
@@ -597,24 +633,26 @@ func _check_placement_migration() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var mare_path := folder.path_join("anatomy_place.json")
 	var anon_path := folder.path_join("anon_place.json")
-	var fluttershy := SETTINGS.anatomy_placement_default("fluttershy").raw()
+	var fluttershy := C.anatomy_placement_default("fluttershy").raw()
 	fluttershy["offset_y"] = float(fluttershy["offset_y"]) + 0.005
-	var applejack := SETTINGS.anatomy_placement_default("applejack").raw()
-	var dash := SETTINGS.anatomy_placement_default("rainbow_dash").raw()
+	var applejack := C.anatomy_placement_default("applejack").raw()
+	var dash := C.anatomy_placement_default("rainbow_dash").raw()
 	dash["pitch_deg"] = float(dash["pitch_deg"]) + 3.0
 	var mare := FileAccess.open(mare_path, FileAccess.WRITE)
-	mare.store_string(JSON.stringify({"version": SETTINGS.PLACEMENT.LEGACY_VERSION,
+	mare.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
 		"fluttershy": _legacy_row(fluttershy),
 		"applejack": _legacy_row(applejack),
 		"rainbow_dash": _legacy_row(dash),
 	}, "\t"))
 	mare.close()
-	var anon_default := SETTINGS.anon_placement().raw()
+	var anon_default := C.anon_placement().raw()
 	anon_default["scale"] = float(anon_default["scale"]) + 0.1
 	var anon := FileAccess.open(anon_path, FileAccess.WRITE)
 	anon.store_string(JSON.stringify(_legacy_row(anon_default), "\t"))
 	anon.close()
-	var data := SETTINGS._normalize_anatomy_placement({})
+	var legacy := MIGRATIONS.normalize_anatomy_placement({}, folder,
+		Callable(C, "_default_block"))
+	var data: Dictionary = legacy["data"]
 	var placement: Dictionary = (data.get("anatomy", {}) as Dictionary).get("placement", {})
 	check(placement.has("fluttershy"), "a differing mare row imports")
 	check(not placement.has("applejack"), "a row equal to the default collapses")
@@ -626,21 +664,22 @@ func _check_placement_migration() -> void:
 	var dash_row: Dictionary = placement.get("rainbow_dash", {})
 	check(dash_row.size() == 1 and near(float(dash_row.get("pitch_deg", 0.0)),
 		float(dash["pitch_deg"])), "a one-key legacy row stores only that key")
-	SETTINGS._finish_legacy_placement_import()
+	MIGRATIONS.archive(str(legacy["mare_path"]))
+	MIGRATIONS.archive(str(legacy["anon_path"]))
 	check(not FileAccess.file_exists(mare_path), "the old mare file is archived")
 	check(not FileAccess.file_exists(anon_path), "the old anon file is archived")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(mare_path + ".migrated"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(anon_path + ".migrated"))
 	# A current schema still imports a legacy file that appears after the bump.
-	var late_values := SETTINGS.anatomy_placement_default("rarity").raw()
+	var late_values := C.anatomy_placement_default("rarity").raw()
 	late_values["pitch_deg"] = float(late_values["pitch_deg"]) + 3.0
 	var late := FileAccess.open(mare_path, FileAccess.WRITE)
-	late.store_string(JSON.stringify({"version": SETTINGS.PLACEMENT.LEGACY_VERSION,
+	late.store_string(JSON.stringify({"version": PLACEMENT.LEGACY_VERSION,
 		"rarity": _legacy_row(late_values)}, "\t"))
 	late.close()
-	SETTINGS.reload_file()
-	SETTINGS.data()
-	check(near(float(SETTINGS.anatomy_placement("rarity").raw().get("pitch_deg", 0.0)),
+	C._reload()
+	C.data()
+	check(near(float(C.anatomy_placement("rarity").raw().get("pitch_deg", 0.0)),
 		float(late_values["pitch_deg"])),
 		"a current settings file still imports a late legacy placement")
 	check(not FileAccess.file_exists(mare_path), "the late legacy file is archived")
@@ -659,28 +698,28 @@ func _legacy_row(placement: Dictionary) -> Dictionary:
 
 ## A write persists through the file, and the flat cache rebuilds with it.
 func _check_write_round_trip() -> void:
-	var before := SETTINGS.radius.get_num()
-	SETTINGS.radius.set_num(0.31)
-	check(near(SETTINGS.radius.get_num(), 0.31), "a write reads back")
-	SETTINGS.reload_file()
-	check(near(SETTINGS.radius.get_num(), 0.31), "a write survives a reload")
-	SETTINGS.radius.set_num(before)
-	check(near(SETTINGS.radius.get_num(), before), "the original value is restored")
+	var before := C.radius
+	C._set_value("radius", 0.31)
+	check(near(C.radius, 0.31), "a write reads back")
+	C._reload()
+	check(near(C.radius, 0.31), "a write survives a reload")
+	C._set_value("radius", before)
+	check(near(C.radius, before), "the original value is restored")
 
 
 ## Reads share the live cached view. `data()` hands the tools and suites a detached copy, so a
 ## caller cannot edit the live tree through it.
 func _check_read_view() -> void:
-	var live_flag := bool(SETTINGS._read().get("debug_mode", false))
-	var view := SETTINGS.data().raw()
+	var live_flag := bool(C.data().raw().get("debug_mode", false))
+	var view := C.data().raw()
 	view["debug_mode"] = not live_flag
-	check(bool(SETTINGS._read().get("debug_mode", false)) == live_flag,
+	check(bool(C.data().raw().get("debug_mode", false)) == live_flag,
 		"the merged view is detached from the live cache")
 	var block: Variant = view.get("default")
-	var before := SETTINGS.aftercare_min("fluttershy")
+	var before := C.aftercare_min("fluttershy")
 	if block is Dictionary:
 		(block as Dictionary)["aftercare_min"] = before + 999
-	check(SETTINGS.aftercare_min("fluttershy") == before,
+	check(C.aftercare_min("fluttershy") == before,
 		"nested blocks in the merged view are detached")
 
 
@@ -691,7 +730,7 @@ func _check_typed_rows() -> void:
 	var parsed: Variant = JSON.parse_string(JSON.stringify(document))
 	check(parsed is Dictionary, "the settings document round-trips through JSON")
 	var data: Dictionary = parsed if parsed is Dictionary else {}
-	var rows := ROWS.Rows.of(data)
+	var rows := TYPES.Block.of(data)
 	check(rows.str_value("intensity") == "soft", "the wrapper reads a string")
 	check(rows.num("count") == 2.0 and near(rows.num("ratio"), 0.5),
 		"the wrapper reads a number")
@@ -711,63 +750,63 @@ func _check_typed_rows() -> void:
 
 ## Bounds, choices and lists are enforced at the setter, and debug numbers are not clamped.
 func _check_coercion() -> void:
-	original["pixels"] = SETTINGS.pixels_per_cm.get_num()
-	SETTINGS.pixels_per_cm.set_num(5000.0)
-	check(near(SETTINGS.pixels_per_cm.get_num(), 400.0), "a player number clamps high")
-	SETTINGS.pixels_per_cm.set_num(-5.0)
-	check(near(SETTINGS.pixels_per_cm.get_num(), 20.0), "a player number clamps low")
-	SETTINGS.pixels_per_cm.set_num(float(original["pixels"]))
+	original["pixels"] = C.pixels_per_cm
+	C._set_value("pixels_per_cm", 5000.0)
+	check(near(C.pixels_per_cm, 400.0), "a player number clamps high")
+	C._set_value("pixels_per_cm", -5.0)
+	check(near(C.pixels_per_cm, 20.0), "a player number clamps low")
+	C._set_value("pixels_per_cm", float(original["pixels"]))
 
-	original["radius"] = SETTINGS.radius.get_num()
-	SETTINGS.radius.set_num(-5.0)
-	check(near(SETTINGS.radius.get_num(), -5.0), "a debug number is never clamped")
-	SETTINGS.radius.set_num(float(original["radius"]))
+	original["radius"] = C.radius
+	C._set_value("radius", -5.0)
+	check(near(C.radius, -5.0), "a debug number is never clamped")
+	C._set_value("radius", float(original["radius"]))
 
-	original["tail_y"] = SETTINGS.tail_y.get_num()
-	SETTINGS.tail_y.set_num(500.0)
-	check(near(SETTINGS.tail_y.get_num(), 500.0), "the default tail Y is never clamped")
-	SETTINGS.tail_y.set_num(-500.0)
-	check(near(SETTINGS.tail_y.get_num(), -500.0), "a negative default tail Y is kept")
-	SETTINGS.tail_y.set_num(float(original["tail_y"]))
+	original["tail_y"] = C.tail_y
+	C._set_value("tail_y", 500.0)
+	check(near(C.tail_y, 500.0), "the default tail Y is never clamped")
+	C._set_value("tail_y", -500.0)
+	check(near(C.tail_y, -500.0), "a negative default tail Y is kept")
+	C._set_value("tail_y", float(original["tail_y"]))
 
-	original["orientation"] = SETTINGS.orientation.get_choice()
-	SETTINGS.orientation.set_choice("sideways")
-	check(SETTINGS.orientation.get_choice() == str(original["orientation"]),
+	original["orientation"] = C.orientation
+	C._set_value("orientation", "sideways")
+	check(C.orientation == str(original["orientation"]),
 		"an unknown choice is ignored")
-	SETTINGS.orientation.set_choice("down")
-	check(SETTINGS.orientation.get_choice() == "down", "a known choice is stored")
-	SETTINGS.orientation.set_choice(str(original["orientation"]))
+	C._set_value("orientation", "down")
+	check(C.orientation == "down", "a known choice is stored")
+	C._set_value("orientation", str(original["orientation"]))
 
-	original["ignore"] = SETTINGS.ignore.get_list()
-	SETTINGS.ignore.set_list(["tail", "nonsense"])
-	check(SETTINGS.ignore.get_list() == ["tail"], "a list keeps only its options")
-	SETTINGS.ignore.set_list(original["ignore"] as Array)
+	original["ignore"] = C.ignore
+	C._set_value("ignore", ["tail", "nonsense"])
+	check(C.ignore == ["tail"], "a list keeps only its options")
+	C._set_value("ignore", original["ignore"] as Array)
 
-	original["travel"] = SETTINGS.travel.get_num()
-	SETTINGS.travel.set_num(NAN)
-	check(near(SETTINGS.travel.get_num(), float(SETTINGS.travel.default)),
+	original["travel"] = C.travel
+	C._set_value("travel", NAN)
+	check(near(C.travel, float(C._decl("travel").default)),
 		"a non-finite number falls back to the default")
-	SETTINGS.travel.set_num(float(original["travel"]))
+	C._set_value("travel", float(original["travel"]))
 
 
 ## A section's open state is remembered in the file, per tab.
 func _check_sections() -> void:
-	var before := SETTINGS.section_open(SETTINGS.GENERAL, "Controls")
-	SETTINGS.set_section_open(SETTINGS.GENERAL, "Controls", false)
-	check(not SETTINGS.section_open(SETTINGS.GENERAL, "Controls"), "a collapsed section stays closed")
-	SETTINGS.set_section_open(SETTINGS.GENERAL, "Controls", before)
-	check(SETTINGS.section_open(SETTINGS.GENERAL, "Controls") == before, "section state restores")
+	var before := C.section_open(TYPES.GENERAL, "Controls")
+	C.set_section_open(TYPES.GENERAL, "Controls", false)
+	check(not C.section_open(TYPES.GENERAL, "Controls"), "a collapsed section stays closed")
+	C.set_section_open(TYPES.GENERAL, "Controls", before)
+	check(C.section_open(TYPES.GENERAL, "Controls") == before, "section state restores")
 
 
 ## A group needs at least three related settings. Fewer, and the setting belongs directly in the
 ## tab (or its Debug block) with no heading; a subgroup that small merges into its parent. A pose
 ## feature flag moved to Poses keeps its pose section.
 func _check_groups() -> void:
-	for tab: String in [SETTINGS.GENERAL, SETTINGS.ANATOMY, SETTINGS.POSES, SETTINGS.WORLD]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
 		for debug: bool in [false, true]:
 			var sections := {}
 			var subs := {}
-			for setting: Variant in SETTINGS.tab_settings(tab):
+			for setting: Variant in _decls_in(tab):
 				if bool(setting.hidden) or bool(setting.debug) != debug:
 					continue
 				var group := str(setting.group)
@@ -786,14 +825,14 @@ func _check_groups() -> void:
 				check(int(subs[name]) >= 3,
 					"%s %s subgroup %s has at least 3 settings (%d)" % [
 						tab, "debug" if debug else "player", name, int(subs[name])])
-	var path_id := SETTINGS.by_name("path_id")
+	var path_id := C._decl("path_id")
 	check(path_id != null and str(path_id.group) == "Missionary",
 		"the missionary caress path folds into the Missionary section")
-	check(SETTINGS.pose("", "standing_oral").raw().is_empty(),
+	check(C.pose("", "standing_oral").raw().is_empty(),
 		"the internal oral pose has no settings block of its own")
-	check(SETTINGS.pose("", "bed_facesit").raw().is_empty(),
+	check(C.pose("", "bed_facesit").raw().is_empty(),
 		"the internal face-sit pose has no settings block of its own")
-	check(near(SETTINGS.palm_scale_for("canon"), SETTINGS.canon.get_num()),
+	check(near(C.palm_scale_for("canon"), C.canon),
 		"the palm scale resolves a size without a path read")
 
 
@@ -802,7 +841,7 @@ func _check_groups() -> void:
 func _check_general_tail() -> void:
 	var list := VBoxContainer.new()
 	root.add_child(list)
-	SETTINGS_UI.build(list, SETTINGS.GENERAL, 16, null, Callable())
+	SETTINGS_UI.build(list, TYPES.GENERAL, 16, null, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
 	var thrust := labels.find("Auto Thrust")
@@ -816,22 +855,22 @@ func _check_general_tail() -> void:
 
 ## The panel draws every declaration in its tab, and the Debug block follows debug mode.
 func _check_panels() -> void:
-	var debug_before := SETTINGS.debug_mode.get_bool()
-	SETTINGS.debug_mode.set_bool(false)
-	for tab: String in [SETTINGS.GENERAL, SETTINGS.ANATOMY, SETTINGS.POSES, SETTINGS.WORLD]:
+	var debug_before := C.debug_mode
+	C._set_value("debug_mode", false)
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
 		_check_panel_tab(tab, false)
-	SETTINGS.debug_mode.set_bool(true)
-	for tab: String in [SETTINGS.GENERAL, SETTINGS.ANATOMY, SETTINGS.POSES, SETTINGS.WORLD]:
+	C._set_value("debug_mode", true)
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
 		_check_panel_tab(tab, true)
-	SETTINGS.debug_mode.set_bool(debug_before)
+	C._set_value("debug_mode", debug_before)
 
 
 ## Anatomy Never keeps the pill active while greying out and disabling everything it governs.
 func _check_anatomy_gate() -> void:
-	var before := SETTINGS.anatomy_mode.get_choice()
-	SETTINGS.anatomy_mode.set_choice("never")
+	var before := C.anatomy_mode
+	C._set_value("anatomy_mode", "never")
 	var list := VBoxContainer.new()
-	SETTINGS_UI.build(list, SETTINGS.ANATOMY, 16, null, Callable())
+	SETTINGS_UI.build(list, TYPES.ANATOMY, 16, null, _context())
 	SETTINGS_UI.refresh_debug_visibility()
 	var gate: Variant = _find_named(list, "AnatomyGateContent")
 	check(gate is VBoxContainer, "the Anatomy tab has a gated content container")
@@ -844,13 +883,13 @@ func _check_anatomy_gate() -> void:
 		var mare := _find_button_text(content, "Mare")
 		check(mare != null and mare.disabled, "Never disables the Mare section")
 		check(content.visible, "the gated content stays visible")
-		SETTINGS.anatomy_mode.set_choice("always")
+		C._set_value("anatomy_mode", "always")
 		SETTINGS_UI.refresh_debug_visibility()
 		check(is_equal_approx(content.modulate.a, 1.0),
 			"Act or Always restores the Anatomy content")
 		check(mare != null and not mare.disabled,
 			"Act or Always re-enables the Mare section")
-	SETTINGS.anatomy_mode.set_choice(before)
+	C._set_value("anatomy_mode", before)
 	SETTINGS_UI.refresh_debug_visibility()
 	list.free()
 
@@ -858,20 +897,20 @@ func _check_anatomy_gate() -> void:
 ## The Poses tab is always in the bar, injected after Anatomy. Only its Debug block follows debug
 ## mode; the two pose switches must stay reachable with debug off.
 func _check_pose_tab_visibility() -> void:
-	var before := SETTINGS.debug_mode.get_bool()
+	var before := C.debug_mode
 	var tabs := TabContainer.new()
 	root.add_child(tabs)
 	SETTINGS_UI._settings_tab_list("General", tabs)
 	SETTINGS_UI._settings_tab_list("Anatomy", tabs)
 	var poses_list := SETTINGS_UI._settings_tab_list("Poses", tabs)
-	SETTINGS_UI.build(poses_list, SETTINGS.POSES, 16, null, Callable())
+	SETTINGS_UI.build(poses_list, TYPES.POSES, 16, null, _context())
 	SETTINGS_UI._settings_tab_list("World", tabs)
 	var poses := poses_list.get_parent().get_parent() as ScrollContainer
 	check(poses != null, "the Poses tab has its scroll page")
 	if poses != null:
 		var index := poses.get_index()
 		check(index == 2, "the Poses tab sits after Anatomy")
-		SETTINGS.debug_mode.set_bool(false)
+		C._set_value("debug_mode", false)
 		SETTINGS_UI.refresh_debug_visibility()
 		check(not tabs.is_tab_hidden(index), "the Poses title stays with debug off")
 		check(tabs.current_tab == 0, "the bar starts on General")
@@ -883,7 +922,7 @@ func _check_pose_tab_visibility() -> void:
 		_collect_labels(poses_list, labels)
 		check(labels.has("Enable Oral") and labels.has("Enable Anal"),
 			"the pose switches draw without debug mode")
-		SETTINGS.debug_mode.set_bool(before)
+		C._set_value("debug_mode", before)
 		SETTINGS_UI.refresh_debug_visibility()
 	tabs.free()
 
@@ -891,11 +930,11 @@ func _check_pose_tab_visibility() -> void:
 ## A section heading is drawn once, even when its declarations interleave another group.
 func _check_section_folding() -> void:
 	var list := VBoxContainer.new()
-	var fold: Array = [
-		SETTINGS.by_path("presentation.missionary.size.canon.gaze_offset_mm"),
-		SETTINGS.by_path("presentation.missionary.anon_size_match"),
+	var fold: Array[TYPES.Declaration] = [
+		_decl_by_path("presentation.missionary.size.canon.gaze_offset_mm"),
+		_decl_by_path("presentation.missionary.anon_size_match"),
 	]
-	SETTINGS_UI._build_sections(list, SETTINGS.POSES, "", fold, 16, null, Callable())
+	SETTINGS_UI._build_sections(list, TYPES.POSES, "", fold, 16, null, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
 	check(labels.count("Missionary") == 1, "an interleaved section draws one heading")
@@ -905,8 +944,8 @@ func _check_section_folding() -> void:
 	check(not labels.has("Bob"), "the Poses sections draw no General camera row")
 	list.free()
 	var general := VBoxContainer.new()
-	SETTINGS_UI._build_sections(general, SETTINGS.GENERAL, "",
-		[SETTINGS.by_path("camera_thrust.bob")], 16, null, Callable())
+	var general_rows: Array[TYPES.Declaration] = [_decl_by_path("camera_thrust.bob")]
+	SETTINGS_UI._build_sections(general, TYPES.GENERAL, "", general_rows, 16, null, _context())
 	var general_labels: Array = []
 	_collect_labels(general, general_labels)
 	check(general_labels.has("Bob"), "the General camera row stays in General")
@@ -918,10 +957,10 @@ func _check_section_folding() -> void:
 ## version this adapter was verified with and every declared flag. Debug-only switches sit in the
 ## tab's Debug block.
 func _check_integrations_panel() -> void:
-	var debug_before := SETTINGS.debug_mode.get_bool()
-	SETTINGS.debug_mode.set_bool(false)
+	var debug_before := C.debug_mode
+	C._set_value("debug_mode", false)
 	var list := VBoxContainer.new()
-	var debug_section: Control = SETTINGS_UI.build_integrations(list, 16, null, Callable())
+	var debug_section: Control = SETTINGS_UI.build_integrations(list, 16, null, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
 	var notice := _find_named(list, "IntegrationsExperimental")
@@ -936,7 +975,7 @@ func _check_integrations_panel() -> void:
 		check(labels.has(title), "the Integrations tab names %s" % title)
 		var version := "Verified with version: %s" % str(provider.get("verified_version", ""))
 		check(labels.has(version), "the Integrations tab shows %s" % version)
-	for setting: SETTINGS.Setting in SETTINGS.tab_settings(SETTINGS.INTEGRATIONS):
+	for setting: TYPES.Declaration in _decls_in(TYPES.INTEGRATIONS):
 		check(labels.has(setting.label),
 			"the Integrations tab draws %s" % setting.name)
 	check(debug_section is Control,
@@ -945,9 +984,9 @@ func _check_integrations_panel() -> void:
 		"the Integrations Debug block is hidden without Enable debug")
 	check(labels.has("Debug"), "the Integrations tab has one Debug heading")
 	list.free()
-	SETTINGS.debug_mode.set_bool(true)
+	C._set_value("debug_mode", true)
 	var debug_list := VBoxContainer.new()
-	var shown: Control = SETTINGS_UI.build_integrations(debug_list, 16, null, Callable())
+	var shown: Control = SETTINGS_UI.build_integrations(debug_list, 16, null, _context())
 	check(shown is Control and (shown as Control).visible,
 		"Enable debug shows the Integrations Debug block")
 	var debug_labels: Array = []
@@ -957,7 +996,7 @@ func _check_integrations_panel() -> void:
 	check(debug_labels.has("Min hull margin"), "the Debug block draws the min hull margin row")
 	check(debug_labels.has("Show hull"), "the Debug block draws the Show hull row")
 	debug_list.free()
-	SETTINGS.debug_mode.set_bool(debug_before)
+	C._set_value("debug_mode", debug_before)
 
 
 func _check_panel_tab(tab: String, debug_on: bool) -> void:
@@ -965,13 +1004,13 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 	var owner := Node.new()
 	var builder := func(body: VBoxContainer, size: int, tab_name: String) -> void:
 		DEBUG_UI.build_actions(body, size, owner, tab_name)
-	var debug_section: Control = SETTINGS_UI.build(list, tab, 16, null, Callable(), builder)
+	var debug_section: Control = SETTINGS_UI.build(list, tab, 16, null, _context(), builder)
 	var labels: Array = []
 	_collect_labels(list, labels)
 	var missing: Array = []
 	var player_headings := {}
 	var debug_headings := {}
-	for setting: Variant in SETTINGS.tab_settings(tab):
+	for setting: Variant in _decls_in(tab):
 		if bool(setting.hidden):
 			continue
 		if not labels.has(str(setting.label)):
@@ -995,18 +1034,18 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 			missing_debug.append(heading)
 	check(missing_debug.is_empty(), "%s Debug headings (%s)" % [tab, str(missing_debug)])
 	if debug_section == null:
-		check(SETTINGS.tab_settings(tab).is_empty(), "%s has no Debug block without debug settings" % tab)
+		check(_decls_in(tab).is_empty(), "%s has no Debug block without debug settings" % tab)
 	else:
 		check(debug_section.visible == debug_on, "%s Debug block follows debug mode" % tab)
 		if debug_on:
 			check(labels.has("ACTIONS"), "%s Debug block lists the actions" % tab)
 			var expected: Array = []
 			match tab:
-				SETTINGS.GENERAL:
+				TYPES.GENERAL:
 					expected = ["Reload posed base", "Give footstool"]
-				SETTINGS.ANATOMY:
+				TYPES.ANATOMY:
 					expected = ["Pitch +", "Up", "Pointed mare", "Show skeleton overlay"]
-				SETTINGS.WORLD:
+				TYPES.WORLD:
 					expected = ["Resume auto", "Reset", "Clear cooldown"]
 			var missing_actions: Array = []
 			for action: String in expected:
@@ -1027,9 +1066,9 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 					% [tab, page, str(unexpected)])
 	# An action lives in exactly one tab's block. "Heat" is also the Anatomy section heading, so
 	# the World guard uses its row caption "Cycle" instead of the action's short label.
-	if tab != SETTINGS.ANATOMY:
+	if tab != TYPES.ANATOMY:
 		check(not labels.has("Pitch +"), "%s does not carry the anatomy actions" % tab)
-	if tab != SETTINGS.WORLD:
+	if tab != TYPES.WORLD:
 		check(not labels.has("Cycle"), "%s does not carry the world actions" % tab)
 	list.free()
 	if is_instance_valid(owner):
@@ -1038,19 +1077,19 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 
 ## The player file loads eagerly and reports the shipped document's health.
 func _check_load() -> void:
-	check(SETTINGS.load_settings(), "the shipped defaults document loads")
-	check(not SETTINGS.data().raw().is_empty(), "the player file is merged at load")
+	check(C.load(), "the shipped defaults document loads")
+	check(not C.data().raw().is_empty(), "the player file is merged at load")
 
 
 ## Retired keys and deprecations run on every file; the only version step is the schema-11 split.
 func _check_migration() -> void:
-	var current: Dictionary = SETTINGS._migrate({
-		"version": SETTINGS.SCHEMA_VERSION,
+	var current: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
 		"pose1_forward": 0.3,
 		"relationship": {"ignore_gates": true, "promiscuity": "any"},
 		"features": {"act_chat": true, "hud_readouts": true},
 		"anatomy": {"genital_yaw_deg": 1.0, "skin_tone": 0.4},
-	}, SETTINGS.SCHEMA_VERSION)
+	}, DOCUMENT.SCHEMA_VERSION)
 	check(current.has("pose1_forward"), "a current file skips a dropped pre-0.7 rename")
 	var relationship: Dictionary = current.get("relationship", {})
 	check(not relationship.has("ignore_gates"), "a retired setting is erased on a current file")
@@ -1063,21 +1102,21 @@ func _check_migration() -> void:
 		"a stored skin tone is kept as a number")
 
 	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.
-	var older: Dictionary = SETTINGS._migrate({
-		"version": SETTINGS.SCHEMA_VERSION - 1,
+	var older: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION - 1,
 		"default": {"act_prompts": {"cue": ["old"]}, "event_prompts": {"climax": "old"}},
 		"characters": {"fluttershy": {"act_prompts": {"cue": ["old"]},
 			"event_prompts": {"climax": "old"}}},
-	}, SETTINGS.SCHEMA_VERSION - 1)
+	}, DOCUMENT.SCHEMA_VERSION - 1)
 	var prompt_paths: Array = []
 	for path: String in _flatten_paths(older):
 		if path.ends_with("act_prompts") or path.ends_with("event_prompts"):
 			prompt_paths.append(path)
 	check(prompt_paths.is_empty(),
 		"no prompt override survives the schema-11 step: %s" % str(prompt_paths))
-	var unchanged: Dictionary = {"version": SETTINGS.SCHEMA_VERSION, "default": {"cue_gap": 15.0},
+	var unchanged: Dictionary = {"version": DOCUMENT.SCHEMA_VERSION, "default": {"cue_gap": 15.0},
 		"characters": {"fluttershy": {"cue_gap": 16.0}}}
-	check(SETTINGS._migrate(unchanged.duplicate(true), SETTINGS.SCHEMA_VERSION) == unchanged,
+	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION) == unchanged,
 		"a current file has no structural step")
 
 
@@ -1087,13 +1126,13 @@ func _check_migration_diff() -> void:
 		"old": {"radius": 0.4}}
 	var after := {"version": 9, "controls": {"act_key": 54.0}, "thrust": {"travel": 0.5},
 		"jiggle": {"radius": 0.4}}
-	var diff := SETTINGS._migration_diff(before, after)
+	var diff := DOCUMENT.migration_diff(before, after)
 	check(diff["changed"] == ["controls.act_key"], "the diff names a changed leaf")
 	check(diff["added"] == ["jiggle.radius"], "the diff names an added leaf")
 	check(diff["removed"] == ["old.radius"], "the diff names a removed leaf")
 	check(not (diff["changed"] as Array).has("version") and not (diff["added"] as Array).has("version"),
 		"the schema version is not a migration change")
-	var empty := SETTINGS._migration_diff({}, {})
+	var empty := DOCUMENT.migration_diff({}, {})
 	check((empty["changed"] as Array).is_empty() and (empty["added"] as Array).is_empty()
 		and (empty["removed"] as Array).is_empty(), "an unchanged document has no changes")
 
@@ -1128,7 +1167,7 @@ func _check_change_notification() -> void:
 	CHANGE.on_changed(first_call)
 	CHANGE.on_changed(Callable(second, "changed"))
 	check(CHANGE.listener_count() == base + 2, "a settings listener keeps one place")
-	SETTINGS.apply_live()
+	C.apply_live()
 	check(first.calls == 1 and second.calls == 1, "apply_live() notifies every subscriber once")
 	CHANGE.off_changed(first_call)
 	CHANGE.off_changed(Callable(second, "changed"))
@@ -1138,7 +1177,7 @@ func _check_change_notification() -> void:
 	released = null
 	CHANGE.on_changed(released_call)
 	check(CHANGE.listener_count() == base, "a freed callable is never registered")
-	SETTINGS.apply_live()
+	C.apply_live()
 	check(CHANGE.listener_count() == base, "a settings pass leaves the list as it found it")
 
 
@@ -1146,7 +1185,7 @@ func _check_change_notification() -> void:
 ## before the touch rows, with Auto first and the four named sizes.
 func _check_characters_form() -> void:
 	var list := VBoxContainer.new()
-	CHARACTERS_UI.build(list, 16, Callable(), Callable(), Callable())
+	CHARACTERS_UI.build(list, 16, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
 	check(labels.has("Teat size"), "the Characters form has a Teat size row")
@@ -1164,20 +1203,20 @@ func _check_characters_form() -> void:
 
 ## Per-mare profiles share the file and the merge; a few representative checks.
 func _check_profiles() -> void:
-	var base := ROWS.Rows.of(SETTINGS._filled_default())
-	check(SETTINGS.CHARACTER_ORDER.size() == SETTINGS.CHARACTER_NAMES.size(),
+	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	check(CHARACTERS.ORDER.size() == CHARACTERS.NAMES.size(),
 		"every pony has a display name")
-	check(SETTINGS.CHARACTER_ORDER.size() == SETTINGS.CHARACTER_TEMPLATES.size(),
+	check(CHARACTERS.ORDER.size() == CHARACTERS.TEMPLATES.size(),
 		"every editable pony has a preference template")
-	var modded: Dictionary = SETTINGS._profile_merge(base.raw(), {}, "a_modded_mare")
+	var modded: Dictionary = PROFILE.merge_chain(base.raw(), {}, "a_modded_mare")
 	check((modded["preferences"] as Dictionary)
-		== SETTINGS.default_preferences_for(base, "a_modded_mare").raw(),
+		== C.default_preferences_for(base, "a_modded_mare").raw(),
 		"an off-roster mare uses the global preference profile")
 	check(not (modded.get("poses", {}) as Dictionary).is_empty(),
 		"an off-roster mare gets the pose defaults")
-	var modded_override := SETTINGS.profile_for(base,
-		ROWS.Rows.of({"a_modded_mare": {"preferences": {"intensity": "soft"}}}),
-		"a_modded_mare")
+	var modded_override := PROFILE.profile_for(base,
+		TYPES.Block.of({"a_modded_mare": {"preferences": {"intensity": "soft"}}}),
+		"a_modded_mare", _placement_for("a_modded_mare"))
 	check(modded_override.preferences.str_value("intensity", "") == "soft",
 		"an off-roster mare keeps a saved preference override")
 	check(modded_override.participation.bool_value("acts", true),
@@ -1186,46 +1225,46 @@ func _check_profiles() -> void:
 		"the typed profile carries her consent")
 	check(not modded_override.identity.has("eligible"),
 		"an off-roster mare has no provider assertion")
-	check(SETTINGS.anatomy_placement_default("a_modded_mare").raw()
-		== SETTINGS.anatomy_placement_default("").raw(),
+	check(C.anatomy_placement_default("a_modded_mare").raw()
+		== C.anatomy_placement_default("").raw(),
 		"an off-roster mare uses the global anatomy placement")
-	var override: Dictionary = SETTINGS._profile_merge(base.raw(),
+	var override: Dictionary = PROFILE.merge_chain(base.raw(),
 		{"fluttershy": {"cue_gap": 15.0}}, "fluttershy")
 	check(near(float(override.get("cue_gap", 0.0)), 15.0), "a character override wins")
-	check(not SETTINGS.template_for("fluttershy").raw().is_empty(), "live template")
+	check(not C.template_for("fluttershy").raw().is_empty(), "live template")
 
 
 ## The identity document is tri-state: a provider assertion is present, absence leaves the game the
 ## decision, and the typed profile shares the same participation block.
 func _check_profile_identity() -> void:
 	var id := "typed_identity_mare"
-	SETTINGS.MARE_REGISTRY.reset()
-	check(not SETTINGS.profile_has_assertion(id), "without a provider the identity has no assertion")
-	var identity := SETTINGS.profile_identity(id)
+	MARE_REGISTRY.reset()
+	check(not C.profile_has_assertion(id), "without a provider the identity has no assertion")
+	var identity := C.profile_identity(id)
 	check(identity.rows("participation").bool_value("acts", false),
 		"the identity carries participation")
 	check(not identity.has("eligible"), "an absent assertion is not stored")
-	var base := ROWS.Rows.of(SETTINGS._filled_default())
-	var profile := SETTINGS.profile_for(base, ROWS.Rows.of({}), id)
+	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	var profile := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
 	check(profile.identity.rows("participation").raw() == profile.participation.raw(),
 		"the profile facets share the participation block")
 	check(profile.consent.keys().size() == CONSENT.KEYS.size(),
 		"the profile carries the consent keys")
-	SETTINGS.MARE_REGISTRY.register(1, SETTINGS.MARE_REGISTRY.Descriptor.from_dict({
+	MARE_REGISTRY.register(1, MARE_REGISTRY.Descriptor.from_dict({
 		"id": id,
 		"source": "identity_test",
 		"eligible": true,
 		"profile": {"participation": {"acts": false}},
 	}))
-	check(SETTINGS.profile_has_assertion(id) and SETTINGS.profile_eligible(id),
+	check(C.profile_has_assertion(id) and C.profile_eligible(id),
 		"a provider assertion is readable")
-	var asserted := SETTINGS.profile_for(base, ROWS.Rows.of({}), id)
+	var asserted := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
 	check(asserted.identity.bool_value("eligible", false),
 		"the typed identity carries the assertion")
 	check(not asserted.participation.bool_value("acts", true),
 		"the provider participation reaches the typed profile")
-	SETTINGS.MARE_REGISTRY.reset()
-	check(not SETTINGS.profile_has_assertion(id),
+	MARE_REGISTRY.reset()
+	check(not C.profile_has_assertion(id),
 		"the assertion clears when the provider leaves")
 
 
@@ -1233,10 +1272,10 @@ func _check_profile_identity() -> void:
 ## override wins per field. Unregistering restores the catalog/global values.
 func _check_provider_precedence() -> void:
 	var id := "provider_precedence_mare"
-	SETTINGS.MARE_REGISTRY.reset()
-	var base := ROWS.Rows.of(SETTINGS._filled_default())
-	var registered := SETTINGS.MARE_REGISTRY.register(1,
-		SETTINGS.MARE_REGISTRY.Descriptor.from_dict({
+	MARE_REGISTRY.reset()
+	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	var registered := MARE_REGISTRY.register(1,
+		MARE_REGISTRY.Descriptor.from_dict({
 			"id": id,
 			"source": "precedence_test",
 			"preferences": {"intensity": "rough", "notes": "Provider note."},
@@ -1245,103 +1284,105 @@ func _check_provider_precedence() -> void:
 		}))
 	check(registered.ok, "the precedence provider registers")
 
-	var profile := SETTINGS.profile_for(base, ROWS.Rows.of({}), id)
+	var profile := PROFILE.profile_for(base, TYPES.Block.of({}), id, _placement_for(id))
 	check(profile.preferences.str_value("intensity", "") == "rough",
 		"the provider preference beats the global default")
-	var standing: Dictionary = SETTINGS.template_for(id).rows("poses").raw().get("standing", {})
+	var standing: Dictionary = C.template_for(id).rows("poses").raw().get("standing", {})
 	check(near(float(standing.get("bow", 0.0)), 9.0),
 		"the provider pose beats the catalog pose")
-	check(near(float(SETTINGS.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.09),
+	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.09),
 		"the provider placement beats the global default")
 
 	# The player's edit wins for the field it changed, and only that field.
-	SETTINGS.save_preferences(id, ROWS.Rows.of({"intensity": "soft", "warmth": "slow"}))
-	var live_characters: Dictionary = SETTINGS.data().raw().get("characters", {})
-	var characters := ROWS.Rows.of(live_characters)
-	var player := SETTINGS.profile_for(base, characters, id)
+	C.save_preferences(id, TYPES.Block.of({"intensity": "soft", "warmth": "slow"}))
+	var live_characters: Dictionary = C.data().raw().get("characters", {})
+	var characters := TYPES.Block.of(live_characters)
+	var player := PROFILE.profile_for(base, characters, id, _placement_for(id))
 	check(player.preferences.str_value("intensity", "") == "soft",
 		"a player preference beats the provider")
 	check(player.preferences.str_value("notes", "") == "Provider note.",
 		"the provider preference survives the player's edit")
 
-	var placed := SETTINGS.anatomy_placement(id).raw()
+	var placed := C.anatomy_placement(id).raw()
 	placed["tail_y"] = 0.11
-	SETTINGS.save_anatomy_placement(id, ROWS.Rows.of(placed))
-	check(near(float(SETTINGS.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
+	C.save_anatomy_placement(id, TYPES.Block.of(placed))
+	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"a player placement beats the provider")
 
-	SETTINGS.MARE_REGISTRY.unregister(1, id)
-	check(near(float(SETTINGS.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
+	MARE_REGISTRY.unregister(1, id)
+	check(near(float(C.anatomy_placement(id).raw().get("tail_y", 0.0)), 0.11),
 		"the player placement survives the provider leaving")
-	SETTINGS.save_anatomy_placement(id, SETTINGS.anatomy_placement_default(id))
-	check(not SETTINGS.anatomy_placement_has_override(id),
+	C.save_anatomy_placement(id, C.anatomy_placement_default(id))
+	check(not C.anatomy_placement_has_override(id),
 		"removing the player placement returns to the global default")
-	var restored := SETTINGS.profile_for(base, characters, id)
+	var restored := PROFILE.profile_for(base, characters, id, _placement_for(id))
 	check(restored.preferences.str_value("intensity", "") == "soft",
 		"the player preference survives the provider leaving")
 	check(restored.preferences.str_value("notes", "")
 		== base.rows("preferences").str_value("notes", ""),
 		"the provider note falls back to the global default")
-	var restored_standing: Dictionary = SETTINGS.template_for(id).rows("poses").raw().get(
+	var restored_standing: Dictionary = C.template_for(id).rows("poses").raw().get(
 		"standing", {})
 	var base_standing: Dictionary = base.rows("poses").raw().get("standing", {})
 	check(near(float(restored_standing.get("bow", 0.0)), float(base_standing.get("bow", 0.0))),
 		"the provider pose falls back to the catalog")
 
-	SETTINGS.reset_preferences(id)
-	SETTINGS.MARE_REGISTRY.reset()
+	C.reset_preferences(id)
+	MARE_REGISTRY.reset()
 
 
 ## A saved character block holds only real differences from the built-in template, so a provider
 ## can update the fields the player never edited.
 func _check_character_overrides() -> void:
-	var full: Dictionary = SETTINGS.CHARACTER_TEMPLATES["fluttershy"].duplicate(true)
+	var full: Dictionary = CHARACTERS.TEMPLATES["fluttershy"].duplicate(true)
 	var data := {"characters": {"fluttershy": full}}
-	var normalized := SETTINGS._normalize_character_overrides(data)
+	var normalized := PROFILE.normalize_character_overrides(data)
 	check(not normalized.has("characters")
 		or (normalized["characters"] as Dictionary).is_empty(),
 		"a materialized built-in template normalizes away")
 
 	# The schema-11 import moves the block into the character document and normalizes it once.
 	var moved: Dictionary = {}
-	var imported := SETTINGS._import_player({"characters": {"fluttershy": full}}, moved, false)
+	var imported := DOCUMENT.import_player({"characters": {"fluttershy": full}}, moved, false)
 	check(bool(imported["split"]), "a schema-10 character block imports")
+	if bool(imported["split"]):
+		moved = PROFILE.normalize_character_overrides(moved)
 	check(not moved.has("characters") or (moved["characters"] as Dictionary).is_empty(),
 		"an imported full-template file normalizes once")
 	var current: Dictionary = {"characters": {"fluttershy": full}}
-	var ignored := SETTINGS._import_player({}, current, true)
+	var ignored := DOCUMENT.import_player({}, current, true)
 	check(not bool(ignored["split"])
 		and (current.get("characters", {}) as Dictionary).has("fluttershy"),
 		"a current character document is not normalized twice")
 
 	var empty := {"characters": {"fluttershy": {"preferences": {}}}}
-	var empty_normalized := SETTINGS._normalize_character_overrides(empty)
+	var empty_normalized := PROFILE.normalize_character_overrides(empty)
 	check(not empty_normalized.has("characters"),
 		"an empty saved profile is not a player override")
 
 	var shipped_consent := CONSENT.defaults("fluttershy")
 	var consent_data := {"characters": {"fluttershy": {"consent": shipped_consent}}}
-	var consent_normalized := SETTINGS._normalize_character_overrides(consent_data)
+	var consent_normalized := PROFILE.normalize_character_overrides(consent_data)
 	check(not consent_normalized.has("characters"),
 		"unchanged consent normalizes away")
 	var changed_consent := shipped_consent.duplicate(true)
 	changed_consent["public"] = not bool(shipped_consent.get("public", false))
 	var changed_data := {"characters": {"fluttershy": {"consent": changed_consent}}}
-	var changed_normalized := SETTINGS._normalize_character_overrides(changed_data)
+	var changed_normalized := PROFILE.normalize_character_overrides(changed_data)
 	var stored_consent: Dictionary = ((changed_normalized.get("characters", {}) as Dictionary)
 		.get("fluttershy", {}) as Dictionary).get("consent", {})
 	check(stored_consent.has("public") and not stored_consent.has("anal")
 		and not stored_consent.has("oral"), "only changed consent is kept")
 	var custom_consent := CONSENT.defaults("a_modded_mare")
 	var custom_consent_data := {"characters": {"a_modded_mare": {"consent": custom_consent}}}
-	var custom_consent_normalized := SETTINGS._normalize_character_overrides(custom_consent_data)
+	var custom_consent_normalized := PROFILE.normalize_character_overrides(custom_consent_data)
 	check(not custom_consent_normalized.has("characters"),
 		"a custom mare's unchanged consent also normalizes away")
 
-	var edited := SETTINGS.default_preferences("fluttershy").raw()
+	var edited := C.default_preferences("fluttershy").raw()
 	edited["intensity"] = "soft"
 	var edited_data := {"characters": {"fluttershy": {"preferences": edited}}}
-	var edited_norm := SETTINGS._normalize_character_overrides(edited_data)
+	var edited_norm := PROFILE.normalize_character_overrides(edited_data)
 	var edited_pref: Dictionary = ((edited_norm["characters"] as Dictionary)["fluttershy"]
 		as Dictionary).get("preferences", {})
 	check(edited_pref.has("intensity") and not edited_pref.has("notes"),
@@ -1349,68 +1390,68 @@ func _check_character_overrides() -> void:
 	check(not edited_pref.has("tolerance"), "the untouched defaults are not pinned")
 
 	var sparse := {"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}}}
-	var sparse_norm := SETTINGS._normalize_character_overrides(sparse)
+	var sparse_norm := PROFILE.normalize_character_overrides(sparse)
 	var sparse_pref: Dictionary = ((sparse_norm["characters"] as Dictionary)["fluttershy"]
 		as Dictionary).get("preferences", {})
 	check(sparse_pref == {"intensity": "soft"},
 		"a sparse profile keeps only its own key")
 
 	var custom := {"characters": {"a_modded_mare": {"preferences": {"intensity": "soft"}}}}
-	var custom_norm := SETTINGS._normalize_character_overrides(custom)
+	var custom_norm := PROFILE.normalize_character_overrides(custom)
 	check((custom_norm["characters"] as Dictionary).has("a_modded_mare"),
 		"a custom mare block is untouched")
 
-	var base := ROWS.Rows.of(SETTINGS._filled_default())
-	var fluttershy: Dictionary = SETTINGS._profile_merge(base.raw(), {}, "fluttershy")
+	var base := TYPES.Block.of(DEFAULTS.characters_block("default"))
+	var fluttershy: Dictionary = PROFILE.merge_chain(base.raw(), {}, "fluttershy")
 	check(not (fluttershy.get("poses", {}) as Dictionary).is_empty(),
 		"built-in poses seed without a saved block")
 
-	SETTINGS.save_preferences("fluttershy", ROWS.Rows.of({"intensity": "soft"}))
-	var saved: Dictionary = SETTINGS.data().raw().get("characters", {})
+	C.save_preferences("fluttershy", TYPES.Block.of({"intensity": "soft"}))
+	var saved: Dictionary = C.data().raw().get("characters", {})
 	var entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var stored: Dictionary = entry.get("preferences", {})
 	check(stored.has("intensity") and not stored.has("notes"),
 		"a save stores only the preference difference")
-	SETTINGS.reset_preferences("fluttershy")
+	C.reset_preferences("fluttershy")
 
 	# The teat size is a per-mare field: it saves as its own difference, merges over the template
 	# and resets with the rest of the profile.
-	SETTINGS.save_preferences("fluttershy", ROWS.Rows.of({"teat_size": "large"}))
-	saved = SETTINGS.data().raw().get("characters", {})
+	C.save_preferences("fluttershy", TYPES.Block.of({"teat_size": "large"}))
+	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	stored = entry.get("preferences", {})
 	check(str(stored.get("teat_size", "")) == "large" and not stored.has("notes"),
 		"a saved teat size stores only its own difference")
-	check(SETTINGS.preferences("fluttershy").str_value("teat_size", "") == "large",
+	check(C.preferences("fluttershy").str_value("teat_size", "") == "large",
 		"the saved teat size merges over the template")
-	check(not SETTINGS.preferences_match(SETTINGS.preferences("fluttershy"),
-		SETTINGS.default_preferences("fluttershy")),
+	check(not C.preferences_match(C.preferences("fluttershy"),
+		C.default_preferences("fluttershy")),
 		"a changed teat size is a real preset difference")
-	SETTINGS.reset_preferences("fluttershy")
-	check(SETTINGS.preferences("fluttershy").str_value("teat_size", "") == "auto",
+	C.reset_preferences("fluttershy")
+	check(C.preferences("fluttershy").str_value("teat_size", "") == "auto",
 		"a reset restores the automatic teat size")
 
-	var consent := SETTINGS.consent("fluttershy")
+	var consent := C.consent("fluttershy")
 	var mutated := consent.raw().duplicate(true)
 	mutated["anal"] = not consent.bool_value("anal", false)
-	check(SETTINGS.consent("fluttershy").raw() == consent.raw(),
+	check(C.consent("fluttershy").raw() == consent.raw(),
 		"a consent caller cannot mutate the memoized block")
-	SETTINGS.save_consent("fluttershy", consent)
-	saved = SETTINGS.data().raw().get("characters", {})
+	C.save_consent("fluttershy", consent)
+	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	check(not entry.has("consent"), "saving the resolved consent stores nothing")
 	var changed := consent.raw().duplicate(true)
 	changed["public"] = not consent.bool_value("public", false)
-	SETTINGS.save_consent("fluttershy", ROWS.Rows.of(changed))
-	saved = SETTINGS.data().raw().get("characters", {})
+	C.save_consent("fluttershy", TYPES.Block.of(changed))
+	saved = C.data().raw().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	var consent_diff: Dictionary = entry.get("consent", {})
 	check(consent_diff.has("public") and not consent_diff.has("anal"),
 		"a consent save stores only the changed key")
-	check(SETTINGS.consent("fluttershy").bool_value("public")
+	check(C.consent("fluttershy").bool_value("public")
 		== bool(changed.get("public", false)),
 		"a consent save invalidates the memoized block")
-	SETTINGS.save_consent("fluttershy", consent)
+	C.save_consent("fluttershy", consent)
 
 
 ## A participation block is a subtractive capability layer. A player's `eligible` assertion is
@@ -1420,7 +1461,7 @@ func _check_participation() -> void:
 		"eligible": true,
 		"profile": {"participation": {"acts": true, "anatomy": false, "tail": true}},
 	}}}
-	var normalized := SETTINGS._normalize_character_overrides(data)
+	var normalized := PROFILE.normalize_character_overrides(data)
 	var entry: Dictionary = (normalized.get("characters", {}) as Dictionary).get("fluttershy", {})
 	check(not entry.has("eligible"), "a player's eligible assertion is dropped")
 	var participation: Dictionary = (entry.get("profile", {}) as Dictionary).get("participation", {})
@@ -1428,25 +1469,25 @@ func _check_participation() -> void:
 	check(not bool(participation.get("anatomy", true)), "a changed participation is kept")
 	check(not participation.has("tail"), "an unchanged participation is not stored")
 
-	var resolved := SETTINGS.profile_participation("fluttershy")
+	var resolved := C.profile_participation("fluttershy")
 	check(resolved.bool_value("acts", false), "the base participation is all allowed")
 	check(resolved.bool_value("anatomy", false), "the base participation is all allowed")
 	check(resolved.bool_value("tail", false), "the base participation is all allowed")
 
-	SETTINGS.save_participation("fluttershy",
-		ROWS.Rows.of({"acts": false, "anatomy": true, "tail": true}))
-	var saved: Variant = SETTINGS.data().raw().get("characters", {})
+	C.save_participation("fluttershy",
+		TYPES.Block.of({"acts": false, "anatomy": true, "tail": true}))
+	var saved: Variant = C.data().raw().get("characters", {})
 	var saved_entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var saved_profile: Dictionary = (saved_entry.get("profile", {}) as Dictionary).get("participation", {})
 	check(not bool(saved_profile.get("acts", true)), "a saved opt-out is stored")
 	check(not saved_profile.has("anatomy"), "an unchanged participation is not stored")
 	check(not saved_profile.has("tail"), "an unchanged participation is not stored")
-	var opted_out := SETTINGS.profile_participation("fluttershy")
+	var opted_out := C.profile_participation("fluttershy")
 	check(not opted_out.bool_value("acts", true), "the memoized profile invalidates on a save")
-	SETTINGS.reset_participation("fluttershy")
-	var after: Variant = SETTINGS.data().raw().get("characters", {})
+	C.reset_participation("fluttershy")
+	var after: Variant = C.data().raw().get("characters", {})
 	check(not (after as Dictionary).has("fluttershy"), "reset removes the participation block")
-	var restored := SETTINGS.profile_participation("fluttershy")
+	var restored := C.profile_participation("fluttershy")
 	check(restored.bool_value("acts", false), "the memoized profile invalidates on a reset")
 
 
@@ -1464,45 +1505,45 @@ func _check_player_file_recovery() -> void:
 	var broken := FileAccess.open(path, FileAccess.WRITE)
 	broken.store_string("{ broken")
 	broken.close()
-	SETTINGS.reload_file()
+	C._reload()
 	var backups := _settings_backups(folder)
 	check(backups.size() == 1, "a malformed player file is preserved once")
 	if backups.size() == 1:
 		check(FileAccess.get_file_as_string(backups[0]).contains("broken"),
 			"the malformed text is preserved")
-	check(not SETTINGS.data().raw().is_empty(), "a malformed player file falls back to the defaults")
-	check(_settings_version(path) == SETTINGS.SCHEMA_VERSION,
+	check(not C.data().raw().is_empty(), "a malformed player file falls back to the defaults")
+	check(_settings_version(path) == DOCUMENT.SCHEMA_VERSION,
 		"a malformed player file is replaced by a current document")
 	_clear_settings_backups(folder)
 
-	var newer := {"version": SETTINGS.SCHEMA_VERSION + 1, "debug_mode": true}
+	var newer := {"version": DOCUMENT.SCHEMA_VERSION + 1, "debug_mode": true}
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(newer, "\t") + "\n")
 	file.close()
-	SETTINGS.reload_file()
+	C._reload()
 	backups = _settings_backups(folder)
 	check(backups.size() == 1, "a newer player file is preserved once")
 	if backups.size() == 1:
 		var backup_data: Variant = JSON.parse_string(
 			FileAccess.get_file_as_string(backups[0]))
 		check(backup_data is Dictionary
-			and int((backup_data as Dictionary).get("version", 0)) == SETTINGS.SCHEMA_VERSION + 1,
+			and int((backup_data as Dictionary).get("version", 0)) == DOCUMENT.SCHEMA_VERSION + 1,
 			"the newer schema is preserved")
-	check(_settings_version(path) == SETTINGS.SCHEMA_VERSION,
+	check(_settings_version(path) == DOCUMENT.SCHEMA_VERSION,
 		"a newer player file is replaced by a current document")
 	_clear_settings_backups(folder)
 
 	# A malformed character file is preserved; the settings document still supplies its profile.
-	var partial := {"version": SETTINGS.SCHEMA_VERSION, "debug_mode": true,
+	var partial := {"version": DOCUMENT.SCHEMA_VERSION, "debug_mode": true,
 		"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}}}
 	_write_json(path, partial)
 	var broken_characters := FileAccess.open(characters_path, FileAccess.WRITE)
 	broken_characters.store_string("{ broken")
 	broken_characters.close()
-	SETTINGS.reload_file()
+	C._reload()
 	var character_backups := _character_backups(folder)
 	check(character_backups.size() == 1, "a malformed character file is preserved once")
-	check(SETTINGS.preferences("fluttershy").str_value("intensity", "") == "soft",
+	check(C.preferences("fluttershy").str_value("intensity", "") == "soft",
 		"the settings profile moves into a fresh character file")
 	var rebuilt := _read_json(characters_path)
 	check(((rebuilt.get("characters", {}) as Dictionary).has("fluttershy")),
@@ -1522,7 +1563,7 @@ func _check_player_split() -> void:
 	if FileAccess.file_exists(characters_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(characters_path))
 	var old := {
-		"version": SETTINGS.SCHEMA_VERSION - 1,
+		"version": DOCUMENT.SCHEMA_VERSION - 1,
 		"debug_mode": true,
 		"default": {
 			"preferences": {"intensity": "rough"},
@@ -1540,9 +1581,9 @@ func _check_player_split() -> void:
 		}},
 	}
 	_write_json(path, old)
-	SETTINGS.reload_file()
+	C._reload()
 	var settings_file := _read_json(path)
-	check(int(settings_file.get("version", 0)) == SETTINGS.SCHEMA_VERSION,
+	check(int(settings_file.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
 		"the split writes a current settings document")
 	check(not settings_file.has("default") and not settings_file.has("characters"),
 		"the settings document holds no character blocks after the split")
@@ -1551,7 +1592,7 @@ func _check_player_split() -> void:
 		"the declared placement rows stay in the settings document")
 	check(not kept.has("fluttershy"), "a per-mare placement row leaves the settings document")
 	var characters_file := _read_json(characters_path)
-	check(int(characters_file.get("version", 0)) == SETTINGS.SCHEMA_VERSION,
+	check(int(characters_file.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
 		"the split writes a current character document")
 	var default_block: Dictionary = characters_file.get("default", {})
 	check(not default_block.has("act_prompts") and not default_block.has("event_prompts"),
@@ -1564,21 +1605,21 @@ func _check_player_split() -> void:
 	var anatomy_block: Dictionary = characters_file.get("anatomy", {})
 	var placement: Dictionary = anatomy_block.get("placement", {})
 	check(placement.has("fluttershy"), "the per-mare placement row moves")
-	check(SETTINGS.preferences("fluttershy").str_value("intensity", "") == "soft",
+	check(C.preferences("fluttershy").str_value("intensity", "") == "soft",
 		"the moved profile is live")
-	check(near(float(SETTINGS.anatomy_placement("fluttershy").raw()["tail_y"]), 0.02),
+	check(near(float(C.anatomy_placement("fluttershy").raw()["tail_y"]), 0.02),
 		"the moved placement is live")
 
 	# A current pair reloads with no migration: the second load writes the same bytes.
 	var settings_before := FileAccess.get_file_as_string(path)
 	var characters_before := FileAccess.get_file_as_string(characters_path)
-	SETTINGS.reload_file()
+	C._reload()
 	check(FileAccess.get_file_as_string(path) == settings_before,
 		"a current settings document reloads unchanged")
 	check(FileAccess.get_file_as_string(characters_path) == characters_before,
 		"a current character document reloads unchanged")
 	var current := _read_json(path)
-	check(SETTINGS._migrate(current.duplicate(true), SETTINGS.SCHEMA_VERSION) == current,
+	check(MIGRATIONS.migrate(current.duplicate(true), DOCUMENT.SCHEMA_VERSION) == current,
 		"a current file runs no migration step")
 
 
@@ -1589,17 +1630,17 @@ func _check_player_recovery() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var path := folder.path_join("settings.json")
 	var characters_path := folder.path_join("characters.json")
-	_write_json(path, {"version": SETTINGS.SCHEMA_VERSION, "debug_mode": false,
+	_write_json(path, {"version": DOCUMENT.SCHEMA_VERSION, "debug_mode": false,
 		"default": {"preferences": {"intensity": "rough"}},
 		"characters": {"fluttershy": {"preferences": {"intensity": "rough"}}}})
-	_write_json(characters_path, {"version": SETTINGS.SCHEMA_VERSION,
+	_write_json(characters_path, {"version": DOCUMENT.SCHEMA_VERSION,
 		"default": {"preferences": {"intensity": "soft"}},
 		"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}}})
-	SETTINGS.reload_file()
+	C._reload()
 	var settings_file := _read_json(path)
 	check(not settings_file.has("default") and not settings_file.has("characters"),
 		"the recovery erases the old copies from the settings document")
-	check(SETTINGS.preferences("fluttershy").str_value("intensity", "") == "soft",
+	check(C.preferences("fluttershy").str_value("intensity", "") == "soft",
 		"the new character document wins the recovery")
 	var characters_file := _read_json(characters_path)
 	var roster: Dictionary = characters_file.get("characters", {})
@@ -1692,20 +1733,22 @@ func _check_base_game_access() -> void:
 	check(GAME.mods_data_folder(plain, "unfplap") == "",
 		"a host without the folder op has no folder")
 	var settings := FakeSettings.new()
-	var saved := SETTINGS._game_settings
-	SETTINGS._game_settings = settings
-	check(SETTINGS.pony_size_name() == "mounting",
+	var saved := C._game_settings
+	C._game_settings = settings
+	C._refresh_game()
+	check(C.pony_size == "mounting",
 		"the size preset reads the game setting through the accessor")
-	check(SETTINGS.caption_mode() == "caption",
+	check(C.caption_mode == "caption",
 		"the caption mode reads the game setting through the accessor")
-	check(is_equal_approx(SETTINGS.anon_height_scale(), 1.3),
+	check(is_equal_approx(C.anon_height_scale, 1.3),
 		"the Anon height scale reads the game setting through the accessor")
-	check(SETTINGS.tts_enabled(), "the TTS switch reads the game setting through the accessor")
-	SETTINGS._game_settings = plain
-	check(is_equal_approx(SETTINGS.anon_height_scale(), 1.0),
+	check(C.tts_enabled, "the TTS switch reads the game setting through the accessor")
+	C._game_settings = plain
+	C._refresh_game()
+	check(is_equal_approx(C.anon_height_scale, 1.0),
 		"a settings node without the height answers the ordinary 1.0")
-	check(not SETTINGS.tts_enabled(), "a settings node without the switch answers TTS off")
-	SETTINGS._game_settings = saved
+	check(not C.tts_enabled, "a settings node without the switch answers TTS off")
+	C._game_settings = saved
 	page.free()
 	parent.free()
 	menu_icon.free()

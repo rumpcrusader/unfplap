@@ -10,8 +10,8 @@ const FACTS := preload("res://mods/unfplap/act_gate/facts.gd")
 const POLICY := preload("res://mods/unfplap/act_gate/policy.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 
 
 class FakeIdentity extends RefCounted:
@@ -245,12 +245,12 @@ func _check_facade() -> void:
 		"relation", "cycle", "history", "history_offers", "public"],
 		"the verdict keeps the policy rows and their order")
 
-	SETTINGS.save_participation("rarity", ROWS.Rows.of({"acts": false}))
+	C.save_participation("rarity", TYPES.Block.of({"acts": false}))
 	check(not gate.ready(pony), "a participation opt-out closes the act key")
 	var opted_out: ACT_GATE.Verdict = gate.get_verdict(pony, ACT_GATE.Mode.START)
 	check(not bool(opted_out.facts.participation.acts), "the opt-out reaches the facts")
 	check(not bool(opted_out.show), "the opt-out hides the hint")
-	SETTINGS.reset_participation("rarity")
+	C.reset_participation("rarity")
 
 	# Base clearance reads only the relationship facts it uses; willingness, history and cycle
 	# stay on the full verdict.
@@ -259,13 +259,13 @@ func _check_facade() -> void:
 	check(relation.bonds.welcomes_calls == 0, "clearance does not read kiss willingness")
 	relation.bonds.welcome = false
 	check(gate.relationship_ok(pony), "clearance ignores willingness")
-	var saved_promiscuity := SETTINGS.promiscuity.get_choice()
-	SETTINGS.promiscuity.set_choice("any")
+	var saved_promiscuity := C.promiscuity
+	C._set_value("promiscuity", "any")
 	relation.bonds.romance = false
 	check(not gate.relationship_ok(pony), "romance eligibility gates clearance")
 	relation.bonds.romance = true
 	check(gate.relationship_ok(pony), "Any Adult passes the floor")
-	SETTINGS.promiscuity.set_choice("head_over_hooves")
+	C._set_value("promiscuity", "head_over_hooves")
 	check(not gate.relationship_ok(pony), "the love floor gates clearance")
 	pony.remove_meta("relationship_runtime")
 	check(not gate.relationship_ok(pony), "no relationship runtime fails clearance")
@@ -275,7 +275,7 @@ func _check_facade() -> void:
 	# No crush yet (0), so a floor that the cached level fails and the ladder level passes proves
 	# which read answered.
 	main.game.world_context.state["bond_levels"] = {"rarity": {"friendship": 3, "love": 0}}
-	SETTINGS.promiscuity.set_choice("new_couple")
+	C._set_value("promiscuity", "new_couple")
 	check(not gate.relationship_ok(pony),
 		"the clearance floor reads the game's cached love level")
 	check(int(gate.get_verdict(pony, ACT_GATE.Mode.START).facts.love_level) == 0,
@@ -303,11 +303,11 @@ func _check_facade() -> void:
 	check(int(bare.facts.love_level) == 2, "the ladder fallback survives absent bond readers")
 	check(not gate.relationship_ok(bare_pony),
 		"absent bond readers fail the clearance romance row")
-	SETTINGS.estrus_cycle.set_bool(true)
+	C._set_value("estrus_cycle", true)
 	check(ACT_GATE.cycle_phase_for(bare_pony) == CYCLE.NORMAL,
 		"an absent bond clock answers the normal cycle phase")
-	SETTINGS.estrus_cycle.set_bool(false)
-	SETTINGS.promiscuity.set_choice(saved_promiscuity)
+	C._set_value("estrus_cycle", false)
+	C._set_value("promiscuity", saved_promiscuity)
 	relation.bonds.welcome = false
 	var unwilling: ACT_GATE.Verdict = gate.get_verdict(pony, ACT_GATE.Mode.START)
 	check(not bool(unwilling.show), "an unwilling mare has no legacy hint")
@@ -315,9 +315,9 @@ func _check_facade() -> void:
 
 	# Consent reads one resolved key: the shared table decides the keys, the settings resolve
 	# the values.
-	check(gate.consent(pony, "anal") == SETTINGS.consent("rarity").bool_value("anal", false),
+	check(gate.consent(pony, "anal") == C.consent("rarity").bool_value("anal", false),
 		"consent reads the resolved anal key")
-	check(gate.consent(pony, "public") == SETTINGS.consent("rarity").bool_value("public", false),
+	check(gate.consent(pony, "public") == C.consent("rarity").bool_value("public", false),
 		"consent reads the resolved public key")
 	check(not gate.consent(pony, "unknown"), "an unknown consent key reads false")
 	var nameless := FakePony.new()

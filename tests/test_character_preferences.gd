@@ -5,7 +5,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const PROFILES := preload("res://mods/unfplap/shared/character_preferences.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The base game's young ponies and the two adults whose identity resource does not match
 ## their written profile. They must stay out of the preference roster.
@@ -62,8 +64,8 @@ func run() -> void:
 			unresolved.append(str(id))
 	check(unresolved.is_empty(), "resolve keeps every note: " + ", ".join(unresolved))
 
-	var base: Dictionary = SETTINGS._filled_default()
-	var merged: Dictionary = SETTINGS._profile_merge(base, {}, "aloe")
+	var base: Dictionary = DEFAULTS.characters_block("default")
+	var merged: Dictionary = PROFILE.merge_chain(base, {}, "aloe")
 	var merged_preference: Dictionary = merged.get("preferences", {})
 	check(str(merged_preference.get("notes", "")).begins_with("You ")
 		and not (merged_preference.get("touch", []) as Array).is_empty(),

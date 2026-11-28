@@ -9,7 +9,7 @@ const IDENTITY_RECORD := preload("res://mods/unfplap/eligibility/identity_record
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 
 ## Capability targets: a consumer names its own target and never reads identity.
@@ -132,7 +132,7 @@ func eligible_id(id: String) -> bool:
 	var identity := _scene.shape_identity(mare_id)
 	if identity == null:
 		return false
-	var profile: Dictionary = SETTINGS.profile_identity(mare_id).raw()
+	var profile: Dictionary = C.profile_identity(mare_id).raw()
 	var facts := FACTS.empty()
 	facts["id"] = mare_id
 	facts["has_identity"] = true
@@ -165,11 +165,11 @@ func witness_age(pony: Node) -> Age:
 ## This is the cross-mod read side and the stored consent block.
 func get_profile(id: String) -> Profile:
 	var mare_id := id.strip_edges()
-	var resolved := SETTINGS.profile_identity(mare_id)
+	var resolved := C.profile_identity(mare_id)
 	var out := Profile.new()
 	out.eligible = _eligible_from_value(resolved.raw().get("eligible", null))
 	out.participation = _typed_participation(resolved.rows("participation").raw())
-	out.consent = _typed_consent(SETTINGS.consent(mare_id).raw())
+	out.consent = _typed_consent(C.consent(mare_id).raw())
 	return out
 
 
@@ -190,7 +190,7 @@ func _identity_record(pony: Node) -> IDENTITY_RECORD.IdentityRecord:
 	record.is_filly = identity != null and identity.get("filly") == true
 	record.is_stallion = identity != null and identity.get("stallion") == true
 	record.id = PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
-	var profile: Dictionary = SETTINGS.profile_identity(record.id).raw()
+	var profile: Dictionary = C.profile_identity(record.id).raw()
 	var assertion: Variant = profile.get("eligible", null)
 	record.has_eligible_assertion = assertion is bool
 	record.eligible = assertion is bool and bool(assertion)
@@ -205,7 +205,7 @@ func _identity_era(pony: Node, identity: Variant) -> int:
 	var identity_id := 0
 	if identity is Object and is_instance_valid(identity):
 		identity_id = int((identity as Object).get_instance_id())
-	var era := SETTINGS.generation
+	var era := C.generation
 	era = era * 31 + MARE_REGISTRY.revision
 	era = era * 31 + identity_id
 	return era * 31 + hash(str(pony.get_meta("relationship_id", "")))

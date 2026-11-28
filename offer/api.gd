@@ -2,7 +2,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The idle act offer: what a press could start, and the start itself.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -581,7 +581,7 @@ func _hide_hint_now() -> void:
 
 ## The act key's cap label.
 func _act_key_label() -> String:
-	return ACT_KEYS.label(int(SETTINGS.act_key.get_num()))
+	return ACT_KEYS.label(int(C.act_key))
 
 
 func _stool_hint_for(need: int) -> String:

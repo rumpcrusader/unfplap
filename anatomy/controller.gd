@@ -2,7 +2,7 @@ extends Node
 ## integration: the runtime anatomy attachment. One per adult mare, including mares added by
 ## other mods, persistent across acts. The mesh and textures ship with the mod.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
@@ -243,15 +243,15 @@ func refresh() -> void:
 
 
 func _enabled() -> bool:
-	return SETTINGS.anatomy_on()
+	return C.anatomy_mode != "never"
 
 
 ## The frame-path toggles. `apply_live()` and the 0.2 s poll read these fields; `_process` never
 ## reads Settings.
 func _read_toggles() -> void:
-	_coat_line_on = SETTINGS.coat_line.get_bool()
-	_draw_coat_line = SETTINGS.draw_coat_line.get_bool()
-	_anatomy_mode = SETTINGS.anatomy_mode.get_choice()
+	_coat_line_on = C.coat_line
+	_draw_coat_line = C.draw_coat_line
+	_anatomy_mode = C.anatomy_mode
 
 
 func _attach() -> void:
@@ -446,7 +446,7 @@ func apply_live() -> void:
 	_read_toggles()
 	placement.read_settings()
 	shapes.read_settings()
-	if SETTINGS.placement_revision != placement.revision():
+	if C.placement_revision != placement.revision():
 		placement.load()
 	_read_hull_settings()
 	_apply_material()
@@ -505,10 +505,10 @@ func garment_hull_clear() -> void:
 
 
 func _read_hull_settings() -> void:
-	var width := int(SETTINGS.pantyhose_hull_width.get_num())
-	var height := int(SETTINGS.pantyhose_hull_height.get_num())
-	var smoothing := int(SETTINGS.pantyhose_hull_smoothing.get_num())
-	var ponut := SETTINGS.anal_scale.get_num() - 1.0
+	var width := int(C.pantyhose_hull_width)
+	var height := int(C.pantyhose_hull_height)
+	var smoothing := int(C.pantyhose_hull_smoothing)
+	var ponut := C.anal_scale - 1.0
 	if width == _hull_width and height == _hull_height and smoothing == _hull_smoothing \
 			and is_equal_approx(ponut, _hull_ponut):
 		return

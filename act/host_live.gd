@@ -7,7 +7,7 @@ const ACT_SESSION := preload("res://mods/unfplap/act/session.gd")
 const ACT_SWAP := preload("res://mods/unfplap/act/swap.gd")
 const ACT_DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var host: ACT_NODE = null
 var act: ACT_SESSION = null
@@ -78,7 +78,7 @@ func start_pose_id() -> String:
 
 
 func shape_name(shape_id: String) -> String:
-	return SETTINGS.character_name(shape_id)
+	return C.character_name(shape_id)
 
 
 func reaction_line(reaction: int, event_id: String, fallback: String,

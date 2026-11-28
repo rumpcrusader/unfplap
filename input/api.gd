@@ -10,7 +10,7 @@ const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -70,13 +70,13 @@ func wire(offer_service: OFFER, owner: ACT_OWNER) -> void:
 ## Rebuild the mod-owned act action from the captured `act_key` keycode and cache the input
 ## shield flag. Making it a real action is what lets the game's typing guard hide it in chat.
 func apply_settings() -> void:
-	_shield = SETTINGS.act_input_shield.get_bool()
+	_shield = C.act_input_shield
 	if InputMap.has_action(ACT_KEYS.ACTION):
 		InputMap.action_erase_events(ACT_KEYS.ACTION)
 	else:
 		InputMap.add_action(ACT_KEYS.ACTION)
 	var event := InputEventKey.new()
-	event.physical_keycode = ACT_KEYS.code(int(SETTINGS.act_key.get_num()))
+	event.physical_keycode = ACT_KEYS.code(int(C.act_key))
 	InputMap.action_add_event(ACT_KEYS.ACTION, event)
 
 

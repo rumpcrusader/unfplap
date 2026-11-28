@@ -7,7 +7,7 @@ const ACT_HOST := preload("res://mods/unfplap/act/host.gd")
 const ACT_CONTEXT := preload("res://mods/unfplap/act/context.gd")
 const ACT_SESSION := preload("res://mods/unfplap/act/session.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const THRUST := preload("res://mods/unfplap/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/readiness/thrust_state.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -29,7 +29,7 @@ func bind(host_in: ACT_HOST, context_in: ACT_CONTEXT, session_in: ACT_SESSION) -
 ## the hand's new physical depth is the one input the meter clamps.
 func motion(relative_y: float) -> void:
 	var readout := context.readiness.readout()
-	var metres := THRUST.pixels_to_metres(relative_y, SETTINGS.pixels_per_cm.get_num(),
+	var metres := THRUST.pixels_to_metres(relative_y, C.pixels_per_cm,
 		readout.up_is_deep)
 	set_penetration(readout.penetration_m + metres)
 

@@ -8,7 +8,7 @@ const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const REACTIONS := preload("res://mods/unfplap/reactions/api.gd")
 const ACT_CAMERA := preload("res://mods/unfplap/camera/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
 const WING := preload("res://mods/unfplap/poses/wing_control.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
@@ -80,22 +80,22 @@ func _check_tail_tuning() -> void:
 	tail_runtime.act.pose_id = CATALOG.STANDING
 	tail_runtime.act.context.pose._view.settings_group = CATALOG.STANDING
 	var pose: Variant = tail_runtime.act.context.pose
-	var yaw_previous := SETTINGS.yaw_deg.get_num()
-	var pitch_previous := SETTINGS.tail_pitch_deg.get_num()
-	SETTINGS.yaw_deg.set_num(40.0)
-	SETTINGS.tail_pitch_deg.set_num(10.0)
+	var yaw_previous := C.yaw_deg
+	var pitch_previous := C.tail_pitch_deg
+	C._set_value("yaw_deg", 40.0)
+	C._set_value("tail_pitch_deg", 10.0)
 	var tuned: Dictionary = pose._config_for_group(CATALOG.STANDING)
 	check(near(float(tuned.get("tail_aside", 0.0)), deg_to_rad(40.0)),
 		"tail yaw tunable reaches the pose")
 	check(near(float(tuned.get("tail_lift", 0.0)), deg_to_rad(10.0)),
 		"tail pitch tunable reaches the pose")
-	SETTINGS.yaw_deg.set_num(35.0)
-	SETTINGS.tail_pitch_deg.set_num(25.0)
+	C._set_value("yaw_deg", 35.0)
+	C._set_value("tail_pitch_deg", 25.0)
 	var cfg: Dictionary = pose._config_for_group(CATALOG.STANDING)
 	check(near(float(cfg.get("tail_aside", 0.0)), deg_to_rad(35.0)), "tail yaw default")
 	check(near(float(cfg.get("tail_lift", 0.0)), deg_to_rad(25.0)), "tail pitch default")
-	SETTINGS.yaw_deg.set_num(yaw_previous)
-	SETTINGS.tail_pitch_deg.set_num(pitch_previous)
+	C._set_value("yaw_deg", yaw_previous)
+	C._set_value("tail_pitch_deg", pitch_previous)
 	tail_pony.free()
 	tail_runtime.free()
 
@@ -162,11 +162,11 @@ func tune(block := {}, family := "", size := 1.0, climax := 5.0) -> RefCounted:
 ## The complete `jiggle.*` block the runtime snapshot passes; overrides replace keys.
 func jiggle_block(overrides := {}) -> Dictionary:
 	var block := {
-		"radius": float(SETTINGS.radius.default),
-		"center_height_m": float(SETTINGS.center_height_m.default),
-		"center_back_m": float(SETTINGS.center_back_m.default),
-		"intensity": float(SETTINGS.intensity.default),
-		"smack_intensity": float(SETTINGS.smack_intensity.default),
+		"radius": float(C._decl("radius").default),
+		"center_height_m": float(C._decl("center_height_m").default),
+		"center_back_m": float(C._decl("center_back_m").default),
+		"intensity": float(C._decl("intensity").default),
+		"smack_intensity": float(C._decl("smack_intensity").default),
 	}
 	block.merge(overrides, true)
 	return block
@@ -386,7 +386,7 @@ func run() -> void:
 	var tail_ignore: Array[String] = ["tail"]
 	check(COAT.region_ignored("tail", tail_ignore), "caress ignores the tail hull")
 	check(not COAT.region_ignored("flank", tail_ignore), "caress keeps the flank hull")
-	check(SETTINGS.normal_deg_s.get_num() > 0.0, "palm normal turns at a bounded rate")
+	check(C.normal_deg_s > 0.0, "palm normal turns at a bounded rate")
 	var capped: Vector3 = HAND.rotate_normal_toward(Vector3.UP, Vector3.RIGHT, deg_to_rad(10.0))
 	check(near(rad_to_deg(capped.angle_to(Vector3.UP)), 10.0), "normal rate caps a large turn")
 	check(HAND.rotate_normal_toward(Vector3.UP, Vector3.RIGHT, PI).is_equal_approx(Vector3.RIGHT),

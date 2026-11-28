@@ -9,7 +9,7 @@ const PROP := preload("res://mods/unfplap/stool/prop.gd")
 const SUPPLY := preload("res://mods/unfplap/stool/supply.gd")
 const ACT := preload("res://mods/unfplap/stool/act.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const ID := ITEM.ID
 
@@ -56,15 +56,15 @@ func shutdown() -> void:
 
 
 func enabled() -> bool:
-	return SETTINGS.standing_stool.get_bool()
+	return C.standing_stool
 
 
 func threshold_m() -> float:
-	return SETTINGS.stool_gap_m.get_num()
+	return C.stool_gap_m
 
 
 func height_m() -> float:
-	return SETTINGS.stool_height_m.get_num()
+	return C.stool_height_m
 
 
 func gap(her_opening_y: float, her_hoof_y: float, his_root_y: float,

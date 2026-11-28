@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure estrus-cycle rules and the feature flag.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_cycle.gd
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 
@@ -60,13 +60,13 @@ func run() -> void:
 	pony.set_meta("relationship_id", "rarity")
 	root.add_child(pony)
 	runtime.pony = pony
-	var was_on := SETTINGS.estrus_cycle.get_bool()
-	SETTINGS.estrus_cycle.set_bool(true)
+	var was_on := C.estrus_cycle
+	C._set_value("estrus_cycle", true)
 	check(str(runtime.act.cycle_phase()) == CYCLE.NORMAL,
 		"a pony without a relationship runtime reads a normal phase")
-	SETTINGS.estrus_cycle.set_bool(false)
+	C._set_value("estrus_cycle", false)
 	check(str(runtime.act.cycle_phase()) == CYCLE.NORMAL, "estrus off reads a normal phase")
-	SETTINGS.estrus_cycle.set_bool(was_on)
+	C._set_value("estrus_cycle", was_on)
 	root.remove_child(pony)
 	pony.free()
 	runtime.free()

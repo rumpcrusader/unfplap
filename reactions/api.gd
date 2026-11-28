@@ -5,7 +5,7 @@ extends Node
 
 const CONTEXT := preload("res://mods/unfplap/reactions/context.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
@@ -116,7 +116,7 @@ func end_act() -> void:
 ## every thrust; the setting is read live so a smack outside an act still reaches them. The stock
 ## flank touch clears and rebuilds its target list on every slap, so each re-add must follow a start.
 func body_coat_target() -> void:
-	if not SETTINGS.body_coat_deform.get_bool():
+	if not C.body_coat_deform:
 		return
 	_follow_coat()
 

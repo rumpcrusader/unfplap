@@ -1,9 +1,11 @@
-# Settings
+# Config
 
-The settings service is the one authority for global settings: their declarations, shipped
-defaults, typed accessors, the player files and their schema, the settings page and the one change
-notification every edit produces. It also owns the file and the generic storage behind per-mare
-profiles; the meaning of a consent or participation value belongs to the system that reads it.
+The config service is the one authority for every global setting, the shipped defaults and the two
+player files, the per-character merge, the settings page and the one change notification every edit
+produces. Every setting is a read-only field on one process-scoped instance; a service imports the
+handle as `static var C := preload("res://mods/unfplap/config/api.gd").CFG` and reads the field
+where it is used. The service owns the file and the generic storage behind per-mare profiles; the
+meaning of a consent or participation value belongs to the system that reads it.
 
 ## The shipped and player split
 
@@ -15,18 +17,20 @@ and the player placement rows, and a characters document holding profile differe
 overrides and placement rows; the characters file is absent while the player has no character data.
 A player value wins over the shipped value, and an absent player key is filled from the default.
 
-## Declarations and accessors
+## Declarations and fields
 
 A declaration owns the dotted path, label, help, tab, group, bounds or options and the debug flag;
-its value lives only in the shipped document. The accessor is typed, so a wrong getter or a
-mistyped name fails at parse time. A player-facing number clamps to its declared bounds. A debug
-number is stored and returned verbatim, and its range only shapes the spin box. A choice or list
-validates its members instead of clamping, and a non-finite number falls back to the shipped
-default. One declaration, one shipped value and one typed read are the whole setting; a service
-carries no private default, no table copy and no cache. A service reads its typed handle at use,
-hot or cold; there is no per-act settings snapshot and no per-service cache. The act's reaction,
-camera and dialogue configs are built once at the act start from the same typed handles because
-those services hold state; every feature, presentation and act value is read where it is used.
+its value lives only in the shipped document. The declaration and the field carry the same name, so
+a mistyped read is a gate failure rather than a runtime one. There is no public setter: the page and
+the placement handle write through the service's one funnel, which validates the value and assigns
+the field. A player-facing number is kept inside its declared bounds. A debug number keeps whatever
+was stored, and its range only shapes the spin box. A choice or list validates its members instead
+of clamping, and a non-finite number falls back to the shipped default. One declaration, one shipped
+value and one field read are the whole setting; a service carries no private default, no table copy
+and no cache. A service reads its field at use, hot or cold; there is no per-act settings snapshot
+and no per-service cache. The act's reaction, camera and dialogue configs are built once at the act
+start from the same fields because those services hold state; every feature, presentation and act
+value is read where it is used.
 
 ## Panels
 
@@ -43,7 +47,7 @@ capture is not one of the generic widgets. Each section remembers its open state
 The Characters form edits one mare's profile: her preferences, consent and participation, plus her
 Teat size look. Auto keeps the size chosen for her, and a new size shows up the next time she is
 spawned, because it is a look rather than a scoring axis. The form uses the game's own picker and
-lists installed off-roster mares under Other mares. Edits stage until Save preset, and Reset to
+lists the base roster until the merged cast replaces it. Edits stage until Save preset, and Reset to
 default returns her to her provider or shipped template. Only differences from the resolved profile
 are stored, so a later template or provider update still reaches a mare the player has not edited.
 Participation is subtractive, and the character list asks a target with no veto, so an opted-out
@@ -51,11 +55,12 @@ mare stays selectable.
 
 ## Change notification
 
-Every edit ends in one pass, and that pass is the only way a change reaches a service. The mod
-channel calls its listeners in registration order; the game's own settings channel is separate and
-carries the key that changed. A callable registered twice keeps one place, a released listener is
-dropped, and a listener removed during the pass is not called in that pass. A provider layer and a
-settled body change notify the same mod channel. The entry never relays a change itself.
+Every edit ends in one pass, and that pass is the only way a change reaches a service. One real
+signal carries it, in connection order; a callable registered twice keeps one place, a released
+listener is dropped, and a listener removed during the pass is not called in that pass. The game's
+own four values are read-only mirrors refreshed from the game's `Settings` autoload, and that
+refresh emits the same signal; the game key stays internal. A provider layer and a settled body
+change notify the same signal. The entry never relays a change itself.
 
 ## Persistence and migration
 

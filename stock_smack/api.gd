@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The outside-act flank smack: the native player's pack layer while she is not in an act.
 
 const CUES := preload("res://mods/unfplap/shared/smack_cues.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -23,7 +23,7 @@ var _act_pony: Node
 
 
 func _ready() -> void:
-	_enabled = SETTINGS.pack_smack_sound.get_bool()
+	_enabled = C.pack_smack_sound
 	CHANGE.on_changed(Callable(self, "apply_settings"))
 
 
@@ -39,7 +39,7 @@ func pony_ready(pony: Node) -> void:
 ## The setting changed. Enabling installs the pack layer on every pony seen so far; disabling
 ## puts every saved stock player back. An act pony is skipped until `act_end()`.
 func apply_settings() -> void:
-	var want := SETTINGS.pack_smack_sound.get_bool()
+	var want := C.pack_smack_sound
 	if want == _enabled:
 		return
 	_enabled = want

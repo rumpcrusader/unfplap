@@ -4,7 +4,7 @@ extends Node
 ## skeleton, mane or act systems.
 ## Originals are cached up front, so a restore returns the game tail and dock.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
@@ -220,7 +220,7 @@ func refresh_form(pony: Node, form: BODY_FORM.BodyForm) -> void:
 	row.fit_id = fit_id
 	if not _seated(row):
 		return
-	var placement := SETTINGS.anatomy_placement(row.id, fit_id)
+	var placement := C.anatomy_placement(row.id, fit_id)
 	var tail_moved := false
 	var dock_stale := false
 	for pair: Array in PLACEMENT_KEYS:
@@ -261,7 +261,7 @@ static func _fit_id(pony: Node, form: BODY_FORM.BodyForm) -> String:
 ## Re-apply every live pony. Called on every settings edit; a changed saved exception or a
 ## changed placement causes a write.
 func refresh_all() -> void:
-	var dock_style := SETTINGS.dock_style.get_choice()
+	var dock_style := C.dock_style
 	var style_changed := dock_style != _dock_style
 	_dock_style = dock_style
 	var checked := 0
@@ -277,7 +277,7 @@ func refresh_all() -> void:
 			_forget(pony)
 			continue
 		checked += 1
-		var placement := SETTINGS.anatomy_placement(row.id, row.fit_id)
+		var placement := C.anatomy_placement(row.id, row.fit_id)
 		var changed := false
 		var tail_moved := false
 		var dock_stale := false
@@ -327,7 +327,7 @@ func report_all() -> String:
 		if not _seated(row):
 			continue
 		var source := _source(row)
-		var placement := SETTINGS.anatomy_placement(row.id, row.fit_id)
+		var placement := C.anatomy_placement(row.id, row.fit_id)
 		var target := row.target(reference(pony))
 		lines.append("%s anchor=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f) %s applied=(%.3f,%.3f,%.3f) source=%s" % [
 			row.id, row.anchor.x, row.anchor.y, row.anchor.z, target.x, target.y, target.z,
@@ -337,7 +337,7 @@ func report_all() -> String:
 		if source == "override":
 			exceptions += 1
 	if not lines.is_empty():
-		var base := SETTINGS.anatomy_placement_default("")
+		var base := C.anatomy_placement_default("")
 		LOG.debug("tail seats default %s\n\t%s", [ANATOMY_PLACEMENT.text(base.raw()),
 			"\n\t".join(lines)])
 	return "tail seats: %d live, %d exceptions (see log)" % [count, exceptions]
@@ -425,7 +425,7 @@ func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
 	if id.is_empty():
 		id = str(identity.get("id"))
 	var fit_id := _fit_id(pony, form)
-	var placement := SETTINGS.anatomy_placement(id, fit_id)
+	var placement := C.anatomy_placement(id, fit_id)
 	var hair := rig.hair_skeleton_of(pony)
 	var original_skin: Skin = dock.skin
 	# Far ponies' docks may be parked with an empty skeleton path and the real one in
@@ -684,7 +684,7 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh, delta: Vector3) -> void:
 	# The dock left the body model, so the far-mesh pass cannot undo the mark it set: hand it back.
 	if dock.has_meta(&"far_hidden"):
 		dock.remove_meta(&"far_hidden")
-		dock.visible = SETTINGS.dock_style.get_choice() != "hide"
+		dock.visible = C.dock_style != "hide"
 	dock.set_surface_override_material(0, _dock_material(row))
 	row.attached = true
 	row.builds += 1
@@ -693,7 +693,7 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh, delta: Vector3) -> void:
 ## The dock's chosen colour. Genitals uses a copy of the live anatomy material, recoloured so the
 ## cuff matches her genital skin tone; otherwise the game's original coat material is kept.
 func _dock_material(row: SeatRow) -> Material:
-	if SETTINGS.dock_style.get_choice() == "genitals":
+	if C.dock_style == "genitals":
 		var pony := row.pony
 		if is_instance_valid(pony):
 			var skeleton := rig.skeleton_of(pony)
@@ -770,7 +770,7 @@ func _log_perf() -> void:
 
 
 func _source(row: SeatRow) -> String:
-	if SETTINGS.anatomy_placement_has_override(row.id, row.fit_id):
+	if C.anatomy_placement_has_override(row.id, row.fit_id):
 		return "override"
 	return "auto"
 

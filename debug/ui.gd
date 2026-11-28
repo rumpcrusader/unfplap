@@ -3,7 +3,7 @@ extends RefCounted
 ## supplies this builder and owns where the block goes; the buttons run on the debug actions node and
 ## their registry stays in `debug/api.gd`.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
 const GAME := preload("res://mods/unfplap/debug/game.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -19,12 +19,12 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 	var heading := STYLE.label("ACTIONS", "Faint", maxi(12, font_size - 7))
 	heading.add_theme_constant_override("line_spacing", 0)
 	box.add_child(heading)
-	if tab == SETTINGS.GENERAL:
+	if tab == "general":
 		var hint := STYLE.label("Hold middle in play: mare and act actions", "Faint",
 			maxi(11, font_size - 8))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(hint)
-	if tab == SETTINGS.ANATOMY:
+	if tab == "anatomy":
 		box.add_child(_placement_target_row(font_size))
 	var status := STYLE.label("", "Faint", font_size - 6)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -86,7 +86,7 @@ static func _placement_target_row(font_size: int) -> Control:
 		pill.custom_minimum_size = Vector2(0, font_size * 1.75)
 		pill.add_theme_font_size_override("font_size", font_size - 3)
 		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		pill.button_pressed = SETTINGS.edit_target.get_choice() == value
+		pill.button_pressed = C.edit_target == value
 		pill.set_meta("value", value)
 		pill.pressed.connect(_select_placement_target.bind(value, buttons))
 		buttons.append(pill)
@@ -95,7 +95,7 @@ static func _placement_target_row(font_size: int) -> Control:
 
 
 static func _select_placement_target(value: String, buttons: Array) -> void:
-	SETTINGS.edit_target.set_choice(value)
+	C._set_value("edit_target", value)
 	for other: Variant in buttons:
 		if other is Button:
 			(other as Button).set_pressed_no_signal(str(other.get_meta("value")) == value)

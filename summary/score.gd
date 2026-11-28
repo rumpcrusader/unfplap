@@ -5,32 +5,25 @@ extends RefCounted
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-
-## The live setting behind each rule key, declared once so `rules()` needs no path strings.
-static var _RULES := {
-	"bad_max": SETTINGS.bad_max,
-	"early_grace_s": SETTINGS.early_grace_s,
-	"good_min": SETTINGS.good_min,
-	"min_thrusts": SETTINGS.min_thrusts,
-	"p_dislike": SETTINGS.p_dislike,
-	"p_miss": SETTINGS.p_miss,
-	"p_severe": SETTINGS.p_severe,
-	"p_silence": SETTINGS.p_silence,
-	"w_climax": SETTINGS.w_climax,
-	"w_motion": SETTINGS.w_motion,
-	"w_not_early": SETTINGS.w_not_early,
-	"w_talk": SETTINGS.w_talk,
-	"w_touch": SETTINGS.w_touch,
-}
-
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The live rules. Every key is declared in the settings catalog.
 static func rules() -> Dictionary:
-	var out: Dictionary = {}
-	for key: String in _RULES:
-		out[key] = _RULES[key].get_num()
-	return out
+	return {
+		"bad_max": C.bad_max,
+		"early_grace_s": C.early_grace_s,
+		"good_min": C.good_min,
+		"min_thrusts": C.min_thrusts,
+		"p_dislike": C.p_dislike,
+		"p_miss": C.p_miss,
+		"p_severe": C.p_severe,
+		"p_silence": C.p_silence,
+		"w_climax": C.w_climax,
+		"w_motion": C.w_motion,
+		"w_not_early": C.w_not_early,
+		"w_talk": C.w_talk,
+		"w_touch": C.w_touch,
+	}
 
 
 ## Score one act from the runtime's summary snapshot; the keys are its collected counters.

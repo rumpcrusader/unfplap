@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const AUTO := preload("res://mods/unfplap/auto_thrust/api.gd")
 const GENERATOR := preload("res://mods/unfplap/auto_thrust/auto_thrust.gd")
 const PANEL := preload("res://mods/unfplap/auto_thrust/auto_panel.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## No layer key held; an untyped `[]` cannot cross the typed key array.
 var no_keys: Array[bool] = []
@@ -27,22 +27,22 @@ func run() -> void:
 ## The starting values an act reads, written first and handed back for the restore.
 func _start(auto: AUTO) -> Dictionary:
 	var saved := {
-		"pace": SETTINGS.pace.get_num(), "max": SETTINGS.max_depth.get_num(),
-		"min": SETTINGS.min_depth.get_num(), "shape": SETTINGS.curve.get_choice(),
+		"pace": C.pace, "max": C.max_depth,
+		"min": C.min_depth, "shape": C.curve,
 	}
-	SETTINGS.pace.set_num(1.5)
-	SETTINGS.max_depth.set_num(0.8)
-	SETTINGS.min_depth.set_num(0.2)
-	SETTINGS.curve.set_choice("thrust")
+	C._set_value("pace", 1.5)
+	C._set_value("max_depth", 0.8)
+	C._set_value("min_depth", 0.2)
+	C._set_value("curve", "thrust")
 	auto.start_act()
 	return saved
 
 
 func _restore(saved: Dictionary) -> void:
-	SETTINGS.pace.set_num(float(saved["pace"]))
-	SETTINGS.max_depth.set_num(float(saved["max"]))
-	SETTINGS.min_depth.set_num(float(saved["min"]))
-	SETTINGS.curve.set_choice(str(saved["shape"]))
+	C._set_value("pace", float(saved["pace"]))
+	C._set_value("max_depth", float(saved["max"]))
+	C._set_value("min_depth", float(saved["min"]))
+	C._set_value("curve", str(saved["shape"]))
 
 
 func _check_defaults() -> void:
@@ -104,7 +104,7 @@ func _check_panel() -> void:
 	auto.panel(0.3, false, no_keys, 0.3)
 	check(not auto.readout().panel_open, "the layer closes after the grace")
 	# The shape cycle is the layer's own settings write.
-	var saved_shape := SETTINGS.curve.get_choice()
+	var saved_shape := C.curve
 	var shape_keys: Array[bool] = [false, false, false, false, false, false, true]
 	auto.panel(0.1, true, no_keys, 0.3)
 	auto.panel(0.1, true, no_keys, 0.3)
@@ -114,8 +114,8 @@ func _check_panel() -> void:
 	check(actions == ["shape_next"], "Z reports the shape cycle")
 	var next_shape: String = GENERATOR.next_shape(before_shape)
 	check(auto.readout().shape == next_shape, "the layer advances the shape")
-	check(SETTINGS.curve.get_choice() == next_shape, "the shape write lands in settings")
-	SETTINGS.curve.set_choice(saved_shape)
+	check(C.curve == next_shape, "the shape write lands in settings")
+	C._set_value("curve", saved_shape)
 	_restore(saved)
 	auto.free()
 

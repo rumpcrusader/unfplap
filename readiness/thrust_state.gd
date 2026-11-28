@@ -3,7 +3,7 @@ extends RefCounted
 ## penetration in metres and the depth scale they share. It turns the tracker's raw readings into
 ## the typed stroke/impact events the act presentation consumes. Readiness owns it.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const THRUST := preload("res://mods/unfplap/readiness/thrust.gd")
 
 ## The shaft length used for the depth scale when the anatomy part is not showing, so the mouse
@@ -68,7 +68,7 @@ func shaft_length_m() -> float:
 func reach() -> float:
 	var length := shaft_length_m()
 	if _pose_family() in ["standing", "bed"]:
-		return maxf(length - SETTINGS.pelvis_gap_m.get_num(), 0.02)
+		return maxf(length - C.pelvis_gap_m, 0.02)
 	return maxf(length, 0.02)
 
 

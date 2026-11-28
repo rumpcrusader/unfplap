@@ -10,7 +10,7 @@ const THRUST_STATE := preload("res://mods/unfplap/readiness/thrust_state.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## One deepening move of a real thrust. It is shorter than the tracker's stroke timeout and longer
 ## than its bottom stall, so the hold scores no idle close of its own.
@@ -73,7 +73,7 @@ func _runtime() -> Node:
 
 
 func run() -> void:
-	var previous_limit := SETTINGS.max_pony_climaxes.get_num()
+	var previous_limit := C.max_pony_climaxes
 	var runtime: Node = _runtime()
 	var readiness: READINESS = runtime.act.context.readiness
 	# The scoring window opens with the act's settled-pose transition: a starting act answers no
@@ -176,21 +176,21 @@ func run() -> void:
 	runtime.act.finish_climax()
 	check(int(runtime.act.state) == 4, "third climax auto-enters AFTERGLOW")
 
-	SETTINGS.max_pony_climaxes.set_num(0)
+	C._set_value("max_pony_climaxes", 0)
 	runtime.act._set_state(2)
 	_readout(runtime).climaxes = 5
 	check(HUD_LINES.cue_line_for(_view(runtime), true).begins_with("❤ 5/∞"),
 		"unlimited climax limit uses the infinity display")
 	runtime.act.finish_climax()
 	check(int(runtime.act.state) == 2, "zero climax limit keeps the act going")
-	SETTINGS.max_pony_climaxes.set_num(2)
+	C._set_value("max_pony_climaxes", 2)
 	runtime.act._set_state(2)
 	_readout(runtime).climaxes = 2
 	check(HUD_LINES.cue_line_for(_view(runtime), true).begins_with("❤ 2/2"),
 		"configured climax limit shows the denominator")
 	runtime.act.finish_climax()
 	check(int(runtime.act.state) == 4, "configured climax limit enters AFTERGLOW")
-	SETTINGS.max_pony_climaxes.set_num(3)
+	C._set_value("max_pony_climaxes", 3)
 
 	# Auto thrust feeds the same tracker and scores through it.
 	runtime.act._set_state(2)
@@ -239,7 +239,7 @@ func run() -> void:
 		check(near(float(impact.visual), 1.0), "a full fast stroke reaches full visual impact")
 		check(float(impact.jiggle) > 0.9, "a full stroke wobbles the flank")
 	runtime.free()
-	SETTINGS.max_pony_climaxes.set_num(previous_limit)
+	C._set_value("max_pony_climaxes", previous_limit)
 
 	if failures == 0:
 		print("RUNTIME_THRUST_PASS")

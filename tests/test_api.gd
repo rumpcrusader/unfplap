@@ -4,8 +4,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_api.gd
 
 const API := preload("res://mods/unfplap/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
-const ROWS := preload("res://mods/unfplap/config/rows.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
@@ -34,7 +34,7 @@ class FakeMain extends Node:
 	var eligibility: ELIGIBILITY
 
 func run() -> void:
-	REGISTRY.reset()
+	C.reset_providers()
 	var main := FakeMain.new()
 	main.name = "FakeMain"
 	main.eligibility = ELIGIBILITY.new()
@@ -59,7 +59,7 @@ func run() -> void:
 	_check_deep_copies()
 	await _check_relay()
 	await _check_owner_cleanup()
-	SETTINGS.reset_preferences("fluttershy")
+	C.reset_preferences("fluttershy")
 	api.call("_shutdown")
 	root.remove_child(api)
 	api.free()
@@ -67,7 +67,7 @@ func run() -> void:
 	owner.free()
 	root.remove_child(main)
 	main.free()
-	REGISTRY.reset()
+	C.reset_providers()
 	if failures == 0:
 		print("API_PASS")
 	finish()
@@ -262,13 +262,13 @@ func _check_custom_mare() -> void:
 		"replacement does not duplicate the source")
 
 	# The player's saved difference still wins over the provider template.
-	SETTINGS.save_preferences("test_mare", ROWS.Rows.of({"intensity": "firm"}))
+	C.save_preferences("test_mare", TYPES.Block.of({"intensity": "firm"}))
 	var overridden: Dictionary = api.describe_mare("test_mare")
 	check(str((overridden.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
 		"player preference wins over the provider")
-	check(SETTINGS.default_preferences("test_mare").str_value("intensity", "") == "rough",
+	check(C.default_preferences("test_mare").str_value("intensity", "") == "rough",
 		"the provider remains the reset default")
-	SETTINGS.reset_preferences("test_mare")
+	C.reset_preferences("test_mare")
 	check(str((api.describe_mare("test_mare").get("preferences", {}) as Dictionary)
 		.get("intensity", "")) == "rough", "reset returns to the provider template")
 
@@ -298,7 +298,7 @@ func _check_custom_mare() -> void:
 func _check_base_provider() -> void:
 	# A player difference saved before the provider exists must not pin the provider's other
 	# fields; only the edited key is stored.
-	SETTINGS.save_preferences("fluttershy", ROWS.Rows.of({"intensity": "rough"}))
+	C.save_preferences("fluttershy", TYPES.Block.of({"intensity": "rough"}))
 	var result: Dictionary = api.register_mare(owner, {
 		"id": "fluttershy",
 		"source": "base_pack",
@@ -318,7 +318,7 @@ func _check_base_provider() -> void:
 		"provider overrides the shipped placement")
 	check(near(float(data.get("cue_gap", 0.0)), 14.0), "provider overrides a timing value")
 
-	SETTINGS.reset_preferences("fluttershy")
+	C.reset_preferences("fluttershy")
 	check(str((api.describe_mare("fluttershy").get("preferences", {}) as Dictionary)
 		.get("intensity", "")) == "soft", "reset returns to the base provider")
 

@@ -3,7 +3,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/integrations/test_catalog.gd
 
 const CATALOG := preload("res://mods/unfplap/shared/integrations.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 
@@ -33,10 +34,10 @@ func run() -> void:
 				var name := str(raw)
 				check(not features.has(name), "feature names are unique: %s" % name)
 				features.append(name)
-				var setting := SETTINGS.by_name(name)
+				var setting: TYPES.Declaration = C._decl(name)
 				check(setting != null, "feature %s has a settings declaration" % name)
 				if setting != null:
-					check(setting.tab == SETTINGS.INTEGRATIONS,
+					check(setting.tab == TYPES.INTEGRATIONS,
 						"feature %s lives in the Integrations tab" % name)
 		var bindings: Variant = provider.get("bindings", {})
 		check(bindings is Dictionary, "provider %s declares a bindings dictionary" % id)
@@ -55,8 +56,8 @@ func run() -> void:
 								"binding %s step is one property or one child" % binding)
 	check(complete, "every provider has complete display metadata")
 	var declared: Array = []
-	for setting: SETTINGS.Setting in SETTINGS.tab_settings(SETTINGS.INTEGRATIONS):
-		if setting.debug:
+	for setting: TYPES.Declaration in C._decl_order:
+		if setting.tab != TYPES.INTEGRATIONS or setting.debug:
 			continue
 		if not features.has(setting.name):
 			declared.append(setting.name)
@@ -86,11 +87,11 @@ func run() -> void:
 	check((pantyhose.get("bindings", {}) as Dictionary).is_empty(),
 		"the world integration has no per-act bindings")
 	check(ids == ["kissing", "pantyhose"], "Kissing and Pantyhose are the supported integrations")
-	check(SETTINGS.pantyhose_hull_width.debug
-		and SETTINGS.pantyhose_hull_height.debug
-		and SETTINGS.pantyhose_hull_smoothing.debug
-		and SETTINGS.pantyhose_hull_margin_mm.debug
-		and SETTINGS.pantyhose_hull_min_margin_mm.debug
-		and SETTINGS.pantyhose_hull_show.debug,
+	check(C._decl("pantyhose_hull_width").debug
+		and C._decl("pantyhose_hull_height").debug
+		and C._decl("pantyhose_hull_smoothing").debug
+		and C._decl("pantyhose_hull_margin_mm").debug
+		and C._decl("pantyhose_hull_min_margin_mm").debug
+		and C._decl("pantyhose_hull_show").debug,
 		"the hull controls stay in the Debug block")
 	finish()

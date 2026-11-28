@@ -12,7 +12,7 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const MEMORY := preload("res://mods/unfplap/memory/api.gd")
 const REST := preload("res://mods/unfplap/rest/control.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const State := ACT_STATE.State
@@ -90,7 +90,7 @@ func warn(level: int, distress: float) -> void:
 	var cue := "She doesn't like that." if level <= 1 else "She is warning you."
 	context.readiness.cue(cue, 4.0)
 	context.face.ensure_bound(host.pony, host.node)
-	context.face.act_beat("warning", _face_context(), SETTINGS.face_debug.get_bool())
+	context.face.act_beat("warning", _face_context(), C.face_debug)
 	queue_warning(level)
 	LOG.debug("neglect warning=%d tier=%s distress=%.1f kind=%s", [
 		level, str(session.preferences.get("tolerance", "normal")),

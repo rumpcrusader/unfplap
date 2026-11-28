@@ -3,7 +3,7 @@ extends RefCounted
 ## the vulva cut, the vulva no-jiggle zone and the debug overlay. It owns the coat material copies
 ## and restores the game shaders exactly.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
@@ -88,8 +88,8 @@ func targets() -> Array:
 
 ## Apply or remove the patch and write the current uniforms. Idempotent and safe to call live.
 func apply() -> void:
-	_body_coat_deform = SETTINGS.body_coat_deform.get_bool()
-	_draw_still_zones = SETTINGS.draw_still_zones.get_bool()
+	_body_coat_deform = C.body_coat_deform
+	_draw_still_zones = C.draw_still_zones
 	if not _body_coat_deform:
 		restore()
 		return
@@ -379,20 +379,20 @@ func _apply_uniforms() -> void:
 	var lip: float = float(shapes.lip_radius())
 	var lip_denom := maxf(lip, 0.004)
 	var spread := maxf(float(shapes.hole_target()) / lip_denom, 1.0)
-	spread = 1.0 + (spread - 1.0) * SETTINGS.coat_spread.get_num()
+	spread = 1.0 + (spread - 1.0) * C.coat_spread
 	var reach := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.1, 0.02 / scale)
 	var depth := (spread - 1.0) * VULVA_RELIEF_M / scale
-	var hole: float = maxf(SETTINGS.coat_hole.get_num(), 0.0)
-	var hole_height: float = maxf(SETTINGS.coat_hole_height.get_num(), 0.0)
+	var hole: float = maxf(C.coat_hole, 0.0)
+	var hole_height: float = maxf(C.coat_hole_height, 0.0)
 	var hole_radius: float = lip * hole
 	var hole_vertical: float = lip * hole_height
-	var hole_depth: float = maxf(SETTINGS.coat_hole_depth_mm.get_num(), 0.0) / 1000.0 / scale
+	var hole_depth: float = maxf(C.coat_hole_depth_mm, 0.0) / 1000.0 / scale
 	var hole_front: float = 0.01 / scale
 	var hole_open: float = 1.0 if is_instance_valid(mesh) and mesh.is_visible_in_tree() else 0.0
 	var still_centre := GEOMETRY.WINKING_OPENING \
-		+ Vector3.UP * (SETTINGS.still_height_mm.get_num() / 1000.0 / scale)
+		+ Vector3.UP * (C.still_height_mm / 1000.0 / scale)
 	var still_radius := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.3,
-		JIGGLE_STILL_MIN_M / scale) * SETTINGS.jiggle_still.get_num()
+		JIGGLE_STILL_MIN_M / scale) * C.jiggle_still
 	var anal_centre: Vector3 = shapes.anal_mouth()
 	var anal_local: float = float(shapes.anal_local())
 	var anal_extreme := maxf(0.0, (anal_local - GEOMETRY.ANAL_OVER_R)
@@ -400,10 +400,10 @@ func _apply_uniforms() -> void:
 	_zone_vulva_centre = still_centre
 	_zone_vulva_radius = still_radius
 	_zone_axes = Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK)
-	_zone_oval = SETTINGS.still_oval.get_num()
-	_zone_fade = SETTINGS.still_fade.get_num()
+	_zone_oval = C.still_oval
+	_zone_fade = C.still_fade
 	# Follow the extrapolated V2 extreme so the visible body mound wraps the same ring.
-	var anal_scale := SETTINGS.anal_scale.get_num() * (1.0 + anal_extreme)
+	var anal_scale := C.anal_scale * (1.0 + anal_extreme)
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		if not is_instance_valid(material):
@@ -413,7 +413,7 @@ func _apply_uniforms() -> void:
 		material.set_shader_parameter("body_coat_anal_reach", BODY_ANAL_REACH / scale)
 		material.set_shader_parameter("body_coat_anal_out", Vector3.BACK)
 		material.set_shader_parameter("body_coat_anal_depth",
-			SETTINGS.anal_body_depth_mm.get_num() / 1000.0 / scale * (1.0 + anal_extreme))
+			C.anal_body_depth_mm / 1000.0 / scale * (1.0 + anal_extreme))
 		# Keep the body under the V2 lip: the indent must not reach past the outer lip.
 		# Slightly wider than the shaft; the extra 3 mm side lip flange covers the wall.
 		material.set_shader_parameter("body_coat_anal_hole_reach",
@@ -433,8 +433,8 @@ func _apply_uniforms() -> void:
 		material.set_shader_parameter("body_coat_still_radius", still_radius)
 		material.set_shader_parameter("body_coat_still_right", Vector3.RIGHT)
 		material.set_shader_parameter("body_coat_still_up", Vector3.UP)
-		material.set_shader_parameter("body_coat_still_oval", SETTINGS.still_oval.get_num())
-		material.set_shader_parameter("body_coat_still_fade", SETTINGS.still_fade.get_num())
+		material.set_shader_parameter("body_coat_still_oval", C.still_oval)
+		material.set_shader_parameter("body_coat_still_fade", C.still_fade)
 	tick()
 
 

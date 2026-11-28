@@ -4,7 +4,7 @@ extends CanvasLayer
 ## controls/cue list.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -168,16 +168,14 @@ func _ready() -> void:
 	_hint.move_child(_hint_form, 2)
 	_hint.move_child(_hint_auto, 3)
 	_hint.move_child(_hint_gap, 4)
-	# The HUD reacts to the settings service's game channel, never the autoload: only the speech
-	# setting concerns the caption move.
-	CHANGE.on_game_changed(Callable(self, "_on_game_setting_changed"))
+	# Every edit, and every game setting change, emits the one `updated` signal; the HUD re-reads
+	# the two values it caches.
 	CHANGE.on_changed(Callable(self, "apply_settings"))
 	apply_settings()
 
 
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
-	CHANGE.off_game_changed(Callable(self, "_on_game_setting_changed"))
 
 
 ## Refresh the two settings the HUD caches.
@@ -201,7 +199,7 @@ func on_player(_body: Node) -> void:
 	if _dance_hint_shown:
 		return
 	_dance_hint_shown = true
-	if int(SETTINGS.act_key.get_num()) == KEY_Y or not _dance_mod_active():
+	if int(C.act_key) == KEY_Y or not _dance_mod_active():
 		return
 	_show_toast("Dance Mod uses Y; %s starts the act." % _act_key_label(), 5.0)
 
@@ -524,7 +522,7 @@ func _caption_top_enabled() -> bool:
 		return false
 	if _act_state not in [STATE_POSING_IN, STATE_ACTIVE, STATE_CLIMAX]:
 		return false
-	return SETTINGS.caption_mode() == "caption"
+	return C.caption_mode == "caption"
 
 
 ## Move the game's caption card after its own layout pass. The stock caption keeps its text,
@@ -550,18 +548,13 @@ func _caption_top_tick() -> void:
 func _apply_caption_top() -> void:
 	if not is_inside_tree():
 		return
-	_captions_on_top = SETTINGS.captions_on_top.get_bool()
+	_captions_on_top = C.captions_on_top
 	_caption_top_tick()
-
-
-func _on_game_setting_changed(key: String) -> void:
-	if key == "access/speech_text":
-		_apply_caption_top()
 
 
 ## The act key's cap text.
 func _act_key_label() -> String:
-	return ACT_KEYS.label(int(SETTINGS.act_key.get_num()))
+	return ACT_KEYS.label(int(C.act_key))
 
 
 ## True while the bundled Dance Mod is on. It is another pack, so the game's mods host answers;
@@ -572,10 +565,7 @@ func _dance_mod_active() -> bool:
 
 ## The auto shape's display label, from the raw generator value in the act view.
 func _auto_shape_label(value: String) -> String:
-	var index := SETTINGS.curve.options.find(value)
-	if index >= 0 and index < SETTINGS.curve.labels.size():
-		return str(SETTINGS.curve.labels[index])
-	return value
+	return C.auto_shape_label(value)
 
 
 ## Refresh the card from the typed act view.

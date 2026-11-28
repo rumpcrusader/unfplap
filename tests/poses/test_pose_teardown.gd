@@ -10,7 +10,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 
@@ -90,13 +90,13 @@ func _fixture(pose: String, features: Dictionary, body_tail := false) -> Diction
 	facts.bed = bed
 	facts.state = 2
 	var previous := {
-		"missionary_body_motion": SETTINGS.missionary_body_motion.get_bool(),
-		"standing_body_sway": SETTINGS.standing_body_sway.get_bool(),
-		"thrust_ear_twitch": SETTINGS.thrust_ear_twitch.get_bool(),
+		"missionary_body_motion": C.missionary_body_motion,
+		"standing_body_sway": C.standing_body_sway,
+		"thrust_ear_twitch": C.thrust_ear_twitch,
 	}
-	SETTINGS.missionary_body_motion.set_bool(bool(features.get("missionary_body_motion", false)))
-	SETTINGS.standing_body_sway.set_bool(bool(features.get("standing_body_sway", false)))
-	SETTINGS.thrust_ear_twitch.set_bool(bool(features.get("thrust_ear_twitch", false)))
+	C._set_value("missionary_body_motion", bool(features.get("missionary_body_motion", false)))
+	C._set_value("standing_body_sway", bool(features.get("standing_body_sway", false)))
+	C._set_value("thrust_ear_twitch", bool(features.get("thrust_ear_twitch", false)))
 	var session: SESSION = SESSION.new(facts)
 	check(session.begin_act(_start({"pose_id": pose})),
 		"the %s pose begins" % pose)
@@ -123,9 +123,9 @@ func _free_fixture(made: Dictionary) -> void:
 	pony.free()
 	session.free()
 	var previous: Dictionary = made.get("settings", {})
-	SETTINGS.missionary_body_motion.set_bool(bool(previous.get("missionary_body_motion", true)))
-	SETTINGS.standing_body_sway.set_bool(bool(previous.get("standing_body_sway", true)))
-	SETTINGS.thrust_ear_twitch.set_bool(bool(previous.get("thrust_ear_twitch", true)))
+	C._set_value("missionary_body_motion", bool(previous.get("missionary_body_motion", true)))
+	C._set_value("standing_body_sway", bool(previous.get("standing_body_sway", true)))
+	C._set_value("thrust_ear_twitch", bool(previous.get("thrust_ear_twitch", true)))
 
 
 ## The pose-start step clears the rig cache, the tail lay and the bed frame; the pose node, the
@@ -182,7 +182,7 @@ func _check_missionary_scope() -> void:
 	check(session._pose_node == null and pose_node.get_parent() == null
 		and pose_node.is_queued_for_deletion(),
 		"the final release frees the pose node")
-	check(session.view().id == "" and SETTINGS.missionary_body_motion.get_bool(),
+	check(session.view().id == "" and C.missionary_body_motion,
 		"the final release clears the view identity and leaves the feature setting alone")
 	check(session._pose_config.is_empty() and config.is_empty(),
 		"the final release clears the live config")
@@ -334,8 +334,8 @@ func _check_facesit_transition() -> void:
 	session._facts.anatomy_opening = points.opening
 	var act_body := FakeActBody.new()
 	session._act_body_host._body = act_body
-	var previous_anatomy := SETTINGS.anatomy_mode.get_choice()
-	SETTINGS.anatomy_mode.set_choice("act")
+	var previous_anatomy := C.anatomy_mode
+	C._set_value("anatomy_mode", "act")
 	var forward: SESSION.PoseResult = session.request_pose(CATALOG.BED_FACESIT, "facesit")
 	check(forward.code == "ok", "the face-sit transition starts")
 	check(view.pose_state == VIEW.TRANSITIONING and view.id == CATALOG.BED_FACESIT,
@@ -374,4 +374,4 @@ func _check_facesit_transition() -> void:
 		"the face-sit act exit leaves the driver inactive")
 	check(act_body.is_queued_for_deletion(), "the face-sit act exit frees the act body once")
 	_free_fixture(made)
-	SETTINGS.anatomy_mode.set_choice(previous_anatomy)
+	C._set_value("anatomy_mode", previous_anatomy)

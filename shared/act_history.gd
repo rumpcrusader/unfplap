@@ -2,7 +2,7 @@ extends RefCounted
 ## Durable per-mare act history. Pure policy over one caller-resolved
 ## `Mods.state("unfplap").act_history` dictionary; no scene access.
 
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
@@ -17,49 +17,41 @@ const MAX_WANTS := 120
 ## `tests/summary/test_act_history.gd` is its reader and asserts that contract.
 static var revision := 0
 
-## The live setting behind each rule key, declared once so `rules()` needs no path strings.
-static var _RULES := {
-	"apology_repair": SETTINGS.apology_repair,
-	"bad_hurt": SETTINGS.bad_hurt,
-	"decay_amount": SETTINGS.decay_amount,
-	"decay_days": SETTINGS.decay_days,
-	"good_comfort": SETTINGS.good_comfort,
-	"good_repair": SETTINGS.good_repair,
-	"great_comfort": SETTINGS.great_comfort,
-	"great_repair": SETTINGS.great_repair,
-	"max_comfort": SETTINGS.max_comfort,
-	"max_hurt": SETTINGS.max_hurt,
-	"mild_hurt": SETTINGS.mild_hurt,
-	"normal_cooldown_s": SETTINGS.normal_cooldown_s,
-	"offer_base_s": SETTINGS.offer_base_s,
-	"offer_block_hurt": SETTINGS.offer_block_hurt,
-	"offer_comfort_scale": SETTINGS.offer_comfort_scale,
-	"offer_min_s": SETTINGS.offer_min_s,
-	"offer_weight_base": SETTINGS.offer_weight_base,
-	"offer_weight_comfort": SETTINGS.offer_weight_comfort,
-	"offer_weight_hurt": SETTINGS.offer_weight_hurt,
-	"reminder_hurt": SETTINGS.reminder_hurt,
-	"severe_hurt": SETTINGS.severe_hurt,
-	"strict_cooldown_s": SETTINGS.strict_cooldown_s,
-	"withdraw_hurt": SETTINGS.withdraw_hurt,
-	}
-
-## The live rule table and the settings generation it was built from. `rules()` shares this table
-## with every caller; readers must not write to it.
+## The live rule table and the settings generation it was built from.
 static var _rules_generation := -1
 static var _rules_cache: Dictionary = {}
 
 
-## The live rules for the current settings generation. The table is shared rather than copied, so
-## a hot gate pays one dictionary reference instead of a rebuild per tier check.
+## The live rules for the current settings generation, read from the config fields.
 static func rules() -> Dictionary:
-	if _rules_generation == SETTINGS.generation:
+	if _rules_generation == C.generation:
 		return _rules_cache
-	var out: Dictionary = {}
-	for key: String in _RULES:
-		out[key] = _RULES[key].get_num()
-	_rules_cache = out
-	_rules_generation = SETTINGS.generation
+	_rules_cache = {
+		"apology_repair": C.apology_repair,
+		"bad_hurt": C.bad_hurt,
+		"decay_amount": C.decay_amount,
+		"decay_days": C.decay_days,
+		"good_comfort": C.good_comfort,
+		"good_repair": C.good_repair,
+		"great_comfort": C.great_comfort,
+		"great_repair": C.great_repair,
+		"max_comfort": C.max_comfort,
+		"max_hurt": C.max_hurt,
+		"mild_hurt": C.mild_hurt,
+		"normal_cooldown_s": C.normal_cooldown_s,
+		"offer_base_s": C.offer_base_s,
+		"offer_block_hurt": C.offer_block_hurt,
+		"offer_comfort_scale": C.offer_comfort_scale,
+		"offer_min_s": C.offer_min_s,
+		"offer_weight_base": C.offer_weight_base,
+		"offer_weight_comfort": C.offer_weight_comfort,
+		"offer_weight_hurt": C.offer_weight_hurt,
+		"reminder_hurt": C.reminder_hurt,
+		"severe_hurt": C.severe_hurt,
+		"strict_cooldown_s": C.strict_cooldown_s,
+		"withdraw_hurt": C.withdraw_hurt,
+	}
+	_rules_generation = C.generation
 	return _rules_cache
 
 

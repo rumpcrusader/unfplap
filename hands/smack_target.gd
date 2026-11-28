@@ -5,7 +5,7 @@ const MODEL := preload("res://mods/unfplap/hands/model.gd")
 const PORT := preload("res://mods/unfplap/hands/port.gd")
 const PLACEMENT := preload("res://mods/unfplap/hands/placement.gd")
 const CONTACT := preload("res://mods/unfplap/hands/contact.gd")
-const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const SMACK_UP_M := 0.08
 const SMACK_BACK_M := 0.08
@@ -159,7 +159,7 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	var forward := -pony.global_basis.z.normalized()
 	var context := _coat_context(hand_side)
 	var clearance := PLACEMENT.palm_clearance_for(_host().body_scale(),
-		SETTINGS.hover_m.get_num())
+		C.hover_m)
 	out.target = engine.coat_frame(pony, hand_side, world_centre, normal,
 		finger_hint(out.caressing, forward), clearance, context)
 	out.valid = out.target.is_finite()
@@ -167,7 +167,7 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 
 
 func _coat_context(side: MODEL.Side) -> MODEL.CoatContext:
-	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), SETTINGS.hover_m.get_num())
+	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), C.hover_m)
 	_coat.contact_smooth = 0.0
 	_coat.normal_deg_s = 0.0
 	_coat.debug = _host().debug()
@@ -288,7 +288,7 @@ func _lower_cheek_query(side: MODEL.Side) -> Vector3:
 
 func _ignore() -> Array[String]:
 	var out: Array[String] = []
-	for value: String in SETTINGS.ignore.get_list():
+	for value: String in C.ignore:
 		out.append(value)
 	return out
 

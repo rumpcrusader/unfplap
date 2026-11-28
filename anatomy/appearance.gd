@@ -2,7 +2,7 @@ extends RefCounted
 ## The anatomy material, skin tones, teats and the midline skin strip. It owns the skinned part
 ## meshes and their visibility; the controller owns placement and shape state.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const TEAT_JIGGLE := preload("res://mods/unfplap/anatomy/teat_jiggle.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")

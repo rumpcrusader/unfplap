@@ -2,9 +2,9 @@ extends RefCounted
 ## The three shipped documents, parsed once per process and returned detached.
 ## Preloading nothing keeps the pure modules out of a cycle.
 
-const SETTINGS_FILE := "res://mods/unfplap/settings/settings.json"
-const CHARACTERS_FILE := "res://mods/unfplap/settings/characters.json"
-const PROMPTS_FILE := "res://mods/unfplap/settings/prompts.json"
+const SETTINGS_FILE := "res://mods/unfplap/config/settings.json"
+const CHARACTERS_FILE := "res://mods/unfplap/config/characters.json"
+const PROMPTS_FILE := "res://mods/unfplap/config/prompts.json"
 
 static var _document_cache: Dictionary = {}
 static var _document_loaded := false

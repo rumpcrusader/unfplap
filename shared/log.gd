@@ -5,7 +5,7 @@ extends RefCounted
 ## Import: shared/log.gd
 ## The mod's only log sink: one line prefix, one debug gate, warnings and errors always on.
 
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 ## Every physical line carries it, so interleaved game output cannot continue a mod line.
 const PREFIX := "[unfplap] "
 

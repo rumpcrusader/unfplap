@@ -4,7 +4,7 @@ extends Node
 ## movement the mouse would and the act feeds it into the same tracker, so scoring, intensity,
 ## pattern and presentation stay one path. Nothing here is about her.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const AUTO_THRUST := preload("res://mods/unfplap/auto_thrust/auto_thrust.gd")
 const AUTO_PANEL := preload("res://mods/unfplap/auto_thrust/auto_panel.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")

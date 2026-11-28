@@ -203,7 +203,7 @@ api.register_mare(self, {
 
 The built-in display name still wins; the provider supplies defaults, not a rename. **Reset to
 default** restores her preferences and participation to the shipped profile plus the provider
-layer, and leaves consent, poses and timing alone (`docs/settings.md`).
+layer, and leaves consent, poses and timing alone (`docs/config.md`).
 
 Provider layers stack in registration order, and a later provider wins per field. Removing a layer
 reveals the one beneath it; unregistering the last restores the shipped and global values. The

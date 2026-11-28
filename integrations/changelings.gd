@@ -5,7 +5,7 @@ extends "res://mods/unfplap/body_change/source.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")

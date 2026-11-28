@@ -3,7 +3,7 @@ extends RefCounted
 ## The frame owns the player; this module owns the view and its live offsets.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")

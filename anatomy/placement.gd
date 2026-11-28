@@ -2,7 +2,7 @@ extends RefCounted
 ## One mare's anatomy placement: the saved transform, the calibrated lift and the pose trims.
 ## It owns placement state only; the controller supplies the mesh, the bone bind and the depth.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")

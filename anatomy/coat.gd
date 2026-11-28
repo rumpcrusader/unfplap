@@ -3,7 +3,7 @@ extends RefCounted
 ## the vulva cut, the vulva no-jiggle zone and the debug overlay. It owns the coat material copies
 ## and restores the game shaders exactly.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")

@@ -3,7 +3,7 @@ extends RefCounted
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")

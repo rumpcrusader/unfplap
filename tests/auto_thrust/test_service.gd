@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const AUTO := preload("res://mods/unfplap/auto_thrust/api.gd")
 const GENERATOR := preload("res://mods/unfplap/auto_thrust/auto_thrust.gd")
 const PANEL := preload("res://mods/unfplap/auto_thrust/auto_panel.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 ## No layer key held; an untyped `[]` cannot cross the typed key array.
 var no_keys: Array[bool] = []

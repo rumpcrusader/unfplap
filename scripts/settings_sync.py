@@ -3,10 +3,10 @@
 
 Three shipped documents, two promotion targets:
 
-    settings/settings.json     declared settings
-    settings/characters.json   the global `default` profile, the per-mare profiles and the
+    config/settings.json     declared settings
+    config/characters.json   the global `default` profile, the per-mare profiles and the
                                per-mare placement rows
-    settings/prompts.json      the AI prompt text; read-only here, never a promotion target
+    config/prompts.json      the AI prompt text; read-only here, never a promotion target
 
     scripts/settings_sync.py diff    [--project-root DIR] [--settings PATH] [--json OUT]
     scripts/settings_sync.py promote PATH [PATH ...] [--project-root DIR] [--settings PATH] [--dry-run]
@@ -33,8 +33,8 @@ from typing import Any
 MISSING = object()
 MOD_PREFIX = Path("mods/unfplap")
 NEVER_FILE = Path(".opencode/skills/sync-settings/never_sync.json")
-SETTINGS_FILE = Path("settings/settings.json")
-CHARACTERS_FILE = Path("settings/characters.json")
+SETTINGS_FILE = Path("config/settings.json")
+CHARACTERS_FILE = Path("config/characters.json")
 # A list setting stores a set of names; order is not a difference.
 SET_PATHS = {"caress.ignore", "presentation.standing.caress.ignore"}
 # Player leaves that are never promoted: the schema version and the section open state.
@@ -378,7 +378,7 @@ def main() -> int:
     diff.add_argument("--project-root", default=argparse.SUPPRESS)
     diff.add_argument("--settings", default=argparse.SUPPRESS)
     diff.add_argument("--characters", action="store_true",
-                      help="compare the character overrides with settings/characters.json")
+                      help="compare the character overrides with config/characters.json")
     diff.add_argument("--json", default=None, help="write the report as JSON")
     diff.set_defaults(func=command_diff)
 
@@ -387,7 +387,7 @@ def main() -> int:
     promote.add_argument("--project-root", default=argparse.SUPPRESS)
     promote.add_argument("--settings", default=argparse.SUPPRESS)
     promote.add_argument("--characters", action="store_true",
-                         help="write into settings/characters.json")
+                         help="write into config/characters.json")
     promote.add_argument("--dry-run", action="store_true")
     promote.set_defaults(func=command_promote)
 

@@ -10,7 +10,7 @@ const THRUST_STATE := preload("res://mods/unfplap/readiness/thrust_state.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 ## One deepening move of a real thrust. It is shorter than the tracker's stroke timeout and longer
 ## than its bottom stall, so the hold scores no idle close of its own.

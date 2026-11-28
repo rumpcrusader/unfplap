@@ -3,7 +3,7 @@ extends RefCounted
 ## penetration in metres and the depth scale they share. It turns the tracker's raw readings into
 ## the typed stroke/impact events the act presentation consumes. Readiness owns it.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const THRUST := preload("res://mods/unfplap/readiness/thrust.gd")
 
 ## The shaft length used for the depth scale when the anatomy part is not showing, so the mouse

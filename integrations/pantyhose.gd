@@ -3,9 +3,9 @@ extends "res://mods/unfplap/shared/service.gd"
 ## anatomy, lets the cloth follow the rump wobble and starts each act undressed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")

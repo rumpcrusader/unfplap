@@ -12,7 +12,7 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const MEMORY := preload("res://mods/unfplap/memory/api.gd")
 const REST := preload("res://mods/unfplap/rest/control.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const State := ACT_STATE.State

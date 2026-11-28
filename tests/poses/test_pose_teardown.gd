@@ -10,7 +10,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 
 

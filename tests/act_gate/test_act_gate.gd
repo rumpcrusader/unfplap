@@ -10,8 +10,8 @@ const FACTS := preload("res://mods/unfplap/act_gate/facts.gd")
 const POLICY := preload("res://mods/unfplap/act_gate/policy.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
 
 
 class FakeIdentity extends RefCounted:

@@ -2,9 +2,9 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The anatomy presentation service: roster verbs, act presentation, tail seat and the player part.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")

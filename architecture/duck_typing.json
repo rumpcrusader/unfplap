@@ -1,7 +1,7 @@
 {
   "allowed": [
     "world/game.gd",
-    "settings/game.gd"
+    "config/game.gd"
   ],
   "baseline": [
     {

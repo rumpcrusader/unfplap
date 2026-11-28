@@ -3,7 +3,7 @@ extends RefCounted
 ## shaft mask and the anal keys. It owns the tweens on the anatomy node and exposes the
 ## opening queries the act and coat use.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 

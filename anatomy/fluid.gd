@@ -4,7 +4,7 @@ extends Node3D
 ## and pool on the ground before fading. Her body is an ellipsoid that rides her hips, so stuck
 ## drops move with her.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const MAX_DROPS := 220

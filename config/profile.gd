@@ -1,7 +1,7 @@
 extends RefCounted
 ## The four typed facets of one resolved per-mare profile.
 
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
 
 
 class Profile extends RefCounted:

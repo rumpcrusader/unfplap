@@ -2,7 +2,7 @@ extends RefCounted
 ## The Anatomy Placement editor: the placement actions and the text report.
 ## The caller names the pony; the editor no longer selects one or reads the debug facade.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")

@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const REACTIONS := preload("res://mods/unfplap/reactions/api.gd")
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")

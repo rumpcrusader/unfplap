@@ -5,12 +5,12 @@ extends RefCounted
 ## declared, never hand-built. The Characters form and the Integrations tab have their own
 ## builders.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
-const CHARACTERS_UI := preload("res://mods/unfplap/settings/characters_ui.gd")
+const CHARACTERS_UI := preload("res://mods/unfplap/config/characters_ui.gd")
 const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/shared/integrations.gd")
-const GAME := preload("res://mods/unfplap/settings/game.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 
 ## Choices at most in a pill track, and the longest label one may hold: past either, the row keeps

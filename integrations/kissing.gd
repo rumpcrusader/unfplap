@@ -7,7 +7,7 @@ extends "res://mods/unfplap/integrations/provider.gd"
 
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 const REQUIRED := ["feelings", "excitement", "beat"]
 

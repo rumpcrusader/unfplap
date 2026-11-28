@@ -9,7 +9,7 @@ const POSE_SESSION := preload("res://mods/unfplap/poses/api.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 var host: ACT_HOST = null
 var context: ACT_CONTEXT = null

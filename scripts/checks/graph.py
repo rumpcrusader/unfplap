@@ -26,9 +26,9 @@ PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
 # The game layer: the only services allowed to touch the base game. Membership is by approval only.
 # Each member owns exactly one `<service>/game.gd`, its only base-game boundary and the only home of
 # a base-game import or autoload literal; only that service's files import it.
-GAME_LAYER = {"world", "settings", "debug", "hud"}
+GAME_LAYER = {"world", "config", "debug", "hud"}
 # The accessor files the base-game import rule allows, one per game-layer member.
-GAME_SOURCES = ("world/game.gd", "settings/game.gd", "debug/game.gd", "hud/game.gd")
+GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
 
 ANATOMY_FACADE = "anatomy/api.gd"
 ELIGIBILITY_SCENE = "eligibility/scene.gd"
@@ -113,7 +113,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         if kind in ("self", "shared", "store", "read model"):
             return True, kind, so, to
         if kind == "service" and to is not None:
-            if to.id in ("anatomy", "settings", "world"):
+            if to.id in ("anatomy", "config", "world"):
                 return True, kind, so, to
             if to.id == "eligibility" and src == ANATOMY_FACADE:
                 return True, kind, so, to
@@ -125,7 +125,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
             return to.id == "world", kind, so, to
         if kind in ("self", "shared", "store", "read model"):
             return True, kind, so, to
-        if kind == "service" and to is not None and to.id == "settings":
+        if kind == "service" and to is not None and to.id == "config":
             return True, kind, so, to
         return False, kind, so, to
     # The dynamic gate reads the identity answer; it never reads anatomy or estrus.
@@ -138,24 +138,24 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         if kind in ("shared", "store", "read model", "self"):
             return True, kind, so, to
         # A shared store may read settings; a pure/read-model module may not.
-        if so.kind == "store" and to.id == "settings" and kind == "service":
+        if so.kind == "store" and to.id == "config" and kind == "service":
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "store":
         # A store reads shared data and settings, and takes no game accessor.
         if kind in ("self", "shared", "store", "read model"):
             return True, kind, so, to
-        if kind == "service" and to is not None and to.id == "settings":
+        if kind == "service" and to is not None and to.id == "config":
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "service":
         if kind in ("self", "service", "shared", "store", "read model"):
             # Settings depends on no domain service; its registry read is a store edge, which
             # this branch never sees.
-            if so.id == "settings" and to.kind == "service" and to.id != "settings":
+            if so.id == "config" and to.kind == "service" and to.id != "config":
                 return False, "layer", so, to
             # The two game-layer services are peers: neither reads the other's facade.
-            if so.id == "world" and to.id == "settings":
+            if so.id == "world" and to.id == "config":
                 return False, "layer", so, to
             return True, kind, so, to
         return False, kind, so, to

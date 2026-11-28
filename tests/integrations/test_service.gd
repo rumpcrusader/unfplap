@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ADAPTER := preload("res://mods/unfplap/integrations/act.gd")
 const FACADE := preload("res://mods/unfplap/integrations/api.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")

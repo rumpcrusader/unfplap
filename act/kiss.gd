@@ -10,7 +10,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const KISS_LEGS := preload("res://mods/unfplap/act/kiss_legs.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const STATE_ACTIVE := ACT_STATE.State.ACTIVE

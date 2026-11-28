@@ -7,7 +7,7 @@ const ACT_SESSION := preload("res://mods/unfplap/act/session.gd")
 const ACT_SWAP := preload("res://mods/unfplap/act/swap.gd")
 const ACT_DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 var host: ACT_NODE = null
 var act: ACT_SESSION = null

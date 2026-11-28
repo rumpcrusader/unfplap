@@ -13,10 +13,10 @@ repository and are never committed.
 
 Three shipped documents, two promotion targets:
 
-- `settings/settings.json` — the declared settings. This is the player-settings document.
-- `settings/characters.json` — the global `default` profile, the shipped per-mare profiles and the
+- `config/settings.json` — the declared settings. This is the player-settings document.
+- `config/characters.json` — the global `default` profile, the shipped per-mare profiles and the
   shipped per-mare placement rows. It is never written to a player file.
-- `settings/prompts.json` — every prompt sent to a model. It is read-only here: the tool has no
+- `config/prompts.json` — every prompt sent to a model. It is read-only here: the tool has no
   mode for it, and a prompt edit is a hand edit of the shipped file.
 
 The player's data splits the same way: `settings.json` holds the declared settings and
@@ -59,7 +59,7 @@ The settings report names the profile and the shipped document, then lists:
   promote them.
 
 The character report lists `character differences` (a character path where the player's value
-differs from `settings/characters.json`) and `missing from the character file` (a promotable
+differs from `config/characters.json`) and `missing from the character file` (a promotable
 override the shipped file does not have yet). A player without a `characters.json` reports no
 differences.
 
@@ -90,11 +90,11 @@ python3 scripts/settings_sync.py promote <path> [<path> ...] --project-root ../.
 python3 scripts/settings_sync.py promote --characters <path> [<path> ...] --project-root ../..
 ```
 
-- Settings paths go to `settings/settings.json`; character paths go to `settings/characters.json`.
+- Settings paths go to `config/settings.json`; character paths go to `config/characters.json`.
 - A character path is `default.*`, `characters.<id>.*` or `anatomy.placement.<id>.*`. The tool
   reads the player value from the player's `characters.json` at the same path. It creates a missing
   block or key.
-- `settings/prompts.json` is never a promotion target; the tool has no mode for it.
+- `config/prompts.json` is never a promotion target; the tool has no mode for it.
 - The tool preserves the document's order and tab indentation.
 - It never edits the player's profile: the player already has the value, and the merge keeps it.
 - It refuses a never-sync path, a settings path the shipped document does not declare, a block
@@ -132,9 +132,9 @@ Do not stage the doc yet.
 ## 7. Docs
 
 After the data commit, update the owning doc when the promotion changes a contract:
-`docs/settings.md` for a declared setting or a character profile,
+`docs/config.md` for a declared setting or a character profile,
 `docs/poses.md` for a pose default and `docs/anatomy.md` for a placement row. A prompt value has
-no promotion path: `settings/prompts.json` is edited by hand and owned by the settings service. Docs
+no promotion path: `config/prompts.json` is edited by hand and owned by the settings service. Docs
 name the setting and its bounds, never the shipped value; a default lives only in the shipped
 document.
 

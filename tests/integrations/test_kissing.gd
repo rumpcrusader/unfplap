@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
 const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 
 

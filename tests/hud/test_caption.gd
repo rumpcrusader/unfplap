@@ -5,8 +5,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const GAME := preload("res://mods/unfplap/hud/game.gd")
 

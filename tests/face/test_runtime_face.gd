@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 const FACE := preload("res://mods/unfplap/face/api.gd")
 const SUMMARY := preload("res://mods/unfplap/summary/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 
 
 class FakeExpressions extends Node:

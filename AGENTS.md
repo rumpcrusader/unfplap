@@ -132,8 +132,8 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   read where they are used. The act's reaction, camera and dialogue configs are built once at
   the act start from the same typed handles because those services hold state. No default
   copies, no private settings module, no per-service cache; if a hot path regresses, improve
-  the settings service. One declaration in `settings/api.gd`, one shipped value in
-  `settings/settings.json`, one typed read; the framework is `docs/settings.md`.
+  the settings service. One declaration in `config/api.gd`, one shipped value in
+  `config/settings.json`, one typed read; the framework is `docs/config.md`.
 - **No game-file edits and no JSON merges.** Everything lives under `res://mods/unfplap/`.
 - **The cross-mod API is frozen.** `api.gd` and `docs/api.md` are edited only with the user's
   explicit approval; that approval starts the task and the edit follows the same-commit rule.
@@ -182,8 +182,8 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   comment edit. The comment gate checks private names, doc pointers and copied doc prose, in
   `scripts/lint.sh`.
 - A doc names settings and behaviour, not copied numeric defaults; the shipped
-  `settings/settings.json` is the source for the default and the declaration in
-  `settings/api.gd` for the bounds.
+  `config/settings.json` is the source for the default and the declaration in
+  `config/api.gd` for the bounds.
 - `docs/api.md` is the only cross-mod API contract. `README.md` is human-owned: do not edit it;
   report the needed change with exact replacement text.
 

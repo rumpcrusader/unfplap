@@ -196,7 +196,7 @@ from the orchestrator to the scene adapters.
 `shared/` has three kinds, and a module's kind is a classification, not a header field:
 
 - **Pure** — deterministic data or math. No Node, `Time`, `FileAccess`, `SETTINGS` or service.
-- **Store** — persisted shared data. No scene and no lifecycle. May read `settings`; never a domain
+- **Store** — persisted shared data. No scene and no lifecycle. May read `config`; never a domain
   service.
 - **Read model** — scene-free mutable values refreshed by its owner. Not a service and not a second
   source of truth.
@@ -210,7 +210,7 @@ eligibility`. A shared store is the deliberate cycle break; it owns its `Mods.st
 pure policy, not scene behaviour.
 
 `shared/prompt_text.gd` is the one prompt implementation: it builds and validates the part/slot
-graph and renders every prompt from `settings/prompts.json`. A service names a shipped node and
+graph and renders every prompt from `config/prompts.json`. A service names a shipped node and
 passes the slot values; a second placeholder parser or prompt formatter is a review failure.
 
 ## Enforcement
@@ -248,7 +248,7 @@ One rule is architecture's own: `shared/log.gd`, `shared/perf.gd`, `api.gd`, `do
    member also owns `<id>/game.gd`, whose typed accessors are its only base-game reads.
 4. Add `docs/<id>.md`; nothing else.
 5. Add its suites under `tests/`, keeping pure-core tests separate from facade tests.
-6. Contribute the service's settings as declarations in `settings/api.gd` and its debug actions
+6. Contribute the service's settings as declarations in `config/api.gd` and its debug actions
    to `debug/api.gd`; document the behaviour in the service doc.
 7. A World service extends `shared/service.gd` (or the body-change source base for a provider),
    overrides the lifecycle hooks it needs and adds one line to the entry's world build; a Pony

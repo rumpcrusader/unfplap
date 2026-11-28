@@ -14,14 +14,14 @@ const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const REGISTRY := preload("res://mods/unfplap/registry/api.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
 const PROFILES := preload("res://mods/unfplap/shared/character_preferences.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const HANDLES := preload("res://mods/unfplap/world/handles.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 
 

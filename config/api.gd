@@ -2,7 +2,7 @@ extends RefCounted
 ## Scope: process
 ## The one settings module: every global setting, the player data files, and the per-mare profiles.
 
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
@@ -11,10 +11,10 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
-const PROFILE := preload("res://mods/unfplap/settings/profile.gd")
-const DEPRECATION := preload("res://mods/unfplap/settings/deprecation.gd")
-const GAME := preload("res://mods/unfplap/settings/game.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const DEPRECATION := preload("res://mods/unfplap/config/deprecation.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
 ## Character names, order and preference templates live in `shared/character_preferences.gd`; the settings view
 ## and the runtime merge read them through these aliases.
 const CHARACTERS := preload("res://mods/unfplap/shared/character_preferences.gd")
@@ -26,7 +26,7 @@ const FILE := "settings.json"
 ## The player's character file: the profile difference and the per-mare rows.
 const CHARACTERS_FILE := "characters.json"
 ## The shipped settings document: one value per declared setting.
-const DEFAULTS_FILE := "res://mods/unfplap/settings/settings.json"
+const DEFAULTS_FILE := "res://mods/unfplap/config/settings.json"
 ## One-release migration for the old three-value genital tone. The slider keeps those exact
 ## values as its anchors: Coat at 0, Darker at 0.5 and Dark at 1.
 const LEGACY_SKIN_TONES := {
@@ -59,7 +59,7 @@ class Setting:
 	var default: Variant
 	var debug := false
 	## Hidden settings are still real, persisted settings; a hand-built control elsewhere in
-	## `settings/ui.gd` draws them (the placement target pill).
+	## `config/ui.gd` draws them (the placement target pill).
 	var hidden := false
 	var _get: Callable
 	var _set: Callable

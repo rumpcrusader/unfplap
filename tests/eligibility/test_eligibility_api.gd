@@ -10,8 +10,8 @@ const IDENTITY_RECORD := preload("res://mods/unfplap/eligibility/identity_record
 const FACTS := preload("res://mods/unfplap/eligibility/facts.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
 const MARE_REGISTRY := preload("res://mods/unfplap/registry/api.gd")
 
 

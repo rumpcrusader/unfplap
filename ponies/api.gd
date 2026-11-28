@@ -2,8 +2,8 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The roster that owns one runtime per pony body.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")

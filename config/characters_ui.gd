@@ -3,12 +3,12 @@ extends RefCounted
 ## pill pieces so it does not read as a different panel. The entry hands it the live off-roster ids
 ## and a participation lookup.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const ROWS := preload("res://mods/unfplap/settings/rows.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const ROWS := preload("res://mods/unfplap/config/rows.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
-const GAME := preload("res://mods/unfplap/settings/game.gd")
+const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 ## Height cap of the unfolded pony list; the page scrolls the rest.
 const PICKER_LIST_HEIGHT := 260.0

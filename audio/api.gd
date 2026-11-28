@@ -5,10 +5,10 @@ extends "res://mods/unfplap/shared/service.gd"
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POOL := preload("res://mods/unfplap/audio/pool.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SELF := preload("res://mods/unfplap/audio/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 

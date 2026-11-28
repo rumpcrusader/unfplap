@@ -10,8 +10,8 @@ const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## Keys the act samples every frame: the lean, the auto layer, the caress, the kiss and the act

@@ -2,8 +2,8 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
 ## The optional cycle service: one phase per mare, her wink timer and the idle rest.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CYCLE_STATE := preload("res://mods/unfplap/shared/cycle_state.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")

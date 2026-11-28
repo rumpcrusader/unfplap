@@ -3,7 +3,7 @@ extends RefCounted
 ## supplies this builder and owns where the block goes; the buttons run on the debug actions node and
 ## their registry stays in `debug/api.gd`.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
 const GAME := preload("res://mods/unfplap/debug/game.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")

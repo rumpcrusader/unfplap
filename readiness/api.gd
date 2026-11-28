@@ -5,7 +5,7 @@ extends Node
 ## after it; the score, the history and the impression are `summary`'s, the automatic stroke is
 ## `auto_thrust`'s.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
 const TOLERANCE := preload("res://mods/unfplap/readiness/tolerance.gd")

@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const READINESS := preload("res://mods/unfplap/readiness/api.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const THRUST_STATE := preload("res://mods/unfplap/readiness/thrust_state.gd")
 
 const PROFILE := {

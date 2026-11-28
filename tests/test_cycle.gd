@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure estrus-cycle rules and the feature flag.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_cycle.gd
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const RUNTIME := preload("res://mods/unfplap/runtime.gd")
 

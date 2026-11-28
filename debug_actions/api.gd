@@ -3,8 +3,8 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
 ## Show data, gates the wheel and draws the skeleton overlay.
 
-const SETTINGS := preload("res://mods/unfplap/settings/api.gd")
-const CHANGE := preload("res://mods/unfplap/shared/settings_change.gd")
+const SETTINGS := preload("res://mods/unfplap/config/api.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")

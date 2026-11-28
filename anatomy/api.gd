@@ -259,7 +259,7 @@ func _ready() -> void:
 	_rig = RIG.new()
 	_parts = PARTS.new()
 	_parts.setup(self, _rig)
-	CHANGE.on_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
 ## The entry hands over the identity gate once; an unbound facade presents nothing.
@@ -482,7 +482,7 @@ func on_player(body: Node) -> void:
 
 
 func shutdown() -> void:
-	CHANGE.off_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.off_changed(Callable(self, "_on_config_changed"))
 	if _parts != null:
 		_parts.clear()
 		_parts.player_host.on_world_closed()
@@ -492,7 +492,7 @@ func shutdown() -> void:
 	_anon = null
 
 
-func _on_settings_changed() -> void:
+func _on_config_changed() -> void:
 	if _parts == null:
 		return
 	# Re-ask the gate before the live refresh, so a body that lost the capability is released

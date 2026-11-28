@@ -34,7 +34,7 @@ func _ready() -> void:
 	_sound.build()
 	_muted = C.mute_ponese_audio
 	_tts = C.tts_enabled
-	CHANGE.on_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
 func on_world_closed() -> void:
@@ -46,7 +46,7 @@ func on_world_closed() -> void:
 
 
 func shutdown() -> void:
-	CHANGE.off_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.off_changed(Callable(self, "_on_config_changed"))
 	for handle: ActAudio in _handles.duplicate():
 		handle.end_act()
 	_handles.clear()
@@ -58,7 +58,7 @@ func shutdown() -> void:
 
 ## The settings edit reaches every open act without an act call: a changed mute restores the
 ## saved voice volume and applies the new policy.
-func _on_settings_changed() -> void:
+func _on_config_changed() -> void:
 	var want := C.mute_ponese_audio
 	var speech := C.tts_enabled
 	if want == _muted and speech == _tts:

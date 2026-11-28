@@ -5,7 +5,7 @@ extends RefCounted
 ## likes, how quickly she warms, and how much neglect she tolerates before a warning or a stop.
 ## Readiness is accumulated by the runtime; this file only validates and classifies.
 
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 const INTENSITIES := ["soft", "firm", "rough"]
 ## The pattern pills in display order. Validation and the `steady` default are order-independent.
@@ -39,7 +39,7 @@ const QUICK_DURATION := 0.30
 
 
 static func defaults() -> Dictionary:
-	return DEFAULTS_DATA.characters_block("default.preferences")
+	return SHIPPED_DATA.characters_block("default.preferences")
 
 
 ## Merge an arbitrary preferences block with the defaults and validate it. Unknown values fall back

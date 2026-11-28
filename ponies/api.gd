@@ -32,7 +32,7 @@ var _estrus: ESTRUS = null
 var _stock_smack: STOCK_SMACK = null
 var _act_owner: ACT_OWNER = null
 ## The settings change listener.
-var _listener := func() -> void: _on_settings_changed()
+var _listener := func() -> void: _on_config_changed()
 
 
 func _ready() -> void:
@@ -203,7 +203,7 @@ func apply_live_settings() -> void:
 
 
 ## A settings edit reaches every runtime, the suspended act included.
-func _on_settings_changed() -> void:
+func _on_config_changed() -> void:
 	apply_live_settings()
 
 

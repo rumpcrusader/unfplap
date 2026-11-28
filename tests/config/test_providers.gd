@@ -8,7 +8,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 var _owner: Node
 
@@ -107,7 +107,7 @@ func _placement_for(id: String) -> Callable:
 func _check_player_precedence() -> void:
 	var id := "provider_precedence_mare"
 	PROVIDERS.reset()
-	var base := DEFAULTS.characters_block("default")
+	var base := SHIPPED_DATA.characters_block("default")
 	var registered := PROVIDERS.register(1,
 		PROVIDERS.Descriptor.from_dict({
 			"id": id,

@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const REGISTRY := preload("res://mods/unfplap/poses/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 const FORWARD := "standing__standing_test"
 const REVERSE := "standing_test__standing"
@@ -80,7 +80,7 @@ func _check_catalog() -> void:
 		"CATALOG.every() carries the three internal poses")
 	var public_ids: Array = CATALOG.all().duplicate()
 	public_ids.sort()
-	var blocks: Array = DEFAULTS.characters_block("default.poses").keys()
+	var blocks: Array = SHIPPED_DATA.characters_block("default.poses").keys()
 	blocks.sort()
 	check(blocks == public_ids, "every default.poses block is a public spec")
 	var keys: Array = CATALOG.POSE_KEYS.keys()

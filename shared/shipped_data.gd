@@ -1,30 +1,26 @@
 extends RefCounted
-## The three shipped documents, parsed once per process and returned detached.
+## The two shipped settings documents, parsed once per process and returned detached.
 ## Preloading nothing keeps the pure modules out of a cycle.
 
 const SETTINGS_FILE := "res://mods/unfplap/config/settings.json"
 const CHARACTERS_FILE := "res://mods/unfplap/config/characters.json"
-const PROMPTS_FILE := "res://mods/unfplap/config/prompts.json"
 
-static var _document_cache: Dictionary = {}
-static var _document_loaded := false
-static var _document_error := ""
+static var _settings_cache: Dictionary = {}
+static var _settings_loaded := false
+static var _settings_error := ""
 static var _characters_cache: Dictionary = {}
 static var _characters_loaded := false
 static var _characters_error := ""
-static var _prompts_cache: Dictionary = {}
-static var _prompts_loaded := false
-static var _prompts_error := ""
 
 
 ## The parsed settings document, or `{}` when the file is missing or malformed. `error()` says why.
-static func document() -> Dictionary:
-	if not _document_loaded:
-		_document_loaded = true
+static func settings() -> Dictionary:
+	if not _settings_loaded:
+		_settings_loaded = true
 		var loaded := _parse(SETTINGS_FILE)
-		_document_cache = loaded["data"]
-		_document_error = loaded["error"]
-	return _document_cache
+		_settings_cache = loaded["data"]
+		_settings_error = loaded["error"]
+	return _settings_cache
 
 
 ## The parsed characters document, or `{}` when the file is missing or malformed.
@@ -37,22 +33,10 @@ static func characters() -> Dictionary:
 	return _characters_cache
 
 
-## The parsed prompts document, or `{}` when the file is missing or malformed. It is shipped,
-## read-only data: never a player file, never a settings-sync promotion target, and no provider may
-## override it.
-static func prompts() -> Dictionary:
-	if not _prompts_loaded:
-		_prompts_loaded = true
-		var loaded := _parse(PROMPTS_FILE)
-		_prompts_cache = loaded["data"]
-		_prompts_error = loaded["error"]
-	return _prompts_cache
-
-
 ## True when the shipped settings document parsed as a JSON object.
 static func valid() -> bool:
-	document()
-	return _document_error.is_empty()
+	settings()
+	return _settings_error.is_empty()
 
 
 ## True when the shipped characters document parsed as a JSON object.
@@ -61,16 +45,10 @@ static func characters_valid() -> bool:
 	return _characters_error.is_empty()
 
 
-## True when the shipped prompts document parsed as a JSON object.
-static func prompts_valid() -> bool:
-	prompts()
-	return _prompts_error.is_empty()
-
-
 ## The first problem with the shipped settings document, or "" when it is valid.
 static func error() -> String:
-	document()
-	return _document_error
+	settings()
+	return _settings_error
 
 
 ## The first problem with the shipped characters document, or "" when it is valid.
@@ -79,26 +57,15 @@ static func characters_error() -> String:
 	return _characters_error
 
 
-## The first problem with the shipped prompts document, or "" when it is valid.
-static func prompts_error() -> String:
-	prompts()
-	return _prompts_error
-
-
 ## A detached nested block of the settings document under a dotted prefix, or `{}` when the prefix
 ## is absent or not a dictionary.
 static func settings_block(prefix: String) -> Dictionary:
-	return _block(document(), prefix)
+	return _block(settings(), prefix)
 
 
 ## A detached nested block of the characters document under a dotted prefix.
 static func characters_block(prefix: String) -> Dictionary:
 	return _block(characters(), prefix)
-
-
-## A detached nested block of the prompts document under a dotted prefix.
-static func prompts_block(prefix: String) -> Dictionary:
-	return _block(prompts(), prefix)
 
 
 static func _block(data: Dictionary, prefix: String) -> Dictionary:

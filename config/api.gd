@@ -9,7 +9,7 @@ const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
@@ -330,7 +330,7 @@ func _init() -> void:
 		# A weak handle, so the catalogue never keeps the service alive through a cycle.
 		d._owner = weakref(self)
 	_assert_parity()
-	_apply_values_from(DEFAULTS.document())
+	_apply_values_from(SHIPPED_DATA.settings())
 
 
 # ---------------------------------------------------------------- lifecycle
@@ -726,15 +726,15 @@ func _short_leaf(data: Dictionary, path: String) -> String:
 ## The shipped defaults document, parsed once by the defaults data module. Empty, plus one logged
 ## error per problem, when the file is missing or malformed; whether it is usable is tracked apart.
 func _shipped() -> Dictionary:
-	var document := DEFAULTS.document()
-	if not DEFAULTS.valid():
-		_shipped_fail(DEFAULTS.error())
+	var document := SHIPPED_DATA.settings()
+	if not SHIPPED_DATA.valid():
+		_shipped_fail(SHIPPED_DATA.error())
 	return document
 
 
 func _shipped_value(path: String) -> Variant:
 	var document := _shipped()
-	if not DEFAULTS.valid():
+	if not SHIPPED_DATA.valid():
 		return null
 	var node: Variant = document
 	for part: String in path.split(".", false):
@@ -748,9 +748,9 @@ func _shipped_value(path: String) -> Variant:
 ## The shipped characters document, parsed once by the defaults data module: the global profile,
 ## the character templates and the placement rows. It never reaches the player file.
 func _characters() -> Dictionary:
-	var document := DEFAULTS.characters()
-	if not DEFAULTS.characters_valid():
-		_shipped_fail(DEFAULTS.characters_error())
+	var document := SHIPPED_DATA.characters()
+	if not SHIPPED_DATA.characters_valid():
+		_shipped_fail(SHIPPED_DATA.characters_error())
 	return document
 
 
@@ -809,7 +809,7 @@ func _defaults() -> Dictionary:
 	if not _shipped_valid:
 		return {}
 	return DOCUMENT.merge(DOCUMENT.merge(_code_defaults(), shipped),
-		{"default": DEFAULTS.characters_block("default")})
+		{"default": SHIPPED_DATA.characters_block("default")})
 
 
 # ---------------------------------------------------------------- the merged cast

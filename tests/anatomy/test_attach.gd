@@ -85,7 +85,7 @@ func run() -> void:
 	var kept: BODY_FORM.BodyForm = api._parts.form_for(pony)
 	var before := eligibility.calls
 	eligibility.allow = false
-	api._on_settings_changed()
+	api._on_config_changed()
 	check(eligibility.calls == before + 1, "the listener asks the gate once per remembered body")
 	check(api._parts.controller(pony) == null, "a settings edit withdraws a now-ineligible body")
 	check(api._parts.form_for(pony) == kept, "the listener keeps the remembered form")
@@ -93,7 +93,7 @@ func run() -> void:
 		"the listener releases the tail")
 	before = eligibility.calls
 	eligibility.allow = true
-	api._on_settings_changed()
+	api._on_config_changed()
 	check(eligibility.calls == before + 1, "the second edit asks once more")
 	check(is_instance_valid(api._parts.controller(pony)),
 		"a settings edit re-presents an eligible body")

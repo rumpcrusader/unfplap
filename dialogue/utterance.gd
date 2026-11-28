@@ -2,7 +2,7 @@ extends RefCounted
 ## Pure prompt formatting for act lines. Admission and pacing belong to
 ## `dialogue/utterance_scheduler.gd`; this file picks the line's values, `prompt_text` words them.
 
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 ## A demand cue asks Anon to change something and gets the longer repeat budget; the trend
@@ -57,7 +57,7 @@ static func line_seed(facts: Dictionary) -> String:
 			key = "talk_liked"
 	if key.is_empty():
 		key = "quiet"
-	var seeds: Dictionary = DEFAULTS_DATA.prompts_block("act.seed")
+	var seeds: Dictionary = PROMPTS_DATA.prompts_block("act.seed")
 	return PROMPT_TEXT.render(str(seeds.get(key, "")), {})
 
 
@@ -84,7 +84,7 @@ static func state_line(pose: String, mood: String, intensity: String, pattern: S
 		motion = intensity
 	elif not pattern.is_empty():
 		motion = pattern
-	var row: Dictionary = DEFAULTS_DATA.prompts_block("act.state_line")
+	var row: Dictionary = PROMPTS_DATA.prompts_block("act.state_line")
 	return PROMPT_TEXT.render(row, {
 		"pose": pose, "mood": mood, "motion": motion,
 		"last_touch": last_touch if not last_touch.is_empty() else "none",

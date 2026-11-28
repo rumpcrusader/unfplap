@@ -4,7 +4,7 @@ extends RefCounted
 ## numeric pose indexes. `POSE_KEYS` only describes the schema; the default values ship in the
 ## characters document.
 
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 const MISSIONARY := "missionary"
 const STANDING := "standing"
@@ -38,4 +38,4 @@ static func every() -> Array:
 
 ## The shipped defaults for one pose, or `{}` when the pose has none.
 static func defaults(id: String) -> Dictionary:
-	return DEFAULTS_DATA.characters_block("default.poses." + id)
+	return SHIPPED_DATA.characters_block("default.poses." + id)

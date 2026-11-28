@@ -7,7 +7,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
 const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
@@ -258,9 +258,9 @@ func bystander_tick(delta: float) -> void:
 	var indoors := false
 	if is_instance_valid(facts.pony) and facts.pony.is_inside_tree():
 		indoors = WORLD.house_at(facts.pony.global_position) != null
-	var settings: Dictionary = DEFAULTS_DATA.prompts_block("act.bystander_setting")
+	var settings: Dictionary = PROMPTS_DATA.prompts_block("act.bystander_setting")
 	var setting_key := "indoors" if indoors else "outdoors"
-	var purpose := PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("act.bystander"), {
+	var purpose := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.bystander"), {
 		"name": facts.display_name, "setting": str(settings.get(setting_key, ""))})
 	purpose += ACT_FACE.prompt_note("bystander")
 	if _bystander_line(str(row.id), event_id, purpose, valid):
@@ -493,7 +493,7 @@ func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int, max_
 		if _now() <= expires:
 			return true
 		return memory.line_state(_climax_key) == MEMORY.LineState.SPEAKING)
-	var prompt := PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("act.climax"), {})
+	var prompt := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
 	_climax_key = reaction_line(MEMORY.Reaction.CLIMAX, climax_id, prompt, valid)
 	if _climax_key.is_empty():
 		return ""
@@ -638,15 +638,15 @@ func _bystander_line(id: String, event_id: String, purpose: String,
 
 ## The shipped prompt node for that line kind, or the utterance node when the id is absent.
 func _prompt_node(key: String) -> Variant:
-	var node: Dictionary = DEFAULTS_DATA.prompts_block("act." + key)
+	var node: Dictionary = PROMPTS_DATA.prompts_block("act." + key)
 	if node.is_empty():
-		node = DEFAULTS_DATA.prompts_block("act.utterance")
+		node = PROMPTS_DATA.prompts_block("act.utterance")
 	return node if not node.is_empty() else null
 
 
 ## integration: without a fresh angle she answers the same prompt the same way.
 func _line_variety() -> String:
-	var act: Dictionary = DEFAULTS_DATA.prompts_block("act")
+	var act: Dictionary = PROMPTS_DATA.prompts_block("act")
 	var angles: Array = act.get("angles", []) if act.get("angles", []) is Array else []
 	if angles.is_empty():
 		return ""
@@ -676,8 +676,8 @@ func _speech_feel_note() -> String:
 		band = "light"
 	elif level < 0.75:
 		band = "steady"
-	var bands: Dictionary = DEFAULTS_DATA.prompts_block("act.speech_feel_frequency")
-	var text := PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("act.speech_feel"), {
+	var bands: Dictionary = PROMPTS_DATA.prompts_block("act.speech_feel_frequency")
+	var text := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.speech_feel"), {
 		"intensity": facts.last_intensity,
 		"pattern": facts.last_pattern if not facts.last_pattern.is_empty() else "steady",
 		"pace": "%.1f" % pace,

@@ -3,7 +3,7 @@ extends RefCounted
 ## `Mods.state("unfplap").act_history` dictionary; no scene access.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 const MOD_ID := "unfplap"
@@ -358,7 +358,7 @@ static func refusal_purpose(row: Dictionary) -> String:
 
 ## One history prompt, with the private remembered text as its only value.
 static func _note(group: String, key: String, text: String) -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("history." + group)
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("history." + group)
 	return PROMPT_TEXT.render(rows.get(key, ""), {"text": text})
 
 

@@ -2,7 +2,7 @@ extends RefCounted
 ## The two player documents as shapes: the dotted-path helpers, the settings/characters split, the
 ## sparse differences and the schema version. No file IO and no profile rule lives here.
 
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 
@@ -308,7 +308,7 @@ static func characters_document(data: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var resolved: Variant = data.get("default")
 	if resolved is Dictionary:
-		var diff := default_profile_diff(resolved, DEFAULTS.characters_block("default"))
+		var diff := default_profile_diff(resolved, SHIPPED_DATA.characters_block("default"))
 		if not diff.is_empty():
 			out["default"] = diff
 	var roster: Variant = data.get("characters")

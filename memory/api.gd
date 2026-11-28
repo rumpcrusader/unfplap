@@ -11,7 +11,7 @@ const PERCEPTION := preload("res://mods/unfplap/memory/perception.gd")
 const STORE := preload("res://mods/unfplap/memory/store.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 ## The eligibility service, injected by the composition root.
@@ -138,9 +138,9 @@ func form_reveal_peak(id: String, event_id: String, score: float) -> Peak:
 static func _reaction_base(reaction: int) -> String:
 	match reaction:
 		Reaction.CLIMAX:
-			return PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("act.climax"), {})
+			return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
 		Reaction.END_EARLY:
-			var row: Dictionary = DEFAULTS_DATA.prompts_block("act.end_early")
+			var row: Dictionary = PROMPTS_DATA.prompts_block("act.end_early")
 			return PROMPT_TEXT.render(str(row.get("normal", "")), {})
 	return ""
 

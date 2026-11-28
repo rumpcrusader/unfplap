@@ -4,7 +4,7 @@ extends RefCounted
 ## this module owns the precedence and `prompt_text` words the lines.
 
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const STATE_ACTIVE := ACT_STATE.State.ACTIVE
 const STATE_CLIMAX := ACT_STATE.State.CLIMAX
@@ -27,7 +27,7 @@ static func body_note(values: Dictionary) -> String:
 		key = "borrowed" if not form_name.is_empty() else "borrowed_unnamed"
 	elif not form_name.is_empty():
 		key = "own_named"
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("act.note.body")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.note.body")
 	return PROMPT_TEXT.render(rows.get(key, ""), {"name": form_name})
 
 
@@ -36,7 +36,7 @@ static func note(values: Dictionary) -> String:
 	var state := int(values.get("state", 0))
 	var history := str(values.get("history", ""))
 	var body := body_note(values)
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("act.note")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.note")
 	if not in_act(state):
 		if bool(values.get("warm", false)):
 			var warm := PROMPT_TEXT.render(rows.get("warm", ""), {})
@@ -84,5 +84,5 @@ static func _caress_note(values: Dictionary) -> String:
 		key = "leaning"
 	if key.is_empty():
 		return ""
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("act.note.caress")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.note.caress")
 	return PROMPT_TEXT.render(rows.get(key, ""), {})

@@ -4,7 +4,7 @@ extends RefCounted
 ## Notes arrive as strings, so this file reads no Settings, scene or game state.
 
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const FACTS := preload("res://mods/unfplap/initiation/facts.gd")
 const POLICY := preload("res://mods/unfplap/initiation/policy.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
@@ -22,7 +22,7 @@ static func ask_purpose(request: FACTS.Request) -> String:
 
 ## World-context text: she has decided to ask.
 static func situation_ask(request: FACTS.Request) -> String:
-	return PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("ask.situation"), {
+	return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("ask.situation"), {
 		"opening": _situation_opening(request),
 		"crowd": "" if request.private else _variant("ask", "crowd"),
 	})
@@ -36,7 +36,7 @@ static func heat_line(heat: bool) -> String:
 ## One ask composite: the branch opening and mode, with the notes and the heat line.
 static func _build(id: String, opening: String, mode: String,
 		request: FACTS.Request) -> String:
-	return PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block(id), {
+	return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block(id), {
 		"opening": opening,
 		"relation": request.relation_note,
 		"mode": mode,
@@ -97,7 +97,7 @@ static func _purpose_mode(request: FACTS.Request) -> String:
 
 
 static func _variant(group: String, key: String) -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block(group)
+	var rows: Dictionary = PROMPTS_DATA.prompts_block(group)
 	return PROMPT_TEXT.render(str(rows.get(key, "")), {})
 
 

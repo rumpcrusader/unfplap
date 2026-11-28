@@ -3,7 +3,7 @@ extends RefCounted
 ## a week of heat, then two days turned off. Her id sets where she is in it, so ponies are not all
 ## in step and each keeps the same dates. The phase is derived, never saved.
 
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 const HEAT := "heat"
@@ -68,7 +68,7 @@ static func wink_burst_count(roll: float) -> int:
 static func prompt_note(phase_name: String) -> String:
 	if phase_name != HEAT and phase_name != DIESTRUS:
 		return ""
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("cycle")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("cycle")
 	return PROMPT_TEXT.render(str(rows.get(phase_name, "")), {})
 
 

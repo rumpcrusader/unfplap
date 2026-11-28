@@ -32,7 +32,7 @@ var _sessions: Dictionary[Node, Session] = {}
 
 func _ready() -> void:
 	_snapshot()
-	CHANGE.on_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 	process_priority = 90
 
 
@@ -51,7 +51,7 @@ func on_world_closed() -> void:
 
 
 func shutdown() -> void:
-	CHANGE.off_changed(Callable(self, "_on_settings_changed"))
+	CHANGE.off_changed(Callable(self, "_on_config_changed"))
 	_sessions.clear()
 	anatomy = null
 
@@ -131,7 +131,7 @@ func _snapshot() -> void:
 	_rest_open = clampf(C.heat_rest_open, 0.0, 1.0)
 
 
-func _on_settings_changed() -> void:
+func _on_config_changed() -> void:
 	_snapshot()
 	for pony: Node in _sessions.keys():
 		if is_instance_valid(pony):

@@ -9,7 +9,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const POSE_CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
@@ -42,7 +42,7 @@ func _check_shipped_settings() -> void:
 		"the shipped settings document holds no profile block")
 	check(not document.has("characters"),
 		"the shipped settings document holds no character block")
-	check(_flatten_paths(DEFAULTS.document()) == _flatten_paths(document),
+	check(_flatten_paths(SHIPPED_DATA.settings()) == _flatten_paths(document),
 		"the settings loader reads the shipped settings document")
 
 
@@ -122,14 +122,14 @@ func _check_default_profile(profile: Variant) -> void:
 ## The characters document holds the global profile, the per-mare templates and the placement
 ## rows. It is validated here and must never appear in the settings document or the player file.
 func _check_characters() -> void:
-	var characters := DEFAULTS.characters()
+	var characters := SHIPPED_DATA.characters()
 	check(not characters.is_empty(), "the shipped characters document exists")
-	check(DEFAULTS.characters_valid(), "the shipped characters document parses")
+	check(SHIPPED_DATA.characters_valid(), "the shipped characters document parses")
 	check(not characters.has("act_prompts"), "the characters document has no prompt catalog")
 	check(not characters.has("event_prompts"), "the characters document has no event prompts")
 	check(not characters.has("character_templates"),
 		"the characters document has no template catalog")
-	var settings_document := DEFAULTS.document()
+	var settings_document := SHIPPED_DATA.settings()
 	check(not settings_document.has("act_prompts"),
 		"the settings document has no prompt catalog")
 	check(not settings_document.has("characters"),

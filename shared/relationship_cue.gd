@@ -2,7 +2,7 @@ extends RefCounted
 ## Pure relationship/tone formatting for the cue prompt. The runtime gathers the live facts;
 ## this module only turns them into private, non-numeric guidance and owns the peak-memory gate.
 
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 
@@ -35,7 +35,7 @@ static func note(facts: Dictionary) -> String:
 
 ## A human stage phrase. The raw bond id is never sent to the model.
 static func _stage_phrase(stage: String) -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("relationship.stages")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("relationship.stages")
 	return PROMPT_TEXT.render(str(rows.get(stage, "")), {})
 
 
@@ -68,7 +68,7 @@ static func tone(facts: Dictionary) -> String:
 
 
 static func tone_line(tone_name: String) -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("relationship.tones")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("relationship.tones")
 	return PROMPT_TEXT.render(str(rows.get(tone_name, rows.get("default", ""))), {})
 
 
@@ -78,7 +78,7 @@ static func memory_line(text: String) -> String:
 		return ""
 	if cleaned.length() > 180:
 		cleaned = cleaned.left(177).strip_edges() + "..."
-	return PROMPT_TEXT.render(DEFAULTS_DATA.prompts_block("relationship.memory"),
+	return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("relationship.memory"),
 		{"text": cleaned})
 
 

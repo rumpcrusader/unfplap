@@ -4,7 +4,7 @@ extends RefCounted
 ## Context and the placeable options are the only inputs; no service, scene, clock or file.
 
 const CONTEXT := preload("res://mods/unfplap/shared/context.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
@@ -13,7 +13,7 @@ const MAX_REPLY_CHARS := 256
 
 ## The instruction. The answer is one boolean and one option index from the supplied list.
 static func instruction() -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("classify")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("classify")
 	return PROMPT_TEXT.render(rows.get("mare_offer", ""), {})
 
 

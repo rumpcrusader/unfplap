@@ -4,7 +4,7 @@ extends RefCounted
 
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const DEPRECATIONS := preload("res://mods/unfplap/config/deprecations.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -167,7 +167,7 @@ static func normalize_anatomy_placement(data: Dictionary, folder: String,
 				if not row is Dictionary:
 					continue
 				var expected := PLACEMENT.merge(base,
-					DEFAULTS.characters_block("anatomy.placement." + name))
+					SHIPPED_DATA.characters_block("anatomy.placement." + name))
 				var values := PLACEMENT.row_to_placement(row)
 				var over := PLACEMENT.diff(PLACEMENT.sanitize(values, expected), expected)
 				if over.is_empty():

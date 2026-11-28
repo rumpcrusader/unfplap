@@ -8,7 +8,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 ## The four game mirrors and the bookkeeping fields are not catalogue entries.
 const NOT_SETTINGS := ["pony_size", "caption_mode", "anon_height_scale", "tts_enabled",
@@ -56,8 +56,8 @@ func _check_field_parity() -> void:
 
 ## The shipped document is the schema contract: exactly one value per declaration, of its kind.
 func _check_shipped_schema() -> void:
-	var document := DEFAULTS.document()
-	check(DEFAULTS.valid(), "the shipped settings document parses")
+	var document := SHIPPED_DATA.settings()
+	check(SHIPPED_DATA.valid(), "the shipped settings document parses")
 	var leaves: Dictionary = {}
 	_flatten(document, "", leaves)
 	var declared: Dictionary = {}

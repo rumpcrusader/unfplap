@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/test_prompts.gd
 
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 ## Every id the phase's consumers name; a typo here must fail against the document.
@@ -38,9 +38,9 @@ const CONSUMER_IDS := [
 
 
 func run() -> void:
-	var document: Dictionary = DEFAULTS.prompts()
+	var document: Dictionary = PROMPTS_DATA.prompts()
 	check(not document.is_empty(), "the shipped prompts document exists")
-	check(DEFAULTS.prompts_valid(), "the shipped prompts document parses")
+	check(PROMPTS_DATA.prompts_valid(), "the shipped prompts document parses")
 	var problems: Array[String] = PROMPT_TEXT.validate(document)
 	check(problems.is_empty(), "the shipped prompts document is a valid graph: %s"
 		% str(problems))

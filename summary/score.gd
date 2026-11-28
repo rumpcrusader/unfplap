@@ -3,7 +3,7 @@ extends RefCounted
 ## `evaluate` is pure; `rules` reads the live settings, which the caller may override.
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -205,7 +205,7 @@ static func afterglow_beat(summary: Dictionary, roll: float) -> String:
 	if summary.is_empty() or roll < 0.4:
 		return ""
 	var grade := str(summary.get("grade", "neutral"))
-	var pools: Dictionary = DEFAULTS_DATA.prompts_block("beats")
+	var pools: Dictionary = PROMPTS_DATA.prompts_block("beats")
 	var pool: Variant = pools.get(grade, pools.get("neutral", []))
 	if not pool is Array or (pool as Array).is_empty():
 		return ""
@@ -216,7 +216,7 @@ static func afterglow_beat(summary: Dictionary, roll: float) -> String:
 
 ## The early-end reaction asks for a moment, not a summary or a next-time list.
 static func early_end_prompt(summary: Dictionary) -> String:
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("act.end_early")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.end_early")
 	var key := "severe" if bool(summary.get("severe", false)) else "normal"
 	return PROMPT_TEXT.render(str(rows.get(key, "")), {})
 

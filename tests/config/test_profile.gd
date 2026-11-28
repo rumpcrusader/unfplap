@@ -8,7 +8,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
@@ -33,7 +33,7 @@ func run() -> void:
 
 
 func _base() -> Dictionary:
-	return DEFAULTS.characters_block("default")
+	return SHIPPED_DATA.characters_block("default")
 
 
 ## The placement a body fit resolves before the player's saved row.
@@ -167,7 +167,7 @@ func _check_tail_seat() -> void:
 
 ## Per-mare profiles share the file and the merge; a few representative checks.
 func _check_profiles() -> void:
-	var base := DEFAULTS.characters_block("default")
+	var base := SHIPPED_DATA.characters_block("default")
 	var modded: Dictionary = PROFILE.merge_chain(base, {}, "a_modded_mare")
 	check((modded["preferences"] as Dictionary)
 		== PROFILE.default_preferences_for(base, "a_modded_mare"),
@@ -207,7 +207,7 @@ func _check_profile_identity() -> void:
 	check(bool((identity.get("participation", {}) as Dictionary).get("acts", false)),
 		"the identity carries participation")
 	check(not identity.has("eligible"), "an absent assertion is not stored")
-	var base := DEFAULTS.characters_block("default")
+	var base := SHIPPED_DATA.characters_block("default")
 	var profile := PROFILE.profile_for(base, {}, id, _placement_for(id))
 	check(profile.identity.get("participation", {}) == profile.participation,
 		"the profile facets share the participation block")
@@ -290,7 +290,7 @@ func _check_character_overrides() -> void:
 	check((custom_norm["characters"] as Dictionary).has("a_modded_mare"),
 		"a custom mare block is untouched")
 
-	var base := DEFAULTS.characters_block("default")
+	var base := SHIPPED_DATA.characters_block("default")
 	var fluttershy: Dictionary = PROFILE.merge_chain(base, {}, "fluttershy")
 	check(not (fluttershy.get("poses", {}) as Dictionary).is_empty(),
 		"built-in poses seed without a saved block")

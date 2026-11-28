@@ -2,7 +2,7 @@ extends RefCounted
 ## The negotiation model requests: the payload builders, the reply parsers and their instructions.
 
 const CONTEXT := preload("res://mods/unfplap/shared/context.gd")
-const DEFAULTS_DATA := preload("res://mods/unfplap/shared/defaults_data.gd")
+const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
@@ -33,7 +33,7 @@ class Request:
 static func system_for(kind: String) -> String:
 	if kind != "anon_offer" and kind != "anon_decision" and kind != "mare_response":
 		return ""
-	var rows: Dictionary = DEFAULTS_DATA.prompts_block("classify")
+	var rows: Dictionary = PROMPTS_DATA.prompts_block("classify")
 	return PROMPT_TEXT.render(rows.get(kind, ""), {})
 
 

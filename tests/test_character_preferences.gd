@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The base game's young ponies and the two adults whose identity resource does not match
@@ -52,7 +52,7 @@ func run() -> void:
 			unresolved.append(str(id))
 	check(unresolved.is_empty(), "resolve keeps every note: " + ", ".join(unresolved))
 
-	var base: Dictionary = DEFAULTS.characters_block("default")
+	var base: Dictionary = SHIPPED_DATA.characters_block("default")
 	var merged: Dictionary = PROFILE.merge_chain(base, {}, "aloe")
 	var merged_preference: Dictionary = merged.get("preferences", {})
 	check(str(merged_preference.get("notes", "")).begins_with("You ")

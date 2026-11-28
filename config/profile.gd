@@ -5,7 +5,7 @@ extends RefCounted
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
-const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
@@ -16,7 +16,7 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 ## The shipped per-mare templates, read once from `config/characters.json`. Read-only: callers
 ## copy a template before merging. A provider layer is applied by `config/api.gd`, never here.
-static var TEMPLATES: Dictionary = DEFAULTS.characters_block("characters")
+static var TEMPLATES: Dictionary = SHIPPED_DATA.characters_block("characters")
 
 ## Resolved identity facts per mare, rebuilt on a settings generation or provider revision change;
 ## resolving a whole template per mare per scan was the idle offer scan's largest cost.
@@ -51,7 +51,7 @@ static func character_order() -> Array[String]:
 ## The saved `default` template, or the shipped one when the file has none.
 static func profile_base(data: Dictionary) -> Dictionary:
 	var value: Variant = data.get("default")
-	return value if value is Dictionary else DEFAULTS.characters_block("default")
+	return value if value is Dictionary else SHIPPED_DATA.characters_block("default")
 
 
 ## The saved per-mare overrides block; a malformed block reads as none.
@@ -491,7 +491,7 @@ static func placement_default(id: String, fit_id: String, values: Dictionary,
 	var key := fit_id if not fit_id.is_empty() else id
 	var base := PLACEMENT.sanitize(values, declared)
 	# The id is an opaque key, not a path segment: a provider id may contain a dot.
-	var shipped_block: Dictionary = DEFAULTS.characters_block("anatomy.placement")
+	var shipped_block: Dictionary = SHIPPED_DATA.characters_block("anatomy.placement")
 	var shipped: Variant = shipped_block.get(key, {})
 	var placed := PLACEMENT.merge(base, shipped)
 	var provided := PROVIDERS.placement(key)

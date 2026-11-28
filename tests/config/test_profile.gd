@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -37,7 +38,7 @@ func _base() -> TYPES.Block:
 
 ## The placement a body fit resolves before the player's saved row.
 func _default_placement(id: String, fit := "") -> TYPES.Block:
-	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 func _check_merge_chain() -> void:
@@ -78,11 +79,11 @@ func _check_placement() -> void:
 	var placed := C.char(id).placement_for("").raw()
 	check(placed == default, "a fresh mare uses the global placement")
 	placed["tail_y"] = float(placed["tail_y"]) + 0.02
-	C._save_anatomy_placement(id, TYPES.Block.of(placed))
+	PLACEMENT_CHAIN.save(C, id, TYPES.Block.of(placed))
 	check(C.char(id).has_placement_override(""), "a differing row is an override")
 	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)),
 		float(placed["tail_y"])), "the override reads back")
-	C._save_anatomy_placement(id, _default_placement(id))
+	PLACEMENT_CHAIN.save(C, id, _default_placement(id))
 	check(not C.char(id).has_placement_override(""), "the default removes the override")
 	var anon := C.char("anon").placement.raw()
 	check(not anon.is_empty(), "the player part has its own placement")
@@ -106,13 +107,13 @@ func _check_default_placement() -> void:
 	var nudged := base.duplicate(true)
 	nudged["offset_y"] = float(base["offset_y"]) + 0.1
 	nudged["scale"] = float(base["scale"]) + 0.1
-	C._save_anatomy_placement_default(TYPES.Block.of(nudged))
+	PLACEMENT_CHAIN.save_default(C, TYPES.Block.of(nudged))
 	var applied := _default_placement("").raw()
 	check(near(float(applied["offset_y"]), float(nudged["offset_y"])),
 		"a placement action applies the default immediately")
 	check(near(float(applied["scale"]), float(nudged["scale"])),
 		"a placement action applies the whole default block")
-	C._reset_anatomy_placement_default()
+	PLACEMENT_CHAIN.reset_default(C)
 	var restored := _default_placement("").raw()
 	check(near(float(restored["offset_y"]), float(base["offset_y"]))
 		and near(float(restored["scale"]), float(base["scale"])),
@@ -138,7 +139,7 @@ func _check_tail_seat() -> void:
 	values["dock_y"] = float(default["dock_y"]) - 0.008
 	values["dock_scale"] = float(default["dock_scale"]) + 0.06
 	values["tail_tilt_deg"] = float(default["tail_tilt_deg"]) + 7.0
-	C._save_anatomy_placement("octavia_melody", TYPES.Block.of(values))
+	PLACEMENT_CHAIN.save(C, "octavia_melody", TYPES.Block.of(values))
 	var placed := C.char("octavia_melody").placement_for("").raw()
 	check(near(float(placed["tail_y"]), float(values["tail_y"]))
 		and near(float(placed["tail_z"]), float(values["tail_z"])),
@@ -152,7 +153,7 @@ func _check_tail_seat() -> void:
 		"a non-default tail/dock placement is an override")
 	check(near(float(C.char("maud_pie").placement_for("").raw()["tail_y"]),
 		float(maud_before["tail_y"])), "tail placement overrides are per mare")
-	C._save_anatomy_placement("octavia_melody",
+	PLACEMENT_CHAIN.save(C, "octavia_melody",
 		_default_placement("octavia_melody"))
 	check(not _has_override("octavia_melody"),
 		"returning to the default removes the override")

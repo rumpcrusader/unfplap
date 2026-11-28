@@ -15,6 +15,7 @@ const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
@@ -26,7 +27,7 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 ## The placement a body fit resolves before the player's saved row.
 func _default_placement(id: String, fit := "") -> TYPES.Block:
-	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 ## The placement a pony's record resolves for a body fit.
@@ -278,7 +279,7 @@ func run() -> void:
 	tail_values["tail_y"] = 0.05
 	tail_values["tail_z"] = 0.02
 	tail_values["tail_tilt_deg"] = 10.0
-	C._save_anatomy_placement("chrysalis", TYPES.Block.of(tail_values), "chrysalis")
+	PLACEMENT_CHAIN.save(C, "chrysalis", TYPES.Block.of(tail_values), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.05) and near(wrapper.position.z, 0.02),
 		"the saved tail keys move the wrapper")
@@ -288,7 +289,7 @@ func run() -> void:
 	check(tail_report.contains("chrysalis custom tail offset=(0.000,0.050,0.020)"),
 		"the report names the applied offset")
 
-	C._save_anatomy_placement("chrysalis",
+	PLACEMENT_CHAIN.save(C, "chrysalis",
 		_default_placement("chrysalis", "chrysalis"), "chrysalis")
 	adapter.call("apply_tail_placement", own)
 	check(near(wrapper.position.y, 0.04), "reset returns her tail to the baked default")
@@ -407,7 +408,7 @@ func run() -> void:
 	check(not bool(adapter.call("handles_pony", other)), "the source leaves other mares alone")
 	var service_tail := _placement("chrysalis", "chrysalis").raw()
 	service_tail["tail_y"] = 0.03
-	C._save_anatomy_placement("chrysalis", TYPES.Block.of(service_tail), "chrysalis")
+	PLACEMENT_CHAIN.save(C, "chrysalis", TYPES.Block.of(service_tail), "chrysalis")
 	check(bool(body_change.call("has_tail_placement", own)),
 		"the service forwards the tail-placement check")
 	check(not bool(body_change.call("has_tail_placement", other)),
@@ -417,7 +418,7 @@ func run() -> void:
 	check(str(body_change.call("tail_placement_report")).contains(
 		"chrysalis custom tail offset=(0.000,0.030,0.000)"),
 		"the service forwards the tail report")
-	C._save_anatomy_placement("chrysalis",
+	PLACEMENT_CHAIN.save(C, "chrysalis",
 		_default_placement("chrysalis", "chrysalis"), "chrysalis")
 	body_change.call("apply_tail_placement", own)
 

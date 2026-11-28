@@ -13,6 +13,8 @@ const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
+const PLACEMENT := preload("res://mods/unfplap/config/placement.gd")
+const SIZES := preload("res://mods/unfplap/config/sizes.gd")
 ## Cross-mod provider layers, merged over the shipped roster.
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
@@ -23,9 +25,6 @@ const ID := "unfplap"
 const FILE := "settings.json"
 ## The player's character file: the profile difference and the per-mare rows.
 const CHARACTERS_FILE := "characters.json"
-## The ten declared default-placement declarations, keyed by their block key.
-const PLACEMENT_KEYS: Array[String] = ["offset_x", "offset_y", "offset_z", "pitch_deg", "scale",
-	"tail_y", "tail_z", "dock_y", "dock_scale", "tail_tilt_deg"]
 
 # ---------------------------------------------------------------- global settings
 # One field per declaration, here and in `config/catalog/`. A field is read-only by contract:
@@ -406,10 +405,6 @@ func _commit(data: Dictionary) -> void:
 	CHANGE.notify()
 
 
-func _notify() -> void:
-	CHANGE.notify()
-
-
 func _write(data: Dictionary) -> void:
 	_cache = data
 	generation += 1
@@ -565,62 +560,9 @@ func auto_shape_label(value: String) -> String:
 	return value
 
 
-func vulva_shift_mm_for(size: String) -> float:
-	match size:
-		"mounting": return vulva_shift_mm_mounting
-		"same height": return vulva_shift_mm_same_height
-		"hoers": return vulva_shift_mm_hoers
-	return vulva_shift_mm_canon
-
-
-func vulva_pitch_deg_for(size: String) -> float:
-	match size:
-		"mounting": return vulva_pitch_deg_mounting
-		"same height": return vulva_pitch_deg_same_height
-		"hoers": return vulva_pitch_deg_hoers
-	return vulva_pitch_deg_canon
-
-
-func vulva_depth_shift_mm_for(size: String) -> float:
-	match size:
-		"mounting": return vulva_depth_shift_mm_mounting
-		"same height": return vulva_depth_shift_mm_same_height
-		"hoers": return vulva_depth_shift_mm_hoers
-	return vulva_depth_shift_mm_canon
-
-
-func vulva_hug_mm_for(size: String) -> float:
-	match size:
-		"mounting": return missionary_vulva_hug_mm_mounting
-		"same height": return missionary_vulva_hug_mm_same_height
-		"hoers": return missionary_vulva_hug_mm_hoers
-	return missionary_vulva_hug_mm_canon
-
-
-func head_clearance_mm_for(size: String) -> float:
-	match size:
-		"mounting": return head_clearance_mm_mounting
-		"same height": return head_clearance_mm_same_height
-		"hoers": return head_clearance_mm_hoers
-	return head_clearance_mm_canon
-
-
-func gaze_offset_mm_for(size: String) -> float:
-	match size:
-		"mounting": return gaze_offset_mm_mounting
-		"same height": return gaze_offset_mm_same_height
-		"hoers": return gaze_offset_mm_hoers
-	return gaze_offset_mm_canon
-
-
-## The caress palm scale for one pony-size preset. Typed: the camera reads it every tick.
-func palm_scale_for(size: String) -> float:
-	match size:
-		"canon": return canon
-		"mounting": return mounting
-		"same height": return same_height
-		"hoers": return hoers
-	return 1.0
+## The seven missionary numbers for the current size preset, resolved together.
+func missionary_size() -> SIZES.MissionarySize:
+	return SIZES.missionary_size(self)
 
 
 # ---------------------------------------------------------------- the merged view
@@ -949,7 +891,7 @@ func _placement_for(id: String) -> Callable:
 		var service: Variant = owner.get_ref()
 		if service == null:
 			return TYPES.Block.of({})
-		return service._anatomy_placement(id, fit_id)
+		return PLACEMENT.anatomy(service, id, fit_id)
 
 
 ## The same handle for the override question the tail seat asks of a record.
@@ -959,7 +901,7 @@ func _placement_override_for(id: String) -> Callable:
 		var service: Variant = owner.get_ref()
 		if service == null:
 			return false
-		return service._anatomy_placement_has_override(id, fit_id)
+		return PLACEMENT.has_override(service, id, fit_id)
 
 
 # ---------------------------------------------------------------- provider actions
@@ -1007,13 +949,6 @@ func _on_providers_changed() -> void:
 	CHANGE.notify()
 
 
-# ---------------------------------------------------------------- per-character reads
-## The profile a mare returns to when her saved override is removed. The frozen cross-mod API
-## suite reads it to prove a provider layer stays that default after a player edit.
-func default_preferences(id: String) -> TYPES.Block:
-	return PROFILE.default_preferences(id, _read())
-
-
 # ---------------------------------------------------------------- per-character writes
 func _save_preferences(id: String, preferences: TYPES.Block) -> void:
 	_commit(PROFILE.save_preferences(id, preferences, _draft()))
@@ -1035,112 +970,10 @@ func _reset_participation(id: String) -> void:
 	_commit(PROFILE.reset_participation(id, _draft()))
 
 
-# ---------------------------------------------------------------- anatomy placement
-## The placement a mare gets before her player override; the `anon` scope is the player-part block,
-## which is one global block and never per-mare.
-func _anatomy_placement_default(id: String, fit_id: String = "") -> TYPES.Block:
-	if id == "anon":
-		return PROFILE.anon_placement(_anon_values(), _anon_declared())
-	return PROFILE.placement_default(id, fit_id, _placement_values(), _placement_declared())
-
-
-## The placement a mare actually uses. A record's `placement` and `placement_for(fit_id)` both
-## read through here, so the `anon` scope resolves its own fields.
-func _anatomy_placement(id: String, fit_id: String = "") -> TYPES.Block:
-	if id == "anon":
-		return PROFILE.anon_placement(_anon_values(), _anon_declared())
-	return PROFILE.placement(id, fit_id, _read(), _placement_values(), _placement_declared())
-
-
-func _anatomy_placement_has_override(id: String, fit_id: String = "") -> bool:
-	if id == "anon":
-		return false
-	return PROFILE.placement_has_override(id, fit_id, _read(), _placement_values(),
-		_placement_declared())
-
-
-## Store only the keys that differ from the mare's default. An empty diff removes the override.
-func _save_anatomy_placement(id: String, values: TYPES.Block, fit_id: String = "") -> void:
-	_commit(PROFILE.save_placement(id, values, fit_id, _draft(), _placement_values(),
-		_placement_declared()))
-
-
-## Persist the global default from one placement action.
-func _save_anatomy_placement_default(values: TYPES.Block) -> void:
-	_commit(PROFILE.save_placement_default(values, _draft(), _placement_paths(),
-		_placement_declared()))
-
-
-## Restore the shipped placement defaults.
-func _reset_anatomy_placement_default() -> void:
-	_commit(PROFILE.reset_placement_default(_draft(), _placement_paths(), _placement_declared()))
-
-
-func _placement_values() -> Dictionary:
-	return {
-		"offset_x": offset_x, "offset_y": offset_y, "offset_z": offset_z,
-		"pitch_deg": pitch_deg, "scale": scale,
-		"tail_y": tail_y, "tail_z": tail_z,
-		"dock_y": dock_y, "dock_scale": dock_scale, "tail_tilt_deg": tail_tilt_deg,
-	}
-
-
-func _placement_declared() -> Dictionary:
-	var out := {}
-	for key: String in PLACEMENT_KEYS:
-		out[key] = float(_decl(key).default)
-	return out
-
-
-func _placement_paths() -> Dictionary:
-	var out := {}
-	for key: String in PLACEMENT_KEYS:
-		out[key] = _decl(key).path
-	return out
-
-
-func _anon_values() -> Dictionary:
-	return {"offset_y": anon_offset_y, "offset_z": anon_offset_z, "scale": anon_scale}
-
-
-func _anon_declared() -> Dictionary:
-	return {
-		"offset_y": float(_decl("anon_offset_y").default),
-		"offset_z": float(_decl("anon_offset_z").default),
-		"scale": float(_decl("anon_scale").default),
-	}
-
-
 # ---------------------------------------------------------------- the placement handle
 ## The debug editor's one typed handle: the resolved values, a nudge, the save and the reset.
-func placement_draft(id: String, fit_id: String = "") -> TYPES.PlacementDraft:
-	var draft := TYPES.PlacementDraft.new()
-	draft._id = id
-	draft._fit_id = fit_id
-	draft._values = (_anatomy_placement_default("", fit_id) if id == "default"
-		else _anatomy_placement(id, fit_id)).raw()
-	var owner: WeakRef = weakref(self)
-	draft._save = func(values: Dictionary) -> void:
-		var service: Variant = owner.get_ref()
-		if service == null:
-			return
-		if id == "default":
-			service._save_anatomy_placement_default(TYPES.Block.of(values))
-		else:
-			service._save_anatomy_placement(id, TYPES.Block.of(values), fit_id)
-	draft._reset = func() -> void:
-		var service: Variant = owner.get_ref()
-		if service == null:
-			return
-		if id == "default":
-			service._reset_anatomy_placement_default()
-		else:
-			service._save_anatomy_placement(id, service._anatomy_placement_default(id, fit_id), fit_id)
-	draft._has_override = func() -> bool:
-		var service: Variant = owner.get_ref()
-		return service != null and id != "default" \
-			and service._anatomy_placement_has_override(id, fit_id)
-	return draft
+func placement_draft(id: String, fit_id: String = "") -> PLACEMENT.PlacementDraft:
+	return PLACEMENT.draft(self, id, fit_id)
 
 
 # ---------------------------------------------------------------- change notification

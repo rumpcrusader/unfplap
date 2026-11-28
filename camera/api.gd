@@ -192,7 +192,7 @@ func gaze_point() -> Vector3:
 		var point := body.eye_point()
 		if point.is_finite():
 			var aim := point
-			aim.y += C.gaze_offset_mm_for(C.pony_size) / 1000.0
+			aim.y += C.missionary_size().gaze_offset_mm / 1000.0
 			if view != null and view.has_method("head_look_point_at"):
 				return view.head_look_point_at(aim)
 	return Vector3.INF
@@ -699,7 +699,7 @@ func same_height_scale() -> float:
 
 ## Absolute hand scale for the current body preset, from the per-size caress setting.
 func palm_scale_factor() -> float:
-	return C.palm_scale_for(size_name())
+	return C.missionary_size().palm_scale
 
 
 func player_eye_height() -> float:
@@ -734,7 +734,7 @@ func pony_eye_height() -> float:
 ## The player-head clearance for the bed view: the pad over her skull and muzzle radii at the
 ## current size preset.
 func head_clearance_m() -> float:
-	return C.head_clearance_mm_for(C.pony_size) / 1000.0
+	return C.missionary_size().head_clearance_mm / 1000.0
 
 
 ## How far the presented form's entrance sits from the mare's every standing offset was tuned on,

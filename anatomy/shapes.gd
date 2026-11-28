@@ -46,7 +46,7 @@ func setup(pony_node: Node3D, host_node: Node) -> void:
 ## Read the shape tuning once; a live edit applies on the next refresh.
 func read_settings() -> void:
 	_vulva_hug_mm = C.vulva_hug_mm
-	_vulva_hug_mm_missionary = C.vulva_hug_mm_for(C.pony_size)
+	_vulva_hug_mm_missionary = C.missionary_size().hug_mm
 	_anal_hug_mm = C.anal_hug_mm
 	_anal_aim_mm = C.anal_aim_mm
 	_anal_scale = C.anal_scale

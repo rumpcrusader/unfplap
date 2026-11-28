@@ -7,6 +7,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const DEFAULTS := preload("res://mods/unfplap/shared/defaults_data.gd")
 
 var _owner: Node
@@ -139,15 +140,14 @@ func _check_player_precedence() -> void:
 
 	var placed := C.char(id).placement_for("").raw()
 	placed["tail_y"] = 0.11
-	C._save_anatomy_placement(id, TYPES.Block.of(placed))
+	PLACEMENT_CHAIN.save(C, id, TYPES.Block.of(placed))
 	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
 		"a player placement beats the provider")
 
 	PROVIDERS.unregister(1, id)
 	check(near(float(C.char(id).placement_for("").raw().get("tail_y", 0.0)), 0.11),
 		"the player placement survives the provider leaving")
-	C._save_anatomy_placement(id, PROFILE.placement_default(id, "", C._placement_values(),
-		C._placement_declared()))
+	PLACEMENT_CHAIN.save(C, id, PLACEMENT_CHAIN.default_for(C, id, ""))
 	check(not C.char(id).has_placement_override(""),
 		"removing the player placement returns to the global default")
 	var restored := PROFILE.profile_for(base, characters, id, _placement_for(id))

@@ -187,7 +187,7 @@ func _check_groups() -> void:
 		"the internal oral pose has no settings block of its own")
 	check(PROFILE.pose("", "bed_facesit", C._read()).raw().is_empty(),
 		"the internal face-sit pose has no settings block of its own")
-	check(near(C.palm_scale_for("canon"), C.canon),
+	check(near(C.missionary_size().palm_scale, C.canon),
 		"the palm scale resolves a size without a path read")
 
 

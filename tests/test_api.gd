@@ -7,6 +7,7 @@ const API := preload("res://mods/unfplap/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
+const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -266,7 +267,7 @@ func _check_custom_mare() -> void:
 	var overridden: Dictionary = api.describe_mare("test_mare")
 	check(str((overridden.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
 		"player preference wins over the provider")
-	check(C.default_preferences("test_mare").str_value("intensity", "") == "rough",
+	check(PROFILE.default_preferences("test_mare", C._read()).str_value("intensity", "") == "rough",
 		"the provider remains the reset default")
 	C._reset_preferences("test_mare")
 	check(str((api.describe_mare("test_mare").get("preferences", {}) as Dictionary)

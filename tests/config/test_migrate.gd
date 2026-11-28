@@ -8,6 +8,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 
@@ -73,7 +74,7 @@ func _flatten_paths(value: Variant, prefix := "") -> Dictionary:
 
 ## The placement a body fit resolves before the player's saved row.
 func _default_placement(id: String, fit := "") -> TYPES.Block:
-	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 ## The old placement files import into the one block and collapse rows equal to the default.

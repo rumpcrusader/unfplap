@@ -35,10 +35,10 @@ func setup(pony_node: Node3D) -> void:
 
 ## Read the vulva trims once. A live edit applies on the next settings refresh, not mid-frame.
 func read_settings() -> void:
-	var size := C.pony_size
-	_vulva_shift_mm = C.vulva_shift_mm_for(size)
-	_depth_shift_mm = C.vulva_depth_shift_mm_for(size)
-	_vulva_pitch_deg = C.vulva_pitch_deg_for(size)
+	var size := C.missionary_size()
+	_vulva_shift_mm = size.vulva_shift_mm
+	_depth_shift_mm = size.depth_shift_mm
+	_vulva_pitch_deg = size.pitch_deg
 
 
 func set_mesh(mesh_node: MeshInstance3D, bind: Transform3D,

@@ -17,6 +17,7 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
+const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
 const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
@@ -24,7 +25,7 @@ const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
 
 ## The placement a body fit resolves before the player's saved row.
 func _default_placement(id: String, fit := "") -> TYPES.Block:
-	return PROFILE.placement_default(id, fit, C._placement_values(), C._placement_declared())
+	return PLACEMENT_CHAIN.default_for(C, id, fit)
 
 
 ## The placement a pony's record resolves for a body fit.
@@ -106,11 +107,11 @@ func run() -> void:
 	meta_place.set_mesh(meta_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
 	var rel_override := _placement("relationship_id").raw()
 	rel_override["offset_x"] = 0.321
-	C._save_anatomy_placement("relationship_id", TYPES.Block.of(rel_override))
+	PLACEMENT_CHAIN.save(C, "relationship_id", TYPES.Block.of(rel_override))
 	meta_place.load()
 	check(near(meta_place.base_place().origin.x, 0.321),
 		"anatomy placement uses the relationship id")
-	C._save_anatomy_placement("relationship_id",
+	PLACEMENT_CHAIN.save(C, "relationship_id",
 		_default_placement("relationship_id"))
 	meta_mesh.free()
 
@@ -126,13 +127,13 @@ func run() -> void:
 		"a provider placement beats the global default")
 	var placement_override := _placement(placed_id).raw()
 	placement_override["tail_y"] = 0.11
-	C._save_anatomy_placement(placed_id, TYPES.Block.of(placement_override))
+	PLACEMENT_CHAIN.save(C, placed_id, TYPES.Block.of(placement_override))
 	check(near(float(_placement(placed_id).raw()["tail_y"]), 0.11),
 		"a player placement beats the provider")
 	PROVIDERS.unregister(2, placed_id)
 	check(near(float(_placement(placed_id).raw()["tail_y"]), 0.11),
 		"the player placement survives the provider leaving")
-	C._save_anatomy_placement(placed_id,
+	PLACEMENT_CHAIN.save(C, placed_id,
 		_default_placement(placed_id))
 	check(not _has_override(placed_id),
 		"clearing the player placement returns to the global default")
@@ -153,13 +154,13 @@ func run() -> void:
 		== _placement("fluttershy").raw(),
 		"the fit default leaves a base mare unchanged")
 	own_fit["offset_y"] = float(own_fit.get("offset_y", 0.0)) + 0.02
-	C._save_anatomy_placement(fit_owner, TYPES.Block.of(own_fit), fit_owner)
+	PLACEMENT_CHAIN.save(C, fit_owner, TYPES.Block.of(own_fit), fit_owner)
 	check(near(float(_placement(fit_owner, fit_owner).raw().get("offset_y", 0.0)),
 		0.53), "the player override follows the stable id")
 	check(_placement("fluttershy", "fluttershy").raw()
 		== _placement("fluttershy").raw(),
 		"another mare's fit stays unchanged by the override")
-	C._save_anatomy_placement(fit_owner,
+	PLACEMENT_CHAIN.save(C, fit_owner,
 		_default_placement(fit_owner, fit_owner), fit_owner)
 	check(not _has_override(fit_owner, fit_owner),
 		"clearing the fit override returns to the provider placement")

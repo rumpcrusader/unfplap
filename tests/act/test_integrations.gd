@@ -178,6 +178,15 @@ func _mod_active(_id: String) -> bool:
 	return false
 
 
+## The active provider ids, read from the part's live state instead of a test-only accessor.
+func _active_ids(part: RefCounted) -> Array[String]:
+	var out: Array[String] = []
+	for state: Variant in part.get("_providers"):
+		if bool(state.get("active")):
+			out.append(str(state.get("id")))
+	return out
+
+
 ## begin resolves the bindings and saves the originals; reset puts every one back and is
 ## idempotent.
 func _check_begin_reset() -> void:
@@ -188,12 +197,12 @@ func _check_begin_reset() -> void:
 	var part := PART.new(ctx)
 	part.begin()
 	part.begin()
-	check_eq(part.active_ids(), ["kissing"], "the installed provider starts once")
+	check_eq(_active_ids(part), ["kissing"], "the installed provider starts once")
 	check_approx(excitement._until, 0.0, "the start clears the game's excitement cause")
 	check_approx(feelings.level, 0.4, "the start leaves her level to the act")
 	check(_holders.has("kissing"), "the provider takes the started excitement hold")
 	part.reset()
-	check_empty(part.active_ids(), "reset stops every provider")
+	check_empty(_active_ids(part), "reset stops every provider")
 	check_approx(excitement._until, 1.25, "reset restores the saved cause")
 	check_approx(feelings.level, 0.4, "reset restores the saved level")
 	check_empty(_holders, "reset gives the excitement hold back")
@@ -236,8 +245,8 @@ func _check_missing_provider() -> void:
 	feelings.free()
 	var part := PART.new(ctx)
 	part.begin()
-	check_empty(part.active_ids(), "a missing required binding keeps the provider off")
-	check(not part.active_ids().has("pantyhose"),
+	check_empty(_active_ids(part), "a missing required binding keeps the provider off")
+	check(not _active_ids(part).has("pantyhose"),
 		"the world-only catalog entry is no per-act provider")
 	check_approx(excitement._until, 1.25, "a skipped provider writes nothing")
 	part.reset()
@@ -302,7 +311,7 @@ func _check_fake_provider_tick() -> void:
 	part._providers.clear()
 	part._providers.append(state)
 	part.begin()
-	check_eq(part.active_ids(), ["fake"], "the injected provider starts")
+	check_eq(_active_ids(part), ["fake"], "the injected provider starts")
 	check_eq(policy.started, 1, "start runs the policy once")
 	check_eq(policy.ticks, 0, "start does not tick the policy")
 	part.tick(0.1)
@@ -310,4 +319,4 @@ func _check_fake_provider_tick() -> void:
 	check_approx(excitement._until, 0.75, "the tick writes its action through the binding")
 	part.reset()
 	check_approx(excitement._until, 1.25, "reset restores what the tick saved")
-	check_empty(part.active_ids(), "reset stops the injected provider")
+	check_empty(_active_ids(part), "reset stops the injected provider")

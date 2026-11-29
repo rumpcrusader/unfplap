@@ -170,15 +170,6 @@ func reset() -> void:
 	_affection = null
 
 
-## The ids of the providers currently running, in catalog order.
-func active_ids() -> Array[String]:
-	var out: Array[String] = []
-	for provider: ProviderState in _providers:
-		if provider.active:
-			out.append(provider.id)
-	return out
-
-
 ## Turn the catalog's binding rows into a path of prebuilt child NodePaths.
 static func _prepare_bindings(raw: Variant) -> Dictionary:
 	var out: Dictionary = {}

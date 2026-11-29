@@ -87,8 +87,6 @@ const ACTIONS := {
 		"help": "Put the aimed mare in heat for this session, or clear heat when she is already in it.",
 		"method": "action_toggle_heat",
 		"panel": false,
-		"tab": "world",
-		"row": "Cycle",
 		"short": "Force heat",
 		"phase": "heat",
 		"match_label": "Clear heat",
@@ -99,8 +97,6 @@ const ACTIONS := {
 		"help": "Turn the aimed mare off for this session, or clear diestrus when she is already in it.",
 		"method": "action_toggle_diestrus",
 		"panel": false,
-		"tab": "world",
-		"row": "Cycle",
 		"short": "Force diestrus",
 		"phase": "diestrus",
 		"match_label": "Clear diestrus",
@@ -135,8 +131,6 @@ const ACTIONS := {
 		"help": "Trigger the active act's next neglect warning.",
 		"method": "action_force_tolerance_warning",
 		"panel": false,
-		"tab": "world",
-		"row": "Neglect",
 		"short": "Neglect warning",
 	},
 	"force_tolerance_stop": {
@@ -144,8 +138,6 @@ const ACTIONS := {
 		"help": "Make the active mare stop the act through the neglect path.",
 		"method": "action_force_tolerance_stop",
 		"panel": false,
-		"tab": "world",
-		"row": "Neglect",
 		"short": "Neglect stop",
 	},
 	"force_act_face": {
@@ -153,7 +145,6 @@ const ACTIONS := {
 		"help": "Cycle the game's expression faces on the active act or the aimed mare.",
 		"method": "action_force_act_face",
 		"panel": false,
-		"row": "Act face",
 		"short": "Next face",
 	},
 	# integration: the generic form change. The buttons appear only while an installed source is
@@ -262,7 +253,6 @@ const WHEEL_PAGES := {
 			"force_tolerance_stop", "force_act_face", "deep_stretch"],
 	},
 }
-const WHEEL_MAX_SLOTS := 9
 
 ## The wheel's root page for the current act state.
 static func wheel_root(act_live: bool) -> String:

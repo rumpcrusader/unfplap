@@ -2,8 +2,8 @@
 
 The debug service is the mod's one debug surface: the Debug blocks the settings page draws, the
 hold-middle action wheel, Show data and the skeleton overlay. A debug action is a one-off command,
-never a stored preference. The service runs the action bodies itself, so no other module carries a
-debug operation, a Show data row or a wheel page.
+never a stored preference. The service runs the action bodies itself, and Show data's rows are the
+ones the owning services expose, so no other module carries a debug operation or a wheel page.
 
 The service lives for the whole load, so its Debug blocks work in the main menu as well as in a
 world. A settings edit closes an open wheel when debug goes off and resyncs the overlay, and both a

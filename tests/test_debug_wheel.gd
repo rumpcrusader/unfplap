@@ -57,7 +57,6 @@ func _check_roots() -> void:
 	check(TABLE.wheel_root(true) == "act", "a live act opens the Act page")
 	check(TABLE.wheel_title("mare") == "Mare", "the Mare page is titled")
 	check(TABLE.wheel_title("act") == "Act", "the Act page is titled")
-	check(TABLE.WHEEL_MAX_SLOTS == 9, "the wheel is capped at nine slots")
 
 
 func _check_pages() -> void:
@@ -72,8 +71,6 @@ func _check_pages() -> void:
 		var actions: Array[String] = TABLE.wheel_actions(page)
 		var seen := {}
 		check(not actions.is_empty(), "%s page has actions" % page)
-		check(actions.size() <= TABLE.WHEEL_MAX_SLOTS,
-			"%s page fits the slot cap" % page)
 		for name: String in actions:
 			check(not seen.has(name), "%s page has no duplicate %s" % [page, name])
 			seen[name] = true
@@ -179,7 +176,6 @@ func _check_dispatch() -> void:
 		"the table short label needs no node")
 	check(TABLE.action_label("show_data") == "Show data",
 		"the table full label needs no node")
-	check(not node.debug_wheel_open(), "the actions node has no wheel yet")
 	var press := _button(MOUSE_BUTTON_MIDDLE, true)
 	check(not node.debug_wheel_input(press),
 		"the live wheel input refuses while the headless gate is closed")

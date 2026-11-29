@@ -121,10 +121,7 @@ static func clear_busy(pony: Node3D) -> String:
 			notes.append("cleared " + meta)
 	var runtime: Node = pony.get_node_or_null("UnfplapRuntime")
 	var act_session: Variant = runtime.get("act") if runtime != null else null
-	# The suites build a fake runtime with its own `state` field; the live runtime owns it in the
-	# session.
-	var state: Variant = act_session.state if act_session != null \
-		else (runtime.get("state") if runtime != null else null)
+	var state: Variant = act_session.state if act_session != null else null
 	if state != null and int(state) == 0 and pony.has_meta("sex_active"):
 		pony.remove_meta("sex_active")
 		notes.append("cleared sex_active")
@@ -139,7 +136,7 @@ static func sex_ready(host: Node, pony: Node3D) -> String:
 	var refusal := _record_refusal(pony)
 	if not refusal.is_empty():
 		var refused_rows: Array[String] = ["record=refused: " + refusal]
-		return _report(host, pony, refused_rows)
+		return _report(pony, refused_rows)
 	var id := PONY_ID.from(str(pony.get_meta("relationship_id", "")), pony.get("identity"))
 	var rows: Array[String] = []
 	rows.append("idle=" + idle(pony))
@@ -147,7 +144,7 @@ static func sex_ready(host: Node, pony: Node3D) -> String:
 	rows.append_array(_write_record(host, pony, id))
 	rows.append("mood=" + _neutral_mood(host, pony, id))
 	rows.append("romance=untouched")
-	return _report(host, pony, rows)
+	return _report(pony, rows)
 
 
 ## The reason the game's bond record cannot be written, or "" when it can.
@@ -247,7 +244,7 @@ static func _paused(pony: Node) -> bool:
 
 
 ## Print the detail block and return the one-line wheel toast.
-static func _report(_host: Node, pony: Node3D, rows: Array[String]) -> String:
+static func _report(pony: Node3D, rows: Array[String]) -> String:
 	var refused := not rows.is_empty() and rows[0].begins_with("record=refused:")
 	var title := "SEX READY %s" % str(pony.name)
 	LOG.block(title, rows)

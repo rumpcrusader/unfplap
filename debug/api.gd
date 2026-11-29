@@ -58,11 +58,6 @@ func _ready() -> void:
 		add_child(_executor)
 
 
-func _exit_tree() -> void:
-	if is_instance_valid(_executor):
-		_executor.on_exit()
-
-
 ## A world enter drops a wheel that was opened on the world being replaced.
 func on_world(host: Node) -> void:
 	if is_instance_valid(_executor):

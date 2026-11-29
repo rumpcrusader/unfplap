@@ -1,4 +1,4 @@
-extends "res://mods/unfplap/shared/service.gd"
+extends Node
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
 ## Show data, gates the wheel and draws the skeleton overlay. The debug facade owns this node as
 ## its private child and forwards the public surface here.
@@ -60,7 +60,6 @@ class Host extends RefCounted:
 ## act is live.
 class WheelTarget extends RefCounted:
 	var pony: Node = null
-	var name := "No mare"
 	var source := "none"
 	var act := false
 
@@ -77,7 +76,6 @@ var anatomy: ANATOMY = null
 ## The placement editor, built from the anatomy facade the entry hands in. It stays untyped
 ## because a world service may not preload the config service's private type module.
 var _placement = null
-var pantyhose: Node = null
 var hud: Node = null
 ## The act frame the live reads name; `wire()` is the only writer.
 var act_owner: ACT_OWNER = null
@@ -113,7 +111,6 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 	self.negotiation = negotiation
 	self.anatomy = anatomy
 	_placement = C.placement_editor(_placement_port())
-	self.pantyhose = pantyhose
 	self.act_owner = owner
 	self.hud = hud
 	_ponies = ponies
@@ -124,8 +121,8 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 	assert(anatomy != null and pantyhose != null and owner != null)
 
 
-## The facade's exit forward: leave the settings notification before the child is freed.
-func on_exit() -> void:
+## Leave the settings notification as the node leaves the tree; the facade no longer forwards it.
+func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
 
 
@@ -193,7 +190,7 @@ func action_bed_cuddle() -> String:
 	var target: Node = _aim()
 	if not is_instance_valid(target):
 		return "No pony under the crosshair."
-	if not is_instance_valid(DEBUG_BED.find_bed(self)):
+	if not is_instance_valid(DEBUG_BED.find_bed()):
 		return "No bed found in this house."
 	_bed_cuddle_sequence(target)
 	return "Bed cuddle started for %s." % str(target.name)
@@ -505,7 +502,7 @@ func _debug_data(target: Node) -> Dictionary:
 	sections.append(_debug_section("STOOL", _debug_stool_rows(runtime)))
 	sections.append(_debug_section("HISTORY", _debug_history_rows(target)))
 	sections.append(_debug_section("PROMPT", _debug_prompt_rows(target)))
-	sections.append(_debug_section("BED", DEBUG_BED.rows(self, target)))
+	sections.append(_debug_section("BED", DEBUG_BED.rows(target)))
 	return data
 
 
@@ -902,7 +899,6 @@ func sync_skeleton_overlay() -> void:
 		if not is_instance_valid(_debug_skeleton):
 			_debug_skeleton = DEBUG_SKELETON.new()
 			_debug_skeleton.name = "UnfplapSkeleton"
-			_debug_skeleton.actions = self
 			add_child(_debug_skeleton)
 		_debug_skeleton.enabled = true
 	elif is_instance_valid(_debug_skeleton):
@@ -925,10 +921,6 @@ func debug_wheel_input(event: InputEvent) -> bool:
 		_debug_wheel.actions = self
 		add_child(_debug_wheel)
 	return _debug_wheel.handle_input(event)
-
-
-func debug_wheel_open() -> bool:
-	return is_instance_valid(_debug_wheel) and _debug_wheel.is_open()
 
 
 ## A world enter or a world close: a wheel opened on a world that is gone closes with it.
@@ -972,13 +964,11 @@ func debug_wheel_context() -> WheelTarget:
 		var act_pony: Variant = act.get("pony")
 		if is_instance_valid(act_pony) and act_pony is Node:
 			out.pony = act_pony as Node
-			out.name = str((act_pony as Node).name)
 			out.source = "act"
 		return out
 	var target: Node = _aim()
 	if is_instance_valid(target):
 		out.pony = target
-		out.name = str(target.name)
 		out.source = "aimed"
 	return out
 

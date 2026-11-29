@@ -17,8 +17,7 @@ const UPDATE_HZ := 30.0
 const MAX_DISTANCE_M := 15.0
 const HOVER_MIN_PX := 9.0
 
-## The `debug/executor.gd` node; the overlay draws only while it is live.
-var actions: Node
+## The overlay draws only while debug is on; the executor builds it in step with its own switch.
 var enabled := false:
 	set(value):
 		enabled = value
@@ -65,9 +64,6 @@ func _process(delta: float) -> void:
 func _rebuild() -> void:
 	_clear()
 	_joints.clear()
-	if not is_instance_valid(actions):
-		_hover.clear()
-		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if not is_instance_valid(camera):
 		camera = WORLD.camera()
@@ -100,7 +96,7 @@ func _rebuild() -> void:
 	for entry: Dictionary in drawables:
 		var skeleton: Skeleton3D = entry["skeleton"]
 		var label := str(entry["label"])
-		_collect_joints(skeleton, label, camera, right, up)
+		_collect_joints(skeleton, label, camera, right)
 	if _joints.is_empty():
 		_hover.clear()
 		return
@@ -115,7 +111,7 @@ func _rebuild() -> void:
 
 
 func _collect_joints(skeleton: Skeleton3D, label: String, camera: Camera3D,
-		right: Vector3, _up: Vector3) -> void:
+		right: Vector3) -> void:
 	var space: Transform3D = skeleton.global_transform
 	for index: int in skeleton.get_bone_count():
 		var pose := skeleton.get_bone_global_pose(index)

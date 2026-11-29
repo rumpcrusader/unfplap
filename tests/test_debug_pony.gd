@@ -32,8 +32,12 @@ class FakeSession extends Node:
 		enabled = false
 
 
-class FakeRuntime extends Node:
+class FakeAct extends RefCounted:
 	var state := 0
+
+
+class FakeRuntime extends Node:
+	var act := FakeAct.new()
 
 
 class FakeImpressions extends Node:
@@ -255,7 +259,6 @@ func _check_clear_busy() -> void:
 	pony.set_meta("sex_active", true)
 	var runtime := FakeRuntime.new()
 	runtime.name = "UnfplapRuntime"
-	runtime.state = 0
 	pony.add_child(runtime)
 	var notes := DEBUG_PONY.clear_busy(pony)
 	check(session.ended, "clear_busy ends the live cuddle")
@@ -269,7 +272,7 @@ func _check_clear_busy() -> void:
 	var live := _pony("Live")
 	var live_runtime := FakeRuntime.new()
 	live_runtime.name = "UnfplapRuntime"
-	live_runtime.state = 1
+	live_runtime.act.state = 1
 	live.add_child(live_runtime)
 	live.set_meta("sex_active", true)
 	DEBUG_PONY.clear_busy(live)

@@ -5,28 +5,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 
 
-## PonyTouchBody follows the game's own hands, which the missionary act parks; refresh the rig
-## first or a stale hull puts the palm at an old height.
-static func sync_touch(pony: Node3D) -> void:
-	if not is_instance_valid(pony):
-		return
-	var touch: Variant = pony.get("touch_body")
-	if not touch is Node or not (touch as Node).has_method("_unprofiled_sync"):
-		return
-	var body := touch as Node
-	var rigs: Variant = touch.get("_rigs")
-	var entries: Variant = touch.get("_entries")
-	if not rigs is Array or (rigs as Array).is_empty():
-		return
-	if not entries is Array or (entries as Array).is_empty():
-		return
-	# The neck and head hulls live on the body and head rigs; sync every valid rig so a caress
-	# that moves up to the cheek sees the act's live pose, not stale standing hulls.
-	for rig in (rigs as Array).size():
-		if is_instance_valid((rigs as Array)[rig]):
-			WORLD.flank(body).sync(rig)
-
-
 static func region_ignored(region: String, ignore: Array[String]) -> bool:
 	if ignore.is_empty():
 		return false

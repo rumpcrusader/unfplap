@@ -165,17 +165,6 @@ class DebugState extends RefCounted:
 
 
 ## One skinned debug anchor for the path overlay.
-class DebugAnchor extends RefCounted:
-	var id := ""
-	var position := Vector3.INF
-	var normal := Vector3.UP
-
-	func _init(anchor_id := "", at := Vector3.INF, towards := Vector3.UP) -> void:
-		id = anchor_id
-		position = at
-		normal = towards
-
-
 ## A resolved coat contact and the source that supplied it.
 class Contact extends RefCounted:
 	var point := Vector3.INF
@@ -353,14 +342,6 @@ static func side_other(side: SELF.Side) -> SELF.Side:
 		return Side.RIGHT
 	if side == Side.RIGHT:
 		return Side.LEFT
-	return Side.NONE
-
-
-static func side_from_letter(letter: String) -> SELF.Side:
-	if letter == "L":
-		return Side.LEFT
-	if letter == "R":
-		return Side.RIGHT
 	return Side.NONE
 
 

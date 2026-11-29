@@ -4,7 +4,6 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
-const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const ANCHORS := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const DEBUG_DRAW := preload("res://mods/unfplap/act/hands/debug_draw.gd")
@@ -178,11 +177,6 @@ func active(side: MODEL.Side) -> bool:
 
 func any_active() -> bool:
 	return _active[0] or _active[1]
-
-
-func phase(side: MODEL.Side) -> float:
-	var index := MODEL.side_index(side)
-	return _phase[index] if index >= 0 else 0.0
 
 
 ## Warm one contact path per tick, so the first A/D of an act does not build it.

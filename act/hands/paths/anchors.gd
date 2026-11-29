@@ -22,9 +22,7 @@ static var _prefit_pony_id := 0
 var anchors: Array[MODEL.Anchor] = []
 var side: MODEL.Side = MODEL.Side.RIGHT
 var valid := false
-var area_mode := false
 var single_mode := "palm"
-var path_len := 0.0
 var belly_u := BELLY_U
 var debug_notes: Array[String] = []
 
@@ -34,8 +32,6 @@ func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3
 		path_id := "one") -> bool:
 	valid = false
 	anchors.clear()
-	area_mode = false
-	path_len = 0.0
 	belly_u = BELLY_U
 	debug_notes.clear()
 	side = hand_side
@@ -49,7 +45,6 @@ func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3
 	if anchors.size() < 3:
 		return false
 	debug_notes.append(_rig_note(pony_node))
-	path_len = path_length(skinned())
 	valid = true
 	return true
 
@@ -60,8 +55,6 @@ func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3
 func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) -> bool:
 	valid = false
 	anchors.clear()
-	area_mode = true
-	path_len = 0.0
 	belly_u = 0.0
 	debug_notes.clear()
 	side = hand_side
@@ -108,7 +101,6 @@ func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) ->
 			belly_u = float(i) / maxf(float(anchors.size() - 1), 1.0)
 			break
 	debug_notes.append(_rig_note(pony_node))
-	path_len = path_length(skinned())
 	valid = true
 	return true
 
@@ -117,9 +109,7 @@ func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) ->
 func build_single_area(pony_node: Node3D, hand_side: MODEL.Side, area_name: String) -> bool:
 	valid = false
 	anchors.clear()
-	area_mode = true
 	single_mode = "palm"
-	path_len = 0.0
 	belly_u = 0.0
 	debug_notes.clear()
 	side = hand_side
@@ -153,24 +143,6 @@ func build_single_area(pony_node: Node3D, hand_side: MODEL.Side, area_name: Stri
 	debug_notes.append(_rig_note(pony_node))
 	valid = true
 	return true
-
-
-## The only anchor of a `build_single_area()` path, or null.
-func single() -> MODEL.Anchor:
-	if anchors.is_empty():
-		return null
-	return anchors[0]
-
-
-## Skin the stored anchors and sample the path.
-func sample(lean: float, along_m: float, body_right: Vector3) -> MODEL.Sample:
-	var world := skinned()
-	if world.size() < 3:
-		return null
-	var length := path_length(world)
-	path_len = length
-	return sample_world(world, u_for(lean, along_m / maxf(length, 0.05), belly_u),
-		side, body_right)
 
 
 static func u_for(lean: float, along_u: float, belly := BELLY_U) -> float:
@@ -276,13 +248,6 @@ func skinned() -> Array[MODEL.AnchorWorld]:
 		out.region = anchor.region
 		world.append(out)
 	return world
-
-
-static func path_length(world: Array[MODEL.AnchorWorld]) -> float:
-	var length := 0.0
-	for i in range(1, world.size()):
-		length += world[i].position.distance_to(world[i - 1].position)
-	return length
 
 
 ## One fitted anchor: the area's sphere plus the skin that places it on the posed body.

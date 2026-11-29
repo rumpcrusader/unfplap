@@ -277,31 +277,6 @@ func impact(strength: float) -> void:
 		_ctx().host.smack_hit(strength)
 
 
-## Internal seams the suites use to observe the typed modules without a reach-in field.
-func caress() -> CARESS:
-	return _caress
-
-
-func reach() -> REACH:
-	return _reach
-
-
-func path_selector() -> PATH_SELECTOR:
-	return _selector
-
-
-func smack_action() -> SMACK:
-	return _smack
-
-
-func hook_path() -> String:
-	return _hook_path
-
-
-func hook_contact() -> String:
-	return _hook_contact
-
-
 ## Read the live scene handles and configs from the typed act view.
 func _sync() -> void:
 	if _ctx() == null:

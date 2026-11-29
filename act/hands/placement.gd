@@ -74,11 +74,6 @@ func debug_state(side: MODEL.Side) -> MODEL.DebugState:
 	return debug
 
 
-func last(side: MODEL.Side) -> Transform3D:
-	var value: Transform3D = _last.get(side_key(side), Transform3D(Basis(), Vector3(INF, INF, INF)))
-	return value
-
-
 func reset_hand(side: MODEL.Side, key := "") -> void:
 	var state_key := key if not key.is_empty() else side_key(side)
 	_states.erase(state_key)

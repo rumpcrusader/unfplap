@@ -2,7 +2,6 @@ extends RefCounted
 ## Picks a provider by contact kind and keeps one cached per body.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const MISSIONARY_PATH := preload("res://mods/unfplap/act/hands/paths/missionary.gd")

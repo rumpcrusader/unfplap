@@ -98,6 +98,14 @@ class CaressPort extends PORT:
 		released.append(MODEL.side_key(side))
 
 
+## The production sample of a built path: skin the stored anchors and read the chain there.
+func _sample_path(path: Variant, lean: float) -> MODEL.Sample:
+	var world: Array[MODEL.AnchorWorld] = path.call("skinned")
+	var side: MODEL.Side = path.get("side")
+	var belly: float = path.get("belly_u")
+	return PATH.sample_world(world, PATH.u_for(lean, 0.0, belly), side, Vector3.RIGHT)
+
+
 func _json_position(areas: Dictionary, area: String, side: String) -> Vector3:
 	var entry: Variant = areas.get(area, {})
 	if not entry is Dictionary:
@@ -329,7 +337,7 @@ func run() -> void:
 	var authored_path: Variant = PATH.new()
 	check(bool(authored_path.call("build", body_pony, MODEL.Side.RIGHT)),
 		"the authored path builds on the real body")
-	var built: MODEL.Sample = authored_path.call("sample", 0.0, 0.0, Vector3.RIGHT)
+	var built: MODEL.Sample = _sample_path(authored_path, 0.0)
 	check(built != null, "the built path samples")
 	check(built.point.is_finite(), "the built path point is finite")
 	check(built.center.is_finite() and built.radius > 0.0,
@@ -389,9 +397,9 @@ func run() -> void:
 		expected_belly_u = float(area_start_index) / float(expected_left.size() - 1)
 	check(near(float(area_path.get("belly_u")), expected_belly_u, 0.001),
 		"the marked area path starts at the JSON start")
-	var area_neutral: MODEL.Sample = area_path.call("sample", 0.0, 0.0, Vector3.RIGHT)
-	var area_forward: MODEL.Sample = area_path.call("sample", 1.0, 0.0, Vector3.RIGHT)
-	var area_back: MODEL.Sample = area_path.call("sample", -1.0, 0.0, Vector3.RIGHT)
+	var area_neutral: MODEL.Sample = _sample_path(area_path, 0.0)
+	var area_forward: MODEL.Sample = _sample_path(area_path, 1.0)
+	var area_back: MODEL.Sample = _sample_path(area_path, -1.0)
 	check(area_neutral != null and area_forward != null and area_back != null,
 		"the marked area path samples")
 	if area_neutral != null and area_forward != null and area_back != null \
@@ -413,7 +421,7 @@ func run() -> void:
 	var area_right: Variant = PATH.new()
 	check(bool(area_right.call("build_areas", body_pony, MODEL.Side.RIGHT, "standing")),
 		"the marked area path builds for the right hand")
-	var area_right_start: MODEL.Sample = area_right.call("sample", 0.0, 0.0, Vector3.RIGHT)
+	var area_right_start: MODEL.Sample = _sample_path(area_right, 0.0)
 	check(area_right_start != null and area_right_start.point.x > 0.0,
 		"the right area path stays on her right side")
 
@@ -425,7 +433,7 @@ func run() -> void:
 		var side_name := MODEL.side_key(side)
 		check(bool(single_path.call("build_single_area", head_pony, side, "head_side")),
 			"the head side area builds one %s node" % side_name)
-		var single: MODEL.Anchor = single_path.call("single")
+		var single: MODEL.Anchor = (single_path.get("anchors") as Array)[0]
 		check(single != null and _anchor_point(single).distance_to(
 			_json_position(area_areas, "head_side", side_name)) < 0.005,
 			"the %s head node snaps to the authored vertex" % side_name)
@@ -638,18 +646,16 @@ func run() -> void:
 	warm_hands.tick(0.016, true)
 	var warm_provider: Variant = warm_hands.path()
 	check(warm_provider is FLANK
-		and (warm_provider as FLANK).built_hand_count() == 1,
+		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 1,
 		"the first warm tick builds only its own hand's path")
 	warm_hands.tick(0.016, true)
 	check(warm_provider is FLANK
-		and (warm_provider as FLANK).built_hand_count() == 2,
+		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"the second warm tick builds the other hand's path")
-	check(not warm_hands.caress().active(MODEL.Side.LEFT)
-		and not warm_hands.caress().active(MODEL.Side.RIGHT),
-		"warming never latches a caress")
+	check(not warm_hands.any_active(), "warming never latches a caress")
 	warm_hands.tick(0.016, true)
 	check(warm_provider is FLANK
-		and (warm_provider as FLANK).built_hand_count() == 2,
+		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"a third warm tick does no work")
 	standing_path.call("reset")
 	head_root.free()

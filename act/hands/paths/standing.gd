@@ -186,11 +186,6 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 	return path
 
 
-## The typed count of built per-hand area chains; the warm-up seam uses it.
-func built_hand_count() -> int:
-	return _paths.size()
-
-
 func shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
 	if side == MODEL.Side.NONE or not is_instance_valid(pony):
 		return null

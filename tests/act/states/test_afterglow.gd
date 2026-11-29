@@ -1,17 +1,29 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The afterglow tail: the row gives both families a target and a flick, the state applies each
-## once, and the tail handle's writes reach whichever tail modifier the pose profile installed.
+## The held afterglow: the row gives both families a target and a flick, the state applies each
+## once, the tail handle's writes reach whichever tail modifier the pose profile installed, and the
+## close window runs without a summary.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_afterglow.gd
 
-const AFTERCARE := preload("res://mods/unfplap/act/aftercare.gd")
+const AFTERGLOW_PRESENTATION := preload("res://mods/unfplap/act/afterglow_presentation.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
 const MODIFIERS := preload("res://mods/unfplap/act/pose/modifiers.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
+const WINGS := preload("res://mods/unfplap/act/pose/wing_control.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const HUD := preload("res://mods/unfplap/hud/api.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+
+
+## The wing return only advances while it is active.
+class FakeWings extends WINGS:
+	var ticks := 0
+
+	func _init() -> void:
+		pass
+
+	func _wing_return_tick(_delta: float) -> void:
+		ticks += 1
 
 
 ## The modifier table as the tail handle reaches it: the afterglow's two writes recorded.
@@ -24,17 +36,6 @@ class FakeMods extends RefCounted:
 
 	func flick(count: int) -> void:
 		flicks.append(count)
-
-
-## The HUD calls the presentation makes; the state is the only one the row drives.
-class FakeHud extends HUD:
-	var states: Array[String] = []
-
-	func _init() -> void:
-		pass
-
-	func set_state(state: String) -> void:
-		states.append(state)
 
 
 ## The pose part the afterglow applies its row to: only the settle and the tail handle it calls.
@@ -148,16 +149,14 @@ class FakePose extends POSE_TYPES.Pose:
 		pass
 
 
-var _aftercare: AFTERCARE
+var _presentation: AFTERGLOW_PRESENTATION
 var _mods: FakeMods
 var _tail: POSE_TYPES.PoseTail
-var _hud: FakeHud
 
 
 func before() -> void:
-	_aftercare = AFTERCARE.new()
-	_hud = FakeHud.new()
-	_aftercare.wire(null, null, _hud, null)
+	_presentation = AFTERGLOW_PRESENTATION.new()
+	_presentation.wire(null, null, null)
 	_mods = FakeMods.new()
 	_tail = POSE_TYPES.PoseTail.new(_mods)
 
@@ -165,8 +164,9 @@ func before() -> void:
 func run() -> void:
 	_check_rows()
 	_check_state_apply()
+	_check_close_window()
+	_check_wing_return()
 	_check_handle_routes()
-	_hud.free()
 	if failures == 0:
 		print("AFTERGLOW_PASS")
 	finish()
@@ -178,31 +178,65 @@ func _check_rows() -> void:
 	for family: String in ["bed", "standing"]:
 		var view := VIEW.new()
 		view.family = family
-		_aftercare.bind_view(view)
-		var row := _aftercare.presentation()
+		_presentation.bind_view(view)
+		var row := _presentation.presentation()
 		check(row.tail_target > 0.0, "the %s afterglow row raises her tail" % family)
 		check(row.tail_flicks > 0, "the %s afterglow row asks for a flick" % family)
 
 
-## The state applies the row once: one target, one flick, the pose settles first and the HUD takes
-## its state from the same row.
+## The state applies the row once: one target, one flick and the pose settles first.
 func _check_state_apply() -> void:
 	var view := VIEW.new()
 	view.family = "missionary"
-	_aftercare.bind_view(view)
+	_presentation.bind_view(view)
 	var pose := FakePose.new()
 	pose.handle = _tail
 	var ctx := T.Context.new()
 	ctx.pose = pose
 	ctx.pose_view = pose.view()
-	ctx.aftercare = _aftercare
+	ctx.afterglow = _presentation
 	var state := AFTERGLOW.new()
-	state.call("_apply_presentation", ctx, _aftercare)
-	var row := _aftercare.presentation()
+	state.call("_apply_presentation", ctx, _presentation)
+	var row := _presentation.presentation()
 	check_eq(pose.settles, 1, "the afterglow settles the pose once")
 	check_eq(_mods.targets, [row.tail_target], "the afterglow applies the row's tail target once")
 	check_eq(_mods.flicks, [row.tail_flicks], "the afterglow applies the row's flick once")
-	check_eq(_hud.states, [row.hud_state], "the row's HUD state reaches the card")
+
+
+## The standing close window runs without a summary and records the caress; a bed afterglow has no
+## window and a cancel closes it without the reward.
+func _check_close_window() -> void:
+	var view := VIEW.new()
+	view.family = "standing"
+	view.afterglow_row = {"close_window": true}
+	_presentation.bind_view(view)
+	_presentation.caress_active = Callable(self, "_caressed")
+	_presentation.begin()
+	for _step in 90:
+		_presentation.close_tick(0.1)
+	check(_presentation.close_rewarded, "the standing close window runs")
+	check(_presentation.close_caress_earned, "the caress earns the close reward")
+	var cancelled := VIEW.new()
+	cancelled.family = "standing"
+	cancelled.afterglow_row = {"close_window": true}
+	_presentation.bind_view(cancelled)
+	_presentation.begin()
+	_presentation.cancel_close()
+	check(not _presentation.close_rewarded, "a cancel closes the window without the reward")
+
+
+func _caressed() -> bool:
+	return true
+
+
+## The held state owns the wing return tick; it advances only while the fold is active.
+func _check_wing_return() -> void:
+	var wings := FakeWings.new()
+	wings.afterglow_tick(0.1)
+	check_eq(wings.ticks, 0, "an idle wing return does not tick")
+	wings.set("_wing_returning", true)
+	wings.afterglow_tick(0.1)
+	check_eq(wings.ticks, 1, "the active wing return takes the state's tick")
 
 
 ## The tail handle's writes are the modifier table's, and the bed profile installs the lay instead

@@ -17,7 +17,7 @@ const Hold := preload("hold.gd")
 const ActLock := preload("../act_lock/api.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
-const Aftercare := preload("aftercare.gd")
+const AfterglowPresentation := preload("afterglow_presentation.gd")
 const Kiss := preload("kiss.gd")
 const Wings := preload("pose/wing_control.gd")
 const Integrations := preload("integrations.gd")
@@ -109,7 +109,8 @@ class Context extends RefCounted:
 	var stool: Stool
 	## The standing start's placement of the player rig, and the eye line it gives back.
 	var placement: Placement
-	var aftercare: Aftercare
+	## The held afterglow's presentation and close window.
+	var afterglow: AfterglowPresentation
 	var kiss: Kiss
 	var wings: Wings
 	var integrations: Integrations

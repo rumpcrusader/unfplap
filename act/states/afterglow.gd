@@ -1,11 +1,10 @@
 extends "../types.gd".State
 ## Afterglow: the held post-act. Nothing on her side closes it: the player's hold completes the act
-## and his cancel leaves it early. The aftercare part owns the beat and the close window; this state
-## owns the phase and keeps the presentation alive while she is held.
+## and his cancel leaves it early. The held presentation part owns the row and the close window;
+## this state owns the phase and keeps the presentation alive while she is held.
 
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
-const Aftercare := preload("../aftercare.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -27,12 +26,10 @@ func enter(ctx: T.Context) -> void:
 	ctx.camera.afterglow()
 	ctx.hands.afterglow()
 	ctx.dialogue.end_act(ctx.request.event_id, true)
-	var aftercare := ctx.aftercare as Aftercare
-	if aftercare != null:
-		aftercare.set_act(ctx.mare_id, ctx.request.event_id)
-		aftercare.bind_view(ctx.pose.view())
-		aftercare.begin()
-		_apply_presentation(ctx, aftercare)
+	var afterglow: RefCounted = ctx.afterglow
+	if afterglow != null:
+		afterglow.begin()
+		_apply_presentation(ctx, afterglow)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.afterglow()
@@ -66,9 +63,12 @@ func update(dt: float, ctx: T.Context) -> T.State:
 	if kiss != null:
 		kiss.tick(dt)
 	ctx.dialogue.tick()
-	var aftercare: RefCounted = ctx.aftercare
-	if aftercare != null:
-		aftercare.phase_tick(dt, _family(ctx) == "standing")
+	var afterglow: RefCounted = ctx.afterglow
+	if afterglow != null:
+		afterglow.close_tick(dt)
+	var wings: RefCounted = ctx.wings
+	if wings != null:
+		wings.afterglow_tick(dt)
 	# The close window rewards a caress while it runs; the face keeps the reward it earned.
 	var rewarded := _close_rewarded(ctx)
 	if rewarded != _rewarded:
@@ -83,18 +83,16 @@ func exit(_ctx: T.Context) -> void:
 	pass
 
 
-## The afterglow row the part builds, applied to the pose part and the HUD: the pose settles, then
-## the tail target and its flicks, then the HUD state. The wings are the game's own fold, started
-## after the act's hold is gone.
-func _apply_presentation(ctx: T.Context, aftercare: Aftercare) -> void:
-	var row := aftercare.presentation()
+## The afterglow row the part builds, applied to the pose part: the pose settles, then the tail
+## target and its flicks. The wings are the game's own fold, started here and ticked in `update`.
+func _apply_presentation(ctx: T.Context, afterglow: RefCounted) -> void:
+	var row: Variant = afterglow.presentation()
 	ctx.pose.settle()
 	var tail := ctx.pose.tail()
-	tail.target(row.tail_target)
-	if row.tail_flicks > 0:
-		tail.flick(row.tail_flicks)
-	aftercare.apply_hud()
-	if row.wings:
+	tail.target(float(row.tail_target))
+	if int(row.tail_flicks) > 0:
+		tail.flick(int(row.tail_flicks))
+	if bool(row.wings):
 		var wings: RefCounted = ctx.wings
 		if wings != null:
 			wings.begin_afterglow()
@@ -102,13 +100,8 @@ func _apply_presentation(ctx: T.Context, aftercare: Aftercare) -> void:
 
 ## Whether the close window earned its reward; a bed afterglow has no window.
 func _close_rewarded(ctx: T.Context) -> bool:
-	var aftercare: RefCounted = ctx.aftercare
-	return aftercare != null and bool(aftercare.close_rewarded)
-
-
-func _family(ctx: T.Context) -> String:
-	var view: Variant = ctx.pose.view()
-	return str(view.family) if view != null else ""
+	var afterglow: RefCounted = ctx.afterglow
+	return afterglow != null and bool(afterglow.close_rewarded)
 
 
 func _take_hold(ctx: T.Context) -> bool:

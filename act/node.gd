@@ -28,7 +28,7 @@ const ActInput := preload("input.gd")
 const Hold := preload("hold.gd")
 const Integrations := preload("integrations.gd")
 const ConsentPart := preload("consent.gd")
-const Aftercare := preload("aftercare.gd")
+const AfterglowPresentation := preload("afterglow_presentation.gd")
 const Kiss := preload("kiss.gd")
 const Wing := preload("pose/wing_control.gd")
 const ACT_COMMANDS := preload("../shared/act_commands.gd")
@@ -508,8 +508,10 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_ctx.readiness = Readiness.new(_shaft_length, _pose_family, _in_heat)
 	_ctx.consent = ConsentPart.new(_ctx.mare, self, _ctx.mare_id, _ctx.request.event_id,
 		_ctx.face, _ctx.dialogue, _ctx.history)
-	_ctx.aftercare = Aftercare.new()
-	_ctx.aftercare.wire(_ctx.face, _ctx.reactions, _ctx.hud, _ctx.history)
+	_ctx.afterglow = AfterglowPresentation.new()
+	_ctx.afterglow.wire(_ctx.face, _ctx.reactions, _ctx.history)
+	_ctx.afterglow.set_act(_ctx.mare_id, _ctx.request.event_id)
+	_ctx.afterglow.bind_view(_ctx.pose_view)
 	_ctx.wings = Wing.new(_ctx)
 	_kiss = Kiss.new(_ctx.mare, _ctx.mare_id, _ctx.pose, _ctx.hold as Hold)
 	_ctx.kiss = _kiss
@@ -537,7 +539,7 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	# The stare and lock timings run on the act's processed clock, and the stay-close reward reads
 	# the hands' live caress.
 	_ctx.face.clock = Callable(self, "_now")
-	_ctx.aftercare.caress_active = Callable(_ctx.hands, "any_active")
+	_ctx.afterglow.caress_active = Callable(_ctx.hands, "any_active")
 	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
 	# reads her face point through the camera part.
 	_host.missionary_anon = Callable(_ctx.pose, "act_body")
@@ -907,12 +909,11 @@ func _publish_live() -> void:
 		live.auto_min_depth = auto.min_depth
 		live.auto_max_depth = auto.max_depth
 		live.auto_shape = auto.shape
-	var aftercare: Aftercare = _ctx.aftercare
-	live.close_hint = aftercare.hint() if aftercare != null else ""
-	live.close_earned = aftercare != null and aftercare.close_caress_earned
+	var afterglow: AfterglowPresentation = _ctx.afterglow
+	live.close_hint = afterglow.hint() if afterglow != null else ""
+	live.close_earned = afterglow != null and afterglow.close_caress_earned
 	live.hud_readouts = bool(C.hud_readouts)
 	live.form_hint = _ctx.handover.form_hint() if _ctx.handover != null else ""
-	live.summary_hud = _ctx.verdict.hud if _ctx.verdict != null else ""
 	var readiness: Readiness = _ctx.readiness
 	if readiness == null:
 		return

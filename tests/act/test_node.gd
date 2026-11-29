@@ -526,5 +526,5 @@ func _check_host_bindings() -> void:
 	check(ctx.host.mod_enabled.is_valid(), "the Act binds the world's mod gate")
 	check(ctx.host.set_mouth_viseme.is_valid(), "the Act binds the authored viseme write")
 	check(ctx.face.clock.is_valid(), "the face reads the act's processed clock")
-	check(ctx.aftercare.caress_active.is_valid(), "the close window reads the hands' caress state")
+	check(ctx.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
 	_drop_act(act)

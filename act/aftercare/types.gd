@@ -1,6 +1,6 @@
 extends RefCounted
-## The post-act part's own records: the tail/aftercare decision and the afterglow presentation row.
-## The aftercare beat node and its behaviour stay in `act/aftercare.gd`.
+## The post-act part's own record: the tail/aftercare decision. The beat node is `aftercare/beat.gd`;
+## the held afterglow row is `afterglow_presentation.gd`.
 
 const Types := preload("../../shared/types.gd")
 const BEAT := preload("../../shared/face_beat.gd")
@@ -38,11 +38,3 @@ class PostAct extends RefCounted:
 			value.positive = summary.positive
 			context.summary = value
 		return context
-
-
-## The afterglow presentation row: the tail target and flick count, the HUD state and the wings.
-class Presentation extends RefCounted:
-	var tail_target := 0.35
-	var tail_flicks := 0
-	var hud_state := "Afterglow"
-	var wings := false

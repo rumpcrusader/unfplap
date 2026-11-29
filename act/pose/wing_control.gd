@@ -174,6 +174,13 @@ func release() -> void:
 	_wings_node = null
 
 
+## Afterglow: drive the return fold while the held state owns the tick. The part has no engine
+## frame, so the Afterglow state calls this once per fixed step.
+func afterglow_tick(delta: float) -> void:
+	if _wing_returning:
+		_wing_return_tick(delta)
+
+
 ## Afterglow: clear the act's wing hold, then drive the same WingTuck blend to a full fold
 ## over WING_AFTERGLOW_RETURN_SECONDS. The game's own release path only takes 0.3 s.
 func begin_afterglow() -> void:

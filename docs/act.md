@@ -63,10 +63,11 @@ render-time write. `camera`, `hands`, `face` and `reactions` are presentation. `
 Progress's meter. The summary is a plain grader Finish calls; it is not a part. `input` turns raw
 input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`, `kiss`,
 `aftercare`, `handover`,
-`integrations` and `vr` are per-act modules. `hold` is the scene lease: it takes the navigator and
-the player's controls, gives back what it took, and owns the pre-act scene token
-the exit restores. A cradled mare is laid on the mattress by the start's own setup, before that
-capture; the cuddle rejoin a good end hands over is a body child that outlives the Act.
+`integrations` and `vr` are per-act modules. The held afterglow presentation and the post-act
+aftercare are separate parts; the aftercare beat node outlives the Act. `hold` is the scene lease:
+it takes the navigator and the player's controls, gives back what it took, and owns the pre-act
+scene token the exit restores. A cradled mare is laid on the mattress by the start's own setup,
+before that capture; the cuddle rejoin a good end hands over is a body child that outlives the Act.
 
 Parts expose explicit entry points; none declares an engine frame callback.
 

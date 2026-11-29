@@ -7,6 +7,7 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Summary := preload("../summary.gd")
+const Aftercare := preload("../aftercare.gd")
 const REJOIN := preload("../rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
@@ -34,9 +35,9 @@ func enter(ctx: T.Context) -> void:
 	if handover != null:
 		handover.abort()
 		handover.end_act()
-	var aftercare: RefCounted = ctx.aftercare
-	if aftercare != null:
-		aftercare.cancel_close()
+	var afterglow: RefCounted = ctx.afterglow
+	if afterglow != null:
+		afterglow.cancel_close()
 	if ctx.input != null:
 		ctx.input.stop()
 	if World.ready():
@@ -102,9 +103,9 @@ func _grade_and_commit(ctx: T.Context) -> void:
 	ctx.metrics.seconds = ctx.clock
 	if ctx.verdict == null:
 		ctx.verdict = grade(ctx)
-	var aftercare: RefCounted = ctx.aftercare
-	if aftercare != null:
-		aftercare.commit_close(ctx.verdict)
+	var afterglow: RefCounted = ctx.afterglow
+	if afterglow != null:
+		afterglow.commit_close(ctx.verdict)
 	if ctx.verdict.skipped:
 		return
 	ctx.history.commit_summary(ctx.verdict)
@@ -210,11 +211,9 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 ## The post-act: the tail tuck after a partner stop, or the aftercare beat with its face. The beat
 ## node is parented to her body, so it outlives this Act. A failed start starts no aftercare.
 func _post_act(ctx: T.Context) -> void:
-	if _reason == Types.FinishReason.ABORTED:
+	if _reason == Types.FinishReason.ABORTED or not is_instance_valid(ctx.mare):
 		return
-	var aftercare: RefCounted = ctx.aftercare
-	if aftercare == null or not is_instance_valid(ctx.mare):
-		return
+	var aftercare := Aftercare.new()
 	var stopped := ctx.consent != null and bool(ctx.consent.stopped_by_her)
 	var satisfied := ctx.readiness.satisfaction() if ctx.readiness != null else 0.0
 	var known := ctx.verdict != null and not ctx.verdict.skipped

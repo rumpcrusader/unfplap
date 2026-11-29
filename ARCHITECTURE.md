@@ -34,8 +34,9 @@ the one end sequence. `_exit_tree` is the one lock release. The Act holds the ma
 her body from `mares`; a body change rebinds the parts without resetting the state.
 
 The Act owns its parts as typed modules: pose, camera, hands, face, reactions, readiness, input,
-consent, hold, rest, stool, afterglow/aftercare, handover, integrations and the optional VR module.
-The summary is a plain grader Finish calls, not a part. Parts expose explicit `update`/`present` entry points and declare no engine frame callback.
+consent, hold, rest, stool, the held afterglow presentation, aftercare, handover, integrations and
+the optional VR module. The summary is a plain grader Finish calls, not a part; the aftercare beat
+is a short-lived node that outlives the Act. Parts expose explicit `update`/`present` entry points and declare no engine frame callback.
 
 ## Proposals
 

@@ -199,7 +199,7 @@ func _cradle_anchor(ctx: T.Context, bed: Node3D) -> Transform3D:
 	var pony := ctx.mare
 	var along := -pony.global_basis.z
 	along.y = 0.0
-	along = along.normalized()
+	along = along.normalized() if along.length_squared() > 0.0001 else Vector3.FORWARD
 	var player := World.player_rig()
 	var player_at: Vector3 = player.global_position if is_instance_valid(player) else pony.global_position
 	# The pose frames from the bed rather than from her root, so only her landing point and facing
@@ -208,7 +208,7 @@ func _cradle_anchor(ctx: T.Context, bed: Node3D) -> Transform3D:
 	var center := bed.to_global(Vector3(0.0, top + 0.02, 0.0))
 	var side := bed.global_basis.x
 	side.y = 0.0
-	side = side.normalized()
+	side = side.normalized() if side.length_squared() > 0.0001 else Vector3.ZERO
 	var bed_along := -bed.global_basis.z
 	bed_along.y = 0.0
 	if bed_along.length_squared() > 0.0001:

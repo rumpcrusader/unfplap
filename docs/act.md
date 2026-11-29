@@ -8,9 +8,10 @@ rebinds its handles without restarting the act.
 
 `Start` runs the last checks and the ordered start ledger: it resolves the bed, takes the scene
 lease, runs the scene's own start setup, builds her pose and captures the bed scene the exit gives
-back. The capture happens once that setup has moved the pair, so a bed act restores them where the
-act began instead of mid stand-up. A failed check aborts; its first update enters
-`Finish(ABORTED)`, which writes no history.
+back. A cradled mare is laid on the mattress in that setup, so the capture and the pose see her on
+the bed the act will give back. The capture happens once that setup has moved the pair, so a bed act
+restores them where the act began instead of mid stand-up. A failed check aborts; its first update
+enters `Finish(ABORTED)`, which writes no history.
 
 A standing act has no bed to give back; its start writes the player's own placement instead. Anon
 lands on her centreline at the pose's gap with his yaw and aim on her authored neck line, the
@@ -43,6 +44,12 @@ ends it early. It grades the act once and stores the verdict the aftercare row a
 afterglow), start the pose exit and advance it until idle, release every part and both anatomy
 handles, give the bed scene back, then set the Act done.
 `_exit_tree` releases the lock and is the abort path. There is no second teardown.
+
+A bed act that ended well hands the pair to the cuddle rejoin once the act is released, whichever
+bed source it started from: Anon is seated and reclined where the scene restore put him, she steps
+to clear floor beside the bed and the stock invite takes her back to the guest seat. A headset act,
+an AnonPony act, a bad grade or her own stop never rejoins. When his restored spot or the floor is
+out of the seat's reach the rejoin gives up quietly and the scene restore is the exit.
 
 ## Parts
 

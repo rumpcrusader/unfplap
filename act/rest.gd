@@ -61,21 +61,12 @@ func bind(pony_in: Node3D, bed_in: Node3D) -> void:
 	bed = bed_in
 
 
-## Place her on the mattress and settle her upright. Used by the cradle start.
+## Place her on the mattress and settle her upright. Used by the cradle start, which runs it before
+## the scene snapshot so the restore captures her where she was laid.
 func place_on_bed(anchor: Transform3D) -> void:
 	if not is_instance_valid(pony):
 		return
 	pony.reset_motion(anchor)
-	pony.reset_physics_interpolation()
-	var tree: SceneTree = pony.get_tree()
-	for _i in 3:
-		if tree == null:
-			break
-		await tree.physics_frame
-		if not is_instance_valid(pony) or not pony.is_inside_tree():
-			return
-		if pony.grounded():
-			break
 	pony.reset_physics_interpolation()
 	if pony.get("posture") != null:
 		pony.request_posture("stand")
@@ -83,7 +74,7 @@ func place_on_bed(anchor: Transform3D) -> void:
 
 ## The cradle start wants the placement as one step; the Act keeps the call site.
 func place_on_start() -> void:
-	await place_on_bed(BED.anchor(pony, bed, player_node()))
+	place_on_bed(BED.anchor(pony, bed, player_node()))
 
 
 ## Releases a managed bed/couch rest without standing her. The start uses it for a lying source

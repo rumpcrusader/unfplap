@@ -46,47 +46,48 @@ class RestState extends RefCounted:
 		return WORLD.bed(node).couch_cooldown_until(target)
 
 
-## The place on the mattress: the game's own pony transform for the guest seat when it exists,
-## otherwise the mattress top at the side Anon is on.
+## The place on the mattress: the game's own guest transform from the bed's stock rest, installed on
+## first use as the game itself does, otherwise the mattress top at the side Anon stands on.
 static func anchor(pony: Node3D, bed_node: Node3D, player: Node3D) -> Transform3D:
 	if not is_instance_valid(pony):
 		return Transform3D.IDENTITY
 	if is_instance_valid(bed_node):
-		var shared := shared_rest(pony, bed_node)
-		if shared != null and shared.has_guest():
-			return shared.guest
-	var fallback := 0.6
-	if is_instance_valid(bed_node) and bed_node.has_meta("mattress_top"):
-		fallback = float(bed_node.get_meta("mattress_top"))
-	var center: Vector3 = bed_node.global_position if is_instance_valid(bed_node) else pony.global_position
-	var top: float = center.y
-	if is_instance_valid(bed_node):
-		var points: Array[Vector3] = [bed_node.to_global(Vector3(0.18, 0.0, 0.0)),
-			bed_node.to_global(Vector3(-0.18, 0.0, 0.0))]
-		top = WORLD.bed(bed_node).surface_top(points, bed_node.to_global(Vector3(0.0, fallback, 0.0)).y)
-		center = Vector3(bed_node.global_position.x, top, bed_node.global_position.z)
-	var player_at: Vector3 = player.global_position if is_instance_valid(player) else pony.global_position
-	var side := Vector3.FORWARD
-	if is_instance_valid(bed_node):
-		side = bed_node.global_basis.x
-		side.y = 0.0
-	if side.length_squared() < 0.0001:
-		side = player_at - center
-		side.y = 0.0
-	side = side.normalized()
-	var across := side * signf((player_at - center).dot(side)) * 0.25
-	var along: Vector3 = -pony.global_basis.z
-	if is_instance_valid(bed_node):
-		along = -bed_node.global_basis.z
-	elif is_instance_valid(player):
-		along = -player.global_basis.z
+		var rest: Node3D = WORLD.bed(bed_node).stock_rest()
+		if is_instance_valid(rest):
+			var seats := WORLD.bed(rest).couch_seats()
+			if seats.size() >= 2:
+				var at := WORLD.bed(rest).couch_pony_transform(seats[1])
+				if _sane(at, bed_node):
+					return at
+	return _fallback(pony, bed_node, player)
+
+
+## Whether the rest's guest transform lands on this bed rather than at the origin or across the
+## house; a rest that cannot measure its own bed is what the fallback is for.
+static func _sane(at: Transform3D, bed_node: Node3D) -> bool:
+	return at.origin.is_finite() and at.origin.length_squared() > 0.01 \
+		and at.origin.distance_to(bed_node.global_position) <= 4.0
+
+
+## The mattress top at the side Anon stands on. She frames the pose from the bed rather than from
+## her own root, so only her landing point and facing are needed here.
+static func _fallback(pony: Node3D, bed_node: Node3D, player: Node3D) -> Transform3D:
+	var along := -pony.global_basis.z
 	along.y = 0.0
-	if along.length_squared() < 0.0001:
-		along = player_at - center
-		along.y = 0.0
+	var at := pony.global_position
+	if not is_instance_valid(bed_node):
+		return Transform3D(Basis.looking_at(along.normalized(), Vector3.UP), at)
+	var player_at: Vector3 = player.global_position if is_instance_valid(player) else at
+	var top := float(bed_node.get_meta("mattress_top", 0.6))
+	var center := bed_node.to_global(Vector3(0.0, top + 0.02, 0.0))
+	var side := bed_node.global_basis.x
+	side.y = 0.0
+	side = side.normalized()
+	along = -bed_node.global_basis.z
+	along.y = 0.0
 	along = along.normalized()
-	var at: Vector3 = center + across
-	at.y = top + 0.02
+	# The side Anon is on, so a carry from either edge lands on the near half of the mattress.
+	at = center + side * signf((player_at - center).dot(side)) * 0.25
 	return Transform3D(Basis.looking_at(along, Vector3.UP), at)
 
 

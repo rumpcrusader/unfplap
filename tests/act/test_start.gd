@@ -1,7 +1,8 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The start ledger and the standing placement: the scene snapshot follows the stand-up, a standing
-## act skips it, the footstool is placed on the solved spot, the placement writes his yaw, eye and
-## position and locks the camera facing, and a bed act or an unsolvable spot writes nothing.
+## act skips it, a cradle lays her on the mattress before it, the footstool is placed on the solved
+## spot, the placement writes his yaw, eye and position and locks the camera facing, and a bed act
+## or an unsolvable spot writes nothing.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_start.gd
 
 const START := preload("res://mods/unfplap/act/states/start.gd")
@@ -16,11 +17,13 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const REST := preload("res://mods/unfplap/act/rest.gd")
+const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MARE_ID := "start_mare"
@@ -29,6 +32,8 @@ const RIG_AT := Vector3(3.0, 0.0, 3.0)
 ## The shipped floor under a solved standing spot, and the lift a placed footstool adds.
 const FLOOR_Y := 0.25
 const STOOL_LIFT := 0.2
+## Where the cradle placement lands her: the mattress top the snapshot must then record.
+const PLACED_AT := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.62, 0.0))
 
 
 ## The roster's two predicates; every live body is ready and available.
@@ -90,21 +95,51 @@ class StubFace extends FACE:
 		entered += 1
 
 
-## The bed part: the bind and the one capture the start makes, in the shared ledger order.
+## The bed part: the bind, the cradle placement and the one capture the start makes, in the shared
+## ledger order.
 class StubRest extends REST:
 	var log: Array[String] = []
 	var bound := 0
 	var snapshots := 0
+	var places := 0
+	var snapshot_at := Transform3D.IDENTITY
 
 	func _init() -> void:
 		pass
 
-	func bind(_pony: Node3D, _bed: Node3D) -> void:
+	func bind(pony_in: Node3D, bed_in: Node3D) -> void:
 		bound += 1
+		pony = pony_in
+		bed = bed_in
+
+	func place_on_start() -> void:
+		places += 1
+		log.append("place")
+		if is_instance_valid(pony):
+			pony.global_transform = PLACED_AT
 
 	func snapshot_scene() -> void:
 		snapshots += 1
+		snapshot_at = pony.global_transform if is_instance_valid(pony) else Transform3D.IDENTITY
 		log.append("snapshot")
+
+
+## The scene lease the start takes: the carry it frees and the navigator it claims, recorded.
+class StubHold extends HOLD:
+	var log: Array[String] = []
+	var carries := 0
+
+	func _init() -> void:
+		pass
+
+	func release_carry() -> bool:
+		carries += 1
+		log.append("carry")
+		return true
+
+	func claim_nav(_owner_id: String) -> bool:
+		log.append("claim")
+		return true
 
 
 ## The per-act footstool: the case loan, the floor read and the one placement, recorded.
@@ -370,6 +405,7 @@ var _stool: StubStool
 var _view: FakeView
 var _pose: StubPose
 var _rest: StubRest
+var _hold: StubHold
 var _face: StubFace
 ## The process-scope stubs are Nodes: one pair for every case, freed with the suite.
 var _hud: StubHud
@@ -410,6 +446,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_ledger_order()
+	_check_cradle_placement()
 	_check_standing_skips_snapshot()
 	_check_stool_pose()
 	_check_guard_gone()
@@ -435,9 +472,11 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_pose.handle.pose_config = {"gaps": {"same height": 0.5, "canon": 0.3}}
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
 	_rest = StubRest.new()
+	_hold = StubHold.new()
 	_face = StubFace.new()
 	var placement := StubPlacement.new()
 	_rest.log = _log
+	_hold.log = _log
 	placement.log = _log
 	_rig.log = _log
 	var request := Types.ActStartRequest.new()
@@ -551,6 +590,33 @@ func _check_ledger_order() -> void:
 	check_eq(_stool.taken, 0, "a bed pose takes no footstool")
 	check_eq(_stool.reset_calls, 1, "the start resets the footstool part once")
 	check_eq(_face.entered, 1, "the start enters her face once")
+	bed.queue_free()
+
+
+## The cradle's placement: the carry goes, she is laid on the mattress through the bed part, and the
+## capture that follows records her placed.
+func _check_cradle_placement() -> void:
+	var bed := Node3D.new()
+	root.add_child(bed)
+	var ctx := _context(CATALOG.MISSIONARY, bed, "cradle")
+	_prepare_rig()
+	ctx.hold = _hold
+	var reach: Node = INTERACTOR.new()
+	reach.set_physics_process(false)
+	_rig.add_child(reach)
+	reach.set("held", _mare)
+	reach.set("cradled", true)
+	_new_start(ctx)
+	check_eq(_hold.carries, 1, "a cradle start frees the carry once")
+	check_eq(_rest.bound, 1, "the start binds the bed part once")
+	check_eq(_rest.places, 1, "a cradle start places her on the bed once")
+	check_eq(_rest.snapshots, 1, "a cradle act still captures the scene once")
+	check(_log.find("carry") < _log.find("place"), "the carry is freed before the placement")
+	check(_log.find("place") < _log.find("snapshot"), "the placement lands before the capture")
+	check_eq(_rest.snapshot_at, PLACED_AT, "the capture records the placed pair")
+	check_eq(_log.count("stand_up"), 1, "a cradle start still stands Anon up")
+	_rig.remove_child(reach)
+	reach.free()
 	bed.queue_free()
 
 

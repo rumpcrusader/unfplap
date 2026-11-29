@@ -156,8 +156,8 @@ func _release_anatomy(ctx: T.Context) -> void:
 		ctx.anatomy_stage.release()
 
 
-## The bed and the navigator go back before the pose is freed, then a bed act that ended well hands
-## the cuddle rejoin to the rest part, which outlives this node.
+## The bed and the navigator go back before the pose is freed, then the rejoin for a good bed end
+## is handed to the rest part, which outlives this node.
 func _give_back_scene(ctx: T.Context) -> void:
 	var hold: RefCounted = ctx.hold
 	if hold != null:
@@ -175,7 +175,7 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 	if frame != "bed" or not is_instance_valid(ctx.request.bed as Node3D):
 		return false
 	var source := str(ctx.request.source)
-	if source != "bed_side" and source != "already_lying":
+	if source != "bed_side" and source != "already_lying" and source != "cradle":
 		return false
 	if ctx.consent != null and bool(ctx.consent.stopped_by_her):
 		return false

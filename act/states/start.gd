@@ -181,7 +181,7 @@ func _run_setup(ctx: T.Context) -> bool:
 				World.anon().force_stand_up()
 			var rest: Variant = ctx.rest
 			if str(ctx.request.source) == "cradle" and rest != null:
-				rest.bind(ctx.mare, bed)
+				# The bed is already bound; the placement lands her before the snapshot.
 				rest.place_on_start()
 			elif is_instance_valid(ctx.mare):
 				ctx.mare.reset_physics_interpolation()

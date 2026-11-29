@@ -112,9 +112,9 @@ Descriptor:
 | `source` | Required. Provider mod id, for logs and `sources`. |
 | `name` | Settings label and `describe_mare().name` for an off-roster mare; a base-game name always wins. |
 | `preferences` | How she likes the act: her intensity and pattern, the touch and talk she likes or dislikes, how fast she warms, how much neglect she tolerates, her notes and her teat size. Values and enum lists are in `shared/preferences.gd`. |
-| `consent` | What she consents to; a missing key takes the deterministic id default. Public consent is a soft Context preference, not an offer or act gate. `docs/eligibility.md` owns the rules. |
-| `eligible` | Provider-only tri-state: true or false asserts her age, absent lets the game's identity decide. Never written to the player's files. `docs/eligibility.md` owns what it changes. |
-| `profile` | The participation block; a missing key means true. Subtractive: true means "does not veto", never "grants". `docs/eligibility.md` owns the rules. |
+| `consent` | What she consents to; a missing key takes the deterministic id default. Public consent is a soft Context preference, not an offer or act gate. `docs/mares.md` owns the rules. |
+| `eligible` | Provider-only tri-state: true or false asserts her age, absent lets the game's identity decide. Never written to the player's files. `docs/mares.md` owns what it changes. |
+| `profile` | The participation block; a missing key means true. Subtractive: true means "does not veto", never "grants". `docs/mares.md` owns the rules. |
 | `placement` | Where her anatomy and tail sit on her body: any subset of the placement offsets, rotations and scales. |
 | `poses` | Per-pose overrides, merged over the shipped pose defaults. Only public poses are accepted. |
 | `cue_gap` | Seconds between her cue lines; clamped to the cue band when read (`docs/dialogue.md`). |
@@ -210,7 +210,7 @@ reveals the one beneath it; unregistering the last restores the shipped and glob
 player's saved data outranks every provider layer and stays when a provider leaves, so a removal
 returns her to her player-edited state. `eligible` is provider-only and never a player value, and a
 built-in display name beats a provider's, which beats a humanized id (`docs/config.md`,
-`docs/eligibility.md`).
+`docs/mares.md`).
 
 ### unregister_mare
 

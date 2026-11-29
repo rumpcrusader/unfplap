@@ -2,7 +2,7 @@ extends RefCounted
 ## Scene adapter for the witness perception: the mares' senses, sleep, place and the age rule.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const FACTS := preload("res://mods/unfplap/history/facts.gd")
 const TEXT := preload("res://mods/unfplap/history/text.gd")
@@ -10,7 +10,7 @@ const TEXT := preload("res://mods/unfplap/history/text.gd")
 
 ## Adult ponies perceiving the act right now, and the sense they used.
 ## Read-only, and young ponies are never included.
-static func observers(game: Node, service: ELIGIBILITY, partner: Node3D) -> Array:
+static func observers(game: Node, service: MARES, partner: Node3D) -> Array:
 	var out: Array = []
 	if game == null or service == null or not is_instance_valid(partner):
 		return out
@@ -29,7 +29,7 @@ static func observers(game: Node, service: ELIGIBILITY, partner: Node3D) -> Arra
 			continue
 		if bool(observer.get("sleeping")):
 			continue
-		if service.witness_age(observer) != ELIGIBILITY.Age.ADULT:
+		if service.witness_age(observer) != MARES.Age.ADULT:
 			continue
 		var observer_id := _pony_id(observer)
 		if observer_id.is_empty():
@@ -49,7 +49,7 @@ static func observers(game: Node, service: ELIGIBILITY, partner: Node3D) -> Arra
 
 ## One private event and perception per observer, for the debug log.
 ## A perception, never a conclusion; the game builds the memory she keeps.
-static func witnesses(game: Node, service: ELIGIBILITY, partner_id: String,
+static func witnesses(game: Node, service: MARES, partner_id: String,
 		partner_name: String, serial: int, partner: Node3D) -> Array:
 	var out: Array = []
 	if game == null or service == null or not is_instance_valid(partner):
@@ -76,9 +76,9 @@ static func witnesses(game: Node, service: ELIGIBILITY, partner_id: String,
 		if observer_id.is_empty():
 			continue
 		var kind := service.witness_age(observer)
-		if kind == ELIGIBILITY.Age.NONE:
+		if kind == MARES.Age.NONE:
 			continue
-		var young := kind == ELIGIBILITY.Age.YOUNG
+		var young := kind == MARES.Age.YOUNG
 		var seen := WORLD.pony(observer).can_see(partner)
 		var heard := false
 		if not seen:

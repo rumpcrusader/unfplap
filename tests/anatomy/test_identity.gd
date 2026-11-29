@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure anatomy helpers: the princess body profile and the off-roster list. The stable pony id is
-## `shared/pony_id.gd` and the adult capability is the eligibility service.
+## `shared/pony_id.gd` and the adult capability is the mares service.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_identity.gd
 

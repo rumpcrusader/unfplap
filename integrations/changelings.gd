@@ -7,7 +7,7 @@ const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 
 const MOD_ID := "changelings"
@@ -109,15 +109,15 @@ var _late_tail_timer: Timer
 ## Pony -> the placement wrapper above her spring chain.
 var _tail_wrappers: Dictionary = {}
 ## The World peers this provider reads; the composition root wires them before it attaches.
-var _eligibility: ELIGIBILITY = null
+var _mares: MARES = null
 var _body_change_service: BODY_CHANGE_SERVICE = null
 var _api_service: Node = null
 
 
-## Takes the roster, the eligibility rule, the body-change service and the cross-mod API.
-func wire(eligibility: ELIGIBILITY, body_change: BODY_CHANGE_SERVICE,
+## Takes the roster, the body-change service and the cross-mod API.
+func wire(mares: MARES, body_change: BODY_CHANGE_SERVICE,
 		api: Node) -> void:
-	_eligibility = eligibility
+	_mares = mares
 	_body_change_service = body_change
 	_api_service = api
 
@@ -694,7 +694,7 @@ func shutdown() -> void:
 	_tail_wrappers.clear()
 	_form_signatures.clear()
 	_form_revisions.clear()
-	_eligibility = null
+	_mares = null
 	_body_change_service = null
 	_api_service = null
 
@@ -814,14 +814,14 @@ func _all_shape_ids(candidates: Array[String]) -> Array[String]:
 	return out
 
 
-## The candidates are already gated; a population-only body asks the eligibility facade.
+## The candidates are already gated; a population-only body asks the roster facade.
 func _is_adult_shape(id: String, candidates: Array[String]) -> bool:
 	if candidates.has(id):
 		return true
-	var eligibility := _eligibility
-	if not is_instance_valid(eligibility):
+	var mares := _mares
+	if not is_instance_valid(mares):
 		return false
-	return eligibility.eligible_id(id)
+	return mares.eligible_id(id)
 
 
 ## The pack copies a shape by the game's population entry. Without a population (the lab's

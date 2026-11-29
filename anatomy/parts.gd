@@ -51,7 +51,7 @@ func remember(pony: Node, form: BODY_FORM.BodyForm) -> BODY_FORM.BodyForm:
 	return stored
 
 
-## Create or reuse the controller and its tail seat from the remembered form. The identity gate
+## Create or reuse the controller and its tail seat from the remembered form. The roster's node
 ## has already answered yes; a revised form on the same body updates both instead of adding one.
 func attach(pony: Node3D, status: Callable) -> CONTROLLER:
 	var stored := form_for(pony)

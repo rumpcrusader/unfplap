@@ -12,7 +12,6 @@ const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
@@ -42,7 +41,6 @@ var hud: HUD
 var dialogue: DIALOGUE
 var audio: AUDIO
 var history: HISTORY
-var eligibility: ELIGIBILITY
 var mares: MARES
 var anatomy_core: ANATOMY_CORE
 var body_change: BODY_CHANGE
@@ -102,26 +100,23 @@ func _build() -> void:
 	dialogue = DIALOGUE.new()
 	audio = AUDIO.new()
 	history = HISTORY.new()
-	eligibility = ELIGIBILITY.new()
 	anatomy_core = ANATOMY_CORE.new()
 	body_change = BODY_CHANGE.new()
 	integrations = INTEGRATIONS.new()
 	stool = STOOL.new()
 	debug = DEBUG.new()
 	act_lock = ACT_LOCK.new(_make_act)
-	mares = MARES.new(_make_initiator, eligibility, anatomy_core)
-	integrations.wire(anatomy_core, body_change, eligibility, api)
+	mares = MARES.new(_make_initiator, anatomy_core)
+	integrations.wire(anatomy_core, body_change, mares, api)
 	body_change.wire(anatomy_core, integrations.pantyhose(), null)
 	stool.wire(act_lock)
-	history.wire(eligibility)
+	history.wire(mares)
 	dialogue.wire(history)
-	anatomy_core.wire(eligibility)
-	debug.wire(body_change, mares, act_lock, anatomy_core, hud, eligibility, stool, dialogue)
+	debug.wire(body_change, mares, act_lock, anatomy_core, hud, stool, dialogue)
 	_attach(hud, "UnfplapHUD")
 	_attach(dialogue, "UnfplapDialogue")
 	_attach(audio, "UnfplapAudio")
 	_attach(history, "UnfplapHistory")
-	_attach(eligibility, "UnfplapEligibility")
 	_attach(anatomy_core, "UnfplapAnatomyCore")
 	_attach(mares, "UnfplapMares")
 	_attach(body_change, "UnfplapBodyChange")

@@ -105,7 +105,7 @@ unsupported; the invalid copy is the recovery path.
 The default profile resolves the shipped default, then provider layers, then the player's saved
 differences. A per-mare profile resolves the same way over her own template, which is why removing
 an override returns her to the shipped profile. A live adult mare enters the cast once, when her
-body is prepared and eligibility has accepted her; a young or male body never does. Identity facts
+body is prepared and the identity gate has accepted her; a young or male body never does. Identity facts
 and the resolved consent block are memoised per settings generation and provider revision, so a scan
 pays a lookup instead of building a template; consent is handed out as a detached copy. A provider can assert a pony's eligibility,
 and that assertion is never a player value. The player's saved block is a sparse difference, and a

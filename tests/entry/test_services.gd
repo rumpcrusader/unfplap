@@ -15,7 +15,6 @@ const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -23,7 +22,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 ## The attached services, in `_build` order; the broadcast order is the same list.
 const SERVICE_NAMES: Array[String] = [
 	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapHistory",
-	"UnfplapEligibility", "UnfplapAnatomyCore", "UnfplapMares", "UnfplapBodyChange",
+	"UnfplapAnatomyCore", "UnfplapMares", "UnfplapBodyChange",
 	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
 ]
 
@@ -201,11 +200,9 @@ func _check_api_node() -> void:
 func _check_player_nodes() -> void:
 	var entry: Variant = MAIN.new()
 	var core := ANATOMY_CORE.new()
-	var eligibility := ELIGIBILITY.new()
 	var hud := HUD.new()
-	var mares := MARES.new(_no_initiator, eligibility, core)
+	var mares := MARES.new(_no_initiator, core)
 	entry.add_child(core)
-	entry.add_child(eligibility)
 	entry.add_child(hud)
 	entry.add_child(mares)
 	entry.set("anatomy_core", core)

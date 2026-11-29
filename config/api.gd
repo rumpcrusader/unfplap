@@ -272,7 +272,7 @@ var caption_mode := ""
 var anon_height_scale := 1.0
 ## The game's Ponese TTS switch.
 var tts_enabled := false
-## The provider layer era; the eligibility service's cache key. Read live from the layer store.
+## The provider layer era; the identity record's cache key. Read live from the layer store.
 var provider_revision: int:
 	get:
 		return PROVIDERS.revision

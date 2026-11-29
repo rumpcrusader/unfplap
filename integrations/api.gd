@@ -6,11 +6,11 @@ const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
 
 var _anatomy: ANATOMY = null
 var _body_change: BODY_CHANGE_SERVICE = null
-var _eligibility: ELIGIBILITY = null
+var _mares: MARES = null
 var _api: Node = null
 var _pantyhose: PANTYHOSE = null
 var _changelings: CHANGELINGS = null
@@ -18,19 +18,19 @@ var _changelings: CHANGELINGS = null
 
 ## Takes the peers the two pack modules read; the composition root is the only caller.
 func wire(anatomy: ANATOMY, body_change: BODY_CHANGE_SERVICE,
-		eligibility: ELIGIBILITY, api: Node) -> void:
+		mares: MARES, api: Node) -> void:
 	_anatomy = anatomy
 	_body_change = body_change
-	_eligibility = eligibility
+	_mares = mares
 	_api = api
 	assert(_anatomy != null and _body_change != null)
-	assert(_eligibility != null)
+	assert(_mares != null)
 	_pantyhose = PANTYHOSE.new()
 	_pantyhose.name = "UnfplapPantyhose"
 	_pantyhose.wire(_anatomy)
 	_changelings = CHANGELINGS.new()
 	_changelings.name = "UnfplapChangelings"
-	_changelings.wire(_eligibility, _body_change, _api)
+	_changelings.wire(_mares, _body_change, _api)
 
 
 ## A module built in `wire()` attaches here, wired, at the service's own attach.
@@ -88,5 +88,5 @@ func shutdown() -> void:
 		_pantyhose.shutdown()
 	_anatomy = null
 	_body_change = null
-	_eligibility = null
+	_mares = null
 	_api = null

@@ -36,7 +36,6 @@ GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.
 ACT_NODE = ACT_ROOT + "/node.gd"
-ELIGIBILITY_SCENE = "eligibility/scene.gd"
 
 
 def is_game(path: str) -> bool:
@@ -130,7 +129,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         if kind == "node":
             return True, kind, so, to
         if kind == "service" and to is not None \
-                and to.id in ("config", "world", "eligibility"):
+                and to.id in ("config", "world"):
             return True, kind, so, to
         return False, kind, so, to
     # A node tree reads service facades, shared data, its own files and another tree's files. It
@@ -146,15 +145,6 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     if so.kind == "act":
         if kind in ("self", "service", "service-private", "node", "node-private",
                     "shared", "store", "read model"):
-            return True, kind, so, to
-        return False, kind, so, to
-    # Eligibility is a leaf: identity, shared data, the registry store and its scene boundary.
-    if so.id == "eligibility":
-        if src == ELIGIBILITY_SCENE and kind == "service" and to is not None:
-            return to.id == "world", kind, so, to
-        if kind in ("self", "shared", "store", "read model"):
-            return True, kind, so, to
-        if kind == "service" and to is not None and to.id == "config":
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "shared":

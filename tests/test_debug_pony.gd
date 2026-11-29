@@ -308,7 +308,7 @@ func _check_context() -> void:
 	check(bool(context.get("presenting", false)) and str(context.get("cue", "")) == "warm",
 		"the act-session values are kept")
 	check(str(context.get("stage", "")) == "",
-		"no live eligibility service reads empty relations")
+		"no live roster reads empty relations")
 	fixture.clear()
 
 

@@ -1,9 +1,9 @@
 extends RefCounted
-## Pure eligibility capability predicates over plain values; `facts.gd` owns the adulthood
+## Pure identity capability predicates over plain values; `facts.gd` owns the adulthood
 ## decision. No Node, scene, Time, Settings or file access.
 
-const FACTS := preload("res://mods/unfplap/eligibility/facts.gd")
-const IDENTITY_RECORD := preload("res://mods/unfplap/eligibility/identity_record.gd")
+const FACTS := preload("res://mods/unfplap/mares/facts.gd")
+const IDENTITY_RECORD := preload("res://mods/unfplap/mares/identity_record.gd")
 
 
 static func adult_mare(facts: Dictionary) -> bool:

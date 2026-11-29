@@ -1,8 +1,9 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## The anatomy presentation service: roster verbs, act presentation, tail seat and the player part.
+## It holds no identity gate: it presents whoever the roster tells it to, and the mare node's
+## existence is the membership.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
@@ -247,8 +248,6 @@ class Garment extends RefCounted:
 
 var _rig: RIG
 var _parts: PARTS
-## The identity gate the roster verbs ask; the entry hands it over once.
-var _eligibility: ELIGIBILITY = null
 var _anon: AnonBody = null
 ## pony -> its cached handle; a retained handle keeps its pony.
 var _garments: Dictionary = {}
@@ -261,25 +260,15 @@ func _ready() -> void:
 	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
-## The entry hands over the identity gate once; an unbound facade presents nothing.
-func wire(eligibility: ELIGIBILITY) -> void:
-	_eligibility = eligibility
-	assert(_eligibility != null)
-
-
 # --------------------------------------------------------------------------- roster
 
-## Idempotent. A null form means the pony's own default form. The identity gate lives here, so no
-## caller can attach a controller or a tail to a body that is not an anatomy target. A profile
-## that opts out releases the controller and the tail seat together but keeps its stored form, so
-## her other profile data and the Characters edit survive the opt-out.
+## Idempotent. A null form means the pony's own default form. It presents whoever it is told to
+## present: the roster creates the mare node only for an anatomy target, so the node's existence is
+## the membership and no identity is asked here.
 func present(pony: Node3D, form: BODY_FORM.BodyForm = null) -> void:
 	if not is_instance_valid(pony) or _parts == null:
 		return
 	_parts.remember(pony, form)
-	if not _assigned(pony):
-		_parts.release(pony)
-		return
 	_parts.attach(pony, Callable(self, "_emit_status"))
 
 
@@ -288,12 +277,6 @@ func withdraw(pony: Node3D) -> void:
 	if is_instance_valid(pony) and _parts != null:
 		_parts.detach(pony)
 		_garments.erase(pony)
-
-
-## The one identity question these roster verbs ask.
-func _assigned(pony: Node) -> bool:
-	return _eligibility != null and is_instance_valid(_eligibility) \
-		and _eligibility.eligible(pony, ELIGIBILITY.Target.ANATOMY)
 
 
 # --------------------------------------------------------------------------- act
@@ -494,25 +477,11 @@ func shutdown() -> void:
 func _on_config_changed() -> void:
 	if _parts == null:
 		return
-	# Re-ask the gate before the live refresh, so a body that lost the capability is released
-	# before its controller would be refreshed.
-	var ponies: Array = _parts.forms.keys()
-	for value: Variant in ponies:
-		if value is Node3D and is_instance_valid(value):
-			_reconcile(value as Node3D)
 	_parts.player_host.refresh()
 	_parts.push_part()
 	_parts.refresh_all()
 	_parts.apply_live()
 	_parts.refresh_tails()
-
-
-## Re-attach or release one remembered body; the listener's single refresh pass covers survivors.
-func _reconcile(pony: Node3D) -> void:
-	if not _assigned(pony):
-		_parts.release(pony)
-	elif _parts.controller(pony) == null:
-		_parts.attach(pony, Callable(self, "_emit_status"))
 
 
 func _emit_status(text: String, seconds := 2.0) -> void:

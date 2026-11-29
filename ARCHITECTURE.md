@@ -16,8 +16,8 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 - `config`, `world` — process statics. `world` is the one live-scene read facade and the world gate.
 - `hud`, `dialogue`, `audio` — process services. `dialogue` holds the conversation bridge and the
   model transport; `audio` holds the cue pool and the outside-act smack.
-- `eligibility` — the durable identity gate.
-- `mares` — the live rosters and act readiness; it creates the per-mare nodes.
+- `mares` — the live rosters, act readiness and the durable identity gate; it creates the
+  per-mare nodes.
 - `history` — the lasting record and the memory.
 - `anatomy` internals — two nodes, one shared internal core; no facade service.
 - `body_change`, `integrations`, `stool` — the feature services.

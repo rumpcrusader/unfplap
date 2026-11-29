@@ -68,6 +68,12 @@ func withdraw() -> void:
 		_core.withdraw(_pony)
 
 
+## The node's life is the membership: when the roster frees it, the core releases her controller,
+## tail row and form.
+func _exit_tree() -> void:
+	withdraw()
+
+
 ## The world-space opening the footstool reach is measured from; INF when the anatomy is absent.
 ## The standing offer and the act's stool part read the same point.
 func entrance_point() -> Vector3:

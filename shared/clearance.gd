@@ -28,8 +28,8 @@ class Result:
 		return "none" if reasons.is_empty() else ",".join(reasons)
 
 
-## Combine the three rows. `eligible` is the eligibility service's `eligible?` answer consumed
-## as a boolean; this module never inspects its rows.
+## Combine the three rows. `eligible` is the roster's capability answer consumed as a boolean;
+## this module never inspects its rows.
 static func evaluate(eligible: bool, relationship_ok: bool, available: bool) -> Result:
 	var out := Result.new()
 	out.eligible = eligible
@@ -44,8 +44,8 @@ static func evaluate(eligible: bool, relationship_ok: bool, available: bool) -> 
 	return out
 
 
-## The relationship row of the clearance. The eligibility service owns the fact reads; this is the
-## pure predicate both routes share.
+## The relationship row of the clearance. The roster owns the fact reads; this is the pure
+## predicate both routes share.
 static func relationship_ok(has_relationship: bool, romance_eligible: bool,
 		love_level_meets_floor: bool) -> bool:
 	if not has_relationship:

@@ -154,6 +154,13 @@ func _check_presentation() -> void:
 	node.withdraw()
 	check_eq(_core.withdraws.size(), withdraws + 1, "withdraw reaches the core once")
 	check_same(_core.withdraws[withdraws], _mare, "the core withdraws the node's own body")
+	# The node's life is the membership: the roster frees it, and the exit withdraws her.
+	var leaving := MARE.new(_mare, _heat, _core)
+	_mare.add_child(leaving)
+	leaving.free()
+	check_eq(_core.withdraws.size(), withdraws + 2, "freeing the node withdraws her once")
+	check_same(_core.withdraws[withdraws + 1], _mare,
+		"the exit withdraws the node's own body")
 	node.free()
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
-## The eligibility service's one scene boundary: a live body by id, or a named shape's identity.
-## It is the only eligibility file that reads the world; the service keeps no scene state.
+## The identity gate's one scene boundary: a live body by id, or a named shape's identity.
+## The service keeps no scene state; this module caches only a shape's identity for one world.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")

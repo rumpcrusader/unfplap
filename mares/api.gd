@@ -6,14 +6,23 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Readiness splits in two. The durable half is her identity and the relationship row, safe to ask
 ## again at any time; the transient half is whether she is awake and unheld this frame, so the row
 ## array is reused and read-only.
+##
+## It also owns the permanent identity gate: one cached record per body, the provider's `eligible`
+## assertion, the participation veto, a shape's identity for a body with no live node, and the
+## witness age. The rules stay private; a caller asks for a capability and reads no age or sex.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const SCENE := preload("res://mods/unfplap/mares/scene.gd")
+const POLICY := preload("res://mods/unfplap/mares/policy.gd")
+const FACTS := preload("res://mods/unfplap/mares/facts.gd")
+const IDENTITY_RECORD := preload("res://mods/unfplap/mares/identity_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const SCAN_SECONDS := 1.0
 ## The act-ready mare's initiator node, created through the entry's factory.
@@ -28,23 +37,39 @@ const LEVELS := {
 	"any": -1,
 }
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+## Capability targets: a consumer names its own target and never reads identity.
+enum Target { ACT, ANATOMY, CHARACTER }
+## Witness age categories.
+enum Age { NONE, YOUNG, ADULT }
+
+## Target -> the `profile.participation` veto it respects. An empty key means identity only.
+const _TARGET_KEYS := {
+	Target.ACT: "acts",
+	Target.ANATOMY: "anatomy",
+	Target.CHARACTER: "",
+}
 
 var _rows: Array[Types.ActReady] = []
 var _bodies: Dictionary[String, Node3D] = {}
 ## The entry's initiator factory: called with (pony, mares, heat), returns the node.
 var _initiator_factory: Callable
-## The eligibility service the entry wires; identity is its answer.
-var _eligibility: ELIGIBILITY
 var _anatomy_core: AnatomyCore
 var _scan_left := 0.0
+## False once the entry shuts the service down: every capability read answers no.
+var _live := true
+## Pony instance -> its typed identity record. Cleared with the world.
+var _identity_records: Dictionary = {}
+## The one scene boundary, and the shape identities it caches for this world.
+var _scene := SCENE.new()
 
 
-func _init(initiator_factory: Callable, eligibility: ELIGIBILITY,
-		anatomy_core: AnatomyCore) -> void:
+func _init(initiator_factory: Callable, anatomy_core: AnatomyCore) -> void:
 	_initiator_factory = initiator_factory
-	_eligibility = eligibility
 	_anatomy_core = anatomy_core
+
+
+func _ready() -> void:
+	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
 func _physics_process(dt: float) -> void:
@@ -71,21 +96,139 @@ func _physics_process(dt: float) -> void:
 			_rows.append(_row(pony, id))
 
 
+## A settings or provider edit: the next scan re-asks the gate, so a veto takes effect on the next
+## frame instead of the next second.
+func _on_config_changed() -> void:
+	_scan_left = 0.0
+
+
+## A world enter: every capability read answers again and the last world's records are gone.
+func on_world(_host: Node) -> void:
+	_live = true
+	_identity_records.clear()
+	_scene.clear()
+
+
+## The world closed: the records belonged to the bodies that are gone, but the gate still answers.
 func on_world_closed() -> void:
 	_clear()
+	_identity_records.clear()
+	_scene.clear()
 
 
+## The process exit: every capability read answers no.
 func shutdown() -> void:
 	set_physics_process(false)
+	CHANGE.off_changed(Callable(self, "_on_config_changed"))
+	_live = false
 	_clear()
+	_identity_records.clear()
+	_scene.clear()
 
 
-## The durable predicate only: identity through eligibility, the relationship row read here.
+## One capability answer for a consumer, called in per-frame discovery loops.
+## Cheap: the cached identity record, provider assertion, stable id and the veto.
+func eligible(pony: Node, target: Target) -> bool:
+	if not _live or not is_instance_valid(pony):
+		return false
+	if not _TARGET_KEYS.has(target):
+		return false
+	var record := _identity_record(pony)
+	if record.id.is_empty():
+		return false
+	return POLICY.participates_identity(record, str(_TARGET_KEYS[target]))
+
+
+## The character answer for a body that is not live, from a named shape's scene identity.
+func eligible_id(id: String) -> bool:
+	var mare_id := id.strip_edges()
+	if mare_id.is_empty() or not _live:
+		return false
+	var pony := _scene.live_pony(mare_id)
+	if is_instance_valid(pony):
+		return eligible(pony, Target.CHARACTER)
+	var identity := _scene.shape_identity(mare_id)
+	if identity == null:
+		return false
+	var profile: Dictionary = C.char(mare_id).identity
+	var facts := FACTS.empty()
+	facts["id"] = mare_id
+	facts["has_identity"] = true
+	var filly: Variant = identity.get("filly")
+	var stallion: Variant = identity.get("stallion")
+	facts["is_filly"] = filly is bool and filly
+	facts["is_stallion"] = stallion is bool and stallion
+	facts["eligible"] = profile.get("eligible", null)
+	facts["participation"] = profile.get("participation", {})
+	return POLICY.participates(facts, "")
+
+
+## The witness age category. This is the only place a consumer needs the age instead of a
+## capability.
+func witness_age(pony: Node) -> Age:
+	if not _live or not is_instance_valid(pony):
+		return Age.NONE
+	var record := _identity_record(pony)
+	match FACTS.age_kind(record.has_identity, record.is_player_pony, record.is_filly,
+			record.eligible_assertion()):
+		FACTS.AgeKind.ADULT:
+			return Age.ADULT
+		FACTS.AgeKind.YOUNG:
+			return Age.YOUNG
+		_:
+			return Age.NONE
+
+
+## One pony's cached identity record; a moved era rebuilds it.
+func _identity_record(pony: Node) -> IDENTITY_RECORD.IdentityRecord:
+	var key := int(pony.get_instance_id())
+	var identity: Variant = pony.get("identity")
+	var era := _identity_era(pony, identity)
+	var cached: Variant = _identity_records.get(key)
+	if cached is IDENTITY_RECORD.IdentityRecord:
+		var known := cached as IDENTITY_RECORD.IdentityRecord
+		if known.era == era:
+			return known
+	var record := IDENTITY_RECORD.IdentityRecord.new()
+	record.era = era
+	record.has_identity = identity != null
+	record.is_player_pony = _is_player_pony(pony)
+	record.is_filly = identity != null and identity.get("filly") == true
+	record.is_stallion = identity != null and identity.get("stallion") == true
+	record.id = PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
+	var profile: Dictionary = C.char(record.id).identity
+	var assertion: Variant = profile.get("eligible", null)
+	record.has_eligible_assertion = assertion is bool
+	record.eligible = assertion is bool and bool(assertion)
+	var participation: Variant = profile.get("participation", {})
+	record.participation = participation if participation is Dictionary else {}
+	_identity_records[key] = record
+	return record
+
+
+## The era of one record: four integers mixed without an allocation.
+func _identity_era(pony: Node, identity: Variant) -> int:
+	var identity_id := 0
+	if identity is Object and is_instance_valid(identity):
+		identity_id = int((identity as Object).get_instance_id())
+	var era := C.generation
+	era = era * 31 + C.provider_revision
+	era = era * 31 + identity_id
+	return era * 31 + hash(str(pony.get_meta("relationship_id", "")))
+
+
+func _is_player_pony(pony: Node) -> bool:
+	if not is_instance_valid(pony):
+		return false
+	return pony.name == "PlayerPony" or is_instance_valid(pony.get("rig"))
+
+
+## The durable predicate only: identity through the gate, the relationship row read here.
 func act_ready(id: String) -> bool:
 	var pony := body(id)
-	if not is_instance_valid(pony) or not is_instance_valid(_eligibility):
+	if not is_instance_valid(pony):
 		return false
-	if not _eligibility.eligible(pony, ELIGIBILITY.Target.ACT):
+	if not eligible(pony, Target.ACT):
 		return false
 	return _relationship_ok(pony, id)
 
@@ -116,8 +259,8 @@ func body(id: String) -> Node3D:
 ## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
 ## initiator for an act-ready mare. A node that should not exist is queued for freeing.
 func _sync_nodes(pony: Node3D, ready: bool) -> void:
-	var adult := _eligible(pony, ELIGIBILITY.Target.CHARACTER)
-	var anatomy_ok := _eligible(pony, ELIGIBILITY.Target.ANATOMY)
+	var adult := eligible(pony, Target.CHARACTER)
+	var anatomy_ok := eligible(pony, Target.ANATOMY)
 	var heat := _sync(pony, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
 	_sync(pony, Anatomy.NODE_NAME, anatomy_ok, _make_anatomy.bind(pony, heat))
 	_sync(pony, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
@@ -168,13 +311,6 @@ func _row(pony: Node3D, id: String) -> Types.ActReady:
 func _clear() -> void:
 	_rows.clear()
 	_bodies.clear()
-
-
-## One eligibility answer, false without the wired service.
-func _eligible(pony: Node, target: int) -> bool:
-	if not is_instance_valid(_eligibility):
-		return false
-	return _eligibility.eligible(pony, target)
 
 
 ## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,

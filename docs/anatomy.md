@@ -9,8 +9,8 @@ Heat node for the idle wink and rest. `anatomy/anon/node.gd` is attached to the 
 presents the player's part.
 
 The shared `anatomy/` modules own the rig, parts, placement, coat, garment hull and tail seat. They
-are internal modules, not a service. Eligibility decides who receives the mare node; body change
-and the act's handover decide the presented form.
+are internal modules, not a service. The roster decides who receives the mare node, and the
+node's presence is the only answer; body change and the act's handover decide the presented form.
 
 The anatomy is off when the feature is off: no node, no part. The act binds both nodes at Start and
 releases them at Finish.

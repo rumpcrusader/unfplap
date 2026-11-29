@@ -1,11 +1,10 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The roster: durable act readiness, transient availability, body lookup, the reused row array and
-## the per-mare nodes it creates and removes. A fake world and the real eligibility service's
-## subclass stand in for the scene.
+## the per-mare nodes it creates and removes. A fake world and a scripted roster subclass stand
+## in for the scene.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mares/test_roster.gd
 
 const MARES := preload("res://mods/unfplap/mares/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
@@ -16,8 +15,8 @@ const YOUNG_ID := "roster_filly"
 
 
 ## The identity answer the roster asks, scripted per body instead of read from the config.
-class StubEligibility extends ELIGIBILITY:
-	func eligible(pony: Node, target: ELIGIBILITY.Target) -> bool:
+class StubMares extends MARES:
+	func eligible(pony: Node, target: MARES.Target) -> bool:
 		if not is_instance_valid(pony):
 			return false
 		var allowed: Variant = pony.get("allowed")
@@ -62,7 +61,6 @@ class FakePony extends Node3D:
 var _context: FakeContext
 var _world: FakeWorld
 var _player: Node3D
-var _eligibility: StubEligibility
 var _core: CORE
 var _mares: MARES
 var _made := 0
@@ -82,9 +80,8 @@ func before() -> void:
 		mods.set("game", _world)
 	WORLD.bind_world(_world)
 	WORLD.bind_player(_player)
-	_eligibility = StubEligibility.new()
 	_core = CORE.new()
-	_mares = MARES.new(_make_initiator, _eligibility, _core)
+	_mares = StubMares.new(_make_initiator, _core)
 
 
 func teardown() -> void:
@@ -95,7 +92,6 @@ func teardown() -> void:
 	for node: Node in [_world, _player]:
 		if is_instance_valid(node):
 			node.free()
-	_eligibility.free()
 	_mares.free()
 	_core.free()
 
@@ -108,7 +104,6 @@ func run() -> void:
 	_check_nodes_created()
 	_check_nodes_removed()
 	_check_non_target()
-	_check_no_eligibility()
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
 	finish()
@@ -129,15 +124,15 @@ func _pony(id: String, ready := true) -> FakePony:
 		pony.add_child(runtime)
 		pony.set_meta("relationship_runtime", runtime)
 	pony.allowed = {
-		ELIGIBILITY.Target.ACT: ready,
-		ELIGIBILITY.Target.ANATOMY: ready,
-		ELIGIBILITY.Target.CHARACTER: ready,
+		MARES.Target.ACT: ready,
+		MARES.Target.ANATOMY: ready,
+		MARES.Target.CHARACTER: ready,
 	}
 	root.add_child(pony)
 	return pony
 
 
-## Durable readiness: identity through eligibility plus the relationship row, not the live flags.
+## Durable readiness: identity through the gate plus the relationship row, not the live flags.
 func _check_durable_readiness() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
@@ -222,7 +217,7 @@ func _check_nodes_removed() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_mares._physics_process(1.1)
-	pony.allowed[ELIGIBILITY.Target.ACT] = false
+	pony.allowed[MARES.Target.ACT] = false
 	_mares._physics_process(1.1)
 	var initiator := pony.get_node_or_null(MARES.INITIATOR_NAME)
 	check(initiator != null and initiator.is_queued_for_deletion(),
@@ -234,7 +229,7 @@ func _check_nodes_removed() -> void:
 ## A target answer that is false creates no anatomy node, even for an adult act-ready mare.
 func _check_non_target() -> void:
 	var pony := _pony(MARE_ID)
-	pony.allowed[ELIGIBILITY.Target.ANATOMY] = false
+	pony.allowed[MARES.Target.ANATOMY] = false
 	_world.mares = [pony]
 	_mares._physics_process(1.1)
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "an adult always gets a heat node")
@@ -242,14 +237,3 @@ func _check_non_target() -> void:
 	check_not_null(pony.get_node_or_null(MARES.INITIATOR_NAME), "she can still be act-ready")
 	pony.free()
 
-
-## A roster with no identity gate answers no readiness and creates no nodes.
-func _check_no_eligibility() -> void:
-	var pony := _pony(MARE_ID)
-	var blind := MARES.new(Callable(), null, _core)
-	_world.mares = [pony]
-	blind._physics_process(0.0)
-	check(not blind.act_ready(MARE_ID), "no identity gate means no readiness")
-	check_null(pony.get_node_or_null(ANATOMY.NODE_NAME), "no identity gate means no anatomy")
-	blind.free()
-	pony.free()

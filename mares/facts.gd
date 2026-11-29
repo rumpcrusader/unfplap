@@ -1,5 +1,5 @@
 extends RefCounted
-## Pure eligibility fact schema: the identity half and the adulthood predicates.
+## Pure identity fact schema: the identity half and the adulthood predicates.
 ## The shell builds the dictionary and the policy reads it; this file has no scene access.
 ## Facts are a per-call snapshot, never cached or stored.
 

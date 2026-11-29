@@ -19,7 +19,6 @@ const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
@@ -76,7 +75,6 @@ var act_lock: ACT_LOCK = null
 ## this node names only its node interface.
 var anatomy: Node = null
 var hud: HUD = null
-var eligibility: ELIGIBILITY = null
 var stool: STOOL = null
 ## The process dialogue service, for the prompt rows; optional.
 var dialogue: DIALOGUE = null
@@ -99,14 +97,13 @@ func _ready() -> void:
 
 ## Set by the entry: the handles every action reads through.
 func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT_LOCK,
-		anatomy_in: Node, hud_in: HUD, eligibility_in: ELIGIBILITY, stool_in: STOOL,
+		anatomy_in: Node, hud_in: HUD, stool_in: STOOL,
 		dialogue_in: DIALOGUE = null) -> void:
 	body_change = body_change_in
 	mares = mares_in
 	act_lock = act_lock_in
 	anatomy = anatomy_in
 	hud = hud_in
-	eligibility = eligibility_in
 	stool = stool_in
 	dialogue = dialogue_in
 	_placement = C.placement_editor(_placement_port())
@@ -114,7 +111,7 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 	if is_inside_tree():
 		host = _host()
 	assert(body_change != null and mares != null and act_lock != null)
-	assert(anatomy != null and eligibility != null and stool != null)
+	assert(anatomy != null and stool != null)
 
 
 ## Leave the settings notification as the node leaves the tree; the facade no longer forwards it.
@@ -983,9 +980,9 @@ func _has_body(pony: Node) -> bool:
 
 
 func _is_act_target(pony: Variant) -> bool:
-	if not is_instance_valid(pony) or not pony is Node or not is_instance_valid(eligibility):
+	if not is_instance_valid(pony) or not pony is Node or not is_instance_valid(mares):
 		return false
-	return eligibility.eligible(pony as Node, ELIGIBILITY.Target.ACT)
+	return mares.eligible(pony as Node, MARES.Target.ACT)
 
 
 func _reload_posed_base() -> String:

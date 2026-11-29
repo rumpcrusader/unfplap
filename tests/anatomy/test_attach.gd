@@ -1,6 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The anatomy roster: the identity gate in `present`, the stable id, the presented form, the one
-## controller per body, the revised form and the withdrawal of both the controller and the tail.
+## The anatomy roster: the presented form, the one controller per body, the revised form and the
+## withdrawal of both the controller and the tail. The roster's mare node is the membership, so the
+## core presents whoever it is told to.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
@@ -13,15 +14,6 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 
 class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
 	pass
-
-
-class FakeEligibility extends "res://mods/unfplap/eligibility/api.gd":
-	var allow := true
-	var calls := 0
-
-	func eligible(_pony: Node, _target: Target) -> bool:
-		calls += 1
-		return allow
 
 
 class FakePony extends Node3D:
@@ -42,14 +34,11 @@ func run() -> void:
 	var pony := _pony("twilight_sparkle")
 	check(PONY_ID.of(pony) == "twilight_sparkle", "the relationship id is the stable id")
 
-	var eligibility := FakeEligibility.new()
 	var api: API = API.new()
 	root.add_child(api)
-	api.wire(eligibility)
 	api.present(pony)
 	var controller := api._parts.controller(pony)
 	check(is_instance_valid(controller), "present creates one controller")
-	check(eligibility.calls == 1, "present asks the identity gate once")
 	var stored: BODY_FORM.BodyForm = api._parts.form_for(pony)
 	check(stored != null and stored.is_own() and stored.pony_id == "twilight_sparkle",
 		"a null form presents the body's own default")
@@ -62,16 +51,9 @@ func run() -> void:
 	check(api._parts.controller(pony) == controller, "a revised form keeps the same controller")
 	check(api._parts.form_for(pony) == revised, "the revised form is stored")
 
-	# An ineligible body keeps its stored form and loses both the controller and the tail row.
-	eligibility.allow = false
-	api.present(pony, revised)
-	check(api._parts.controller(pony) == null, "an ineligible body has no controller")
-	check(api._parts.form_for(pony) == revised, "the ineligible body still remembers its form")
-	check(api._parts.tail_seat.row(pony) == null, "an ineligible body seats no tail")
-	eligibility.allow = true
-	api.present(pony, revised)
-	check(is_instance_valid(api._parts.controller(pony)), "an eligible body presents again")
-	check(eligibility.calls == 4, "each present asks the gate once")
+	# A settings edit refreshes the presented body in place; it never releases it.
+	api._on_config_changed()
+	check(api._parts.controller(pony) == controller, "a settings edit keeps the controller")
 
 	# The deprecated tail key changes nothing for anatomy: the tail follows the anatomy capability.
 	C._save_participation("twilight_sparkle", {"tail": false})
@@ -79,24 +61,6 @@ func run() -> void:
 	check(is_instance_valid(api._parts.controller(pony)),
 		"a deprecated tail opt-out leaves the anatomy controller")
 	C._reset_participation("twilight_sparkle")
-
-	# A live capability edit re-asks the gate for every remembered body: the listener withdraws
-	# and re-attaches without another roster pass.
-	var kept: BODY_FORM.BodyForm = api._parts.form_for(pony)
-	var before := eligibility.calls
-	eligibility.allow = false
-	api._on_config_changed()
-	check(eligibility.calls == before + 1, "the listener asks the gate once per remembered body")
-	check(api._parts.controller(pony) == null, "a settings edit withdraws a now-ineligible body")
-	check(api._parts.form_for(pony) == kept, "the listener keeps the remembered form")
-	check(api._parts.tail_seat.row(pony) == null,
-		"the listener releases the tail")
-	before = eligibility.calls
-	eligibility.allow = true
-	api._on_config_changed()
-	check(eligibility.calls == before + 1, "the second edit asks once more")
-	check(is_instance_valid(api._parts.controller(pony)),
-		"a settings edit re-presents an eligible body")
 
 	# The withdraw releases the controller, the tail row and the form; a frame later the deferred
 	# tail retry does not resurrect the tail.
@@ -111,23 +75,15 @@ func run() -> void:
 	api.present(null)
 	check(api._parts.controller(null) == null, "a null body presents nothing")
 
-	# Absent identity fails closed: the form is stored, nothing is presented.
-	var unbound: API = API.new()
-	root.add_child(unbound)
+	# The core asks no identity: a body it is told to present gets a controller.
 	var body := _pony("rainbow_dash")
-	unbound.present(body)
-	check(unbound._parts.controller(body) == null, "an unbound anatomy creates no controller")
-	check(unbound._parts.form_for(body) != null, "an unbound anatomy still stores the form")
-	check(unbound._parts.tail_seat.row(body) == null,
-		"an unbound anatomy seats no tail")
-	unbound.shutdown()
-	root.remove_child(unbound)
-	unbound.free()
+	api.present(body)
+	check(is_instance_valid(api._parts.controller(body)),
+		"the core presents a body the roster assigned")
 
 	api.shutdown()
 	root.remove_child(api)
 	api.free()
-	eligibility.free()
 	for node: Node in [pony, body]:
 		root.remove_child(node)
 		node.free()

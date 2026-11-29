@@ -9,7 +9,7 @@ const DIALOGUE := preload("res://mods/unfplap/history/dialogue.gd")
 const MEMORY_WORLD := preload("res://mods/unfplap/history/world.gd")
 const PERCEPTION := preload("res://mods/unfplap/history/perception.gd")
 const STORE := preload("res://mods/unfplap/history/store.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
@@ -18,8 +18,8 @@ const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-## The eligibility service, injected by the composition root.
-var _eligibility_service: ELIGIBILITY = null
+## The roster, injected by the composition root; the witness age is its gate answer.
+var _mares_service: MARES = null
 const LineState = FACTS.LineState
 const LineKind = FACTS.LineKind
 const Reaction = FACTS.Reaction
@@ -36,10 +36,10 @@ const MemoryHit = FACTS.MemoryHit
 const Line = FACTS.Line
 const LineRequest = FACTS.LineRequest
 
-## Takes the eligibility peer; the composition root is the only caller.
-func wire(eligibility: ELIGIBILITY) -> void:
-	_eligibility_service = eligibility
-	assert(_eligibility_service != null)
+## Takes the roster peer; the composition root is the only caller.
+func wire(mares: MARES) -> void:
+	_mares_service = mares
+	assert(_mares_service != null)
 
 
 ## The act's typed stop reason for one stop text. The enum is the game-facing memory vocabulary;
@@ -277,7 +277,7 @@ func shared_memory(id: String, cue: String, event_id: String, used: Array[String
 ## Adults perceiving the act now; the read commits nothing.
 func observers(partner: Node3D) -> Array[Observer]:
 	var out: Array[Observer] = []
-	for row: Variant in PERCEPTION.observers(_game(), _eligibility(), partner):
+	for row: Variant in PERCEPTION.observers(_game(), _mares(), partner):
 		if row is Observer:
 			out.append(row)
 	return out
@@ -287,7 +287,7 @@ func observers(partner: Node3D) -> Array[Observer]:
 func witnesses(partner_id: String, name: String, serial: int,
 		partner: Node3D) -> Array[Witness]:
 	var out: Array[Witness] = []
-	for row: Variant in PERCEPTION.witnesses(_game(), _eligibility(), partner_id, name,
+	for row: Variant in PERCEPTION.witnesses(_game(), _mares(), partner_id, name,
 			serial, partner):
 		if row is Witness:
 			out.append(row)
@@ -299,9 +299,9 @@ func _game() -> Node:
 	return WORLD.world_root()
 
 
-## The eligibility service, or null before it exists. This is the one-way capability read.
-func _eligibility() -> ELIGIBILITY:
-	return _eligibility_service if is_instance_valid(_eligibility_service) else null
+## The roster, or null before it exists. This is the one-way capability read.
+func _mares() -> MARES:
+	return _mares_service if is_instance_valid(_mares_service) else null
 
 
 ## True when this is her first act with the player.

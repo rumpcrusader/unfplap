@@ -9,7 +9,6 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
@@ -32,9 +31,6 @@ var api: Node
 var owner: Node
 
 
-class FakeMain extends Node:
-	var eligibility: ELIGIBILITY
-
 ## The Act's two signals without an act behind them, for the entry's connection lifetime.
 class StandInAct extends Node:
 	signal progress(report: ACT_EVENTS.Progress)
@@ -42,14 +38,6 @@ class StandInAct extends Node:
 
 func run() -> void:
 	C.reset_providers()
-	var main := FakeMain.new()
-	main.name = "FakeMain"
-	main.eligibility = ELIGIBILITY.new()
-	root.add_child(main)
-	# The API resolves eligibility from the world group by script, not from the entry.
-	main.eligibility.name = "UnfplapEligibility"
-	main.add_child(main.eligibility)
-	main.eligibility.add_to_group("unfplap_world")
 	api = API.new()
 	api.name = "UnfplapApi"
 	root.add_child(api)
@@ -73,8 +61,6 @@ func run() -> void:
 	api.free()
 	root.remove_child(owner)
 	owner.free()
-	root.remove_child(main)
-	main.free()
 	C.reset_providers()
 	if failures == 0:
 		print("API_PASS")

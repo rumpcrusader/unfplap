@@ -9,7 +9,7 @@ const WORLD := TYPES.WORLD
 static func declarations() -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 
-	## The lowest relationship level that consents to sex; the offer and eligibility gates read
+	## The lowest relationship level that consents to sex; the offer and readiness gates read
 	## it through the relationship provider.
 	out.append(TYPES.choice("promiscuity", "relationship.promiscuity",
 		["soulmates", "head_over_hooves", "marefriend", "new_couple", "crush", "any"],

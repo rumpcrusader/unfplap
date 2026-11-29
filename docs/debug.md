@@ -1,9 +1,13 @@
-# Debug actions
+# Debug
 
-The debug service is the process-wide table of debug operations: the labels every surface shows, the
-gates that hide an action, and the dispatch a Debug block button or an action-wheel slot runs. A
-debug action is a one-off command, never a stored preference. It owns no node and runs nothing
-itself; the executor publishes itself to the table and every read resolves it there.
+The debug service is the mod's one debug surface: the Debug blocks the settings page draws, the
+hold-middle action wheel, Show data and the skeleton overlay. A debug action is a one-off command,
+never a stored preference. The service runs the action bodies itself, so no other module carries a
+debug operation, a Show data row or a wheel page.
+
+The service lives for the whole load, so its Debug blocks work in the main menu as well as in a
+world. A settings edit closes an open wheel when debug goes off and resyncs the overlay, and both a
+world enter and a world close drop an open wheel.
 
 ## The table
 
@@ -20,16 +24,48 @@ A full label falls back to the entry's label, and so does the compact one. When 
 phase and the target reports that phase, the entry's second wording replaces it, so one slot can
 read Force or Clear without a second entry.
 
-## Dispatch
+## The wheel
 
-Dispatch resolves its target first, then calls the entry's method and returns its message, or the
-empty string when the action cannot run. A button or slot with no executor is a no-op, and a freed
-executor leaves no dispatch behind.
+Nothing exists until someone holds the middle button with debug on, so a pack with debug off never
+builds it. The centre names the target and whether it was aimed or came from the live act. Holding
+the middle button opens it and releasing on a slot runs that action; a release in the centre just
+closes. A left click over a slot runs it, a right click or Escape closes, and the game's developer
+keys close it and pass through. While open it consumes mouse motion, mouse buttons and keys, so the
+act neither thrusts nor free-looks.
 
 The wheel's open gate is one decision over the frame's facts: debug on, a desktop build, a live
 world, an unpaused tree, the desktop view, a focused window, a captured cursor, no open menu, no
 text focus and the left button up. A headless display, a pause, a free mouse or a typing caret each
 close it on its own, and every caller reads that one decision rather than re-deriving it.
+
+The wheel closes on a lost target, a dead gate, a changed act context, a world close, a settings
+change that turns debug off, a pause, a lost focus, a mouse-mode change, a menu or a headset. It
+leaves the tree running, never dims the view, holds no key of its own and changes no setting.
+
+## Show data and the skeleton
+
+Show data collects a stable, indented block for the aimed mare and her runtime: the live evidence a
+debug session needs, gathered in one place so a later overlay can render the same sections. The act
+section exists only while she owns the live act, and the whole block prints as one log entry.
+
+The skeleton overlay follows its own persisted switch and exists only while debug is also on. It
+draws the nearby loaded ponies' body, face and hair skeletons and updates at a fixed rate over a
+bounded range. Clicking a joint prints its details; the click arrives through the one mod input
+path, never a global hotkey. The switch itself belongs to the anatomy settings.
+
+## The actions
+
+Triggering an offer forces the proactive ask for the aimed mare: it skips the quiet, cooldown and
+reasoning checks but keeps eligibility, the pose list and the free-bed gates. Bed cuddle is the stock
+bed invite, and its result goes to the log. Make sex-ready clears her busy state and writes the
+game's bond record, raising her only as far as dating and leaving the romance tier untouched; a
+missing bond store refuses before anything changes.
+
+The remaining actions change the live game state through the service that owns it, or edit whichever
+placement the placement editor selects, which shares the aimed-mare rule with every other action. The
+pose actions reload the authored base or toggle an internal variant and never end the act. A hull
+rebuild asks the garment pack to rebuild its depth field and is inert without the pack. Every action
+returns one line for its surface while the detailed rows go to the log.
 
 ## No hotkeys, and the console
 

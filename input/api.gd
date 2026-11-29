@@ -4,7 +4,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## While an act is active it consumes the act keys and the interaction keys.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
+const DEBUG := preload("res://mods/unfplap/debug/api.gd")
 const OFFER := preload("res://mods/unfplap/offer/api.gd")
 const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -29,6 +29,8 @@ const PASS_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_T,
 var offer: OFFER = null
 ## The act frame: the live runtime whose keys this service routes.
 var act_owner: ACT_OWNER = null
+## The debug surface: the wheel's gate and the skeleton click.
+var debug: DEBUG = null
 
 ## The act input shield, cached from `features.act_input_shield` on every settings change.
 var _shield: bool
@@ -61,9 +63,10 @@ func _exit_tree() -> void:
 
 
 ## Set once by the entry; the act key hands an idle press here and the frame owns the keys.
-func wire(offer_service: OFFER, owner: ACT_OWNER) -> void:
+func wire(offer_service: OFFER, owner: ACT_OWNER, debug_service: DEBUG) -> void:
 	offer = offer_service
 	act_owner = owner
+	debug = debug_service
 	assert(act_owner != null)
 
 
@@ -249,29 +252,11 @@ func _hold_movement() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# The debug wheel owns every event while it is open, and a middle press opens it. With debug
-	# off the wheel returns false, so the middle button is not consumed.
-	var wheel_middle := event is InputEventMouseButton \
-		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_MIDDLE
-	if DEBUG_ACTIONS.wheel_open() or wheel_middle:
-		if DEBUG_ACTIONS.wheel_input(event):
-			get_viewport().set_input_as_handled()
-			return
-	# While the wheel is open it owns every event, even one it did not consume.
-	if DEBUG_ACTIONS.wheel_open():
+	# The debug wheel owns every event while it is open, and a middle press opens it. It returns
+	# false for an event it does not claim, so that event keeps its normal route.
+	if is_instance_valid(debug) and debug.wheel_event(event):
+		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey:
-		var debug_key := event as InputEventKey
-		# A debug action may declare a hotkey in DEBUG_ACTIONS.ACTIONS (none do today). Do not claim
-		# one in a text field; leave modified keys (Shift+\ is the game's dev noclip) to the game.
-		if debug_key.pressed and not debug_key.echo and not debug_key.ctrl_pressed \
-				and not debug_key.shift_pressed and not debug_key.alt_pressed:
-			var focus := get_viewport().gui_get_focus_owner()
-			var action := DEBUG_ACTIONS.hotkey_action(debug_key.physical_keycode)
-			if not action.is_empty() and not (focus is LineEdit or focus is TextEdit):
-				DEBUG_ACTIONS.run_action(action)
-				get_viewport().set_input_as_handled()
-				return
 	if get_tree().paused:
 		return
 	# A panel that does not pause the tree (the map, the inventory) keeps its own keys.
@@ -281,7 +266,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT \
-				and DEBUG_ACTIONS.skeleton_click():
+				and is_instance_valid(debug) and debug.skeleton_click():
 			get_viewport().set_input_as_handled()
 			return
 		# A click takes the mouse back when a menu left it visible during an act. The base game's

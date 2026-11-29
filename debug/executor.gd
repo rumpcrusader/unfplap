@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
-## Show data, gates the wheel and draws the skeleton overlay.
+## Show data, gates the wheel and draws the skeleton overlay. The debug facade owns this node as
+## its private child and forwards the public surface here.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -23,15 +23,18 @@ const INITIATION := preload("res://mods/unfplap/initiation/api.gd")
 const NEGOTIATION := preload("res://mods/unfplap/negotiation/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
-const DEBUG_TABLE := preload("res://mods/unfplap/debug/api.gd")
-const DEBUG_BED := preload("res://mods/unfplap/debug_actions/bed.gd")
-const DEBUG_PONY := preload("res://mods/unfplap/debug_actions/pony.gd")
-const DEBUG_STRETCH := preload("res://mods/unfplap/debug_actions/idle_stretch.gd")
-const DEBUG_SKELETON := preload("res://mods/unfplap/debug_actions/skeleton.gd")
-const DEBUG_WHEEL := preload("res://mods/unfplap/debug_actions/wheel.gd")
+const TABLE := preload("res://mods/unfplap/debug/table.gd")
+const DEBUG_BED := preload("res://mods/unfplap/debug/bed.gd")
+const DEBUG_PONY := preload("res://mods/unfplap/debug/pony.gd")
+const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
+const DEBUG_SKELETON := preload("res://mods/unfplap/debug/skeleton.gd")
+const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
 ## The debug name action cycles these shipped adult mares, so the lab can test more than one fit
 ## without a text prompt. Player-named shapes belong to the dialogue path.
 const FORM_DEBUG_SHAPES := ["fluttershy", "rarity", "applejack", "pinkie_pie", "twilight_sparkle"]
+## The aimed mare: the mare closest to the camera's aim ray, inside this tube and range.
+const AIM_RANGE_M := 8.0
+const AIM_TUBE_M := 1.5
 
 ## The per-pony act session: the state, the pose view and the act reads.
 func _session(runtime: Variant) -> Variant:
@@ -94,7 +97,6 @@ var _form_shape_index := 0
 
 
 func _ready() -> void:
-	DEBUG_TABLE.bind_target(self)
 	if host == null:
 		host = _host()
 	CHANGE.on_changed(Callable(self, "apply_settings"))
@@ -122,10 +124,9 @@ func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
 	assert(anatomy != null and pantyhose != null and owner != null)
 
 
-func _exit_tree() -> void:
+## The facade's exit forward: leave the settings notification before the child is freed.
+func on_exit() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
-	if DEBUG_TABLE.bound_target() == self:
-		DEBUG_TABLE.bind_target(null)
 
 
 ## A settings edit: the wheel closes when debug mode goes off, and the skeleton overlay follows its
@@ -953,7 +954,7 @@ func debug_wheel_allowed() -> bool:
 	var tree := get_tree()
 	var viewport: Viewport = get_viewport() if tree != null else null
 	var focus: Control = viewport.gui_get_focus_owner() if viewport != null else null
-	return DEBUG_TABLE.wheel_gate(LOG.enabled,
+	return TABLE.wheel_gate(LOG.enabled,
 		DisplayServer.get_name() == "headless",
 		WORLD.ready(),
 		tree != null and tree.paused, WORLD.headset_view(), DisplayServer.window_is_focused(),
@@ -984,7 +985,7 @@ func debug_wheel_context() -> WheelTarget:
 
 ## Run a wheel action and show its result as a toast, keeping the block in the log.
 func debug_wheel_action(name: String) -> String:
-	var result := DEBUG_TABLE.run_action(name, self)
+	var result := TABLE.run(name, self)
 	LOG.debug("wheel %s: %s", [name, result])
 	if not result.is_empty() and is_instance_valid(hud):
 		hud.toast(result, 3.0)
@@ -999,7 +1000,59 @@ func skeleton_click() -> bool:
 
 ## The aimed mare: the closest mare to the camera's aim ray, else nothing.
 func _aim() -> Node:
-	return DEBUG_TABLE.aimed_pony(WORLD.camera())
+	return _aimed_pony(WORLD.camera())
+
+
+## The aimed mare, or a cradled prop in Anon's arms while he is not in pony form.
+func _aimed_pony(view: Camera3D) -> Node:
+	if not is_instance_valid(WORLD.player_rig()) or not WORLD.ready():
+		return null
+	if not WORLD.anon().form_is_pony():
+		var reach: Node = WORLD.interactor()
+		if is_instance_valid(reach) and reach.get("cradled") == true:
+			var held: Variant = reach.get("held")
+			if held is Node3D and is_instance_valid(held):
+				return held
+	if not is_instance_valid(view):
+		return null
+	var forward := -view.global_basis.z
+	var best: Node = null
+	var best_perp := INF
+	for node: Variant in WORLD.mares():
+		if not is_instance_valid(node):
+			continue
+		var actor: Node3D = node as Node3D
+		if actor == null:
+			continue
+		var at: Vector3 = actor.global_position + Vector3.UP * 0.9
+		var delta: Vector3 = at - view.global_position
+		var along := forward.dot(delta)
+		if along <= 0.0 or along > AIM_RANGE_M:
+			continue
+		var perp := (delta - forward * along).length()
+		if perp > AIM_TUBE_M:
+			continue
+		if perp < best_perp:
+			best_perp = perp
+			best = actor
+	return best
+
+
+## The mare nearest the camera, inside `AIM_RANGE_M`; the placement editor's fallback aim.
+func nearest_pony(view: Camera3D) -> Node:
+	if not is_instance_valid(view):
+		return null
+	var best: Node = null
+	var best_distance := AIM_RANGE_M
+	for node: Variant in WORLD.mares():
+		if not is_instance_valid(node) or not node is Node3D:
+			continue
+		var actor: Node3D = node as Node3D
+		var distance := actor.global_position.distance_to(view.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = actor
+	return best
 
 
 func _act() -> Node:

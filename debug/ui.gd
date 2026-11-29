@@ -1,10 +1,10 @@
 extends RefCounted
 ## Draws the Debug block's action buttons and the Anatomy placement-target pill. The settings panel
-## supplies this builder and owns where the block goes; the buttons run on the debug actions node and
-## their registry stays in `debug/api.gd`.
+## supplies this builder and owns where the block goes; the buttons run on the debug executor and
+## their action table stays in `debug/table.gd`.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
+const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const GAME := preload("res://mods/unfplap/debug/game.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const STYLE := GAME.MenuStyle
@@ -30,13 +30,13 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row_name := ""
 	var row_box: HBoxContainer = null
-	for name: String in DEBUG_ACTIONS.ACTIONS:
-		var action: Dictionary = DEBUG_ACTIONS.ACTIONS[name]
+	for name: String in TABLE.ACTIONS:
+		var action: Dictionary = TABLE.ACTIONS[name]
 		if not bool(action.get("panel", true)):
 			continue
 		if str(action.get("tab", "general")) != tab:
 			continue
-		if not DEBUG_ACTIONS.action_available(name, target):
+		if not TABLE.action_available(name, target):
 			continue
 		var row := str(action.get("row", ""))
 		if row.is_empty():
@@ -104,18 +104,18 @@ static func _select_placement_target(value: String, buttons: Array) -> void:
 static func _action_button(name: String, action: Dictionary, font_size: int, target: Node,
 		status: Label, compact: bool) -> Button:
 	var button := Button.new()
-	button.text = DEBUG_ACTIONS.action_short(name, target) if compact \
-		else DEBUG_ACTIONS.action_label(name, target)
+	button.text = TABLE.action_short(name, target) if compact \
+		else TABLE.action_label(name, target)
 	button.tooltip_text = str(action.get("help", ""))
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER if compact else HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", font_size - 2)
 	button.pressed.connect(func() -> void:
-		var result := DEBUG_ACTIONS.run_action(name, target)
+		var result := TABLE.run(name, target)
 		status.text = result
 		# The cycle slots change between Force and Clear after their own click.
-		button.text = DEBUG_ACTIONS.action_short(name, target) if compact \
-			else DEBUG_ACTIONS.action_label(name, target)
+		button.text = TABLE.action_short(name, target) if compact \
+			else TABLE.action_label(name, target)
 		LOG.debug("action %s %s", [name, result]))
 	return button
 

@@ -317,7 +317,7 @@ func _check_action() -> void:
 	root.add_child(offer)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(offer, owner)
+	service.wire(offer, owner, null)
 	main.add_child(service)
 	await process_frame
 
@@ -382,7 +382,7 @@ func _check_shield() -> void:
 	root.add_child(main)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(null, owner)
+	service.wire(null, owner, null)
 	main.add_child(service)
 	var runtime := FakeRuntime.new()
 	runtime.state = 2
@@ -493,7 +493,7 @@ func _check_act_hold() -> void:
 	root.add_child(main)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(null, owner)
+	service.wire(null, owner, null)
 	main.add_child(service)
 	var runtime := FakeRuntime.new()
 	runtime.state = 4
@@ -588,7 +588,7 @@ func _check_auto_layer() -> void:
 	root.add_child(main)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(null, owner)
+	service.wire(null, owner, null)
 	main.add_child(service)
 	var runtime := FakeRuntime.new()
 	runtime.state = 2
@@ -641,7 +641,7 @@ func _check_mouse() -> void:
 	root.add_child(main)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(null, owner)
+	service.wire(null, owner, null)
 	main.add_child(service)
 	var runtime := FakeRuntime.new()
 	runtime.state = 2
@@ -699,7 +699,7 @@ func _check_act_commands() -> void:
 	root.add_child(main)
 	var owner := _owner()
 	var service := INPUT.new()
-	service.wire(null, owner)
+	service.wire(null, owner, null)
 	main.add_child(service)
 	var runtime := FakeRuntime.new()
 	runtime.state = 2

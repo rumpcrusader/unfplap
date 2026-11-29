@@ -3,8 +3,8 @@ extends CanvasLayer
 ## It never pauses the tree, dims the frame, claims a hotkey or writes a setting.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
-const ACTIONS_NODE := preload("res://mods/unfplap/debug_actions/api.gd")
+const TABLE := preload("res://mods/unfplap/debug/table.gd")
+const ACTIONS_NODE := preload("res://mods/unfplap/debug/executor.gd")
 
 ## The executor node that owns the gate, the context and the slots.
 var actions: ACTIONS_NODE
@@ -61,8 +61,8 @@ func open() -> bool:
 	_target = context.pony
 	_had_target = is_instance_valid(_target)
 	_source = context.source
-	_page = DEBUG_ACTIONS.wheel_root(context.act)
-	_slots = DEBUG_ACTIONS.wheel_actions(_page, actions)
+	_page = TABLE.wheel_root(context.act)
+	_slots = TABLE.wheel_actions(_page, actions)
 	_aim = Vector2.ZERO
 	_hover = -1
 	_open = true
@@ -246,13 +246,13 @@ func _draw_wheel(canvas: Control) -> void:
 		canvas.draw_arc(center, inner, start, end, 24, edge, 1.0, true)
 		var mid := start + step * 0.5
 		var at := center + Vector2(cos(mid), sin(mid)) * ((inner + outer) * 0.5)
-		var label := DEBUG_ACTIONS.action_short(str(_slots[i]), actions)
+		var label := TABLE.action_short(str(_slots[i]), actions)
 		canvas.draw_string(font, at + Vector2(-outer * 0.5, font_size * 0.35), label,
 			HORIZONTAL_ALIGNMENT_CENTER, outer, font_size,
 			Color.WHITE if hot else Color(0.95, 0.88, 0.92, 0.9))
 	canvas.draw_circle(center, inner * 0.92, Color(0.045, 0.02, 0.07, 0.96))
 	canvas.draw_arc(center, inner * 0.92, 0.0, TAU, 72, Color(0.95, 0.55, 0.72, 0.35), 1.5, true)
-	var page_title := DEBUG_ACTIONS.wheel_title(_page).to_upper()
+	var page_title := TABLE.wheel_title(_page).to_upper()
 	canvas.draw_string(font, center + Vector2(-inner, -inner * 0.62), page_title,
 		HORIZONTAL_ALIGNMENT_CENTER, inner * 2.0, maxi(10, font_size - 3),
 		Color(0.98, 0.55, 0.72, 0.9))

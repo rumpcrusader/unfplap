@@ -11,7 +11,7 @@ const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
 const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
 const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
+const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/shared/integrations.gd")
 
 
@@ -313,9 +313,9 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 				% [tab, str(missing_actions)])
 			for page: String in ["mare", "act"]:
 				var unexpected: Array = []
-				for name: String in DEBUG_ACTIONS.wheel_actions(page):
-					var action_label := DEBUG_ACTIONS.action_label(name, null)
-					var short_label := DEBUG_ACTIONS.action_short(name, null)
+				for name: String in TABLE.wheel_actions(page):
+					var action_label := TABLE.action_label(name, null)
+					var short_label := TABLE.action_short(name, null)
 					if labels.has(action_label):
 						unexpected.append(action_label)
 					if labels.has(short_label):

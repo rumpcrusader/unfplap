@@ -4,8 +4,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/test_face_sit_action.gd
 
-const MAIN := preload("res://mods/unfplap/main.gd")
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug/api.gd")
+const TABLE := preload("res://mods/unfplap/debug/table.gd")
+const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const POSES := preload("res://mods/unfplap/poses/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -61,40 +61,35 @@ func run() -> void:
 
 
 func _check_action() -> void:
-	var main: Node = MAIN.new()
-	root.add_child(main)
+	var executor := EXECUTOR.new()
+	root.add_child(executor)
 	var runtime := FakeRuntime.new()
 	root.add_child(runtime)
-	var actions: Node = main.get("debug_actions")
-	check(is_instance_valid(actions), "the entry builds the debug actions node")
-	if not is_instance_valid(actions):
-		return
-	check(DEBUG_ACTIONS.bound_target() == actions, "the registry dispatches to the actions node")
-	actions.get("host").act = func() -> Node: return runtime
+	executor.host.act = func() -> Node: return runtime
 
 	runtime.view_id = CATALOG.STANDING
-	var guard := DEBUG_ACTIONS.run_action("facesit_variant")
+	var guard := TABLE.run("facesit_variant", executor)
 	check(runtime.requests == 0, "a standing view asks the pose service nothing")
 	check(guard == "Only in a missionary act.", "a standing view is refused")
 
 	runtime.view_id = CATALOG.MISSIONARY
-	var result := DEBUG_ACTIONS.run_action("facesit_variant")
+	var result := TABLE.run("facesit_variant", executor)
 	check(runtime.requests == 1 and runtime.target == CATALOG.BED_FACESIT,
 		"the action requests bed_facesit from missionary")
 	check(result == "Pose bed_facesit: ok.", "the action returns the human result")
 
 	runtime.view_id = CATALOG.BED_FACESIT
-	DEBUG_ACTIONS.run_action("facesit_variant")
+	TABLE.run("facesit_variant", executor)
 	check(runtime.requests == 2 and runtime.target == CATALOG.MISSIONARY,
 		"the action requests missionary from bed_facesit")
 
 	runtime.result_code = "refused"
 	runtime.result_reason = "a kiss is running"
-	var refused := DEBUG_ACTIONS.run_action("facesit_variant")
+	var refused := TABLE.run("facesit_variant", executor)
 	check(runtime.requests == 3, "a refused action still asks the pose service")
 	check(refused == "Face-sit refused: a kiss is running.",
 		"the action returns the refusal reason")
 	root.remove_child(runtime)
 	runtime.free()
-	root.remove_child(main)
-	main.free()
+	root.remove_child(executor)
+	executor.free()

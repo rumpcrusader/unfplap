@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Normal-dialogue notes that are not act lines: the after-sex warm note. The live inspector
-## print is covered by main/debug_actions, not here.
+## print is covered by the debug service, not here.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/test_runtime_notes.gd
 

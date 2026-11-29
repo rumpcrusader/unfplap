@@ -19,9 +19,8 @@ const PRIVACY := preload("res://mods/unfplap/privacy/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const BUILD_STAMP := preload("res://mods/unfplap/shared/build_stamp.gd")
-const DEBUG_ACTIONS := preload("res://mods/unfplap/debug_actions/api.gd")
-const DEBUG_TABLE := preload("res://mods/unfplap/debug/api.gd")
-const DEBUG_STRETCH := preload("res://mods/unfplap/debug_actions/idle_stretch.gd")
+const DEBUG := preload("res://mods/unfplap/debug/api.gd")
+const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const ESTRUS := preload("res://mods/unfplap/estrus/api.gd")
@@ -92,8 +91,8 @@ var offer: OFFER
 var ponies: PONIES
 ## The act frame: the live runtime, the serial floor and the pending body swap.
 var act_owner: ACT_OWNER
-## Every Debug block button and wheel slot.
-var debug_actions: DEBUG_ACTIONS
+## Debug service: the entry binds its settings page and Idle Life hook to it.
+var debug: DEBUG
 ## The record every runtime reads the World from, built once after the services.
 var _world: HANDLES = null
 
@@ -143,7 +142,7 @@ func _ready() -> void:
 	# The HUD owns the caption path, the tracking and the move; the entry only registers the game
 	# hook.
 	mods.on_node(HUD.CAPTION_PATH, Callable(hud, "caption_node"))
-	mods.on_node(DEBUG_STRETCH.ENTRY_PATH, Callable(debug_actions, "on_idle_life"))
+	mods.on_node(DEBUG_STRETCH.ENTRY_PATH, Callable(debug, "on_idle_life"))
 	# Switched on mid-game: the world and player already exist.
 	if is_instance_valid(mods.game):
 		_on_world(mods.game)
@@ -182,7 +181,7 @@ func _build_world() -> void:
 	stock_smack = STOCK_SMACK.new()
 	ponies = PONIES.new()
 	act_owner = ACT_OWNER.new()
-	debug_actions = DEBUG_ACTIONS.new()
+	debug = DEBUG.new()
 
 	# Construct → record → wire → name → attach: the record is built once from the constructed
 	# services, so the runtimes read the same objects the entry wired.
@@ -193,7 +192,7 @@ func _build_world() -> void:
 	act_owner.wire(offer, stock_smack)
 	act_gate.wire(eligibility)
 	offer.wire(negotiation, hud, act_owner, ponies, eligibility, act_gate)
-	input.wire(offer, act_owner)
+	input.wire(offer, act_owner, debug)
 	# `initiation` and `negotiation` wire each other. Two-phase wiring makes the pair legal
 	# because construction order no longer matters; the pair is a future merge candidate, not
 	# a violation.
@@ -207,7 +206,7 @@ func _build_world() -> void:
 	body_change.wire(anatomy, integrations.pantyhose(), stock_smack, ponies)
 	stool.wire(act_owner)
 	memory.wire(eligibility)
-	debug_actions.wire(body_change, initiation, negotiation, anatomy, integrations.pantyhose(),
+	debug.wire(body_change, initiation, negotiation, anatomy, integrations.pantyhose(),
 		act_owner, hud, ponies, eligibility, estrus)
 
 	_attach(eligibility, "UnfplapEligibility")
@@ -215,7 +214,7 @@ func _build_world() -> void:
 	_attach(memory, "UnfplapMemory")
 	_attach(privacy, "UnfplapPrivacy")
 	# Attached after privacy and before negotiation: nothing reads the owner at attach, and the
-	# list order only has to keep it before `debug_actions`.
+	# list order only has to keep it before `debug`.
 	_attach(act_owner, "UnfplapActOwner")
 	_attach(director, "UnfplapDirector")
 	_attach(classifier, "UnfplapClassifier")
@@ -232,7 +231,7 @@ func _build_world() -> void:
 	_attach(audio, "UnfplapAudio")
 	_attach(stock_smack, "UnfplapStockSmack")
 	_attach(ponies, "UnfplapPonies")
-	_attach(debug_actions, "UnfplapDebugActions")
+	_attach(debug, "UnfplapDebug")
 
 	anatomy.status.connect(Callable(hud, "anatomy_status"))
 
@@ -349,7 +348,7 @@ func _new_runtime(pony: Node) -> Node:
 ## The settings page hook: no game-script extension is used, the settings UI owns the deferred
 ## injection. Every callable it takes is a facade's, so the page never calls back into the entry.
 func _on_settings_page(page: Node) -> void:
-	C.bind_page(page, Callable(DEBUG_TABLE, "build_settings_block"))
+	C.bind_page(page, Callable(debug, "build_settings_block"))
 
 
 func _process(delta: float) -> void:

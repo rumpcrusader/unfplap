@@ -17,16 +17,16 @@
       "count": 1
     },
     {
-      "file": "debug/api.gd",
-      "count": 5
+      "file": "debug/executor.gd",
+      "count": 3
     },
     {
-      "file": "debug_actions/pony.gd",
+      "file": "debug/pony.gd",
       "count": 2
     },
     {
-      "file": "debug_actions/api.gd",
-      "count": 3
+      "file": "debug/table.gd",
+      "count": 2
     },
     {
       "file": "initiation/api.gd",

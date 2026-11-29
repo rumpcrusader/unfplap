@@ -565,6 +565,7 @@ func _build_handover() -> void:
 	read.add_heat = Callable(self, "_form_heat")
 	read.set_cue = Callable(self, "_form_cue")
 	read.set_status = Callable(self, "_form_status")
+	read.score_talk = Callable(_ctx.readiness, "talk")
 	var swap := ActSwap.new()
 	swap.ctx = _ctx
 	swap.bind_body = Callable(self, "_adopt_swap_body")

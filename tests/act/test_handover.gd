@@ -287,6 +287,7 @@ var _faces: Array[float] = []
 var _heats: Array[float] = []
 var _cues: Array[String] = []
 var _statuses: Array[String] = []
+var _talk_lines: Array[String] = []
 
 
 func before() -> void:
@@ -330,6 +331,7 @@ func run() -> void:
 	_check_end_restore()
 	_check_form_offer()
 	_check_named_form()
+	_check_talk_score()
 	_check_reveal()
 	_check_offer_accepted()
 	_check_no_provider()
@@ -568,6 +570,31 @@ func _check_named_form() -> void:
 	part.player_line_tick(_director)
 	check_eq(_service.requested_form, "shape_c", "the refused shape still reached the provider")
 	check(part.offer_pending, "a refused ask keeps the offer standing")
+
+
+## One finished player turn feeds the readiness meter's talk scoring, once per line and only for
+## the turn's own text.
+func _check_talk_score() -> void:
+	var part := _fixture()
+	_reads.live = true
+	_reads.active = true
+	_reads.pony = _pony
+	_talk_lines.clear()
+	_reads.score_talk = func(text: String) -> void: _talk_lines.append(text)
+	_director._turn_id = 1
+	_director._player_text = "you look lovely"
+	part.player_line_tick(_director)
+	_director._player_text = "still lovely"
+	part.player_line_tick(_director)
+	check_eq(_talk_lines.size(), 1, "one player turn scores one line")
+	_director._turn_id = 2
+	part.player_line_tick(_director)
+	check_eq(_talk_lines.size(), 2, "a fresh turn scores its line")
+	check_eq(_talk_lines[1], "still lovely", "the score reads the player's words")
+	_director._player_text = "   "
+	_director._turn_id = 3
+	part.player_line_tick(_director)
+	check_eq(_talk_lines.size(), 2, "an empty turn scores nothing")
 
 
 ## The reveal: the player asks to see her own form, and the once-per-act resume commits the

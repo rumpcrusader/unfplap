@@ -57,6 +57,8 @@ class Reads extends RefCounted:
 	var add_heat := Callable()
 	var set_cue := Callable()
 	var set_status := Callable()
+	## One finished player line, for the readiness meter's talk scoring.
+	var score_talk := Callable()
 	## The act's dialogue channel.
 	var dialogue: DIALOGUE = null
 
@@ -587,6 +589,8 @@ func player_line_tick(director: Node) -> void:
 	var text := str(director.get("_player_text")).strip_edges()
 	if text.is_empty():
 		return
+	if reads.score_talk.is_valid():
+		reads.score_talk.call(text)
 	_on_player_line(text)
 
 

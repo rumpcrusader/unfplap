@@ -50,12 +50,12 @@ func pose(view: Variant) -> void:
 
 ## One fixed step: the phase, the stroke and the shot size into the stage, the anatomy tick, then
 ## the two world points the pose layers and the shot read.
-func step(dt: float, view: Variant) -> void:
+func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	var act := _act()
 	if act == null:
 		return
 	_fill(view)
-	_stage.phase = phase_of(str(_ctx().public_state))
+	_stage.phase = phase_of(state, climax)
 	if _ctx().readiness != null:
 		_stage.depth = _ctx().readiness.depth()
 		_stage.penetration_m = _ctx().readiness.penetration_m()
@@ -87,7 +87,7 @@ func _stage_row(dt: float) -> void:
 
 ## One discrete command the player's key or the VR hand queued. The hole toggles the opening; the
 ## oral command asks for the mouth. A command with no anatomy handle is consumed and dropped.
-func command() -> void:
+func command(state: String, climax: bool) -> void:
 	if _ctx() == null or _ctx().input == null:
 		return
 	var id := _ctx().input.take_command()
@@ -97,8 +97,8 @@ func command() -> void:
 	if act == null:
 		return
 	# The command lands before this step's stage call, so the phase it gates on is read from the
-	# act's own word rather than from the previous step.
-	_stage.phase = phase_of(str(_ctx().public_state))
+	# act's own name rather than from the previous step.
+	_stage.phase = phase_of(state, climax)
 	match id:
 		ACT_COMMANDS.HOLE:
 			if act.target() == ANATOMY_CORE.Target.ANUS:
@@ -121,17 +121,16 @@ func release() -> void:
 	_climaxed = null
 
 
-## The act's public state name as the anatomy phase. Anything else is the entrance.
-static func phase_of(state: String) -> int:
+## The act's state name and its climax phase as the anatomy phase. Anything else is the entrance.
+static func phase_of(state: String, climax := false) -> int:
 	match state:
-		"ACTIVE":
-			return ANATOMY_CORE.Phase.ACTIVE
-		"CLIMAX":
-			return ANATOMY_CORE.Phase.CLIMAX
-		"AFTERGLOW":
+		"Progress":
+			return ANATOMY_CORE.Phase.CLIMAX if climax else ANATOMY_CORE.Phase.ACTIVE
+		"Afterglow":
 			return ANATOMY_CORE.Phase.AFTERGLOW
-		"RESTORE":
-			return ANATOMY_CORE.Phase.RESTORE
+		_:
+			if state.begins_with("Finish"):
+				return ANATOMY_CORE.Phase.RESTORE
 	return ANATOMY_CORE.Phase.POSING_IN
 
 

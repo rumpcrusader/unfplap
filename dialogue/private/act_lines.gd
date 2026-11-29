@@ -14,7 +14,6 @@ const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const LINES := preload("res://mods/unfplap/dialogue/private/line_queue.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -26,11 +25,6 @@ const BYSTANDER_FIRST_S := 12.0
 const BYSTANDER_GAP_S := 20.0
 const BYSTANDER_CHANCE := 0.7
 const BYSTANDER_MAX := 3
-
-const STATE_IDLE := ACT_STATE.State.IDLE
-const STATE_POSING_IN := ACT_STATE.State.POSING_IN
-const STATE_ACTIVE := ACT_STATE.State.ACTIVE
-const STATE_CLIMAX := ACT_STATE.State.CLIMAX
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -165,7 +159,7 @@ func admit_cue(now: float) -> String:
 ## Free a delivered line after its release hold, drop a row the director erased, and expire a
 ## queued or generating line at its max age. A line that already reached audio is never cut here.
 func tick() -> void:
-	if _live == null or _live.state in [STATE_IDLE, STATE_POSING_IN]:
+	if _live == null or _live.state in ["IDLE", "Start"]:
 		return
 	_release_finished_utterance()
 	var lines = scheduler()
@@ -204,7 +198,7 @@ func tick() -> void:
 
 ## integration: one adult observer may say a short line, using the modern witness perception.
 func bystander_tick(delta: float) -> void:
-	if _live == null or _live.state != STATE_ACTIVE or not _game_ok():
+	if _live == null or _live.state != "Progress" or not _game_ok():
 		return
 	if _bystander_event != _live.event_id:
 		_bystander_event = _live.event_id
@@ -229,7 +223,7 @@ func bystander_tick(delta: float) -> void:
 	var valid := func() -> bool:
 		return is_instance_valid(observer) and is_instance_valid(_live.pony) \
 			and _live.event_id == event_id \
-			and _live.state in [STATE_ACTIVE, STATE_CLIMAX]
+			and _live.state == "Progress"
 	var indoors := false
 	if is_instance_valid(_live.pony) and _live.pony.is_inside_tree():
 		indoors = WORLD.house_at(_live.pony.global_position) != null
@@ -306,7 +300,7 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 
 
 func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> String:
-	if _live == null or _live.state != STATE_ACTIVE or not _game_ok():
+	if _live == null or _live.state != "Progress" or not _game_ok():
 		return ""
 	# integration: her mouth is busy during oral. A face contact (the bed face-sit) is not a mouth
 	# contact, so that pose still queues and speaks.
@@ -701,7 +695,7 @@ func _paused() -> bool:
 
 ## True when no act is bound or the bound act is idle; the idle scan's validity rule.
 func _idle() -> bool:
-	return _live == null or _live.state == STATE_IDLE
+	return _live == null or _live.state == "IDLE"
 
 
 func _now() -> float:

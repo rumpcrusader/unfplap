@@ -138,8 +138,7 @@ func _check_step() -> void:
 	var meter := ctx.readiness as Metered
 	meter.live_depth = 0.4
 	meter.live_penetration = 0.12
-	ctx.public_state = "ACTIVE"
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Progress", false)
 	check_eq(fake.stages.size(), 1, "each step stages the anatomy once")
 	var row: Dictionary = fake.stages[0]
 	check_eq(int(row["phase"]), ANATOMY_CORE.Phase.ACTIVE, "the stage carries the live phase")
@@ -155,11 +154,10 @@ func _check_step() -> void:
 	check(ctx.anatomy_stage.oral_ready(), "the mouth reads ready while the anatomy can target it")
 	fake.frame_at = Vector3.INF
 	fake.mouth_at = Vector3.INF
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Progress", false)
 	check_eq(ctx.anatomy_stage.opening(), Vector3.ZERO, "a missing opening writes the zero sentinel")
 	check_eq(ctx.anatomy_stage.mouth(), Vector3.ZERO, "a missing mouth writes the zero sentinel")
-	ctx.public_state = "AFTERGLOW"
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Afterglow", false)
 	check_eq(int(fake.stages[2]["phase"]), ANATOMY_CORE.Phase.AFTERGLOW,
 		"the afterglow phase reaches the anatomy")
 
@@ -170,12 +168,11 @@ func _check_climax() -> void:
 	var fake := FakeAct.new()
 	ctx.anatomy_act = fake
 	var stage := _stage(ctx)
-	ctx.public_state = "CLIMAX"
-	stage.step(0.02, _view())
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Progress", true)
+	stage.step(0.02, _view(), "Progress", true)
 	check_eq(fake.climaxes, 1, "one handle gets one anatomy climax")
 	ctx.anatomy_act = FakeAct.new()
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Progress", true)
 	check_eq((ctx.anatomy_act as FakeAct).climaxes, 1,
 		"a new handle gets its own climax")
 
@@ -186,38 +183,36 @@ func _check_commands() -> void:
 	var fake := FakeAct.new()
 	ctx.anatomy_act = fake
 	var stage := _stage(ctx)
-	ctx.public_state = "ACTIVE"
-	stage.step(0.02, _view())
+	stage.step(0.02, _view(), "Progress", false)
 	check(ctx.input.request_command(ACT_COMMANDS.HOLE), "the hole command is queued")
-	stage.command()
+	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.ANUS, "V turns the anatomy to the anus")
-	stage.command()
+	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.ANUS, "a command is consumed once")
 	ctx.input.request_command(ACT_COMMANDS.HOLE)
-	stage.command()
+	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.VULVA, "V turns the anatomy back")
 	ctx.input.request_command(ACT_COMMANDS.ORAL)
-	stage.command()
+	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.MOUTH, "N targets the mouth")
 	check_eq(str(fake.last_view.contact_kind), "body",
 		"the mouth target leaves the live contact alone")
 	fake.target_now = ANATOMY_CORE.Target.VULVA
 	fake.mouth_open = false
 	ctx.input.request_command(ACT_COMMANDS.ORAL)
-	stage.command()
+	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.VULVA, "a closed oral gate leaves the target")
 	var dry_ctx := _context()
 	var dry := _stage(dry_ctx)
 	dry_ctx.input.request_command(ACT_COMMANDS.HOLE)
-	dry.command()
+	dry.command("Progress", false)
 	check_empty(dry_ctx.input.take_command(), "a command without an anatomy handle is consumed")
 	var cold := _context()
 	var cold_fake := FakeAct.new()
 	cold.anatomy_act = cold_fake
 	var cold_stage := _stage(cold)
-	cold.public_state = "ACTIVE"
 	cold.input.request_command(ACT_COMMANDS.HOLE)
-	cold_stage.command()
+	cold_stage.command("Progress", false)
 	check_eq(cold_fake.target(), ANATOMY_CORE.Target.ANUS, "a command reads this step's phase")
 
 
@@ -229,23 +224,24 @@ func _check_release() -> void:
 	var stage := _stage(ctx)
 	var view := _view()
 	stage.pose(view)
-	stage.step(0.02, view)
+	stage.step(0.02, view, "Progress", false)
 	stage.release()
 	check(not fake.ended, "the anatomy part never ends the handle")
 	check_null(ctx.anatomy_act, "the release drops the anatomy handle")
 	stage.pose(view)
-	stage.step(0.02, view)
+	stage.step(0.02, view, "Progress", false)
 	check_eq(fake.posed, 1, "a released part poses nothing")
 	check_eq(fake.stages.size(), 1, "a released part steps nothing")
 
 
-## The act's public states map onto the anatomy's own phase values.
+## The act's state names and climax phase map onto the anatomy's own phase values.
 func _check_phases() -> void:
-	check_eq(STAGE.phase_of("POSING_IN"), ANATOMY_CORE.Phase.POSING_IN, "the entrance maps")
-	check_eq(STAGE.phase_of("ACTIVE"), ANATOMY_CORE.Phase.ACTIVE, "the live act maps")
-	check_eq(STAGE.phase_of("CLIMAX"), ANATOMY_CORE.Phase.CLIMAX, "the climax maps")
-	check_eq(STAGE.phase_of("AFTERGLOW"), ANATOMY_CORE.Phase.AFTERGLOW, "the afterglow maps")
-	check_eq(STAGE.phase_of("RESTORE"), ANATOMY_CORE.Phase.RESTORE, "the restore maps")
+	check_eq(STAGE.phase_of("Start"), ANATOMY_CORE.Phase.POSING_IN, "the entrance maps")
+	check_eq(STAGE.phase_of("Progress"), ANATOMY_CORE.Phase.ACTIVE, "the live act maps")
+	check_eq(STAGE.phase_of("Progress", true), ANATOMY_CORE.Phase.CLIMAX, "the climax maps")
+	check_eq(STAGE.phase_of("Afterglow"), ANATOMY_CORE.Phase.AFTERGLOW, "the afterglow maps")
+	check_eq(STAGE.phase_of("Finish(COMPLETED)"), ANATOMY_CORE.Phase.RESTORE,
+		"the restore maps")
 	check_eq(STAGE.phase_of("IDLE"), ANATOMY_CORE.Phase.POSING_IN, "an unknown name is the entrance")
 
 

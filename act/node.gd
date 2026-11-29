@@ -17,7 +17,6 @@ const Types := preload("../shared/types.gd")
 const Live := preload("../shared/act_live.gd")
 const Host := preload("host.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
-const ACT_STATE := preload("../shared/act_state.gd")
 const PoseView := preload("../shared/pose_view.gd")
 const PoseSession := preload("pose/session.gd")
 const StandingAnon := preload("pose/standing_anon.gd")
@@ -63,7 +62,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PRESENT_PRIORITY := 100
 
 ## The frame's view states the optional VR part runs in: the live act and its close.
-const VR_STATES: Array[String] = ["ACTIVE", "CLIMAX", "AFTERGLOW"]
+const VR_STATES: Array[String] = ["Progress", "Afterglow"]
 
 ## One live snapshot per change, in the shared event format. The entry forwards it to the
 ## cross-mod API; the Act never reads the API and a suite that never subscribes emits into nothing.
@@ -86,6 +85,7 @@ var _lock_released := false
 ## The last emitted progress change key, so an unchanged frame emits nothing.
 var _progress_primed := false
 var _progress_state := ""
+var _progress_climax := false
 var _progress_mood := ""
 var _progress_climaxes := -1
 var _progress_heat := false
@@ -300,7 +300,7 @@ class ActSwap extends Handover.Swap:
 	func resume_auto() -> void:
 		if part == null:
 			return
-		var live := ctx.public_state == "ACTIVE" or ctx.public_state == "CLIMAX"
+		var live := str(ctx.live.state) == "Progress"
 		if part.auto_on and live and ctx.input != null:
 			ctx.input.toggle_auto()
 		part.clear_auto()
@@ -377,6 +377,8 @@ func _ready() -> void:
 	_ctx.input.bind_viewport(get_viewport())
 	_state = Start.new()
 	_state.enter(_ctx)
+	# Publish the entrance now, so the first frame's HUD and caption already read Start.
+	_sync_frame()
 	_api_note_form()
 
 
@@ -394,8 +396,8 @@ func _physics_process(dt: float) -> void:
 	PERF.begin("act_physics")
 	_ctx.clock += dt
 	_sync_frame()
-	_emit_progress(_ctx.public_state, _pose_id())
-	_ctx.input.set_phase(_ctx.public_state)
+	_emit_progress(_state_name(), _pose_id())
+	_ctx.input.set_phase(_state_name())
 	_ctx.input.set_climaxes(_ctx.readiness.climaxes() if _ctx.readiness != null else 0)
 	_ctx.input.set_suspended(_ctx.suspended)
 	# A body change is its own step: the act is suspended for it and no state work runs on a
@@ -409,8 +411,8 @@ func _physics_process(dt: float) -> void:
 		var next: T.State = _state.update(dt, _ctx)
 		if next != null:
 			_transition(next)
-			# The step that changes the word reports it, so a short exit still sends RESTORE.
-			_emit_progress(_ctx.public_state, _pose_id())
+			# The step that changes the word reports it, so a short exit still reports Finish.
+			_emit_progress(_state_name(), _pose_id())
 		_anatomy_step(dt)
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
@@ -420,7 +422,7 @@ func _physics_process(dt: float) -> void:
 			_emit_result()
 		# A spent route (lost body, restore interruption) can enter Finish itself, so the word is
 		# reported here as well as after a state update.
-		_emit_progress(_ctx.public_state, _pose_id())
+		_emit_progress(_state_name(), _pose_id())
 		_finish_if_done()
 	PERF.end("act_physics")
 
@@ -434,7 +436,7 @@ func _input(event: InputEvent) -> void:
 ## The anatomy part's one discrete command, read before the state consumes its own verbs.
 func _anatomy_command() -> void:
 	if _ctx.anatomy_stage != null:
-		_ctx.anatomy_stage.command()
+		_ctx.anatomy_stage.command(_state_name(), _ctx.climax)
 
 
 ## The anatomy part's fixed step, after the state update: this step's phase, stroke and shot size
@@ -442,7 +444,7 @@ func _anatomy_command() -> void:
 func _anatomy_step(dt: float) -> void:
 	if _ctx.anatomy_stage == null or _ctx.done:
 		return
-	_ctx.anatomy_stage.step(dt, _ctx.pose.view())
+	_ctx.anatomy_stage.step(dt, _ctx.pose.view(), _state_name(), _ctx.climax)
 
 
 ## The Act node is destroyed without Finish (world close, a lost body): the abort path runs the
@@ -576,7 +578,7 @@ func _finish_if_done() -> void:
 	if not _result_sent:
 		_result_sent = true
 		_emit_result()
-	# RESTORE is the teardown; one IDLE with no pose closes the live sequence.
+	# Finish is the teardown; one IDLE with no pose closes the live sequence.
 	_emit_progress("IDLE", "")
 	_release_vr()
 	set_process(false)
@@ -598,7 +600,7 @@ func _take_handover(dt: float) -> bool:
 				return _watch_body()
 			_ctx.suspended = true
 			_ctx.input.set_suspended(true)
-			LOG.debug("act suspend body pony=%s state=%s", [_mare_id, _ctx.public_state])
+			LOG.debug("act suspend body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
 		Handover.Action.RESUME:
 			if not handover.resume():
@@ -606,7 +608,7 @@ func _take_handover(dt: float) -> bool:
 				return true
 			_ctx.suspended = false
 			_ctx.input.set_suspended(false)
-			LOG.debug("act resume body pony=%s state=%s", [_mare_id, _ctx.public_state])
+			LOG.debug("act resume body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
 		Handover.Action.FAIL:
 			LOG.debug("act body swap failed pony=%s reason=%s", [_mare_id, handover.fail_reason])
@@ -619,7 +621,7 @@ func _take_handover(dt: float) -> bool:
 	if _ctx.suspended:
 		return false
 	# Her live form beats: the same talk turn the meter reads, and the once-per-act offer.
-	if _ctx.public_state == "ACTIVE":
+	if _state_name() == "Progress" and not _ctx.climax:
 		handover.player_line_tick(_director())
 		handover.offer_tick()
 		handover.hint_tick()
@@ -641,9 +643,9 @@ func _fill_handover(handover: Handover) -> void:
 	var view: PoseView = _ctx.pose.view() if _ctx.pose != null else null
 	var pose_id := str(view.id) if view != null else ""
 	read.pose_id = pose_id if not pose_id.is_empty() else str(_ctx.request.pose)
-	read.live = not _ctx.done and not _ctx.suspended and _ctx.public_state != "RESTORE"
-	read.restoring = _ctx.public_state == "RESTORE"
-	read.active = _ctx.public_state == "ACTIVE"
+	read.live = not _ctx.done and not _ctx.suspended and not _state_name().begins_with("Finish")
+	read.restoring = _state_name().begins_with("Finish")
+	read.active = _state_name() == "Progress" and not _ctx.climax
 	var readiness: Readiness = _ctx.readiness
 	read.depth = readiness.depth() if readiness != null else 0.0
 	read.climaxes = readiness.climaxes() if readiness != null else 0
@@ -673,7 +675,7 @@ func _watch_body() -> bool:
 
 
 func _lost_body() -> void:
-	LOG.debug("act lost body pony=%s state=%s", [_mare_id, _ctx.public_state])
+	LOG.debug("act lost body pony=%s state=%s", [_mare_id, _state_name()])
 	# A start that never reached Progress writes no history; a live act ends as an early end.
 	var reason := Types.FinishReason.EARLY
 	if _state is Start:
@@ -714,7 +716,7 @@ func _adopt_swap_body() -> void:
 ## Re-point every body handle at `body`. The act's state, serial and history survive; the caller
 ## owns the suspension flag and the scene work that follows.
 func _rebind(body: Node3D) -> void:
-	LOG.debug("act rebind body pony=%s state=%s", [_mare_id, _ctx.public_state])
+	LOG.debug("act rebind body pony=%s state=%s", [_mare_id, _state_name()])
 	_ctx.mare = body
 	_ctx.anatomy = _node(body, Anatomy.NODE_NAME) as Anatomy
 	# The old body's anatomy handle is closed with it; a resumed act enters the new body's own.
@@ -776,11 +778,11 @@ func _vr_step(dt: float) -> void:
 		_ctx.input.set_vr_hold(false)
 		return
 	# Finish has begun: the restore is not a live act, so the part goes with the rest of the scene.
-	if _ctx.public_state == "RESTORE":
+	if _state_name().begins_with("Finish"):
 		_release_vr()
 		_ctx.input.set_vr_hold(false)
 		return
-	if _ctx.public_state in VR_STATES:
+	if _state_name() in VR_STATES:
 		part.update(dt)
 	_ctx.input.set_vr_hold(part.y_held)
 
@@ -813,7 +815,7 @@ func _vr_forward() -> Vector3:
 ## state, which owns the input verb, and nothing on this node can reach it, so a hip-driven stroke
 ## moves the meter and presents nothing.
 func _vr_depth(value: float) -> void:
-	if _ctx.public_state != "ACTIVE" and _ctx.public_state != "CLIMAX":
+	if _state_name() != "Progress":
 		return
 	var readiness: Readiness = _ctx.readiness
 	if readiness == null:
@@ -853,7 +855,6 @@ func _form_status(text: String) -> void:
 ## The frame values every part shares: the act's context keeps the state, the profile, the fixed
 ## step and the scene, so nothing here is copied into a second record.
 func _sync_frame() -> void:
-	_ctx.state_value = ACT_STATE.value(_ctx.public_state)
 	_ctx.profile = C.char(_mare_id).raw()
 	_ctx.physics_delta = get_physics_process_delta_time()
 	_ctx.headset_view = World.headset_view()
@@ -873,7 +874,8 @@ func _publish_live() -> void:
 	live.pony_id = _mare_id
 	live.display_name = _ctx.display_name()
 	live.event_id = _ctx.request.event_id
-	live.state = _ctx.state_value
+	live.state = _state_name()
+	live.climax = _state_name() == "Progress" and _ctx.climax
 	live.act_seconds = _ctx.clock
 	live.cycle_heat = _ctx.metrics.heat
 	live.max_pony_climaxes = int(C.max_pony_climaxes)
@@ -917,7 +919,7 @@ func _publish_live() -> void:
 func _sync_kiss() -> void:
 	if _kiss == null:
 		return
-	_kiss.reads.live = _ctx.public_state == "ACTIVE" or _ctx.public_state == "CLIMAX"
+	_kiss.reads.live = _state_name() == "Progress"
 	_kiss.reads.camera = World.camera()
 	var camera: CameraPart = _ctx.camera
 	_kiss.reads.lean_view_side = camera.lean_view_side if camera != null else 0.0
@@ -936,6 +938,11 @@ func _form_id() -> String:
 			return form_id if not form_id.is_empty() else _mare_id
 	var stored := str(_ctx.metrics.form_id).strip_edges()
 	return stored if not stored.is_empty() else _mare_id
+
+
+## The running state's own name; no state before `_ready` is idle.
+func _state_name() -> String:
+	return _state.name() if _state != null else "IDLE"
 
 
 ## The live pose id, or the requested pose while the view has not built yet.
@@ -959,12 +966,14 @@ func _emit_progress(state: String, pose_id: String) -> void:
 	var climaxes := _climaxes()
 	var heat := _ctx.metrics.heat
 	var form_id := _form_id()
-	if _progress_primed and state == _progress_state and mood == _progress_mood \
-			and climaxes == _progress_climaxes and heat == _progress_heat \
-			and pose_id == _progress_pose and form_id == _progress_form:
+	var climax := state == "Progress" and _ctx.climax
+	if _progress_primed and state == _progress_state and climax == _progress_climax \
+			and mood == _progress_mood and climaxes == _progress_climaxes \
+			and heat == _progress_heat and pose_id == _progress_pose and form_id == _progress_form:
 		return
 	_progress_primed = true
 	_progress_state = state
+	_progress_climax = climax
 	_progress_mood = mood
 	_progress_climaxes = climaxes
 	_progress_heat = heat
@@ -973,6 +982,7 @@ func _emit_progress(state: String, pose_id: String) -> void:
 	var report := ACT_EVENTS.Progress.new()
 	report.act_id = _ctx.metrics.serial
 	report.state = state
+	report.climax = climax
 	report.pony_id = _mare_id
 	report.form_id = form_id
 	report.pose = pose_id

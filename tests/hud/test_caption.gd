@@ -139,8 +139,8 @@ func _check_caption_access() -> void:
 	plain.free()
 
 
-## The five conditions: the player's mode, an act in POSING_IN/ACTIVE/CLIMAX, the game's explicit
-## bottom caption, a card that is not the settings-page preview, and a live card to move.
+## The five conditions: the player's mode, an act in Start/Progress, the game's explicit bottom
+## caption, a card that is not the settings-page preview, and a live card to move.
 func _check_caption_conditions() -> void:
 	var real_settings := _hide("Settings")
 	var game := FakeGameSettings.new()
@@ -161,12 +161,12 @@ func _check_caption_conditions() -> void:
 	card.position.y = BOTTOM_Y
 	hud.call("caption_tick", "IDLE")
 	check(card.position.y == BOTTOM_Y, "idle leaves the caption at the bottom")
-	hud.call("caption_tick", "RESTORE")
+	hud.call("caption_tick", "Finish(COMPLETED)")
 	check(card.position.y == BOTTOM_Y, "the restore state leaves the caption at the bottom")
-	hud.call("caption_tick", "AFTERGLOW")
+	hud.call("caption_tick", "Afterglow")
 	check(card.position.y == BOTTOM_Y, "afterglow returns the caption to the bottom")
 
-	for state: String in ["POSING_IN", "ACTIVE", "CLIMAX"]:
+	for state: String in ["Start", "Progress"]:
 		card.position.y = BOTTOM_Y
 		hud.call("caption_tick", state)
 		check(card.position.y == HUD.CAPTION_TOP_MARGIN,
@@ -175,7 +175,7 @@ func _check_caption_conditions() -> void:
 	# The player chose the mode: off leaves the caption alone whatever the act does.
 	hud.set("_captions_on_top", false)
 	card.position.y = BOTTOM_Y
-	hud.call("caption_tick", "ACTIVE")
+	hud.call("caption_tick", "Progress")
 	check(card.position.y == BOTTOM_Y, "the mode being off leaves the caption at the bottom")
 	hud.call("apply_settings")
 	check(bool(hud.get("_captions_on_top")) == C.captions_on_top,
@@ -186,7 +186,7 @@ func _check_caption_conditions() -> void:
 	game.speech = "over_head"
 	game.changed.emit("access/speech_text")
 	card.position.y = BOTTOM_Y
-	hud.call("caption_tick", "ACTIVE")
+	hud.call("caption_tick", "Progress")
 	check(card.position.y == BOTTOM_Y, "an overhead caption is never moved")
 	game.speech = "caption"
 	game.changed.emit("access/speech_text")
@@ -196,7 +196,7 @@ func _check_caption_conditions() -> void:
 	# The settings-page preview is the page's own copy of the card, not the live caption.
 	caption.preview = true
 	card.position.y = BOTTOM_Y
-	hud.call("caption_tick", "ACTIVE")
+	hud.call("caption_tick", "Progress")
 	check(card.position.y == BOTTOM_Y, "the settings-page preview is skipped")
 	caption.preview = false
 
@@ -210,7 +210,7 @@ func _check_caption_conditions() -> void:
 	var before := tracked.size()
 	root.remove_child(late)
 	late.free()
-	hud.call("caption_tick", "ACTIVE")
+	hud.call("caption_tick", "Progress")
 	check((hud.get("_captions") as Dictionary).size() == before - 1,
 		"a freed caption is dropped from the tracking")
 
@@ -268,7 +268,7 @@ func _check_caption_scale() -> void:
 	for entry: Array in cases:
 		caption.set("_scale", float(entry[0]))
 		card.position.y = BOTTOM_Y
-		hud.call("caption_tick", "ACTIVE")
+		hud.call("caption_tick", "Progress")
 		check(card.position.y == float(entry[1]),
 			"scale %s keeps the margin at %s" % [str(entry[0]), str(entry[1])])
 	root.remove_child(caption)

@@ -10,7 +10,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const MAIN := preload("res://mods/unfplap/main.gd")
 const SERVICE := preload("res://mods/unfplap/shared/service.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
@@ -89,7 +88,6 @@ func run() -> void:
 	_check_attach()
 	_check_api_node()
 	await _check_player_nodes()
-	_check_state_table()
 	_check_build()
 
 	body.free()
@@ -233,17 +231,6 @@ func _check_player_nodes() -> void:
 		"the old player nodes are freed")
 	body.free()
 	entry.free()
-
-
-## The shared act state table maps the Act's own names; anything else is idle.
-func _check_state_table() -> void:
-	check_eq(ACT_STATE.value("POSING_IN"), ACT_STATE.State.POSING_IN, "POSING_IN maps")
-	check_eq(ACT_STATE.value("ACTIVE"), ACT_STATE.State.ACTIVE, "ACTIVE maps")
-	check_eq(ACT_STATE.value("CLIMAX"), ACT_STATE.State.CLIMAX, "CLIMAX maps")
-	check_eq(ACT_STATE.value("AFTERGLOW"), ACT_STATE.State.AFTERGLOW, "AFTERGLOW maps")
-	check_eq(ACT_STATE.value("RESTORE"), ACT_STATE.State.RESTORE, "RESTORE maps")
-	check_eq(ACT_STATE.value("IDLE"), ACT_STATE.State.IDLE, "IDLE maps")
-	check_eq(ACT_STATE.value(""), ACT_STATE.State.IDLE, "an empty name reads idle")
 
 
 ## The real build: the ordered service list, the world group, the API node and both factories.

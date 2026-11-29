@@ -16,7 +16,7 @@ const World := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-## The entrance span: the act is POSING_IN until the pose settles and this much time has passed,
+## The entrance span: the act stays in Start until the pose settles and this much time has passed,
 ## so a fast pose load cannot skip the entrance blend.
 const POSE_IN_SECONDS := 0.6
 
@@ -31,7 +31,8 @@ func name() -> String:
 func enter(ctx: T.Context) -> void:
 	_abort = false
 	_pose_in_left = POSE_IN_SECONDS
-	ctx.public_state = "POSING_IN"
+	ctx.climax = false
+	ctx.set_pose_presentation(false, false)
 	if ctx.input != null:
 		ctx.input.start_act()
 	# One mare's proposal without her yes never starts; the player's press is its own agreement.

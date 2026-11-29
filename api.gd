@@ -132,7 +132,24 @@ func _shutdown() -> void:
 ## Internal relay the entry binds to one live act; it holds no act state. The record is converted
 ## at this boundary, so the public payload is a deep copy of plain data.
 func _on_progress(report: ACT_EVENTS.Progress) -> void:
-	_deliver_progress.call_deferred(report.to_dict())
+	var data := report.to_dict()
+	data["state"] = _export_state(str(data.get("state", "")), bool(data.get("climax", false)))
+	# The climax flag is internal: the public payload keeps its documented keys.
+	data.erase("climax")
+	_deliver_progress.call_deferred(data)
+
+
+## Temporary outside-export compatibility: the internal event reports the state's own name.
+static func _export_state(state: String, climax: bool) -> String:
+	if state == "Start":
+		return "POSING_IN"
+	if state == "Progress":
+		return "CLIMAX" if climax else "ACTIVE"
+	if state == "Afterglow":
+		return "AFTERGLOW"
+	if state.begins_with("Finish"):
+		return "RESTORE"
+	return "IDLE"
 
 
 func _deliver_progress(data: Dictionary) -> void:

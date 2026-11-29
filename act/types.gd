@@ -55,10 +55,9 @@ class Context extends RefCounted:
 	var suspended := false
 	## The Act is done; the node frees itself. Finish is the only state that sets it.
 	var done := false
-	## The public state name the HUD/API read: POSING_IN, ACTIVE, CLIMAX, AFTERGLOW, RESTORE.
-	var public_state := "IDLE"
-	## The public state as the integer the presentation reads, snapshotted with the frame.
-	var state_value := 0
+	## True during Progress's climax phase. Progress writes it; the published snapshot and the
+	## API's exported name derive from it.
+	var climax := false
 
 	var pose: PoseTypes.Pose
 	## The live pose part's read model, the one object `pose.view()` returns for the act.
@@ -111,6 +110,15 @@ class Context extends RefCounted:
 	## The mare's display name, or the neutral one when the body is gone.
 	func display_name() -> String:
 		return str(mare.name) if is_instance_valid(mare) else "the pony"
+
+
+	## The pose's own presentation flags. The Act sets them at each state entry; the pose reads
+	## them instead of the Act's state.
+	func set_pose_presentation(active: bool, afterglow: bool) -> void:
+		if pose_view == null:
+			return
+		pose_view.active = active
+		pose_view.afterglow = afterglow
 
 
 ## One act state. Concrete states keep their own private data and construct their successors.

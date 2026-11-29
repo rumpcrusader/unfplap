@@ -10,7 +10,6 @@ const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
@@ -149,8 +148,6 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	var pose := POSE_VIEW.new()
 	pose.family = "bed"
 	ctx.pose_view = pose
-	ctx.public_state = "ACTIVE"
-	ctx.state_value = ACT_STATE.State.ACTIVE
 	ctx.host.hold_excitement = Callable(self, "_hold")
 	ctx.host.release_excitement = Callable(self, "_release")
 	ctx.host.mod_enabled = Callable(self, "_mod_active")
@@ -213,10 +210,8 @@ func _check_policy_tick() -> void:
 	var feelings: FakeFeelings = scene["feelings"]
 	var part := PART.new(ctx)
 	part.begin()
-	ctx.public_state = "CLIMAX"
-	ctx.state_value = ACT_STATE.State.CLIMAX
 	readiness.mood_value = "climax"
-	part.tick(0.1)
+	part.tick(0.1, true)
 	check_approx(excitement._until, 0.5, "the tick gives Kissing the acted cause")
 	check(feelings.level > 0.0, "the climax tick raises her build-up")
 	check(feelings.level < feelings.peak, "the rise stays under her bond cap")
@@ -257,9 +252,7 @@ func _check_peak_cap() -> void:
 	var feelings: FakeFeelings = scene["feelings"]
 	var part := PART.new(ctx)
 	part.begin()
-	ctx.public_state = "CLIMAX"
-	ctx.state_value = ACT_STATE.State.CLIMAX
-	part.tick(10.0)
+	part.tick(10.0, true)
 	check_approx(feelings.level, 1.0, "a bond peak above one is clamped to the top", 0.01)
 	part.reset()
 
@@ -268,9 +261,7 @@ func _check_peak_cap() -> void:
 	feelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	ctx.public_state = "CLIMAX"
-	ctx.state_value = ACT_STATE.State.CLIMAX
-	part.tick(10.0)
+	part.tick(10.0, true)
 	check_approx(feelings.level, 0.0, "a bond peak below zero is clamped to the floor", 0.01)
 	part.reset()
 
@@ -279,9 +270,7 @@ func _check_peak_cap() -> void:
 	feelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	ctx.public_state = "CLIMAX"
-	ctx.state_value = ACT_STATE.State.CLIMAX
-	part.tick(10.0)
+	part.tick(10.0, true)
 	check_approx(feelings.level, 0.85, "an in-range bond peak caps the rise", 0.01)
 	part.reset()
 
@@ -290,9 +279,7 @@ func _check_peak_cap() -> void:
 	var quiet: QuietFeelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	ctx.public_state = "CLIMAX"
-	ctx.state_value = ACT_STATE.State.CLIMAX
-	part.tick(10.0)
+	part.tick(10.0, true)
 	check_approx(quiet.level, 1.0, "a provider without a peak read is uncapped", 0.01)
 	part.reset()
 

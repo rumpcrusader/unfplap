@@ -20,7 +20,8 @@ func name() -> String:
 
 
 func enter(ctx: T.Context) -> void:
-	ctx.public_state = "AFTERGLOW"
+	ctx.climax = false
+	ctx.set_pose_presentation(false, true)
 	# The verdict is graded once, here, because the afterglow row and its reward read it; Finish
 	# reuses `ctx.verdict` and only grades the routes that never reached the afterglow.
 	var summary := _verdict(ctx)

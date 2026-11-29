@@ -3,7 +3,7 @@ extends RefCounted
 
 var pose_family := ""
 var size_scale := 1.0
-var climax_seconds := 5.0
+var climax_seconds: float
 var jiggle_radius := 0.0
 var jiggle_center_height := 0.0
 var jiggle_center_back := 0.0

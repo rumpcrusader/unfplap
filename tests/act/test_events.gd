@@ -299,7 +299,7 @@ func _on_result(report: ACT_EVENTS.Result) -> void:
 
 
 ## A start that cannot place runs Start and Finish inside one step: the state change reports
-## POSING_IN then RESTORE, the next step closes with IDLE, and an aborted act has no result.
+## Start then Finish(ABORTED), the next step closes with IDLE, and an aborted act has no result.
 func _check_aborted_progress() -> void:
 	var act := _acquire()
 	if act == null:
@@ -307,15 +307,16 @@ func _check_aborted_progress() -> void:
 	var ctx: T.Context = act.context()
 	var serial := ctx.metrics.serial
 	act._physics_process(0.016)
-	check_eq(_states(), ["POSING_IN", "RESTORE"],
+	check_eq(_states(), ["Start", "Finish(ABORTED)"],
 		"the start and Finish report one progress record each")
 	check_empty(_results, "an aborted act emits no result")
 	act._physics_process(0.016)
-	check_eq(_states(), ["POSING_IN", "RESTORE", "IDLE"],
-		"the closing IDLE follows the restore")
+	check_eq(_states(), ["Start", "Finish(ABORTED)", "IDLE"],
+		"the closing IDLE follows the finish")
 	check_eq(_progress[0].act_id, serial, "the progress carries the act's serial")
 	check_eq(_progress[0].pony_id, MARE_ID, "the progress carries the identity")
-	check_eq(_progress[1].state, "RESTORE", "the teardown reports its state word")
+	check(not _progress[0].climax, "the start reports no climax phase")
+	check_eq(_progress[1].state, "Finish(ABORTED)", "the teardown reports its state name")
 	check_eq(_progress[2].pose, "", "the closing record carries no pose")
 	check_eq(_history.commits, 0, "an aborted act writes no history")
 	_drop_act(act)

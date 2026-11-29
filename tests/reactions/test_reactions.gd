@@ -146,7 +146,6 @@ func run() -> void:
 
 func _check_defaults() -> void:
 	var reactions := REACTIONS.new()
-	check(near(reactions.climax_seconds, 5.0), "climax length starts at the shipped default")
 	reactions.configure(tune({
 		"radius": 0.31,
 		"center_height_m": 0.12,

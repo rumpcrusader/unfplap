@@ -44,10 +44,6 @@ const KISS_FADE_IN := 0.35
 const KISS_FADE_OUT := 0.45
 ## Anon's spine length used by the standing torso hinge.
 const ANON_TORSO_LEN_M := 0.65
-## The act's fixed climax span. Progress owns it; this is the span the camera wave was tuned for
-## until the Act passes its own.
-const CLIMAX_SECONDS := 5.0
-
 ## The typed act view. Presentation modules read it; the Act refreshes it once per phase through
 ## `refresh_view()`.
 var _ctx_ref: WeakRef = null
@@ -203,7 +199,7 @@ static func family_for(pose: String) -> String:
 
 
 ## Enter the climax shot. `seconds` is Progress's phase length; the wave runs the whole span.
-func climax(seconds: float = CLIMAX_SECONDS) -> void:
+func climax(seconds: float) -> void:
 	shot = Shot.CLIMAX
 	_climax_seconds = maxf(seconds, 0.001)
 	_climax_elapsed = 0.0

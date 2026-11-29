@@ -27,7 +27,8 @@ func name() -> String:
 
 func enter(ctx: T.Context) -> void:
 	_done = false
-	ctx.public_state = "RESTORE"
+	ctx.climax = false
+	ctx.set_pose_presentation(false, false)
 	# A suspended body change never outlives the act; this is the same exit, not a second one.
 	var handover: RefCounted = ctx.handover
 	if handover != null:

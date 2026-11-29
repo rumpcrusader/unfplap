@@ -17,7 +17,7 @@ class FakeHeadset extends Node:
 ## The published snapshot the card reads. The act writes the same fields; the test sets them.
 func _view() -> ACT_LIVE:
 	var facts: ACT_LIVE = ACT_LIVE.new()
-	facts.state = 2
+	facts.state = "Progress"
 	var pose: RefCounted = POSE_VIEW.new()
 	pose.family = "standing"
 	facts.pose_view = pose
@@ -89,7 +89,7 @@ func _check_form_hint() -> void:
 	check(form != null and form.text == "Say to her: ask to see the real her.",
 		"the form hint keeps its words")
 	view.form_hint = ""
-	view.state = 4
+	view.state = "Afterglow"
 	hud.call("update_from", view)
 	check(form != null and not form.visible, "afterglow hides the form hint")
 	hud.queue_free()
@@ -111,7 +111,7 @@ func _check_anatomy_rows() -> void:
 	hud.call("update_from", view)
 	check(hole != null and hole.visible, "the anal row shows while Enable Anal is on")
 	check(oral != null and oral.visible, "the oral row shows while Enable Oral is on")
-	view.state = 4
+	view.state = "Afterglow"
 	hud.call("update_from", view)
 	check(hole != null and not hole.visible and oral != null and not oral.visible,
 		"afterglow hides both anatomy rows")
@@ -167,10 +167,10 @@ func _check_controls() -> void:
 	check((hud.get("_auto_label") as Label).text == "Switch to manual",
 		"X offers manual while auto runs")
 	view.auto_on = false
-	view.state = 4
+	view.state = "Afterglow"
 	hud.call("update_from", view)
 	check(auto_row.visible == false, "afterglow hides auto thrust")
-	view.state = 2
+	view.state = "Progress"
 	hud.call("update_from", view)
 	check((hud.get("_auto_label") as Label).text == "Switch to auto",
 		"X offers auto while manual")
@@ -202,10 +202,12 @@ func _check_controls() -> void:
 	view.pony_climaxes = 1
 	hud.call("update_from", view)
 	check(y_label.text == "End", "the act key offers the end after a climax")
-	view.state = 3
+	view.state = "Progress"
+	view.climax = true
 	hud.call("update_from", view)
 	check(y_label.text == "End", "the act key ends during a climax")
-	view.state = 4
+	view.state = "Afterglow"
+	view.climax = false
 	hud.call("update_from", view)
 	check(y_label.text == "End", "the act key ends the afterglow")
 	check((rows.get("smack") as Control).visible == false, "standing afterglow hides the smack")
@@ -224,7 +226,7 @@ func _check_controls() -> void:
 	check((rows.get("caress_move") as Control).visible,
 		"missionary afterglow keeps caress movement")
 	check((rows.get("kiss") as Control).visible == false, "missionary afterglow hides the kiss")
-	view.state = 2
+	view.state = "Progress"
 	hud.call("update_from", view)
 	check((rows.get("kiss") as Control).visible, "missionary shows the kiss (front lean)")
 	view.pose_view.family = "standing"
@@ -267,19 +269,18 @@ func _check_offer_hint() -> void:
 	hud.queue_free()
 
 
-## The caption path takes the act's own state name and keeps the HUD's state value for the
-## visual; the entry's per-frame call reports that same name.
+## The caption path takes the act's own state name; the entry's per-frame call reports that name.
 func _check_caption_state() -> void:
 	var hud := HUD.new()
 	root.add_child(hud)
-	hud.captions("ACTIVE")
-	check_eq(int(hud.get("_act_state")), HUD.STATE_ACTIVE, "a state name reaches the caption")
-	hud.captions("AFTERGLOW")
-	check_eq(int(hud.get("_act_state")), HUD.STATE_AFTERGLOW, "a later name replaces it")
+	hud.captions("Progress")
+	check_eq(str(hud.get("_act_state")), "Progress", "a state name reaches the caption")
+	hud.captions("Afterglow")
+	check_eq(str(hud.get("_act_state")), "Afterglow", "a later name replaces it")
 	hud.captions("")
-	check_eq(int(hud.get("_act_state")), HUD.STATE_IDLE, "an unknown name reads as idle")
-	hud.caption_tick("RESTORE")
-	check_eq(int(hud.get("_act_state")), HUD.STATE_RESTORE, "the entry's name still lands")
+	check_eq(str(hud.get("_act_state")), "", "an empty name stays empty")
+	hud.caption_tick("Finish(COMPLETED)")
+	check_eq(str(hud.get("_act_state")), "Finish(COMPLETED)", "the entry's name still lands")
 	hud.queue_free()
 
 

@@ -81,7 +81,7 @@ class Pacing extends RefCounted:
 
 ## The act values one prompt note carries; the act view fills one instance per note.
 class ActValues extends RefCounted:
-	var state := 0
+	var state := "IDLE"
 	var pony_id := ""
 	var event_id := ""
 	var warm := false
@@ -96,7 +96,7 @@ class ActValues extends RefCounted:
 
 ## The plain values one normal prompt note carries; the act view fills one per note.
 class PromptValues extends RefCounted:
-	var state := 0
+	var state := "IDLE"
 	var warm := false
 	var history := ""
 	var beat := ""

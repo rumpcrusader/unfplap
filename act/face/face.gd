@@ -205,7 +205,7 @@ func eyes_for(phase_value: int, close_rewarded: bool, eyes_active: bool) -> void
 
 
 ## Outside a kiss the act owns the lids, reasserted on every tick. `context.state` carries the
-## face phase (`Phase`), not the act's old state enum.
+## face phase (`Phase`), not the Act's state name.
 func eyes_tick(context: BEAT) -> void:
 	if not is_instance_valid(pony):
 		return

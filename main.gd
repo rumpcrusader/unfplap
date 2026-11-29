@@ -243,11 +243,11 @@ func _live() -> ACT:
 	return live
 
 
-## The HUD's caption path speaks the act's own state name; no act is idle.
+## The HUD's caption path speaks the act's own published state name; no act is idle.
 func _caption_name(live: ACT) -> String:
 	if not is_instance_valid(live):
 		return "IDLE"
-	return str(live.context().public_state)
+	return str(live.context().live.state)
 
 
 func _exit_tree() -> void:

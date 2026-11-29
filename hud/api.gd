@@ -8,17 +8,10 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
 const GAME := preload("res://mods/unfplap/hud/game.gd")
 
-const STATE_IDLE := ACT_STATE.State.IDLE
-const STATE_POSING_IN := ACT_STATE.State.POSING_IN
-const STATE_ACTIVE := ACT_STATE.State.ACTIVE
-const STATE_CLIMAX := ACT_STATE.State.CLIMAX
-const STATE_AFTERGLOW := ACT_STATE.State.AFTERGLOW
-const STATE_RESTORE := ACT_STATE.State.RESTORE
 const ICON_PATH := "res://world/ui/prompts/%s.png"
 ## The game's own speech caption; the entry forwards every one to `caption_node()`.
 const CAPTION_PATH := "res://world/ui/speech_caption.gd"
@@ -76,8 +69,8 @@ var _toast_timer: Timer = null
 var _captions: Dictionary = {}
 ## Cached captions_on_top so the per-frame caption tick never rereads settings.json.
 var _captions_on_top := false
-## The live act state the entry last reported, so a caption that appears mid-act is placed.
-var _act_state := STATE_IDLE
+## The live act state name the entry last reported, so a caption that appears mid-act is placed.
+var _act_state := "IDLE"
 ## The one "Dance Mod uses Y" note is shown once per world.
 var _dance_hint_shown := false
 ## The act borrowed the game's quick-slot card: what it found, so it can be put back.
@@ -191,7 +184,7 @@ func on_world(_host: Node) -> void:
 
 
 func on_world_closed() -> void:
-	_act_state = STATE_IDLE
+	_act_state = "IDLE"
 	set_inventory_hidden(false)
 	hide_all()
 
@@ -220,16 +213,15 @@ func caption_node(node: Node) -> void:
 	_caption_top_tick()
 
 
-## The caption move's live act state, named the way the Act writes it. The caption visual compares
-## the HUD's own state values, so the name becomes that value once, here.
+## The caption move's live act state name.
 func captions(state: String) -> void:
-	_act_state = _state_value(state)
+	_act_state = state
 	_caption_top_tick()
 
 
-## The entry's per-frame caption call: the act's own state name, converted here once.
+## The entry's per-frame caption call: the act's own state name.
 func caption_tick(act_state: String) -> void:
-	_act_state = ACT_STATE.value(act_state)
+	_act_state = act_state
 	_caption_top_tick()
 
 
@@ -545,7 +537,7 @@ func set_state(_kind: String) -> void:
 func _caption_top_enabled() -> bool:
 	if not _captions_on_top:
 		return false
-	if _act_state not in [STATE_POSING_IN, STATE_ACTIVE, STATE_CLIMAX]:
+	if _act_state not in ["Start", "Progress"]:
 		return false
 	return C.caption_mode == "caption"
 
@@ -598,17 +590,17 @@ func _auto_shape_label(value: String) -> String:
 func update_from(view: RefCounted) -> void:
 	if _hint == null or view == null:
 		return
-	var state := _state_value(view.state)
+	var state := str(view.state)
 	var climaxes := int(view.pony_climaxes)
 	var readouts := bool(view.hud_readouts)
 	var shape_label := _auto_shape_label(str(view.auto_shape))
-	_hint.visible = state in [STATE_ACTIVE, STATE_CLIMAX, STATE_AFTERGLOW]
+	_hint.visible = state in ["Progress", "Afterglow"]
 	_apply_control_visibility(state, view)
 	if _y_label != null:
 		var y_text := ""
-		if state == STATE_ACTIVE:
-			y_text = "End" if climaxes > 0 else "End early"
-		elif state in [STATE_CLIMAX, STATE_AFTERGLOW]:
+		if state == "Progress":
+			y_text = "End" if bool(view.climax) or climaxes > 0 else "End early"
+		elif state == "Afterglow":
 			y_text = "End"
 		_y_label.text = y_text
 		var pink := 0.0
@@ -692,16 +684,9 @@ func inventory_hidden() -> bool:
 	return _inventory_hidden
 
 
-## The public state name or an existing int as the int the card and caption read.
-static func _state_value(value: Variant) -> int:
-	if value is int:
-		return value
-	return ACT_STATE.value(str(value))
-
-
 ## Afterglow is mostly passive: hide controls that cannot do anything in that state. Missionary
 ## afterglow keeps lean, caress and the act key; standing keeps lean, reach, caress and the act key.
-func _apply_control_visibility(state: int, view: RefCounted) -> void:
+func _apply_control_visibility(state: String, view: RefCounted) -> void:
 	var hints_on := true
 	if _controls != null:
 		_controls.visible = hints_on and _hint.visible
@@ -710,7 +695,7 @@ func _apply_control_visibility(state: int, view: RefCounted) -> void:
 	var pose_view: Variant = view.pose_view
 	var standing := pose_view != null and str(pose_view.family) == "standing"
 	var missionary := pose_view != null and str(pose_view.family) == "bed"
-	var afterglow := state == STATE_AFTERGLOW
+	var afterglow := state == "Afterglow"
 	var layer := bool(view.auto_layer_open)
 	var auto_on := bool(view.auto_on)
 	for key: String in _control_rows:
@@ -725,8 +710,6 @@ func _apply_control_visibility(state: int, view: RefCounted) -> void:
 				show = key in ["lean", "caress", "caress_move", "y"]
 			else:
 				show = key == "y"
-		elif state == STATE_CLIMAX:
-			show = true
 		# integration: anatomy rows exist only while their feature is live.
 		if key in ["anatomy_hole", "anatomy_oral"]:
 			show = _extra_row_visible(key, state, standing, view)
@@ -744,8 +727,8 @@ func _apply_control_visibility(state: int, view: RefCounted) -> void:
 			row.visible = layer and hints_on and _hint.visible
 
 
-func _extra_row_visible(key: String, state: int, _standing: bool, view: RefCounted) -> bool:
-	if state == STATE_AFTERGLOW:
+func _extra_row_visible(key: String, state: String, _standing: bool, view: RefCounted) -> bool:
+	if state == "Afterglow":
 		return false
 	match key:
 		"anatomy_hole":

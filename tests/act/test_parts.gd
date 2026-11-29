@@ -234,7 +234,7 @@ func _stroke_run(family: String) -> Dictionary:
 	view.family = family
 	var input: RefCounted = INPUT.new()
 	input.bind(view, ctx)
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	var readiness := READINESS.new(func() -> float: return part.shaft_length_m(),
 		func() -> String: return family, Callable())
 	readiness.start(PONY, ctx.metrics)
@@ -286,7 +286,7 @@ func _key(code: int) -> InputEventKey:
 ## G/RMB are the smack, V/N the anatomy commands, and none of them queue in the afterglow.
 func _check_input_verbs() -> void:
 	var input := _new_input()
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	check(input.event(_key(KEY_G)), "a running act consumes the smack key")
 	check(input.take_smack(), "the smack key queues one smack")
 	check(not input.take_smack(), "a queued smack is read once")
@@ -295,7 +295,7 @@ func _check_input_verbs() -> void:
 	check_empty(input.take_command(), "a command is read once")
 	check(input.event(_key(KEY_N)), "the oral command key is the act's")
 	check_eq(input.take_command(), ACT_COMMANDS.ORAL, "N asks for the oral command")
-	input.set_phase("AFTERGLOW")
+	input.set_phase("Afterglow")
 	check(input.event(_key(KEY_G)), "the afterglow still consumes the smack key")
 	check(not input.take_smack(), "the afterglow queues no smack")
 
@@ -313,7 +313,7 @@ func _check_seated_q() -> void:
 	WORLD.bind_world(world)
 	WORLD.bind_player(rig)
 	var input := _new_input()
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	input.poll(0.01)
 	check(rig._q_held, "a seated poll writes the Q hold")
 	rig._q_held = false
@@ -437,7 +437,7 @@ func _check_part_defaults() -> void:
 ## The act-key hold: cancelling an entrance, ending a finished act, and releasing the latch.
 func _check_hold_verbs() -> void:
 	var input := _new_input()
-	input.set_phase("POSING_IN")
+	input.set_phase("Start")
 	input.set_climaxes(0)
 	input.poll(0.01)
 	input.set_vr_hold(true)
@@ -446,7 +446,7 @@ func _check_hold_verbs() -> void:
 	check(not input.end_hold(), "a cancel is not an end")
 	input.set_vr_hold(false)
 	input.poll(0.01)
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	input.set_climaxes(1)
 	input.set_vr_hold(true)
 	input.poll(0.4)
@@ -459,7 +459,7 @@ func _check_hold_verbs() -> void:
 ## Auto thrust scores its movement through the same stroke reader the mouse uses.
 func _check_auto_stroke() -> void:
 	var input := _new_input()
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	input.toggle_auto()
 	check(input.auto_readout().on, "auto thrust is on after the toggle")
 	var moved := 0.0
@@ -523,7 +523,7 @@ func _pose_driver() -> Node:
 ## nothing queued presents nothing.
 func _check_progress_smack() -> void:
 	var input := _new_input()
-	input.set_phase("ACTIVE")
+	input.set_phase("Progress")
 	var hands := StubHands.new()
 	var readiness := StubReadiness.new()
 	var reactions := StubReactions.new()

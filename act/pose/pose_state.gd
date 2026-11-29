@@ -3,9 +3,6 @@ extends RefCounted
 
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
-## The runtime's act state value for an active act. The module never preloads `runtime.gd`.
-const ACT_ACTIVE := 2
-
 ## The live states that may take the act exit.
 const LIVE_STATES := [VIEW.ENTERING, VIEW.STEADY, VIEW.TRANSITIONING]
 
@@ -37,12 +34,10 @@ static func next(state: int, event: String) -> int:
 
 ## Why a pose request was accepted or refused, in the order the session reports it. `checks` keys
 ## are optional and pass by default; the service decides which apply.
-static func request_code(pose_state: int, act_state: int, from_id: String, to_id: String,
+static func request_code(pose_state: int, from_id: String, to_id: String,
 		edge_exists: bool, checks: Dictionary = {}) -> String:
 	if from_id == to_id:
 		return "same"
-	if act_state != ACT_ACTIVE:
-		return "bad_phase"
 	if pose_state == VIEW.TRANSITIONING:
 		return "busy"
 	if pose_state != VIEW.STEADY:

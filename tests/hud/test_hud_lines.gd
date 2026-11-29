@@ -4,7 +4,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const LINES := preload("res://mods/unfplap/hud/lines.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
@@ -13,7 +12,7 @@ func _view() -> RefCounted:
 	var pose := POSE_VIEW.new()
 	pose.family = "standing"
 	view.pose_view = pose
-	view.state = ACT_STATE.State.ACTIVE
+	view.state = "Progress"
 	view.pony_climaxes = 1
 	view.max_pony_climaxes = 3
 	view.cue = "She wants it firmer."
@@ -40,35 +39,35 @@ func run() -> void:
 
 
 func _check_cue() -> void:
-	check(LINES.cue_line(0, 0, 3, "warming", "", "", true) == "",
+	check(LINES.cue_line("IDLE", 0, 3, "warming", "", "", true) == "",
 		"an idle act has no cue line")
-	var active := LINES.cue_line(2, 1, 3, "She wants it firmer.", "", "", true)
+	var active := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", "", true)
 	check(active.begins_with("❤ 1/3 | "), "the cue line starts with the hearts")
 	check(active.ends_with("She wants it firmer."), "the cue line carries the cue")
-	var muted := LINES.cue_line(2, 1, 3, "She wants it firmer.", "", "", false)
+	var muted := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", "", false)
 	check(muted == "❤ 1/3", "readouts off keeps only the hearts")
-	var unlimited := LINES.cue_line(3, 2, 0, "", "", "", true)
+	var unlimited := LINES.cue_line("Progress", 2, 0, "", "", "", true)
 	check(unlimited == "❤ 2/∞ | —", "the unlimited hearts and the empty cue dash")
-	var closing := LINES.cue_line(4, 2, 3, "cue", "Close: 6", "", false)
+	var closing := LINES.cue_line("Afterglow", 2, 3, "cue", "Close: 6", "", false)
 	check(closing == "❤ 2/3 | Close: 6", "the close prompt survives readouts off")
-	var summary := LINES.cue_line(4, 2, 3, "cue", "", "summary", false)
+	var summary := LINES.cue_line("Afterglow", 2, 3, "cue", "", "summary", false)
 	check(summary == "❤ 2/3 | summary", "the afterglow summary replaces the cue")
-	var close_wins := LINES.cue_line(4, 2, 3, "cue", "Close: 6", "summary", true)
+	var close_wins := LINES.cue_line("Afterglow", 2, 3, "cue", "Close: 6", "summary", true)
 	check(close_wins.ends_with("Close: 6"), "the close prompt wins over the summary")
 
 
 func _check_readiness() -> void:
-	check(LINES.readiness_line(0, true, "", "", "firm", "steady", false, "", "") == "",
+	check(LINES.readiness_line("IDLE", true, "", "", "firm", "steady", false, "", "") == "",
 		"an idle act has no readiness line")
-	var line := LINES.readiness_line(2, true, "soft", "quick", "firm", "steady", false, "", "")
+	var line := LINES.readiness_line("Progress", true, "soft", "quick", "firm", "steady", false, "", "")
 	check(line == "Wants: firm & steady | You: soft & quick", "the readiness line compares both")
-	var heat := LINES.readiness_line(3, true, "", "", "firm", "steady", true, "", "")
+	var heat := LINES.readiness_line("Progress", true, "", "", "firm", "steady", true, "", "")
 	check(heat.ends_with(" | In heat"), "heat is appended")
-	var off := LINES.readiness_line(2, false, "soft", "quick", "firm", "steady", false, "", "")
+	var off := LINES.readiness_line("Progress", false, "soft", "quick", "firm", "steady", false, "", "")
 	check(off == "", "readouts off hides the readiness line")
-	check(LINES.readiness_line(4, true, "", "", "firm", "steady", false, "", "summary") == "",
+	check(LINES.readiness_line("Afterglow", true, "", "", "firm", "steady", false, "", "summary") == "",
 		"an afterglow without the close prompt keeps the summary in the cue")
-	check(LINES.readiness_line(4, true, "", "", "firm", "steady", false, "close", "summary")
+	check(LINES.readiness_line("Afterglow", true, "", "", "firm", "steady", false, "close", "summary")
 		== "summary", "an afterglow with the close prompt shows the summary below it")
 
 
@@ -101,7 +100,7 @@ func _check_view_helpers() -> void:
 		"the view auto readout reads its raw values")
 	check(near(LINES.y_pink_for(view), LINES.Y_END_TINT_MAX / 3.0),
 		"the view tint reads the raw climax count")
-	view.state = ACT_STATE.State.AFTERGLOW
+	view.state = "Afterglow"
 	view.close_earned = true
 	check(near(LINES.y_pink_for(view), 1.0),
 		"the view tint reads the earned afterglow caress")

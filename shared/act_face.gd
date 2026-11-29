@@ -2,8 +2,6 @@ extends RefCounted
 ## Pure act expression mapping: face beats, the live climax style, blush levels and prompt hints.
 ## No scene access. Every face name is checked against the expression table the caller passes.
 
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-
 const MOOD_FACES := {
 	"neutral": "",
 	"happy": "happy",
@@ -35,16 +33,14 @@ static func valid_face(face: String, line_faces: Dictionary) -> bool:
 	return line_faces.has(face)
 
 
-## The act state as the phase name the blush and the beat table read.
-static func phase_for(state: int) -> String:
+## The act's state name and climax phase as the phase name the blush and the beat table read.
+static func phase_for(state: String, climax := false) -> String:
 	match state:
-		ACT_STATE.State.POSING_IN:
+		"Start":
 			return "posing_in"
-		ACT_STATE.State.ACTIVE:
-			return "active"
-		ACT_STATE.State.CLIMAX:
-			return "climax"
-		ACT_STATE.State.AFTERGLOW:
+		"Progress":
+			return "climax" if climax else "active"
+		"Afterglow":
 			return "afterglow"
 	return ""
 

@@ -302,7 +302,7 @@ var _ctx_ref: WeakRef = null
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _viewport: Viewport = null
-## The Act's public state name and her climax count, pushed by the Act node; a bare part reads the
+## The Act's state name and her climax count, pushed by the Act node; a bare part reads the
 ## context instead. The empty name means the act is already running.
 var _phase := ""
 var _phase_set := false
@@ -403,9 +403,9 @@ func stop() -> void:
 	_started = false
 
 
-## The Act's public state name; the hold policy and the key consumption read it.
+## The Act's state name; the hold policy and the key consumption read it.
 func set_phase(name: String) -> void:
-	_phase = name.to_upper()
+	_phase = name
 	_phase_set = true
 
 
@@ -577,12 +577,17 @@ func view() -> POSE_VIEW:
 
 ## The phase helper the hold policy and the key consumption read. The empty name is a running act.
 func _phase_name() -> String:
-	return _phase if not _phase.is_empty() else "ACTIVE"
+	return _phase if not _phase.is_empty() else "Progress"
 
 
 ## True where the act scores a stroke and accepts the continuous keys.
 func _active() -> bool:
-	return _phase_name() in ["ACTIVE", "CLIMAX"]
+	return _phase_name() == "Progress"
+
+
+## True during Progress's climax phase, where the input keeps only the polled actions.
+func _is_climax() -> bool:
+	return _ctx() != null and _ctx().climax
 
 
 func _pose_family() -> String:
@@ -634,7 +639,7 @@ func _hold_act_tick(delta: float) -> void:
 		_reset_hold()
 		return
 	var phase := _phase_name()
-	if phase not in ["POSING_IN", "ACTIVE", "CLIMAX", "AFTERGLOW"]:
+	if phase not in ["Start", "Progress", "Afterglow"]:
 		_reset_hold()
 		return
 	var held := _act_key_held() or _vr_hold
@@ -650,7 +655,7 @@ func _hold_act_tick(delta: float) -> void:
 	_act_hold_fired = true
 	var climaxes := _hold_climaxes()
 	LOG.debug("hold act key phase=%s climaxes=%d", [phase, climaxes])
-	if phase == "AFTERGLOW" or phase == "CLIMAX" or climaxes > 0:
+	if phase == "Afterglow" or (phase == "Progress" and _is_climax()) or climaxes > 0:
 		_hold = true
 	elif _phase_set:
 		_cancel = true
@@ -797,7 +802,7 @@ func _mouse_button(mouse: InputEventMouseButton) -> bool:
 	if mouse.button_index == MOUSE_BUTTON_LEFT and _keep_mouse_captured():
 		return _consume_event(mouse)
 	if mouse.button_index == MOUSE_BUTTON_RIGHT:
-		if _phase_name() != "AFTERGLOW":
+		if _phase_name() != "Afterglow":
 			_smack = true
 		return _consume_event(mouse)
 	if mouse.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -841,7 +846,7 @@ func _act_key(key: InputEventKey) -> bool:
 		return _consume_event(key)
 	# G is the keyboard smack. RMB does the same; the act owns both.
 	if key.physical_keycode == KEY_G:
-		if _phase_name() != "AFTERGLOW":
+		if _phase_name() != "Afterglow":
 			_smack = true
 		return _consume_event(key)
 	# Space must not jump or start a couch sleep while the act holds the player.
@@ -852,14 +857,14 @@ func _act_key(key: InputEventKey) -> bool:
 	if key.physical_keycode == KEY_H:
 		return _consume_event(key)
 	var phase := _phase_name()
-	# AFTERGLOW: the act key, lean, caress and the standing kiss are live.
-	if phase == "AFTERGLOW":
+	# Afterglow: the act key, lean, caress and the standing kiss are live.
+	if phase == "Afterglow":
 		if _is_act_key(key) or key.is_action("stand_up") \
 				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_T, KEY_Z, KEY_C]:
 			return _consume_event(key)
 		return _consume_event(key) if _shield() else false
-	# CLIMAX / RESTORE: only the polled act actions.
-	if phase in ["CLIMAX", "RESTORE"]:
+	# Climax / Finish: only the polled act actions.
+	if phase.begins_with("Finish") or (phase == "Progress" and _is_climax()):
 		if _is_act_key(key) or key.is_action("stand_up") \
 				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_Z, KEY_C]:
 			return _consume_event(key)

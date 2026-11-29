@@ -33,7 +33,9 @@ is clamped around that aim, and the lean is a small pitch and roll on the same c
 detached shot. The scene snapshot gives his spot back at the exit; the placement gives the eye line
 and the aim back before it.
 
-`Progress` is the live act. Its inner phase is `ACTIVE` or `CLIMAX`; the climax is not a state.
+`Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
+progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
+`Finish(reason)`); the stable public names live only at the API boundary.
 Progress owns the readiness part, the input verbs, the kiss, the running scene check, the scene
 lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. It
 refreshes the bed snapshot's camera once the entrance has settled, and its live frames plus the

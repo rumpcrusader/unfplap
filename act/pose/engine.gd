@@ -31,7 +31,7 @@ var _started := false
 ## facade call that arrives after the teardown stays an inert no-op instead of a reach-in.
 var _released := false
 ## True while the Act is past its entrance; the edge request's phase gate reads it.
-var act_active := true
+
 ## The live pose config, one object shared by the view and the evaluator.
 var _pose_config: Dictionary = {}
 ## The standing tail handle consumers move; it no-ops while no tail is installed.
@@ -362,12 +362,10 @@ func request_pose(target_id: String, trigger: String, consent := "") -> PT.PoseR
 	var target_spec: POSE_SPEC = _registry.spec(target_id)
 	var edge_id := from_id + "__" + target_id
 	var edge: TRANSITION_SPEC = _registry.edge(edge_id)
-	var act_state := POSE_STATE.ACT_ACTIVE if act_active else 0
 	var forms := _request_forms()
 	var views := _request_views()
 	var checks := _request_checks(target_spec, edge, consent, forms, views)
-	var code := POSE_STATE.request_code(_state, act_state, from_id, target_id,
-		edge != null, checks)
+	var code := POSE_STATE.request_code(_state, from_id, target_id, edge != null, checks)
 	if code != "ok":
 		return PT.PoseResult.make(code, _reason(code, target_id))
 	# The bed face-sit is a live arrangement: its provider must exist before the edge starts.

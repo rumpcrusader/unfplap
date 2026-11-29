@@ -39,7 +39,7 @@ var jiggle_center_height_m: float
 var jiggle_center_back_m: float
 var jiggle_intensity: float
 var jiggle_smack_intensity: float
-var climax_seconds := 5.0
+var climax_seconds: float
 
 ## Live reaction state.
 var rump_blush := 0.0
@@ -62,7 +62,7 @@ func _init(pony_node: Node3D = null, anatomy_node: Variant = null) -> void:
 ## Enter the act: take the reaction tuning from the settings and the size preset, apply the
 ## jiggle radius, clear the stock marks and start a fresh per-act state. `span_seconds` is
 ## Progress's fixed climax span.
-func enter(family: String, span_seconds: float = 5.0) -> void:
+func enter(family: String, span_seconds: float) -> void:
 	var tuning := CONTEXT.new()
 	tuning.fill({
 		"radius": C.radius,

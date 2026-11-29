@@ -61,7 +61,7 @@ class PostAct extends RefCounted:
 class Presentation extends RefCounted:
 	var tail_target := 0.35
 	var tail_flicks := 0
-	var hud_state := "AFTERGLOW"
+	var hud_state := "Afterglow"
 	var wings := false
 
 
@@ -231,7 +231,7 @@ func bind_view(view_in: POSE_VIEW) -> void:
 ## Start a fresh afterglow for the live view. The row's `afterglow.close_window` opens the close
 ## window immediately. Only a standing profile opens one; the bed holds without.
 func begin(summary: Types.ActSummary) -> void:
-	close_window = bool(view.afterglow.get("close_window", false)) if view != null else false
+	close_window = bool(view.afterglow_row.get("close_window", false)) if view != null else false
 	beat = SUMMARY.afterglow_beat(summary, randf())
 	close_caress_seconds = 0.0
 	close_rewarded = false

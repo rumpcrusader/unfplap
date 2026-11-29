@@ -1143,7 +1143,7 @@ func _check_look_target() -> void:
 		(made["main"] as FakeMain).view.global_position),
 		"the standing look target is the player camera")
 	check(not bool(aimed["climax"]), "a kissless active frame writes no climax")
-	camera.call("climax")
+	camera.call("climax", 5.0)
 	camera.write_look_target()
 	check(bool(aimed["climax"]), "the climax frame marks the pose")
 	_pose(ctx, "bed")

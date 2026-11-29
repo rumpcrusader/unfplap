@@ -38,6 +38,29 @@ class StubMares extends MARES:
 		return current
 
 
+## A state that only answers its name, for the Act callbacks that read it.
+class NamedState extends T.State:
+	var label := ""
+
+	func _init(value: String) -> void:
+		label = value
+
+	func name() -> String:
+		return label
+
+	func enter(_ctx: T.Context) -> void:
+		pass
+
+	func present(_dt: float, _ctx: T.Context) -> void:
+		pass
+
+	func update(_dt: float, _ctx: T.Context) -> T.State:
+		return null
+
+	func exit(_ctx: T.Context) -> void:
+		pass
+
+
 ## The HUD calls the start makes; a suite has no canvas.
 class StubHud extends HUD:
 	func _init() -> void:
@@ -252,15 +275,15 @@ func _check_depth() -> void:
 	readiness.activate()
 	var reach := readiness.reach_m()
 	check(reach > 0.0, "a detached readiness still has a reach")
-	ctx.public_state = "POSING_IN"
+	act._state = NamedState.new("Start")
 	act._vr_depth(0.8)
-	check_approx(readiness.depth(), 0.0, "the posing-in state scores no hip depth")
-	ctx.public_state = "ACTIVE"
+	check_approx(readiness.depth(), 0.0, "the start state scores no hip depth")
+	act._state = NamedState.new("Progress")
 	act._vr_depth(0.5)
 	check_approx(readiness.depth(), 0.5, "the live state scores the hip depth")
 	check_approx(readiness.penetration_m(), 0.5 * reach,
 		"the hip share becomes the same metres a hand reaches")
-	ctx.public_state = "CLIMAX"
+	act._state = NamedState.new("Progress")
 	act._vr_depth(0.75)
 	check_approx(readiness.depth(), 0.75, "the climax keeps scoring the hip depth")
 	act._vr_depth(0.25)

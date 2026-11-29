@@ -438,6 +438,8 @@ func _check_relay() -> void:
 	api.act_result.connect(on_result)
 	var report := ACT_EVENTS.Progress.new()
 	report.act_id = 7
+	report.state = "Progress"
+	report.climax = true
 	report.climaxes = {"current": 1, "limit": 2}
 	var result_report := ACT_EVENTS.Result.new()
 	result_report.act_id = 7
@@ -457,12 +459,23 @@ func _check_relay() -> void:
 	var delivered: Dictionary = progress[0] if not progress.is_empty() else {}
 	var delivered_result: Dictionary = results[0] if not results.is_empty() else {}
 	check_eq(int(delivered.get("act_id", 0)), 7, "the progress relay keeps the emitted act id")
+	check_eq(str(delivered.get("state", "")), "CLIMAX",
+		"the relay exports the climax phase under its stable name")
+	check(not delivered.has("climax"), "the internal climax flag stays out of the payload")
 	check_eq(int((delivered.get("climaxes", {}) as Dictionary).get("current", -1)), 1,
 		"the progress relay deep-copies nested data")
 	check_eq((delivered_result.get("forms", []) as Array).size(), 2,
 		"the result relay deep-copies its array")
 	check_eq(int((delivered_result.get("outcome", {}) as Dictionary).get("romance", 0)), 2,
 		"the result relay deep-copies its outcome")
+	check_eq(str(api._export_state("Start", false)), "POSING_IN", "the start keeps its old name")
+	check_eq(str(api._export_state("Progress", false)), "ACTIVE", "the live act keeps ACTIVE")
+	check_eq(str(api._export_state("Progress", true)), "CLIMAX", "the climax keeps CLIMAX")
+	check_eq(str(api._export_state("Afterglow", false)), "AFTERGLOW",
+		"the afterglow keeps AFTERGLOW")
+	check_eq(str(api._export_state("Finish(COMPLETED)", false)), "RESTORE",
+		"the teardown keeps RESTORE")
+	check_eq(str(api._export_state("IDLE", false)), "IDLE", "no act stays IDLE")
 	api.act_progress.disconnect(on_progress)
 	api.act_result.disconnect(on_result)
 

@@ -75,56 +75,51 @@ func _check_next() -> void:
 
 
 func _check_request_code() -> void:
-	check(STATE.request_code(VIEW.IDLE, 0, "standing", "standing", false,
-		{"form_ok": false}) == "same", "same is checked before the phase")
-	check(STATE.request_code(VIEW.TRANSITIONING, 2, "a", "a", true) == "same",
+	check(STATE.request_code(VIEW.IDLE, "standing", "standing", false,
+		{"form_ok": false}) == "same", "same is checked before the pose state")
+	check(STATE.request_code(VIEW.TRANSITIONING, "a", "a", true) == "same",
 		"same is checked before busy")
-	for phase: int in [1, 3, 4, 5]:
-		check(STATE.request_code(VIEW.STEADY, phase, "standing", "standing_test", true) ==
-			"bad_phase", "act phase %d refuses" % phase)
-	check(STATE.request_code(VIEW.TRANSITIONING, 1, "standing", "standing_test", true) ==
-		"bad_phase", "the act phase is checked before busy")
-	check(STATE.request_code(VIEW.TRANSITIONING, 2, "standing", "standing_test", true) == "busy",
+	check(STATE.request_code(VIEW.TRANSITIONING, "standing", "standing_test", true) == "busy",
 		"a transition is busy")
-	check(STATE.request_code(VIEW.TRANSITIONING, 2, "a", "b", false) == "busy",
+	check(STATE.request_code(VIEW.TRANSITIONING, "a", "b", false) == "busy",
 		"busy is checked before the edge")
 	for pose: int in [VIEW.IDLE, VIEW.ENTERING, VIEW.EXITING]:
-		check(STATE.request_code(pose, 2, "standing", "standing_test", true) == "not_steady",
+		check(STATE.request_code(pose, "standing", "standing_test", true) == "not_steady",
 			"pose state %d is not steady" % pose)
-	check(STATE.request_code(VIEW.IDLE, 2, "a", "b", false) == "not_steady",
+	check(STATE.request_code(VIEW.IDLE, "a", "b", false) == "not_steady",
 		"not_steady is checked before the edge")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", false) == "no_edge",
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", false) == "no_edge",
 		"a missing edge refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", false,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", false,
 		{"form_ok": false}) == "no_edge", "no_edge is checked before the checks")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"form_ok": false}) == "unsupported_form", "an unsupported form refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"view_ok": false}) == "unsupported_view", "an unsupported view refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"features_ok": false}) == "refused", "a missing feature refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"consent_ok": false}) == "refused", "a missing consent refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"asset_ok": false}) == "missing_asset", "a missing asset refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"locked": true}) == "locked", "a locked request refuses")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true) == "ok",
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true) == "ok",
 		"the default checks accept")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"form_ok": true, "view_ok": true, "features_ok": true, "consent_ok": true,
 			"asset_ok": true, "locked": false}) == "ok",
 		"all explicit checks accept")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"form_ok": false, "view_ok": false}) == "unsupported_form",
 		"the form is checked before the view")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"view_ok": false, "features_ok": false}) == "unsupported_view",
 		"the view is checked before refusal")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"features_ok": false, "asset_ok": false}) == "refused",
 		"refusal is checked before the asset")
-	check(STATE.request_code(VIEW.STEADY, 2, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
 		{"asset_ok": false, "locked": true}) == "missing_asset",
 		"the asset is checked before the lock")
 

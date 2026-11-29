@@ -8,6 +8,8 @@ const SCHEMA := 1
 class Progress extends RefCounted:
 	var act_id := 0
 	var state := ""
+	## The Progress phase: true during her climax window, false on the rest of the live act.
+	var climax := false
 	var pony_id := ""
 	var form_id := ""
 	var pose := ""
@@ -21,6 +23,7 @@ class Progress extends RefCounted:
 			"schema": SCHEMA,
 			"act_id": act_id,
 			"state": state,
+			"climax": climax,
 			"pony_id": pony_id,
 			"form_id": form_id,
 			"pose": pose,

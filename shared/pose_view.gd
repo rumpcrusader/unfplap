@@ -34,7 +34,8 @@ var camera: Dictionary = {}
 var hands: Dictionary = {}
 var controls: Dictionary = {}
 var audio: Dictionary = {}
-var afterglow: Dictionary = {}
+## The authored afterglow row; the `afterglow` flag beside it is the live phase.
+var afterglow_row: Dictionary = {}
 var presentation: Dictionary = {}
 var contact: Dictionary = {}
 var anon: Dictionary = {}
@@ -42,6 +43,10 @@ var scene: Dictionary = {}
 var modifiers: Dictionary = {}
 
 # Support and ownership.
+## The Act's presentation flags: the live stroke phase and the held post-act phase. The pose
+## readers use these; they never read the Act's state.
+var active := false
+var afterglow := false
 var forms: Array[String] = []
 var views: Array[String] = []
 var public_pose := false
@@ -74,7 +79,7 @@ func fill(spec: Variant, config: Dictionary) -> void:
 	hands = spec.hands
 	controls = spec.controls
 	audio = spec.audio
-	afterglow = spec.afterglow
+	afterglow_row = spec.afterglow
 	presentation = spec.presentation
 	contact = spec.contact
 	anon = spec.anon
@@ -115,12 +120,14 @@ func clear() -> void:
 	hands = _empty_profile
 	controls = _empty_profile
 	audio = _empty_profile
-	afterglow = _empty_profile
+	afterglow_row = _empty_profile
 	presentation = _empty_profile
 	contact = _empty_profile
 	anon = _empty_profile
 	scene = _empty_profile
 	modifiers = _empty_profile
+	active = false
+	afterglow = false
 	forms.clear()
 	views.clear()
 	public_pose = false

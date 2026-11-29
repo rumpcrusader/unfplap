@@ -3,16 +3,12 @@ extends RefCounted
 ## the history note, the relationship note, the afterglow beat and the live caress/lean reads;
 ## this module owns the precedence and `prompt_text` words the lines.
 
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
-const STATE_ACTIVE := ACT_STATE.State.ACTIVE
-const STATE_CLIMAX := ACT_STATE.State.CLIMAX
-const STATE_AFTERGLOW := ACT_STATE.State.AFTERGLOW
 
 
-static func in_act(state: int) -> bool:
-	return state in [STATE_ACTIVE, STATE_CLIMAX, STATE_AFTERGLOW]
+static func in_act(state: String) -> bool:
+	return state in ["Progress", "Afterglow"]
 
 
 ## The presented-body line; a pony with no body-change source adds none, so ordinary dialogue
@@ -33,7 +29,7 @@ static func body_note(values: Dictionary) -> String:
 
 ## Build the note from plain data, so the wording and precedence are testable without a scene.
 static func note(values: Dictionary) -> String:
-	var state := int(values.get("state", 0))
+	var state := str(values.get("state", "IDLE"))
 	var history := str(values.get("history", ""))
 	var body := body_note(values)
 	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.note")
@@ -50,7 +46,7 @@ static func note(values: Dictionary) -> String:
 			return history
 		return body if history.is_empty() else body + " " + history
 	var parts: PackedStringArray = []
-	if state == STATE_AFTERGLOW:
+	if state == "Afterglow":
 		parts.append(PROMPT_TEXT.render(rows.get("afterglow", ""), {}))
 		if not body.is_empty():
 			parts.append(body)

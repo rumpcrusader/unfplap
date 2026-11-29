@@ -6,7 +6,6 @@ extends "res://mods/unfplap/integrations/provider.gd"
 ## her hips.
 
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const REQUIRED := ["feelings", "excitement", "beat"]
@@ -21,8 +20,6 @@ const RISE_RATE := 0.45
 const FALL_RATE := 0.25
 ## The climax pins her to the cap quickly instead of waiting for the close ramp.
 const CLIMAX_RATE := 1.5
-
-const STATE_CLIMAX := ACT_STATE.State.CLIMAX
 
 var _start_until := ACTION.set_value("excitement", "_until", 0.0)
 var _bind_root := ACTION.bind_value("fidgets", "_root", -1, true)
@@ -74,7 +71,7 @@ func tick_actions(context: RefCounted, delta: float, out: Array) -> void:
 	var cap := clampf(float(context.get("reaction_cap")), 0.0, 1.0)
 	var target := _target(context, cap)
 	var rate := RISE_RATE if target > _level else FALL_RATE
-	if int(context.get("state")) == STATE_CLIMAX:
+	if _climaxing(context):
 		rate = CLIMAX_RATE
 	_level = move_toward(_level, target, rate * maxf(0.0, delta))
 	_tick_level.value = _level
@@ -91,7 +88,7 @@ func tick_actions(context: RefCounted, delta: float, out: Array) -> void:
 func _target(context: RefCounted, cap: float) -> float:
 	if cap <= 0.0:
 		return 0.0
-	if int(context.get("state")) == STATE_CLIMAX:
+	if _climaxing(context):
 		return cap
 	if str(context.get("mood")) != "close":
 		return 0.0
@@ -107,7 +104,7 @@ func _target(context: RefCounted, cap: float) -> float:
 ## Restore the weight-shift root and hoof-tap clock while she is climaxing. Every other time the
 ## bridge keeps them suppressed.
 func _sync_climax_fidgets(context: RefCounted, out: Array) -> void:
-	var full := int(context.get("state")) == STATE_CLIMAX
+	var full := _climaxing(context)
 	if full:
 		# Re-emit while the binding is optional: if the fidget node appears mid-climax, the next
 		# tick restores it. A restore with no saved value is a no-op in the facade.
@@ -118,6 +115,11 @@ func _sync_climax_fidgets(context: RefCounted, out: Array) -> void:
 		out.append(_bind_root)
 		out.append(_bind_tap)
 		_full_fidgets = false
+
+
+## True while the act is in Progress's climax phase.
+static func _climaxing(context: RefCounted) -> bool:
+	return str(context.get("state")) == "Progress" and bool(context.get("climax"))
 
 
 func afterglow_actions(_context: RefCounted, out: Array) -> void:

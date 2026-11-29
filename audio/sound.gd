@@ -2,8 +2,6 @@ extends Node
 ## Base-game act sounds: breath and the climax squeak, built once for the audio service.
 ## The service resets the clocks per act and silences them at the act's end.
 
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-
 const BREATH_BASE_INTERVAL_S := 0.9
 const BREATH_MIN_INTERVAL_S := 0.2
 const BREATH_CLIMAX_INTERVAL_S := 0.85
@@ -80,14 +78,12 @@ func stop() -> void:
 	_climax_streams.clear()
 
 
-## The breath phase for one act state; an empty phase means no breath work.
-static func phase_for_state(act_state: int) -> String:
-	match act_state:
-		ACT_STATE.State.ACTIVE:
-			return "active"
-		ACT_STATE.State.CLIMAX:
-			return "climax"
-		ACT_STATE.State.AFTERGLOW:
+## The breath phase for one act state and its climax phase; an empty phase means no breath work.
+static func phase_for_state(state: String, climax := false) -> String:
+	match state:
+		"Progress":
+			return "climax" if climax else "active"
+		"Afterglow":
 			return "afterglow"
 	return ""
 

@@ -484,7 +484,7 @@ func _debug_act_rows(act: ACT) -> Array[String]:
 		return ["no context"]
 	var view: Variant = ctx.pose.view() if ctx.pose != null else null
 	var rows: Array[String] = ["state=%s pose=%s" % [
-		ctx.public_state, str(view.id) if view != null else ""]]
+		str(ctx.live.state), str(view.id) if view != null else ""]]
 	var readiness := ctx.readiness
 	if readiness != null:
 		rows.append("climaxes=%d satisfaction=%.2f" % [

@@ -5,7 +5,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act_audio/test_audio.gd
 
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
@@ -81,14 +80,11 @@ func run() -> void:
 	check(sound.find_child("UnfplapClimax", true, false) != null,
 		"the squee player is built once")
 
-	check(SOUND.phase_for_state(ACT_STATE.State.ACTIVE) == "active", "the active act breathes")
-	check(SOUND.phase_for_state(ACT_STATE.State.CLIMAX) == "climax",
-		"the climax peaks the breath")
-	check(SOUND.phase_for_state(ACT_STATE.State.AFTERGLOW) == "afterglow",
-		"the afterglow fades the breath")
-	check(SOUND.phase_for_state(ACT_STATE.State.POSING_IN).is_empty(),
-		"the posing-in beat is silent")
-	check(SOUND.phase_for_state(ACT_STATE.State.RESTORE).is_empty(),
+	check(SOUND.phase_for_state("Progress") == "active", "the active act breathes")
+	check(SOUND.phase_for_state("Progress", true) == "climax", "the climax peaks the breath")
+	check(SOUND.phase_for_state("Afterglow") == "afterglow", "the afterglow fades the breath")
+	check(SOUND.phase_for_state("Start").is_empty(), "the start beat is silent")
+	check(SOUND.phase_for_state("Finish(COMPLETED)").is_empty(),
 		"the restore beat is silent")
 
 	# The bound bed owns the fabric layer and its point: couch, sofa and cloth are soft.
@@ -174,8 +170,8 @@ func run() -> void:
 		"the soft kiss uses the stock soft volume")
 	check(boop.softs.size() == 1 and bool(boop.softs[0]), "the soft kiss is the soft variant")
 
-	audio.tick(0.1, ACT_STATE.State.ACTIVE, 2.0)
-	audio.tick(0.1, ACT_STATE.State.POSING_IN, 0.0)
+	audio.tick(0.1, "Progress", 2.0)
+	audio.tick(0.1, "Start", 0.0)
 	audio.climax()
 	audio.silence_breath()
 
@@ -197,7 +193,7 @@ func run() -> void:
 	check(vocal.plays == 1, "a stroke plays her own vocal")
 	audio.vocal()
 	check(vocal.plays == 1, "the vocal cooldown holds the next stroke silent")
-	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, ACT_STATE.State.ACTIVE, 0.0)
+	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, "Progress", 0.0)
 	audio.vocal()
 	check(vocal.plays == 2, "the cooldown releases the next vocal")
 	check(not (vocal._players as Dictionary).has("rarity"),
@@ -205,13 +201,13 @@ func run() -> void:
 	check((vocal._players as Dictionary).has("applejack"),
 		"another pony's vocal cache slot is untouched")
 	director.state = "speaking"
-	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, ACT_STATE.State.ACTIVE, 0.0)
+	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, "Progress", 0.0)
 	audio.vocal()
 	check(vocal.plays == 2, "a busy director keeps the stroke silent")
 	var plain_vocal := Node.new()
 	director.vocal = plain_vocal
 	director.state = "idle"
-	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, ACT_STATE.State.ACTIVE, 0.0)
+	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, "Progress", 0.0)
 	audio.vocal()
 	check(vocal.plays == 2, "a vocal node without a play op keeps the stroke silent")
 	plain_vocal.free()

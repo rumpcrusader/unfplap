@@ -35,11 +35,10 @@ func _check_body_sway() -> void:
 			"pony_femur_L", "pony_femur_R"]:
 		skeleton.add_bone(bone_name)
 	var ctx: T.Context = T.Context.new()
-	ctx.public_state = "ACTIVE"
-	ctx.state_value = 2
 	ctx.readiness = FakeReadiness.new()
 	var view: RefCounted = VIEW.new()
 	view.contact_kind = "opening"
+	view.active = true
 	ctx.pose_view = view
 	var sway: BODY_SWAY = BODY_SWAY.new()
 	sway.mare = mare
@@ -109,9 +108,10 @@ func _check_prone_sway() -> void:
 	skeleton.set_bone_pose_position(1, Vector3(0.0, 0.2, 0.0))
 	skeleton.set_bone_pose_position(2, Vector3(0.0, 0.1, 0.0))
 	var ctx: T.Context = T.Context.new()
-	ctx.public_state = "ACTIVE"
-	ctx.state_value = 2
 	ctx.readiness = FakeReadiness.new()
+	var view: RefCounted = VIEW.new()
+	view.active = true
+	ctx.pose_view = view
 	var sway: SkeletonModifier3D = PRONE_SWAY.new()
 	sway.mare = mare
 	sway.bind(ctx)
@@ -152,8 +152,8 @@ func _check_prone_sway() -> void:
 		and skeleton.get_bone_pose_rotation(head).is_equal_approx(replayed_head),
 		"a repeated render replay does not accumulate the prone pose")
 
-	ctx.public_state = "AFTERGLOW"
-	ctx.state_value = 5
+	view.active = false
+	view.afterglow = true
 	skeleton.set_bone_pose_position(spine, base_spine)
 	skeleton.set_bone_pose_rotation(neck, base_neck)
 	skeleton.set_bone_pose_rotation(head, base_head)

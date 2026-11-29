@@ -52,6 +52,10 @@ var _actions: Array = []
 var _affection: Node = null
 var _begun := false
 var _afterglow := false
+## The state the provider context reports. This part is driven by Progress and Afterglow, so the
+## two callers own the value they hand it.
+var _state := "Start"
+var _climax := false
 
 
 func _init(ctx: T.Context) -> void:
@@ -81,6 +85,8 @@ func begin() -> void:
 		return
 	_begun = true
 	_afterglow = false
+	_state = "Start"
+	_climax = false
 	_affection = _find_affection()
 	for provider: ProviderState in _providers:
 		_clear_provider(provider)
@@ -93,9 +99,11 @@ func begin() -> void:
 
 
 ## Per-tick provider actions. Idempotent and allocation-free after the first tick.
-func tick(delta: float) -> void:
+func tick(delta: float, climax := false) -> void:
 	if not _begun or _ctx() == null:
 		return
+	_state = "Progress"
+	_climax = climax
 	for provider: ProviderState in _providers:
 		if not provider.active:
 			continue
@@ -115,6 +123,8 @@ func afterglow() -> void:
 	if not _begun or _afterglow:
 		return
 	_afterglow = true
+	_state = "Afterglow"
+	_climax = false
 	for provider: ProviderState in _providers:
 		if not provider.active:
 			continue
@@ -155,6 +165,8 @@ func reset() -> void:
 	_restore_provider("")
 	_begun = false
 	_afterglow = false
+	_state = "IDLE"
+	_climax = false
 	_affection = null
 
 
@@ -428,7 +440,8 @@ func _affection_kind() -> String:
 ## Write the act context's values into the provider's reusable context.
 func _sync_context(provider: ProviderState) -> void:
 	var context: Variant = provider.context
-	context.state = _ctx().state_value if _ctx() != null else 0
+	context.state = _state
+	context.climax = _climax
 	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	context.pose_family = str(view.family) if view != null else ""
 	var readiness: Readiness = _ctx().readiness if _ctx() != null else null

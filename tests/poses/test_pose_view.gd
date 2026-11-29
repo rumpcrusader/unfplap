@@ -7,7 +7,7 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
-const PROFILES := ["camera", "hands", "controls", "audio", "afterglow", "presentation",
+const PROFILES := ["camera", "hands", "controls", "audio", "afterglow_row", "presentation",
 	"contact", "anon", "scene", "modifiers"]
 
 
@@ -42,6 +42,7 @@ func _check_defaults(view: RefCounted) -> void:
 		"a fresh view carries no live space or asset")
 	check(view.forms.is_empty() and view.views.is_empty(), "a fresh view declares no support")
 	check(not view.public_pose and not view.offerable, "a fresh view is not offered")
+	check(not view.active and not view.afterglow, "a fresh view presents no phase")
 
 
 func _check_fill(view: RefCounted, spec: Variant, config: Dictionary) -> void:
@@ -58,7 +59,8 @@ func _check_fill(view: RefCounted, spec: Variant, config: Dictionary) -> void:
 		"both transition ids are the active id")
 	check(view.edge_id == "" and view.edge_t == 0.0, "a filled view has no edge")
 	for profile: String in PROFILES:
-		check(is_same(view.get(profile), spec.get(profile)),
+		var spec_key := "afterglow" if profile == "afterglow_row" else profile
+		check(is_same(view.get(profile), spec.get(spec_key)),
 			"the view shares the %s profile" % profile)
 	check(view.forms is Array[String] and view.forms == spec.forms, "the view keeps the forms")
 	check(view.views is Array[String] and view.views == spec.views, "the view keeps the views")
@@ -115,6 +117,7 @@ func _check_clear(view: RefCounted, spec: Variant, config: Dictionary) -> void:
 		"clear drops the live space and asset")
 	check(view.forms.is_empty() and view.views.is_empty(), "clear empties the support lists")
 	check(not view.public_pose and not view.offerable, "clear drops the support flags")
+	check(not view.active and not view.afterglow, "clear drops the presentation phase")
 	for profile: String in PROFILES:
 		check(view.get(profile).is_empty(), "clear empties the %s profile" % profile)
 

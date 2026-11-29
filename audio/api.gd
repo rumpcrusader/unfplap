@@ -162,11 +162,11 @@ class ActAudio extends RefCounted:
 		_apply_voice()
 
 	## One rendered frame: the vocal cooldown and the breath loop follow the act state and rate.
-	func tick(delta: float, state: int, rate: float) -> void:
+	func tick(delta: float, state: String, rate: float, climax := false) -> void:
 		if not _open or _world == null:
 			return
 		_vocal_cooldown = maxf(0.0, _vocal_cooldown - delta)
-		_world._sound.breath_tick(delta, SOUND.phase_for_state(state), rate, _snout())
+		_world._sound.breath_tick(delta, SOUND.phase_for_state(state, climax), rate, _snout())
 
 	func impact(tier: String, strength: float, rump: Vector3, gap: float,
 			body_slap: bool) -> void:

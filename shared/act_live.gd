@@ -10,8 +10,10 @@ extends RefCounted
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 # Identity and time.
-## The `shared/act_state.gd` value of the act's public state.
-var state := 0
+## The Act's current state name: `Start`, `Progress`, `Afterglow` or `Finish(reason)`.
+var state := "IDLE"
+## The Progress phase: true during her climax window, false on the rest of the live act.
+var climax := false
 var event_id := ""
 var pony_id := ""
 var display_name := ""

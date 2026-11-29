@@ -26,9 +26,6 @@ const CLIMAX_SECONDS := 5.0
 const CHECK_SECONDS := 0.25
 ## The consent part's one verb; `WARN` presented itself.
 const CONSENT_STOP := 2
-## The audio part still takes the pre-rewrite act state; its conversion will take the phase.
-const AUDIO_ACTIVE := 2
-const AUDIO_CLIMAX := 3
 ## The kiss's soft repeat: a fresh kiss sounds on its first frame, then the gap holds the rest.
 const KISS_SOUND_MIN := 2.0
 const KISS_SOUND_MAX := 3.4
@@ -53,7 +50,8 @@ func enter(ctx: T.Context) -> void:
 	_check_left = CHECK_SECONDS
 	_kiss_on = false
 	_kiss_sound_left = 0.0
-	ctx.public_state = "ACTIVE"
+	ctx.climax = false
+	ctx.set_pose_presentation(true, false)
 	# The start snapshot caught Anon mid stand-up from the bed, so his eye line was the reclined
 	# one; the entrance is settled now, and restoring to this is what puts the camera back right.
 	_resnapshot_scene(ctx)
@@ -75,8 +73,7 @@ func present(dt: float, ctx: T.Context) -> void:
 	ctx.hud.card(ctx.live)
 	var audio: RefCounted = ctx.audio
 	if audio != null:
-		audio.tick(dt, AUDIO_CLIMAX if _phase == Phase.CLIMAX else AUDIO_ACTIVE,
-			_readiness.rate())
+		audio.tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
@@ -114,6 +111,7 @@ func update(dt: float, ctx: T.Context) -> T.State:
 
 
 func exit(ctx: T.Context) -> void:
+	ctx.climax = false
 	# The kiss belongs to the live act; the held afterglow starts without one.
 	_end_kiss(ctx)
 	# Progress owns the meter's scoring window; the afterglow drains from here.
@@ -294,7 +292,7 @@ func _presentation(ctx: T.Context, dt: float) -> void:
 		wings.tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
-		integrations.tick(dt)
+		integrations.tick(dt, _phase == Phase.CLIMAX)
 	if _readiness.cue_changed():
 		ctx.dialogue.admit_cue(ctx.clock)
 
@@ -311,7 +309,7 @@ func _line_frame(ctx: T.Context, dt: float) -> void:
 func _begin_climax(ctx: T.Context) -> void:
 	_phase = Phase.CLIMAX
 	_span = CLIMAX_SECONDS
-	ctx.public_state = "CLIMAX"
+	ctx.climax = true
 	_readiness.begin_climax(CLIMAX_SECONDS)
 	ctx.camera.climax(CLIMAX_SECONDS)
 	ctx.reactions.schedule_hearts()
@@ -319,7 +317,7 @@ func _begin_climax(ctx: T.Context) -> void:
 	ctx.face.climax()
 	ctx.face.act_beat("climax", ctx.face.beat_context(), C.face_debug)
 	ctx.dialogue.end_act(ctx.request.event_id, true)
-	ctx.hud.set_state("CLIMAX")
+	ctx.hud.set_state(name())
 	var audio: RefCounted = ctx.audio
 	if audio != null:
 		audio.climax()
@@ -339,7 +337,7 @@ func _advance_climax(ctx: T.Context, dt: float) -> bool:
 	if _readiness.climaxes() >= int(C.max_pony_climaxes):
 		return true
 	_phase = Phase.ACTIVE
-	ctx.public_state = "ACTIVE"
+	ctx.climax = false
 	return false
 
 
@@ -355,7 +353,7 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 	if not is_instance_valid(ctx.mare) or not ctx.mare.is_inside_tree():
 		return false
 	if _interrupted(ctx):
-		LOG.debug("act scene interrupted pony=%s state=%s", [ctx.mare_id, ctx.public_state])
+		LOG.debug("act scene interrupted pony=%s state=%s", [ctx.mare_id, name()])
 		return false
 	var bed: Node3D = ctx.request.bed as Node3D
 	if is_instance_valid(bed):

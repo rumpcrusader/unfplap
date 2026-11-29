@@ -45,7 +45,8 @@ func _standing_family() -> bool:
 
 
 func _hip_phase_tick(delta: float) -> void:
-	if not _standing_family() or int(_ctx().state_value) not in [2, 3, 4]:
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
+	if not _standing_family() or view == null or not (view.active or view.afterglow):
 		_hip_phase = 0.0
 		return
 	_hip_phase = MOTION.hip_phase_step(_hip_phase, _depth(), delta)

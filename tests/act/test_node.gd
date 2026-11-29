@@ -15,7 +15,6 @@ const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 
 const MARE_ID := "node_mare"
@@ -102,6 +101,29 @@ class StubHistory extends HISTORY:
 
 	func commit_summary(_summary: Types.ActSummary) -> void:
 		commits += 1
+
+
+## A state that only answers its name, for the published-state cases.
+class NamedState extends T.State:
+	var label := ""
+
+	func _init(value: String) -> void:
+		label = value
+
+	func name() -> String:
+		return label
+
+	func enter(_ctx: T.Context) -> void:
+		pass
+
+	func present(_dt: float, _ctx: T.Context) -> void:
+		pass
+
+	func update(_dt: float, _ctx: T.Context) -> T.State:
+		return null
+
+	func exit(_ctx: T.Context) -> void:
+		pass
 
 
 ## A state that counts how often it is entered and hands the next step a fresh one.
@@ -303,7 +325,7 @@ func _check_ready_starts() -> void:
 	check(request.serial > 0, "the lock filled the request serial")
 	check_same(_lock.active(), act, "the lock holds the act it built")
 	root.add_child(act)
-	check_eq(act.context().public_state, "POSING_IN", "the Act enters the posing-in state on ready")
+	check_eq(act.context().live.state, "Start", "the Act publishes the start on ready")
 	check_eq(str(act._state.name()), "Start", "the first state is Start")
 	check_eq(_harness.builds, 1, "one act is built per press")
 	act._physics_process(0.016)
@@ -318,20 +340,21 @@ func _check_ready_starts() -> void:
 	_mare = _ensure_mare()
 
 
-## The shared HUD fact follows the act's public state name, not just the pose and the clock.
+## The published snapshot follows the running state's own name, not just the pose and the clock.
 func _check_state_fact() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
 	var ctx: T.Context = act.context()
-	act._physics_process(0.016)
-	check_eq(ctx.state_value, ACT_STATE.State.POSING_IN, "the fact carries POSING_IN")
-	ctx.public_state = "ACTIVE"
+	check_eq(ctx.live.state, "Start", "the snapshot carries the start name")
 	act._state = Counter.new()
 	act._physics_process(0.016)
-	check_eq(ctx.state_value, ACT_STATE.State.ACTIVE, "the fact follows ACTIVE")
-	ctx.public_state = "RESTORE"
+	check_eq(ctx.live.state, "Counter", "the snapshot follows the state name")
+	check(not ctx.live.climax, "a state without a climax phase reports none")
+	act._state = NamedState.new("Progress")
+	ctx.climax = true
 	act._physics_process(0.016)
-	check_eq(ctx.state_value, ACT_STATE.State.RESTORE, "the fact follows RESTORE")
+	check_eq(ctx.live.state, "Progress", "the live state keeps its own name")
+	check(ctx.live.climax, "the snapshot carries the climax phase")
 	_drop_act(act)
 
 
@@ -403,7 +426,7 @@ func _check_body_swap() -> void:
 	check_same(act.context(), before, "the act keeps its one context")
 	check_same(act.context().mare, swap, "the act re-points at the new body")
 	check(not act.context().suspended, "the act is not left suspended after the re-bind")
-	check_eq(act.context().public_state, "POSING_IN", "the re-bind does not reset the state")
+	check_eq(act.context().live.state, "Start", "the re-bind does not reset the state")
 	check_eq(str(act._state.name()), "Start", "the state survives the body swap")
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "the pending start still ends the act")

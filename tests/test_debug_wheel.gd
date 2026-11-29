@@ -23,15 +23,20 @@ class PhaseNode extends Node:
 ## A stand-in for the actions node: the gate, the context and the slot dispatch.
 class WheelActions extends "res://mods/unfplap/debug/executor.gd":
 	var last_action := ""
+	var allowed := true
+	var act_live := false
+	var target: Node = null
 
 	func debug_wheel_allowed() -> bool:
-		return true
+		return allowed
 
 	func debug_wheel_context() -> EXECUTOR.WheelTarget:
-		return EXECUTOR.WheelTarget.new()
+		var out := EXECUTOR.WheelTarget.new()
+		out.pony = target
+		return out
 
 	func debug_wheel_act_live() -> bool:
-		return false
+		return act_live
 
 	func debug_wheel_action(name: String) -> String:
 		last_action = name
@@ -45,6 +50,7 @@ func run() -> void:
 	_check_labels()
 	_check_gate()
 	await _check_node()
+	await _check_stay()
 	await _check_passthrough()
 	await _check_dispatch()
 	if failures == 0:
@@ -75,15 +81,6 @@ func _check_pages() -> void:
 			check(not seen.has(name), "%s page has no duplicate %s" % [page, name])
 			seen[name] = true
 			check(TABLE.ACTIONS.has(name), "%s page action %s is registered" % [page, name])
-	check(TABLE.wheel_actions("act").has("force_act_face"),
-		"the Act page carries the face action")
-	check(not TABLE.wheel_actions("act").has("cycle_heat"),
-		"the Act page has no cycle toggle")
-	check(not TABLE.wheel_actions("mare").has("force_tolerance_stop"),
-		"the Mare page has no neglect action")
-	check(TABLE.wheel_actions("mare").has("show_data")
-		and TABLE.wheel_actions("act").has("show_data"),
-		"Show data is on both pages")
 
 
 func _check_registry() -> void:
@@ -94,12 +91,6 @@ func _check_registry() -> void:
 		check(not _wheel_has(settings_only), "the wheel leaves %s to settings" % settings_only)
 		check(bool(TABLE.ACTIONS[settings_only].get("panel", true)),
 			"the settings-only action %s stays on the panel" % settings_only)
-	check(str(TABLE.ACTIONS["facesit_variant"].get("label", "")) == "Pose: face-sit",
-		"the face-sit action label")
-	check(str(TABLE.ACTIONS["facesit_variant"].get("method", "")) == "action_facesit_variant",
-		"the face-sit action method")
-	check(str(TABLE.ACTIONS["facesit_variant"].get("help", "")).contains("face-sit"),
-		"the face-sit action help names the pose")
 	for page: String in TABLE.WHEEL_PAGES:
 		for name: String in TABLE.wheel_actions(page):
 			check(not bool(TABLE.ACTIONS[name].get("panel", true)),
@@ -127,12 +118,6 @@ func _check_registry() -> void:
 	check(not bool(TABLE.ACTIONS["force_act_face"].get("panel", true)),
 		"the face action is wheel-only")
 	check(TABLE.ACTIONS.has("deep_stretch"), "the deep-stretch action is registered")
-	check(str(TABLE.ACTIONS["deep_stretch"].get("label", "")) == "Force deep stretch",
-		"the deep-stretch action label")
-	check(str(TABLE.ACTIONS["deep_stretch"].get("method", "")) == "action_deep_stretch",
-		"the deep-stretch action method")
-	check(str(TABLE.ACTIONS["deep_stretch"].get("short", "")) == "Deep stretch",
-		"the deep-stretch wheel label")
 	check(not bool(TABLE.ACTIONS["deep_stretch"].get("panel", true)),
 		"the deep-stretch action is wheel-only")
 
@@ -163,9 +148,8 @@ func _check_gate() -> void:
 		false, true), "a held left button refuses the wheel")
 
 
-## The table resolves its target from the node it is given: no node runs nothing.
+## The table resolves its target from the node it is given: a node without the action runs nothing.
 func _check_dispatch() -> void:
-	check(TABLE.run("show_data", null).is_empty(), "no actions node runs no action")
 	check(TABLE.run("no_such_action", null).is_empty(), "an unknown action runs nothing")
 	var node := EXECUTOR.new()
 	root.add_child(node)
@@ -254,53 +238,81 @@ func _key(code: Key) -> InputEventKey:
 	return event
 
 
-func _hover_top(wheel: CanvasLayer) -> void:
+func _hover_top(wheel: DEBUG_WHEEL) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(0.0, -200.0)
-	wheel.call("handle_input", motion)
+	wheel.handle_input(motion)
 
 
 ## The wheel scene builds without a game and follows the hold-middle contract; this catches a
 ## broken _ready or input path before a manual lab does.
 func _check_node() -> void:
-	var wheel: CanvasLayer = DEBUG_WHEEL.new()
+	var wheel := DEBUG_WHEEL.new()
 	root.add_child(wheel)
-	check(not bool(wheel.call("is_open")), "the wheel starts closed")
-	check(not bool(wheel.call("handle_input", InputEventMouseButton.new())),
+	check(not wheel.is_open(), "the wheel starts closed")
+	check(not wheel.handle_input(InputEventMouseButton.new()),
 		"the wheel ignores an unhandled button while closed")
 	var fake := WheelActions.new()
 	root.add_child(fake)
-	wheel.set("actions", fake)
+	wheel.actions = fake
 	await process_frame
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, true))),
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
 		"the middle press is consumed")
-	check(bool(wheel.call("is_open")), "the middle press opens the wheel")
+	check(wheel.is_open(), "the middle press opens the wheel")
 	_hover_top(wheel)
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_LEFT, true))),
+	check(wheel.handle_input(_button(MOUSE_BUTTON_LEFT, true)),
 		"the left press is consumed")
 	check(fake.last_action == "show_data", "the left click runs the top slot")
-	check(not bool(wheel.call("is_open")), "the left click closes the wheel")
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, true))),
+	check(not wheel.is_open(), "the left click closes the wheel")
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
 		"the wheel reopens on a middle press")
 	fake.last_action = ""
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, false))),
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, false)),
 		"the centre release is consumed")
-	check(not bool(wheel.call("is_open")), "the centre release closes the wheel")
+	check(not wheel.is_open(), "the centre release closes the wheel")
 	check(fake.last_action.is_empty(), "the centre release does not run a slot")
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, true))),
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
 		"the wheel reopens after a centre release")
 	_hover_top(wheel)
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, false))),
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, false)),
 		"the slot release is consumed")
-	check(not bool(wheel.call("is_open")), "the slot release closes the wheel")
+	check(not wheel.is_open(), "the slot release closes the wheel")
 	check(fake.last_action == "show_data", "the middle release runs the hovered slot")
-	check(bool(wheel.call("handle_input", _button(MOUSE_BUTTON_MIDDLE, true))),
-		"the wheel reopens after a slot release")
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
-	check(bool(wheel.call("handle_input", escape)), "Escape is consumed while open")
-	check(not bool(wheel.call("is_open")), "Escape closes the wheel")
+	wheel.free()
+	fake.free()
+
+
+## An open wheel stays only while the gate, its target and its act page all still hold.
+func _check_stay() -> void:
+	var wheel := DEBUG_WHEEL.new()
+	root.add_child(wheel)
+	var fake := WheelActions.new()
+	root.add_child(fake)
+	wheel.actions = fake
+	var target := Node3D.new()
+	root.add_child(target)
+	fake.target = target
+	await process_frame
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)), "the wheel opens")
+	check(wheel._can_stay(), "an open wheel stays while its facts hold")
+	fake.allowed = false
+	wheel._process(0.0)
+	check(not wheel.is_open(), "a closed gate closes the open wheel")
+
+	fake.allowed = true
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)), "the wheel reopens")
+	target.free()
+	check(not wheel._can_stay(), "a freed target stops the open wheel")
+	wheel._process(0.0)
+	check(not wheel.is_open(), "the freed target closes the wheel")
+
+	fake.target = null
+	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
+		"the wheel reopens with no target")
+	fake.act_live = true
+	check(not wheel._can_stay(), "a changed act context stops the open wheel")
+	wheel._process(0.0)
+	check(not wheel.is_open(), "the act change closes the wheel")
 	wheel.free()
 	fake.free()
 

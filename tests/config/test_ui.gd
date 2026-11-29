@@ -15,6 +15,12 @@ const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/shared/integrations.gd")
 
 
+## A debug target that reports an installed shape source, so the gated form buttons draw.
+class ShapeTarget extends Node:
+	func shape_source_active() -> bool:
+		return true
+
+
 func run() -> void:
 	_check_act_key()
 	_check_sections()
@@ -22,6 +28,7 @@ func run() -> void:
 	_check_panels()
 	_check_pose_tab_visibility()
 	_check_anatomy_gate()
+	_check_form_gate()
 	_check_integrations_panel()
 	_check_section_folding()
 	_check_characters_form()
@@ -211,6 +218,23 @@ func _check_section_folding() -> void:
 	general.free()
 
 
+## The gated form buttons draw only while a shape-changing source answers the gate.
+func _check_form_gate() -> void:
+	var list := VBoxContainer.new()
+	var target := ShapeTarget.new()
+	root.add_child(list)
+	root.add_child(target)
+	DEBUG_UI.build_actions(list, 16, target, TYPES.WORLD)
+	var labels: Array = []
+	_collect_labels(list, labels)
+	check(labels.has("Form"), "a shape source draws the form row")
+	for label: String in ["True form", "Named shape", "Bring out"]:
+		check(labels.has(label), "a shape source draws %s" % label)
+	root.remove_child(target)
+	target.free()
+	list.free()
+
+
 ## The catalog-driven tab lists every supported mod, even one that is not installed, with the
 ## version this adapter was verified with and every declared flag. Debug-only switches sit in the
 ## tab's Debug block.
@@ -322,6 +346,9 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 						unexpected.append(short_label)
 				check(unexpected.is_empty(), "%s Debug block leaves the %s wheel actions off (%s)"
 					% [tab, page, str(unexpected)])
+		if tab == TYPES.WORLD:
+			check(not labels.has("True form") and not labels.has("Form"),
+				"a bare node hides the gated form buttons")
 	# An action lives in exactly one tab's block. "Heat" is also the Anatomy section heading, so
 	# the World guard uses its row caption "Cycle" instead of the action's short label.
 	if tab != TYPES.ANATOMY:

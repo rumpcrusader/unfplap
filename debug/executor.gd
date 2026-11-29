@@ -62,8 +62,8 @@ class Host extends RefCounted:
 	var reload_posed_base := Callable()
 
 
-## The wheel's one target read: the pony to act on, its name, where it came from and whether an
-## act is live.
+## The wheel's one target read: the pony to act on, where it came from and whether an act is
+## live.
 class WheelTarget extends RefCounted:
 	var pony: Node = null
 	var source := "none"

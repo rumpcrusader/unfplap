@@ -194,11 +194,12 @@ class AnonBody extends RefCounted:
 		if _host != null:
 			_host.drive_hip(hip)
 
-	## The wanted pelvis offset, for the bed body's own spine solve.
+	## The wanted pelvis offset: the bed body's own spine solve and the standing pose body both
+	## read it.
 	func hip_offset() -> Vector3:
 		return _host.hip_offset() if _host != null else Vector3.ZERO
 
-	## Record the offset the bed body applied, so next frame measures from the moved body.
+	## Record the offset the pose body applied, so next frame measures from the moved body.
 	func note_hip_offset(offset: Vector3) -> void:
 		if _host != null:
 			_host.note_hip_offset(offset)

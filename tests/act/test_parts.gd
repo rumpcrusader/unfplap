@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The act's own parts without a pose or a scene: the input verbs, the consent stop and the one
-## summary grade.
+## The act's own parts without a pose or a scene: the input verbs, the consent stop, the standing
+## alignment's stance split and the one summary grade.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_parts.gd
 
 const INPUT := preload("res://mods/unfplap/act/input.gd")
@@ -24,6 +24,8 @@ const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_anon.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
+const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
+const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -175,6 +177,49 @@ class FakeStage extends STAGE:
 		return part
 
 
+## The player's anatomy handle as the standing controller reads it: whether it shows, the wanted
+## pelvis offset, and the offset it records as applied.
+class FakeAnonHandle extends CORE.AnonBody:
+	var shown := true
+	var wanted := Vector3.ZERO
+	var noted := Vector3.INF
+
+	func _init() -> void:
+		super(null)
+
+	func showing() -> bool:
+		return shown
+
+	func hip_offset() -> Vector3:
+		return wanted
+
+	func note_hip_offset(offset: Vector3) -> void:
+		noted = offset
+
+
+## The placement's stance trim as the standing controller calls it: one known delta per trim and
+## the three operations counted, so the wiring is all this fake has to show.
+class FakePlacement extends PLACEMENT:
+	var delta := 0.0
+	var trims := 0
+	var relaxes := 0
+	var resets := 0
+	var last_wanted := 0.0
+	var last_dt := 0.0
+
+	func trim_stand_eye(wanted_y: float, dt: float) -> float:
+		trims += 1
+		last_wanted = wanted_y
+		last_dt = dt
+		return delta
+
+	func relax_stand_eye(_dt: float) -> void:
+		relaxes += 1
+
+	func reset_stand_eye() -> void:
+		resets += 1
+
+
 ## The stroke path with one pose family and the standing act's mouse strokes: the input part's
 ## depth tracker, its read into readiness and the meter's own readout.
 func _stroke_run(family: String) -> Dictionary:
@@ -216,6 +261,7 @@ func run() -> void:
 	_check_auto_stroke()
 	_check_hand_driver()
 	await _check_standing_driver()
+	_check_standing_alignment()
 	_check_progress_smack()
 	_check_consent_gate()
 	_check_consent_stop()
@@ -539,6 +585,51 @@ func _check_standing_driver() -> void:
 	rig.free()
 	root.remove_child(world)
 	world.free()
+
+
+## The standing part's anatomy branch asks the placement to carry the downward alignment on the
+## stance and takes exactly that drop off the bone, then records the offset the bone really
+## carries. An upward ask keeps the whole bone offset, a hidden part relaxes the stance, and a new
+## phase or the part's removal puts the placed line back.
+func _check_standing_alignment() -> void:
+	var ctx: T.Context = T.Context.new()
+	var view := POSE_VIEW.new()
+	view.family = "standing"
+	ctx.pose_view = view
+	ctx.physics_delta = 0.05
+	var placement := FakePlacement.new()
+	ctx.placement = placement
+	var handle := FakeAnonHandle.new()
+	var stage := FakeStage.new()
+	stage.part = handle
+	ctx.anatomy_stage = stage
+	var part := STANDING.new(ctx)
+	var hip := HIP_THRUST.new()
+	part.set("_hip_thrust", hip)
+	handle.wanted = Vector3(0.01, -0.03, 0.0)
+	placement.delta = -0.012
+	part.apply_anon_thrust(null, Basis.IDENTITY)
+	check_eq(placement.trims, 1, "the anatomy branch asks the placement for the stance trim")
+	check_approx(placement.last_wanted, -0.03, "the trim is asked with the wanted vertical")
+	check_approx(placement.last_dt, 0.05, "the trim gets the act's physics step")
+	check(hip.offset_world.is_equal_approx(Vector3(0.01, -0.018, 0.0)),
+		"the applied stance drop comes off the bone offset")
+	check_eq(handle.noted, hip.offset_world, "the part records the offset the bone carries")
+	handle.wanted = Vector3(0.0, 0.02, 0.0)
+	placement.delta = 0.0
+	part.apply_anon_thrust(null, Basis.IDENTITY)
+	check_approx(hip.offset_world.y, 0.02, "an upward ask keeps the full bone offset")
+	handle.shown = false
+	part.apply_anon_thrust(null, Basis.IDENTITY)
+	check_eq(placement.relaxes, 1, "a hidden part relaxes the stance")
+	check(hip.offset_world.is_equal_approx(Vector3.FORWARD * STANDING.hip_offset(0.0, 1.0,
+		STANDING.THRUST_TRAVEL)), "a hidden part keeps the nominal forward stroke")
+	part.reset_phase()
+	check_eq(placement.resets, 1, "a fresh phase puts the placed line back")
+	part.set("_hip_thrust", null)
+	hip.free()
+	part.remove()
+	check_eq(placement.resets, 2, "removing the part puts the placed line back")
 
 
 ## A part that is not live answers nothing and opens no stop.

@@ -2,7 +2,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The start ledger and the standing placement: the scene snapshot follows the stand-up, a standing
 ## act skips it, a cradle lays her on the mattress before it, the footstool is placed on the solved
 ## spot, the placement writes his yaw, eye and position and locks the camera facing, and a bed act
-## or an unsolvable spot writes nothing.
+## or an unsolvable spot writes nothing. The stance trim eases the placed eye line down and gives
+## it back.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_start.gd
 
 const START := preload("res://mods/unfplap/act/states/start.gd")
@@ -436,6 +437,8 @@ func run() -> void:
 	_check_no_write_non_finite()
 	_check_pony_front()
 	_check_release_restores()
+	_check_stand_trim()
+	_check_stand_trim_restore()
 	if failures == 0:
 		print("ACT_START_PASS")
 	finish()
@@ -792,6 +795,72 @@ func _check_release_restores() -> void:
 	check_eq(_rig.eye_y, 1.65, "his eye placement comes back")
 	check_eq(_rig._pitch, 0.2, "his aim comes back")
 	check_eq(_rig.rotation.y, yaw, "his facing stays where the act ended")
+
+
+## The standing alignment's stance trim: the placed eye line carries the downward ask at the
+## policy's rate, caps at the deepest drop and ignores the deadband and any ask to rise. The ask a
+## frame is the residual the stance has not taken yet, so the next step converges on the wanted
+## drop rather than sinking past it.
+func _check_stand_trim() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	check(placement.place(), "the placement writes before it trims")
+	var base := _rig._stand_eye
+	var wanted := -0.02
+	var step := PLACEMENT.RATE_MPS * 0.1
+	var delta := placement.trim_stand_eye(wanted, 0.1)
+	check_approx(delta, -step, "the first trim moves by one rate step", 0.000001)
+	check_approx(_rig._stand_eye, base - step, "the stand line carries the step", 0.000001)
+	check_eq(_rig._eye_height, _rig._stand_eye, "his eye height moves with the stand line")
+	check_eq(_rig.eye_y, _rig._stand_eye, "his eye placement moves with the stand line")
+	wanted -= delta
+	delta = placement.trim_stand_eye(wanted, 0.1)
+	check_approx(delta, wanted, "the next step takes the rest of the asked drop", 0.000001)
+	wanted -= delta
+	check_eq(placement.trim_stand_eye(wanted, 0.1), 0.0, "a met alignment asks for nothing")
+	check_approx(_rig._stand_eye, base - 0.02, "the trim converges on the wanted drop", 0.000001)
+	placement.trim_stand_eye(-1.0, 10.0)
+	check_approx(_rig._stand_eye, base - PLACEMENT.MAX_DROP_M,
+		"the drop stops at the policy's deepest", 0.000001)
+	check_eq(_rig._eye_height, _rig._stand_eye, "the capped line still moves his eye height")
+	check_eq(_rig.eye_y, _rig._stand_eye, "the capped line still moves his eye placement")
+	placement.reset_stand_eye()
+	check_approx(_rig._stand_eye, base, "a reset puts the placed line back", 0.000001)
+	check_eq(placement.trim_stand_eye(-PLACEMENT.DEADBAND_M, 1.0), 0.0,
+		"an ask inside the deadband does not move the stance")
+	check_eq(_rig._stand_eye, base, "an ask inside the deadband leaves the eye line alone")
+	check_eq(placement.trim_stand_eye(0.05, 1.0), 0.0, "an upward ask never lifts the stance")
+	check_eq(_rig._stand_eye, base, "an upward ask leaves the eye line alone")
+
+
+## The trim's edges: a placement that never captured the rig refuses it and writes nothing, a live
+## one relaxes and resets back to the placed line, and the release gives the pre-act eye back.
+func _check_stand_trim_restore() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	check_eq(placement.trim_stand_eye(-0.05, 1.0), 0.0,
+		"a placement that captured no rig refuses the trim")
+	check_eq(_rig._stand_eye, 1.65, "a refused trim leaves the eye line alone")
+	check(placement.place(), "the placement writes before it trims")
+	var base := _rig._stand_eye
+	placement.trim_stand_eye(-0.05, 1.0)
+	check_approx(_rig._stand_eye, base - 0.05, "a full step takes the whole asked drop", 0.000001)
+	placement.relax_stand_eye(1.0)
+	check_approx(_rig._stand_eye, base, "a relax puts the placed line back", 0.000001)
+	check_eq(_rig._eye_height, _rig._stand_eye, "the relax moves his eye height with it")
+	check_eq(_rig.eye_y, _rig._stand_eye, "the relax moves his eye placement with it")
+	placement.trim_stand_eye(-0.05, 1.0)
+	placement.reset_stand_eye()
+	check_approx(_rig._stand_eye, base, "a reset puts the placed line back from a trim", 0.000001)
+	placement.trim_stand_eye(-0.05, 1.0)
+	placement.release()
+	check_eq(_rig._stand_eye, 1.65, "the release gives the pre-act eye line back after a trim")
+	check_eq(_rig._eye_height, 1.65, "the release gives his pre-act eye height back")
+	check_eq(_rig.eye_y, 1.65, "the release gives his pre-act eye placement back")
+	check_eq(placement.trim_stand_eye(-0.05, 1.0), 0.0,
+		"a released placement refuses the trim")
 
 
 ## The gap the fixture solves: the pose's size-row gap, his height scale for that preset and the

@@ -40,6 +40,7 @@ const RETIRED_PATHS := [
 	"anatomy.strip_width",
 	"anatomy.vulva_out_mm",
 	"presentation.lean_back_m",
+	"presentation.standing.hip_drop_m",
 	"presentation.standing.idle_sway_side",
 	"presentation.standing.kiss.forelegs",
 	"presentation.standing.max_shaft_angle_deg",

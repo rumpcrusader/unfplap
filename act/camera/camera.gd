@@ -444,6 +444,9 @@ func begin_act(family: String, player_pony: bool, headset: bool) -> bool:
 func finish_act() -> void:
 	if not camera_owned:
 		return
+	# The placement has already given the eye line back; re-read it here so the view restores
+	# from the restored line instead of the last trimmed one.
+	_refresh()
 	camera_owned = false
 	end_lean_action()
 	if hands != null:

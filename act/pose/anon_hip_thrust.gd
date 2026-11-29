@@ -1,6 +1,8 @@
 extends SkeletonModifier3D
 ## Carries the pelvis region on the act's depth stroke, graded down the spine so the crotch and
-## lower belly move as one soft mass while the chest above and both planted legs stay put.
+## lower belly move as one soft mass while the chest above and both planted legs stay put. A
+## downward alignment is not this modifier's: the act's stance takes it, and what stays here is
+## the stroke with the horizontal residual.
 
 var offset_world := Vector3.ZERO
 

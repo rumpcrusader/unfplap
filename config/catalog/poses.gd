@@ -310,12 +310,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"How fast a look-back glance eases in and out.", POSES, "Standing › Motion") \
 		.with_unit("×").with_step(0.05).with_range(0.25, 3.0).as_debug())
 
-	## Lowers Anon's standing hips when his body sits too high over her; zero is off.
-	out.append(TYPES.num("hip_drop_m", "presentation.standing.hip_drop_m", "Hip drop",
-		"Lower Anon's standing hips; use this when his body sits too high. 0 is off.", POSES,
-		"Standing › Motion") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
-
 	## Hinges his upper body at the hips; the pose reads its typed setting.
 	out.append(TYPES.num("torso_angle_deg", "presentation.standing.torso_angle_deg", "Anon torso lean",
 		"Hinge Anon's upper body forward over her; the lower body stays planted.", POSES,

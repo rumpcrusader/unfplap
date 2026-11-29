@@ -16,7 +16,9 @@ enters `Finish(ABORTED)`, which writes no history.
 A standing act has no bed to give back; its start writes the player's own placement instead. Anon
 lands on her centreline at the pose's gap with his yaw and aim on her authored neck line, the
 footstool stack rises under him when the pose spends one, and the camera's facing lock starts from
-that spot, so the shot holds her rather than drifting with the yaw he arrived with. The eye line and
+that spot, so the shot holds her rather than drifting with the yaw he arrived with. With the anatomy
+presented, an alignment that asks his pelvis down lowers the act's eye line instead of grading his
+torso, so the game's own stance takes the whole body and the camera down with it. The eye line and
 the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or a headset act has
 her placed in front of that rig instead, because she rides it. A placement that cannot solve leaves
 the rig untouched: it never ends an act. Nothing gates a start on the game's idle presentation any

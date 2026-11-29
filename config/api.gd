@@ -120,7 +120,6 @@ var gap_offset_m: float = 0.0
 var stool_gap_m: float = 0.0
 var stool_height_m: float = 0.0
 var glance_back_speed: float = 0.0
-var hip_drop_m: float = 0.0
 var torso_angle_deg: float = 0.0
 var camera_yaw_deg: float = 0.0
 var lean_drop: float = 0.0

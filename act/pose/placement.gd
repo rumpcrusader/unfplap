@@ -19,6 +19,14 @@ const STANDING_NECK_HEIGHT_M := 1.0
 const AIM_MIN_FLAT_M := 0.001
 ## A floor more than this below his feet is another storey, not the ground under the stool rule.
 const FLOOR_TOLERANCE_M := 1.0
+## The stance trim's policy: how far and how fast the act's eye line may follow a downward
+## alignment, never a setting. The stance is the only carrier of that drop, because the game's own
+## IK lowers the whole body and the camera from the eye line; a bone grade would leave the head
+## pinned to the camera and compress the torso instead.
+const MAX_DROP_M := 0.10
+const RATE_MPS := 0.15
+## An ask smaller than this is the bone's: the stance does not chase it.
+const DEADBAND_M := 0.004
 
 
 ## One solve's player-only result. It carries no camera transform: the game camera follows the rig
@@ -44,6 +52,10 @@ var _body: Node3D = null
 var _saved_pitch := 0.0
 var _saved_stand_eye := 0.0
 var _saved_eye_height := 0.0
+## The placed standing eye line and the live drop below it. The trim never rises above zero, so
+## the act only ever crouches; the release gives the pre-act line back either way.
+var _eye_base := 0.0
+var _stance_trim := 0.0
 
 
 func bind(ctx: T.Context) -> void:
@@ -88,8 +100,61 @@ func release() -> void:
 			anon.set_pitch(_saved_pitch)
 			LOG.debug("frame restores Anon eye=%.3f pitch=%.4f", [_saved_stand_eye, _saved_pitch])
 	_owns_eye = false
+	_eye_base = 0.0
+	_stance_trim = 0.0
 	_body = null
 	_ctx = null
+
+
+## Carry the downward part of the standing alignment on the act's eye line: returns the drop this
+## step applied to the stance, which the caller must take off the bone offset instead, so the two
+## never lower him twice. Zero when this placement cannot own the eye, inside the deadband, or
+## asked to rise; the ask never lifts the act above the placed line.
+func trim_stand_eye(wanted_y: float, dt: float) -> float:
+	if not _can_own_eye() or wanted_y >= -DEADBAND_M:
+		return 0.0
+	var target := clampf(_stance_trim + wanted_y, -MAX_DROP_M, 0.0)
+	var before := _stance_trim
+	_stance_trim = move_toward(_stance_trim, target, RATE_MPS * maxf(dt, 0.0))
+	if _stance_trim != before:
+		_write_stand_eye(_eye_base + _stance_trim)
+	return _stance_trim - before
+
+
+## Let the stance back up when the alignment no longer asks for a drop; without owning the eye,
+## it has nothing to write and only forgets the value.
+func relax_stand_eye(dt: float) -> void:
+	if is_zero_approx(_stance_trim):
+		return
+	if not _can_own_eye():
+		_stance_trim = 0.0
+		return
+	var before := _stance_trim
+	_stance_trim = move_toward(_stance_trim, 0.0, RATE_MPS * maxf(dt, 0.0))
+	if _stance_trim != before:
+		_write_stand_eye(_eye_base + _stance_trim)
+
+
+## Put the placed line back and forget the trim, for a fresh phase or the part's removal.
+func reset_stand_eye() -> void:
+	if not is_zero_approx(_stance_trim) and _can_own_eye():
+		_write_stand_eye(_eye_base)
+	_stance_trim = 0.0
+
+
+## True while this placement captured the rig and owns its eye line, so it can move the stance.
+func _can_own_eye() -> bool:
+	return _captured and _owns_eye and _eye_base > 0.0 and is_instance_valid(_body)
+
+
+## The one stance write: the three rig fields the game reads the eye line from, together. The
+## release gives its own saved triple back, because a rig's eye height may differ from its stand
+## line.
+func _write_stand_eye(eye: float) -> void:
+	var anon := WORLD.anon()
+	anon.set_stand_eye(eye)
+	anon.set_eye_height(eye)
+	anon.set_eye_y(eye)
 
 
 ## Her flat forward, with the rig's own facing as the fallback, exactly as the placement reads it.
@@ -229,9 +294,10 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	var anon := WORLD.anon()
 	anon.set_pitch(plan.aim_pitch)
 	if plan.eye > 0.0 and anon.seat() == null:
-		anon.set_stand_eye(plan.eye)
-		anon.set_eye_height(plan.eye)
-		anon.set_eye_y(plan.eye)
+		_write_stand_eye(plan.eye)
+		if not bed:
+			_eye_base = plan.eye
+			_stance_trim = 0.0
 	var target := plan.target
 	var floor_y := _floor_y(body, Vector3(target.x, body.global_position.y + 0.4, target.z))
 	if not is_finite(floor_y) or absf(floor_y - body.global_position.y) > FLOOR_TOLERANCE_M:
@@ -352,8 +418,11 @@ func _stance_eye(body: Node3D) -> float:
 		_ctx.camera.pony_eye_height(), entrance)
 
 
-## His eye line before the act wrote one; the rig's own report wins over the private field.
+## His eye line before the act wrote one: the captured pre-act line once the placement owns the
+## rig, so a re-solve never reads a trimmed line, then the rig's own report, then its field.
 func _base_eye() -> float:
+	if _captured and _owns_eye:
+		return _saved_stand_eye
 	var reported := WORLD.anon().eye_height()
 	if not is_nan(reported):
 		return reported

@@ -71,14 +71,22 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 		scale = clampf(float(pony.get("body_scale")), 0.5, 2.5)
 	var travel := THRUST_TRAVEL
 	var forward := -facing.z.normalized()
-	# With the anatomy part showing, the part asks for the pelvis to move to her entrance; the
-	# Hips-bone offset carries the pelvis and the part together.
-	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
+	var ctx := _ctx()
+	# With the anatomy part showing, the part asks for the pelvis to move to her entrance. A
+	# downward ask rides the act's stance instead, so the game's own IK lowers his whole body and
+	# the camera; the bone carries only what the stance did not take.
+	var anon: Variant = ctx.anatomy_stage.anon() if ctx != null and ctx.anatomy_stage != null else null
 	if anon != null and anon.showing():
 		var wanted: Vector3 = anon.hip_offset()
 		if wanted.is_finite():
-			anon.drive_hip(_hip_thrust)
+			var delta := 0.0
+			if ctx.placement != null:
+				delta = ctx.placement.trim_stand_eye(wanted.y, float(ctx.physics_delta))
+			_hip_thrust.offset_world = wanted - Vector3.UP * delta
+			anon.note_hip_offset(_hip_thrust.offset_world)
 			return
+	if ctx != null and ctx.placement != null:
+		ctx.placement.relax_stand_eye(float(ctx.physics_delta))
 	_hip_thrust.offset_world = forward * hip_offset(_hip_phase, scale, travel)
 
 
@@ -105,7 +113,6 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 		hip.global_position -= side * side_shift
 		# The kiss and torso angle drop the camera/head; keep the pelvis planted through the hinge.
 		hip.global_position.y += float(_ctx().camera.lean_drop_m) + float(_ctx().camera.torso_drop)
-		hip.global_position.y -= _hip_drop()
 		hip.global_position += _sway_offset()
 		# Keep the game's stepping feet and only pin the lower body while leaning.
 		if forward_shift > 0.001 or absf(side_shift) > 0.001 or _kiss_amount() > 0.001:
@@ -122,11 +129,6 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 		elif _lower_captured:
 			_lower_captured = false
 			LOG.debug("standing lower body released")
-
-
-## Lower Anon's standing hips; use this when his body sits too high.
-func _hip_drop() -> float:
-	return C.hip_drop_m
 
 
 ## The kiss's lateral distance at Anon's height.
@@ -299,6 +301,8 @@ func _init(ctx: T.Context = null) -> void:
 func reset_phase() -> void:
 	_hip_phase = 0.0
 	_lower_captured = false
+	if _ctx() != null and _ctx().placement != null:
+		_ctx().placement.reset_stand_eye()
 
 
 func tick_phase(delta: float) -> void:
@@ -313,6 +317,8 @@ func install() -> void:
 
 func remove() -> void:
 	_remove_anon_thrust()
+	if _ctx() != null and _ctx().placement != null:
+		_ctx().placement.reset_stand_eye()
 
 
 func driver() -> Node:

@@ -179,7 +179,6 @@ handles CI and both publish workflows: `publish-store` for the community store a
 
 - No `git add -A` or `git commit -a` while another task is in the tree.
 - No push, fetch, pull, force-push or history rewrite.
-- No combined "cleanup" commits. Split mechanical, behavioral and docs changes.
 - No unrelated doc edit mixed into a behavior commit; no behavior change in a `docs:` commit.
 - No generated artifacts or local settings committed.
 

@@ -20,7 +20,7 @@ RELEASE_FILES = (
     "scripts/asset_pack.json",
     "assets/README.md",
 )
-SHELL_ENTRIES = ("build.sh", "lab.sh", "lab-stress.sh", "lab-vr.sh")
+SHELL_ENTRIES = ("build.sh", "lab.sh")
 
 
 def project_game_version() -> str:

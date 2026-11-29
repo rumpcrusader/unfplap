@@ -53,7 +53,7 @@ const SPECS := {
 		"scene": {
 			"frame": "bed", "requires_bed": true,
 			"sources": ["bed_side", "already_lying", "cradle"],
-			"managed_bed": true, "stool": false, "standing_free": false,
+			"stool": false, "standing_free": false,
 		},
 		"modifiers": {"profile": "missionary"},
 		"forms": ["human", "pony"],
@@ -87,7 +87,7 @@ const SPECS := {
 		},
 		"scene": {
 			"frame": "ground", "requires_bed": false, "sources": [],
-			"managed_bed": false, "stool": true, "standing_free": true,
+			"stool": true, "standing_free": true,
 		},
 		"modifiers": {"profile": "standing"},
 		"forms": ["human", "pony"],
@@ -121,7 +121,7 @@ const SPECS := {
 		},
 		"scene": {
 			"frame": "ground", "requires_bed": false, "sources": [],
-			"managed_bed": false, "stool": true, "standing_free": true,
+			"stool": true, "standing_free": true,
 		},
 		"modifiers": {"profile": "standing"},
 		"forms": ["human", "pony"],
@@ -155,7 +155,7 @@ const SPECS := {
 		},
 		"scene": {
 			"frame": "ground", "requires_bed": false, "sources": [],
-			"managed_bed": false, "stool": true, "standing_free": true,
+			"stool": true, "standing_free": true,
 		},
 		"modifiers": {"profile": "standing"},
 		"forms": ["human", "pony"],
@@ -189,7 +189,7 @@ const SPECS := {
 		},
 		"scene": {
 			"frame": "bed", "requires_bed": true, "sources": [],
-			"managed_bed": true, "stool": false, "standing_free": false,
+			"stool": false, "standing_free": false,
 		},
 		"modifiers": {"profile": "missionary"},
 		"forms": ["human"],
@@ -228,7 +228,7 @@ const CONTROL_SETS := {
 ## The scene block a missing or malformed row reads as. The scene gate fails closed by reading
 ## `frame` empty and every capability false.
 const NO_SCENE := {
-	"frame": "", "requires_bed": false, "sources": [], "managed_bed": false,
+	"frame": "", "requires_bed": false, "sources": [],
 	"stool": false, "standing_free": false,
 }
 

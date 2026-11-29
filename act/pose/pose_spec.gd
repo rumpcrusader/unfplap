@@ -24,7 +24,7 @@ const REQUIRED_PROFILES := {
 	"audio": ["impact", "speech"],
 	"afterglow": ["profile", "close_window"],
 	"presentation": ["profile", "hud_label", "tail", "wings", "kiss", "lean"],
-	"scene": ["frame", "requires_bed", "sources", "managed_bed", "stool", "standing_free"],
+	"scene": ["frame", "requires_bed", "sources", "stool", "standing_free"],
 	"modifiers": ["profile"],
 }
 
@@ -200,7 +200,7 @@ static func _check_scene(out: Array[String], value: Variant) -> void:
 	var scene: Dictionary = value
 	if not (str(scene.get("frame", "")) in FRAMES):
 		out.append("scene.frame %s is unknown" % str(scene.get("frame", "")))
-	for key: String in ["requires_bed", "managed_bed", "stool", "standing_free"]:
+	for key: String in ["requires_bed", "stool", "standing_free"]:
 		if not (scene.get(key) is bool):
 			out.append("scene.%s is not a boolean" % key)
 	var sources: Variant = scene.get("sources")

@@ -8,7 +8,7 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Readiness := preload("../readiness/part.gd")
-const Rest := preload("../rest.gd")
+const Rest := preload("../rest/part.gd")
 const Kiss := preload("../kiss.gd")
 const MOTION := preload("../../shared/act_motion.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")

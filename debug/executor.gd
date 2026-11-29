@@ -529,7 +529,7 @@ func _debug_gate_rows(target: Node, runtime: Variant) -> Array[String]:
 			dot = (-view.global_basis.z).dot(delta.normalized())
 	var pose := CATALOG.STANDING
 	var source := ""
-	var scene := _ponies.scene_of(runtime)
+	var scene: Variant = _ponies.scene_of(runtime) if is_instance_valid(_ponies) else null
 	var bed: Variant = null
 	var requested := WORLD.pony(target).posture_requested()
 	if requested == "lie_down":

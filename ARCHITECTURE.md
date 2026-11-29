@@ -45,6 +45,7 @@ is no offer, initiation, negotiation or venue service.
 
 ## Data and gates
 
-Cross-service records live in `shared/types.gd`; the act read model is `shared/act_facts.gd`. The
+Cross-service records live in `shared/types.gd`; the act publishes `shared/act_live.gd`, the one
+snapshot the services outside it read. The
 config handle is the one static import. The static gate is `scripts/check.sh --static`; its rules
 were rewritten with the node/per-act model. The frozen cross-mod API is `api.gd` and `docs/api.md`.

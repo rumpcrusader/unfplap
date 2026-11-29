@@ -7,6 +7,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 
 
 
@@ -14,17 +17,17 @@ class FakePony extends Node3D:
 	pass
 
 
-## The facts the turn reads: the live mouth follows the pony, the opening is fixed.
-class FakeFacts extends RefCounted:
-	var pony: Node3D = null
-	var anatomy_opening := Vector3(3.0, 0.0, 4.0)
-	var play_mouth_kiss := Callable()
+## The anatomy the turn reads: the live mouth follows the pony, the opening is fixed.
+## The anatomy part as this suite needs it: the fixed opening and the live mouth anchor.
+class FakeStage extends STAGE:
+	var opening_at := Vector3(3.0, 0.0, 4.0)
+	var mouth_at := Vector3.INF
 
-	var anatomy_mouth: Vector3:
-		get:
-			if not is_instance_valid(pony):
-				return Vector3.INF
-			return pony.to_global(Vector3(0.0, 1.3, 0.5))
+	func opening() -> Vector3:
+		return opening_at
+
+	func mouth() -> Vector3:
+		return mouth_at
 
 
 func _live(scale := 1.0) -> Dictionary:
@@ -38,12 +41,18 @@ func _live(scale := 1.0) -> Dictionary:
 	view.to_config = {"marker": 2}
 	view.contact_kind = "opening"
 	var kisses: Array = []
-	var facts := FakeFacts.new()
+	var facts := FACTS.new()
 	facts.pony = pony
-	facts.play_mouth_kiss = func() -> void: kisses.append(true)
+	var stage := FakeStage.new()
+	stage.mouth_at = pony.to_global(Vector3(0.0, 1.3, 0.5))
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
+	ctx.anatomy_stage = stage
+	ctx.host.play_mouth_kiss = func() -> void: kisses.append(true)
 	var turn: RefCounted = TURN.new()
-	turn.bind(facts)
-	return {"pony": pony, "view": view, "turn": turn, "kisses": kisses}
+	turn.bind(ctx)
+	return {"pony": pony, "view": view, "turn": turn, "kisses": kisses, "stage": stage,
+		"ctx": ctx}
 
 
 func _free(made: Dictionary) -> void:
@@ -66,6 +75,7 @@ func _check_forward() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
+	var stage: FakeStage = made["stage"]
 	var kisses: Array = made["kisses"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
@@ -95,6 +105,7 @@ func _check_forward() -> void:
 	check(pony.global_position.distance_to(from) > 0.01,
 		"full weight has carried her to the mirrored anchor")
 	var mouth: Vector3 = pony.to_global(Vector3(0.0, 1.3, 0.5))
+	stage.mouth_at = mouth
 	var opening_distance: float = (view.contact_target as Vector3).distance_to(mouth)
 	view.contact_kind = "mouth"
 	for i in 8:
@@ -116,12 +127,14 @@ func _check_size() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
+	var stage: FakeStage = made["stage"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	turn.begin(true, view)
 	turn.tick(1.0, view, 1.0)
 	view.contact_kind = "mouth"
 	var mouth: Vector3 = pony.to_global(Vector3(0.0, 1.3, 0.5))
+	stage.mouth_at = mouth
 	var opening_distance: float = (view.contact_target as Vector3).distance_to(mouth)
 	for i: int in 20:
 		turn.tick(0.25, view, 1.0)
@@ -145,6 +158,7 @@ func _check_reverse() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
+	var stage: FakeStage = made["stage"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	turn.begin(true, view)

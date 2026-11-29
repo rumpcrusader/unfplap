@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 ## a pony on a bed slides a little along the mattress on each thrust and nods her head, instead
 ## of rocking her chest forward and back over planted hooves.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -17,7 +18,18 @@ const SLIDE_SIGN := -1.0
 
 var mare: Node3D
 ## The typed act view: the live state and depth. Absent outside an act.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## Point the modifier at the act's context; the session binds once it installs the modifier.
+func bind(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 ## Host boundary: the modifier reports one timed chunk and writes no scene value back.
 
 var _spine := -1
@@ -52,9 +64,9 @@ func pose_changed(view: POSE_VIEW) -> void:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	if not is_instance_valid(mare) or facts == null:
+	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	if int(facts.state) not in [2, 3]: # ACTIVE / CLIMAX
+	if int(_ctx().facts.state) not in [2, 3]: # ACTIVE / CLIMAX
 		return
 	PERF.begin("pose_prone")
 	_apply(delta)
@@ -64,9 +76,9 @@ func _process_modification_with_delta(delta: float) -> void:
 ## The session's render-time replay: the body bones are rewritten after the modifier pass, so
 ## write the current slide and nod once more. The springs advance only in the modifier pass.
 func apply_render(sk: Skeleton3D) -> void:
-	if not is_instance_valid(mare) or facts == null:
+	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	if int(facts.state) not in [2, 3]: # ACTIVE / CLIMAX
+	if int(_ctx().facts.state) not in [2, 3]: # ACTIVE / CLIMAX
 		return
 	_write(sk)
 
@@ -77,9 +89,9 @@ func _apply(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	if not is_instance_valid(mare) or facts == null:
+	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	var depth_value: Variant = facts.depth
+	var depth_value: Variant = _ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0
 	var depth := clampf(float(depth_value), 0.0, 1.0)
 	var slide_target := SLIDE_SIGN * depth * SLIDE_M
 	var slide_accel := -SLIDE_STIFFNESS * (_slide - slide_target) - SLIDE_DAMPING * _slide_velocity

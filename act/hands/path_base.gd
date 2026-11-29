@@ -1,18 +1,24 @@
 extends RefCounted
 ## Base for a pose-specific caress path: ordered contacts, preferred first.
 
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 
 
 var pony: Node3D = null
 ## The typed act view: a path reads the camera and the scene handles from it.
-var facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
 
 
-func setup(pony_node: Node3D, facts_context: ACT_FACTS = null) -> void:
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+func setup(pony_node: Node3D, ctx: T.Context = null) -> void:
 	pony = pony_node
-	facts = facts_context
+	_ctx_ref = weakref(ctx)
 
 
 func candidates(_side: MODEL.Side, _context: MODEL.CaressContext) -> Array[MODEL.Candidate]:

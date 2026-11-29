@@ -3,13 +3,13 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/hud/test_hud_lines.gd
 
 const LINES := preload("res://mods/unfplap/hud/lines.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
 func _view() -> RefCounted:
-	var view := ACT_FACTS.new()
+	var view := ACT_LIVE.new()
 	var pose := POSE_VIEW.new()
 	pose.family = "standing"
 	view.pose_view = pose

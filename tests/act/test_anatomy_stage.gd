@@ -148,17 +148,17 @@ func _check_step() -> void:
 	check_approx(float(row["penetration_m"]), 0.12, "the stage carries the penetration")
 	check_approx(float(row["size_scale"]), ctx.camera.size_scale(), "the stage carries the shot size")
 	check_approx(float(row["delta"]), 0.02, "the stage carries the step")
-	check(ctx.facts.anatomy_opening.is_equal_approx(Vector3(1.0, 2.0, 3.0)),
-		"the opening reaches the facts")
-	check(ctx.facts.anatomy_mouth.is_equal_approx(Vector3(4.0, 5.0, 6.0)),
-		"the mouth point reaches the facts")
-	check(ctx.facts.hole_ready, "the hole reads ready while the anatomy can target it")
-	check(ctx.facts.oral_ready, "the mouth reads ready while the anatomy can target it")
+	check(ctx.anatomy_stage.opening().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
+		"the opening reaches the owners")
+	check(ctx.anatomy_stage.mouth().is_equal_approx(Vector3(4.0, 5.0, 6.0)),
+		"the mouth point reaches the owners")
+	check(ctx.anatomy_stage.hole_ready(), "the hole reads ready while the anatomy can target it")
+	check(ctx.anatomy_stage.oral_ready(), "the mouth reads ready while the anatomy can target it")
 	fake.frame_at = Vector3.INF
 	fake.mouth_at = Vector3.INF
 	stage.step(0.02, _view())
-	check_eq(ctx.facts.anatomy_opening, Vector3.ZERO, "a missing opening writes the zero sentinel")
-	check_eq(ctx.facts.anatomy_mouth, Vector3.ZERO, "a missing mouth writes the zero sentinel")
+	check_eq(ctx.anatomy_stage.opening(), Vector3.ZERO, "a missing opening writes the zero sentinel")
+	check_eq(ctx.anatomy_stage.mouth(), Vector3.ZERO, "a missing mouth writes the zero sentinel")
 	ctx.public_state = "AFTERGLOW"
 	stage.step(0.02, _view())
 	check_eq(int(fake.stages[2]["phase"]), ANATOMY_CORE.Phase.AFTERGLOW,
@@ -263,6 +263,7 @@ func _context() -> T.Context:
 func _stage(ctx: T.Context) -> STAGE:
 	var stage := STAGE.new()
 	stage.bind(ctx)
+	ctx.anatomy_stage = stage
 	return stage
 
 

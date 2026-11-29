@@ -65,7 +65,7 @@ func enter(ctx: T.Context) -> void:
 	# The pose settled in Start, so the meter's scoring window is open from the first frame.
 	_readiness.activate()
 	_begin_consent(ctx)
-	ctx.hud.card(ctx.facts)
+	ctx.hud.card(ctx.live)
 	LOG.debug("act progress pose=%s pony=%s heat=%s", [
 		ctx.request.pose, ctx.mare_id, str(ctx.metrics.heat)])
 
@@ -74,7 +74,7 @@ func present(dt: float, ctx: T.Context) -> void:
 	ctx.pose.present(dt)
 	ctx.camera.present(dt)
 	ctx.hands.present(dt)
-	ctx.hud.card(ctx.facts)
+	ctx.hud.card(ctx.live)
 	var audio: RefCounted = ctx.audio
 	if audio != null:
 		audio.tick(dt, AUDIO_CLIMAX if _phase == Phase.CLIMAX else AUDIO_ACTIVE,

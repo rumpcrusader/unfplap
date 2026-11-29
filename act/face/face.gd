@@ -5,12 +5,12 @@ extends RefCounted
 ## work in the fixed step, so the lids, the kiss layer and the held mood face all write there and
 ## this part needs no render-time write.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const MOOD_FACE := preload("res://mods/unfplap/act/face/mood_face.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## The face's phase. The Act names it; the lids follow it. A held afterglow reads the close
@@ -23,8 +23,14 @@ const CLIMAX_LIDS := 0.0
 const AFTERGLOW_LIDS := 0.9
 const AFTERGLOW_CLOSE_LIDS := 0.95
 
-## The act's typed facts; the part reads the presented body and the kiss amount from them.
-var facts: ACT_FACTS = null
+## The act's context; the part reads the presented body and the kiss amount from it.
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 ## The act's cue mood for Show data, when the Act has one: `(pony_id, event_id) -> String`.
 var cue_mood := Callable()
 ## The face the act set. A spoken line face always wins until it ends.
@@ -55,10 +61,10 @@ var _kiss_face_on := false
 var clock := Callable()
 
 
-## The Act builds one face with the act's typed facts. The body and the host still arrive through
+## The Act builds one face with the act's context. The body and the host still arrive through
 ## `bind` when the Act's node and the mare's body are known.
-func _init(facts_context: ACT_FACTS = null) -> void:
-	facts = facts_context
+func _init(ctx: T.Context = null) -> void:
+	_ctx_ref = weakref(ctx)
 
 
 ## Enter the act: drop the idle presentation's face and set the act's own smile and lids.
@@ -76,7 +82,7 @@ func enter() -> void:
 func update(dt: float) -> void:
 	eyes_for(phase, _close_rewarded, _kiss_active())
 	if _pose_family() == "bed":
-		kiss_face(float(facts.kiss_amount))
+		kiss_face(float(_ctx().facts.kiss_amount))
 	if is_instance_valid(mood_face):
 		mood_face.tick(dt)
 
@@ -548,13 +554,13 @@ func _now() -> float:
 	return float(clock.call()) if clock.is_valid() else 0.0
 
 
-## The pose family from the act's facts; empty when the facts or the pose view are absent.
+## The pose family from the act's context; empty when the context or the pose view are absent.
 func _pose_family() -> String:
-	if facts == null:
+	if _ctx() == null:
 		return ""
-	var view: Variant = facts.pose_view
+	var view: Variant = _ctx().facts.pose_view
 	return str(view.family) if view != null else ""
 
 
 func _kiss_active() -> bool:
-	return facts != null and bool(facts.kiss_active)
+	return _ctx() != null and bool(_ctx().facts.kiss_active)

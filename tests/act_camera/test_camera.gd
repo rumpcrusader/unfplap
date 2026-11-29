@@ -11,6 +11,7 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
@@ -215,6 +216,7 @@ func _fixture() -> Dictionary:
 	root.add_child(game)
 	WORLD.bind_world(game)
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	facts.player_pony = false
 	var sway_previous := C.idle_camera_sway
 	C._set_value("idle_camera_sway", false)
@@ -222,11 +224,20 @@ func _fixture() -> Dictionary:
 	var camera: CAMERA = CAMERA.new()
 	var hands := FakeHands.new()
 	var view := FakeView.new()
-	camera.wire(facts, hands, view)
+	camera.wire(ctx, hands, view)
 	return {
-		"camera": camera, "facts": facts, "main": main, "player": player,
+		"camera": camera, "facts": facts, "ctx": ctx, "main": main, "player": player,
 		"hands": hands, "view": view, "game": game, "sway_previous": sway_previous,
 	}
+
+
+## The act's typed context around one record: the parts take the context, the record is where this
+## suite sets each value.
+func _ctx_of(rec: RefCounted) -> T.Context:
+	var ctx := T.Context.new()
+	ctx.facts = rec
+	ctx.metrics = T.Types.ActMetrics.new()
+	return ctx
 
 
 ## Release a `_fixture()` scene: the two act parts are RefCounted and drop with the fixture, so only
@@ -397,21 +408,21 @@ func _check_missionary_eye() -> void:
 		"a missing look path keeps the eye basis")
 	# Free look turns the eye where it stands, and nothing else does.
 	made["facts"].free_look_active = true
-	made["facts"].free_look_rotation = func() -> Vector3: return Vector3(0.2, 0.3, 0.0)
+	made["ctx"].host.free_look_rotation = func() -> Vector3: return Vector3(0.2, 0.3, 0.0)
 	camera.call("write_eye")
 	check(not view.global_basis.is_equal_approx(act.eye.basis.orthonormalized()),
 		"free look turns the eye")
 	made["facts"].free_look_active = false
-	made["facts"].free_look_rotation = Callable()
+	made["ctx"].host.free_look_rotation = Callable()
 	# The view faces her: his forward from the eye points at her face point.
 	act.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
 	var face := Vector3(1.0, 2.0, 2.0)
-	made["facts"].missionary_face_point = func() -> Vector3: return face
+	made["ctx"].host.missionary_face_point = func() -> Vector3: return face
 	camera.call("write_eye")
 	var toward := (face - view.global_position).normalized()
 	check((-view.global_basis.z).dot(toward) > 0.9,
 		"the bed view faces her face point from his eye")
-	made["facts"].missionary_face_point = Callable()
+	made["ctx"].host.missionary_face_point = Callable()
 	camera.call("unmount")
 	check(camera.call("view") == null, "the release drops the act view")
 	_free_eye_fixture(made)
@@ -423,11 +434,12 @@ func _check_missionary_fallback() -> void:
 	var made := _eye_fixture()
 	var view_mod: RefCounted = made["camera"]
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var source: Camera3D = (made["main"] as FakeMain).view
 	view_mod.call("unmount")
 	source.global_transform = Transform3D(Basis(Vector3.UP, 0.5), Vector3(4.0, 5.0, 6.0))
 	var dead := FakeActSession.new()
-	facts.missionary_anon = func() -> Variant: return POSES.PoseActBody.new(dead)
+	ctx.host.missionary_anon = func() -> Variant: return POSES.PoseActBody.new(dead)
 	view_mod.call("mount")
 	var view: Camera3D = view_mod.call("view")
 	check(view.global_position.is_equal_approx(Vector3(4.0, 5.0, 6.0)),
@@ -451,12 +463,13 @@ func _check_missionary_look_path() -> void:
 		return
 	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
 	var facts := FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	var shot_view: RefCounted = VIEW.new()
 	shot_view.authored = asset
 	shot_view.bed_frame = frame
 	facts.pose_view = shot_view
-	facts.missionary_face_point = func() -> Vector3: return Vector3(0.0, 1.0, 0.0)
-	var view: RefCounted = CAMERA_VIEW.new(facts)
+	ctx.host.missionary_face_point = func() -> Vector3: return Vector3(0.0, 1.0, 0.0)
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
 	var shots: Dictionary = asset.get("shots")
 	var at := Vector3.ZERO
 	var rest: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
@@ -491,11 +504,12 @@ func _check_missionary_facing() -> void:
 		return
 	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
 	var facts := FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	var shot_view: RefCounted = VIEW.new()
 	shot_view.authored = asset
 	shot_view.bed_frame = frame
 	facts.pose_view = shot_view
-	var view: RefCounted = CAMERA_VIEW.new(facts)
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
 	var head_axis: Vector3 = frame.basis.z
 	for id: String in ["start", "front", "left", "right"]:
 		facts.shot_lean_forward = 0.0
@@ -525,6 +539,7 @@ func _check_head_clearance() -> void:
 	var act: FakeActSession = made["act"]
 	var pony: FakePony = made["pony"]
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var view: Camera3D = camera.call("view")
 	var boop := FakeBoop.new()
 	pony.boop_node = boop
@@ -578,6 +593,7 @@ func _eye_fixture() -> Dictionary:
 	var pony := FakePony.new()
 	root.add_child(pony)
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	facts.player_pony = false
 	facts.pony = pony
 	facts.viewport = root
@@ -586,12 +602,12 @@ func _eye_fixture() -> Dictionary:
 	var act_session := FakeActSession.new()
 	act_session.body = bare
 	var body_handle := POSES.PoseActBody.new(act_session)
-	facts.missionary_anon = func() -> Variant: return body_handle
+	ctx.host.missionary_anon = func() -> Variant: return body_handle
 	_pose(facts, "bed")
-	var camera: RefCounted = CAMERA_VIEW.new(facts)
+	var camera: RefCounted = CAMERA_VIEW.new(ctx)
 	camera.call("mount")
 	return {
-		"camera": camera, "facts": facts, "body": bare, "act": act_session, "pony": pony,
+		"camera": camera, "facts": facts, "ctx": ctx, "body": bare, "act": act_session, "pony": pony,
 		"main": main, "game": game, "player": player,
 	}
 
@@ -619,6 +635,7 @@ func _check_lean() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: Variant = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var hands: FakeHands = made["hands"]
 	camera.free_camera_active = true
 	camera.camera = (made["main"] as FakeMain).view
@@ -708,6 +725,7 @@ func _check_oral_lean() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: Variant = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var hands: FakeHands = made["hands"]
 	var view: FakeView = made["view"]
 	_pose(facts, "standing")
@@ -748,6 +766,7 @@ func _check_retarget() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var view: RefCounted = facts.pose_view
 	camera.call("pose_changed", view)
 	check(str(camera._hook_family) == "bed", "the hook caches the bed family")
@@ -775,6 +794,7 @@ func _check_eye_line() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: Variant = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var player := made["player"] as FakePlayer
 	var main := made["main"] as FakeMain
 	player.global_position = Vector3.ZERO
@@ -889,6 +909,7 @@ func _check_motion() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: Variant = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var view: FakeView = made["view"]
 	camera.camera_owned = false
 	check(not bool(camera.call("motion_ready")), "a released part has no act view")
@@ -923,6 +944,7 @@ func _standing_config(overrides := {}) -> Dictionary:
 func _check_standing_shot_offsets() -> void:
 	var made := _fixture()
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var main: FakeMain = made["main"]
 	var player: FakePlayer = made["player"]
 	var view: Camera3D = main.view
@@ -937,7 +959,7 @@ func _check_standing_shot_offsets() -> void:
 	C._set_value("camera_pitch_deg", 0.0)
 	facts.look_captured = true
 	view.position = Vector3(0.0, 1.7, 0.0)
-	var standing: RefCounted = CAMERA_VIEW.new(facts)
+	var standing: RefCounted = CAMERA_VIEW.new(ctx)
 	standing.call("prepare")
 	var base: Vector3 = view.position
 	facts.lean = 0.06
@@ -959,6 +981,7 @@ func _check_standing_shot_offsets() -> void:
 ## config never wins over the view's.
 func _check_standing_cache() -> void:
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	var view: RefCounted = VIEW.new()
 	view.id = CATALOG.STANDING
 	view.family = "standing"
@@ -970,7 +993,7 @@ func _check_standing_cache() -> void:
 	var config_c: Dictionary = _standing_config({"glance_min": 9.0})
 	view.from_config = config_a
 	view.pose_config = config_a
-	var standing: RefCounted = CAMERA_VIEW.new(facts)
+	var standing: RefCounted = CAMERA_VIEW.new(ctx)
 	standing.call("_sync")
 	check(is_same(standing._pose_cfg, config_a), "the standing camera reads the view config")
 	check(not is_same(standing._pose_cfg, stale),
@@ -1024,6 +1047,7 @@ func _check_standing_cache() -> void:
 	var glance_previous := C.glance_back_speed
 	C._set_value("glance_back_speed", 1.0)
 	var early_facts: RefCounted = FACTS.new()
+	var early_ctx: T.Context = _ctx_of(early_facts)
 	early_facts.pose_view = early_view
 	var early_pony := FakePony.new()
 	var early_secondary := FakeSecondary.new()
@@ -1031,7 +1055,7 @@ func _check_standing_cache() -> void:
 	root.add_child(early_pony)
 	early_facts.pony = early_pony
 	early_facts.lean_forward = 1.0
-	var early_camera: RefCounted = CAMERA_VIEW.new(early_facts)
+	var early_camera: RefCounted = CAMERA_VIEW.new(early_ctx)
 	early_camera.call("begin_facing", Transform3D.IDENTITY)
 	check(float(early_camera._glance_wait) < 0.0,
 		"a start before the pose config arms its first glance later")
@@ -1165,6 +1189,7 @@ func _check_accessors() -> void:
 func _check_lean_exit() -> void:
 	var made := _fixture()
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var view: Camera3D = (made["main"] as FakeMain).view
 	_pose(facts, "standing")
 	facts.camera = view
@@ -1172,7 +1197,7 @@ func _check_lean_exit() -> void:
 	facts.player_eye_height = 1.7
 	var base := Vector3(0.05, 0.2, 0.3)
 	view.rotation = base
-	var standing: RefCounted = CAMERA_VIEW.new(facts)
+	var standing: RefCounted = CAMERA_VIEW.new(ctx)
 	standing.call("prepare")
 	facts.lean_view_forward = 1.0
 	facts.lean_view_side = 1.0
@@ -1185,7 +1210,7 @@ func _check_lean_exit() -> void:
 	check(not standing._standing_rotation_saved, "the restore clears the rotation token")
 	_pose(facts, "bed")
 	view.rotation = base
-	var bed_view: RefCounted = CAMERA_VIEW.new(facts)
+	var bed_view: RefCounted = CAMERA_VIEW.new(ctx)
 	bed_view.call("restore")
 	check(view.rotation.is_equal_approx(base),
 		"a bed restore leaves the game camera's rotation to the unmount")
@@ -1223,6 +1248,7 @@ func _check_view_writes() -> void:
 	root.add_child(pose)
 
 	var facts := FACTS.new()
+	var ctx: T.Context = _ctx_of(facts)
 	facts.pony = pony
 	facts.free_camera_active = true
 	facts.look_yaw = 0.0
@@ -1232,7 +1258,7 @@ func _check_view_writes() -> void:
 	var glance_previous := C.glance_back_speed
 	C._set_value("camera_pitch_deg", 0.0)
 	C._set_value("glance_back_speed", 1.0)
-	facts.set_head_back = func(value: float) -> void: pose.head_back = value
+	ctx.host.set_head_back = func(value: float) -> void: pose.head_back = value
 	var pose_view: RefCounted = VIEW.new()
 	pose_view.id = CATALOG.STANDING
 	pose_view.family = "standing"
@@ -1242,7 +1268,7 @@ func _check_view_writes() -> void:
 	pose_view.from_config = config
 	pose_view.pose_config = config
 	facts.pose_view = pose_view
-	var view: RefCounted = CAMERA_VIEW.new(facts)
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
 	view.call("_sync")
 
 	# The free-look clamp holds the base look plus 45 degrees.
@@ -1340,8 +1366,9 @@ func _check_look_target() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var aimed := {"point": Vector3.INF, "climax": false}
-	facts.aim_look = func(point: Vector3, climaxing: bool) -> void:
+	ctx.host.aim_look = func(point: Vector3, climaxing: bool) -> void:
 		aimed["point"] = point
 		aimed["climax"] = climaxing
 	_pose(facts, "standing")
@@ -1367,6 +1394,7 @@ func _check_rebase() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var view: FakeView = made["view"]
 	_pose(facts, "standing")
 	camera.camera_owned = true

@@ -109,10 +109,11 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   are its only callers; the static gate enforces it. Do not add a second exit
   sequence.
 - **No reach-ins, no allocation churn.** A system must not preload `main.gd` or reach into another
-  service, and reuses `act_facts` and event
+  service, and reuses the act's handles and event
   dictionaries instead of allocating per frame. The entry constructs and binds; it never dispatches
-  by string or assigns a service's fields. Presentation modules read `shared/act_facts.gd` or the
-  owning facade.
+  by string or assigns a service's fields. A part owns the values it measures and writes only
+  those; another part reads them through the owner's typed reads, and a consumer outside the act
+  reads the published `shared/act_live.gd` snapshot.
 - **The entry is not a locator.** A service that needs another service preloads its facade; a
   service that needs the scene reads `WORLD`; nothing but `main.gd` names `main`
   (the static gate fails on any other shipped file, `tests/` excepted). A new

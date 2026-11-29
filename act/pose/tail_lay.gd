@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 ## onto the bed plane and its root is never moved. The held afterglow lifts and flicks the same
 ## chain, because the bed profile installs this modifier instead of the standing tail.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
@@ -18,7 +19,18 @@ const FLICK_AMPLITUDE := 0.55
 
 var mare: Node3D
 ## The typed act view: the live bed frame. Absent outside a missionary act.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## Point the modifier at the act's context; the session binds once it installs the modifier.
+func bind(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 var amount := 0.0
 var target_amount := 1.0
 var lift_amount := 0.0
@@ -123,8 +135,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if amount <= 0.001:
 		return
 	var world_back := Vector3.ZERO
-	var frame: Variant = facts.pose_view.bed_frame \
-			if facts != null and facts.pose_view != null else null
+	var frame: Variant = _ctx().facts.pose_view.bed_frame \
+			if _ctx() != null and _ctx().facts.pose_view != null else null
 	if frame is Transform3D:
 		world_back = -(frame as Transform3D).basis.z
 	else:

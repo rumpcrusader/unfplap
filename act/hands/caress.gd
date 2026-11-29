@@ -1,7 +1,7 @@
 extends RefCounted
 ## Latch, stroke phase and contact credit for both palms.
 
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
@@ -14,7 +14,13 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
 var _host_ref: WeakRef = null
-var _facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _debug: DEBUG_DRAW = null
 var _contexts: Array[MODEL.CaressContext] = [MODEL.CaressContext.new(), MODEL.CaressContext.new()]
 var _active: Array[bool] = [false, false]
@@ -34,9 +40,9 @@ var _profile_size := ""
 var _profile_scale := -1.0
 
 
-func _init(port: PORT, facts: ACT_FACTS) -> void:
+func _init(port: PORT, ctx: T.Context) -> void:
 	_host_ref = weakref(port)
-	_facts = facts
+	_ctx_ref = weakref(ctx)
 	_debug = DEBUG_DRAW.new(port)
 
 
@@ -46,7 +52,7 @@ func _host() -> PORT:
 
 
 func tick(delta: float) -> void:
-	if _facts == null:
+	if _ctx() == null:
 		return
 	if _pose_family() not in ["bed", "standing"]:
 		end()
@@ -93,7 +99,7 @@ func tick(delta: float) -> void:
 ## the pose write: written on the fixed step, the hand stepped at the physics rate against a body
 ## and a camera drawn at the render rate, and it shimmered on the coat whenever the two differ.
 func present(delta: float) -> void:
-	if _facts == null:
+	if _ctx() == null:
 		return
 	for index in 2:
 		if not _active[index]:
@@ -181,7 +187,7 @@ func phase(side: MODEL.Side) -> float:
 
 ## Warm one contact path per tick, so the first A/D of an act does not build it.
 func warm() -> bool:
-	if _facts == null or _warm_sides.is_empty():
+	if _ctx() == null or _warm_sides.is_empty():
 		return false
 	if _pose_family() not in ["bed", "standing"]:
 		return false
@@ -254,17 +260,17 @@ func _context(side: MODEL.Side, delta := 0.0) -> MODEL.CaressContext:
 	var scale := _host().body_scale()
 	var context := _contexts[index]
 	context.side = side
-	context.lean = clampf(float(_facts.lean_forward), -1.0, 1.0) if _facts != null else 0.0
+	context.lean = clampf(float(_ctx().facts.lean_forward), -1.0, 1.0) if _ctx() != null else 0.0
 	context.phase = _phase[index]
 	context.scale = scale
-	context.size = float(_facts.size_scale) if _facts != null else 1.0
+	context.size = float(_ctx().facts.size_scale) if _ctx() != null else 1.0
 	context.oval = Vector2(C.oval_across_m,
 		C.oval_up_m) * scale
 	context.hover = PLACEMENT.palm_clearance_for(scale, C.hover_m)
 	context.profile = _caress_profile()
 	context.reach = _caress_reach(side)
 	context.delta = delta if delta > 0.0 else (
-		float(_facts.physics_delta) if _facts != null else 0.016)
+		float(_ctx().facts.physics_delta) if _ctx() != null else 0.016)
 	context.contact_smooth = C.contact_smooth
 	context.normal_deg_s = C.normal_deg_s
 	context.debug = _host().debug()
@@ -274,8 +280,8 @@ func _context(side: MODEL.Side, delta := 0.0) -> MODEL.CaressContext:
 
 
 func _caress_profile() -> MODEL.CaressProfile:
-	var size := str(_facts.size_name) if _facts != null else ""
-	var height := float(_facts.same_height_scale) if _facts != null else 1.0
+	var size := str(_ctx().facts.size_name) if _ctx() != null else ""
+	var height := float(_ctx().facts.same_height_scale) if _ctx() != null else 1.0
 	if _profile == null or _profile_size != size or not is_equal_approx(_profile_scale, height):
 		_profile = MODEL.caress_profile_for(size)
 		if size == "same height":
@@ -308,12 +314,12 @@ func _caress_reach(side: MODEL.Side) -> MODEL.ReachInfo:
 
 
 func _pose_family() -> String:
-	var view: Variant = _facts.pose_view if _facts != null else null
+	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
 	return str(view.family) if view != null else ""
 
 
 func _mouth_contact() -> bool:
-	var view: Variant = _facts.pose_view if _facts != null else null
+	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
 	return view != null and str(view.contact_kind) == "mouth"
 
 

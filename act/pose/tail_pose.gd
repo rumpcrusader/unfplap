@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 ##
 ## The side is chosen per act by `choose_side()` so the tail does not always sweep the same way.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
@@ -39,7 +40,18 @@ const JIGGLE_BASE_NORMAL := 0.8
 
 var mare: Node3D
 ## The typed act view: the live depth. Absent outside an act.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## Point the modifier at the act's context; the session binds once it installs the modifier.
+func bind(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 var amount := 0.0
 var target_amount := 0.0
 ## Hinge the whole tail at `mTail1` and leave the rest rigid instead of spreading a falloff. The
@@ -193,8 +205,8 @@ func _apply(delta: float) -> void:
 	# The body sway already rocks the spine; let the tail carry the same thrust cadence with a
 	# damped spring so it swings back/forth and slightly up/down instead of staying rigid.
 	var depth_value := 0.0
-	if facts != null:
-		depth_value = clampf(float(facts.depth), 0.0, 1.0)
+	if _ctx() != null:
+		depth_value = clampf(_ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0, 0.0, 1.0)
 	var rock_target := -depth_value
 	var accel := -ROCK_STIFFNESS * (_rock - rock_target) - ROCK_DAMPING * _rock_velocity
 	_rock_velocity += accel * delta

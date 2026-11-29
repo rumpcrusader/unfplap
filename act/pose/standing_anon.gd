@@ -2,6 +2,7 @@ extends RefCounted
 ## Standing Anon body: the hip thrust wrapper, the pelvis-sway follow and palm scale. The runtime
 ## owns readiness and scoring; this controller only poses the player rig.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
 const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
@@ -12,8 +13,16 @@ const LOG := preload("res://mods/unfplap/shared/log.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const THRUST_MAX_M := 0.045
+## The pose's forward travel for his hips. No part writes one, so it is the nominal stroke.
+const THRUST_TRAVEL := 0.5
 
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var pony: Variant
 var _hip_phase := 0.0
 var _anon_thrust_driver: ANON_THRUST
@@ -31,15 +40,15 @@ var _lower_body: Node
 
 ## The view family check: `standing` covers the public pose and the internal standing_test.
 func _standing_family() -> bool:
-	var view: Variant = facts.pose_view if facts != null else null
+	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
 	return view != null and str(view.family) == "standing"
 
 
 func _hip_phase_tick(delta: float) -> void:
-	if not _standing_family() or int(facts.state) not in [2, 3, 4]:
+	if not _standing_family() or int(_ctx().facts.state) not in [2, 3, 4]:
 		_hip_phase = 0.0
 		return
-	_hip_phase = MOTION.hip_phase_step(_hip_phase, float(facts.depth), delta)
+	_hip_phase = MOTION.hip_phase_step(_hip_phase, _depth(), delta)
 
 
 ## Signed forward offset from the base HipsTarget. Positive is toward the fixed rump limit;
@@ -60,14 +69,11 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 	var scale := 1.0
 	if is_instance_valid(pony) and pony.get("body_scale") != null:
 		scale = clampf(float(pony.get("body_scale")), 0.5, 2.5)
-	var travel := 1.0
-	var travel_value: Variant = facts.thrust_travel
-	if travel_value != null:
-		travel = maxf(0.0, float(travel_value))
+	var travel := THRUST_TRAVEL
 	var forward := -facing.z.normalized()
 	# With the anatomy part showing, the part asks for the pelvis to move to her entrance; the
 	# Hips-bone offset carries the pelvis and the part together.
-	var anon: Variant = facts.anon if facts != null else null
+	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	if anon != null and anon.showing():
 		var wanted: Vector3 = anon.hip_offset()
 		if wanted.is_finite():
@@ -79,7 +85,7 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 ## Phase-2 Anon body lean: the view goes forward, sideways or down, so his torso folds over her.
 ## A live lean pins both foot targets; otherwise the stepping feet keep moving.
 func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
-	if not _standing_family() or not bool(facts.free_camera_active) or not is_instance_valid(hip):
+	if not _standing_family() or not bool(_ctx().facts.free_camera_active) or not is_instance_valid(hip):
 		return
 	var forward := -facing.z.normalized()
 	var side := facing.x.normalized()
@@ -90,19 +96,19 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 	if body != null:
 		var left: Variant = body.get("_left_foot")
 		var right: Variant = body.get("_right_foot")
-		var lean_scale: float = float(facts.standing_lean_scale)
-		var forward_shift: float = MOTION.lean_distance(maxf(float(facts.shot_lean_forward), 0.0), lean_scale) \
-			+ float(facts.lean_distance_m) + float(facts.anon_torso_forward)
+		var lean_scale: float = float(_ctx().facts.standing_lean_scale)
+		var forward_shift: float = MOTION.lean_distance(maxf(float(_ctx().facts.shot_lean_forward), 0.0), lean_scale) \
+			+ float(_ctx().facts.lean_distance_m) + float(_ctx().facts.anon_torso_forward)
 		hip.global_position -= forward * forward_shift
-		var side_shift: float = MOTION.kiss_lateral_offset(float(facts.lean_view_side),
-			float(facts.kiss_side), float(facts.kiss_amount), lean_scale, _kiss_side_m())
+		var side_shift: float = MOTION.kiss_lateral_offset(float(_ctx().facts.lean_view_side),
+			float(_ctx().facts.kiss_side), float(_ctx().facts.kiss_amount), lean_scale, _kiss_side_m())
 		hip.global_position -= side * side_shift
 		# The kiss and torso angle drop the camera/head; keep the pelvis planted through the hinge.
-		hip.global_position.y += float(facts.lean_drop_m) + float(facts.anon_torso_drop)
+		hip.global_position.y += float(_ctx().facts.lean_drop_m) + float(_ctx().facts.anon_torso_drop)
 		hip.global_position.y -= _hip_drop()
 		hip.global_position += _sway_offset()
 		# Keep the game's stepping feet and only pin the lower body while leaning.
-		if forward_shift > 0.001 or absf(side_shift) > 0.001 or float(facts.kiss_amount) > 0.001:
+		if forward_shift > 0.001 or absf(side_shift) > 0.001 or float(_ctx().facts.kiss_amount) > 0.001:
 			if not _lower_captured and left is Node3D and right is Node3D:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
@@ -125,13 +131,13 @@ func _hip_drop() -> float:
 
 ## The kiss's lateral distance at Anon's height.
 func _kiss_side_m() -> float:
-	return C.lean_side * float(facts.anon_height_scale)
+	return C.lean_side * float(_ctx().facts.anon_height_scale)
 
 
 func _sway_offset() -> Vector3:
-	if facts == null:
+	if _ctx() == null:
 		return Vector3.ZERO
-	var raw: Variant = facts.standing_sway_offset
+	var raw: Variant = _ctx().facts.standing_sway_offset
 	if raw is Vector3 and (raw as Vector3).is_finite():
 		return raw
 	return Vector3.ZERO
@@ -155,7 +161,7 @@ func _lower_body_of(hip: Node3D) -> Node:
 
 func _install_anon_thrust() -> void:
 	_remove_anon_thrust()
-	if not _standing_family() or bool(facts.player_pony) or not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if not _standing_family() or bool(_ctx().facts.player_pony) or not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
 		return
 	var avatar := WORLD.player_rig().find_child("AnonBody", true, false) as Node3D
 	if not is_instance_valid(avatar):
@@ -167,7 +173,7 @@ func _install_anon_thrust() -> void:
 	driver.name = "UnfplapAnonThrust"
 	driver.original = original
 	# The wrapper answers the act's hip and lean itself: its session is this part, which reads the
-	# live facts and owns the hip target.
+	# live context and owns the hip target.
 	driver.session = self
 	WORLD.player_rig().add_child(driver)
 	WORLD.anon().set_pose_driver(driver)
@@ -192,7 +198,7 @@ func _install_palm_scale(avatar: Node3D) -> void:
 	_remove_palm_scale()
 	if not is_instance_valid(avatar):
 		return
-	var factor: float = float(facts.palm_scale_factor)
+	var factor: float = float(_ctx().facts.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
 		return
 	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -205,13 +211,13 @@ func _install_palm_scale(avatar: Node3D) -> void:
 	_palm_scale.factor = factor
 	_palm_scale.process_priority = 10
 	skeleton.add_child(_palm_scale)
-	LOG.debug("standing palm scale=%.2f size=%s", [factor, facts.size_name])
+	LOG.debug("standing palm scale=%.2f size=%s", [factor, _ctx().facts.size_name])
 
 
 func _refresh_palm_scale() -> void:
 	if not _standing_family() or not is_instance_valid(_anon_thrust_avatar):
 		return
-	var factor: float = float(facts.palm_scale_factor)
+	var factor: float = float(_ctx().facts.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
 		_remove_palm_scale()
 		return
@@ -268,14 +274,19 @@ func _desktop_pose_driver() -> Node:
 ## Read the live scene handles from the typed act view. The runtime rewrites the view before
 ## it hands the controller out, so this is a copy, not a read of the runtime node.
 func _sync() -> void:
-	if facts == null:
+	if _ctx() == null:
 		pony = null
 		return
-	pony = facts.pony
+	pony = _ctx().facts.pony
 
 
-func _init(facts_context: Variant = null) -> void:
-	facts = facts_context
+## The act's live depth, or zero while no readiness part is bound.
+func _depth() -> float:
+	return _ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0
+
+
+func _init(ctx: T.Context = null) -> void:
+	_ctx_ref = weakref(ctx)
 
 
 func reset_phase() -> void:

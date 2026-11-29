@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -71,6 +72,8 @@ func _bed_session() -> Dictionary:
 	var bed := Node3D.new()
 	root.add_child(bed)
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	facts.pony = pony
 	facts.bed = bed
 	facts.player_pony = false
@@ -78,13 +81,13 @@ func _bed_session() -> Dictionary:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, player, facts, host)
+	var session: POSES = POSES.new(pony, player, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	facts.missionary_anon = Callable(session, "act_body")
+	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the missionary session enters its pose")
 	return {
 		"session": session, "facts": facts, "pony": pony, "player": player,
-		"bed": bed, "host": host, "game": game,
+		"bed": bed, "host": host, "game": game, "ctx": ctx,
 	}
 
 

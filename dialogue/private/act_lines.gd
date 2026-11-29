@@ -4,7 +4,7 @@ extends RefCounted
 ## forwards the act's calls.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
@@ -34,7 +34,7 @@ const STATE_CLIMAX := ACT_STATE.State.CLIMAX
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-var _facts: ACT_FACTS = null
+var _live: ACT_LIVE = null
 var _history: HISTORY = null
 ## The director node this channel last resolved, for a facts record whose host callable is absent.
 var _director_cache: Node = null
@@ -58,15 +58,15 @@ var _climax_key := ""
 
 ## Bind one live act's facts and history store, and start its line state. The Act calls this at
 ## Start; `configure` follows with the act's pacing.
-func bind(facts: ACT_FACTS, history: HISTORY, now: float, gap: float) -> void:
-	_facts = facts
+func bind(live: ACT_LIVE, history: HISTORY, now: float, gap: float) -> void:
+	_live = live
 	_history = history
 	reset(now, gap)
 
 
 ## A world close: the act's channel is gone, so no stale facts, scheduler or director key survives.
 func clear() -> void:
-	_facts = null
+	_live = null
 	_history = null
 	_director_cache = null
 	reset(0.0, 0.0)
@@ -132,40 +132,40 @@ func _apply_config() -> void:
 
 ## One cue decision per tick. Returns the queued director key, or "".
 func admit_cue(now: float) -> String:
-	if _facts == null:
+	if _live == null:
 		return ""
 	var lines = scheduler()
-	lines.observe_cue(now, _facts.cue)
-	var demand := UTTERANCE.is_demand(_facts.cue)
-	var is_override := bool(_facts.cue_override)
+	lines.observe_cue(now, _live.cue)
+	var demand := UTTERANCE.is_demand(_live.cue)
+	var is_override := bool(_live.cue_override)
 	var admit := false
 	var reason := ""
-	if demand and lines.demand_blocked(_facts.cue, now):
+	if demand and lines.demand_blocked(_live.cue, now):
 		reason = "demand"
 	elif not channel_free():
 		reason = "channel" if not lines.channel_free() else "speech"
 	else:
-		admit = lines.admit_cue(now, _facts.cue, is_override)
+		admit = lines.admit_cue(now, _live.cue, is_override)
 		if not admit:
 			reason = lines.last_reason
 	var decision := reason if not admit else "admit"
-	if _facts.cue != _last_cue_log_text or decision != _last_cue_log_reason:
-		_last_cue_log_text = _facts.cue
+	if _live.cue != _last_cue_log_text or decision != _last_cue_log_reason:
+		_last_cue_log_text = _live.cue
 		_last_cue_log_reason = decision
 		LOG.debug("cue text=\"%s\" admit=%s reason=%s override=%s", [
-			_facts.cue, "yes" if admit else "no", decision, str(is_override)])
+			_live.cue, "yes" if admit else "no", decision, str(is_override)])
 	if not admit:
 		return ""
 	var key := _queue_utterance("cue", "cue", "cue")
 	if not key.is_empty():
-		lines.note_cue_queued(now, key, _facts.cue, demand, is_override)
+		lines.note_cue_queued(now, key, _live.cue, demand, is_override)
 	return key
 
 
 ## Free a delivered line after its release hold, drop a row the director erased, and expire a
 ## queued or generating line at its max age. A line that already reached audio is never cut here.
 func tick() -> void:
-	if _facts == null or _facts.state in [STATE_IDLE, STATE_POSING_IN]:
+	if _live == null or _live.state in [STATE_IDLE, STATE_POSING_IN]:
 		return
 	_release_finished_utterance()
 	var lines = scheduler()
@@ -192,7 +192,7 @@ func tick() -> void:
 		return
 	if line == HISTORY.LineState.SPEAKING:
 		return
-	if lines.pending_override() and (not bool(_facts.cue_override) or _facts.cue != lines.pending_cue()) \
+	if lines.pending_override() and (not bool(_live.cue_override) or _live.cue != lines.pending_cue()) \
 			and not (line == HISTORY.LineState.UNKNOWN and busy()):
 		_cancel_pending_utterance("override")
 		return
@@ -204,10 +204,10 @@ func tick() -> void:
 
 ## integration: one adult observer may say a short line, using the modern witness perception.
 func bystander_tick(delta: float) -> void:
-	if _facts == null or _facts.state != STATE_ACTIVE or not _game_ok():
+	if _live == null or _live.state != STATE_ACTIVE or not _game_ok():
 		return
-	if _bystander_event != _facts.event_id:
-		_bystander_event = _facts.event_id
+	if _bystander_event != _live.event_id:
+		_bystander_event = _live.event_id
 		_bystander_spoken.clear()
 		_bystander_wait = BYSTANDER_FIRST_S
 	_bystander_wait -= delta
@@ -218,25 +218,25 @@ func bystander_tick(delta: float) -> void:
 		return
 	if _history == null:
 		return
-	var seen: Array = _history.observers(_facts.pony) \
+	var seen: Array = _history.observers(_live.pony) \
 		.filter(func(row: HISTORY.Observer) -> bool:
-			return not str(row.id) in _bystander_spoken and str(row.id) != _facts.pony_id)
+			return not str(row.id) in _bystander_spoken and str(row.id) != _live.pony_id)
 	if seen.is_empty():
 		return
 	var row: HISTORY.Observer = seen.pick_random()
 	var observer: Node3D = row.node
-	var event_id: String = _facts.event_id
+	var event_id: String = _live.event_id
 	var valid := func() -> bool:
-		return is_instance_valid(observer) and is_instance_valid(_facts.pony) \
-			and _facts.event_id == event_id \
-			and _facts.state in [STATE_ACTIVE, STATE_CLIMAX]
+		return is_instance_valid(observer) and is_instance_valid(_live.pony) \
+			and _live.event_id == event_id \
+			and _live.state in [STATE_ACTIVE, STATE_CLIMAX]
 	var indoors := false
-	if is_instance_valid(_facts.pony) and _facts.pony.is_inside_tree():
-		indoors = WORLD.house_at(_facts.pony.global_position) != null
+	if is_instance_valid(_live.pony) and _live.pony.is_inside_tree():
+		indoors = WORLD.house_at(_live.pony.global_position) != null
 	var settings: Dictionary = PROMPTS_DATA.prompts_block("act.bystander_setting")
 	var setting_key := "indoors" if indoors else "outdoors"
 	var purpose := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.bystander"), {
-		"name": _facts.display_name, "setting": str(settings.get(setting_key, ""))})
+		"name": _live.display_name, "setting": str(settings.get(setting_key, ""))})
 	purpose += ACT_FACE.prompt_note("bystander")
 	if _bystander_line(str(row.id), event_id, purpose, valid):
 		_bystander_spoken.append(str(row.id))
@@ -306,11 +306,11 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 
 
 func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> String:
-	if _facts == null or _facts.state != STATE_ACTIVE or not _game_ok():
+	if _live == null or _live.state != STATE_ACTIVE or not _game_ok():
 		return ""
 	# integration: her mouth is busy during oral. A face contact (the bed face-sit) is not a mouth
 	# contact, so that pose still queues and speaks.
-	if _facts.pose_view != null and str(_facts.pose_view.contact_kind) == "mouth":
+	if _live.pose_view != null and str(_live.pose_view.contact_kind) == "mouth":
 		return ""
 	if _director_node() == null:
 		return ""
@@ -321,15 +321,15 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 	var face_note := ""
 	if kind == "cue":
 		# The cue prompt itself states the act's default voice; the hint only picks an expression.
-		face_note = ACT_FACE.prompt_note("cue", _facts.mood)
-	var pose := str(_facts.pose_view.id) if _facts.pose_view != null else ""
+		face_note = ACT_FACE.prompt_note("cue", _live.mood)
+	var pose := str(_live.pose_view.id) if _live.pose_view != null else ""
 	var values := {
 		"state": UTTERANCE.state_line(
-			pose, _facts.mood, _facts.last_intensity, _facts.last_pattern,
-			_facts.last_touch, _facts.last_talk, _facts.act_seconds, _facts.pony_climaxes),
-		"preferences": PREFERENCES.describe(_facts.preferences),
-		"taste": PREFERENCES.describe(_facts.preferences),
-		"cue": _facts.cue,
+			pose, _live.mood, _live.last_intensity, _live.last_pattern,
+			_live.last_touch, _live.last_talk, _live.act_seconds, _live.pony_climaxes),
+		"preferences": PREFERENCES.describe(_live.preferences),
+		"taste": PREFERENCES.describe(_live.preferences),
+		"cue": _live.cue,
 		"recent": recent_lines(),
 		"face_note": face_note,
 	}
@@ -338,8 +338,8 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		var cue: HISTORY.CueFacts = HISTORY.CueFacts.new()
 		var hit: HISTORY.MemoryHit = HISTORY.MemoryHit.new()
 		if _history != null:
-			cue = _history.cue_facts(_facts.pony_id, _facts.event_id)
-			hit = _history.shared_memory(_facts.pony_id, _facts.cue, _facts.event_id,
+			cue = _history.cue_live(_live.pony_id, _live.event_id)
+			hit = _history.shared_memory(_live.pony_id, _live.cue, _live.event_id,
 				_used_memory_ids)
 		var facts_dict := cue.to_dict()
 		var tone_name := RELATIONSHIP_CUE.tone(facts_dict)
@@ -348,16 +348,16 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		values["tone"] = RELATIONSHIP_CUE.tone_line(tone_name) \
 			if not relationship_note.is_empty() else ""
 		values["seed"] = UTTERANCE.line_seed({
-			"mood": _facts.mood,
-			"intensity": _facts.last_intensity,
-			"pattern": _facts.last_pattern,
-			"wanted_intensity": str(_facts.preferences.get("intensity", "firm")),
-			"wanted_pattern": str(_facts.preferences.get("pattern", "steady")),
-			"last_touch": _facts.last_touch,
-			"last_talk": _facts.last_talk,
-			"touch_likes": _facts.preferences.get("touch", []),
-			"touch_dislikes": _facts.preferences.get("dislikes", []),
-			"talk_likes": _facts.preferences.get("talk", []),
+			"mood": _live.mood,
+			"intensity": _live.last_intensity,
+			"pattern": _live.last_pattern,
+			"wanted_intensity": str(_live.preferences.get("intensity", "firm")),
+			"wanted_pattern": str(_live.preferences.get("pattern", "steady")),
+			"last_touch": _live.last_touch,
+			"last_talk": _live.last_talk,
+			"touch_likes": _live.preferences.get("touch", []),
+			"touch_dislikes": _live.preferences.get("dislikes", []),
+			"talk_likes": _live.preferences.get("talk", []),
 		})
 		values["memory"] = RELATIONSHIP_CUE.memory_line(hit.text)
 		memory_id = hit.id
@@ -371,21 +371,21 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		purpose += _line_variety()
 	_serial += 1
 	var suffix := "%s:%d" % [key_suffix, _serial]
-	var act_id: String = _facts.event_id
+	var act_id: String = _live.event_id
 	var valid := func() -> bool:
 		# Deliberately independent of the act state: cancelling the act must not invalidate
 		# a line that is already being generated or spoken. Explicit `end_act` calls still
 		# cancel it at climax/afterglow boundaries.
-		return is_instance_valid(_facts.pony) and _facts.event_id == act_id
+		return is_instance_valid(_live.pony) and _live.event_id == act_id
 	var finished := func(key: String) -> void:
 		_utterance_done(key)
 	var queued := _utterance_line(act_id, suffix, purpose, valid, finished)
 	if queued.is_empty():
-		LOG.debug("utterance queue failed kind=%s text=\"%s\"", [kind, _facts.cue])
+		LOG.debug("utterance queue failed kind=%s text=\"%s\"", [kind, _live.cue])
 		return ""
 	if not memory_id.is_empty():
 		_used_memory_ids.append(memory_id)
-	LOG.debug("utterance kind=%s text=\"%s\" key=%s", [kind, _facts.cue, queued])
+	LOG.debug("utterance kind=%s text=\"%s\" key=%s", [kind, _live.cue, queued])
 	return queued
 
 
@@ -437,9 +437,9 @@ func end_act(event_id: String, keep_speaking := true) -> void:
 
 ## Queue one settings-driven reaction line. Returns the director key, or "" when it was not queued.
 func reaction_line(reaction: int, event_id: String, fallback: String, valid: Callable) -> String:
-	if _facts == null or not _game_ok():
+	if _live == null or not _game_ok():
 		return ""
-	return _reaction_line_for(_facts.pony_id, reaction, event_id, fallback, valid)
+	return _reaction_line_for(_live.pony_id, reaction, event_id, fallback, valid)
 
 
 ## The idle history scan speaks for a pony with no bound act, so the id is explicit.
@@ -466,19 +466,19 @@ func note_reaction(key: String, cue_text: String, until: float) -> void:
 ## One generated climax line, or none when her mouth is busy or the roll is silent. The act view
 ## supplies the identity the validity window re-reads when the line is delivered.
 func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int, max_age: float) -> String:
-	if mouth_busy or _facts == null or not _game_ok():
+	if mouth_busy or _live == null or not _game_ok():
 		return ""
 	var climax_id := "%s:pony_climax:%d" % [act_id, count]
 	var expires := _now() + max_age
 	var valid := func() -> bool:
-		if not is_instance_valid(_facts.pony) or str(_facts.event_id) != act_id \
-				or int(_facts.pony_climaxes) != count:
+		if not is_instance_valid(_live.pony) or str(_live.event_id) != act_id \
+				or int(_live.pony_climaxes) != count:
 			return false
 		if _now() <= expires:
 			return true
 		return LINES.state(_climax_key) == HISTORY.LineState.SPEAKING
 	var prompt := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
-	_climax_key = _reaction_line_for(_facts.pony_id, HISTORY.Reaction.CLIMAX, climax_id,
+	_climax_key = _reaction_line_for(_live.pony_id, HISTORY.Reaction.CLIMAX, climax_id,
 		prompt, valid)
 	if _climax_key.is_empty():
 		return ""
@@ -510,7 +510,7 @@ func history_note(pony_id: String) -> String:
 func relationship_note(pony_id: String, event_id: String) -> String:
 	if not _game_ok() or _history == null:
 		return ""
-	return RELATIONSHIP_CUE.note(_history.cue_facts(pony_id, event_id).to_dict())
+	return RELATIONSHIP_CUE.note(_history.cue_live(pony_id, event_id).to_dict())
 
 
 ## Unlike `channel_free`, this ignores our own pending key, so a queued line can tell "still
@@ -526,12 +526,12 @@ func channel_free() -> bool:
 
 func recent_lines() -> String:
 	var director := _director_node()
-	if director == null or _facts == null or not is_instance_valid(_facts.pony):
+	if director == null or _live == null or not is_instance_valid(_live.pony):
 		return ""
 	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(_facts.pony_id):
+	if not characters is Dictionary or not (characters as Dictionary).has(_live.pony_id):
 		return ""
-	var entry: Variant = (characters as Dictionary)[_facts.pony_id]
+	var entry: Variant = (characters as Dictionary)[_live.pony_id]
 	if not entry is Dictionary:
 		return ""
 	var spoken: Variant = (entry as Dictionary).get("spoken", [])
@@ -556,12 +556,12 @@ func last_spoken_line() -> String:
 ## When she last actually spoke, so a peak memory does not quote a pre-act line as an answer.
 func last_spoken_at() -> float:
 	var director := _director_node()
-	if director == null or _facts == null:
+	if director == null or _live == null:
 		return -1e9
 	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(_facts.pony_id):
+	if not characters is Dictionary or not (characters as Dictionary).has(_live.pony_id):
 		return -1e9
-	var entry: Variant = (characters as Dictionary)[_facts.pony_id]
+	var entry: Variant = (characters as Dictionary)[_live.pony_id]
 	if not entry is Dictionary:
 		return -1e9
 	return float((entry as Dictionary).get("last_spoken_at", -1e9))
@@ -574,11 +574,11 @@ func prepare_vocal(pony_id: String) -> void:
 
 func _utterance_line(event_id: String, suffix: String, purpose: String,
 		valid: Callable, finished: Callable) -> String:
-	if not _game_ok() or _facts == null:
+	if not _game_ok() or _live == null:
 		return ""
 	var request := HISTORY.LineRequest.new()
 	request.kind = HISTORY.LineKind.UTTERANCE
-	request.id = _facts.pony_id
+	request.id = _live.pony_id
 	request.event_id = event_id
 	request.suffix = suffix
 	request.purpose = purpose
@@ -629,10 +629,10 @@ func _line_variety() -> String:
 
 ## integration: tells the line how the current strokes break up her speech.
 func _speech_feel_note() -> String:
-	if _facts.last_intensity.is_empty():
+	if _live.last_intensity.is_empty():
 		return ""
-	var pace := maxf(float(_facts.thrust_pace), 0.0)
-	var level := 0.5 * float(SPEECH_ROUGHNESS.get(_facts.last_intensity, 0.5)) \
+	var pace := maxf(float(_live.thrust_pace), 0.0)
+	var level := 0.5 * float(SPEECH_ROUGHNESS.get(_live.last_intensity, 0.5)) \
 		+ 0.5 * clampf(pace / SPEECH_FULL_PACE, 0.0, 1.0)
 	var band := "heavy"
 	if level < 0.25:
@@ -643,8 +643,8 @@ func _speech_feel_note() -> String:
 		band = "steady"
 	var bands: Dictionary = PROMPTS_DATA.prompts_block("act.speech_feel_frequency")
 	var text := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.speech_feel"), {
-		"intensity": _facts.last_intensity,
-		"pattern": _facts.last_pattern if not _facts.last_pattern.is_empty() else "steady",
+		"intensity": _live.last_intensity,
+		"pattern": _live.last_pattern if not _live.last_pattern.is_empty() else "steady",
 		"pace": "%.1f" % pace,
 		"frequency": str(bands.get(band, "")),
 	})
@@ -669,8 +669,8 @@ func _line_state_name(state: int) -> String:
 
 
 func _director_node() -> Node:
-	if _facts != null and _facts.director.is_valid():
-		var node: Variant = _facts.director.call()
+	if _live != null and _live.director.is_valid():
+		var node: Variant = _live.director.call()
 		return node if node is Node else null
 	# The process channel owns the director read now; the act's facts may carry no host callable.
 	if is_instance_valid(_director_cache):
@@ -685,7 +685,7 @@ func _director_node() -> Node:
 func _speech_busy() -> bool:
 	if WORLD.director().speaking():
 		return true
-	if _facts != null and WORLD.pony(_facts.pony).speaking():
+	if _live != null and WORLD.pony(_live.pony).speaking():
 		return true
 	return false
 
@@ -701,11 +701,11 @@ func _paused() -> bool:
 
 ## True when no act is bound or the bound act is idle; the idle scan's validity rule.
 func _idle() -> bool:
-	return _facts == null or _facts.state == STATE_IDLE
+	return _live == null or _live.state == STATE_IDLE
 
 
 func _now() -> float:
-	if _facts != null and _facts.now.is_valid():
-		return _facts.clock()
+	if _live != null and _live.now.is_valid():
+		return _live.clock()
 	# The act's facts supply the processed clock; a bare facts record falls back to the process.
 	return Time.get_ticks_msec() / 1000.0

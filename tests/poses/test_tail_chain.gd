@@ -9,16 +9,14 @@ const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_TUCK := preload("res://mods/unfplap/act/pose/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 
 
 
 class FakePony extends Node3D:
 	var skeleton: Variant = null
 	var hair_skeleton: Variant = null
-
-
-class FakeFacts extends RefCounted:
-	var pose_view: Variant = null
 
 
 ## A fitted body tail: ponytail root under the body hips, with five rest segments.
@@ -82,12 +80,14 @@ func run() -> void:
 	body.remove_child(tail)
 	tail.free()
 
-	var facts := FakeFacts.new()
+	var facts := FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	facts.pose_view = VIEW.new()
 	facts.pose_view.bed_frame = Transform3D.IDENTITY
 	var lay: SkeletonModifier3D = TAIL_LAY.new()
 	lay.mare = pony
-	lay.facts = facts
+	lay.bind(ctx)
 	lay.amount = 1.0
 	lay.target_amount = 1.0
 	body.add_child(lay)
@@ -158,7 +158,7 @@ func run() -> void:
 
 	var root_lay: SkeletonModifier3D = TAIL_LAY.new()
 	root_lay.mare = pony
-	root_lay.facts = facts
+	root_lay.bind(ctx)
 	root_lay.amount = 1.0
 	root_lay.target_amount = 1.0
 	body.add_child(root_lay)

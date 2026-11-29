@@ -1,6 +1,7 @@
 extends RefCounted
 ## The bed face-sit contact driver: her pose follows his live mouth.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
@@ -14,8 +15,14 @@ const PRESS_M := 0.025
 const ROCK_M := 0.012
 const ROCK_RATE := 2.4
 
-## The act facts the driver reads: the pony, his posed mouth and her opening.
-var facts: Variant = null
+## The act context the driver reads: the pony, his posed mouth and her opening.
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 ## True between `begin()` and `restore()`. The service only ticks it while the view names `face`.
 var active := false
 ## True when `begin()` captured a finite mouth and opening. A missing provider leaves the driver
@@ -35,9 +42,9 @@ var _clock := 0.0
 var _missing_logged := false
 
 
-## Point the driver at the act facts. The session binds once at construction.
-func bind(context: Variant) -> void:
-	facts = context
+## Point the driver at the act context. The session binds once at construction.
+func bind(context: T.Context) -> void:
+	_ctx_ref = weakref(context)
 
 
 ## Capture the live frame, his mouth and her opening point. A missing frame or point still
@@ -158,9 +165,9 @@ func _log_once(text: String) -> void:
 
 ## His posed mouth, or INF while the act body is absent.
 func _face_point() -> Vector3:
-	if facts == null:
+	if _ctx() == null:
 		return Vector3.INF
-	var body: Variant = facts.missionary_body()
+	var body: Variant = _ctx().host.missionary_body()
 	if body == null or not bool(body.live()):
 		return Vector3.INF
 	var value: Variant = body.mouth_point()
@@ -169,5 +176,5 @@ func _face_point() -> Vector3:
 
 ## Her live opening point, or INF when the anatomy stage has not written one.
 func _opening_point() -> Vector3:
-	var value: Variant = facts.anatomy_opening if facts != null else Vector3.INF
+	var value: Vector3 = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
 	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF

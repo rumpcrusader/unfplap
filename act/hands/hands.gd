@@ -5,7 +5,7 @@ extends RefCounted
 ## no engine frame of its own. The camera part publishes the lean verdict and this part consumes
 ## it in the same fixed step, so the caress still follows whether the player is leaning.
 
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
@@ -26,8 +26,8 @@ var _live := false
 var _smacks_allowed := true
 
 
-func _init(facts: ACT_FACTS = null) -> void:
-	_controller = CONTROLLER.new(facts)
+func _init(ctx: T.Context = null) -> void:
+	_controller = CONTROLLER.new(ctx)
 
 
 ## Enter the act: drop a previous act's holds and arm the hands.

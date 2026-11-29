@@ -459,7 +459,7 @@ func _check_pose_driver() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
 	var ctx: T.Context = act.context()
-	check(ctx.facts.pose_driver() == _driver, "the Act binds the player's pose driver")
+	check(ctx.host.pose_driver() == _driver, "the Act binds the player's pose driver")
 	check(ctx.anatomy_stage != null, "the Act builds its anatomy part")
 	_drop_act(act)
 
@@ -470,21 +470,21 @@ func _check_presentation_bindings() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
 	var ctx: T.Context = act.context()
-	check(ctx.facts.missionary_anon.is_valid(), "the Act binds his act body for the bed view")
-	check(ctx.facts.missionary_body() != null, "the bed view reads the pose part's act body")
-	check(ctx.facts.missionary_face_point.is_valid(),
+	check(ctx.host.missionary_anon.is_valid(), "the Act binds his act body for the bed view")
+	check(ctx.host.missionary_body() != null, "the bed view reads the pose part's act body")
+	check(ctx.host.missionary_face_point.is_valid(),
 		"the Act binds her face point for the kiss lean")
-	var face: Variant = ctx.facts.missionary_face_point.call()
+	var face: Variant = ctx.host.missionary_face_point.call()
 	check(face == Vector3.INF, "a start without a skeleton answers an infinite face point")
 	var anatomy := FakeAct.new()
 	ctx.anatomy_act = anatomy
-	ctx.facts.touch("kiss")
+	ctx.host.touch("kiss")
 	check_eq(anatomy.reacts, 1, "a kiss makes the anatomy react")
-	ctx.facts.touch("smack")
+	ctx.host.touch("smack")
 	check_eq(anatomy.reacts, 2, "a smack makes the anatomy react")
-	ctx.facts.touch("caress")
+	ctx.host.touch("caress")
 	check_eq(anatomy.reacts, 2, "a caress leaves the anatomy alone")
 	ctx.anatomy_act = null
-	ctx.facts.touch("kiss")
+	ctx.host.touch("kiss")
 	check_eq(anatomy.reacts, 2, "a kiss without an anatomy handle is a no-op")
 	_drop_act(act)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The standing shoulder reach: hold, release blend and the smack hand cancellation.
 
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
@@ -15,7 +15,13 @@ const REACH_HAND_RELEASE_S := 0.35
 
 ## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
 var _host_ref: WeakRef = null
-var _facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _shoulder: MODEL.Side = MODEL.Side.NONE
 var _holding := false
 var _hand_from := Transform3D.IDENTITY
@@ -30,9 +36,9 @@ var _return_side: MODEL.Side = MODEL.Side.NONE
 var _coat := MODEL.CoatContext.new()
 
 
-func _init(port: PORT, facts: ACT_FACTS) -> void:
+func _init(port: PORT, ctx: T.Context) -> void:
 	_host_ref = weakref(port)
-	_facts = facts
+	_ctx_ref = weakref(ctx)
 
 
 ## The coordinator, or null once it has released this module.
@@ -115,7 +121,7 @@ func _hold() -> void:
 	var side := _shoulder
 	var side_key := MODEL.side_key(side)
 	var reach_key := "reach:" + side_key
-	var delta := float(_facts.physics_delta) if _facts != null else 0.016
+	var delta := float(_ctx().facts.physics_delta) if _ctx() != null else 0.016
 	var engine := _host().engine()
 	if engine == null:
 		return

@@ -7,7 +7,7 @@ extends RefCounted
 
 ## The read model the presentation parts read; the session fills it.
 const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const DIAG := preload("res://mods/unfplap/act/pose/diagnostics.gd")
 
@@ -280,7 +280,7 @@ class Pose extends RefCounted:
 	func bind_body(mare: Node3D) -> void
 
 	@abstract
-	func bind_facts(facts: ACT_FACTS) -> void
+	func bind_ctx(ctx: T.Context) -> void
 
 	## The standing tail, the act's Anon body and the asset/rig verdict handles.
 	@abstract

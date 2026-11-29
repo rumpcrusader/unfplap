@@ -4,6 +4,8 @@ extends RefCounted
 
 const Types := preload("../shared/types.gd")
 const Facts := preload("../shared/act_facts.gd")
+const Live := preload("../shared/act_live.gd")
+const Host := preload("host.gd")
 const PoseTypes := preload("pose/types.gd")
 const Camera := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
@@ -88,7 +90,11 @@ class Context extends RefCounted:
 	var handover: Handover
 	## The optional room-scale module; null on desktop, in a bed act and without the anatomy.
 	var vr: Vr
-	var facts: Facts
+	var facts: Facts = Facts.new()
+	## The published snapshot the services outside the act read.
+	var live: Live
+	## The act's host boundary: one object the Act binds once for every part.
+	var host: Host = Host.new()
 	## The Act's one private summary verdict.
 	var verdict: Types.ActSummary
 

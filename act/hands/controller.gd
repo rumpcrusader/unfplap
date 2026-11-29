@@ -1,9 +1,9 @@
 extends "res://mods/unfplap/act/hands/port.gd"
 ## Composition root for the per-hand actions; it never places a palm.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PATH_SELECTOR := preload("res://mods/unfplap/act/hands/path_selector.gd")
 const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
@@ -18,7 +18,13 @@ const SMACK_ZONE_RADIUS_M := 0.035
 const HOLD_DEADBAND_M := 0.0002
 const HOLD_DEADBAND_RAD := 0.0005
 
-var facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _pony: Node3D = null
 var _profile: Dictionary = {}
 var _flank: Node = null
@@ -37,12 +43,12 @@ var _smack: SMACK = null
 var _target: SMACK_TARGET = null
 
 
-func _init(facts_context: ACT_FACTS = null) -> void:
-	facts = facts_context
+func _init(ctx: T.Context = null) -> void:
+	_ctx_ref = weakref(ctx)
 	_engine = PLACEMENT.new()
 	_selector = PATH_SELECTOR.new()
-	_caress = CARESS.new(self, facts)
-	_reach = REACH.new(self, facts)
+	_caress = CARESS.new(self, _ctx())
+	_reach = REACH.new(self, _ctx())
 	_smack = SMACK.new(self)
 	_target = SMACK_TARGET.new(self)
 
@@ -50,7 +56,7 @@ func _init(facts_context: ACT_FACTS = null) -> void:
 ## Drop every peer and action module at part exit; the hands part calls it once. No module
 ## points back here strongly, so dropping these links frees the whole graph.
 func _release() -> void:
-	facts = null
+	_ctx_ref = null
 	_pony = null
 	_flank = null
 	_held.clear()
@@ -64,7 +70,7 @@ func _release() -> void:
 
 ## One frame: settle a released reach; when `actionable`, also advance the caress and smack.
 func tick(delta: float, actionable: bool) -> void:
-	if facts == null:
+	if _ctx() == null:
 		return
 	_sync()
 	_reach.tick()
@@ -78,7 +84,7 @@ func tick(delta: float, actionable: bool) -> void:
 
 ## One render frame: the caress writes its palm targets from the pose this frame is drawn with.
 func present(delta: float) -> void:
-	if facts == null or _caress == null:
+	if _ctx() == null or _caress == null:
 		return
 	_sync()
 	_caress.present(delta)
@@ -109,7 +115,7 @@ func pose_changed(view: POSE_VIEW) -> void:
 
 ## LEFT/RIGHT start or hold the shoulder reach; NONE releases it.
 func set_reach(side: MODEL.Side) -> void:
-	if facts == null:
+	if _ctx() == null:
 		return
 	_sync()
 	if side == MODEL.Side.NONE:
@@ -125,7 +131,7 @@ func reach_active() -> bool:
 
 ## Swing one smack from the act input route. The part's `smack` owns the live and phase gates.
 func smack() -> void:
-	if facts == null:
+	if _ctx() == null:
 		return
 	_sync()
 	var now := Time.get_ticks_msec()
@@ -135,7 +141,7 @@ func smack() -> void:
 		return
 	var target := _target.target(_caress.active(MODEL.Side.LEFT),
 		_caress.active(MODEL.Side.RIGHT), _reach.owns(MODEL.Side.LEFT),
-		_reach.owns(MODEL.Side.RIGHT), float(facts.lean_side), _pose_family() == "standing")
+		_reach.owns(MODEL.Side.RIGHT), float(_ctx().facts.lean_side), _pose_family() == "standing")
 	if target.valid and is_instance_valid(WORLD.player_rig()):
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
@@ -180,7 +186,7 @@ func driver() -> Node:
 func path() -> PATH_BASE:
 	if _selector == null:
 		return null
-	return _selector.path(_pony, facts)
+	return _selector.path(_pony, _ctx())
 
 
 func engine() -> PLACEMENT:
@@ -202,11 +208,11 @@ func body_scale() -> float:
 
 
 func frozen() -> bool:
-	return facts != null and bool(facts.call_value(facts.auto_panel_open, false))
+	return _ctx() != null and bool(_ctx().host.call_value(_ctx().host.auto_panel_open, false))
 
 
 func debug() -> bool:
-	return facts != null and C.caress_debug
+	return _ctx() != null and C.caress_debug
 
 
 func smack_owns(side: MODEL.Side) -> bool:
@@ -262,13 +268,13 @@ func flank_impact(index: int, at: Vector3, strength: float) -> void:
 
 
 func touch(kind: String) -> void:
-	if facts != null:
-		facts.touch(kind)
+	if _ctx() != null:
+		_ctx().host.touch(kind)
 
 
 func impact(strength: float) -> void:
-	if facts != null:
-		facts.smack_hit(strength)
+	if _ctx() != null:
+		_ctx().host.smack_hit(strength)
 
 
 ## Internal seams the suites use to observe the typed modules without a reach-in field.
@@ -298,12 +304,12 @@ func hook_contact() -> String:
 
 ## Read the live scene handles and configs from the typed act view.
 func _sync() -> void:
-	if facts == null:
+	if _ctx() == null:
 		_pony = null
 		_profile = {}
 		return
-	_pony = facts.pony if facts.pony is Node3D else null
-	var profile: Variant = facts.profile
+	_pony = _ctx().facts.pony if _ctx().facts.pony is Node3D else null
+	var profile: Variant = _ctx().facts.profile
 	_profile = profile if profile is Dictionary else {}
 	if not is_instance_valid(_flank) and is_instance_valid(_pony):
 		_flank = _pony.get_node_or_null("FlankTouch")
@@ -311,20 +317,20 @@ func _sync() -> void:
 
 ## The act camera position; the path anchors are chosen on the side it actually sees.
 func _hand_driver() -> Node:
-	if facts == null:
+	if _ctx() == null:
 		return null
 	if _pose_family() == "bed":
 		# The pose part owns the act body; the hand paths read only its live driver node.
-		var body: Variant = facts.missionary_body()
+		var body: Variant = _ctx().host.missionary_body()
 		return body.node() if body != null and body.live() else null
-	var driver: Variant = facts.pose_driver()
+	var driver: Variant = _ctx().host.pose_driver()
 	if is_instance_valid(driver) and driver is Node:
 		return driver as Node
 	return null
 
 
 func _pose_family() -> String:
-	var view: Variant = facts.pose_view if facts != null else null
+	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
 	return str(view.family) if view != null else ""
 
 

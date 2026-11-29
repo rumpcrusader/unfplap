@@ -15,6 +15,8 @@ extends Node
 const T := preload("types.gd")
 const Types := preload("../shared/types.gd")
 const Facts := preload("../shared/act_facts.gd")
+const Live := preload("../shared/act_live.gd")
+const Host := preload("host.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
 const ACT_STATE := preload("../shared/act_state.gd")
 const PoseView := preload("../shared/pose_view.gd")
@@ -75,6 +77,8 @@ var _ctx: T.Context
 var _state: T.State
 var _act_lock: ActLock
 var _facts: Facts
+var _live: Live
+var _host: Host
 var _heat: Heat
 var _stool_service: StoolService
 var _anatomy_core: AnatomyCore
@@ -292,7 +296,7 @@ class ActSwap extends Handover.Swap:
 
 	func sync_hud() -> void:
 		if ctx.hud != null:
-			ctx.hud.card(ctx.facts)
+			ctx.hud.card(ctx.live)
 
 	## `part.auto_on` is the state the release kept; the meter is a fresh part after a swap, so
 	## the resume restarts the stroke from the hand's current depth.
@@ -346,6 +350,8 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_body_change = body_change
 	_mare_id = request.mare_id
 	_facts = Facts.new()
+	_live = Live.new()
+	_host = Host.new()
 	_ctx = T.Context.new()
 	_ctx.request = request
 	_ctx.mare_id = request.mare_id
@@ -365,6 +371,8 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.mares = mares
 	_ctx.history = history
 	_ctx.facts = _facts
+	_ctx.live = _live
+	_ctx.host = _host
 	_build_parts(audio)
 	_sync_facts()
 
@@ -475,33 +483,33 @@ func prompt_note(id: String) -> String:
 ## Build the parts this act owns. Main supplies the process services (dialog, HUD, history, the
 ## roster, the serial and the form service); every per-act part is constructed here.
 func _build_parts(audio: AudioService.ActAudio) -> void:
-	_ctx.pose = PoseSession.new(_ctx.mare, _ctx.player, _facts, self)
-	_ctx.hands = Hands.new(_facts)
-	_ctx.camera = CameraPart.new(_facts, _ctx.hands)
+	_ctx.pose = PoseSession.new(_ctx.mare, _ctx.player, _ctx, self)
+	_ctx.hands = Hands.new(_ctx)
+	_ctx.camera = CameraPart.new(_ctx, _ctx.hands)
 	# The camera drives the standing Anon body by phase; the body part gates itself to a standing
 	# family and leaves a bed act, an AnonPony or a headset alone.
-	_ctx.camera.standing_anon = StandingAnon.new(_facts)
+	_ctx.camera.standing_anon = StandingAnon.new(_ctx)
 	_ctx.anatomy = _node(_ctx.mare, Anatomy.NODE_NAME) as Anatomy
 	_ctx.anatomy_stage = AnatomyStage.new()
 	_ctx.anatomy_stage.bind(_ctx)
 	_ctx.anon_anatomy = _node(_ctx.player, AnonAnatomy.NODE_NAME) as AnonAnatomy
-	_ctx.face = Face.new(_facts)
+	_ctx.face = Face.new(_ctx)
 	_ctx.face.bind(_ctx.mare, self)
 	_ctx.reactions = Reactions.new(_ctx.mare, _ctx.anatomy)
 	_ctx.input = ActInput.new()
-	_ctx.input.bind(_ctx.pose.view(), _facts)
+	_ctx.input.bind(_ctx.pose.view(), _ctx)
 	_ctx.hold = Hold.new(_ctx.mare)
 	_ctx.rest = Rest.new(_ctx.mare, _ctx.request.bed as Node3D, _act_lock)
 	_ctx.placement = Placement.new()
 	_ctx.placement.bind(_ctx)
-	_ctx.integrations = Integrations.new(_facts)
+	_ctx.integrations = Integrations.new(_ctx)
 	_ctx.audio = audio
 	_ctx.readiness = Readiness.new(_shaft_length, _pose_family, _in_heat)
 	_ctx.consent = ConsentPart.new(_ctx.mare, self, _ctx.mare_id, _ctx.request.event_id,
 		_ctx.face, _ctx.dialogue, _ctx.history)
 	_ctx.aftercare = Aftercare.new()
 	_ctx.aftercare.wire(_ctx.face, _ctx.reactions, _ctx.hud, _ctx.history)
-	_ctx.wings = Wing.new(_facts)
+	_ctx.wings = Wing.new(_ctx)
 	_kiss = Kiss.new(_ctx.mare, _ctx.mare_id, _ctx.pose, _ctx.hold as Hold)
 	_ctx.kiss = _kiss
 	if _stool_service != null:
@@ -509,31 +517,31 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 		stool_part.bind(_stool_service, _ctx.mare,
 			World.player_rig() as Node3D, _anatomy_core)
 		_ctx.stool = stool_part
-	# The hands part reaches the meter through the facts callbacks, so a real caress, kiss or smack
+	# The hands part reaches the meter through the host callbacks, so a real caress, kiss or smack
 	# is one readiness touch; a smack's impact is the reaction part's own fan-out.
-	_facts.on_caress = Callable(self, "_on_caress")
-	_facts.on_kiss = Callable(self, "_on_kiss")
-	_facts.on_smack = Callable(self, "_on_smack")
-	_facts.on_anatomy_react = Callable(self, "_on_anatomy_react")
-	_facts.on_smack_hit = Callable(self, "_on_smack_hit")
-	_facts.now = Callable(self, "_now")
-	_facts.neck_point = Callable(_ctx.camera, "neck_midpoint")
+	_host.on_caress = Callable(self, "_on_caress")
+	_host.on_kiss = Callable(self, "_on_kiss")
+	_host.on_smack = Callable(self, "_on_smack")
+	_host.on_anatomy_react = Callable(self, "_on_anatomy_react")
+	_host.on_smack_hit = Callable(self, "_on_smack_hit")
+	_host.now = Callable(self, "_now")
+	_host.neck_point = Callable(_ctx.camera, "neck_midpoint")
 	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
 	# reads her face point through the camera part.
-	_facts.missionary_anon = Callable(_ctx.pose, "act_body")
-	_facts.missionary_face_point = Callable(_ctx.camera, "missionary_face_point")
-	_facts.set_look = Callable(self, "_set_look")
-	_facts.set_forced_glance = Callable(self, "_set_glance")
-	_facts.set_camera_basis_ready = Callable(self, "_set_camera_ready")
-	_facts.set_head_back = Callable(_ctx.pose, "set_head_back")
-	_facts.aim_look = Callable(_ctx.pose, "aim_look")
-	_facts.director = Callable(self, "_director")
-	_facts.speech_stop = Callable(self, "_speech_stop")
+	_host.missionary_anon = Callable(_ctx.pose, "act_body")
+	_host.missionary_face_point = Callable(_ctx.camera, "missionary_face_point")
+	_host.set_look = Callable(self, "_set_look")
+	_host.set_forced_glance = Callable(self, "_set_glance")
+	_host.set_camera_basis_ready = Callable(self, "_set_camera_ready")
+	_host.set_head_back = Callable(_ctx.pose, "set_head_back")
+	_host.aim_look = Callable(_ctx.pose, "aim_look")
+	_host.director = Callable(self, "_director")
+	_host.speech_stop = Callable(self, "_speech_stop")
 	# The standing hands and the Anon thrust wrapper share the player's live desktop driver; a bed
 	# act reads its act body instead, and a body without a driver answers null.
-	_facts.desktop_pose_driver = Callable(self, "_pose_driver")
+	_host.desktop_pose_driver = Callable(self, "_pose_driver")
 	if _ctx.audio != null:
-		_facts.play_mouth_kiss = Callable(_ctx.audio, "mouth_kiss")
+		_host.play_mouth_kiss = Callable(_ctx.audio, "mouth_kiss")
 	_heat = _node(_ctx.mare, Heat.NODE_NAME) as Heat
 	_build_handover()
 	_open_vr()
@@ -752,7 +760,7 @@ func _open_vr() -> void:
 	part.bind(Callable(self, "_vr_forward"), Callable(self, "_vr_depth"),
 		Callable(self, "_vr_command").bind(ACT_COMMANDS.HOLE),
 		Callable(self, "_vr_oral_ready"),
-		Callable(_facts, "touch").bind("caress"), Callable(self, "_pony_value"),
+		Callable(_host, "touch").bind("caress"), Callable(self, "_pony_value"),
 		Callable(self, "_vr_command"))
 	_ctx.vr = part
 	LOG.debug("act vr attached pose=%s pony=%s", [_ctx.request.pose, _mare_id])
@@ -790,7 +798,7 @@ func _vr_command(command_id: String) -> bool:
 
 
 func _vr_oral_ready() -> bool:
-	return _facts != null and bool(_facts.oral_ready)
+	return _ctx.anatomy_stage != null and _ctx.anatomy_stage.oral_ready()
 
 
 ## The travel axis for the tracked hips: her facing projected onto the floor plane, normalized, so
@@ -860,16 +868,8 @@ func _sync_facts() -> void:
 	_facts.source = _ctx.request.source
 	_facts.state = ACT_STATE.value(_ctx.public_state)
 	_facts.profile = C.char(_mare_id).raw()
-	_facts.anon = _ctx.anon_anatomy.handle() if _ctx.anon_anatomy != null else null
 	_facts.viewport = get_viewport()
 	var auto: Variant = _ctx.input.auto_readout() if _ctx.input != null else null
-	if auto != null:
-		_facts.auto_on = auto.on
-		_facts.auto_layer_open = auto.panel_open
-		_facts.auto_pace = auto.pace
-		_facts.auto_min_depth = auto.min_depth
-		_facts.auto_max_depth = auto.max_depth
-		_facts.auto_shape = auto.shape
 	_facts.bed = _ctx.request.bed
 	_facts.act_seconds = _ctx.clock
 	_facts.physics_delta = get_physics_process_delta_time()
@@ -879,27 +879,57 @@ func _sync_facts() -> void:
 	_facts.cycle_heat = _in_heat()
 	_ctx.metrics.heat = _facts.cycle_heat
 	_sync_kiss()
+	_publish_live()
+
+
+## The snapshot consumers outside the act read, written once per fixed step from the parts that own
+## each value. It is a read-only view for them: nothing here is read back inside the act.
+func _publish_live() -> void:
+	var live := _live
+	live.pony = _ctx.mare
+	live.pony_id = _mare_id
+	live.display_name = _facts.display_name
+	live.event_id = _ctx.request.event_id
+	live.state = _facts.state
+	live.act_seconds = _ctx.clock
+	live.cycle_heat = _facts.cycle_heat
+	live.max_pony_climaxes = _facts.max_pony_climaxes
+	live.hud_readouts = _facts.hud_readouts
+	live.hud_controls = _facts.hud_controls
+	live.form_hint = _facts.form_hint
+	live.preferences = _facts.preferences
+	live.pose_view = _facts.pose_view
+	live.anon = _ctx.anon_anatomy.handle() if _ctx.anon_anatomy != null else null
+	var anatomy_stage: AnatomyStage = _ctx.anatomy_stage
+	live.hole_ready = anatomy_stage != null and anatomy_stage.hole_ready()
+	live.oral_ready = anatomy_stage != null and anatomy_stage.oral_ready()
+	var auto: Variant = _ctx.input.auto_readout() if _ctx.input != null else null
+	if auto != null:
+		live.auto_on = auto.on
+		live.auto_layer_open = auto.panel_open
+		live.auto_pace = auto.pace
+		live.auto_min_depth = auto.min_depth
+		live.auto_max_depth = auto.max_depth
+		live.auto_shape = auto.shape
+	var aftercare: Aftercare = _ctx.aftercare
+	live.close_hint = aftercare.hint() if aftercare != null else ""
+	live.close_earned = aftercare != null and aftercare.close_caress_earned
 	var readiness: Readiness = _ctx.readiness
 	if readiness == null:
 		return
-	_facts.satisfaction = readiness.satisfaction()
-	_facts.mood = readiness.mood()
-	_facts.cue = readiness.cue_text()
-	_facts.cue_override = readiness.cue_override()
-	_facts.pony_climaxes = readiness.climaxes()
-	_facts.depth = readiness.depth()
-	_facts.penetration_m = readiness.penetration_m()
-	_facts.penetration_reach = readiness.reach_m()
-	_facts.seconds_since_stroke = readiness.seconds_since_stroke()
-	_facts.last_intensity = readiness.last_intensity()
-	_facts.last_pattern = readiness.last_pattern()
-	_facts.last_touch = readiness.last_touch()
-	_facts.last_talk = readiness.last_talk()
-	_facts.thrust_pace = readiness.rate()
+	live.cue = readiness.cue_text()
+	live.cue_override = readiness.cue_override()
+	live.mood = readiness.mood()
+	live.pony_climaxes = readiness.climaxes()
+	live.last_intensity = readiness.last_intensity()
+	live.last_pattern = readiness.last_pattern()
+	live.last_touch = readiness.last_touch()
+	live.last_talk = readiness.last_talk()
+	live.thrust_pace = readiness.rate()
 
 
 ## The kiss part's live reads. The standing kiss is the game's; the bed kiss is the face's, so the
-## Act keeps the part fed and the facts carrying whether a kiss owns the face this frame.
+## Act keeps the part fed and the context carrying whether a kiss owns the face this frame.
 func _sync_kiss() -> void:
 	if _kiss == null:
 		return

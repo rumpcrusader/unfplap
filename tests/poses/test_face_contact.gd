@@ -6,6 +6,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const FACE := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 
 
 
@@ -26,18 +30,6 @@ class FakePoints:
 	func opening_point() -> Vector3:
 		opening_calls += 1
 		return opening
-
-
-## The facts the driver reads: his mouth is the fake body, her opening is read live.
-class FakeFacts extends RefCounted:
-	var points: FakePoints = null
-
-	var anatomy_opening: Vector3:
-		get:
-			return points.opening_point() if points != null else Vector3.ZERO
-
-	func missionary_body() -> Variant:
-		return points
 
 
 class FakePoseNode extends "res://mods/unfplap/act/pose/skeleton_pose.gd":
@@ -69,11 +61,29 @@ func run() -> void:
 	finish()
 
 
+## The anatomy part as this suite needs it: one opening point, read live.
+class FakeStage extends STAGE:
+	var opening_at := Vector3.INF
+
+	func opening() -> Vector3:
+		return opening_at
+
+
+## The context each driver holds weakly; the suite keeps it alive for the check's duration.
+var _ctx_keep: Array[T.Context] = []
+
+
 func _make(points: FakePoints) -> Variant:
-	var facts := FakeFacts.new()
-	facts.points = points
+	var facts := FACTS.new()
+	var stage := FakeStage.new()
+	stage.opening_at = points.opening_point()
+	var ctx: T.Context = T.Context.new()
+	ctx.anatomy_stage = stage
+	ctx.facts = facts
+	ctx.host.missionary_anon = func() -> Variant: return points
+	_ctx_keep.append(ctx)
 	var driver: Variant = FACE.new()
-	driver.call("bind", facts)
+	driver.call("bind", ctx)
 	return driver
 
 

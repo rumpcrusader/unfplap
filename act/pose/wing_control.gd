@@ -2,6 +2,7 @@ extends RefCounted
 ## Wing hold, spread, flutter and afterglow fold. The runtime owns the act state; this controller
 ## only drives the pony's wing node and the wing-sweep skeleton modifier.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const WING_SWEEP := preload("res://mods/unfplap/act/pose/wing_sweep.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -25,7 +26,13 @@ const WING_FLUTTER_COOLDOWN_S := 1.80
 const WING_SWEEP_DEG := 10.0
 
 ## The typed act view: her node and the act clock.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 
 var _winged := false
 var _wing_clock := 0.0
@@ -48,12 +55,12 @@ var _wing_return_from_tuck := 0.0
 var _wing_return_from_half := 0.0
 
 
-func _init(facts_context: Variant = null) -> void:
-	facts = facts_context
+func _init(ctx: T.Context = null) -> void:
+	_ctx_ref = weakref(ctx)
 
 
 func reset() -> void:
-	var pony: Variant = facts.pony if facts != null else null
+	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
 	_winged = WORLD.pony(pony).has_wings() if is_instance_valid(pony) else false
 	_wing_clock = 0.0
 	_flutter_clock = randf_range(1.0, 3.0)
@@ -78,7 +85,7 @@ func reset() -> void:
 func tick(delta: float, family: String, satisfaction: float, act_seconds: float) -> void:
 	if not _winged:
 		return
-	var pony: Variant = facts.pony if facts != null else null
+	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
 	if not is_instance_valid(pony):
 		return
 	if _wing_returning:
@@ -123,7 +130,7 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float)
 		return
 	_flutter_clock -= delta
 	if _flutter_clock <= 0.0 and excitement.has_method("flutter"):
-		var now: float = facts.clock() if facts != null else 0.0
+		var now: float = _ctx().host.clock() if _ctx() != null else 0.0
 		if now - _last_wing_flutter >= WING_FLUTTER_COOLDOWN_S:
 			WORLD.wings(excitement).flutter()
 			_last_wing_flutter = now
@@ -136,10 +143,10 @@ func on_thrust(impact: float) -> void:
 	_wing_flick = lerpf(WING_FLICK_MIN, WING_FLICK_MAX, impact)
 	if not _winged or _wing_hold:
 		return
-	var now: float = facts.clock() if facts != null else 0.0
+	var now: float = _ctx().host.clock() if _ctx() != null else 0.0
 	if now - _last_wing_flutter < WING_FLUTTER_COOLDOWN_S:
 		return
-	var pony: Variant = facts.pony if facts != null else null
+	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
 	var excitement: Variant = pony.get("excitement") if is_instance_valid(pony) else null
 	if excitement != null and excitement.has_method("flutter"):
 		WORLD.wings(excitement).flutter()
@@ -216,7 +223,7 @@ func _wing_return_tick(delta: float) -> void:
 
 
 func _ensure_wing_sweep(family: String) -> void:
-	var pony: Variant = facts.pony if facts != null else null
+	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
 	if family != "standing" or not _wing_hold or not is_instance_valid(pony):
 		_clear_wing_sweep()
 		return

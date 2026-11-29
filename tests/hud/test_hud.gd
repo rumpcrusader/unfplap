@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/hud/test_hud.gd
 
 const HUD := preload("res://mods/unfplap/hud/api.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
@@ -14,9 +14,9 @@ class FakeHeadset extends Node:
 
 
 
-## The typed act view the card reads. The runtime writes the same fields; the test sets them.
-func _view() -> ACT_FACTS:
-	var facts: ACT_FACTS = ACT_FACTS.new()
+## The published snapshot the card reads. The act writes the same fields; the test sets them.
+func _view() -> ACT_LIVE:
+	var facts: ACT_LIVE = ACT_LIVE.new()
 	facts.state = 2
 	var pose: RefCounted = POSE_VIEW.new()
 	pose.family = "standing"
@@ -290,7 +290,7 @@ func _check_caption_state() -> void:
 	hud.queue_free()
 
 
-## The card takes the shared act record and nothing else; no live act passes null and the card is
+## The card takes the published snapshot and nothing else; no live act passes null and the card is
 ## left as it was.
 func _check_card() -> void:
 	var hud := HUD.new()

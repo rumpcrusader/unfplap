@@ -351,11 +351,13 @@ func _check_hand_driver() -> void:
 	root.add_child(driver)
 	_driver_node = driver
 	var facts := FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	var view := POSE_VIEW.new()
 	view.family = "standing"
 	facts.pose_view = view
-	facts.desktop_pose_driver = Callable(self, "_pose_driver")
-	var controller := CONTROLLER.new(facts)
+	ctx.host.desktop_pose_driver = Callable(self, "_pose_driver")
+	var controller := CONTROLLER.new(ctx)
 	var frame := Transform3D(Basis.IDENTITY, Vector3(0.1, 0.2, 0.3))
 	controller.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds, ["left"], "a standing hand hold reaches the pose driver")
@@ -374,7 +376,7 @@ func _check_hand_driver() -> void:
 	controller.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds.size(), 3, "a released hold is written again rather than latched")
 	check(controller.driver() == driver, "the hands read the driver the facts answer")
-	facts.desktop_pose_driver = Callable()
+	ctx.host.desktop_pose_driver = Callable()
 	controller.hold(MODEL.Side.RIGHT, frame)
 	check_eq(driver.holds.size(), 3, "an unbound pose driver takes no hold")
 	controller._release()
@@ -429,10 +431,12 @@ func _check_standing_driver() -> void:
 	avatar.add_child(original)
 	avatar.desktop_pose_driver = original
 	var facts := FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	var view := POSE_VIEW.new()
 	view.family = "standing"
 	facts.pose_view = view
-	var part := ProbeStanding.new(facts)
+	var part := ProbeStanding.new(ctx)
 	part.install()
 	var wrapper := WORLD.anon().pose_driver()
 	check(wrapper is ANON_THRUST, "the standing part installs its pose wrapper")

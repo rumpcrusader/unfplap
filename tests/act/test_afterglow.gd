@@ -72,7 +72,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func bind_body(_mare: Node3D) -> void:
 		pass
 
-	func bind_facts(_facts: POSE_TYPES.ACT_FACTS) -> void:
+	func bind_ctx(_ctx: POSE_TYPES.T.Context) -> void:
 		pass
 
 	func tail() -> POSE_TYPES.PoseTail:

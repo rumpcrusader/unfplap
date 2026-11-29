@@ -282,7 +282,7 @@ func _begin_dialogue(ctx: T.Context) -> void:
 func _begin_hud(ctx: T.Context) -> void:
 	ctx.hud.act_inventory(true)
 	ctx.hud.hide_prompt()
-	ctx.hud.card(ctx.facts)
+	ctx.hud.card(ctx.live)
 
 
 ## The act's own body state: awake and flagged, so the game's own systems know an act is on. The

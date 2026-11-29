@@ -2,11 +2,12 @@ extends RefCounted
 ## The act's integrations part: resolves the provider catalog's bindings, saves each original and
 ## restores it when the act stops. One per act, driven by the Act's fixed step.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/integrations.gd")
 const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const Readiness := preload("res://mods/unfplap/act/readiness/part.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 const POLICY := {"kissing": KISSING}
@@ -38,7 +39,13 @@ class Saved:
 	var value: Variant = null
 
 
-var _facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _providers: Array[ProviderState] = []
 var _saved: Array[Saved] = []
 var _actions: Array = []
@@ -47,8 +54,8 @@ var _begun := false
 var _afterglow := false
 
 
-func _init(facts: ACT_FACTS) -> void:
-	_facts = facts
+func _init(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 	for id: String in CATALOG.ids():
 		var script: Variant = POLICY.get(id)
 		if script == null or not script is Script:
@@ -87,7 +94,7 @@ func begin() -> void:
 
 ## Per-tick provider actions. Idempotent and allocation-free after the first tick.
 func tick(delta: float) -> void:
-	if not _begun or _facts == null:
+	if not _begun or _ctx() == null:
 		return
 	for provider: ProviderState in _providers:
 		if not provider.active:
@@ -120,7 +127,7 @@ func afterglow() -> void:
 
 ## Re-read each provider's settings and start or stop it live.
 func apply_live_settings() -> void:
-	if not _begun or _facts == null:
+	if not _begun or _ctx() == null:
 		return
 	for provider: ProviderState in _providers:
 		_refresh_all(provider)
@@ -221,7 +228,7 @@ func _refresh_binding(provider: ProviderState, binding: String) -> Node:
 
 
 func _resolve(steps: Array) -> Variant:
-	var current: Variant = _facts.pony if _facts != null else null
+	var current: Variant = _ctx().facts.pony if _ctx() != null else null
 	for raw: Variant in steps:
 		if not raw is Dictionary:
 			return null
@@ -294,16 +301,16 @@ func _hold_excitement(provider: ProviderState) -> void:
 		return
 	if not bool(provider.policy.call("holds_excitement")):
 		return
-	if _facts != null:
-		_facts.hold_beat(provider.id)
+	if _ctx() != null:
+		_ctx().host.hold_beat(provider.id)
 		provider.held_excitement = true
 
 
 func _release_excitement(provider: ProviderState) -> void:
 	if not provider.held_excitement:
 		return
-	if _facts != null:
-		_facts.release_beat(provider.id)
+	if _ctx() != null:
+		_ctx().host.release_beat(provider.id)
 	provider.held_excitement = false
 
 
@@ -402,9 +409,9 @@ static func _has_property(node: Node, property: String) -> bool:
 
 
 func _find_affection() -> Node:
-	if _facts == null:
+	if _ctx() == null:
 		return null
-	var pony: Variant = _facts.pony
+	var pony: Variant = _ctx().facts.pony
 	if pony is Node:
 		return (pony as Node).get_node_or_null("Affection")
 	return null
@@ -418,22 +425,23 @@ func _affection_kind() -> String:
 	return str(_affection.get("kind"))
 
 
-## Write the typed act facts into the provider's reusable context.
+## Write the act context's values into the provider's reusable context.
 func _sync_context(provider: ProviderState) -> void:
 	var context: Variant = provider.context
-	context.state = _facts.state if _facts != null else 0
-	var view: Variant = _facts.pose_view if _facts != null else null
+	context.state = _ctx().facts.state if _ctx() != null else 0
+	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
 	context.pose_family = str(view.family) if view != null else ""
-	context.satisfaction = _facts.satisfaction if _facts != null else 0.0
-	context.mood = _facts.mood if _facts != null else ""
-	context.seconds_since_stroke = _facts.seconds_since_stroke if _facts != null else 0.0
+	var readiness: Readiness = _ctx().readiness if _ctx() != null else null
+	context.satisfaction = readiness.satisfaction() if readiness != null else 0.0
+	context.mood = readiness.mood() if readiness != null else ""
+	context.seconds_since_stroke = readiness.seconds_since_stroke() if readiness != null else 0.0
 	context.reaction_cap = provider.reaction_cap
-	context.act_seconds = _facts.act_seconds if _facts != null else 0.0
+	context.act_seconds = _ctx().facts.act_seconds if _ctx() != null else 0.0
 	context.afterglow = _afterglow
 	context.affection_kind = _affection_kind()
 	context.mod_active = false
-	if _facts != null:
-		context.mod_active = _facts.mod_active(str(provider.spec.get("mod_id", "")))
+	if _ctx() != null:
+		context.mod_active = _ctx().host.mod_active(str(provider.spec.get("mod_id", "")))
 	context.bindings = provider.flags
 
 

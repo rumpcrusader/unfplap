@@ -17,6 +17,8 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 const ANON_BODY := preload("res://player/anon_body.tscn")
+const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 
 const PLAYER_AT := Vector3(5.0, 0.0, 5.0)
 const PONY_AT := Vector3(2.0, 0.0, 2.0)
@@ -45,9 +47,12 @@ class FakeAvatar extends Node3D:
 
 ## The anatomy handle as a bed act sees it when the part is still on the player rig: it reports a
 ## pelvis offset far larger than this body could carry.
-class FakeAnon extends RefCounted:
+class FakeAnon extends CORE.AnonBody:
 	var offset := Vector3.ZERO
 	var applied := Vector3.ZERO
+
+	func _init() -> void:
+		super(null)
 
 	func showing() -> bool:
 		return true
@@ -60,6 +65,14 @@ class FakeAnon extends RefCounted:
 
 	func debug_scale() -> Vector3:
 		return Vector3.ONE
+
+
+## The anatomy part as this suite needs it: the Anon handle without an anatomy act.
+class FakeStage extends STAGE:
+	var body: CORE.AnonBody = null
+
+	func anon() -> CORE.AnonBody:
+		return body
 
 
 func run() -> void:
@@ -137,6 +150,8 @@ func _bed_body() -> Dictionary:
 	var bed := Node3D.new()
 	root.add_child(bed)
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	facts.pony = pony
 	facts.bed = bed
 	facts.player_pony = false
@@ -144,15 +159,15 @@ func _bed_body() -> Dictionary:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, player, facts, host)
+	var session: POSES = POSES.new(pony, player, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	facts.missionary_anon = Callable(session, "act_body")
+	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the bed pose enters")
 	session.pose_changed()
 	session.write_render_frame(float(pony.body_scale))
 	return {
 		"session": session, "facts": facts, "pony": pony, "player": player,
-		"bed": bed, "host": host, "game": game,
+		"bed": bed, "host": host, "game": game, "ctx": ctx,
 	}
 
 
@@ -172,10 +187,11 @@ func _free_bed_body(made: Dictionary) -> void:
 ## render frame, and an eye and mouth nowhere near the pair the act replaced.
 func _check_body(made: Dictionary) -> void:
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var host: Node = made["host"]
 	var pony: Node3D = made["pony"]
 	var player: Node3D = made["player"]
-	var body: Variant = facts.missionary_body()
+	var body: Variant = ctx.host.missionary_body()
 	check(body != null and body.live(), "the bed pose installs a live act body")
 	var adapter: Node = body.node()
 	check(adapter != null and adapter.get_parent() == host,
@@ -198,8 +214,9 @@ func _check_body(made: Dictionary) -> void:
 ## The camera part publishes the bed head clearance the view keeps the eye out of her head with.
 func _check_head_clearance(made: Dictionary) -> void:
 	var facts: RefCounted = made["facts"]
+	var ctx: T.Context = made["ctx"]
 	var camera := CAMERA.new()
-	camera.wire(facts, null, CAMERA_VIEW.new(facts))
+	camera.wire(ctx, null, CAMERA_VIEW.new(ctx))
 	camera.call("_publish")
 	check(float(facts.head_clearance) > 0.0,
 		"the camera part publishes the bed head clearance")
@@ -239,19 +256,23 @@ func _check_bed_framing() -> void:
 	root.add_child(bed)
 	bed.set_meta("mattress_top", BED_TOP)
 	var facts: RefCounted = FACTS.new()
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
 	facts.pony = pony
 	facts.bed = bed
 	facts.player_pony = false
 	facts.headset_view = false
 	facts.viewport = root
 	var anon := FakeAnon.new()
-	facts.anon = anon
+	var anatomy_stage := FakeStage.new()
+	anatomy_stage.body = anon
+	ctx.anatomy_stage = anatomy_stage
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, player, facts, host)
+	var session: POSES = POSES.new(pony, player, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	facts.missionary_anon = Callable(session, "act_body")
+	ctx.host.missionary_anon = Callable(session, "act_body")
 	session.request(CATALOG.MISSIONARY)
 	session.pose_changed()
 	facts.pose_view = session.view()
@@ -265,7 +286,7 @@ func _check_bed_framing() -> void:
 	pony_skeleton.force_update_all_bone_transforms()
 	var hips := to_frame * _bone_world(pony_skeleton, "pony_hips")
 	var head := to_frame * _bone_world(pony_skeleton, "pony_head")
-	var body: Variant = facts.missionary_body()
+	var body: Variant = ctx.host.missionary_body()
 	check(body != null and body.live(), "the framing fixture installs the act body")
 	var eye_value: Variant = body.eye_transform()
 	check(eye_value is Transform3D, "the framing fixture caches his eye")
@@ -283,8 +304,8 @@ func _check_bed_framing() -> void:
 	check((eye - hips).dot((head - hips).normalized()) > 0.0,
 		"his eye is on her head side of her hips: %s" % str(eye - hips))
 	var camera := CAMERA.new()
-	var view := CAMERA_VIEW.new(facts)
-	camera.wire(facts, null, view)
+	var view := CAMERA_VIEW.new(ctx)
+	camera.wire(ctx, null, view)
 	camera.call("_publish")
 	view.call("mount")
 	view.call("write_eye")

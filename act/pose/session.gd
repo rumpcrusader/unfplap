@@ -7,10 +7,10 @@ extends "types.gd".Pose
 ## order is the engine's too: the space, the act body, the skeleton and the sway, written after the
 ## game's own writers so the authored pose survives to the renderer.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const ENGINE := preload("res://mods/unfplap/act/pose/engine.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## The typed handles the engine returns, reachable from the facade so a consumer imports one file.
@@ -37,8 +37,16 @@ var _mare: Node3D = null
 var _player: Node = null
 ## The pose read model. The Act may hand its own record; a standalone session keeps a private one
 ## that carries only the pair, so no act context is required to run the pose.
-var _facts: ACT_FACTS = null
-var _owns_facts := false
+var _ctx_ref: WeakRef = null
+## A standalone session's own context, kept strongly; the Act's is only weakly referenced.
+var _owned_ctx: T.Context = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+var _owns_ctx := false
 ## The one start aim the Act's Start measures; the idle default is the head's own forward.
 var _look := Vector3.ZERO
 var _camera_at := Vector3.INF
@@ -46,18 +54,19 @@ var _camera_at := Vector3.INF
 var _pose_id := ""
 
 
-func _init(mare: Node = null, player: Node = null, facts: ACT_FACTS = null,
+func _init(mare: Node = null, player: Node = null, ctx: T.Context = null,
 		host: Node = null) -> void:
 	_mare = mare as Node3D if is_instance_valid(mare) else null
 	_player = player if is_instance_valid(player) else null
-	if facts != null:
-		_facts = facts
+	if ctx != null:
+		_ctx_ref = weakref(ctx)
 	else:
-		_facts = ACT_FACTS.new()
-		_owns_facts = true
+		_owned_ctx = T.Context.new()
+		_ctx_ref = weakref(_owned_ctx)
+		_owns_ctx = true
 		if is_instance_valid(_mare):
-			_facts.pony = _mare
-	_engine = ENGINE.new(_facts, host)
+			_ctx().facts.pony = _mare
+	_engine = ENGINE.new(_ctx(), host)
 	if is_instance_valid(_mare):
 		_engine.bind_body(_mare)
 	_view = _engine.view()
@@ -65,20 +74,20 @@ func _init(mare: Node = null, player: Node = null, facts: ACT_FACTS = null,
 
 ## Re-bind the act's typed read model. The Act fills it before the first request; the pair stays the
 ## session's own, so a body swap only needs `bind_body`.
-func bind_facts(facts: ACT_FACTS) -> void:
-	if facts == null:
+func bind_ctx(ctx: T.Context) -> void:
+	if _ctx() == null:
 		return
-	_facts = facts
-	_owns_facts = false
-	_engine.bind_facts(facts)
+	_ctx_ref = weakref(ctx)
+	_owns_ctx = false
+	_engine.bind_ctx(_ctx())
 
 
 ## Re-bind the posed body after a swap. The pose is rebuilt on the new skeleton by `rebuild()`.
 func bind_body(mare: Node3D) -> void:
 	_mare = mare if is_instance_valid(mare) else null
 	_engine.bind_body(_mare)
-	if _owns_facts and is_instance_valid(_mare):
-		_facts.pony = _mare
+	if _owns_ctx and is_instance_valid(_mare):
+		_ctx().facts.pony = _mare
 
 
 ## The one start aim the camera measured before the entrance.

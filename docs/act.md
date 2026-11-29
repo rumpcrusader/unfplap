@@ -49,9 +49,13 @@ An optional anatomy part drives one presented anatomy act: it poses and steps it
 phase, stroke and shot size, routes the hole and oral commands to its target and drops its handle
 when the act ends. The anatomy node's own exit remains the only end.
 
-## Facts and lifetime
+## Values and lifetime
 
-The node fills the one typed act-facts record the presentation and HUD read. The `handover` part is
+Each part owns the values it measures and writes only those; another part reads them through the
+owner's typed reads, never through a shared record. Consumers outside the act read
+`shared/act_live.gd`, the act's published snapshot for the session frame.
+
+The `handover` part is
 live: it runs before the state update and suspends or resumes the act around a body the body-change
 service swaps. A vanished body ends the act; a new body from the roster rebinds the body handles
 and keeps the state. The Act never allocates a serial, never decides whether an act may start and

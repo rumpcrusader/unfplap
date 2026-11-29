@@ -9,7 +9,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## director is addressing and the latest thing the player said to her, both plain reads for the
 ## systems that decide what to do with an invitation.
 
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
 const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
@@ -191,9 +191,9 @@ func shutdown() -> void:
 ## Bind one live act's line channel: its facts, the history store and a fresh line state. The Act
 ## calls this once at Start; `configure` follows with the act's pacing values. An act taking the
 ## field ends every reasoning round that was still forming an offer.
-func begin_act(facts: ACT_FACTS, now: float, gap: float) -> void:
+func begin_act(live: ACT_LIVE, now: float, gap: float) -> void:
 	_reset_reasoning()
-	_lines.bind(facts, _history, now, gap)
+	_lines.bind(live, _history, now, gap)
 
 
 ## Push the act's talk/cue pacing into the pure scheduler, after its reset. The facade otherwise

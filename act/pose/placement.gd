@@ -300,13 +300,12 @@ func _capture(body: Node3D) -> void:
 
 ## The look the camera part reads back as his aim.
 func _write_look(plan: Plan) -> void:
-	var facts := _ctx.facts
-	if facts == null:
+	if _ctx == null:
 		return
-	facts.write_look(plan.yaw, plan.aim_pitch)
-	facts.mark_camera_basis_ready()
+	_ctx.host.write_look(plan.yaw, plan.aim_pitch)
+	_ctx.host.mark_camera_basis_ready()
 	if plan.eye > 0.0:
-		facts.player_eye_height = plan.eye
+		_ctx.facts.player_eye_height = plan.eye
 
 
 ## The old body's Hips handshake must not survive the teleport; the player's anatomy owns it.

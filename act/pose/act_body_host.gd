@@ -2,6 +2,7 @@ extends RefCounted
 ## The act's own Anon body and its `anon` channel: the adapter on the runtime host, its authored
 ## asset pair and the placement the render frame applies.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const MISSIONARY_ANON := preload("res://mods/unfplap/act/pose/missionary_anon.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -148,10 +149,10 @@ func _anon_channel() -> Dictionary:
 
 ## True on a bed spec's `act_body` mode for desktop human Anon.
 func _wanted() -> bool:
-	var facts: Variant = _session._facts
-	if facts == null or str(_session._view.anon.get("mode", "")) != "act_body":
+	var ctx: T.Context = _session._ctx()
+	if ctx == null or str(_session._view.anon.get("mode", "")) != "act_body":
 		return false
-	return not facts.player_pony and not facts.headset_view
+	return not ctx.facts.player_pony and not ctx.facts.headset_view
 
 
 ## The act's own Anon body, created under the Act node. The pose service owns it and frees it.
@@ -164,7 +165,7 @@ func _install() -> void:
 	var body := MISSIONARY_ANON.new()
 	body.name = "UnfplapMissionaryAnon"
 	host.add_child(body)
-	if not body.install(_session._facts):
+	if not body.install(_session._ctx()):
 		host.remove_child(body)
 		body.queue_free()
 		return

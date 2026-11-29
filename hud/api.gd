@@ -9,7 +9,7 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
 const GAME := preload("res://mods/unfplap/hud/game.gd")
 
@@ -473,18 +473,18 @@ func _has_card() -> bool:
 	return _card != null and _card.valid()
 
 
-## The act card writer: the Act hands its typed facts record once per rendered frame. A caller with
-## no live act passes null and leaves the card as it is.
-func card(act_facts: ACT_FACTS) -> void:
-	if act_facts != null:
-		show_act(act_facts)
+## The act card writer: the Act hands its published snapshot once per rendered frame. A caller
+## with no live act passes null and leaves the card as it is.
+func card(act_live: ACT_LIVE) -> void:
+	if act_live != null:
+		show_act(act_live)
 
 
 ## The card's one entry: every read behind it is on the shared act record, so a caller from another
 ## type fails at parse instead of at the first frame.
-func show_act(act_facts: ACT_FACTS) -> void:
+func show_act(act_live: ACT_LIVE) -> void:
 	_hint.visible = true
-	update_from(act_facts)
+	update_from(act_live)
 
 
 func hide_act() -> void:

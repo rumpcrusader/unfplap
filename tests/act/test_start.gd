@@ -200,7 +200,7 @@ class StubPose extends PT.Pose:
 	func bind_body(_mare: Node3D) -> void:
 		pass
 
-	func bind_facts(_facts: PT.ACT_FACTS) -> void:
+	func bind_ctx(_ctx: PT.T.Context) -> void:
 		pass
 
 	func tail() -> PT.PoseTail:
@@ -364,6 +364,7 @@ var _mare: FakeMare
 var _rig: FakeRig
 var _mares: StubMares
 var _facts: FACTS
+var _ctx: T.Context
 var _stool: StubStool
 var _view: FakeView
 var _pose: StubPose
@@ -390,6 +391,8 @@ func before() -> void:
 	root.add_child(_rig)
 	_mares = StubMares.new()
 	_facts = FACTS.new()
+	_ctx = T.Context.new()
+	_ctx.facts = _facts
 	_hud = StubHud.new()
 	_dialogue = StubDialogue.new()
 	WORLD.bind_world(_world)
@@ -446,7 +449,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	request.source = source
 	request.bed = bed
 	request.is_private = true
-	var ctx := T.Context.new()
+	var ctx: T.Context = _ctx
 	ctx.request = request
 	ctx.mare = _mare
 	ctx.mare_id = MARE_ID
@@ -459,8 +462,8 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.stool = _stool
 	ctx.placement = placement
 	ctx.face = _face
-	ctx.hands = HANDS.new(_facts)
-	ctx.camera = CAMERA.new(_facts, ctx.hands, _view)
+	ctx.hands = HANDS.new(ctx)
+	ctx.camera = CAMERA.new(ctx, ctx.hands, _view)
 	ctx.hud = _hud
 	ctx.dialogue = _dialogue
 	return ctx
@@ -494,8 +497,8 @@ func _prepare_rig() -> void:
 	_rig.eye_y = NAN
 	_rig.eye_report = 1.65
 	_facts.player_eye_height = 0.0
-	_facts.set_look = Callable(self, "_record_look")
-	_facts.set_camera_basis_ready = Callable(self, "_record_ready")
+	_ctx.host.set_look = Callable(self, "_record_look")
+	_ctx.host.set_camera_basis_ready = Callable(self, "_record_ready")
 
 
 func _record_look(yaw: float, pitch: float) -> void:

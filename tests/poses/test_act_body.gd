@@ -10,6 +10,7 @@ const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const ACT_BODY_HOST := preload("res://mods/unfplap/act/pose/act_body_host.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const HIPS := "Hips"
@@ -51,6 +52,13 @@ class BareNodeHost extends ACT_BODY_HOST:
 
 	func node() -> Node:
 		return bare
+
+
+## The act's typed context around an empty record: the body reads the act's Anon handle and height.
+func _ctx() -> T.Context:
+	var ctx := T.Context.new()
+	ctx.facts = FACTS.new()
+	return ctx
 
 
 func run() -> void:
@@ -270,7 +278,7 @@ func _check_restore_ownership() -> void:
 	avatar.visible = false
 	avatar.process_mode = Node.PROCESS_MODE_DISABLED
 	var body := ACT_BODY.new()
-	check(body.install(FACTS.new()), "the act body installs on the parked avatar")
+	check(body.install(_ctx()), "the act body installs on the parked avatar")
 	check(avatar.visible, "the act body shows the parked avatar for the act")
 	# The frame's release has already re-enabled the presentation when the teardown runs.
 	avatar.visible = true

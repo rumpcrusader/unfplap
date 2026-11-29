@@ -8,17 +8,18 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 
 
 
-class FakeFacts extends RefCounted:
-	var depth := 1.0
-	var state := 2
-	var pose_view: Variant = null
-	var standing_sway_offset := Vector3.ZERO
+## The depth the sway follows, set directly: the stroke tracker is the real part's business.
+class FakeReadiness extends READINESS:
+	var depth_value := 1.0
 
-	func perf(_key: String, _usec: int) -> void:
-		pass
+	func depth() -> float:
+		return depth_value
 
 
 func run() -> void:
@@ -34,13 +35,17 @@ func _check_body_sway() -> void:
 	for bone_name: String in ["pony_hips", "pony_upperArm_L", "pony_upperArm_R",
 			"pony_femur_L", "pony_femur_R"]:
 		skeleton.add_bone(bone_name)
-	var facts := FakeFacts.new()
+	var facts := FACTS.new()
+	facts.state = 2
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
+	ctx.readiness = FakeReadiness.new()
 	var view: RefCounted = VIEW.new()
 	view.contact_kind = "opening"
 	facts.pose_view = view
 	var sway: SkeletonModifier3D = BODY_SWAY.new()
 	sway.mare = mare
-	sway.facts = facts
+	sway.bind(ctx)
 	root.add_child(mare)
 	root.add_child(skeleton)
 	skeleton.add_child(sway)
@@ -105,10 +110,14 @@ func _check_prone_sway() -> void:
 	skeleton.set_bone_parent(2, 1)
 	skeleton.set_bone_pose_position(1, Vector3(0.0, 0.2, 0.0))
 	skeleton.set_bone_pose_position(2, Vector3(0.0, 0.1, 0.0))
-	var facts := FakeFacts.new()
+	var facts := FACTS.new()
+	facts.state = 2
+	var ctx: T.Context = T.Context.new()
+	ctx.facts = facts
+	ctx.readiness = FakeReadiness.new()
 	var sway: SkeletonModifier3D = PRONE_SWAY.new()
 	sway.mare = mare
-	sway.facts = facts
+	sway.bind(ctx)
 	root.add_child(mare)
 	root.add_child(skeleton)
 	skeleton.add_child(sway)

@@ -2,6 +2,7 @@ extends SkeletonModifier3D
 ## An eased ear twitch on a thrust, on top of the act's pinned ears. It rotates the two ear
 ## roots and leaves the face weights alone.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -18,7 +19,18 @@ const TWITCH_GAIN_MAX := 1.15
 
 var mare: Node3D
 ## The typed act view. Absent outside an act.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## Point the modifier at the act's context; the session binds once it installs the modifier.
+func bind(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 
 var _left := -1
 var _right := -1

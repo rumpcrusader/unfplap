@@ -1,6 +1,7 @@
 extends RefCounted
 ## The standing oral turn: root/facing mirror, opening/mouth anchor, style motion, kiss idle.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const ORAL_ANCHOR_RATE := 0.8
 const ORAL_STYLE_MIN_S := 3.5
 const ORAL_STYLE_MAX_S := 8.0
@@ -15,8 +16,14 @@ const ORAL_STYLES := [
 	[Vector3(0.1, 0.22, 0.1), 0.6],
 ]
 
-## The act facts the driver reads: the pony, her live mouth and opening, and the soft kiss.
-var facts: Variant = null
+## The act context the driver reads: the pony, her live mouth and opening, and the soft kiss.
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 ## True between `begin()` and `restore()`: the forward edge settles, the reverse edge restores.
 var active := false
 var forward := true
@@ -25,7 +32,7 @@ var facing := Basis.IDENTITY
 var facing_amount := 0.0
 var contact_target := Vector3.INF
 
-## The auto-thrust pace the style sequence follows, written by the service from the live facts.
+## The auto-thrust pace the style sequence follows, written by the service from the live context.
 var pace := 1.0
 
 var _captured := false
@@ -44,9 +51,9 @@ var _kiss_left := 0.0
 var _pose_delta: Dictionary = {}
 
 
-## Point the module at the act facts. The session binds once at construction.
+## Point the module at the act context. The session binds once at construction.
 func bind(context: Variant) -> void:
-	facts = context
+	_ctx_ref = weakref(context)
 
 
 ## Start the forward or reverse turn. The forward capture is the only read of the root, the facing,
@@ -232,8 +239,8 @@ func _kiss_tick(delta: float) -> void:
 	if _kiss_left > 0.0:
 		return
 	_kiss_left = randf_range(ORAL_KISS_IDLE_MIN_S, ORAL_KISS_IDLE_MAX_S)
-	if facts != null and facts.play_mouth_kiss.is_valid():
-		facts.play_mouth_kiss.call()
+	if _ctx() != null and _ctx().host.play_mouth_kiss.is_valid():
+		_ctx().host.play_mouth_kiss.call()
 
 
 func _write_keys(view: Variant) -> void:
@@ -271,19 +278,19 @@ func _erase_from(config: Variant) -> void:
 
 ## The presented body, or null outside a scene.
 func _pony() -> Node3D:
-	if facts == null:
+	if _ctx() == null:
 		return null
-	var value: Variant = facts.pony
+	var value: Variant = _ctx().facts.pony
 	return value as Node3D if is_instance_valid(value) else null
 
 
 ## Her live mouth point, or INF when the anatomy stage has not written one.
 func _mouth_point() -> Vector3:
-	var value: Variant = facts.anatomy_mouth if facts != null else Vector3.INF
+	var value: Vector3 = _ctx().anatomy_stage.mouth() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
 	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
 
 
 ## Her live opening point, or INF when the anatomy stage has not written one.
 func _opening_point() -> Vector3:
-	var value: Variant = facts.anatomy_opening if facts != null else Vector3.INF
+	var value: Vector3 = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
 	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF

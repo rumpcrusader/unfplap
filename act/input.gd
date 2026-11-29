@@ -6,10 +6,10 @@ extends RefCounted
 ## scoring, intensity, pattern and presentation stay one path. The part never reaches into the Act
 ## states: it queues what the player did and the state asks for it.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
@@ -291,13 +291,19 @@ class AutoPanel extends RefCounted:
 		return actions
 
 
-## The live pose read model, the act facts and the viewport the raw decode needs. Two views only:
-## the pose view is stable for the act and the facts record supplies the lean and her climax count.
+## The live pose read model, the act context and the viewport the raw decode needs. Two views only:
+## the pose view is stable for the act and the context supplies the lean and her climax count.
 var _view: POSE_VIEW = null
-var _facts: ACT_FACTS = null
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _viewport: Viewport = null
 ## The Act's public state name and her climax count, pushed by the Act node; a bare part reads the
-## facts record instead. The empty name means the act is already running.
+## context instead. The empty name means the act is already running.
 var _phase := ""
 var _phase_set := false
 var _climaxes := 0
@@ -352,11 +358,11 @@ func _init() -> void:
 
 ## Bind the act's pose view and its typed read model. Either may arrive later; a part without them
 ## still decodes the mouse and the keys, it only loses the live presentation reads.
-func bind(view: POSE_VIEW = null, facts: ACT_FACTS = null) -> void:
+func bind(view: POSE_VIEW = null, ctx: T.Context = null) -> void:
 	if view != null:
 		_view = view
-	if facts != null:
-		_facts = facts
+	if _ctx() != null:
+		_ctx_ref = weakref(ctx)
 	if not _started:
 		start_act()
 
@@ -403,7 +409,7 @@ func set_phase(name: String) -> void:
 	_phase_set = true
 
 
-## Her climax count, so the act-key hold knows afterglow from cancel. A part without facts also
+## Her climax count, so the act-key hold knows afterglow from cancel. A part without a context also
 ## needs this; it is the live count, not the limit.
 func set_climaxes(count: int) -> void:
 	_climaxes = count
@@ -549,7 +555,7 @@ func auto_panel_open() -> bool:
 
 ## True while the debug free look owns the camera; the mouse thrust is off.
 func free_look_active() -> bool:
-	return _facts != null and bool(_facts.free_look_active)
+	return _ctx() != null and bool(_ctx().facts.free_look_active)
 
 
 ## Switch the automatic stroke on or off from the hand's current depth.
@@ -589,9 +595,9 @@ func _mouth_contact() -> bool:
 
 ## His visible shaft length in metres, through the act's anatomy handle when it is live.
 func _shaft_length() -> float:
-	if _facts == null:
+	if _ctx() == null:
 		return 0.0
-	var anon: Variant = _facts.anon
+	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	if is_instance_valid(anon) and anon.has_method("shaft_length_m"):
 		return float(anon.shaft_length_m())
 	return 0.0
@@ -654,11 +660,11 @@ func _hold_act_tick(delta: float) -> void:
 		_hold = true
 
 
-## Her live climax count: the Act's push, or the facts record the Act refreshes.
+## Her live climax count: the Act's push, or the value the Act keeps live.
 func _hold_climaxes() -> int:
-	if _climaxes_set or _facts == null:
+	if _climaxes_set or _ctx() == null:
 		return _climaxes
-	return int(_facts.pony_climaxes)
+	return _ctx().readiness.climaxes() if _ctx() != null and _ctx().readiness != null else 0
 
 
 func _reset_hold() -> void:
@@ -702,7 +708,7 @@ func _auto_layer_tick(delta: float) -> void:
 
 
 ## The kiss key and the lean: one intent per frame. The state starts or stops the kiss module and
-## writes the facts; the part only decides whether the player asked.
+## writes the touch; the part only decides whether the player asked.
 func _kiss_tick() -> void:
 	var family := _pose_family()
 	var allowed := _active()
@@ -711,14 +717,14 @@ func _kiss_tick() -> void:
 		and MOTION.kiss_wanted(family, Input.is_physical_key_pressed(KEY_F),
 			Input.is_action_pressed("move_forward"), _lean_side(), _lean_forward())
 	if not wanted:
-		if _facts != null and bool(_facts.kiss_active):
+		if _ctx() != null and bool(_ctx().facts.kiss_active):
 			var stop := KissIntent.new()
 			stop.stop = true
 			_kiss = stop
 			_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
 		_kiss_used = false
 		return
-	if _facts != null and bool(_facts.kiss_active):
+	if _ctx() != null and bool(_ctx().facts.kiss_active):
 		return
 	if _kiss_used or Time.get_ticks_msec() < _kiss_ready_at:
 		return
@@ -740,11 +746,11 @@ func _latched_side() -> float:
 
 
 func _lean_side() -> float:
-	return float(_facts.lean_side) if _facts != null else 0.0
+	return float(_ctx().facts.lean_side) if _ctx() != null else 0.0
 
 
 func _lean_forward() -> float:
-	return float(_facts.lean_forward) if _facts != null else 0.0
+	return float(_ctx().facts.lean_forward) if _ctx() != null else 0.0
 
 
 ## Turn it on from the hand's current share, or off.

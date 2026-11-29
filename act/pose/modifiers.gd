@@ -160,7 +160,7 @@ func install_tail() -> void:
 	_tail = TAIL.new()
 	_tail.name = "UnfplapTail"
 	_tail.mare = pony
-	_tail.facts = _session._facts
+	_tail.bind(_session._ctx())
 	_tail.aside_angle = float(_session._pose_config.get("tail_aside", 0.0))
 	_tail.lift_angle = float(_session._pose_config.get("tail_lift", 0.0))
 	_tail.amount = 0.0
@@ -189,7 +189,7 @@ func install_tail_lay() -> void:
 	_tail_lay = TAIL_LAY.new()
 	_tail_lay.name = "UnfplapTailLay"
 	_tail_lay.mare = pony
-	_tail_lay.facts = _session._facts
+	_tail_lay.bind(_session._ctx())
 	_tail_lay.process_priority = 20
 	skeleton.add_child(_tail_lay)
 
@@ -201,7 +201,7 @@ func install_body_sway(skeleton: Skeleton3D) -> void:
 	_body_sway = BODY_SWAY.new()
 	_body_sway.name = "UnfplapBodySway"
 	_body_sway.mare = pony
-	_body_sway.facts = _session._facts
+	_body_sway.bind(_session._ctx())
 	skeleton.add_child(_body_sway)
 	reset_sway()
 
@@ -211,7 +211,7 @@ func install_prone_sway(skeleton: Skeleton3D) -> void:
 	_prone_sway = PRONE_SWAY.new()
 	_prone_sway.name = "UnfplapProneSway"
 	_prone_sway.mare = pony
-	_prone_sway.facts = _session._facts
+	_prone_sway.bind(_session._ctx())
 	skeleton.add_child(_prone_sway)
 
 
@@ -225,7 +225,7 @@ func install_ear_twitch() -> void:
 	_ear_twitch = EAR_TWITCH.new()
 	_ear_twitch.name = "UnfplapEarTwitch"
 	_ear_twitch.mare = pony
-	_ear_twitch.facts = _session._facts
+	_ear_twitch.bind(_session._ctx())
 	head.add_child(_ear_twitch)
 
 

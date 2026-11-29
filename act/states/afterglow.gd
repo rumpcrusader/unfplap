@@ -7,7 +7,6 @@ const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Summary := preload("../summary/part.gd")
 const Aftercare := preload("../aftercare.gd")
-const ACT_FACTS := preload("../../shared/act_facts.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -44,11 +43,10 @@ func enter(ctx: T.Context) -> void:
 
 
 func present(dt: float, ctx: T.Context) -> void:
-	_sync_close(ctx)
 	ctx.pose.present(dt)
 	ctx.camera.present(dt)
 	ctx.hands.present(dt)
-	ctx.hud.card(ctx.facts)
+	ctx.hud.card(ctx.live)
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
@@ -101,17 +99,6 @@ func _apply_presentation(ctx: T.Context, aftercare: Aftercare) -> void:
 		var wings: RefCounted = ctx.wings
 		if wings != null:
 			wings.begin_afterglow()
-
-
-## The close window's own line and tint, written where the card reads them: the hint counts the
-## window down and an earned caress tints the end. The part owns the window; this only presents it.
-func _sync_close(ctx: T.Context) -> void:
-	var facts := ctx.facts as ACT_FACTS
-	if facts == null:
-		return
-	var aftercare := ctx.aftercare as Aftercare
-	facts.close_hint = aftercare.hint() if aftercare != null else ""
-	facts.close_earned = aftercare != null and aftercare.close_caress_earned
 
 
 ## Whether the close window earned its reward; a bed afterglow has no window.

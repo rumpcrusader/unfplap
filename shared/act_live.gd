@@ -1,0 +1,59 @@
+extends RefCounted
+## The act's published snapshot: the act-level identity and time, the cue and HUD values, the pose
+## read model and the live anatomy handle. The Act fills it once per rendered frame from the parts
+## that own each value; the HUD card, the act's line channel and the history/dialogue readouts are
+## its consumers.
+##
+## It is a snapshot, never storage: nothing outside the act writes it and no act part reads it back.
+## One instance per act, rewritten in place, so publishing never allocates.
+
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+
+# Identity and time.
+## The `shared/act_state.gd` value of the act's public state.
+var state := 0
+var event_id := ""
+var pony_id := ""
+var display_name := ""
+var pony: Variant = null
+var act_seconds := 0.0
+## The preference rows the line prompts read.
+var preferences: Dictionary = {}
+
+# The act's own stance for the card.
+var cycle_heat := false
+var max_pony_climaxes := 0
+var hud_readouts := true
+var hud_controls := true
+var form_hint := ""
+
+# Her cue and the touch/talk the line channel reads.
+var cue := ""
+var cue_override := false
+var mood := ""
+var pony_climaxes := 0
+var last_intensity := ""
+var last_pattern := ""
+var last_touch := ""
+var last_talk := ""
+var thrust_pace := 0.0
+
+# The card's close and auto rows.
+var close_hint := ""
+var summary_hud := ""
+var close_earned := false
+var auto_on := false
+var auto_layer_open := false
+var auto_min_depth := 0.0
+var auto_max_depth := 0.0
+var auto_pace := 0.0
+var auto_shape := ""
+
+# The anatomy rows the control card offers while each target is live.
+var hole_ready := false
+var oral_ready := false
+
+# The live read models a consumer outside the act may hold.
+var pose_view: POSE_VIEW = null
+## The act's Anon anatomy handle, or null outside an act.
+var anon: Variant = null

@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 ## world offset, which the standing Anon body applies to its pinned hip so the two move together.
 ##
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -14,7 +15,18 @@ const SWAY_DAMPING := 16.0
 
 var mare: Node3D
 ## The typed act view: the live depth and the world-space sway the standing Anon reads.
-var facts: Variant
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## Point the modifier at the act's context; the session binds once it installs the modifier.
+func bind(ctx: T.Context) -> void:
+	_ctx_ref = weakref(ctx)
 
 var _hips := -1
 var _roots: Array[int] = []
@@ -40,8 +52,8 @@ func apply_render(sk: Skeleton3D) -> void:
 
 
 func _exit_tree() -> void:
-	if facts != null:
-		facts.standing_sway_offset = Vector3.ZERO
+	if _ctx() != null:
+		_ctx().facts.standing_sway_offset = Vector3.ZERO
 
 
 ## Re-read the hips origin and the limb roots on the next pass, so the sway caches from the live
@@ -71,15 +83,15 @@ func _apply(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	if not is_instance_valid(mare) or facts == null:
+	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	var depth_value: Variant = facts.depth
+	var depth_value: Variant = _ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0
 	# The body rocks back on the inward stroke and forward on the outward one. The spring gives it
 	# inertia instead of following the mouse depth directly.
 	var target := -clampf(float(depth_value), 0.0, 1.0) * BODY_SWAY_MAX_M
 	# The oral segment keeps her body still: the spring rests at its base and publishes a zero
 	# offset, so Anon's pinned hip does not inherit a stale rock.
-	if facts.pose_view != null and str(facts.pose_view.contact_kind) == "mouth":
+	if _ctx().facts.pose_view != null and str(_ctx().facts.pose_view.contact_kind) == "mouth":
 		target = 0.0
 		_offset = 0.0
 		_velocity = 0.0
@@ -89,7 +101,7 @@ func _tick(delta: float) -> void:
 
 
 func _write(sk: Skeleton3D) -> void:
-	if not is_instance_valid(mare) or facts == null or sk == null:
+	if not is_instance_valid(mare) or _ctx() == null or sk == null:
 		return
 	if not _cached:
 		_hips = sk.find_bone("pony_hips")
@@ -119,9 +131,9 @@ func _write(sk: Skeleton3D) -> void:
 		var body := sk.get_bone_global_pose(_hips)
 		body.origin += forward * _offset
 		sk.set_bone_global_pose(_hips, body)
-		facts.standing_sway_offset = sk.global_transform.basis * (forward * _offset)
+		_ctx().facts.standing_sway_offset = sk.global_transform.basis * (forward * _offset)
 	else:
-		facts.standing_sway_offset = Vector3.ZERO
+		_ctx().facts.standing_sway_offset = Vector3.ZERO
 	# Restore every limb root after the pelvis move so the hooves stay on the ground.
 	for i: int in _roots.size():
 		var root := sk.get_bone_global_pose(_roots[i])

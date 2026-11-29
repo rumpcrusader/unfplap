@@ -3,12 +3,12 @@ extends Node
 ## asset's `anon` block. The act parks his drivers and writes his bones at render time so nothing
 ## else on his rig wins; the asset carries every bone, and only this body is placed, not his node.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const HIP := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const REACH_PLAN := preload("res://mods/unfplap/shared/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -31,7 +31,13 @@ const HOLD_RELEASE_S := 0.35
 
 ## The typed act view. Every live value and callback comes through it; the runtime node is never
 ## read directly.
-var facts: ACT_FACTS
+var _ctx_ref: WeakRef = null
+
+
+## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
+## the whole act alive after the node is freed.
+func _ctx() -> T.Context:
+	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var avatar: Node3D
 var skeleton: Skeleton3D
 ## True once a body was found and is being driven by this controller.
@@ -86,8 +92,8 @@ var _arm_axes: Dictionary = {}
 var _palm_scale: PALM_SCALE
 
 
-func install(context: ACT_FACTS) -> bool:
-	facts = context
+func install(context: T.Context) -> bool:
+	_ctx_ref = weakref(context)
 	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
 		return false
 	avatar = WORLD.player_rig().find_child("AnonBody", true, false) as Node3D
@@ -435,11 +441,11 @@ func _apply_hip_motion(offset_world: Vector3) -> void:
 ## Tilt the upper body about the Spine joint by the debug lean plus the act's W/S/Q/E lean, leaving
 ## his hips and legs on the authored pose so the lower body still thrusts under the tilt.
 func _apply_lean(placed: Transform3D) -> void:
-	if facts == null or not is_instance_valid(skeleton):
+	if _ctx() == null or not is_instance_valid(skeleton):
 		return
-	var lean_forward: float = facts.shot_lean_forward
-	var lean_side: float = facts.lean_view_side
-	var lean_scale: float = facts.lean_size_scale
+	var lean_forward: float = _ctx().facts.shot_lean_forward
+	var lean_side: float = _ctx().facts.lean_view_side
+	var lean_scale: float = _ctx().facts.lean_size_scale
 	# Positive lean pitches his chest down onto her; negative lifts it.
 	var pitch := deg_to_rad(MOTION.LEAN_PITCH_DEG * 3.0) * lean_forward * lean_scale
 	var yaw := -deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG * 4.0) * lean_side * lean_scale
@@ -563,9 +569,9 @@ func refresh_palm() -> void:
 
 func _install_palm_scale() -> void:
 	_remove_palm_scale()
-	if not is_instance_valid(skeleton) or facts == null:
+	if not is_instance_valid(skeleton) or _ctx() == null:
 		return
-	var factor: float = facts.palm_scale_factor
+	var factor: float = _ctx().facts.palm_scale_factor
 	if is_equal_approx(factor, 1.0):
 		return
 	_palm_scale = PALM_SCALE.new()
@@ -799,7 +805,7 @@ func mouth_point() -> Vector3:
 	var eye: Variant = eye_transform()
 	if not (eye is Transform3D) or not (eye as Transform3D).origin.is_finite():
 		return Vector3.INF
-	var scale: float = facts.anon_height_scale if facts != null else 1.0
+	var scale: float = _ctx().facts.anon_height_scale if _ctx() != null else 1.0
 	return (eye as Transform3D).origin + (eye as Transform3D).basis * (MOUTH_OFFSET * scale)
 
 
@@ -845,7 +851,7 @@ func diag_row(face: Vector3, vulva: Vector3) -> String:
 		_leg_hide.influence if is_instance_valid(_leg_hide) else -1.0]
 	if not odd.is_empty():
 		row += " odd=[%s]" % ", ".join(odd)
-	var anon: Variant = facts.anon if facts != null else null
+	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	if anon != null and anon.showing():
 		var part_scale: Vector3 = anon.debug_scale()
 		if part_scale.is_finite():
@@ -864,13 +870,13 @@ func diag_row(face: Vector3, vulva: Vector3) -> String:
 
 ## The pelvis offset the attached alignment asked for this frame, in world space.
 func _hip_offset() -> Vector3:
-	var anon: Variant = facts.anon if facts != null else null
+	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	return anon.hip_offset() if anon != null else Vector3.ZERO
 
 
 ## Tell the part the offset was applied, so next frame it measures from the moved body.
 func _note_hip_offset(offset: Vector3) -> void:
-	var anon: Variant = facts.anon if facts != null else null
+	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	if anon != null:
 		anon.note_hip_offset(offset)
 

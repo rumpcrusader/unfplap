@@ -4,7 +4,6 @@ extends Node
 
 const TAIL := preload("../pose/tail_pose.gd")
 const WORLD := preload("../../world/api.gd")
-const LOG := preload("../../shared/log.gd")
 
 ## The node's name, so a second start does not stack a second beat on the body.
 const NODE_NAME := "UnfplapAftercare"

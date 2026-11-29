@@ -197,6 +197,11 @@ func is_held() -> bool:
 	return GAME.is_held(_pony)
 
 
+## Her cradle doze while Anon carries her; 0 when the body has no carry rest.
+func cradle_drowse() -> float:
+	return GAME.cradle_drowse(_pony)
+
+
 func grounded() -> bool:
 	return GAME.grounded(_pony)
 

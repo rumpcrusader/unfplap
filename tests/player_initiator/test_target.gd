@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The player's press: the bed-side, lying and standing target pipeline, the blocked footstool, the
-## one idle hint, and the typed request the lock receives.
+## The player's press: the cradle, bed-side, lying and standing target pipeline, the blocked
+## footstool, the one idle hint, and the typed request the lock receives.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/player_initiator/test_target.gd
 
 const PLAYER := preload("res://mods/unfplap/player_initiator/node.gd")
@@ -13,10 +13,12 @@ const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MARE_ID := "target_mare"
@@ -158,6 +160,11 @@ class FakeAnonAnatomy extends Node:
 		return body
 
 
+## Her carry rest: the doze the game tracks while Anon holds her.
+class FakeCradleRest extends Node:
+	var drowse := 0.0
+
+
 var _world: FakeWorld
 var _context: FakeContext
 var _player: FakePlayer
@@ -233,6 +240,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	_check_bed_side()
+	_check_cradle()
 	_check_lying()
 	_check_blocked_stool()
 	_check_hint()
@@ -346,6 +354,71 @@ func _check_bed_side() -> void:
 	check_eq(proposal.source, TARGET.BED_SIDE, "the bed-side case names its source")
 	check_same(proposal.bed, bed, "the proposal carries the bed under her")
 	check(proposal.playable(), "a clear bed-side offer is playable")
+
+
+## The cradle: Anon's own carry is the source, it wins over the seat beside him, her sleep rows
+## refuse it, and the offer's missionary read names the same source.
+func _check_cradle() -> void:
+	_player_form(false)
+	_seated(false)
+	_mare.posture = "stand"
+	_mare.sleeping = false
+	_mare.position = Vector3(0.0, 0.6, 0.0)
+	_pose_skeleton(CATALOG.MISSIONARY)
+	var reach: Node = INTERACTOR.new()
+	reach.set_physics_process(false)
+	_player.add_child(reach)
+	check(SENSOR.carried() == null, "an empty reach carries nobody")
+	check(not PLACE.carried_ok(_mare), "a pony he does not carry is no cradle")
+	var plain := TARGET.find(_mares)
+	check(plain == null or plain.source != TARGET.CRADLE, "no carry offers no cradle")
+	reach.set("held", _mare)
+	reach.set("cradled", true)
+	check(SENSOR.carried() == _mare, "the carried pony is the sensor's own")
+	check(PLACE.carried_ok(_mare), "his carry is the cradle's own hold")
+	var proposal := TARGET.find(_mares)
+	check_not_null(proposal, "the cradle case finds her")
+	if proposal != null:
+		check_eq(proposal.pose, CATALOG.MISSIONARY, "the cradle case picks missionary")
+		check_eq(proposal.source, TARGET.CRADLE, "the cradle case names its source")
+		check_same(proposal.bed, _bed, "the cradle bed is the one under her")
+		check(proposal.playable(), "a clear cradle offer is playable")
+	# She lies on the couch beside him too, and the carry still wins the order.
+	_seated(true)
+	_mare.posture = "lie_down"
+	var both := TARGET.find(_mares)
+	check_not_null(both, "a carried pony beside him is still a proposal")
+	if both != null:
+		check_eq(both.source, TARGET.CRADLE, "the cradle wins over the seat beside him")
+	_seated(false)
+	_mare.posture = "stand"
+	var offered := TARGET.for_pose(_mares, _mare, CATALOG.MISSIONARY)
+	check_not_null(offered, "the conversation offer finds the cradle")
+	if offered != null:
+		check_eq(offered.source, TARGET.CRADLE, "the offer's missionary read names the cradle")
+		check_same(offered.bed, _bed, "the offer's cradle bed is the one under her")
+	# Her own sleep rows close it: the carry's asleep state and the doze before it.
+	_mare.sleeping = true
+	check(not PLACE.carried_ok(_mare), "a pony asleep in his arms is no cradle")
+	var asleep := TARGET.find(_mares)
+	check(asleep == null or asleep.source != TARGET.CRADLE, "a sleeping pony gets no cradle offer")
+	_mare.sleeping = false
+	var rest := FakeCradleRest.new()
+	rest.name = "CradleRest"
+	rest.drowse = CRADLE_RULES.DROWSE_MAX
+	_mare.add_child(rest)
+	check(not PLACE.carried_ok(_mare), "a dozing pony is no cradle")
+	var dozing := TARGET.find(_mares)
+	check(dozing == null or dozing.source != TARGET.CRADLE, "a dozing pony gets no cradle offer")
+	rest.drowse = CRADLE_RULES.DROWSE_MAX - 0.1
+	check(PLACE.carried_ok(_mare), "a barely dozing pony is still a cradle")
+	_mare.remove_child(rest)
+	rest.free()
+	reach.set("held", null)
+	reach.set("cradled", false)
+	check(not PLACE.carried_ok(_mare), "empty arms close the cradle again")
+	_player.remove_child(reach)
+	reach.free()
 
 
 ## AnonPony in front of a pony already lying on the bed. The lying sensor sees her and the

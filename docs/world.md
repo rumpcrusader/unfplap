@@ -18,7 +18,8 @@ which means "no world yet", not a rule.
 It owns the reads a rule is built on: a copy of the world's live mare list; the place directory's
 region for a point and the house interior that owns a node; the bed under a downward probe, the
 real bed behind a mattress hit, the bed a cradle looks at, occupancy and Anon's seat beside a bed;
-a house's bed through its own builder; the shop's item scene and the population's shape catalogue;
+the pony Anon holds in his bridal carry and how far she has dozed off there; a house's bed
+through its own builder; the shop's item scene and the population's shape catalogue;
 the menu and panel gates and the headset test; her cached bond level with a found flag that keeps a
 missing row distinct from a real one. A handful of scene writes belong here because a service
 cannot do them itself: the merged LOD rebuild after a shape change, opening the chat past the act's

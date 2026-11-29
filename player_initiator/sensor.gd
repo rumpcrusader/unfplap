@@ -1,6 +1,7 @@
 extends RefCounted
-## The idle discovery pass behind the player's target: the standing rump fan, the one pony lying
-## in front of the eye and the pony sharing a seated Anon's couch.
+## The idle discovery pass behind the player's target: the pony in Anon's own bridal carry, the
+## standing rump fan, the one pony lying in front of the eye and the pony sharing a seated Anon's
+## couch.
 ##
 ## The pass reads the roster's act-ready rows only and never decides whether the scene allows the
 ## act; the target pipeline applies the filters. The fan is ordered nearest first because the
@@ -91,6 +92,11 @@ static func beside() -> Node3D:
 	if not partner is Node3D or not is_instance_valid(partner):
 		return null
 	return partner as Node3D
+
+
+## The pony Anon holds in the bridal carry, or null when his arms are empty.
+static func carried() -> Node3D:
+	return WORLD.affection().carried(WORLD.interactor())
 
 
 ## Her requested posture; a body that keeps none answers "".

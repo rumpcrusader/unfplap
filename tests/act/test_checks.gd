@@ -9,6 +9,8 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
+const INTERACTOR := preload("res://player/interactor.gd")
 
 
 ## The roster's two durable/transient predicates, scripted per case.
@@ -35,9 +37,20 @@ class FakePonyForm extends Node:
 	var form: Dictionary = {}
 
 
+## Her body carries the sleep flag and her carry rest the doze the cradle reads.
+class FakeCradleMare extends Node3D:
+	var sleeping := false
+
+
+## Her carry rest: the doze the game tracks while Anon holds her.
+class FakeCradleRest extends Node:
+	var drowse := 0.0
+
+
 var _world: FakeWorld
 var _player: Node3D
 var _mare: Node3D
+var _reach: Node = null
 var _mares: StubMares
 var _ctx: T.Context
 
@@ -49,6 +62,9 @@ func before() -> void:
 	root.add_child(_player)
 	_mare = Node3D.new()
 	root.add_child(_mare)
+	_reach = INTERACTOR.new()
+	_reach.set_physics_process(false)
+	_player.add_child(_reach)
 	_mares = StubMares.new()
 	_ctx = T.Context.new()
 	_ctx.request = Types.ActStartRequest.new()
@@ -74,6 +90,7 @@ func run() -> void:
 	_check_young_player_gate()
 	_check_bed_place()
 	_check_pose_place()
+	_check_cradle_gate()
 	if failures == 0:
 		print("ACT_CHECKS_PASS")
 	finish()
@@ -142,3 +159,37 @@ func _check_pose_place() -> void:
 	check(not CHECKS.can_place(_ctx), "an unknown pose cannot be placed")
 	_ctx.request.pose = CATALOG.STANDING
 	check(CHECKS.can_place(_ctx), "the standing pose needs no bed")
+
+
+## The cradle's own hold: the roster reports her held by design, so the carry's rows stand in — and
+## her sleep and doze still refuse the act.
+func _check_cradle_gate() -> void:
+	var mare := FakeCradleMare.new()
+	root.add_child(mare)
+	_ctx.mare = mare
+	_ctx.request.mare = mare
+	_ctx.request.source = CHECKS.CRADLE
+	_mares.available_now = false
+	check(not CHECKS.can_start(_ctx), "a cradle without his carry cannot start")
+	_reach.set("held", mare)
+	_reach.set("cradled", true)
+	check(CHECKS.can_start(_ctx), "his own carry starts while the roster reports her held")
+	mare.sleeping = true
+	check(not CHECKS.can_start(_ctx), "a pony asleep in his arms cannot start")
+	mare.sleeping = false
+	var rest := FakeCradleRest.new()
+	rest.name = "CradleRest"
+	rest.drowse = CRADLE_RULES.DROWSE_MAX
+	mare.add_child(rest)
+	check(not CHECKS.can_start(_ctx), "a dozing pony cannot start")
+	rest.drowse = CRADLE_RULES.DROWSE_MAX - 0.1
+	check(CHECKS.can_start(_ctx), "a barely dozing pony still starts")
+	_reach.set("held", null)
+	_reach.set("cradled", false)
+	check(not CHECKS.can_start(_ctx), "empty arms close the cradle")
+	_ctx.request.source = ""
+	_mares.available_now = true
+	check(CHECKS.can_start(_ctx), "the other sources keep the roster's row")
+	_ctx.mare = _mare
+	_ctx.request.mare = _mare
+	mare.queue_free()

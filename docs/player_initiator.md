@@ -3,11 +3,14 @@
 The player's proposal path lives on the player body. It is the only idle-hint writer and it never
 starts an act itself: it builds one typed start request and calls `act_lock.acquire`.
 
-The target filter is one pipeline with three mutually exclusive cases: bed-side (a human Anon
-seated on a couch with a pony beside him), lying (AnonPony, the nearest pony already lying on a bed
-in front of the eye), and standing (the nearest pony whose rump fan contains the player). A
-candidate must be act-ready and available; the live filters keep posture, bed, navigator, reach,
-privacy and the pose profile in the decision.
+The target filter is one pipeline with four mutually exclusive cases: the cradle (a human Anon
+carrying a pony in his own bridal carry, with a bed under her or within his eye's reach), bed-side
+(a human Anon seated on a couch with a pony beside him), lying (AnonPony, the nearest pony already
+lying on a bed in front of the eye), and standing (the nearest pony whose rump fan contains the
+player). A candidate must be act-ready and available; the live filters keep posture, bed, navigator,
+reach, privacy and the pose profile in the decision. Being held vetoes a candidate everywhere
+except the cradle, whose hold is the carry itself; there the carry's own sleep and doze rows decide
+whether she may be laid on the bed.
 
 The hint is the HUD corner card, with the blocked footstool note as its own reason. The press reads
 the target fresh, builds the same request and clears the hint on success.

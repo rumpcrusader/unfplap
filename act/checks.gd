@@ -1,10 +1,17 @@
 extends RefCounted
 ## The last checks before the act starts. Start runs them; the rest of the act is its own.
 ## The world gate and the roster; the initiator already validated the pose and the place.
+##
+## One source is its own hold: a cradle is Anon's carry, which the roster reports as held, so the
+## carry's own rows stand in for the roster's availability there.
 
 const T := preload("types.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
+const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+
+## The cradle source's name, as the initiator writes it into the request.
+const CRADLE := "cradle"
 
 
 ## The world gate, the roster's durable readiness and her availability right now.
@@ -18,9 +25,17 @@ static func can_start(ctx: T.Context) -> bool:
 		return false
 	if not ctx.mares.act_ready(ctx.mare_id):
 		return false
-	if not ctx.mares.available(ctx.mare):
-		return false
-	return true
+	return _available(ctx)
+
+
+## Her availability for the request's source. The cradle is the carry Anon already holds her in, so
+## it answers its own rows rather than the roster's held veto.
+static func _available(ctx: T.Context) -> bool:
+	if str(ctx.request.source) != CRADLE:
+		return ctx.mares.available(ctx.mare)
+	var carried := World.affection().carry_ours(World.interactor(), ctx.mare)
+	return CRADLE_RULES.ready(carried, bool(ctx.mare.get("sleeping")),
+		World.pony(ctx.mare).cradle_drowse())
 
 
 ## The request's pose and place: a pose the part can enter, and the bed the scene row requires.

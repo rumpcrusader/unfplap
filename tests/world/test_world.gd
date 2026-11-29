@@ -851,6 +851,11 @@ class FakeReach extends Node:
 	var desktop_actions: Variant = null
 
 
+## Her carry rest: the doze the game tracks while Anon holds her.
+class FakeCradleRest extends Node:
+	var drowse := 0.0
+
+
 ## The desktop actions that hear the carried pony was released.
 class FakeActions extends Node:
 	var released := 0
@@ -1559,6 +1564,23 @@ func _check_bed_under() -> void:
 	var found := WORLD.bed_under(Vector3(0.0, 0.6, 0.0))
 	check(found == bed, "the probe under a body finds the bed")
 	check(WORLD.bed_under(Vector3(40.0, 0.6, 0.0)) == null, "the probe under nothing finds no bed")
+	var camera := Camera3D.new()
+	player.add_child(camera)
+	player.camera = camera
+	camera.position = Vector3(0.0, 1.5, 3.0)
+	var carried := FakeBody.new()
+	root.add_child(carried)
+	carried.global_position = Vector3(0.0, 1.2, 0.0)
+	check(WORLD.bed_for_cradle(carried) == bed,
+		"a carried pony over the mattress finds the bed under her")
+	carried.global_position = Vector3(5.0, 1.2, 0.0)
+	camera.rotation.x = -0.5
+	check(WORLD.bed_for_cradle(carried) == bed,
+		"a carried pony a step away finds the bed his eye points at")
+	camera.rotation.x = 0.5
+	check(WORLD.bed_for_cradle(carried) == null,
+		"an eye lifted off the bed finds no cradle bed")
+	carried.free()
 	bed.queue_free()
 	player.queue_free()
 	game.free()
@@ -1861,6 +1883,15 @@ func _check_views() -> void:
 		"a partner that is not a body is out of earshot and sight")
 	plain_partner.free()
 	check(not view.is_held() and not view.grounded(), "a still body is neither held nor grounded")
+	check(is_zero_approx(view.cradle_drowse()), "a body with no carry rest has no cradle doze")
+	var cradle := FakeCradleRest.new()
+	cradle.name = "CradleRest"
+	cradle.drowse = 0.75
+	pony.add_child(cradle)
+	check(is_equal_approx(view.cradle_drowse(), 0.75), "the view reads her cradle doze")
+	pony.remove_child(cradle)
+	cradle.free()
+	check(is_zero_approx(view.cradle_drowse()), "a freed carry rest leaves no doze")
 	check(view.posture_requested() == "" and view.interruption_reason() == "",
 		"a body without a posture answers empty")
 	check(not view.eye_transform().origin.is_finite(), "a body without the eye read answers INF")
@@ -2614,6 +2645,13 @@ func _check_relationship_mods_affection() -> void:
 	reach.desktop_actions = actions
 	root.add_child(reach)
 	check(affection_view.carry_ours(reach, pony), "the view recognises our carry")
+	check(affection_view.carried(reach) == pony, "the view reads the pony in his own carry")
+	reach.cradled = false
+	check(affection_view.carried(reach) == null, "an ordinary carry is no cradle")
+	reach.cradled = true
+	reach.held = null
+	check(affection_view.carried(reach) == null, "his empty arms carry nobody")
+	reach.held = pony
 	affection_view.clear_carry(reach)
 	check(reach.held == null and not reach.cradled, "the view clears the carry flags")
 	affection_view.carry_released(affection_view.carry_actions(reach))
@@ -2655,6 +2693,7 @@ func _check_relationship_mods_affection() -> void:
 	bare_affection.end_cuddle(null)
 	check(not bare_affection.hoof_active(null) and not bare_affection.carry_ours(null, pony),
 		"no node carries nothing")
+	check(bare_affection.carried(null) == null, "no reach cradles nobody")
 	check(bare_affection.carry_actions(null) == null, "no reach has no desktop actions")
 	bare_affection.clear_carry(null)
 	bare_affection.carry_released(null)

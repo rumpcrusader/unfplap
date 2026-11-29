@@ -90,6 +90,11 @@ func carry_ours(reach: Node, pony: Node3D) -> bool:
 	return GAME.carry_ours(reach, pony)
 
 
+## The pony this reach holds in the bridal carry; null when its arms are empty.
+func carried(reach: Node) -> Node3D:
+	return GAME.carried_pony(reach)
+
+
 ## The reach's desktop action node; null when it keeps none.
 func carry_actions(reach: Node) -> Node:
 	return GAME.carry_actions(reach)

@@ -1,7 +1,9 @@
 extends RefCounted
 ## The player's proposal path: which mare and pose a press would start, in the one order its cases
 ## are tried. The cases are mutually exclusive by definition, so there is no venue selector and no
-## shared target service: bed-side for a human Anon, lying for AnonPony, standing otherwise.
+## shared target service: the cradle for a human Anon carrying her, bed-side for a human Anon beside
+## her, lying for AnonPony, standing otherwise. Carrying is an explicit hold, so it wins over a
+## nearby seated or lying candidate.
 ##
 ## The first case that answers wins. A standing candidate that passes every row except the
 ## footstool returns a blocked proposal, so the hint can name the one missing piece.
@@ -16,6 +18,7 @@ const Mares := preload("res://mods/unfplap/mares/api.gd")
 const PLACE := preload("place.gd")
 const SENSOR := preload("sensor.gd")
 
+const CRADLE := "cradle"
 const BED_SIDE := "bed_side"
 const ALREADY_LYING := "already_lying"
 
@@ -36,13 +39,16 @@ class Proposal extends RefCounted:
 		return blocked_need <= 0
 
 
-## The three cases in order. Null when no candidate passes.
+## The cases in order. Null when no candidate passes.
 static func find(mares: Mares) -> Proposal:
 	if WORLD.player_is_pony():
 		var lying := _lying(mares)
 		if lying != null:
 			return lying
 	else:
+		var carried := _cradle(mares)
+		if carried != null:
+			return carried
 		var beside := _bed_side(mares)
 		if beside != null:
 			return beside
@@ -58,8 +64,9 @@ static func row_for(mares: Mares, body: Node) -> Types.ActReady:
 
 
 ## One named pose for one mare, through the same scene read the press runs. The offer carries no
-## source or bed: the source follows Anon's form and the bed is the one under her, exactly as the
-## press resolves them. Null when that pose would not start at all.
+## source or bed: the source follows Anon's form and his arms, and the bed is the one under her or
+## the one his carry reaches, exactly as the press resolves them. Null when that pose would not start
+## at all.
 static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 	if not is_instance_valid(body):
 		return null
@@ -67,10 +74,10 @@ static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 	if row == null:
 		return null
 	if pose == CATALOG.MISSIONARY:
-		var bed := PLACE.resolve_bed(body)
+		var source := _missionary_source(body)
+		var bed := WORLD.bed_for_cradle(body) if source == CRADLE else PLACE.resolve_bed(body)
 		if bed == null:
 			return null
-		var source := ALREADY_LYING if WORLD.player_is_pony() else BED_SIDE
 		if not PLACE.read(mares, body, pose, source, bed).ok:
 			return null
 		return _proposal(row, pose, source, bed)
@@ -83,6 +90,34 @@ static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 		blocked.blocked_have = read.have
 		return blocked
 	return null
+
+
+## The missionary source one body would start with. A carried pony fails the seated-bed branch, so
+## the carry names the source instead; otherwise the form does, as the press reads it.
+static func _missionary_source(body: Node3D) -> String:
+	if WORLD.player_is_pony():
+		return ALREADY_LYING
+	if SENSOR.carried() == body:
+		return CRADLE
+	return BED_SIDE
+
+
+## Missionary with her in Anon's own bridal carry: her row is live while he holds her, the bed is the
+## one under her or the one his eye reaches, and the start lays her on it.
+static func _cradle(mares: Mares) -> Proposal:
+	var body := SENSOR.carried()
+	if body == null:
+		return null
+	var row := row_for(mares, body)
+	if row == null:
+		return null
+	var bed := WORLD.bed_for_cradle(body)
+	if bed == null:
+		return null
+	var read := PLACE.read(mares, body, CATALOG.MISSIONARY, CRADLE, bed)
+	if not read.ok:
+		return null
+	return _proposal(row, CATALOG.MISSIONARY, CRADLE, bed)
 
 
 ## Missionary while a seated human Anon has a pony lying beside him on the same couch.

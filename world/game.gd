@@ -1695,6 +1695,26 @@ static func carry_ours(reach: Node, pony: Node3D) -> bool:
 	return reach.get("held") == pony and reach.get("cradled") == true
 
 
+## The pony the reach holds in the bridal carry; null when its arms are empty or it carries her
+## another way.
+static func carried_pony(reach: Node) -> Node3D:
+	if not is_instance_valid(reach) or reach.get("cradled") != true:
+		return null
+	var held: Variant = reach.get("held")
+	return held as Node3D if held is Node3D and is_instance_valid(held) else null
+
+
+## The doze the game tracks on her carry rest while Anon holds her; 0 when she has no carry rest.
+static func cradle_drowse(pony: Node) -> float:
+	if not is_instance_valid(pony):
+		return 0.0
+	var rest: Node = pony.get_node_or_null("CradleRest")
+	if rest == null:
+		return 0.0
+	var value: Variant = rest.get("drowse")
+	return float(value) if value is float or value is int else 0.0
+
+
 ## The reach's desktop action node; null when it has none.
 static func carry_actions(reach: Node) -> Node:
 	if not is_instance_valid(reach):

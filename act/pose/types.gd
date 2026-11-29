@@ -1,5 +1,6 @@
 extends RefCounted
-## The pose part's own types. Must be imported as `const P = ...`.
+## The pose part's own types. Imported as `const PT` in production and `const PoseTypes` where a
+## hands or kiss file names it beside its own model.
 ##
 ## The Act sees only the abstract `Pose` surface; the verdicts, the diagnostics rows, the tail and
 ## the act body are typed handles the pose engine returns. A handle is a view of the live engine,
@@ -83,10 +84,6 @@ class PoseReadiness extends RefCounted:
 	func _init(session: Variant, assets: Variant) -> void:
 		_session = session
 		_assets = assets
-
-	## The parsed asset a candidate names, or the live rendered asset when it is empty.
-	func asset(candidate := "") -> AUTHORED:
-		return _assets.readiness_asset(candidate) if _assets != null else null
 
 	## The candidate's pose-asset verdict, with the gate row's reason.
 	func asset_verdict(candidate := "") -> PoseVerdict:

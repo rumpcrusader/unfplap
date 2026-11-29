@@ -140,16 +140,6 @@ func reset() -> void:
 	_missing_logged = false
 
 
-## The live frame-space offset, for the suite and a debug row.
-func offset() -> Vector3:
-	return _offset
-
-
-## The last valid mouth point, for the suite.
-func target() -> Vector3:
-	return _target
-
-
 func _write_offset(pose_node: POSE, frame: Transform3D) -> void:
 	if pose_node == null:
 		return

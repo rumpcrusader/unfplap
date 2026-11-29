@@ -39,13 +39,11 @@ func near_v(a: Vector3, b: Vector3, eps := 0.0001) -> bool:
 
 
 func offset_of(driver: Variant) -> Vector3:
-	var value: Variant = driver.call("offset")
-	return value as Vector3
+	return driver.get("_offset") as Vector3
 
 
 func target_of(driver: Variant) -> Vector3:
-	var value: Variant = driver.call("target")
-	return value as Vector3
+	return driver.get("_target") as Vector3
 
 
 func run() -> void:

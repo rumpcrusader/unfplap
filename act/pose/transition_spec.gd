@@ -20,7 +20,6 @@ var to_id := ""
 var requires: Dictionary = {}
 ## The document's own duration (0.0 when absent); a started Run owns the resolved clock.
 var duration := 0.0
-var easing := "smoothstep"
 var channels: Dictionary = {}
 var constraints: Array[String] = []
 var events: Array = []
@@ -29,7 +28,7 @@ var data: Dictionary = {}
 
 
 ## A filled wrapper, or null when `errors()` is non-empty. The registry logs the errors.
-static func from_dict(edge_id: String, document: Dictionary, specs: Dictionary = {}) -> Variant:
+static func from_dict(edge_id: String, document: Dictionary, specs: Dictionary) -> Variant:
 	var found := errors(edge_id, document, specs)
 	if not found.is_empty():
 		return null
@@ -38,9 +37,9 @@ static func from_dict(edge_id: String, document: Dictionary, specs: Dictionary =
 	return edge
 
 
-## Every authoring problem, never only the first; an empty `specs` skips the endpoint, family and
-## support checks but keeps the shape, id and timing rules, and timing resolves only after them.
-static func errors(edge_id: String, document: Dictionary, specs: Dictionary = {}) -> Array[String]:
+## The shared validator: the registry and the edge suites call this one. `specs` is the raw
+## id -> row table the endpoint, family and support checks read.
+static func errors(edge_id: String, document: Dictionary, specs: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var from_value: Variant = document.get("from")
 	var to_value: Variant = document.get("to")
@@ -280,7 +279,6 @@ func _fill(edge_id: String, document: Dictionary) -> void:
 	requires = requires_value as Dictionary if requires_value is Dictionary else {}
 	var duration_value: Variant = document.get("duration", 0.0)
 	duration = float(duration_value) if _is_number(duration_value) else 0.0
-	easing = str(document.get("easing", "smoothstep"))
 	var channels_value: Variant = document.get("channels", {})
 	channels = channels_value as Dictionary if channels_value is Dictionary else {}
 	constraints.assign(document.get("constraints", []))

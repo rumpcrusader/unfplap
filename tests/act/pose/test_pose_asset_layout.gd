@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const ASSETS := preload("res://mods/unfplap/act/pose/assets.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 
@@ -255,21 +254,23 @@ func _check_variants() -> void:
 	_refused(no_scale, "variant_scale", "no body scale")
 
 
-## The spec table's `asset` field and the base-chain resolution, read through the pose part's
-## readiness surface. The asset table is the session's own now, so inheritance is checked on the
+## The spec table's `asset` field and the base-chain resolution, read through the asset part's
+## production path. The asset table is the session's own now, so inheritance is checked on the
 ## shipped internal rows that carry no asset of their own.
 func _check_resolution() -> void:
 	var holder := FakePoseSession.new()
 	holder._registry = REGISTRY.new()
-	var readiness := PT.PoseReadiness.new(holder, ASSETS.new(holder))
-	check(readiness.asset(SPECS.MISSIONARY).path == MISSIONARY_PATH,
+	var assets := ASSETS.new(holder)
+	var missionary := assets.asset_for_spec(holder._registry.spec(SPECS.MISSIONARY))
+	check(missionary != null and missionary.path == MISSIONARY_PATH,
 		"missionary resolves its asset")
-	var standing_asset: String = readiness.asset(SPECS.STANDING).path
-	check(standing_asset.ends_with("act/pose/standing_pose.json"),
+	var standing := assets.asset_for_spec(holder._registry.spec(SPECS.STANDING))
+	check(standing != null and standing.path.ends_with("act/pose/standing_pose.json"),
 		"the standing row declares its asset")
-	check(readiness.asset(SPECS.STANDING_TEST).path == standing_asset,
+	var standing_asset := assets.asset_path_for(SPECS.STANDING)
+	check(assets.asset_path_for(SPECS.STANDING_TEST) == standing_asset,
 		"standing_test inherits the standing asset")
-	check(readiness.asset(SPECS.STANDING_ORAL).path == standing_asset,
+	check(assets.asset_path_for(SPECS.STANDING_ORAL) == standing_asset,
 		"standing_oral inherits the standing asset")
 	var shipped: Variant = AUTHORED.shared(standing_asset)
 	check(bool(shipped.get("available")), "the standing asset loads: %s" % str(shipped.get("error")))

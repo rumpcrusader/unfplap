@@ -5,7 +5,6 @@ extends Node
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const DURATION := 20.0
-const FADE := 0.8
 const TUCK_LIFT := -0.34
 
 var pony: Node3D

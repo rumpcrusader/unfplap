@@ -161,11 +161,6 @@ func _pony_id() -> String:
 	return _ctx().mare_id if _ctx() != null else ""
 
 
-## True while this engine holds a live pose.
-func started() -> bool:
-	return _started
-
-
 ## The entrance ramp has settled, so the pose is fully applied.
 func entered() -> bool:
 	return _started and (not is_instance_valid(_pose_node) or _pose_node.amount >= 0.999)
@@ -339,13 +334,6 @@ func _bind_face() -> void:
 func _oral_pair(from_id: String, to_id: String) -> bool:
 	return (from_id == CATALOG.STANDING and to_id == CATALOG.STANDING_ORAL) \
 		or (from_id == CATALOG.STANDING_ORAL and to_id == CATALOG.STANDING)
-
-
-## Warm the shared asset cache with one authored file before its first reader, so no idle scan or act
-## start pays for the parse. A row with no asset is a quiet no-op.
-static func warm_asset(path: String) -> void:
-	if not path.is_empty():
-		AUTHORED.shared(path)
 
 
 ## Re-read the authored missionary base from disk for the debug Reload posed base action; returns an

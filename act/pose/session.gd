@@ -16,11 +16,7 @@ const LOG := preload("res://mods/unfplap/shared/log.gd")
 ## The typed handles the engine returns, reachable from the facade so a consumer imports one file.
 ## They stay the engine's classes; this is an alias, never a second definition.
 const PoseResult := PT.PoseResult
-const PoseStart := PT.PoseStart
 const PoseTail := PT.PoseTail
-const PoseVerdict := PT.PoseVerdict
-const PoseReadiness := PT.PoseReadiness
-const PoseDiagnostics := PT.PoseDiagnostics
 const PoseActBody := PT.PoseActBody
 
 ## The engine's one state value, mirrored into the view: a request enters, the entrance ramp makes
@@ -46,7 +42,6 @@ var _owned_ctx: T.Context = null
 ## the whole act alive after the node is freed.
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-var _owns_ctx := false
 ## The one start aim the Act's Start measures; the idle default is the head's own forward.
 var _look := Vector3.ZERO
 var _camera_at := Vector3.INF
@@ -63,7 +58,6 @@ func _init(mare: Node = null, player: Node = null, ctx: T.Context = null,
 	else:
 		_owned_ctx = T.Context.new()
 		_ctx_ref = weakref(_owned_ctx)
-		_owns_ctx = true
 	_engine = ENGINE.new(_ctx(), host)
 	if is_instance_valid(_mare):
 		_engine.bind_body(_mare)
@@ -76,7 +70,6 @@ func bind_ctx(ctx: T.Context) -> void:
 	if _ctx() == null:
 		return
 	_ctx_ref = weakref(ctx)
-	_owns_ctx = false
 	_engine.bind_ctx(_ctx())
 
 
@@ -323,11 +316,6 @@ func leave_pose_body() -> void:
 func release_pose() -> void:
 	_engine.release_pose()
 	_release_graph()
-
-
-## Warm the shared asset cache with one authored file before its first reader.
-static func warm_asset(path: String) -> void:
-	ENGINE.warm_asset(path)
 
 
 ## Re-read the authored missionary base from disk for the debug reload action.

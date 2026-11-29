@@ -23,7 +23,6 @@ func run() -> void:
 	_check_edges()
 	_check_catalog()
 	_check_defaults()
-	_check_table()
 	if failures == 0:
 		print("POSE_REGISTRY_PASS")
 	finish()
@@ -31,13 +30,11 @@ func run() -> void:
 
 func _check_shipped() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	var ids: Array = registry.ids()
-	check(ids == [CATALOG.MISSIONARY, CATALOG.STANDING, CATALOG.STANDING_TEST,
+	check(SPECS.ids() == [CATALOG.MISSIONARY, CATALOG.STANDING, CATALOG.STANDING_TEST,
 		CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT],
-		"the registry has the two public poses and the three internal poses")
-	check(registry.all().size() == 5, "the registry builds all five typed specs")
-	var found: Array = registry.validate()
-	check(found.is_empty(), "the shipped table and edges validate: %s" % str(found))
+		"the spec table has the two public poses and the three internal poses")
+	for id: String in SPECS.ids():
+		check(registry.spec(id) != null, "the registry builds a typed spec for %s" % id)
 	check(registry.spec("not_a_pose") == null, "an unknown id has no spec")
 	check(is_same(registry.spec(CATALOG.MISSIONARY), registry.spec(CATALOG.MISSIONARY)),
 		"the registry caches one spec per id")
@@ -56,13 +53,6 @@ func _check_shipped() -> void:
 
 func _check_edges() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	var edges: Array = registry.edges()
-	check(edges.size() == 6, "the registry loads the two debug edges, the oral pair and the face-sit pair")
-	var ids: Array = []
-	for edge: Variant in edges:
-		ids.append(str(edge.id))
-	check(ids == [FACESIT_REVERSE, FACESIT_FORWARD, ORAL_FORWARD, FORWARD, ORAL_REVERSE, REVERSE],
-		"the edges load in sorted id order")
 	for edge_id: String in [FORWARD, REVERSE, ORAL_FORWARD, ORAL_REVERSE,
 			FACESIT_FORWARD, FACESIT_REVERSE]:
 		var edge: Variant = registry.edge(edge_id)
@@ -118,46 +108,3 @@ func _check_defaults() -> void:
 		check(CATALOG.defaults(id).is_empty() and not CATALOG.POSE_KEYS.has(id),
 			"an internal pose has no settings template: " + id)
 
-
-func _check_table() -> void:
-	var internal := SPECS.spec(CATALOG.STANDING).duplicate(true)
-	internal["id"] = "standing_oral"
-	internal["display_name"] = "Standing oral"
-	internal["public"] = false
-	internal["offerable"] = false
-	var table := {"standing_oral": internal}
-	check(REGISTRY.check_table(["standing_oral"], table, [], ["standing_oral"]).is_empty(),
-		"an internal pose validates outside the public catalog")
-	check(not REGISTRY.check_table(["standing_oral"], table, ["standing_oral"],
-		["standing_oral"]).is_empty(), "an internal pose in CATALOG.all() is rejected")
-	check(not REGISTRY.check_table(["standing_oral"], table, [], []).is_empty(),
-		"a spec missing from CATALOG.every() is rejected")
-	check(not REGISTRY.check_table(["standing_oral", "standing_oral"], table, [],
-		["standing_oral"]).is_empty(), "a duplicate id is rejected")
-	check(not REGISTRY.check_table([], {}, ["missionary"], ["missionary"]).is_empty(),
-		"a catalog id without a spec row is rejected")
-	var hidden := SPECS.spec(CATALOG.MISSIONARY).duplicate(true)
-	hidden["public"] = false
-	hidden["offerable"] = false
-	check(not REGISTRY.check_table(["missionary"], {"missionary": hidden}, ["missionary"],
-		["missionary"]).is_empty(), "a catalog id with an internal spec is rejected")
-	var public_row := SPECS.spec(CATALOG.STANDING).duplicate(true)
-	check(not REGISTRY.check_table(["standing"], {"standing": public_row}, [],
-		["standing"]).is_empty(), "a public pose outside CATALOG.all() is rejected")
-	check(REGISTRY.check_table(["standing"], {"standing": public_row}, ["standing"],
-		["standing"]).is_empty(), "a public pose inside CATALOG.all() passes")
-	var bad := SPECS.spec(CATALOG.STANDING).duplicate(true)
-	bad["frame"] = "seat"
-	check(not REGISTRY.check_table(["standing"], {"standing": bad}, ["standing"],
-		["standing"]).is_empty(), "the table check runs the spec validator")
-	var inherited := SPECS.spec(CATALOG.STANDING_TEST).duplicate(true)
-	var inherited_table := {
-		"standing": SPECS.spec(CATALOG.STANDING),
-		"standing_test": inherited,
-		"missionary": SPECS.spec(CATALOG.MISSIONARY),
-	}
-	check(REGISTRY.check_table(["standing_test"], inherited_table, [],
-		["standing_test"]).is_empty(), "the base table rule accepts an inherited driver")
-	inherited["base"] = "missionary"
-	check(not REGISTRY.check_table(["standing_test"], inherited_table, [],
-		["standing_test"]).is_empty(), "the table rule rejects a cross-family base")

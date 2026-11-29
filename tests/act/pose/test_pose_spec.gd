@@ -26,25 +26,23 @@ func _mutated(changes: Dictionary, id := SPECS.STANDING) -> Array[String]:
 	var data := _copy(id)
 	for key: String in changes.keys():
 		data[key] = changes[key]
-	return POSE_SPEC.errors(id, data)
+	return POSE_SPEC.errors(id, data, SPECS.SPECS)
 
 
 ## One spec row with one profile key removed.
 func _without(profile: String, key: String, id := SPECS.STANDING) -> Array[String]:
 	var data := _copy(id)
 	(data[profile] as Dictionary).erase(key)
-	return POSE_SPEC.errors(id, data)
+	return POSE_SPEC.errors(id, data, SPECS.SPECS)
 
 
 func _check_shipped() -> void:
 	for id: String in SPECS.ids():
 		var row: Dictionary = SPECS.spec(id)
 		check(not row.is_empty(), "%s has a raw row" % id)
-		var found := POSE_SPEC.errors(id, row)
+		var found := POSE_SPEC.errors(id, row, SPECS.SPECS)
 		check(found.is_empty(), "%s validates: %s" % [id, str(found)])
-		var table_found := POSE_SPEC.errors(id, row, SPECS.SPECS)
-		check(table_found.is_empty(), "%s validates against the table: %s" % [id, str(table_found)])
-		var spec: Variant = POSE_SPEC.from_dict(id, row)
+		var spec: Variant = POSE_SPEC.from_dict(id, row, SPECS.SPECS)
 		check(spec != null, "%s builds a typed spec" % id)
 		if spec == null:
 			continue
@@ -57,16 +55,12 @@ func _check_shipped() -> void:
 func _check_base_driver() -> void:
 	var no_driver := _copy(SPECS.STANDING)
 	no_driver["driver"] = ""
-	check(not POSE_SPEC.errors(SPECS.STANDING, no_driver).is_empty(),
-		"an empty driver without a base is rejected")
 	check(not POSE_SPEC.errors(SPECS.STANDING, no_driver, SPECS.SPECS).is_empty(),
-		"the table still rejects an empty driver without a base")
+		"an empty driver without a base is rejected")
 	var inherited := _copy(SPECS.STANDING_TEST)
-	check(POSE_SPEC.errors(SPECS.STANDING_TEST, inherited).is_empty(),
-		"an inherited base validates without the table")
 	check(POSE_SPEC.errors(SPECS.STANDING_TEST, inherited, SPECS.SPECS).is_empty(),
 		"an inherited base validates with the table")
-	check(POSE_SPEC.from_dict(SPECS.STANDING_TEST, inherited) != null,
+	check(POSE_SPEC.from_dict(SPECS.STANDING_TEST, inherited, SPECS.SPECS) != null,
 		"an inherited base builds a typed spec")
 	var with_driver := _copy(SPECS.STANDING_TEST)
 	with_driver["driver"] = "poses/standing_recipe.gd"
@@ -85,8 +79,6 @@ func _check_base_driver() -> void:
 	missing["base"] = "missing_base"
 	check(not POSE_SPEC.errors(SPECS.STANDING_TEST, missing, SPECS.SPECS).is_empty(),
 		"a missing base is rejected with the table")
-	check(POSE_SPEC.errors(SPECS.STANDING_TEST, missing).is_empty(),
-		"a missing base needs the table to be seen")
 	var cross := _copy(SPECS.STANDING_TEST)
 	cross["base"] = SPECS.MISSIONARY
 	check(not POSE_SPEC.errors(SPECS.STANDING_TEST, cross, SPECS.SPECS).is_empty(),
@@ -150,30 +142,30 @@ func _check_errors() -> void:
 		"a missing close window flag is rejected")
 	var bad_scene := _copy(SPECS.STANDING)
 	(bad_scene["scene"] as Dictionary)["requires_bed"] = "yes"
-	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.SPECS).is_empty(),
 		"a non-boolean scene flag is rejected")
 	bad_scene = _copy(SPECS.STANDING)
 	(bad_scene["scene"] as Dictionary)["frame"] = "seat"
-	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.SPECS).is_empty(),
 		"an unknown scene frame is rejected")
 	bad_scene = _copy(SPECS.STANDING)
 	(bad_scene["scene"] as Dictionary)["sources"] = [3]
-	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.SPECS).is_empty(),
 		"a non-string scene source is rejected")
-	check(not POSE_SPEC.errors("Standing", SPECS.spec(SPECS.STANDING)).is_empty(),
+	check(not POSE_SPEC.errors("Standing", SPECS.spec(SPECS.STANDING), SPECS.SPECS).is_empty(),
 		"a non-snake id is rejected")
 	var wrong_id := _copy(SPECS.STANDING)
 	wrong_id["id"] = "missionary"
-	check(not POSE_SPEC.errors(SPECS.STANDING, wrong_id).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING, wrong_id, SPECS.SPECS).is_empty(),
 		"a mismatched id field is rejected")
-	check(POSE_SPEC.from_dict("Standing", SPECS.spec(SPECS.STANDING)) == null,
+	check(POSE_SPEC.from_dict("Standing", SPECS.spec(SPECS.STANDING), SPECS.SPECS) == null,
 		"from_dict refuses an invalid id")
 	var internal := _copy(SPECS.STANDING)
 	internal["id"] = "standing_oral"
 	internal["display_name"] = "Standing oral"
 	internal["public"] = false
 	internal["offerable"] = false
-	check(POSE_SPEC.errors("standing_oral", internal).is_empty(),
+	check(POSE_SPEC.errors("standing_oral", internal, SPECS.SPECS).is_empty(),
 		"an internal spec shape is valid")
-	check(POSE_SPEC.from_dict("standing_oral", internal) != null,
+	check(POSE_SPEC.from_dict("standing_oral", internal, SPECS.SPECS) != null,
 		"an internal spec builds")

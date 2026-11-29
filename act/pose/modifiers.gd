@@ -32,7 +32,7 @@ func _release_graph() -> void:
 	_session = null
 
 
-## The test seam: replace the authored profile table with a synthetic one.
+## Replace the authored profile table, for the engine's shipped table and a synthetic one.
 func set_profiles(table: Dictionary) -> void:
 	_profiles = table.duplicate()
 

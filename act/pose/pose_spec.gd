@@ -37,8 +37,6 @@ var asset := ""
 var delta := ""
 var driver := ""
 var settings_group := ""
-var game_posture := ""
-var drive_policy := ""
 var start_setup := ""
 var anon: Dictionary = {}
 var contact: Dictionary = {}
@@ -57,7 +55,7 @@ var offerable := false
 
 
 ## A filled wrapper, or null when `errors()` is non-empty. The registry logs the errors.
-static func from_dict(spec_id: String, data: Dictionary, table: Dictionary = {}) -> Variant:
+static func from_dict(spec_id: String, data: Dictionary, table: Dictionary) -> Variant:
 	var found := errors(spec_id, data, table)
 	if not found.is_empty():
 		return null
@@ -67,8 +65,8 @@ static func from_dict(spec_id: String, data: Dictionary, table: Dictionary = {})
 
 
 ## The shared validator: the registry and the suites both call this one. `table` is the raw
-## id -> row table; an empty table skips the base row, family and cycle checks.
-static func errors(spec_id: String, data: Dictionary, table: Dictionary = {}) -> Array[String]:
+## id -> row table the base row, family and cycle checks read.
+static func errors(spec_id: String, data: Dictionary, table: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var pattern := RegEx.new()
 	pattern.compile(ID_PATTERN)
@@ -119,8 +117,8 @@ static func _check_choice(out: Array[String], data: Dictionary, key: String, kno
 		out.append("%s %s is unknown" % [key, str(value)])
 
 
-## A row needs a driver unless it inherits an authored base; that base must differ from the row and,
-## given a table, exist in the same family and reach the row without a cycle.
+## A row needs a driver unless it inherits an authored base; that base must differ from the row and
+## exist in the same family and reach the row without a cycle.
 static func _check_base(out: Array[String], spec_id: String, data: Dictionary,
 		table: Dictionary) -> void:
 	var base := str(data.get("base", ""))
@@ -131,8 +129,6 @@ static func _check_base(out: Array[String], spec_id: String, data: Dictionary,
 		return
 	if base == spec_id:
 		out.append("base %s is the row itself" % base)
-		return
-	if table.is_empty():
 		return
 	var family := str(data.get("family", ""))
 	var seen: Dictionary = {spec_id: true}
@@ -223,8 +219,6 @@ func _fill(spec_id: String, data: Dictionary) -> void:
 	delta = str(data.get("delta", ""))
 	driver = str(data.get("driver", ""))
 	settings_group = str(data.get("settings_group", ""))
-	game_posture = str(data.get("game_posture", ""))
-	drive_policy = str(data.get("drive_policy", ""))
 	var start: Dictionary = data.get("start", {})
 	start_setup = str(start.get("setup", ""))
 	anon = data.get("anon", {})

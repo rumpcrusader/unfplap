@@ -95,7 +95,6 @@ var diag_root_start := Transform3D.IDENTITY
 var diag_root_after := Transform3D.IDENTITY
 var diag_root_wanted := Transform3D.IDENTITY
 var diag_hips_start := Transform3D.IDENTITY
-var diag_hips_after := Transform3D.IDENTITY
 var diag_hips_wanted := Transform3D.IDENTITY
 var diag_trace := 0
 var diag_last_weight := 0.0
@@ -269,8 +268,6 @@ func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 		var g := sk.global_transform
 		if diag_root >= 0:
 			diag_root_after = g * sk.get_bone_global_pose(diag_root)
-		if _rig.hips >= 0:
-			diag_hips_after = g * sk.get_bone_global_pose(_rig.hips)
 		diag_trace += 1
 
 

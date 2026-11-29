@@ -1688,6 +1688,54 @@ static func couch_exit(body: Node, seat: Node3D, fallback: Vector3, height: floa
 	return COUCH_EXIT.find_exit(body as CharacterBody3D, seat, fallback, height, radius)
 
 
+## The couch rest nodes a live tree holds, as a typed copy: the guest and occupant rows live there.
+static func couches(tree: SceneTree) -> Array[Node]:
+	var out: Array[Node] = []
+	if tree == null:
+		return out
+	for node: Node in tree.get_nodes_in_group("couches"):
+		if is_instance_valid(node):
+			out.append(node)
+	return out
+
+
+## Whether the seating system holds a seating entry for this pony id.
+static func seating_has_entry(seating: Node, id: int) -> bool:
+	if not is_instance_valid(seating):
+		return false
+	var users: Variant = seating.get("_users")
+	return users is Dictionary and (users as Dictionary).has(id)
+
+
+## Whether this couch's guest row is this pony, by the row's own actor.
+static func couch_guest_is(couch: Node, pony: Node3D) -> bool:
+	if not is_instance_valid(couch) or not is_instance_valid(pony):
+		return false
+	var guest: Variant = couch.get("_guest")
+	if not guest is Dictionary or (guest as Dictionary).is_empty():
+		return false
+	return (guest as Dictionary).get("actor") == pony
+
+
+## Whether this couch's occupant list holds this pony id.
+static func couch_has_pony(couch: Node, id: int) -> bool:
+	if not is_instance_valid(couch):
+		return false
+	var ponies: Variant = couch.get("_ponies")
+	return ponies is Dictionary and (ponies as Dictionary).has(id)
+
+
+## Whether she is asleep somewhere a rest release must not disturb: her night's sleep or the
+## carry's own, which is the same body state in another node.
+static func in_sleep_rest(pony: Node) -> bool:
+	if not is_instance_valid(pony):
+		return true
+	if pony.get("sleeping") == true:
+		return true
+	var rest: Node = pony.get_node_or_null("CradleRest")
+	return rest != null and rest.get("asleep") == true
+
+
 ## Take the carry the reach holds; false when it is not this pony or not cradled.
 static func carry_ours(reach: Node, pony: Node3D) -> bool:
 	if not is_instance_valid(reach) or not is_instance_valid(pony):

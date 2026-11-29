@@ -2,12 +2,16 @@ extends Node
 ## The bed cuddle rejoin, parented to the mare's body so it outlives the Act node that started it.
 ## It waits for the act's lock release, then retries the stock invite until the bed accepts or the
 ## window closes. A new act, a stand-up or a lost body cancels it.
+##
+## Finish is the one decision: this helper only runs the exit it is handed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const BED := preload("res://mods/unfplap/act/rest/bed.gd")
+const SELF := preload("res://mods/unfplap/act/rest/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
+## The body child this helper keeps its name under, so a second one never starts on the same body.
+const NODE_NAME := "UnfplapBedRejoin"
 const SETTLE_S := 1.5
 const RETRY_S := 0.5
 const WINDOW_S := 30.0
@@ -16,9 +20,25 @@ const LOCK_RELEASE_WAIT_S := 1.0
 
 var pony: Node3D = null
 var bed_node: Node3D = null
-var act_serial := -1
 var act_lock: ACT_LOCK = null
 var _done := false
+
+
+## Finish's one call: spawn the helper on her body and run it. The body child's name is the
+## one-instance authority, so an act that ends while an older helper is still trying starts no
+## second one.
+static func start(pony_body: Node3D, bed: Node3D, lock: ACT_LOCK) -> void:
+	if not is_instance_valid(pony_body) or not is_instance_valid(bed):
+		return
+	if not pony_body.is_inside_tree() or pony_body.get_node_or_null(NODE_NAME) != null:
+		return
+	var helper: Node = SELF.new()
+	helper.name = NODE_NAME
+	helper.pony = pony_body
+	helper.bed_node = bed
+	helper.act_lock = lock
+	pony_body.add_child(helper)
+	helper.run()
 
 
 func run() -> void:
@@ -45,13 +65,14 @@ func run() -> void:
 		_done = true
 		queue_free()
 		return
-	var rest := BED.rest_for(pony, bed_node)
-	if rest == null:
+	var rest: Node3D = WORLD.bed(bed_node).stock_rest()
+	if not is_instance_valid(rest):
 		LOG.debug("cuddle rejoin skipped reason=no_bed_rest")
 		_done = true
 		queue_free()
 		return
-	var seats := rest.seats()
+	var couch := WORLD.bed(rest)
+	var seats := couch.couch_seats()
 	if seats.size() < 2:
 		LOG.debug("cuddle rejoin skipped reason=no_seats")
 		_done = true
@@ -94,12 +115,12 @@ func run() -> void:
 			return
 		# The stock accept path treats a social-talk lease as routine and its invite drops the
 		# seat argument, so open the bed here and pass the real guest seat.
-		if rest.open() and rest.invite(pony, guest_seat):
+		if couch.couch_open() and couch.couch_invite(pony, guest_seat):
 			LOG.debug("cuddle rejoin invited bed=%s", [str(bed_node.name)])
 			_done = true
 			queue_free()
 			return
-		note = rejoin_note(rest)
+		note = rejoin_note(couch)
 		await tree.create_timer(RETRY_S).timeout
 	LOG.debug("cuddle rejoin failed reason=timeout %s", [note])
 	_done = true
@@ -129,13 +150,13 @@ func _cancelled() -> bool:
 
 
 ## Stand her on clear floor beside the bed; the restore leaves her on the mattress.
-func stand_beside_bed(rest: BED.RestState, seat: Node3D) -> void:
-	if not is_instance_valid(pony) or not is_instance_valid(seat) or rest == null:
+func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
+	if not is_instance_valid(pony) or not is_instance_valid(seat) or not is_instance_valid(rest):
 		return
 	var profile: Variant = pony.get("profile")
 	var clearance := float(profile.get("clearance")) if profile != null else 1.2
 	var radius := float(profile.get("radius")) if profile != null else 0.25
-	var front := rest.approach(seat)
+	var front := WORLD.bed(rest).couch_approach(seat)
 	var fallback: Vector3 = seat.global_position
 	if front.is_finite():
 		fallback = front
@@ -157,7 +178,7 @@ func stand_beside_bed(rest: BED.RestState, seat: Node3D) -> void:
 
 
 ## A compact state dump for the timeout line. Read-only: the stock invite stays the authority.
-func rejoin_note(rest: BED.RestState) -> String:
+func rejoin_note(couch: WORLD.Bed) -> String:
 	var parts := PackedStringArray()
 	if is_instance_valid(pony):
 		var status: Dictionary = pony.posture_status() if pony.has_method("posture_status") else {}
@@ -166,9 +187,9 @@ func rejoin_note(rest: BED.RestState) -> String:
 		var nav: Node = pony.get_node_or_null("Navigator")
 		if nav != null:
 			parts.append("nav=" + str(nav.get("command_owner")))
-		var until := rest.cooldown_until(pony) if rest != null else 0
+		var until: int = couch.couch_cooldown_until(pony)
 		var left := until - Time.get_ticks_msec()
 		if left > 0:
 			parts.append("cooldown=%dms" % left)
-	parts.append("fits=" + str(rest != null and rest.mare_fits()))
+	parts.append("fits=" + str(bool(couch.couch_mare_fits())))
 	return " ".join(parts)

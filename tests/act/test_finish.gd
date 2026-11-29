@@ -9,7 +9,6 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const REST := preload("res://mods/unfplap/act/rest.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 
 const MARE_ID := "finish_mare"
@@ -24,12 +23,6 @@ class StubReadiness extends READINESS:
 
 	func satisfaction() -> float:
 		return value
-
-
-## The bed part's rejoin half without a scene: the real view, form and grade rule.
-class StubRest extends REST:
-	func _init() -> void:
-		pass
 
 
 ## The bound world the view rows read.
@@ -141,5 +134,4 @@ func _context(source: String) -> T.Context:
 	ctx.verdict.grade = "great"
 	ctx.consent = CONSENT.new(_mare, null, MARE_ID, "event", null, null, null)
 	ctx.consent.start("normal", true)
-	ctx.rest = StubRest.new()
 	return ctx

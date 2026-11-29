@@ -7,7 +7,7 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Summary := preload("../summary/part.gd")
-const RestPart := preload("../rest.gd")
+const REJOIN := preload("../rest/rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -157,7 +157,7 @@ func _release_anatomy(ctx: T.Context) -> void:
 
 
 ## The bed and the navigator go back before the pose is freed, then the rejoin for a good bed end
-## is handed to the rest part, which outlives this node.
+## is handed to the helper, which outlives this node.
 func _give_back_scene(ctx: T.Context) -> void:
 	var hold: RefCounted = ctx.hold
 	if hold != null:
@@ -168,9 +168,11 @@ func _give_back_scene(ctx: T.Context) -> void:
 	var frame := str(PoseSpecs.spec(ctx.request.pose).get("frame", ""))
 	rest.restore_posture(frame)
 	if _rejoin_wanted(ctx, frame):
-		rest.rejoin_bed_cuddle(ctx.request.bed as Node3D, ctx.request.serial)
+		REJOIN.start(ctx.mare, ctx.request.bed as Node3D, ctx.act_lock)
 
 
+## A bed act that can return to the cuddle: desktop human Anon at the unforced end of an act that
+## did not go badly. A skipped summary falls back to the aftercare readiness rule.
 func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 	if frame != "bed" or not is_instance_valid(ctx.request.bed as Node3D):
 		return false
@@ -181,16 +183,14 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 		return false
 	if ctx.verdict != null and ctx.verdict.grade == "bad":
 		return false
-	var values := RestPart.Rejoin.new()
-	values.serial = ctx.request.serial
-	values.player_pony = ctx.metrics.player_pony
-	values.headset = World.headset_view()
-	values.summary_known = ctx.verdict != null and not ctx.verdict.skipped
-	values.summary_grade = ctx.verdict.grade if ctx.verdict != null else "neutral"
-	values.satisfaction = ctx.readiness.satisfaction() if ctx.readiness != null else 0.0
-	values.aftercare_min = ctx.metrics.aftercare_min
-	var rest: RefCounted = ctx.rest
-	return bool(rest.rejoin_wanted(values))
+	if ctx.metrics.player_pony or World.headset_view():
+		return false
+	if not World.ready() or not is_instance_valid(World.player_rig()):
+		return false
+	if ctx.verdict != null and not ctx.verdict.skipped:
+		return ctx.verdict.grade != "bad"
+	var satisfaction := ctx.readiness.satisfaction() if ctx.readiness != null else 0.0
+	return satisfaction >= float(ctx.metrics.aftercare_min)
 
 
 ## The post-act: the tail tuck after a partner stop, or the aftercare beat with its face. The beat

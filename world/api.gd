@@ -440,6 +440,36 @@ static func ensure_bed(house: Node, kind: String = "") -> Node3D:
 	return GAME.ensure_bed(house as Node3D, kind)
 
 
+## Release a managed bed or couch rest without standing her. Her seating entry goes first, then the
+## couch guest, then the occupant list, because a seated entry whose owner no longer matches the
+## navigator stands her on the next tick. True when there was nothing to release; false while she is
+## asleep or mid-climb, mid-approach.
+static func release_rest(pony: Node3D) -> bool:
+	if not is_instance_valid(pony) or not pony.is_inside_tree():
+		return true
+	var tree: SceneTree = pony.get_tree()
+	if tree == null:
+		return true
+	if GAME.in_sleep_rest(pony):
+		return false
+	var id := pony.get_instance_id()
+	var seating: Node = tree.get_first_node_in_group("pony_seating")
+	if GAME.seating_has_entry(seating, id):
+		var phase := GAME.seating_phase(seating, id)
+		if phase == "climbing" or phase == "approach":
+			return false
+		GAME.seating_release_entry(seating, id)
+	for node: Node in GAME.couches(tree):
+		if GAME.couch_guest_is(node, pony):
+			GAME.couch_finish_guest(node)
+			return true
+	for node: Node in GAME.couches(tree):
+		if GAME.couch_has_pony(node, id):
+			GAME.couch_release_pony(node, id)
+			return true
+	return true
+
+
 ## The shop's packed item scene; null when the shop has no such item.
 static func shop_item(id: String) -> PackedScene:
 	return inventory().item_scene(id)

@@ -1,17 +1,9 @@
 extends RefCounted
-## The act's bed part: the mattress placement, the scene snapshot and its restore. The cuddle
-## rejoin outlives the Act node, so `rejoin_bed_cuddle()` hands it to `act/rest/rejoin.gd`, parented
-## to the mare's body.
+## The act's bed part: the cradle placement, the scene snapshot and its restore. The cuddle rejoin
+## outlives the Act node, so Finish hands it to `act/rest/rejoin.gd`, parented to the mare's body.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const BED := preload("res://mods/unfplap/act/rest/bed.gd")
-const CONTROL := preload("res://mods/unfplap/act/rest/control.gd")
-const REJOIN := preload("res://mods/unfplap/act/rest/rejoin.gd")
-const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-
-## The rejoin helper's node name, so a new act does not start a second one on the same body.
-const REJOIN_NAME := "UnfplapBedRejoin"
 
 
 ## The pre-act scene token. A moving bed carries the whole scene with it, so the restore applies the
@@ -27,33 +19,17 @@ class Scene extends RefCounted:
 	var bed := Transform3D.IDENTITY
 
 
-## The live act values one rejoin decision reads. The Act fills this once at Finish.
-class Rejoin extends RefCounted:
-	var serial := -1
-	var player_pony := false
-	var headset := false
-	var summary_grade := "neutral"
-	var summary_known := false
-	var satisfaction := 0.0
-	var aftercare_min := 10
-
-
 ## The body and the bed this act is placed on; the Act re-binds both after a body swap.
 var pony: Node3D = null
 var bed: Node3D = null
-## The one live act, so the rejoin can tell a new act from the one that just ended.
-var act_lock: ACT_LOCK = null
-## The running rejoin helper, or null. It is parented to the body and frees itself.
-var rejoin: Node = null
 ## The scene the act found: the player, her and the bed, captured by Start once its setup has placed
 ## the pair. The restore stands the pair where the act began.
 var scene := Scene.new()
 
 
-func _init(pony_in: Node3D, bed_in: Node3D, act_lock_in: ACT_LOCK) -> void:
+func _init(pony_in: Node3D, bed_in: Node3D) -> void:
 	pony = pony_in
 	bed = bed_in
-	act_lock = act_lock_in
 
 
 func bind(pony_in: Node3D, bed_in: Node3D) -> void:
@@ -63,10 +39,10 @@ func bind(pony_in: Node3D, bed_in: Node3D) -> void:
 
 ## Place her on the mattress and settle her upright. Used by the cradle start, which runs it before
 ## the scene snapshot so the restore captures her where she was laid.
-func place_on_bed(anchor: Transform3D) -> void:
+func place_on_bed(at: Transform3D) -> void:
 	if not is_instance_valid(pony):
 		return
-	pony.reset_motion(anchor)
+	pony.reset_motion(at)
 	pony.reset_physics_interpolation()
 	if pony.get("posture") != null:
 		pony.request_posture("stand")
@@ -74,13 +50,53 @@ func place_on_bed(anchor: Transform3D) -> void:
 
 ## The cradle start wants the placement as one step; the Act keeps the call site.
 func place_on_start() -> void:
-	place_on_bed(BED.anchor(pony, bed, player_node()))
+	place_on_bed(anchor())
 
 
-## Releases a managed bed/couch rest without standing her. The start uses it for a lying source
-## and for a cradle whose game seat entry would otherwise stand her on the next tick.
-func release_managed() -> bool:
-	return CONTROL.release_managed(pony)
+## The place on the mattress: the game's own guest transform from the bed's stock rest, installed on
+## first use as the game itself does, otherwise the mattress top at the side Anon stands on.
+func anchor() -> Transform3D:
+	if not is_instance_valid(pony):
+		return Transform3D.IDENTITY
+	if is_instance_valid(bed):
+		var rest: Node3D = WORLD.bed(bed).stock_rest()
+		if is_instance_valid(rest):
+			var seats := WORLD.bed(rest).couch_seats()
+			if seats.size() >= 2:
+				var at := WORLD.bed(rest).couch_pony_transform(seats[1])
+				if _sane_rest(at):
+					return at
+	return _anchor_fallback()
+
+
+## Whether the rest's guest transform lands on this bed rather than at the origin or across the
+## house; a rest that cannot measure its own bed is what the fallback is for.
+func _sane_rest(at: Transform3D) -> bool:
+	return at.origin.is_finite() and at.origin.length_squared() > 0.01 \
+		and at.origin.distance_to(bed.global_position) <= 4.0
+
+
+## The mattress top at the side Anon stands on. She frames the pose from the bed rather than from
+## her own root, so only her landing point and facing are needed here.
+func _anchor_fallback() -> Transform3D:
+	var along := -pony.global_basis.z
+	along.y = 0.0
+	var at := pony.global_position
+	if not is_instance_valid(bed):
+		return Transform3D(Basis.looking_at(along.normalized(), Vector3.UP), at)
+	var player: Node3D = _player_node()
+	var player_at: Vector3 = player.global_position if is_instance_valid(player) else at
+	var top := float(bed.get_meta("mattress_top", 0.6))
+	var center := bed.to_global(Vector3(0.0, top + 0.02, 0.0))
+	var side := bed.global_basis.x
+	side.y = 0.0
+	side = side.normalized()
+	along = -bed.global_basis.z
+	along.y = 0.0
+	along = along.normalized()
+	# The side Anon is on, so a carry from either edge lands on the near half of the mattress.
+	at = center + side * signf((player_at - center).dot(side)) * 0.25
+	return Transform3D(Basis.looking_at(along, Vector3.UP), at)
 
 
 ## Remember the player, her, the bed and the camera once the start's setup has placed the pair and
@@ -89,7 +105,7 @@ func release_managed() -> bool:
 func snapshot_scene() -> void:
 	scene.saved = false
 	scene.bed_saved = false
-	var player := player_node()
+	var player := _player_node()
 	if not is_instance_valid(pony) or not is_instance_valid(player):
 		return
 	scene.camera = WORLD.camera()
@@ -115,10 +131,9 @@ func resnapshot() -> void:
 		scene.camera_at = scene.camera.global_transform
 
 
-## Give the bed back: restore the pre-act scene and stand her. A bed act that ended well is
-## re-seated and re-invited by `rejoin_bed_cuddle()` once the act is fully released; the second
-## argument stays on the signature because the rejoin decision is the caller's.
-func restore_posture(frame: String, _rejoin_cuddle := false) -> void:
+## Give the bed back: restore the pre-act scene and stand her. The rejoin decision is Finish's, and
+## the helper it spawns re-seats and re-invites the pair once the act is fully released.
+func restore_posture(frame: String) -> void:
 	if not is_instance_valid(pony):
 		return
 	# The act's own snapshot puts the player, the pony and the camera back, so the rejoin starts
@@ -129,41 +144,7 @@ func restore_posture(frame: String, _rejoin_cuddle := false) -> void:
 		pony.request_posture("stand")
 
 
-## A bed missionary end that can return to the cuddle: desktop human Anon at the unforced end of an
-## act that did not go badly. A skipped summary falls back to the aftercare readiness rule.
-func rejoin_wanted(values: Rejoin) -> bool:
-	if values.player_pony or values.headset:
-		return false
-	if not WORLD.ready() or not is_instance_valid(player_node()):
-		return false
-	if values.summary_known:
-		return values.summary_grade != "bad"
-	return values.satisfaction >= float(values.aftercare_min)
-
-
-## Hand the stock cuddle rejoin to a helper that survives the Act node. It waits for this act's
-## lock release, then retries the stock invite until the bed accepts or the window closes.
-func rejoin_bed_cuddle(bed_node: Node3D, act_serial: int) -> void:
-	if not is_instance_valid(pony) or not is_instance_valid(bed_node):
-		return
-	if is_instance_valid(rejoin):
-		return
-	if not pony.is_inside_tree():
-		return
-	if pony.get_node_or_null(REJOIN_NAME) != null:
-		return
-	var helper: REJOIN = REJOIN.new()
-	helper.name = REJOIN_NAME
-	helper.pony = pony
-	helper.bed_node = bed_node
-	helper.act_serial = act_serial
-	helper.act_lock = act_lock
-	pony.add_child(helper)
-	rejoin = helper
-	helper.run()
-
-
-func player_node() -> Node3D:
+func _player_node() -> Node3D:
 	return WORLD.player_rig()
 
 
@@ -173,7 +154,7 @@ func player_node() -> Node3D:
 func _restore_scene() -> void:
 	if not scene.saved:
 		return
-	var player := player_node()
+	var player := _player_node()
 	if not is_instance_valid(pony) or not is_instance_valid(player):
 		return
 	var delta := Transform3D.IDENTITY

@@ -111,26 +111,6 @@ func seat_free_for(seat: Node, pony: Node3D) -> bool:
 	return GAME.seat_free_for(seat, pony)
 
 
-## The seating system's phase for this pony; empty when it has no entry.
-func seating_phase(id: int) -> String:
-	return GAME.seating_phase(_bed, id)
-
-
-## Release this pony's seating entry; nothing happens without one.
-func release_seat(id: int) -> void:
-	GAME.seating_release_entry(_bed, id)
-
-
-## End a couch's guest stay; a rest without the private op is left alone.
-func finish_guest() -> void:
-	GAME.couch_finish_guest(_bed as Node3D)
-
-
-## Release a pony from a couch's occupant list.
-func release_pony(id: int) -> void:
-	GAME.couch_release_pony(_bed as Node3D, id)
-
-
 ## Mean drawn bedding height (world y) under `points`, over the physics top the caller measured.
 func surface_top(points: Array[Vector3], fallback: float) -> float:
 	return GAME.visible_top(_bed, points, fallback)

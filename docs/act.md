@@ -57,7 +57,9 @@ The Act owns its parts; they are not services. `pose` holds the authored pose se
 render-time write. `camera`, `hands`, `face` and `reactions` are presentation. `readiness` is
 Progress's meter. `summary` grades one metrics record once. `input` turns raw input and the auto
 stroke into act verbs. `consent`, `hold`, `rest`, `stool`, `placement`, `kiss`, `aftercare`,
-`handover`, `integrations` and `vr` are per-act modules.
+`handover`, `integrations` and `vr` are per-act modules. `rest` is the bed's own: it owns the
+pre-act scene token the exit restores and lays a cradled mare on the mattress at the start, and
+the cuddle rejoin it hands a good end to is a body child that outlives the Act.
 
 Parts expose explicit entry points; none declares an engine frame callback.
 

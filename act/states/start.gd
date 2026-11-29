@@ -9,7 +9,6 @@ const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Checks := preload("../checks.gd")
-const RestControl := preload("../rest/control.gd")
 const Stool := preload("../stool.gd")
 const Rest := preload("../rest.gd")
 const Progress := preload("progress.gd")
@@ -155,12 +154,12 @@ func _borrow_scene(ctx: T.Context) -> bool:
 			if hold != null and not bool(hold.release_carry()):
 				return false
 		"already_lying":
-			if not RestControl.release_managed(ctx.mare):
+			if not World.release_rest(ctx.mare):
 				return false
 		"bed_side":
 			if hold != null:
 				hold.end_cuddle()
-			if not RestControl.release_managed(ctx.mare):
+			if not World.release_rest(ctx.mare):
 				return false
 	if hold != null:
 		if hold.holds_negotiation():

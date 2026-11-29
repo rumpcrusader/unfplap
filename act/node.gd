@@ -496,7 +496,8 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_ctx.input = ActInput.new()
 	_ctx.input.bind(_ctx.pose.view(), _ctx)
 	_ctx.hold = Hold.new(_ctx.mare)
-	_ctx.rest = Rest.new(_ctx.mare, _ctx.request.bed as Node3D, _act_lock)
+	_ctx.act_lock = _act_lock
+	_ctx.rest = Rest.new(_ctx.mare, _ctx.request.bed as Node3D)
 	_ctx.placement = Placement.new()
 	_ctx.placement.bind(_ctx)
 	_ctx.integrations = Integrations.new(_ctx)

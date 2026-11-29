@@ -215,6 +215,8 @@ class FakeCouch extends Node3D:
 	var seats: Array = []
 	var _mare_fits := false
 	var _cooldowns := {}
+	var _guest := {}
+	var _ponies := {}
 	var invites: Array = []
 	var finishes := 0
 	var releases: Array = []
@@ -270,7 +272,7 @@ class FakeRest extends Node:
 		return _front
 
 
-## The pony seating system: one entry per pony and the release the rest helper takes.
+## The pony seating system: one entry per pony and the release the shared rest release takes.
 class FakeSeating extends Node:
 	var _users := {}
 	var released: Array = []
@@ -851,9 +853,15 @@ class FakeReach extends Node:
 	var desktop_actions: Variant = null
 
 
-## Her carry rest: the doze the game tracks while Anon holds her.
+## Her carry rest: the doze the game tracks while Anon holds her, and the sleep it can reach.
 class FakeCradleRest extends Node:
 	var drowse := 0.0
+	var asleep := false
+
+
+## A pony whose sleep state the shared rest release reads.
+class FakeSleeper extends Node3D:
+	var sleeping := false
 
 
 ## The desktop actions that hear the carried pony was released.
@@ -892,6 +900,7 @@ func run() -> void:
 	_check_views()
 	_check_anon_view()
 	_check_bed_view()
+	_check_release_rest()
 	_check_director_and_story()
 	_check_inventory_and_menu()
 	_check_relationship_mods_affection()
@@ -2203,10 +2212,6 @@ func _check_bed_view() -> void:
 	check(view.couch_cooldown_until(pony) == 4200, "the view reads the pony's own cooldown")
 	check(view.couch_partner(guest_seat) == player_seat, "the partner of one seat is the other")
 	check(view.rest_word() == "bed", "the view reads the rest's own word")
-	view.finish_guest()
-	view.release_pony(7)
-	check(bed.finishes == 1 and bed.releases == [7],
-		"the guest end and the pony release reach the couch")
 
 	var rest := FakeRest.new()
 	root.add_child(rest)
@@ -2230,16 +2235,6 @@ func _check_bed_view() -> void:
 	guest_seat.free_for_pony = pony
 	check(rest_view.seat_free_for(guest_seat, pony), "the seat's own free test answers")
 
-	var seating := FakeSeating.new()
-	root.add_child(seating)
-	seating._users[pony.get_instance_id()] = {"phase": "approach", "id": 7}
-	var seat_view := WORLD.bed(seating)
-	check(seat_view == WORLD.bed(seating), "the seating system gets its own cached view")
-	check(seat_view.seating_phase(pony.get_instance_id()) == "approach",
-		"the view reads the seating phase")
-	seat_view.release_seat(pony.get_instance_id())
-	check(seating.released == [7], "the seat release reaches the seating system")
-
 	check(is_equal_approx(view.surface_top([bed.global_position], 0.75), 0.75),
 		"a bed with no drawn bedding answers the measured top")
 	check(not view.exit_point(null, Vector3.ZERO, 1.0, 0.3).is_finite(),
@@ -2259,7 +2254,6 @@ func _check_bed_view() -> void:
 	check(not WORLD.bed(null).couch_pony_transform(null).origin.is_finite(),
 		"no couch answers an infinite guest transform")
 	check(not WORLD.bed(null).front(pony).is_finite(), "no rest answers no front point")
-	check(WORLD.bed(null).seating_phase(1) == "", "no seating system has no phase")
 	check(WORLD.bed(null).stock_rest() == null, "no bed has no stock rest")
 
 	var game := FakeGame.new()
@@ -2271,11 +2265,58 @@ func _check_bed_view() -> void:
 
 	bed.queue_free()
 	rest.queue_free()
-	seating.queue_free()
 	player_seat.queue_free()
 	guest_seat.queue_free()
 	pony.queue_free()
 	game.queue_free()
+
+
+## The managed-rest release: seating first, then the guest, then the occupant list; a sleeping body
+## and a seat she is still walking to refuse it; nothing to release is a true answer.
+func _check_release_rest() -> void:
+	WORLD.unbind()
+	var pony := FakeSleeper.new()
+	root.add_child(pony)
+	var seating := FakeSeating.new()
+	seating.add_to_group("pony_seating")
+	root.add_child(seating)
+	var couch := FakeCouch.new()
+	couch.add_to_group("couches")
+	root.add_child(couch)
+	var id := pony.get_instance_id()
+	check(WORLD.release_rest(pony), "a pony in no rest has nothing to release")
+	check(WORLD.release_rest(null), "a missing pony has nothing to release")
+	pony.sleeping = true
+	check(not WORLD.release_rest(pony), "a sleeping pony keeps her rest")
+	pony.sleeping = false
+	var rest := FakeCradleRest.new()
+	rest.name = "CradleRest"
+	rest.asleep = true
+	pony.add_child(rest)
+	check(not WORLD.release_rest(pony), "a pony asleep in his arms keeps her rest")
+	rest.asleep = false
+	seating._users[id] = {"phase": "climbing", "id": 7}
+	check(not WORLD.release_rest(pony), "a climbing pony keeps her seat")
+	seating._users[id]["phase"] = "approach"
+	check(not WORLD.release_rest(pony), "a pony still walking to the seat keeps it")
+	seating._users[id]["phase"] = "seated"
+	couch._guest = {"actor": pony}
+	check(WORLD.release_rest(pony), "a seated guest is released")
+	check(seating.released == [7], "the seating entry goes first")
+	check(couch.finishes == 1, "the couch guest stay ends next")
+	check_empty(couch.releases, "the occupant list is untouched once the guest ended")
+	couch._guest = {}
+	couch._ponies[id] = {}
+	check(WORLD.release_rest(pony), "a couch occupant is released")
+	check_eq(couch.releases, [id], "the occupant release names her id")
+	couch._ponies.clear()
+	seating._users.clear()
+	check(WORLD.release_rest(pony), "a cleared couch has nothing left to release")
+	pony.remove_child(rest)
+	rest.free()
+	couch.queue_free()
+	seating.queue_free()
+	pony.queue_free()
 
 
 ## Her AI's live routing and the world context's story rows: the two views, their members and the

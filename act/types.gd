@@ -15,6 +15,7 @@ const ActInput := preload("input.gd")
 const Consent := preload("consent.gd")
 const Hold := preload("hold.gd")
 const Rest := preload("rest.gd")
+const ActLock := preload("../act_lock/api.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
 const Aftercare := preload("aftercare.gd")
@@ -87,6 +88,8 @@ class Context extends RefCounted:
 	var consent: Consent
 	var hold: Hold
 	var rest: Rest
+	## The one live-act lock this Act was built with: the post-act helper reads it after the exit.
+	var act_lock: ActLock
 	var stool: Stool
 	## The standing start's placement of the player rig, and the eye line it gives back.
 	var placement: Placement

@@ -23,7 +23,8 @@ through its own builder; the shop's item scene and the population's shape catalo
 the menu and panel gates and the headset test; her cached bond level with a found flag that keeps a
 missing row distinct from a real one. A handful of scene writes belong here because a service
 cannot do them itself: the merged LOD rebuild after a shape change, opening the chat past the act's
-controls lock, and a body's velocity. It never answers an offer, a pose, an act start or a gate
+controls lock, a body's velocity, and the managed bed or couch rest release that ends a rest
+without standing her. It never answers an offer, a pose, an act start or a gate
 verdict, and it preloads no other service.
 
 ## Scene privacy

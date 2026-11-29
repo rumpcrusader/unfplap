@@ -39,36 +39,32 @@ func run() -> void:
 
 
 func _check_cue() -> void:
-	check(LINES.cue_line("IDLE", 0, 3, "warming", "", "", true) == "",
+	check(LINES.cue_line("IDLE", 0, 3, "warming", "", true) == "",
 		"an idle act has no cue line")
-	var active := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", "", true)
+	var active := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", true)
 	check(active.begins_with("❤ 1/3 | "), "the cue line starts with the hearts")
 	check(active.ends_with("She wants it firmer."), "the cue line carries the cue")
-	var muted := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", "", false)
+	var muted := LINES.cue_line("Progress", 1, 3, "She wants it firmer.", "", false)
 	check(muted == "❤ 1/3", "readouts off keeps only the hearts")
-	var unlimited := LINES.cue_line("Progress", 2, 0, "", "", "", true)
+	var unlimited := LINES.cue_line("Progress", 2, 0, "", "", true)
 	check(unlimited == "❤ 2/∞ | —", "the unlimited hearts and the empty cue dash")
-	var closing := LINES.cue_line("Afterglow", 2, 3, "cue", "Close: 6", "", false)
+	var closing := LINES.cue_line("Afterglow", 2, 3, "cue", "Close: 6", false)
 	check(closing == "❤ 2/3 | Close: 6", "the close prompt survives readouts off")
-	var summary := LINES.cue_line("Afterglow", 2, 3, "cue", "", "summary", false)
-	check(summary == "❤ 2/3 | summary", "the afterglow summary replaces the cue")
-	var close_wins := LINES.cue_line("Afterglow", 2, 3, "cue", "Close: 6", "summary", true)
-	check(close_wins.ends_with("Close: 6"), "the close prompt wins over the summary")
+	var no_close := LINES.cue_line("Afterglow", 2, 3, "cue", "", false)
+	check(no_close == "❤ 2/3 | cue", "an afterglow without a close prompt keeps the cue")
 
 
 func _check_readiness() -> void:
-	check(LINES.readiness_line("IDLE", true, "", "", "firm", "steady", false, "", "") == "",
+	check(LINES.readiness_line("IDLE", true, "", "", "firm", "steady", false) == "",
 		"an idle act has no readiness line")
-	var line := LINES.readiness_line("Progress", true, "soft", "quick", "firm", "steady", false, "", "")
+	var line := LINES.readiness_line("Progress", true, "soft", "quick", "firm", "steady", false)
 	check(line == "Wants: firm & steady | You: soft & quick", "the readiness line compares both")
-	var heat := LINES.readiness_line("Progress", true, "", "", "firm", "steady", true, "", "")
+	var heat := LINES.readiness_line("Progress", true, "", "", "firm", "steady", true)
 	check(heat.ends_with(" | In heat"), "heat is appended")
-	var off := LINES.readiness_line("Progress", false, "soft", "quick", "firm", "steady", false, "", "")
+	var off := LINES.readiness_line("Progress", false, "soft", "quick", "firm", "steady", false)
 	check(off == "", "readouts off hides the readiness line")
-	check(LINES.readiness_line("Afterglow", true, "", "", "firm", "steady", false, "", "summary") == "",
-		"an afterglow without the close prompt keeps the summary in the cue")
-	check(LINES.readiness_line("Afterglow", true, "", "", "firm", "steady", false, "close", "summary")
-		== "summary", "an afterglow with the close prompt shows the summary below it")
+	check(LINES.readiness_line("Afterglow", true, "", "", "firm", "steady", false) == "",
+		"the afterglow carries no readiness line")
 
 
 func _check_auto() -> void:

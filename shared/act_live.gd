@@ -43,7 +43,6 @@ var thrust_pace := 0.0
 
 # The card's close and auto rows.
 var close_hint := ""
-var summary_hud := ""
 var close_earned := false
 var auto_on := false
 var auto_layer_open := false

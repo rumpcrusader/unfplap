@@ -6,10 +6,10 @@ extends RefCounted
 const Y_END_TINT_MAX := 0.75
 
 
-## Hearts, cue, then the close/summary segment. The close prompt is kept in afterglow even when
-## the optional readouts are off.
+## Hearts, cue, then the close prompt. The close prompt is kept in afterglow even when the optional
+## readouts are off.
 static func cue_line(state: String, pony_climaxes: int, max_climaxes: int, cue_text: String,
-		close_text: String, summary_hud: String, show_readouts: bool) -> String:
+		close_text: String, show_readouts: bool) -> String:
 	if state not in ["Progress", "Afterglow"]:
 		return ""
 	var hearts := "❤ %d/∞" % pony_climaxes if max_climaxes <= 0 \
@@ -17,24 +17,17 @@ static func cue_line(state: String, pony_climaxes: int, max_climaxes: int, cue_t
 	var parts: PackedStringArray = [hearts]
 	var text := cue_text.strip_edges()
 	var closing := state == "Afterglow"
-	if closing:
-		if not close_text.is_empty():
-			text = close_text
-		elif not summary_hud.is_empty():
-			text = summary_hud
+	if closing and not close_text.is_empty():
+		text = close_text
 	if show_readouts or closing:
 		parts.append(text if not text.is_empty() else "—")
 	return " | ".join(parts)
 
 
-## The second readout line; afterglow moves the summary here.
+## The second readout line; only the live act carries it.
 static func readiness_line(state: String, readouts: bool, last_intensity: String,
-		last_pattern: String, want_intensity: String, want_pattern: String, heat: bool,
-		close_text: String, summary_hud: String) -> String:
-	if state == "Afterglow":
-		if summary_hud.is_empty() or close_text.is_empty():
-			return ""
-		return summary_hud
+		last_pattern: String, want_intensity: String, want_pattern: String,
+		heat: bool) -> String:
 	if not readouts or state != "Progress":
 		return ""
 	var have_intensity := last_intensity if not last_intensity.is_empty() else "—"
@@ -78,15 +71,14 @@ static func auto_panel_label(kind: String, min_depth: float, max_depth: float, p
 ## The cue/hearts line from the typed act view.
 static func cue_line_for(view: Variant, show_readouts: bool) -> String:
 	return cue_line(str(view.state), int(view.pony_climaxes), int(view.max_pony_climaxes),
-		str(view.cue), str(view.close_hint), str(view.summary_hud), show_readouts)
+		str(view.cue), str(view.close_hint), show_readouts)
 
 
 ## The readiness/preference line from the typed act view.
 static func readiness_line_for(view: Variant, show_readouts: bool) -> String:
 	return readiness_line(str(view.state), show_readouts, str(view.last_intensity),
 		str(view.last_pattern), str(view.preferences.get("intensity", "firm")),
-		str(view.preferences.get("pattern", "steady")), bool(view.cycle_heat),
-		str(view.close_hint), str(view.summary_hud))
+		str(view.preferences.get("pattern", "steady")), bool(view.cycle_heat))
 
 
 ## The auto readout from the typed act view, or "" while manual.

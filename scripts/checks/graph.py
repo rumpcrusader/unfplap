@@ -19,7 +19,14 @@ from .context import (
     shipped_sources,
 )
 from .failure import Failure
-from .text import PRELOAD_CONST, _code_lines
+from .imports import (
+    import_literals,
+    is_game_import,
+    is_mod_import,
+    preload_aliases,
+    resolve_import,
+)
+from .text import _code_lines
 
 # Service files another owner may extend or preload as a documented extension point. The source
 # base is a provider contract, not a second facade; the world handles are the typed view of the
@@ -48,22 +55,12 @@ def game_rel(path: str) -> str:
 
 def scan_edges() -> set[tuple[str, str]]:
     edges: set[tuple[str, str]] = set()
-    preload = re.compile(r'(?:preload|load)\("(res://mods/unfplap/[^"]+\.gd)"\)')
-    game = re.compile(r'(?:preload|load)\("(res://(?:world|player)/[^"]+\.gd)"\)')
-    extends = re.compile(r'^extends\s+"(res://[^"]+)"', re.MULTILINE)
     for path in shipped_sources():
         text = read_text(str(path))
         src = path.relative_to(ROOT).as_posix()
-        for match in preload.finditer(text):
-            target = match.group(1).replace("res://mods/unfplap/", "")
-            edges.add((src, target))
-        for match in game.finditer(text):
-            edges.add((src, match.group(1)))
-        for match in extends.finditer(text):
-            target = match.group(1)
-            if target.startswith("res://mods/unfplap/"):
-                edges.add((src, target.replace("res://mods/unfplap/", "")))
-            elif target.startswith("res://world/") or target.startswith("res://player/"):
+        for _offset, literal in import_literals(text):
+            target = resolve_import(src, literal)
+            if is_mod_import(target) or is_game_import(target):
                 edges.add((src, target))
     return edges
 
@@ -106,6 +103,10 @@ def owns_game_accessor(src: str, tgt: str) -> bool:
 
 def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | None]:
     kind, so, to = edge_kind(src, tgt)
+    # The act tree is public only through its contract: no orchestrator, service or node may
+    # preload a part, even when the ledger would let the owner through.
+    if kind == "act-private":
+        return False, kind, so, to
     # One game boundary: only a game-layer accessor preloads a base-game module; every other
     # module reads the game through a facade.
     if kind == "game" and src not in GAME_SOURCES:
@@ -180,40 +181,43 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     return True, kind, so, to
 
 
-def scan_reexports() -> list[dict[str, str]]:
-    """Cross-module preload-const reach-throughs: ``ALIAS.CONST`` where CONST is a preload in ALIAS's target.
+def reexport_rows(text_of: dict[str, str], aliases: dict[str, dict[str, str]]) -> list[dict[str, str]]:
+    """The cross-module preload-const reach-throughs in one resolved alias map.
 
     Enums, nested classes and plain consts stay reachable; only a preload const is a re-export,
     and a re-export is either removed or carried by the exception ledger.
     """
-    text_of: dict[str, str] = {}
-    aliases: dict[str, dict[str, str]] = {}
-    for path in shipped_sources():
-        name = path.relative_to(ROOT).as_posix()
-        text = _code_lines(read_text(str(path)))
-        text_of[name] = text
-        aliases[name] = {match.group(1): match.group(2) for match in PRELOAD_CONST.finditer(text)}
     found: dict[tuple[str, str, str], dict[str, str]] = {}
     for src, consts in aliases.items():
         for alias, target in consts.items():
-            if not target.startswith("res://mods/unfplap/"):
-                continue
-            target = target.removeprefix("res://mods/unfplap/")
             for const, const_target in aliases.get(target, {}).items():
                 if not re.search(r"(?<![\w.])%s\.%s\b" % (re.escape(alias), re.escape(const)),
-                                 text_of[src]):
+                                 text_of.get(src, "")):
                     continue
                 owner = owner_of(src)
-                to = const_target.removeprefix("res://mods/unfplap/")
-                found[(src, to, "re-export")] = {
+                found[(src, const_target, "re-export")] = {
                     "from": src,
-                    "to": to,
+                    "to": const_target,
                     "kind": "re-export",
                     "owner": owner.id if owner else "",
                     "reason": "separation of concerns; deferred",
                     "expires": "next-review",
                 }
     return [found[key] for key in sorted(found)]
+
+
+def scan_reexports() -> list[dict[str, str]]:
+    text_of: dict[str, str] = {}
+    aliases: dict[str, dict[str, str]] = {}
+    for path in shipped_sources():
+        name = path.relative_to(ROOT).as_posix()
+        raw = read_text(str(path))
+        text_of[name] = _code_lines(raw)
+        aliases[name] = {
+            alias: resolve_import(name, target)
+            for alias, target in preload_aliases(raw).items()
+        }
+    return reexport_rows(text_of, aliases)
 
 
 def scan_violations() -> list[dict[str, str]]:

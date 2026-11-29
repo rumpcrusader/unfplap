@@ -33,7 +33,8 @@ from .docs import (
 )
 from .entry import entry_shape_failures, lifecycle_failures
 from .failure import Failure
-from .graph import is_allowed, scan_reexports
+from .graph import is_allowed, reexport_rows, scan_reexports
+from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
 from .preloads import check_game_layer, preload_block_problems
 from .scope import (
     act_factory_failures,
@@ -111,6 +112,8 @@ FORBIDDEN = (
     ("act/states/start.gd", "res://world/life/player_form.gd"),
     ("stool/api.gd", "act/stool.gd"),
     ("player_initiator/node.gd", "act/pose/session.gd"),
+    ("main.gd", "act/types.gd"),
+    ("api.gd", "act/pose/session.gd"),
 )
 GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
@@ -331,6 +334,28 @@ CROSS_CASES = (
      "preloads the world file act/face/face.gd from the process scope"),
 )
 NODE_FACTORY_OWNERS = {"act/node.gd": {"main.gd"}, "heat/node.gd": {"mares/api.gd"}}
+IMPORT_CASES = (
+    ("relative parent", "act/pose/x.gd", 'const T := preload("../types.gd")\n',
+     ["act/types.gd"]),
+    ("dot relative", "main.gd", 'const T := preload("./act/types.gd")\n',
+     ["act/types.gd"]),
+    ("normalized path", "main.gd", 'const T := preload("shared/../act/types.gd")\n',
+     ["act/types.gd"]),
+    ("spaced and multiline", "act/node.gd",
+     'const T := preload(\n\t"res://mods/unfplap/act/types.gd"\n)\n', ["act/types.gd"]),
+    ("inner class extends", "debug/x.gd",
+     'class A extends "res://mods/unfplap/act/types.gd":\n\tpass\n', ["act/types.gd"]),
+    ("single quotes", "act/node.gd", "const T := preload('types.gd')\n", ["act/types.gd"]),
+    ("commented out", "act/node.gd", '# const T := preload("types.gd")\n', []),
+    ("comment after code", "act/node.gd",
+     'const T := preload("types.gd") # preload("other.gd")\n', ["act/types.gd"]),
+)
+DYNAMIC_LOAD_CASES = (
+    ("dynamic act path", 'var s := load("res://mods/unfplap/act/" + name + ".gd")\n', 1),
+    ("literal act path", 'const T := load("res://mods/unfplap/act/types.gd")\n', 0),
+    ("dynamic other path", 'var s := load("res://mods/unfplap/shared/" + name + ".gd")\n', 0),
+    ("commented dynamic", '# load("res://mods/unfplap/act/" + name + ".gd")\n', 0),
+)
 ACT_IMPORT = 'const ACT := preload("res://mods/unfplap/act/node.gd")\n'
 HEAT_IMPORT = 'const HEAT := preload("res://mods/unfplap/heat/node.gd")\n'
 NODE_FACTORY_CASES = (
@@ -771,6 +796,52 @@ def statics_cases() -> int:
     return failures
 
 
+def import_cases() -> int:
+    """Both directions for the import resolver and the dynamic act-load scan."""
+    failures = 0
+    for label, path, text, wanted in IMPORT_CASES:
+        actual = [resolve_import(path, literal) for _offset, literal in import_literals(text)]
+        if actual != wanted:
+            print("FAIL import %s: %s != %s" % (label, actual, wanted))
+            failures += 1
+    for label, text, wanted in DYNAMIC_LOAD_CASES:
+        actual = len(dynamic_act_loads(text))
+        if actual != wanted:
+            print("FAIL import %s: wanted %d findings, got %d" % (label, wanted, actual))
+            failures += 1
+    return failures
+
+
+def reexport_cases() -> int:
+    """Both directions for the resolved alias map: a preload const is a re-export, a class is not."""
+    failures = 0
+    for label, sources, wanted in (
+        ("relative alias re-export", {
+            "a/x.gd": 'const B := preload("../b/y.gd")\nvar v := B.C.new()\n',
+            "b/y.gd": 'const C := preload("z.gd")\n',
+            "b/z.gd": "",
+        }, [("a/x.gd", "b/z.gd")]),
+        ("nested class is not a re-export", {
+            "a/x.gd": 'const B := preload("../b/y.gd")\nvar v := B.Note.new()\n',
+            "b/y.gd": "class Note:\n\tpass\n",
+        }, []),
+        ("plain const is not a re-export", {
+            "a/x.gd": 'const B := preload("../b/y.gd")\nvar v := B.C\n',
+            "b/y.gd": "const C := 1\n",
+        }, []),
+    ):
+        aliases = {
+            name: {alias: resolve_import(name, target)
+                   for alias, target in preload_aliases(text).items()}
+            for name, text in sources.items()
+        }
+        actual = [(row["from"], row["to"]) for row in reexport_rows(sources, aliases)]
+        if actual != wanted:
+            print("FAIL re-export %s: %s != %s" % (label, actual, wanted))
+            failures += 1
+    return failures
+
+
 def scope_cases() -> int:
     """Both directions for every scope rule: a passing fixture and a failing message."""
     failures = 0
@@ -1031,6 +1102,8 @@ def main() -> int:
             failures += 1
     failures += doc_cases()
     failures += rule_cases()
+    failures += import_cases()
+    failures += reexport_cases()
     failures += preload_cases()
     failures += game_layer_cases()
     failures += scope_cases()
@@ -1044,6 +1117,7 @@ def main() -> int:
     print("ARCH_RULES_PASS %d" % (
         len(ALLOWED) + len(FORBIDDEN) + len(GAME_ALLOWED) + len(REEXPORTS)
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
+        + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
         + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
         + act_case_count() + entry_case_count()
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)

@@ -32,6 +32,7 @@ const Aftercare := preload("aftercare.gd")
 const Kiss := preload("kiss.gd")
 const Wing := preload("pose/wing_control.gd")
 const ACT_COMMANDS := preload("../shared/act_commands.gd")
+const ACT_METER := preload("../shared/act_meter.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
 const StoolService := preload("../stool/api.gd")
@@ -359,7 +360,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.metrics.source = request.source
 	_ctx.metrics.is_private = request.is_private
 	_ctx.metrics.form_id = request.mare_id
-	_ctx.metrics.meter = Types.ACT_METER.new()
+	_ctx.metrics.meter = ACT_METER.new()
 	_ctx.hud = hud
 	_ctx.dialogue = dialogue
 	_ctx.mares = mares

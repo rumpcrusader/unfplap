@@ -33,6 +33,7 @@ from .context import (
 )
 from .failure import Failure, rel
 from .graph import ACT_NODE, PUBLIC_NODE_FILES, PUBLIC_SERVICE_FILES
+from .imports import dynamic_act_loads, import_literals, resolve_import
 from .text import PRELOAD_CONST, enclosing_function, function_body, function_offsets, line_of
 
 SERVICE_BASE = "shared/service.gd"
@@ -612,8 +613,10 @@ def cross_scope_failures(path: str, text: str, scope_of=None,
         return []
     owner = owner_of(path)
     out: list[str] = []
-    for match in PRELOAD_CONST.finditer(text):
-        target = match.group(2).removeprefix("res://mods/unfplap/")
+    for offset, literal in import_literals(text):
+        target = resolve_import(path, literal)
+        if target.startswith(("res://", "user://")):
+            continue
         target_scope = scope_of(target)
         if not target_scope or target_scope == source:
             continue
@@ -627,7 +630,7 @@ def cross_scope_failures(path: str, text: str, scope_of=None,
             continue
         out.append(
             "%s:%d preloads the %s file %s from the %s scope" % (
-                path, line_of(text, match.start()), target_scope, target, source))
+                path, line_of(text, offset), target_scope, target, source))
     return out
 
 
@@ -635,7 +638,12 @@ def check_scope_cross(failure: Failure) -> None:
     facades = facade_paths()
     for path in shipped_sources():
         name = rel(path)
-        failure.extend(cross_scope_failures(name, read_text(str(path)), facades=facades))
+        text = read_text(str(path))
+        failure.extend(cross_scope_failures(name, text, facades=facades))
+        for line in dynamic_act_loads(text):
+            failure.add(
+                "%s:%d builds an act script path in load(); name the preload literal" % (
+                    name, line))
 
 
 # --------------------------------------------------------------------------- rule 10: static state

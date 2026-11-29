@@ -6,6 +6,7 @@ and caches each read, owner and facade lookup.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -186,7 +187,7 @@ def is_node_contract(path: str) -> bool:
 
 @lru_cache(maxsize=None)
 def owner_of(path: str) -> Owner | None:
-    path = path.strip().lstrip("./")
+    path = posixpath.normpath(path.strip())
     if path in ORCHESTRATORS:
         return Owner(path[:-3], path, False, "orchestrator")
     # The act tree and the per-body node trees are their own owners: they may preload service

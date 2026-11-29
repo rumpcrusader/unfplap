@@ -30,7 +30,6 @@ var set_mouth_viseme := Callable()
 var auto_panel_open := Callable()
 var missionary_anon := Callable()
 var missionary_face_point := Callable()
-var free_look_rotation := Callable()
 var desktop_pose_driver := Callable()
 ## Shared act-level ownership of the game's excitement Beat. A service acquires a named hold; the
 ## runtime restores the Beat's original pause state when the last holder releases.

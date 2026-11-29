@@ -17,9 +17,19 @@ class Sink extends RefCounted:
 	var anatomy_reacts := 0
 	var impact_strength := 0.0
 	var mod_active := false
+	var beat_owner := ""
 
 	func mod_on(_id: String) -> bool:
 		return mod_active
+
+	func hold_beat(owner: String) -> void:
+		beat_owner = owner
+
+	func release_beat(_owner: String) -> void:
+		beat_owner = ""
+
+	func panel_open() -> bool:
+		return true
 
 	func look(yaw: float, pitch: float) -> void:
 		look_yaw = yaw
@@ -101,5 +111,14 @@ func run() -> void:
 	check(not host.mod_active("kissing"), "the mod gate reports an inactive mod")
 	sink.mod_active = true
 	check(host.mod_active("kissing"), "the mod gate reports an active mod")
+	host.hold_excitement = Callable(sink, "hold_beat")
+	host.release_excitement = Callable(sink, "release_beat")
+	host.hold_beat("kissing")
+	check(sink.beat_owner == "kissing", "the Beat hold reaches the shared timer")
+	host.release_beat("kissing")
+	check(sink.beat_owner.is_empty(), "the Beat release reaches the shared timer")
+	host.auto_panel_open = Callable(sink, "panel_open")
+	check(bool(host.call_value(host.auto_panel_open, false)),
+		"the auto panel state reads through the host")
 
 	finish()

@@ -659,6 +659,17 @@ func _check_free_look() -> void:
 	camera.call("tick_free_look")
 	check(near(camera.free_look_yaw, 0.0) and near(camera.free_look_pitch, 0.0),
 		"switching free look resets the rotation")
+	C._set_value("free_look", true)
+	var view_camera: Camera3D = (made["main"] as FakeMain).view
+	camera.camera = view_camera
+	view_camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.7, 0.0))
+	camera.call("tick_free_look")
+	camera.call("look_input", Vector2(20.0, 0.0))
+	camera.call("apply_motion")
+	check(not view_camera.global_basis.is_equal_approx(Basis.IDENTITY),
+		"free look turns the player camera")
+	C._set_value("free_look", false)
+	camera.call("tick_free_look")
 	_free_fixture(made)
 
 

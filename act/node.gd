@@ -404,6 +404,10 @@ func _physics_process(dt: float) -> void:
 	if stepping:
 		_vr_step(dt)
 		_ctx.input.poll(dt)
+		if _ctx.camera != null:
+			var look := _ctx.input.take_look()
+			if look != Vector2.ZERO:
+				_ctx.camera.look_input(look)
 		_anatomy_command()
 		var next: T.State = _state.update(dt, _ctx)
 		if next != null:
@@ -520,6 +524,18 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_host.on_anatomy_react = Callable(self, "_on_anatomy_react")
 	_host.on_smack_hit = Callable(self, "_on_smack_hit")
 	_host.now = Callable(self, "_now")
+	# The input layer's live panel state and the shared Beat holds are parts the presentation reads
+	# through the host; the mod gate is the world's own registry.
+	_host.auto_panel_open = Callable(_ctx.input, "auto_panel_open")
+	_host.hold_excitement = Callable(_ctx.hold, "hold_beat")
+	_host.release_excitement = Callable(_ctx.hold, "release_beat")
+	_host.mod_enabled = Callable(World.mods(), "active")
+	# The authored oral visemes are letters for her mouth rig; an empty letter releases it.
+	_host.set_mouth_viseme = Callable(self, "_set_viseme")
+	# The stare and lock timings run on the act's processed clock, and the stay-close reward reads
+	# the hands' live caress.
+	_ctx.face.clock = Callable(self, "_now")
+	_ctx.aftercare.caress_active = Callable(_ctx.hands, "any_active")
 	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
 	# reads her face point through the camera part.
 	_host.missionary_anon = Callable(_ctx.pose, "act_body")
@@ -1091,6 +1107,17 @@ func _director() -> Node:
 func _speech_stop() -> void:
 	if _ctx.dialogue != null:
 		_ctx.dialogue.end_act(_ctx.request.event_id, false)
+
+
+## One authored oral viseme on her mouth rig; the empty letter releases it.
+func _set_viseme(letter: String) -> void:
+	if not is_instance_valid(_ctx.mare):
+		return
+	var view := World.pony(_ctx.mare)
+	if letter.is_empty():
+		view.clear_viseme()
+	else:
+		view.set_viseme(letter)
 
 
 ## The act's processed-time clock, for the parts that pace a line or a sound.

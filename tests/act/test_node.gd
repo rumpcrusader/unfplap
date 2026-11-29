@@ -284,6 +284,7 @@ func run() -> void:
 	_check_body_swap()
 	_check_pose_driver()
 	_check_presentation_bindings()
+	_check_host_bindings()
 	if failures == 0:
 		print("ACT_NODE_PASS")
 	finish()
@@ -510,4 +511,20 @@ func _check_presentation_bindings() -> void:
 	ctx.anatomy_act = null
 	ctx.host.touch("kiss")
 	check_eq(anatomy.reacts, 2, "a kiss without an anatomy handle is a no-op")
+	_drop_act(act)
+
+
+## The Host seams the presentation reads are bound on the live composition: the auto panel, the
+## shared Beat holds, the mod gate, the authored viseme, the face clock and the close caress.
+func _check_host_bindings() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	check(ctx.host.auto_panel_open.is_valid(), "the Act binds the input's auto panel state")
+	check(ctx.host.hold_excitement.is_valid() and ctx.host.release_excitement.is_valid(),
+		"the Act binds the shared Beat holds")
+	check(ctx.host.mod_enabled.is_valid(), "the Act binds the world's mod gate")
+	check(ctx.host.set_mouth_viseme.is_valid(), "the Act binds the authored viseme write")
+	check(ctx.face.clock.is_valid(), "the face reads the act's processed clock")
+	check(ctx.aftercare.caress_active.is_valid(), "the close window reads the hands' caress state")
 	_drop_act(act)

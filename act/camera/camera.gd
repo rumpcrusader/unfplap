@@ -136,6 +136,9 @@ var lean_distance_m := 0.0
 var free_look_yaw := 0.0
 var free_look_pitch := 0.0
 var free_look_was := false
+## The act camera's basis when free look switched on; the live turn is applied from it.
+var _free_look_base := Basis.IDENTITY
+var _free_look_saved := false
 
 
 ## The Act builds one camera with the act's context and the hands it shares. The view is the
@@ -752,9 +755,10 @@ func _pony_node() -> Node3D:
 
 
 ## Dispatch the live view. Both families shape the game camera the rig carries; debug free look
-## leaves the stock player camera alone.
+## turns the stock player camera in place and leaves the shot off.
 func apply_motion() -> void:
 	if free_look_active():
+		_apply_free_look()
 		return
 	if view != null:
 		view.tick()
@@ -799,7 +803,24 @@ func tick_free_look() -> void:
 	free_look_was = active
 	free_look_yaw = 0.0
 	free_look_pitch = 0.0
-	LOG.debug("free look %s", [("on" if active else "off")])
+	_free_look_saved = false
+	LOG.debug("free look %s", ["on" if active else "off"])
+
+
+## Turn the player camera from the act's starting view. The base is captured on the first live
+## frame, after the act has placed the rig.
+func _apply_free_look() -> void:
+	if not is_instance_valid(camera):
+		camera = main_camera()
+	if not is_instance_valid(camera):
+		return
+	if not _free_look_saved:
+		_free_look_base = camera.global_basis
+		_free_look_saved = true
+	var basis := _free_look_base
+	basis = basis.rotated(basis.y.normalized(), free_look_yaw)
+	basis = basis.rotated(basis.x.normalized(), free_look_pitch)
+	camera.global_transform = Transform3D(basis, camera.global_position)
 
 
 ## The current body preset; the settings facade owns the game read, and a missing node is `canon`.

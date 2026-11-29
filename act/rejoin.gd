@@ -6,7 +6,7 @@ extends Node
 ## Finish is the one decision: this helper only runs the exit it is handed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SELF := preload("res://mods/unfplap/act/rest/rejoin.gd")
+const SELF := preload("res://mods/unfplap/act/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 

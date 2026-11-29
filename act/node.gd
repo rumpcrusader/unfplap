@@ -27,7 +27,6 @@ const Face := preload("face/face.gd")
 const Reactions := preload("reactions/reactions.gd")
 const ActInput := preload("input.gd")
 const Hold := preload("hold.gd")
-const Rest := preload("rest/part.gd")
 const Integrations := preload("integrations.gd")
 const ConsentPart := preload("consent.gd")
 const Aftercare := preload("aftercare.gd")
@@ -497,7 +496,6 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_ctx.input.bind(_ctx.pose.view(), _ctx)
 	_ctx.hold = Hold.new(_ctx.mare)
 	_ctx.act_lock = _act_lock
-	_ctx.rest = Rest.new(_ctx.mare, _ctx.request.bed as Node3D)
 	_ctx.placement = Placement.new()
 	_ctx.placement.bind(_ctx)
 	_ctx.integrations = Integrations.new(_ctx)
@@ -727,8 +725,6 @@ func _rebind(body: Node3D) -> void:
 	_ctx.pose.bind_body(body)
 	if _ctx.hold != null:
 		_ctx.hold.rebind(body)
-	if _ctx.rest != null:
-		_ctx.rest.bind(body, _ctx.request.bed as Node3D)
 	if _ctx.consent != null:
 		_ctx.consent.rebind(body)
 	if _ctx.stool != null:

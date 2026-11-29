@@ -14,7 +14,6 @@ const Reactions := preload("reactions/reactions.gd")
 const ActInput := preload("input.gd")
 const Consent := preload("consent.gd")
 const Hold := preload("hold.gd")
-const Rest := preload("rest/part.gd")
 const ActLock := preload("../act_lock/api.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
@@ -87,7 +86,6 @@ class Context extends RefCounted:
 	## answer fails at the call site rather than at a string lookup.
 	var consent: Consent
 	var hold: Hold
-	var rest: Rest
 	## The one live-act lock this Act was built with: the post-act helper reads it after the exit.
 	var act_lock: ActLock
 	var stool: Stool

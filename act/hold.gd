@@ -1,20 +1,40 @@
 extends RefCounted
 ## The act's scene lease: the navigator, the player hold, the game's affection hold, the standing
-## face turn and the shared excitement Beat. One per act; the Act takes the lease at Start and
-## gives it back in Finish. A failed start gives back exactly what this ledger took, so the same
-## teardown serves every route.
+## face turn, the shared excitement Beat and the pre-act scene token. One per act; the Act takes the
+## lease at Start and gives it back in Finish. A failed start gives back exactly what this ledger
+## took, so the same teardown serves every route.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## The two owner namespaces: an act lease and a negotiation lease. The scene gate accepts both
 ## through `accepts_hold()`.
 const TOKEN_ACT := "unfplap:"
 const TOKEN_NEGOTIATION := "unfplap:negotiation:"
 
+
+## The pre-act scene token. A moving bed carries the whole scene with it, so the restore applies the
+## bed's rigid delta since this capture. The camera is kept whole because its child transform is
+## written after the rig is back in place.
+class Scene extends RefCounted:
+	var saved := false
+	var player := Transform3D.IDENTITY
+	var pony := Transform3D.IDENTITY
+	var camera: Camera3D = null
+	var camera_at := Transform3D.IDENTITY
+	var bed_saved := false
+	var bed := Transform3D.IDENTITY
+
+
 ## The body the lease holds; the Act re-binds it after a body swap.
 var pony: Node3D = null
 ## The pose family the face-turn hold reads; the Act keeps it current.
 var pose_family := ""
+## The scene the act found: the player, her, the bed and the camera. It is captured by Start once
+## its setup has placed the pair, and given back in Finish.
+var scene := Scene.new()
+## The bed the token was captured on, so the restore can apply its own move.
+var scene_bed: Node3D = null
 var nav: Node = null
 var token := ""
 var nav_old_wander := true
@@ -51,6 +71,64 @@ func rebind(pony_in: Node3D) -> void:
 ## The Act keeps the current pose family here; only the standing face-turn hold reads it.
 func set_pose_family(family: String) -> void:
 	pose_family = family
+
+
+## Remember the player, her, the bed and the camera once the start's setup has placed the pair and
+## before the presentation takes the camera. A start with no body or no player has no scene to give
+## back.
+func capture_scene(bed: Node3D) -> void:
+	scene.saved = false
+	scene.bed_saved = false
+	scene_bed = bed
+	var player: Node3D = WORLD.player_rig()
+	if not is_instance_valid(pony) or not is_instance_valid(player):
+		return
+	scene.camera = WORLD.camera()
+	if is_instance_valid(scene.camera):
+		scene.camera_at = scene.camera.global_transform
+	scene.player = player.global_transform
+	scene.pony = pony.global_transform
+	scene.bed_saved = is_instance_valid(bed)
+	if scene.bed_saved:
+		scene.bed = bed.global_transform
+	scene.saved = true
+
+
+## Refresh the camera's part of the token once the entrance has settled. The start captured it while
+## the shot was still opening, so its restore would put the camera back at the entrance's framing.
+## The player and her keep the start's capture: that is the spot the act began at, and the posed
+## position is not.
+func resnapshot_camera() -> void:
+	if not scene.saved:
+		return
+	scene.camera = WORLD.camera()
+	if is_instance_valid(scene.camera):
+		scene.camera_at = scene.camera.global_transform
+
+
+## Put the player, her and the camera back relative to the bed as the act found them. The player
+## goes back before the camera: setting his yaw rotates the camera child, so the snapshot camera
+## transform has to be applied last.
+func restore_scene() -> void:
+	if not scene.saved:
+		return
+	var player: Node3D = WORLD.player_rig()
+	if not is_instance_valid(pony) or not is_instance_valid(player):
+		return
+	var delta := Transform3D.IDENTITY
+	var bed_shift := 0.0
+	if is_instance_valid(scene_bed) and scene.bed_saved:
+		delta = scene_bed.global_transform * scene.bed.affine_inverse()
+		bed_shift = scene_bed.global_position.distance_to(scene.bed.origin)
+	player.global_transform = delta * scene.player
+	pony.global_transform = delta * scene.pony
+	pony.reset_physics_interpolation()
+	if is_instance_valid(scene.camera):
+		scene.camera.global_transform = delta * scene.camera_at
+		scene.camera.make_current()
+	LOG.debug("scene restore: bed_shift=%.2f camera=%s player=%s pony=%s", [
+		bed_shift, str((delta * scene.camera_at).origin),
+		str((delta * scene.player).origin), str((delta * scene.pony).origin)])
 
 
 ## Take the navigator: the act owns the lease and holds her in place. The token is the runtime's

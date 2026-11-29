@@ -8,7 +8,6 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Readiness := preload("../readiness/part.gd")
-const Rest := preload("../rest/part.gd")
 const Kiss := preload("../kiss.gd")
 const MOTION := preload("../../shared/act_motion.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -127,9 +126,8 @@ func exit(ctx: T.Context) -> void:
 func _resnapshot_scene(ctx: T.Context) -> void:
 	if _family(ctx) != "bed":
 		return
-	var rest := ctx.rest as Rest
-	if rest != null:
-		rest.resnapshot()
+	if ctx.hold != null:
+		ctx.hold.resnapshot_camera()
 
 
 ## Her stored tolerance and the act's first-time note; the consent part owns the rest.

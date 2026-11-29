@@ -7,7 +7,7 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Summary := preload("../summary/part.gd")
-const REJOIN := preload("../rest/rejoin.gd")
+const REJOIN := preload("../rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -157,16 +157,17 @@ func _release_anatomy(ctx: T.Context) -> void:
 
 
 ## The bed and the navigator go back before the pose is freed, then the rejoin for a good bed end
-## is handed to the helper, which outlives this node.
+## is handed to the helper, which outlives this node. His restored spot comes back before her stand,
+## so the rejoin starts from the floor the act found.
 func _give_back_scene(ctx: T.Context) -> void:
-	var hold: RefCounted = ctx.hold
+	var hold := ctx.hold
 	if hold != null:
 		hold.release_nav()
-	var rest: RefCounted = ctx.rest
-	if rest == null:
-		return
 	var frame := str(PoseSpecs.spec(ctx.request.pose).get("frame", ""))
-	rest.restore_posture(frame)
+	if hold != null and frame == "bed":
+		hold.restore_scene()
+	if is_instance_valid(ctx.mare) and ctx.mare.get("posture") != null:
+		ctx.mare.request_posture("stand")
 	if _rejoin_wanted(ctx, frame):
 		REJOIN.start(ctx.mare, ctx.request.bed as Node3D, ctx.act_lock)
 

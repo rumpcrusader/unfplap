@@ -10,7 +10,6 @@ const Types := preload("../../shared/types.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Checks := preload("../checks.gd")
 const Stool := preload("../stool.gd")
-const Rest := preload("../rest/part.gd")
 const Progress := preload("progress.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
@@ -48,9 +47,6 @@ func enter(ctx: T.Context) -> void:
 		return
 	_refresh_anatomy(ctx)
 	ctx.face.enter()
-	if not _resolve_bed(ctx):
-		_abort = true
-		return
 	if not _borrow_scene(ctx):
 		_abort = true
 		return
@@ -124,26 +120,14 @@ func _refresh_anatomy(ctx: T.Context) -> void:
 		ctx.anatomy.present()
 
 
-## The bed the request names. The initiator resolved it; the scene row decides whether one is
-## mandatory, and the rest part is bound to the pair from here on.
-func _resolve_bed(ctx: T.Context) -> bool:
-	if not is_instance_valid(ctx.request.bed as Node3D):
-		return not bool(PoseSpecs.scene(ctx.request.pose).get("requires_bed", false))
-	var rest: RefCounted = ctx.rest
-	if rest != null:
-		rest.bind(ctx.mare, ctx.request.bed as Node3D)
-	return true
-
-
-## The scene the act found: the player, her, the bed and the camera. It is captured once the start's
-## own setup has moved the pair and before the presentation takes the camera. A standing act has no
-## bed scene to give back, so its restore is the pose exit alone.
+## The scene the act found: the player, her, the bed and the camera. The lease captures it once the
+## start's own setup has moved the pair and before the presentation takes the camera. A standing act
+## has no bed scene to give back, so its restore is the pose exit alone.
 func _snapshot_scene(ctx: T.Context) -> void:
 	if _family(ctx) == "standing":
 		return
-	var rest := ctx.rest as Rest
-	if rest != null:
-		rest.snapshot_scene()
+	if ctx.hold != null:
+		ctx.hold.capture_scene(ctx.request.bed as Node3D)
 
 
 ## The source's own hold ends before the act claims the scene, then the act takes the navigator.
@@ -178,10 +162,8 @@ func _run_setup(ctx: T.Context) -> bool:
 				return false
 			if not bool(ctx.metrics.player_pony):
 				World.anon().force_stand_up()
-			var rest: Variant = ctx.rest
-			if str(ctx.request.source) == "cradle" and rest != null:
-				# The bed is already bound; the placement lands her before the snapshot.
-				rest.place_on_start()
+			if str(ctx.request.source) == "cradle":
+				_place_cradled(ctx, bed)
 			elif is_instance_valid(ctx.mare):
 				ctx.mare.reset_physics_interpolation()
 			if is_instance_valid(ctx.mare) and ctx.mare.get("posture") != null:
@@ -190,6 +172,49 @@ func _run_setup(ctx: T.Context) -> bool:
 			if is_instance_valid(ctx.mare):
 				ctx.mare.request_posture("stand")
 	return true
+
+
+## Lay a cradled mare on the mattress before the scene capture, so the restore remembers her on the
+## bed. Her upright posture is the setup's own request at the end of the branch.
+func _place_cradled(ctx: T.Context, bed: Node3D) -> void:
+	if not is_instance_valid(ctx.mare):
+		return
+	ctx.mare.reset_motion(_cradle_anchor(ctx, bed))
+	ctx.mare.reset_physics_interpolation()
+
+
+## The place a cradled mare lands on: the stock bed rest's guest transform, installed on first use
+## as the game itself does, or the mattress top at the side Anon stands on.
+func _cradle_anchor(ctx: T.Context, bed: Node3D) -> Transform3D:
+	var rest: Node3D = World.bed(bed).stock_rest()
+	if is_instance_valid(rest):
+		var seats := World.bed(rest).couch_seats()
+		if seats.size() >= 2:
+			var at := World.bed(rest).couch_pony_transform(seats[1])
+			if at.origin.is_finite() and at.origin.length_squared() > 0.01 \
+					and at.origin.distance_to(bed.global_position) <= 4.0:
+				return at
+	if not is_instance_valid(ctx.mare):
+		return Transform3D.IDENTITY
+	var pony := ctx.mare
+	var along := -pony.global_basis.z
+	along.y = 0.0
+	along = along.normalized()
+	var player := World.player_rig()
+	var player_at: Vector3 = player.global_position if is_instance_valid(player) else pony.global_position
+	# The pose frames from the bed rather than from her root, so only her landing point and facing
+	# are needed: the drawn top, the near half where Anon stands, and the bed's own axis.
+	var top := float(bed.get_meta("mattress_top", 0.6))
+	var center := bed.to_global(Vector3(0.0, top + 0.02, 0.0))
+	var side := bed.global_basis.x
+	side.y = 0.0
+	side = side.normalized()
+	var bed_along := -bed.global_basis.z
+	bed_along.y = 0.0
+	if bed_along.length_squared() > 0.0001:
+		along = bed_along.normalized()
+	var at := center + side * signf((player_at - center).dot(side)) * 0.25
+	return Transform3D(Basis.looking_at(along, Vector3.UP), at)
 
 
 ## The pose build: her reaction surfaces arm for this act's family and span, the pose part enters,

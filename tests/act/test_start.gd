@@ -16,7 +16,6 @@ const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
-const REST := preload("res://mods/unfplap/act/rest/part.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
@@ -32,8 +31,6 @@ const RIG_AT := Vector3(3.0, 0.0, 3.0)
 ## The shipped floor under a solved standing spot, and the lift a placed footstool adds.
 const FLOOR_Y := 0.25
 const STOOL_LIFT := 0.2
-## Where the cradle placement lands her: the mattress top the snapshot must then record.
-const PLACED_AT := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.62, 0.0))
 
 
 ## The roster's two predicates; every live body is ready and available.
@@ -95,39 +92,13 @@ class StubFace extends FACE:
 		entered += 1
 
 
-## The bed part: the bind, the cradle placement and the one capture the start makes, in the shared
-## ledger order.
-class StubRest extends REST:
-	var log: Array[String] = []
-	var bound := 0
-	var snapshots := 0
-	var places := 0
-	var snapshot_at := Transform3D.IDENTITY
-
-	func _init() -> void:
-		pass
-
-	func bind(pony_in: Node3D, bed_in: Node3D) -> void:
-		bound += 1
-		pony = pony_in
-		bed = bed_in
-
-	func place_on_start() -> void:
-		places += 1
-		log.append("place")
-		if is_instance_valid(pony):
-			pony.global_transform = PLACED_AT
-
-	func snapshot_scene() -> void:
-		snapshots += 1
-		snapshot_at = pony.global_transform if is_instance_valid(pony) else Transform3D.IDENTITY
-		log.append("snapshot")
-
-
-## The scene lease the start takes: the carry it frees and the navigator it claims, recorded.
+## The scene lease the start takes: the carry it frees, the navigator it claims and the scene token
+## it captures, recorded. The token itself is the real one.
 class StubHold extends HOLD:
 	var log: Array[String] = []
 	var carries := 0
+	var snapshots := 0
+	var resnapshots := 0
 
 	func _init() -> void:
 		pass
@@ -138,8 +109,16 @@ class StubHold extends HOLD:
 		return true
 
 	func claim_nav(_owner_id: String) -> bool:
-		log.append("claim")
 		return true
+
+	func capture_scene(bed: Node3D) -> void:
+		snapshots += 1
+		log.append("snapshot")
+		super.capture_scene(bed)
+
+	func resnapshot_camera() -> void:
+		resnapshots += 1
+		super.resnapshot_camera()
 
 
 ## The per-act footstool: the case loan, the floor read and the one placement, recorded.
@@ -340,6 +319,7 @@ class FakeView extends CAMERA_VIEW:
 ## Anon's rig in a suite: the eye fields the placement writes and the stand-up the setup calls.
 class FakeRig extends CharacterBody3D:
 	var log: Array[String] = []
+	var camera: Camera3D = null
 	var _stand_eye := 1.7
 	var _eye_height := 1.7
 	var _pitch := 0.0
@@ -404,7 +384,6 @@ var _ctx: T.Context
 var _stool: StubStool
 var _view: FakeView
 var _pose: StubPose
-var _rest: StubRest
 var _hold: StubHold
 var _face: StubFace
 ## The process-scope stubs are Nodes: one pair for every case, freed with the suite.
@@ -446,6 +425,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_ledger_order()
+	_check_hold_scene_restore()
 	_check_cradle_placement()
 	_check_standing_skips_snapshot()
 	_check_stool_pose()
@@ -471,11 +451,10 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_pose.handle.family = "standing" if pose == CATALOG.STANDING else "bed"
 	_pose.handle.pose_config = {"gaps": {"same height": 0.5, "canon": 0.3}}
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
-	_rest = StubRest.new()
 	_hold = StubHold.new()
+	_hold.pony = _mare
 	_face = StubFace.new()
 	var placement := StubPlacement.new()
-	_rest.log = _log
 	_hold.log = _log
 	placement.log = _log
 	_rig.log = _log
@@ -496,7 +475,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.mares = _mares
 	ctx.pose = _pose
 	ctx.pose_view = _pose.view()
-	ctx.rest = _rest
+	ctx.hold = _hold
 	ctx.stool = _stool
 	ctx.placement = placement
 	ctx.face = _face
@@ -593,14 +572,14 @@ func _check_ledger_order() -> void:
 	bed.queue_free()
 
 
-## The cradle's placement: the carry goes, she is laid on the mattress through the bed part, and the
+## The cradle's placement: the carry goes, she is laid on the mattress by the setup itself, and the
 ## capture that follows records her placed.
 func _check_cradle_placement() -> void:
 	var bed := Node3D.new()
+	bed.set_meta("mattress_top", 0.6)
 	root.add_child(bed)
 	var ctx := _context(CATALOG.MISSIONARY, bed, "cradle")
 	_prepare_rig()
-	ctx.hold = _hold
 	var reach: Node = INTERACTOR.new()
 	reach.set_physics_process(false)
 	_rig.add_child(reach)
@@ -608,15 +587,54 @@ func _check_cradle_placement() -> void:
 	reach.set("cradled", true)
 	_new_start(ctx)
 	check_eq(_hold.carries, 1, "a cradle start frees the carry once")
-	check_eq(_rest.bound, 1, "the start binds the bed part once")
-	check_eq(_rest.places, 1, "a cradle start places her on the bed once")
-	check_eq(_rest.snapshots, 1, "a cradle act still captures the scene once")
-	check(_log.find("carry") < _log.find("place"), "the carry is freed before the placement")
-	check(_log.find("place") < _log.find("snapshot"), "the placement lands before the capture")
-	check_eq(_rest.snapshot_at, PLACED_AT, "the capture records the placed pair")
+	check_eq(_mare.motions, 1, "a cradle start lays her on the bed once")
+	check(_mare.global_position.y > 0.5, "the placement lands her on the mattress")
+	check_eq(_hold.snapshots, 1, "a cradle act still captures the scene once")
+	check(_log.find("carry") < _log.find("snapshot"), "the carry is freed before the capture")
+	check_eq(_hold.scene.pony, _mare.global_transform, "the capture records the placed pair")
 	check_eq(_log.count("stand_up"), 1, "a cradle start still stands Anon up")
 	_rig.remove_child(reach)
 	reach.free()
+	bed.queue_free()
+
+
+## The lease's scene token: the start captures the pair the setup left, the entrance refresh moves
+## only the camera's part, and the restore applies the bed's own move before the camera.
+func _check_hold_scene_restore() -> void:
+	var bed := Node3D.new()
+	bed.set_meta("mattress_top", 0.6)
+	root.add_child(bed)
+	var camera := Camera3D.new()
+	_rig.add_child(camera)
+	_rig.camera = camera
+	var ctx := _context(CATALOG.MISSIONARY, bed)
+	_prepare_rig()
+	_new_start(ctx)
+	check(_hold.scene.saved, "a bed start captures the scene")
+	check_eq(_hold.scene.pony, _mare.global_transform, "the token keeps her start spot")
+	check_eq(_hold.scene.player, _rig.global_transform, "the token keeps his start spot")
+	check_eq(_hold.scene.bed, bed.global_transform, "the token keeps the bed")
+	check(_hold.scene.camera == camera and _hold.scene.camera_at == camera.global_transform,
+		"the token keeps the shot")
+	camera.global_position += Vector3(0.0, 0.4, 0.0)
+	_hold.resnapshot_camera()
+	var shot := _hold.scene.camera_at
+	check_eq(shot, camera.global_transform, "the entrance refresh takes the settled shot")
+	check_eq(_hold.scene.pony, _mare.global_transform, "the refresh leaves her start spot alone")
+	# The bed moved under the pair: the restore carries them with it and gives the shot back last.
+	_mare.global_position = Vector3(9.0, 9.0, 9.0)
+	_rig.global_position = Vector3(-9.0, 0.0, -9.0)
+	bed.global_position = _hold.scene.bed.origin + Vector3(1.0, 0.0, 0.0)
+	_hold.restore_scene()
+	check(_mare.global_position.is_equal_approx(_hold.scene.pony.origin + Vector3(1.0, 0.0, 0.0)),
+		"the restore carries her with the bed")
+	check(_rig.global_position.is_equal_approx(_hold.scene.player.origin + Vector3(1.0, 0.0, 0.0)),
+		"the restore gives his spot back")
+	check(camera.global_position.is_equal_approx(shot.origin + Vector3(1.0, 0.0, 0.0)),
+		"the restore applies the settled shot last")
+	_rig.remove_child(camera)
+	camera.free()
+	_rig.camera = null
 	bed.queue_free()
 
 
@@ -627,7 +645,7 @@ func _check_standing_skips_snapshot() -> void:
 	_new_start(ctx)
 	check_contains(_log, "setup", "the standing setup runs")
 	check_eq(_log.count("snapshot"), 0, "a standing act captures no bed scene")
-	check_eq(_rest.snapshots, 0, "the bed part is never asked for a standing snapshot")
+	check_eq(_hold.snapshots, 0, "a standing act never asks for a scene")
 
 
 ## The footstool is the standing pose's, and the stool part is only asked for it there.

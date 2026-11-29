@@ -817,9 +817,10 @@ func _apply_free_look() -> void:
 	if not _free_look_saved:
 		_free_look_base = camera.global_basis
 		_free_look_saved = true
+	var rotation := free_look_rotation()
 	var basis := _free_look_base
-	basis = basis.rotated(basis.y.normalized(), free_look_yaw)
-	basis = basis.rotated(basis.x.normalized(), free_look_pitch)
+	basis = basis.rotated(basis.y.normalized(), rotation.y)
+	basis = basis.rotated(basis.x.normalized(), rotation.x)
 	camera.global_transform = Transform3D(basis, camera.global_position)
 
 

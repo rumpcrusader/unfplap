@@ -3,7 +3,6 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY := preload("res://mods/unfplap/debug/pony.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 ## A mare farther than this from the bed, or on another floor, is moved to the bed approach first.
@@ -195,7 +194,7 @@ static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
 ## The full cuddle gate the old lab printed on Mouse4: the bed, the target's own blockers, the
 ## navigator lease and the player's recline state, one line.
 static func state_text(pony: Node3D, rest: Node3D) -> String:
-	var id := PONY_ID.from(str(pony.get_meta("relationship_id", "")), pony.get("identity"))
+	var id := PONY.id(pony)
 	var bed: Variant = rest.get("_bed") if rest != null else null
 	var lease := WORLD.navigator(pony)
 	var guest: Variant = rest.get("_guest") if rest != null else null

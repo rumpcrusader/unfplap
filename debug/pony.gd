@@ -21,10 +21,10 @@ const TOGETHER_FLOOR_S := 3600.0
 
 ## The values the scene gate's status line prints: the act's own session values, plus the pony,
 ## the world, the relationship and the player body.
-static func context(pony: Node, id: String, act: Dictionary,
+static func context(pony: Node, known_id: String, act: Dictionary,
 		gate: ACT_GATE = null) -> Dictionary:
 	var identity: Variant = pony.get("identity") if is_instance_valid(pony) else null
-	var pony_id := id if not id.is_empty() else PONY_ID.from("", identity)
+	var pony_id := known_id if not known_id.is_empty() else id(pony)
 	var display := "?"
 	if identity != null:
 		display = str(identity.get("display_name")) \
@@ -65,6 +65,13 @@ static func context(pony: Node, id: String, act: Dictionary,
 		"mouse": str(Input.mouse_mode), "paused": _paused(pony),
 	}, true)
 	return out
+
+
+## The mare's relationship id: the runtime's meta first, her identity's id otherwise.
+static func id(pony: Node) -> String:
+	if not is_instance_valid(pony):
+		return ""
+	return PONY_ID.from(str(pony.get_meta("relationship_id", "")), pony.get("identity"))
 
 
 ## A saved test-world actor can carry a non-yaw transform from an old throw or cuddle. Reset the
@@ -137,12 +144,12 @@ static func sex_ready(host: Node, pony: Node3D) -> String:
 	if not refusal.is_empty():
 		var refused_rows: Array[String] = ["record=refused: " + refusal]
 		return _report(pony, refused_rows)
-	var id := PONY_ID.from(str(pony.get_meta("relationship_id", "")), pony.get("identity"))
+	var pony_id := id(pony)
 	var rows: Array[String] = []
 	rows.append("idle=" + idle(pony))
 	rows.append("cleared=" + clear_busy(pony))
-	rows.append_array(_write_record(host, pony, id))
-	rows.append("mood=" + _neutral_mood(host, pony, id))
+	rows.append_array(_write_record(pony, pony_id))
+	rows.append("mood=" + _neutral_mood(host, pony, pony_id))
 	rows.append("romance=untouched")
 	return _report(pony, rows)
 
@@ -176,22 +183,10 @@ static func _raise_stage(record: BOND_RECORD) -> String:
 
 
 ## Write the game's own bond record. The row is the save field the relationship runtime reads;
-## this is a debug cheat.
-static func _write_record(host: Node, pony: Node3D, id: String) -> Array[String]:
+## this is a debug cheat. The caller has already proved the store can take it.
+static func _write_record(pony: Node3D, id: String) -> Array[String]:
 	var out: Array[String] = []
-	if not is_instance_valid(host) or not is_instance_valid(pony):
-		out.append("refused: no pony")
-		return out
 	var bonds := _bonds(pony)
-	if bonds == null:
-		out.append("refused: no bonds")
-		return out
-	if not bonds.has_method("record_for"):
-		out.append("refused: no record_for")
-		return out
-	if not bonds.has_method("_save"):
-		out.append("refused: no _save")
-		return out
 	var record := WORLD.relationship().record(bonds, id)
 	out.append("record=" + _raise_stage(record))
 	record.familiarity = maxf(record.familiarity, FAMILIARITY_FLOOR)

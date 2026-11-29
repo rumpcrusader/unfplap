@@ -268,17 +268,13 @@ static func wheel_actions(page: String, node: Node = null) -> Array[String]:
 	var actions: Variant = (entry as Dictionary).get("actions", [])
 	if actions is Array:
 		for name: Variant in actions:
-			if _action_available(str(name), node):
+			if action_available(str(name), node):
 				out.append(str(name))
 	return out
 
 ## The action's optional runtime gate. Only `shape_source` exists today: its buttons stay off
 ## every surface while no shape-changing source is installed.
 static func action_available(name: String, node: Node = null) -> bool:
-	return _action_available(name, node)
-
-
-static func _action_available(name: String, node: Node) -> bool:
 	var entry: Variant = ACTIONS.get(name)
 	if not entry is Dictionary:
 		return false

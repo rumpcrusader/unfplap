@@ -87,7 +87,7 @@ func _check_action() -> void:
 	runtime.result_reason = "a kiss is running"
 	var refused := TABLE.run("facesit_variant", executor)
 	check(runtime.requests == 3, "a refused action still asks the pose service")
-	check(refused == "Face-sit refused: a kiss is running.",
+	check(refused == "Pose refused: a kiss is running.",
 		"the action returns the refusal reason")
 	root.remove_child(runtime)
 	runtime.free()

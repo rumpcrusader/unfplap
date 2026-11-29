@@ -31,27 +31,6 @@ const PASS_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_T,
 const KISS_RESTART_COOLDOWN_MS := 500
 
 
-## One kiss request the state applies: start, stop, or nothing. The side comes from what the key
-## asked for, not from the camera's eased value.
-class KissIntent extends RefCounted:
-	var start := false
-	var stop := false
-	var side := 0.0
-
-
-## The automatic stroke, as the HUD and the input gate read it.
-class AutoReadout extends RefCounted:
-	## The player's intent: the machine is on and owns the stroke.
-	var on := false
-	## The intent the act could still honour, so the mouse stays off and the layer may open.
-	var active := false
-	var pace := 0.0
-	var min_depth := 0.0
-	var max_depth := 0.0
-	var shape := ""
-	var panel_open := false
-
-
 ## Pure auto-thrust depth generator. Emits absolute depth only; the part feeds the delta into the
 ## same tracker as the mouse, so scoring, intensity, pattern and presentation stay identical.
 class AutoStroke extends RefCounted:
@@ -325,7 +304,7 @@ var _smack := false
 var _cancel := false
 var _hold := false
 var _command := ""
-var _kiss: KissIntent = null
+var _kiss: T.KissIntent = null
 var _look := Vector2.ZERO
 
 ## The act-key hold. The latch belongs to one live act: a tap does nothing, and a held key cannot
@@ -339,7 +318,7 @@ var _kiss_ready_at := 0
 var _kiss_side := 0.0
 
 ## The automatic stroke: the readout, the generator and the hold-X layer.
-var _auto := AutoReadout.new()
+var _auto := T.AutoReadout.new()
 var _generator := AutoStroke.new()
 var _panel := AutoPanel.new()
 ## Reused each fixed step; the layer's seven positional key states.
@@ -525,7 +504,7 @@ func take_command() -> String:
 
 ## One kiss decision the state applies; start and stop are exclusive and one-shot. Null means the
 ## player is not asking for anything this frame.
-func take_kiss() -> KissIntent:
+func take_kiss() -> T.KissIntent:
 	var value := _kiss
 	_kiss = null
 	return value
@@ -539,7 +518,7 @@ func take_look() -> Vector2:
 
 
 ## The live automatic-stroke read model, the same instance every call.
-func auto_readout() -> AutoReadout:
+func auto_readout() -> T.AutoReadout:
 	return _auto
 
 
@@ -708,7 +687,7 @@ func _kiss_tick() -> void:
 			Input.is_action_pressed("move_forward"), _lean_side(), _lean_forward())
 	if not wanted:
 		if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
-			var stop := KissIntent.new()
+			var stop := T.KissIntent.new()
 			stop.stop = true
 			_kiss = stop
 			_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
@@ -720,7 +699,7 @@ func _kiss_tick() -> void:
 		return
 	_kiss_used = true
 	_kiss_side = _latched_side()
-	var start := KissIntent.new()
+	var start := T.KissIntent.new()
 	start.start = true
 	start.side = _kiss_side
 	_kiss = start

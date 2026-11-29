@@ -40,6 +40,7 @@ const Readiness := preload("readiness/part.gd")
 const Start := preload("states/start.gd")
 const Finish := preload("states/finish.gd")
 const Handover := preload("handover.gd")
+const HandoverTypes := preload("handover/types.gd")
 const Vr := preload("vr.gd")
 const Anatomy := preload("../anatomy/mare/node.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
@@ -100,7 +101,7 @@ var _result_sent := false
 ## The Act's side of the body-change handover: the ordered release and resume seams applied to the
 ## one Act, in the order the part asks for them. The node owns the frame order and the flags; this
 ## class only reaches the parts.
-class ActSwap extends Handover.Swap:
+class ActSwap extends HandoverTypes.Swap:
 	var ctx: T.Context
 	var part: Handover
 	## The Act's own body re-bind and VR build; the seams that change the presented body call back
@@ -560,7 +561,7 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 ## The body-change part: one read record, the Act's own swap adapter and the world form service.
 ## The presentation writes are bound once, so the per-step fill allocates nothing.
 func _build_handover() -> void:
-	var read := Handover.Reads.new()
+	var read := HandoverTypes.Reads.new()
 	read.set_face = Callable(self, "_form_face")
 	read.add_heat = Callable(self, "_form_heat")
 	read.set_cue = Callable(self, "_form_cue")
@@ -608,14 +609,14 @@ func _take_handover(dt: float) -> bool:
 		return _watch_body()
 	_fill_handover(handover)
 	match handover.tick(dt):
-		Handover.Action.SUSPEND:
+		HandoverTypes.Action.SUSPEND:
 			if not handover.release(handover.candidate):
 				return _watch_body()
 			_ctx.suspended = true
 			_ctx.input.set_suspended(true)
 			LOG.debug("act suspend body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
-		Handover.Action.RESUME:
+		HandoverTypes.Action.RESUME:
 			if not handover.resume():
 				_lost_body()
 				return true
@@ -623,11 +624,11 @@ func _take_handover(dt: float) -> bool:
 			_ctx.input.set_suspended(false)
 			LOG.debug("act resume body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
-		Handover.Action.FAIL:
+		HandoverTypes.Action.FAIL:
 			LOG.debug("act body swap failed pony=%s reason=%s", [_mare_id, handover.fail_reason])
 			_lost_body()
 			return true
-		Handover.Action.END_RESTORE:
+		HandoverTypes.Action.END_RESTORE:
 			_restore_interrupted()
 			return true
 	# A suspended act rebinds only through its one resume; nothing else may move under it.

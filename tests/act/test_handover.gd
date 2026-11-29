@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_handover.gd
 
 const HANDOVER := preload("res://mods/unfplap/act/handover.gd")
+const HT := preload("res://mods/unfplap/act/handover/types.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -19,7 +20,7 @@ const EVENT_ID := "act_handover"
 
 
 ## The ordered seams the Act implements, recorded so the release and resume order is one assert.
-class SwapStub extends HANDOVER.Swap:
+class SwapStub extends HT.Swap:
 	var calls: Array[String] = []
 	var adoptable: Node = null
 	var adopt_result := false
@@ -280,7 +281,7 @@ var _service: FakeService
 var _dialogue: FakeDialogue
 var _director: FakeDirector
 var _history: StubHistory
-var _reads: HANDOVER.Reads
+var _reads: HT.Reads
 var _swap: SwapStub
 var _part: HANDOVER
 var _faces: Array[float] = []
@@ -342,7 +343,7 @@ func run() -> void:
 
 ## One fresh reads/swap pair per case; the shared provider nodes are reset too.
 func _fixture() -> HANDOVER:
-	_reads = HANDOVER.Reads.new()
+	_reads = HT.Reads.new()
 	_swap = SwapStub.new()
 	_reads.mare_id = MARE_ID
 	_reads.event_id = EVENT_ID
@@ -407,7 +408,7 @@ func _check_suspend() -> void:
 	var change := _change(_pony, "shape_a")
 	_source.changing = true
 	_service.live = change
-	check_eq(part.tick(0.01), HANDOVER.Action.SUSPEND, "a live change suspends the act")
+	check_eq(part.tick(0.01), HT.Action.SUSPEND, "a live change suspends the act")
 	check_same(part.candidate, change, "the watcher hands the change to the Act")
 	check(part.release(change), "the watched change is released once")
 	check_eq(_swap.calls, ["attach_to_world", "release_contacts", "remember_auto",
@@ -417,7 +418,7 @@ func _check_suspend() -> void:
 	check_same(part.change, change, "the release keeps the change record")
 	check_eq(part.pose, "missionary", "the release keeps the live pose id")
 	check(not part.release(change), "a second release applies nothing")
-	check_eq(part.tick(0.01), HANDOVER.Action.NONE, "a still-changing swap waits")
+	check_eq(part.tick(0.01), HT.Action.NONE, "a still-changing swap waits")
 
 
 ## The new body arrives and presents the requested shape: one resume rebuilds every body-bound
@@ -430,13 +431,13 @@ func _check_resume() -> void:
 	var change := _change(_pony, "shape_a")
 	_source.changing = true
 	_service.live = change
-	check_eq(part.tick(0.01), HANDOVER.Action.SUSPEND, "the fixture suspends first")
+	check_eq(part.tick(0.01), HT.Action.SUSPEND, "the fixture suspends first")
 	check(part.release(change), "the fixture releases the old body")
 	part.adopt(_new_pony)
 	_reads.pony = _new_pony
 	_source.shape = "shape_a"
 	_source.changing = false
-	check_eq(part.tick(0.01), HANDOVER.Action.RESUME, "the adopted body is ready to resume")
+	check_eq(part.tick(0.01), HT.Action.RESUME, "the adopted body is ready to resume")
 	_swap.calls.clear()
 	check(part.resume(), "the resume applies")
 	check_eq(_swap.calls, ["resume_body", "prepare_anatomy_act", "apply_resume_settings",
@@ -457,8 +458,8 @@ func _check_watchdog() -> void:
 	var change := _change(_pony, "")
 	part.begin(change)
 	_source.changing = true
-	check_eq(part.tick(0.1), HANDOVER.Action.NONE, "a changing swap before the watchdog waits")
-	check_eq(part.tick(HANDOVER.BODY_SWAP_WATCHDOG_S), HANDOVER.Action.RESUME,
+	check_eq(part.tick(0.1), HT.Action.NONE, "a changing swap before the watchdog waits")
+	check_eq(part.tick(HANDOVER.BODY_SWAP_WATCHDOG_S), HT.Action.RESUME,
 		"the watchdog resumes on a body that survived")
 	check(part.resume(), "the watchdog resume applies")
 	check(not part.suspended, "the watchdog resume clears the suspension")
@@ -474,12 +475,12 @@ func _check_next_body_adoption() -> void:
 	part.begin(change)
 	_source.changing = false
 	_swap.adopt_result = true
-	check_eq(part.tick(HANDOVER.BODY_SWAP_ADOPT_GRACE_S + 0.1), HANDOVER.Action.NONE,
+	check_eq(part.tick(HANDOVER.BODY_SWAP_ADOPT_GRACE_S + 0.1), HT.Action.NONE,
 		"a reported next body keeps the act suspended")
 	check_same(_swap.adoptable, _new_pony, "the part hands the reported body to the Act")
 	check(part.suspended, "the pending body does not resume on the old one")
 	_swap.adopt_result = false
-	check_eq(part.tick(0.1), HANDOVER.Action.RESUME,
+	check_eq(part.tick(0.1), HT.Action.RESUME,
 		"a reported body the roster rejects resumes on the surviving one")
 
 
@@ -490,7 +491,7 @@ func _check_fail() -> void:
 	_reads.pony = null
 	part.begin(_change(null, ""))
 	_source.changing = false
-	check_eq(part.tick(0.1), HANDOVER.Action.FAIL,
+	check_eq(part.tick(0.1), HT.Action.FAIL,
 		"a source that stops without a body fails the swap")
 	check_eq(part.fail_reason, "the source stopped without a new body",
 		"the failure names the stopped source")
@@ -501,7 +502,7 @@ func _check_fail() -> void:
 	_reads.pony = null
 	part.begin(_change(null, ""))
 	_source.changing = true
-	check_eq(part.tick(HANDOVER.BODY_SWAP_WATCHDOG_S), HANDOVER.Action.FAIL,
+	check_eq(part.tick(HANDOVER.BODY_SWAP_WATCHDOG_S), HT.Action.FAIL,
 		"the watchdog fails a swap with no body")
 	check_eq(part.fail_reason, "watchdog expired with no body",
 		"the failure names the watchdog")
@@ -514,10 +515,10 @@ func _check_end_restore() -> void:
 	_reads.pony = _pony
 	_source.changing = true
 	_service.live = _change(_pony, "shape_a")
-	check_eq(part.tick(0.016), HANDOVER.Action.END_RESTORE,
+	check_eq(part.tick(0.016), HT.Action.END_RESTORE,
 		"a change during the restore ends through the one exit")
 	_service.live = null
-	check_eq(part.tick(0.016), HANDOVER.Action.NONE, "a quiet restore ticks nothing")
+	check_eq(part.tick(0.016), HT.Action.NONE, "a quiet restore ticks nothing")
 
 
 ## One offer per act: the provider's policy asks, its prompt goes to the line channel, and a

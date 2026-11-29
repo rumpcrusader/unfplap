@@ -11,6 +11,7 @@ const BODY_CHANGE_SOURCE := preload("res://mods/unfplap/body_change/source.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const HT := preload("handover/types.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -27,145 +28,8 @@ const FORM_HINT_SHAPE := "Say to her: name the pony she should wear."
 ## The effects memory kind the provider may carry for the reveal's impression.
 const FORM_REVEAL_MEMORY := "form_reveal"
 
-## What the Act does after one watcher tick.
-enum Action { NONE, SUSPEND, RESUME, FAIL, END_RESTORE }
-
-
-## The read side the Act fills. One record per act, reused; the Act updates the live values every
-## step and binds the presentation writes once, at construction.
-class Reads extends RefCounted:
-	var pony: Node3D = null
-	var mare_id := ""
-	var event_id := ""
-	## The live pose id, so a resume rebuilds the pose the act was in, not the request's.
-	var pose_id := ""
-	## The Act is in a live phase: not ended, not suspended by a swap and not returning.
-	var live := true
-	## The Act is in its restore window.
-	var restoring := false
-	## The Act is in the ACTIVE phase, the only one the form interaction runs in.
-	var active := false
-	var depth := 0.0
-	var climaxes := 0
-	var max_climaxes := 0
-	var satisfaction := 0.0
-	var cue := ""
-	var now := 0.0
-	var reaction_max_age := 0.0
-	## The form beat's writes; missing callables are no-ops.
-	var set_face := Callable()
-	var add_heat := Callable()
-	var set_cue := Callable()
-	var set_status := Callable()
-	## One finished player line, for the readiness meter's talk scoring.
-	var score_talk := Callable()
-	## The act's dialogue channel.
-	var dialogue: DIALOGUE = null
-
-
-## The ordered release/resume seams the Act implements. Every method is a no-op by default, so a
-## suite can drive the handover without a scene. The Act's adapter extends
-## `"res://mods/unfplap/act/handover.gd".Swap`.
-class Swap extends RefCounted:
-	## Break the owner's back-reference to this adapter before the Act frees its parts.
-	func release_graph() -> void:
-		pass
-
-	func attach_to_world() -> void:
-		pass
-
-	func release_carry() -> bool:
-		return false
-
-	func release_contacts() -> void:
-		pass
-
-	func remember_auto() -> void:
-		pass
-
-	func release_act_body() -> void:
-		pass
-
-	func release_scene() -> void:
-		pass
-
-	func release_swap_pose() -> void:
-		pass
-
-	func restore_camera() -> void:
-		pass
-
-	func stop_breath() -> void:
-		pass
-
-	func resume_body() -> void:
-		pass
-
-	func prepare_anatomy_act() -> void:
-		pass
-
-	func apply_resume_settings() -> void:
-		pass
-
-	func rebind_reactions() -> void:
-		pass
-
-	func rebuild_act_pose() -> void:
-		pass
-
-	func reset_visual_for_form() -> void:
-		pass
-
-	func reset_pelvis() -> void:
-		pass
-
-	func reset_lean() -> void:
-		pass
-
-	func open_camera() -> void:
-		pass
-
-	func reset_wings() -> void:
-		pass
-
-	func claim_nav() -> void:
-		pass
-
-	func pause_face_turn() -> void:
-		pass
-
-	func reset_face() -> void:
-		pass
-
-	func apply_pose_change() -> void:
-		pass
-
-	func begin_integrations() -> void:
-		pass
-
-	func sync_hud() -> void:
-		pass
-
-	func resume_auto() -> void:
-		pass
-
-	func rebind_body() -> void:
-		pass
-
-	## Adopt a body whose spawn hook was late. False means the roster has not seen it yet.
-	func adopt_pending_body(_body: Node) -> bool:
-		return false
-
-
-## One form request's typed answer.
-class Answer extends RefCounted:
-	var ok := false
-	var reason := ""
-	var message := ""
-
-
-var reads := Reads.new()
-var swap: Swap = null
+var reads := HT.Reads.new()
+var swap: HT.Swap = null
 var history: HISTORY = null
 ## The world body-change service the form reads go through; null in a suite.
 var body_change: BODY_CHANGE_SERVICE = null
@@ -196,7 +60,7 @@ var form_hint_log := ""
 var form_hint_debug := false
 
 
-func _init(reads_in: Reads, swap_in: Swap, history_in: HISTORY = null,
+func _init(reads_in: HT.Reads, swap_in: HT.Swap, history_in: HISTORY = null,
 		body_change_in: BODY_CHANGE_SERVICE = null) -> void:
 	reads = reads_in
 	swap = swap_in
@@ -223,19 +87,19 @@ func tick(delta: float) -> int:
 	if suspended:
 		return _suspended_tick(delta)
 	if not reads.live:
-		return Action.NONE
+		return HT.Action.NONE
 	clock -= delta
 	if clock > 0.0:
-		return Action.NONE
+		return HT.Action.NONE
 	clock = BODY_SWAP_POLL_S
 	var body := reads.pony
 	var live := active_change_for(body)
 	if live == null or live.previous_body != body:
-		return Action.NONE
+		return HT.Action.NONE
 	if not change_changing(live):
-		return Action.NONE
+		return HT.Action.NONE
 	candidate = live
-	return Action.SUSPEND
+	return HT.Action.SUSPEND
 
 
 ## Record the change the Act is about to release the old body for. The Act keeps the release
@@ -365,7 +229,7 @@ func clear_auto() -> void:
 
 ## Ask for a form change; it only starts one, the watcher suspends on a later tick.
 ## `by_player` marks the player's own ask, which is the only exceptional beat.
-func request(true_form: bool, shape_id: String, by_player: bool) -> Answer:
+func request(true_form: bool, shape_id: String, by_player: bool) -> HT.Answer:
 	if suspended:
 		return _answer(false, "a form change is already in progress",
 			"A form change is already in progress.")
@@ -460,28 +324,28 @@ func _suspended_tick(delta: float) -> int:
 	var body := reads.pony
 	if is_instance_valid(new_pony):
 		if _swap_ready(swap_change, changing):
-			return Action.RESUME
+			return HT.Action.RESUME
 		if elapsed >= BODY_SWAP_WATCHDOG_S:
 			LOG.debug("body swap watchdog; the new body never reported the shape, resuming")
-			return Action.RESUME
-		return Action.NONE
+			return HT.Action.RESUME
+		return HT.Action.NONE
 	if not changing:
 		if _late_body_pending(swap_change):
 			if is_instance_valid(new_pony) and _swap_ready(swap_change, changing):
-				return Action.RESUME
-			return Action.NONE
+				return HT.Action.RESUME
+			return HT.Action.NONE
 		# The read is the roster's current body, so a different live body is the replacement the
 		# source already presented. Resuming on it is the adoption; only no body is a failure.
 		if is_instance_valid(body):
 			LOG.debug("body swap settled; resuming on the presented body pony=%s", [str(body.name)])
-			return Action.RESUME
+			return HT.Action.RESUME
 		return _fail("the source stopped without a new body")
 	if elapsed >= BODY_SWAP_WATCHDOG_S:
 		if is_instance_valid(body):
 			LOG.debug("body swap watchdog; a body survives, resuming")
-			return Action.RESUME
+			return HT.Action.RESUME
 		return _fail("watchdog expired with no body")
-	return Action.NONE
+	return HT.Action.NONE
 
 
 ## True when the new body is ready to resume the act: the shape it wears is the requested target,
@@ -526,14 +390,14 @@ func _late_body_pending(swap_change: BODY_CHANGE) -> bool:
 func _restore_tick() -> int:
 	var body := reads.pony
 	if body == null:
-		return Action.NONE
+		return HT.Action.NONE
 	var live := active_change_for(body)
 	if live == null or live.previous_body != body:
-		return Action.NONE
+		return HT.Action.NONE
 	if not change_changing(live):
-		return Action.NONE
+		return HT.Action.NONE
 	LOG.debug("body swap during restore; ending through the one exit")
-	return Action.END_RESTORE
+	return HT.Action.END_RESTORE
 
 
 ## Clear the swap and let the Act end through the one exit. A lost body is not an act to resume.
@@ -544,11 +408,11 @@ func _fail(reason: String) -> int:
 	new_pony = null
 	shape_confirmed = false
 	auto_on = false
-	return Action.FAIL
+	return HT.Action.FAIL
 
 
-func _answer(ok: bool, reason: String, message: String) -> Answer:
-	var out := Answer.new()
+func _answer(ok: bool, reason: String, message: String) -> HT.Answer:
+	var out := HT.Answer.new()
 	out.ok = ok
 	out.reason = reason
 	out.message = message

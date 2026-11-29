@@ -36,6 +36,27 @@ const Handover := preload("handover.gd")
 const Vr := preload("vr.gd")
 
 
+## One kiss request the state applies: start, stop, or nothing. The side comes from what the key
+## asked for, not from the camera's eased value.
+class KissIntent extends RefCounted:
+	var start := false
+	var stop := false
+	var side := 0.0
+
+
+## The automatic stroke, as the HUD and the input gate read it.
+class AutoReadout extends RefCounted:
+	## The player's intent: the machine is on and owns the stroke.
+	var on := false
+	## The intent the act could still honour, so the mouse stays off and the layer may open.
+	var active := false
+	var pace := 0.0
+	var min_depth := 0.0
+	var max_depth := 0.0
+	var shape := ""
+	var panel_open := false
+
+
 ## The shared context the Act node fills and the states read. A collaborator only one state reads
 ## stays private to that state.
 class Context extends RefCounted:

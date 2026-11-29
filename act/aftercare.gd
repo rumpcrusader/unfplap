@@ -5,7 +5,7 @@ extends RefCounted
 
 const Types := preload("../shared/types.gd")
 const SUMMARY := preload("summary/part.gd")
-const BEAT := preload("../shared/face_beat.gd")
+const AT := preload("aftercare/types.gd")
 const FACE := preload("face/face.gd")
 const REACTIONS := preload("reactions/reactions.gd")
 const HUD := preload("../hud/api.gd")
@@ -21,48 +21,6 @@ const STAY_CLOSE_SECONDS := 8.0
 const STAY_CLOSE_CARESS_SECONDS := 2.5
 ## The aftercare node's name, so a second start does not stack a second beat on the body.
 const BEAT_NAME := "UnfplapAftercare"
-
-
-## The post-act decision: the tail tuck after a partner stop, or the earned aftercare beat.
-## The post-act face reads the same values.
-class PostAct extends RefCounted:
-	## After a partner stop she keeps her tail tucked and gets no aftercare beat.
-	var tail_tuck := false
-	## The aftercare body language: a healthy summary, or a satisfied meter over her threshold.
-	var body_language := false
-	var stopped := false
-	var satisfied := 0.0
-	var aftercare_min := 0.0
-	var has_summary := false
-
-	## The face facade's context for the post-act face. The summary is carried only when the act
-	## had one.
-	func face_context(summary: Types.ActSummary, tolerance: String) -> BEAT:
-		var context := BEAT.new()
-		context.stopped = stopped
-		context.satisfied = satisfied
-		context.aftercare_min = aftercare_min
-		if has_summary and summary != null:
-			var value := BEAT.Summary.new()
-			value.present = true
-			value.stopped = stopped
-			value.tolerance = tolerance
-			value.severe = summary.severe
-			value.early = summary.ending == Types.FinishReason.EARLY
-			value.grade = summary.grade
-			value.mood = summary.mood
-			value.reward = summary.reward
-			value.positive = summary.positive
-			context.summary = value
-		return context
-
-
-## The afterglow presentation row: the tail target and flick count, the HUD state and the wings.
-class Presentation extends RefCounted:
-	var tail_target := 0.35
-	var tail_flicks := 0
-	var hud_state := "Afterglow"
-	var wings := false
 
 
 ## The ten-second aftercare beat. It is parented to the mare's body and driven by a tween, so it
@@ -235,9 +193,9 @@ func begin(summary: Types.ActSummary) -> void:
 
 ## The afterglow row the state applies: tail, flicks, HUD state, wings.
 ## Tail targets follow the active view family, not the act's start pose.
-func presentation() -> Presentation:
+func presentation() -> AT.Presentation:
 	var standing := view != null and str(view.family) == "standing"
-	var row := Presentation.new()
+	var row := AT.Presentation.new()
 	row.tail_target = 0.55 if standing else 0.35
 	row.tail_flicks = 2
 	row.wings = true
@@ -254,8 +212,8 @@ func apply_hud() -> void:
 ## The after-act decision. A partner stop keeps the tail tucked; otherwise the healthy summary,
 ## or a satisfied meter over her aftercare threshold, gives the aftercare beat its body language.
 func post_act(stopped: bool, satisfied: float, aftercare_min: int,
-		summary_present: bool, summary_positive: bool) -> PostAct:
-	var plan := PostAct.new()
+		summary_present: bool, summary_positive: bool) -> AT.PostAct:
+	var plan := AT.PostAct.new()
 	plan.stopped = stopped
 	plan.satisfied = satisfied
 	plan.aftercare_min = float(aftercare_min)
@@ -268,7 +226,7 @@ func post_act(stopped: bool, satisfied: float, aftercare_min: int,
 
 ## Parent the aftercare node to the body, so it survives the Act. Returns false when there is
 ## nothing to host: the body is gone or a node is already running.
-func start_aftercare(pony: Node3D, plan: PostAct) -> bool:
+func start_aftercare(pony: Node3D, plan: AT.PostAct) -> bool:
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return false
 	if pony.get_node_or_null(BEAT_NAME) != null:

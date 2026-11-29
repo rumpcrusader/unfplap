@@ -195,17 +195,6 @@ func _bed_pose() -> bool:
 	return _frame() == "bed"
 
 
-## The roll reference the part's bed holder uses: the mattress's own up, because a lying pose makes
-## her body's basis a poor one and the rear axis nearly parallel to it. Everywhere else her body's
-## up is the reference the standing part already rides.
-func _track_up(mesh: MeshInstance3D) -> Vector3:
-	if _bed_pose() and _view != null and _view.bed_frame is Transform3D:
-		var up: Vector3 = (_view.bed_frame as Transform3D).basis.y.normalized()
-		if up.is_finite() and up.length_squared() > 0.5:
-			return up
-	return mesh.global_transform.basis.y.normalized()
-
-
 ## True while the pose view names the mouth contact.
 func _mouth_contact() -> bool:
 	return _contact_kind() == "mouth"
@@ -371,7 +360,7 @@ func _track_part(delta: float, part: PLAYER, mesh: MeshInstance3D, penetration_m
 		part.set_aim(_contact_normal, _contact_point, 0.0)
 		part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
 	anatomy.player_track(_contact_point, _contact_rear,
-		_track_up(mesh), _bed_pose() and not _mouth_contact(), penetration_m, delta,
+		mesh.global_transform.basis.y.normalized(), penetration_m, delta,
 		mesh.get_parent(), true)
 
 
@@ -513,7 +502,7 @@ func _afterglow_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
 	part.set_aim(_contact_normal, _contact_point, 0.0)
 	part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
 	anatomy.player_track(_contact_point, _contact_rear,
-		_track_up(mesh), _bed_pose() and not _mouth_contact(), 0.0, delta,
+		mesh.global_transform.basis.y.normalized(), 0.0, delta,
 		mesh.get_parent(), true)
 	PERF.end("anatomy_afterglow")
 

@@ -227,11 +227,11 @@ func part() -> PLAYER:
 
 
 ## Forward the act's per-tick part track to the live handle.
-func player_track(target: Vector3, rear: Vector3, up: Vector3, bed: bool,
+func player_track(target: Vector3, rear: Vector3, up: Vector3,
 		penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
 	var handle := part()
 	if is_instance_valid(handle):
-		handle.track(target, rear, up, bed, penetration_m, delta, mare_anchor, attached)
+		handle.track(target, rear, up, penetration_m, delta, mare_anchor, attached)
 
 
 func refresh() -> void:

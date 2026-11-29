@@ -1,8 +1,8 @@
 extends RefCounted
-## The act's standing placement: the one solve of Anon's spot in front of her, his yaw, aim and eye
-## line written on the rig, the footstool raised under him and the camera's facing lock. `place()`
-## runs once from Start; `release()` gives the eye line and the aim back in the teardown. A bed act
-## writes nothing, and an AnonPony or a headset rig has her placed in front of it instead.
+## The act's one player placement: the standing solve of Anon's spot in front of her, or the bed
+## solve that shapes his rig to the body the bed pose just placed. Both write the same values on
+## the rig — his yaw, the eye line, the aim and the facing lock — and `release()` gives them back.
+## The pose service freezes a bed act's rig; the scene snapshot, not this part, returns the spot.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -30,6 +30,8 @@ class Plan extends RefCounted:
 	var aim_pitch := 0.0
 	var target := Vector3.ZERO
 	var neck := Vector3.INF
+	## The direction the forced look was aimed along, for the bed's one live proof row.
+	var aim := Vector3.INF
 	var root_transform := Transform3D.IDENTITY
 	var valid := false
 
@@ -48,11 +50,16 @@ func bind(ctx: T.Context) -> void:
 	_ctx = ctx
 
 
-## The start's one placement: the solved spot, his stance, the stool and the facing lock. False
-## leaves every value alone, which is the answer for a bed act, for a rig she is placed in front
-## of, and for a spot that did not solve finite.
+## The start's one placement. A standing family solves his spot in front of her; a bed family is
+## shaped to the body the pose just placed on the bed. False leaves every value alone, which is the
+## answer for a rig she is placed in front of, a headset, and a solve that did not land finite.
 func place() -> bool:
-	if _ctx == null or _family() != "standing" or not WORLD.ready():
+	if _ctx == null or not WORLD.ready():
+		return false
+	var family := _family()
+	if family == "bed":
+		return _place_bed()
+	if family != "standing":
 		return false
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return _place_pony_front()
@@ -67,8 +74,8 @@ func place() -> bool:
 
 
 ## Give back what the placement took. A standing act leaves him facing where it ended, so the yaw
-## stays; a bed act never wrote this token and restores its own scene instead. The part keeps no
-## context after this, so the act's teardown leaves nothing of the pair behind.
+## stays; a bed act's spot comes back from the scene snapshot. The part keeps no context after
+## this, so the act's teardown leaves nothing of the pair behind.
 func release() -> void:
 	if _captured:
 		_captured = false
@@ -137,9 +144,86 @@ func _solve(body: Node3D) -> Plan:
 	return plan
 
 
+## The bed's one solve: pose his body on the bed frame once, read the eye it landed at, and shape
+## the rig to it. The rig's floor keeps his feet and capsule where the game put them; the eye line
+## is his eye above that floor, and his yaw and forced pitch are the shipped look, because her live
+## face point is still the standing one until the entrance has posed her onto the bed. A bed act
+## places the rig once; a per-frame write would move his capsule every frame.
+func _place_bed() -> bool:
+	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
+		return false
+	var body := WORLD.player_rig()
+	if not is_instance_valid(body) or not is_instance_valid(_ctx.mare) or _ctx.pose == null:
+		return false
+	# The start runs before the first render frame, so the body the eye comes from has to be placed
+	# here: the same render write the frame will make, on the live bed frame.
+	_ctx.pose.write_render_frame(_body_scale())
+	var act_body: Variant = _ctx.host.missionary_body()
+	if act_body == null or not bool(act_body.live()):
+		return false
+	var eye_value: Variant = act_body.eye_transform()
+	if not (eye_value is Transform3D) or not (eye_value as Transform3D).origin.is_finite():
+		return false
+	var eye := (eye_value as Transform3D).origin
+	var plan := Plan.new()
+	plan.eye = eye.y - body.global_position.y
+	plan.target = Vector3(eye.x, body.global_position.y, eye.z)
+	plan.neck = _ctx.camera.missionary_face_point() if _ctx.camera != null else Vector3.INF
+	# His authored facing is the shipped look, not the act body node's basis: on the bed that node
+	# carries the bed's axes, and his own facing lives in the posed skeleton.
+	var authored := _authored_look()
+	var forward := Vector3.FORWARD
+	if authored.is_finite():
+		forward = Vector3(authored.x, 0.0, authored.z)
+		plan.aim = authored
+		plan.aim_pitch = asin(clampf(authored.y, -1.0, 1.0))
+	else:
+		var placed: Variant = act_body.transform()
+		if placed is Transform3D:
+			forward = -(placed as Transform3D).basis.z
+		forward.y = 0.0
+		var at_eye := plan.eye if plan.eye > 0.0 else _base_eye()
+		plan.aim_pitch = aim_pitch_for(plan.neck, plan.target, at_eye)
+		if plan.neck.is_finite():
+			plan.aim = (plan.neck - (plan.target + Vector3.UP * plan.eye)).normalized()
+	if forward.length_squared() < 0.0001:
+		return false
+	forward = forward.normalized()
+	plan.yaw = yaw_for(forward)
+	plan.root_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), plan.target)
+	plan.valid = is_finite(plan.eye) and is_finite(plan.aim_pitch) and plan.eye > 0.0 \
+		and plan.target.is_finite() and plan.root_transform.is_finite()
+	if not plan.valid:
+		return false
+	_apply(body, plan, true)
+	return true
+
+
+## The authored look's forward in the live bed frame: the shipped start shot's own direction. Her
+## live face point is the wrong aim at the start, because the entrance has not posed her onto the bed
+## yet. INF when the pose has no authored asset or no bed frame to carry it.
+func _authored_look() -> Vector3:
+	if _ctx.pose == null:
+		return Vector3.INF
+	var view: Variant = _ctx.pose.view()
+	if view == null or view.authored == null or not (view.bed_frame is Transform3D):
+		return Vector3.INF
+	var shots: Variant = view.authored.get("shots")
+	if not shots is Dictionary:
+		return Vector3.INF
+	var shot: Variant = (shots as Dictionary).get("start")
+	if not shot is Transform3D:
+		return Vector3.INF
+	var world: Basis = (view.bed_frame as Transform3D).basis * (shot as Transform3D).basis
+	var direction := -world.z.normalized()
+	return direction if direction.is_finite() else Vector3.INF
+
+
 ## The start placement: his stance, then the floor and the footstool, then the spot itself, the
-## look the camera reads and the facing lock.
-func _apply(body: Node3D, plan: Plan) -> void:
+## look the camera reads and the facing lock. The bed family takes the same writes on the solved
+## plan and leaves the spot to the scene snapshot.
+func _apply(body: Node3D, plan: Plan, bed := false) -> void:
+	var first := not _captured
 	_capture(body)
 	body.rotation.y = plan.yaw
 	var anon := WORLD.anon()
@@ -162,6 +246,21 @@ func _apply(body: Node3D, plan: Plan) -> void:
 	_reset_pelvis()
 	_write_look(plan)
 	plan.root_transform.origin = target
+	if bed:
+		# The game owns the camera's pitch write only through its own look; the frozen rig writes none
+		# else applies it, so the act writes the authored pitch on the camera the placement chose.
+		var eye_view := WORLD.camera()
+		if anon.form() == null and is_instance_valid(eye_view):
+			eye_view.rotation.x = plan.aim_pitch
+		var view_ctl := _ctx.camera.view_controller() if _ctx.camera != null else null
+		if view_ctl != null:
+			view_ctl.lock_facing()
+		if first:
+			LOG.debug("bed rig eye=%s yaw=%.4f pitch=%.4f aim_dot=%.2f" % [
+				str(eye_view.global_position if is_instance_valid(eye_view) else plan.target
+					+ Vector3.UP * plan.eye),
+				plan.yaw, plan.aim_pitch, _aim_dot(plan)])
+		return
 	var view := _ctx.camera.view_controller()
 	if view != null:
 		view.begin_facing(plan.root_transform)
@@ -173,6 +272,15 @@ func _apply(body: Node3D, plan: Plan) -> void:
 		target.x, target.y, target.z, plan.yaw, plan.aim_pitch, plan.gap, plan.eye,
 		_ctx.mare.global_position.x, _ctx.mare.global_position.y, _ctx.mare.global_position.z,
 		plan.neck.x, plan.neck.y, plan.neck.z])
+
+
+## The rig's forward at the authored yaw and pitch against the direction the look was aimed at: the
+## one live proof that the bed's camera looks where the placement aimed it.
+func _aim_dot(plan: Plan) -> float:
+	if not plan.aim.is_finite() or plan.aim.length_squared() < 0.000001:
+		return 0.0
+	var look := Basis(Vector3.UP, plan.yaw) * Basis(Vector3.RIGHT, plan.aim_pitch)
+	return (-look.z).dot(plan.aim.normalized())
 
 
 ## An AnonPony rig or a headset has no desktop stance to write: she goes in front of it along its
@@ -270,6 +378,14 @@ func _neck_point(her_at: Vector3, body: Node3D) -> Vector3:
 	return Vector3(her_at.x, her_at.y + STANDING_NECK_HEIGHT_M * scale, her_at.z)
 
 
+## His body scale, the same number the pose placement and the anatomy use.
+func _body_scale() -> float:
+	if not is_instance_valid(_ctx.mare):
+		return 1.0
+	var value: Variant = _ctx.mare.get("body_scale")
+	return float(value) if value != null else 1.0
+
+
 ## The floor under the standing spot, with the player excluded so his own capsule cannot answer.
 func _floor_y(body: Node3D, at: Vector3) -> float:
 	if not _stool_active():
@@ -318,7 +434,7 @@ func _reset_pelvis() -> void:
 		handle.reset_pelvis()
 
 
-## The pose family the request names; the placement belongs to the standing one alone.
+## The pose family the request names; each family's own solve reads it.
 func _family() -> String:
 	if _ctx == null:
 		return ""

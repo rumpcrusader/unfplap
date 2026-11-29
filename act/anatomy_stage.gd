@@ -9,6 +9,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 var _ctx_ref: WeakRef = null
 
@@ -29,6 +30,8 @@ var _opening := Vector3.ZERO
 var _mouth := Vector3.ZERO
 var _hole_ready := false
 var _oral_ready := false
+## Debug: the row's own cadence, so the stage's read of the meter is one line a second.
+var _row_left := 0.0
 
 
 ## Bind the act context. The anatomy handle arrives later, from the start or a resume.
@@ -58,6 +61,7 @@ func step(dt: float, view: Variant) -> void:
 		_stage.penetration_m = _ctx().readiness.penetration_m()
 	if _ctx().camera != null:
 		_stage.size_scale = _ctx().camera.size_scale
+	_stage_row(dt)
 	act.stage(dt, _stage)
 	_hole_ready = act.can_target_vulva()
 	_oral_ready = act.can_target_mouth()
@@ -68,6 +72,17 @@ func step(dt: float, view: Variant) -> void:
 	_opening = opening if opening.is_finite() else Vector3.ZERO
 	var mouth := act.mouth_point()
 	_mouth = mouth if mouth.is_finite() else Vector3.ZERO
+
+
+## Debug: one row a second with the depth and penetration the anatomy is handed, so a part that
+## rests at zero names the meter's number rather than the part's own.
+func _stage_row(dt: float) -> void:
+	_row_left -= dt
+	if _row_left > 0.0:
+		return
+	_row_left = 1.0
+	LOG.debug("anatomy stage depth=%.3f penetration_m=%.3f", [
+		float(_stage.depth), float(_stage.penetration_m)])
 
 
 ## One discrete command the player's key or the VR hand queued. The hole toggles the opening; the

@@ -23,8 +23,9 @@ var preferences: Dictionary = {}
 # The act's own stance for the card.
 var cycle_heat := false
 var max_pony_climaxes := 0
+## The `features.hud_readouts` setting, which the card's readout rows follow.
 var hud_readouts := true
-var hud_controls := true
+## The form beat's hint; the handover owns it and keeps it empty on purpose.
 var form_hint := ""
 
 # Her cue and the touch/talk the line channel reads.

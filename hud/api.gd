@@ -702,7 +702,7 @@ static func _state_value(value: Variant) -> int:
 ## Afterglow is mostly passive: hide controls that cannot do anything in that state. Missionary
 ## afterglow keeps lean, caress and the act key; standing keeps lean, reach, caress and the act key.
 func _apply_control_visibility(state: int, view: RefCounted) -> void:
-	var hints_on := bool(view.hud_controls)
+	var hints_on := true
 	if _controls != null:
 		_controls.visible = hints_on and _hint.visible
 	if _hint_gap != null:

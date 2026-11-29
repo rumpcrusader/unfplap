@@ -107,14 +107,14 @@ func _free_bed_session(made: Dictionary) -> void:
 
 ## The `act_body` channel installs one adapter under the Act and binds the live authored pair at
 ## full weight; a steady fan-out keeps it.
+## The `act_body` channel installs one adapter under the Act and binds the live authored pair at
+## full weight; a steady fan-out keeps it. The install is the begin's own, not a later edge's.
 func _check_anon_pair() -> void:
 	var made := _bed_session()
 	var session: POSES = made["session"]
 	var host: Node = made["host"]
 	var body: POSES.PoseActBody = session.act_body()
-	check(not body.live(), "no act body is installed before the fan-out")
-	session.pose_changed()
-	check(body.live(), "the act-body channel installs the adapter")
+	check(body.live(), "a fresh request installs the act body")
 	var adapter: Node = body.node()
 	check(adapter != null and adapter.get_parent() == host,
 		"the adapter is parented under the Act host")

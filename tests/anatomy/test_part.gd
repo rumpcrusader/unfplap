@@ -52,9 +52,9 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func form_fit_id() -> String:
 		return form_fit
 
-	func player_track(target: Vector3, rear: Vector3, up: Vector3, bed: bool,
+	func player_track(target: Vector3, rear: Vector3, up: Vector3,
 			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
-		tracks.append([target, rear, up, bed, penetration_m, delta, mare_anchor, attached])
+		tracks.append([target, rear, up, penetration_m, delta, mare_anchor, attached])
 
 	func animate(_closed: float, _seconds: float) -> void:
 		calls.append(["animate"])
@@ -109,9 +109,9 @@ class FakeFacePart extends "res://mods/unfplap/anatomy/player.gd":
 		bed_inset_m = metres
 		inset_writes += 1
 
-	func track(target: Vector3, rear: Vector3, up: Vector3, bed: bool,
+	func track(target: Vector3, rear: Vector3, up: Vector3,
 			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
-		tracks.append([target, rear, up, bed, penetration_m, delta, mare_anchor, attached])
+		tracks.append([target, rear, up, penetration_m, delta, mare_anchor, attached])
 
 	func encounter(on: bool) -> void:
 		encounters.append(on)
@@ -406,7 +406,7 @@ func run() -> void:
 	var tracked_part := FakeFacePart.new()
 	part_owner.set_part(tracked_part)
 	check(part_owner.part() == tracked_part, "the controller exposes the pushed part")
-	part_owner.player_track(Vector3.ONE, Vector3.BACK, Vector3.UP, false, 0.1, 0.016, null, true)
+	part_owner.player_track(Vector3.ONE, Vector3.BACK, Vector3.UP, 0.1, 0.016, null, true)
 	check(tracked_part.tracks.size() == 1, "the controller forwards the part track")
 	part_owner.set_part(null)
 	check(part_owner.part() == null, "a cleared part handle reads as absent")
@@ -415,7 +415,7 @@ func run() -> void:
 
 	# A closing world removes the player body, and the part under its Hips, from the tree before
 	# `world_closed` reaches the facade. That teardown reset must not read or write world
-	# transforms, and it still collects the bed holder.
+	# transforms.
 	var detached_host := Node3D.new()
 	root.add_child(detached_host)
 	var detached_part: Node = PLAYER_PART.new()
@@ -424,10 +424,7 @@ func run() -> void:
 	detached_mesh.mesh = BoxMesh.new()
 	detached_mesh.set_surface_override_material(0, ShaderMaterial.new())
 	detached_host.add_child(detached_mesh)
-	var detached_holder := Node3D.new()
-	detached_host.add_child(detached_holder)
 	detached_part.set("_mesh", detached_mesh)
-	detached_part.set("_bed_holder", detached_holder)
 	detached_part.set("_ready_amount", 1.0)
 	var detached_place := detached_mesh.transform
 	root.remove_child(detached_host)
@@ -435,7 +432,6 @@ func run() -> void:
 	check(not (detached_part.call("root_now") as Vector3).is_finite(),
 		"a parted-out part reports no root")
 	detached_part.call("reset_state")
-	check(detached_part.get("_bed_holder") == null, "a parted-out reset collects the bed holder")
 	check(detached_mesh.transform.is_equal_approx(detached_place),
 		"a parted-out reset leaves the mesh placement alone")
 	detached_part.queue_free()

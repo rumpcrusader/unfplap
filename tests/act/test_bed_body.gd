@@ -17,6 +17,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 const ANON_BODY := preload("res://player/anon_body.tscn")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 
 const PLAYER_AT := Vector3(5.0, 0.0, 5.0)
@@ -42,6 +43,27 @@ class FakePony extends Node3D:
 
 class FakeAvatar extends Node3D:
 	var desktop_pose_driver: Node = null
+
+
+## The desktop rig with its own game camera: the eye height write the game makes, so the placement's
+## eye line lands on a camera the way it does in the scene.
+class FakeRig extends Node3D:
+	var camera: Camera3D = null
+	var _stand_eye: Variant = 1.7
+	var _eye_height: Variant = 1.7
+	var _pitch: Variant = 0.0
+	var velocity := Vector3.ZERO
+	var form_driver: Variant = null
+
+	func _physics_process(_delta: float) -> void:
+		pass
+
+	func eye_height() -> float:
+		return float(_stand_eye)
+
+	func _set_eye_y(y: float) -> void:
+		if is_instance_valid(camera):
+			camera.position.y = y
 
 
 ## The anatomy handle as a bed act sees it when the part is still on the player rig: it reports a
@@ -76,9 +98,11 @@ class FakeStage extends STAGE:
 
 func run() -> void:
 	_check_placement_leaves_the_rig()
+	_check_install_on_request()
 	var made := _bed_body()
 	_check_body(made)
 	_check_head_clearance(made)
+	_check_writers_restored(made)
 	_free_bed_body(made)
 	await _check_bed_framing()
 	if failures == 0:
@@ -86,7 +110,24 @@ func run() -> void:
 	finish()
 
 
-## A bed family writes nothing: the player rig stays where the act found it.
+## The start's own install: `request()` alone must leave a live act body with a finite eye, and a
+## second fan-out must not install a second one.
+func _check_install_on_request() -> void:
+	var made := _bed_body(false)
+	var session: POSES = made["session"]
+	var body: Variant = session.act_body()
+	check(body != null and body.live(), "a fresh request installs the act body")
+	var eye: Variant = body.eye_transform() if body != null else null
+	check(eye is Transform3D and (eye as Transform3D).origin.is_finite(),
+		"the request's install leaves a finite eye")
+	var node: Variant = body.node() if body != null else null
+	session.pose_changed()
+	check(node != null and body != null and body.node() == node,
+		"a second pose fan-out installs nothing")
+	_free_bed_body(made)
+
+
+## A bed family with no placed body writes nothing: the player rig stays where the act found it.
 func _check_placement_leaves_the_rig() -> void:
 	var game := FakeGame.new()
 	root.add_child(game)
@@ -106,7 +147,7 @@ func _check_placement_leaves_the_rig() -> void:
 	ctx.mare = mare
 	var placement := PLACEMENT.new()
 	placement.bind(ctx)
-	check(not placement.place(), "a bed family places nothing")
+	check(not placement.place(), "a bed family with no placed body places nothing")
 	check(player.global_position.is_equal_approx(PLAYER_AT)
 		and near(player.rotation.y, 0.4),
 		"the bed family leaves the player rig untouched")
@@ -118,8 +159,8 @@ func _check_placement_leaves_the_rig() -> void:
 
 
 ## A live missionary session: her, Anon's parked avatar, the bed and the Act the pose parts hang
-## under.
-func _bed_body() -> Dictionary:
+## under. `fan_out` runs the start's own pose-change fan-out; a start-path check leaves it off.
+func _bed_body(fan_out := true) -> Dictionary:
 	var game := FakeGame.new()
 	root.add_child(game)
 	WORLD.bind_world(game)
@@ -133,6 +174,17 @@ func _bed_body() -> Dictionary:
 	var anon_skeleton := Skeleton3D.new()
 	anon_skeleton.name = "Skeleton3D"
 	avatar.add_child(anon_skeleton)
+	var body_ik := SkeletonModifier3D.new()
+	body_ik.name = "BodyIK"
+	anon_skeleton.add_child(body_ik)
+	var leg_hide := SkeletonModifier3D.new()
+	leg_hide.name = "LegHide"
+	leg_hide.influence = 0.7
+	anon_skeleton.add_child(leg_hide)
+	var anon_driver := Node.new()
+	anon_driver.name = "FakePoseDriver"
+	avatar.add_child(anon_driver)
+	avatar.desktop_pose_driver = anon_driver
 	var hips := anon_skeleton.add_bone("Hips")
 	var spine := anon_skeleton.add_bone("Spine")
 	anon_skeleton.set_bone_parent(spine, hips)
@@ -160,21 +212,33 @@ func _bed_body() -> Dictionary:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
+	# Every writer the act parks, as the game left them: the restore is compared against these.
+	var writers := {
+		"driver": avatar.desktop_pose_driver,
+		"ik": body_ik.active,
+		"leg": leg_hide.influence,
+		"processing": avatar.is_processing(),
+		"top_level": avatar.top_level,
+		"transform": avatar.transform,
+	}
 	var session: POSES = POSES.new(pony, player, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the bed pose enters")
-	session.pose_changed()
+	if fan_out:
+		session.pose_changed()
 	session.write_render_frame(float(pony.body_scale))
 	return {
-		"session": session, "pony": pony, "player": player,
-		"bed": bed, "host": host, "game": game, "ctx": ctx,
+		"session": session, "pony": pony, "player": player, "avatar": avatar,
+		"bed": bed, "host": host, "game": game, "ctx": ctx, "writers": writers,
+		"released": false,
 	}
 
 
 func _free_bed_body(made: Dictionary) -> void:
 	var session: POSES = made["session"]
-	session.release_pose()
+	if not bool(made["released"]):
+		session.release_pose()
 	WORLD.unbind()
 	for key: String in ["host", "pony", "player", "bed", "game"]:
 		var node: Node = made[key]
@@ -199,16 +263,48 @@ func _check_body(made: Dictionary) -> void:
 	var eye: Variant = body.eye_transform()
 	check(eye is Transform3D and (eye as Transform3D).origin.is_finite(),
 		"the act body's placed eye transform is finite")
-	var eye_point: Vector3 = body.eye_point()
+	var eye_point: Vector3 = (eye as Transform3D).origin
 	var mouth: Vector3 = body.mouth_point()
-	check(eye_point.is_finite() and mouth.is_finite(),
-		"the act body's eye and mouth points are finite")
+	check(mouth.is_finite(), "the act body's mouth point is finite")
 	check(eye_point.distance_to(player.global_position) > AWAY_M,
 		"the act body's eye is not the player rig")
 	check(eye_point.distance_to(pony.global_position) > AWAY_M,
 		"the act body's eye is not the mare's own spot")
 	check(mouth.distance_to(eye_point) > 0.0 and mouth.distance_to(eye_point) < 0.5,
 		"the mouth is his own eye-to-mouth offset")
+	var avatar: Node3D = made["avatar"]
+	check(body.node() != avatar and avatar.visible,
+		"his own body is posed, not a second avatar")
+	check(avatar.top_level, "the act body is top-level for the act")
+	check(not avatar.is_processing(), "the act body's own process is parked")
+	var ik: SkeletonModifier3D = avatar.find_child("BodyIK", true, false)
+	check(ik != null and not ik.active, "the body IK is parked for the act")
+	var leg: SkeletonModifier3D = avatar.find_child("LegHide", true, false)
+	check(leg != null and is_zero_approx(leg.influence), "the leg hide is held at zero")
+	check(avatar.desktop_pose_driver == null, "the pose driver is detached")
+	check(not avatar.transform.is_equal_approx(made["writers"]["transform"]),
+		"the body is placed at the authored spot, not left standing")
+
+
+## The act gives every writer back: the parked process, IK, leg hide, pose driver, top level and
+## the body's own transform, compared with the values the fixture set before the start.
+func _check_writers_restored(made: Dictionary) -> void:
+	var session: POSES = made["session"]
+	var avatar: Node3D = made["avatar"]
+	var writers: Dictionary = made["writers"]
+	session.release_pose()
+	made["released"] = true
+	check(is_equal_approx(float(writers["ik"]), 1.0) and avatar.find_child("BodyIK", true, false).active,
+		"the body IK's active state is restored")
+	var leg: SkeletonModifier3D = avatar.find_child("LegHide", true, false)
+	check(near(float(writers["leg"]), leg.influence),
+		"the leg hide's influence is restored: %.2f" % leg.influence)
+	check(avatar.desktop_pose_driver == writers["driver"], "the pose driver is restored")
+	check(avatar.is_processing() == bool(writers["processing"]),
+		"the body's own process is restored")
+	check(avatar.top_level == bool(writers["top_level"]), "the body's top level is restored")
+	check(avatar.transform.is_equal_approx(writers["transform"]),
+		"the body's transform is restored")
 
 
 ## The camera part publishes the bed head clearance the view keeps the eye out of her head with.
@@ -223,15 +319,20 @@ func _check_head_clearance(made: Dictionary) -> void:
 		"the published clearance is the size preset's pad")
 
 
-## The live bed framing against her real posed body: his eye sits over her, not at her opening, on
-## her head side of her hips, and the view carries her head for the rest shot and the forward lean.
+## The live bed framing against her real posed body: the placement puts his own body on the bed,
+## then shapes the rig's own camera to his eye. The game camera is the only camera in the tree, it
+## sits at the authored eye looking at her face at the authored yaw and pitch, the clamp holds, and
+## the release gives the rig back.
 func _check_bed_framing() -> void:
 	var game := FakeGame.new()
 	root.add_child(game)
 	WORLD.bind_world(game)
-	var player := Node3D.new()
+	var player := FakeRig.new()
 	player.name = "FakePlayer"
 	root.add_child(player)
+	player.camera = Camera3D.new()
+	player.add_child(player.camera)
+	player.camera.position = Vector3(0.0, 1.7, 0.0)
 	player.global_position = PLAYER_AT
 	var avatar: Node3D = ANON_BODY.instantiate()
 	avatar.name = "AnonBody"
@@ -240,7 +341,8 @@ func _check_bed_framing() -> void:
 	var pony := FakePony.new()
 	pony.body_scale = 1.0
 	root.add_child(pony)
-	pony.global_position = PONY_AT
+	# The bed act's bed is where she lies, so the frame the pose is composed in is her own spot.
+	pony.global_position = Vector3.ZERO
 	var scene: Node = MARE_BODY.instantiate()
 	root.add_child(scene)
 	_scenes.append(scene)
@@ -260,6 +362,7 @@ func _check_bed_framing() -> void:
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed
+	ctx.request.pose = CATALOG.MISSIONARY
 	ctx.metrics.player_pony = false
 	ctx.headset_view = false
 	ctx.viewport = root
@@ -271,10 +374,10 @@ func _check_bed_framing() -> void:
 	host.name = "FakeAct"
 	root.add_child(host)
 	var session: POSES = POSES.new(pony, player, ctx, host)
+	ctx.pose = session
 	session.set_start(Vector3.ZERO, Vector3.INF)
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	session.request(CATALOG.MISSIONARY)
-	session.pose_changed()
 	ctx.pose_view = session.view()
 	var frame: Transform3D = session.view().bed_frame
 	var to_frame := frame.affine_inverse()
@@ -303,42 +406,123 @@ func _check_bed_framing() -> void:
 	check(eye.y > hips.y + 0.3, "his eye is above her hips: %.2f m" % (eye.y - hips.y))
 	check((eye - hips).dot((head - hips).normalized()) > 0.0,
 		"his eye is on her head side of her hips: %s" % str(eye - hips))
-	var camera := CAMERA.new()
+	# The placement: his body is already there, so the rig is shaped to the eye it landed at.
+	var placement := PLACEMENT.new()
+	placement.bind(ctx)
+	var eye_before := float(player.get("_stand_eye"))
+	var pitch_before := float(player.get("_pitch"))
+	check(placement.place(), "the bed placement places the rig")
+	var cam: Camera3D = player.camera
+	check(_camera_count(root) == 1, "the game camera is the only camera in the tree")
+	check(cam.global_position.distance_to((eye_value as Transform3D).origin) < 0.01,
+		"the game camera sits at his authored eye: %.3f m" % cam.global_position.distance_to(
+			(eye_value as Transform3D).origin))
+	var forward := -cam.global_basis.z
+	var face: Vector3 = ctx.camera.missionary_face_point()
+	var toward := (face - cam.global_position).normalized()
+	check(forward.dot(toward) > 0.8, "the rig camera faces her face: %.2f" % forward.dot(toward))
+	var authored: Vector3 = placement.call("_authored_look")
+	check(near(player.rotation.y, PLACEMENT.yaw_for(Vector3(authored.x, 0.0, authored.z))),
+		"the rig's yaw is his authored facing")
+	check(near(cam.rotation.x, asin(authored.y)),
+		"the rig camera's pitch is the authored look: %.3f vs %.3f" % [
+			cam.rotation.x, asin(authored.y)])
+	check(near(float(player.get("_stand_eye")),
+		(eye_value as Transform3D).origin.y - player.global_position.y),
+		"the eye line is his eye above the floor")
+	check(not player.is_physics_processing(), "the act body holds the rig out of physics")
+	# The clamp holds the authored aim: a look dragged off the cone is pulled back.
+	var yaw := float(player.rotation.y)
+	ctx.camera.look_yaw = yaw + 1.2
+	ctx.camera.camera_owned = true
 	var view := CAMERA_VIEW.new(ctx)
-	camera.wire(ctx, null, view)
-	camera.call("_refresh")
-	view.call("mount")
-	view.call("write_eye")
-	var cam: Camera3D = view.call("view")
-	check(cam != null, "the bed view mounts")
-	if cam != null:
-		var at := to_frame * cam.global_position
-		check(at.distance_to(eye) < 0.001, "the view sits at his eye: %s" % str(at))
-		var forward := -cam.global_basis.z
-		var toward := (frame.basis * (head - at)).normalized()
-		check(forward.dot(toward) > 0.8,
-			"the rest shot faces her head: %.2f" % forward.dot(toward))
-		# A pelvis offset measured from a part that is not on this body must not move his eye: the
-		# head is pinned, so the view stays on the authored shot.
-		var before := cam.global_position
-		anon.offset = Vector3(1.87, 0.0, 0.0)
-		session.write_render_frame(float(pony.body_scale))
-		view.call("write_eye")
-		check(anon.applied.length() > 1.0, "the reported pelvis offset reaches this body")
-		check(cam.global_position.distance_to(before) < 0.02,
-			"a foreign pelvis offset leaves the eye alone: %.3f m" % [
-				cam.global_position.distance_to(before)])
-		anon.offset = Vector3.ZERO
-		session.write_render_frame(float(pony.body_scale))
-		ctx.camera.shot_lean = 1.0
-		view.call("write_eye")
-		forward = -cam.global_basis.z
-		toward = (frame.basis * (head - (to_frame * cam.global_position))).normalized()
-		check(forward.dot(toward) > 0.3,
-			"the forward lean still carries her: %.2f" % forward.dot(toward))
-		ctx.camera.shot_lean = 0.0
-	view.call("unmount")
+	view.call("clamp_look")
+	check(absf(angle_difference(yaw + 1.2, player.rotation.y)) <= CAMERA_VIEW.LOOK_YAW_LIMIT + 0.001,
+		"the bed clamp holds the look inside its cone")
+	# The release gives the eye line back; the scene snapshot owns the spot, and the act body's own
+	# release is what puts the rig back under physics.
+	var rig_placed := player.transform
+	placement.release()
+	check(near(float(player.get("_stand_eye")), eye_before) and near(float(player.get("_pitch")), pitch_before),
+		"the release gives the eye line and the aim back")
+	check(player.transform.is_equal_approx(rig_placed),
+		"the bed exit's spot comes back from the scene snapshot, not the placement")
+	check(not player.is_physics_processing(), "the rig stays held until the act body lets go")
+	session.release_pose()
+	check(player.is_physics_processing(), "the act body's release thaws the rig")
+	_check_attached_seat(avatar, frame, opening)
 	_free_framing(game, player, pony, bed, host, session)
+
+
+## D7's measurement: with his own body posed on the bed, his Hips are where her entrance needs
+## them, so the attached alignment seats the shaft with a small pelvis offset and the tip follows
+## the stroke. That is what makes the bed holder and its zero offset unnecessary.
+func _check_attached_seat(avatar: Node3D, frame: Transform3D, opening_bed: Vector3) -> void:
+	var skeleton: Skeleton3D = avatar.find_child("Skeleton3D", true, false)
+	if skeleton == null:
+		return
+	var hips_bone := skeleton.find_bone("Hips")
+	var head_bone := skeleton.find_bone("Head")
+	if hips_bone < 0 or head_bone < 0:
+		return
+	var hips_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone)
+	var opening := frame * opening_bed
+	var rear := (hips_world.origin - opening).normalized()
+	var up: Vector3 = frame.basis.y.normalized()
+	var part: Node = PLAYER_PART.new()
+	root.add_child(part)
+	part.set_process(false)
+	part.set_physics_process(false)
+	var instance: Node = load(PLAYER_PART.MESH_PATH).instantiate()
+	var meshes: Array = instance.find_children("*", "MeshInstance3D", true, false)
+	var part_mesh: MeshInstance3D = meshes[0] if not meshes.is_empty() else instance as MeshInstance3D
+	if instance != part_mesh:
+		instance.queue_free()
+	var holder := Node3D.new()
+	root.add_child(holder)
+	holder.global_transform = hips_world
+	holder.add_child(part_mesh)
+	part_mesh.visible = true
+	# The live chain is a BoneAttachment on his Hips: the mesh's local place is expressed in the
+	# hips' rest frame, so the part rotates with his pelvis the way it does in the act.
+	part.set("_mesh", part_mesh)
+	part.set("_skeleton", skeleton)
+	part.set("_bone_inverse", skeleton.get_bone_global_rest(hips_bone).affine_inverse())
+	part.set("_scale", 1.0)
+	part.set("_setting_scale", 1.0)
+	part.set("_part_length_scale", 1.0)
+	part.call("_load_place")
+	part.call("_apply_place")
+	part.call("set_aim", rear, opening)
+	var offsets: Array[float] = []
+	var followed := 0.0
+	for penetration: float in [0.0, 0.06, 0.12]:
+		# The live frame order: the authored pose is written fresh, last frame's offset rides his
+		# hips, and the aim asks for this frame's offset from the un-offset pivot.
+		var applied := Vector3.ZERO
+		for _i in 40:
+			holder.global_position = hips_world.origin + applied
+			part.set("hip_offset_applied", applied)
+			part.call("track", opening, rear, up, penetration, 0.016, holder, true)
+			applied = part.call("hip_offset_wanted")
+		holder.global_position = hips_world.origin + applied
+		offsets.append(applied.length())
+		var tip: Vector3 = part.call("tip_center")
+		followed = maxf(followed, absf(tip.distance_to(opening - rear * penetration)))
+	check(offsets[0] < 0.25, "the attached bed alignment needs a small pelvis offset: %.3f m" % offsets[0])
+	check(followed < 0.03, "the attached tip follows the stroke: %.3f m off" % followed)
+	check(near(offsets[2] - offsets[0], 0.12, 0.03),
+		"the pelvis carries the stroke: %.3f m for 0.12 m of penetration" % (offsets[2] - offsets[0]))
+	part.free()
+	holder.free()
+
+
+## Every camera in the scene: a bed act must have exactly the game's one.
+func _camera_count(node: Node) -> int:
+	var count := 1 if node is Camera3D else 0
+	for child: Node in node.get_children():
+		count += _camera_count(child)
+	return count
 
 
 ## One bone's world origin, or an infinite point when the rig has no such bone.

@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's camera part and the live view: the lean and its smoothing, the shot response, the free
-## look, the standing offsets, the missionary eye view and the head clearance.
+## look, the standing offsets, the bed lean and the look clamp.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act_camera/test_camera.gd
 
@@ -15,10 +15,8 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
-const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const CAMERA_CONFIG := preload("res://mods/unfplap/act/camera/config.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 
 
 
@@ -56,22 +54,6 @@ class FakeActBody extends Node:
 
 	func eye_transform() -> Variant:
 		return eye
-
-
-## The act-body handle's session: live while its node exists, the node itself (a bare node with no
-## eye of its own), and the placed eye the handle answers.
-class FakeActSession extends RefCounted:
-	var body: Node = null
-	var eye: Variant = Transform3D.IDENTITY
-
-	func live() -> bool:
-		return is_instance_valid(body)
-
-	func node() -> Node:
-		return body
-
-	func eye_transform() -> Variant:
-		return eye if is_instance_valid(body) else null
 
 
 class FakePlayer extends Node3D:
@@ -139,12 +121,6 @@ class FakeView extends CAMERA_VIEW:
 
 	func prepare() -> void:
 		calls.append("prepare")
-
-	func mount() -> void:
-		calls.append("mount")
-
-	func unmount() -> void:
-		calls.append("unmount")
 
 	func begin_facing(_transform: Transform3D) -> void:
 		calls.append("begin_facing")
@@ -274,11 +250,7 @@ func run() -> void:
 		"the kiss lean starts clear")
 	_check_session()
 	_check_shot()
-	_check_missionary_eye()
-	_check_missionary_fallback()
-	_check_missionary_look_path()
-	_check_missionary_facing()
-	_check_head_clearance()
+	_check_bed_rig()
 	_check_accessors()
 	_check_lean()
 	_check_oral_lean()
@@ -330,9 +302,8 @@ func _check_session() -> void:
 	camera.call("finish_act")
 	check(not camera.camera_owned and camera.camera == null,
 		"finishing the act drops the camera")
-	check((made["view"] as FakeView).calls.has("unmount")
-		and (made["view"] as FakeView).calls.has("restore"),
-		"finishing the act unmounts and restores the view")
+	check((made["view"] as FakeView).calls.has("restore"),
+		"finishing the act restores the view")
 	camera.call("finish_act")
 	check(not camera.camera_owned, "a second finish is a no-op")
 	# A headset standing act asks the anatomy bridge to start VR; AnonPony keeps the stock view.
@@ -382,258 +353,45 @@ func _check_shot() -> void:
 	_free_fixture(made)
 
 
-## The missionary view is the act body's own eye, with no authored shot left to pick. The node the
-## handle exposes carries no eye of its own: only the handle answers it.
-func _check_missionary_eye() -> void:
-	var made := _eye_fixture()
-	var camera: RefCounted = made["camera"]
-	var act: FakeActSession = made["act"]
-	var body: Node = made["body"]
-	var view: Camera3D = camera.call("view")
-	check(is_instance_valid(view) and view.get_parent() == made["pony"],
-		"the act view is mounted once on her")
-	check(camera.has_method("head_look_point_at") and camera.has_method("bed_surface_top"),
-		"the view keeps the gaze and fluid-ground reads")
-	var module: Script = CAMERA_VIEW
-	check(camera.has_method("_shot_basis") and module.get_script_constant_map().has("SHOT_IDS"),
-		"the view reads the authored look path")
-	check(not camera.has_method("_tick_authored") and not camera.has_method("_shot_transform")
-		and not camera.has_method("_blend_shots") and not camera.has_method("_shot_position"),
-		"no shot position or separate authored camera path")
-	act.eye = Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.0, 2.0, 3.0))
-	camera.call("write_eye")
-	check(not body.has_method("eye_transform"),
-		"the exposed act-body node carries no eye of its own")
-	check(view.global_position.is_equal_approx(act.eye.origin),
-		"the view sits at the act body's eye")
-	check(view.global_basis.is_equal_approx(act.eye.basis.orthonormalized()),
-		"a missing look path keeps the eye basis")
-	# Free look turns the eye where it stands, and nothing else does.
-	made["ctx"].camera.camera_owned = true
-	var free_look_previous := C.free_look
-	C._set_value("free_look", true)
-	made["ctx"].host.free_look_rotation = func() -> Vector3: return Vector3(0.2, 0.3, 0.0)
-	camera.call("write_eye")
-	check(not view.global_basis.is_equal_approx(act.eye.basis.orthonormalized()),
-		"free look turns the eye")
-	C._set_value("free_look", free_look_previous)
-	made["ctx"].host.free_look_rotation = Callable()
-	# The view faces her: his forward from the eye points at her face point.
-	act.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
-	var face := Vector3(1.0, 2.0, 2.0)
-	made["ctx"].host.missionary_face_point = func() -> Vector3: return face
-	camera.call("write_eye")
-	var toward := (face - view.global_position).normalized()
-	check((-view.global_basis.z).dot(toward) > 0.9,
-		"the bed view faces her face point from his eye")
-	made["ctx"].host.missionary_face_point = Callable()
-	camera.call("unmount")
-	check(camera.call("view") == null, "the release drops the act view")
-	_free_eye_fixture(made)
-
-
-## A bed act mounts its view before the pose installs his act body. Until that body is live the eye
-## write returns early, so the view starts where the game camera stood, never at the world origin.
-func _check_missionary_fallback() -> void:
-	var made := _eye_fixture()
-	var view_mod: RefCounted = made["camera"]
+## A bed act owns no camera of its own: the game camera the rig carries is the only one, the bed's
+## lean is a pitch and a roll on it with no position offset, and the clamp holds the aim.
+func _check_bed_rig() -> void:
+	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
-	var source: Camera3D = (made["main"] as FakeMain).view
-	view_mod.call("unmount")
-	source.global_transform = Transform3D(Basis(Vector3.UP, 0.5), Vector3(4.0, 5.0, 6.0))
-	var dead := FakeActSession.new()
-	ctx.host.missionary_anon = func() -> Variant: return POSES.PoseActBody.new(dead)
-	view_mod.call("mount")
-	var view: Camera3D = view_mod.call("view")
-	check(view.global_position.is_equal_approx(Vector3(4.0, 5.0, 6.0)),
-		"a not-yet-live act body starts the bed view at the game camera")
-	check(view.global_basis.is_equal_approx(source.global_basis),
-		"a not-yet-live act body keeps the game camera's basis")
-	view_mod.call("write_eye")
-	check((view_mod.call("view") as Camera3D).global_position.is_equal_approx(
-		Vector3(4.0, 5.0, 6.0)),
-		"the eye write leaves the fallback view alone until the body is live")
-	_free_eye_fixture(made)
-
-
-## The missionary view keeps Anon's eye position and takes its orientation from the authored look
-## path: rest, forward, back and both sides select the saved shot bases.
-func _check_missionary_look_path() -> void:
-	var asset: Variant = AUTHORED.shared()
-	check(asset != null and bool(asset.get("has_shots")),
-		"the authored missionary asset still carries its look path")
-	if asset == null:
-		return
-	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
-	var ctx: T.Context = _ctx_of()
-	var shot_view: RefCounted = VIEW.new()
-	shot_view.authored = asset
-	shot_view.bed_frame = frame
-	ctx.pose_view = shot_view
-	ctx.host.missionary_face_point = func() -> Vector3: return Vector3(0.0, 1.0, 0.0)
-	ctx.camera = CAMERA.new(ctx)
-	ctx.camera.camera_owned = true
-	var view: RefCounted = CAMERA_VIEW.new(ctx)
-	var shots: Dictionary = asset.get("shots")
-	var at := Vector3.ZERO
-	var rest: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
-	check(rest.is_equal_approx(_shot_world(frame, shots, "start")),
-		"the rest view uses the authored start look")
-	ctx.camera.shot_lean = 1.0
-	var front: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
-	check(front.is_equal_approx(_shot_world(frame, shots, "front")),
-		"a forward lean uses the front look")
-	ctx.camera.shot_lean = -1.0
-	var back: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
-	check(back.is_equal_approx(_shot_world(frame, shots, "back")),
-		"a backward lean uses the back look")
-	ctx.camera.shot_lean = 0.0
-	ctx.camera.lean_view_side = 1.0
-	var left: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
-	check(left.is_equal_approx(_shot_world(frame, shots, "left")),
-		"a side lean uses the left look")
-	ctx.camera.lean_view_side = -1.0
-	var right: Basis = view.call("_shot_basis", at, Basis.IDENTITY)
-	check(right.is_equal_approx(_shot_world(frame, shots, "right")),
-		"the other side uses the right look")
-
-
-## The authored look path against the pose's own bed space: the live frame's +Z carries her head, so
-## every bed shot must look toward that side of the bed, not away down it. A shot that faces away
-## frames her opening from above instead of her body.
-func _check_missionary_facing() -> void:
-	var asset: Variant = AUTHORED.shared()
-	check(asset != null and bool(asset.get("has_shots")), "the look path is loaded")
-	if asset == null:
-		return
-	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
-	var ctx: T.Context = _ctx_of()
-	var shot_view: RefCounted = VIEW.new()
-	shot_view.authored = asset
-	shot_view.bed_frame = frame
-	ctx.pose_view = shot_view
-	ctx.camera = CAMERA.new(ctx)
-	ctx.camera.camera_owned = true
-	var view: RefCounted = CAMERA_VIEW.new(ctx)
-	var head_axis: Vector3 = frame.basis.z
-	for id: String in ["start", "front", "left", "right"]:
-		ctx.camera.lean_view_forward = 0.0
-		ctx.camera.lean_view_side = 0.0
-		match id:
-			"front":
-				ctx.camera.lean_view_forward = 1.0
-			"left":
-				ctx.camera.lean_view_side = 1.0
-			"right":
-				ctx.camera.lean_view_side = -1.0
-		var basis: Basis = view.call("_shot_basis", Vector3.ZERO, Basis.IDENTITY)
-		var forward := -basis.z.normalized()
-		check(forward.dot(head_axis) > 0.3,
-			"the %s look carries her head side: %.2f" % [id, forward.dot(head_axis)])
-
-
-static func _shot_world(frame: Transform3D, shots: Dictionary, id: String) -> Basis:
-	var shot: Transform3D = shots[id]
-	return (frame.basis * shot.basis).orthonormalized()
-
-
-## His head is pushed out of her skull sphere and muzzle capsule by the frame's clearance.
-func _check_head_clearance() -> void:
-	var made := _eye_fixture()
-	var camera: RefCounted = made["camera"]
-	var act: FakeActSession = made["act"]
-	var pony: FakePony = made["pony"]
-	var ctx: T.Context = made["ctx"]
-	var view: Camera3D = camera.call("view")
-	var boop := FakeBoop.new()
-	pony.boop_node = boop
-
-	# A clearance of zero leaves the eye exactly where the pose put it.
-	ctx.camera.head_clearance = 0.0
-	act.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 1.0, 1.0))
-	boop.skull = Vector3(1.0, 1.0, 1.0)
-	camera.call("write_eye")
-	check(view.global_position.is_equal_approx(Vector3(1.0, 1.0, 1.0)),
-		"no clearance leaves the eye on the pose")
-
-	# The skull sphere: the pad is the clearance over her own radius, scaled with her body.
-	ctx.camera.head_clearance = 0.05
-	camera.call("write_eye")
-	var pushed := view.global_position.distance_to(boop.skull)
-	check(near(pushed, 0.09 + 0.05), "the skull pushes the eye out by her radius and the pad")
-	pony.body_scale = 2.0
-	act.eye = Transform3D(Basis.IDENTITY, boop.skull)
-	camera.call("write_eye")
-	check(near(view.global_position.distance_to(boop.skull), 0.18 + 0.05),
-		"her body scale scales the skull radius")
-	pony.body_scale = 1.0
-
-	# The muzzle capsule: a point between her muzzle and nose is pushed off the segment.
-	boop.skull = Vector3(5.0, 5.0, 5.0)
-	boop.muzzle = Vector3(0.0, 0.0, 0.0)
-	boop.nose = Vector3(0.0, 0.0, 0.4)
-	act.eye = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.2))
-	camera.call("write_eye")
-	var to_axis := view.global_position.distance_to(Vector3(0.0, 0.0, 0.2))
-	check(near(to_axis, 0.04 + 0.05), "her muzzle pushes the eye off the capsule axis")
-	boop.free()
-	_free_eye_fixture(made)
-
-
-## One live scene for the missionary view: the player rig, the game, her and the posed act body.
-func _eye_fixture() -> Dictionary:
-	var main := FakeMain.new()
-	var player := FakePlayer.new()
-	main.add_child(player)
-	main.player = player
-	WORLD.bind_player(main.player)
-	main.view = Camera3D.new()
-	main.add_child(main.view)
-	player.camera = main.view
-	root.add_child(main)
-	var game := FakeGame.new()
-	root.add_child(game)
-	WORLD.bind_world(game)
-	var pony := FakePony.new()
-	root.add_child(pony)
-	var ctx: T.Context = _ctx_of()
-	ctx.metrics.player_pony = false
-	ctx.mare = pony
-	ctx.viewport = root
-	ctx.camera = CAMERA.new(ctx)
-	ctx.camera.camera_owned = true
-	ctx.camera.head_clearance = 0.0
-	var bare := Node.new()
-	var act_session := FakeActSession.new()
-	act_session.body = bare
-	var body_handle := POSES.PoseActBody.new(act_session)
-	ctx.host.missionary_anon = func() -> Variant: return body_handle
-	_pose(ctx, "bed")
-	var camera: RefCounted = CAMERA_VIEW.new(ctx)
-	camera.call("mount")
-	return {
-		"camera": camera, "ctx": ctx, "body": bare, "act": act_session, "pony": pony,
-		"main": main, "game": game, "player": player,
-	}
-
-
-func _free_eye_fixture(made: Dictionary) -> void:
-	var main: FakeMain = made["main"]
 	var player: FakePlayer = made["player"]
-	var pony: FakePony = made["pony"]
-	var game: FakeGame = made["game"]
-	var body: Node = made["body"]
-	WORLD.unbind()
-	root.remove_child(pony)
-	pony.free()
-	root.remove_child(game)
-	game.free()
-	main.remove_child(player)
-	main.remove_child(main.view)
-	player.free()
-	(main.view as Camera3D).free()
-	main.free()
-	body.free()
+	var game_view: Camera3D = (made["main"] as FakeMain).view
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
+	check(not view.has_method("mount") and not view.has_method("unmount")
+		and not view.has_method("write_eye") and not view.has_method("view"),
+		"the view owns no act camera")
+	ctx.camera.camera_owned = true
+	ctx.camera.camera = game_view
+	ctx.camera.free_camera_active = true
+	ctx.camera.standing_lean_scale = 1.0
+	ctx.camera.look_pitch = -0.2
+	ctx.camera.look_yaw = 0.3
+	player.rotation.y = 0.3
+	var base := game_view.transform
+	ctx.camera.lean_view_forward = 1.0
+	ctx.camera.lean_view_side = 1.0
+	view.call("tick")
+	check(near(game_view.rotation.x, -0.2 - deg_to_rad(MOTION.LEAN_PITCH_DEG)),
+		"the bed lean pitches the game camera down")
+	check(near(game_view.rotation.z, -deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG)),
+		"the bed lean rolls the game camera")
+	check(game_view.transform.origin.is_equal_approx(base.origin),
+		"the bed lean moves no position")
+	ctx.camera.lean_view_forward = 0.0
+	ctx.camera.lean_view_side = 0.0
+	player.rotation.y = 2.0
+	view.call("clamp_look")
+	check(near(angle_difference(0.3, player.rotation.y), CAMERA_VIEW.LOOK_YAW_LIMIT),
+		"the bed clamp holds his yaw inside the cone")
+	player._pitch = 1.4
+	view.call("clamp_look")
+	check(near(game_view.rotation.x, -0.2 + CAMERA_VIEW.LOOK_PITCH_LIMIT),
+		"the bed clamp holds his pitch inside the cone")
+	_free_fixture(made)
 
 
 func _check_lean() -> void:
@@ -923,7 +681,7 @@ func _check_motion() -> void:
 	ctx.headset_view = false
 	_pose(ctx, "bed")
 	camera.call("apply_motion")
-	check(not view.calls.has("tick"), "the bed view is written at render time, not in physics")
+	check(view.calls.has("tick"), "the bed dispatches the rig camera's lean")
 	_pose(ctx, "standing")
 	camera.call("apply_motion")
 	check(view.calls.has("tick"), "standing dispatches the player-camera view")
@@ -959,7 +717,6 @@ func _check_standing_shot_offsets() -> void:
 	var pitch_previous := C.camera_pitch_deg
 	C._set_value("camera_forward_m", 0.0)
 	C._set_value("camera_pitch_deg", 0.0)
-	cam.look_captured = true
 	view.position = Vector3(0.0, 1.7, 0.0)
 	var standing: RefCounted = CAMERA_VIEW.new(ctx)
 	standing.call("prepare")
@@ -1190,7 +947,7 @@ func _check_accessors() -> void:
 
 
 ## A standing act that ends while leaning gives the player camera's rotation back, not only its
-## position; a bed act never saved that rotation and leaves it to its own unmount.
+## position; a bed act has no live camera view and leaves the camera to the scene snapshot.
 func _check_lean_exit() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
@@ -1222,7 +979,7 @@ func _check_lean_exit() -> void:
 	var bed_view: RefCounted = CAMERA_VIEW.new(ctx)
 	bed_view.call("restore")
 	check(view.rotation.is_equal_approx(base),
-		"a bed restore leaves the game camera's rotation to the unmount")
+		"a bed restore leaves the game camera's rotation alone")
 	_free_fixture(made)
 
 

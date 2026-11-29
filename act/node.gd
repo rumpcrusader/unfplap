@@ -896,9 +896,13 @@ func _publish_live() -> void:
 	var aftercare: Aftercare = _ctx.aftercare
 	live.close_hint = aftercare.hint() if aftercare != null else ""
 	live.close_earned = aftercare != null and aftercare.close_caress_earned
+	live.hud_readouts = bool(C.hud_readouts)
+	live.form_hint = _ctx.handover.form_hint() if _ctx.handover != null else ""
+	live.summary_hud = _ctx.verdict.hud if _ctx.verdict != null else ""
 	var readiness: Readiness = _ctx.readiness
 	if readiness == null:
 		return
+	live.preferences = readiness.preferences()
 	live.cue = readiness.cue_text()
 	live.cue_override = readiness.cue_override()
 	live.mood = readiness.mood()
@@ -911,11 +915,11 @@ func _publish_live() -> void:
 
 
 ## The kiss part's live reads. The standing kiss is the game's; the bed kiss is the face's, so the
-## Act keeps the part fed and the context carrying whether a kiss owns the face this frame.
+## Act keeps the part fed and the context carrying whether a kiss owns the face this frame. The
+## shown latch is Progress's alone.
 func _sync_kiss() -> void:
 	if _kiss == null:
 		return
-	_kiss.set_shown(_kiss.active())
 	_kiss.reads.live = _ctx.public_state == "ACTIVE" or _ctx.public_state == "CLIMAX"
 	_kiss.reads.camera = World.camera()
 	var camera: CameraPart = _ctx.camera

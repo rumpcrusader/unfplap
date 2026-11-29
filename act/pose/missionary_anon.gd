@@ -58,6 +58,13 @@ var _leg_hide_influence := 0.0
 var _driver: Node
 var _avatar_processing := true
 var _avatar_transform := Transform3D.IDENTITY
+## The body is the game's own Anon, a child of his presentation. The act's placement is world
+## space, so the body is top-level for the act and its parent's move cannot carry it twice.
+var _avatar_top_level := false
+## The rig the body hangs off is held out of physics for the act: a resolving capsule would shove
+## the eye line the placement owns, and the act body is not moved by the rig.
+var _rig: Node3D
+var _rig_physics := true
 ## Every bone's local transform before the act, put back whole: the authored pose keeps its stretched
 ## positions and the game re-poses rotations after the act but not every bone position.
 var _saved_bones: Array[Transform3D] = []
@@ -96,7 +103,7 @@ func install(context: T.Context) -> bool:
 	_ctx_ref = weakref(context)
 	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
 		return false
-	avatar = WORLD.player_rig().find_child("AnonBody", true, false) as Node3D
+	avatar = WORLD.anon().body()
 	if not is_instance_valid(avatar):
 		return false
 	skeleton = avatar.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -104,6 +111,14 @@ func install(context: T.Context) -> bool:
 		return false
 	_avatar_processing = avatar.is_processing()
 	_avatar_transform = avatar.transform
+	_avatar_top_level = avatar.top_level
+	# His placement is the act's world placement. The presentation (top-level itself) follows the
+	# rig, so the body must not ride it: top-level for the act, and the global pose kept on the way
+	# in rather than jumping to the parent's frame until the first render write.
+	if not avatar.top_level:
+		var placed := avatar.global_transform
+		avatar.top_level = true
+		avatar.global_transform = placed
 	_hand_offsets.clear()
 	for side: String in ["left", "right"]:
 		var offset_key := "left_hand_offset" if side == "left" else "right_hand_offset"
@@ -134,6 +149,14 @@ func install(context: T.Context) -> bool:
 		_body_ik = ik as SkeletonModifier3D
 		_body_ik_was_active = _body_ik.active
 		_body_ik.active = false
+	# The rig's own physics holds the capsule and the eye-height write; the act's placement owns both
+	# values now, so it is held for the act and given back in `remove()`.
+	_rig = WORLD.player_rig()
+	if is_instance_valid(_rig):
+		_rig_physics = _rig.is_physics_processing()
+		_rig.set_physics_process(false)
+		if _rig.get("velocity") != null:
+			WORLD.set_velocity(_rig, Vector3.ZERO)
 	# His own `_process` drives the IK targets, height feedback, finger curl and `LegHide`; the act
 	# writes all of that itself, so the mattress-height camera would read as a crouch, the legs
 	# would collapse and the fists would overwrite the authored fingers. The skeleton keeps updating.
@@ -172,6 +195,9 @@ func install(context: T.Context) -> bool:
 func remove() -> void:
 	active = false
 	_eye_cached = false
+	if is_instance_valid(_rig):
+		_rig.set_physics_process(_rig_physics)
+	_rig = null
 	_remove_palm_scale()
 	if is_instance_valid(_leg_hide):
 		_leg_hide.influence = _leg_hide_influence
@@ -181,8 +207,10 @@ func remove() -> void:
 	_body_ik = null
 	if is_instance_valid(avatar):
 		WORLD.anon().set_pose_driver(_driver)
-		# The act wrote his world placement every frame; put the rig back exactly where the
-		# presentation left it, then hand it back.
+		# The act wrote his world placement every frame; the presentation's own frame takes him
+		# back, then the saved transform and top-level flag put him exactly where the game last had
+		# him.
+		avatar.top_level = _avatar_top_level
 		avatar.transform = _avatar_transform
 		avatar.set_process(_avatar_processing)
 		# Visibility and process mode are the presentation's hold, already released by the frame;
@@ -785,18 +813,13 @@ static func _blend_frame(from: Transform3D, to: Transform3D, t: float) -> Transf
 		from.origin.lerp(to.origin, eased))
 
 
-## The act camera's transform: his posed head plus the game's own eye offset. Reads the eye cached
-## by `apply()` for this frame, before the game's `HeadHide` collapses the head bone.
+## His placed eye: his posed head plus the game's own eye offset. Reads the eye cached by `apply()`
+## for this frame, before the game's `HeadHide` collapses the head bone; the start's placement and
+## her gaze are its readers.
 func eye_transform() -> Variant:
 	if not active or not _eye_cached:
 		return null
 	return _eye_world
-
-
-## His eye in world space, for her gaze and the aim diagnostics.
-func eye_point() -> Vector3:
-	var eye: Variant = eye_transform()
-	return (eye as Transform3D).origin if eye is Transform3D else Vector3.INF
 
 
 ## His mouth in world space: the eye plus the game's own eye-to-mouth offset. The kiss and her gaze
@@ -825,47 +848,6 @@ func _cache_eye() -> void:
 		return
 	_eye_world = eye
 	_eye_cached = true
-
-
-## One debug line per act: his body scale, the bones that are not at rest, what is still driving
-## him, and where the eye actually points. A stretch names the bone here instead of guessing.
-func diag_row(face: Vector3, vulva: Vector3) -> String:
-	if not is_instance_valid(avatar) or not is_instance_valid(skeleton):
-		return "inactive"
-	var world := avatar.global_transform.basis.get_scale()
-	var lo := INF
-	var hi := 0.0
-	var odd: Array[String] = []
-	for i in skeleton.get_bone_count():
-		var s := skeleton.get_bone_pose_scale(i)
-		var m := maxf(absf(s.x), maxf(absf(s.y), absf(s.z)))
-		if m > 0.01:
-			lo = minf(lo, m)
-			hi = maxf(hi, m)
-		if (m > 1.5 or (m < 0.5 and m > 0.01)) and odd.size() < 6:
-			odd.append("%s=%.2f" % [skeleton.get_bone_name(i), m])
-	var row := "avatar_scale=(%.2f,%.2f,%.2f) bone_scale=%.2f..%.2f process=%s body_ik=%s legs=%.2f" % [
-		world.x, world.y, world.z, lo if lo < INF else 0.0, hi,
-		str(avatar.is_processing()),
-		str(_body_ik.active) if is_instance_valid(_body_ik) else "null",
-		_leg_hide.influence if is_instance_valid(_leg_hide) else -1.0]
-	if not odd.is_empty():
-		row += " odd=[%s]" % ", ".join(odd)
-	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
-	if anon != null and anon.showing():
-		var part_scale: Vector3 = anon.debug_scale()
-		if part_scale.is_finite():
-			row += " part_scale=(%.2f,%.2f,%.2f)" % [
-				part_scale.x, part_scale.y, part_scale.z]
-	var eye: Variant = eye_transform()
-	if eye is Transform3D:
-		var at := (eye as Transform3D).origin
-		var fwd: Vector3 = -(eye as Transform3D).basis.z.normalized()
-		if face.is_finite() and at.distance_squared_to(face) > 0.0001:
-			row += " eye_face=%.0f°" % rad_to_deg(fwd.angle_to((face - at).normalized()))
-		if vulva.is_finite() and at.distance_squared_to(vulva) > 0.0001:
-			row += " eye_vulva=%.0f°" % rad_to_deg(fwd.angle_to((vulva - at).normalized()))
-	return row
 
 
 ## The pelvis offset the attached alignment asked for this frame, in world space.

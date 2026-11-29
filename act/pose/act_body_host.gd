@@ -98,14 +98,6 @@ func mouth_point() -> Vector3:
 	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
 
 
-## The act body's authored eye point; INF when it is missing, inactive or non-finite.
-func eye_point() -> Vector3:
-	if not live():
-		return Vector3.INF
-	var value: Variant = _body.eye_point()
-	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
-
-
 ## The act body's placed eye transform, or null while no body is installed or none is cached.
 func eye_transform() -> Variant:
 	return _body.eye_transform() if is_instance_valid(_body) else null
@@ -117,13 +109,6 @@ func transform() -> Transform3D:
 		return Transform3D.IDENTITY
 	var avatar: Variant = _body.get("avatar")
 	return (avatar as Node3D).global_transform if avatar is Node3D else Transform3D.IDENTITY
-
-
-## The act body's debug row, or "" when no body is installed.
-func diag_row(face: Vector3, vulva: Vector3) -> String:
-	if not is_instance_valid(_body):
-		return ""
-	return str(_body.diag_row(face, vulva))
 
 
 func refresh_palm() -> void:

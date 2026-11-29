@@ -33,14 +33,8 @@ class FakeActBody extends ACT_BODY:
 	func eye_transform() -> Variant:
 		return eye if active else null
 
-	func eye_point() -> Vector3:
-		return Vector3(0.4, 0.5, 0.6)
-
 	func mouth_point() -> Vector3:
 		return Vector3(0.1, 0.2, 0.3)
-
-	func diag_row(_face: Vector3, _vulva: Vector3) -> String:
-		return "row"
 
 	func refresh_palm() -> void:
 		palms += 1
@@ -239,17 +233,14 @@ func _check_handle() -> void:
 		"the handle reads his placed eye transform")
 	check(not bare.has_method("eye_transform"),
 		"a node with no eye of its own still yields the handle eye")
-	check(handle.eye_point().is_equal_approx(Vector3(0.4, 0.5, 0.6)), "the handle reads his eye")
 	check(handle.mouth_point().is_equal_approx(Vector3(0.1, 0.2, 0.3)),
 		"the handle reads his mouth")
-	check(handle.diag_row(Vector3.ZERO, Vector3.ZERO) == "row", "the handle reads his debug row")
 	check(handle.transform() == Transform3D.IDENTITY,
 		"a body without an avatar reports no transform")
 	handle.refresh_palm()
 	check(body.palms == 1, "the handle refreshes the palm")
 	body.active = false
-	check(not handle.live() and not handle.eye_point().is_finite()
-		and handle.eye_transform() == null,
+	check(not handle.live() and handle.eye_transform() == null,
 		"an inactive body reports not live and no eye")
 	host._body = null
 	check(not handle.live() and handle.node() == bare and handle.eye_transform() == null,

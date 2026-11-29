@@ -86,8 +86,6 @@ var _squash := 0.0
 var _squash_speed := 0.0
 var _last_root := Vector3.INF
 var _last_velocity := Vector3.ZERO
-var _bed_holder: Node3D
-var _home: Node
 ## The applied penetration in metres and whether it has been seeded from the act's stance yet.
 var _p_smooth := 0.0
 var _p_started := false
@@ -161,10 +159,6 @@ func _drop_mesh() -> void:
 		_tween = null
 	if _legs_swapped and is_instance_valid(_skeleton):
 		_swap_legs(false)
-	if is_instance_valid(_bed_holder):
-		_bed_holder.queue_free()
-	_bed_holder = null
-	_home = null
 	if is_instance_valid(_mesh):
 		_mesh.queue_free()
 	_mesh = null
@@ -316,18 +310,15 @@ func apply_live() -> void:
 		_apply_girth()
 
 
-## Place the part for this frame; the attached pose keeps it on his hips, the bed pose on hers.
-## `penetration_m` is metres past her lips, negative for the back-out standoff.
-func track(target: Vector3, rear: Vector3, up: Vector3, bed: bool, penetration_m: float,
-		delta: float, mare_anchor: Node3D, attached := true) -> void:
+## Place the part for this frame on his hips; `penetration_m` is metres past her lips, negative
+## for the back-out standoff. `rear` is her opening's axis, which the bend solve reads; `up` and the
+## mare anchor stay on the signature because the caller and the tests speak them.
+func track(target: Vector3, rear: Vector3, _up: Vector3, penetration_m: float,
+		delta: float, _mare_anchor: Node3D, attached := true) -> void:
 	if not _in_tree() or not _mesh.visible or placing:
 		return
 	_throb_tick(delta, penetration_m / maxf(shaft_length_m(), 0.001))
-	var shown := _smooth_penetration(penetration_m, delta, target, attached and not bed)
-	if bed:
-		_track_bed(target, rear, up, shown, mare_anchor)
-		return
-	_end_bed()
+	var shown := _smooth_penetration(penetration_m, delta, target, attached)
 	_aim_part(target, shown, attached)
 	if delta <= 0.0:
 		return
@@ -485,37 +476,6 @@ func _set_bend(turn: Vector3) -> void:
 		material.set_shader_parameter("bend_turn", turn)
 
 
-## Missionary on the bed body: the part rides her hips, so the holder sits `shaft - penetration`
-## behind her lips and the tip lands exactly that deep. A negative penetration is the standoff.
-func _track_bed(target: Vector3, rear: Vector3, up: Vector3, penetration_m: float,
-		mare_anchor: Node3D) -> void:
-	if not is_instance_valid(_bed_holder):
-		_bed_holder = Node3D.new()
-		_bed_holder.name = "UnfplapAnonBedHolder"
-		mare_anchor.add_child(_bed_holder)
-		_home = _mesh.get_parent()
-		_mesh.reparent(_bed_holder, false)
-		_set_bend(Vector3.ZERO)
-		var straight := _straighten().scaled(Vector3.ONE * _scale * _setting_scale)
-		_mesh.transform = Transform3D(straight, -(straight * PIVOT))
-	var reach := shaft_length_m() - penetration_m
-	_bed_holder.global_transform = Transform3D(Basis.looking_at(rear, up), target + rear * reach)
-	# The part rides her lips, so his body must not be pulled toward it: a pelvis offset measured
-	# from a holder on her hips would shove the act body out of its authored pose.
-	_hip_offset_wanted = Vector3.ZERO
-	hip_offset_applied = Vector3.ZERO
-
-
-func _end_bed() -> void:
-	if not is_instance_valid(_bed_holder):
-		return
-	if is_instance_valid(_mesh) and is_instance_valid(_home):
-		_mesh.reparent(_home, false)
-		_apply_place()
-	_bed_holder.queue_free()
-	_bed_holder = null
-
-
 ## integration: world radius of the shaft where it passes through `opening`.
 func girth_at(opening: Vector3) -> float:
 	if not _in_tree() or not _mesh.visible:
@@ -670,13 +630,9 @@ func reset_state() -> void:
 	if not is_instance_valid(_mesh):
 		return
 	if not _in_tree():
-		# Outside the tree: reparenting and world transforms would error, so only the bed holder is
-		# collected.
-		if is_instance_valid(_bed_holder):
-			_bed_holder.queue_free()
-			_bed_holder = null
+		# Outside the tree: a world transform would error, so the mesh keeps its place until the
+		# next build.
 		return
-	_end_bed()
 	_set_bend(Vector3.ZERO)
 	_apply_place()
 	_apply_girth()

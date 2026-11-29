@@ -24,6 +24,8 @@ const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_anon.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
+const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY := "test_mare"
@@ -154,8 +156,59 @@ func _new_input() -> RefCounted:
 	return input
 
 
+## Her anatomy part as the stroke scale reads it: the visible shaft length in metres.
+class FakeAnonPart extends CORE.AnonBody:
+	var length := 0.2
+
+	func _init() -> void:
+		super(null)
+
+	func shaft_length_m() -> float:
+		return length
+
+
+## The anatomy stage as the input part reads it: the Anon handle and nothing else.
+class FakeStage extends STAGE:
+	var part: CORE.AnonBody = null
+
+	func anon() -> CORE.AnonBody:
+		return part
+
+
+## The stroke path with one pose family and the standing act's mouse strokes: the input part's
+## depth tracker, its read into readiness and the meter's own readout.
+func _stroke_run(family: String) -> Dictionary:
+	var ctx: T.Context = T.Context.new()
+	ctx.camera = CAMERA.new(ctx)
+	ctx.metrics = Types.ActMetrics.new()
+	var part := FakeAnonPart.new()
+	var stage := FakeStage.new()
+	stage.part = part
+	ctx.anatomy_stage = stage
+	var view: RefCounted = POSE_VIEW.new()
+	view.family = family
+	var input: RefCounted = INPUT.new()
+	input.bind(view, ctx)
+	input.set_phase("ACTIVE")
+	var readiness := READINESS.new(func() -> float: return part.shaft_length_m(),
+		func() -> String: return family, Callable())
+	readiness.start(PONY, ctx.metrics)
+	readiness.activate()
+	for _i in 40:
+		input.call("_mouse_thrust", -12.0)
+		readiness.thrust(input.take_stroke())
+		readiness.tick(0.05)
+	return {
+		"depth": readiness.depth(),
+		"penetration": readiness.penetration_m(),
+		"reach": readiness.reach_m(),
+		"shaft": readiness.shaft_m(),
+	}
+
+
 func run() -> void:
 	_check_part_defaults()
+	_check_penetration()
 	_check_input_verbs()
 	_check_seated_q()
 	_check_player_lock()
@@ -302,6 +355,24 @@ func _check_player_lock() -> void:
 	for node: Node in [kisser, body, pony, rig, world]:
 		root.remove_child(node)
 		node.free()
+
+
+## The bed stroke lands the standing act's depth: the depth scale and the meter's read are the same
+## in both families, so a bed act fed the same strokes reaches a non-zero penetration.
+func _check_penetration() -> void:
+	var standing := _stroke_run("standing")
+	var bed := _stroke_run("bed")
+	check(float(standing["penetration"]) > 0.0,
+		"the standing stroke reaches a non-zero penetration: %.3f" % standing["penetration"])
+	check(float(bed["penetration"]) > 0.0,
+		"a bed stroke reaches a non-zero penetration: %.3f" % bed["penetration"])
+	check(near(float(bed["penetration"]), float(standing["penetration"])),
+		"the bed stroke carries the standing act's depth: %.3f vs %.3f" % [
+			bed["penetration"], standing["penetration"]])
+	check(float(bed["depth"]) > 0.0, "the bed meter climbs: %.3f" % bed["depth"])
+	check(near(float(bed["reach"]), 0.2 - C.pelvis_gap_m),
+		"the bed reach is the real shaft behind the pelvis gap: %.3f" % bed["reach"])
+	check(near(float(bed["shaft"]), 0.2), "the bed shaft is the part's own length")
 
 
 ## The parts a suite builds from nothing start on their rest values: the meter's opening mood, the

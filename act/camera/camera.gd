@@ -114,8 +114,6 @@ var camera_bob: float
 ## The player look the act captured and the live view it applies.
 var look_yaw := 0.0
 var look_pitch := 0.0
-## True once the act captured the player look for the act's own write-back.
-var look_captured := false
 ## The glance side the act last asked the game for; empty for none.
 var forced_glance := ""
 ## The kiss lean's live drop and travel, eased with the kiss amount.
@@ -179,9 +177,6 @@ func enter(pose: String) -> void:
 	if view != null:
 		view.reset()
 	reset_lean_state()
-	# The bed act's own view is mounted before the shot takes the player camera.
-	if view != null and family == "bed":
-		view.mount()
 	if _ctx() == null:
 		return
 	_vr_start = begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
@@ -243,14 +238,12 @@ func update(dt: float, paused: bool = false) -> void:
 		apply_motion()
 
 
-## One render frame: the values this part owns, the act view's eye write, the look clamp, her look
-## at this frame's point and then the shot, in the live order and after the game's own camera
-## writers.
+## One render frame: the values this part owns, the look clamp, her look at this frame's point and
+## then the shot, in the live order and after the game's own camera writers.
 func present(dt: float) -> void:
 	if _ctx() == null or not camera_owned or view == null:
 		return
 	_refresh()
-	view.write_eye()
 	view.clamp_look()
 	write_look_target()
 	if shot == Shot.CLIMAX:
@@ -299,7 +292,6 @@ func note_player_eye_height(value: float) -> void:
 func note_look(yaw: float, pitch: float) -> void:
 	look_yaw = yaw
 	look_pitch = pitch
-	look_captured = true
 
 
 ## The over-the-shoulder glance the act last asked the game for, or "".
@@ -356,8 +348,6 @@ func write_look_target() -> void:
 	if _ctx() == null or not is_instance_valid(WORLD.player_rig()):
 		return
 	var eye: Camera3D = WORLD.camera()
-	if pose_family() == "bed" and view != null and is_instance_valid(view.view()):
-		eye = view.view()
 	var amount := clampf(_ctx().kiss.amount() if _ctx().kiss != null else 0.0, 0.0, 1.0)
 	var point := _look_point
 	if is_instance_valid(eye):
@@ -380,13 +370,13 @@ func write_look_target() -> void:
 func gaze_point() -> Vector3:
 	if _ctx() == null:
 		return Vector3.ZERO
-	# The pose part owns the act body; the camera reads only its live eye, so it never preloads
-	# the pose's types.
+	# The pose part owns the act body; the camera reads only its live eye transform, so it never
+	# preloads the pose's types.
 	var body: Variant = _ctx().host.missionary_body()
 	if body != null and body.live():
-		var point: Vector3 = body.eye_point()
-		if point.is_finite():
-			var aim := point
+		var eye: Variant = body.eye_transform()
+		if eye is Transform3D and (eye as Transform3D).origin.is_finite():
+			var aim := (eye as Transform3D).origin
 			aim.y += C.missionary_size().gaze_offset_mm / 1000.0
 			if view != null and view.has_method("head_look_point_at"):
 				return view.head_look_point_at(aim)
@@ -461,7 +451,6 @@ func finish_act() -> void:
 	if standing_anon != null:
 		standing_anon.remove()
 	if view != null:
-		view.unmount()
 		view.restore()
 	camera_basis_ready = false
 	camera = null
@@ -818,11 +807,9 @@ func _pony_node() -> Node3D:
 	return _ctx().mare if _ctx() != null else null
 
 
-## Dispatch the live view. The bed view is written at render time from his posed head; standing
-## applies the player-camera offsets. Debug free look leaves the stock player camera alone.
+## Dispatch the live view. Both families shape the game camera the rig carries; debug free look
+## leaves the stock player camera alone.
 func apply_motion() -> void:
-	if pose_family() == "bed":
-		return
 	if free_look_active():
 		return
 	if view != null:

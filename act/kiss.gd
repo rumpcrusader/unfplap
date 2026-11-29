@@ -140,16 +140,15 @@ func active() -> bool:
 	return _base_kiss_active or _base_kiss_releasing
 
 
-## Whether the act's kiss is on this frame. The Progress state owns the latch and writes it after
-## its own input; the Act mirrors the stock kiss's release state at the top of each frame, which is
-## what the afterglow sees while the stock kiss eases out. Two writers on the owner's one field, in
-## the same order the old record had, because the bed kiss has no stock kiss and the release
-## outlives the latch.
+## The Progress state's own latch: the kiss the player asked for this act. The standing stock kiss
+## outlives it through its release, so the live answer is the latch or the stock kiss; nothing else
+## writes either one.
 var _shown := false
 
 
+## The live kiss answer: the state's own latch, or the game's kiss while its release eases.
 func shown() -> bool:
-	return _shown
+	return _shown or active()
 
 
 func set_shown(value: bool) -> void:

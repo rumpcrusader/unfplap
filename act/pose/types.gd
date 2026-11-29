@@ -210,9 +210,6 @@ class PoseActBody extends RefCounted:
 	func mouth_point() -> Vector3:
 		return _act_body.mouth_point() if _act_body != null else Vector3.INF
 
-	func eye_point() -> Vector3:
-		return _act_body.eye_point() if _act_body != null else Vector3.INF
-
 	## The adapter's placed eye transform, or null while it has not cached one.
 	func eye_transform() -> Variant:
 		return _act_body.eye_transform() if _act_body != null else null
@@ -220,9 +217,6 @@ class PoseActBody extends RefCounted:
 	## His placed avatar's world transform.
 	func transform() -> Transform3D:
 		return _act_body.transform() if _act_body != null else Transform3D.IDENTITY
-
-	func diag_row(face: Vector3, vulva: Vector3) -> String:
-		return _act_body.diag_row(face, vulva) if _act_body != null else ""
 
 	func refresh_palm() -> void:
 		if _act_body != null:

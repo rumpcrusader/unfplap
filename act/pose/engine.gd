@@ -297,6 +297,10 @@ func _begin(start: PT.PoseStart) -> bool:
 	if str(_view.contact_kind) == "face":
 		_face_driver.begin(_view, _space.frame(_view))
 		_face_tick(0.0)
+	# The start's own install: the fan-out is the one edge that reaches the act body, and a fresh
+	# start has no later edge to wait for. Idempotent, so the swap and the settings paths still fan
+	# out on their own.
+	pose_changed()
 	return true
 
 

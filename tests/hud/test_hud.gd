@@ -28,7 +28,6 @@ func _view() -> ACT_LIVE:
 	facts.last_pattern = "steady"
 	facts.preferences = {"intensity": "soft", "pattern": "steady"}
 	facts.hud_readouts = true
-	facts.hud_controls = true
 	facts.auto_shape = "cosine"
 	facts.auto_min_depth = 0.2
 	facts.auto_max_depth = 0.9
@@ -134,13 +133,7 @@ func _check_controls() -> void:
 	check(readiness.text.begins_with("Wants:"), "readiness line reaches the HUD")
 	var controls := hud.get("_controls") as Control
 	check(controls != null and controls.visible, "control card shows while active")
-	view.hud_controls = false
-	hud.call("update_from", view)
-	check(not controls.visible, "control hints switch hides the card")
-	check((hud.get("_hint_readiness") as Control).visible, "readouts stay when hints are off")
-	view.hud_controls = true
-	hud.call("update_from", view)
-	check(controls.visible, "control hints switch shows the card")
+	check((hud.get("_hint_readiness") as Control).visible, "the readouts row shares the card")
 	var rows: Dictionary = hud.get("_control_rows")
 	var kiss := rows.get("kiss") as Control
 	check(kiss != null and kiss.visible, "kiss row shows while active")

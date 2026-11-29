@@ -21,6 +21,15 @@ her placed in front of that rig instead, because she rides it. A placement that 
 the rig untouched: it never ends an act. Nothing gates a start on the game's idle presentation any
 more; the act's own face entry already drops it.
 
+A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
+first, the eye it lands at and his authored facing become the rig's floor spot, yaw, eye line and
+forced aim, and the game camera he already carries becomes the shot. The rig is frozen for the act
+so its capsule cannot resolve against the bed it stands in, and the bed pose's own look is what the
+forced pitch reproduces even while the entrance has her still standing beside the mattress. The look
+is clamped around that aim, and the lean is a small pitch and roll on the same camera rather than a
+detached shot. The scene snapshot gives his spot back at the exit; the placement gives the eye line
+and the aim back before it.
+
 `Progress` is the live act. Its inner phase is `ACTIVE` or `CLIMAX`; the climax is not a state.
 Progress owns the readiness part, the input verbs, the kiss, the running scene check, the scene
 lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. It
@@ -47,7 +56,8 @@ Parts expose explicit entry points; none declares an engine frame callback.
 
 An optional anatomy part drives one presented anatomy act: it poses and steps it from the act's own
 phase, stroke and shot size, routes the hole and oral commands to its target and drops its handle
-when the act ends. The anatomy node's own exit remains the only end.
+when the act ends. The anatomy node's own exit remains the only end. His part rides his own hips in
+every pose, because a bed act stands his own body on the mattress rather than a second one.
 
 ## Values and lifetime
 

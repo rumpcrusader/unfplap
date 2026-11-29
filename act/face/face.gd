@@ -8,7 +8,6 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
-const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const MOOD_FACE := preload("res://mods/unfplap/act/face/mood_face.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
@@ -31,8 +30,6 @@ var _ctx_ref: WeakRef = null
 ## the whole act alive after the node is freed.
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-## The act's cue mood for Show data, when the Act has one: `(pony_id, event_id) -> String`.
-var cue_mood := Callable()
 ## The face the act set. A spoken line face always wins until it ends.
 var act_face := ""
 ## While this clock is in the future the act releases the stare (a warm climax or the kiss).
@@ -87,11 +84,6 @@ func update(dt: float) -> void:
 		mood_face.tick(dt)
 
 
-## The face has no render-time write.
-func present(_dt: float) -> void:
-	pass
-
-
 ## Enter the climax: the wide mouth, closed lids and the released stare.
 func climax() -> void:
 	phase = Phase.CLIMAX
@@ -116,35 +108,6 @@ func exit() -> void:
 		end_face()
 		kiss_face(0.0)
 	shutdown()
-
-
-## Hand the part the act's cue mood source, if the Act has one.
-func wire(mood_source: Callable) -> void:
-	cue_mood = mood_source
-
-## The act values one face moment reads. The Act fills one instance per moment; this part owns the
-## beat table and the shape it is given.
-class ActValues extends RefCounted:
-	var state := 0
-	var pony_id := ""
-	var event_id := ""
-	var first_time := false
-	var tolerance := "normal"
-	var climax_mode := ""
-	var summary: BEAT.Summary = null
-	var blush_arc := false
-	## The live climax shape, built by `quality_for` from the act's meter and readiness readout.
-	var quality: BEAT.ClimaxQuality = null
-	## The HUD mood the debug row shows, read from the act's readiness part.
-	var hud_mood := ""
-
-## The readiness values the climax style reads. The Act fills one from its readiness part; the
-## face keeps no reference to that part.
-class QualityInput extends RefCounted:
-	var distress := 0.0
-	var seeks_touch := 0.0
-	var seeks_talk := 0.0
-	var overwhelmed := false
 
 
 ## Bind the pony and the node the held face is parented under.
@@ -260,69 +223,10 @@ func act_beat(moment: String, context: BEAT, debug: bool) -> void:
 	beat(moment, context)
 
 
-## One act moment from the act's typed values. The part owns the beat table; the Act fills the
-## shape, including the climax quality it built with `quality_for`.
-func act_beat_for(moment: String, values: ActValues, debug: bool) -> void:
-	var context := BEAT.new()
-	context.first_time = values.first_time
-	context.tolerance = values.tolerance
-	if moment == "climax":
-		context.mode = values.climax_mode
-		context.quality = values.quality if values.quality != null \
-			else BEAT.ClimaxQuality.new()
-	elif moment == "afterglow":
-		context.summary = values.summary
-	act_beat(moment, context, debug)
-
-
-## The live climax shape's inputs: the act's one meter record and the readiness readout the Act
-## hands over. The part owns which counters the style reads; the Act owns the readiness state.
-static func quality_for(meter: ACT_METER, readout: QualityInput) -> BEAT.ClimaxQuality:
-	var values := BEAT.ClimaxQuality.new()
-	var touch_dislikes := 0
-	for count: Variant in meter.touch_dislikes.values():
-		touch_dislikes += int(count)
-	values.intensity_total = float(meter.intensity_total)
-	values.intensity_right = float(meter.intensity_right)
-	values.pattern_total = float(meter.pattern_total)
-	values.pattern_right = float(meter.pattern_right)
-	values.both_matches = float(meter.both_matches)
-	values.liked_touch = float(meter.liked_touch)
-	values.liked_talk = float(meter.liked_talk)
-	values.dislikes_total = touch_dislikes + meter.talk_dislikes
-	values.distress = readout.distress
-	values.seeks_touch = readout.seeks_touch
-	values.seeks_talk = readout.seeks_talk
-	values.overwhelmed = readout.overwhelmed
-	return values
-
-
-## The act-face rows for Show data's ACT section. The game's cue mood is asked of the Act; the
-## phase, the HUD mood and the flags come from the values.
-func act_rows(values: ActValues) -> Array[String]:
-	var base_mood := ""
-	if is_instance_valid(WORLD.world_root()) and not values.pony_id.is_empty() \
-			and cue_mood.is_valid():
-		base_mood = str(cue_mood.call(values.pony_id, values.event_id))
-	var context := BEAT.new()
-	context.state = values.state
-	context.hud_mood = values.hud_mood
-	context.base_mood = base_mood
-	context.mode = values.climax_mode
-	context.blush_arc = values.blush_arc
-	return rows(context)
-
-
 ## Drop the stare release without touching the act face. A climax return and the afterglow start
 ## re-assert the lids after it.
 func release_stare() -> void:
 	stare_release_until = 0.0
-
-
-## Live presentation score for the auto climax face. The Act gathers its counters; the part owns
-## the shape `shared/act_face.gd` reads. Never writes the summary or the history.
-func climax_quality(context: BEAT) -> BEAT.ClimaxQuality:
-	return context.quality if context.quality != null else BEAT.ClimaxQuality.new()
 
 
 ## The hold timer, created on first use under the host.
@@ -522,15 +426,6 @@ func end_mood_face() -> void:
 ## A partner stop holds the refusal face instead of the post-act face.
 func start_upset(mood: String) -> void:
 	start_mood_face(mood, str(ACT_FACE.MOOD_FACES.get(mood, "")), 0.0, false)
-
-
-## Compatibility names used by the lab and the old call sites.
-func end_upset() -> void:
-	end_mood_face()
-
-
-func end_satisfied() -> void:
-	end_mood_face()
 
 
 ## Teardown: drop the held face and the act's own face.

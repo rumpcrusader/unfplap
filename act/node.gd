@@ -259,9 +259,6 @@ class ActSwap extends Handover.Swap:
 	func claim_nav() -> void:
 		if ctx.hold == null:
 			return
-		if bool(ctx.hold.holds_negotiation()):
-			ctx.hold.adopt_hold()
-			return
 		ctx.hold.claim_nav(ctx.mare_id)
 
 	func pause_face_turn() -> void:

@@ -147,8 +147,6 @@ func _borrow_scene(ctx: T.Context) -> bool:
 			if not World.release_rest(ctx.mare):
 				return false
 	if hold != null:
-		if hold.holds_negotiation():
-			return bool(hold.adopt_hold())
 		return bool(hold.claim_nav(ctx.mare_id))
 	return true
 

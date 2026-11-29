@@ -2,10 +2,10 @@ extends RefCounted
 ## The debug action table: the operation metadata, the wheel's pages and the pure queries over
 ## them. The service's executor runs the action bodies; this module holds no state and no node.
 
-## Debug actions; `method` runs on the executor. The table claims no global hotkeys, so only a
-## settings button or a wheel slot fires one; entries sharing a `row` must stay adjacent. The
-## game's developer console is not part of this table: its own flag decides availability, and an
-## act's control lock closes it for the duration.
+## Debug actions; `method` runs on the executor. Only a settings button or a wheel slot fires
+## an action; entries sharing a `row` must stay adjacent. The game's developer console is not part
+## of this table: its own flag decides availability, and an act's control lock closes it for the
+## duration.
 const ACTIONS := {
 	"reload_pose": {
 		"label": "Reload posed base",

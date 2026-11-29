@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The debug action wheel: hold the middle button in captured desktop play and release on a slot.
-## It never pauses the tree, dims the frame, claims a hotkey or writes a setting.
+## It never pauses the tree, dims the frame or writes a setting.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")

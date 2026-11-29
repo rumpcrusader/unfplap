@@ -103,8 +103,6 @@ func _check_registry() -> void:
 		"the face-sit action method")
 	check(str(TABLE.ACTIONS["facesit_variant"].get("help", "")).contains("face-sit"),
 		"the face-sit action help names the pose")
-	check(not (TABLE.ACTIONS["facesit_variant"] as Dictionary).has("hotkey"),
-		"the face-sit action has no hotkey")
 	for page: String in TABLE.WHEEL_PAGES:
 		for name: String in TABLE.wheel_actions(page):
 			check(not bool(TABLE.ACTIONS[name].get("panel", true)),
@@ -140,8 +138,6 @@ func _check_registry() -> void:
 		"the deep-stretch wheel label")
 	check(not bool(TABLE.ACTIONS["deep_stretch"].get("panel", true)),
 		"the deep-stretch action is wheel-only")
-	check(not (TABLE.ACTIONS["deep_stretch"] as Dictionary).has("hotkey"),
-		"the deep-stretch action has no hotkey")
 
 
 ## One clear desktop frame, then one closed gate at a time.

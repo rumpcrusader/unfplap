@@ -67,11 +67,10 @@ pose actions reload the authored base or toggle an internal variant and never en
 rebuild asks the garment pack to rebuild its depth field and is inert without the pack. Every action
 returns one line for its surface while the detailed rows go to the log.
 
-## No hotkeys, and the console
+## The console
 
-The table declares no global hotkey. A Debug block button or a wheel slot is the only trigger, which
-leaves the game's own developer keys usable while the mod is loaded; a declared hotkey remains
-possible for an action that genuinely has to fire while the world is unpaused.
+A Debug block button or a wheel slot is the only trigger for an action, which leaves the game's own
+developer keys usable while the mod is loaded.
 
 The console is the game's own: the developer flag gates it, a player build opens that flag by
 pressing Settings > Updates several times, and an act's control lock keeps it shut while an act

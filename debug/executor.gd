@@ -1038,22 +1038,6 @@ func _aimed_pony(view: Camera3D) -> Node:
 	return best
 
 
-## The mare nearest the camera, inside `AIM_RANGE_M`; the placement editor's fallback aim.
-func nearest_pony(view: Camera3D) -> Node:
-	if not is_instance_valid(view):
-		return null
-	var best: Node = null
-	var best_distance := AIM_RANGE_M
-	for node: Variant in WORLD.mares():
-		if not is_instance_valid(node) or not node is Node3D:
-			continue
-		var actor: Node3D = node as Node3D
-		var distance := actor.global_position.distance_to(view.global_position)
-		if distance < best_distance:
-			best_distance = distance
-			best = actor
-	return best
-
 
 func _act() -> Node:
 	if host == null or not host.act.is_valid():

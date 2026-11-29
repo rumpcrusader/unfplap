@@ -50,9 +50,9 @@ keeps walking, jumping and couch sleep out of the act while leaving the camera f
 ## The wheel
 
 The debug wheel is routed before anything else. A middle-button press may open it while debug is on
-and the frame allows; while it is open it owns every event, so the act, the smack, the auto wheel and
-the skeleton click never see a consumed one. With debug off, or while a text field, a menu or a
-headset owns the input, the middle button is not consumed.
+and the frame allows; while it is open it owns every event, so the act, the smack and the auto wheel
+never see a consumed one. With debug off, or while a text field, a menu or a headset owns the input,
+the middle button is not consumed.
 
 ## Limits
 

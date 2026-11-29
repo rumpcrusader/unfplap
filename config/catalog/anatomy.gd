@@ -303,12 +303,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Overlay the vulva still-zone ellipsoid on the body coat.",
 		ANATOMY, "Holes").as_debug())
 
-	## Draws nearby ponies' skeletons; the debug service owns the overlay.
-	out.append(TYPES.flag("skeleton_overlay", "anatomy.skeleton_overlay",
-		"Show skeleton overlay",
-		"Draw nearby ponies' body, face and hair/tail skeletons. Left-click a joint to print it. Requires Enable debug.",
-		ANATOMY, "").as_debug())
-
 	## Bends the anatomy shell around the hind-leg line instead of keeping the mesh rigid;
 	## the bend is rebuilt when the coat line settles.
 	out.append(TYPES.flag("coat_line", "anatomy.coat_line",

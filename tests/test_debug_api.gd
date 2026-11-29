@@ -42,7 +42,6 @@ func _check_executor(debug: DEBUG_API) -> void:
 func _check_guards(debug: DEBUG_API) -> void:
 	var press := _button(MOUSE_BUTTON_MIDDLE, true)
 	check(not debug.wheel_event(press), "a middle press is refused headless")
-	check(not debug.skeleton_click(), "a click without the overlay is false")
 
 
 func _check_block(debug: DEBUG_API) -> void:
@@ -60,7 +59,6 @@ func _check_bare() -> void:
 	root.add_child(facade)
 	check(not facade.wheel_event(_button(MOUSE_BUTTON_MIDDLE, true)),
 		"an unwired facade refuses the wheel")
-	check(not facade.skeleton_click(), "an unwired facade refuses the click")
 	var list := VBoxContainer.new()
 	root.add_child(list)
 	facade.build_settings_block(list, 16, "general")

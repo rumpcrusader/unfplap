@@ -28,7 +28,7 @@ func _check_migration() -> void:
 		"pose1_forward": 0.3,
 		"relationship": {"ignore_gates": true, "promiscuity": "any"},
 		"features": {"act_chat": true, "hud_readouts": true},
-		"anatomy": {"genital_yaw_deg": 1.0, "skin_tone": 0.4},
+		"anatomy": {"genital_yaw_deg": 1.0, "skeleton_overlay": true, "skin_tone": 0.4},
 	}, DOCUMENT.SCHEMA_VERSION)
 	check(current.has("pose1_forward"), "a current file skips a dropped pre-0.7 rename")
 	var relationship: Dictionary = current.get("relationship", {})
@@ -38,7 +38,12 @@ func _check_migration() -> void:
 	var features: Dictionary = current.get("features", {})
 	check(not features.has("act_chat"), "a retired key is erased on a current file")
 	check(bool(features.get("hud_readouts", false)), "a live key survives the retired-key pass")
-	check(near(float((current.get("anatomy", {}) as Dictionary).get("skin_tone", 0.0)), 0.4),
+	var anatomy: Dictionary = current.get("anatomy", {})
+	check(not anatomy.has("skeleton_overlay"),
+		"a retired overlay key is erased on a current file")
+	check(near(float(anatomy.get("genital_yaw_deg", 0.0)), 1.0),
+		"the overlay's neighbour survives the retired-key pass")
+	check(near(float(anatomy.get("skin_tone", 0.0)), 0.4),
 		"a stored skin tone is kept as a number")
 
 	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.

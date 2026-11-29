@@ -326,7 +326,7 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 				TYPES.GENERAL:
 					expected = ["Reload posed base", "Give footstool"]
 				TYPES.ANATOMY:
-					expected = ["Pitch +", "Up", "Pointed mare", "Show skeleton overlay"]
+					expected = ["Pitch +", "Up", "Pointed mare"]
 				TYPES.WORLD:
 					expected = ["Resume auto", "Reset", "Clear cooldown"]
 			var missing_actions: Array = []

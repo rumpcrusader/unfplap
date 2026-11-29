@@ -29,7 +29,7 @@ const PASS_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_T,
 var offer: OFFER = null
 ## The act frame: the live runtime whose keys this service routes.
 var act_owner: ACT_OWNER = null
-## The debug surface: the wheel's gate and the skeleton click.
+## The debug surface: the wheel's gate.
 var debug: DEBUG = null
 
 ## The act input shield, cached from `features.act_input_shield` on every settings change.
@@ -265,10 +265,6 @@ func _input(event: InputEvent) -> void:
 	var runtime: Node = act_owner.active() if is_instance_valid(act_owner) else null
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
-		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT \
-				and is_instance_valid(debug) and debug.skeleton_click():
-			get_viewport().set_input_as_handled()
-			return
 		# A click takes the mouse back when a menu left it visible during an act. The base game's
 		# own click-to-recapture is skipped while controls_locked owns the act.
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT \

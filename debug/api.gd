@@ -40,13 +40,6 @@ func wheel_event(event: InputEvent) -> bool:
 	return _executor.debug_wheel_input(event)
 
 
-## One left click for the skeleton overlay; false when no joint is under the pointer.
-func skeleton_click() -> bool:
-	if not is_instance_valid(_executor):
-		return false
-	return _executor.skeleton_click()
-
-
 ## The installed Idle Life entry node, for the deep-stretch action.
 func on_idle_life(node: Node) -> void:
 	if is_instance_valid(_executor):

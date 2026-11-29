@@ -1,13 +1,13 @@
 # Debug
 
 The debug service is the mod's one debug surface: the Debug blocks the settings page draws, the
-hold-middle action wheel, Show data and the skeleton overlay. A debug action is a one-off command,
-never a stored preference. The service runs the action bodies itself, and Show data's rows are the
-ones the owning services expose, so no other module carries a debug operation or a wheel page.
+hold-middle action wheel and Show data. A debug action is a one-off command, never a stored
+preference. The service runs the action bodies itself, and Show data's rows are the ones the owning
+services expose, so no other module carries a debug operation or a wheel page.
 
 The service lives for the whole load, so its Debug blocks work in the main menu as well as in a
-world. A settings edit closes an open wheel when debug goes off and resyncs the overlay, and both a
-world enter and a world close drop an open wheel.
+world. A settings edit closes an open wheel when debug goes off, and both a world enter and a world
+close drop an open wheel.
 
 ## The table
 
@@ -42,16 +42,11 @@ The wheel closes on a lost target, a dead gate, a changed act context, a world c
 change that turns debug off, a pause, a lost focus, a mouse-mode change, a menu or a headset. It
 leaves the tree running, never dims the view, holds no key of its own and changes no setting.
 
-## Show data and the skeleton
+## Show data
 
 Show data collects a stable, indented block for the aimed mare and her runtime: the live evidence a
 debug session needs, gathered in one place so a later overlay can render the same sections. The act
 section exists only while she owns the live act, and the whole block prints as one log entry.
-
-The skeleton overlay follows its own persisted switch and exists only while debug is also on. It
-draws the nearby loaded ponies' body, face and hair skeletons and updates at a fixed rate over a
-bounded range. Clicking a joint prints its details; the click arrives through the one mod input
-path, never a global hotkey. The switch itself belongs to the anatomy settings.
 
 ## The actions
 

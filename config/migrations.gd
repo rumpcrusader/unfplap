@@ -35,6 +35,7 @@ const RETIRED_PATHS := [
 	"anatomy.anal_ring",
 	"anatomy.anal_still",
 	"anatomy.reseat_tails",
+	"anatomy.skeleton_overlay",
 	"anatomy.strip_scale",
 	"anatomy.strip_width",
 	"anatomy.vulva_out_mm",

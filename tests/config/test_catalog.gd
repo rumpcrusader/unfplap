@@ -147,8 +147,6 @@ func _check_tab_placement() -> void:
 	var climax: Variant = _decl_by_path("presentation.act.climax_mode")
 	check(climax != null and str(climax.tab) == TYPES.GENERAL,
 		"the climax face stays in General")
-	var overlay: Variant = _decl_by_path("anatomy.skeleton_overlay")
-	check(overlay != null and bool(overlay.debug), "the skeleton overlay is a debug flag")
 	check(C._decl("hud_readouts") != null, "a setting is reachable by name")
 	check(_decl_by_path("features.hud_readouts") != null, "a setting is reachable by path")
 

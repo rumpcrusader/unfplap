@@ -1,7 +1,7 @@
 extends Node
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
-## Show data, gates the wheel and draws the skeleton overlay. The debug facade owns this node as
-## its private child and forwards the public surface here.
+## Show data and gates the wheel. The debug facade owns this node as its private child and
+## forwards the public surface here.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -26,7 +26,6 @@ const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const DEBUG_BED := preload("res://mods/unfplap/debug/bed.gd")
 const DEBUG_PONY := preload("res://mods/unfplap/debug/pony.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
-const DEBUG_SKELETON := preload("res://mods/unfplap/debug/skeleton.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
 ## The debug name action cycles these shipped adult mares, so the lab can test more than one fit
 ## without a text prompt. Player-named shapes belong to the dialogue path.
@@ -92,7 +91,6 @@ var _estrus: ESTRUS = null
 ## The pack's one hull rebuild, bound once so this node never imports a pack file.
 var _pantyhose_rebuild: Callable = Callable()
 
-var _debug_skeleton: DEBUG_SKELETON
 var _debug_wheel: DEBUG_WHEEL
 ## The installed Idle Life entry node, for the deep-stretch action.
 var _idle_life: Node
@@ -104,7 +102,6 @@ func _ready() -> void:
 	if host == null:
 		host = _host()
 	CHANGE.on_changed(Callable(self, "apply_settings"))
-	sync_skeleton_overlay()
 
 
 ## Set by the entry: the services the buttons act through.
@@ -132,12 +129,10 @@ func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
 
 
-## A settings edit: the wheel closes when debug mode goes off, and the skeleton overlay follows its
-## own switch.
+## A settings edit: the wheel closes when debug mode goes off.
 func apply_settings() -> void:
 	if not LOG.enabled:
 		close_debug_wheel()
-	sync_skeleton_overlay()
 
 
 ## The live act reads the actions need. Every one is a facade read, so the node builds its own.
@@ -873,19 +868,6 @@ func shape_source_active() -> bool:
 	return is_instance_valid(body_change) and body_change.active()
 
 
-## The persisted Anatomy debug flag is the only switch; the overlay is live only while debug is on.
-func sync_skeleton_overlay() -> void:
-	var enabled := LOG.enabled and C.skeleton_overlay
-	if enabled:
-		if not is_instance_valid(_debug_skeleton):
-			_debug_skeleton = DEBUG_SKELETON.new()
-			_debug_skeleton.name = "UnfplapSkeleton"
-			add_child(_debug_skeleton)
-		_debug_skeleton.enabled = true
-	elif is_instance_valid(_debug_skeleton):
-		_debug_skeleton.enabled = false
-
-
 ## The debug wheel is created lazily on the first middle press. The gate here keeps a pack with
 ## debug off from creating the node at all.
 func debug_wheel_input(event: InputEvent) -> bool:
@@ -961,12 +943,6 @@ func debug_wheel_action(name: String) -> String:
 	if not result.is_empty() and is_instance_valid(hud):
 		hud.toast(result, 3.0)
 	return result
-
-
-func skeleton_click() -> bool:
-	if not is_instance_valid(_debug_skeleton) or not _debug_skeleton.enabled:
-		return false
-	return _debug_skeleton.handle_click()
 
 
 ## The aimed mare: the closest mare to the camera's aim ray, else nothing.

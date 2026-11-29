@@ -190,7 +190,6 @@ var still_oval: float = 0.0
 var still_fade: float = 0.0
 var still_height_mm: float = 0.0
 var draw_still_zones: bool = false
-var skeleton_overlay: bool = false
 var coat_line: bool = false
 var draw_coat_line: bool = false
 var wink_min_s: float = 0.0

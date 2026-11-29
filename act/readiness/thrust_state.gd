@@ -20,7 +20,6 @@ const THRUST_IMPACT_GAIN := 2.0
 class StrokeEvent extends RefCounted:
 	var kind := "stroke"
 	var direction := 0
-	var start_depth := 0.0
 	var end_depth := 0.0
 	var travel := 0.0
 	var duration := 0.0
@@ -119,7 +118,6 @@ func _event(raw: Dictionary) -> StrokeEvent:
 	var event := StrokeEvent.new()
 	event.kind = str(raw.get("kind", "stroke"))
 	event.direction = int(raw.get("direction", 0))
-	event.start_depth = float(raw.get("start_depth", 0.0))
 	event.end_depth = float(raw.get("end_depth", depth))
 	event.travel = float(raw.get("travel", 0.0))
 	event.duration = float(raw.get("duration", 0.0))

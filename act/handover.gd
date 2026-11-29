@@ -330,16 +330,6 @@ func resume() -> bool:
 	return true
 
 
-## A revised form on the same presented body: refresh the eye, pose, camera and the other
-## body-bound systems without a resume, a second Act or an act exit.
-func rebind(_form: BODY_FORM.BodyForm) -> void:
-	swap.rebind_body()
-	if not reads.live:
-		return
-	swap.reset_visual_for_form()
-	swap.sync_hud()
-
-
 ## The new body is ready and the Act resumes. The pose stays: the resume rebuilds it last. The
 ## cadence restarts so the first live tick does not read the service again.
 func finish() -> void:
@@ -570,17 +560,6 @@ func set_form_hint_debug(enabled: bool) -> void:
 	form_hint_debug = enabled
 
 
-## A fresh act: the reveal and the offer are once-per-act, and the reused context and debug label
-## start empty. The debug flag survives.
-func reset_act() -> void:
-	reveal_done = false
-	offer_done = false
-	offer_pending = false
-	context.form = null
-	context.change = null
-	form_hint_log = ""
-
-
 ## The act ended: drop the pending offer and the reused context. The debug label clears so the log
 ## never names an action the player can no longer take.
 func end_act() -> void:
@@ -609,11 +588,6 @@ func player_line_tick(director: Node) -> void:
 	if text.is_empty():
 		return
 	_on_player_line(text)
-
-
-## The new act's first talk turn is already seen, so the opening line is not read as fresh input.
-func remember_talk_turn(director: Node) -> void:
-	talk_turn = _talk_turn(director)
 
 
 func _talk_turn(director: Node) -> int:

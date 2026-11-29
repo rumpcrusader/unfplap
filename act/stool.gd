@@ -5,7 +5,6 @@ extends RefCounted
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
@@ -21,7 +20,6 @@ var anatomy: ANATOMY = null
 ## Live act state.
 var active := false
 var lifted := false
-var failed := false
 var count := 0
 var height_m := 0.0
 var floor_y := 0.0
@@ -30,12 +28,6 @@ var prop: PROP.Stack = null
 var node: Node3D = null
 var tokens: Array[String] = []
 var slots: Array[int] = []
-
-## The hotkey's last pair: the reach need and case count read for one scan. The offer's blocked
-## note reads it instead of repeating the reads.
-var _hotkey_stool_valid := false
-var _hotkey_stool_need := 0
-var _hotkey_stool_have := 0
 
 
 ## Bind the scene nodes for this act. The runtime refreshes them on every access, so a suite can
@@ -103,21 +95,6 @@ func required() -> bool:
 	return needed_count() > 0
 
 
-## Whether the last placement attempt failed. The runtime reads it after a standing start.
-func has_failed() -> bool:
-	return failed
-
-
-## The first writable case slot that holds a footstool, or -1.
-func case_slot() -> int:
-	var store := inventory_store()
-	if facade == null or store == null:
-		return -1
-	if not facade.writable(store):
-		return -1
-	return facade.case_slot(store)
-
-
 func case_count() -> int:
 	var store := inventory_store()
 	if facade == null or store == null:
@@ -125,38 +102,6 @@ func case_count() -> int:
 	if not facade.writable(store):
 		return 0
 	return maxi(0, facade.case_count(store))
-
-
-## The footstool pair for this call. A non-stool pose returns `(-1, -1)`, which tells the gate to
-## skip the row. The pair is kept for `hint_pair()` so the blocked note does not repeat the reads.
-func hotkey_pair(pose: String) -> Vector2i:
-	if not bool(POSE_SPECS.scene(pose).get("stool", false)):
-		return Vector2i(-1, -1)
-	_hotkey_stool_need = needed_count()
-	_hotkey_stool_have = case_count()
-	_hotkey_stool_valid = true
-	return Vector2i(_hotkey_stool_need, _hotkey_stool_have)
-
-
-## The footstool pair this call's gate used, so the blocked standing note does not repeat the
-## reach and case reads. Before the first pair it falls back to the live reads.
-func hint_pair() -> Dictionary:
-	if _hotkey_stool_valid:
-		return {"need": _hotkey_stool_need, "have": _hotkey_stool_have}
-	return {"need": needed_count(), "have": case_count()}
-
-
-## True only when the footstool stack is the one thing keeping the Make love hint away.
-func blocks_start(reasons: PackedStringArray) -> bool:
-	var need := needed_count()
-	if need <= 0 or case_count() >= need:
-		return false
-	if reasons.is_empty():
-		return false
-	for reason: String in reasons:
-		if reason != "needs_stool":
-			return false
-	return true
 
 
 func state_text() -> String:
@@ -222,7 +167,6 @@ func take_items(need: int) -> bool:
 		slots.append(slot)
 	count = take
 	active = true
-	failed = false
 	LOG.debug("stool items taken count=%d", [take])
 	return true
 
@@ -248,7 +192,6 @@ func place(target: Vector3, yaw: float, floor: float) -> Vector3:
 		LOG.debug("stool placed count=%d height=%.3f floor=%.3f at=%s", [
 			count, height_m, floor, str(Vector3(target.x, floor, target.z))])
 		return Vector3(target.x, floor + height_m + 0.005, target.z)
-	failed = true
 	LOG.debug("stool placement failed at=%s", [str(Vector3(target.x, floor, target.z))])
 	return target
 
@@ -296,7 +239,6 @@ func release() -> void:
 		LOG.debug("stool released")
 	active = false
 	lifted = false
-	failed = false
 	count = 0
 	height_m = 0.0
 	floor_y = 0.0
@@ -308,7 +250,6 @@ func reset() -> void:
 		release()
 	active = false
 	lifted = false
-	failed = false
 	tokens.clear()
 	slots.clear()
 	count = 0

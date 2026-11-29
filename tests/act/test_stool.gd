@@ -159,7 +159,6 @@ func run() -> void:
 	_check_rule()
 	_check_items()
 	_check_place_release()
-	_check_blocks()
 
 	if failures == 0:
 		print("STOOL_ACT_PASS")
@@ -194,12 +193,12 @@ func _check_items() -> void:
 	var made := _fixture()
 	var act: RefCounted = made["act"]
 	var store = made["store"]
-	check(int(act.call("case_slot")) == -1, "an empty case has no slot")
 	check(int(act.call("case_count")) == 0, "an empty case has no footstool")
+	var facade: FakeFacade = made["facade"]
 	store.slots[0] = {"id": ITEM.ID, "count": 1}
 	store.slots[1] = {"id": ITEM.ID, "count": 1}
 	check(int(act.call("case_count")) == 2, "two case footstools are counted")
-	check(int(act.call("case_slot")) == 0, "the first footstool slot is found")
+	check(int(facade.case_slot(store)) == 0, "the first footstool slot is found")
 	check(bool(act.call("take_items", 2)), "two units are checked out")
 	check(bool(act.get("active")) and int(act.get("count")) == 2,
 		"the act marks the stack active and counted")
@@ -240,32 +239,9 @@ func _check_place_release() -> void:
 	check((act.get("tokens") as Array).is_empty(), "the release returns every token")
 	check((act.get("slots") as Array).is_empty(), "the release forgets every slot")
 	check(not bool(act.get("active")), "the release ends the stack")
-	check(not bool(act.get("failed")), "a good release clears the failure flag")
 	act.call("take_items", 1)
 	act.call("reset")
 	check(not bool(act.get("active")) and int(act.get("count")) == 0,
 		"the reset clears a half-started act")
 	check(int(act.call("case_count")) == 2, "the reset returns a half-started loan")
-	_free(made)
-
-
-func _check_blocks() -> void:
-	var made := _fixture()
-	var act: RefCounted = made["act"]
-	var store = made["store"]
-	store.slots[0] = {"id": ITEM.ID, "count": 1}
-	check(bool(act.call("blocks_start", PackedStringArray(["needs_stool"]))),
-		"a missing stool with a need blocks")
-	(made["facade"] as FakeFacade).need = 0
-	check(not bool(act.call("blocks_start", PackedStringArray(["needs_stool"]))),
-		"no required stack never blocks")
-	(made["facade"] as FakeFacade).need = 2
-	check(not bool(act.call("blocks_start",
-		PackedStringArray(["needs_stool", "player"]))),
-		"another failing reason owns the block")
-	check(not bool(act.call("blocks_start", PackedStringArray())),
-		"no failing reasons never blocks on the stool")
-	store.slots[1] = {"id": ITEM.ID, "count": 1}
-	check(not bool(act.call("blocks_start", PackedStringArray(["needs_stool"]))),
-		"enough case stools do not block")
 	_free(made)

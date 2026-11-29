@@ -101,20 +101,6 @@ func reset() -> void:
 	warning_stage = 0
 	stopped_by_her = false
 	_debug = ""
-	_pending_stop = false
-	_pending_kind = ""
-
-
-## One decision from the meter: a warning presents itself now, two in one frame are two
-## presentations, and a stop waits for the Act's next frame where Finish runs.
-func on_tolerance(warning: int, stop: bool, distress: float, kind: String) -> void:
-	if not live or stopped_by_her:
-		return
-	if warning > 0:
-		warn(warning, distress)
-	elif stop:
-		_pending_stop = true
-		_pending_kind = kind
 
 
 ## One consent tick in a live phase. A forced debug warning or stop is consumed here so it lands
@@ -131,10 +117,6 @@ func tick(_delta: float) -> int:
 			queue_warning(1)
 			return WARN
 		stop_kind = "debug"
-		return STOP
-	if _pending_stop and not stopped_by_her:
-		_pending_stop = false
-		stop_kind = _pending_kind
 		return STOP
 	if stopped_by_her:
 		return NONE
@@ -267,21 +249,6 @@ func buck_or_push() -> bool:
 	if direction.length_squared() < 0.0001:
 		direction = -body.global_basis.z
 	return anon.start_knockdown(direction.normalized() * 3.0)
-
-
-## The per-mare action consent this act's pose reads: `public`, `anal` or `oral`.
-func allowed(action: String) -> bool:
-	if mare_id.is_empty():
-		return false
-	var values := C.char(mare_id).consent
-	match action:
-		"public":
-			return bool(values.get("public", false))
-		"anal":
-			return bool(values.get("anal", false))
-		"oral":
-			return bool(values.get("oral", false))
-	return false
 
 
 ## Debug actions run from the paused settings page; the request is consumed on the next tick.

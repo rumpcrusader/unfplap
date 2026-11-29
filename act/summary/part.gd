@@ -10,7 +10,6 @@ const Types := preload("../../shared/types.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
-const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
@@ -54,15 +53,6 @@ static func afterglow_beat(summary: Types.ActSummary, roll: float) -> String:
 	var beats: Array = pool
 	var pick := int(((clampf(roll, 0.4, 0.9999) - 0.4) / 0.6) * float(beats.size()))
 	return str(beats[clampi(pick, 0, beats.size() - 1)])
-
-
-## The early-end reaction asks for a moment, not a summary or a next-time list.
-static func early_end_prompt(summary: Types.ActSummary) -> String:
-	if summary == null:
-		return ""
-	var rows: Dictionary = PROMPTS_DATA.prompts_block("act.end_early")
-	var key := "severe" if summary.severe else "normal"
-	return PROMPT_TEXT.render(str(rows.get(key, "")), {})
 
 
 ## The identity and the act's own values travel with the verdict: the act's route, its pose and

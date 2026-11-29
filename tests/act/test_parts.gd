@@ -466,7 +466,10 @@ func _check_auto_stroke() -> void:
 		moved += absf(input.take_stroke())
 	check(moved > 0.0, "auto thrust produces stroke movement")
 	var pace: float = input.auto_readout().pace
-	input.auto_wheel(1)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	check(input.event(wheel), "the wheel is consumed while auto owns the stroke")
 	check(input.auto_readout().pace > pace, "a wheel notch speeds the auto pace")
 	input.toggle_auto()
 	check(not input.auto_readout().on, "the toggle turns auto thrust off")
@@ -652,10 +655,6 @@ func _check_consent_stop() -> void:
 	check_eq(readiness.cues.size(), 1, "the warning writes her one cue")
 	check_eq(consent.tick(0.1), CONSENT.NONE, "the same warning does not present twice")
 	consent.reset()
-	consent.on_tolerance(0, true, 0.0, "smack")
-	check_eq(consent.tick(0.1), CONSENT.STOP, "a meter stop is applied on the next frame")
-	check_eq(consent.stop_kind, "smack", "the stop keeps the meter's reason")
-	consent.reset()
 	readiness.stopped_now = true
 	check_eq(consent.tick(0.1), CONSENT.STOP, "a stopped meter is a stop")
 	check_eq(consent.stop_kind, "readiness", "the stop names the meter")
@@ -684,13 +683,6 @@ func _check_consent_actions() -> void:
 	check(consent.force("stop"), "the debug stop is queued")
 	check_eq(consent.tick(0.1), CONSENT.STOP, "the debug stop applies")
 	check_eq(consent.stop_kind, "debug", "the debug stop names itself")
-	var stored: Dictionary = C.char(PONY).consent
-	for action: String in ["public", "anal", "oral"]:
-		check_eq(consent.allowed(action), bool(stored.get(action, false)),
-			"the part answers her stored %s consent" % action)
-	check(not consent.allowed("no_such_action"), "an unknown action is never consented")
-	var empty := CONSENT.new(pony, null, "", "event", null, null, null)
-	check(not empty.allowed("public"), "an unnamed mare allows nothing")
 	pony.free()
 
 

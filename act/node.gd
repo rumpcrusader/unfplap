@@ -520,7 +520,6 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_host.on_anatomy_react = Callable(self, "_on_anatomy_react")
 	_host.on_smack_hit = Callable(self, "_on_smack_hit")
 	_host.now = Callable(self, "_now")
-	_host.neck_point = Callable(_ctx.camera, "neck_midpoint")
 	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
 	# reads her face point through the camera part.
 	_host.missionary_anon = Callable(_ctx.pose, "act_body")

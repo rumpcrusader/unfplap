@@ -83,11 +83,6 @@ func update(dt: float) -> void:
 	blush_tick(dt)
 
 
-## The reactions have no render-time write: the decal and the jiggle are the fixed step's.
-func present(_dt: float) -> void:
-	pass
-
-
 ## Leave the act: free the decal, drop the tail and put the stock radius back.
 func exit() -> void:
 	end_act()

@@ -12,7 +12,6 @@ var on_anatomy_react := Callable()
 ## The reactions' smack impact, for the jiggle and the rump blush fan-out.
 var on_smack_hit := Callable()
 ## Services and write-backs that stay runtime-owned.
-var neck_point := Callable()
 var set_look := Callable()
 var set_forced_glance := Callable()
 var set_camera_basis_ready := Callable()
@@ -28,33 +27,17 @@ var play_mouth_kiss := Callable()
 ## The oral edge's speech stop and mouth viseme, fired by its authored events.
 var speech_stop := Callable()
 var set_mouth_viseme := Callable()
-var act_actions_allowed := Callable()
 var auto_panel_open := Callable()
-var view := Callable()
 var missionary_anon := Callable()
 var missionary_face_point := Callable()
-## The missionary gaze target (the authored Anon's face), owned by the anatomy bridge.
-var gaze_point := Callable()
 var free_look_rotation := Callable()
 var desktop_pose_driver := Callable()
-var cuddle_active := Callable()
-var free_of_affection := Callable()
-var pause_face_turn := Callable()
-var restore_face_turn := Callable()
 ## Shared act-level ownership of the game's excitement Beat. A service acquires a named hold; the
 ## runtime restores the Beat's original pause state when the last holder releases.
 var hold_excitement := Callable()
 var release_excitement := Callable()
 ## Whether a named external mod is loaded this launch.
 var mod_enabled := Callable()
-## The opaque host handle for the Anon pose-driver write-backs.
-var pose_host := Callable()
-func neck_midpoint() -> Vector3:
-	if neck_point.is_valid():
-		var at: Variant = neck_point.call()
-		if at is Vector3:
-			return at
-	return Vector3.INF
 
 
 ## Write the player look back through the runtime, which owns the captured snapshot.
@@ -99,30 +82,9 @@ func smack_hit(strength: float) -> void:
 		on_smack_hit.call(strength)
 
 
-## The one live act view, or null outside an act.
-func view_controller() -> Variant:
-	return view.call() if view.is_valid() else null
-
-
 ## The game's desktop pose driver, or null when the avatar has none.
 func pose_driver() -> Variant:
 	return desktop_pose_driver.call() if desktop_pose_driver.is_valid() else null
-
-
-## The host handle for pose-driver write-backs, or null.
-func driver_host() -> Variant:
-	return pose_host.call() if pose_host.is_valid() else null
-
-
-## Hold the face turn for the act. A missing callback is a no-op.
-func pause_face(force := false) -> void:
-	if pause_face_turn.is_valid():
-		pause_face_turn.call(force)
-
-
-func restore_face() -> void:
-	if restore_face_turn.is_valid():
-		restore_face_turn.call()
 
 
 ## Acquire the act-level excitement Beat hold for `owner`.

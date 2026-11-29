@@ -9,8 +9,6 @@ const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
 const SELF := preload("res://mods/unfplap/act/vr.gd")
 
 const HIP_RANGE_M := 0.16
-const STICK_DEAD := 0.5
-const STICK_REPEAT_S := 0.18
 
 ## The act's callbacks. Missing callbacks are no-ops.
 var forward := Callable()

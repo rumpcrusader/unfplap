@@ -543,11 +543,6 @@ func auto_readout() -> AutoReadout:
 	return _auto
 
 
-## True while the auto stroke owns the act; the mouse thrust is off.
-func auto_active() -> bool:
-	return _auto.active
-
-
 ## True while the hold-X auto settings layer is open.
 func auto_panel_open() -> bool:
 	return _auto.panel_open
@@ -563,16 +558,6 @@ func toggle_auto() -> void:
 	if not _active():
 		return
 	_auto_toggle(_thrust.depth)
-
-
-## One wheel notch while auto owns the stroke.
-func auto_wheel(direction: int) -> void:
-	_auto_wheel(direction)
-
-
-## The act's live pose view, or null outside a pose.
-func view() -> POSE_VIEW:
-	return _view
 
 
 ## The phase helper the hold policy and the key consumption read. The empty name is a running act.

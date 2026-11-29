@@ -124,11 +124,6 @@ class Beat extends Node:
 		tween.tween_callback(_finish)
 
 
-	## A new act, or a teardown, ends the beat early and gives the navigator back.
-	func stop() -> void:
-		_finish()
-
-
 	func _step(elapsed: float) -> void:
 		if _done:
 			return
@@ -204,8 +199,6 @@ var close_rewarded := false
 var close_caress_earned := false
 ## True when the summary of the act being held is a positive one.
 var positive := false
-## The live aftercare node the body parents, or null. It frees itself after its beat.
-var _aftercare: Beat = null
 
 
 ## The phase's act collaborators, handed over once by the Afterglow state; an unwired part
@@ -258,17 +251,6 @@ func apply_hud() -> void:
 		hud.set_state(presentation().hud_state)
 
 
-## Clear every value for the next act. The collaborators stay.
-func reset() -> void:
-	close_window = false
-	beat = ""
-	close_left = 0.0
-	close_caress_seconds = 0.0
-	close_rewarded = false
-	close_caress_earned = false
-	positive = false
-
-
 ## The after-act decision. A partner stop keeps the tail tucked; otherwise the healthy summary,
 ## or a satisfied meter over her aftercare threshold, gives the aftercare beat its body language.
 func post_act(stopped: bool, satisfied: float, aftercare_min: int,
@@ -289,8 +271,6 @@ func post_act(stopped: bool, satisfied: float, aftercare_min: int,
 func start_aftercare(pony: Node3D, plan: PostAct) -> bool:
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return false
-	if is_instance_valid(_aftercare):
-		return false
 	if pony.get_node_or_null(BEAT_NAME) != null:
 		return false
 	var node := Beat.new()
@@ -298,19 +278,8 @@ func start_aftercare(pony: Node3D, plan: PostAct) -> bool:
 	node.pony = pony
 	node.body_language = plan.body_language
 	pony.add_child(node)
-	_aftercare = node
 	node.run()
 	return true
-
-
-## Drop the running aftercare node and the pony's aftercare mark. The node restores its own
-## navigator lease; the mark is cleared here because a start may replace the node before it runs.
-func clear_post_act(pony: Node3D = null) -> void:
-	if is_instance_valid(_aftercare):
-		_aftercare.stop()
-	_aftercare = null
-	if is_instance_valid(pony) and pony.has_meta("sex_aftercare"):
-		pony.remove_meta("sex_aftercare")
 
 
 ## Count caress time and run the close window down. The window opens in `begin()`.

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The act's kiss part, standing only: the game's own kiss, and the legs that must not slide under
 ## it. Her bed kiss is a gaze the camera aims and a face the face system animates; her score is the
-## Act's call site. One per act; the Act re-binds the body after a swap.
+## Act's call site. One per act.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const KISS_LEGS := preload("res://mods/unfplap/act/kiss_legs.gd")
@@ -62,11 +62,6 @@ func _init(mare_in: Node3D, pony_id_in: String, pose: PoseTypes.Pose, hold: HOLD
 	_hold = hold
 
 
-## A body swap re-points the same kiss at the new body; the stock kiss is restarted by the Act.
-func rebind(mare_in: Node3D) -> void:
-	mare = mare_in
-
-
 ## The live pose family from the pose view; empty outside a built pose.
 func _pose_family() -> String:
 	var pose_view: Variant = _pose.view() if _pose != null else null
@@ -102,19 +97,6 @@ func tick(delta: float) -> void:
 ## The act ended the kiss; the stock pose eases out and the legs follow it.
 func stop() -> void:
 	_end_base_kiss()
-
-
-## The act's live settings edit re-applied the global rows; zero them again while a kiss runs.
-func refresh_rows() -> void:
-	if _base_kiss_active:
-		# The edit wrote the rows back, so take the edited pair as the one to restore.
-		_saved_rear = NAN
-		_saved_hooves = NAN
-		_kiss_forelegs_planted = false
-		_apply_kiss_forelegs()
-	elif _kiss_forelegs_planted:
-		_restore_kiss_forelegs()
-		_stop_kiss_leg_pin()
 
 
 ## The act is over: stop the kiss and put back every global it changed.

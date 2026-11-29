@@ -4,20 +4,20 @@ extends RefCounted
 ##
 ## A skipped act keeps `skipped` and writes nothing: an aborted act, or an act too short to have
 ## happened. A stop is always a severe bad act. Everything else is scored from the readiness
-## counters against her stored preferences, read here at use.
+## counters against the resolved preferences the caller passes.
 
-const Types := preload("../../shared/types.gd")
+const Types := preload("../shared/types.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
-const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
-## Score one act. The Act fills the metrics; her preferences are the stored config document.
-func grade(metrics: Types.ActMetrics) -> Types.ActSummary:
+## Score one act. The Act fills the metrics; the readiness part supplies her resolved preferences
+## and the two seek flags.
+func grade(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
+		seeks_touch: bool) -> Types.ActSummary:
 	var out := Types.ActSummary.new()
 	if metrics == null:
 		return out
@@ -27,7 +27,6 @@ func grade(metrics: Types.ActMetrics) -> Types.ActSummary:
 	var meter := metrics.meter
 	if metrics.ending == Types.FinishReason.ABORTED:
 		return out
-	var preferences := PREFERENCES.resolve(C.char(metrics.pony_id).preferences)
 	if metrics.ending == Types.FinishReason.STOPPED:
 		_stopped(out, preferences, meter)
 		_log(out)
@@ -37,22 +36,9 @@ func grade(metrics: Types.ActMetrics) -> Types.ActSummary:
 		LOG.debug("summary skip reasons=short_act seconds=%.1f thrusts=%d", [
 			metrics.seconds, meter.thrusts])
 		return out
-	_score(metrics, preferences, out, meter)
+	_score(metrics, preferences, seeks_talk, seeks_touch, out, meter)
 	_log(out)
 	return out
-
-
-## One short private afterglow beat, or "" when the roll asks for silence. Never a review.
-static func afterglow_beat(summary: Types.ActSummary, roll: float) -> String:
-	if summary == null or summary.skipped or roll < 0.4:
-		return ""
-	var pools: Dictionary = PROMPTS_DATA.prompts_block("beats")
-	var pool: Variant = pools.get(summary.grade, pools.get("neutral", []))
-	if not pool is Array or (pool as Array).is_empty():
-		return ""
-	var beats: Array = pool
-	var pick := int(((clampf(roll, 0.4, 0.9999) - 0.4) / 0.6) * float(beats.size()))
-	return str(beats[clampi(pick, 0, beats.size() - 1)])
 
 
 ## The identity and the act's own values travel with the verdict: the act's route, its pose and
@@ -76,13 +62,11 @@ func _fill(out: Types.ActSummary, metrics: Types.ActMetrics) -> void:
 		out.climaxes = metrics.meter.pony_climaxes
 
 
-func _score(metrics: Types.ActMetrics, preferences: Dictionary, out: Types.ActSummary,
-		meter: ACT_METER) -> void:
+func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
+		seeks_touch: bool, out: Types.ActSummary, meter: ACT_METER) -> void:
 	out.skipped = false
 	var has_touch_likes := not (preferences.get("touch", []) as Array).is_empty()
 	var touch_dislikes_total := _touch_total(meter)
-	var seeks_talk := PREFERENCES.seeks_talk(preferences)
-	var seeks_touch := PREFERENCES.seeks_touch(preferences)
 	var ended_early := metrics.ending == Types.FinishReason.EARLY
 	var pony_climaxes := meter.pony_climaxes
 	var talk_liked := meter.talk_liked

@@ -5,7 +5,6 @@ extends "../types.gd".State
 
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
-const Summary := preload("../summary/part.gd")
 const Aftercare := preload("../aftercare.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
@@ -22,9 +21,9 @@ func name() -> String:
 func enter(ctx: T.Context) -> void:
 	ctx.climax = false
 	ctx.set_pose_presentation(false, true)
-	# The verdict is graded once, here, because the afterglow row and its reward read it; Finish
-	# reuses `ctx.verdict` and only grades the routes that never reached the afterglow.
-	var summary := _verdict(ctx)
+	# The act reached its close: Finish grades this as a completed act even if the player leaves
+	# the afterglow early.
+	ctx.metrics.ending = Types.FinishReason.COMPLETED
 	ctx.camera.afterglow()
 	ctx.hands.afterglow()
 	ctx.dialogue.end_act(ctx.request.event_id, true)
@@ -32,15 +31,14 @@ func enter(ctx: T.Context) -> void:
 	if aftercare != null:
 		aftercare.set_act(ctx.mare_id, ctx.request.event_id)
 		aftercare.bind_view(ctx.pose.view())
-		aftercare.begin(summary)
+		aftercare.begin()
 		_apply_presentation(ctx, aftercare)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.afterglow()
 	ctx.face.afterglow(_close_rewarded(ctx))
 	ctx.face.act_beat("afterglow", ctx.face.beat_context(), C.face_debug)
-	LOG.debug("act afterglow pose=%s pony=%s grade=%s", [
-		ctx.request.pose, ctx.mare_id, summary.grade if summary != null else "-"])
+	LOG.debug("act afterglow pose=%s pony=%s", [ctx.request.pose, ctx.mare_id])
 
 
 func present(dt: float, ctx: T.Context) -> void:
@@ -106,19 +104,6 @@ func _apply_presentation(ctx: T.Context, aftercare: Aftercare) -> void:
 func _close_rewarded(ctx: T.Context) -> bool:
 	var aftercare: RefCounted = ctx.aftercare
 	return aftercare != null and bool(aftercare.close_rewarded)
-
-
-## The act's one verdict: graded here when the afterglow is reached, so the close reward and the
-## aftercare row see it. Finish stores it; nothing else grades a completed act.
-func _verdict(ctx: T.Context) -> Types.ActSummary:
-	if ctx.verdict != null:
-		return ctx.verdict
-	ctx.metrics.ending = Types.FinishReason.COMPLETED
-	ctx.metrics.seconds = ctx.clock
-	if ctx.summary == null:
-		ctx.summary = Summary.new()
-	ctx.verdict = ctx.summary.grade(ctx.metrics)
-	return ctx.verdict
 
 
 func _family(ctx: T.Context) -> String:

@@ -4,7 +4,6 @@ extends RefCounted
 ## the pair, and hands the aftercare beat a child node that outlives the Act.
 
 const Types := preload("../shared/types.gd")
-const SUMMARY := preload("summary/part.gd")
 const AT := preload("aftercare/types.gd")
 const FACE := preload("face/face.gd")
 const REACTIONS := preload("reactions/reactions.gd")
@@ -148,15 +147,13 @@ var caress_active := Callable()
 
 ## Whether this pose's afterglow profile opens a close window.
 var close_window := false
-## One short private afterglow beat, rolled once when the afterglow begins. Empty means silence.
-var beat := ""
 var close_left := 0.0
 var close_caress_seconds := 0.0
 var close_rewarded := false
 ## True only when the standing close window earned its caress reward.
 var close_caress_earned := false
-## True when the summary of the act being held is a positive one.
-var positive := false
+## The close history is written once, when Finish has the verdict.
+var _close_committed := false
 
 
 ## The phase's act collaborators, handed over once by the Afterglow state; an unwired part
@@ -181,13 +178,12 @@ func bind_view(view_in: POSE_VIEW) -> void:
 
 ## Start a fresh afterglow for the live view. The row's `afterglow.close_window` opens the close
 ## window immediately. Only a standing profile opens one; the bed holds without.
-func begin(summary: Types.ActSummary) -> void:
+func begin() -> void:
 	close_window = bool(view.afterglow_row.get("close_window", false)) if view != null else false
-	beat = SUMMARY.afterglow_beat(summary, randf())
 	close_caress_seconds = 0.0
 	close_rewarded = false
 	close_caress_earned = false
-	positive = summary.reward
+	_close_committed = false
 	close_left = STAY_CLOSE_SECONDS if close_window else 0.0
 
 
@@ -262,16 +258,23 @@ func _finish_close() -> void:
 		return
 	close_rewarded = true
 	close_left = 0.0
-	var caressed := close_caress_seconds >= STAY_CLOSE_CARESS_SECONDS
-	close_caress_earned = caressed
-	LOG.debug("stay close reward caressed=%s positive=%s caress_seconds=%.1f", [
-		str(caressed), str(positive), close_caress_seconds])
-	_reward(caressed, positive)
+	close_caress_earned = close_caress_seconds >= STAY_CLOSE_CARESS_SECONDS
+	LOG.debug("stay close caressed=%s caress_seconds=%.1f", [
+		str(close_caress_earned), close_caress_seconds])
+	if is_instance_valid(face):
+		face.set_face(0.9, FACE.AFTERGLOW_CLOSE_LIDS)
+	if is_instance_valid(reactions):
+		reactions.hearts_burst()
 
 
-## The close window's reward. The window decided it; the bound face, reactions and the history
-## handle present it, and the history writes one impression and one repair.
-func _reward(caressed: bool, reward: bool) -> void:
+## The close window's history. Finish calls this once the verdict exists; the face and hearts
+## already presented at the close itself.
+func commit_close(summary: Types.ActSummary) -> void:
+	if not close_rewarded or _close_committed:
+		return
+	_close_committed = true
+	var reward := summary != null and summary.reward
+	var caressed := close_caress_earned
 	if is_instance_valid(WORLD.world_root()) and is_instance_valid(history):
 		var impression := HISTORY.Impression.new()
 		impression.id = pony_id
@@ -284,10 +287,6 @@ func _reward(caressed: bool, reward: bool) -> void:
 		var rows: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
 		if ACT_HISTORY.repair(rows, pony_id, 1, ACT_HISTORY.day_now()):
 			WORLD.mods().save()
-	if is_instance_valid(face):
-		face.set_face(0.9, FACE.AFTERGLOW_CLOSE_LIDS)
-	if is_instance_valid(reactions):
-		reactions.hearts_burst()
 
 
 ## Leaving afterglow early closes the window without a reward.

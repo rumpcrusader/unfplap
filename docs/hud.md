@@ -14,9 +14,8 @@ readiness line, the form row, the automatic readout and then the controls. The c
 published `shared/act_live.gd` snapshot once per rendered frame, never probing the Act.
 
 The cue line always keeps the hearts; with `hud_readouts` off the cue and readiness segments hide.
-The afterglow keeps the close prompt in the cue when one exists; otherwise the cue carries the
-summary, and where the cue must keep the close prompt the summary takes the readiness line. An empty
-cue reads as a dash where the segment is still shown.
+The afterglow keeps the close prompt in the cue when one exists; otherwise it carries the ordinary
+cue. An empty cue reads as a dash where the segment is still shown.
 
 The automatic readout shows only while the automatic stroke runs. Opening the auto settings replaces
 the card with the depth, pace and shape rows, because those keys mean something else while the layer
@@ -36,7 +35,7 @@ behaviour; no build names them on the HUD.
 The control card as a whole belongs to `act_controls`. The afterglow hides what cannot act: the
 automatic stroke, the smack and the thrust row are gone, while the missionary arrangement keeps the
 lean, caress, caress movement and act key, and standing keeps the lean, reach, caress, caress
-movement and act key. The summary stays visible regardless of the readout setting.
+movement and act key. The close prompt stays visible regardless of the readout setting.
 
 ## The caption move
 

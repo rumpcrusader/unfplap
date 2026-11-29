@@ -30,7 +30,6 @@ const AnatomyCore := preload("../anatomy/core.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
 const AnonAnatomy := preload("../anatomy/anon/node.gd")
 const Readiness := preload("readiness/part.gd")
-const Summary := preload("summary/part.gd")
 const Dialogue := preload("../dialogue/api.gd")
 const Handover := preload("handover.gd")
 const Vr := preload("vr.gd")
@@ -100,7 +99,6 @@ class Context extends RefCounted:
 	var dialogue: Dialogue
 	var input: ActInput
 	var readiness: Readiness
-	var summary: Summary
 	var metrics: Types.ActMetrics = Types.ActMetrics.new()
 	## Per-act parts the states drive. Each handle is the part's own type, so a call a part cannot
 	## answer fails at the call site rather than at a string lookup.

@@ -42,7 +42,9 @@ class ActMetrics extends RefCounted:
 	var pony_id := ""
 	var event_id := ""
 	var serial := 0
-	var ending := FinishReason.COMPLETED
+	## The ended mark. Afterglow writes COMPLETED when the act reaches its close; Finish writes
+	## its own reason for a route that never got there. ABORTED means no graded end yet.
+	var ending := FinishReason.ABORTED
 	var seconds := 0.0
 	var act_spoken_at := 0.0
 	var meter: ACT_METER

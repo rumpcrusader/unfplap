@@ -42,11 +42,12 @@ refreshes the bed snapshot's camera once the entrance has settled, and its live 
 afterglow's are the ones the optional VR part runs in.
 
 `Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel
-ends it early. It grades the act once and stores the verdict the aftercare row and the close read.
+ends it early. It marks the act completed and holds the presentation and the close window. It does
+not grade.
 
-`Finish` is the one end sequence: commit the stored verdict (grading a run that never reached the
-afterglow), start the pose exit and advance it until idle, release every part and both anatomy
-handles, give the bed scene back, then set the Act done.
+`Finish` is the one end sequence: grade the act once from its completion mark, commit the verdict,
+start the pose exit and advance it until idle, release every part and both anatomy handles, give the
+bed scene back, then set the Act done. An afterglow cancel stays a completed act.
 `_exit_tree` releases the lock and is the abort path. There is no second teardown.
 
 A bed act that ended well hands the pair to the cuddle rejoin once the act is released, whichever
@@ -59,8 +60,9 @@ out of the seat's reach the rejoin gives up quietly and the scene restore is the
 
 The Act owns its parts; they are not services. `pose` holds the authored pose session and the
 render-time write. `camera`, `hands`, `face` and `reactions` are presentation. `readiness` is
-Progress's meter. `summary` grades one metrics record once. `input` turns raw input and the auto
-stroke into act verbs. `consent`, `hold`, `stool`, `placement`, `kiss`, `aftercare`, `handover`,
+Progress's meter. The summary is a plain grader Finish calls; it is not a part. `input` turns raw
+input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`, `kiss`,
+`aftercare`, `handover`,
 `integrations` and `vr` are per-act modules. `hold` is the scene lease: it takes the navigator and
 the player's controls, gives back what it took, and owns the pre-act scene token
 the exit restores. A cradled mare is laid on the mattress by the start's own setup, before that

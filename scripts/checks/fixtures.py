@@ -460,16 +460,16 @@ FINISH_OK = (
     "\t_release(ctx)\n\tctx.done = true\n\treturn null\n\n"
     "func _grade_and_commit(ctx: T.Context) -> void:\n"
     "\tif _reason == Types.FinishReason.ABORTED:\n\t\treturn\n"
-    "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"
+    "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"
     "\tctx.history.commit_summary(ctx.verdict)\n"
 )
 FINISH_ORDER_CASES = (
     ("the finish order", FINISH_OK, None),
     ("commit before grade", FINISH_OK.replace(
-        "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"
+        "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"
         "\tctx.history.commit_summary(ctx.verdict)\n",
         "\tctx.history.commit_summary(ctx.verdict)\n"
-        "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"),
+        "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"),
      "grade before it commits"),
     ("pose exit before the grade", FINISH_OK.replace(
         "\t_grade_and_commit(ctx)\n\tctx.pose.exit()\n",

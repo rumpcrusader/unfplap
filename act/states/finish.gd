@@ -6,7 +6,7 @@ extends "../types.gd".State
 
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
-const Summary := preload("../summary/part.gd")
+const Summary := preload("../summary.gd")
 const REJOIN := preload("../rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
@@ -82,17 +82,29 @@ func flush(ctx: T.Context) -> void:
 	ctx.done = true
 
 
-## The verdict: graded once. Afterglow grades a completed act; this covers the routes that reach
-## Finish directly. An aborted start writes nothing.
+## The one grader. The readiness part owns the resolved preferences; the summary only scores.
+static func grade(ctx: T.Context) -> Types.ActSummary:
+	var readiness: RefCounted = ctx.readiness
+	var preferences: Dictionary = readiness.preferences() if readiness != null else {}
+	var seeks_talk: bool = readiness.seeks_talk() if readiness != null else false
+	var seeks_touch: bool = readiness.seeks_touch() if readiness != null else false
+	var summary := Summary.new()
+	return summary.grade(ctx.metrics, preferences, seeks_talk, seeks_touch)
+
+
+## The verdict: graded once. The afterglow marks a completed act with `COMPLETED`; a direct route
+## grades with its own reason. An aborted start writes nothing.
 func _grade_and_commit(ctx: T.Context) -> void:
 	if _reason == Types.FinishReason.ABORTED:
 		return
-	ctx.metrics.ending = _reason
+	if ctx.metrics.ending != Types.FinishReason.COMPLETED:
+		ctx.metrics.ending = _reason
 	ctx.metrics.seconds = ctx.clock
 	if ctx.verdict == null:
-		if ctx.summary == null:
-			ctx.summary = Summary.new()
-		ctx.verdict = ctx.summary.grade(ctx.metrics)
+		ctx.verdict = grade(ctx)
+	var aftercare: RefCounted = ctx.aftercare
+	if aftercare != null:
+		aftercare.commit_close(ctx.verdict)
 	if ctx.verdict.skipped:
 		return
 	ctx.history.commit_summary(ctx.verdict)

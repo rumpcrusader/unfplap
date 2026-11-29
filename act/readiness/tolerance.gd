@@ -22,11 +22,9 @@ static func rules() -> Dictionary:
 		"dislike_amount": C.dislike_amount,
 		"forgiving_warning": C.forgiving_warning,
 		"like_relief": C.like_relief,
-		"normal_cooldown_s": C.normal_cooldown_s,
 		"normal_stop": C.normal_stop,
 		"normal_warning_1": C.normal_warning_1,
 		"normal_warning_2": C.normal_warning_2,
-		"strict_cooldown_s": C.strict_cooldown_s,
 		"strict_stop": C.strict_stop,
 		"strict_warning": C.strict_warning,
 	}
@@ -98,15 +96,3 @@ func event() -> Dictionary:
 				stopped = true
 				return {"stop": true, "distress": distress, "kind": last_dislike}
 	return {}
-
-
-## Sex-only cooldown after a stop. Forgiving never stops, so it has none.
-func cooldown_seconds() -> float:
-	var limits := rules()
-	match tier:
-		"strict":
-			return float(limits["strict_cooldown_s"])
-		"normal":
-			return float(limits["normal_cooldown_s"])
-		_:
-			return 0.0

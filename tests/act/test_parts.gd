@@ -247,7 +247,6 @@ func _stroke_run(family: String) -> Dictionary:
 		"depth": readiness.depth(),
 		"penetration": readiness.penetration_m(),
 		"reach": readiness.reach_m(),
-		"shaft": readiness.shaft_m(),
 	}
 
 
@@ -418,7 +417,6 @@ func _check_penetration() -> void:
 	check(float(bed["depth"]) > 0.0, "the bed meter climbs: %.3f" % bed["depth"])
 	check(near(float(bed["reach"]), 0.2 - C.pelvis_gap_m),
 		"the bed reach is the real shaft behind the pelvis gap: %.3f" % bed["reach"])
-	check(near(float(bed["shaft"]), 0.2), "the bed shaft is the part's own length")
 
 
 ## The parts a suite builds from nothing start on their rest values: the meter's opening mood, the

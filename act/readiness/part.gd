@@ -71,11 +71,9 @@ var _last_touch := ""
 var _last_talk := ""
 var _depth := 0.0
 var _penetration_m := 0.0
-var _up_is_deep := false
 var _travel := 0.0
 var _reach_m := 0.0
 var _shaft_m := 0.0
-var _strength := 0.0
 var _rate := 0.0
 var _seconds_since_stroke := 0.0
 var _drain_rate := 0.0
@@ -86,11 +84,8 @@ var _last_stroke_at := -1000.0
 var _last_thrust_score_at := -1000.0
 var _last_touch_at := -1000.0
 var _last_talk_at := -1000.0
-var _close_notified := false
-var _close_pending := false
 var _climax_signalled := false
 var _climax_pending := false
-var _overwhelmed_pending := false
 var _warning_stage := 0
 var _stopped := false
 ## The cue the Act last heard; a direct cue writes the presentation ahead of it.
@@ -146,7 +141,6 @@ func start(id: String, metrics: Types.ActMetrics) -> void:
 	_last_pattern = ""
 	_last_touch = ""
 	_last_talk = ""
-	_strength = 0.0
 	_rate = 0.0
 	_seconds_since_stroke = 0.0
 	_drain_rate = 0.0
@@ -157,11 +151,8 @@ func start(id: String, metrics: Types.ActMetrics) -> void:
 	_last_thrust_score_at = -1000.0
 	_last_touch_at = -1000.0
 	_last_talk_at = -1000.0
-	_close_notified = false
-	_close_pending = false
 	_climax_signalled = false
 	_climax_pending = false
-	_overwhelmed_pending = false
 	_warning_stage = 0
 	_stopped = false
 	_published_mood = ""
@@ -237,7 +228,6 @@ func touch(kind: String) -> void:
 		_overwhelmed_left = C.overwhelmed_seconds
 		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She doesn't like that.", C.override_seconds)
-		_overwhelmed_pending = true
 		LOG.debug("touch dislike kind=%s readiness=%.0f", [kind, _satisfaction])
 	# A neutral touch sets no override; the live base cue stays on screen.
 
@@ -278,7 +268,6 @@ func talk(text: String) -> void:
 		_overwhelmed_left = C.overwhelmed_seconds
 		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She didn't like that.", C.override_seconds)
-		_overwhelmed_pending = true
 		LOG.debug("talk dislike category=%s readiness=%.0f", [category, _satisfaction])
 	else:
 		_write_cue("She listens.", C.override_seconds)
@@ -344,7 +333,6 @@ func end_act() -> void:
 	_cue_text = ""
 	_cue_override = false
 	_overwhelmed = false
-	_strength = 0.0
 	_overwhelmed_left = 0.0
 	_cue_until = 0.0
 	_thrust.reset()
@@ -421,25 +409,6 @@ func climaxed() -> bool:
 	return value
 
 
-## True once after the close threshold was crossed; consumed. It never repeats in one act.
-func close_reached() -> bool:
-	var value := _close_pending
-	_close_pending = false
-	return value
-
-
-## True once after a disliked touch or talk landed; consumed. The face wants the beat once.
-func overwhelmed() -> bool:
-	var value := _overwhelmed_pending
-	_overwhelmed_pending = false
-	return value
-
-
-## Her live overwhelmed state, which lasts as long as the configured cue.
-func is_overwhelmed() -> bool:
-	return _overwhelmed
-
-
 ## The climaxes she reached in this act.
 func climaxes() -> int:
 	return _meter.pony_climaxes
@@ -506,29 +475,9 @@ func penetration_m() -> float:
 	return _penetration_m
 
 
-## True when pushing up is the deep direction, from the player's setting.
-func up_is_deep() -> bool:
-	return _up_is_deep
-
-
-## The configured stroke travel, a share of the reach.
-func travel() -> float:
-	return _travel
-
-
 ## The deepest the tip can reach in the live pose.
 func reach_m() -> float:
 	return _reach_m
-
-
-## His visible shaft length in metres.
-func shaft_m() -> float:
-	return _shaft_m
-
-
-## The physical strength at the last sample, for the impact and the foley.
-func strength() -> float:
-	return _strength
 
 
 ## Impacts in the live one-second window.
@@ -546,11 +495,6 @@ func preferences() -> Dictionary:
 	return _preferences
 
 
-## The act's one counter record, the same instance the Act's metrics hold.
-func meter() -> ACT_METER:
-	return _meter
-
-
 func _live() -> bool:
 	return _active and not _ended
 
@@ -562,7 +506,6 @@ func _scoring() -> bool:
 
 ## A held bottom or a timed-out stroke closes here; the Act fans the batch out.
 func _flush_tracker() -> Array[THRUST_STATE.StrokeEvent]:
-	_strength = _thrust.live_strength(_clock)
 	_count_rate()
 	var events: Array[THRUST_STATE.StrokeEvent] = _thrust.tick(_clock)
 	if events.is_empty():
@@ -660,17 +603,12 @@ func _score_axes() -> void:
 		_satisfaction])
 
 
-## The two thresholds a full or close meter crosses, in the order the act presents them.
+## The two thresholds a full meter crosses, in the order the act presents them.
 func _check_thresholds() -> void:
 	if not _scoring():
 		return
-	if _satisfaction >= PONY_CLIMAX_AT:
-		if not _climax_signalled:
-			_signal_climax()
-		return
-	if not _close_notified and _satisfaction >= CUE.CLOSE_AT:
-		_close_notified = true
-		_close_pending = true
+	if _satisfaction >= PONY_CLIMAX_AT and not _climax_signalled:
+		_signal_climax()
 
 
 func _signal_climax() -> void:
@@ -753,7 +691,6 @@ func _sync_scale() -> void:
 	_shaft_m = _thrust.shaft_length_m()
 	_reach_m = _thrust.reach()
 	_travel = C.travel
-	_up_is_deep = C.orientation == "up"
 	_depth = _thrust.depth
 	_penetration_m = _thrust.penetration_m
 

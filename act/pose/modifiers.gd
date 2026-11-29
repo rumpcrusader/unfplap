@@ -194,6 +194,11 @@ func install_tail_lay() -> void:
 	skeleton.add_child(_tail_lay)
 
 
+## The standing body sway's last world offset, or zero while no sway is installed.
+func sway_offset() -> Vector3:
+	return _body_sway.offset() if is_instance_valid(_body_sway) else Vector3.ZERO
+
+
 func install_body_sway(skeleton: Skeleton3D) -> void:
 	var pony: Node3D = _session._pony()
 	if not _session._feature("standing_body_sway"):

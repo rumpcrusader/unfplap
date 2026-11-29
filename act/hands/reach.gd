@@ -121,7 +121,7 @@ func _hold() -> void:
 	var side := _shoulder
 	var side_key := MODEL.side_key(side)
 	var reach_key := "reach:" + side_key
-	var delta := float(_ctx().facts.physics_delta) if _ctx() != null else 0.016
+	var delta := float(_ctx().physics_delta) if _ctx() != null else 0.016
 	var engine := _host().engine()
 	if engine == null:
 		return

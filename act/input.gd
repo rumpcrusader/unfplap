@@ -555,7 +555,7 @@ func auto_panel_open() -> bool:
 
 ## True while the debug free look owns the camera; the mouse thrust is off.
 func free_look_active() -> bool:
-	return _ctx() != null and bool(_ctx().facts.free_look_active)
+	return _ctx() != null and bool(_ctx().camera.free_look_active())
 
 
 ## Switch the automatic stroke on or off from the hand's current depth.
@@ -717,14 +717,14 @@ func _kiss_tick() -> void:
 		and MOTION.kiss_wanted(family, Input.is_physical_key_pressed(KEY_F),
 			Input.is_action_pressed("move_forward"), _lean_side(), _lean_forward())
 	if not wanted:
-		if _ctx() != null and bool(_ctx().facts.kiss_active):
+		if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
 			var stop := KissIntent.new()
 			stop.stop = true
 			_kiss = stop
 			_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
 		_kiss_used = false
 		return
-	if _ctx() != null and bool(_ctx().facts.kiss_active):
+	if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
 		return
 	if _kiss_used or Time.get_ticks_msec() < _kiss_ready_at:
 		return
@@ -746,11 +746,11 @@ func _latched_side() -> float:
 
 
 func _lean_side() -> float:
-	return float(_ctx().facts.lean_side) if _ctx() != null else 0.0
+	return float(_ctx().camera.lean_side) if _ctx() != null else 0.0
 
 
 func _lean_forward() -> float:
-	return float(_ctx().facts.lean_forward) if _ctx() != null else 0.0
+	return float(_ctx().camera.lean_forward) if _ctx() != null else 0.0
 
 
 ## Turn it on from the hand's current share, or off.

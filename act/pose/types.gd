@@ -29,7 +29,7 @@ class PoseResult extends RefCounted:
 		return out
 
 
-## The start values the facts and settings cannot supply.
+## The start values the settings cannot supply.
 class PoseStart extends RefCounted:
 	var pose_id := ""
 	var look := Vector3.ZERO
@@ -266,6 +266,10 @@ class Pose extends RefCounted:
 
 	@abstract
 	func view() -> PoseView
+
+	## The standing body sway's last world offset; zero while no sway is installed.
+	@abstract
+	func sway_offset() -> Vector3
 
 	## Rebuild the live pose on a new skeleton after a body swap; empty ids keep the act's pose.
 	@abstract

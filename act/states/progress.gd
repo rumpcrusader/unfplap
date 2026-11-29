@@ -10,7 +10,6 @@ const Types := preload("../../shared/types.gd")
 const Readiness := preload("../readiness/part.gd")
 const Rest := preload("../rest.gd")
 const Kiss := preload("../kiss.gd")
-const ACT_FACTS := preload("../../shared/act_facts.gd")
 const MOTION := preload("../../shared/act_motion.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Afterglow := preload("afterglow.gd")
@@ -39,7 +38,7 @@ var _readiness: Readiness
 var _phase := Phase.ACTIVE
 var _span := 0.0
 var _check_left := 0.0
-## The act's own kiss is on. The facts follow this, not the stock kiss's release, so the camera,
+## The act's own kiss is on. The kiss part follows this, not the stock kiss's release, so the camera,
 ## the face and the gaze fall with the player's request.
 var _kiss_on := false
 var _kiss_sound_left := 0.0
@@ -158,7 +157,7 @@ func _take_input(ctx: T.Context) -> void:
 
 
 ## One kiss frame. The input part decided whether the player asked; the state owns the kiss part and
-## the two facts every reader follows, so a refused stock kiss is no kiss and no score. The stock
+## the state every reader follows, so a refused stock kiss is no kiss and no score. The stock
 ## affection can end itself underneath the act (a hug release); the act's kiss goes with it.
 func _take_kiss(ctx: T.Context) -> void:
 	var kiss := ctx.kiss as Kiss
@@ -171,14 +170,13 @@ func _take_kiss(ctx: T.Context) -> void:
 				_end_kiss(ctx)
 			elif intent.start:
 				_begin_kiss(ctx, intent.side)
-	var facts := ctx.facts as ACT_FACTS
-	if facts != null:
-		facts.kiss_active = _kiss_on
+	if kiss != null:
+		kiss.set_shown(_kiss_on)
 
 
 ## A kiss the act asked for. The standing pose takes the game's own kiss, which can refuse; the bed
 ## kiss is the face's expression layer and has nothing to start. The latched side is the player's
-## lean, kept in the facts for the camera's own use.
+## lean, kept in the kiss part for the camera's own use.
 func _begin_kiss(ctx: T.Context, side: float) -> void:
 	if _kiss_on:
 		return
@@ -189,14 +187,14 @@ func _begin_kiss(ctx: T.Context, side: float) -> void:
 	if not started:
 		return
 	_kiss_on = true
-	var facts := ctx.facts as ACT_FACTS
-	if facts != null:
-		facts.kiss_side = side
-		facts.touch("kiss")
+	if kiss != null:
+		kiss.set_side(side)
+		kiss.set_shown(true)
+	ctx.host.touch("kiss")
 	LOG.debug("kiss start pose=%s pony=%s side=%.2f", [_family(ctx), ctx.mare_id, side])
 
 
-## The kiss ended: the stock affection eases out and every reader falls with the facts. The shoulder
+## The kiss ended: the stock affection eases out and every reader falls with the kiss part. The shoulder
 ## glance a full lean fired is dropped here, so its own timer starts again instead of returning
 ## mid-kiss.
 func _end_kiss(ctx: T.Context) -> void:
@@ -206,10 +204,8 @@ func _end_kiss(ctx: T.Context) -> void:
 	var kiss := ctx.kiss as Kiss
 	if kiss != null:
 		kiss.stop()
-	var facts := ctx.facts as ACT_FACTS
-	if facts != null:
-		facts.kiss_active = false
-		facts.write_forced_glance("")
+		kiss.set_shown(false)
+	ctx.host.write_forced_glance("")
 	var view := ctx.camera.view_controller()
 	if view != null:
 		view.clear_glance()
@@ -225,9 +221,8 @@ func _kiss_sound_tick(ctx: T.Context, dt: float) -> void:
 	_kiss_sound_left -= dt
 	if _kiss_sound_left > 0.0:
 		return
-	var facts := ctx.facts as ACT_FACTS
-	if facts != null and facts.play_mouth_kiss.is_valid():
-		facts.play_mouth_kiss.call()
+	if ctx.host.play_mouth_kiss.is_valid():
+		ctx.host.play_mouth_kiss.call()
 	_kiss_sound_left = randf_range(KISS_SOUND_MIN, KISS_SOUND_MAX)
 
 

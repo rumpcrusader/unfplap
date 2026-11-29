@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 
@@ -41,12 +40,10 @@ func _live(scale := 1.0) -> Dictionary:
 	view.to_config = {"marker": 2}
 	view.contact_kind = "opening"
 	var kisses: Array = []
-	var facts := FACTS.new()
-	facts.pony = pony
 	var stage := FakeStage.new()
 	stage.mouth_at = pony.to_global(Vector3(0.0, 1.3, 0.5))
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.mare = pony
 	ctx.anatomy_stage = stage
 	ctx.host.play_mouth_kiss = func() -> void: kisses.append(true)
 	var turn: RefCounted = TURN.new()

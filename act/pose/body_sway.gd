@@ -16,6 +16,9 @@ const SWAY_DAMPING := 16.0
 var mare: Node3D
 ## The typed act view: the live depth and the world-space sway the standing Anon reads.
 var _ctx_ref: WeakRef = null
+## The pelvis offset this modifier wrote, in world space. The standing Anon placement reads it so
+## his hips follow the body the sway moved.
+var _world_offset := Vector3.ZERO
 
 
 ## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
@@ -27,6 +30,11 @@ func _ctx() -> T.Context:
 ## Point the modifier at the act's context; the session binds once it installs the modifier.
 func bind(ctx: T.Context) -> void:
 	_ctx_ref = weakref(ctx)
+
+
+## The offset the last modifier pass wrote, in world space.
+func offset() -> Vector3:
+	return _world_offset
 
 var _hips := -1
 var _roots: Array[int] = []
@@ -52,8 +60,7 @@ func apply_render(sk: Skeleton3D) -> void:
 
 
 func _exit_tree() -> void:
-	if _ctx() != null:
-		_ctx().facts.standing_sway_offset = Vector3.ZERO
+	_world_offset = Vector3.ZERO
 
 
 ## Re-read the hips origin and the limb roots on the next pass, so the sway caches from the live
@@ -91,7 +98,7 @@ func _tick(delta: float) -> void:
 	var target := -clampf(float(depth_value), 0.0, 1.0) * BODY_SWAY_MAX_M
 	# The oral segment keeps her body still: the spring rests at its base and publishes a zero
 	# offset, so Anon's pinned hip does not inherit a stale rock.
-	if _ctx().facts.pose_view != null and str(_ctx().facts.pose_view.contact_kind) == "mouth":
+	if _ctx().pose_view != null and str(_ctx().pose_view.contact_kind) == "mouth":
 		target = 0.0
 		_offset = 0.0
 		_velocity = 0.0
@@ -131,9 +138,9 @@ func _write(sk: Skeleton3D) -> void:
 		var body := sk.get_bone_global_pose(_hips)
 		body.origin += forward * _offset
 		sk.set_bone_global_pose(_hips, body)
-		_ctx().facts.standing_sway_offset = sk.global_transform.basis * (forward * _offset)
+		_world_offset = sk.global_transform.basis * (forward * _offset)
 	else:
-		_ctx().facts.standing_sway_offset = Vector3.ZERO
+		_world_offset = Vector3.ZERO
 	# Restore every limb root after the pelvis move so the hooves stay on the ground.
 	for i: int in _roots.size():
 		var root := sk.get_bone_global_pose(_roots[i])

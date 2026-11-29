@@ -324,14 +324,14 @@ func _check_state_fact() -> void:
 	root.add_child(act)
 	var ctx: T.Context = act.context()
 	act._physics_process(0.016)
-	check_eq(ctx.facts.state, ACT_STATE.State.POSING_IN, "the fact carries POSING_IN")
+	check_eq(ctx.state_value, ACT_STATE.State.POSING_IN, "the fact carries POSING_IN")
 	ctx.public_state = "ACTIVE"
 	act._state = Counter.new()
 	act._physics_process(0.016)
-	check_eq(ctx.facts.state, ACT_STATE.State.ACTIVE, "the fact follows ACTIVE")
+	check_eq(ctx.state_value, ACT_STATE.State.ACTIVE, "the fact follows ACTIVE")
 	ctx.public_state = "RESTORE"
 	act._physics_process(0.016)
-	check_eq(ctx.facts.state, ACT_STATE.State.RESTORE, "the fact follows RESTORE")
+	check_eq(ctx.state_value, ACT_STATE.State.RESTORE, "the fact follows RESTORE")
 	_drop_act(act)
 
 

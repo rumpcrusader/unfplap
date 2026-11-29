@@ -280,7 +280,7 @@ func _erase_from(config: Variant) -> void:
 func _pony() -> Node3D:
 	if _ctx() == null:
 		return null
-	var value: Variant = _ctx().facts.pony
+	var value: Variant = _ctx().mare
 	return value as Node3D if is_instance_valid(value) else null
 
 

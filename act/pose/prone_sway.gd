@@ -66,7 +66,7 @@ func pose_changed(view: POSE_VIEW) -> void:
 func _process_modification_with_delta(delta: float) -> void:
 	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	if int(_ctx().facts.state) not in [2, 3]: # ACTIVE / CLIMAX
+	if int(_ctx().state_value) not in [2, 3]: # ACTIVE / CLIMAX
 		return
 	PERF.begin("pose_prone")
 	_apply(delta)
@@ -78,7 +78,7 @@ func _process_modification_with_delta(delta: float) -> void:
 func apply_render(sk: Skeleton3D) -> void:
 	if not is_instance_valid(mare) or _ctx() == null:
 		return
-	if int(_ctx().facts.state) not in [2, 3]: # ACTIVE / CLIMAX
+	if int(_ctx().state_value) not in [2, 3]: # ACTIVE / CLIMAX
 		return
 	_write(sk)
 

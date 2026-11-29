@@ -1,17 +1,13 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The typed act context and its host boundary: the record's defaults, the host callbacks and their
-## write-backs.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act_facts/test_act_facts.gd
+## The act's host boundary: which callback each verb reaches, the write-backs and the values a
+## missing callback answers.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_host.gd
 
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const HOST := preload("res://mods/unfplap/act/host.gd")
-const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
 
 class Sink extends RefCounted:
-	var smack_calls := 0
 	var look_yaw := 0.0
 	var look_pitch := 0.0
 	var glance := ""
@@ -27,9 +23,6 @@ class Sink extends RefCounted:
 
 	func mod_on(_id: String) -> bool:
 		return mod_active
-
-	func smack() -> void:
-		smack_calls += 1
 
 	func look(yaw: float, pitch: float) -> void:
 		look_yaw = yaw
@@ -68,23 +61,10 @@ class Sink extends RefCounted:
 
 
 func run() -> void:
-	var facts := FACTS.new()
 	var host := HOST.new()
-	check(facts.state == 0, "state starts idle")
-	check(facts.pose_view == null and facts.pony == null,
-		"the scene handles start absent")
-	var readiness := READINESS.new()
-	check(readiness.mood() == "warming" and readiness.cue_text() == "",
-		"the meter starts warming with no cue")
-	check(readiness.climaxes() == 0, "climaxes start at zero")
-	check(is_zero_approx(readiness.depth()), "the depth starts at zero")
 	check(is_zero_approx(host.clock()), "the line clock starts at zero")
 	check(not host.director.is_valid(), "the director callback starts absent")
 	check(not host.now.is_valid(), "the clock callback starts absent")
-	check(is_zero_approx(facts.kiss_amount) and not facts.kiss_active
-		and is_zero_approx(facts.kiss_side), "the kiss mirrors start clear")
-	check(is_zero_approx(facts.lean_drop_m) and is_zero_approx(facts.lean_distance_m),
-		"the kiss lean mirrors start clear")
 	check(not host.neck_point.is_valid(), "neck callback starts absent")
 	check(not host.set_look.is_valid(), "look write-back starts absent")
 
@@ -152,12 +132,5 @@ func run() -> void:
 	sink.mod_active = true
 	check(host.mod_active("kissing"), "the mod gate reports an active mod")
 	check(host.driver_host() == sink, "the pose host callback returns the host")
-	check(is_equal_approx(facts.physics_delta, 0.016), "the physics delta starts at 60 Hz")
-
-	var view: RefCounted = VIEW.new()
-	facts.pose_view = view
-	check(is_same(facts.pose_view, view), "the pose view is carried as one object")
-	facts.pose_view = null
-	check(facts.pose_view == null, "the pose view clears")
 
 	finish()

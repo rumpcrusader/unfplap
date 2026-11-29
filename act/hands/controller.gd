@@ -141,7 +141,7 @@ func smack() -> void:
 		return
 	var target := _target.target(_caress.active(MODEL.Side.LEFT),
 		_caress.active(MODEL.Side.RIGHT), _reach.owns(MODEL.Side.LEFT),
-		_reach.owns(MODEL.Side.RIGHT), float(_ctx().facts.lean_side), _pose_family() == "standing")
+		_reach.owns(MODEL.Side.RIGHT), float(_ctx().camera.lean_side), _pose_family() == "standing")
 	if target.valid and is_instance_valid(WORLD.player_rig()):
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
@@ -308,8 +308,8 @@ func _sync() -> void:
 		_pony = null
 		_profile = {}
 		return
-	_pony = _ctx().facts.pony if _ctx().facts.pony is Node3D else null
-	var profile: Variant = _ctx().facts.profile
+	_pony = _ctx().mare if _ctx().mare is Node3D else null
+	var profile: Variant = _ctx().profile
 	_profile = profile if profile is Dictionary else {}
 	if not is_instance_valid(_flank) and is_instance_valid(_pony):
 		_flank = _pony.get_node_or_null("FlankTouch")
@@ -330,7 +330,7 @@ func _hand_driver() -> Node:
 
 
 func _pose_family() -> String:
-	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	return str(view.family) if view != null else ""
 
 

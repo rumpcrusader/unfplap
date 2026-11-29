@@ -23,8 +23,6 @@ const KISS_SIDE_HOLD_S := 9999.0
 class Reads extends RefCounted:
 	var anon_height_scale := 1.0
 	var lean_view_side := 0.0
-	var kiss_side := 0.0
-	var kiss_amount := 0.0
 	var standing_lean_scale := 1.0
 	## Anon's actual mouth camera; a bed act frames the shot through a separate view.
 	var camera: Camera3D = null
@@ -42,6 +40,8 @@ var _base_kiss_active := false
 var _base_kiss_releasing := false
 ## Latched for the whole kiss (including the Affection release) so rock noise cannot flip sides.
 var _kiss_pony_side := 0.0
+## The kiss lean the camera eases; every pose layer reads it rather than the act record.
+var _amount := 0.0
 var _kiss_diag_clock := 0.0
 var _base_kiss_affection: Node = null
 var _base_kiss_pose: SkeletonModifier3D = null
@@ -138,6 +138,40 @@ static func restore_rows() -> void:
 ## The stock affection is running or easing out.
 func active() -> bool:
 	return _base_kiss_active or _base_kiss_releasing
+
+
+## Whether the act's kiss is on this frame. The Progress state owns the latch and writes it after
+## its own input; the Act mirrors the stock kiss's release state at the top of each frame, which is
+## what the afterglow sees while the stock kiss eases out. Two writers on the owner's one field, in
+## the same order the old record had, because the bed kiss has no stock kiss and the release
+## outlives the latch.
+var _shown := false
+
+
+func shown() -> bool:
+	return _shown
+
+
+func set_shown(value: bool) -> void:
+	_shown = value
+
+
+## The eased kiss lean, from zero (no kiss) to one, and the latched side the player leaned.
+func amount() -> float:
+	return _amount
+
+
+func side() -> float:
+	return _kiss_pony_side
+
+
+## The camera owns the easing; it writes the one value every pose layer reads.
+func set_amount(value: float) -> void:
+	_amount = value
+
+
+func set_side(value: float) -> void:
+	_kiss_pony_side = value
 
 
 ## Anon's chosen height over the reference rig, the scale his mouth offset was tuned on.
@@ -379,8 +413,8 @@ func _kiss_diag() -> void:
 				var up := head_t.basis.y.normalized()
 				var view_up := view.global_basis.y.normalized()
 				head_roll = rad_to_deg(up.signed_angle_to(view_up, -view.global_basis.z.normalized()))
-	var lateral := MOTION.kiss_lateral_offset(reads.lean_view_side, reads.kiss_side,
-		reads.kiss_amount, reads.standing_lean_scale, _kiss_side_m())
+	var lateral := MOTION.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
+		_amount, reads.standing_lean_scale, _kiss_side_m())
 	LOG.debug("kiss diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
 		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll,
 		skull_lateral, mouth_gap, limited, miss, cleared, lateral])

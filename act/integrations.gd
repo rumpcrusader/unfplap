@@ -228,7 +228,7 @@ func _refresh_binding(provider: ProviderState, binding: String) -> Node:
 
 
 func _resolve(steps: Array) -> Variant:
-	var current: Variant = _ctx().facts.pony if _ctx() != null else null
+	var current: Variant = _ctx().mare if _ctx() != null else null
 	for raw: Variant in steps:
 		if not raw is Dictionary:
 			return null
@@ -411,7 +411,7 @@ static func _has_property(node: Node, property: String) -> bool:
 func _find_affection() -> Node:
 	if _ctx() == null:
 		return null
-	var pony: Variant = _ctx().facts.pony
+	var pony: Variant = _ctx().mare
 	if pony is Node:
 		return (pony as Node).get_node_or_null("Affection")
 	return null
@@ -428,15 +428,15 @@ func _affection_kind() -> String:
 ## Write the act context's values into the provider's reusable context.
 func _sync_context(provider: ProviderState) -> void:
 	var context: Variant = provider.context
-	context.state = _ctx().facts.state if _ctx() != null else 0
-	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
+	context.state = _ctx().state_value if _ctx() != null else 0
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	context.pose_family = str(view.family) if view != null else ""
 	var readiness: Readiness = _ctx().readiness if _ctx() != null else null
 	context.satisfaction = readiness.satisfaction() if readiness != null else 0.0
 	context.mood = readiness.mood() if readiness != null else ""
 	context.seconds_since_stroke = readiness.seconds_since_stroke() if readiness != null else 0.0
 	context.reaction_cap = provider.reaction_cap
-	context.act_seconds = _ctx().facts.act_seconds if _ctx() != null else 0.0
+	context.act_seconds = _ctx().clock if _ctx() != null else 0.0
 	context.afterglow = _afterglow
 	context.affection_kind = _affection_kind()
 	context.mod_active = false

@@ -40,12 +40,12 @@ var _lower_body: Node
 
 ## The view family check: `standing` covers the public pose and the internal standing_test.
 func _standing_family() -> bool:
-	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	return view != null and str(view.family) == "standing"
 
 
 func _hip_phase_tick(delta: float) -> void:
-	if not _standing_family() or int(_ctx().facts.state) not in [2, 3, 4]:
+	if not _standing_family() or int(_ctx().state_value) not in [2, 3, 4]:
 		_hip_phase = 0.0
 		return
 	_hip_phase = MOTION.hip_phase_step(_hip_phase, _depth(), delta)
@@ -85,7 +85,7 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 ## Phase-2 Anon body lean: the view goes forward, sideways or down, so his torso folds over her.
 ## A live lean pins both foot targets; otherwise the stepping feet keep moving.
 func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
-	if not _standing_family() or not bool(_ctx().facts.free_camera_active) or not is_instance_valid(hip):
+	if not _standing_family() or not bool(_ctx().camera.free_camera_active) or not is_instance_valid(hip):
 		return
 	var forward := -facing.z.normalized()
 	var side := facing.x.normalized()
@@ -96,19 +96,19 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 	if body != null:
 		var left: Variant = body.get("_left_foot")
 		var right: Variant = body.get("_right_foot")
-		var lean_scale: float = float(_ctx().facts.standing_lean_scale)
-		var forward_shift: float = MOTION.lean_distance(maxf(float(_ctx().facts.shot_lean_forward), 0.0), lean_scale) \
-			+ float(_ctx().facts.lean_distance_m) + float(_ctx().facts.anon_torso_forward)
+		var lean_scale: float = float(_ctx().camera.standing_lean_scale)
+		var forward_shift: float = MOTION.lean_distance(maxf(float(_ctx().camera.shot_lean), 0.0), lean_scale) \
+			+ float(_ctx().camera.lean_distance_m) + float(_ctx().camera.torso_forward)
 		hip.global_position -= forward * forward_shift
-		var side_shift: float = MOTION.kiss_lateral_offset(float(_ctx().facts.lean_view_side),
-			float(_ctx().facts.kiss_side), float(_ctx().facts.kiss_amount), lean_scale, _kiss_side_m())
+		var side_shift: float = MOTION.kiss_lateral_offset(float(_ctx().camera.lean_view_side),
+			_kiss_side(), _kiss_amount(), lean_scale, _kiss_side_m())
 		hip.global_position -= side * side_shift
 		# The kiss and torso angle drop the camera/head; keep the pelvis planted through the hinge.
-		hip.global_position.y += float(_ctx().facts.lean_drop_m) + float(_ctx().facts.anon_torso_drop)
+		hip.global_position.y += float(_ctx().camera.lean_drop_m) + float(_ctx().camera.torso_drop)
 		hip.global_position.y -= _hip_drop()
 		hip.global_position += _sway_offset()
 		# Keep the game's stepping feet and only pin the lower body while leaning.
-		if forward_shift > 0.001 or absf(side_shift) > 0.001 or float(_ctx().facts.kiss_amount) > 0.001:
+		if forward_shift > 0.001 or absf(side_shift) > 0.001 or _kiss_amount() > 0.001:
 			if not _lower_captured and left is Node3D and right is Node3D:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
@@ -131,16 +131,14 @@ func _hip_drop() -> float:
 
 ## The kiss's lateral distance at Anon's height.
 func _kiss_side_m() -> float:
-	return C.lean_side * float(_ctx().facts.anon_height_scale)
+	return C.lean_side * float(_ctx().camera.anon_height_scale)
 
 
 func _sway_offset() -> Vector3:
 	if _ctx() == null:
 		return Vector3.ZERO
-	var raw: Variant = _ctx().facts.standing_sway_offset
-	if raw is Vector3 and (raw as Vector3).is_finite():
-		return raw
-	return Vector3.ZERO
+	var raw := _ctx().pose.sway_offset() if _ctx().pose != null else Vector3.ZERO
+	return raw if raw.is_finite() else Vector3.ZERO
 
 
 ## The AnonBody above the hip target that owns both foot targets. The hip target is parented to
@@ -161,7 +159,7 @@ func _lower_body_of(hip: Node3D) -> Node:
 
 func _install_anon_thrust() -> void:
 	_remove_anon_thrust()
-	if not _standing_family() or bool(_ctx().facts.player_pony) or not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if not _standing_family() or bool(_ctx().metrics.player_pony) or not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
 		return
 	var avatar := WORLD.player_rig().find_child("AnonBody", true, false) as Node3D
 	if not is_instance_valid(avatar):
@@ -198,7 +196,7 @@ func _install_palm_scale(avatar: Node3D) -> void:
 	_remove_palm_scale()
 	if not is_instance_valid(avatar):
 		return
-	var factor: float = float(_ctx().facts.palm_scale_factor)
+	var factor: float = float(_ctx().camera.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
 		return
 	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -211,13 +209,13 @@ func _install_palm_scale(avatar: Node3D) -> void:
 	_palm_scale.factor = factor
 	_palm_scale.process_priority = 10
 	skeleton.add_child(_palm_scale)
-	LOG.debug("standing palm scale=%.2f size=%s", [factor, _ctx().facts.size_name])
+	LOG.debug("standing palm scale=%.2f size=%s", [factor, _ctx().camera.size_name])
 
 
 func _refresh_palm_scale() -> void:
 	if not _standing_family() or not is_instance_valid(_anon_thrust_avatar):
 		return
-	var factor: float = float(_ctx().facts.palm_scale_factor)
+	var factor: float = float(_ctx().camera.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
 		_remove_palm_scale()
 		return
@@ -277,7 +275,16 @@ func _sync() -> void:
 	if _ctx() == null:
 		pony = null
 		return
-	pony = _ctx().facts.pony
+	pony = _ctx().mare
+
+
+## The kiss part's live reads; zero and inactive outside a kiss.
+func _kiss_amount() -> float:
+	return _ctx().kiss.amount() if _ctx() != null and _ctx().kiss != null else 0.0
+
+
+func _kiss_side() -> float:
+	return _ctx().kiss.side() if _ctx() != null and _ctx().kiss != null else 0.0
 
 
 ## The act's live depth, or zero while no readiness part is bound.

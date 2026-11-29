@@ -443,9 +443,9 @@ func _apply_hip_motion(offset_world: Vector3) -> void:
 func _apply_lean(placed: Transform3D) -> void:
 	if _ctx() == null or not is_instance_valid(skeleton):
 		return
-	var lean_forward: float = _ctx().facts.shot_lean_forward
-	var lean_side: float = _ctx().facts.lean_view_side
-	var lean_scale: float = _ctx().facts.lean_size_scale
+	var lean_forward: float = _ctx().camera.shot_lean
+	var lean_side: float = _ctx().camera.lean_view_side
+	var lean_scale: float = _ctx().camera.lean_size_scale
 	# Positive lean pitches his chest down onto her; negative lifts it.
 	var pitch := deg_to_rad(MOTION.LEAN_PITCH_DEG * 3.0) * lean_forward * lean_scale
 	var yaw := -deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG * 4.0) * lean_side * lean_scale
@@ -571,7 +571,7 @@ func _install_palm_scale() -> void:
 	_remove_palm_scale()
 	if not is_instance_valid(skeleton) or _ctx() == null:
 		return
-	var factor: float = _ctx().facts.palm_scale_factor
+	var factor: float = _ctx().camera.palm_scale_factor
 	if is_equal_approx(factor, 1.0):
 		return
 	_palm_scale = PALM_SCALE.new()
@@ -805,7 +805,7 @@ func mouth_point() -> Vector3:
 	var eye: Variant = eye_transform()
 	if not (eye is Transform3D) or not (eye as Transform3D).origin.is_finite():
 		return Vector3.INF
-	var scale: float = _ctx().facts.anon_height_scale if _ctx() != null else 1.0
+	var scale: float = _ctx().camera.anon_height_scale if _ctx() != null else 1.0
 	return (eye as Transform3D).origin + (eye as Transform3D).basis * (MOUTH_OFFSET * scale)
 
 

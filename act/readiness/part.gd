@@ -45,7 +45,7 @@ var _meter := ACT_METER.new()
 var _preferences: Dictionary = {}
 var _want_intensity := "firm"
 var _want_pattern := "steady"
-## The three live reads of the act's own facts: his visible shaft length, the pose family and
+## The three live reads the act hands this part: his visible shaft length, the pose family and
 ## whether she is in heat. With none of them the reach is the nominal shaft, the pose family is
 ## detached and she is not in heat.
 var _in_heat := Callable()

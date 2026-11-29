@@ -9,7 +9,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
@@ -146,7 +145,7 @@ func _check_step() -> void:
 	check_eq(int(row["phase"]), ANATOMY_CORE.Phase.ACTIVE, "the stage carries the live phase")
 	check_approx(float(row["depth"]), 0.4, "the stage carries the stroke depth")
 	check_approx(float(row["penetration_m"]), 0.12, "the stage carries the penetration")
-	check_approx(float(row["size_scale"]), ctx.camera.size_scale(), "the stage carries the shot size")
+	check_approx(float(row["size_scale"]), ctx.camera.size_scale, "the stage carries the shot size")
 	check_approx(float(row["delta"]), 0.02, "the stage carries the step")
 	check(ctx.anatomy_stage.opening().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
 		"the opening reaches the owners")
@@ -252,7 +251,6 @@ func _check_phases() -> void:
 
 func _context() -> T.Context:
 	var ctx := T.Context.new()
-	ctx.facts = FACTS.new()
 	ctx.camera = CAMERA.new(null, null)
 	ctx.readiness = Metered.new()
 	ctx.input = ACT_INPUT.new()

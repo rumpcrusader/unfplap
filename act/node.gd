@@ -14,7 +14,6 @@ extends Node
 
 const T := preload("types.gd")
 const Types := preload("../shared/types.gd")
-const Facts := preload("../shared/act_facts.gd")
 const Live := preload("../shared/act_live.gd")
 const Host := preload("host.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
@@ -76,7 +75,6 @@ signal result(report: ACT_EVENTS.Result)
 var _ctx: T.Context
 var _state: T.State
 var _act_lock: ActLock
-var _facts: Facts
 var _live: Live
 var _host: Host
 var _heat: Heat
@@ -349,7 +347,6 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_anatomy_core = anatomy_core
 	_body_change = body_change
 	_mare_id = request.mare_id
-	_facts = Facts.new()
 	_live = Live.new()
 	_host = Host.new()
 	_ctx = T.Context.new()
@@ -370,11 +367,10 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.dialogue = dialogue
 	_ctx.mares = mares
 	_ctx.history = history
-	_ctx.facts = _facts
 	_ctx.live = _live
 	_ctx.host = _host
 	_build_parts(audio)
-	_sync_facts()
+	_sync_frame()
 
 
 ## Start runs only once the node is in the tree: a failed start still has a tree to release.
@@ -398,7 +394,7 @@ func _physics_process(dt: float) -> void:
 		return
 	PERF.begin("act_physics")
 	_ctx.clock += dt
-	_sync_facts()
+	_sync_frame()
 	_emit_progress(_ctx.public_state, _pose_id())
 	_ctx.input.set_phase(_ctx.public_state)
 	_ctx.input.set_climaxes(_ctx.readiness.climaxes() if _ctx.readiness != null else 0)
@@ -484,6 +480,7 @@ func prompt_note(id: String) -> String:
 ## roster, the serial and the form service); every per-act part is constructed here.
 func _build_parts(audio: AudioService.ActAudio) -> void:
 	_ctx.pose = PoseSession.new(_ctx.mare, _ctx.player, _ctx, self)
+	_ctx.pose_view = _ctx.pose.view()
 	_ctx.hands = Hands.new(_ctx)
 	_ctx.camera = CameraPart.new(_ctx, _ctx.hands)
 	# The camera drives the standing Anon body by phase; the body part gates itself to a standing
@@ -737,7 +734,7 @@ func _rebind(body: Node3D) -> void:
 		_ctx.stool.rebind(body, World.player_rig(), _anatomy_core)
 	if _ctx.audio != null:
 		_ctx.audio.rebind_body(body, _mare_id, _ctx.request.bed as Node3D)
-	_sync_facts()
+	_sync_frame()
 	_api_note_form()
 
 
@@ -856,28 +853,17 @@ func _form_status(text: String) -> void:
 		_ctx.hud.anatomy_status(text)
 
 
-## The typed read model the camera, the HUD and the face consume. One record, written in place,
-## never allocated per frame.
-func _sync_facts() -> void:
-	_facts.pony = _ctx.mare
-	_facts.pony_id = _mare_id
-	_facts.display_name = str(_ctx.mare.name) if is_instance_valid(_ctx.mare) else "the pony"
-	_facts.event_id = _ctx.request.event_id
-	_facts.player_pony = _ctx.metrics.player_pony
-	_facts.headset_view = World.headset_view()
-	_facts.source = _ctx.request.source
-	_facts.state = ACT_STATE.value(_ctx.public_state)
-	_facts.profile = C.char(_mare_id).raw()
-	_facts.viewport = get_viewport()
-	var auto: Variant = _ctx.input.auto_readout() if _ctx.input != null else null
-	_facts.bed = _ctx.request.bed
-	_facts.act_seconds = _ctx.clock
-	_facts.physics_delta = get_physics_process_delta_time()
-	_facts.max_pony_climaxes = int(C.max_pony_climaxes)
-	_facts.pose_view = _ctx.pose.view()
-	_facts.camera = World.camera()
-	_facts.cycle_heat = _in_heat()
-	_ctx.metrics.heat = _facts.cycle_heat
+## The frame values every part shares: the act's context keeps the state, the profile, the fixed
+## step and the scene, so nothing here is copied into a second record.
+func _sync_frame() -> void:
+	_ctx.state_value = ACT_STATE.value(_ctx.public_state)
+	_ctx.profile = C.char(_mare_id).raw()
+	_ctx.physics_delta = get_physics_process_delta_time()
+	_ctx.headset_view = World.headset_view()
+	var viewport := get_viewport()
+	if viewport != null:
+		_ctx.viewport = viewport
+	_ctx.metrics.heat = _in_heat()
 	_sync_kiss()
 	_publish_live()
 
@@ -888,17 +874,13 @@ func _publish_live() -> void:
 	var live := _live
 	live.pony = _ctx.mare
 	live.pony_id = _mare_id
-	live.display_name = _facts.display_name
+	live.display_name = _ctx.display_name()
 	live.event_id = _ctx.request.event_id
-	live.state = _facts.state
+	live.state = _ctx.state_value
 	live.act_seconds = _ctx.clock
-	live.cycle_heat = _facts.cycle_heat
-	live.max_pony_climaxes = _facts.max_pony_climaxes
-	live.hud_readouts = _facts.hud_readouts
-	live.hud_controls = _facts.hud_controls
-	live.form_hint = _facts.form_hint
-	live.preferences = _facts.preferences
-	live.pose_view = _facts.pose_view
+	live.cycle_heat = _ctx.metrics.heat
+	live.max_pony_climaxes = int(C.max_pony_climaxes)
+	live.pose_view = _ctx.pose_view
 	live.anon = _ctx.anon_anatomy.handle() if _ctx.anon_anatomy != null else null
 	var anatomy_stage: AnatomyStage = _ctx.anatomy_stage
 	live.hole_ready = anatomy_stage != null and anatomy_stage.hole_ready()
@@ -933,14 +915,13 @@ func _publish_live() -> void:
 func _sync_kiss() -> void:
 	if _kiss == null:
 		return
+	_kiss.set_shown(_kiss.active())
 	_kiss.reads.live = _ctx.public_state == "ACTIVE" or _ctx.public_state == "CLIMAX"
 	_kiss.reads.camera = World.camera()
-	_kiss.reads.kiss_amount = _facts.kiss_amount
-	_kiss.reads.kiss_side = _facts.kiss_side
-	_kiss.reads.lean_view_side = _facts.lean_view_side
-	_kiss.reads.anon_height_scale = _facts.anon_height_scale
-	_kiss.reads.standing_lean_scale = _facts.standing_lean_scale
-	_facts.kiss_active = _kiss.active()
+	var camera: CameraPart = _ctx.camera
+	_kiss.reads.lean_view_side = camera.lean_view_side if camera != null else 0.0
+	_kiss.reads.anon_height_scale = camera.anon_height_scale if camera != null else 1.0
+	_kiss.reads.standing_lean_scale = camera.standing_lean_scale if camera != null else 1.0
 
 
 ## The act's presented form id: a borrowed form keeps its provider id, her own body reads as the
@@ -975,7 +956,7 @@ func _emit_progress(state: String, pose_id: String) -> void:
 	var readiness: Readiness = _ctx.readiness
 	var mood := readiness.mood() if readiness != null else ""
 	var climaxes := _climaxes()
-	var heat := bool(_facts.cycle_heat)
+	var heat := _ctx.metrics.heat
 	var form_id := _form_id()
 	if _progress_primed and state == _progress_state and mood == _progress_mood \
 			and climaxes == _progress_climaxes and heat == _progress_heat \
@@ -1082,12 +1063,13 @@ func _on_anatomy_react() -> void:
 
 
 func _set_look(yaw: float, pitch: float) -> void:
-	_facts.look_yaw = yaw
-	_facts.look_pitch = pitch
+	if _ctx.camera != null:
+		_ctx.camera.note_look(yaw, pitch)
 
 
 func _set_glance(side: String) -> void:
-	_facts.forced_glance = side
+	if _ctx.camera != null:
+		_ctx.camera.note_forced_glance(side)
 
 
 func _set_camera_ready() -> void:

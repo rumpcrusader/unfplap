@@ -82,7 +82,7 @@ func enter() -> void:
 func update(dt: float) -> void:
 	eyes_for(phase, _close_rewarded, _kiss_active())
 	if _pose_family() == "bed":
-		kiss_face(float(_ctx().facts.kiss_amount))
+		kiss_face(_kiss_amount())
 	if is_instance_valid(mood_face):
 		mood_face.tick(dt)
 
@@ -555,12 +555,17 @@ func _now() -> float:
 
 
 ## The pose family from the act's context; empty when the context or the pose view are absent.
+## The eased kiss lean, or zero when no kiss part is bound.
+func _kiss_amount() -> float:
+	return _ctx().kiss.amount() if _ctx() != null and _ctx().kiss != null else 0.0
+
+
 func _pose_family() -> String:
 	if _ctx() == null:
 		return ""
-	var view: Variant = _ctx().facts.pose_view
+	var view: Variant = _ctx().pose_view
 	return str(view.family) if view != null else ""
 
 
 func _kiss_active() -> bool:
-	return _ctx() != null and bool(_ctx().facts.kiss_active)
+	return _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown()

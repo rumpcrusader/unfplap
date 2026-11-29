@@ -6,7 +6,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const FACE := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -74,12 +73,10 @@ var _ctx_keep: Array[T.Context] = []
 
 
 func _make(points: FakePoints) -> Variant:
-	var facts := FACTS.new()
 	var stage := FakeStage.new()
 	stage.opening_at = points.opening_point()
 	var ctx: T.Context = T.Context.new()
 	ctx.anatomy_stage = stage
-	ctx.facts = facts
 	ctx.host.missionary_anon = func() -> Variant: return points
 	_ctx_keep.append(ctx)
 	var driver: Variant = FACE.new()

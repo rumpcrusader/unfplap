@@ -45,7 +45,6 @@ func enter(ctx: T.Context) -> void:
 		return
 	_read_profile(ctx)
 	if not _take_stool(ctx):
-		LOG.debug("start blocked stool pony=%s pose=%s", [ctx.mare_id, ctx.request.pose])
 		_abort = true
 		return
 	_refresh_anatomy(ctx)
@@ -54,14 +53,12 @@ func enter(ctx: T.Context) -> void:
 		_abort = true
 		return
 	if not _borrow_scene(ctx):
-		LOG.debug("start blocked scene pony=%s pose=%s", [ctx.mare_id, ctx.request.pose])
 		_abort = true
 		return
 	if not _run_setup(ctx):
 		_abort = true
 		return
 	if not _build_pose(ctx):
-		LOG.debug("start blocked pose=%s pony=%s", [ctx.request.pose, ctx.mare_id])
 		_abort = true
 		return
 	_snapshot_scene(ctx)

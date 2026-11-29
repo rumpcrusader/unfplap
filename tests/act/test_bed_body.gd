@@ -12,7 +12,6 @@ const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
@@ -102,6 +101,7 @@ func _check_placement_leaves_the_rig() -> void:
 	root.add_child(mare)
 	var ctx := T.Context.new()
 	ctx.request = Types.ActStartRequest.new()
+	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.pose = CATALOG.MISSIONARY
 	ctx.mare = mare
 	var placement := PLACEMENT.new()
@@ -149,13 +149,14 @@ func _bed_body() -> Dictionary:
 	pony.skeleton = pony_skeleton
 	var bed := Node3D.new()
 	root.add_child(bed)
-	var facts: RefCounted = FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
-	facts.pony = pony
-	facts.bed = bed
-	facts.player_pony = false
-	facts.headset_view = false
+	ctx.camera = CAMERA.new(ctx)
+	ctx.mare = pony
+	ctx.request = Types.ActStartRequest.new()
+	ctx.metrics = Types.ActMetrics.new()
+	ctx.request.bed = bed
+	ctx.metrics.player_pony = false
+	ctx.headset_view = false
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
@@ -166,7 +167,7 @@ func _bed_body() -> Dictionary:
 	session.pose_changed()
 	session.write_render_frame(float(pony.body_scale))
 	return {
-		"session": session, "facts": facts, "pony": pony, "player": player,
+		"session": session, "pony": pony, "player": player,
 		"bed": bed, "host": host, "game": game, "ctx": ctx,
 	}
 
@@ -186,7 +187,6 @@ func _free_bed_body(made: Dictionary) -> void:
 ## The installed act body is the bed pose's own: a live handle under the Act, its eye cached by the
 ## render frame, and an eye and mouth nowhere near the pair the act replaced.
 func _check_body(made: Dictionary) -> void:
-	var facts: RefCounted = made["facts"]
 	var ctx: T.Context = made["ctx"]
 	var host: Node = made["host"]
 	var pony: Node3D = made["pony"]
@@ -213,14 +213,13 @@ func _check_body(made: Dictionary) -> void:
 
 ## The camera part publishes the bed head clearance the view keeps the eye out of her head with.
 func _check_head_clearance(made: Dictionary) -> void:
-	var facts: RefCounted = made["facts"]
 	var ctx: T.Context = made["ctx"]
 	var camera := CAMERA.new()
 	camera.wire(ctx, null, CAMERA_VIEW.new(ctx))
-	camera.call("_publish")
-	check(float(facts.head_clearance) > 0.0,
+	camera.call("_refresh")
+	check(camera.head_clearance > 0.0,
 		"the camera part publishes the bed head clearance")
-	check(near(float(facts.head_clearance), camera.head_clearance_m()),
+	check(near(camera.head_clearance, camera.call("_head_clearance_now")),
 		"the published clearance is the size preset's pad")
 
 
@@ -255,14 +254,15 @@ func _check_bed_framing() -> void:
 	var bed := Node3D.new()
 	root.add_child(bed)
 	bed.set_meta("mattress_top", BED_TOP)
-	var facts: RefCounted = FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
-	facts.pony = pony
-	facts.bed = bed
-	facts.player_pony = false
-	facts.headset_view = false
-	facts.viewport = root
+	ctx.camera = CAMERA.new(ctx)
+	ctx.mare = pony
+	ctx.request = Types.ActStartRequest.new()
+	ctx.metrics = Types.ActMetrics.new()
+	ctx.request.bed = bed
+	ctx.metrics.player_pony = false
+	ctx.headset_view = false
+	ctx.viewport = root
 	var anon := FakeAnon.new()
 	var anatomy_stage := FakeStage.new()
 	anatomy_stage.body = anon
@@ -275,7 +275,7 @@ func _check_bed_framing() -> void:
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	session.request(CATALOG.MISSIONARY)
 	session.pose_changed()
-	facts.pose_view = session.view()
+	ctx.pose_view = session.view()
 	var frame: Transform3D = session.view().bed_frame
 	var to_frame := frame.affine_inverse()
 	session.write_render_frame(float(pony.body_scale))
@@ -306,7 +306,7 @@ func _check_bed_framing() -> void:
 	var camera := CAMERA.new()
 	var view := CAMERA_VIEW.new(ctx)
 	camera.wire(ctx, null, view)
-	camera.call("_publish")
+	camera.call("_refresh")
 	view.call("mount")
 	view.call("write_eye")
 	var cam: Camera3D = view.call("view")
@@ -330,13 +330,13 @@ func _check_bed_framing() -> void:
 				cam.global_position.distance_to(before)])
 		anon.offset = Vector3.ZERO
 		session.write_render_frame(float(pony.body_scale))
-		facts.shot_lean_forward = 1.0
+		ctx.camera.shot_lean = 1.0
 		view.call("write_eye")
 		forward = -cam.global_basis.z
 		toward = (frame.basis * (head - (to_frame * cam.global_position))).normalized()
 		check(forward.dot(toward) > 0.3,
 			"the forward lean still carries her: %.2f" % forward.dot(toward))
-		facts.shot_lean_forward = 0.0
+		ctx.camera.shot_lean = 0.0
 	view.call("unmount")
 	_free_framing(game, player, pony, bed, host, session)
 

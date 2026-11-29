@@ -6,7 +6,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -22,6 +21,9 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	var target := ""
 	var trigger := ""
 	var requests := 0
+
+	func sway_offset() -> Vector3:
+		return Vector3.ZERO
 
 	func view() -> VIEW:
 		var live: VIEW = VIEW.new()
@@ -158,6 +160,7 @@ func _check_action() -> void:
 	var act := FakeAct.new()
 	var pose := FakePose.new()
 	act.ctx.pose = pose
+	act.ctx.pose_view = pose.view()
 	executor.host = EXECUTOR.Host.new()
 	executor.host.act = func() -> Node: return act
 

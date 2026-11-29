@@ -3,8 +3,8 @@ extends RefCounted
 ## Base types only. Must be imported as `const T = ...`.
 
 const Types := preload("../shared/types.gd")
-const Facts := preload("../shared/act_facts.gd")
 const Live := preload("../shared/act_live.gd")
+const PoseView := preload("../shared/pose_view.gd")
 const Host := preload("host.gd")
 const PoseTypes := preload("pose/types.gd")
 const Camera := preload("camera/camera.gd")
@@ -39,10 +39,16 @@ const Vr := preload("vr.gd")
 ## The shared context the Act node fills and the states read. A collaborator only one state reads
 ## stays private to that state.
 class Context extends RefCounted:
-	var request: Types.ActStartRequest
+	var request: Types.ActStartRequest = Types.ActStartRequest.new()
 	var player: Node
 	## The mare's live body, re-read from the roster after a body swap.
 	var mare: Node3D
+	## The mare's stored character rows and the act's fixed step, the frame values the parts read.
+	var profile: Dictionary = {}
+	var physics_delta := 0.0
+	## Whether the player wears a headset this frame, and the viewport the act presents in.
+	var headset_view := false
+	var viewport: Viewport = null
 	var mare_id := ""
 	var clock := 0.0
 	## The body-swap overlay: the Act is suspended, not in another state.
@@ -51,8 +57,12 @@ class Context extends RefCounted:
 	var done := false
 	## The public state name the HUD/API read: POSING_IN, ACTIVE, CLIMAX, AFTERGLOW, RESTORE.
 	var public_state := "IDLE"
+	## The public state as the integer the presentation reads, snapshotted with the frame.
+	var state_value := 0
 
 	var pose: PoseTypes.Pose
+	## The live pose part's read model, the one object `pose.view()` returns for the act.
+	var pose_view: PoseView
 	var camera: Camera
 	var hands: Hands
 	var face: Face
@@ -71,7 +81,7 @@ class Context extends RefCounted:
 	var input: ActInput
 	var readiness: Readiness
 	var summary: Summary
-	var metrics: Types.ActMetrics
+	var metrics: Types.ActMetrics = Types.ActMetrics.new()
 	## Per-act parts the states drive. Each handle is the part's own type, so a call a part cannot
 	## answer fails at the call site rather than at a string lookup.
 	var consent: Consent
@@ -90,13 +100,16 @@ class Context extends RefCounted:
 	var handover: Handover
 	## The optional room-scale module; null on desktop, in a bed act and without the anatomy.
 	var vr: Vr
-	var facts: Facts = Facts.new()
 	## The published snapshot the services outside the act read.
 	var live: Live
 	## The act's host boundary: one object the Act binds once for every part.
 	var host: Host = Host.new()
 	## The Act's one private summary verdict.
 	var verdict: Types.ActSummary
+
+	## The mare's display name, or the neutral one when the body is gone.
+	func display_name() -> String:
+		return str(mare.name) if is_instance_valid(mare) else "the pony"
 
 
 ## One act state. Concrete states keep their own private data and construct their successors.

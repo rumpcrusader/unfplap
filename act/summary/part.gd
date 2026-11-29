@@ -65,7 +65,7 @@ static func early_end_prompt(summary: Types.ActSummary) -> String:
 	return PROMPT_TEXT.render(str(rows.get(key, "")), {})
 
 
-## The identity and the act's own facts travel with the verdict: the act's route, its pose and
+## The identity and the act's own values travel with the verdict: the act's route, its pose and
 ## source, the form she was wearing and the counters a stored row reads.
 func _fill(out: Types.ActSummary, metrics: Types.ActMetrics) -> void:
 	out.pony_id = metrics.pony_id

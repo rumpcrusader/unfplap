@@ -222,13 +222,13 @@ func _gaps() -> Dictionary:
 ## distance.
 func _gap() -> float:
 	var gaps := _gaps()
-	var size := _ctx.camera.size_name()
+	var size := _ctx.camera.size_name
 	if not gaps.has(size):
 		size = "same height"
 	var entrance := Vector2.ZERO
 	if _ctx.handover != null:
 		entrance = _ctx.camera.entrance_offset_for(_ctx.handover.form())
-	return float(gaps.get(size, 0.0)) * _ctx.camera.same_height_scale() + entrance.y \
+	return float(gaps.get(size, 0.0)) * _ctx.camera.same_height_scale + entrance.y \
 		+ C.gap_offset_m
 
 
@@ -240,7 +240,7 @@ func _stance_eye(body: Node3D) -> float:
 	var entrance := Vector2.ZERO
 	if _ctx.handover != null:
 		entrance = _ctx.camera.entrance_offset_for(_ctx.handover.form())
-	return BODY_PROFILE.standing_eye(_base_eye(), _ctx.camera.size_scale(),
+	return BODY_PROFILE.standing_eye(_base_eye(), _ctx.camera.size_scale,
 		_ctx.camera.pony_eye_height(), entrance)
 
 
@@ -304,8 +304,8 @@ func _write_look(plan: Plan) -> void:
 		return
 	_ctx.host.write_look(plan.yaw, plan.aim_pitch)
 	_ctx.host.mark_camera_basis_ready()
-	if plan.eye > 0.0:
-		_ctx.facts.player_eye_height = plan.eye
+	if plan.eye > 0.0 and _ctx.camera != null:
+		_ctx.camera.note_player_eye_height(plan.eye)
 
 
 ## The old body's Hips handshake must not survive the teleport; the player's anatomy owns it.

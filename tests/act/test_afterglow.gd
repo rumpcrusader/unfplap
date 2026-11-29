@@ -63,6 +63,9 @@ class FakePose extends POSE_TYPES.Pose:
 	func view() -> POSE_TYPES.PoseView:
 		return null
 
+	func sway_offset() -> Vector3:
+		return Vector3.ZERO
+
 	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
 		return false
 
@@ -191,6 +194,7 @@ func _check_state_apply() -> void:
 	pose.handle = _tail
 	var ctx := T.Context.new()
 	ctx.pose = pose
+	ctx.pose_view = pose.view()
 	ctx.aftercare = _aftercare
 	var state := AFTERGLOW.new()
 	state.call("_apply_presentation", ctx, _aftercare)

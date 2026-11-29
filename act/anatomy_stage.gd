@@ -57,7 +57,7 @@ func step(dt: float, view: Variant) -> void:
 		_stage.depth = _ctx().readiness.depth()
 		_stage.penetration_m = _ctx().readiness.penetration_m()
 	if _ctx().camera != null:
-		_stage.size_scale = _ctx().camera.size_scale()
+		_stage.size_scale = _ctx().camera.size_scale
 	act.stage(dt, _stage)
 	_hole_ready = act.can_target_vulva()
 	_oral_ready = act.can_target_mouth()

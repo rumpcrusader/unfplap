@@ -8,6 +8,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Hands := preload("res://mods/unfplap/act/hands/hands.gd")
+const Kiss := preload("res://mods/unfplap/act/kiss.gd")
 const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
 const CameraConfig := preload("res://mods/unfplap/act/camera/config.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -113,6 +114,30 @@ var camera_bob: float
 ## The player look the act captured and the live view it applies.
 var look_yaw := 0.0
 var look_pitch := 0.0
+## True once the act captured the player look for the act's own write-back.
+var look_captured := false
+## The glance side the act last asked the game for; empty for none.
+var forced_glance := ""
+## The kiss lean's live drop and travel, eased with the kiss amount.
+## The values the view, the hands and the pose read, refreshed with the frame the shot is drawn
+## in. The part computes them once per frame and every reader takes the same snapshot.
+var size_name := ""
+var size_scale := 1.0
+var lean_size_scale := 1.0
+var standing_lean_scale := 1.0
+var anon_height_scale := 1.0
+var same_height_scale := 1.0
+var palm_scale_factor := 1.0
+var shot_lean := 0.0
+var head_clearance := 0.0
+## The standing torso hinge's forward shift and drop, refreshed with the shot.
+var torso_forward := 0.0
+var torso_drop := 0.0
+## The standing eye line the view places the player camera at: the placement writes it once at the
+## start, then the part refreshes it from the live avatar each frame.
+var eye_line := 0.0
+var lean_drop_m := 0.0
+var lean_distance_m := 0.0
 
 ## Debug free look: the player camera replaces the act shot and the mouse looks instead of
 ## thrusting. The rotation is held from the act's starting view.
@@ -159,7 +184,7 @@ func enter(pose: String) -> void:
 		view.mount()
 	if _ctx() == null:
 		return
-	_vr_start = begin_act(family, bool(_ctx().facts.player_pony), bool(_ctx().facts.headset_view))
+	_vr_start = begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
 
 
 ## True when the act must start the standing VR bridge on the anatomy.
@@ -203,9 +228,9 @@ func update(dt: float, paused: bool = false) -> void:
 	tick_free_look()
 	var auto_open := bool(_ctx().host.call_value(_ctx().host.auto_panel_open, false))
 	tick_lean(dt, paused, auto_open)
+	_refresh()
 	# The view and the anatomy read the context, not this part; the live view refreshed them again
 	# right before the camera motion, which is where this lands.
-	_publish()
 	if view == null:
 		return
 	view.lock_facing()
@@ -224,44 +249,13 @@ func update(dt: float, paused: bool = false) -> void:
 func present(dt: float) -> void:
 	if _ctx() == null or not camera_owned or view == null:
 		return
-	_publish()
+	_refresh()
 	view.write_eye()
 	view.clamp_look()
 	write_look_target()
 	if shot == Shot.CLIMAX:
 		_climax_elapsed += dt
 	tick_shot(dt, shot, view.speed(), _climax_progress())
-
-
-## Publish the values this part owns to the act context: the preset sizes, the eye line, the lean
-## and the smoothed shot, which the view, the anatomy, the hands and the HUD read.
-func _publish() -> void:
-	_ctx().facts.camera = camera
-	_ctx().facts.camera_owned = camera_owned
-	_ctx().facts.free_camera_active = free_camera_active
-	_ctx().facts.free_look_active = free_look_active()
-	_ctx().facts.size_name = size_name()
-	_ctx().facts.size_scale = size_scale()
-	_ctx().facts.lean_size_scale = lean_size_scale()
-	_ctx().facts.standing_lean_scale = standing_lean_scale()
-	_ctx().facts.anon_height_scale = anon_height_scale()
-	_ctx().facts.same_height_scale = same_height_scale()
-	_ctx().facts.palm_scale_factor = palm_scale_factor()
-	_ctx().facts.player_eye_height = player_eye_height()
-	_ctx().facts.anon_torso_forward = anon_torso_forward()
-	_ctx().facts.anon_torso_drop = anon_torso_drop()
-	_ctx().facts.head_clearance = head_clearance_m()
-	_ctx().facts.lean_forward = lean_forward
-	_ctx().facts.lean_side = lean_side
-	_ctx().facts.lean_action_side = lean_action_side
-	_ctx().facts.lean_view_forward = lean_view_forward
-	_ctx().facts.lean_view_side = lean_view_side
-	_ctx().facts.lean_sway = lean_sway
-	_ctx().facts.lean = lean
-	_ctx().facts.shot_lean_forward = shot_lean_forward()
-	_ctx().facts.bob = bob
-	_ctx().facts.back = back
-	_ctx().facts.back_target = back_target
 
 
 ## Leave the act: drop the facing, then give the view and the player camera back.
@@ -279,11 +273,45 @@ func _climax_progress() -> float:
 	return clampf(_climax_elapsed / _climax_seconds, 0.0, 1.0)
 
 
+## One snapshot of the values this part computes, taken at the top of each frame it drives. The
+## view, the hands, the anatomy and the pose read these; none of them recomputes them.
+func _refresh() -> void:
+	size_name = _size_name_now()
+	size_scale = _size_scale_now()
+	lean_size_scale = _lean_size_scale_now()
+	standing_lean_scale = _standing_lean_scale_now()
+	anon_height_scale = _anon_height_scale_now()
+	same_height_scale = _same_height_scale_now()
+	palm_scale_factor = _palm_scale_factor_now()
+	eye_line = _eye_line_now()
+	shot_lean = _shot_lean_now()
+	head_clearance = _head_clearance_now()
+	torso_forward = _torso_forward_now()
+	torso_drop = _torso_drop_now()
+
+
+## The standing placement measured the eye line this frame; the view places the camera at it.
+func note_player_eye_height(value: float) -> void:
+	eye_line = value
+
+
+## The look the game wrote back for the act: the view clamps it and the shot reads it.
+func note_look(yaw: float, pitch: float) -> void:
+	look_yaw = yaw
+	look_pitch = pitch
+	look_captured = true
+
+
+## The over-the-shoulder glance the act last asked the game for, or "".
+func note_forced_glance(side: String) -> void:
+	forced_glance = side
+
+
 ## The pose read model. A missing view reads as no family outside an act.
 func _pose_view() -> POSE_VIEW:
 	if _ctx() == null:
 		return null
-	var handle: Variant = _ctx().facts.pose_view
+	var handle: Variant = _ctx().pose_view
 	return handle as POSE_VIEW
 
 
@@ -330,7 +358,7 @@ func write_look_target() -> void:
 	var eye: Camera3D = WORLD.camera()
 	if pose_family() == "bed" and view != null and is_instance_valid(view.view()):
 		eye = view.view()
-	var amount := clampf(float(_ctx().facts.kiss_amount), 0.0, 1.0)
+	var amount := clampf(_ctx().kiss.amount() if _ctx().kiss != null else 0.0, 0.0, 1.0)
 	var point := _look_point
 	if is_instance_valid(eye):
 		if pose_family() == "bed":
@@ -471,12 +499,12 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 	if not at_actions_allowed():
 		lean_idle(delta)
 		return
-	if not free_camera_active or bool(_ctx().facts.player_pony) or bool(_ctx().facts.headset_view) \
+	if not free_camera_active or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view) \
 			or paused or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if not lean_block_logged and shot != Shot.AFTERGLOW:
 			lean_block_logged = true
 			LOG.debug("lean blocked: free=%s pony=%s headset=%s paused=%s mouse=%d", [
-				str(free_camera_active), str(_ctx().facts.player_pony), str(_ctx().facts.headset_view),
+				str(free_camera_active), str(_ctx().metrics.player_pony), str(_ctx().headset_view),
 				str(paused), Input.mouse_mode])
 		lean_idle(delta)
 		return
@@ -549,17 +577,21 @@ func oral_lean_tick(delta: float) -> void:
 ## The kiss's own lean: the camera eases the amount in with the kiss and out after it, and every
 ## other system reads the three values it writes.
 func _kiss_ramp(delta: float) -> void:
-	var amount := move_toward(float(_ctx().facts.kiss_amount), 1.0 if bool(_ctx().facts.kiss_active) else 0.0,
-		delta / maxf(KISS_FADE_IN if bool(_ctx().facts.kiss_active) else KISS_FADE_OUT, 0.001))
-	_ctx().facts.kiss_amount = amount
+	var kiss: Kiss = _ctx().kiss
+	if kiss == null:
+		return
+	var active := kiss.shown()
+	var amount := move_toward(kiss.amount(), 1.0 if active else 0.0,
+		delta / maxf(KISS_FADE_IN if active else KISS_FADE_OUT, 0.001))
+	kiss.set_amount(amount)
 	var drop := MOTION.KISS_LEAN_DROP_M
 	var forward := MOTION.KISS_LEAN_M
 	if pose_family() == "standing":
 		drop = C.lean_drop
 		forward = C.lean_forward
-	var height := float(_ctx().facts.anon_height_scale)
-	_ctx().facts.lean_drop_m = drop * height * amount
-	_ctx().facts.lean_distance_m = forward * height * amount
+	var height := _anon_height_scale_now()
+	lean_drop_m = drop * height * amount
+	lean_distance_m = forward * height * amount
 
 
 ## No input this frame: drop the hands, release the pose action and return the lean to rest.
@@ -599,18 +631,18 @@ func tick_shot(delta: float, phase: int, speed: float, climax_progress: float) -
 
 
 ## The shot's forward lean: the displayed lean plus the idle-breathing offset, applied once.
-func shot_lean_forward() -> float:
+func _shot_lean_now() -> float:
 	return clampf(lean_view_forward + lean_sway, -1.0, 1.0)
 
 
-func lean_size_scale() -> float:
-	return MOTION.lean_size_scale_for(size_scale())
+func _lean_size_scale_now() -> float:
+	return MOTION.lean_size_scale_for(_size_scale_now())
 
 
 ## Canon needs a little less travel in the standing pose than the other presets.
-func standing_lean_scale() -> float:
-	var scale := lean_size_scale()
-	if size_name() == "canon":
+func _standing_lean_scale_now() -> float:
+	var scale := _lean_size_scale_now()
+	if _size_name_now() == "canon":
 		scale *= 0.8
 	return scale
 
@@ -623,16 +655,16 @@ func anon_torso_angle() -> float:
 	return deg_to_rad(C.torso_angle_deg)
 
 
-func anon_torso_forward() -> float:
+func _torso_forward_now() -> float:
 	return ANON_TORSO_LEN_M * sin(anon_torso_angle())
 
 
-func anon_torso_drop() -> float:
+func _torso_drop_now() -> float:
 	return ANON_TORSO_LEN_M * (1.0 - cos(anon_torso_angle()))
 
 
 func jiggle_size_scale() -> float:
-	return jiggle_size_scale_for(size_name(), C.anon_height_scale)
+	return jiggle_size_scale_for(_size_name_now(), C.anon_height_scale)
 
 
 ## The rump jiggle's size travel: the camera scale, floored and capped so a tiny or huge preset
@@ -675,7 +707,7 @@ func start_lean_action(side: float) -> void:
 	if lean_action_kind == "reach":
 		shoulder = "L" if side < 0.0 else "R"
 		if _ctx() != null:
-			_ctx().host.write_forced_glance(shoulder)
+			note_forced_glance(shoulder)
 		if view != null:
 			view.hold_glance()
 		if hands != null:
@@ -689,7 +721,7 @@ func end_lean_action() -> void:
 		if hands != null:
 			hands.set_reach(Hands.Side.NONE)
 		if _ctx() != null:
-			_ctx().host.write_forced_glance("")
+			note_forced_glance("")
 		if view != null:
 			view.clear_glance()
 	lean_action_active = false
@@ -703,9 +735,10 @@ func reset_lean_state() -> void:
 	if hands != null:
 		hands.reset()
 	if _ctx() != null:
-		_ctx().facts.kiss_amount = 0.0
-		_ctx().facts.lean_drop_m = 0.0
-		_ctx().facts.lean_distance_m = 0.0
+		if _ctx().kiss != null:
+			_ctx().kiss.set_amount(0.0)
+		lean_drop_m = 0.0
+		lean_distance_m = 0.0
 	lean_action_spent = false
 	lean_forward = 0.0
 	lean_side = 0.0
@@ -782,7 +815,7 @@ func missionary_vulva_point() -> Vector3:
 
 ## The presented body, or null outside an act.
 func _pony_node() -> Node3D:
-	return _ctx().facts.pony if _ctx() != null else null
+	return _ctx().mare if _ctx() != null else null
 
 
 ## Dispatch the live view. The bed view is written at render time from his posed head; standing
@@ -801,7 +834,7 @@ func apply_motion() -> void:
 func motion_ready() -> bool:
 	if not camera_owned or not free_camera_active:
 		return false
-	if bool(_ctx().facts.headset_view):
+	if bool(_ctx().headset_view):
 		return false
 	if not is_instance_valid(camera):
 		camera = main_camera()
@@ -839,12 +872,12 @@ func tick_free_look() -> void:
 
 
 ## The current body preset; the settings facade owns the game read, and a missing node is `canon`.
-func size_name() -> String:
+func _size_name_now() -> String:
 	return C.pony_size
 
 
-func size_scale() -> float:
-	return size_scale_for(size_name(), C.anon_height_scale)
+func _size_scale_now() -> float:
+	return size_scale_for(_size_name_now(), C.anon_height_scale)
 
 
 ## The preset's camera scale. Static because the reactions part reads the same table for the
@@ -862,22 +895,22 @@ static func size_scale_for(preset: String, anon_height: float) -> float:
 
 
 ## Anon's chosen height over the 6 ft rig every offset was tuned on (1.0 at default).
-func anon_height_scale() -> float:
+func _anon_height_scale_now() -> float:
 	return clampf(C.anon_height_scale, 0.6, 1.4)
 
 
 ## "Same height as Anon" now sizes the pony from Anon's chosen height too. Other presets keep
 ## their authored sizes, so only this preset's camera/gap offsets follow the setting.
-func same_height_scale() -> float:
-	return anon_height_scale() if size_name() == "same height" else 1.0
+func _same_height_scale_now() -> float:
+	return _anon_height_scale_now() if _size_name_now() == "same height" else 1.0
 
 
 ## Absolute hand scale for the current body preset, from the per-size caress setting.
-func palm_scale_factor() -> float:
+func _palm_scale_factor_now() -> float:
 	return C.missionary_size().palm_scale
 
 
-func player_eye_height() -> float:
+func _eye_line_now() -> float:
 	var body := player_body()
 	if is_instance_valid(body):
 		var eye := WORLD.anon().eye_height()
@@ -908,7 +941,7 @@ func pony_eye_height() -> float:
 
 ## The player-head clearance for the bed view: the pad over her skull and muzzle radii at the
 ## current size preset.
-func head_clearance_m() -> float:
+func _head_clearance_now() -> float:
 	return C.missionary_size().head_clearance_mm / 1000.0
 
 

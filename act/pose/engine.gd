@@ -135,6 +135,11 @@ func bind_ctx(ctx: T.Context) -> void:
 
 
 ## The body this engine poses, re-bound after a body swap.
+## The standing body sway's last world offset, through the installed modifier.
+func sway_offset() -> Vector3:
+	return _mods.sway_offset() if _mods != null else Vector3.ZERO
+
+
 func bind_body(body: Node3D) -> void:
 	if _released:
 		return
@@ -147,13 +152,13 @@ func _pony() -> Node3D:
 		return _body
 	if _ctx() == null:
 		return null
-	var value: Variant = _ctx().facts.pony
+	var value: Variant = _ctx().mare
 	return value as Node3D if is_instance_valid(value) else null
 
 
 ## The act's stable id, or "" outside an act.
 func _pony_id() -> String:
-	return _ctx().facts.pony_id if _ctx() != null else ""
+	return _ctx().mare_id if _ctx() != null else ""
 
 
 ## True while this engine holds a live pose.
@@ -236,7 +241,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	_face_driver.reset()
 	_state = POSE_STATE.next(_state, "begin")
 	var start_id := start.pose_id
-	var bed: Variant = _ctx().facts.bed if _ctx() != null else null
+	var bed: Variant = _ctx().request.bed if _ctx() != null else null
 	_diagnostics._pose_logged = false
 	_diagnostics._trace_frames = 0
 	_pose_node = POSE.new()
@@ -416,17 +421,17 @@ func _face_ready() -> String:
 	var anatomy_body: Variant = _ctx().host.missionary_body() if _ctx() != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
 		return "the anatomy is not available"
-	if _ctx() != null and bool(_ctx().facts.kiss_active):
+	if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
 		return "a kiss is running"
 	return ""
 
 
 func _player_pony() -> bool:
-	return _ctx() != null and bool(_ctx().facts.player_pony)
+	return _ctx() != null and bool(_ctx().metrics.player_pony)
 
 
 func _headset_view() -> bool:
-	return _ctx() != null and bool(_ctx().facts.headset_view)
+	return _ctx() != null and bool(_ctx().headset_view)
 
 
 ## The target spec and the edge requirements against the request record, in the order

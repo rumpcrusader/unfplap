@@ -18,7 +18,7 @@ var _oral_path: ORAL_PATH = null
 func path(pony: Node3D, ctx: T.Context) -> PATH_BASE:
 	if ctx == null or not is_instance_valid(pony):
 		return null
-	var view: Variant = ctx.facts.pose_view
+	var view: Variant = ctx.pose_view
 	if view == null:
 		return null
 	var path_id := str(view.hands.get("path", ""))

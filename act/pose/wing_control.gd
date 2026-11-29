@@ -60,7 +60,7 @@ func _init(ctx: T.Context = null) -> void:
 
 
 func reset() -> void:
-	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
+	var pony: Variant = _ctx().mare if _ctx() != null else null
 	_winged = WORLD.pony(pony).has_wings() if is_instance_valid(pony) else false
 	_wing_clock = 0.0
 	_flutter_clock = randf_range(1.0, 3.0)
@@ -85,7 +85,7 @@ func reset() -> void:
 func tick(delta: float, family: String, satisfaction: float, act_seconds: float) -> void:
 	if not _winged:
 		return
-	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
+	var pony: Variant = _ctx().mare if _ctx() != null else null
 	if not is_instance_valid(pony):
 		return
 	if _wing_returning:
@@ -146,7 +146,7 @@ func on_thrust(impact: float) -> void:
 	var now: float = _ctx().host.clock() if _ctx() != null else 0.0
 	if now - _last_wing_flutter < WING_FLUTTER_COOLDOWN_S:
 		return
-	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
+	var pony: Variant = _ctx().mare if _ctx() != null else null
 	var excitement: Variant = pony.get("excitement") if is_instance_valid(pony) else null
 	if excitement != null and excitement.has_method("flutter"):
 		WORLD.wings(excitement).flutter()
@@ -223,7 +223,7 @@ func _wing_return_tick(delta: float) -> void:
 
 
 func _ensure_wing_sweep(family: String) -> void:
-	var pony: Variant = _ctx().facts.pony if _ctx() != null else null
+	var pony: Variant = _ctx().mare if _ctx() != null else null
 	if family != "standing" or not _wing_hold or not is_instance_valid(pony):
 		_clear_wing_sweep()
 		return

@@ -10,8 +10,8 @@ close window belongs to the afterglow.
 
 The card appears for the act's active, climax and afterglow states, and an act outside them has no
 line. Its top is the cue line, which carries the hearts and the current cue; underneath sit the
-readiness line, the form row, the automatic readout and then the controls. The card reads one typed
-act facts per rendered frame, never probing the Act.
+readiness line, the form row, the automatic readout and then the controls. The card reads the act's
+published `shared/act_live.gd` snapshot once per rendered frame, never probing the Act.
 
 The cue line always keeps the hearts; with `hud_readouts` off the cue and readiness segments hide.
 The afterglow keeps the close prompt in the cue when one exists; otherwise the cue carries the

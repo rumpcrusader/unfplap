@@ -14,11 +14,11 @@ const REACTIONS := preload("res://mods/unfplap/act/reactions/reactions.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
@@ -155,6 +155,7 @@ func _new_input() -> RefCounted:
 
 
 func run() -> void:
+	_check_part_defaults()
 	_check_input_verbs()
 	_check_seated_q()
 	_check_player_lock()
@@ -303,6 +304,19 @@ func _check_player_lock() -> void:
 		node.free()
 
 
+## The parts a suite builds from nothing start on their rest values: the meter's opening mood, the
+## empty cue and no climax, and a kiss that has not started.
+func _check_part_defaults() -> void:
+	var readiness := READINESS.new()
+	check(readiness.mood() == "warming" and readiness.cue_text() == "",
+		"the meter starts warming with no cue")
+	check(readiness.climaxes() == 0, "climaxes start at zero")
+	check(is_zero_approx(readiness.depth()), "the depth starts at zero")
+	var kiss: RefCounted = KISS.new(null, "", null, null)
+	check(is_zero_approx(kiss.amount()) and not kiss.active() and is_zero_approx(kiss.side()),
+		"the kiss reads start clear")
+
+
 ## The act-key hold: cancelling an entrance, ending a finished act, and releasing the latch.
 func _check_hold_verbs() -> void:
 	var input := _new_input()
@@ -350,12 +364,11 @@ func _check_hand_driver() -> void:
 	var driver := Driver.new()
 	root.add_child(driver)
 	_driver_node = driver
-	var facts := FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.camera = CAMERA.new(ctx)
 	var view := POSE_VIEW.new()
 	view.family = "standing"
-	facts.pose_view = view
+	ctx.pose_view = view
 	ctx.host.desktop_pose_driver = Callable(self, "_pose_driver")
 	var controller := CONTROLLER.new(ctx)
 	var frame := Transform3D(Basis.IDENTITY, Vector3(0.1, 0.2, 0.3))
@@ -430,12 +443,11 @@ func _check_standing_driver() -> void:
 	var original := Driver.new()
 	avatar.add_child(original)
 	avatar.desktop_pose_driver = original
-	var facts := FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.camera = CAMERA.new(ctx)
 	var view := POSE_VIEW.new()
 	view.family = "standing"
-	facts.pose_view = view
+	ctx.pose_view = view
 	var part := ProbeStanding.new(ctx)
 	part.install()
 	var wrapper := WORLD.anon().pose_driver()

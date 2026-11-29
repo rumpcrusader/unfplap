@@ -8,7 +8,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 
@@ -35,15 +34,14 @@ func _check_body_sway() -> void:
 	for bone_name: String in ["pony_hips", "pony_upperArm_L", "pony_upperArm_R",
 			"pony_femur_L", "pony_femur_R"]:
 		skeleton.add_bone(bone_name)
-	var facts := FACTS.new()
-	facts.state = 2
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.public_state = "ACTIVE"
+	ctx.state_value = 2
 	ctx.readiness = FakeReadiness.new()
 	var view: RefCounted = VIEW.new()
 	view.contact_kind = "opening"
-	facts.pose_view = view
-	var sway: SkeletonModifier3D = BODY_SWAY.new()
+	ctx.pose_view = view
+	var sway: BODY_SWAY = BODY_SWAY.new()
 	sway.mare = mare
 	sway.bind(ctx)
 	root.add_child(mare)
@@ -54,7 +52,7 @@ func _check_body_sway() -> void:
 	var base := skeleton.get_bone_pose(hips).origin
 	for _i: int in 4:
 		sway.call("_apply", 0.05)
-	check(facts.standing_sway_offset.length() > 0.0001,
+	check(sway.offset().length() > 0.0001,
 		"a regular thrust sways the body and publishes its offset")
 	check(skeleton.get_bone_pose(hips).origin.distance_to(base) > 0.0001,
 		"the pelvis leaves its base on a regular thrust")
@@ -66,7 +64,7 @@ func _check_body_sway() -> void:
 	sway.call("apply_render", skeleton)
 	check(skeleton.get_bone_pose(hips).origin.is_equal_approx(replayed),
 		"the render replay restores the pelvis offset after the pose write")
-	check(facts.standing_sway_offset.length() > 0.0001,
+	check(sway.offset().length() > 0.0001,
 		"the render replay keeps the published world offset")
 	sway.call("apply_render", skeleton)
 	check(skeleton.get_bone_pose(hips).origin.is_equal_approx(replayed),
@@ -74,7 +72,7 @@ func _check_body_sway() -> void:
 
 	view.contact_kind = "mouth"
 	sway.call("_apply", 0.05)
-	check(facts.standing_sway_offset == Vector3.ZERO,
+	check(sway.offset() == Vector3.ZERO,
 		"oral publishes a zero sway offset")
 	check(is_zero_approx(float(sway.get("_offset"))) and is_zero_approx(float(sway.get("_velocity"))),
 		"oral holds the sway spring at rest")
@@ -82,13 +80,13 @@ func _check_body_sway() -> void:
 		"oral leaves the pelvis at its base")
 	sway.call("apply_render", skeleton)
 	check(skeleton.get_bone_pose(hips).origin.is_equal_approx(base)
-		and facts.standing_sway_offset == Vector3.ZERO,
+		and sway.offset() == Vector3.ZERO,
 		"the oral render replay keeps the pelvis and published offset at rest")
 
 	view.contact_kind = "opening"
 	for _i: int in 4:
 		sway.call("_apply", 0.05)
-	check(facts.standing_sway_offset.length() > 0.0001,
+	check(sway.offset().length() > 0.0001,
 		"the sway returns after the oral release")
 
 	skeleton.remove_child(sway)
@@ -110,10 +108,9 @@ func _check_prone_sway() -> void:
 	skeleton.set_bone_parent(2, 1)
 	skeleton.set_bone_pose_position(1, Vector3(0.0, 0.2, 0.0))
 	skeleton.set_bone_pose_position(2, Vector3(0.0, 0.1, 0.0))
-	var facts := FACTS.new()
-	facts.state = 2
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.public_state = "ACTIVE"
+	ctx.state_value = 2
 	ctx.readiness = FakeReadiness.new()
 	var sway: SkeletonModifier3D = PRONE_SWAY.new()
 	sway.mare = mare
@@ -155,7 +152,8 @@ func _check_prone_sway() -> void:
 		and skeleton.get_bone_pose_rotation(head).is_equal_approx(replayed_head),
 		"a repeated render replay does not accumulate the prone pose")
 
-	facts.state = 5
+	ctx.public_state = "AFTERGLOW"
+	ctx.state_value = 5
 	skeleton.set_bone_pose_position(spine, base_spine)
 	skeleton.set_bone_pose_rotation(neck, base_neck)
 	skeleton.set_bone_pose_rotation(head, base_head)

@@ -5,8 +5,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/poses/test_session.gd
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -71,13 +72,14 @@ func _bed_session() -> Dictionary:
 	pony.skeleton = pony_skeleton
 	var bed := Node3D.new()
 	root.add_child(bed)
-	var facts: RefCounted = FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
-	facts.pony = pony
-	facts.bed = bed
-	facts.player_pony = false
-	facts.headset_view = false
+	ctx.camera = CAMERA.new(ctx)
+	ctx.mare = pony
+	ctx.request = Types.ActStartRequest.new()
+	ctx.metrics = Types.ActMetrics.new()
+	ctx.request.bed = bed
+	ctx.metrics.player_pony = false
+	ctx.headset_view = false
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
@@ -86,7 +88,7 @@ func _bed_session() -> Dictionary:
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the missionary session enters its pose")
 	return {
-		"session": session, "facts": facts, "pony": pony, "player": player,
+		"session": session, "pony": pony, "player": player,
 		"bed": bed, "host": host, "game": game, "ctx": ctx,
 	}
 

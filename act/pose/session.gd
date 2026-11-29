@@ -64,8 +64,6 @@ func _init(mare: Node = null, player: Node = null, ctx: T.Context = null,
 		_owned_ctx = T.Context.new()
 		_ctx_ref = weakref(_owned_ctx)
 		_owns_ctx = true
-		if is_instance_valid(_mare):
-			_ctx().facts.pony = _mare
 	_engine = ENGINE.new(_ctx(), host)
 	if is_instance_valid(_mare):
 		_engine.bind_body(_mare)
@@ -82,12 +80,15 @@ func bind_ctx(ctx: T.Context) -> void:
 	_engine.bind_ctx(_ctx())
 
 
+## The standing body sway's last world offset, or zero while no sway is installed.
+func sway_offset() -> Vector3:
+	return _engine.sway_offset() if _engine != null else Vector3.ZERO
+
+
 ## Re-bind the posed body after a swap. The pose is rebuilt on the new skeleton by `rebuild()`.
 func bind_body(mare: Node3D) -> void:
 	_mare = mare if is_instance_valid(mare) else null
 	_engine.bind_body(_mare)
-	if _owns_ctx and is_instance_valid(_mare):
-		_ctx().facts.pony = _mare
 
 
 ## The one start aim the camera measured before the entrance.

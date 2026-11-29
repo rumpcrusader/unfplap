@@ -21,7 +21,7 @@ const BODY_SWAP_WATCHDOG_S := 8.0
 ## Grace after the source stops changing: a body it still reports is adopted by the Act.
 const BODY_SWAP_ADOPT_GRACE_S := 0.5
 
-## The debug log's form-state labels. They are never copied to the act facts.
+## The debug log's form-state labels. They never reach the act's published values.
 const FORM_HINT_ASK := "Say to her: ask to see the real her."
 const FORM_HINT_SHAPE := "Say to her: name the pony she should wear."
 ## The effects memory kind the provider may carry for the reveal's impression.
@@ -692,7 +692,7 @@ func offer_tick() -> void:
 	LOG.debug("utterance kind=reaction key=%s", [key])
 
 
-## The form state's debug label. It is never copied to the act facts: the HUD keeps no form row
+## The form state's debug label. It never reaches the act's published values: the HUD keeps no form row
 ## text in a release or a debug build. The cached label only stops the log repeating itself.
 func hint_tick() -> void:
 	var next := ""

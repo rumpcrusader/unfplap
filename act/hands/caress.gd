@@ -260,17 +260,17 @@ func _context(side: MODEL.Side, delta := 0.0) -> MODEL.CaressContext:
 	var scale := _host().body_scale()
 	var context := _contexts[index]
 	context.side = side
-	context.lean = clampf(float(_ctx().facts.lean_forward), -1.0, 1.0) if _ctx() != null else 0.0
+	context.lean = clampf(float(_ctx().camera.lean_forward), -1.0, 1.0) if _ctx() != null else 0.0
 	context.phase = _phase[index]
 	context.scale = scale
-	context.size = float(_ctx().facts.size_scale) if _ctx() != null else 1.0
+	context.size = float(_ctx().camera.size_scale) if _ctx() != null else 1.0
 	context.oval = Vector2(C.oval_across_m,
 		C.oval_up_m) * scale
 	context.hover = PLACEMENT.palm_clearance_for(scale, C.hover_m)
 	context.profile = _caress_profile()
 	context.reach = _caress_reach(side)
 	context.delta = delta if delta > 0.0 else (
-		float(_ctx().facts.physics_delta) if _ctx() != null else 0.016)
+		float(_ctx().physics_delta) if _ctx() != null else 0.016)
 	context.contact_smooth = C.contact_smooth
 	context.normal_deg_s = C.normal_deg_s
 	context.debug = _host().debug()
@@ -280,8 +280,8 @@ func _context(side: MODEL.Side, delta := 0.0) -> MODEL.CaressContext:
 
 
 func _caress_profile() -> MODEL.CaressProfile:
-	var size := str(_ctx().facts.size_name) if _ctx() != null else ""
-	var height := float(_ctx().facts.same_height_scale) if _ctx() != null else 1.0
+	var size := str(_ctx().camera.size_name) if _ctx() != null else ""
+	var height := float(_ctx().camera.same_height_scale) if _ctx() != null else 1.0
 	if _profile == null or _profile_size != size or not is_equal_approx(_profile_scale, height):
 		_profile = MODEL.caress_profile_for(size)
 		if size == "same height":
@@ -314,12 +314,12 @@ func _caress_reach(side: MODEL.Side) -> MODEL.ReachInfo:
 
 
 func _pose_family() -> String:
-	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	return str(view.family) if view != null else ""
 
 
 func _mouth_contact() -> bool:
-	var view: Variant = _ctx().facts.pose_view if _ctx() != null else null
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	return view != null and str(view.contact_kind) == "mouth"
 
 

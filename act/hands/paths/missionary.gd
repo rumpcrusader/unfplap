@@ -170,7 +170,7 @@ func _skeleton() -> Skeleton3D:
 func _camera_position() -> Vector3:
 	if _ctx() == null:
 		return Vector3.INF
-	var value: Variant = _ctx().facts.camera
+	var value: Variant = _ctx().camera.camera if _ctx() != null and _ctx().camera != null else null
 	if value is Camera3D and is_instance_valid(value):
 		return (value as Camera3D).global_position
 	var cam: Camera3D = WORLD.camera()

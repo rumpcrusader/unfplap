@@ -7,9 +7,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const PART := preload("res://mods/unfplap/act/integrations.gd")
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
 const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -142,20 +142,21 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	affection.set("kind", "")
 	pony.add_child(affection)
 	root.add_child(pony)
-	var facts := ACT_FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
 	var readiness := FakeReadiness.new()
 	ctx.readiness = readiness
-	facts.pony = pony
-	facts.pose_view = FakeView.new()
-	facts.state = ACT_STATE.State.ACTIVE
+	ctx.mare = pony
+	var pose := POSE_VIEW.new()
+	pose.family = "bed"
+	ctx.pose_view = pose
+	ctx.public_state = "ACTIVE"
+	ctx.state_value = ACT_STATE.State.ACTIVE
 	ctx.host.hold_excitement = Callable(self, "_hold")
 	ctx.host.release_excitement = Callable(self, "_release")
 	ctx.host.mod_enabled = Callable(self, "_mod_active")
 	_scene = {
 		"pony": pony, "excitement": excitement, "beat": beat, "skeleton": skeleton,
-		"feelings": feelings, "affection": affection, "facts": facts, "ctx": ctx, "readiness": readiness,
+		"feelings": feelings, "affection": affection, "ctx": ctx, "readiness": readiness,
 	}
 	return _scene
 
@@ -184,7 +185,6 @@ func _mod_active(_id: String) -> bool:
 ## idempotent.
 func _check_begin_reset() -> void:
 	var scene := _build()
-	var facts: ACT_FACTS = scene["facts"]
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
@@ -207,14 +207,14 @@ func _check_begin_reset() -> void:
 ## One live tick runs the policy and writes its actions through the resolved bindings.
 func _check_policy_tick() -> void:
 	var scene := _build()
-	var facts: ACT_FACTS = scene["facts"]
 	var ctx: T.Context = scene["ctx"]
 	var readiness: FakeReadiness = scene["readiness"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
 	var part := PART.new(ctx)
 	part.begin()
-	facts.state = ACT_STATE.State.CLIMAX
+	ctx.public_state = "CLIMAX"
+	ctx.state_value = ACT_STATE.State.CLIMAX
 	readiness.mood_value = "climax"
 	part.tick(0.1)
 	check_approx(excitement._until, 0.5, "the tick gives Kissing the acted cause")
@@ -233,7 +233,6 @@ func _check_policy_tick() -> void:
 ## becomes a per-act provider.
 func _check_missing_provider() -> void:
 	var scene := _build()
-	var facts: ACT_FACTS = scene["facts"]
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var pony: FakePony = scene["pony"]
@@ -254,45 +253,45 @@ func _check_missing_provider() -> void:
 ## one holds her at the floor, and a node without `_peak()` stays uncapped.
 func _check_peak_cap() -> void:
 	var scene := _build(2.5)
-	var facts: ACT_FACTS = scene["facts"]
 	var ctx: T.Context = scene["ctx"]
 	var feelings: FakeFeelings = scene["feelings"]
 	var part := PART.new(ctx)
 	part.begin()
-	facts.state = ACT_STATE.State.CLIMAX
+	ctx.public_state = "CLIMAX"
+	ctx.state_value = ACT_STATE.State.CLIMAX
 	part.tick(10.0)
 	check_approx(feelings.level, 1.0, "a bond peak above one is clamped to the top", 0.01)
 	part.reset()
 
 	scene = _build(-0.5)
-	facts = scene["facts"]
 	ctx = scene["ctx"]
 	feelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	facts.state = ACT_STATE.State.CLIMAX
+	ctx.public_state = "CLIMAX"
+	ctx.state_value = ACT_STATE.State.CLIMAX
 	part.tick(10.0)
 	check_approx(feelings.level, 0.0, "a bond peak below zero is clamped to the floor", 0.01)
 	part.reset()
 
 	scene = _build(0.85)
-	facts = scene["facts"]
 	ctx = scene["ctx"]
 	feelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	facts.state = ACT_STATE.State.CLIMAX
+	ctx.public_state = "CLIMAX"
+	ctx.state_value = ACT_STATE.State.CLIMAX
 	part.tick(10.0)
 	check_approx(feelings.level, 0.85, "an in-range bond peak caps the rise", 0.01)
 	part.reset()
 
 	scene = _build(0.0, false)
-	facts = scene["facts"]
 	ctx = scene["ctx"]
 	var quiet: QuietFeelings = scene["feelings"]
 	part = PART.new(ctx)
 	part.begin()
-	facts.state = ACT_STATE.State.CLIMAX
+	ctx.public_state = "CLIMAX"
+	ctx.state_value = ACT_STATE.State.CLIMAX
 	part.tick(10.0)
 	check_approx(quiet.level, 1.0, "a provider without a peak read is uncapped", 0.01)
 	part.reset()
@@ -303,7 +302,6 @@ func _check_peak_cap() -> void:
 ## offers no public way to feed a provider.
 func _check_fake_provider_tick() -> void:
 	var scene := _build()
-	var facts: ACT_FACTS = scene["facts"]
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var policy := StepPolicy.new()

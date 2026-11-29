@@ -15,8 +15,8 @@ const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
-const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
@@ -624,18 +624,16 @@ func run() -> void:
 		prefetched += 1
 	check(not PATH.prefit_pending(stand_pony), "the background coat fit drains its queue")
 	check(prefetched >= 20, "the background fit covers every authored area")
-	var warm_facts := ACT_FACTS.new()
 	var warm_ctx: T.Context = T.Context.new()
-	warm_ctx.facts = warm_facts
-	warm_facts.pony = stand_pony
-	warm_facts.size_scale = 1.0
-	warm_facts.lean_forward = 0.0
-	warm_facts.physics_delta = 0.016
+	warm_ctx.camera = CAMERA.new(warm_ctx)
+	warm_ctx.mare = stand_pony
+	warm_ctx.camera.lean_forward = 0.0
+	warm_ctx.physics_delta = 0.016
 	var warm_view: RefCounted = VIEW.new()
 	warm_view.family = "standing"
 	warm_view.hands = {"path": "standing"}
 	warm_view.contact_kind = "opening"
-	warm_facts.pose_view = warm_view
+	warm_ctx.pose_view = warm_view
 	var warm_hands := CONTROLLER.new(warm_ctx)
 	warm_hands.tick(0.016, true)
 	var warm_provider: Variant = warm_hands.path()
@@ -792,14 +790,12 @@ func _check_render_hold() -> void:
 	fixed.point = Vector3(0.0, -0.3, -0.5)
 	fixed.normal = Vector3.DOWN
 	port.path_now = fixed
-	var facts := ACT_FACTS.new()
 	var ctx: T.Context = T.Context.new()
-	ctx.facts = facts
+	ctx.camera = CAMERA.new(ctx)
 	var view := VIEW.new()
 	view.family = "standing"
-	facts.pose_view = view
-	facts.size_scale = 1.0
-	facts.physics_delta = 0.016
+	ctx.pose_view = view
+	ctx.physics_delta = 0.016
 	var caress := CARESS.new(port, ctx)
 	caress.start(MODEL.Side.LEFT)
 	caress.tick(0.016)

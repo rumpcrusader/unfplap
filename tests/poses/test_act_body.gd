@@ -9,8 +9,8 @@ const ACT_BODY := preload("res://mods/unfplap/act/pose/missionary_anon.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const ACT_BODY_HOST := preload("res://mods/unfplap/act/pose/act_body_host.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const HIPS := "Hips"
@@ -57,7 +57,7 @@ class BareNodeHost extends ACT_BODY_HOST:
 ## The act's typed context around an empty record: the body reads the act's Anon handle and height.
 func _ctx() -> T.Context:
 	var ctx := T.Context.new()
-	ctx.facts = FACTS.new()
+	ctx.camera = CAMERA.new(ctx)
 	return ctx
 
 

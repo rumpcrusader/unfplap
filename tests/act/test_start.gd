@@ -10,7 +10,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
@@ -191,6 +190,9 @@ class StubPose extends PT.Pose:
 	func view() -> PT.PoseView:
 		return handle
 
+	func sway_offset() -> Vector3:
+		return Vector3.ZERO
+
 	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
 		return false
 
@@ -363,7 +365,6 @@ var _world: Node
 var _mare: FakeMare
 var _rig: FakeRig
 var _mares: StubMares
-var _facts: FACTS
 var _ctx: T.Context
 var _stool: StubStool
 var _view: FakeView
@@ -390,9 +391,7 @@ func before() -> void:
 	_rig = FakeRig.new()
 	root.add_child(_rig)
 	_mares = StubMares.new()
-	_facts = FACTS.new()
 	_ctx = T.Context.new()
-	_ctx.facts = _facts
 	_hud = StubHud.new()
 	_dialogue = StubDialogue.new()
 	WORLD.bind_world(_world)
@@ -455,9 +454,9 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.mare_id = MARE_ID
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.metrics.pony_id = MARE_ID
-	ctx.facts = _facts
 	ctx.mares = _mares
 	ctx.pose = _pose
+	ctx.pose_view = _pose.view()
 	ctx.rest = _rest
 	ctx.stool = _stool
 	ctx.placement = placement
@@ -496,7 +495,6 @@ func _prepare_rig() -> void:
 	_rig._pitch = 0.2
 	_rig.eye_y = NAN
 	_rig.eye_report = 1.65
-	_facts.player_eye_height = 0.0
 	_ctx.host.set_look = Callable(self, "_record_look")
 	_ctx.host.set_camera_basis_ready = Callable(self, "_record_ready")
 
@@ -628,7 +626,8 @@ func _check_placement_writes() -> void:
 	check(_rig._pitch > 0.0, "the aim lifts to her neck above his eye")
 	check_eq(_looks.size(), 1, "the look is written once")
 	check_eq(_looks[0], Vector2(_rig.rotation.y, _rig._pitch), "the look carries his yaw and aim")
-	check_eq(_facts.player_eye_height, _rig._stand_eye, "the facts carry the standing eye line")
+	check_eq(_ctx.camera.eye_line, _rig._stand_eye,
+		"the camera carries the standing eye line")
 	check_eq(_basis_ready, 1, "the camera basis is marked ready")
 	check_eq(_view.facings, 1, "the facing lock starts from the placement")
 	check(_view.facing.origin.is_equal_approx(_rig.global_position),
@@ -715,8 +714,8 @@ func _check_release_restores() -> void:
 ## configured placement offset. Both fixture rows are known here, so the expected value is the
 ## fixture's own arithmetic rather than a second copy of the shipped row.
 func _expected_gap(ctx: T.Context) -> float:
-	var size := ctx.camera.size_name()
+	var size := ctx.camera.size_name
 	var gap := 0.3 if size == "canon" else 0.5
 	if size == "same height":
-		gap *= ctx.camera.same_height_scale()
+		gap *= ctx.camera.same_height_scale
 	return gap + C.gap_offset_m

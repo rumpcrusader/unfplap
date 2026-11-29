@@ -1,8 +1,9 @@
 # Kiss
 
 The act's kiss belongs to four owners and no service. The input decision reads the kiss key and the
-lean and leaves the Act one intent; the live state consumes it, starts or ends the kiss and writes
-the two facts every other system reads. The camera owns the lean-in: its own amount, the forward
+lean and leaves the Act one intent; the live state consumes it and starts or ends the kiss. The
+kiss part owns what every other system reads: whether the stock kiss is active and the latched side.
+The camera owns the lean-in: its own amount, the forward
 and sideways travel, the over-the-shoulder yaw, the missionary aim from his eye to his authored
 mouth, and the eye clearance. The face owns the bed kiss's expression layer. The
 act's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
@@ -54,8 +55,8 @@ being active rather than on the fade.
 
 ## Boundaries
 
-The act's state facts are the only place the kiss is visible to the rest of the act: active, amount
-and side, one writer each. The live state writes the active flag and the latched side; the camera
-writes the amount. A world close puts the stock rows back even when the act never reached its exit.
+The kiss part is the only place the kiss is visible to the rest of the act: `active()`, `amount()`
+and `side()`. The live state latches the side, the camera eases the amount and the part reports the
+stock kiss's own state. A world close puts the stock rows back even when the act never reached its exit.
 The Act owns the state machine and the teardown, the camera the shot and the aim, the face the
 expression and the act the trigger and the score.

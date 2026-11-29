@@ -152,7 +152,7 @@ func _wanted() -> bool:
 	var ctx: T.Context = _session._ctx()
 	if ctx == null or str(_session._view.anon.get("mode", "")) != "act_body":
 		return false
-	return not ctx.facts.player_pony and not ctx.facts.headset_view
+	return not ctx.metrics.player_pony and not ctx.headset_view
 
 
 ## The act's own Anon body, created under the Act node. The pose service owns it and frees it.

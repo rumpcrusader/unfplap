@@ -221,11 +221,6 @@ func speed() -> float:
 	return _depth_speed
 
 
-func reset_depth() -> void:
-	_depth_prev = 0.0
-	_depth_speed = 0.0
-
-
 func reset_facing() -> void:
 	_has_facing = false
 	_facing_override_on = false
@@ -542,16 +537,6 @@ func _missionary_body_scale() -> float:
 	return 1.0
 
 
-## Public: the fluid ground for the act. The anatomy act receives this value in its own context
-## instead of reaching into the camera controller.
-func bed_surface_top() -> float:
-	if not is_instance_valid(bed):
-		return INF
-	var fallback: float = float(bed.get_meta("mattress_top", 0.6)) + float(bed.global_position.y)
-	var points: Array[Vector3] = [bed.global_position]
-	return WORLD.bed(bed).surface_top(points, fallback)
-
-
 ## Her head, for the aim and the act's gaze target.
 func _missionary_head_transform() -> Transform3D:
 	if not is_instance_valid(pony):
@@ -581,10 +566,3 @@ func head_look_point_at(point: Vector3) -> Vector3:
 	var direction: Vector3 = offset.normalized() if offset.length_squared() > 0.000001 \
 		else -pony.global_basis.z.normalized()
 	return head.origin + direction * minimum
-
-
-## The standing/legacy path: the camera stands in for Anon's face.
-func head_look_point(viewer: Camera3D) -> Vector3:
-	if not is_instance_valid(viewer):
-		return Vector3.INF
-	return head_look_point_at(viewer.global_position)

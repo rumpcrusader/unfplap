@@ -333,7 +333,6 @@ func _check_shot() -> void:
 	for i in 60:
 		camera.call("tick_shot", 0.02, CAMERA.Shot.ACTIVE, 0.0, 0.0)
 	check(near(camera.back, 0.2, 0.0001), "the afterglow back-off eases out")
-	camera.call("release_back")
 	camera.back_target = 0.0
 	for i in 60:
 		camera.call("tick_shot", 0.02, CAMERA.Shot.ACTIVE, 0.0, 0.0)

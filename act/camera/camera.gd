@@ -65,15 +65,13 @@ var standing_anon: Variant = null
 var shot := Shot.ACTIVE
 var _climax_seconds := 0.0
 var _climax_elapsed := 0.0
-## True when `enter` decided the standing VR act must start; the Act starts it on the anatomy.
-var _vr_start := false
 
 ## Act-session ownership. Each flag marks external state this act took and must give back.
 var camera_owned := false
 var camera: Camera3D = null
 var free_camera_active := false
 var camera_basis_ready := false
-## The look point the last render wrote, so `aim_eyes()` reads this frame's aim without the pose.
+## The look point the last render wrote, kept when no camera is valid to refresh it.
 var _look_point := Vector3.ZERO
 
 ## The lean. `lean_forward`/`lean_side` are the input target; `lean_view_*` the smoothed view and
@@ -158,8 +156,7 @@ func wire(ctx: T.Context, hands_ctl: Hands, view_ctl: CameraView = null) -> void
 		view = view_ctl
 
 
-## Enter the act. `pose` is the requested pose id; its family decides the shot. The Act reads
-## `vr_start()` after this: the standing VR act is started on the anatomy bridge, not here.
+## Enter the act. `pose` is the requested pose id; its family decides the shot.
 func enter(pose: String) -> void:
 	configure(CameraConfig.Config.from_dict({"surge": C.surge, "bob": C.bob}))
 	_hook_seen = false
@@ -168,19 +165,13 @@ func enter(pose: String) -> void:
 	shot = Shot.ACTIVE
 	_climax_seconds = 0.0
 	_climax_elapsed = 0.0
-	_vr_start = false
 	var family := family_for(pose)
 	if view != null:
 		view.reset()
 	reset_lean_state()
 	if _ctx() == null:
 		return
-	_vr_start = begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
-
-
-## True when the act must start the standing VR bridge on the anatomy.
-func vr_start() -> bool:
-	return _vr_start
+	begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
 
 
 ## The placement moved the rig after the view saved its standing base. Re-read the base and apply
@@ -387,20 +378,6 @@ func _missionary_mouth() -> Vector3:
 	return Vector3.INF
 
 
-## Her pupils follow the same gaze target the head solve uses; the pose's look point wins.
-func aim_eyes() -> void:
-	var pony := _pony_node()
-	if not is_instance_valid(pony) or _ctx() == null:
-		return
-	var target := gaze_point()
-	var value := _look_point
-	if value.is_finite() and value.length_squared() > 0.0001:
-		target = value
-	if not target.is_finite():
-		return
-	WORLD.pony(pony).aim_eyes(target)
-
-
 ## Take the act's camera tuning.
 func configure(camera_block: CameraConfig.Config) -> void:
 	camera_surge = camera_block.surge
@@ -465,11 +442,6 @@ func reset_shot() -> void:
 	lean = 0.0
 	lean_velocity = 0.0
 	back = 0.0
-	back_target = 0.0
-
-
-## The restore released the back-off; the shot eases the last offset out instead of snapping.
-func release_back() -> void:
 	back_target = 0.0
 
 
@@ -651,10 +623,6 @@ func _torso_drop_now() -> float:
 	return ANON_TORSO_LEN_M * (1.0 - cos(anon_torso_angle()))
 
 
-func jiggle_size_scale() -> float:
-	return jiggle_size_scale_for(_size_name_now(), C.anon_height_scale)
-
-
 ## The rump jiggle's size travel: the camera scale, floored and capped so a tiny or huge preset
 ## still reads as a wobble.
 static func jiggle_size_scale_for(preset: String, anon_height: float) -> float:
@@ -776,29 +744,6 @@ func missionary_face_point() -> Vector3:
 	if direction.length_squared() < 0.000001:
 		return at
 	return at + direction.normalized() * 0.12 * WORLD.pony(pony).body_scale()
-
-
-## The pulled-back shot's target: the vulva when the anatomy is showing, otherwise a point between
-## her hind femurs lifted toward her belly.
-func missionary_vulva_point() -> Vector3:
-	var point := Vector3.ZERO
-	if _ctx() != null:
-		point = _ctx().anatomy_stage.opening() if _ctx().anatomy_stage != null else Vector3.ZERO
-	if point != Vector3.ZERO:
-		return point
-	var pony := _pony_node()
-	if not is_instance_valid(pony):
-		return Vector3.INF
-	var skeleton := WORLD.pony(pony).skeleton()
-	if skeleton == null:
-		return Vector3.INF
-	var left := skeleton.find_bone("pony_femur_L")
-	var right := skeleton.find_bone("pony_femur_R")
-	if left < 0 or right < 0:
-		return neck_midpoint()
-	var a := skeleton.global_transform * skeleton.get_bone_global_pose(left).origin
-	var b := skeleton.global_transform * skeleton.get_bone_global_pose(right).origin
-	return (a + b) * 0.5 + Vector3.UP * 0.10 * WORLD.pony(pony).body_scale()
 
 
 ## The presented body, or null outside an act.

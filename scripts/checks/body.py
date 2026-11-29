@@ -1,4 +1,4 @@
-"""The body-change fan-out, the one resume, the provider policy and the runtime binding."""
+"""The body-change fan-out, the one resume and the provider policy."""
 from __future__ import annotations
 
 import re
@@ -19,8 +19,7 @@ BODY_BINDINGS = (
 
 
 def check_body(failure: Failure) -> None:
-    runtime = read_text(str(ROOT / "runtime.gd"))
-    session_text = read_text(str(ROOT / "act" / "session.gd"))
+    session_text = read_text(str(ROOT / "act" / "states" / "progress.gd"))
 
     # One body-change fan-out: only the service dispatches to registered body bindings, through
     # its one bind/refresh/unbind loop each. A second dispatcher would bypass the form store.
@@ -35,41 +34,34 @@ def check_body(failure: Failure) -> None:
         if service.count("func %s(" % name) != 1:
             failure.add("body_change/api.gd must define one %s()" % name)
 
-    # One resume: the swap module keeps the only resume path, and adoption never resumes itself.
-    swap_path = ROOT / "act" / "swap.gd"
-    if not swap_path.is_file():
-        failure.add("missing act/swap.gd: it owns the body-swap seams and the one resume")
-        swap_text = ""
+    # One resume: the Act's handover part owns it; the body service never resumes an act itself.
+    handover_path = ROOT / "act" / "handover.gd"
+    if not handover_path.is_file():
+        failure.add("missing act/handover.gd: it owns the body-swap resume")
+        handover = ""
     else:
-        swap_text = read_text(str(swap_path))
-    if len(re.findall(r"^func resume\(", swap_text, re.MULTILINE)) != 1:
-        failure.add("act/swap.gd must define exactly one resume()")
-    for path in shipped_sources():
-        if path == swap_path:
-            continue
-        if "_swap.resume(" in read_text(str(path)):
-            failure.add("%s must not resume a body swap" % rel(path))
-    if ".resume(" in function_body(runtime, "adopt_body"):
-        failure.add("adopt_body() must not resume; the watcher owns the one resume")
+        handover = read_text(str(handover_path))
+        if len(re.findall(r"^func resume\(", handover, re.MULTILINE)) != 1:
+            failure.add("act/handover.gd must define exactly one resume()")
+    if ".resume(" in service:
+        failure.add("body_change/api.gd must not resume an act; act/handover.gd owns the one resume")
 
     # The provider policy owns the offer prompt and the reveal magnitudes. The act handover only
     # asks the typed policy and executes its generic effects.
-    handover = read_text(str(ROOT / "body_change" / "act.gd"))
     for name in ("FORM_OFFER_PROMPT", "FORM_REVEAL_HEAT", "FORM_REVEAL_PEAK_SCORE"):
-        if name in runtime or name in handover:
+        if name in handover:
             failure.add("the act handover must not own the provider policy value %s" % name)
     offer = function_body(handover, "offer_tick")
     for needle in (".should_offer(", ".offer_prompt()"):
         if needle not in offer:
-            failure.add("body_change/act.gd offer_tick() must ask the typed policy for %s" % needle)
+            failure.add("act/handover.gd offer_tick() must ask the typed policy for %s" % needle)
     if ".on_reveal(" not in function_body(handover, "_commit_form_reveal"):
         failure.add("_commit_form_reveal() must execute the typed policy's on_reveal()")
     if ".on_offer_accepted(" not in function_body(handover, "_apply_offer_accepted"):
         failure.add("_apply_offer_accepted() must execute the typed policy's on_offer_accepted()")
 
-    # One runtime binding: the body-change service builds it with the rest of the chain, the
-    # runtime exposes the two typed hooks, and the binding never runs the act exit or a second
-    # resume.
+    # One runtime binding: the body-change service builds it with the rest of the chain, and the
+    # binding never runs the act exit or a second resume.
     binding_path = ROOT / "body_change" / "runtime_binding.gd"
     if not binding_path.is_file():
         failure.add("missing body_change/runtime_binding.gd")
@@ -84,17 +76,15 @@ def check_body(failure: Failure) -> None:
                 failure.add("body_change/runtime_binding.gd must not call %s" % needle)
     # The service builds every binding from the facades the entry hands it, so a new body-bound
     # system adds a preload and a register call to the service and no line to the entry.
-    service_source = read_text(str(ROOT / "body_change" / "api.gd"))
-    if "func wire(" not in service_source:
+    if "func wire(" not in service:
         failure.add("body_change/api.gd must build its bindings in wire()")
     for needle in BODY_BINDINGS:
-        if service_source.count(needle) != 1:
+        if service.count(needle) != 1:
             failure.add("body_change/api.gd must name the body binding %s once" % needle)
     main_source = read_text(str(ROOT / "main.gd"))
     for number, line in enumerate(main_source.splitlines(), start=1):
         if "_binding.gd" in line or "register_binding" in line:
             failure.add(
                 "main.gd:%d builds a body binding; body_change.wire() owns the chain" % number)
-    for name in ("bind_body_services", "refresh_body_services"):
-        if len(re.findall(r"^func %s\(" % name, session_text, re.MULTILINE)) != 1:
-            failure.add("act/session.gd must define exactly one %s()" % name)
+    if "ctx.done" in session_text:
+        failure.add("act/states/progress.gd must not end the act; Finish owns the teardown")

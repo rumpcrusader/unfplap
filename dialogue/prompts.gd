@@ -1,5 +1,5 @@
 extends RefCounted
-## Pure prompt-note assembly for the normal dialogue prompt. The runtime supplies the act state,
+## Pure prompt-note assembly for the normal dialogue prompt. The act view supplies the act state,
 ## the history note, the relationship note, the afterglow beat and the live caress/lean reads;
 ## this module owns the precedence and `prompt_text` words the lines.
 

@@ -1,0 +1,147 @@
+extends RefCounted
+## The player's proposal path: which mare and pose a press would start, in the one order its cases
+## are tried. The cases are mutually exclusive by definition, so there is no venue selector and no
+## shared target service: bed-side for a human Anon, lying for AnonPony, standing otherwise.
+##
+## The first case that answers wins. A standing candidate that passes every row except the
+## footstool returns a blocked proposal, so the hint can name the one missing piece.
+##
+## A conversation offer names its pose instead of letting the order pick one, so it walks the same
+## read for that one pose; the source and the bed stay this file's, not the offer's.
+
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Types := preload("res://mods/unfplap/shared/types.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const Mares := preload("res://mods/unfplap/mares/api.gd")
+const PLACE := preload("place.gd")
+const SENSOR := preload("sensor.gd")
+
+const BED_SIDE := "bed_side"
+const ALREADY_LYING := "already_lying"
+
+
+## One proposal in flight: the mare, her id, the pose, the place and the footstool shortfall.
+class Proposal extends RefCounted:
+	var row: Types.ActReady
+	var mare: Node3D
+	var id := ""
+	var pose := ""
+	var source := ""
+	var bed: Node3D
+	var blocked_need := 0
+	var blocked_have := 0
+
+	## True when nothing is missing and a press would call the lock.
+	func playable() -> bool:
+		return blocked_need <= 0
+
+
+## The three cases in order. Null when no candidate passes.
+static func find(mares: Mares) -> Proposal:
+	if WORLD.player_is_pony():
+		var lying := _lying(mares)
+		if lying != null:
+			return lying
+	else:
+		var beside := _bed_side(mares)
+		if beside != null:
+			return beside
+	return _standing(mares)
+
+
+## The act-ready row for a live body, or null.
+static func row_for(mares: Mares, body: Node) -> Types.ActReady:
+	for row: Types.ActReady in mares.all_act_ready():
+		if row.body == body:
+			return row
+	return null
+
+
+## One named pose for one mare, through the same scene read the press runs. The offer carries no
+## source or bed: the source follows Anon's form and the bed is the one under her, exactly as the
+## press resolves them. Null when that pose would not start at all.
+static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
+	if not is_instance_valid(body):
+		return null
+	var row := row_for(mares, body)
+	if row == null:
+		return null
+	if pose == CATALOG.MISSIONARY:
+		var bed := PLACE.resolve_bed(body)
+		if bed == null:
+			return null
+		var source := ALREADY_LYING if WORLD.player_is_pony() else BED_SIDE
+		if not PLACE.read(mares, body, pose, source, bed).ok:
+			return null
+		return _proposal(row, pose, source, bed)
+	var read := PLACE.read(mares, body, pose, "", null)
+	if read.ok:
+		return _proposal(row, pose, "", null)
+	if read.need > 0:
+		var blocked := _proposal(row, pose, "", null)
+		blocked.blocked_need = read.need
+		blocked.blocked_have = read.have
+		return blocked
+	return null
+
+
+## Missionary while a seated human Anon has a pony lying beside him on the same couch.
+static func _bed_side(mares: Mares) -> Proposal:
+	var partner := SENSOR.beside()
+	if partner == null:
+		return null
+	var row := row_for(mares, partner)
+	if row == null:
+		return null
+	var bed := PLACE.resolve_bed(partner)
+	if bed == null:
+		return null
+	var read := PLACE.read(mares, partner, CATALOG.MISSIONARY, BED_SIDE, bed)
+	if not read.ok:
+		return null
+	return _proposal(row, CATALOG.MISSIONARY, BED_SIDE, bed)
+
+
+## Missionary, AnonPony: her posture is what picks the target — the nearest pony already prone on a
+## bed inside the view cone.
+static func _lying(mares: Mares) -> Proposal:
+	var view := SENSOR.view()
+	var row := SENSOR.new().lying(mares, view)
+	if row == null:
+		return null
+	var bed := PLACE.resolve_bed(row.body)
+	if bed == null:
+		return null
+	var read := PLACE.read(mares, row.body, CATALOG.MISSIONARY, ALREADY_LYING, bed)
+	if not read.ok:
+		return null
+	return _proposal(row, CATALOG.MISSIONARY, ALREADY_LYING, bed)
+
+
+## Standing: walk the rump fan outward and take the first candidate whose rows pass.
+## A candidate held back only by its footstool supply ends the search, as the live offer did.
+static func _standing(mares: Mares) -> Proposal:
+	var view := SENSOR.view()
+	var sensor := SENSOR.new()
+	for row: Types.ActReady in sensor.fan(mares, view.eye):
+		var read := PLACE.read(mares, row.body, CATALOG.STANDING, "", null)
+		if read.ok:
+			return _proposal(row, CATALOG.STANDING, "", null)
+		if read.need > 0:
+			var blocked := _proposal(row, CATALOG.STANDING, "", null)
+			blocked.blocked_need = read.need
+			blocked.blocked_have = read.have
+			return blocked
+	return null
+
+
+static func _proposal(row: Types.ActReady, pose: String, source: String,
+		bed: Node3D) -> Proposal:
+	var out := Proposal.new()
+	out.row = row
+	out.mare = row.body
+	out.id = row.id
+	out.pose = pose
+	out.source = source
+	out.bed = bed
+	return out

@@ -17,6 +17,7 @@ const MENU_VIEW := preload("res://mods/unfplap/world/views/menu.gd")
 const RELATIONSHIP_VIEW := preload("res://mods/unfplap/world/views/relationship.gd")
 const MODS_VIEW := preload("res://mods/unfplap/world/views/mods.gd")
 const AFFECTION_VIEW := preload("res://mods/unfplap/world/views/affection.gd")
+const PRIVACY_RULES := preload("res://mods/unfplap/shared/privacy_rules.gd")
 const INTERACTOR_PATH := "res://player/interactor.gd"
 
 ## One pony's body reads and writes, bound to her node; every member answers typed zeroes when the
@@ -232,7 +233,7 @@ static func player_body() -> Node3D:
 	return _player
 
 
-## The game's desktop presentation node, or null; the act parks it while it poses Anon's body.
+## The game's desktop presentation node, or null.
 static func presentation() -> Node:
 	if not is_instance_valid(_game):
 		return null
@@ -255,6 +256,28 @@ static func player_rig() -> Node3D:
 ## The bound world root, for the body-swap reparent; null outside a world.
 static func world_root() -> Node:
 	return _game if is_instance_valid(_game) else null
+
+
+## The scene privacy predicate for a target. `cuddle` selects the stricter rule. The target is
+## excluded from the other-mare checks; an unreadable scene reads public.
+static func is_private(target: Node, cuddle := false) -> bool:
+	var node: Node3D = player_rig()
+	if not is_instance_valid(node):
+		return false
+	var house := house_at(node.global_position)
+	var indoors := house != null
+	var house_alone := house != null
+	var others_near := false
+	for actor: Node3D in mares():
+		if not is_instance_valid(actor) or actor == target:
+			continue
+		if house != null and house_at(actor.global_position) == house:
+			house_alone = false
+		if actor.global_position.distance_to(node.global_position) <= 30.0:
+			others_near = true
+	if cuddle:
+		return PRIVACY_RULES.cuddle_private(indoors, house_alone, others_near)
+	return PRIVACY_RULES.offer_private(house_alone, others_near)
 
 
 ## The mares as node handles, rebuilt on every read; scan cadence only.

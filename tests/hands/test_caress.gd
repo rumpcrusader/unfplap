@@ -2,17 +2,19 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## Caress sphere contact, path chain, hand shape and reach plan.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/hands/test_caress.gd
 
-const HAND := preload("res://mods/unfplap/hands/palm.gd")
+const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const ARM := preload("res://mods/unfplap/shared/hands_reach_plan.gd")
-const PATH := preload("res://mods/unfplap/hands/paths/anchors.gd")
-const FIT := preload("res://mods/unfplap/hands/coat_fit.gd")
-const SYSTEM := preload("res://mods/unfplap/hands/placement.gd")
-const PATH_BASE := preload("res://mods/unfplap/hands/path_base.gd")
-const FLANK := preload("res://mods/unfplap/hands/paths/standing.gd")
-const ORAL := preload("res://mods/unfplap/hands/paths/oral.gd")
-const HANDS := preload("res://mods/unfplap/hands/api.gd")
-const MODEL := preload("res://mods/unfplap/hands/model.gd")
-const CONTROLLER := preload("res://mods/unfplap/hands/controller.gd")
+const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
+const FIT := preload("res://mods/unfplap/act/hands/coat_fit.gd")
+const SYSTEM := preload("res://mods/unfplap/act/hands/placement.gd")
+const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
+const FLANK := preload("res://mods/unfplap/act/hands/paths/standing.gd")
+const ORAL := preload("res://mods/unfplap/act/hands/paths/oral.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
+const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
+const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -69,6 +71,30 @@ class FakePony extends Node3D:
 	var _model: Node3D
 	var skeleton: Skeleton3D
 	var head: Variant = null
+
+
+## The caress's host seam, recording the palm writes instead of reaching a body.
+class CaressPort extends PORT:
+	var pony_node: Node3D = null
+	var path_now: Variant = null
+	var engine_now: Variant = null
+	var holds: Array[String] = []
+	var released: Array[String] = []
+
+	func pony() -> Node3D:
+		return pony_node
+
+	func path() -> PATH_BASE:
+		return path_now
+
+	func engine() -> PLACEMENT:
+		return engine_now
+
+	func hold(side: MODEL.Side, _frame: Transform3D) -> void:
+		holds.append(MODEL.side_key(side))
+
+	func release_hold(side: MODEL.Side) -> void:
+		released.append(MODEL.side_key(side))
 
 
 func _json_position(areas: Dictionary, area: String, side: String) -> Vector3:
@@ -235,7 +261,7 @@ func run() -> void:
 	head_pony.skeleton = head_sk
 	head_pony.head = fake_head
 	var area_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(
-		"res://mods/unfplap/hands/areas/areas.json"))
+		"res://mods/unfplap/act/hands/areas/areas.json"))
 	check(area_data is Dictionary, "the marked area JSON parses")
 	var area_areas: Dictionary = {}
 	var area_order: Array = []
@@ -745,6 +771,40 @@ func run() -> void:
 	check(near(float(body_plan.get("body_shift", 0.0)), 0.15, 0.001),
 		"the body cap is used after the shoulder cap")
 
+	_check_render_hold()
 	if failures == 0:
 		print("HANDS_PASS")
 	finish()
+
+
+## The palm target is written from the render step, not the fixed step: the caress reads her posed
+## bones, so a fixed-step write steps the hand against the body the frame draws.
+func _check_render_hold() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var port := CaressPort.new()
+	port.pony_node = pony
+	port.engine_now = SYSTEM.new()
+	var fixed := FixedPath.new()
+	fixed.point = Vector3(0.0, -0.3, -0.5)
+	fixed.normal = Vector3.DOWN
+	port.path_now = fixed
+	var facts := ACT_FACTS.new()
+	var view := VIEW.new()
+	view.family = "standing"
+	facts.pose_view = view
+	facts.size_scale = 1.0
+	facts.physics_delta = 0.016
+	var caress := CARESS.new(port, facts)
+	caress.start(MODEL.Side.LEFT)
+	caress.tick(0.016)
+	caress.tick(0.016)
+	check_empty(port.holds, "the fixed step writes no palm target")
+	caress.present(0.016)
+	check_eq(port.holds, ["left"], "the render frame writes the palm target")
+	caress.present(0.016)
+	check_eq(port.holds.size(), 2, "every render frame refreshes its own target")
+	caress.end()
+	check_eq(port.released, ["left"], "ending the caress releases the hold")
+	root.remove_child(pony)
+	pony.free()

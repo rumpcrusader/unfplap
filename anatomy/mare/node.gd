@@ -1,0 +1,74 @@
+extends Node
+## ANATOMY -- node, attached to the mare. The optional mare anatomy; it never replaces the body or
+## the rig. The core owns the shared rig, garment and tail state; this node owns one mare's
+## presentation and act handles.
+
+const Core := preload("../core.gd")
+const Heat := preload("../../heat/node.gd")
+
+## The name the roster parents it under and the Act finds it by.
+const NODE_NAME := "UnfplapAnatomy"
+
+var _pony: Node3D
+var _heat: Heat
+var _core: Core
+var _act: Core.ActPresentation
+
+
+func _init(pony: Node3D, heat: Heat, core: Core) -> void:
+	_pony = pony
+	_heat = heat
+	_core = core
+
+
+func _ready() -> void:
+	present()
+
+
+func _process(_dt: float) -> void:
+	if not is_instance_valid(_core) or not is_instance_valid(_pony):
+		return
+	_core.rest(_pony, _heat.rest_open() if is_instance_valid(_heat) else 0.0)
+	var beats := _heat.take_wink() if is_instance_valid(_heat) else 0
+	if beats > 0:
+		_core.wink(_pony, beats)
+
+
+## The Act's handles, bound at Start and released at Finish. The returned presentation is the handle
+## the Act drives; `exit_act` is its one end.
+func enter_act(_mare: Node, mode: String) -> Core.ActPresentation:
+	if not is_instance_valid(_core):
+		return null
+	var view := Core.PoseView.new()
+	view.family = "standing" if mode == "standing" else "bed"
+	view.frame = mode
+	_act = _core.begin_act(_pony, view)
+	return _act
+
+
+func exit_act() -> void:
+	if _act != null:
+		_act.end()
+		_act = null
+
+
+## Register the body's coat materials with the flank; the Act's reactions part reads it.
+func follow_body_coat(pony: Node3D, flank: Node) -> bool:
+	return _core.follow_body_coat(pony, flank) if is_instance_valid(_core) else false
+
+
+## The presentation the roster calls when the body or form changed.
+func present(form: Variant = null) -> void:
+	if is_instance_valid(_core):
+		_core.present(_pony, form)
+
+
+func withdraw() -> void:
+	if is_instance_valid(_core):
+		_core.withdraw(_pony)
+
+
+## The world-space opening the footstool reach is measured from; INF when the anatomy is absent.
+## The standing offer and the act's stool part read the same point.
+func entrance_point() -> Vector3:
+	return _core.entrance_point(_pony) if is_instance_valid(_core) else Vector3.INF

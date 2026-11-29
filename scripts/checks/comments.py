@@ -208,7 +208,7 @@ TEST_DOC = """# Face
 
 ## Some Heading
 
-The runtime schedules every pony action through the shared act facts dictionary before the camera tick.
+The act schedules every pony action through the shared act facts dictionary before the camera tick.
 """
 
 
@@ -220,7 +220,7 @@ def self_test() -> int:
         }
     )
     copied = (
-        "The runtime schedules every pony action through the shared act facts "
+        "The act schedules every pony action through the shared act facts "
         "dictionary before the camera tick."
     )
     distinct = (

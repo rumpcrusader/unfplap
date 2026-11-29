@@ -5,9 +5,10 @@ hold-middle action wheel and Show data. A debug action is a one-off command, nev
 preference. The service runs the action bodies itself, and Show data's rows are the ones the owning
 services expose, so no other module carries a debug operation or a wheel page.
 
-The service lives for the whole load, so its Debug blocks work in the main menu as well as in a
-world. A settings edit closes an open wheel when debug goes off, and both a world enter and a world
-close drop an open wheel.
+The service is process-scoped, so its Debug blocks work in the main menu as well as in a world.
+It reads a live act through `act_lock` and the Act context; the old offer, initiation and
+negotiation actions are gone. A settings edit closes an open wheel when debug goes off, and both a
+world enter and a world close drop an open wheel.
 
 ## The table
 
@@ -16,7 +17,7 @@ row it joins, whether the settings block draws it, its compact wheel label and, 
 follows the aimed mare's phase, its second wording. Entries that share a row must stay adjacent.
 
 A wheel-only action is marked so the settings block skips it, which keeps the wheel as its only
-trigger; such actions are desktop-only. A runtime gate hides an action on every surface, the wheel
+trigger; such actions are desktop-only. A gate hides an action on every surface, the wheel
 included, and a closed gate is a hidden button rather than a dead one. The wheel's pages are part of
 the table as well, and the live act chooses between the act page and the mare page.
 
@@ -44,14 +45,13 @@ leaves the tree running, never dims the view, holds no key of its own and change
 
 ## Show data
 
-Show data collects a stable, indented block for the aimed mare and her runtime: the live evidence a
+Show data collects a stable, indented block for the aimed mare and the live Act: the evidence a
 debug session needs, gathered in one place so a later overlay can render the same sections. The act
 section exists only while she owns the live act, and the whole block prints as one log entry.
 
 ## The actions
 
-Triggering an offer forces the proactive ask for the aimed mare: it skips the quiet, cooldown and
-reasoning checks but keeps eligibility, the pose list and the free-bed gates. Bed cuddle is the stock
+The proactive ask is no longer a debug action; it belongs to the mare. Bed cuddle is the stock
 bed invite, and its result goes to the log. Make sex-ready clears her busy state and writes the
 game's bond record, raising her only as far as dating and leaving the romance tier untouched; a
 missing bond store refuses before anything changes.

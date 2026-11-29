@@ -7,15 +7,14 @@ const MEASURE := preload("res://mods/unfplap/stool/measure.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 const SUPPLY := preload("res://mods/unfplap/stool/supply.gd")
-const ACT := preload("res://mods/unfplap/stool/act.gd")
-const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
+const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const ID := ITEM.ID
 
 var _supply: SUPPLY = null
 ## The act frame the supply pauses for; `wire()` is the only writer.
-var act_owner: ACT_OWNER = null
+var act_owner: ACT_LOCK = null
 
 
 func _ready() -> void:
@@ -23,7 +22,7 @@ func _ready() -> void:
 
 
 ## Takes the act frame; the composition root is the only caller.
-func wire(owner: ACT_OWNER) -> void:
+func wire(owner: ACT_LOCK) -> void:
 	act_owner = owner
 	assert(act_owner != null)
 
@@ -107,13 +106,6 @@ func build_prop(host: Node, at: Vector3, yaw: float, count: int = 1,
 
 func free_prop(prop: PROP.Stack) -> void:
 	PROP.remove(prop)
-
-
-## One act's handle; the runtime keeps it and resets it per act.
-func new_act() -> ACT:
-	var act := ACT.new()
-	act.facade = self
-	return act
 
 
 ## The floor under a standing spot. The player is excluded so his own capsule cannot answer.

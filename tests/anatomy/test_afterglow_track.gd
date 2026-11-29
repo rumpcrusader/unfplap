@@ -1,12 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The held afterglow keeps the act's attached player-part alignment: the part stays on Anon's
-## Hips and turns to the current opening normal instead of riding the detached bed holder, which
-## rolls it upside down in the lying pose.
+## The held afterglow tracks the part the way its pose does: a bed afterglow rides her lips on the
+## bed holder, so his body keeps its authored pose, while a standing afterglow keeps the attached
+## alignment on his Hips and a mouth anchor never takes the bed holder.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_afterglow_track.gd
 
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -70,7 +70,7 @@ class FakeAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 class FakePony extends Node3D:
 	pass
 
-## One afterglow tick on a fake rig. Returns the act, anatomy and part for assertions.
+## One tick on a fake rig. Returns the act, anatomy and part for assertions.
 func _afterglow_tick(pose_id: String) -> Array:
 	var pony := FakePony.new()
 	var anatomy := FakeAnatomy.new()
@@ -106,7 +106,7 @@ func run() -> void:
 	check(anatomy.tracks.size() == 1, "the afterglow tracks the part once")
 	if anatomy.tracks.size() == 1:
 		var track: Dictionary = anatomy.tracks[0]
-		check(not bool(track["bed"]), "the afterglow keeps the attached alignment, not the bed holder")
+		check(bool(track["bed"]), "the bed afterglow rides her lips on the bed holder")
 		check(bool(track["attached"]), "the afterglow tracks the attached part")
 		check((track["target"] as Vector3).is_equal_approx(Vector3(0.0, 0.5, 1.0)),
 			"the afterglow tracks the live opening")
@@ -128,9 +128,13 @@ func run() -> void:
 
 	var standing := _afterglow_tick(CATALOG.STANDING)
 	var standing_act: Node = standing[0]
+	var standing_anatomy: FakeAnatomy = standing[1]
 	var standing_part: FakePart = standing[2]
 	check(is_zero_approx(standing_part.bed_inset_m),
 		"a standing afterglow clears the missionary inset")
+	if standing_anatomy.tracks.size() == 1:
+		check(not bool(standing_anatomy.tracks[0]["bed"]),
+			"a standing afterglow keeps the attached alignment")
 	standing_act.call("teardown")
 	standing_act.free()
 
@@ -176,5 +180,26 @@ func run() -> void:
 	oral_act.free()
 	oral_anatomy.free()
 	oral_part.free()
+
+	# A bed mouth anchor never takes the bed holder: a mouth contact carries no rear axis.
+	var bed_mouth := _afterglow_tick(CATALOG.MISSIONARY)
+	var mouth_act: Node = bed_mouth[0]
+	var mouth_anatomy: FakeAnatomy = bed_mouth[1]
+	var mouth_view := ANATOMY.PoseView.new()
+	mouth_view.family = "bed"
+	mouth_view.frame = "bed"
+	mouth_view.contact_kind = "mouth"
+	mouth_view.contact_target = Vector3(0.2, 0.8, 1.0)
+	mouth_anatomy.tracks.clear()
+	mouth_act.call("set_view", mouth_view)
+	var mouth_stage := ANATOMY.ActStage.new()
+	mouth_stage.phase = ANATOMY.Phase.AFTERGLOW
+	mouth_act.call("stage", 0.25, mouth_stage)
+	if mouth_anatomy.tracks.size() == 1:
+		check(not bool(mouth_anatomy.tracks[0]["bed"]),
+			"a bed mouth contact keeps the attached alignment")
+	mouth_act.call("teardown")
+	mouth_act.free()
+	mouth_anatomy.free()
 
 	finish()

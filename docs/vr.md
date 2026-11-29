@@ -6,12 +6,17 @@ deliberately not imported.
 
 ## Ownership
 
-The VR handle is per act and lives with the act handle: the session builds it when an act begins in
-a headset and frees it with the act, and a desktop launch or a missing rig returns no handle. It
-resolves the player, the avatar, the headset camera and rig origin, and the avatar's hip target from
-the live scene. Its controller is a scene adapter with typed callables, never the runtime node, so
-the session binds the anatomy target, the impact calls and the command dispatcher to it and VR
+The VR handle is per act: the Act builds it when a standing act begins in a headset with the anatomy
+live, keeps it through the live act and the afterglow, and releases it when the restore begins or
+the act ends. A desktop launch, a bed act or a missing rig returns no handle. It resolves the
+player, the avatar, the headset camera and rig origin from the live scene. Its controller is a scene
+adapter with typed callables, never the Act node, so the Act binds the forward axis, the depth, the
+caress and the body it reads to it; a callback the Act does not bind is a no-op and VR
 construction does not live in anatomy.
+
+The forward axis is her own facing, flattened to the floor. The handle the Act holds for the anatomy
+answers where her entrance is, not which way it faces, so the hip travel follows the body the pose
+turns; that fallback is the axis, not a stand-in for a frame the anatomy does not publish.
 
 ## Controls
 
@@ -24,7 +29,13 @@ it first reported, not a button. The controller prefers a body tracker's hip joi
 accepts a positional tracker whose label names the waist or hip. With no tracking data it leaves the
 depth alone and rebases, so a tracking gap does not jump the stroke when data returns.
 
-Anatomy actions stay additive and gated, and the buttons reach the same runtime forwards as the
+The hip depth scores the act's meter through the same penetration verb the hand and the mouse reach,
+but it presents nothing: the one impact fan-out belongs to the act's progress step, which reads the
+input part, and the VR handle has no path into it. A hip-driven stroke therefore moves her meter and
+the live reads taken from it, without raising the jiggle, the sound or the wing answer that a hand
+stroke and a mouse stroke raise.
+
+Anatomy actions stay additive and gated, and the buttons reach the same Act forwards as the
 desktop keys; `docs/anatomy.md` owns that behaviour.
 
 ## Rules
@@ -32,7 +43,7 @@ desktop keys; `docs/anatomy.md` owns that behaviour.
 - Only the standing pose is supported. The mare stays in place, so the act never needs Anon's ground
   position from the rig root, which stays at the spawn anchor.
 - A headset session has no desktop pointer: the headset view stands in for a captured mouse in the
-  start gate, the offer refresh, refusal and the act key. A headset rig is a plain node with neither
+  start gate, the initiator refresh, refusal and the act key. A headset rig is a plain node with neither
   the desktop control lock nor the flight property, so the readiness read compares those against
   true instead of casting a missing property to a boolean.
 - VR is behind the anatomy master. Desktop human Anon owns the free act camera.

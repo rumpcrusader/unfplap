@@ -5,8 +5,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_act_body.gd
 
-const ACT_BODY := preload("res://mods/unfplap/poses/missionary_anon.gd")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const ACT_BODY := preload("res://mods/unfplap/act/pose/missionary_anon.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const ACT_BODY_HOST := preload("res://mods/unfplap/act/pose/act_body_host.gd")
+const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
@@ -22,10 +24,40 @@ class FakeAvatar extends Node3D:
 	var desktop_pose_driver: Node = null
 
 
+## The adapter as the handle sees it: the cached eye and the authored points.
+class FakeActBody extends ACT_BODY:
+	var eye: Variant = Transform3D(Basis(Vector3.UP, 0.2), Vector3(1.0, 2.0, 3.0))
+	var palms := 0
+
+	func eye_transform() -> Variant:
+		return eye if active else null
+
+	func eye_point() -> Vector3:
+		return Vector3(0.4, 0.5, 0.6)
+
+	func mouth_point() -> Vector3:
+		return Vector3(0.1, 0.2, 0.3)
+
+	func diag_row(_face: Vector3, _vulva: Vector3) -> String:
+		return "row"
+
+	func refresh_palm() -> void:
+		palms += 1
+
+
+## A host whose `node()` is a bare node with no eye of its own: the handle still answers the eye.
+class BareNodeHost extends ACT_BODY_HOST:
+	var bare: Node = null
+
+	func node() -> Node:
+		return bare
+
+
 func run() -> void:
 	_check_placement()
 	_check_bones()
 	_check_pair()
+	_check_handle()
 	_check_restore_ownership()
 	if failures == 0:
 		print("ACT_BODY_PASS")
@@ -180,6 +212,42 @@ func _check_pair() -> void:
 	check(body.from_asset == null and body.to_asset == null and is_equal_approx(body.asset_weight, 1.0),
 		"remove clears the asset pair and the weight")
 	body.free()
+
+
+## The act-body handle: live, node, eye, mouth, row, palm and transform, plus the placed eye
+## transform the bed view reads. The eye comes from the adapter, not from the node the handle shows.
+func _check_handle() -> void:
+	var bare := Node.new()
+	var host := BareNodeHost.new(null, root)
+	host.bare = bare
+	var body := FakeActBody.new()
+	body.active = true
+	host._body = body
+	var handle: POSES.PoseActBody = POSES.PoseActBody.new(host)
+	check(handle.live(), "the act body handle reads live")
+	check(handle.node() == bare, "the handle exposes the host's node")
+	check(handle.eye_transform() is Transform3D
+		and (handle.eye_transform() as Transform3D).is_equal_approx(body.eye),
+		"the handle reads his placed eye transform")
+	check(not bare.has_method("eye_transform"),
+		"a node with no eye of its own still yields the handle eye")
+	check(handle.eye_point().is_equal_approx(Vector3(0.4, 0.5, 0.6)), "the handle reads his eye")
+	check(handle.mouth_point().is_equal_approx(Vector3(0.1, 0.2, 0.3)),
+		"the handle reads his mouth")
+	check(handle.diag_row(Vector3.ZERO, Vector3.ZERO) == "row", "the handle reads his debug row")
+	check(handle.transform() == Transform3D.IDENTITY,
+		"a body without an avatar reports no transform")
+	handle.refresh_palm()
+	check(body.palms == 1, "the handle refreshes the palm")
+	body.active = false
+	check(not handle.live() and not handle.eye_point().is_finite()
+		and handle.eye_transform() == null,
+		"an inactive body reports not live and no eye")
+	host._body = null
+	check(not handle.live() and handle.node() == bare and handle.eye_transform() == null,
+		"a released body's handle is empty")
+	body.free()
+	bare.free()
 
 
 ## The act body borrows the pose, never the presentation's hold: the frame parks the avatar before

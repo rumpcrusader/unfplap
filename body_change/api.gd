@@ -13,9 +13,9 @@ const LOD_BINDING := preload("res://mods/unfplap/body_change/lod_binding.gd")
 const RUNTIME_BINDING := preload("res://mods/unfplap/body_change/runtime_binding.gd")
 const SMACK_BINDING := preload("res://mods/unfplap/body_change/smack_binding.gd")
 const WIRE := preload("res://mods/unfplap/body_change/wire.gd")
-const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 ## The game's `set_body_scale()` clamps the capsule to this range; a form carries the clamped
 ## value so the descriptor, the mesh scale and the capsule never disagree.
@@ -33,7 +33,6 @@ var _bound: Dictionary = {}
 var _active_by_source: Dictionary = {}
 var _active_by_body: Dictionary = {}
 ## The roster the settings pass walks; a missing one applies no tail placement.
-var _ponies: PONIES = null
 
 
 func _ready() -> void:
@@ -51,17 +50,17 @@ func _exit_tree() -> void:
 ## A settings edit can change the re-seat toggle or a saved tail: the handling source applies its
 ## own wrapper once for every live body.
 func apply_settings() -> void:
-	if not is_instance_valid(_ponies):
-		return
-	for pony: Variant in _ponies.live_ponies():
+	for pony: Variant in WORLD.mares():
 		if is_instance_valid(pony):
 			apply_tail_placement(pony)
+	var player := WORLD.player_body()
+	if is_instance_valid(player):
+		apply_tail_placement(player)
 
 
 ## Takes the facades the chain binds and the roster the settings pass walks; the composition root
 ## is the only caller. A missing facade registers none.
-func wire(anatomy: Node, pantyhose: Node, stock_smack: Node, ponies: PONIES) -> void:
-	_ponies = ponies
+func wire(anatomy: Node, pantyhose: Node, stock_smack: Node) -> void:
 	if is_instance_valid(anatomy):
 		var anatomy_binding: ANATOMY_BINDING = ANATOMY_BINDING.new()
 		anatomy_binding.setup(anatomy)

@@ -1,7 +1,7 @@
 extends CanvasLayer
-## Scope: world
+## Scope: process
 ## Desktop HUD: the idle offer's hint, the centred prompt a headset uses instead, and a bottom-left
-## controls/cue list.
+## controls/cue list. It lives for the process and resets on every world close.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -9,6 +9,7 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
+const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
 const GAME := preload("res://mods/unfplap/hud/game.gd")
 
@@ -190,6 +191,8 @@ func on_world(_host: Node) -> void:
 
 
 func on_world_closed() -> void:
+	_act_state = STATE_IDLE
+	set_inventory_hidden(false)
 	hide_all()
 
 
@@ -217,10 +220,16 @@ func caption_node(node: Node) -> void:
 	_caption_top_tick()
 
 
-## One frame of the caption move, with the live act state from the entry.
-## The entry's process priority keeps this after the caption's own `_process`.
-func caption_tick(act_state: int) -> void:
-	_act_state = act_state
+## The caption move's live act state, named the way the Act writes it. The caption visual compares
+## the HUD's own state values, so the name becomes that value once, here.
+func captions(state: String) -> void:
+	_act_state = _state_value(state)
+	_caption_top_tick()
+
+
+## The entry's per-frame caption call: the act's own state name, converted here once.
+func caption_tick(act_state: String) -> void:
+	_act_state = ACT_STATE.value(act_state)
 	_caption_top_tick()
 
 
@@ -418,6 +427,13 @@ func hide_prompt() -> void:
 		_prompt.visible = false
 
 
+## The idle hint, written only by the player initiator. The card starts its fade on the call that
+## changes the words, so a writer that reports only changes needs no per-frame delta. A headset
+## gets the same hint as the centred prompt.
+func hint(text: String, key_label: String) -> void:
+	offer_hint(text, key_label, CARD_HIDE_DELTA)
+
+
 ## The idle offer's hint, drawn as one line of the game's corner card: the act key's cap and the
 ## words, or the words alone for a blocked offer. Empty words fade the line away; a headset has no
 ## card and gets the centred prompt. The card is told the same words every frame so it can fade, so
@@ -457,9 +473,18 @@ func _has_card() -> bool:
 	return _card != null and _card.valid()
 
 
-func show_act(view: RefCounted) -> void:
+## The act card writer: the Act hands its typed facts record once per rendered frame. A caller with
+## no live act passes null and leaves the card as it is.
+func card(act_facts: ACT_FACTS) -> void:
+	if act_facts != null:
+		show_act(act_facts)
+
+
+## The card's one entry: every read behind it is on the shared act record, so a caller from another
+## type fails at parse instead of at the first frame.
+func show_act(act_facts: ACT_FACTS) -> void:
 	_hint.visible = true
-	update_from(view)
+	update_from(act_facts)
 
 
 func hide_act() -> void:
@@ -573,7 +598,7 @@ func _auto_shape_label(value: String) -> String:
 func update_from(view: RefCounted) -> void:
 	if _hint == null or view == null:
 		return
-	var state := int(view.state)
+	var state := _state_value(view.state)
 	var climaxes := int(view.pony_climaxes)
 	var readouts := bool(view.hud_readouts)
 	var shape_label := _auto_shape_label(str(view.auto_shape))
@@ -621,6 +646,11 @@ func update_from(view: RefCounted) -> void:
 					float(view.auto_max_depth), float(view.auto_pace), shape_label)
 
 
+## The Act's one name for borrowing the game's quick-slot card while it owns the HUD.
+func act_inventory(hidden: bool) -> void:
+	set_inventory_hidden(hidden)
+
+
 ## Hide or restore the game's quick-slot card for the act. Idempotent, and it gives back exactly
 ## the state it found, so a start that failed early runs the same call.
 func set_inventory_hidden(hidden: bool) -> void:
@@ -657,26 +687,20 @@ func set_inventory_hidden(hidden: bool) -> void:
 		str(_inventory_hud_layer_visible)])
 
 
-## True while the act has the quick-slot card hidden. The idle safety check reads it.
+## True while the act has the quick-slot card hidden.
 func inventory_hidden() -> bool:
 	return _inventory_hidden
 
 
-## The idle safety check: restore the borrowed quick slots only when no runtime is mid-act. Every
-## idle sibling sees the same borrowed flag, so the live act owner decides.
-func ensure_act_inventory_visible(act_owner: Node) -> void:
-	if not _inventory_hidden:
-		return
-	if is_instance_valid(act_owner):
-		var session: Variant = act_owner.get("act")
-		var owner_state: Variant = session.state if session != null else null
-		if owner_state != null and int(owner_state) != STATE_IDLE:
-			return
-	set_inventory_hidden(false)
+## The public state name or an existing int as the int the card and caption read.
+static func _state_value(value: Variant) -> int:
+	if value is int:
+		return value
+	return ACT_STATE.value(str(value))
 
 
 ## Afterglow is mostly passive: hide controls that cannot do anything in that state. Missionary
-## afterglow keeps lean, caress and the act key; standing keeps lean, reach, caress, kiss and it.
+## afterglow keeps lean, caress and the act key; standing keeps lean, reach, caress and the act key.
 func _apply_control_visibility(state: int, view: RefCounted) -> void:
 	var hints_on := bool(view.hud_controls)
 	if _controls != null:
@@ -696,7 +720,7 @@ func _apply_control_visibility(state: int, view: RefCounted) -> void:
 		var show := true
 		if afterglow:
 			if standing:
-				show = key in ["lean", "reach", "caress", "caress_move", "kiss", "y"]
+				show = key in ["lean", "reach", "caress", "caress_move", "y"]
 			elif missionary:
 				show = key in ["lean", "caress", "caress_move", "y"]
 			else:

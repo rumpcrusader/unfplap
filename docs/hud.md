@@ -1,16 +1,17 @@
 # HUD
 
 The HUD is the mod's one screen surface: the act's text readouts, the control card, the toast line,
-the game caption's act-only move and the act-key notice, plus the borrowed quick-slot card. It owns
-what is on screen and gives back what it borrowed. The readiness values behind the readouts belong
-to the act readiness system, and the close window belongs to the afterglow.
+the game caption's act-only move and the act-key notice, plus the borrowed quick-slot card. It is
+process-scoped and resets on a world close. It owns what is on screen and gives back what it
+borrowed. The readiness values behind the readouts belong to the act readiness system, and the
+close window belongs to the afterglow.
 
 ## The act card
 
 The card appears for the act's active, climax and afterglow states, and an act outside them has no
 line. Its top is the cue line, which carries the hearts and the current cue; underneath sit the
 readiness line, the form row, the automatic readout and then the controls. The card reads one typed
-act view per rendered frame, never probing the runtime.
+act facts per rendered frame, never probing the Act.
 
 The cue line always keeps the hearts; with `hud_readouts` off the cue and readiness segments hide.
 The afterglow keeps the close prompt in the cue when one exists; otherwise the cue carries the
@@ -35,7 +36,7 @@ behaviour; no build names them on the HUD.
 The control card as a whole belongs to `act_controls`. The afterglow hides what cannot act: the
 automatic stroke, the smack and the thrust row are gone, while the missionary arrangement keeps the
 lean, caress, caress movement and act key, and standing keeps the lean, reach, caress, caress
-movement, kiss and act key. The summary stays visible regardless of the readout setting.
+movement and act key. The summary stays visible regardless of the readout setting.
 
 ## The caption move
 
@@ -56,13 +57,12 @@ headset has no card, so the same hint is built into the HUD's own centred prompt
 the words and the rows itself, so a steady frame only advances the card's fade.
 
 The toast is the mod's only toast: a short corner line that the next one replaces, at the caller's
-duration. A caller holds a live HUD and guards for its absence, so a bare runtime is a quiet no-op.
+duration. A caller holds a live HUD and guards for its absence, so a missing Act is a quiet no-op.
 The act-key notice is one toast per world, shown once when the bundled Dance Mod is on and the act
 key is not its Y.
 
 ## The borrowed quick slots
 
 The act borrows the game's quick-slot card and hides it, saving exactly what it found so the same
-call can put it back. The idle safety check restores it only when the live act owner's state is idle,
-because every idle sibling runtime sees the same borrowed flag and none may take it from a running
-act.
+call can put it back. The start takes it, the one end sequence gives it back, and a world close
+restores it as a last resort.

@@ -23,14 +23,20 @@ the menu and panel gates and the headset test; her cached bond level with a foun
 missing row distinct from a real one. A handful of scene writes belong here because a service
 cannot do them itself: the merged LOD rebuild after a shape change, opening the chat past the act's
 controls lock, and a body's velocity. It never answers an offer, a pose, an act start or a gate
-verdict, and it preloads no other service and no runtime.
+verdict, and it preloads no other service.
+
+## Scene privacy
+
+`is_private(target, cuddle)` is the one visibility read. It samples the live house and the other
+mares around Anon, excludes the target from the other-mare count, and applies the offer or the
+stricter cuddle rule. It answers a fact; the offer, the initiator and the Act decide what to do
+with it.
 
 ## The pony record
 
-The pony record is built once after the world services exist and handed to every runtime. Its
-fields are fixed and typed, so it cannot answer a lookup, and a null field is the same absent peer a
-bare suite runtime sees. The act modules read the live runtime through its one act-frame field, and
-the roster is a field of its own. It is a value the entry fills, not a locator.
+The Act reads the live body through `mares.body(id)` and its own typed facts record. There is no
+pony runtime: the roster resolves the body, the Act reads the scene through this facade, and the
+facts record carries the per-frame presentation values. It is a value the Act fills, not a locator.
 
 ## Views
 

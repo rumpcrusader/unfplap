@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_pose_registry.gd
 
-const REGISTRY := preload("res://mods/unfplap/poses/registry.gd")
+const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")

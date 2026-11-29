@@ -4,14 +4,14 @@ extends SkeletonModifier3D
 ## the hooves would otherwise slide. This modifier runs last and CCDs the real foreleg chains
 ## back to the captured hoof positions.
 
-const RIG := preload("res://mods/unfplap/poses/pose_rig.gd")
+const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const PASSES := 12
 const STEP_DEG := 8.0
 const REACH_EPS_M := 0.003
 
 var mare: Node3D
 
-var _rig = RIG.new()
+var _rig := RIG.new()
 var _legs: Array[Dictionary] = []
 var _targets: Array[Vector3] = []
 var _captured := false

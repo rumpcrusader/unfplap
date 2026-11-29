@@ -216,8 +216,14 @@ func can_see(other: Node) -> bool:
 	return GAME.can_see(_pony as Node3D, other as Node3D)
 
 
+## Her requested posture name; empty when the body keeps no posture.
 func posture_requested() -> String:
 	return GAME.posture_requested(_pony)
+
+
+## Whether that posture has finished settling; false when the body keeps no posture.
+func posture_settled() -> bool:
+	return GAME.posture_settled(_pony)
 
 
 func request_posture(posture: String) -> void:

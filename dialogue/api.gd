@@ -1,27 +1,85 @@
-extends Node
-## Scope: pony
-## The per-act dialogue facade: admission, prompt notes, the one director slot, reactions and
-## bystanders.
+extends "res://mods/unfplap/shared/service.gd"
+## Scope: process
+## The conversation surface: the bridge into the game's conversation director, the one bounded model
+## transport and the channel that carries an act's own lines. It binds the live director on world
+## ready and clears it on world close, owns the transport for the process, and binds one act's lines
+## while that act lives.
+##
+## It owns no offer and no start. The only conversation facts it lends out are the mare the game's
+## director is addressing and the latest thing the player said to her, both plain reads for the
+## systems that decide what to do with an invitation.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
-const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
-const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
-const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
 const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
-const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
-const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
-const MEMORY := preload("res://mods/unfplap/memory/api.gd")
-const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const CONVERSATION := preload("res://mods/unfplap/dialogue/private/conversation.gd")
+const TRANSPORT := preload("res://mods/unfplap/dialogue/private/transport.gd")
+const ACT_LINES := preload("res://mods/unfplap/dialogue/private/act_lines.gd")
+const REASONING := preload("res://mods/unfplap/dialogue/private/reasoning.gd")
+const LINES := preload("res://mods/unfplap/dialogue/private/line_queue.gd")
 
-const RECENT_LINES := 8
+const MAX_REASON_RESULTS := 8
 
-## The act values one prompt note carries; the session fills one instance per note.
+
+## The reasoning reply: whether she proposes, the pose and privacy she chose, and the line she says.
+class Reply extends RefCounted:
+	var proposes := false
+	var pose := ""
+	var line := ""
+	var private := false
+	## The parsed answer word for the two decision modes: accept, refuse or counter_offer.
+	var answer := ""
+	var option_index := -1
+	## A clear offer whose option index lies beyond the list the caller sent.
+	var out_of_range := false
+	var failed := false
+
+
+## The bounded decision call's typed request. The payload stays a dictionary because the
+## transport and prompts are data; the public call still takes one typed record.
+class ReasonRequest extends RefCounted:
+	var payload: Dictionary = {}
+
+	static func of(payload_in: Dictionary) -> ReasonRequest:
+		var out := ReasonRequest.new()
+		out.payload = payload_in
+		return out
+
+
+## One watched answer's sink: the target's next spoken line.
+class Answer extends RefCounted:
+	var done: Callable = Callable()
+
+	static func of(handler: Callable) -> Answer:
+		var out := Answer.new()
+		out.done = handler
+		return out
+
+
+## One queued line's validity rule; the queue re-asks it when the line delivers.
+class Validity extends RefCounted:
+	var test: Callable = Callable()
+
+	static func of(rule: Callable) -> Validity:
+		var out := Validity.new()
+		out.test = rule
+		return out
+
+
+## The seven cue-pacing values; the act start fills one.
+class Pacing extends RefCounted:
+	var base_stable := 0.0
+	var override_stable := 0.0
+	var utterance_gap := 0.0
+	var demand_gap := 0.0
+	var demand_repeat := 0.0
+	var max_age := 0.0
+	var release_hold := 0.0
+
+
+## The act values one prompt note carries; the act view fills one instance per note.
 class ActValues extends RefCounted:
 	var state := 0
 	var pony_id := ""
@@ -34,17 +92,6 @@ class ActValues extends RefCounted:
 	var form_source := false
 	var form_name := ""
 	var form_borrowed := false
-
-
-## The seven cue-pacing values; the act start fills one.
-class Pacing extends RefCounted:
-	var base_stable := 0.0
-	var override_stable := 0.0
-	var utterance_gap := 0.0
-	var demand_gap := 0.0
-	var demand_repeat := 0.0
-	var max_age := 0.0
-	var release_hold := 0.0
 
 
 ## The plain values one normal prompt note carries; the act view fills one per note.
@@ -71,461 +118,164 @@ class PromptValues extends RefCounted:
 		}
 
 
-## One reaction line's validity window. The memory channel re-asks `test` when it delivers, so the
-## rule stays with the caller and a bare `Callable` never crosses the facade.
-class Validity extends RefCounted:
-	var test: Callable = Callable()
-
-	static func of(rule: Callable) -> Validity:
-		var out := Validity.new()
-		out.test = rule
-		return out
-
-
-const ANGLES_REMEMBERED := 7
-const SPEECH_ROUGHNESS := {"soft": 0.1, "firm": 0.5, "rough": 1.0}
-const SPEECH_FULL_PACE := 3.0
-const BYSTANDER_FIRST_S := 12.0
-const BYSTANDER_GAP_S := 20.0
-const BYSTANDER_CHANCE := 0.7
-const BYSTANDER_MAX := 3
-
-const STATE_IDLE := ACT_STATE.State.IDLE
-const STATE_POSING_IN := ACT_STATE.State.POSING_IN
-const STATE_ACTIVE := ACT_STATE.State.ACTIVE
-const STATE_CLIMAX := ACT_STATE.State.CLIMAX
-
-var facts: ACT_FACTS = null
-## The world memory the line channel writes; the runtime wires it once.
-var memory: MEMORY = null
-
-var _scheduler: UTTERANCE_SCHEDULER = null
-var _serial := 0
-var _delivered_key := ""
-var _used_angles: Array[String] = []
-var _used_memory_ids: Array[String] = []
-var _bystander_event := ""
-var _bystander_spoken: Array[String] = []
-var _bystander_wait := 0.0
-var _history_turn := -1
-var _history_scan := 0.0
-var _history_reminder_at := -1000.0
-var _last_cue_log_text := ""
-var _last_cue_log_reason := ""
-## The last queued climax line, read by its own validity window after the queue call.
-var _climax_key := ""
+## The director bridge: the quiet gate, the authored lines, the target read and the player's line.
+var _conversation := CONVERSATION.new()
+## The one bounded transport, a child node so it can own a timer and the client.
+var _transport: TRANSPORT = null
+## The act's line channel: one per live act, reset at every start.
+var _lines := ACT_LINES.new()
+## The history store the line channel and the reasoning read; the entry binds it once.
+var _history: HISTORY = null
+## The one reasoning call, its serial and the parsed decisions waiting to be collected by id.
+var _reason_pending := false
+var _reason_serial := 0
+var _reason_call: TRANSPORT.Call = null
+var _reason_results: Dictionary = {}
+var _definitions: Dictionary = {}
+## The last answer to `ask`, read and cleared by `answer()`.
+var _answer := ""
+var _ask_scope := ""
 
 
-func _init(facts_context: ACT_FACTS = null) -> void:
-	facts = facts_context
+func _ready() -> void:
+	_conversation.owner = self
+	_conversation.hook()
+	_transport = TRANSPORT.new()
+	_transport.name = "UnfplapModelTransport"
+	add_child(_transport)
 
 
-## Hand the line channel to the facade; the runtime's composition is the only caller.
-func wire(memory_in: MEMORY) -> void:
-	memory = memory_in
+func _process(delta: float) -> void:
+	_conversation.process(delta)
 
 
-## Push the debug talk/cue pacing settings into the pure scheduler. `reset()` keeps these fields.
+## The one process peer the service needs; the composition root calls it after history exists.
+func wire(history: HISTORY) -> void:
+	_history = history
+	_lines.attach_history(history)
+
+
+# ---------------------------------------------------------------------------------- lifecycle
+
+## A world entered: the previous world's watches, calls and act lines are gone, then re-hook.
+func on_world(_host: Node) -> void:
+	on_world_closed()
+	_conversation.hook()
+
+
+## A world close: the watches and the hook go before the director node does, and no call, act line
+## or held player line may outlive its world.
+func on_world_closed() -> void:
+	_conversation.reset()
+	_conversation.unhook()
+	_reset_reasoning()
+	if is_instance_valid(_transport):
+		_transport.reset()
+	_answer = ""
+	_ask_scope = ""
+	_lines.clear()
+
+
+## The entry is leaving: drop the transport and its client reference.
+func shutdown() -> void:
+	on_world_closed()
+	if is_instance_valid(_transport):
+		_transport.shutdown()
+		_transport.queue_free()
+	_transport = null
+	_definitions.clear()
+
+
+# ------------------------------------------------------------------------------------ the act
+
+## Bind one live act's line channel: its facts, the history store and a fresh line state. The Act
+## calls this once at Start; `configure` follows with the act's pacing values. An act taking the
+## field ends every reasoning round that was still forming an offer.
+func begin_act(facts: ACT_FACTS, now: float, gap: float) -> void:
+	_reset_reasoning()
+	_lines.bind(facts, _history, now, gap)
+
+
+## Push the act's talk/cue pacing into the pure scheduler, after its reset. The facade otherwise
+## reads the live settings at each reset, so this call is only for a caller-held pacing record.
 func configure(pacing: Pacing) -> void:
-	var lines := scheduler()
-	lines.base_stable_s = pacing.base_stable
-	lines.override_stable_s = pacing.override_stable
-	lines.utterance_gap_s = pacing.utterance_gap
-	lines.demand_gap_s = pacing.demand_gap
-	lines.demand_repeat_s = pacing.demand_repeat
-	lines.max_age_s = pacing.max_age
-	lines.release_hold_s = pacing.release_hold
+	if pacing == null:
+		return
+	_lines.configure(pacing.base_stable, pacing.override_stable, pacing.utterance_gap,
+		pacing.demand_gap, pacing.demand_repeat, pacing.max_age, pacing.release_hold)
 
 
-func scheduler() -> UTTERANCE_SCHEDULER:
-	if _scheduler == null:
-		_scheduler = UTTERANCE_SCHEDULER.new()
-	return _scheduler
-
-
-## Start a fresh act's line state. The pacing configuration survives.
+## Start a fresh act's line state at `now`, with `gap` as the per-mare cue gap.
 func reset(now: float, gap: float) -> void:
-	scheduler().reset(now, gap)
-	_serial = 0
-	_delivered_key = ""
-	_used_angles.clear()
-	_used_memory_ids.clear()
-	_bystander_event = ""
-	_bystander_spoken.clear()
-	_bystander_wait = 0.0
-	_last_cue_log_text = ""
-	_last_cue_log_reason = ""
+	_lines.reset(now, gap)
+
+
+## The act's pure cue scheduler, for the act's debug reads and its tests.
+func scheduler() -> UTTERANCE_SCHEDULER:
+	return _lines.scheduler()
 
 
 ## One cue decision per tick. Returns the queued director key, or "".
 func admit_cue(now: float) -> String:
-	if facts == null:
-		return ""
-	var lines = scheduler()
-	lines.observe_cue(now, facts.cue)
-	var demand := UTTERANCE.is_demand(facts.cue)
-	var is_override := bool(facts.cue_override)
-	var admit := false
-	var reason := ""
-	if demand and lines.demand_blocked(facts.cue, now):
-		reason = "demand"
-	elif not channel_free():
-		reason = "channel" if not lines.channel_free() else "speech"
-	else:
-		admit = lines.admit_cue(now, facts.cue, is_override)
-		if not admit:
-			reason = lines.last_reason
-	var decision := reason if not admit else "admit"
-	if facts.cue != _last_cue_log_text or decision != _last_cue_log_reason:
-		_last_cue_log_text = facts.cue
-		_last_cue_log_reason = decision
-		LOG.debug("cue text=\"%s\" admit=%s reason=%s override=%s", [
-			facts.cue, "yes" if admit else "no", decision, str(is_override)])
-	if not admit:
-		return ""
-	var key := _queue_utterance("cue", "cue", "cue")
-	if not key.is_empty():
-		lines.note_cue_queued(now, key, facts.cue, demand, is_override)
-	return key
+	return _lines.admit_cue(now)
 
 
-## Free a delivered line after its release hold, drop a row the director erased, and expire a
-## queued or generating line at its max age. A line that already reached audio is never cut here.
+## Free, drop or expire the line that owns the shared slot.
 func tick() -> void:
-	if facts == null or facts.state in [STATE_IDLE, STATE_POSING_IN]:
-		return
-	_release_finished_utterance()
-	var lines = scheduler()
-	var key: String = lines.pending_key()
-	if key.is_empty():
-		_delivered_key = ""
-		return
-	var at := _now()
-	var line: int = MEMORY.LineState.UNKNOWN
-	if _game_ok():
-		line = memory.line_state(key)
-	if line == MEMORY.LineState.ABSENT:
-		LOG.debug("utterance absent key=%s", [key])
-		lines.drop_pending()
-		return
-	if line == MEMORY.LineState.DELIVERED:
-		# A released line keeps this state until speech stops and the hold passes. Log it once.
-		if key != _delivered_key:
-			_delivered_key = key
-			LOG.debug("utterance delivered key=%s age=%.1f", [
-				key, maxf(0.0, at - lines.pending_since())])
-		lines.note_finished(at, key)
-		_release_finished_utterance()
-		return
-	if line == MEMORY.LineState.SPEAKING:
-		return
-	if lines.pending_override() and (not bool(facts.cue_override) or facts.cue != lines.pending_cue()) \
-			and not (line == MEMORY.LineState.UNKNOWN and busy()):
-		_cancel_pending_utterance("override")
-		return
-	if line == MEMORY.LineState.UNKNOWN and busy():
-		return
-	if at > lines.pending_until():
-		_cancel_pending_utterance("age")
+	_lines.tick()
 
 
-## integration: one adult observer may say a short line, using the modern witness perception.
+## One bystander chance roll for the act.
 func bystander_tick(delta: float) -> void:
-	if facts == null or facts.state != STATE_ACTIVE or not _game_ok():
-		return
-	if _bystander_event != facts.event_id:
-		_bystander_event = facts.event_id
-		_bystander_spoken.clear()
-		_bystander_wait = BYSTANDER_FIRST_S
-	_bystander_wait -= delta
-	if _bystander_wait > 0.0 or _bystander_spoken.size() >= BYSTANDER_MAX:
-		return
-	_bystander_wait = BYSTANDER_GAP_S
-	if randf() > BYSTANDER_CHANCE:
-		return
-	var seen: Array = memory.observers(facts.pony) \
-		.filter(func(row: MEMORY.Observer) -> bool:
-			return not str(row.id) in _bystander_spoken and str(row.id) != facts.pony_id)
-	if seen.is_empty():
-		return
-	var row: MEMORY.Observer = seen.pick_random()
-	var observer: Node3D = row.node
-	var event_id: String = facts.event_id
-	var valid := Validity.of(func() -> bool:
-		return is_instance_valid(observer) and is_instance_valid(facts.pony) \
-			and facts.event_id == event_id \
-			and facts.state in [STATE_ACTIVE, STATE_CLIMAX])
-	var indoors := false
-	if is_instance_valid(facts.pony) and facts.pony.is_inside_tree():
-		indoors = WORLD.house_at(facts.pony.global_position) != null
-	var settings: Dictionary = PROMPTS_DATA.prompts_block("act.bystander_setting")
-	var setting_key := "indoors" if indoors else "outdoors"
-	var purpose := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.bystander"), {
-		"name": facts.display_name, "setting": str(settings.get(setting_key, ""))})
-	purpose += ACT_FACE.prompt_note("bystander")
-	if _bystander_line(str(row.id), event_id, purpose, valid):
-		_bystander_spoken.append(str(row.id))
-		LOG.debug("bystander line from %s", [row.id])
+	_lines.bystander_tick(delta)
 
 
-## Idle-only: the apology repair and the one pending reminder line; this module reads the scene
-## values it needs, and the runtime passes only the pony, its id, the event and the clock.
+## The idle history scan: the apology repair and the one pending reminder line.
 func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String, now: float) -> void:
-	if facts == null:
-		return
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
-		return
-	if not is_instance_valid(pony):
-		return
-	if _paused():
-		return
-	var director := _director()
-	if director == null:
-		return
-	var turn := int(director.get("_turn_id"))
-	if _history_turn < 0:
-		_history_turn = turn
-	elif turn != _history_turn:
-		_history_turn = turn
-		var text := str(director.get("_player_text")).strip_edges()
-		var body: Variant = WORLD.player_body()
-		var target: Variant = pony.get("conversation_target")
-		if not text.is_empty() and PREFERENCES.apology_intent(text) \
-				and (target == WORLD.player_rig() or target == body):
-			if ACT_HISTORY.apology_repair(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
-					pony_id, ACT_HISTORY.day_now()):
-				WORLD.mods().save()
-				memory.note(MEMORY.NoteKind.APOLOGY, pony_id, event_id)
-				LOG.debug("history apology id=%s", [pony_id])
-	_history_scan += delta
-	if _history_scan < 1.0:
-		return
-	_history_scan = 0.0
-	if now - _history_reminder_at < 15.0 or _speech_busy():
-		return
-	if str(director.get("state")) != "idle":
-		return
-	if WORLD.player_rig().global_position.distance_to(pony.global_position) > 5.0:
-		return
-	var current := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
-		pony_id, ACT_HISTORY.day_now())
-	var kind := ACT_HISTORY.pending_line(current)
-	if kind.is_empty():
-		return
-	if Time.get_unix_time_from_system() - float(current.get("last_at", 0.0)) < 45.0:
-		return
-	var line_event := "history_%s_%d" % [pony_id, Time.get_ticks_usec()]
-	var valid := Validity.of(func() -> bool:
-		if not is_instance_valid(pony):
-			return false
-		return facts != null and facts.state == STATE_IDLE)
-	var reaction := MEMORY.Reaction.HISTORY_REMINDER if kind == "reminder" \
-		else MEMORY.Reaction.HISTORY_COMPLAINT
-	var key: String = reaction_line(reaction, line_event,
-		ACT_HISTORY.line_purpose(current, kind), valid)
-	if key.is_empty():
-		return
-	ACT_HISTORY.mark_announced(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows, pony_id, kind)
-	WORLD.mods().save()
-	_history_reminder_at = now
-	LOG.debug("history line kind=%s key=%s", [kind, key])
+	_lines.history_tick(delta, pony, pony_id, event_id, now)
 
 
-func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> String:
-	if facts.state != STATE_ACTIVE or not _game_ok():
-		return ""
-	# integration: her mouth is busy during oral. A face contact (the bed face-sit) is not a mouth
-	# contact, so that pose still queues and speaks.
-	if facts.pose_view != null and str(facts.pose_view.contact_kind) == "mouth":
-		return ""
-	if _director() == null:
-		return ""
-	var prompt: Variant = _prompt_node(prompt_key)
-	if prompt == null:
-		LOG.debug("utterance missing prompt kind=%s", [kind])
-		return ""
-	var face_note := ""
-	if kind == "cue":
-		# The cue prompt itself states the act's default voice; the hint only picks an expression.
-		face_note = ACT_FACE.prompt_note("cue", facts.mood)
-	var pose := str(facts.pose_view.id) if facts.pose_view != null else ""
-	var values := {
-		"state": UTTERANCE.state_line(
-			pose, facts.mood, facts.last_intensity, facts.last_pattern,
-			facts.last_touch, facts.last_talk, facts.act_seconds, facts.pony_climaxes),
-		"preferences": PREFERENCES.describe(facts.preferences),
-		"taste": PREFERENCES.describe(facts.preferences),
-		"cue": facts.cue,
-		"recent": recent_lines(),
-		"face_note": face_note,
-	}
-	var memory_id := ""
-	if kind == "cue":
-		var mem: Variant = memory
-		var cue_facts: MEMORY.CueFacts = mem.cue_facts(facts.pony_id, facts.event_id)
-		var facts_dict := cue_facts.to_dict()
-		var tone_name := RELATIONSHIP_CUE.tone(facts_dict)
-		var relationship_note := RELATIONSHIP_CUE.note(facts_dict)
-		values["relationship"] = relationship_note
-		values["tone"] = RELATIONSHIP_CUE.tone_line(tone_name) \
-			if not relationship_note.is_empty() else ""
-		values["seed"] = UTTERANCE.line_seed({
-			"mood": facts.mood,
-			"intensity": facts.last_intensity,
-			"pattern": facts.last_pattern,
-			"wanted_intensity": str(facts.preferences.get("intensity", "firm")),
-			"wanted_pattern": str(facts.preferences.get("pattern", "steady")),
-			"last_touch": facts.last_touch,
-			"last_talk": facts.last_talk,
-			"touch_likes": facts.preferences.get("touch", []),
-			"touch_dislikes": facts.preferences.get("dislikes", []),
-			"talk_likes": facts.preferences.get("talk", []),
-		})
-		var memory: MEMORY.MemoryHit = mem.shared_memory(
-			facts.pony_id, facts.cue, facts.event_id, _used_memory_ids)
-		values["memory"] = RELATIONSHIP_CUE.memory_line(memory.text)
-		memory_id = memory.id
-	var purpose := PROMPT_TEXT.render(prompt, values)
-	if kind == "cue":
-		if not face_note.is_empty() and not purpose.contains("[face"):
-			purpose += face_note
-		# integration: optional speech feel, independent of the always-on line angles.
-		if C.act_speech_feel:
-			purpose += _speech_feel_note()
-		purpose += _line_variety()
-	_serial += 1
-	var suffix := "%s:%d" % [key_suffix, _serial]
-	var act_id: String = facts.event_id
-	var valid := func() -> bool:
-		# Deliberately independent of the act state: cancelling the act must not invalidate
-		# a line that is already being generated or spoken. Explicit `end_act` calls still
-		# cancel it at climax/afterglow boundaries.
-		return is_instance_valid(facts.pony) and facts.event_id == act_id
-	var finished := func(key: String) -> void:
-		_utterance_done(key)
-	var queued := _utterance_line(act_id, suffix, purpose, valid, finished)
-	if queued.is_empty():
-		LOG.debug("utterance queue failed kind=%s text=\"%s\"", [kind, facts.cue])
-		return ""
-	if not memory_id.is_empty():
-		_used_memory_ids.append(memory_id)
-	LOG.debug("utterance kind=%s text=\"%s\" key=%s", [kind, facts.cue, queued])
-	return queued
-
-
-func _utterance_done(key: String) -> void:
-	scheduler().note_finished(_now(), key)
-	_release_finished_utterance()
-
-
-## The director can report a line finished before its final voice chunk has stopped. Keep the
-## slot reserved until `busy()` is false, otherwise the next line can cut it off.
-func _release_finished_utterance() -> void:
-	if _speech_busy():
-		return
-	var lines = scheduler()
-	if not lines.release_ready(_now()):
-		return
-	lines.release()
-
-
-func _cancel_pending_utterance(reason := "") -> void:
-	var lines = scheduler()
-	var key: String = lines.pending_key()
-	var pending_cue: String = str(lines.pending_cue())
-	var age: float = maxf(0.0, _now() - float(lines.pending_since()))
-	var line: int = MEMORY.LineState.UNKNOWN
-	if not key.is_empty() and _game_ok():
-		line = memory.line_state(key)
-	var director := _director()
-	var director_state := str(director.get("state")) if director != null else "?"
-	lines.drop_pending()
-	if key.is_empty():
-		return
-	LOG.debug("utterance cancel reason=%s key=%s text=\"%s\" age=%.1f line=%s director=%s speech=%s", [
-		reason if not reason.is_empty() else "manual", key, pending_cue, age,
-		_line_state_name(line), director_state, str(_speech_busy())])
-	if _game_ok():
-		memory.cancel_line(key)
-
-
-## Cancel the act's queued and generating lines; a line already speaking may finish, so a
-## delayed line cannot start after the boundary.
+## Cancel the act's queued and generating lines; a line already speaking may finish.
 func end_act(event_id: String, keep_speaking := true) -> void:
-	if _game_ok():
-		var cancelled: int = memory.cancel_act(event_id, keep_speaking)
-		if cancelled > 0:
-			LOG.debug("act lines cancelled=%d", [cancelled])
-	scheduler().drop_pending()
+	_lines.end_act(event_id, keep_speaking)
 
 
 ## Queue one settings-driven reaction line. Returns the director key, or "" when it was not queued.
 func reaction_line(reaction: int, event_id: String, fallback: String, valid: Validity) -> String:
-	if facts == null or not _game_ok():
-		return ""
-	var request := MEMORY.LineRequest.new()
-	request.kind = MEMORY.LineKind.REACTION
-	request.id = facts.pony_id
-	request.event_id = event_id
-	request.purpose = fallback
-	request.reaction = reaction
-	request.valid = valid.test if valid != null else Callable()
-	var line: MEMORY.Line = memory.line(request)
-	return line.key if line.queued else ""
+	return _lines.reaction_line(reaction, event_id, fallback, _test(valid))
 
 
 ## Reserve the shared utterance slot for an already queued reaction.
 func note_reaction(key: String, cue_text: String, until: float) -> void:
-	scheduler().note_reaction_queued(_now(), key, cue_text, until)
+	_lines.note_reaction(key, cue_text, until)
 
 
-## One generated climax line, or none when her mouth is busy or the roll is silent. The act view
-## supplies the identity the validity window re-reads when the line is delivered.
-func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int, max_age: float) -> String:
-	if mouth_busy or facts == null or not _game_ok():
-		return ""
-	var climax_id := "%s:pony_climax:%d" % [act_id, count]
-	var expires := _now() + max_age
-	var valid := Validity.of(func() -> bool:
-		if not is_instance_valid(facts.pony) or str(facts.event_id) != act_id \
-				or int(facts.pony_climaxes) != count:
-			return false
-		if _now() <= expires:
-			return true
-		return memory.line_state(_climax_key) == MEMORY.LineState.SPEAKING)
-	var prompt := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
-	_climax_key = reaction_line(MEMORY.Reaction.CLIMAX, climax_id, prompt, valid)
-	if _climax_key.is_empty():
-		return ""
-	note_reaction(_climax_key, cue, _now() + max_age)
-	LOG.debug("utterance kind=reaction key=%s", [_climax_key])
-	return _climax_key
+## One generated climax line, or none when her mouth is busy or the roll is silent.
+func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int,
+		max_age: float) -> String:
+	return _lines.climax_line(mouth_busy, cue, act_id, count, max_age)
 
 
-## Interrupt the director only if this mare owns its turn, so a bystander's line is not cut.
+## Interrupt the director only if this mare owns its turn.
 func stop_oral_turn(pony_id: String) -> void:
-	var director := _director()
-	if director == null or not director.has_method("interrupt"):
-		return
-	if str(director.get("state")) == "idle":
-		return
-	if str(director.get("_current")) != pony_id:
-		return
-	WORLD.director().interrupt()
+	_lines.stop_oral_turn(pony_id)
 
 
 ## The stored-history note for a hurt pony.
 func history_note(pony_id: String) -> String:
-	var row := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
-		pony_id, ACT_HISTORY.day_now())
-	return ACT_HISTORY.prompt_note(row)
+	return _lines.history_note(pony_id)
 
 
 ## Short private relationship facts for normal dialogue. Empty outside a relationship runtime.
 func relationship_note(pony_id: String, event_id: String) -> String:
-	if not _game_ok():
-		return ""
-	return RELATIONSHIP_CUE.note(memory.cue_facts(pony_id, event_id).to_dict())
+	return _lines.relationship_note(pony_id, event_id)
+
+
+## The private relationship facts for a cue prompt.
+func cue_facts(pony_id: String, event_id: String) -> HISTORY.CueFacts:
+	if _history == null:
+		return HISTORY.CueFacts.new()
+	return _history.cue_facts(pony_id, event_id)
 
 
 ## The facade entry for the pure note assembly; the wording and precedence stay in the prompts
@@ -546,191 +296,282 @@ func act_prompt(values: ActValues) -> String:
 	return prompt_note(note)
 
 
-## Unlike `channel_free`, this ignores our own pending key, so a queued line can tell "still
-## talking" from "stuck".
-func busy() -> bool:
-	return _speech_busy()
-
-
-## True when no mod line owns the slot and the director/pony are not already speaking.
-func channel_free() -> bool:
-	return scheduler().channel_free() and not _speech_busy()
-
-
-## The normal dialogue prompt note. Every value is plain data, supplied by the runtime, so the
+## The normal dialogue prompt note. Every value is plain data, supplied by the act view, so the
 ## wording and the precedence are testable without a scene.
 func prompt_note(values: PromptValues) -> String:
 	return PROMPTS.note(values.to_dict())
 
 
+## Her recent spoken lines, newest last, from the director's character record.
 func recent_lines() -> String:
-	var director := _director()
-	if director == null or facts == null or not is_instance_valid(facts.pony):
-		return ""
-	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(facts.pony_id):
-		return ""
-	var entry: Variant = (characters as Dictionary)[facts.pony_id]
-	if not entry is Dictionary:
-		return ""
-	var spoken: Variant = (entry as Dictionary).get("spoken", [])
-	if not spoken is Array or (spoken as Array).is_empty():
-		return ""
-	var recent: Array[String] = []
-	var limit := RECENT_LINES
-	var start := maxi(0, (spoken as Array).size() - limit)
-	for index in range(start, (spoken as Array).size()):
-		recent.append(str((spoken as Array)[index]))
-	return " | ".join(recent)
+	return _lines.recent_lines()
 
 
+## The last line she actually spoke, or "".
 func last_spoken_line() -> String:
-	var recent := recent_lines()
-	if recent.is_empty():
-		return ""
-	var parts := recent.split(" | ")
-	return parts[parts.size() - 1].strip_edges() if not parts.is_empty() else ""
+	return _lines.last_spoken_line()
 
 
 ## When she last actually spoke, so a peak memory does not quote a pre-act line as an answer.
 func last_spoken_at() -> float:
-	var director := _director()
-	if director == null or facts == null:
-		return -1e9
-	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(facts.pony_id):
-		return -1e9
-	var entry: Variant = (characters as Dictionary)[facts.pony_id]
-	if not entry is Dictionary:
-		return -1e9
-	return float((entry as Dictionary).get("last_spoken_at", -1e9))
+	return _lines.last_spoken_at()
 
 
-func _utterance_line(event_id: String, suffix: String, purpose: String,
-		valid: Callable, finished: Callable) -> String:
-	if not _game_ok():
-		return ""
-	var request := MEMORY.LineRequest.new()
-	request.kind = MEMORY.LineKind.UTTERANCE
-	request.id = facts.pony_id
-	request.event_id = event_id
-	request.suffix = suffix
-	request.purpose = purpose
-	request.valid = valid
-	request.finished = finished
-	var line: MEMORY.Line = memory.line(request)
-	return line.key if line.queued else ""
+## True while the director or the pony is talking.
+func busy() -> bool:
+	return _lines.busy()
 
 
-## Queue one bystander line. The act owns it, so its end cancels it.
-func _bystander_line(id: String, event_id: String, purpose: String,
-		valid: Validity) -> bool:
-	if not _game_ok():
-		return false
-	var request := MEMORY.LineRequest.new()
-	request.kind = MEMORY.LineKind.BYSTANDER
-	request.id = id
-	request.event_id = event_id
-	request.purpose = purpose
-	request.valid = valid.test
-	return memory.line(request).queued
-
-
-## The shipped prompt node for that line kind, or the utterance node when the id is absent.
-func _prompt_node(key: String) -> Variant:
-	var node: Dictionary = PROMPTS_DATA.prompts_block("act." + key)
-	if node.is_empty():
-		node = PROMPTS_DATA.prompts_block("act.utterance")
-	return node if not node.is_empty() else null
-
-
-## integration: without a fresh angle she answers the same prompt the same way.
-func _line_variety() -> String:
-	var act: Dictionary = PROMPTS_DATA.prompts_block("act")
-	var angles: Array = act.get("angles", []) if act.get("angles", []) is Array else []
-	if angles.is_empty():
-		return ""
-	var open: Array = angles.filter(func(angle: String) -> bool:
-		return not angle in _used_angles)
-	if open.is_empty():
-		_used_angles.clear()
-		open = angles.duplicate()
-	var angle: String = open.pick_random()
-	_used_angles.append(angle)
-	if _used_angles.size() > ANGLES_REMEMBERED:
-		_used_angles.remove_at(0)
-	return " " + PROMPT_TEXT.render(angle, {})
-
-
-## integration: tells the line how the current strokes break up her speech.
-func _speech_feel_note() -> String:
-	if facts.last_intensity.is_empty():
-		return ""
-	var pace := maxf(float(facts.thrust_pace), 0.0)
-	var level := 0.5 * float(SPEECH_ROUGHNESS.get(facts.last_intensity, 0.5)) \
-		+ 0.5 * clampf(pace / SPEECH_FULL_PACE, 0.0, 1.0)
-	var band := "heavy"
-	if level < 0.25:
-		band = "sparse"
-	elif level < 0.5:
-		band = "light"
-	elif level < 0.75:
-		band = "steady"
-	var bands: Dictionary = PROMPTS_DATA.prompts_block("act.speech_feel_frequency")
-	var text := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.speech_feel"), {
-		"intensity": facts.last_intensity,
-		"pattern": facts.last_pattern if not facts.last_pattern.is_empty() else "steady",
-		"pace": "%.1f" % pace,
-		"frequency": str(bands.get(band, "")),
-	})
-	return "" if text.is_empty() else " " + text
-
-
-## The debug name for a typed line state. The enum stays the only comparison in the code.
-func _line_state_name(state: int) -> String:
-	match state:
-		MEMORY.LineState.ABSENT:
-			return "absent"
-		MEMORY.LineState.QUEUED:
-			return "queued"
-		MEMORY.LineState.GENERATING:
-			return "generating"
-		MEMORY.LineState.SPEAKING:
-			return "speaking"
-		MEMORY.LineState.DELIVERED:
-			return "delivered"
-		_:
-			return "unknown"
-
-
-func _director() -> Node:
-	if facts == null or not facts.director.is_valid():
-		return null
-	var node: Variant = facts.director.call()
-	return node if node is Node else null
-
-
-func _speech_busy() -> bool:
-	if WORLD.director().speaking():
-		return true
-	if facts != null and WORLD.pony(facts.pony).speaking():
-		return true
-	return false
-
-
-func _game_ok() -> bool:
-	return is_instance_valid(WORLD.world_root())
-
-
-## True while the game's tree is paused; the idle scan queues no line into a menu.
-func _paused() -> bool:
-	return WORLD.paused()
-
-
-func _now() -> float:
-	return facts.clock() if facts != null else 0.0
+## True when no mod line owns the slot and nobody is already speaking.
+func channel_free() -> bool:
+	return _lines.channel_free()
 
 
 ## The start's generated-vocal preparation: the director prepares her voice cache for the act.
 func prepare_vocal(pony_id: String) -> void:
-	WORLD.director().prepare_vocal(pony_id)
+	_conversation.prepare_vocal(pony_id)
+
+
+# -------------------------------------------------------------------------------- the bridge
+
+## True when the automatic scan may begin now; the reason names are `quiet_reason`'s.
+func quiet(chat_gap_s: float) -> bool:
+	return _conversation.quiet(chat_gap_s)
+
+
+## Why the automatic scan may not begin now, or "" when it may.
+func quiet_reason(chat_gap_s: float) -> String:
+	return _conversation.quiet_reason(chat_gap_s)
+
+
+## True while the director is idle.
+func idle() -> bool:
+	return _conversation.idle()
+
+
+## Open one authored greeting line; false when the director refuses it.
+func begin_greeting(id: String, context: String) -> bool:
+	return _conversation.begin_greeting(id, context)
+
+
+## Queue one authored line with its validity rule; false when the director refuses it.
+func queue(id: String, purpose: String, key: String, valid: Validity, priority: bool) -> bool:
+	return _conversation.queue(id, purpose, key, _test(valid), priority)
+
+
+## Record one situation event for the director's world context.
+func record_situation(text: String, ids: Array[String], key: String) -> void:
+	_conversation.record_situation(text, ids, key)
+
+
+## Watch the target's next spoken line; the baseline is this service's job, not the caller's.
+func await_answer(pony: Node, scope: String, sink: Answer) -> bool:
+	if sink == null:
+		return false
+	return _conversation.await_answer(pony, scope, sink.done)
+
+
+## Cancel one answer watch by its scope.
+func cancel_scope(scope: String) -> void:
+	if scope.is_empty():
+		return
+	_conversation.cancel_watch(scope)
+
+
+## Cut the director's current line.
+func interrupt() -> void:
+	_conversation.interrupt()
+
+
+## The mare whose conversation target is the player, or null when he is talking to nobody. The
+## game's own target decides; this read never reroutes the director.
+func target_mare() -> Node3D:
+	return _conversation.target_mare()
+
+
+## The freshest line he said to the mare the director is addressing, or "". Her own read is the only
+## one that takes it: another pony gets "" and the text stays put, and text nobody is talking to is
+## discarded.
+func take_player_line(pony: Node3D) -> String:
+	return _conversation.take_player_line(pony)
+
+
+# --------------------------------------------------------------------------------- the words
+
+## Speak a line as the pony.
+func line(pony: Node, text: String) -> void:
+	_speak(pony, text, true)
+
+
+## Ask a question as the pony and watch for the player's answer. False when the conversation
+## cannot be bound or the line is refused.
+func ask(pony: Node, text: String) -> bool:
+	if not is_instance_valid(pony) or text.strip_edges().is_empty():
+		return false
+	var id := PONY_ID.of(pony)
+	if id.is_empty():
+		return false
+	if not _ask_scope.is_empty():
+		_conversation.cancel_watch(_ask_scope)
+		_ask_scope = ""
+	_answer = ""
+	var spoke := _conversation.begin_greeting(id, text)
+	if not spoke:
+		spoke = _speak(pony, text, true)
+	if not spoke:
+		return false
+	var scope := "dialogue:ask:%s:%d" % [id, Time.get_ticks_usec()]
+	if not _conversation.await_answer(pony, scope, Callable(self, "_on_answer")):
+		return false
+	_ask_scope = scope
+	return true
+
+
+## The answer to the pending ask, read once, or "".
+func answer() -> String:
+	var text := _answer
+	_answer = ""
+	return text
+
+
+## The bounded reasoning call. The payload is the initiator's; the reply is the decision.
+## `payload.id` and `payload.mode` are required. `options` is the initiator's option list and
+## `ask` its ask facts. While a call is in flight this returns null; the caller asks again and the
+## finished decision for its id is returned once.
+func reason(request: ReasonRequest) -> Reply:
+	if request == null or request.payload.is_empty():
+		return null
+	var payload := request.payload
+	var mode := str(payload.get("mode", REASONING.MODE_MARE_OFFER))
+	if not REASONING.valid_mode(mode):
+		return null
+	var scope := str(payload.get("scope", ""))
+	if scope.is_empty():
+		scope = "reason:%s:%s" % [mode, str(payload.get("id", ""))]
+	if scope == "reason:%s:" % mode:
+		return null
+	if _reason_results.has(scope):
+		var ready: Reply = _reason_results[scope]
+		_reason_results.erase(scope)
+		return ready
+	if _reason_pending:
+		return null
+	var definition := _definition(mode)
+	if definition == null or not is_instance_valid(_transport):
+		return null
+	_definitions[mode] = definition
+	var count := _option_rows(payload).size()
+	_reason_serial += 1
+	var serial := _reason_serial
+	_reason_pending = true
+	_reason_call = _transport.run(definition, JSON.stringify(REASONING.payload(mode, payload)),
+		TRANSPORT.Reply.of(func(reply: String, error: String) -> void:
+			_on_reason(mode, scope, serial, payload, count, reply, error)))
+	if _reason_call == null:
+		_reason_pending = false
+		return null
+	return null
+
+
+# --------------------------------------------------------------------------------- internals
+
+## Drop the live reasoning call and every collected decision; a new act or a new world owns the
+## field now, so no decision of the old one may start a route.
+func _reset_reasoning() -> void:
+	if _reason_call != null:
+		_reason_call.cancel()
+		_reason_call = null
+	_reason_serial += 1
+	_reason_pending = false
+	_reason_results.clear()
+
+
+func _speak(pony: Node, text: String, once: bool) -> bool:
+	if not is_instance_valid(pony) or text.strip_edges().is_empty():
+		return false
+	var id := PONY_ID.of(pony)
+	if id.is_empty():
+		return false
+	var key := LINES.key("dialogue", "say", "%s:%d" % [id, Time.get_ticks_usec()])
+	return LINES.queue(id, text, key, _pony_valid(pony), Callable(), once)
+
+
+func _pony_valid(pony: Node) -> Callable:
+	return func() -> bool:
+		return is_instance_valid(pony) and pony.is_inside_tree()
+
+
+func _on_answer(text: String, error: String) -> void:
+	if not error.is_empty():
+		return
+	_answer = text.strip_edges()
+
+
+func _definition(mode: String) -> TRANSPORT.Definition:
+	var cached: Variant = _definitions.get(mode)
+	if cached is TRANSPORT.Definition:
+		return cached
+	var instruction := REASONING.instruction(mode)
+	if instruction.is_empty():
+		return null
+	var out := TRANSPORT.Definition.new()
+	out.id = "dialogue." + mode
+	out.instruction = instruction
+	return out
+
+
+func _on_reason(mode: String, scope: String, serial: int, request: Dictionary, count: int,
+		reply: String, error: String) -> void:
+	if serial != _reason_serial:
+		return
+	_reason_pending = false
+	_reason_call = null
+	var parsed := REASONING.parse(mode, reply, error, count)
+	var out := Reply.new()
+	out.failed = bool(parsed.get("failed", false))
+	out.answer = str(parsed.get("answer", ""))
+	out.option_index = int(parsed.get("option_index", -1))
+	out.out_of_range = bool(parsed.get("out_of_range", false))
+	if mode in [REASONING.MODE_MARE_OFFER, REASONING.MODE_ANON_OFFER]:
+		out.proposes = bool(parsed.get("offers", false)) and not out.failed
+		out.answer = "accept" if (out.proposes or out.out_of_range) else "no_offer"
+		if out.proposes:
+			var row := _option_at(request, out.option_index)
+			out.pose = str(row.get("pose", ""))
+			out.private = bool(row.get("private", request.get("private", false)))
+	else:
+		out.proposes = out.answer == "accept"
+		out.pose = str(request.get("pose", ""))
+		out.private = bool(request.get("private", false))
+	out.line = _proposal_line(request)
+	if _reason_results.size() >= MAX_REASON_RESULTS:
+		var oldest: Variant = _reason_results.keys()[0]
+		_reason_results.erase(oldest)
+	_reason_results[scope] = out
+
+
+func _proposal_line(request: Dictionary) -> String:
+	var text := str(request.get("line", "")).strip_edges()
+	if not text.is_empty():
+		return text
+	var ask: Variant = request.get("ask", {})
+	if ask is Dictionary and not (ask as Dictionary).is_empty():
+		return REASONING.ask_line(ask)
+	return ""
+
+
+func _option_rows(request: Dictionary) -> Array:
+	var rows: Variant = request.get("options", [])
+	return rows if rows is Array else []
+
+
+func _option_at(request: Dictionary, index: int) -> Dictionary:
+	var rows := _option_rows(request)
+	if index < 0 or index >= rows.size():
+		return {}
+	var row: Variant = rows[index]
+	return row if row is Dictionary else {}
+
+
+func _test(valid: Validity) -> Callable:
+	return valid.test if valid != null else Callable()

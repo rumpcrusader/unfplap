@@ -9,9 +9,9 @@ extends SceneTree
 ## It never ships: `tools/` is outside the pack.
 
 const BODY := preload("res://world/characters/hybrid_mare/body.glb")
-const RIG := preload("res://mods/unfplap/poses/pose_rig.gd")
-const MISSIONARY := preload("res://mods/unfplap/poses/missionary_recipe.gd")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
+const MISSIONARY := preload("res://mods/unfplap/act/pose/missionary_recipe.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 ## Bones the overlays never touch, so the recipe's base must match a bare base application exactly.
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	host.add_child(mare)
 	var rig = RIG.new()
 	rig.cache(mare, skeleton)
-	var asset_path := "res://mods/unfplap/poses/%s_pose.json" % pose_id
+	var asset_path := "res://mods/unfplap/act/pose/%s_pose.json" % pose_id
 	var pose: Variant = AUTHORED.shared(asset_path)
 	if not bool(pose.get("available")):
 		print("[pose_runtime] FAIL asset: %s" % str(pose.get("error")))

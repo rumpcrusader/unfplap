@@ -5,12 +5,21 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_pose_asset_layout.gd
 
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
-const SERVICE := preload("res://mods/unfplap/poses/api.gd")
-const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
+const ASSETS := preload("res://mods/unfplap/act/pose/assets.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 
-const MISSIONARY_PATH := "res://mods/unfplap/poses/missionary_pose.json"
+## The one session read the readiness and asset parts make: the spec registry and the live view.
+## A full session would own the whole pose engine, and its parts hold the engine back, so the
+## resolver is read through the typed ready surface over a bare holder instead.
+class FakePoseSession extends RefCounted:
+	var _registry: Variant = null
+	var _view: Variant = null
+	var _pose_node: Variant = null
+
+const MISSIONARY_PATH := "res://mods/unfplap/act/pose/missionary_pose.json"
 const SIZES := [1.0, 1.35, 1.7, 2.3]
 const PONY_BONES := AUTHORED.PONY_BONES
 
@@ -246,27 +255,21 @@ func _check_variants() -> void:
 	_refused(no_scale, "variant_scale", "no body scale")
 
 
-## The spec table's `asset` field and the base-chain resolution.
+## The spec table's `asset` field and the base-chain resolution, read through the pose part's
+## readiness surface. The asset table is the session's own now, so inheritance is checked on the
+## shipped internal rows that carry no asset of their own.
 func _check_resolution() -> void:
-	var service: SERVICE = SERVICE.new()
-	check(service.readiness().asset(SPECS.MISSIONARY).path.ends_with("poses/missionary_pose.json"),
+	var holder := FakePoseSession.new()
+	holder._registry = REGISTRY.new()
+	var readiness := PT.PoseReadiness.new(holder, ASSETS.new(holder))
+	check(readiness.asset(SPECS.MISSIONARY).path == MISSIONARY_PATH,
 		"missionary resolves its asset")
-	var row: Dictionary = SPECS.spec(SPECS.MISSIONARY).duplicate(true)
-	row["id"] = "missionary_child"
-	row["display_name"] = "Missionary child"
-	row["base"] = SPECS.MISSIONARY
-	row["driver"] = ""
-	row["asset"] = ""
-	var child: Variant = POSE_SPEC.from_dict("missionary_child", row)
-	check(child != null, "a synthetic base row builds")
-	check(str(service._assets.call("effective_asset", child)) == "poses/missionary_pose.json",
-		"a base-chain row inherits the asset")
-	var standing_asset: String = service.readiness().asset(SPECS.STANDING).path
-	check(standing_asset.ends_with("poses/standing_pose.json"),
+	var standing_asset: String = readiness.asset(SPECS.STANDING).path
+	check(standing_asset.ends_with("act/pose/standing_pose.json"),
 		"the standing row declares its asset")
-	check(service.readiness().asset(SPECS.STANDING_TEST).path == standing_asset,
+	check(readiness.asset(SPECS.STANDING_TEST).path == standing_asset,
 		"standing_test inherits the standing asset")
-	check(service.readiness().asset(SPECS.STANDING_ORAL).path == standing_asset,
+	check(readiness.asset(SPECS.STANDING_ORAL).path == standing_asset,
 		"standing_oral inherits the standing asset")
 	var shipped: Variant = AUTHORED.shared(standing_asset)
 	check(bool(shipped.get("available")), "the standing asset loads: %s" % str(shipped.get("error")))
@@ -282,7 +285,6 @@ func _check_resolution() -> void:
 	var reference: Dictionary = shipped.get("reference")
 	var ref_config: Dictionary = reference.get("config", {})
 	check(ref_config.size() == 6, "the reference config has the six keys")
-	service.free()
 
 
 ## A bare rig: an armature, hips and one spine bone. `rest` offsets put the hips under the root.
@@ -316,7 +318,7 @@ func _free_skeleton(sk: Skeleton3D) -> void:
 ## The shipped bed face-sit: the shape the D4 asset must carry, its placement and the optional
 ## Anon/shot blocks. The numbers belong to the D4 lab, not to this suite.
 func _check_facesit_asset() -> void:
-	var path := "res://mods/unfplap/poses/bed_facesit_pose.json"
+	var path := "res://mods/unfplap/act/pose/bed_facesit_pose.json"
 	var pose: Variant = AUTHORED.shared(path)
 	check(bool(pose.get("available")), "the face-sit asset loads: %s" % str(pose.get("error")))
 	if not bool(pose.get("available")):

@@ -11,7 +11,7 @@ extends SceneTree
 ## gate runs with `--out`/`--check`. It never ships: `tools/` is outside the pack.
 
 const LAB := preload("res://mods/unfplap/tools/pose_lab.tscn")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BODY_BONES := AUTHORED.PONY_BONES
 const SIZES := [1.0, 1.35, 1.7, 2.3]
 
@@ -23,7 +23,7 @@ func _initialize() -> void:
 func run() -> void:
 	var args := _args()
 	var pose_id := str(args.get("pose", "missionary"))
-	var pose_path := "res://mods/unfplap/poses/%s_pose.json" % pose_id
+	var pose_path := "res://mods/unfplap/act/pose/%s_pose.json" % pose_id
 	var lab: Node = LAB.instantiate()
 	root.add_child(lab)
 	await process_frame

@@ -10,12 +10,43 @@ from .graph import GAME_LAYER
 from .text import GD_CONST, GD_LITERAL, LOAD_CALL, PRELOAD_CALL, _bracket_delta, _code_part
 
 
-def preload_block_problems(text: str) -> list[tuple[int, str]]:
-    """Where a script breaks the top preload block: a late or nested ``preload()`` and a script
-    ``load()``. The block is the contiguous top-level const region below the doc header.
+def _top_level_const_lines(lines: list[str]) -> set[int]:
+    """Line indexes inside a top-level `const` declaration, its value table included.
 
-    Asset ``load(path)``, ``ANATOMY.MEMBER`` and a `.load()` method stay legal: only a script is a
-    dependency the preload graph must carry.
+    A cue or shader table is data: its entries are asset preloads, not the script dependency
+    manifest the leading block carries.
+    """
+    out: set[int] = set()
+    depth = 0
+    tracking = False
+    for index, line in enumerate(lines):
+        code = _code_part(line)
+        if not tracking:
+            if depth == 0 and code.startswith("const "):
+                tracking = True
+            else:
+                continue
+        out.add(index)
+        depth += _bracket_delta(code)
+        if depth <= 0:
+            depth = 0
+            tracking = False
+    return out
+
+
+def _asset_literal(argument: str) -> bool:
+    """True for a literal `preload("...")` of something that is not a script."""
+    match = re.match(r'\s*"([^"]+)"', argument)
+    return bool(match) and not match.group(1).endswith(".gd")
+
+
+def preload_block_problems(text: str) -> list[tuple[int, str]]:
+    """Where a script breaks the top preload block: a late or nested ``preload()`` of a script and
+    a script ``load()``. The block is the contiguous top-level const region below the doc header.
+
+    A table of asset preloads in a top-level const is cue or shader data, not a script dependency,
+    so it stays legal outside the block. Asset ``load(path)``, ``ANATOMY.MEMBER`` and a `.load()`
+    method stay legal: only a script is a dependency the preload graph must carry.
     """
     lines = text.splitlines()
     out: list[tuple[int, str]] = []
@@ -66,12 +97,16 @@ def preload_block_problems(text: str) -> list[tuple[int, str]]:
             allowed.update(range(start, cursor + 1))
         cursor += 1
 
+    tables = _top_level_const_lines(lines)
     for number, line in enumerate(lines, start=1):
         code = _code_part(line)
-        for _match in PRELOAD_CALL.finditer(code):
-            if number - 1 not in allowed:
-                out.append((number, "preload() outside the leading const block: declare every "
-                                   "script dependency directly below the doc header"))
+        for match in PRELOAD_CALL.finditer(code):
+            if number - 1 in allowed:
+                continue
+            if number - 1 in tables and _asset_literal(code[match.end():]):
+                continue
+            out.append((number, "preload() outside the leading const block: declare every "
+                               "script dependency directly below the doc header"))
 
     scripts = {match.group(1) for match in GD_CONST.finditer(text)}
     for number, line in enumerate(lines, start=1):

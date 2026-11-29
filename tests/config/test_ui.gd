@@ -1,6 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The config page: the hand-built rows, the Debug block, the section state and the characters
-## form. The catalogue's own rules are `test_catalog.gd`.
+## form. The catalogue's own rules are `test_catalog.gd`. The old "Clear offer cooldown" debug
+## action was removed with the initiation service; `MareInitiator` owns pacing now.
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_ui.gd
 
@@ -328,7 +329,7 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 				TYPES.ANATOMY:
 					expected = ["Pitch +", "Up", "Pointed mare"]
 				TYPES.WORLD:
-					expected = ["Resume auto", "Reset", "Clear cooldown"]
+					expected = ["Resume auto", "Reset"]
 			var missing_actions: Array = []
 			for action: String in expected:
 				if not labels.has(action):

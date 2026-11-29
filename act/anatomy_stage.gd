@@ -1,0 +1,134 @@
+extends RefCounted
+## The Act's anatomy part: one per act, driven by the Act's own step. It feeds the presented anatomy
+## act the current phase, stroke and shot scale, sends on the hole or oral choice it receives, and
+## fires her climax once. The anatomy node ends the handle; this part drops it when the act ends.
+##
+## It only poses, steps, targets and climaxes the handle it is given, and it drops its context when
+## the Act is over so the reference graph does not outlive the act.
+
+const T := preload("res://mods/unfplap/act/types.gd")
+const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+
+var _ctx: T.Context = null
+## The presentation's own pose and stage records. The act's live view is copied in, never aliased,
+## because the presentation keeps what it is handed.
+var _view := ANATOMY_CORE.PoseView.new()
+var _stage := ANATOMY_CORE.ActStage.new()
+## The handle the last climax was fired for, so one handle gets one climax.
+var _climaxed: RefCounted = null
+
+
+## Bind the act context. The anatomy handle arrives later, from the start or a resume.
+func bind(ctx: T.Context) -> void:
+	_ctx = ctx
+
+
+## Pose the anatomy at the act's live view: the start, the resume and every pose fan-out.
+func pose(view: Variant) -> void:
+	var act := _act()
+	if act == null or view == null:
+		return
+	_fill(view)
+	act.pose(_view)
+
+
+## One fixed step: the phase, the stroke and the shot size into the stage, the anatomy tick, then
+## the two world points the pose layers and the shot read.
+func step(dt: float, view: Variant) -> void:
+	var act := _act()
+	if act == null:
+		return
+	_fill(view)
+	_stage.phase = phase_of(str(_ctx.public_state))
+	if _ctx.readiness != null:
+		_stage.depth = _ctx.readiness.depth()
+		_stage.penetration_m = _ctx.readiness.penetration_m()
+	if _ctx.camera != null:
+		_stage.size_scale = _ctx.camera.size_scale()
+	act.stage(dt, _stage)
+	_ctx.facts.hole_ready = act.can_target_vulva()
+	_ctx.facts.oral_ready = act.can_target_mouth()
+	if _stage.phase == ANATOMY_CORE.Phase.CLIMAX and _climaxed != act:
+		_climaxed = act
+		act.climax()
+	var opening := act.frame_point()
+	_ctx.facts.anatomy_opening = opening if opening.is_finite() else Vector3.ZERO
+	var mouth := act.mouth_point()
+	_ctx.facts.anatomy_mouth = mouth if mouth.is_finite() else Vector3.ZERO
+
+
+## One discrete command the player's key or the VR hand queued. The hole toggles the opening; the
+## oral command asks for the mouth. A command with no anatomy handle is consumed and dropped.
+func command() -> void:
+	if _ctx == null or _ctx.input == null:
+		return
+	var id := _ctx.input.take_command()
+	if id.is_empty():
+		return
+	var act := _act()
+	if act == null:
+		return
+	# The command lands before this step's stage call, so the phase it gates on is read from the
+	# act's own word rather than from the previous step.
+	_stage.phase = phase_of(str(_ctx.public_state))
+	match id:
+		ACT_COMMANDS.HOLE:
+			if act.target() == ANATOMY_CORE.Target.ANUS:
+				act.target_vulva()
+			else:
+				act.target_anus()
+		ACT_COMMANDS.ORAL:
+			_target_mouth(act)
+
+
+## The Act is over: give the handle and the context back so nothing of the act is kept alive.
+func release() -> void:
+	if _ctx != null:
+		_ctx.facts.hole_ready = false
+		_ctx.facts.oral_ready = false
+		_ctx.anatomy_act = null
+	_ctx = null
+	_climaxed = null
+
+
+## The act's public state name as the anatomy phase. Anything else is the entrance.
+static func phase_of(state: String) -> int:
+	match state:
+		"ACTIVE":
+			return ANATOMY_CORE.Phase.ACTIVE
+		"CLIMAX":
+			return ANATOMY_CORE.Phase.CLIMAX
+		"AFTERGLOW":
+			return ANATOMY_CORE.Phase.AFTERGLOW
+		"RESTORE":
+			return ANATOMY_CORE.Phase.RESTORE
+	return ANATOMY_CORE.Phase.POSING_IN
+
+
+## The mouth target is a pose-view state, not a method on the handle: the presentation learns it in
+## its pose call. The live contact goes straight back, so the tick still reads the pose's own
+## contact and only the target changes.
+func _target_mouth(act: ANATOMY_CORE.ActPresentation) -> void:
+	if not act.can_target_mouth():
+		return
+	var contact := str(_view.contact_kind)
+	_view.contact_kind = "mouth"
+	act.pose(_view)
+	_view.contact_kind = contact
+
+
+## Copy the act's live pose read into the presentation's own record.
+func _fill(view: Variant) -> void:
+	if view == null:
+		return
+	_view.family = str(view.family)
+	_view.frame = str(view.frame)
+	_view.contact_kind = str(view.contact_kind)
+	var target: Variant = view.contact_target
+	_view.contact_target = target if target is Vector3 else Vector3.INF
+	_view.bed_frame = view.bed_frame
+
+
+func _act() -> ANATOMY_CORE.ActPresentation:
+	return _ctx.anatomy_act if _ctx != null else null

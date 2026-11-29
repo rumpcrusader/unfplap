@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_pose_state.gd
 
-const STATE := preload("res://mods/unfplap/poses/pose_state.gd")
+const STATE := preload("res://mods/unfplap/act/pose/pose_state.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 

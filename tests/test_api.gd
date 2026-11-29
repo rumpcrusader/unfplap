@@ -12,6 +12,7 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
 
 ## The public v1 surface. An addition or rename must update this list and docs/api.md together.
 const METHODS := ["contract", "describe_mare", "register_mare", "supports", "unregister_mare"]
@@ -33,6 +34,11 @@ var owner: Node
 
 class FakeMain extends Node:
 	var eligibility: ELIGIBILITY
+
+## The Act's two signals without an act behind them, for the entry's connection lifetime.
+class StandInAct extends Node:
+	signal progress(report: ACT_EVENTS.Progress)
+	signal result(report: ACT_EVENTS.Result)
 
 func run() -> void:
 	C.reset_providers()
@@ -59,6 +65,7 @@ func run() -> void:
 	_check_validation()
 	_check_deep_copies()
 	await _check_relay()
+	await _check_act_connections()
 	await _check_owner_cleanup()
 	C._reset_preferences("fluttershy")
 	api.call("_shutdown")
@@ -434,7 +441,8 @@ func _check_deep_copies() -> void:
 		"an unknown id still gets a complete placement")
 
 
-## The relays deliver at the end of the frame, and each callback owns an immutable copy.
+## The relays take the shared records, deliver at the end of the frame, and each callback owns an
+## immutable copy.
 func _check_relay() -> void:
 	var progress: Array[Dictionary] = []
 	var results: Array[Dictionary] = []
@@ -442,22 +450,20 @@ func _check_relay() -> void:
 	var on_result := func(data: Dictionary) -> void: results.append(data)
 	api.act_progress.connect(on_progress)
 	api.act_result.connect(on_result)
-	var payload := {
-		"schema": 1, "act_id": 7,
-		"climaxes": {"current": 1, "limit": 2},
-	}
-	var result_payload := {
-		"schema": 1, "act_id": 7,
-		"forms": ["chrysalis", "fluttershy"],
-		"outcome": {"romance": 2, "mood": "happy"},
-	}
-	api._on_progress(payload)
-	api._on_result(result_payload)
+	var report := ACT_EVENTS.Progress.new()
+	report.act_id = 7
+	report.climaxes = {"current": 1, "limit": 2}
+	var result_report := ACT_EVENTS.Result.new()
+	result_report.act_id = 7
+	result_report.forms.assign(["chrysalis", "fluttershy"])
+	result_report.outcome = {"romance": 2, "mood": "happy"}
+	api._on_progress(report)
+	api._on_result(result_report)
 	check(progress.is_empty() and results.is_empty(), "the relays defer delivery")
-	payload["act_id"] = 99
-	payload["climaxes"]["current"] = 99
-	result_payload["forms"].append("rarity")
-	result_payload["outcome"]["romance"] = -1
+	report.act_id = 99
+	report.climaxes["current"] = 99
+	result_report.forms.append("rarity")
+	result_report.outcome["romance"] = -1
 	await process_frame
 	await process_frame
 	check_size(progress, 1, "one progress delivery")
@@ -473,6 +479,25 @@ func _check_relay() -> void:
 		"the result relay deep-copies its outcome")
 	api.act_progress.disconnect(on_progress)
 	api.act_result.disconnect(on_result)
+
+
+## The entry connects each act to the API and never disconnects: the engine drops both connections
+## when the act is freed, so the API keeps no incoming edge to a dead node.
+func _check_act_connections() -> void:
+	var act := StandInAct.new()
+	root.add_child(act)
+	var before := api.get_incoming_connections().size()
+	act.progress.connect(api._on_progress)
+	act.result.connect(api._on_result)
+	check_eq(api.get_incoming_connections().size(), before + 2,
+		"the entry's two connections land on the API")
+	root.remove_child(act)
+	act.free()
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(act), "a freed act has no connection keeping it alive")
+	check_eq(api.get_incoming_connections().size(), before,
+		"freeing the act drops both API connections")
 
 
 func _check_owner_cleanup() -> void:

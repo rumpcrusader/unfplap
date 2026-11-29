@@ -4,7 +4,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_debug_wheel.gd
 ##
 ## Pure: the wheel layout, the settings-only split, the dynamic cycle labels, the open gate and
-## the table's dispatch to the actions node.
+## the table's dispatch to the actions node. The old `clear_cooldown` action was removed with the
+## initiation service (`MareInitiator` owns pacing), and the three offer slots with the offer
+## services: an offer is now the player's own target and press, not a debug wheel entry.
 
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
@@ -67,9 +69,8 @@ func _check_roots() -> void:
 
 func _check_pages() -> void:
 	check(TABLE.wheel_actions("mare") == [
-		"show_data", "bed_offer", "bed_cuddle", "standing_offer", "anon_offer",
-		"cycle_heat", "cycle_diestrus", "sex_ready", "deep_stretch"],
-		"the Mare page order is stable")
+		"show_data", "bed_cuddle", "cycle_heat", "cycle_diestrus", "sex_ready",
+		"deep_stretch"], "the Mare page order is stable")
 	check(TABLE.wheel_actions("act") == [
 		"show_data", "force_tolerance_warning", "force_tolerance_stop", "force_act_face",
 		"deep_stretch"], "the Act page order is stable")
@@ -85,7 +86,7 @@ func _check_pages() -> void:
 
 func _check_registry() -> void:
 	for settings_only: String in ["reset_act_history", "reload_pose", "give_stool",
-			"cycle_auto", "facesit_variant", "clear_cooldown"]:
+			"cycle_auto", "facesit_variant"]:
 		check(TABLE.ACTIONS.has(settings_only),
 			"the settings-only action %s stays registered" % settings_only)
 		check(not _wheel_has(settings_only), "the wheel leaves %s to settings" % settings_only)

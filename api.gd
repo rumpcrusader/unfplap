@@ -9,6 +9,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
+const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
 
 ## The major version; a breaking change bumps it.
 const API_MAJOR := 1
@@ -128,9 +129,10 @@ func _shutdown() -> void:
 	C.reset_providers()
 
 
-## Internal relay the entry binds to one live session; it holds no act state.
-func _on_progress(data: Dictionary) -> void:
-	_deliver_progress.call_deferred(data.duplicate(true))
+## Internal relay the entry binds to one live act; it holds no act state. The record is converted
+## at this boundary, so the public payload is a deep copy of plain data.
+func _on_progress(report: ACT_EVENTS.Progress) -> void:
+	_deliver_progress.call_deferred(report.to_dict())
 
 
 func _deliver_progress(data: Dictionary) -> void:
@@ -138,8 +140,8 @@ func _deliver_progress(data: Dictionary) -> void:
 
 
 ## Internal relay for the one result; the copy is taken before the frame ends.
-func _on_result(data: Dictionary) -> void:
-	_deliver_result.call_deferred(data.duplicate(true))
+func _on_result(report: ACT_EVENTS.Result) -> void:
+	_deliver_result.call_deferred(report.to_dict())
 
 
 func _deliver_result(data: Dictionary) -> void:

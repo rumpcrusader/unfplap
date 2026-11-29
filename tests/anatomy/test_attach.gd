@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
-const API := preload("res://mods/unfplap/anatomy/api.gd")
+const API := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG

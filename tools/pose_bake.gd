@@ -12,12 +12,12 @@ extends SceneTree
 ##
 ## The static capture/compare functions are shared by the lab, the exporter and the tests.
 
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
-const RECIPE := preload("res://mods/unfplap/poses/standing_recipe.gd")
-const RIG := preload("res://mods/unfplap/poses/pose_rig.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
+const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
-const STANDING_PATH := "res://mods/unfplap/poses/standing_pose.json"
+const STANDING_PATH := "res://mods/unfplap/act/pose/standing_pose.json"
 const PONY_BONES := AUTHORED.PONY_BONES
 
 

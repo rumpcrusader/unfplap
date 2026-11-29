@@ -77,11 +77,17 @@ def write_failures(path: str, text: str) -> list[str]:
 
 
 def process_facade_field_failures(path: str, scope: str, text: str) -> list[str]:
-    """Only config exposes public fields; every other process facade keeps them private."""
+    """Only config exposes public fields; every other process facade keeps them private.
+
+    The mandated `static var C := ...CFG` handle is the one import every consumer carries; it is
+    a handle, not a field the facade exposes.
+    """
     if scope != "process" or path == CONFIG_FACADE:
         return []
     out: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
+        if line.strip() == CONFIG_IMPORT:
+            continue
         match = TOP_VAR.match(line)
         if match and not match.group(1).startswith("_"):
             out.append("%s:%d declares the public field %s; only config exposes fields" % (

@@ -2,8 +2,8 @@
 
 The act audio service is the one authority on what an act sounds like: the pack foley layer, the
 game's own breath and climax voice, and the policy that mutes her Ponese audio. It owns the
-process-lifetime playback pools and the per-act handle that every act module calls; it owns no cue
-outside an act, and the outside-act flank smack is its own subject.
+process-lifetime playback pools and the per-act handle that every act module calls. The outside-act
+flank smack is an audio cue too, folded in as a private module rather than a second sound service.
 
 ## The pool and the handle
 
@@ -14,8 +14,8 @@ voice and silences the cues and the breath but leaves the players for the next a
 silences the same players; shutting the service down is the only path that unsubscribes and frees
 them.
 
-A single pool serves a single act at a time, so the act asserts one owner. The handle is per
-runtime: simultaneous acts would need a pool per handle, and no consumer would change.
+A single pool serves a single act at a time, so the act asserts one owner. The handle is per act:
+simultaneous acts would need a pool per handle, and no consumer would change.
 
 ## Strokes and the bed
 
@@ -60,7 +60,7 @@ afterglow fades. A body swap cuts the breath and the next act restarts it.
 
 The game caches one vocal player per pony id and parents it to her body. A body change frees that old
 body and leaves a freed instance in the cache, and the game's typed read at play time fails before
-its own validity guard. The service clears only this runtime's own id before the next play, guarded
+its own validity guard. The service clears only the bound pony's id before the next play, guarded
 against a changed or missing cache, so the game builds a fresh player under the presented body; it
 never touches another pony's entry.
 

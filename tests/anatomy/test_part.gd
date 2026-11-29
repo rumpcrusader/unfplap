@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const ANATOMY_API := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")

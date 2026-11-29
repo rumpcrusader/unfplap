@@ -7,7 +7,7 @@ the working knowledge for `unfplap` only. It holds the project rules; the concep
 ## Finding the doc
 
 The directory is the name: a service's directory `<id>/` is its doc `docs/<id>.md`, and its facade
-is always `<id>/api.gd`. A file under `act/`, `vr/`, `shared/`, `main.gd` or `runtime.gd` belongs to
+is always `<id>/api.gd`. A file under `act/`, `player_initiator/`, `mare_initiator/`, `anatomy/`, `heat/`, `shared/` or `main.gd` belongs to
 the system that owns it, or to its own frozen header. `docs/api.md` is the frozen cross-mod API
 contract; the project docs are named after their subject. There is no index, and a new service ships
 `docs/<id>.md`.
@@ -103,13 +103,13 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
 ## Non-negotiables
 
 - **Order is load-bearing.** `act/tick.gd:tick` and its `render` (render-time pose write), the
-  start sequence, `act/exit.gd:run` and the impact fan-out keep their call order until a change
+  start ledger, `act/states/finish.gd` and the impact fan-out keep their call order until a change
   deliberately moves one call.
-- **One teardown.** `act/exit.gd:run` is the only exit path and its own routes plus the consent stop
+- **One teardown.** `act/states/finish.gd` is the only exit path and its own routes plus the consent stop
   are its only callers; the static gate enforces it. Do not add a second exit
   sequence.
-- **No reach-ins, no allocation churn.** A system must not preload `runtime.gd` or `main.gd`, must
-  not call `runtime.get("_…")` / `runtime.call("_…")`, and reuses `act_facts` and event
+- **No reach-ins, no allocation churn.** A system must not preload `main.gd` or reach into another
+  service, and reuses `act_facts` and event
   dictionaries instead of allocating per frame. The entry constructs and binds; it never dispatches
   by string or assigns a service's fields. Presentation modules read `shared/act_facts.gd` or the
   owning facade.
@@ -146,7 +146,7 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   Debug block and the game's dev keys stay the game's.
 - **Tests move with the code.** A change is not done while its suite reads the old private path,
   unless it is explicitly retargeted to the facade.
-- **A correct boundary beats a line count.** Report `runtime.gd`'s size as information, not a goal.
+- **A correct boundary beats a line count.** Report `act/node.gd`'s size as information, not a goal.
 - **One sink, one profiler.** `shared/log.gd` is the only file that prints, warns, errors or
   builds the mod prefix, and `shared/perf.gd` the only one that reads a clock, an engine
   monitor or the rendering info. Every other script calls `LOG` and `PERF`;

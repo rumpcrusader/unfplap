@@ -1,14 +1,23 @@
 """Fixture checks for the static gate's rules.
 
 The real tree is checked by ``architecture.py --check``; these fixtures pin the two directions of
-the anatomy and game boundaries, the re-export scan, the facade note rules and the doc naming rules
-with synthetic fixtures, so the gate fails when a rule silently disappears.
+the graph, node and act boundaries, the re-export scan, the facade note rules and the doc naming
+rules with synthetic fixtures, so the gate fails when a rule silently disappears.
 """
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
 
+from .act import (
+    finish_order_failures,
+    lock_release_failures,
+    part_callback_failures,
+    phase_leak_failures,
+    pose_facade_failures,
+    start_gate_failures,
+    state_failures,
+)
 from .config import (
     import_failures,
     member_failures,
@@ -22,23 +31,30 @@ from .docs import (
     member_note_failures,
     type_note_failures,
 )
+from .entry import entry_shape_failures, lifecycle_failures
 from .failure import Failure
 from .graph import is_allowed, scan_reexports
 from .preloads import check_game_layer, preload_block_problems
 from .scope import (
+    act_factory_failures,
+    act_lock_failures,
     attach_failures,
     construction_failures,
     cross_scope_failures,
     declaration_failures,
+    entry_facades,
     entry_name_failures,
     facade_name_failures,
     fixed_name_failures,
     group_failures,
     node_base_failures,
+    node_contract_failures,
+    node_factory_failures,
+    plain_facade_failures,
     static_state_failures,
     world_alias_failures,
 )
-from .tests_rules import suite_result_failures
+from .tests_rules import file_read_row_failures, suite_result_failures
 from .wiring import (
     injection_failures,
     peer_field_failures,
@@ -50,58 +66,59 @@ from .wiring import (
 )
 
 ALLOWED = (
-    ("anatomy/controller.gd", "shared/act_state.gd"),
-    ("anatomy/controller.gd", "config/api.gd"),
-    ("anatomy/rig.gd", "world/api.gd"),
-    ("anatomy/rig.gd", "shared/dock_fit.gd"),
-    ("anatomy/rig.gd", "shared/act_state.gd"),
-    ("anatomy/rig.gd", "anatomy/controller.gd"),
-    ("anatomy/api.gd", "eligibility/api.gd"),
-    ("ponies/api.gd", "anatomy/api.gd"),
-    ("eligibility/api.gd", "eligibility/policy.gd"),
-    ("eligibility/api.gd", "shared/participation.gd"),
-    ("eligibility/api.gd", "config/api.gd"),
+    ("act/node.gd", "act/pose/session.gd"),
+    ("act/states/progress.gd", "act/readiness/part.gd"),
+    ("act/states/start.gd", "act/checks.gd"),
+    ("act/node.gd", "act_lock/api.gd"),
+    ("act/node.gd", "anatomy/mare/node.gd"),
+    ("act/node.gd", "anatomy/core.gd"),
+    ("act/node.gd", "dialogue/api.gd"),
+    ("act/stool.gd", "stool/prop.gd"),
+    ("act/states/finish.gd", "history/api.gd"),
+    ("player_initiator/place.gd", "stool/measure.gd"),
+    ("mares/api.gd", "anatomy/mare/node.gd"),
+    ("mares/api.gd", "anatomy/core.gd"),
+    ("mares/api.gd", "heat/node.gd"),
+    ("player_initiator/node.gd", "act_lock/api.gd"),
+    ("player_initiator/node.gd", "hud/api.gd"),
+    ("anatomy/mare/node.gd", "heat/node.gd"),
+    ("anatomy/core.gd", "world/api.gd"),
+    ("anatomy/core.gd", "config/api.gd"),
+    ("anatomy/core.gd", "eligibility/api.gd"),
+    ("anatomy/core.gd", "shared/dock_fit.gd"),
     ("eligibility/scene.gd", "world/api.gd"),
-    ("act_gate/api.gd", "eligibility/api.gd"),
     ("config/api.gd", "config/game.gd"),
     ("config/ui/page.gd", "config/game.gd"),
     ("config/game.gd", "res://world/ui/menu_style.gd"),
     ("debug/ui.gd", "debug/game.gd"),
     ("hud/api.gd", "hud/game.gd"),
     ("world/views/pony.gd", "world/game.gd"),
-    ("act/tick.gd", "config/api.gd"),
+    ("history/api.gd", "shared/act_history.gd"),
+    ("shared/mods.gd", "world/api.gd"),
 )
 FORBIDDEN = (
-    ("anatomy/controller.gd", "ponies/api.gd"),
-    ("anatomy/controller.gd", "eligibility/api.gd"),
-    ("anatomy/controller.gd", "res://world/life/player_form.gd"),
-    ("anatomy/rig.gd", "world/game.gd"),
-    ("anatomy/controller.gd", "world/game.gd"),
-    ("anatomy/rig.gd", "ponies/api.gd"),
-    ("anatomy/x.gd", "config/game.gd"),
+    ("mares/api.gd", "anatomy/rig.gd"),
+    ("anatomy/core.gd", "mares/api.gd"),
+    ("anatomy/core.gd", "history/api.gd"),
+    ("anatomy/core.gd", "res://world/life/player_form.gd"),
+    ("anatomy/core.gd", "world/game.gd"),
     ("shared/x.gd", "world/game.gd"),
+    ("shared/x.gd", "world/api.gd"),
     ("shared/act_face.gd", "res://world/characters/hybrid_mare/face_poses.gd"),
     ("debug/x.gd", "world/game.gd"),
-    ("ponies/api.gd", "anatomy/controller.gd"),
-    ("ponies/api.gd", "anatomy/rig.gd"),
-    ("eligibility/api.gd", "estrus/api.gd"),
-    ("eligibility/api.gd", "anatomy/api.gd"),
-    ("eligibility/api.gd", "world/game.gd"),
-    ("eligibility/scene.gd", "estrus/api.gd"),
-    ("act_gate/api.gd", "anatomy/api.gd"),
-    ("act_gate/api.gd", "estrus/api.gd"),
-    ("config/api.gd", "summary/api.gd"),
-    ("config/api.gd", "world/game.gd"),
+    ("config/api.gd", "world/api.gd"),
+    ("config/api.gd", "act/node.gd"),
     ("world/api.gd", "config/api.gd"),
-    ("config/api.gd", "act/tick.gd"),
-    ("act/start.gd", "res://world/life/player_form.gd"),
+    ("eligibility/api.gd", "mares/api.gd"),
+    ("act/states/start.gd", "res://world/life/player_form.gd"),
+    ("stool/api.gd", "act/stool.gd"),
+    ("player_initiator/node.gd", "act/pose/session.gd"),
 )
 GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
     ("debug/game.gd", "res://world/ui/menu_style.gd"),
 )
-# Real cross-module preload-const reach-throughs, one per known site. The last one
-# (`initiation/api.gd` reading the negotiation's adapter const) went with that field.
+# Real cross-module preload-const reach-throughs, one per known site.
 REEXPORTS = ()
 NOTE_CASES = (
     ("noted type", "## A note.\nclass Noted:\n\tpass\n", 0),
@@ -117,12 +134,22 @@ SUITE_RESULT_CASES = (
     ("quiet suite", "func run() -> void:\n\tcheck(1 == 1, \"x\")\n", 0),
     ("printed result line", "func run() -> void:\n\tprint(\"X_RESULT checks=1 failures=0\")\n", 1),
 )
+FILE_READ_CASES = (
+    ("file-read row names a suite", {"tests/act/test_node.gd": "the act fixture"},
+     {"tests/act/test_node.gd"}, None),
+    ("stale file-read row", {"tests/hands/test_caress.gd": "the areas fixture"},
+     {"tests/act/test_node.gd"}, "no such suite"),
+)
 SCOPE_DECL_CASES = (
     ("scope declaration valid", "extends Node\n## Scope: world\n## A purpose.\n", "alpha", None),
+    ("header sentence valid", "extends RefCounted\n## ALPHA -- world service. Owns things.\n",
+     "alpha", None),
     ("scope declaration missing field", "extends Node\n## A purpose.\n", "alpha",
      "missing the ## Scope: field"),
-    ("scope declaration bad scope", "extends Node\n## Scope: other\n## A purpose.\n", "alpha",
-     "expected one of process|world|pony"),
+    ("scope declaration bad scope", "extends Node\n## Scope: pony\n## A purpose.\n", "alpha",
+     "expected one of process|world"),
+    ("header sentence bad scope", "extends RefCounted\n## ALPHA -- pony service.\n", "alpha",
+     "expected one of process|world"),
     ("scope declaration extra field", "extends Node\n## Scope: world\n## Import: shared/x.gd\n",
      "alpha", "unknown field ## Import:"),
     ("scope declaration non-facade", "extends Node\n## Scope: world\n", None,
@@ -133,10 +160,10 @@ SCOPE_DECL_CASES = (
 SCOPE_BASE_CASES = (
     ("scope base world service", "alpha/api.gd", "world", ["shared/service.gd", "Node"], None),
     ("scope base world canvas", "alpha/api.gd", "world", ["CanvasLayer"], None),
-    ("scope base pony node", "alpha/api.gd", "pony", ["Node"], None),
     ("scope base process refcounted", "alpha/api.gd", "process", ["RefCounted"], None),
     ("scope base world refcounted", "alpha/api.gd", "world", ["RefCounted"],
      "must extend Node"),
+    ("scope base act lock", "act_lock/api.gd", "world", ["RefCounted"], None),
     ("scope base static world", "world/api.gd", "world", ["RefCounted"], None),
 )
 FACADE_NAME_CASES = (
@@ -147,12 +174,12 @@ FACADE_NAME_CASES = (
 STATIC_CASES = (
     ("world static var", "alpha/api.gd", "world",
      "static var anatomy: Node = null\n", "declares `static var anatomy`"),
-    ("pony static var", "alpha/api.gd", "pony",
-     "static var peer: Node = null\n", "declares `static var peer`"),
     ("process static var", "alpha/api.gd", "process",
      "static var instance: Node = null\n", None),
     ("read facade static var", "world/api.gd", "world",
      "static var _game: Node = null\n", None),
+    ("plain lock static var", "act_lock/api.gd", "world",
+     "static var _act: Node = null\n", "declares `static var _act`"),
     ("instance facade clean", "alpha/api.gd", "world",
      "var peer: Node = null\n", None),
 )
@@ -160,47 +187,86 @@ WORLD_ALIAS_CASES = (
     ("read facade alias", "alpha/api.gd",
      'const WORLD := preload("res://mods/unfplap/world/api.gd")\n', None),
     ("wrong alias", "alpha/api.gd",
-     'const WORLD := preload("res://mods/unfplap/ponies/api.gd")\n',
+     'const WORLD := preload("res://mods/unfplap/act/node.gd")\n',
      "is the one static read facade"),
     ("string const", "alpha/api.gd", 'const WORLD := "world"\n', None),
 )
 CONSTRUCTION_CASES = (
-    ("construction in world root", "main.gd",
+    ("construction in the world root", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n",
+     "func _build() -> void:\n\talpha = ALPHA.new()\n",
      {"alpha/api.gd": "world"}, None),
     ("construction outside its root", "hud/api.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
      "func _ready() -> void:\n\talpha = ALPHA.new()\n",
      {"alpha/api.gd": "world"}, "only main.gd constructs a world service"),
-    ("cross-scope construction", "world/x.gd",
+    ("process construction in the same root", "main.gd",
+     'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
+     "func _build() -> void:\n\talpha = ALPHA.new()\n",
+     {"alpha/api.gd": "process"}, None),
+    ("process construction outside its root", "debug/api.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
      "func _ready() -> void:\n\talpha = ALPHA.new()\n",
-     {"alpha/api.gd": "pony"}, "only runtime.gd constructs a pony service"),
-    ("construction of an other helper", "hud/api.gd",
-     'const RECORD := preload("res://mods/unfplap/world/handles.gd")\n'
+     {"alpha/api.gd": "process"}, "only main.gd constructs a process service"),
+    ("construction of a node helper", "hud/api.gd",
+     'const RECORD := preload("res://mods/unfplap/anatomy/core.gd")\n'
      "func _ready() -> void:\n\tvar record := RECORD.new()\n",
      {"alpha/api.gd": "world"}, None),
 )
 ATTACH_CASES = (
     ("attach valid", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n"
+     "func _build() -> void:\n\talpha = ALPHA.new()\n"
      '\t_attach(alpha, "UnfplapAlpha")\n', {"ALPHA": "alpha"}, None),
     ("attach missing", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n",
+     "func _build() -> void:\n\talpha = ALPHA.new()\n",
      {"ALPHA": "alpha"}, "does not attach the alpha service"),
     ("attach outside its root", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n"
+     "func _build() -> void:\n\talpha = ALPHA.new()\n"
      '\t_attach(alpha, "UnfplapAlpha")\n'
      "func _ready() -> void:\n\t_attach(alpha, \"UnfplapAlpha\")\n",
      {"ALPHA": "alpha"}, "attaches a service in _ready()"),
     ("attach missing construction", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
-     "func _build_world() -> void:\n\tpass\n",
+     "func _build() -> void:\n\tpass\n",
      {"ALPHA": "alpha"}, "does not construct the alpha facade"),
+)
+PLAIN = {"act_lock/api.gd": "the act lock is a plain RefCounted the entry owns"}
+PLAIN_CASES = (
+    ("plain lock held", "main.gd",
+     'const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")\n'
+     "var act_lock: ACT_LOCK\n"
+     "func _build() -> void:\n\tact_lock = ACT_LOCK.new(Callable(self, \"_new_act\"))\n",
+     PLAIN, None),
+    ("plain lock attached", "main.gd",
+     'const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")\n'
+     "var act_lock: ACT_LOCK\n"
+     "func _build() -> void:\n\tact_lock = ACT_LOCK.new(Callable(self, \"_new_act\"))\n"
+     '\t_attach(act_lock, "UnfplapActLock")\n',
+     PLAIN, "attaches the plain facade"),
+    ("plain lock never built", "main.gd",
+     'const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")\n'
+     "func _build() -> void:\n\tpass\n",
+     PLAIN, "does not construct the plain facade"),
+)
+# The entry's attach list is built from preloaded facades: const -> service id, both scopes, and
+# the plain or unattached facades left out. A const resolved twice was the crash this pins.
+ENTRY_FACADES_CASES = (
+    ("entry facades name services",
+     'const HUD := preload("res://mods/unfplap/hud/api.gd")\n'
+     'const HISTORY := preload("res://mods/unfplap/history/api.gd")\n',
+     {"HUD": "hud", "HISTORY": "history"}),
+    ("entry facades are both scopes",
+     'const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")\n'
+     'const MARES := preload("res://mods/unfplap/mares/api.gd")\n',
+     {"DIALOGUE": "dialogue", "MARES": "mares"}),
+    ("plain facades are not attached",
+     'const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")\n'
+     'const WORLD := preload("res://mods/unfplap/world/api.gd")\n'
+     'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n',
+     {}),
 )
 ENTRY_NAME_CASES = (
     ("entry keeps its name", "func _ready() -> void:\n\tservice.name = \"UnfplapX\"\n", None),
@@ -208,10 +274,10 @@ ENTRY_NAME_CASES = (
      "renames the entry"),
 )
 FIXED_NAME_CASES = (
-    ("fixed child names",
-     'runtime.name = "UnfplapRuntime"\n_add_node(API.new(), "UnfplapApi")\n', None),
-    ("fixed child name missing", 'runtime.name = "UnfplapRuntime"\n',
-     "UnfplapApi is never assigned"),
+    ("fixed child name", 'const API_NODE := "UnfplapApi"\n'
+     '_add_node(API.new(), API_NODE)\n', None),
+    ("fixed child name missing", 'const API_NODE := "UnfplapOther"\n'
+     '_add_node(API.new(), API_NODE)\n', "UnfplapApi is never assigned"),
 )
 GROUP_CASES = (
     ("group in the helper", 'const GROUP := "unfplap_world"\n'
@@ -224,57 +290,278 @@ GROUP_CASES = (
      "unfplap_world", "_attach", "never adds the unfplap_world scope group"),
 )
 CROSS_CASES = (
-    ("cross-scope pony to world facade", "camera/api.gd",
-     {"camera/api.gd": "pony", "world/api.gd": "world"},
-     'const WORLD := preload("res://mods/unfplap/world/api.gd")\n',
-     {"world/api.gd": "world"}, None),
-    ("cross-scope public record", "offer/api.gd",
-     {"offer/api.gd": "world", "world/handles.gd": "world"},
+    ("cross-scope process facade", "world/x.gd",
+     {"world/x.gd": "world", "dialogue/api.gd": "process"},
+     'const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")\n',
+     {"dialogue/api.gd": "process"}, set(), None),
+    ("cross-scope public record", "act/node.gd",
+     {"act/node.gd": "world", "world/handles.gd": "world"},
      'const HANDLES := preload("res://mods/unfplap/world/handles.gd")\n',
-     {}, None),
-    ("cross-scope private preload", "offer/api.gd",
-     {"offer/api.gd": "world", "poses/skeleton_pose.gd": "pony"},
-     'const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")\n',
-     {}, "preloads the pony file poses/skeleton_pose.gd from the world scope"),
+     {}, set(), None),
+    ("cross-scope private preload", "act/node.gd",
+     {"act/node.gd": "world", "dialogue/private/act_lines.gd": "process"},
+     'const LINES := preload("res://mods/unfplap/dialogue/private/act_lines.gd")\n',
+     {}, set(), "preloads the process file dialogue/private/act_lines.gd from the world scope"),
     ("cross-scope process private", "debug/x.gd",
      {"debug/x.gd": "process", "eligibility/policy.gd": "world"},
      'const POLICY := preload("res://mods/unfplap/eligibility/policy.gd")\n',
-     {}, "preloads the world file eligibility/policy.gd from the process scope"),
+     {}, set(), "preloads the world file eligibility/policy.gd from the process scope"),
+    ("cross-scope act contract", "debug/executor.gd",
+     {"debug/executor.gd": "process", "act/node.gd": "world"},
+     'const ACT := preload("res://mods/unfplap/act/node.gd")\n',
+     {}, set(), None),
+    ("cross-scope node contract", "debug/executor.gd",
+     {"debug/executor.gd": "process", "heat/node.gd": "world"},
+     'const HEAT := preload("res://mods/unfplap/heat/node.gd")\n',
+     {}, set(), None),
+    ("cross-scope public node file", "debug/executor.gd",
+     {"debug/executor.gd": "process", "anatomy/core.gd": "world"},
+     'const CORE := preload("res://mods/unfplap/anatomy/core.gd")\n',
+     {}, set(), None),
+    ("cross-scope act part still fails", "debug/executor.gd",
+     {"debug/executor.gd": "process", "act/face/face.gd": "world"},
+     'const FACE := preload("res://mods/unfplap/act/face/face.gd")\n',
+     {}, set(), "preloads the world file act/face/face.gd from the process scope"),
+    ("cross-scope act-private exception", "debug/executor.gd",
+     {"debug/executor.gd": "process", "act/types.gd": "world"},
+     'const TYPES := preload("res://mods/unfplap/act/types.gd")\n',
+     {}, {("debug/executor.gd", "act/types.gd")}, None),
+    ("cross-scope exception is pair-exact", "debug/executor.gd",
+     {"debug/executor.gd": "process", "act/face/face.gd": "world"},
+     'const FACE := preload("res://mods/unfplap/act/face/face.gd")\n',
+     {}, {("debug/executor.gd", "act/types.gd")},
+     "preloads the world file act/face/face.gd from the process scope"),
 )
-# The doc naming rule: a service doc per directory, an allowlist for the project docs, no index.
+NODE_FACTORY_OWNERS = {"act/node.gd": {"main.gd"}, "heat/node.gd": {"mares/api.gd"}}
+ACT_IMPORT = 'const ACT := preload("res://mods/unfplap/act/node.gd")\n'
+HEAT_IMPORT = 'const HEAT := preload("res://mods/unfplap/heat/node.gd")\n'
+NODE_FACTORY_CASES = (
+    ("node built by its owner", "main.gd",
+     ACT_IMPORT + "func _new_act() -> Node:\n\treturn ACT.new()\n", None),
+    ("node built by another file", "history/api.gd",
+     ACT_IMPORT + "func _ready() -> void:\n\tvar act := ACT.new()\n",
+     "only main.gd constructs it"),
+    ("second owner of a mare node", "main.gd",
+     HEAT_IMPORT + "func _ready() -> void:\n\tvar heat := HEAT.new()\n",
+     "only mares/api.gd constructs it"),
+)
+NODE_CONTRACT_CASES = (
+    ("node tree has its contract", {"act": ("act/node.gd",)},
+     ["act/node.gd", "act/states/start.gd"], None),
+    ("node tree without a contract", {"act": ("act/node.gd",)},
+     ["act/states/start.gd"], "has no node.gd"),
+    ("node tree with a facade", {"anatomy": ("anatomy/mare/node.gd",)},
+     ["anatomy/mare/node.gd", "anatomy/api.gd"], "carries a service facade"),
+)
+LOCK_OK = (
+    "extends RefCounted\n"
+    "var _act: Node = null\n"
+    "var _act_factory: Callable\n"
+    "func _init(act_factory: Callable) -> void:\n\t_act_factory = act_factory\n"
+    "func locked() -> bool:\n\treturn _act != null\n"
+    "func acquire(request) -> Node:\n"
+    "\tvar act: Variant = _act_factory.call(request)\n\t_act = act\n\treturn act\n"
+    "func release(act: Node) -> void:\n\tif act == _act:\n\t\t_act = null\n"
+)
+ACT_LOCK_CASES = (
+    ("lock valid", LOCK_OK, None),
+    ("lock loses its factory", LOCK_OK.replace("_act_factory.call(request)", "null"),
+     "must ask the Act factory"),
+    ("lock releases any act", LOCK_OK.replace("if act == _act:", "if act != null:"),
+     "must compare the act"),
+    ("lock grows its surface", LOCK_OK + "func peek() -> Node:\n\treturn _act\n",
+     "new public member"),
+)
+FACTORY_BOUND = (
+    "func _ready() -> void:\n"
+    "\tlock = ACT_LOCK.new(Callable(self, \"_make_act\"))\n"
+    "func _make_act(request) -> Node:\n\treturn ACT.new(request, lock)\n"
+)
+FACTORY_REFERENCE = (
+    "func _build() -> void:\n"
+    "\tact_lock = ACT_LOCK.new(_make_act)\n"
+    "func _make_act(request) -> Node:\n\treturn ACT.new(request, act_lock)\n"
+)
+ACT_FACTORY_CASES = (
+    ("factory bound", FACTORY_BOUND, None),
+    ("factory method reference", FACTORY_REFERENCE, None),
+    ("factory missing", FACTORY_BOUND.replace(
+        'Callable(self, "_make_act")', "Callable()"), "must pass the Act factory"),
+    ("factory builds nothing", FACTORY_BOUND.replace(
+        "return ACT.new(request, lock)", "return null"), "must construct the Act node"),
+)
+NODE_OK = (
+    "var _state: T.State\n\n"
+    "func _ready() -> void:\n\tprocess_priority = 100\n\t_state = Start.new()\n\n"
+    "func _process(dt: float) -> void:\n\t_state.present(dt, _ctx)\n\n"
+    "func _physics_process(dt: float) -> void:\n"
+    "\tvar next: T.State = _state.update(dt, _ctx)\n"
+    "\tif next != null:\n\t\t_transition(next)\n\n"
+    "func _transition(next: T.State) -> void:\n\t_state = next\n"
+)
+STATE_CASES = (
+    ("one state and one update", NODE_OK, None),
+    ("two updates in a step", NODE_OK.replace(
+        "_state.update(dt, _ctx)", "_state.update(dt, _ctx)\n\t_state.update(dt, _ctx)"),
+     "update the state exactly once"),
+    ("two transitions in a step", NODE_OK.replace(
+        "_transition(next)\n", "_transition(next)\n\t\t_transition(next)\n"),
+     "one transition per step"),
+    ("a second state writer", NODE_OK + "\nfunc _reset() -> void:\n\t_state = null\n",
+     "is the one writer"),
+    ("no render present", NODE_OK.replace("_state.present(dt, _ctx)", "pass"),
+     "call the state's present"),
+    ("no process priority", NODE_OK.replace("process_priority = 100", "pass"),
+     "must set process_priority"),
+    ("no state field", NODE_OK.replace("var _state: T.State", "var current"), "_state"),
+)
+START_OK = (
+    "func enter(ctx: T.Context) -> void:\n"
+    "\tif not Checks.can_start(ctx):\n\t\t_abort = true\n\n"
+    "func update(dt: float, ctx: T.Context) -> T.State:\n"
+    "\tif _abort:\n\t\treturn Finish.new(Types.FinishReason.ABORTED)\n\treturn null\n"
+)
+START_GATE_CASES = (
+    ("start runs the checks", START_OK, None),
+    ("start skips the checks", START_OK.replace("Checks.can_start(ctx)", "true"),
+     "must run the last checks"),
+    ("abort never enters finish", START_OK.replace("FinishReason.ABORTED", "FinishReason.EARLY"),
+     "must enter Finish(ABORTED)"),
+)
+FINISH_OK = (
+    "func enter(ctx: T.Context) -> void:\n"
+    "\t_grade_and_commit(ctx)\n"
+    "\tctx.pose.exit()\n\n"
+    "func update(dt: float, ctx: T.Context) -> T.State:\n"
+    "\tctx.pose.update(dt)\n\tif not ctx.pose.idle():\n\t\treturn null\n"
+    "\t_release(ctx)\n\tctx.done = true\n\treturn null\n\n"
+    "func _grade_and_commit(ctx: T.Context) -> void:\n"
+    "\tif _reason == Types.FinishReason.ABORTED:\n\t\treturn\n"
+    "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"
+    "\tctx.history.commit_summary(ctx.verdict)\n"
+)
+FINISH_ORDER_CASES = (
+    ("the finish order", FINISH_OK, None),
+    ("commit before grade", FINISH_OK.replace(
+        "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"
+        "\tctx.history.commit_summary(ctx.verdict)\n",
+        "\tctx.history.commit_summary(ctx.verdict)\n"
+        "\tctx.verdict = ctx.summary.grade(ctx.metrics)\n"),
+     "grade before it commits"),
+    ("pose exit before the grade", FINISH_OK.replace(
+        "\t_grade_and_commit(ctx)\n\tctx.pose.exit()\n",
+        "\tctx.pose.exit()\n\t_grade_and_commit(ctx)\n"),
+     "must keep ctx.pose.exit("),
+    ("done before release", FINISH_OK.replace(
+        "\t_release(ctx)\n\tctx.done = true\n",
+        "\tctx.done = true\n\t_release(ctx)\n"),
+     "release the parts before done"),
+    ("aborted act commits", FINISH_OK.replace(
+        "\tif _reason == Types.FinishReason.ABORTED:\n\t\treturn\n", ""),
+     "skip history for an aborted act"),
+    ("finish skips the pose idle", FINISH_OK.replace(
+        "\tif not ctx.pose.idle():\n\t\treturn null\n", ""), "wait for the pose"),
+)
+LOCK_OK_TEXT = "func _exit_tree() -> void:\n\t_act_lock.release(self)\n"
+LOCK_RELEASE_CASES = (
+    ("lock released on exit", LOCK_OK_TEXT, FINISH_OK, None),
+    ("no exit release", "func _exit_tree() -> void:\n\tpass\n", FINISH_OK,
+     "must release the act lock"),
+    ("finish releases the lock", LOCK_OK_TEXT,
+     FINISH_OK + "func exit(ctx: T.Context) -> void:\n\t_act_lock.release(self)\n",
+     "must not release the act lock"),
+)
+POSE_OK = (
+    "func request(pose_id: String) -> bool:\n\treturn true\n"
+    "func exit() -> bool:\n\treturn true\n"
+    "func update(dt: float) -> void:\n\tpass\n"
+    "func present(dt: float) -> void:\n\tpass\n"
+    "func steady() -> bool:\n\treturn true\n"
+    "func idle() -> bool:\n\treturn true\n"
+    "func view() -> Variant:\n\treturn null\n"
+)
+POSE_CASES = (
+    ("pose facade complete", POSE_OK, None),
+    ("pose facade loses idle", POSE_OK.replace(
+        "func idle() -> bool:\n\treturn true\n", ""), "missing idle()"),
+)
+PHASE_CASES = (
+    ("pose owns the phase", "act/pose/session.gd", "var _phase := PT.Phase.NONE\n", None),
+    ("act state names the pose phase", "act/states/progress.gd",
+     "var p := PT.Phase.NONE\n", "only act/pose/ reads it"),
+)
+CALLBACK_CASES = (
+    ("part has explicit calls", "act/hands/hands.gd",
+     "func update(dt: float) -> void:\n\tpass\n", None),
+    ("part uses a frame", "act/hands/hands.gd",
+     "func _process(dt: float) -> void:\n\tpass\n", "engine callback"),
+    ("act node owns the frame", "act/node.gd",
+     "func _process(dt: float) -> void:\n\tpass\n", None),
+    ("part switches process", "act/hands/hands.gd",
+     "func enter() -> void:\n\tset_process(true)\n", "switches an engine frame"),
+)
+ENTRY_SHAPE_CASES = (
+    ("entry builds the act", "func _new_act(request) -> Node:\n\treturn ACT.new(request)\n",
+     None),
+    ("entry names a runtime", "func _new_runtime(pony: Node) -> Node:\n\tpass\n",
+     "removed runtime"),
+    ("entry dispatches by string", 'main.get("_private")\n', "dispatches by string"),
+)
+LIFECYCLE_OK = (
+    "var _services: Array[Node] = []\n"
+    "func _ready() -> void:\n"
+    "\tservice.on_world(host)\n"
+    "\tservice.on_world_closed()\n"
+    "\tservice.on_player(body)\n"
+    "\tservice.shutdown()\n"
+    "\t_services.append(alpha)\n"
+)
+LIFECYCLE_CASES = (
+    ("lifecycle valid", LIFECYCLE_OK, None),
+    ("lock in the service list", LIFECYCLE_OK + "\t_services.append(act_lock)\n",
+     "appends act_lock"),
+    ("no typed service list", LIFECYCLE_OK.replace(
+        "var _services: Array[Node] = []\n", ""), "typed `_services: Array[Node]` list"),
+    ("hook never broadcast", LIFECYCLE_OK.replace("\tservice.shutdown()\n", ""),
+     "does not broadcast shutdown()"),
+)
 DOC_CASES = (
     ("doc naming valid", ["alpha"], ["alpha"], ("api.md", "tests.md", "quality.md", "vr.md"),
-     (), None),
-    ("doc missing service doc", ["alpha"], ["alpha", "beta"], (), (),
+     (), (), None),
+    ("doc missing service doc", ["alpha"], ["alpha", "beta"], (), (), (),
      "missing service doc: docs/beta.md"),
-    ("doc empty service doc", ["alpha"], ["alpha"], (), ("alpha",),
+    ("doc empty service doc", ["alpha"], ["alpha"], (), ("alpha",), (),
      "empty service doc: docs/alpha.md"),
-    ("doc stray doc", ["alpha"], ["alpha"], ("stray.md",), (),
+    ("doc stray doc", ["alpha"], ["alpha"], ("stray.md",), (), (),
      "docs/stray.md is not a service doc"),
-    ("doc no readme", ["alpha"], ["alpha"], ("README.md",), (),
+    ("doc no readme", ["alpha"], ["alpha"], ("README.md",), (), (),
      "docs/README.md must not exist"),
+    ("doc node doc valid", ["heat"], [], (), (), ("heat",), None),
+    ("doc missing node doc", [], [], (), (), ("heat",), "missing node doc: docs/heat.md"),
+    ("doc stray node doc", [], [], ("poses.md",), (), ("heat",),
+     "docs/poses.md is not a service doc"),
 )
 # The wiring fixtures share one synthetic world: `alpha/api.gd` is the only facade, `main.gd` its
 # root. Each rule is driven in both directions so a gutted rule fails the self-test.
 WIRE_FACADES = {"alpha/api.gd": "alpha"}
 WIRE_SCOPES = {"alpha/api.gd": "world"}
-WIRE_ROOTS = {"world": "main.gd", "pony": "runtime.gd"}
+WIRE_ROOTS = {"world": "main.gd", "process": "main.gd"}
 ALPHA_IMPORT = 'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
 WIRE_CALL_CASES = (
     ("wire in its root", "main.gd", "world",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
+     "func _build() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
     ("wire outside its root", "hud/api.gd", "world",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
      "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a world service"),
-    ("wire in the pony root", "runtime.gd", "pony",
+    ("process wire in the same root", "main.gd", "process",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _compose() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
-    ("wire outside the pony root", "main.gd", "pony",
+     "func _build() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
+    ("process wire outside its root", "debug/api.gd", "process",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _build_world() -> void:\n\talpha.wire()\n", "only runtime.gd wires a pony service"),
+     "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a process service"),
     ("wire on a local in its root", "main.gd", "world",
-     ALPHA_IMPORT + "func _build_world() -> void:\n"
+     ALPHA_IMPORT + "func _build() -> void:\n"
      "\tvar alpha: ALPHA = ALPHA.new()\n\talpha.wire()\n", None),
     ("wire on a local outside its root", "hud/api.gd", "world",
      ALPHA_IMPORT + "func _ready() -> void:\n"
@@ -317,25 +604,24 @@ INJECTION_CASES = (
      "func rows(a: ALPHA) -> Array:\n\treturn a.rows()\n", None),
 )
 ROOT_PURITY_CASES = (
-    ("root constructs and wires", "_build_world",
+    ("root constructs and wires", "_build",
      ALPHA_IMPORT + "var alpha: ALPHA\nvar status: ALPHA\n"
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n"
+     "func _build() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n"
      "\t_attach(alpha, \"UnfplapAlpha\")\n\tstatus.status.connect(Callable(self, \"_on\"))\n", None),
-    ("root runs behaviour", "_build_world",
+    ("root builds the API node", "_build",
+     "func _build() -> void:\n\tapi = _add_node(API.new(), \"UnfplapApi\")\n", None),
+    ("root runs behaviour", "_build",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _build_world() -> void:\n\talpha.apply_settings()\n", "calls apply_settings()"),
-    ("root reads a scene static", "_build_world",
-     "func _build_world() -> void:\n\tLOG.debug(\"boot\")\n", "reads LOG in _build_world()"),
-    ("pony root binds the record", "_compose",
-     ALPHA_IMPORT + "func _compose() -> void:\n\t_act.bind(_host, _context)\n\t_attach(_pose)\n",
-     None),
-    ("peer extraction in a wire argument", "_build_world",
+     "func _build() -> void:\n\talpha.apply_settings()\n", "calls apply_settings()"),
+    ("root reads a scene static", "_build",
+     "func _build() -> void:\n\tLOG.debug(\"boot\")\n", "reads LOG in _build()"),
+    ("peer extraction in a wire argument", "_build",
      ALPHA_IMPORT + "var alpha: ALPHA\nvar beta: ALPHA\n"
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n"
+     "func _build() -> void:\n\talpha = ALPHA.new()\n"
      "\tbeta.wire(alpha.pantyhose())\n", None),
-    ("peer extraction outside wire", "_build_world",
+    ("peer extraction outside wire", "_build",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _build_world() -> void:\n\talpha = ALPHA.new()\n"
+     "func _build() -> void:\n\talpha = ALPHA.new()\n"
      "\tvar read := alpha.pantyhose()\n", "calls pantyhose()"),
 )
 WIRE_PURITY_CASES = (
@@ -358,6 +644,25 @@ PEER_FIELD_CASES = (
      "func on_world_closed() -> void:\n\t_a = null\n",
      "assigns the peer field _a in on_world_closed()"),
 )
+# A per-act part is built and injected with its act; only a service facade answers to the wire
+# rules. The same text is driven at a part and at a facade so the scope filter is pinned.
+PART_PEER_TEXT = (
+    ALPHA_IMPORT + "var _a: ALPHA = null\n"
+    "func _init(a: ALPHA = null) -> void:\n\t_a = a\n"
+    "func wire(a: ALPHA) -> void:\n\t_a = a\n"
+    "func shutdown() -> void:\n\t_a = null\n"
+)
+PART_TREE_TEXT = "func wire() -> void:\n\tadd_child(self)\n"
+PART_WIRING_CASES = (
+    ("a part injects in its constructor", "peer_field", "act/camera/camera.gd",
+     PART_PEER_TEXT, None),
+    ("a part reads the tree in wire", "wire_purity", "act/camera/camera.gd",
+     PART_TREE_TEXT, None),
+    ("a facade writes its peer in _init", "peer_field", "alpha/api.gd",
+     PART_PEER_TEXT, "assigns the peer field _a in _init()"),
+    ("a facade reads the tree in wire", "wire_purity", "alpha/api.gd",
+     PART_TREE_TEXT, "calls add_child() in wire()"),
+)
 PRELOAD_CASES = (
     ("preload block", "extends RefCounted\n## Header.\n\n"
      "const A := preload(\"res://a.gd\")\nconst B := preload(\"res://b.gd\")\n\nvar x := 1\n", 0),
@@ -377,10 +682,17 @@ PRELOAD_CASES = (
      "func make():\n\treturn load(PATH)\n", 1),
     ("dynamic asset load", "extends RefCounted\n## Header.\n\nfunc make(path):\n"
      "\treturn load(path)\n", 0),
+    ("asset table after the block", "extends RefCounted\n## Header.\n\nenum Cue { A }\n\n"
+     "const CUE := [\n\tpreload(\"res://a.wav\"),\n]\n", 0),
+    ("late asset table", "extends RefCounted\n## Header.\n\nvar x := 1\n"
+     "const CUE := [\n\tpreload(\"res://a.wav\"),\n]\n", 0),
+    ("late script table", "extends RefCounted\n## Header.\n\nvar x := 1\n"
+     "const A := [\n\tpreload(\"res://a.gd\"),\n]\n", 1),
+    ("asset preload in a function", "extends RefCounted\n## Header.\n\nfunc make():\n"
+     "\treturn preload(\"res://a.wav\")\n", 1),
 )
-# The two checks that build their cases in the function body: the doc naming rule's five and the
-# game layer accessor's two.
-INLINE_CASE_COUNT = 5 + 2
+# The doc naming rule's inline cases are the DOC_CASES count; the game layer accessor has two.
+INLINE_CASE_COUNT = len(DOC_CASES) + 2
 
 
 def docs_fixture(root: Path, services: list[str], extra_docs: tuple[str, ...],
@@ -409,11 +721,11 @@ def expect(label: str, failures: list[str], wanted: str | None) -> int:
 
 def doc_cases() -> int:
     failures = 0
-    for label, created, services, extra, empty, wanted in DOC_CASES:
+    for label, created, services, extra, empty, node_docs, wanted in DOC_CASES:
         with tempfile.TemporaryDirectory() as tmp:
             docs = docs_fixture(Path(tmp), created, extra, empty)
             failure = Failure()
-            check_docs(failure, docs=docs, services=services)
+            check_docs(failure, docs=docs, services=services, node_docs=node_docs)
             failures += expect(label, failure.messages, wanted)
     return failures
 
@@ -430,16 +742,6 @@ def preload_cases() -> int:
 
 def rule_cases() -> int:
     failures = 0
-    for src, tgt in GAME_ALLOWED:
-        ok, _kind, _so, _to = is_allowed(src, tgt)
-        if not ok:
-            print("FAIL game allowed edge refused: %s -> %s" % (src, tgt))
-            failures += 1
-    found = {(row["from"], row["to"]) for row in scan_reexports()}
-    for src, to in REEXPORTS:
-        if (src, to) not in found:
-            print("FAIL re-export not detected: %s -> %s" % (src, to))
-            failures += 1
     for label, text, wanted in NOTE_CASES:
         actual = len(type_note_failures("fixture.gd", text))
         if actual != wanted:
@@ -455,12 +757,14 @@ def rule_cases() -> int:
         if actual != wanted:
             print("FAIL suite result %s: wanted %d findings, got %d" % (label, wanted, actual))
             failures += 1
+    for label, reads, suites, wanted in FILE_READ_CASES:
+        failures += expect(label, file_read_row_failures(reads, suites), wanted)
     return failures
 
 
 def statics_cases() -> int:
-    """Both directions for the class rule: no static state on a world or pony facade, and `WORLD`
-    names only the read facade."""
+    """Both directions for the class rule: no static state on a world facade, and `WORLD` names
+    only the read facade."""
     failures = 0
     for label, path, scope, text, wanted in STATIC_CASES:
         failures += expect(label, static_state_failures(path, scope, text), wanted)
@@ -482,7 +786,15 @@ def scope_cases() -> int:
         failures += expect(label, construction_failures(path, text, scopes), wanted)
     for label, path, text, expected, wanted in ATTACH_CASES:
         failures += expect(
-            label, attach_failures(path, text, expected, "_attach", "_build_world"), wanted)
+            label, attach_failures(path, text, expected, "_attach", "_build"), wanted)
+    for label, path, text, plain, wanted in PLAIN_CASES:
+        failures += expect(
+            label, plain_facade_failures(path, text, plain, "_build"), wanted)
+    for label, text, expected in ENTRY_FACADES_CASES:
+        actual = entry_facades(text)
+        if actual != expected:
+            print("FAIL %s: %s != %s" % (label, actual, expected))
+            failures += 1
     for label, text, wanted in ENTRY_NAME_CASES:
         failures += expect(label, entry_name_failures("main.gd", text), wanted)
     failures += statics_cases()
@@ -490,9 +802,19 @@ def scope_cases() -> int:
         failures += expect(label, fixed_name_failures("main.gd", text), wanted)
     for label, text, group, helper, wanted in GROUP_CASES:
         failures += expect(label, group_failures("main.gd", text, group, helper), wanted)
-    for label, path, scope_map, text, facades, wanted in CROSS_CASES:
+    for label, path, scope_map, text, facades, exceptions, wanted in CROSS_CASES:
         failures += expect(
-            label, cross_scope_failures(path, text, scope_map.get, facades), wanted)
+            label, cross_scope_failures(
+                path, text, scope_map.get, facades, exceptions), wanted)
+    for label, path, text, wanted in NODE_FACTORY_CASES:
+        failures += expect(
+            label, node_factory_failures(path, text, NODE_FACTORY_OWNERS), wanted)
+    for label, contracts, files, wanted in NODE_CONTRACT_CASES:
+        failures += expect(label, node_contract_failures(contracts, files), wanted)
+    for label, text, wanted in ACT_LOCK_CASES:
+        failures += expect(label, act_lock_failures(text), wanted)
+    for label, text, wanted in ACT_FACTORY_CASES:
+        failures += expect(label, act_factory_failures(text), wanted)
     return failures
 
 
@@ -518,6 +840,43 @@ def wiring_cases() -> int:
         failures += expect(label, wire_purity_failures("alpha/api.gd", text), wanted)
     for label, text, wanted in PEER_FIELD_CASES:
         failures += expect(label, peer_field_failures("alpha/api.gd", text), wanted)
+    for label, rule, path, text, wanted in PART_WIRING_CASES:
+        found = (
+            peer_field_failures(path, text, WIRE_FACADES)
+            if rule == "peer_field"
+            else wire_purity_failures(path, text, WIRE_FACADES)
+        )
+        failures += expect(label, found, wanted)
+    return failures
+
+
+def act_cases() -> int:
+    """Both directions for the Act node's invariants: one state, the start gate, the one teardown,
+    the lock release, the pose facade and the part rule."""
+    failures = 0
+    for label, text, wanted in STATE_CASES:
+        failures += expect(label, state_failures(text), wanted)
+    for label, text, wanted in START_GATE_CASES:
+        failures += expect(label, start_gate_failures(text), wanted)
+    for label, text, wanted in FINISH_ORDER_CASES:
+        failures += expect(label, finish_order_failures(text), wanted)
+    for label, node_text, finish_text, wanted in LOCK_RELEASE_CASES:
+        failures += expect(label, lock_release_failures(node_text, finish_text), wanted)
+    for label, text, wanted in POSE_CASES:
+        failures += expect(label, pose_facade_failures(text), wanted)
+    for label, path, text, wanted in PHASE_CASES:
+        failures += expect(label, phase_leak_failures(path, text), wanted)
+    for label, path, text, wanted in CALLBACK_CASES:
+        failures += expect(label, part_callback_failures(path, text), wanted)
+    return failures
+
+
+def entry_cases() -> int:
+    failures = 0
+    for label, text, wanted in ENTRY_SHAPE_CASES:
+        failures += expect(label, entry_shape_failures("main.gd", text), wanted)
+    for label, text, wanted in LIFECYCLE_CASES:
+        failures += expect(label, lifecycle_failures(text), wanted)
     return failures
 
 
@@ -530,6 +889,7 @@ def wiring_case_count() -> int:
         ROOT_PURITY_CASES,
         WIRE_PURITY_CASES,
         PEER_FIELD_CASES,
+        PART_WIRING_CASES,
     ))
 
 
@@ -542,11 +902,33 @@ def scope_case_count() -> int:
         WORLD_ALIAS_CASES,
         CONSTRUCTION_CASES,
         ATTACH_CASES,
+        PLAIN_CASES,
+        ENTRY_FACADES_CASES,
         ENTRY_NAME_CASES,
         FIXED_NAME_CASES,
         GROUP_CASES,
         CROSS_CASES,
+        NODE_FACTORY_CASES,
+        NODE_CONTRACT_CASES,
+        ACT_LOCK_CASES,
+        ACT_FACTORY_CASES,
     ))
+
+
+def act_case_count() -> int:
+    return sum(len(cases) for cases in (
+        STATE_CASES,
+        START_GATE_CASES,
+        FINISH_ORDER_CASES,
+        LOCK_RELEASE_CASES,
+        POSE_CASES,
+        PHASE_CASES,
+        CALLBACK_CASES,
+    ))
+
+
+def entry_case_count() -> int:
+    return len(ENTRY_SHAPE_CASES) + len(LIFECYCLE_CASES)
 
 
 CONFIG_IMPORT_CASES = (
@@ -578,6 +960,10 @@ CONFIG_FIELD_CASES = (
     ("process private field", "alpha/api.gd", "process", "var _target: Node = null\n", 0),
     ("world public field", "alpha/api.gd", "world", "var target: Node = null\n", 0),
     ("config public field", "config/api.gd", "process", "var pace: float = 0.0\n", 0),
+    ("config handle import", "audio/api.gd", "process",
+     'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', 0),
+    ("process static public field", "alpha/api.gd", "process",
+     "static var peer: Node = null\n", 1),
 )
 CONFIG_FACADE_CASES = (
     ("service root", "alpha/api.gd", 0),
@@ -617,7 +1003,7 @@ def game_layer_cases() -> int:
     check_game_layer(failure, [ROOT / "hud" / "game.gd", ROOT / "world" / "game.gd"])
     failures += expect("game layer accessors", failure.messages, None)
     failure = Failure()
-    check_game_layer(failure, [ROOT / "camera" / "game.gd"])
+    check_game_layer(failure, [ROOT / "act" / "game.gd"])
     failures += expect("game layer stray accessor", failure.messages,
                        "game.gd belongs to a game-layer service")
     return failures
@@ -635,20 +1021,33 @@ def main() -> int:
         if ok:
             print("FAIL forbidden edge allowed: %s -> %s" % (src, tgt))
             failures += 1
+    for src, tgt in GAME_ALLOWED:
+        ok, _kind, _so, _to = is_allowed(src, tgt)
+        if not ok:
+            print("FAIL game allowed edge refused: %s -> %s" % (src, tgt))
+            failures += 1
+    found = {(row["from"], row["to"]) for row in scan_reexports()}
+    for src, to in REEXPORTS:
+        if (src, to) not in found:
+            print("FAIL re-export not detected: %s -> %s" % (src, to))
+            failures += 1
     failures += doc_cases()
     failures += rule_cases()
     failures += preload_cases()
     failures += game_layer_cases()
     failures += scope_cases()
     failures += wiring_cases()
+    failures += act_cases()
+    failures += entry_cases()
     failures += config_cases()
     if failures:
         print("ARCH_RULES_FAIL %d" % failures)
         return 1
     print("ARCH_RULES_PASS %d" % (
         len(ALLOWED) + len(FORBIDDEN) + len(GAME_ALLOWED) + len(REEXPORTS)
-        + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(PRELOAD_CASES)
-        + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
+        + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
+        + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
+        + act_case_count() + entry_case_count()
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

@@ -500,6 +500,10 @@ func _track_bed(target: Vector3, rear: Vector3, up: Vector3, penetration_m: floa
 		_mesh.transform = Transform3D(straight, -(straight * PIVOT))
 	var reach := shaft_length_m() - penetration_m
 	_bed_holder.global_transform = Transform3D(Basis.looking_at(rear, up), target + rear * reach)
+	# The part rides her lips, so his body must not be pulled toward it: a pelvis offset measured
+	# from a holder on her hips would shove the act body out of its authored pose.
+	_hip_offset_wanted = Vector3.ZERO
+	hip_offset_applied = Vector3.ZERO
 
 
 func _end_bed() -> void:

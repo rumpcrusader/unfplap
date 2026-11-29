@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 
-from .act import check_act
 from .body import check_body
 from .context import ROOT, read_text, shipped_sources
 from .failure import Failure, rel
@@ -22,7 +21,6 @@ CHANGELINGS_CATALOG = {"config/roster.gd"}
 
 
 def check_sources(failure: Failure) -> None:
-    check_act(failure)
     check_body(failure)
 
     # The base mechanism never names the installed provider's characters or its mesh marker.

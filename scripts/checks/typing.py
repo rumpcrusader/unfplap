@@ -28,9 +28,9 @@ WEAK_ALLOWED = {("config", "bind_page"), ("config", "register_provider")}
 
 DUCK_CALL = re.compile(r'\.call\("[A-Za-z_]')
 DUCK_SET = re.compile(r'\.set\("')
-# The per-pony handles are read through `runtime.get("...")`; a new site is a locator a typed
-# accessor should replace.
-DUCK_GET = re.compile(r'\b(?:runtime|main)\.get\("')
+# The entry is read through a typed handle; a `.get("...")` on it is a locator a typed accessor
+# should replace.
+DUCK_GET = re.compile(r'\bmain\.get\("')
 
 
 def file_public_functions(service: str, path: Path) -> list[dict[str, str]]:
@@ -120,7 +120,7 @@ def check_typing(failure: Failure) -> int:
 
 
 def duck_sites(text: str) -> int:
-    """Non-comment lines that dispatch by string: `.call("`, `.set("` or a runtime `.get("`."""
+    """Non-comment lines that dispatch by string: `.call("`, `.set("` or an entry `.get("`."""
     return sum(
         1 for line in text.splitlines()
         if not line.lstrip().startswith("#")

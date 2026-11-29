@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_api.gd
 
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG

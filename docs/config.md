@@ -59,8 +59,8 @@ an opted-out mare stays selectable.
 ## The merged cast
 
 `chars` is the only cast the mod sees: the game catalogue's adult mares that carry a shipped profile,
-in alphabetical order, then provider ids, then the player's saved ids, then the live adult mares a
-runtime has reported. A pony whose identity flags miss her written age carries no profile and never
+in alphabetical order, then provider ids, then the player's saved ids, then the live adult mares
+already tracked. A pony whose identity flags miss her written age carries no profile and never
 enters as a base entry. The one `default` entry is the global profile and enumerators skip it;
 `anon` is an internal placement scope, never an entry. A lookup returns a complete record whether or
 not the id is already in the cast, so a caller never branches on known/unknown, and a queried

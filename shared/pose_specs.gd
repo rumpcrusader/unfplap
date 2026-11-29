@@ -56,7 +56,7 @@ const SPECS := {
 			"managed_bed": true, "stool": false, "standing_free": false,
 		},
 		"modifiers": {"profile": "missionary"},
-		"forms": ["human"],
+		"forms": ["human", "pony"],
 		"views": ["desktop"],
 		"public": true,
 		"offerable": true,

@@ -3,7 +3,7 @@
 This is the contract between unfplap and other Home: Equestria mods.
 
 `api.gd` is the **only** unfplap script another mod should ever call. Every other script, service
-facade, runtime node or signal should be treated as private: unfplap gives no guarantees about the
+facade, act node or signal should be treated as private: unfplap gives no guarantees about the
 stability of any other surface except `api.gd`. The facade is main-thread only.
 
 ## Discovery
@@ -118,8 +118,8 @@ Descriptor:
 | `placement` | Where her anatomy and tail sit on her body: any subset of the placement offsets, rotations and scales. |
 | `poses` | Per-pose overrides, merged over the shipped pose defaults. Only public poses are accepted. |
 | `cue_gap` | Seconds between her cue lines; clamped to the cue band when read (`docs/dialogue.md`). |
-| `aftercare_min` | Readiness threshold for aftercare; clamped to the satisfaction range when read (`docs/readiness.md`). |
-| `smack_zone_radius` | Smack target radius in metres; clamped non-negative when read (`docs/hands.md`). |
+| `aftercare_min` | Readiness threshold for aftercare; clamped to the satisfaction range when read (`docs/act.md`). |
+| `smack_zone_radius` | Smack target radius in metres; clamped non-negative when read (`docs/act.md`). |
 
 ```gdscript
 var result: Dictionary = api.register_mare(self, {
@@ -305,7 +305,7 @@ emitted only when `state`, `mood`, `climaxes.current`, `heat`, `pose` or `form_i
 last emission; `duration_s` is a snapshot, not a reason to emit.
 `POSING_IN` reports the start pose building; `ACTIVE`, `CLIMAX` and `AFTERGLOW` follow the act;
 `RESTORE` is the teardown and one `IDLE` closes it. Nothing is emitted for a fixed climax limit,
-while a body swap suspends the act, during the after-act satisfaction decay, or after the runtime
+while a body swap suspends the act, during the after-act satisfaction decay, or after the act
 leaves the world.
 
 | Key | Meaning |
@@ -350,7 +350,7 @@ an ordinary mare is `["fluttershy"]`, own → Fluttershy → own → Rarity is
 entry, and a new act starts a new sequence. `outcome.romance` is what the summary writes;
 `outcome.mood` is her lasting impression. There is no separate `early`, `stopped` or `severe` key:
 infer `early` from `ended_early` in `stop_reasons`, `stopped` from `stopped_by_her`, and `severe`
-from a `bad` grade with an `annoyed` or `angry` mood. `docs/summary.md` owns the grade and the
+from a `bad` grade with an `annoyed` or `angry` mood. `docs/act.md` owns the grade and the
 reasons.
 
 | Key | Meaning |

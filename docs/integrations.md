@@ -20,7 +20,7 @@ rechecks a required one each tick, leaves an optional one pending until it appea
 original value before its first write and restores in reverse on stop, feature-off, a missing
 required binding, a failed start, the act end or a reset. A provider owns only policy: whether it
 applies and which properties it wants set. It never reads a node, a tree, the clock, the filesystem,
-the settings file or a runtime's private fields.
+the settings file or another module's private fields.
 
 A provider that needs the shared excitement Beat hold asks the adapter for it. The hold is
 refcounted by owner, so the kiss and a provider can hold it together and only the last release

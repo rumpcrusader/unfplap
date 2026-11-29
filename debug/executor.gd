@@ -1,7 +1,8 @@
 extends Node
 ## The debug executor: every Debug block button and wheel slot runs through it, and it collects
-## Show data and gates the wheel. The debug facade owns this node as its private child and
-## forwards the public surface here.
+## Show data and gates the wheel. The live act is `act_lock.active()`; its state and parts are read
+## from the Act's typed context, and the roster answers readiness. The debug facade owns this node
+## as its private child and forwards the public surface here.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -10,17 +11,18 @@ const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const FACE := preload("res://mods/unfplap/face/api.gd")
+const ACT := preload("res://mods/unfplap/act/node.gd")
+const TYPES := preload("res://mods/unfplap/act/types.gd")
+const FACE := preload("res://mods/unfplap/act/face/face.gd")
+const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
-const PONIES := preload("res://mods/unfplap/ponies/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
+const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
-const ESTRUS := preload("res://mods/unfplap/estrus/api.gd")
-const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
-const POSES := preload("res://mods/unfplap/poses/api.gd")
-const INITIATION := preload("res://mods/unfplap/initiation/api.gd")
-const NEGOTIATION := preload("res://mods/unfplap/negotiation/api.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const POSES := preload("res://mods/unfplap/act/pose/session.gd")
+const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const DEBUG_BED := preload("res://mods/unfplap/debug/bed.gd")
@@ -34,29 +36,24 @@ const FORM_DEBUG_SHAPES := ["fluttershy", "rarity", "applejack", "pinkie_pie", "
 const AIM_RANGE_M := 8.0
 const AIM_TUBE_M := 1.5
 
-## The per-pony act session: the state, the pose view and the act reads.
-func _session(runtime: Variant) -> Variant:
-	return runtime.get("act") if is_instance_valid(runtime) else null
 
-
-## The aimed mare and her runtime, or the one message that says why an action cannot run.
-class AimedTarget extends RefCounted:
+## The aimed mare, or the one message that says why an action cannot run.
+class AimedMare extends RefCounted:
 	var pony: Node = null
-	var runtime: Node = null
 	var message := ""
 
 
-## The live act state. The node builds these reads itself from the facades in `_ready()`; a suite
-## may bind its own before the node enters the tree.
+## The live act and roster reads. The node builds these itself from the facades in `_ready()`; a
+## suite may bind its own before the node enters the tree.
 class Host extends RefCounted:
-	## -> the live act's runtime, or null.
+	## -> the live Act node, or null.
 	var act := Callable()
-	## (Node pony) -> Node runtime.
-	var runtime_for := Callable()
-	## -> Array of every live runtime node.
-	var runtimes := Callable()
-	## (Variant pony) -> bool, the act-target capability.
-	var act_target := Callable()
+	## -> the live mare bodies, every one the world reports.
+	var bodies := Callable()
+	## (String id) -> bool, the roster's durable act readiness.
+	var act_ready := Callable()
+	## (Node pony) -> bool, the roster's transient half: awake and not held.
+	var available := Callable()
 	## -> String, the authored pose re-read behind Reload posed base; "" on success.
 	var reload_posed_base := Callable()
 
@@ -69,27 +66,23 @@ class WheelTarget extends RefCounted:
 	var act := false
 
 
-## The live act reads. Built in `_ready()` unless a suite bound its own.
+## The live act and roster reads. Built in `_ready()` unless a suite bound its own.
 var host: Host = null
-## Set by the entry: the body-change service, the offer service and the Negotiation service.
+## The handles the buttons act through; `wire()` is the only writer.
 var body_change: BODY_CHANGE_SERVICE = null
-var initiation: INITIATION = null
-var negotiation: NEGOTIATION = null
-## The services the buttons act through. The anatomy facade is typed; the pack's one hull rebuild is
-## a bound Callable so this node never imports a pack file.
-var anatomy: ANATOMY = null
-## The placement editor, built from the anatomy facade the entry hands in. It stays untyped
+var mares: MARES = null
+var act_lock: ACT_LOCK = null
+## The anatomy core the entry hands in. Its debug reads are bound as placement-port callables, so
+## this node names only its node interface.
+var anatomy: Node = null
+var hud: HUD = null
+var eligibility: ELIGIBILITY = null
+var stool: STOOL = null
+## The process dialogue service, for the prompt rows; optional.
+var dialogue: DIALOGUE = null
+## The placement editor, built from the anatomy core the entry hands in. It stays untyped
 ## because a world service may not preload the config service's private type module.
 var _placement = null
-var hud: Node = null
-## The act frame the live reads name; `wire()` is the only writer.
-var act_owner: ACT_OWNER = null
-## The roster, the capability reads and the cycle service; `wire()` is the only writer.
-var _ponies: PONIES = null
-var _eligibility: ELIGIBILITY = null
-var _estrus: ESTRUS = null
-## The pack's one hull rebuild, bound once so this node never imports a pack file.
-var _pantyhose_rebuild: Callable = Callable()
 
 var _debug_wheel: DEBUG_WHEEL
 ## The installed Idle Life entry node, for the deep-stretch action.
@@ -104,24 +97,24 @@ func _ready() -> void:
 	CHANGE.on_changed(Callable(self, "apply_settings"))
 
 
-## Set by the entry: the services the buttons act through.
-func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
-		negotiation: NEGOTIATION, anatomy: ANATOMY,
-		pantyhose: Node, owner: ACT_OWNER, hud: Node = null, ponies: PONIES = null,
-		eligibility: ELIGIBILITY = null, estrus: ESTRUS = null) -> void:
-	self.body_change = body_change
-	self.initiation = initiation
-	self.negotiation = negotiation
-	self.anatomy = anatomy
+## Set by the entry: the handles every action reads through.
+func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT_LOCK,
+		anatomy_in: Node, hud_in: HUD, eligibility_in: ELIGIBILITY, stool_in: STOOL,
+		dialogue_in: DIALOGUE = null) -> void:
+	body_change = body_change_in
+	mares = mares_in
+	act_lock = act_lock_in
+	anatomy = anatomy_in
+	hud = hud_in
+	eligibility = eligibility_in
+	stool = stool_in
+	dialogue = dialogue_in
 	_placement = C.placement_editor(_placement_port())
-	self.act_owner = owner
-	self.hud = hud
-	_ponies = ponies
-	_eligibility = eligibility
-	_estrus = estrus
-	_pantyhose_rebuild = Callable(pantyhose, "rebuild_hull")
-	assert(body_change != null and initiation != null and negotiation != null)
-	assert(anatomy != null and pantyhose != null and owner != null)
+	# A wire after the node entered the tree rebuilds the reads it would have built in `_ready`.
+	if is_inside_tree():
+		host = _host()
+	assert(body_change != null and mares != null and act_lock != null)
+	assert(anatomy != null and eligibility != null and stool != null)
 
 
 ## Leave the settings notification as the node leaves the tree; the facade no longer forwards it.
@@ -135,21 +128,26 @@ func apply_settings() -> void:
 		close_debug_wheel()
 
 
-## The live act reads the actions need. Every one is a facade read, so the node builds its own.
+## The live act and roster reads the actions need. Every one is a facade read.
 func _host() -> Host:
 	var built := Host.new()
 	built.act = Callable(self, "_live_act")
-	if is_instance_valid(_ponies):
-		built.runtime_for = Callable(_ponies, "runtime_for")
-		built.runtimes = Callable(_ponies, "live_ponies")
-	built.act_target = Callable(self, "_act_target_capability")
+	built.bodies = Callable(self, "_live_bodies")
+	if is_instance_valid(mares):
+		built.act_ready = Callable(mares, "act_ready")
+		built.available = Callable(mares, "available")
 	built.reload_posed_base = Callable(POSES, "reload_authored_base")
 	return built
 
 
-## The Host callback: the frame's runtime, or null without an owner.
-func _live_act() -> Node:
-	return act_owner.active() if is_instance_valid(act_owner) else null
+## The Host callback: the frame's live Act node, or null without a lock.
+func _live_act() -> ACT:
+	return act_lock.active() as ACT if is_instance_valid(act_lock) else null
+
+
+## The live mare bodies the aim, the idle form request and Show data's roster row walk.
+func _live_bodies() -> Array:
+	return WORLD.mares()
 
 
 ## The installed Idle Life entry node, when that mod is on; the deep-stretch action uses it.
@@ -157,35 +155,12 @@ func on_idle_life(node: Node) -> void:
 	_idle_life = node if node.has_method("play") else null
 
 
-## Debug Actions entries; the two offer buttons force a proactive ask through the initiation path.
-func action_bed_offer() -> String:
-	return _debug_offer_request(CATALOG.MISSIONARY)
-
-
-func action_standing_offer() -> String:
-	return _debug_offer_request(CATALOG.STANDING)
-
-
-## Debug: form an Anon offer without typing the line; the classifier still decides the answer.
-func action_anon_offer() -> String:
-	if not is_instance_valid(negotiation) or not is_instance_valid(WORLD.player_rig()):
-		return "Act system not ready."
-	var aimed := _aimed_target()
-	if not aimed.message.is_empty():
-		return aimed.message
-	var formed := negotiation.begin_anon_offer(aimed.runtime, "I want you. Come here.")
-	LOG.debug("anon offer button: %s formed=%s", [str(aimed.pony.name), str(formed)])
-	if formed:
-		return "Anon offer started for %s." % str(aimed.pony.name)
-	return "Anon offer refused for %s." % str(aimed.pony.name)
-
-
 ## Wheel-only: start the stock bed cuddle. The bed, recline and invite sequence runs after this
 ## returns, so the wheel closes immediately and the debug log carries the detailed result.
 func action_bed_cuddle() -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Player not ready."
-	var aimed := _aimed_target(false)
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
 	if not is_instance_valid(DEBUG_BED.find_bed()):
@@ -203,11 +178,9 @@ func _bed_cuddle_sequence(target: Node) -> void:
 ## ignores her posture and a live act, so the idle is forced to the end.
 func action_deep_stretch() -> String:
 	var target: Node = null
-	var act: Node = _act()
-	if is_instance_valid(act):
-		var pony: Variant = act.get("pony")
-		if pony is Node3D and is_instance_valid(pony):
-			target = pony
+	var ctx := _context(_act())
+	if ctx != null and is_instance_valid(ctx.mare):
+		target = ctx.mare
 	else:
 		target = _aim()
 	return DEBUG_STRETCH.stretch(_idle_life, target as Node3D)
@@ -243,10 +216,11 @@ func _debug_cycle_toggle(phase_name: String) -> String:
 func debug_cycle_phase() -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return ""
-	var aimed := _aimed_target()
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return ""
-	return str(_session(aimed.runtime).cycle_phase())
+	var heat := _heat_node(aimed.pony)
+	return heat.phase(aimed.pony) if heat != null else ""
 
 
 func _debug_cycle_request(phase_name: String) -> String:
@@ -254,21 +228,20 @@ func _debug_cycle_request(phase_name: String) -> String:
 
 
 ## Apply one estrus phase to the aimed mare; "" resumes the automatic cycle. The toggle form sends
-## a mare already in the phase back to automatic. The returned string carries the refusal or the
+## a mare already in the phase back to automatic. The override is the shared cycle's debug read and
+## the per-mare heat node answers the live phase. The returned string carries the refusal or the
 ## applied result.
 func _apply_cycle(phase_name: String, toggle: bool) -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Player not ready."
-	var aimed := _aimed_target()
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
 	var phase := phase_name
-	if toggle and str(_session(aimed.runtime).cycle_phase()) == phase_name:
+	var heat := _heat_node(aimed.pony)
+	if toggle and heat != null and heat.phase(aimed.pony) == phase_name:
 		phase = CYCLE.NORMAL
-	if is_instance_valid(_estrus):
-		_estrus.debug_set_phase(aimed.pony, phase)
-	else:
-		CYCLE.set_override(DEBUG_PONY.id(aimed.pony), phase)
+	CYCLE.set_override(DEBUG_PONY.id(aimed.pony), phase)
 	if toggle:
 		var verb := "cleared" if phase == CYCLE.NORMAL else "forced"
 		LOG.debug("cycle %s %s=%s", [phase_name, str(aimed.pony.name), phase])
@@ -278,7 +251,7 @@ func _apply_cycle(phase_name: String, toggle: bool) -> String:
 	return "Cycle for %s: %s." % [str(aimed.pony.name), label]
 
 
-## Debug form actions: the act's generic request when an act is live, the source directly while
+## Debug form actions: the act's own handover when an act is live, the source directly while
 ## idle. A missing source refuses and does nothing.
 func action_form_true() -> String:
 	return _form_change_request(true, "")
@@ -303,16 +276,18 @@ func action_form_idle() -> String:
 
 func _form_change_request(true_form: bool, shape_id: String) -> String:
 	var label := "her true form" if true_form else C.char(shape_id).name
-	var act: Node = _act()
+	var act := _act()
 	if is_instance_valid(act):
-		var session: Variant = _session(act)
-		if session != null and session.has_method("request_form_change"):
-			var result: Variant = session.request_form_change(true_form, shape_id)
-			if result is Dictionary:
-				var answer: Dictionary = result
-				LOG.debug("form change %s: %s", [label, str(answer.get("reason", ""))])
-				return str(answer.get("message", answer.get("reason", "")))
+		var ctx := _context(act)
+		var handover: RefCounted = ctx.handover if ctx != null else null
+		if handover == null or not handover.has_method("request"):
+			return "Form: the act holds no form handover."
+		var answer: Variant = handover.call("request", true_form, shape_id, true)
+		if answer == null:
 			return "Form change refused."
+		LOG.debug("form change %s: %s", [label, str(answer.reason)])
+		var message := str(answer.message)
+		return message if not message.is_empty() else "Form change refused."
 	var body := _form_body()
 	if body == null or not is_instance_valid(body_change):
 		return "No shape-changing mare."
@@ -332,9 +307,9 @@ func _form_body() -> Node3D:
 	var target: Node = _aim()
 	if target is Node3D and _shape_source_for(target) != null:
 		return target
-	for pony: Variant in _runtimes():
-		if pony is Node3D and is_instance_valid(pony) and _shape_source_for(pony) != null:
-			return pony
+	for body: Variant in _bodies():
+		if body is Node3D and is_instance_valid(body) and _shape_source_for(body) != null:
+			return body as Node3D
 	return null
 
 
@@ -353,37 +328,13 @@ func _form_source() -> Variant:
 	return null
 
 
-## Shared by the Debug actions.
-func _debug_offer_request(pose := "") -> String:
-	if not is_instance_valid(initiation) or not is_instance_valid(WORLD.player_rig()):
-		return "Act system not ready."
-	var aimed := _aimed_target()
-	if not aimed.message.is_empty():
-		LOG.debug("request: %s", [aimed.message])
-		return aimed.message
-	var result: INITIATION.ForceResult = initiation.force(aimed.runtime, pose)
-	var started := result != null and result.ok
-	var label := ""
-	if pose == CATALOG.MISSIONARY:
-		label = " (bed)"
-	elif pose == CATALOG.STANDING:
-		label = " (standing)"
-	if started:
-		LOG.debug("request button: %s%s", [str(aimed.pony.name), label])
-		return "Offer started for %s%s." % [str(aimed.pony.name), label]
-	var reason := "unknown"
-	if result != null and not result.reject.is_empty():
-		reason = result.reject
-	LOG.debug("request button reject %s%s reason=%s", [str(aimed.pony.name), label, reason])
-	return "Offer rejected for %s%s: %s." % [str(aimed.pony.name), label, reason]
-
-
 ## Debug: re-read the authored pose base in place; a live act takes it on the next frame.
 func action_reload_pose() -> String:
 	var error := ""
-	var act: Node = _act()
-	if is_instance_valid(act):
-		error = str(_session(act).reload_pose_asset())
+	var ctx := _context(_act())
+	if ctx != null and ctx.pose != null:
+		var view: Variant = ctx.pose.view()
+		error = ctx.pose.reload_authored(str(view.id) if view != null else "")
 	else:
 		error = _reload_posed_base()
 	if not error.is_empty():
@@ -406,22 +357,19 @@ func action_facesit_variant() -> String:
 
 
 ## One variant toggle: `from` is the public pose whose edge enters the internal `to`, and the two
-## edges are each other's reverse. Only the pose service decides, so both buttons report alike.
+## edges are each other's reverse. Only the pose part decides, so both buttons report alike.
 func _toggle_pose(from: String, to: String, trigger: String) -> String:
-	var act: Node = _act()
-	if not is_instance_valid(act):
+	var ctx := _context(_act())
+	if ctx == null or ctx.pose == null:
 		return "No act."
-	var view: Variant = _session(act).pose_view()
+	var view: Variant = ctx.pose.view()
 	var active := str(view.id) if view != null else ""
 	if active.is_empty():
 		return "No act."
 	if active != from and active != to:
 		return "Only in a %s act." % from
 	var target := to if active == from else from
-	var input: Variant = _act_input(act)
-	if input == null:
-		return "No act."
-	var result: Variant = input.request_pose(target, trigger)
+	var result: Variant = ctx.pose.request_pose(target, trigger)
 	if not result is POSES.PoseResult:
 		return "Pose request failed."
 	var pose_result := result as POSES.PoseResult
@@ -436,7 +384,7 @@ func _toggle_pose(from: String, to: String, trigger: String) -> String:
 func action_show_data() -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Player not ready."
-	var aimed := _aimed_target(false)
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
 	var data := _debug_data(aimed.pony)
@@ -457,24 +405,15 @@ func _debug_data(target: Node) -> Dictionary:
 	var data := {"target": target, "sections": []}
 	if not is_instance_valid(target):
 		return data
-	var runtime: Node = _runtime_for(target)
 	var id := _debug_pony_id(target)
-	var act: Node = _act()
 	var sections: Array = data["sections"]
-	sections.append(_debug_section("TARGET", _debug_target_rows(target, runtime, id)))
-	sections.append(_debug_section("CYCLE", _debug_cycle_rows(runtime)))
-	sections.append(_debug_section("GATE", _debug_gate_rows(target, runtime)))
-	if is_instance_valid(initiation):
-		sections.append(_debug_section("REQUEST", initiation.debug_rows(target)))
-	else:
-		sections.append(_debug_section("REQUEST", ["request service unavailable"]))
-	if is_instance_valid(negotiation):
-		sections.append(_debug_section("NEGOTIATION", negotiation.debug_rows(target)))
-	else:
-		sections.append(_debug_section("NEGOTIATION", ["negotiation service unavailable"]))
-	if is_instance_valid(act) and runtime == act:
-		sections.append(_debug_section("ACT", _debug_act_rows(runtime)))
-	sections.append(_debug_section("STOOL", _debug_stool_rows(runtime)))
+	sections.append(_debug_section("TARGET", _debug_target_rows(target, id)))
+	sections.append(_debug_section("CYCLE", _debug_cycle_rows(target)))
+	sections.append(_debug_section("GATE", _debug_gate_rows(target)))
+	var act := _act()
+	if is_instance_valid(act) and _context_id(act) == id:
+		sections.append(_debug_section("ACT", _debug_act_rows(act)))
+	sections.append(_debug_section("STOOL", _debug_stool_rows(target, id)))
 	sections.append(_debug_section("HISTORY", _debug_history_rows(target)))
 	sections.append(_debug_section("PROMPT", _debug_prompt_rows(target)))
 	sections.append(_debug_section("BED", DEBUG_BED.rows(target)))
@@ -488,32 +427,37 @@ func _debug_section(title: String, rows: Array) -> Dictionary:
 	return {"title": title, "rows": lines}
 
 
-func _debug_target_rows(target: Node, runtime: Variant, id: String) -> Array[String]:
+func _debug_target_rows(target: Node, id: String) -> Array[String]:
 	var state := "none"
-	if is_instance_valid(runtime):
-		state = "live" if runtime == _act() else "idle"
+	if _context_id(_act()) == id and not id.is_empty():
+		state = "live"
+	elif _has_body(target):
+		state = "idle"
 	return ["pony=%s id=%s" % [str(target.name), id if not id.is_empty() else "?"],
-		"runtime=%s" % state]
+		"act=%s" % state]
 
 
-func _debug_cycle_rows(runtime: Variant) -> Array[String]:
-	if not is_instance_valid(runtime):
-		return ["no runtime"]
-	var session: Variant = _session(runtime)
-	if session == null:
-		return ["no runtime"]
-	var phase := str(session.cycle_phase())
-	var override := str(session.cycle_override())
+func _debug_cycle_rows(target: Node) -> Array[String]:
+	var heat := _heat_node(target)
+	if heat == null:
+		return ["no heat node"]
+	var phase := heat.phase(target)
+	var override := CYCLE.override_for(_debug_pony_id(target))
 	return ["phase=%s override=%s" % [phase, override if not override.is_empty() else "none"],
 		"heat=%s" % str(phase == CYCLE.HEAT)]
 
 
-func _debug_gate_rows(target: Node, runtime: Variant) -> Array[String]:
-	if not is_instance_valid(_ponies):
+## The gate the initiators read: the roster's durable readiness, her availability now, the lock,
+## the aim read and the pose the posture would ask for.
+func _debug_gate_rows(target: Node) -> Array[String]:
+	if host == null or not host.act_ready.is_valid():
 		return ["no roster"]
-	if not is_instance_valid(runtime):
-		return ["no runtime"]
-	var view: Camera3D = WORLD.camera()
+	var id := _debug_pony_id(target)
+	var ready := bool(host.act_ready.call(id))
+	var available := bool(host.available.call(target)) if host.available.is_valid() else false
+	var rows: Array[String] = ["act_ready=%s available=%s locked=%s" % [
+		str(ready), str(available), str(is_instance_valid(_act()))]]
+	var view := WORLD.camera()
 	var dist := -1.0
 	var dot := -1.0
 	if is_instance_valid(view) and target is Node3D:
@@ -522,53 +466,67 @@ func _debug_gate_rows(target: Node, runtime: Variant) -> Array[String]:
 		dist = delta.length()
 		if dist > 0.001:
 			dot = (-view.global_basis.z).dot(delta.normalized())
+	var requested := ""
+	if target is Node3D:
+		requested = WORLD.pony(target).posture_requested()
 	var pose := CATALOG.STANDING
-	var source := ""
-	var scene: Variant = _ponies.scene_of(runtime) if is_instance_valid(_ponies) else null
+	var source := "standing"
 	var bed: Variant = null
-	var requested := WORLD.pony(target).posture_requested()
 	if requested == "lie_down":
 		pose = CATALOG.MISSIONARY
 		source = "already_lying"
-		bed = scene.find_bed_under() if scene != null else null
-	var line := str(scene.debug_line(pose, source, bed, dist, dot)) \
-		if scene != null else "no debug line"
-	return [line]
+		bed = WORLD.bed_under((target as Node3D).global_position)
+	rows.append("pose=%s source=%s bed=%s dist=%.2f dot=%.2f" % [
+		pose, source, _node_name(bed), dist, dot])
+	return rows
 
 
-func _debug_act_rows(runtime: Variant) -> Array[String]:
-	var session: Variant = _session(runtime)
-	var state := int(session.state) if session != null else 0
-	var pose_id := str(session.pose_id) if session != null else ""
-	var rows: Array[String] = [
-		"state=%d pose=%s" % [state, pose_id],
-		"climaxes=%d satisfaction=%.2f" % [
-			int(runtime.get("pony_climaxes")), float(runtime.get("satisfaction"))],
-	]
-	if session != null:
+func _debug_act_rows(act: ACT) -> Array[String]:
+	var ctx := _context(act)
+	if ctx == null:
+		return ["no context"]
+	var view: Variant = ctx.pose.view() if ctx.pose != null else null
+	var rows: Array[String] = ["state=%s pose=%s" % [
+		ctx.public_state, str(view.id) if view != null else ""]]
+	var readiness := ctx.readiness
+	if readiness != null:
+		rows.append("climaxes=%d satisfaction=%.2f" % [
+			readiness.climaxes(), readiness.satisfaction()])
+	if ctx.face != null:
 		rows.append("face:")
-		for row: Variant in session.act_face_rows():
+		for row: Variant in ctx.face.rows(ctx.face.beat_context()):
 			rows.append("  " + str(row))
+	if ctx.pose != null and view != null:
 		rows.append("pose state:")
-		for row: Variant in session.pose_state_rows():
+		for row: Variant in ctx.pose.diagnostics().state_rows(int(view.pose_state)):
 			rows.append("  " + str(row))
 	return rows
 
 
-func _debug_stool_rows(runtime: Variant) -> Array[String]:
-	if not is_instance_valid(runtime):
-		return ["no runtime"]
-	var presentation := _ponies.presentation_of(runtime)
-	if presentation == null:
+## The live act's stool part, else the supply counts the footstool service answers.
+func _debug_stool_rows(_target: Node, id: String) -> Array[String]:
+	if _context_id(_act()) == id and not id.is_empty():
+		var ctx := _context(_act())
+		var part: RefCounted = ctx.stool if ctx != null else null
+		if part == null or not part.has_method("state_text"):
+			return ["stool part not built"]
+		return [str(part.call("state_text"))]
+	if not is_instance_valid(stool):
 		return ["stool unavailable"]
-	return [str(presentation.stool_state_text())]
+	if not is_instance_valid(WORLD.world_root()):
+		return ["stool supply unavailable"]
+	var store: Object = WORLD.inventory().store()
+	if store == null:
+		return ["stool supply unavailable"]
+	return ["case=%d free=%d owned=%d" % [
+		stool.case_count(store), stool.free_slots(store), stool.owned_count(store)]]
 
 
 ## Debug: cycle the game's expression faces on the active act or the aimed mare.
 func action_force_act_face() -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Player not ready."
-	var aimed := _aimed_target(false)
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
 	var faces: Array = WORLD.face(aimed.pony).line_faces().keys()
@@ -577,9 +535,10 @@ func action_force_act_face() -> String:
 	_debug_face_index = (_debug_face_index + 1) % faces.size()
 	var face := str(faces[_debug_face_index])
 	var shown := false
-	var session: Variant = _session(aimed.runtime)
-	if session != null:
-		shown = bool(session.force_act_face(face))
+	var ctx := _context(_act())
+	if ctx != null and ctx.face != null and _context_id(_act()) == _debug_pony_id(aimed.pony):
+		ctx.face.sync_settings(C.face_debug)
+		shown = ctx.face.force_face(face)
 	if not shown:
 		shown = FACE.react(aimed.pony, face, 3.0)
 	LOG.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
@@ -587,23 +546,11 @@ func action_force_act_face() -> String:
 		"" if shown else " (a spoken line owns the face)"]
 
 
-## Debug: drop her offer cooldown, so the next scan may offer her again.
-func action_clear_cooldown() -> String:
-	var aimed := _aimed_target(false)
-	if not aimed.message.is_empty():
-		return aimed.message
-	var name := str(aimed.pony.name)
-	if not is_instance_valid(initiation) or not initiation.clear_cooldown(aimed.pony):
-		return "No request state for %s." % name
-	LOG.debug("request cooldown cleared %s", [name])
-	return "Offer cooldown cleared for %s." % name
-
-
 ## Debug: clear the aimed mare's long-term act history.
 func action_reset_act_history() -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Act system not ready."
-	var aimed := _aimed_target(false)
+	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
 	var id := _debug_pony_id(aimed.pony)
@@ -674,16 +621,17 @@ func _debug_prompt_rows(target: Node) -> Array[String]:
 	if id.is_empty():
 		rows.append("no relationship id")
 		return rows
-	var runtime: Node = _runtime_for(target)
-	if not is_instance_valid(runtime):
-		rows.append("no runtime")
-		return rows
-	rows.append("prompt_note: " + str(_session(runtime).prompt_note()))
-	rows.append("cycle_note: " + str(_session(runtime).cycle_note()))
+	var heat := _heat_node(target)
+	if heat != null:
+		var cycle_note := CYCLE.prompt_note(heat.phase(target))
+		rows.append("cycle_note: " + (cycle_note if not cycle_note.is_empty() else "none"))
 	var history_row := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
 		id, ACT_HISTORY.day_now())
 	var history_note := ACT_HISTORY.prompt_note(history_row)
 	rows.append("history_note: " + (history_note if not history_note.is_empty() else "none"))
+	if is_instance_valid(dialogue):
+		var relationship := dialogue.relationship_note(id, "")
+		rows.append("relationship_note: " + (relationship if not relationship.is_empty() else "none"))
 	var ctx := WORLD.director().world_context()
 	if ctx != null:
 		var events := WORLD.story().events(id, 10)
@@ -714,14 +662,6 @@ func action_give_stool() -> String:
 	return "Footstool added."
 
 
-## Rebuild the worn-garment depth field after a precision edit. The integration owns the cache
-## and the scan; the actions node only forwards the button.
-func action_pantyhose_rebuild() -> String:
-	if not _pantyhose_rebuild.is_valid():
-		return "Pantyhose integration is not running."
-	return str(_pantyhose_rebuild.call())
-
-
 func _debug_pony_id(target: Node) -> String:
 	return DEBUG_PONY.id(target)
 
@@ -734,14 +674,17 @@ func action_force_tolerance_stop() -> String:
 	return _debug_force_tolerance("stop")
 
 
+## The consent part consumes the request on its next tick. It is live only once Progress started
+## the act, so a Start-phase press refuses.
 func _debug_force_tolerance(kind: String) -> String:
-	var act: Node = _act()
+	var act := _act()
 	if not is_instance_valid(act):
 		return "No act is active."
-	var session: Variant = _session(act)
-	if session == null:
+	var ctx := _context(act)
+	var consent: RefCounted = ctx.consent if ctx != null else null
+	if consent == null or not consent.has_method("force"):
 		return "The act cannot force a neglect warning."
-	if not bool(session.force_tolerance(kind)):
+	if not bool(consent.call("force", kind)):
 		return "Neglect forcing is only available during a live act."
 	return "Neglect %s queued." % kind
 
@@ -918,15 +861,14 @@ func debug_wheel_allowed() -> bool:
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 
 
-## The wheel's target: the active act's pony while an act runs, else the aimed mare.
+## The wheel's target: the active act's mare while an act runs, else the aimed mare.
 func debug_wheel_context() -> WheelTarget:
 	var out := WheelTarget.new()
-	var act: Node = _act()
-	if is_instance_valid(act):
+	var ctx := _context(_act())
+	if ctx != null:
 		out.act = true
-		var act_pony: Variant = act.get("pony")
-		if is_instance_valid(act_pony) and act_pony is Node:
-			out.pony = act_pony as Node
+		if is_instance_valid(ctx.mare):
+			out.pony = ctx.mare
 			out.source = "act"
 		return out
 	var target: Node = _aim()
@@ -950,19 +892,14 @@ func _aim() -> Node:
 	return _aimed_pony(WORLD.camera())
 
 
-## The aimed mare and her runtime, or the message that says why an action cannot run. An action
-## that only needs the pony passes `runtime_required` false and reads `pony` alone.
-func _aimed_target(runtime_required := true) -> AimedTarget:
-	var out := AimedTarget.new()
+## The aimed mare, or the message that says why an action cannot run.
+func _aimed_mare() -> AimedMare:
+	var out := AimedMare.new()
 	var target: Node = _aim()
 	if not is_instance_valid(target):
 		out.message = "No mare under the crosshair."
 		return out
 	out.pony = target
-	out.runtime = _runtime_for(target)
-	if runtime_required and not is_instance_valid(out.runtime):
-		out.runtime = null
-		out.message = "No runtime for %s." % str(target.name)
 	return out
 
 
@@ -1001,44 +938,54 @@ func _aimed_pony(view: Camera3D) -> Node:
 	return best
 
 
-
-func _act() -> Node:
+## The live Act node, or null.
+func _act() -> ACT:
 	if host == null or not host.act.is_valid():
 		return null
-	var runtime: Node = host.act.call()
-	return runtime if is_instance_valid(runtime) else null
+	return host.act.call() as ACT
 
 
-## The act's input protocol through the runtime's session handle. The debug actions are the only
-## non-key caller of the pose request.
-func _act_input(act: Node) -> Variant:
-	var session: Variant = _session(act)
-	return session.input if session != null else null
-
-
-func _runtime_for(pony: Node) -> Node:
-	if host == null or not host.runtime_for.is_valid():
+## The Act's typed context, or null when no act is live or the node has none.
+func _context(act: ACT) -> TYPES.Context:
+	if not is_instance_valid(act):
 		return null
-	var runtime: Node = host.runtime_for.call(pony)
-	return runtime if is_instance_valid(runtime) else null
+	return act.context()
 
 
-func _runtimes() -> Array:
-	if host == null or not host.runtimes.is_valid():
+## The Act's mare id, or "" without a live act.
+func _context_id(act: ACT) -> String:
+	var ctx := _context(act)
+	return ctx.mare_id if ctx != null else ""
+
+
+## The per-mare heat node, or null when the roster has not attached one.
+func _heat_node(pony: Node) -> HEAT:
+	if not is_instance_valid(pony):
+		return null
+	return pony.get_node_or_null(HEAT.NODE_NAME) as HEAT
+
+
+## The live mare bodies the aim and the idle form request walk.
+func _bodies() -> Array:
+	if host == null or not host.bodies.is_valid():
 		return []
-	var list: Variant = host.runtimes.call()
+	var list: Variant = host.bodies.call()
 	return list if list is Array else []
 
 
-func _is_act_target(pony: Variant) -> bool:
-	return host != null and host.act_target.is_valid() and bool(host.act_target.call(pony))
-
-
-## The eligibility service's act-target rule behind the Host's `act_target` read.
-func _act_target_capability(pony: Variant) -> bool:
-	if not is_instance_valid(pony) or not pony is Node or not is_instance_valid(_eligibility):
+func _has_body(pony: Node) -> bool:
+	if not is_instance_valid(pony):
 		return false
-	return _eligibility.eligible(pony as Node, ELIGIBILITY.Target.ACT)
+	for body: Variant in _bodies():
+		if body == pony:
+			return true
+	return false
+
+
+func _is_act_target(pony: Variant) -> bool:
+	if not is_instance_valid(pony) or not pony is Node or not is_instance_valid(eligibility):
+		return false
+	return eligibility.eligible(pony as Node, ELIGIBILITY.Target.ACT)
 
 
 func _reload_posed_base() -> String:
@@ -1051,3 +998,7 @@ func _shape_source_for(pony: Node) -> Variant:
 	if not is_instance_valid(body_change) or not pony is Node3D:
 		return null
 	return body_change.source_for(pony as Node3D)
+
+
+func _node_name(value: Variant) -> String:
+	return str((value as Node).name) if value is Node and is_instance_valid(value) else "none"

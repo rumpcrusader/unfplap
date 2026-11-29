@@ -29,7 +29,7 @@ godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
 	-- --mod-src unfplap --skip-title \
-	--world-id unfplap-test \
+	--world-id unfplap-test-rewrite \
 	--lab res://mods/unfplap/tests/test_lab.gd \
 	--season=summer \
 	2>&1 | tee "$ROOT/last-run.log"

@@ -11,7 +11,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const REQUIRED := ["feelings", "excitement", "beat"]
 
-## The act's "she is close" cue, matching dialogue/utterance_scheduler.gd `CLOSE_AT`.
+## The act's "she is close" cue, matching the shared cue table's `CLOSE_AT`.
 const CLOSE_AT := 65.0
 const READINESS_MAX := 100.0
 ## A real stroke inside this window keeps the build going; it matches the act's stroke memory.

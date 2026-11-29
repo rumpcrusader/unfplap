@@ -1,9 +1,10 @@
 # Kiss
 
 The act's kiss belongs to four owners and no service. The input decision reads the kiss key and the
-lean and writes the two state facts every other system reads. The camera owns the lean-in: its own
-amount, the forward and sideways travel, the over-the-shoulder yaw, the missionary aim from his eye
-to his authored mouth, and the eye clearance. The face owns the bed kiss's expression layer. The
+lean and leaves the Act one intent; the live state consumes it, starts or ends the kiss and writes
+the two facts every other system reads. The camera owns the lean-in: its own amount, the forward
+and sideways travel, the over-the-shoulder yaw, the missionary aim from his eye to his authored
+mouth, and the eye clearance. The face owns the bed kiss's expression layer. The
 act's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
 starts it.
@@ -16,8 +17,8 @@ what separates a real front lean from a sideways one. A kiss starts once per hol
 kiss holds off the next one briefly. The side is latched from the requested lean, not the lagging
 camera, so switching sides and pressing again cannot keep the old side.
 
-The key is live in the act and its climax, and in the standing afterglow; in the bed afterglow it
-is not. It is ignored while the oral turn is the contact, while the auto settings layer is open,
+The key is live in the act and its climax, and in neither afterglow: a held afterglow starts no
+kiss. It is ignored while the oral turn is the contact, while the auto settings layer is open,
 and outside the two poses. A refused stock kiss means no kiss and no touch scored; there is no
 custom fallback. The kiss key never ends the act, and the act's kiss ends when the key or the lean
 does, or when the game's own affection ends underneath it.
@@ -54,6 +55,7 @@ being active rather than on the fade.
 ## Boundaries
 
 The act's state facts are the only place the kiss is visible to the rest of the act: active, amount
-and side, one writer each. A world close puts the stock rows back even when the act never reached
-its exit. The runtime owns the state machine and the teardown, the camera the shot and the aim, the
-face the expression and the act the trigger and the score.
+and side, one writer each. The live state writes the active flag and the latched side; the camera
+writes the amount. A world close puts the stock rows back even when the act never reached its exit.
+The Act owns the state machine and the teardown, the camera the shot and the aim, the face the
+expression and the act the trigger and the score.

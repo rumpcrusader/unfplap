@@ -1,5 +1,5 @@
 extends Node
-## Base-game act sounds: breath and the climax squeak, built once for the world audio service.
+## Base-game act sounds: breath and the climax squeak, built once for the audio service.
 ## The service resets the clocks per act and silences them at the act's end.
 
 const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")

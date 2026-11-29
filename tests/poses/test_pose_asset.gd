@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## to pose a body missing one of its bones.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/poses/test_pose_asset.gd
 
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 
 ## Every body bone the base pose must carry, in the pose lab's `PONY_BONES` order. The runtime
 ## writes only the bones the file holds and never resets the rest, so a missing bone keeps the

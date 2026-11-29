@@ -1,14 +1,11 @@
 extends RefCounted
 ## One instance per act: which cue may become a line, and which line owns the slot.
 ## Reaction lines take the same slot but skip the pacing gates.
-## No scene or director access; the runtime does the talking.
+## No scene or director access; the dialogue facade does the talking. The bands and the cue words
+## are the shared cue table, so the act's readiness part and the dialogue read one set of values.
 
 const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
-
-const CLOSE_AT := 65.0
-const WANTING_AT := 40.0
-const CUE_GAP_MIN_S := 8.0
-const CUE_GAP_MAX_S := 30.0
+const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 
 var cue_gap: float
 ## Pacing fields the debug settings override; the runtime pushes them when an act opens and on
@@ -41,7 +38,7 @@ var _done_at := 0.0
 
 
 func reset(now: float, gap: float) -> void:
-	cue_gap = clampf(gap, CUE_GAP_MIN_S, CUE_GAP_MAX_S)
+	cue_gap = clampf(gap, CUE.CUE_GAP_MIN_S, CUE.CUE_GAP_MAX_S)
 	_last_cue_seen = ""
 	_cue_changed_at = now
 	_last_cue_text = ""
@@ -53,44 +50,15 @@ func reset(now: float, gap: float) -> void:
 	_clear_slot()
 
 
-## Her readiness band. Presentation only; the HUD and the cue prompt share it.
+## Her readiness band, from the shared cue table.
 static func mood_for(readiness: float, overwhelmed: float) -> String:
-	if overwhelmed > 0.0:
-		return "overwhelmed"
-	if readiness >= CLOSE_AT:
-		return "close"
-	if readiness >= WANTING_AT:
-		return "wanting"
-	return "warming"
+	return CUE.mood_for(readiness, overwhelmed)
 
 
-## The base cue text from the preference axes. No units, no numbers, third person like the HUD.
+## The base cue text from the shared cue table.
 static func base_cue(preferences: Dictionary, overwhelmed: float, readiness: float,
 		intensity: String, pattern: String) -> String:
-	if overwhelmed > 0.0:
-		return "She's overwhelmed."
-	if readiness >= CLOSE_AT:
-		return "She is close."
-	var wanted_intensity := str(preferences.get("intensity", "firm"))
-	var intensity_match := not intensity.is_empty() and intensity == wanted_intensity
-	if not intensity.is_empty() and not intensity_match:
-		if wanted_intensity == "soft":
-			return "She wants it softer."
-		if wanted_intensity == "rough":
-			return "She wants it harder."
-		return "She wants it firmer." if intensity == "soft" else "She wants it softer."
-	var wanted_pattern := str(preferences.get("pattern", "steady"))
-	var pattern_match := not pattern.is_empty() and pattern == wanted_pattern
-	if not pattern.is_empty() and not pattern_match:
-		match wanted_pattern:
-			"teasing":
-				return "She wants to be teased."
-			"quick":
-				return "She wants it quicker."
-		return "She wants a steadier rhythm."
-	if intensity_match and pattern_match:
-		return "She likes that."
-	return "She wants you to keep going."
+	return CUE.base_cue(preferences, overwhelmed, readiness, intensity, pattern)
 
 
 static func is_demand(text: String) -> bool:

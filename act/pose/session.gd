@@ -1,0 +1,358 @@
+extends "types.gd".Pose
+## The Act's pose part: one session per act. It owns the live pose engine, its phase and the
+## operations the Act and the presentation parts need; the phase is internal and the Act only
+## requests poses and reads when they settle.
+##
+## Update order is the engine's: the edge, the switches, the face, the events and the mods. Present
+## order is the engine's too: the space, the act body, the skeleton and the sway, written after the
+## game's own writers so the authored pose survives to the renderer.
+
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const ENGINE := preload("res://mods/unfplap/act/pose/engine.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const LOG := preload("res://mods/unfplap/shared/log.gd")
+
+## The typed handles the engine returns, reachable from the facade so a consumer imports one file.
+## They stay the engine's classes; this is an alias, never a second definition.
+const PoseResult := PT.PoseResult
+const PoseStart := PT.PoseStart
+const PoseTail := PT.PoseTail
+const PoseVerdict := PT.PoseVerdict
+const PoseReadiness := PT.PoseReadiness
+const PoseDiagnostics := PT.PoseDiagnostics
+const PoseActBody := PT.PoseActBody
+
+## The engine's one state value, mirrored into the view: a request enters, the entrance ramp makes
+## it steady, an edge returns it to steady and the fade-out returns it to none.
+var _phase := PT.Phase.NONE
+## The live entrance and restore spans; the pose ramp runs on the same clock, and the timer keeps
+## the phase moving on a rig that is not being re-skinned that frame.
+const ENTER_SECONDS := 0.6
+const EXIT_SECONDS := 0.4
+var _phase_left := 0.0
+var _engine: ENGINE = null
+var _view: POSE_VIEW = null
+var _mare: Node3D = null
+var _player: Node = null
+## The pose read model. The Act may hand its own record; a standalone session keeps a private one
+## that carries only the pair, so no act context is required to run the pose.
+var _facts: ACT_FACTS = null
+var _owns_facts := false
+## The one start aim the Act's Start measures; the idle default is the head's own forward.
+var _look := Vector3.ZERO
+var _camera_at := Vector3.INF
+## The pose the act is in, kept across the engine's release so a body swap can rebuild it.
+var _pose_id := ""
+
+
+func _init(mare: Node = null, player: Node = null, facts: ACT_FACTS = null,
+		host: Node = null) -> void:
+	_mare = mare as Node3D if is_instance_valid(mare) else null
+	_player = player if is_instance_valid(player) else null
+	if facts != null:
+		_facts = facts
+	else:
+		_facts = ACT_FACTS.new()
+		_owns_facts = true
+		if is_instance_valid(_mare):
+			_facts.pony = _mare
+	_engine = ENGINE.new(_facts, host)
+	if is_instance_valid(_mare):
+		_engine.bind_body(_mare)
+	_view = _engine.view()
+
+
+## Re-bind the act's typed read model. The Act fills it before the first request; the pair stays the
+## session's own, so a body swap only needs `bind_body`.
+func bind_facts(facts: ACT_FACTS) -> void:
+	if facts == null:
+		return
+	_facts = facts
+	_owns_facts = false
+	_engine.bind_facts(facts)
+
+
+## Re-bind the posed body after a swap. The pose is rebuilt on the new skeleton by `rebuild()`.
+func bind_body(mare: Node3D) -> void:
+	_mare = mare if is_instance_valid(mare) else null
+	_engine.bind_body(_mare)
+	if _owns_facts and is_instance_valid(_mare):
+		_facts.pony = _mare
+
+
+## The one start aim the camera measured before the entrance.
+func set_start(look: Vector3, camera_at: Vector3) -> void:
+	_look = look
+	_camera_at = camera_at
+
+
+## Enter from NONE, or switch from STEADY. False while a blend is running or the request is refused.
+func request(pose_id: String) -> bool:
+	if pose_id.is_empty():
+		return false
+	if _phase == PT.Phase.NONE:
+		var start := PT.PoseStart.new()
+		start.pose_id = pose_id
+		start.look = _look
+		start.camera_at = _camera_at
+		if not _engine.begin_act(start):
+			LOG.debug("pose request %s: begin refused", [pose_id])
+			return false
+		_pose_id = pose_id
+		_phase_left = ENTER_SECONDS
+		_phase = PT.Phase.ENTERING
+		return true
+	if _phase == PT.Phase.STEADY:
+		if pose_id == str(_view.id):
+			return false
+		var result: PT.PoseResult = _engine.request_pose(pose_id, "input", "")
+		if result == null or not result.ok:
+			return false
+		_pose_id = pose_id
+		_phase = PT.Phase.TRANSITIONING
+		return true
+	return false
+
+
+## Rebuild the live pose on a new skeleton, keeping the pose the act had; the entrance ramp is
+## skipped because the act is continuing, not entering. The pose id defaults to the one the act was
+## in before its release; the aim is re-measured by the caller after the swap.
+func rebuild(pose_id := "", look := Vector3.ZERO, camera_at := Vector3.INF) -> bool:
+	var target := pose_id if not pose_id.is_empty() else _pose_id
+	if target.is_empty():
+		return false
+	_look = look
+	_camera_at = camera_at
+	var start := PT.PoseStart.new()
+	start.pose_id = target
+	start.look = _look
+	start.camera_at = _camera_at
+	if not _engine.rebuild_act(start):
+		return false
+	_pose_id = target
+	_phase = PT.Phase.STEADY
+	_view.pose_state = POSE_VIEW.STEADY
+	return true
+
+
+## Start the exit. False when there is no live pose; the fade settles in `update()`. A session that
+## never entered has no fade and no teardown to run, so this is its one release: the Act calls
+## `exit()` on every route, including a start that failed before the first request.
+func exit() -> bool:
+	if _phase == PT.Phase.NONE:
+		_release_graph()
+		return false
+	if _phase == PT.Phase.EXITING:
+		return false
+	_engine.fade_out()
+	_phase_left = EXIT_SECONDS
+	_phase = PT.Phase.EXITING
+	return true
+
+
+func update(dt: float) -> void:
+	match _phase:
+		PT.Phase.NONE:
+			return
+		PT.Phase.ENTERING:
+			_phase_left -= maxf(dt, 0.0)
+			_tick(dt)
+			if _phase_left <= 0.0 or _engine.entered():
+				_phase = PT.Phase.STEADY
+		PT.Phase.STEADY:
+			_tick(dt)
+		PT.Phase.TRANSITIONING:
+			_tick(dt)
+			if not _engine.blending():
+				_pose_id = str(_view.id)
+				_phase = PT.Phase.STEADY
+		PT.Phase.EXITING:
+			_phase_left -= maxf(dt, 0.0)
+			_tick(dt)
+			if _phase_left <= 0.0 or _engine.exited():
+				_release()
+
+
+func present(_dt: float) -> void:
+	if _phase == PT.Phase.NONE:
+		return
+	_engine.follow_space(str(_view.family))
+	_engine.write_render_frame(_body_scale())
+
+
+## The entrance or transition blend is done.
+func steady() -> bool:
+	return _phase == PT.Phase.STEADY
+
+
+## There is no live pose; the exit has settled.
+func idle() -> bool:
+	return _phase == PT.Phase.NONE
+
+
+func view() -> POSE_VIEW:
+	return _view
+
+
+## The standing tail consumers move; a released pose's handle is a no-op.
+func tail() -> PT.PoseTail:
+	return _engine.tail()
+
+
+## The act's own Anon body; a released pose's handle reports not live.
+func act_body() -> PT.PoseActBody:
+	return _engine.act_body()
+
+
+## The asset and rig verdicts the scene gate reads.
+func readiness() -> PT.PoseReadiness:
+	return _engine.readiness()
+
+
+## The debug rows and the settled log.
+func diagnostics() -> PT.PoseDiagnostics:
+	return _engine.diagnostics()
+
+
+## One authored edge request, answered with a verdict; a refusal changes nothing at all.
+func request_pose(target_id: String, trigger := "", consent := "") -> PT.PoseResult:
+	if _phase != PT.Phase.STEADY:
+		return PT.PoseResult.make("bad_phase", "the pose is not steady")
+	return _engine.request_pose(target_id, trigger, consent)
+
+
+## Whether the live control set and edge lock allow one command. It reports; it does not execute.
+func request_command(command_id: String) -> bool:
+	return _engine.request_command(command_id)
+
+
+## Snapshot before the act changes her posture or the pose writes bones.
+func snapshot_bones() -> void:
+	_engine.snapshot_bones()
+
+
+## Put every pony bone back before the game's animation re-poses her.
+func restore_bones() -> void:
+	_engine.restore_bones()
+
+
+## The render-time pose write alone, for a caller that already followed the space this frame.
+func write_render_frame(body_scale: float) -> void:
+	_engine.write_render_frame(body_scale)
+
+
+## The live pose frame the camera and hands read: the bed frame or the ground frame.
+func follow_space(family: String) -> void:
+	_engine.follow_space(family)
+
+
+## The standing glance's head throw-back; a released pose takes no write.
+func set_head_back(value: float) -> void:
+	_engine.set_head_back(value)
+
+
+## Aim the live pose's look point and climax weight for this rendered frame.
+func aim_look(point: Vector3, climaxing: bool) -> void:
+	_engine.aim_look(point, climaxing)
+
+
+## One thrust's ear flick; a released pose or a disabled feature ignores it.
+func trigger_ear_twitch(impact: float) -> void:
+	_engine.trigger_ear_twitch(impact)
+
+
+## The authored stance's neck midpoint, for the start's one aim measurement.
+func stance_neck_point() -> Vector3:
+	return _engine.stance_neck_point()
+
+
+## A rebuilt pose starts settled; a fresh entrance keeps its ramp.
+func settle() -> void:
+	_engine.settle()
+
+
+## The restore's fade: release the live pose weight and the standing tail toward zero.
+func fade_out() -> void:
+	_engine.fade_out()
+
+
+## One live settings edit: refresh the live config, the running edge and the modifiers.
+func apply_live_settings() -> void:
+	_engine.apply_live_settings()
+
+
+## Re-read the live pose's authored asset, or a candidate's, in place.
+func reload_authored(candidate: String = "") -> String:
+	return _engine.reload_authored(candidate)
+
+
+## Release the mouth contact while the oral turn continues.
+func release_mouth_contact() -> void:
+	_engine.release_mouth_contact()
+
+
+## One pose-change fan-out: the modifier profile and the act-body channel. Idempotent.
+func pose_changed() -> void:
+	_engine.pose_changed()
+
+
+## The pose-scope start step of the one teardown: the rig-check cache, the face driver, the tail lay
+## and the bed and ground frames, keeping the pose node, the modifiers, the config and the view.
+func leave_pose_start() -> void:
+	_engine.leave_pose_start()
+
+
+## The pose-scope body step of the one teardown: the live-installed extra modifiers.
+func leave_pose_body() -> void:
+	_engine.leave_pose_body()
+
+
+## The final pose clear. Safe to repeat; a pose change never calls it. The abort's flush route
+## reaches the final clear without the settled exit, so the graph break happens here too.
+func release_pose() -> void:
+	_engine.release_pose()
+	_release_graph()
+
+
+## Warm the shared asset cache with one authored file before its first reader.
+static func warm_asset(path: String) -> void:
+	ENGINE.warm_asset(path)
+
+
+## Re-read the authored missionary base from disk for the debug reload action.
+static func reload_authored_base() -> String:
+	return ENGINE.reload_authored_base()
+
+
+## One fixed step: the engine's ordered tick. The space follow belongs to `present()`, which runs it
+## before the pose write.
+func _tick(dt: float) -> void:
+	_engine.tick(dt)
+
+
+## The settled exit: the pose-scope steps, the final clear and the bone snapshot restore, in the
+## order the one teardown built them, then the break that lets the session go.
+func _release() -> void:
+	_engine.leave_pose_start()
+	_engine.leave_pose_body()
+	_engine.release_pose()
+	_engine.restore_bones()
+	_release_graph()
+	_phase = PT.Phase.NONE
+
+
+## The one break of the engine's part graph, after the teardown has returned every bone and freed
+## every node. The engine stays reachable so a late facade call reads an inert pose; a second call
+## changes nothing.
+func _release_graph() -> void:
+	if _engine == null:
+		return
+	_engine.release()
+
+
+func _body_scale() -> float:
+	if not is_instance_valid(_mare):
+		return 1.0
+	var value: Variant = _mare.get("body_scale")
+	return float(value) if value != null else 1.0

@@ -1,0 +1,719 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The start ledger and the standing placement: the scene snapshot follows the stand-up, a standing
+## act skips it, the footstool is placed on the solved spot, the placement writes his yaw, eye and
+## position and locks the camera facing, and a bed act or an unsolvable spot writes nothing.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_start.gd
+
+const START := preload("res://mods/unfplap/act/states/start.gd")
+const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+const Types := preload("res://mods/unfplap/shared/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
+const STOOL := preload("res://mods/unfplap/act/stool.gd")
+const REST := preload("res://mods/unfplap/act/rest.gd")
+const FACE := preload("res://mods/unfplap/act/face/face.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
+const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+const MARE_ID := "start_mare"
+## The rig's spot before a placement; far from her so a solved target cannot be mistaken for it.
+const RIG_AT := Vector3(3.0, 0.0, 3.0)
+## The shipped floor under a solved standing spot, and the lift a placed footstool adds.
+const FLOOR_Y := 0.25
+const STOOL_LIFT := 0.2
+
+
+## The roster's two predicates; every live body is ready and available.
+class StubMares extends MARES:
+	func _init() -> void:
+		pass
+
+	func act_ready(_id: String) -> bool:
+		return true
+
+	func available(pony: Node) -> bool:
+		return is_instance_valid(pony)
+
+
+## The HUD calls the start makes, recorded where the ledger needs it.
+class StubHud extends HUD:
+	func _init() -> void:
+		pass
+
+	func act_inventory(_hidden: bool) -> void:
+		pass
+
+	func hide_prompt() -> void:
+		pass
+
+	func card(_facts: Variant) -> void:
+		pass
+
+	func hide_act() -> void:
+		pass
+
+	func hide_all() -> void:
+		pass
+
+
+## The dialogue calls the start makes; the line channel itself is not this suite's subject.
+class StubDialogue extends DIALOGUE:
+	func _init() -> void:
+		pass
+
+	func reset(_now: float, _gap: float) -> void:
+		pass
+
+	func prepare_vocal(_pony_id: String) -> void:
+		pass
+
+	func last_spoken_at() -> float:
+		return 0.0
+
+
+## Her face entry, counted so the ledger shows it ran.
+class StubFace extends FACE:
+	var entered := 0
+
+	func _init() -> void:
+		pass
+
+	func enter() -> void:
+		entered += 1
+
+
+## The bed part: the bind and the one capture the start makes, in the shared ledger order.
+class StubRest extends REST:
+	var log: Array[String] = []
+	var bound := 0
+	var snapshots := 0
+
+	func _init() -> void:
+		pass
+
+	func bind(_pony: Node3D, _bed: Node3D) -> void:
+		bound += 1
+
+	func snapshot_scene() -> void:
+		snapshots += 1
+		log.append("snapshot")
+
+
+## The per-act footstool: the case loan, the floor read and the one placement, recorded.
+class StubStool extends STOOL:
+	var reset_calls := 0
+	var taken := 0
+	var place_calls := 0
+	var floor_calls := 0
+	var last_target := Vector3.INF
+	var last_yaw := 0.0
+	var floor_before_place := false
+	var lift := 0.0
+
+	func _init() -> void:
+		pass
+
+	func reset() -> void:
+		reset_calls += 1
+		active = false
+		lifted = false
+
+	func needed_count() -> int:
+		return 1
+
+	func case_count() -> int:
+		return 2
+
+	func take_items(need: int) -> bool:
+		taken = need
+		active = true
+		count = need
+		return true
+
+	func floor_y_at(_at: Vector3, _body: Node3D) -> float:
+		floor_calls += 1
+		return FLOOR_Y
+
+	func place(target: Vector3, yaw: float, floor: float) -> Vector3:
+		place_calls += 1
+		floor_before_place = floor_calls > 0
+		last_target = target
+		last_yaw = yaw
+		lifted = true
+		return Vector3(target.x, floor + lift, target.z)
+
+
+## The standing placement, recorded: the probe replaces it to show where the start calls it.
+class StubPlacement extends PLACEMENT:
+	var log: Array[String] = []
+
+	func place() -> bool:
+		log.append("placement")
+		return true
+
+	func release() -> void:
+		pass
+
+
+## Her authored neck line and the pose config the placement reads, without a pose engine.
+class StubPose extends PT.Pose:
+	var handle := POSE_VIEW.new()
+	var neck := Vector3.INF
+	var snapped := 0
+
+	func request(_pose_id: String) -> bool:
+		return true
+
+	func exit() -> bool:
+		return false
+
+	func update(_dt: float) -> void:
+		pass
+
+	func present(_dt: float) -> void:
+		pass
+
+	func steady() -> bool:
+		return true
+
+	func idle() -> bool:
+		return true
+
+	func view() -> PT.PoseView:
+		return handle
+
+	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
+		return false
+
+	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
+		pass
+
+	func bind_body(_mare: Node3D) -> void:
+		pass
+
+	func bind_facts(_facts: PT.ACT_FACTS) -> void:
+		pass
+
+	func tail() -> PT.PoseTail:
+		return null
+
+	func act_body() -> PT.PoseActBody:
+		return null
+
+	func readiness() -> PT.PoseReadiness:
+		return null
+
+	func diagnostics() -> PT.PoseDiagnostics:
+		return null
+
+	func request_pose(_target_id: String, _trigger := "", _consent := "") -> PT.PoseResult:
+		return PT.PoseResult.make("refused")
+
+	func request_command(_command_id: String) -> bool:
+		return false
+
+	func snapshot_bones() -> void:
+		snapped += 1
+
+	func restore_bones() -> void:
+		pass
+
+	func write_render_frame(_body_scale: float) -> void:
+		pass
+
+	func follow_space(_family: String) -> void:
+		pass
+
+	func set_head_back(_value: float) -> void:
+		pass
+
+	func aim_look(_point: Vector3, _climaxing: bool) -> void:
+		pass
+
+	func trigger_ear_twitch(_impact: float) -> void:
+		pass
+
+	func stance_neck_point() -> Vector3:
+		return neck
+
+	func settle() -> void:
+		pass
+
+	func fade_out() -> void:
+		pass
+
+	func apply_live_settings() -> void:
+		pass
+
+	func reload_authored(_candidate := "") -> String:
+		return ""
+
+	func release_mouth_contact() -> void:
+		pass
+
+	func pose_changed() -> void:
+		pass
+
+	func leave_pose_start() -> void:
+		pass
+
+	func leave_pose_body() -> void:
+		pass
+
+	func release_pose() -> void:
+		pass
+
+
+## The camera view, recorded: the act's entry clears the facing, the placement locks it and rebases
+## the view onto the placed rig.
+class FakeView extends CAMERA_VIEW:
+	var order: Array[String] = []
+	var facing := Transform3D.IDENTITY
+	var facings := 0
+
+	func reset() -> void:
+		order.append("reset")
+		super.reset()
+
+	func begin_facing(transform: Transform3D) -> void:
+		order.append("facing")
+		facings += 1
+		facing = transform
+		super.begin_facing(transform)
+
+	func prepare() -> void:
+		order.append("prepare")
+
+	func tick() -> void:
+		order.append("tick")
+
+	func mount() -> void:
+		order.append("mount")
+
+
+## Anon's rig in a suite: the eye fields the placement writes and the stand-up the setup calls.
+class FakeRig extends CharacterBody3D:
+	var log: Array[String] = []
+	var _stand_eye := 1.7
+	var _eye_height := 1.7
+	var _pitch := 0.0
+	var eye_y := NAN
+	var eye_report := 1.7
+
+	func eye_height() -> float:
+		return eye_report
+
+	func _set_eye_y(y: float) -> void:
+		eye_y = y
+
+	func force_stand_up() -> void:
+		log.append("stand_up")
+
+
+## Her body in a suite: only an explicit reset moves her.
+class FakeMare extends Node3D:
+	var motions := 0
+	var postures: Array[String] = []
+	var sleeping := false
+	var posture := "stand"
+
+	func reset_motion(transform: Transform3D) -> void:
+		motions += 1
+		global_transform = transform
+
+	func request_posture(name: String) -> void:
+		postures.append(name)
+
+
+## The start ledger, recorded: the scene steps run for real, and the pose build and presentation are
+## replaced so the order reads without an act body. The presentation mode runs the real one.
+class ProbeStart extends START:
+	var log: Array[String] = []
+	var full_presentation := false
+
+	func _read_profile(_ctx: T.Context) -> void:
+		log.append("profile")
+
+	func _build_pose(_ctx: T.Context) -> bool:
+		log.append("pose")
+		return true
+
+	func _run_setup(ctx: T.Context) -> bool:
+		log.append("setup")
+		return super._run_setup(ctx)
+
+	func _begin_presentation(ctx: T.Context) -> void:
+		if full_presentation:
+			super._begin_presentation(ctx)
+			return
+		log.append("presentation")
+		_place_player(ctx)
+
+
+var _world: Node
+var _mare: FakeMare
+var _rig: FakeRig
+var _mares: StubMares
+var _facts: FACTS
+var _stool: StubStool
+var _view: FakeView
+var _pose: StubPose
+var _rest: StubRest
+var _face: StubFace
+## The process-scope stubs are Nodes: one pair for every case, freed with the suite.
+var _hud: StubHud
+var _dialogue: StubDialogue
+## The one real placement a case drives; released at the next case and at teardown.
+var _placement: PLACEMENT = null
+## The shared ledger order the fakes and the probe append to; one array, cleared per case.
+var _log: Array[String] = []
+var _looks: Array[Vector2] = []
+var _basis_ready := 0
+
+
+func before() -> void:
+	_world = Node.new()
+	_world.name = "StartSuiteWorld"
+	root.add_child(_world)
+	_mare = FakeMare.new()
+	root.add_child(_mare)
+	_rig = FakeRig.new()
+	root.add_child(_rig)
+	_mares = StubMares.new()
+	_facts = FACTS.new()
+	_hud = StubHud.new()
+	_dialogue = StubDialogue.new()
+	WORLD.bind_world(_world)
+	WORLD.bind_player(_rig)
+
+
+func teardown() -> void:
+	_release_placement()
+	WORLD.unbind()
+	for node: Node in [_mare, _rig, _world, _mares, _hud, _dialogue]:
+		if is_instance_valid(node):
+			if node.is_inside_tree():
+				root.remove_child(node)
+			node.free()
+
+
+func run() -> void:
+	_check_ledger_order()
+	_check_standing_skips_snapshot()
+	_check_stool_pose()
+	_check_guard_gone()
+	_check_presentation_placement()
+	_check_placement_writes()
+	_check_no_write_for_bed()
+	_check_no_write_non_finite()
+	_check_pony_front()
+	_check_release_restores()
+	if failures == 0:
+		print("ACT_START_PASS")
+	finish()
+
+
+## The one context every case reads: the request, the parts the ledger touches and the pose view the
+## placement measures from.
+func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Context:
+	_log.clear()
+	_stool = StubStool.new()
+	_view = FakeView.new()
+	_pose = StubPose.new()
+	_pose.handle.family = "standing" if pose == CATALOG.STANDING else "bed"
+	_pose.handle.pose_config = {"gaps": {"same height": 0.5, "canon": 0.3}}
+	_pose.neck = Vector3(0.0, 1.9, 0.0)
+	_rest = StubRest.new()
+	_face = StubFace.new()
+	var placement := StubPlacement.new()
+	_rest.log = _log
+	placement.log = _log
+	_rig.log = _log
+	var request := Types.ActStartRequest.new()
+	request.initiator = Types.Initiator.PLAYER
+	request.mare = _mare
+	request.mare_id = MARE_ID
+	request.pose = pose
+	request.source = source
+	request.bed = bed
+	request.is_private = true
+	var ctx := T.Context.new()
+	ctx.request = request
+	ctx.mare = _mare
+	ctx.mare_id = MARE_ID
+	ctx.metrics = Types.ActMetrics.new()
+	ctx.metrics.pony_id = MARE_ID
+	ctx.facts = _facts
+	ctx.mares = _mares
+	ctx.pose = _pose
+	ctx.rest = _rest
+	ctx.stool = _stool
+	ctx.placement = placement
+	ctx.face = _face
+	ctx.hands = HANDS.new(_facts)
+	ctx.camera = CAMERA.new(_facts, ctx.hands, _view)
+	ctx.hud = _hud
+	ctx.dialogue = _dialogue
+	return ctx
+
+
+## Every recorded value back to its starting state, and the callbacks the placement writes through.
+func _prepare_rig() -> void:
+	_log.clear()
+	_looks.clear()
+	_basis_ready = 0
+	_view.order.clear()
+	_view.facings = 0
+	_view.facing = Transform3D.IDENTITY
+	_stool.reset_calls = 0
+	_stool.taken = 0
+	_stool.place_calls = 0
+	_stool.floor_calls = 0
+	_stool.last_target = Vector3.INF
+	_stool.last_yaw = 0.0
+	_stool.floor_before_place = false
+	_stool.lift = 0.0
+	_stool.active = false
+	_mare.motions = 0
+	_mare.global_transform = Transform3D.IDENTITY
+	_rig.global_transform = Transform3D(Basis.IDENTITY, RIG_AT)
+	_rig.rotation.y = 0.5
+	_rig.velocity = Vector3.ZERO
+	_rig._stand_eye = 1.65
+	_rig._eye_height = 1.65
+	_rig._pitch = 0.2
+	_rig.eye_y = NAN
+	_rig.eye_report = 1.65
+	_facts.player_eye_height = 0.0
+	_facts.set_look = Callable(self, "_record_look")
+	_facts.set_camera_basis_ready = Callable(self, "_record_ready")
+
+
+func _record_look(yaw: float, pitch: float) -> void:
+	_looks.append(Vector2(yaw, pitch))
+
+
+## The one real placement, bound to this case's context. The previous one gives its context back
+## first, so the part's own reference to the Context never outlives the case.
+func _new_placement(ctx: T.Context) -> PLACEMENT:
+	_release_placement()
+	_placement = PLACEMENT.new()
+	_placement.bind(ctx)
+	return _placement
+
+
+func _release_placement() -> void:
+	if _placement != null:
+		_placement.release()
+	_placement = null
+
+
+func _record_ready() -> void:
+	_basis_ready += 1
+
+
+func _new_start(ctx: T.Context, full := false) -> ProbeStart:
+	var start := ProbeStart.new()
+	start.log = _log
+	start.full_presentation = full
+	start.enter(ctx)
+	return start
+
+
+## A bed act: the stand-up the setup performs lands before the scene capture, which lands before
+## the presentation, and the placement follows the camera's entry.
+func _check_ledger_order() -> void:
+	var bed := Node3D.new()
+	root.add_child(bed)
+	var ctx := _context(CATALOG.MISSIONARY, bed)
+	_prepare_rig()
+	_new_start(ctx)
+	check_contains(_log, "setup", "the start runs the scene setup")
+	check_contains(_log, "pose", "the start builds the pose")
+	check_eq(_log.count("stand_up"), 1, "a bed setup stands Anon up once")
+	check_eq(_log.count("snapshot"), 1, "a bed act captures the scene once")
+	check(_log.find("snapshot") > _log.find("stand_up"), "the scene snapshot follows the stand-up")
+	check(_log.find("snapshot") > _log.find("pose"), "the scene snapshot follows the pose build")
+	check(_log.find("snapshot") < _log.find("presentation"),
+		"the scene snapshot precedes the presentation")
+	check(_log.find("placement") > _log.find("presentation"),
+		"the placement follows the camera's entry")
+	check_eq(_stool.taken, 0, "a bed pose takes no footstool")
+	check_eq(_stool.reset_calls, 1, "the start resets the footstool part once")
+	check_eq(_face.entered, 1, "the start enters her face once")
+	bed.queue_free()
+
+
+## A standing act has no bed scene to give back, so the capture is skipped outright.
+func _check_standing_skips_snapshot() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	_new_start(ctx)
+	check_contains(_log, "setup", "the standing setup runs")
+	check_eq(_log.count("snapshot"), 0, "a standing act captures no bed scene")
+	check_eq(_rest.snapshots, 0, "the bed part is never asked for a standing snapshot")
+
+
+## The footstool is the standing pose's, and the stool part is only asked for it there.
+func _check_stool_pose() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	_new_start(ctx)
+	check_eq(_stool.taken, 1, "a standing pose takes the footstool it needs")
+	check_eq(_stool.reset_calls, 1, "a standing start resets the footstool part first")
+
+
+## The dead idle-presentation guard is gone from the start and from the world facade.
+func _check_guard_gone() -> void:
+	var start := START.new()
+	check(not start.has_method("_presentation_ready"), "the start keeps no presentation guard")
+	var world := WORLD.new()
+	check(not world.has_method("presentation_active"), "the world facade reports no presentation")
+	check(not world.has_method("presentation_settled"), "the world facade settles no presentation")
+
+
+## The real presentation enters the camera first and the placement locks the facing and rebases the
+## view after it.
+func _check_presentation_placement() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	ctx.placement = _new_placement(ctx)
+	_new_start(ctx, true)
+	check_eq(_view.order, ["reset", "facing", "prepare", "tick"],
+		"the camera's entry precedes the facing lock and the rebase")
+	check_eq(_view.facings, 1, "the presentation locks the facing once")
+	check(_rig.global_position.distance_to(RIG_AT) > 0.1, "the presentation places the rig")
+
+
+## The standing placement: his spot on her centreline, the stance, the stool, the look, the facing.
+func _check_placement_writes() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	_stool.active = true
+	_stool.lift = STOOL_LIFT
+	# The placement runs after the camera's entry in the act; the entry is what takes the view.
+	ctx.camera.camera_owned = true
+	var her := _mare.global_position
+	var forward := -_mare.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	check(placement.place(), "the standing placement writes")
+	check(_rig.global_basis.z.normalized().is_equal_approx(-forward),
+		"his forward axis faces her way")
+	var to_her := her - _rig.global_position
+	to_her.y = 0.0
+	check_approx(to_her.normalized().dot(forward), 1.0, "he stands on her centreline", 0.01)
+	check(_rig.global_position.distance_to(RIG_AT) > 0.1, "he leaves the spot he arrived at")
+	check_approx(_rig.global_position.y, FLOOR_Y + STOOL_LIFT, "the stool raises him onto its top", 0.01)
+	check_eq(_stool.place_calls, 1, "the footstool is placed once")
+	check(_stool.floor_before_place, "the floor is solved before the stool is placed")
+	check(_stool.last_target.distance_to(RIG_AT) > 0.5, "the stool stands on the solved spot")
+	check_eq(_stool.last_yaw, _rig.rotation.y, "the stool takes the solved yaw")
+	check(_rig._stand_eye > 0.0, "the standing eye line is written")
+	check_eq(_rig._eye_height, _rig._stand_eye, "his eye height matches the standing line")
+	check_eq(_rig.eye_y, _rig._stand_eye, "his eye placement follows the standing line")
+	check(_rig._pitch > 0.0, "the aim lifts to her neck above his eye")
+	check_eq(_looks.size(), 1, "the look is written once")
+	check_eq(_looks[0], Vector2(_rig.rotation.y, _rig._pitch), "the look carries his yaw and aim")
+	check_eq(_facts.player_eye_height, _rig._stand_eye, "the facts carry the standing eye line")
+	check_eq(_basis_ready, 1, "the camera basis is marked ready")
+	check_eq(_view.facings, 1, "the facing lock starts from the placement")
+	check(_view.facing.origin.is_equal_approx(_rig.global_position),
+		"the facing lock stands on the placed spot")
+	check(_view.facing.basis.z.normalized().is_equal_approx(-forward),
+		"the facing lock looks along her forward")
+	check_eq(_view.order, ["facing", "prepare", "tick"],
+		"the placement rebases the view onto the placed rig after the facing lock")
+	var gap := _expected_gap(ctx)
+	check(is_finite(gap), "the solved gap is finite")
+	var flat := Vector2(_rig.global_position.x - her.x, _rig.global_position.z - her.z).length()
+	check_approx(flat, gap, "his spot carries the configured gap offset", 0.001)
+
+
+## A bed act writes nothing through the placement.
+func _check_no_write_for_bed() -> void:
+	var bed := Node3D.new()
+	root.add_child(bed)
+	var ctx := _context(CATALOG.MISSIONARY, bed)
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	_stool.active = true
+	var before := _rig.global_transform
+	var yaw := _rig.rotation.y
+	var pitch := _rig._pitch
+	check(not placement.place(), "a bed act places nothing")
+	check_eq(_rig.global_transform, before, "a bed act leaves his spot alone")
+	check_eq(_rig.rotation.y, yaw, "a bed act leaves his yaw alone")
+	check_eq(_rig._pitch, pitch, "a bed act leaves his aim alone")
+	check_eq(_view.facings, 0, "a bed act locks no facing")
+	check_eq(_stool.place_calls, 0, "a bed act raises no footstool")
+	check_eq(_looks.size(), 0, "a bed act writes no look")
+	bed.queue_free()
+
+
+## A placement that cannot solve finite leaves the rig untouched instead of ending the act.
+func _check_no_write_non_finite() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	_rig.eye_report = NAN
+	_rig._stand_eye = NAN
+	_rig._eye_height = NAN
+	var before := _rig.global_transform
+	check(not placement.place(), "an unsolvable eye line places nothing")
+	check_eq(_rig.global_transform, before, "a non-finite solve leaves his spot alone")
+	check_eq(_rig.rotation.y, 0.5, "a non-finite solve leaves his yaw alone")
+	check_eq(_view.facings, 0, "a non-finite solve locks no facing")
+	check_eq(_looks.size(), 0, "a non-finite solve writes no look")
+	check_eq(_basis_ready, 0, "a non-finite solve marks no camera basis")
+
+
+## An AnonPony rig has her placed in front of it; the rig keeps the camera it arrived with.
+func _check_pony_front() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	ctx.metrics.player_pony = true
+	var placement := _new_placement(ctx)
+	var before := _mare.global_transform
+	check(placement.place(), "a player-pony act places her instead")
+	check_ne(_mare.global_transform, before, "she moves in front of the rig")
+	check(_mare.motions > 0, "her placement goes through her own reset")
+	check_eq(_view.facings, 0, "a player-pony act locks no facing")
+	check_eq(_stool.place_calls, 0, "a player-pony act raises no footstool")
+	check(_rig.global_transform.origin.is_equal_approx(RIG_AT), "the rig itself stays put")
+
+
+## Finish gives the eye line and the aim back, and leaves his facing where the act ended.
+func _check_release_restores() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	check(placement.place(), "the placement writes before it releases")
+	var yaw := _rig.rotation.y
+	placement.release()
+	check_eq(_rig._stand_eye, 1.65, "the standing eye line comes back")
+	check_eq(_rig._eye_height, 1.65, "his eye height comes back")
+	check_eq(_rig.eye_y, 1.65, "his eye placement comes back")
+	check_eq(_rig._pitch, 0.2, "his aim comes back")
+	check_eq(_rig.rotation.y, yaw, "his facing stays where the act ended")
+
+
+## The gap the fixture solves: the pose's size-row gap, his height scale for that preset and the
+## configured placement offset. Both fixture rows are known here, so the expected value is the
+## fixture's own arithmetic rather than a second copy of the shipped row.
+func _expected_gap(ctx: T.Context) -> float:
+	var size := ctx.camera.size_name()
+	var gap := 0.3 if size == "canon" else 0.5
+	if size == "same height":
+		gap *= ctx.camera.same_height_scale()
+	return gap + C.gap_offset_m

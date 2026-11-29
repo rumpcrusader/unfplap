@@ -30,10 +30,22 @@ ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources"}
 FACADE_NAMES = ("api.gd",)
 # A store holds a resolved document another service reads directly, with no scene work of its own.
 STORE_SERVICES = set()
-ORCHESTRATORS = {"main.gd", "runtime.gd", "api.gd"}
-# The two Other trees, owned by the runtime without being the runtime itself: the act modules and
-# the VR act handle.
-RUNTIME_MODULES = ("act/", "vr/")
+ORCHESTRATORS = {"main.gd", "api.gd"}
+# The act tree: one Act node per act and its private parts. It is not a service and it has no
+# facade; `act/node.gd` is its contract.
+ACT_ROOT = "act"
+# The per-body node trees: a node contract and its private modules, no service facade. The roster
+# creates the mare nodes on her body and the entry creates the player ones.
+NODE_ROOTS = ("player_initiator", "mare_initiator", "anatomy", "heat")
+# The node contract of each tree, relative to the tree's root. Anatomy is one contract per body.
+NODE_CONTRACTS = {
+    "act": ("act/node.gd",),
+    "player_initiator": ("player_initiator/node.gd",),
+    "mare_initiator": ("mare_initiator/node.gd",),
+    "heat": ("heat/node.gd",),
+    "anatomy": ("anatomy/mare/node.gd", "anatomy/anon/node.gd"),
+}
+NODE_CONTRACT_NAME = "node.gd"
 SHARED_KINDS = {
     "act_history.gd": "store",
     "act_facts.gd": "read model",
@@ -42,15 +54,33 @@ SHARED_KINDS = {
 # The one World facade that is not a Node: the static scene read surface. The header cannot say
 # so, because staticness is a shape of the module, not a value a facade declares.
 WORLD_STATIC = "world/api.gd"
+# The plain-object facades: the entry holds them as values, never as children. The header cannot
+# say so, because a plain object is a shape, not a declaration field.
+PLAIN_FACADES = {
+    WORLD_STATIC: "the static scene read facade",
+    "act_lock/api.gd": "the act lock is a plain RefCounted the entry owns",
+}
+# The one shared module that reads the scene: the mod's registry section is the store every
+# per-mare row lives in, and the game's registry is reachable only through the world facade.
+# Any other shared module takes its values as arguments.
+SHARED_STORE_EDGES = frozenset({("shared/mods.gd", WORLD_STATIC)})
+# A facade the entry never attaches: the static read facade is bound, the config handle is read
+# through its one static.
+UNATTACHED_FACADES = {WORLD_STATIC, "config/api.gd"}
 # The two modules whose frozen header is their contract. They are the only non-facades allowed a
 # declaration; editing either needs the user's explicit approval.
 FROZEN_HEADERS = ("shared/log.gd", "shared/perf.gd")
-# The three facade scopes. `Other` is derived from the path, never declared.
-SCOPES = ("process", "world", "pony")
+# The two composition scopes. A per-body node tree is scene work and joins the world scope without
+# a declaration; `Other` is derived from the path, never declared.
+SCOPES = ("process", "world")
 DECLARATION_FIELDS = ("Scope",)
 # The removed fields: still a declaration when they survive, on a facade or elsewhere.
 LEGACY_DECLARATION_FIELDS = ("Import", "Static")
 DECLARATION = re.compile(r"^##\s+([A-Z][A-Za-z]*):\s*(.*?)\s*$", re.MULTILINE)
+# The header's own scope sentence: `## MARES -- world service. ...` is the declaration for a facade
+# whose first line names the service instead of the field.
+DECLARATION_SCOPE = re.compile(
+    r"^##\s+[A-Z][A-Z0-9_]*\s+--\s+([a-z]+)\s+service\b", re.MULTILINE)
 EXTENDS = re.compile(r"^extends\b.*$", re.MULTILINE)
 
 
@@ -107,12 +137,21 @@ def declaration_of(text: str) -> dict[str, str]:
     }
 
 
+def declared_scope(text: str) -> str:
+    """The scope a facade declares, in the `## Scope:` field or in its header sentence."""
+    field = declaration_of(text).get("Scope", "")
+    if field:
+        return field
+    match = DECLARATION_SCOPE.search(declaration_block(text))
+    return match.group(1) if match else ""
+
+
 @lru_cache(maxsize=None)
 def facade_scope(sid: str) -> str:
     path = ROOT / sid / facade_for(sid)
     if not path.is_file():
         return ""
-    return declaration_of(read_text(str(path))).get("Scope", "")
+    return declared_scope(read_text(str(path)))
 
 
 def service_ids() -> list[str]:
@@ -129,16 +168,34 @@ def service_ids() -> list[str]:
 SERVICES = service_ids()
 
 
+def node_root_of(path: str) -> str:
+    """The node tree a shipped path belongs to, or ""."""
+    for root in (ACT_ROOT,) + NODE_ROOTS:
+        if path.startswith(root + "/"):
+            return root
+    return ""
+
+
+def is_node_contract(path: str) -> bool:
+    """True only for a tree's contract file, never for a private module below it."""
+    for root, contracts in NODE_CONTRACTS.items():
+        if path in contracts:
+            return True
+    return False
+
+
 @lru_cache(maxsize=None)
 def owner_of(path: str) -> Owner | None:
     path = path.strip().lstrip("./")
     if path in ORCHESTRATORS:
         return Owner(path[:-3], path, False, "orchestrator")
-    # The act modules are the runtime's own files and the VR act handle is the session's Other
-    # module: they may preload services, and a service that preloads one is a host import, not an
-    # edge.
-    if path.startswith(RUNTIME_MODULES):
-        return Owner("runtime", path, False, "other")
+    # The act tree and the per-body node trees are their own owners: they may preload service
+    # facades, and a service that preloads their contract is a host import, not an edge.
+    if path.startswith(ACT_ROOT + "/"):
+        return Owner(ACT_ROOT, path, False, "act")
+    for root in NODE_ROOTS:
+        if path.startswith(root + "/"):
+            return Owner(root, path, False, "node")
     if path.startswith("shared/"):
         name = path.split("/")[-1]
         kind = SHARED_KINDS.get(name, "shared")

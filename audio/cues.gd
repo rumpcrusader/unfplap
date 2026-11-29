@@ -2,8 +2,15 @@ extends RefCounted
 ## Curated act cue table: the preloaded streams, each cue's level, cooldown, distance and pitch,
 ## and the pure rules that turn the stroke facts into one cue call. Generated from
 ## `audio/cue_sources.json`.
+##
+## A caller names a `Cue`, never a file or a cue string: the enum is the audio surface, and the
+## catalogue under it is private to this service.
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
+
+## The pack cues an act can ask for. `NONE` is the absence of a cue, so a rule that finds nothing
+## still returns this enum's type.
+enum Cue { NONE = -1, PLAP_FIRM, PLAP_ROUGH, SLIDE_IN, SLIDE_OUT, FABRIC, MOUTH_KISS }
 
 # Keep the arrays in filename order so the variant bags stay stable.
 const PLAP_FIRM := [
@@ -69,32 +76,32 @@ const MOUTH_KISS := [
 ## group: foley. volume_db is the full-strength level; act_audio scales down
 ## with strength. voices is the number of overlapping 3D players for that cue.
 const CUES := {
-	"plap_firm": {
+	Cue.PLAP_FIRM: {
 		"group": "foley", "streams": PLAP_FIRM, "voices": 4,
 		"volume_db": -12.0, "cooldown": 0.05, "distance": 6.0,
 		"pitch_min": 0.98, "pitch_max": 1.02,
 	},
-	"plap_rough": {
+	Cue.PLAP_ROUGH: {
 		"group": "foley", "streams": PLAP_ROUGH, "voices": 4,
 		"volume_db": -12.0, "cooldown": 0.05, "distance": 6.0,
 		"pitch_min": 0.98, "pitch_max": 1.02,
 	},
-	"slide_in": {
+	Cue.SLIDE_IN: {
 		"group": "foley", "streams": SLIDE_IN, "voices": 3,
 		"volume_db": -30.0, "cooldown": 0.08, "distance": 6.0,
 		"pitch_min": 0.94, "pitch_max": 1.06,
 	},
-	"slide_out": {
+	Cue.SLIDE_OUT: {
 		"group": "foley", "streams": SLIDE_OUT, "voices": 3,
 		"volume_db": -28.0, "cooldown": 0.08, "distance": 6.0,
 		"pitch_min": 0.94, "pitch_max": 1.06,
 	},
-	"fabric": {
+	Cue.FABRIC: {
 		"group": "foley", "streams": FABRIC, "voices": 3,
 		"volume_db": -28.0, "cooldown": 0.12, "distance": 6.0,
 		"pitch_min": 0.94, "pitch_max": 1.06,
 	},
-	"mouth_kiss": {
+	Cue.MOUTH_KISS: {
 		"group": "foley", "streams": MOUTH_KISS, "voices": 2,
 		"volume_db": -24.0, "cooldown": 0.3, "distance": 4.0,
 		"pitch_min": 0.94, "pitch_max": 1.06,
@@ -119,10 +126,32 @@ static func tier_for(strength: float) -> String:
 	return PREFERENCES.intensity_for(strength)
 
 
-static func cue_for_plap(tier: String) -> String:
-	if tier.is_empty():
-		return ""
-	return "plap_" + tier
+## The plap cue for a stroke tier; an untiered stroke is no cue.
+static func cue_for_plap(tier: String) -> int:
+	match tier:
+		"firm":
+			return Cue.PLAP_FIRM
+		"rough":
+			return Cue.PLAP_ROUGH
+	return Cue.NONE
+
+
+## The cue's stable lower-case name, for a player node name or a log; "" for no cue.
+static func cue_label(cue: int) -> String:
+	match cue:
+		Cue.PLAP_FIRM:
+			return "plap_firm"
+		Cue.PLAP_ROUGH:
+			return "plap_rough"
+		Cue.SLIDE_IN:
+			return "slide_in"
+		Cue.SLIDE_OUT:
+			return "slide_out"
+		Cue.FABRIC:
+			return "fabric"
+		Cue.MOUTH_KISS:
+			return "mouth_kiss"
+	return ""
 
 
 ## Bed and fabric only belong to the bed profile; standing plays none.

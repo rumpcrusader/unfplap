@@ -1,27 +1,43 @@
 {
   "exceptions": [
     {
-      "from": "afterglow/aftercare.gd",
-      "to": "poses/tail_pose.gd",
-      "kind": "service-private",
-      "owner": "afterglow",
-      "reason": "permits the afterglow service to create the tail pose; fix when poses hands afterglow a tail handle",
+      "from": "debug/executor.gd",
+      "to": "act/types.gd",
+      "kind": "act-private",
+      "owner": "debug",
+      "reason": "Show data and the cycle/form actions print one live act's state. The Act contract answers context() but the Context type it returns lives in the act's own types module, so the read cannot be typed without naming it. Waits for a typed inspection view on act/node.gd so debug reads the plan and not the parts.",
       "expires": "next-review"
     },
     {
-      "from": "afterglow/api.gd",
-      "to": "summary/score.gd",
-      "kind": "service-private",
-      "owner": "afterglow",
-      "reason": "permits the afterglow service to build its beat from the summary score; fix when summary hands afterglow a score handle",
+      "from": "debug/executor.gd",
+      "to": "act/face/face.gd",
+      "kind": "act-private",
+      "owner": "debug",
+      "reason": "The live expression is read through the Act's typed context; only the no-live-act fallback calls the face module's static reaction on the aimed mare, and no published handle owns that reaction. Waits for a face handle that outlives the act.",
       "expires": "next-review"
     },
     {
-      "from": "readiness/api.gd",
-      "to": "dialogue/utterance_scheduler.gd",
-      "kind": "service-private",
-      "owner": "readiness",
-      "reason": "permits readiness to read the dialogue scheduler's thresholds and cues; fix when dialogue hands readiness a scheduler handle",
+      "from": "debug/executor.gd",
+      "to": "act/pose/session.gd",
+      "kind": "act-private",
+      "owner": "debug",
+      "reason": "The live pose is read through the Act's typed context; the module is still imported for the pose request's result type and for the static authored-base reload the no-act path calls. Waits for both on a published pose handle.",
+      "expires": "next-review"
+    },
+    {
+      "from": "player_initiator/place.gd",
+      "to": "act/pose/authored_pose.gd",
+      "kind": "act-private",
+      "owner": "player_initiator",
+      "reason": "The press validates the pose document and the rig bones before the act exists, and the loader that parses them is the act's authored pose module. Waits for a pose capability handle published outside the act tree, so the initiator never reads an act part.",
+      "expires": "next-review"
+    },
+    {
+      "from": "mare_initiator/place.gd",
+      "to": "act/pose/authored_pose.gd",
+      "kind": "act-private",
+      "owner": "mare_initiator",
+      "reason": "Her offer validates the same pose document and rig bones as the press, through the same act-owned loader. Waits for the one pose capability handle the player initiator's press also reads.",
       "expires": "next-review"
     }
   ]

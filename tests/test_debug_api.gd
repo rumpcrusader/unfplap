@@ -12,6 +12,17 @@ const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 
+## A debug facade that records the entry's ask and answers with a chosen verdict, so the entry's
+## one input route is observable without a desktop display.
+class Probe extends DEBUG_API:
+	var calls := 0
+	var claims := false
+
+	func wheel_event(_event: InputEvent) -> bool:
+		calls += 1
+		return claims
+
+
 func run() -> void:
 	var main := MAIN.new()
 	main.name = "Unfplap"
@@ -24,6 +35,7 @@ func run() -> void:
 		_check_executor(debug)
 		_check_guards(debug)
 		_check_block(debug)
+		_check_entry_route(main, debug)
 		_check_teardown()
 	root.remove_child(main)
 	main.free()
@@ -51,6 +63,27 @@ func _check_block(debug: DEBUG_API) -> void:
 	check(_has_label(list, "ACTIONS"), "a wired facade draws the action block")
 	root.remove_child(list)
 	list.free()
+
+
+## The entry's one input route: a middle press reaches the facade, and only a claimed event is
+## consumed. Debug mode is off in this suite, so the shipped gate itself refuses the press and no
+## wheel node is built.
+func _check_entry_route(main: Node, debug: DEBUG_API) -> void:
+	root.push_input(_button(MOUSE_BUTTON_MIDDLE, true))
+	check(debug.get_node_or_null("UnfplapDebugExecutor/UnfplapDebugWheel") == null,
+		"a middle press opens no wheel with debug off")
+	var probe := Probe.new()
+	main.set("debug", probe)
+	root.push_input(_button(MOUSE_BUTTON_MIDDLE, true))
+	check_eq(probe.calls, 1, "a middle press reaches the entry's debug route")
+	probe.claims = true
+	root.push_input(_neutral_input())
+	check(root.is_input_handled(), "a claimed event is consumed by the entry")
+	probe.claims = false
+	root.push_input(_neutral_input())
+	check(not root.is_input_handled(), "an unclaimed event keeps its own route")
+	main.set("debug", debug)
+	probe.free()
 
 
 ## The unwired facade is never reached by an input path, and its settings block still draws.
@@ -86,6 +119,15 @@ func _button(index: MouseButton, pressed: bool) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
 	event.button_index = index
 	event.pressed = pressed
+	return event
+
+
+## An event the game's own handlers leave alone, so the viewport's handled flag is only the
+## entry's answer to the facade.
+func _neutral_input() -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = JOY_BUTTON_A
+	event.pressed = true
 	return event
 
 

@@ -1,0 +1,34 @@
+extends RefCounted
+## The last checks before the act starts. Start runs them; the rest of the act is its own.
+## The world gate and the roster; the initiator already validated the pose and the place.
+
+const T := preload("types.gd")
+const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
+const World := preload("res://mods/unfplap/world/api.gd")
+
+
+## The world gate, the roster's durable readiness and her availability right now.
+static func can_start(ctx: T.Context) -> bool:
+	if not World.ready() or not World.can_interact():
+		return false
+	# A young player form is a hard no for every act, the same adult gate every mare passes.
+	if World.anon().form_is_young():
+		return false
+	if not is_instance_valid(ctx.mare) or not ctx.mare.is_inside_tree():
+		return false
+	if not ctx.mares.act_ready(ctx.mare_id):
+		return false
+	if not ctx.mares.available(ctx.mare):
+		return false
+	return true
+
+
+## The request's pose and place: a pose the part can enter, and the bed the scene row requires.
+## The initiator resolved both; this is the Act's own read, not a second decision.
+static func can_place(ctx: T.Context) -> bool:
+	if not PoseSpecs.spec(ctx.request.pose).has("id"):
+		return false
+	if bool(PoseSpecs.scene(ctx.request.pose).get("requires_bed", false)) \
+			and not is_instance_valid(ctx.request.bed as Node3D):
+		return false
+	return true

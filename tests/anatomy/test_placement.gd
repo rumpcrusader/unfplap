@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
-const ANATOMY_API := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")

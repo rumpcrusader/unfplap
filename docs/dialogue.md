@@ -1,10 +1,51 @@
-# Act dialogue
+# Conversation and dialogue
 
-The act dialogue service owns what the mod makes a pony say during and around an act: when a cue
+The dialogue service is the mod's one conversation surface. It owns the bridge to the game's
+conversation director, the bounded model transport, and the act's own line channel: when a cue
 becomes a spoken line, what the cue prompt carries, the reaction lines, the bystander line and the
-idle scan. The act state, the line channel and the act face belong to their own systems.
+idle scan. The act state, its pacing and the act face belong to their own systems.
+
+It is process-scoped. It binds the live director when a world opens and clears the binding when the
+world closes, so nothing of the old world survives; the model transport and its client live for the
+whole process. The act binds its line channel for one act at a time.
 
 A **line** here is one spoken or generated dialogue line, not a source-code line.
+
+## The director boundary
+
+The service stops at the director. It forms no offer and starts no act: the systems that own an
+offer read the conversation through two typed reads, the mare the game's own target names and the
+next line the player said to her. That line belongs to that mare alone — another pony reads nothing
+and takes nothing — and a line whose target is gone is dropped rather than waiting for a later
+conversation.
+
+## The conversation bridge
+
+The quiet gate answers whether an automatic scan may begin now and, when it may not, gives a stable
+reason name. It reads the game's own state rather than a mod setting: pause, menu and mouse state,
+whether the player is free, whether the director is idle and clear of an approach, a group exchange
+or a hearing, and finally the game's own background-AI policy and its recent-chat window.
+
+The watches read the player's side of a conversation. One answer watch waits for the target's next
+spoken line and is cancelled by its scope. The line watch keeps the first new thing he says together
+with the mare the director is talking to, until that mare's own read asks for it; an answer watch has
+first claim while her own question is pending, so her answer never returns as his invitation. Both
+wake from the director's transcript signal and fall back to its player-text fields.
+
+The bridge also speaks the mod's authored lines: a greeting, a queued line with its own validity
+rule, one situation record, and the start's voice-cache preparation. A line the bridge queues is
+cancelled only through its key.
+
+## The model transport
+
+The transport is the one bounded model call in the process. It owns the client, a short queue, the
+single active request, the per-call deadline and the cancellation handles; it decides when a
+background call may run and how long it may take, never what a call means.
+
+A caller supplies its own definition: the instruction, the input and output bounds, the attempts and
+the deadline. The definition is read when the call starts, so it must not change after the call is
+handed over. The reply sink gets the raw text and the provider error once, and the caller owns the
+parser. Nothing is registered centrally, so one caller cannot borrow another's instruction.
 
 ## When a cue may speak
 
@@ -62,6 +103,21 @@ The bystander pass is always on. It picks one adult observer who can perceive th
 the first line, then repeats on a chance roll up to its cap; its validity rule checks the observer,
 the act event and the live state, and the wording comes from an indoors or outdoors house lookup.
 
+## Reasoning, speaking and asking
+
+`reason` is the bounded decision call: a mare's proactive offer, the player's offer, or one of the
+two answers to an offer. The caller supplies the mode, its id, the plain context facts and the
+option list it formed; the service supplies the instruction, the payload shape, the parser and the
+transport. The decision comes back typed as a proposal: whether she offers, the chosen pose, the
+privacy and the line she says. While a call is in flight another call returns nothing, and the
+finished decision is collected by the next call for that mode and id, so a late reply never starts a
+route twice.
+
+The ask line is worded here from the initiator's plain facts, in the shipped ask prompt: the place
+opening, the free or indirect mode, the heat sentence and the history note. `line` speaks an
+authored line as the pony; `ask` speaks the ask and arms the answer watch; `answer` reads and clears
+the player's reply once.
+
 ## The idle history scan
 
 The scan runs only while she is idle and the game is unpaused. A sincere apology repairs hurt, but
@@ -70,11 +126,12 @@ complaint or reminder is spoken at a quiet moment when the player is near and th
 the first tier is a rare, vague hint with no list of wants. A queued line marks the row announced, so
 the same act does not speak twice.
 
-The stored row, its tiers and its wording belong to the summary service. The scan only asks it what
-to say and writes the repair back.
+The stored row, its tiers and its wording belong to history. The scan only asks it what to say and
+writes the repair back.
 
 ## Boundaries
 
-The mood and cue text belong to readiness, the line channel to memory, and the act face beats to the
-face service. This service never queues a line for a busy mouth or repeats a cue the act already
-spoke.
+The mood bands and the cue wording are one shared table the readiness part and the scheduler both
+read; the act face beats belong to the face service, and the stored memory and its wording to
+history. This service owns the conversation, the transport and the line channel; it never queues a
+line for a busy mouth or repeats a cue the act already spoke.

@@ -24,3 +24,19 @@ static func is_live(value: int) -> bool:
 ## True while the runtime presents the pony; only the teardown is excluded.
 static func is_presenting(value: int) -> bool:
 	return value != State.RESTORE
+
+
+## One public act state name as its state value; an unknown or empty name is idle.
+static func value(name: String) -> int:
+	match name:
+		"POSING_IN":
+			return State.POSING_IN
+		"ACTIVE":
+			return State.ACTIVE
+		"CLIMAX":
+			return State.CLIMAX
+		"AFTERGLOW":
+			return State.AFTERGLOW
+		"RESTORE":
+			return State.RESTORE
+	return State.IDLE

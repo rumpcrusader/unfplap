@@ -6,14 +6,14 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/poses/test_pose_bake.gd
 
 const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
-const RECIPE := preload("res://mods/unfplap/poses/standing_recipe.gd")
-const ORAL := preload("res://mods/unfplap/poses/standing_oral_recipe.gd")
-const RIG := preload("res://mods/unfplap/poses/pose_rig.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
+const ORAL := preload("res://mods/unfplap/act/pose/standing_oral_recipe.gd")
+const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
-const STANDING_PATH := "res://mods/unfplap/poses/standing_pose.json"
-const MISSIONARY_PATH := "res://mods/unfplap/poses/missionary_pose.json"
+const STANDING_PATH := "res://mods/unfplap/act/pose/standing_pose.json"
+const MISSIONARY_PATH := "res://mods/unfplap/act/pose/missionary_pose.json"
 const SIZES := [1.0, 1.35, 1.7, 2.3]
 
 const PONY_BONES := AUTHORED.PONY_BONES

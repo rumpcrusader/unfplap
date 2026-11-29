@@ -74,7 +74,7 @@ func run() -> void:
 	check(is_instance_valid(pool), "the world audio service builds its cue pool")
 	check(is_instance_valid(sound), "the world audio service builds its sound child")
 	check(sound.get_parent() == service, "the sound child rides the audio service")
-	check((pool.get("_pools") as Dictionary).has("plap_firm"),
+	check((pool.get("_pools") as Dictionary).has(CATALOGUE.Cue.PLAP_FIRM),
 		"the foley layer is ready before the first act")
 	var breath := sound.find_child("UnfplapBreath", true, false)
 	check(breath != null, "the breath player is built once")
@@ -125,44 +125,44 @@ func run() -> void:
 	# The bound bed decides the fabric: a bed-less (standing) act plays none.
 	## The pool's cue cooldown clock is a private cache; this pins it on purpose.
 	var ready: Dictionary = pool.get("_ready_at")
-	ready["fabric"] = 0.0
+	ready[CATALOGUE.Cue.FABRIC] = 0.0
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
-	check(float(ready.get("fabric", 0.0)) > 0.0, "the bound soft bed plays the fabric layer")
+	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) > 0.0, "the bound soft bed plays the fabric layer")
 	audio.rebind_body(pony, "rarity", null)
 	check(audio.get("_impact_profile") == "", "a bed-less act has no bed profile")
-	ready["fabric"] = 0.0
+	ready[CATALOGUE.Cue.FABRIC] = 0.0
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
-	check(float(ready.get("fabric", 0.0)) == 0.0, "a standing act plays no bed fabric")
+	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) == 0.0, "a standing act plays no bed fabric")
 	audio.rebind_body(pony, "rarity", couch)
 
 	# The body slap needs his skin to reach her coat; the slide is never gated.
-	ready["plap_rough"] = 0.0
+	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.03, true)
-	check(float(ready.get("plap_rough", 0.0)) == 0.0, "a stroke short of contact has no plap")
-	ready["slide_in"] = 0.0
+	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "a stroke short of contact has no plap")
+	ready[CATALOGUE.Cue.SLIDE_IN] = 0.0
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.03, true)
-	check(float(ready.get("slide_in", 0.0)) > 0.0,
+	check(float(ready.get(CATALOGUE.Cue.SLIDE_IN, 0.0)) > 0.0,
 		"a stroke short of contact keeps the slide")
-	ready["plap_rough"] = 0.0
+	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.0, true)
-	check(float(ready.get("plap_rough", 0.0)) > 0.0, "true contact plays the plap")
-	ready["plap_rough"] = 0.0
+	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) > 0.0, "true contact plays the plap")
+	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
 	audio.impact("", 0.7, Vector3.ZERO, 0.0, true)
-	check(float(ready.get("plap_rough", 0.0)) == 0.0, "a slow bottom emits no plap")
-	ready["plap_rough"] = 0.0
-	ready["slide_in"] = 0.0
+	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "a slow bottom emits no plap")
+	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
+	ready[CATALOGUE.Cue.SLIDE_IN] = 0.0
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.0, false)
-	check(float(ready.get("plap_rough", 0.0)) == 0.0, "an oral impact skips the plap")
-	check(float(ready.get("slide_in", 0.0)) > 0.0, "an oral impact keeps the slide")
+	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "an oral impact skips the plap")
+	check(float(ready.get(CATALOGUE.Cue.SLIDE_IN, 0.0)) > 0.0, "an oral impact keeps the slide")
 
 	check(audio.crossing_out(0.5, 0.1), "an outward crossing is a withdraw")
 	check(not audio.crossing_out(0.1, 0.5), "an inward move is not a withdraw")
-	ready["slide_out"] = 0.0
+	ready[CATALOGUE.Cue.SLIDE_OUT] = 0.0
 	audio.slide_out(0.5, 0.1, 0.6, Vector3.ZERO)
-	check(float(ready.get("slide_out", 0.0)) > 0.0, "the outward slide fires")
-	ready["mouth_kiss"] = 0.0
+	check(float(ready.get(CATALOGUE.Cue.SLIDE_OUT, 0.0)) > 0.0, "the outward slide fires")
+	ready[CATALOGUE.Cue.MOUTH_KISS] = 0.0
 	audio.mouth_kiss()
-	check(float(ready.get("mouth_kiss", 0.0)) > 0.0, "the mouth kiss plays at her snout")
+	check(float(ready.get(CATALOGUE.Cue.MOUTH_KISS, 0.0)) > 0.0, "the mouth kiss plays at her snout")
 	pony.boop_node = plain_boop
 	audio.oral_kiss()
 	check(boop.kisses == 0, "a boop without a kiss op makes the soft kiss a no-op")
@@ -263,12 +263,12 @@ func run() -> void:
 
 	# The act's end silences it and the next act reuses the same pool and players.
 	## The process pool is a private cache; this pins its reuse on purpose.
-	var first_plap: AudioStreamPlayer3D = (pool.get("_pools") as Dictionary)["plap_firm"][0]
+	var first_plap: AudioStreamPlayer3D = (pool.get("_pools") as Dictionary)[CATALOGUE.Cue.PLAP_FIRM][0]
 	audio.end_act()
 	check(not (pool.get("_pools") as Dictionary).is_empty(),
 		"the cue pool survives the act")
 	audio.begin_act(pony, "rarity", couch)
-	check((pool.get("_pools") as Dictionary)["plap_firm"][0] == first_plap,
+	check((pool.get("_pools") as Dictionary)[CATALOGUE.Cue.PLAP_FIRM][0] == first_plap,
 		"a new act reuses the process pool")
 	check(sound.find_child("UnfplapBreath", true, false) == breath,
 		"a new act reuses the breath child")

@@ -43,7 +43,6 @@ TEST_FILE_READS = {
     "tests/poses/test_pose_edge.gd": "the pose edge JSON fixtures",
     "tests/hands/test_caress.gd": "the areas JSON fixture",
     "tests/anatomy/test_geometry.gd": "the coat shader's sample count",
-    "tests/integrations/test_pantyhose.gd": "the copied shader includes",
 }
 
 # A fallback-to-default check is behaviour, not a copied default: the literal is the caller's
@@ -85,6 +84,15 @@ def suite_result_failures(name: str, text: str) -> list[str]:
     """A suite never prints the result line: the base owns it."""
     return ["%s:%d prints the result line: the base owns it" % (name, line_of(text, match.start()))
             for match in TEST_SUITE_RESULT.finditer(text)]
+
+
+def file_read_row_failures(reads: dict[str, str], suites: set[str]) -> list[str]:
+    """A file-read allow-list row names a suite the runner discovers; a removed suite leaves no
+    dead row behind."""
+    return [
+        "the file-read allow-list row %s is stale: no such suite" % name
+        for name in sorted(set(reads) - suites)
+    ]
 
 
 def check_tests(failure: Failure) -> None:
@@ -140,3 +148,7 @@ def check_tests(failure: Failure) -> None:
             if any((name, ref) in TEST_DEFAULT_FALLBACK for ref in refs):
                 continue
             failure.add("%s:%d compares a declaration default to a numeric literal" % (name, line))
+
+    # The file-read allow-list follows the suite tree: a deleted suite leaves no live row.
+    failure.extend(file_read_row_failures(
+        TEST_FILE_READS, {rel(path) for path in test_suites()}))

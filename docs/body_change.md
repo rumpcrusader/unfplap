@@ -60,7 +60,7 @@ successor keeps the change readable, and a successor that exits before it settle
 The provider keeps the finished change as a record the act may still read, and the in-progress
 question stays separate from that record.
 
-The act's handover reads the change on its own cadence and returns one action the runtime applies;
+The Act's handover part reads the change on its own cadence and returns one action the Act applies;
 it never reads the provider. A body that never arrives is given up on after the watchdog, leaving
 the old body and form in place. A change that lands while the act is already returning finishes the
 return instead of resuming a half-restored act.
@@ -68,7 +68,7 @@ return instead of resuming a half-restored act.
 ## The shape offer and the reveal
 
 A provider decides whether and when to offer, what the offer says and what a reveal does. The base
-runtime keeps the once-per-act gates and executes the generic effects, so a provider that wants none
+service keeps the once-per-act gates and executes the generic effects, so a provider that wants none
 of it simply answers nothing.
 
 The offer question is asked on live act time until the offer is made or the chance is spent, and a
@@ -88,13 +88,13 @@ puts the offer back, so the player can ask again in the same act.
 ## Bindings
 
 Every body-bound system joins the fan-out in registration order. The built-in chain covers the
-anatomy and the tail seat, the runtime living under the body, the level-of-detail caches, worn
+anatomy and the tail seat, the Act observing the body, the level-of-detail caches, worn
 garments and the stock smack layer. A system that is absent or driven by a switched-off pack
 registers nothing, and the rest of the chain still runs.
 
 Each binding is scene-free: it reads the handle it was built from and adds no line to the entry. A
-binding added later joins the end of the same fan-out, and a body without a runtime is inert rather
-than broken.
+binding added later joins the end of the same fan-out, and a body the Act is not driving is inert
+rather than broken.
 
 ## Failure and restore
 

@@ -7,7 +7,6 @@ const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const PONIES := preload("res://mods/unfplap/ponies/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 
@@ -110,16 +109,14 @@ var _late_tail_timer: Timer
 ## Pony -> the placement wrapper above her spring chain.
 var _tail_wrappers: Dictionary = {}
 ## The World peers this provider reads; the composition root wires them before it attaches.
-var _ponies: PONIES = null
 var _eligibility: ELIGIBILITY = null
 var _body_change_service: BODY_CHANGE_SERVICE = null
 var _api_service: Node = null
 
 
 ## Takes the roster, the eligibility rule, the body-change service and the cross-mod API.
-func wire(ponies: PONIES, eligibility: ELIGIBILITY, body_change: BODY_CHANGE_SERVICE,
+func wire(eligibility: ELIGIBILITY, body_change: BODY_CHANGE_SERVICE,
 		api: Node) -> void:
-	_ponies = ponies
 	_eligibility = eligibility
 	_body_change_service = body_change
 	_api_service = api
@@ -669,7 +666,7 @@ func _late_tail_one(pony: Variant) -> void:
 	var root := _tail_root(node)
 	if is_instance_valid(root):
 		_notify_body_ready(node)
-		_ponies.prepare_late(pony)
+		WORLD.refresh_body_lod(pony)
 		_late_tail.erase(pony)
 		return
 	var tries := int(_late_tail.get(pony, 0)) + 1
@@ -697,7 +694,6 @@ func shutdown() -> void:
 	_tail_wrappers.clear()
 	_form_signatures.clear()
 	_form_revisions.clear()
-	_ponies = null
 	_eligibility = null
 	_body_change_service = null
 	_api_service = null
@@ -952,7 +948,7 @@ func _notify_body_ready(pony: Node) -> void:
 func _prepare_change_body(pony: Node) -> void:
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(pony):
 		return
-	_ponies.prepare_late(pony)
+	WORLD.refresh_body_lod(pony)
 	WORLD.refresh_body_lod(pony)
 
 

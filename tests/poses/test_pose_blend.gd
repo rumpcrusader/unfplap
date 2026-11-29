@@ -5,9 +5,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_pose_blend.gd
 
-const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
-const DRIVER := preload("res://mods/unfplap/poses/pose_driver.gd")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
+const DRIVER := preload("res://mods/unfplap/act/pose/pose_driver.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 const FAKE_A := "fake_a"
@@ -24,7 +24,7 @@ class FakeMare extends Node3D:
 ## A procedural driver with the driver protocol. `splits` selects the split form: `apply_base`
 ## writes the base only (and reports whether it owns one) and `apply_overlay` is the moveable
 ## head/neck layer; a driver without it writes the whole pose in `apply`.
-class FakeDriver extends "res://mods/unfplap/poses/pose_driver.gd":
+class FakeDriver extends "res://mods/unfplap/act/pose/pose_driver.gd":
 	var log: Array[String] = []
 	var tag := ""
 	var bone := "pony_spine1"
@@ -82,7 +82,7 @@ class FakeDriver extends "res://mods/unfplap/poses/pose_driver.gd":
 
 
 ## The procedural delta for the A5 oral path: it must run after the base and see its write.
-class FakeDelta extends "res://mods/unfplap/poses/pose_driver.gd":
+class FakeDelta extends "res://mods/unfplap/act/pose/pose_driver.gd":
 	var log: Array[String] = []
 	var bone := "pony_spine1"
 	var origin := Vector3.ZERO

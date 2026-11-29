@@ -3,12 +3,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/stool/test_act.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT := preload("res://mods/unfplap/stool/act.gd")
+const ACT := preload("res://mods/unfplap/act/stool.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 
 
@@ -226,13 +226,20 @@ func _check_place_release() -> void:
 	check(is_equal_approx(raised.y, 0.405), "placing the stack raises the player target")
 	check(int(act.call("case_count")) == 0, "placing keeps the checked-out units")
 	check(is_instance_valid(act.get("node")), "the placed prop is kept")
+	check(bool(act.get("lifted")), "placing raises the stack")
+	check((act.get("tokens") as Array).size() == 2, "placing keeps both checked-out tokens")
+	check((act.get("slots") as Array).size() == 2, "placing keeps both case slots")
 	check((made["facade"] as FakeFacade).built.size() == 1, "the facade built one stack")
 	player.global_position = Vector3(1.0, 0.4, 2.0)
 	act.call("release")
 	check((made["facade"] as FakeFacade).freed.size() == 1, "the release frees the stack")
 	check(act.get("node") == null, "the release drops the prop handle")
+	check(not bool(act.get("lifted")), "the release lowers the stack")
 	check(is_equal_approx(player.global_position.y, 0.002), "the release lowers the player")
 	check(int(act.call("case_count")) == 2, "the release returns the units")
+	check((act.get("tokens") as Array).is_empty(), "the release returns every token")
+	check((act.get("slots") as Array).is_empty(), "the release forgets every slot")
+	check(not bool(act.get("active")), "the release ends the stack")
 	check(not bool(act.get("failed")), "a good release clears the failure flag")
 	act.call("take_items", 1)
 	act.call("reset")

@@ -4,7 +4,7 @@ extends "res://mods/unfplap/shared/service.gd"
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")

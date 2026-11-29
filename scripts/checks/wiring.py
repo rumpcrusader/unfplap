@@ -20,17 +20,14 @@ from .text import (
 )
 
 MOD_PREFIX = "res://mods/unfplap/"
-# The one root per scope: the process and World services are wired by the entry, the Pony services
-# by the runtime. `tests/` and `tools/` are not shipped, so they never reach this map.
-ROOT_FOR_SCOPE = {"process": "main.gd", "world": "main.gd", "pony": "runtime.gd"}
-# The composition verbs each root may call. The three roots construct, wire, name and attach; the
-# Pony root also binds the act record's typed hosts and connects its services' events, and
-# `bind`/`bind_host` take a host or a value, `configure`/`from_dict` a value.
+# The one root per scope: the entry constructs and wires every process and World service. `tests/`
+# and `tools/` are not shipped, so they never reach this map.
+ROOT_FOR_SCOPE = {"process": "main.gd", "world": "main.gd"}
+# The composition verbs each root may call. The entry constructs, wires, names and attaches; it
+# binds the Act and initiator factories and connects a service's events, and `bind` injects the
+# process peers that the older services take after construction.
 ROOT_CALLS = {
-    "_build_process": frozenset({"new", "_add_node"}),
-    "_build_world": frozenset({"new", "wire", "_build_record", "_attach", "connect"}),
-    "_compose": frozenset({
-        "new", "wire", "bind", "bind_host", "configure", "from_dict", "_attach", "connect"}),
+    "_build": frozenset({"new", "wire", "bind", "_attach", "_add_node", "connect"}),
 }
 # Values and predicates a root may use; they build or test a value, they run no behaviour.
 ROOT_VALUE_CALLS = frozenset({"Callable", "is_instance_valid", "range", "str", "int", "float"})
@@ -321,8 +318,15 @@ def root_purity_failures(path: str, text: str, function: str,
 # --------------------------------------------------------------------- rule 4: wire purity
 
 
-def wire_purity_failures(path: str, text: str) -> list[str]:
-    """A `wire` body takes peers: no tree access and no scene read."""
+def wire_purity_failures(path: str, text: str,
+                         facades: dict[str, str] | None = None) -> list[str]:
+    """A service facade's `wire` body takes peers: no tree access and no scene read.
+
+    A per-act part is not a service: it is built, injected and torn down with its act, so the
+    facade wiring rules do not describe it.
+    """
+    if facades is not None and path not in facades:
+        return []
     masked = mask_comments(text)
     start, body = function_span(masked, "wire")
     if not body:
@@ -344,8 +348,15 @@ def wire_purity_failures(path: str, text: str) -> list[str]:
 # ------------------------------------------------------------------- rule 5: peer fields
 
 
-def peer_field_failures(path: str, text: str) -> list[str]:
-    """A field set from a wire parameter is written by `wire` and cleared by `shutdown` only."""
+def peer_field_failures(path: str, text: str,
+                        facades: dict[str, str] | None = None) -> list[str]:
+    """A field set from a wire parameter is written by `wire` and cleared by `shutdown` only.
+
+    A per-act part injects its collaborators in `_init`: it has no process lifetime to clear, so
+    the one-writer rule applies to a service facade, never to a part.
+    """
+    if facades is not None and path not in facades:
+        return []
     masked = mask_comments(text)
     signature = re.search(r"^func\s+wire\s*\(([\s\S]*?)\)\s*->", masked, re.MULTILINE)
     start, body = function_span(masked, "wire")
@@ -386,13 +397,11 @@ def check_wiring(failure: Failure) -> None:
         failure.extend(wire_call_failures(name, text))
         failure.extend(peer_param_failures(name, text))
         failure.extend(injection_failures(name, text))
-        failure.extend(wire_purity_failures(name, text))
-        failure.extend(peer_field_failures(name, text))
+        failure.extend(wire_purity_failures(name, text, facades))
+        failure.extend(peer_field_failures(name, text, facades))
     failure.extend(wire_sites_failures(sites, definitions))
     for path, function in (
-            ("main.gd", "_build_process"),
-            ("main.gd", "_build_world"),
-            ("runtime.gd", "_compose"),
+            ("main.gd", "_build"),
     ):
         target = ROOT / path
         if target.is_file():

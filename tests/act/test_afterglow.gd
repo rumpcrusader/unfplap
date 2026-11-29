@@ -1,0 +1,225 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The afterglow tail: the row gives both families a target and a flick, the state applies each
+## once, and the tail handle's writes reach whichever tail modifier the pose profile installed.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_afterglow.gd
+
+const AFTERCARE := preload("res://mods/unfplap/act/aftercare.gd")
+const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
+const MODIFIERS := preload("res://mods/unfplap/act/pose/modifiers.gd")
+const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
+const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
+const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
+const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+
+
+## The modifier table as the tail handle reaches it: the afterglow's two writes recorded.
+class FakeMods extends RefCounted:
+	var targets: Array[float] = []
+	var flicks: Array[int] = []
+
+	func tail_target(value: float) -> void:
+		targets.append(value)
+
+	func flick(count: int) -> void:
+		flicks.append(count)
+
+
+## The HUD calls the presentation makes; the state is the only one the row drives.
+class FakeHud extends HUD:
+	var states: Array[String] = []
+
+	func _init() -> void:
+		pass
+
+	func set_state(state: String) -> void:
+		states.append(state)
+
+
+## The pose part the afterglow applies its row to: only the settle and the tail handle it calls.
+class FakePose extends POSE_TYPES.Pose:
+	var settles := 0
+	var handle: POSE_TYPES.PoseTail = null
+
+	func request(_pose_id: String) -> bool:
+		return true
+
+	func exit() -> bool:
+		return false
+
+	func update(_dt: float) -> void:
+		pass
+
+	func present(_dt: float) -> void:
+		pass
+
+	func steady() -> bool:
+		return true
+
+	func idle() -> bool:
+		return true
+
+	func view() -> POSE_TYPES.PoseView:
+		return null
+
+	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
+		return false
+
+	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
+		pass
+
+	func bind_body(_mare: Node3D) -> void:
+		pass
+
+	func bind_facts(_facts: POSE_TYPES.ACT_FACTS) -> void:
+		pass
+
+	func tail() -> POSE_TYPES.PoseTail:
+		return handle
+
+	func act_body() -> POSE_TYPES.PoseActBody:
+		return null
+
+	func readiness() -> POSE_TYPES.PoseReadiness:
+		return null
+
+	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
+		return null
+
+	func request_pose(_target_id: String, _trigger := "", _consent := "") -> POSE_TYPES.PoseResult:
+		return POSE_TYPES.PoseResult.make("refused")
+
+	func request_command(_command_id: String) -> bool:
+		return false
+
+	func snapshot_bones() -> void:
+		pass
+
+	func restore_bones() -> void:
+		pass
+
+	func write_render_frame(_body_scale: float) -> void:
+		pass
+
+	func follow_space(_family: String) -> void:
+		pass
+
+	func set_head_back(_value: float) -> void:
+		pass
+
+	func aim_look(_point: Vector3, _climaxing: bool) -> void:
+		pass
+
+	func trigger_ear_twitch(_impact: float) -> void:
+		pass
+
+	func stance_neck_point() -> Vector3:
+		return Vector3.INF
+
+	func settle() -> void:
+		settles += 1
+
+	func fade_out() -> void:
+		pass
+
+	func apply_live_settings() -> void:
+		pass
+
+	func reload_authored(_candidate := "") -> String:
+		return ""
+
+	func release_mouth_contact() -> void:
+		pass
+
+	func pose_changed() -> void:
+		pass
+
+	func leave_pose_start() -> void:
+		pass
+
+	func leave_pose_body() -> void:
+		pass
+
+	func release_pose() -> void:
+		pass
+
+
+var _aftercare: AFTERCARE
+var _mods: FakeMods
+var _tail: POSE_TYPES.PoseTail
+var _hud: FakeHud
+
+
+func before() -> void:
+	_aftercare = AFTERCARE.new()
+	_hud = FakeHud.new()
+	_aftercare.wire(null, null, _hud, null)
+	_mods = FakeMods.new()
+	_tail = POSE_TYPES.PoseTail.new(_mods)
+
+
+func run() -> void:
+	_check_rows()
+	_check_state_apply()
+	_check_handle_routes()
+	_hud.free()
+	if failures == 0:
+		print("AFTERGLOW_PASS")
+	finish()
+
+
+## Both families ask for a raised tail and a flick: the held afterglow applies the row for a bed act
+## as well as a standing one.
+func _check_rows() -> void:
+	for family: String in ["bed", "standing"]:
+		var view := VIEW.new()
+		view.family = family
+		_aftercare.bind_view(view)
+		var row := _aftercare.presentation()
+		check(row.tail_target > 0.0, "the %s afterglow row raises her tail" % family)
+		check(row.tail_flicks > 0, "the %s afterglow row asks for a flick" % family)
+
+
+## The state applies the row once: one target, one flick, the pose settles first and the HUD takes
+## its state from the same row.
+func _check_state_apply() -> void:
+	var view := VIEW.new()
+	view.family = "missionary"
+	_aftercare.bind_view(view)
+	var pose := FakePose.new()
+	pose.handle = _tail
+	var ctx := T.Context.new()
+	ctx.pose = pose
+	ctx.aftercare = _aftercare
+	var state := AFTERGLOW.new()
+	state.call("_apply_presentation", ctx, _aftercare)
+	var row := _aftercare.presentation()
+	check_eq(pose.settles, 1, "the afterglow settles the pose once")
+	check_eq(_mods.targets, [row.tail_target], "the afterglow applies the row's tail target once")
+	check_eq(_mods.flicks, [row.tail_flicks], "the afterglow applies the row's flick once")
+	check_eq(_hud.states, [row.hud_state], "the row's HUD state reaches the card")
+
+
+## The tail handle's writes are the modifier table's, and the bed profile installs the lay instead
+## of the standing tail: both live tails must take the target and the flick, or a bed act's afterglow
+## moves nothing.
+func _check_handle_routes() -> void:
+	var standing := MODIFIERS.new(null)
+	var bed := MODIFIERS.new(null)
+	var pose_tail := TAIL_POSE.new()
+	var lay := TAIL_LAY.new()
+	# The two profile-owned tails, pinned on purpose: this asserts the routing, not the install.
+	standing.set("_tail", pose_tail)
+	bed.set("_tail_lay", lay)
+	standing.tail_target(0.55)
+	standing.flick(2)
+	bed.tail_target(0.35)
+	bed.flick(2)
+	check(near(float(pose_tail.target_amount), 0.55), "the standing tail takes the target")
+	check(near(float(pose_tail.get("_flick_cycles")), 2.0), "the standing tail takes the flick")
+	check(near(float(lay.lift_target), 0.35), "the bed tail takes the target")
+	check(near(float(lay.get("_flick_cycles")), 2.0), "the bed tail takes the flick")
+	check_eq(float(lay.get("_flick_time")), 0.0, "the bed tail's flick starts on the next frame")
+	pose_tail.free()
+	lay.free()

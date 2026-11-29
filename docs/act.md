@@ -1,0 +1,58 @@
+# Act
+
+One Act node runs one act. It is constructed by `act_lock` from a start request, lives under the
+entry, and owns exactly one mare and the player. It holds her id, not her body, so a body change
+rebinds its handles without restarting the act.
+
+## States
+
+`Start` runs the last checks and the ordered start ledger: it resolves the bed, takes the scene
+lease, runs the scene's own start setup, builds her pose and captures the bed scene the exit gives
+back. The capture happens once that setup has moved the pair, so a bed act restores them where the
+act began instead of mid stand-up. A failed check aborts; its first update enters
+`Finish(ABORTED)`, which writes no history.
+
+A standing act has no bed to give back; its start writes the player's own placement instead. Anon
+lands on her centreline at the pose's gap with his yaw and aim on her authored neck line, the
+footstool stack rises under him when the pose spends one, and the camera's facing lock starts from
+that spot, so the shot holds her rather than drifting with the yaw he arrived with. The eye line and
+the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or a headset act has
+her placed in front of that rig instead, because she rides it. A placement that cannot solve leaves
+the rig untouched: it never ends an act. Nothing gates a start on the game's idle presentation any
+more; the act's own face entry already drops it.
+
+`Progress` is the live act. Its inner phase is `ACTIVE` or `CLIMAX`; the climax is not a state.
+Progress owns the readiness part, the input verbs, the kiss, the running scene check, the scene
+lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. It
+refreshes the bed snapshot's camera once the entrance has settled, and its live frames plus the
+afterglow's are the ones the optional VR part runs in.
+
+`Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel
+ends it early. It grades the act once and stores the verdict the aftercare row and the close read.
+
+`Finish` is the one end sequence: commit the stored verdict (grading a run that never reached the
+afterglow), start the pose exit and advance it until idle, release every part and both anatomy
+handles, give the bed scene back, then set the Act done.
+`_exit_tree` releases the lock and is the abort path. There is no second teardown.
+
+## Parts
+
+The Act owns its parts; they are not services. `pose` holds the authored pose session and the
+render-time write. `camera`, `hands`, `face` and `reactions` are presentation. `readiness` is
+Progress's meter. `summary` grades one metrics record once. `input` turns raw input and the auto
+stroke into act verbs. `consent`, `hold`, `rest`, `stool`, `placement`, `kiss`, `aftercare`,
+`handover`, `integrations` and `vr` are per-act modules.
+
+Parts expose explicit entry points; none declares an engine frame callback.
+
+An optional anatomy part drives one presented anatomy act: it poses and steps it from the act's own
+phase, stroke and shot size, routes the hole and oral commands to its target and drops its handle
+when the act ends. The anatomy node's own exit remains the only end.
+
+## Facts and lifetime
+
+The node fills the one typed act-facts record the presentation and HUD read. The `handover` part is
+live: it runs before the state update and suspends or resumes the act around a body the body-change
+service swaps. A vanished body ends the act; a new body from the roster rebinds the body handles
+and keeps the state. The Act never allocates a serial, never decides whether an act may start and
+never sees an offer record.

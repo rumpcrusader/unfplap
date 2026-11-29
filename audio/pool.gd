@@ -1,6 +1,6 @@
 extends Node
 ## The process-lifetime cue player pools: one `AudioStreamPlayer3D` set per pack cue, built once
-## and reused by every act. The world audio service owns this child; an act handle only plays it.
+## and reused by every act. The audio service owns this child; an act handle only plays it.
 
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 
@@ -11,7 +11,7 @@ var _ready_at: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 
 
-## Build the foley group's players. Idempotent, so the world service opens it once per process.
+## Build the foley group's players. Idempotent, so the service opens it once per process.
 func open() -> void:
 	if not _pools.is_empty():
 		return
@@ -21,7 +21,7 @@ func open() -> void:
 
 ## Stop every player but keep it for the next act.
 func silence() -> void:
-	for cue: String in _pools.keys():
+	for cue: int in _pools.keys():
 		for player: AudioStreamPlayer3D in _pools[cue]:
 			if is_instance_valid(player):
 				player.stop()
@@ -42,7 +42,7 @@ func stop() -> void:
 
 ## Play one cue at a world position. Returns false when the cue is disabled, cooling down or
 ## has no usable stream.
-func play(cue: String, at: Vector3, strength := 1.0,
+func play(cue: int, at: Vector3, strength := 1.0,
 		extra_db := 0.0, pitch := 1.0) -> bool:
 	if not _pools.has(cue) or not at.is_finite():
 		return false
@@ -77,7 +77,7 @@ func play(cue: String, at: Vector3, strength := 1.0,
 
 
 func _build_group(group: String) -> void:
-	for cue: String in CATALOGUE.CUES:
+	for cue: int in CATALOGUE.CUES:
 		var spec: Variant = CATALOGUE.CUES[cue]
 		if not spec is Dictionary or str((spec as Dictionary).get("group", "")) != group:
 			continue
@@ -86,12 +86,12 @@ func _build_group(group: String) -> void:
 		_build_cue(cue, spec as Dictionary)
 
 
-func _build_cue(cue: String, spec: Dictionary) -> void:
+func _build_cue(cue: int, spec: Dictionary) -> void:
 	var players: Array[AudioStreamPlayer3D] = []
 	var count := maxi(1, int(spec.get("voices", 2)))
 	for i: int in count:
 		var player := AudioStreamPlayer3D.new()
-		player.name = "Act%s%d" % [cue.capitalize(), i + 1]
+		player.name = "Act%s%d" % [CATALOGUE.cue_label(cue).capitalize(), i + 1]
 		player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 		player.unit_size = 1.0
 		player.max_distance = float(spec.get("distance", 6.0))
@@ -104,7 +104,7 @@ func _build_cue(cue: String, spec: Dictionary) -> void:
 	_ready_at[cue] = 0.0
 
 
-func _take_player(cue: String) -> AudioStreamPlayer3D:
+func _take_player(cue: int) -> AudioStreamPlayer3D:
 	var players: Array = _pools.get(cue, [])
 	if players.is_empty():
 		return null

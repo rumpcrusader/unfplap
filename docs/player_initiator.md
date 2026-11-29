@@ -1,0 +1,25 @@
+# Player initiator
+
+The player's proposal path lives on the player body. It is the only idle-hint writer and it never
+starts an act itself: it builds one typed start request and calls `act_lock.acquire`.
+
+The target filter is one pipeline with three mutually exclusive cases: bed-side (a human Anon
+seated on a couch with a pony beside him), lying (AnonPony, the nearest pony already lying on a bed
+in front of the eye), and standing (the nearest pony whose rump fan contains the player). A
+candidate must be act-ready and available; the live filters keep posture, bed, navigator, reach,
+privacy and the pose profile in the decision.
+
+The hint is the HUD corner card, with the blocked footstool note as its own reason. The press reads
+the target fresh, builds the same request and clears the hint on success.
+
+The node also owns the player's conversation offer. A new line he says to the mare the game's
+conversation targets is the candidate invitation: this node forms the decision request with the
+option rows the live form and view support and the relationship and history notes, and asks the
+dialogue service's decision call. Her proposal then walks the same gate, the one-pose scene read and
+the lock call a press makes. One request forms at a time, its scope names the request's epoch, and a
+reply that outlives a new line, a lock, an act start or a world close forms nothing. A refused or
+failed decision says nothing.
+
+The idle act key belongs here. So does the seated player's idle Q value: the act's input shield
+holds the flag for every live frame, and this node writes the value it took before the lock back
+once the lock is free.

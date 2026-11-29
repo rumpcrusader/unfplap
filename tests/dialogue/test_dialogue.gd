@@ -1,0 +1,167 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The dialogue service's two director reads: the mare the game's own conversation targets and the
+## player's next line, which only that mare's read takes.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/dialogue/test_dialogue.gd
+
+const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+const DIRECTOR_GROUP := "conversation_director"
+
+
+## The game's director: the idle state, the two player-text fields the line watch reads and the
+## transcript signal the bridge connects.
+class FakeDirector extends Node:
+	signal transcript(text: String)
+
+	var state := "idle"
+	var _player_text := ""
+	var _held_text := ""
+
+
+## The world root the mares hang off; the game reads its `mares` property.
+class FakeGame extends Node:
+	var mares: Array = []
+	var headset_view := false
+
+
+class FakePlayer extends Node3D:
+	pass
+
+
+## One pony's body: her identity and the game's own conversation target.
+class FakeMare extends Node3D:
+	var identity: Dictionary = {}
+	var conversation_target: Variant = null
+
+
+var _game: FakeGame
+var _player: FakePlayer
+var _director: FakeDirector
+var _far: FakeMare
+var _near: FakeMare
+var _dialogue: DIALOGUE
+
+
+func before() -> void:
+	_game = FakeGame.new()
+	root.add_child(_game)
+	_player = FakePlayer.new()
+	root.add_child(_player)
+	_near = _mare_node("near_mare", Vector3(2.0, 0.0, 0.0))
+	_far = _mare_node("far_mare", Vector3(6.0, 0.0, 0.0))
+	_game.mares = [_far, _near]
+	_director = FakeDirector.new()
+	_director.add_to_group(DIRECTOR_GROUP)
+	root.add_child(_director)
+	WORLD.bind_world(_game)
+	WORLD.bind_player(_player)
+	_dialogue = DIALOGUE.new()
+	root.add_child(_dialogue)
+
+
+func teardown() -> void:
+	if is_instance_valid(_dialogue):
+		if _dialogue.is_inside_tree():
+			root.remove_child(_dialogue)
+		_dialogue.free()
+	WORLD.unbind()
+	for node: Node in [_director, _near, _far, _player, _game]:
+		if is_instance_valid(node):
+			if node.is_inside_tree():
+				root.remove_child(node)
+			node.free()
+
+
+func run() -> void:
+	_check_target()
+	_check_line()
+	_check_foreign()
+	_check_stale()
+	_check_act_reset()
+	_check_target_lost()
+	if failures == 0:
+		print("DIALOGUE_PASS")
+	finish()
+
+
+## The game's own target decides which mare he is talking to, nearest first.
+func _check_target() -> void:
+	_near.conversation_target = _player
+	_far.conversation_target = _player
+	check_same(_dialogue.target_mare(), _near, "the nearest talking mare is the target")
+	_near.conversation_target = null
+	check_same(_dialogue.target_mare(), _far, "the other talking mare is the target")
+	_far.conversation_target = null
+	check_null(_dialogue.target_mare(), "no talking mare is no target")
+	# The game binds his own body or one of its children, never a pony.
+	var child := Node3D.new()
+	_player.add_child(child)
+	_far.conversation_target = child
+	check_same(_dialogue.target_mare(), _far, "a child of his rig is him talking")
+	_far.conversation_target = null
+	_player.remove_child(child)
+	child.free()
+
+
+## His new line is hers to read once; nothing else takes it.
+func _check_line() -> void:
+	_near.conversation_target = _player
+	_say("Come to bed with me.")
+	check_eq(_dialogue.take_player_line(_near), "Come to bed with me.", "the target reads his line")
+	check_eq(_dialogue.take_player_line(_near), "", "a second read is empty")
+
+
+## Another pony reads nothing and leaves the line where it is.
+func _check_foreign() -> void:
+	_near.conversation_target = _player
+	_say("Walk with me.")
+	check_eq(_dialogue.take_player_line(_far), "", "another pony reads nothing")
+	check_eq(_dialogue.take_player_line(null), "", "no pony reads nothing")
+	check_eq(_dialogue.take_player_line(_near), "Walk with me.", "the line is still hers to take")
+
+
+## A line with no live target is dropped instead of waiting for a later conversation.
+func _check_stale() -> void:
+	_near.conversation_target = null
+	_far.conversation_target = null
+	_say("Anyone there?")
+	check_eq(_dialogue.take_player_line(_near), "", "a line said to nobody is not held")
+	_near.conversation_target = _player
+	_say("Stay with me.")
+	_near.conversation_target = null
+	check_eq(_dialogue.take_player_line(_near), "", "a line whose target is gone reads empty")
+	_near.conversation_target = _player
+	check_eq(_dialogue.take_player_line(_near), "", "the dropped line does not come back")
+
+
+## An act binding its own line channel leaves the conversation read alone.
+func _check_act_reset() -> void:
+	_near.conversation_target = _player
+	_say("Wait for me.")
+	_dialogue.reset(0.0, 0.5)
+	check_eq(_dialogue.take_player_line(_near), "Wait for me.", "an act line reset keeps his line")
+
+
+## A mare freed before her own read takes the held text with her.
+func _check_target_lost() -> void:
+	_near.conversation_target = _player
+	_say("One more thing.")
+	root.remove_child(_near)
+	_near.free()
+	check_eq(_dialogue.take_player_line(null), "", "a line whose mare was freed reads empty")
+
+
+func _mare_node(id: String, at: Vector3) -> FakeMare:
+	var node := FakeMare.new()
+	node.name = id
+	node.identity = {"id": id}
+	node.position = at
+	root.add_child(node)
+	return node
+
+
+## The director reports his line, then one poll frame collects it.
+func _say(text: String) -> void:
+	_director._player_text = text
+	_dialogue._process(0.2)

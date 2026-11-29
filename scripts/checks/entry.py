@@ -1,4 +1,4 @@
-"""The entry, the runtime host, the ownership rule and the one-sink rule."""
+"""The entry, the ownership rule, the lifecycle list and the one-sink rule."""
 from __future__ import annotations
 
 import re
@@ -13,14 +13,12 @@ from .text import (
     PRELOAD_CONST,
     TYPED_VAR,
     _code_lines,
-    enclosing_function,
-    function_offsets,
     line_of,
 )
 
 MAIN_CONST = re.compile(
     r'^const\s+([A-Z][A-Z0-9_]*)\s*:=\s*preload\("(res://[^"]+)"\)', re.MULTILINE)
-MAIN_WORLD = re.compile(r"^func _build_world\(\) -> void:\n(.*?)(?=^func )", re.MULTILINE | re.DOTALL)
+MAIN_WORLD = re.compile(r"^func _build\(\) -> void:\n(.*?)(?=^func )", re.MULTILINE | re.DOTALL)
 MAIN_WORLD_NEW = re.compile(r"\b([A-Z][A-Z0-9_]*)\.new\(")
 ENTRY_MEMBER = re.compile(r"(?<![\w.])main\.(?!gd\b)[A-Za-z_]\w*")
 ENTRY_DECLARATION = re.compile(r"^\s*(?:var|const)\s+main\b", re.MULTILINE)
@@ -31,61 +29,19 @@ WORLD_ALLOWED = ("res://world/", "res://player/", "res://mods/unfplap/shared/",
                  "res://mods/unfplap/world/")
 WORLD_IMPORT = re.compile(r'(?:preload|load)\("(res://[^"]+\.gd)"\)')
 WORLD_EXTENDS = re.compile(r'^extends\s+"(res://[^"]+)"', re.MULTILINE)
-# The lifecycle base is a no-behaviour contract; the HUD is the one non-base list service.
+# The lifecycle base is a no-behaviour contract; the HUD is the one non-base Node service.
 SERVICE_BASE = "shared/service.gd"
 HUD_FACADE = "hud/api.gd"
-# runtime.gd is the per-pony Node host: it owns lifetime and node operations and implements no
-# system's rules. The state-writer rule, the fixed public surface and the settings/child-node
-# allow-lists are the invariant. The allow-lists are compared both ways, so a new read or node
-# fails and a row that no longer exists fails too.
-RUNTIME_STATE_WRITER = "act/session.gd:_set_state"
-RUNTIME_STATE_OWNER = ROOT / "act" / "session.gd"
-# Every `SETTINGS.<member>` read, keyed by its enclosing function (`<module>` for the field block)
-# and the reason it is a snapshot boundary rather than a per-frame read. A new read is a new row,
-# added on purpose with the service that owns the value; removing a read removes its row.
-RUNTIME_SETTINGS_READS = {}
-# The Pony services the runtime composes into its own tree: one row per child, and the comparison
-# runs both ways, so a new child and a dead row both fail. Only the composition function may call
-# the attach helper; the other nodes the runtime needs are created by their owners.
-RUNTIME_CHILD_NODES = {
-    "UnfplapPoses": "the per-pony pose session",
-    "UnfplapCamera": "the act camera and the lean/travel math",
-    "UnfplapHands": "the hand reach and palm fit",
-    "UnfplapFace": "the face, mood and eyes",
-    "UnfplapAfterglow": "the aftercare plan and the close window",
-    "UnfplapRest": "the bed rejoin",
-    "UnfplapSceneGate": "the offer-facing scene verdicts",
-    "UnfplapSceneHold": "the act's scene ownership",
-    "UnfplapReadiness": "the act's meter and her cue",
-    "UnfplapAutoThrust": "the automatic stroke and its hold-X layer",
-    "UnfplapReactions": "the act's reaction lines",
-    "UnfplapSummary": "the act summary",
-    "UnfplapDialogue": "the dialogue channel and the prompt notes",
-}
-# The one attach call: `_attach(<local>, "<service name>")`, read for both the child set and the
-# composition function it must live in.
-RUNTIME_ATTACH = re.compile(r'\b_attach\(\s*[A-Za-z_]\w*\s*,\s*"([A-Za-z_]\w*)"\s*\)')
-# The runtime node's public functions: the entry's lifetime ops. `act`, `gate` and `pony` are
-# properties, not rows. A new public function is a facade regrowth; the comparison runs both ways.
-NODE_SURFACE = {
-    "live_id": "the stable pony id the entry and ponies read",
-    "attach_to_body": "the handover's reparent off the old body",
-    "adopt_body": "the handover's reparent onto the new body",
-}
-# The runtime node's public properties: the two handles and the presented body. They are properties
-# rather than rows because the entry reads them without a call; the comparison runs both ways.
-NODE_PROPERTIES = {
-    "act": "the act's one session handle",
-    "scene": "the per-pony scene gate handle",
-    "start": "the per-pony start handle",
-    "presentation": "the per-pony presentation handle",
-    "pony": "the presented body; its setter rebinds the bundle",
-}
+ACT_LOCK_FACADE = "act_lock/api.gd"
+API_FACADE = "api.gd"
+# The entry's service list holds Node services only; the plain facades are held as fields.
+SERVICE_LIST = re.compile(r"^var _services:\s*Array\[Node\]", re.MULTILINE)
+SERVICE_APPEND = re.compile(r"_services\.append\(\s*([A-Za-z_]\w*)\s*\)")
+HOOKS = ("on_world", "on_world_closed", "on_player", "shutdown")
 # A file over this many lines is reported as a smell, never as a failure. Size is a hint that a
 # module may be mixing concerns; the ownership and boundary rules below are the hard gates.
 LARGE_FILE_LINES = 1000
-# One sink and one profiler: every other shipped script reaches them through `LOG` and `PERF`. A
-# hand-written print, warning, timestamp or engine monitor is a second one.
+# One sink and one profiler: every other shipped script reaches them through `LOG` and `PERF`.
 LOG_MODULES = {"shared/log.gd", "shared/perf.gd"}
 LOG_BLEED = (
     "print(",
@@ -97,15 +53,6 @@ LOG_BLEED = (
     "Performance.get_monitor",
     "Engine.get_frames_per_second",
     "RenderingServer.get_rendering_info",
-)
-
-RUNTIME_RAW_INPUT = (
-    re.compile(r"\bInput\."),
-    re.compile(r"\bInputMap\."),
-    re.compile(r"\bInputEvent\w*"),
-    re.compile(r"\bKEY_[A-Z0-9_]+\b"),
-    re.compile(r"\bMOUSE_MODE_[A-Z0-9_]+\b"),
-    re.compile(r"^func\s+_(?:unhandled_|gui_)?input\(", re.MULTILINE),
 )
 
 
@@ -171,18 +118,18 @@ def check_callable_targets(failure: Failure) -> None:
 
 
 def check_owners(failure: Failure) -> None:
-    """Every shipped `.gd` must belong to a service, `shared/` or an orchestrator."""
+    """Every shipped `.gd` must belong to a service, a node tree, `shared/` or the entry."""
     for path in shipped_sources():
         name = rel(path)
         if owner_of(name) is None:
-            failure.add("%s has no owner: a shipped .gd belongs to a service, to shared/ or to "
-                        "main.gd, runtime.gd, api.gd" % name)
+            failure.add("%s has no owner: a shipped .gd belongs to a service, to a node tree, to "
+                        "shared/ or to main.gd, api.gd" % name)
 
 
 def check_boundaries(failure: Failure) -> None:
     """The composition-root rules: nothing but the entry names the entry, no reach-in into the
     entry, and a scene-only world facade."""
-    reach_in = re.compile(r'\b(?:main|runtime)\.(?:call|get)\("_')
+    reach_in = re.compile(r'\bmain\.(?:call|get)\("_')
     entry_rules = (
         (ENTRY_MEMBER, "a preloaded facade, a `WORLD` read or a host parameter"),
         (ENTRY_DECLARATION, "a preloaded facade, a `WORLD` read or a host parameter"),
@@ -203,7 +150,7 @@ def check_boundaries(failure: Failure) -> None:
                     % (rel(path), line_of(text, match.start()), match.group(0).strip(), instead))
 
     # The world facade answers where and what from the scene alone: it imports the game and the
-    # shared pure modules, never a service facade, the runtime or the entry.
+    # shared pure modules, never a service facade, a node tree or the entry.
     world = ROOT / "world" / "api.gd"
     if not world.is_file():
         failure.add("missing world/api.gd")
@@ -219,125 +166,59 @@ def check_boundaries(failure: Failure) -> None:
         failure.add("world/api.gd:%d may not import %s" % (line_of(source, at), target))
 
 
-def check_runtime_shape(failure: Failure) -> None:
-    """The thin-runtime invariant: a host composes and orders; it implements no system's rules."""
-    path = ROOT / "runtime.gd"
-    if not path.is_file():
-        failure.add("missing runtime.gd")
-        return
-    text = read_text(str(path))
-    offsets = function_offsets(text)
-
-    # The act state has one owner: `act/session.gd` declares it and only `_set_state()` writes it.
-    session_path = RUNTIME_STATE_OWNER
-    if not session_path.is_file():
-        failure.add("missing act/session.gd: it owns the act state")
-    else:
-        session_text = read_text(str(session_path))
-        session_offsets = function_offsets(session_text)
-        if len(re.findall(r"^func _set_state\(", session_text, re.MULTILINE)) != 1:
-            failure.add("act/session.gd must define exactly one _set_state()")
-        if not re.search(r"^var state:\s*int\b", session_text, re.MULTILINE):
-            failure.add("act/session.gd must declare the typed `state` field once")
-        for match in re.finditer(r"^\s*(?:self\.)?state\s*=(?!=)", session_text,
-                                 re.MULTILINE):
-            if enclosing_function(session_offsets, match.start()) != "_set_state":
-                failure.add(
-                    "act/session.gd:%d assigns `state` outside %s(); it is the one writer" % (
-                        line_of(session_text, match.start()), RUNTIME_STATE_WRITER))
-    for match in re.finditer(r"^\s*(?:self\.)?state\s*=(?!=)", text, re.MULTILINE):
-        failure.add("runtime.gd:%d assigns `state`; %s is the one writer" % (
-            line_of(text, match.start()), RUNTIME_STATE_WRITER))
-
-    # The node's public surface is the entry's lifetime ops; a new public function is a facade
-    # regression. The allow-list is compared both ways.
-    public_funcs = set(re.findall(r"^func ([A-Za-z]\w*)\(", text, re.MULTILINE))
-    for name in sorted(public_funcs - set(NODE_SURFACE)):
-        failure.add("runtime.gd:%s() is a new public function; the node surface is fixed" % name)
-    for name, reason in sorted(NODE_SURFACE.items()):
-        if name not in public_funcs:
-            failure.add("the node surface allow-list row %s is stale (%s)" % (name, reason))
-
-    # The same both-ways rule for the node's properties.
-    properties = set(re.findall(r"^var ([A-Za-z]\w*)\s*:", text, re.MULTILINE))
-    for name in sorted(properties - set(NODE_PROPERTIES)):
-        failure.add("runtime.gd:%s is a new public property; the node surface is fixed" % name)
-    for name, reason in sorted(NODE_PROPERTIES.items()):
-        if name not in properties:
-            failure.add("the node property allow-list row %s is stale (%s)" % (name, reason))
-
-    # Raw input has one owner: input/api.gd owns it.
-    for pattern in RUNTIME_RAW_INPUT:
-        for match in pattern.finditer(text):
-            failure.add("runtime.gd:%d decodes raw input (%s); input/api.gd owns it" % (
-                line_of(text, match.start()), match.group(0).strip()))
-
-    # Settings arrive once per act and again on apply_live_settings(), never per frame.
-    reads: dict[tuple[str, str], int] = {}
-    for match in re.finditer(r"SETTINGS\.(\w+)", text):
-        key = (enclosing_function(offsets, match.start()), match.group(1))
-        reads.setdefault(key, line_of(text, match.start()))
-    for key, line in sorted(reads.items()):
-        if key not in RUNTIME_SETTINGS_READS:
-            failure.add(
-                "runtime.gd:%d reads SETTINGS.%s in %s(); take a snapshot value or add an "
-                "allow-list row only at an act boundary" % (line, key[1], key[0]))
-    for key, reason in sorted(RUNTIME_SETTINGS_READS.items()):
-        if key not in reads:
-            failure.add("the runtime settings allow-list row %s -> %s is stale (%s)" % (
-                key[0], key[1], reason))
-
-    # The runtime parents exactly the Pony service set, attached by `_attach()` from `_compose()`.
-    for match in re.finditer(r"\badd_child\(", text):
-        owner = enclosing_function(offsets, match.start())
-        if owner != "_attach":
-            failure.add("runtime.gd:%d creates a child node in %s(); _attach() is the one attach "
-                        "site" % (line_of(text, match.start()), owner))
-    attached: dict[str, int] = {}
-    for match in RUNTIME_ATTACH.finditer(text):
-        owner = enclosing_function(offsets, match.start())
-        if owner != "_compose":
-            failure.add("runtime.gd:%d attaches a Pony service in %s(); the composition function "
-                        "is the one caller" % (line_of(text, match.start()), owner))
-            continue
-        attached.setdefault(match.group(1), line_of(text, match.start()))
-    for name in sorted(set(attached) - set(RUNTIME_CHILD_NODES)):
-        failure.add("runtime.gd:%d attaches %s; it is not a listed Pony service child" % (
-            attached[name], name))
-    for name, reason in sorted(RUNTIME_CHILD_NODES.items()):
-        if name not in attached:
-            failure.add("the runtime child allow-list row %s is stale (%s)" % (name, reason))
-
-
-def report_large_files() -> None:
-    """Report files over the smell threshold. Size is information, not a gate."""
-    for path in sorted(shipped_sources()):
-        lines = len(read_text(str(path)).splitlines())
-        if lines > LARGE_FILE_LINES:
-            print("SMELL large file: %s (%d lines)" % (rel(path), lines))
+def entry_shape_failures(path: str, text: str) -> list[str]:
+    """The entry constructs and binds; it never builds a runtime, dispatches by string or owns an
+    action handler."""
+    out: list[str] = []
+    text = _code_lines(text)
+    for needle in (".call(", '.get("', '.set("'):
+        for match in re.finditer(re.escape(needle), text):
+            out.append(
+                "%s:%d dispatches by string (%s); name the typed member"
+                % (path, line_of(text, match.start()), needle))
+    for match in re.finditer(r"\baction_[A-Za-z0-9_]", text):
+        out.append(
+            "%s:%d registers an action handler; the debug service owns its actions"
+            % (path, line_of(text, match.start())))
+    for match in re.finditer(r"\b_new_runtime\b|runtime\.gd|(?<![\w.])runtime\.", text):
+        out.append(
+            "%s:%d names the removed runtime (%s); the Act node and the node trees replaced it"
+            % (path, line_of(text, match.start()), match.group(0).strip()))
+    return out
 
 
 def check_entry_shape(failure: Failure) -> None:
-    """The entry constructs and binds; it never dispatches by string or assigns a service's fields."""
     main_path = ROOT / "main.gd"
     if not main_path.is_file():
         failure.add("missing main.gd")
         return
-    text = read_text(str(main_path))
-    for needle in (".call(", '.get("', '.set("'):
-        for match in re.finditer(re.escape(needle), text):
-            failure.add(
-                "main.gd:%d dispatches by string (%s); name the typed member"
-                % (line_of(text, match.start()), needle))
-    for match in re.finditer(r"\baction_[A-Za-z0-9_]", text):
-        failure.add(
-            "main.gd:%d registers an action handler; the debug service owns its actions"
-            % line_of(text, match.start()))
+    failure.extend(entry_shape_failures("main.gd", read_text(str(main_path))))
+
+
+def lifecycle_failures(text: str) -> list[str]:
+    """The entry owns one Node service list; the plain lock is not in it; every hook is broadcast."""
+    out: list[str] = []
+    if not SERVICE_LIST.search(text):
+        out.append("main.gd must declare the one typed `_services: Array[Node]` list")
+    for match in SERVICE_APPEND.finditer(text):
+        if match.group(1) == "act_lock":
+            out.append("main.gd appends act_lock to the service list; the lock is a plain value")
+    for hook in HOOKS:
+        if re.search(r"\.%s\(" % hook, text) is None:
+            out.append("main.gd does not broadcast %s() over the service list" % hook)
+    return out
+
+
+def check_entry_lifecycle(failure: Failure) -> None:
+    main_path = ROOT / "main.gd"
+    if not main_path.is_file():
+        return
+    failure.extend(lifecycle_failures(read_text(str(main_path))))
 
 
 def check_service_bases(failure: Failure) -> None:
-    """Every World service the world root constructs is a `shared/service.gd` descendant; the HUD
-    is the one `CanvasLayer` and carries the four hooks itself."""
+    """Every Node service the world root constructs is a `shared/service.gd` descendant; the HUD
+    is the one `CanvasLayer`, the act lock the one plain object."""
     main_path = ROOT / "main.gd"
     if not main_path.is_file():
         return
@@ -360,18 +241,18 @@ def check_service_bases(failure: Failure) -> None:
 
     world = MAIN_WORLD.search(text)
     if world is None:
-        failure.add("main.gd defines no _build_world(); the World root is the one service list")
+        failure.add("main.gd defines no _build(); the entry is the one service list")
         return
     for match in MAIN_WORLD_NEW.finditer(world.group(1)):
         const = match.group(1)
         name = consts.get(const, "")
         if not name:
-            failure.add("_build_world() builds %s but no preloaded const resolves it" % const)
-        elif name == HUD_FACADE:
+            failure.add("_build() builds %s but no preloaded const resolves it" % const)
+        elif name in (HUD_FACADE, ACT_LOCK_FACADE, API_FACADE):
             continue
         elif SERVICE_BASE not in chain(name):
             failure.add(
-                "_build_world() builds %s, which does not extend %s; the World root constructs "
+                "_build() builds %s, which does not extend %s; the world root constructs "
                 "only services" % (name, SERVICE_BASE))
     hud_path = ROOT / HUD_FACADE
     if hud_path.is_file():
@@ -395,3 +276,11 @@ def check_log_bleed(failure: Failure) -> None:
                 if needle in line:
                     failure.add("%s:%d writes outside the one sink (%s): use LOG or PERF" % (
                         name, number, needle))
+
+
+def report_large_files() -> None:
+    """Report files over the smell threshold. Size is information, not a gate."""
+    for path in sorted(shipped_sources()):
+        lines = len(read_text(str(path)).splitlines())
+        if lines > LARGE_FILE_LINES:
+            print("SMELL large file: %s (%d lines)" % (rel(path), lines))

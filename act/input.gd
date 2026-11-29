@@ -1,343 +1,987 @@
 extends RefCounted
-## The act's input protocol: the one place the input service's decoded intent becomes an act verb.
-## It calls the owners (readiness, camera, anatomy, the session and the one exit) and never reads a
-## raw key, an input event or a keycode.
+## The Act's input part: raw input in, act verbs out. One part per act; the node forwards its
+## engine callbacks here and the states consume the verbs.
+##
+## The mouse thrust, the automatic stroke and the hand's wheel all feed one depth tracker, so
+## scoring, intensity, pattern and presentation stay one path. The part never reaches into the Act
+## states: it queues what the player did and the state asks for it.
 
-const ACT_HOST := preload("res://mods/unfplap/act/host.gd")
-const ACT_CONTEXT := preload("res://mods/unfplap/act/context.gd")
-const ACT_SESSION := preload("res://mods/unfplap/act/session.gd")
-const POSE_SESSION := preload("res://mods/unfplap/poses/api.gd")
-const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
+const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
-const ACT_SUMMARY := preload("res://mods/unfplap/summary/score.gd")
-const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
-const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
-const MEMORY := preload("res://mods/unfplap/memory/api.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const ACT_FACTS := preload("res://mods/unfplap/shared/act_facts.gd")
+const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
+const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-const State := ACT_STATE.State
+## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
+const HOLD_ACT_SECONDS := 0.35
+## Keys the act samples every frame: the lean, the auto layer, the caress, the kiss and the act
+## key. They are consumed but keep their pressed state, or the act's own controls would die.
+const RAW_KEYS := [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C, KEY_F]
+## Keys that stay live during an act: typing, the game's talk turn, the pause menu and the game's
+## save/settings/weather/debug F-keys.
+const PASS_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_T,
+	KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10,
+	KEY_F11, KEY_F12]
+## The one start per held kiss key and the cooldown after a kiss the act ended.
 const KISS_RESTART_COOLDOWN_MS := 500
 
-var host: ACT_HOST = null
-var context: ACT_CONTEXT = null
-## The session, held weakly: it owns this protocol, so a strong link back would be a cycle.
-var _session_ref: WeakRef = null
-## The one exit: cancel and the afterglow end are its routes, never a second teardown.
-var exit: Variant = null
-## The queued early-end line, so one cancel owns one post-act reaction.
-var end_early_key := ""
-## The kiss key's one start per hold, the latched side and the restart cooldown after a kiss.
+
+## One kiss request the state applies: start, stop, or nothing. The side comes from what the key
+## asked for, not from the camera's eased value.
+class KissIntent extends RefCounted:
+	var start := false
+	var stop := false
+	var side := 0.0
+
+
+## The automatic stroke, as the HUD and the input gate read it.
+class AutoReadout extends RefCounted:
+	## The player's intent: the machine is on and owns the stroke.
+	var on := false
+	## The intent the act could still honour, so the mouse stays off and the layer may open.
+	var active := false
+	var pace := 0.0
+	var min_depth := 0.0
+	var max_depth := 0.0
+	var shape := ""
+	var panel_open := false
+
+
+## Pure auto-thrust depth generator. Emits absolute depth only; the part feeds the delta into the
+## same tracker as the mouse, so scoring, intensity, pattern and presentation stay identical.
+class AutoStroke extends RefCounted:
+	## Wheel bounds. Keep these equal to `config/api.gd`'s `auto_thrust.*` bounds.
+	const PACE_MIN := 1.0
+	const PACE_MAX := 3.75
+	## One mouse-wheel notch while auto owns the stroke. Fixed: it is not a setting.
+	const PACE_STEP := 0.25
+	## Every auto stroke after the first starts `REVERSAL_HYSTERESIS` above the bottom, so the
+	## minimum peak must still clear `THRUST_MIN_TRAVEL`; a lower peak would silently stop scoring.
+	const DEPTH_MIN := 0.20
+	const DEPTH_MAX := 1.0
+	## Low-pass on the requested peak depth. The shape already eases the ends of a stroke; this only
+	## keeps a mouse depth change from stepping the current depth in one frame.
+	const DEPTH_SMOOTH_S := 0.18
+	## Phase samples used to enter a running shape at the hand's depth without a jump.
+	const PHASE_SAMPLES := 64
+	## Every supported stroke waveform.
+	const SHAPES := ["cosine", "thrust", "tease", "saw", "hold"]
+	## Minimum band: `THRUST_MIN_TRAVEL` plus the hysteresis the next stroke loses at the bottom.
+	## Anything narrower silently stops scoring.
+	const MIN_BAND := 0.18
+
+	var active := false
+	var pace: float
+	var min_depth: float
+	var max_depth: float
+	var shape: String
+
+	var _low := 0.0
+	var _amplitude := 0.9
+	var _phase := 0.0
+	var _depth := 0.0
+
+	## Back to the act-start defaults.
+	func reset(default_pace: float, default_depth: float, default_shape: String,
+			default_min: float) -> void:
+		active = false
+		pace = clampf(default_pace, PACE_MIN, PACE_MAX)
+		shape = default_shape
+		min_depth = clampf(default_min, 0.0, DEPTH_MAX - MIN_BAND)
+		max_depth = clampf(maxf(default_depth, min_depth + MIN_BAND), DEPTH_MIN, DEPTH_MAX)
+		min_depth = clampf(min_depth, 0.0, max_depth - MIN_BAND)
+		_low = min_depth
+		_amplitude = max_depth - min_depth
+		_phase = 0.0
+		_depth = min_depth
+
+	## Turn auto on from the hand's current depth instead of snapping to the cycle bottom. A peak
+	## shallower than his current depth would jump him backwards, so the peak is raised to match.
+	func begin(current_depth: float) -> void:
+		active = true
+		max_depth = clampf(maxf(max_depth, current_depth), DEPTH_MIN, DEPTH_MAX)
+		min_depth = clampf(min_depth, 0.0, max_depth - MIN_BAND)
+		var band := maxf(max_depth - min_depth, 0.001)
+		var ratio := clampf((current_depth - min_depth) / band, 0.0, 1.0)
+		_low = min_depth
+		_amplitude = band
+		_phase = phase_for(shape, ratio)
+		_depth = clampf(current_depth, min_depth, max_depth)
+
+	## Advance one frame and return the absolute depth to feed the tracker.
+	func step(delta: float) -> float:
+		if not active:
+			return _depth
+		var alpha := 1.0 - exp(-delta / maxf(DEPTH_SMOOTH_S, 0.001))
+		_low = lerpf(_low, min_depth, alpha)
+		_amplitude = lerpf(_amplitude, max_depth - min_depth, alpha)
+		_phase = fposmod(_phase + pace * delta, 1.0)
+		_depth = _low + maxf(_amplitude, 0.0) * wave(shape, _phase)
+		return _depth
+
+	func stop() -> void:
+		active = false
+
+	func nudge_pace(amount: float) -> void:
+		pace = clampf(pace + amount, PACE_MIN, PACE_MAX)
+
+	## Raise or lower the peak. The band stays at least `MIN_BAND` wide by pushing the bottom down.
+	func nudge_depth(amount: float) -> void:
+		max_depth = clampf(max_depth + amount, maxf(DEPTH_MIN, min_depth + MIN_BAND), DEPTH_MAX)
+		min_depth = minf(min_depth, max_depth - MIN_BAND)
+
+	## Raise or lower the bottom. The band stays at least `MIN_BAND` wide by pushing the peak up.
+	func nudge_min(amount: float) -> void:
+		min_depth = clampf(min_depth + amount, 0.0, DEPTH_MAX - MIN_BAND)
+		max_depth = maxf(max_depth, min_depth + MIN_BAND)
+
+	## Next shape in `SHAPES`, wrapping. Used by the hold-X `Z` key.
+	static func next_shape(name: String) -> String:
+		var index := SHAPES.find(name)
+		return SHAPES[(index + 1) % SHAPES.size()] if index >= 0 else SHAPES[0]
+
+	## Live `Auto shape` change; the current cycle keeps its phase and continues in the new shape.
+	func set_shape(name: String) -> void:
+		if SHAPES.has(name):
+			shape = name
+
+	## The stroke waveform: 0 is the bottom, 0.5 the top, 1 the bottom again. Every shape starts and
+	## ends at zero and stays in 0..1, so the tracker only sees a stroke's depth delta.
+	static func wave(name: String, phase: float) -> float:
+		var p := fposmod(phase, 1.0)
+		match name:
+			"thrust":
+				return _stroke(p, 0.35)
+			"tease":
+				return _stroke(p, 0.65)
+			"saw":
+				return _saw(p)
+			"hold":
+				return _hold(p)
+		return 0.5 - 0.5 * cos(TAU * p)
+
+	## One eased stroke. `duty` is the share of the cycle spent going in, so `thrust` drives in fast
+	## and out slow, `tease` the other way, and 0.5 is the symmetric cosine.
+	static func _stroke(phase: float, duty: float) -> float:
+		var d := clampf(duty, 0.05, 0.95)
+		if phase < d:
+			return 0.5 - 0.5 * cos(PI * phase / d)
+		return 0.5 + 0.5 * cos(PI * (phase - d) / (1.0 - d))
+
+	## Constant speed in and out, abrupt at both ends. The least natural, the easiest to feel.
+	static func _saw(phase: float) -> float:
+		if phase < 0.5:
+			return phase / 0.5
+		return 1.0 - (phase - 0.5) / 0.5
+
+	## Quick in, a short dwell at full depth, quick out.
+	static func _hold(phase: float) -> float:
+		if phase < 0.30:
+			return 0.5 - 0.5 * cos(PI * phase / 0.30)
+		if phase < 0.50:
+			return 1.0
+		return 0.5 + 0.5 * cos(PI * (phase - 0.50) / 0.50)
+
+	## The cycle phase whose depth is closest to `ratio`. Numeric, so every shape can be entered at
+	## the hand's depth without a jump. The first match wins, so it enters on the inward half.
+	static func phase_for(name: String, ratio: float) -> float:
+		var wanted := clampf(ratio, 0.0, 1.0)
+		var best_distance := INF
+		var best_phase := 0.0
+		for i: int in PHASE_SAMPLES:
+			var p := float(i) / float(PHASE_SAMPLES)
+			var distance := absf(wave(name, p) - wanted)
+			if distance < best_distance:
+				best_distance = distance
+				best_phase = p
+		return best_phase
+
+
+## Pure hold-X layer: the part feeds it the key state each frame and applies the returned actions.
+## The keys are positional and follow the order of the layer's rows on screen; a press steps once
+## and then repeats while it stays held. A press that opened the layer is never a toggle, so a slow
+## release cannot surprise the player.
+class AutoPanel extends RefCounted:
+	const HOLD_S := 0.28
+	const GRACE_S := 0.28
+	## First repeat after this delay, then one step this often while the key is held.
+	const REPEAT_DELAY_S := 0.4
+	const REPEAT_RATE_S := 0.08
+	## One step of each adjustment. Depth is a share of the reach; pace matches the wheel notch.
+	const DEPTH_STEP := 0.05
+	const PACE_STEP := 0.25
+	## Actions, in key order. The part maps each to its generator call.
+	const ACTIONS := ["min_up", "min_down", "max_up", "max_down", "pace_up", "pace_down", "shape_next"]
+	const KEY_COUNT := 7
+
+	var open := false
+
+	var _held_s := 0.0
+	var _was_down := false
+	var _opened := false
+	var _grace_left := 0.0
+	var _key_down: Array[bool] = []
+	var _key_repeat: Array[float] = []
+
+	func _init() -> void:
+		reset()
+
+	func reset() -> void:
+		open = false
+		_held_s = 0.0
+		_was_down = false
+		_opened = false
+		_grace_left = 0.0
+		_key_down = []
+		_key_repeat = []
+		_key_down.resize(KEY_COUNT)
+		_key_repeat.resize(KEY_COUNT)
+		for i: int in KEY_COUNT:
+			_key_down[i] = false
+			_key_repeat[i] = 0.0
+
+	## One frame. `x_down` is the hold key, `keys` the layer keys in `ACTIONS` order. `allow_open`
+	## is false while auto is off: the tap still toggles, but there is nothing to adjust.
+	func tick(delta: float, x_down: bool, keys: Array[bool], allow_open: bool) -> Array[String]:
+		var actions: Array[String] = []
+		if x_down:
+			if not _was_down:
+				_held_s = 0.0
+				_grace_left = 0.0
+			_held_s += delta
+			if allow_open and _held_s >= HOLD_S:
+				open = true
+				_opened = true
+		elif _was_down:
+			_held_s = 0.0
+			if open:
+				_grace_left = GRACE_S
+			elif not _opened:
+				actions.append("toggle")
+			_opened = false
+		_was_down = x_down
+		if not open:
+			return actions
+		if not x_down:
+			_grace_left = maxf(0.0, _grace_left - delta)
+		for i: int in KEY_COUNT:
+			var down := false
+			if i < keys.size():
+				down = keys[i]
+			if not down:
+				_key_down[i] = false
+				_key_repeat[i] = 0.0
+				continue
+			if not _key_down[i]:
+				_key_down[i] = true
+				_key_repeat[i] = REPEAT_DELAY_S
+				actions.append(ACTIONS[i])
+				continue
+			_key_repeat[i] -= delta
+			while _key_repeat[i] <= 0.0:
+				_key_repeat[i] += REPEAT_RATE_S
+				actions.append(ACTIONS[i])
+		if not x_down and _grace_left <= 0.0:
+			open = false
+		return actions
+
+
+## The live pose read model, the act facts and the viewport the raw decode needs. Two views only:
+## the pose view is stable for the act and the facts record supplies the lean and her climax count.
+var _view: POSE_VIEW = null
+var _facts: ACT_FACTS = null
+var _viewport: Viewport = null
+## The Act's public state name and her climax count, pushed by the Act node; a bare part reads the
+## facts record instead. The empty name means the act is already running.
+var _phase := ""
+var _phase_set := false
+var _climaxes := 0
+var _climaxes_set := false
+var _suspended := false
+## The VR right primary reads as the act-key hold; the VR module pushes it.
+var _vr_hold := false
+
+## The act clock the depth tracker reads, advanced by `poll`.
+var _clock := 0.0
+## The depth mirror the mouse conversion and the auto entry read. Readiness keeps the scoring
+## tracker; this one is fed the same moves so the two depths stay the same sequence.
+var _thrust: THRUST_STATE = THRUST_STATE.new()
+## The signed depth-share move since the state last read it. The mouse and the auto stroke both
+## add here, so readiness receives one kind of value from both.
+var _move := 0.0
+## The one-shot verbs the state consumes.
+var _smack := false
+var _cancel := false
+var _hold := false
+var _command := ""
+var _kiss: KissIntent = null
+var _look := Vector2.ZERO
+
+## The act-key hold. The latch belongs to one live act: a tap does nothing, and a held key cannot
+## fire twice until it is released. A body swap drops it.
+var _act_hold := 0.0
+var _act_hold_ready := false
+var _act_hold_fired := false
+## The kiss key's one start per hold, the latched side and the cooldown after a kiss.
 var _kiss_used := false
 var _kiss_ready_at := 0
 var _kiss_side := 0.0
 
+## The automatic stroke: the readout, the generator and the hold-X layer.
+var _auto := AutoReadout.new()
+var _generator := AutoStroke.new()
+var _panel := AutoPanel.new()
+## Reused each fixed step; the layer's seven positional key states.
+var _panel_keys: Array[bool] = [false, false, false, false, false, false, false]
+var _started := false
 
-func bind(host_in: ACT_HOST, context_in: ACT_CONTEXT, session_in: ACT_SESSION) -> void:
-	host = host_in
-	context = context_in
-	_session_ref = weakref(session_in)
-
-
-## The session, or null once it has released this protocol.
-func _session() -> ACT_SESSION:
-	return _session_ref.get_ref() as ACT_SESSION
-
-
-## The mouse's vertical travel as hip travel. Readiness owns the conversion and the clamp.
-func thrust_motion(relative_y: float) -> void:
-	context.impact.motion(relative_y)
+## The movement hold and the one recapture log per act.
+var _movement_held := false
+var _mouse_recapture_logged := false
 
 
-## Debug free look: the input service hands over the relative motion instead of a thrust.
-func look_motion(relative: Vector2) -> void:
-	context.camera.look_input(relative)
+func _init() -> void:
+	_thrust.shaft_length = Callable(self, "_shaft_length")
+	_thrust.pose_family = Callable(self, "_pose_family")
 
 
-## One hold-X policy frame. The input service samples the keys; the auto service owns the tap,
-## the layer's actions and the shape write.
-func auto_panel_input(delta: float, x_down: bool, keys: Array[bool]) -> void:
-	if _session().state not in [State.ACTIVE, State.CLIMAX]:
+## Bind the act's pose view and its typed read model. Either may arrive later; a part without them
+## still decodes the mouse and the keys, it only loses the live presentation reads.
+func bind(view: POSE_VIEW = null, facts: ACT_FACTS = null) -> void:
+	if view != null:
+		_view = view
+	if facts != null:
+		_facts = facts
+	if not _started:
+		start_act()
+
+
+## One new act: the band, the pace and the shape begin from the shipped settings, off and closed.
+func start_act() -> void:
+	_clock = 0.0
+	_thrust.reset()
+	_move = 0.0
+	_smack = false
+	_cancel = false
+	_hold = false
+	_command = ""
+	_kiss = null
+	_look = Vector2.ZERO
+	_auto.on = false
+	_auto.active = false
+	_generator.reset(C.pace, C.max_depth, C.curve, C.min_depth)
+	_panel.reset()
+	_sync_auto()
+	_reset_hold()
+	_kiss_used = false
+	_kiss_ready_at = 0
+	_mouse_recapture_logged = false
+	_started = true
+
+
+## The act is ending: stop the stroke, close the layer and give the movement back. The seated stand-up
+## hold needs no teardown here: no writer owns it past the act's last poll.
+func stop() -> void:
+	_auto.on = false
+	_auto.active = false
+	_generator.stop()
+	_panel.reset()
+	_sync_auto()
+	_release_movement()
+	_reset_hold()
+	_started = false
+
+
+## The Act's public state name; the hold policy and the key consumption read it.
+func set_phase(name: String) -> void:
+	_phase = name.to_upper()
+	_phase_set = true
+
+
+## Her climax count, so the act-key hold knows afterglow from cancel. A part without facts also
+## needs this; it is the live count, not the limit.
+func set_climaxes(count: int) -> void:
+	_climaxes = count
+	_climaxes_set = true
+
+
+## A body swap suspends the act; the hold, the layer, the kiss and the stroke stop until resume.
+func set_suspended(value: bool) -> void:
+	_suspended = value
+	if value:
+		_reset_hold()
+
+
+## The VR module's right primary, read as the act-key hold.
+func set_vr_hold(value: bool) -> void:
+	_vr_hold = value
+
+
+## The viewport the raw decode marks handled through; without it `event()` only reports.
+func bind_viewport(viewport: Viewport) -> void:
+	_viewport = viewport
+
+
+## The world's root viewport, when the Act did not bind one; the part still marks its own keys
+## handled so the game and other mods do not see them.
+func _viewport_or_root() -> Viewport:
+	if _viewport != null and _viewport.is_inside_tree():
+		return _viewport
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree:
+		_viewport = (loop as SceneTree).root
+	return _viewport
+
+
+func poll(dt: float) -> void:
+	if not _started:
+		start_act()
+	_clock += maxf(0.0, dt)
+	_hold_seated_q()
+	_hold_movement()
+	_keep_mouse_captured()
+	if _paused():
 		return
-	context.auto.panel(delta, x_down, keys, context.readiness.readout().depth)
+	_hold_act_tick(dt)
+	if _suspended:
+		return
+	_auto_layer_tick(dt)
+	_kiss_tick()
+	_auto_advance(dt)
+
+
+## One raw input event while the act is live. Returns true when the act consumed it; the caller may
+## mark it handled itself, and `bind_viewport` makes the part do it too.
+func event(event_in: InputEvent) -> bool:
+	if _paused() or WORLD.menu_panel_open():
+		return false
+	if event_in is InputEventMouseButton:
+		return _mouse_button(event_in as InputEventMouseButton)
+	if event_in is InputEventMouseMotion:
+		return _mouse_motion(event_in as InputEventMouseMotion)
+	if not event_in is InputEventKey:
+		return false
+	var key := event_in as InputEventKey
+	if not key.pressed or key.echo:
+		return false
+	if _text_focus():
+		return false
+	return _act_key(key)
+
+
+## The signed depth-share move since the last read: what readiness applies to its one tracker.
+func take_stroke() -> float:
+	var value := _move
+	_move = 0.0
+	return value
+
+
+## One smack landed; the right mouse button and G both queue it.
+func take_smack() -> bool:
+	var value := _smack
+	_smack = false
+	return value
+
+
+## The act-key hold completed. The state reads it once per frame.
+func end_hold() -> bool:
+	var value := _hold
+	_hold = false
+	return value
+
+
+## The act-key hold cancelled the act: she has had no climax, or the entrance is still running.
+func cancel() -> bool:
+	var value := _cancel
+	_cancel = false
+	return value
+
+
+## Queue one discrete pose/anatomy command from a caller that is not a raw key (the VR hands).
+func request_command(command_id: String) -> bool:
+	if command_id.is_empty():
+		return false
+	_command = command_id
+	return true
+
+
+## One discrete pose/anatomy command (`hole`, `oral`, `end`), or "" when none.
+func take_command() -> String:
+	var value := _command
+	_command = ""
+	return value
+
+
+## One kiss decision the state applies; start and stop are exclusive and one-shot. Null means the
+## player is not asking for anything this frame.
+func take_kiss() -> KissIntent:
+	var value := _kiss
+	_kiss = null
+	return value
+
+
+## The debug free look's motion since the last read, or zero.
+func take_look() -> Vector2:
+	var value := _look
+	_look = Vector2.ZERO
+	return value
+
+
+## The live automatic-stroke read model, the same instance every call.
+func auto_readout() -> AutoReadout:
+	return _auto
+
+
+## True while the auto stroke owns the act; the mouse thrust is off.
+func auto_active() -> bool:
+	return _auto.active
 
 
 ## True while the hold-X auto settings layer is open.
 func auto_panel_open() -> bool:
-	return context.auto.readout().panel_open
+	return _auto.panel_open
 
 
-## True while the auto stroke owns the act; the input service's mouse thrust is off.
-func auto_active() -> bool:
-	return context.auto.readout().active
+## True while the debug free look owns the camera; the mouse thrust is off.
+func free_look_active() -> bool:
+	return _facts != null and bool(_facts.free_look_active)
 
 
-## The kiss key and the lean, decoded by the input service: starts, holds and stops the act's kiss,
-## and writes the two facts every other system reads. It never reads a raw key.
-func kiss_input(key_down: bool, forward_down: bool) -> void:
-	var session := _session()
-	if session == null or context == null or context.facts == null:
+## Switch the automatic stroke on or off from the hand's current depth.
+func toggle_auto() -> void:
+	if not _active():
 		return
-	var facts := context.facts
+	_auto_toggle(_thrust.depth)
+
+
+## One wheel notch while auto owns the stroke.
+func auto_wheel(direction: int) -> void:
+	_auto_wheel(direction)
+
+
+## The act's live pose view, or null outside a pose.
+func view() -> POSE_VIEW:
+	return _view
+
+
+## The phase helper the hold policy and the key consumption read. The empty name is a running act.
+func _phase_name() -> String:
+	return _phase if not _phase.is_empty() else "ACTIVE"
+
+
+## True where the act scores a stroke and accepts the continuous keys.
+func _active() -> bool:
+	return _phase_name() in ["ACTIVE", "CLIMAX"]
+
+
+func _pose_family() -> String:
+	return str(_view.family) if _view != null else ""
+
+
+func _mouth_contact() -> bool:
+	return _view != null and str(_view.contact_kind) == "mouth"
+
+
+## His visible shaft length in metres, through the act's anatomy handle when it is live.
+func _shaft_length() -> float:
+	if _facts == null:
+		return 0.0
+	var anon: Variant = _facts.anon
+	if is_instance_valid(anon) and anon.has_method("shaft_length_m"):
+		return float(anon.shaft_length_m())
+	return 0.0
+
+
+## The mouse's vertical travel as hip travel. Readiness owns the depth clamp at the tracker.
+func _mouse_thrust(relative_y: float) -> void:
+	var before := _thrust.depth
+	var metres := THRUST.pixels_to_metres(relative_y, C.pixels_per_cm, C.orientation == "up")
+	_thrust.set_penetration(_thrust.penetration_m + metres, _clock)
+	_thrust.sync_penetration()
+	_move += _thrust.depth - before
+
+
+## One auto frame: the generated movement through the same tracker as the mouse.
+func _auto_advance(delta: float) -> void:
+	if not _auto.on or not _active():
+		return
+	var before := _thrust.depth
+	var next := _generator.step(delta)
+	_sync_auto()
+	var movement := next - before
+	if is_zero_approx(movement):
+		return
+	_thrust.move(movement, _clock)
+	_thrust.sync_penetration()
+	_move += _thrust.depth - before
+
+
+## The act key is a deliberate hold, matching the game's 0.35 s bridal-carry hold. The latch is
+## dropped between acts and on a body swap, so a key still down from the last act cannot fire.
+func _hold_act_tick(delta: float) -> void:
+	if _suspended:
+		_reset_hold()
+		return
+	var phase := _phase_name()
+	if phase not in ["POSING_IN", "ACTIVE", "CLIMAX", "AFTERGLOW"]:
+		_reset_hold()
+		return
+	var held := _act_key_held() or _vr_hold
+	if not held:
+		_reset_hold()
+		_act_hold_ready = true
+		return
+	if not _act_hold_ready:
+		return
+	_act_hold += delta
+	if _act_hold < HOLD_ACT_SECONDS or _act_hold_fired:
+		return
+	_act_hold_fired = true
+	var climaxes := _hold_climaxes()
+	LOG.debug("hold act key phase=%s climaxes=%d", [phase, climaxes])
+	if phase == "AFTERGLOW" or phase == "CLIMAX" or climaxes > 0:
+		_hold = true
+	elif _phase_set:
+		_cancel = true
+	else:
+		# No phase was pushed: the states own the climax policy, so the hold reads as the afterglow
+		# key rather than cancelling an act the part cannot see.
+		_hold = true
+
+
+## Her live climax count: the Act's push, or the facts record the Act refreshes.
+func _hold_climaxes() -> int:
+	if _climaxes_set or _facts == null:
+		return _climaxes
+	return int(_facts.pony_climaxes)
+
+
+func _reset_hold() -> void:
+	_act_hold = 0.0
+	_act_hold_ready = false
+	_act_hold_fired = false
+
+
+## Hold X for the auto settings layer: this samples the physical keys; the layer owns the policy
+## and the actions.
+func _auto_layer_tick(delta: float) -> void:
+	if not _active():
+		return
+	_panel_keys[0] = Input.is_physical_key_pressed(KEY_Q)
+	_panel_keys[1] = Input.is_physical_key_pressed(KEY_A)
+	_panel_keys[2] = Input.is_physical_key_pressed(KEY_W)
+	_panel_keys[3] = Input.is_physical_key_pressed(KEY_S)
+	_panel_keys[4] = Input.is_physical_key_pressed(KEY_E)
+	_panel_keys[5] = Input.is_physical_key_pressed(KEY_D)
+	_panel_keys[6] = Input.is_physical_key_pressed(KEY_Z)
+	var actions := _panel.tick(delta, Input.is_physical_key_pressed(KEY_X), _panel_keys, _auto.on)
+	for action: String in actions:
+		match action:
+			"toggle":
+				_auto_toggle(_thrust.depth)
+			"min_up", "min_down":
+				_generator.nudge_min(AutoPanel.DEPTH_STEP if action == "min_up"
+					else -AutoPanel.DEPTH_STEP)
+			"max_up", "max_down":
+				_generator.nudge_depth(AutoPanel.DEPTH_STEP if action == "max_up"
+					else -AutoPanel.DEPTH_STEP)
+			"pace_up", "pace_down":
+				_generator.nudge_pace(AutoPanel.PACE_STEP if action == "pace_up"
+					else -AutoPanel.PACE_STEP)
+			"shape_next":
+				_auto_cycle_shape()
+	_sync_auto()
+	if not actions.is_empty():
+		LOG.debug("auto layer %s min=%.0f%% max=%.0f%% pace=%.2f/s", [
+			",".join(actions), _auto.min_depth * 100.0, _auto.max_depth * 100.0, _auto.pace])
+
+
+## The kiss key and the lean: one intent per frame. The state starts or stops the kiss module and
+## writes the facts; the part only decides whether the player asked.
+func _kiss_tick() -> void:
 	var family := _pose_family()
-	var allowed := session.state in [State.ACTIVE, State.CLIMAX] \
-		or (session.state == State.AFTERGLOW and family == "standing")
-	if not allowed or family not in ["bed", "standing"] \
-			or not bool(facts.call_value(facts.act_actions_allowed, false)) \
-			or bool(facts.call_value(facts.auto_panel_open, false)) or _mouth_contact():
-		_end_kiss()
+	var allowed := _active()
+	var wanted := allowed and family in ["bed", "standing"] and not _panel.open \
+		and not _mouth_contact() \
+		and MOTION.kiss_wanted(family, Input.is_physical_key_pressed(KEY_F),
+			Input.is_action_pressed("move_forward"), _lean_side(), _lean_forward())
+	if not wanted:
+		if _facts != null and bool(_facts.kiss_active):
+			var stop := KissIntent.new()
+			stop.stop = true
+			_kiss = stop
+			_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
 		_kiss_used = false
 		return
-	if not MOTION.kiss_wanted(family, key_down, forward_down,
-			float(facts.lean_side), float(facts.lean_forward)):
-		_end_kiss()
-		_kiss_used = false
-		return
-	if bool(facts.kiss_active):
-		# A stock hug or deep kiss can end the affection; the act's kiss goes with it.
-		if family == "standing" and not context.kiss.active():
-			_end_kiss()
-			_kiss_used = false
+	if _facts != null and bool(_facts.kiss_active):
 		return
 	if _kiss_used or Time.get_ticks_msec() < _kiss_ready_at:
 		return
 	_kiss_used = true
-	_kiss_side = _latched_side(facts)
-	var started := true
-	if family == "standing":
-		# The stock kiss is the only standing kiss: a refusal is no kiss and no score.
-		started = context.kiss.start(MOTION.kiss_pony_side(_kiss_side))
-	facts.kiss_active = started
-	if not started:
-		return
-	facts.kiss_side = _kiss_side
-	facts.touch("kiss")
-	LOG.debug("kiss start pose=%s forward=%.2f side=%.2f", [
-		family, float(facts.lean_forward), _kiss_side])
-
-
-## The act's pause overlay. The input service's hold and auto layer stop in the same window.
-func body_swap_pending() -> bool:
-	return context.handover.suspended
-
-
-## The keyboard and right-mouse smack both land here; the hands owner swings the caress hand.
-func smack() -> void:
-	context.hands.smack()
-
-
-## The anatomy action gates the input service's V/N keys read.
-func anatomy_hole_ready() -> bool:
-	return context.anatomy != null and context.anatomy.can_target_vulva()
-
-
-func anatomy_oral_ready() -> bool:
-	return context.anatomy != null and context.anatomy.can_target_mouth()
-
-
-## How many pony climaxes this act has had; the act-key hold picks afterglow or cancel.
-func climaxes() -> int:
-	return context.readiness.readout().climaxes
-
-
-## The VR act's right primary click is the act key's hold.
-func vr_y_held() -> bool:
-	return _session().vr_y_held()
-
-
-## The act-key hold takes her to afterglow once she has climaxed, and cancels at zero.
-func request_afterglow() -> void:
-	_session().begin_afterglow()
-
-
-## The act-key hold inside the afterglow closes it and begins the one restore.
-func end_afterglow() -> void:
-	exit.end_afterglow()
-
-
-## Cancel/end early. The early summary and its one memory mark, then the one restore and the one
-## rolled post-act line.
-func cancel() -> void:
-	LOG.debug("cancel state=%d pony=%s", [_session().state, host.pony_name()])
-	if _session().state in [State.POSING_IN, State.ACTIVE]:
-		_session().ended_early = true
-		_session().finish()
-		var score := _session().act_score
-		var outcome: Dictionary = score.outcome if score != null else {}
-		# The early summary already records this end. Keep the basic event only when the summary
-		# was skipped, so the story never holds the same end twice.
-		if (score == null or score.skipped) and context.memory != null:
-			context.memory.note(MEMORY.NoteKind.CANCELLED, _session().pony_id, _session().event_id)
-		context.dialogue.end_act(_session().event_id, true)
-		exit.restore_begin()
-		# Half the time she says nothing at all. When she does speak, it is a moment, not a
-		# review or a next-time list.
-		if randf() >= 0.5:
-			var act_id := _session().event_id
-			var max_age := _session().cue_reaction_max_age()
-			var expires := _session().clock_s() + max_age
-			var valid := DIALOGUE.Validity.of(func() -> bool:
-				if not is_instance_valid(host.pony) or _session().event_id != act_id:
-					return false
-				if _session().clock_s() <= expires:
-					return true
-				return context.memory != null \
-					and context.memory.line_state(end_early_key) == MEMORY.LineState.SPEAKING)
-			var key: String = context.dialogue.reaction_line(MEMORY.Reaction.END_EARLY, act_id,
-				ACT_SUMMARY.early_end_prompt(outcome), valid)
-			end_early_key = key
-			if not key.is_empty():
-				var now := _session().clock_s()
-				context.dialogue.note_reaction(key, "", now + max_age)
-				LOG.debug("utterance kind=reaction key=%s", [key])
-			# The stopped act gets one post-act beat at most: suppress the later history line
-			# for the same act, even when the roll chose silence. A skipped summary must not
-			# clear an older act's pending reminder.
-			var history: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
-			if not outcome.is_empty() \
-					and ACT_HISTORY.mark_announced(history, _session().pony_id, "complaint"):
-				WORLD.mods().save()
-	elif _session().state == State.AFTERGLOW:
-		end_afterglow()
-
-
-## One wheel notch while auto owns the stroke.
-func auto_thrust_wheel(direction: int) -> void:
-	context.auto.wheel(direction)
-
-
-## Switch the automatic stroke on or off. Turning it on starts from the hand's current depth, so
-## the shot does not snap; turning it off leaves the depth where it is.
-func toggle_auto_thrust() -> void:
-	if _session().state not in [State.ACTIVE, State.CLIMAX]:
-		return
-	context.auto.toggle(context.readiness.readout().depth)
-
-
-## True while the debug free look owns the player camera instead of the act shot.
-func free_look_active() -> bool:
-	return context.camera.free_look_active()
-
-
-## One pose request. The facts supply the act values; the pose service refuses or starts the edge.
-func request_pose(target_id: String, trigger := "",
-		consent := "") -> POSE_SESSION.PoseResult:
-	return context.pose.request_pose(target_id, trigger, consent)
-
-
-## One command check against the pose's control set and the live edge lock; `end` is reserved.
-func request_command(command_id: String) -> bool:
-	return context.pose.request_command(command_id)
-
-
-## Run one discrete command after the pose's control set and the live edge lock allow it.
-## Returns true only when a command was dispatched. `end` is reserved; the act-key hold owns it.
-func command(command_id: String) -> bool:
-	if not request_command(command_id):
-		return false
-	match command_id:
-		ACT_COMMANDS.HOLE:
-			return _toggle_hole()
-		ACT_COMMANDS.ORAL:
-			return _toggle_oral()
-		ACT_COMMANDS.END:
-			return true
-	return false
-
-
-## V: turn the vulva or the anus. Consent stays with the input; anatomy never checks it.
-func _toggle_hole() -> bool:
-	var anatomy = context.anatomy
-	if anatomy == null:
-		return false
-	if anatomy.target() == ANATOMY.Target.VULVA and anatomy.can_target_vulva():
-		if not _consent("anal"):
-			_show_status("%s is not into that" % _session().display_name)
-			return false
-		anatomy.target_anus()
-		return true
-	anatomy.target_vulva()
-	return true
-
-
-## N: request the standing oral edge, or its return; the pose service owns the edge.
-func _toggle_oral() -> bool:
-	var anatomy = context.anatomy
-	if anatomy == null or not anatomy.can_target_mouth():
-		return false
-	var live: Variant = context.pose.view()
-	var from_id := str(live.id) if live != null else ""
-	var target := CATALOG.STANDING_ORAL if from_id == CATALOG.STANDING else CATALOG.STANDING
-	var consent := false
-	if target == CATALOG.STANDING_ORAL:
-		consent = _consent("oral")
-	var result: POSE_SESSION.PoseResult = context.pose.request_pose(target, "oral",
-		"oral" if consent else "")
-	if result != null and result.ok:
-		LOG.debug("oral pose %s -> %s: ok", [from_id, target])
-		return true
-	LOG.debug("oral pose %s -> %s refused: %s (%s)", [
-		from_id, target, str(result.code if result != null else ""),
-		str(result.reason if result != null else "")])
-	if target == CATALOG.STANDING_ORAL and not consent:
-		_show_status("%s is not into that" % _session().display_name)
-	elif result != null:
-		_show_status(str(result.reason))
-	return false
-
-
-func _consent(key: String) -> bool:
-	if not is_instance_valid(host.pony) or not is_instance_valid(context.world.act_gate):
-		return false
-	return context.world.act_gate.consent(host.pony, key)
-
-
-func _show_status(text: String) -> void:
-	if text.is_empty() or not is_instance_valid(context.hud):
-		return
-	context.hud.anatomy_status(text, 2.0)
-
-
-## The act's live pose view, or null outside a pose.
-func _pose_view() -> Variant:
-	return context.pose.view() if context != null else null
-
-
-## The pose family from the pose view: `bed` for missionary, `standing` for standing.
-func _pose_family() -> String:
-	var view: Variant = _pose_view()
-	return str(view.family) if view != null else ""
-
-
-## True while the pose's contact is the mouth; no kiss starts there.
-func _mouth_contact() -> bool:
-	var view: Variant = _pose_view()
-	return view != null and str(view.contact_kind) == "mouth"
+	_kiss_side = _latched_side()
+	var start := KissIntent.new()
+	start.start = true
+	start.side = _kiss_side
+	_kiss = start
+	LOG.debug("kiss ask family=%s forward=%.2f side=%.2f", [
+		family, _lean_forward(), _kiss_side])
 
 
 ## The requested lean, never the smoothed view, so a side switch and an immediate press latch the
 ## new side.
-func _latched_side(facts: Variant) -> float:
-	var lean := float(facts.lean_side)
+func _latched_side() -> float:
+	var lean := _lean_side()
 	return signf(lean) if absf(lean) > 0.01 else 0.0
 
 
-## The decision stopped the kiss: the stock affection eases out and every reader falls with the
-## facts, so a force-stop cannot leave a kiss latched.
-func _end_kiss() -> void:
-	if context == null or context.facts == null:
+func _lean_side() -> float:
+	return float(_facts.lean_side) if _facts != null else 0.0
+
+
+func _lean_forward() -> float:
+	return float(_facts.lean_forward) if _facts != null else 0.0
+
+
+## Turn it on from the hand's current share, or off.
+func _auto_toggle(share: float) -> void:
+	_auto.on = not _auto.on
+	_auto.active = _auto.on
+	if _auto.on:
+		_generator.begin(share)
+	else:
+		_generator.stop()
+	_sync_auto()
+	LOG.debug("auto thrust %s pace=%.2f/s depth=%.0f%%", [
+		"on" if _auto.on else "off", _auto.pace, _auto.max_depth * 100.0])
+
+
+## One wheel notch of pace while it owns the stroke.
+func _auto_wheel(direction: int) -> void:
+	if not _auto.on:
 		return
-	var facts := context.facts
-	if not bool(facts.kiss_active):
+	_generator.nudge_pace(float(direction) * AutoStroke.PACE_STEP)
+	_sync_auto()
+
+
+## The layer's shape key: the next waveform, kept in the settings after the act.
+func _auto_cycle_shape() -> void:
+	var next := AutoStroke.next_shape(_generator.shape)
+	C.set_auto_shape(next)
+	_generator.set_shape(next)
+	LOG.debug("auto shape %s", [_generator.shape])
+
+
+## Mirror the generator and the layer into the one readout the callers hold.
+func _sync_auto() -> void:
+	_auto.pace = _generator.pace
+	_auto.min_depth = _generator.min_depth
+	_auto.max_depth = _generator.max_depth
+	_auto.shape = _generator.shape
+	_auto.panel_open = _panel.open
+
+
+func _mouse_button(mouse: InputEventMouseButton) -> bool:
+	if not mouse.pressed:
+		return false
+	if mouse.button_index == MOUSE_BUTTON_LEFT and _keep_mouse_captured():
+		return _consume_event(mouse)
+	if mouse.button_index == MOUSE_BUTTON_RIGHT:
+		if _phase_name() != "AFTERGLOW":
+			_smack = true
+		return _consume_event(mouse)
+	if mouse.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_auto_wheel(1 if mouse.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		return _consume_event(mouse)
+	return _consume_event(mouse)
+
+
+## Mouse motion while an act is live: free look drives the camera, otherwise the vertical travel
+## is thrust. Auto thrust owns the stroke, so the mouse does nothing while it runs.
+func _mouse_motion(motion: InputEventMouseMotion) -> bool:
+	if _suspended:
+		return false
+	if free_look_active():
+		_look += motion.relative
+		return _consume_event(motion)
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return false
+	if _active():
+		if not _auto.active:
+			_mouse_thrust(motion.relative.y)
+		return _consume_event(motion)
+	return false
+
+
+## Route one key press while an act is live. The act's own keys act here; with the shield on,
+## every other key is taken from the game and from other mods.
+func _act_key(key: InputEventKey) -> bool:
+	if key.physical_keycode == KEY_V:
+		_command = ACT_COMMANDS.HOLE
+		return _consume_event(key)
+	if key.physical_keycode == KEY_N:
+		_command = ACT_COMMANDS.ORAL
+		return _consume_event(key)
+	# Enter opens the act chat and then hands the keyboard to the text field.
+	if key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and bool(WORLD.open_chat()):
+		return _consume_event(key)
+	# X is consumed in every act state: AnonPony uses X to lie down, and the part polls it for the
+	# tap toggle and the hold-X auto settings layer.
+	if key.physical_keycode == KEY_X:
+		return _consume_event(key)
+	# G is the keyboard smack. RMB does the same; the act owns both.
+	if key.physical_keycode == KEY_G:
+		if _phase_name() != "AFTERGLOW":
+			_smack = true
+		return _consume_event(key)
+	# Space must not jump or start a couch sleep while the act holds the player.
+	if key.is_action("move_jump") or key.physical_keycode == KEY_SPACE:
+		return _consume_event(key)
+	# H is the game's hug/deep-kiss key. Keep it consumed for the whole act even though the mod
+	# no longer binds it, or a hug release can end the act's base kiss.
+	if key.physical_keycode == KEY_H:
+		return _consume_event(key)
+	var phase := _phase_name()
+	# AFTERGLOW: the act key, lean, caress and the standing kiss are live.
+	if phase == "AFTERGLOW":
+		if _is_act_key(key) or key.is_action("stand_up") \
+				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_T, KEY_Z, KEY_C]:
+			return _consume_event(key)
+		return _consume_event(key) if _shield() else false
+	# CLIMAX / RESTORE: only the polled act actions.
+	if phase in ["CLIMAX", "RESTORE"]:
+		if _is_act_key(key) or key.is_action("stand_up") \
+				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_Z, KEY_C]:
+			return _consume_event(key)
+		return _consume_event(key) if _shield() else false
+	if key.is_action("stand_up"):
+		return _consume_event(key)
+	if _is_act_key(key):
+		return _consume_event(key)
+	# Keep native world interactions from firing during the act. With the shield on every other
+	# key belongs to the act alone; Z/C are the per-side caress-motion toggles and would
+	# otherwise sit/lie or interact.
+	if _shield():
+		return _consume_event(key)
+	if key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_G, KEY_K, KEY_Z, KEY_C]:
+		return _consume_event(key)
+	return false
+
+
+## Take one key from the game and from other mods. `PASS_KEYS` stay live while the shield is on;
+## the act's own polled keys are consumed but keep their state (see `RAW_KEYS`). Two traps follow:
+## a key still held when the act ends reads released until pressed again, and rebinding the act key
+## does not clear the old key because the hold needs its state.
+func _consume_event(event_in: InputEvent) -> bool:
+	var key := event_in as InputEventKey
+	if key != null and _shield() and key.physical_keycode in PASS_KEYS:
+		return false
+	var viewport := _viewport_or_root()
+	if viewport != null:
+		viewport.set_input_as_handled()
+	if key == null or not _shield():
+		return true
+	if _is_act_key(key) or key.physical_keycode in RAW_KEYS:
+		return true
+	# HACK: a mod polling raw key state never sees the handled flag, so feed Input a matching
+	# release.
+	var release := key.duplicate() as InputEventKey
+	release.pressed = false
+	release.echo = false
+	Input.parse_input_event(release)
+	return true
+
+
+func _is_act_key(key: InputEventKey) -> bool:
+	if InputMap.has_action(ACT_KEYS.ACTION):
+		return key.is_action(ACT_KEYS.ACTION)
+	return key.physical_keycode == ACT_KEYS.code(int(C.act_key))
+
+
+func _act_key_held() -> bool:
+	if InputMap.has_action(ACT_KEYS.ACTION):
+		return Input.is_action_pressed(ACT_KEYS.ACTION)
+	return Input.is_physical_key_pressed(ACT_KEYS.code(int(C.act_key)))
+
+
+func _shield() -> bool:
+	return C.act_input_shield
+
+
+## Recapture the cursor during an act unless a menu panel owns it, since the game's own
+## click-to-recapture is skipped while the act holds control.
+func _keep_mouse_captured() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	# A headset session has no usable cursor; grabbing it would only fight the desktop window.
+	if WORLD.headset_view():
+		return false
+	if not DisplayServer.window_is_focused():
+		return false
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return false
+	if WORLD.menu_panel_open():
+		return false
+	if _text_focus():
+		return false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not _mouse_recapture_logged:
+		_mouse_recapture_logged = true
+		LOG.debug("recaptured mouse during act")
+	return true
+
+
+## Keep the game's seated stand-up quiet for the act. The game rebuilds its hold flag from the
+## physical key every frame, so this is the act's per-frame writer; the player initiator keeps the
+## idle value and writes it back once the lock is free.
+func _hold_seated_q() -> void:
+	var body: Variant = WORLD.player_rig()
+	if not is_instance_valid(body):
 		return
-	facts.kiss_active = false
-	context.kiss.stop()
-	_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
-	facts.write_forced_glance("")
-	var camera_view := context.camera.view_controller()
-	if camera_view != null:
-		camera_view.clear_glance()
-	LOG.debug("kiss stop")
+	if body.get("seat") != null:
+		WORLD.anon().set_q_held(true)
+
+
+func _hold_movement() -> void:
+	var body: Variant = WORLD.player_rig()
+	if not is_instance_valid(body):
+		return
+	# Keep the camera free but stop walking, jumping, and couch-sleep toggles.
+	if not body.has_meta("kiss_hold"):
+		body.set_meta("kiss_hold", true)
+	Input.action_release("move_jump")
+	WORLD.anon().set_space_hold(0.0)
+	WORLD.anon().set_rest_held(true)
+	_movement_held = true
+
+
+func _release_movement() -> void:
+	if not _movement_held:
+		return
+	_movement_held = false
+	var body: Variant = WORLD.player_rig()
+	if not is_instance_valid(body):
+		return
+	if body.has_meta("kiss_hold"):
+		body.remove_meta("kiss_hold")
+	WORLD.anon().set_rest_held(false)
+
+
+func _paused() -> bool:
+	var viewport := _viewport_or_root()
+	if viewport == null or not viewport.is_inside_tree():
+		return false
+	var tree := viewport.get_tree()
+	return tree != null and tree.paused
+
+
+func _text_focus() -> bool:
+	var viewport := _viewport_or_root()
+	if viewport == null or not viewport.is_inside_tree():
+		return false
+	var focus := viewport.gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit

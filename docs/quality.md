@@ -55,10 +55,12 @@ zero on failure. Use a parser-based ratchet if complexity gating is wanted.
 ## Architecture gate
 
 The static gate scans the preload graph and enforces the ownership model: every shipped path has an
-owner, each scope has one pure composition root, game access has one home per game-layer service,
-the top preload block is the dependency manifest, a service owns its state behind one typed facade
-and no file reaches through it, the per-pony host stays a host, and the act keeps its load-bearing
-orders. File size is reported as a smell, never as a cap.
+owner, the entry is the one composition root for the process and world scopes, game access has one
+home per game-layer service, the top preload block is the dependency manifest, a service owns its
+state behind one typed facade and no file reaches through it, a per-body node is a tree's `node.gd`
+contract plus private modules, a pure table two systems share lives in `shared/`, and the act keeps
+its one state, its one transition per physics step, its finish order and its one lock release. File
+size is reported as a smell, never as a cap.
 
 The checker owns the rule roster: read it before changing the tree it guards. Every rule has both
 directions in its self-test, and the ledgers may only shrink. Its maintenance modes — one rule
@@ -67,9 +69,10 @@ group, the graph, the surface audit and the three ledger writers — run on the 
 ## Documentation gate
 
 The docs gate checks naming and existence only. A service's doc is `docs/<id>.md`, named after its
-directory, non-empty; every `docs/*.md` is a service doc or one of the project docs (`api`, `tests`,
-`quality`, `vr`); and no index exists, because the path is the name. A facade's public types carry a
-`##` note, and the cross-mod surface's public functions are named in `docs/api.md`.
+directory, non-empty; every `docs/*.md` is a service doc, one of the act and node docs (`act`,
+`anatomy`, `heat`, `player_initiator`, `mare_initiator`) or one of the project docs (`api`, `kiss`,
+`tests`, `quality`, `vr`); and no index exists, because the path is the name. A facade's public
+types carry a `##` note, and the cross-mod surface's public functions are named in `docs/api.md`.
 
 The gate never judges a doc's content: what a doc owes its reader, that it does not inventory the
 code and that comments do not copy it are contracts in `AGENTS.md` and `ARCHITECTURE.md`.

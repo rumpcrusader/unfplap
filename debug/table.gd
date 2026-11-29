@@ -22,27 +22,6 @@ const ACTIONS := {
 		"help": "Toggle the internal bed face-sit in a live missionary act. Refuses while the pose changes, a kiss runs or the anatomy body is unavailable; never ends the act.",
 		"method": "action_facesit_variant",
 	},
-	"bed_offer": {
-		"label": "Trigger bed offer",
-		"help": "Force a missionary offer for the aimed mare.",
-		"method": "action_bed_offer",
-		"panel": false,
-		"short": "Bed offer",
-	},
-	"standing_offer": {
-		"label": "Trigger standing offer",
-		"help": "Force a standing offer for the aimed mare.",
-		"method": "action_standing_offer",
-		"panel": false,
-		"short": "Standing offer",
-	},
-	"anon_offer": {
-		"label": "Trigger Anon offer",
-		"help": "Form an Anon offer for the aimed mare as if Anon had just asked her.",
-		"method": "action_anon_offer",
-		"panel": false,
-		"short": "Anon offer",
-	},
 	"show_data": {
 		"label": "Show data",
 		"help": "Print the aimed mare's target, cycle, gate, act, stool, history, prompt and bed data to the debug log.",
@@ -75,12 +54,6 @@ const ACTIONS := {
 		"label": "Give footstool",
 		"help": "Add a footstool to Anon's briefcase.",
 		"method": "action_give_stool",
-	},
-	"pantyhose_rebuild": {
-		"label": "Pantyhose: rebuild hull",
-		"help": "Rebuild the worn-garment depth field from the anatomy mesh after changing its precision.",
-		"method": "action_pantyhose_rebuild",
-		"tab": "integrations",
 	},
 	"cycle_heat": {
 		"label": "Force heat",
@@ -118,14 +91,6 @@ const ACTIONS := {
 		"row": "Act history",
 		"short": "Reset",
 	},
-	"clear_cooldown": {
-		"label": "Clear offer cooldown",
-		"help": "Clear the aimed mare's proactive-offer cooldown and short retry.",
-		"method": "action_clear_cooldown",
-		"tab": "world",
-		"row": "Offers",
-		"short": "Clear cooldown",
-	},
 	"force_tolerance_warning": {
 		"label": "Force neglect warning",
 		"help": "Trigger the active act's next neglect warning.",
@@ -148,7 +113,7 @@ const ACTIONS := {
 		"short": "Next face",
 	},
 	# integration: the generic form change. The buttons appear only while an installed source is
-	# active; the act's own request keeps the runtime, and the idle action only tests the source.
+	# active; the act's own handover keeps the act, and the idle action only tests the source.
 	"form_true": {
 		"label": "Form: true form",
 		"help": "Ask the active shape-changing mare to show her own form. In an act the body swaps and the act continues; outside one it only changes her.",
@@ -244,8 +209,8 @@ const ACTIONS := {
 const WHEEL_PAGES := {
 	"mare": {
 		"title": "Mare",
-		"actions": ["show_data", "bed_offer", "bed_cuddle", "standing_offer", "anon_offer",
-			"cycle_heat", "cycle_diestrus", "sex_ready", "deep_stretch"],
+		"actions": ["show_data", "bed_cuddle", "cycle_heat", "cycle_diestrus", "sex_ready",
+			"deep_stretch"],
 	},
 	"act": {
 		"title": "Act",

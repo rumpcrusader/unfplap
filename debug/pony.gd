@@ -9,7 +9,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
-const ACT_GATE := preload("res://mods/unfplap/act_gate/api.gd")
 
 ## The bond stages the sex-ready write never lowers: an engaged or married mare keeps her stage.
 const KEPT_STAGES := ["dating", "engaged", "married"]
@@ -19,17 +18,25 @@ const TRUST_FLOOR := 40.0
 const TOGETHER_FLOOR_S := 3600.0
 
 
-## The values the scene gate's status line prints: the act's own session values, plus the pony,
-## the world, the relationship and the player body.
+## The relationship values the debug status line prints, or the empty defaults outside a live
+## service.
+class Relations extends RefCounted:
+	var stage := ""
+	var love_level := -1
+	var willing := false
+
+
+## The values the debug status line prints: the act's own read values, plus the pony, the world,
+## the relationship and the player body.
 static func context(pony: Node, known_id: String, act: Dictionary,
-		gate: ACT_GATE = null) -> Dictionary:
+		gate: Variant = null) -> Dictionary:
 	var identity: Variant = pony.get("identity") if is_instance_valid(pony) else null
 	var pony_id := known_id if not known_id.is_empty() else id(pony)
 	var display := "?"
 	if identity != null:
 		display = str(identity.get("display_name")) \
 			if identity.get("display_name") != null else pony_id
-	var relations: Variant = _relations(pony, gate)
+	var relations := _relations(pony, gate)
 	var love_name := "?"
 	if is_instance_valid(pony):
 		love_name = WORLD.relationship().love_name(pony, pony_id)
@@ -113,7 +120,9 @@ static func idle(pony: Node3D) -> String:
 	return "none" if notes.is_empty() else ", ".join(notes)
 
 
-static func clear_busy(pony: Node3D) -> String:
+## End a live stock cuddle and drop the act metas. `in_act` is the lock's answer: the act owns the
+## flag while it runs, so a mid-act clear never drops `sex_active`.
+static func clear_busy(pony: Node3D, in_act := false) -> String:
 	var notes := PackedStringArray()
 	var session: Node = pony.get_node_or_null("CuddleSession")
 	var blend := 0.0
@@ -126,10 +135,7 @@ static func clear_busy(pony: Node3D) -> String:
 		if pony.has_meta(meta):
 			pony.remove_meta(meta)
 			notes.append("cleared " + meta)
-	var runtime: Node = pony.get_node_or_null("UnfplapRuntime")
-	var act_session: Variant = runtime.get("act") if runtime != null else null
-	var state: Variant = act_session.state if act_session != null else null
-	if state != null and int(state) == 0 and pony.has_meta("sex_active"):
+	if not in_act and pony.has_meta("sex_active"):
 		pony.remove_meta("sex_active")
 		notes.append("cleared sex_active")
 	return "none" if notes.is_empty() else ", ".join(notes)
@@ -147,11 +153,18 @@ static func sex_ready(host: Node, pony: Node3D) -> String:
 	var pony_id := id(pony)
 	var rows: Array[String] = []
 	rows.append("idle=" + idle(pony))
-	rows.append("cleared=" + clear_busy(pony))
+	rows.append("cleared=" + clear_busy(pony, _in_act(host)))
 	rows.append_array(_write_record(pony, pony_id))
 	rows.append("mood=" + _neutral_mood(host, pony, pony_id))
 	rows.append("romance=untouched")
 	return _report(pony, rows)
+
+
+## Whether the lock holds a live act; a host that cannot answer reads false.
+static func _in_act(host: Node) -> bool:
+	if not is_instance_valid(host) or not host.has_method("debug_act_live"):
+		return false
+	return bool(host.call("debug_act_live"))
 
 
 ## The reason the game's bond record cannot be written, or "" when it can.
@@ -224,13 +237,22 @@ static func _neutral_mood(host: Node, pony: Node3D, id: String) -> String:
 	return "%s -> %s" % [before, after]
 
 
-## The act gate's relationship values for the debug line, or the empty defaults outside a live
-## service.
-static func _relations(pony: Node, service: ACT_GATE = null) -> Variant:
-	if not is_instance_valid(pony) or not is_instance_valid(service):
-		return ACT_GATE.Relations.new()
-	var verdict: Variant = service.get_verdict(pony, ACT_GATE.Mode.START)
-	return verdict.relations if verdict != null else ACT_GATE.Relations.new()
+## The relationship values the debug line prints from whatever gate answers `get_verdict`, or the
+## empty defaults outside a live service.
+static func _relations(pony: Node, service: Variant = null) -> Relations:
+	var out := Relations.new()
+	if not is_instance_valid(pony) or service == null:
+		return out
+	if not service.has_method("get_verdict"):
+		return out
+	var verdict: Variant = service.get_verdict(pony, 0)
+	if verdict == null or verdict.relations == null:
+		return out
+	var relations: Variant = verdict.relations
+	out.stage = str(relations.stage)
+	out.love_level = int(relations.love_level)
+	out.willing = bool(relations.willing)
+	return out
 
 
 ## The tree's pause state, read from the pony's tree so a runtime outside one cannot error.

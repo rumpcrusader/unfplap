@@ -1,16 +1,31 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The entry's ordered service list: every lifecycle broadcast walks the list in order, the scene
-## facade is bound around it, and a world close and the process exit share one release sequence.
+## The entry's own surface: the ordered broadcasts around the scene bind, the world group, the two
+## factories, the player's two attached nodes and the one release.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/entry/test_services.gd
 ##
-## The suite loads `main.gd` with the service list replaced by stand-ins, so it proves the entry's
-## own loops; the real services are each tested by their own contract suite.
+## The broadcast checks replace the service list with stand-ins, so only the entry's loops run; the
+## build check boots the real entry, the way the debug suite proves its wiring.
 
 const MAIN := preload("res://mods/unfplap/main.gd")
 const SERVICE := preload("res://mods/unfplap/shared/service.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const ACT_STATE := preload("res://mods/unfplap/shared/act_state.gd")
+const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
+const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
+const Types := preload("res://mods/unfplap/shared/types.gd")
+
+## The attached services, in `_build` order; the broadcast order is the same list.
+const SERVICE_NAMES: Array[String] = [
+	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapHistory",
+	"UnfplapEligibility", "UnfplapAnatomyCore", "UnfplapMares", "UnfplapBodyChange",
+	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
+]
 
 ## Every hook call, in the order the entry made it: `<id>.<hook>`.
 var order: Array = []
@@ -65,22 +80,20 @@ func run() -> void:
 
 	var host := Node.new()
 	host.name = "FakeWorld"
-	root.add_child(host)
 	var body := Node3D.new()
 	body.name = "FakePlayer"
-	root.add_child(body)
 
 	_check_world(entry, first, last, host)
 	_check_player(entry, first, last, body)
 	_check_close(entry, first, last, host)
 	_check_exit(entry, first, last)
 	_check_attach()
-	_check_hooks()
-	_check_scope_children()
+	_check_api_node()
+	await _check_player_nodes()
+	_check_state_table()
+	_check_build()
 
-	root.remove_child(body)
 	body.free()
-	root.remove_child(host)
 	host.free()
 	entry.free()
 	WORLD.unbind()
@@ -96,6 +109,7 @@ func _check_world(entry: Variant, first: StandIn, last: StandIn, host: Node) -> 
 	check(first.seen_world == [host] and last.seen_world == [host],
 		"the scene facade is bound before the first service's on_world")
 	check(first.seen_player == [null], "the first world enter has no player yet")
+	check(bool(entry.get("_in_world")), "a world enter marks the entry in-world only at the end")
 	entry.call("_on_world", host)
 	check(order.size() == 6, "a second world enter broadcasts again")
 
@@ -120,13 +134,16 @@ func _check_close(entry: Variant, first: StandIn, last: StandIn, host: Node) -> 
 	check(first.seen_world.back() == host and last.seen_world.back() == host,
 		"the scene facade stays bound until the last service has closed")
 	check(WORLD.world_root() == null, "the unbind follows the whole list")
+	check(not bool(entry.get("_in_world")), "a world close clears the in-world mark")
 
 
 ## `_exit_tree`: the same release sequence a world close runs, then every `shutdown()` in reverse
-## list order.
+## list order. The live act is freed by that one release.
 func _check_exit(entry: Variant, first: StandIn, last: StandIn) -> void:
 	var host := Node.new()
 	WORLD.bind_world(host)
+	var live := _stand_in("live")
+	entry.set("_live_act", live)
 	order.clear()
 	var mark: int = first.seen_world.size()
 	var last_mark: int = last.seen_world.size()
@@ -138,12 +155,13 @@ func _check_exit(entry: Variant, first: StandIn, last: StandIn) -> void:
 	check(first.seen_world[mark] != null and last.seen_world[last_mark] != null,
 		"the process exit releases the services with the scene facade still bound")
 	check(first.seen_world.back() == null, "the process exit unbinds the scene facade")
+	check(not is_instance_valid(live), "the one release frees the live act")
 	check((entry.get("_services") as Array).is_empty(), "the process exit empties the list")
 	host.free()
 
 
-## `_attach`: a World service is named, parented under the entry, joined to the world group and
-## appended to the one ordered list in attach order, which is the broadcast order.
+## `_attach`: a service is named, parented under the entry, joined to the world group and appended
+## to the one ordered list in attach order, which is the broadcast order.
 func _check_attach() -> void:
 	var builder: Variant = MAIN.new()
 	var first := StandIn.new()
@@ -164,38 +182,107 @@ func _check_attach() -> void:
 	builder.free()
 
 
-## `_assert_children`: a direct child outside the world group is named; the API node is exempt.
-func _check_scope_children() -> void:
+## `_add_node`: the API node is named and parented like a service but is not a broadcast member and
+## never joins the world group.
+func _check_api_node() -> void:
 	var builder: Variant = MAIN.new()
-	var api := Node.new()
-	api.name = "UnfplapApi"
-	builder.add_child(api)
-	builder.call("_attach", _stand_in("first"), "UnfplapFake")
-	var quiet: bool = LOG.enabled
-	LOG.enabled = true
-	check(int(builder.call("_assert_children")) == 0,
-		"a World service and the API node are the only direct children")
-	var stray := Node.new()
-	stray.name = "Stray"
-	builder.add_child(stray)
-	check(int(builder.call("_assert_children")) == 1,
-		"a direct child outside the world group is reported")
-	LOG.enabled = quiet
+	var node := Node.new()
+	var returned: Variant = builder.call("_add_node", node, "UnfplapApi")
+	check(returned == node, "_add_node returns the node it attached")
+	check(node.name == "UnfplapApi" and node.get_parent() == builder,
+		"_add_node names and parents the API node")
+	check(not node.is_in_group("unfplap_world"), "the API node is not a world service")
+	check(not (builder.get("_services") as Array).has(node),
+		"the API node is not in the broadcast list")
 	builder.free()
 
 
-## `_assert_hooks`: a list member with no hooks is counted and named; the base stand-ins pass.
-func _check_hooks() -> void:
-	var builder: Variant = MAIN.new()
-	var plain := Node.new()
-	plain.name = "NoHooks"
-	var services: Array[Node] = [plain]
-	builder.set("_services", services)
-	check(int(builder.call("_assert_hooks")) == 1, "a list member without hooks is reported")
-	var stand_in := StandIn.new()
-	var good: Array[Node] = [stand_in]
-	builder.set("_services", good)
-	check(int(builder.call("_assert_hooks")) == 0, "a base service carries all four hooks")
-	plain.free()
-	stand_in.free()
-	builder.free()
+## The two nodes the entry puts on the player body, and their removal on the next bind.
+func _check_player_nodes() -> void:
+	var entry: Variant = MAIN.new()
+	var core := ANATOMY_CORE.new()
+	var eligibility := ELIGIBILITY.new()
+	var hud := HUD.new()
+	var mares := MARES.new(_no_initiator, eligibility, core)
+	entry.add_child(core)
+	entry.add_child(eligibility)
+	entry.add_child(hud)
+	entry.add_child(mares)
+	entry.set("anatomy_core", core)
+	entry.set("hud", hud)
+	entry.set("mares", mares)
+	entry.set("act_lock", ACT_LOCK.new(_no_act))
+
+	var body := Node3D.new()
+	body.name = "FakePlayer"
+	# Out of the tree, so the attached nodes never run their `_ready` or per-frame work.
+	entry.call("_on_player", body)
+	check(WORLD.player_rig() == body, "_on_player binds the player rig")
+	var anon := body.get_node_or_null(ANON_ANATOMY.NODE_NAME)
+	var player := body.get_node_or_null(PLAYER_INITIATOR.NODE_NAME)
+	check(anon is ANON_ANATOMY, "the player body carries the anon anatomy node")
+	check(player is PLAYER_INITIATOR, "the player body carries the initiator node")
+	check(anon != null and anon.get_parent() == body and player != null and player.get_parent() == body,
+		"both player nodes are parented under the body")
+
+	entry.call("_on_player", null)
+	check(entry.get("_player_body") == null, "a player leave clears the entry's player")
+	check(WORLD.player_rig() == null, "a player leave unbinds the rig")
+	check(anon.is_queued_for_deletion() and player.is_queued_for_deletion(),
+		"a player leave queues both old nodes for deletion")
+	await process_frame
+	await process_frame
+	check(not is_instance_valid(anon) and not is_instance_valid(player),
+		"the old player nodes are freed")
+	body.free()
+	entry.free()
+
+
+## The shared act state table maps the Act's own names; anything else is idle.
+func _check_state_table() -> void:
+	check_eq(ACT_STATE.value("POSING_IN"), ACT_STATE.State.POSING_IN, "POSING_IN maps")
+	check_eq(ACT_STATE.value("ACTIVE"), ACT_STATE.State.ACTIVE, "ACTIVE maps")
+	check_eq(ACT_STATE.value("CLIMAX"), ACT_STATE.State.CLIMAX, "CLIMAX maps")
+	check_eq(ACT_STATE.value("AFTERGLOW"), ACT_STATE.State.AFTERGLOW, "AFTERGLOW maps")
+	check_eq(ACT_STATE.value("RESTORE"), ACT_STATE.State.RESTORE, "RESTORE maps")
+	check_eq(ACT_STATE.value("IDLE"), ACT_STATE.State.IDLE, "IDLE maps")
+	check_eq(ACT_STATE.value(""), ACT_STATE.State.IDLE, "an empty name reads idle")
+
+
+## The real build: the ordered service list, the world group, the API node and both factories.
+func _check_build() -> void:
+	var entry: Variant = MAIN.new()
+	entry.name = "Unfplap"
+	root.add_child(entry)
+	var services: Array = entry.get("_services")
+	var names: Array[String] = []
+	for service: Node in services:
+		names.append(str(service.name))
+		check(service.is_in_group(MAIN.WORLD_GROUP),
+			"%s joins the world group" % service.name)
+		check(service.get_parent() == entry, "%s is attached to the entry" % service.name)
+	check(names == SERVICE_NAMES, "the service list is the entry's broadcast order")
+	check(not services.has(entry.act_lock), "the act lock is not a broadcast service")
+	check(not (entry.act_lock is Node), "the act lock is a plain object")
+	check(entry.act_lock is ACT_LOCK, "the entry owns the act lock")
+	var act_factory: Callable = entry.act_lock.get("_act_factory")
+	check(act_factory.get_object() == entry and act_factory.get_method() == "_make_act",
+		"the lock builds acts through the entry's factory")
+	var initiator_factory: Callable = entry.mares.get("_initiator_factory")
+	check(initiator_factory.get_object() == entry
+		and initiator_factory.get_method() == "_make_initiator",
+		"the roster builds initiators through the entry's factory")
+	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
+	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
+	check(not services.has(entry.api), "the API node is not in the broadcast list")
+	root.remove_child(entry)
+	entry.free()
+
+
+## The bare entry's factories are never called by this suite; they only have to be valid.
+func _no_act(_request: Types.ActStartRequest) -> Node:
+	return null
+
+
+func _no_initiator(_pony: Node3D, _mares: MARES, _heat: Node) -> Node:
+	return null

@@ -19,9 +19,9 @@ extends Node3D
 
 const PONY_MESH := preload("res://world/characters/hybrid_mare/body.glb")
 const ANON_RIG := preload("res://player/anon_body.tscn")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
-const RECIPE := preload("res://mods/unfplap/poses/standing_recipe.gd")
+const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 
 const DEFAULT_POSE_ID := "missionary"
 ## The authored camera positions of the act's shot, node name -> shot key: the neutral start (lean
@@ -474,7 +474,7 @@ func _computed_contact() -> Vector3:
 func pose_path() -> String:
 	if not pose_path_override.is_empty():
 		return pose_path_override
-	return "res://mods/unfplap/poses/%s_pose.json" % pose_id
+	return "res://mods/unfplap/act/pose/%s_pose.json" % pose_id
 
 
 ## Dev preview: move the pony, the Anons and the shot cameras by the anchor/contact rule — their

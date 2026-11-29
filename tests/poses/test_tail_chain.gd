@@ -4,10 +4,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_tail_chain.gd
 
-const TAIL_CHAIN := preload("res://mods/unfplap/poses/tail_chain.gd")
-const TAIL_POSE := preload("res://mods/unfplap/poses/tail_pose.gd")
-const TAIL_LAY := preload("res://mods/unfplap/poses/tail_lay.gd")
-const TAIL_TUCK := preload("res://mods/unfplap/poses/tail_tuck.gd")
+const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
+const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
+const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
+const TAIL_TUCK := preload("res://mods/unfplap/act/pose/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
@@ -98,6 +98,19 @@ func run() -> void:
 	lay.call("_process_modification_with_delta", 0.5)
 	check(not body.get_bone_pose(tail1).is_equal_approx(lay_before),
 		"the tail lay turns the body chain onto the bed")
+	# The held afterglow's lift and flick ride on the same laid chain: a non-zero flick has to move
+	# it, because the bed profile installs no standing tail to take the write instead.
+	var laid := body.get_bone_pose(tail1)
+	lay.lift_target = 0.5
+	lay.lift_amount = 0.5
+	lay.flick(2)
+	lay.call("_process_modification_with_delta", 0.05)
+	check(not body.get_bone_pose(tail1).is_equal_approx(laid),
+		"the afterglow raises the laid tail")
+	check(float(lay.get("_flick_time")) >= 0.0, "the laid tail consumes the flick")
+	check(near(float(lay.call("_flick_angle", 1.0)), 0.0) and float(lay.get("_flick_time")) < 0.0,
+		"the laid tail's flick ends and clears itself")
+	lay.lift_target = 0.0
 	lay.call("restore_tail")
 	check(body.get_bone_pose(tail1).is_equal_approx(lay_before),
 		"the tail lay restores the body chain")

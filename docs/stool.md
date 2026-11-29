@@ -17,15 +17,15 @@ A missing anatomy controller, an unprepared part, a non-finite value, AnonPony o
 the rule inapplicable rather than required. A gap larger than the available stack is never bypassed:
 the gate asks for more case stools, and a short or unwritable case blocks the start.
 
-The same rule feeds the scene gate's blocked row and the offer's needs-a-footstool note, which has no
+The same rule feeds the initiator's blocked row and its needs-a-footstool note, which has no
 act-key icon. The idle hint reads the reach and case pair once per scan and hands it to the row; the
 blocked note reuses that pair instead of measuring again.
 
 ## The act stack
 
-The start checks the required case units out and keeps their tokens and slots. The frame then places
-the stack under Anon and raises his player root to the stool floor, so the pose, camera and anatomy
-aim all use the same raised body, and a form revision re-places him on the same stack.
+The start checks the required case units out and keeps their tokens and slots. The act's stool part
+then places the stack under Anon and raises his player root to the stool floor, so the pose, camera
+and anatomy aim all use the same raised body, and a form revision re-places him on the same stack.
 
 The stack is static and supports only Anon: the partner pony is added to its collision exceptions in
 both directions, so the stack neither lifts nor tilts her, and the player still collides with it. The

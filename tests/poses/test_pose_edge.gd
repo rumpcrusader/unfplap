@@ -5,17 +5,17 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/poses/test_pose_edge.gd
 
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
-const TRANSITION_SPEC := preload("res://mods/unfplap/poses/transition_spec.gd")
-const STATE := preload("res://mods/unfplap/poses/pose_state.gd")
+const TRANSITION_SPEC := preload("res://mods/unfplap/act/pose/transition_spec.gd")
+const STATE := preload("res://mods/unfplap/act/pose/pose_state.gd")
 
 const FORWARD := "standing__standing_test"
 const REVERSE := "standing_test__standing"
-const FORWARD_PATH := "res://mods/unfplap/poses/transitions/standing__standing_test.json"
-const REVERSE_PATH := "res://mods/unfplap/poses/transitions/standing_test__standing.json"
-const ORAL_FORWARD_PATH := "res://mods/unfplap/poses/transitions/standing__standing_oral.json"
-const ORAL_REVERSE_PATH := "res://mods/unfplap/poses/transitions/standing_oral__standing.json"
-const FACESIT_FORWARD_PATH := "res://mods/unfplap/poses/transitions/missionary__bed_facesit.json"
-const FACESIT_REVERSE_PATH := "res://mods/unfplap/poses/transitions/bed_facesit__missionary.json"
+const FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/standing__standing_test.json"
+const REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/standing_test__standing.json"
+const ORAL_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/standing__standing_oral.json"
+const ORAL_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/standing_oral__standing.json"
+const FACESIT_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/missionary__bed_facesit.json"
+const FACESIT_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/bed_facesit__missionary.json"
 
 
 func run() -> void:

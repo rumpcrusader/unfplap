@@ -15,8 +15,8 @@ class FakeHeadset extends Node:
 
 
 ## The typed act view the card reads. The runtime writes the same fields; the test sets them.
-func _view() -> RefCounted:
-	var facts: RefCounted = ACT_FACTS.new()
+func _view() -> ACT_FACTS:
+	var facts: ACT_FACTS = ACT_FACTS.new()
 	facts.state = 2
 	var pose: RefCounted = POSE_VIEW.new()
 	pose.family = "standing"
@@ -42,6 +42,8 @@ func run() -> void:
 	_check_controls()
 	_check_form_hint()
 	_check_offer_hint()
+	_check_caption_state()
+	_check_card()
 	if failures == 0:
 		print("HUD_PASS")
 	finish()
@@ -269,6 +271,40 @@ func _check_offer_hint() -> void:
 	check((hud.get("_prompt") as Control).visible, "a headset shows the centred prompt")
 	WORLD.unbind()
 	headset.queue_free()
+	hud.queue_free()
+
+
+## The caption path takes the act's own state name and keeps the HUD's state value for the
+## visual; the entry's per-frame call reports that same name.
+func _check_caption_state() -> void:
+	var hud := HUD.new()
+	root.add_child(hud)
+	hud.captions("ACTIVE")
+	check_eq(int(hud.get("_act_state")), HUD.STATE_ACTIVE, "a state name reaches the caption")
+	hud.captions("AFTERGLOW")
+	check_eq(int(hud.get("_act_state")), HUD.STATE_AFTERGLOW, "a later name replaces it")
+	hud.captions("")
+	check_eq(int(hud.get("_act_state")), HUD.STATE_IDLE, "an unknown name reads as idle")
+	hud.caption_tick("RESTORE")
+	check_eq(int(hud.get("_act_state")), HUD.STATE_RESTORE, "the entry's name still lands")
+	hud.queue_free()
+
+
+## The card takes the shared act record and nothing else; no live act passes null and the card is
+## left as it was.
+func _check_card() -> void:
+	var hud := HUD.new()
+	root.add_child(hud)
+	var hint := hud.get("_hint") as Control
+	hud.card(_view())
+	check(hint != null and hint.visible, "the typed card shows the act")
+	var y_label := hud.get("_y_label") as Label
+	check(y_label != null and y_label.text == "End early", "the typed card fills its rows")
+	check((hud.get("_hint_status") as Label).text.begins_with("❤ 0/3"),
+		"the typed card reads its cue from the record")
+	hint.visible = false
+	hud.card(null)
+	check(not hint.visible, "a null card leaves the card as it is")
 	hud.queue_free()
 
 

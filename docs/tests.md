@@ -16,9 +16,9 @@ teardown once, and arms a watchdog so a `run()` that never returns still reports
 comment carries the suite's direct command; the result label is derived from the path and is
 cosmetic, because the runner reports it and never parses it.
 
-A suite is its own root. Every node it builds is freed by the suite, and a runtime — or the body
-that holds it — is attached under the suite's root before it is freed, so composition runs
-and releases on its one path. A detached free is a defect, not a shortcut.
+A suite is its own root. Every node it builds is freed by the suite, and a service node — or the
+body that holds a per-body node — is attached under the suite's root before it is freed, so its
+composition runs and releases on its one path. A detached free is a defect, not a shortcut.
 
 ## Where a suite lives
 

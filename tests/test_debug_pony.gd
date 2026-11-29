@@ -32,14 +32,6 @@ class FakeSession extends Node:
 		enabled = false
 
 
-class FakeAct extends RefCounted:
-	var state := 0
-
-
-class FakeRuntime extends Node:
-	var act := FakeAct.new()
-
-
 class FakeImpressions extends Node:
 	var moods := {}
 	var commits: Array = []
@@ -257,9 +249,6 @@ func _check_clear_busy() -> void:
 	pony.set_meta("cuddle_active", true)
 	pony.set_meta("sex_aftercare", true)
 	pony.set_meta("sex_active", true)
-	var runtime := FakeRuntime.new()
-	runtime.name = "UnfplapRuntime"
-	pony.add_child(runtime)
 	var notes := DEBUG_PONY.clear_busy(pony)
 	check(session.ended, "clear_busy ends the live cuddle")
 	check(not pony.has_meta("couch_cuddle"), "clear_busy clears couch_cuddle")
@@ -269,13 +258,11 @@ func _check_clear_busy() -> void:
 	check(notes.contains("cuddle ended"), "clear_busy reports the ended cuddle")
 	pony.free()
 
+	# The second argument is the lock's answer; a live act owns the flag and clear_busy never
+	# drops it mid-act.
 	var live := _pony("Live")
-	var live_runtime := FakeRuntime.new()
-	live_runtime.name = "UnfplapRuntime"
-	live_runtime.act.state = 1
-	live.add_child(live_runtime)
 	live.set_meta("sex_active", true)
-	DEBUG_PONY.clear_busy(live)
+	DEBUG_PONY.clear_busy(live, true)
 	check(live.has_meta("sex_active"), "clear_busy never drops sex_active mid-act")
 	live.free()
 

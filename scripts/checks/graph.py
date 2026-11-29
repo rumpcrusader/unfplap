@@ -6,10 +6,13 @@ import re
 
 from .context import (
     ARCH,
+    ACT_ROOT,
     EXCEPTIONS,
     ROOT,
     SERVICES,
+    SHARED_STORE_EDGES,
     Owner,
+    is_node_contract,
     load_json,
     owner_of,
     read_text,
@@ -19,10 +22,11 @@ from .failure import Failure
 from .text import PRELOAD_CONST, _code_lines
 
 # Service files another owner may extend or preload as a documented extension point. The source
-# base is a provider contract, not a second facade; the anatomy body binding is the attachment
-# contract the body-change service constructs from the anatomy facade it is handed; the world
-# handles are the Pony scope's typed view of the World.
+# base is a provider contract, not a second facade; the world handles are the typed view of the
+# scene entry; the anatomy core is the presentation module the entry constructs and hands to the
+# roster, the nodes and the Act.
 PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
+PUBLIC_NODE_FILES = {"anatomy/core.gd"}
 # The game layer: the only services allowed to touch the base game. Membership is by approval only.
 # Each member owns exactly one `<service>/game.gd`, its only base-game boundary and the only home of
 # a base-game import or autoload literal; only that service's files import it.
@@ -30,7 +34,8 @@ GAME_LAYER = {"world", "config", "debug", "hud"}
 # The accessor files the base-game import rule allows, one per game-layer member.
 GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
 
-ANATOMY_FACADE = "anatomy/api.gd"
+# The Act node is the only file of the act tree another owner may name; the rest are its parts.
+ACT_NODE = ACT_ROOT + "/node.gd"
 ELIGIBILITY_SCENE = "eligibility/scene.gd"
 
 
@@ -79,8 +84,15 @@ def edge_kind(src: str, tgt: str) -> tuple[str, Owner | None, Owner | None]:
         return ("service-private" if to.private else "service"), so, to
     if to.kind in ("shared", "store", "read model"):
         return to.kind, so, to
-    # An Other module is its host's own file: the edge inward is a host import, not an allowed one.
-    if to.kind in ("orchestrator", "other"):
+    # A node tree or the act tree is public only through its contract; the files below it are its
+    # own parts.
+    if to.kind == "node":
+        if is_node_contract(tgt) or tgt in PUBLIC_NODE_FILES:
+            return "node", so, to
+        return "node-private", so, to
+    if to.kind == "act":
+        return ("act" if tgt == ACT_NODE else "act-private"), so, to
+    if to.kind == "orchestrator":
         return "host", so, to
     return "external", so, to
 
@@ -101,26 +113,43 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         return False, kind, so, to
     if so is None or to is None:
         return True, kind, so, to
-    if so.kind in ("orchestrator", "other"):
+    if (src, tgt) in SHARED_STORE_EDGES:
+        return True, kind, so, to
+    if so.kind == "orchestrator":
         return True, kind, so, to
     # One accessor per service: shared code takes values, and no service reads another's game.gd.
     if tgt.endswith("/game.gd") and not owns_game_accessor(src, tgt):
         return False, kind, so, to
 
-    # Anatomy is a presentation leaf: every file reads the world facade; only the facade asks
-    # eligibility or another mod service, and outside files may preload only api.gd.
-    if src.startswith("anatomy/"):
+    # Anatomy is a presentation leaf: every file reads the world facade, identity, settings and
+    # shared data; it never reads a domain service, and outside files may preload only its public
+    # core or a node contract.
+    if so.id == "anatomy":
         if kind in ("self", "shared", "store", "read model"):
             return True, kind, so, to
-        if kind == "service" and to is not None:
-            if to.id in ("anatomy", "config", "world"):
-                return True, kind, so, to
-            if to.id == "eligibility" and src == ANATOMY_FACADE:
-                return True, kind, so, to
+        if kind == "node":
+            return True, kind, so, to
+        if kind == "service" and to is not None \
+                and to.id in ("config", "world", "eligibility"):
+            return True, kind, so, to
+        return False, kind, so, to
+    # A node tree reads service facades, shared data, its own files and another tree's files. It
+    # never reads another service's private file or the act's parts.
+    if so.kind == "node":
+        if kind in ("self", "service", "service-private", "node", "node-private",
+                    "shared", "store", "read model"):
+            return True, kind, so, to
+        return False, kind, so, to
+    # The act tree reads service facades and their typed helpers, node trees, shared data and its
+    # own parts. It never reads another service's internals across a scope boundary; the
+    # cross-scope rule names that edge.
+    if so.kind == "act":
+        if kind in ("self", "service", "service-private", "node", "node-private",
+                    "shared", "store", "read model"):
+            return True, kind, so, to
         return False, kind, so, to
     # Eligibility is a leaf: identity, shared data, the registry store and its scene boundary.
-    # The dynamic rows and every other service edge belong to act_gate.
-    if src.startswith("eligibility/"):
+    if so.id == "eligibility":
         if src == ELIGIBILITY_SCENE and kind == "service" and to is not None:
             return to.id == "world", kind, so, to
         if kind in ("self", "shared", "store", "read model"):
@@ -128,11 +157,6 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         if kind == "service" and to is not None and to.id == "config":
             return True, kind, so, to
         return False, kind, so, to
-    # The dynamic gate reads the identity answer; it never reads anatomy or estrus.
-    if so.id == "act_gate" and to is not None and to.id in ("anatomy", "estrus"):
-        return False, kind, so, to
-    if to is not None and to.id == "anatomy":
-        return tgt == ANATOMY_FACADE, kind, so, to
     if so.kind == "shared":
         # A shared module takes its values as arguments: it reads no game accessor.
         if kind in ("shared", "store", "read model", "self"):
@@ -149,14 +173,18 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "service":
+        # Settings depends on no domain service; its registry read is a store edge, which this
+        # branch never sees.
+        if so.id == "config" and to.kind in ("service", "node", "act") and to.id != "config":
+            return False, "layer", so, to
         if kind in ("self", "service", "shared", "store", "read model"):
-            # Settings depends on no domain service; its registry read is a store edge, which
-            # this branch never sees.
-            if so.id == "config" and to.kind == "service" and to.id != "config":
-                return False, "layer", so, to
             # The two game-layer services are peers: neither reads the other's facade.
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to
+            return True, kind, so, to
+        # A service names a node contract or the Act node as a typed handle; it never reads a
+        # part or an act internal.
+        if kind in ("node", "act"):
             return True, kind, so, to
         return False, kind, so, to
     return True, kind, so, to

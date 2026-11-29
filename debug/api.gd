@@ -1,15 +1,14 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
+## Scope: process
 ## The debug surface: every public member forwards to the private executor child this facade owns.
 
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
-const INITIATION := preload("res://mods/unfplap/initiation/api.gd")
-const NEGOTIATION := preload("res://mods/unfplap/negotiation/api.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
-const ACT_OWNER := preload("res://mods/unfplap/act_owner/api.gd")
-const PONIES := preload("res://mods/unfplap/ponies/api.gd")
+const MARES := preload("res://mods/unfplap/mares/api.gd")
+const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ELIGIBILITY := preload("res://mods/unfplap/eligibility/api.gd")
-const ESTRUS := preload("res://mods/unfplap/estrus/api.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
+const STOOL := preload("res://mods/unfplap/stool/api.gd")
+const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 
@@ -17,15 +16,16 @@ const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 var _executor: EXECUTOR = null
 
 
-## Set by the entry: the services every action acts through.
-func wire(body_change: BODY_CHANGE_SERVICE, initiation: INITIATION,
-		negotiation: NEGOTIATION, anatomy: ANATOMY, pantyhose: Node, owner: ACT_OWNER,
-		hud: Node = null, ponies: PONIES = null, eligibility: ELIGIBILITY = null,
-		estrus: ESTRUS = null) -> void:
-	_executor = EXECUTOR.new()
-	_executor.name = "UnfplapDebugExecutor"
-	_executor.wire(body_change, initiation, negotiation, anatomy, pantyhose, owner, hud,
-		ponies, eligibility, estrus)
+## Set by the entry: the handles every action reads through. The live act comes from the lock, the
+## roster and readiness from `mares`, the placement aids from the anatomy core; dialogue is optional
+## and feeds the prompt rows only. The anatomy core is a node the debug actions read only through
+## the placement port, so this facade needs its node interface and not its type.
+func wire(body_change: BODY_CHANGE_SERVICE, mares: MARES, act_lock: ACT_LOCK, anatomy: Node,
+		hud: HUD, eligibility: ELIGIBILITY, stool: STOOL, dialogue: DIALOGUE = null) -> void:
+	if not is_instance_valid(_executor):
+		_executor = EXECUTOR.new()
+		_executor.name = "UnfplapDebugExecutor"
+	_executor.wire(body_change, mares, act_lock, anatomy, hud, eligibility, stool, dialogue)
 
 
 ## The Debug block builder the settings page calls; the buttons run on the executor.
@@ -46,8 +46,10 @@ func on_idle_life(node: Node) -> void:
 		_executor.on_idle_life(node)
 
 
+## The entry wires before it attaches the facade, so the executor joins the tree here: `wire()`
+## takes peers and never touches the tree.
 func _ready() -> void:
-	if is_instance_valid(_executor):
+	if is_instance_valid(_executor) and _executor.get_parent() == null:
 		add_child(_executor)
 
 

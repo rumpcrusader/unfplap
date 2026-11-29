@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .act import check_act_owners
+from .act import check_act
 from .config import check_config
 from .context import ROOT, SERVICES, TYPING_DEBT, load_json
 from .docs import (
@@ -16,10 +16,10 @@ from .docs import (
 from .entry import (
     check_boundaries,
     check_callable_targets,
+    check_entry_lifecycle,
     check_entry_shape,
     check_log_bleed,
     check_owners,
-    check_runtime_shape,
     check_service_bases,
     report_large_files,
 )
@@ -27,6 +27,7 @@ from .failure import Failure, rel
 from .graph import check_exceptions, graph, scan_violations, write_exceptions
 from .preloads import check_autoloads, check_game_layer, check_preloads
 from .scope import (
+    check_scope_act_lock,
     check_scope_attachment,
     check_scope_bases,
     check_scope_construction,
@@ -34,6 +35,8 @@ from .scope import (
     check_scope_declarations,
     check_scope_facade_names,
     check_scope_groups,
+    check_scope_node_contracts,
+    check_scope_node_factories,
     check_scope_statics,
 )
 from .sources import check_sources
@@ -57,7 +60,10 @@ def _scope_group(failure: Failure) -> None:
     check_scope_declarations(failure)
     check_scope_bases(failure)
     check_scope_construction(failure)
+    check_scope_node_factories(failure)
+    check_scope_node_contracts(failure)
     check_scope_attachment(failure)
+    check_scope_act_lock(failure)
     check_scope_groups(failure)
     check_scope_cross(failure)
     check_scope_statics(failure)
@@ -70,6 +76,7 @@ def _typing_group(failure: Failure) -> None:
 
 def _entry_group(failure: Failure) -> None:
     check_entry_shape(failure)
+    check_entry_lifecycle(failure)
     check_service_bases(failure)
 
 
@@ -86,10 +93,9 @@ STEPS = (
     ("sources", check_sources),
     ("callables", check_callable_targets),
     ("boundaries", check_boundaries),
-    ("runtime", check_runtime_shape),
     ("entry", _entry_group),
     ("sink", check_log_bleed),
-    ("act", check_act_owners),
+    ("act", check_act),
     ("owners", check_owners),
     ("scope", _scope_group),
     ("wiring", check_wiring),

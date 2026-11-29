@@ -7,8 +7,11 @@ from pathlib import Path
 from .context import DOCS, ROOT, SERVICES, facade_for
 from .failure import Failure, rel
 
-# The docs that are not service contracts: the frozen cross-mod surface and the project docs.
+# The docs that are not service contracts: the frozen cross-mod surface, the project docs and the
+# node/act systems that have no `api.gd`.
 PROJECT_DOCS = ("api", "kiss", "tests", "quality", "vr")
+# The act and node trees: no facade, but each ships its doc at the tree's name.
+NODE_DOCS = ("act", "anatomy", "heat", "player_initiator", "mare_initiator")
 # A facade's public types carry a `##` note; api.gd's public members are the strict surface.
 PUBLIC_TYPE = re.compile(r"^(?:class|enum)\s+([A-Za-z_]\w*)\b", re.MULTILINE)
 API_MEMBER = re.compile(
@@ -19,11 +22,13 @@ def doc_path(sid: str) -> Path:
     return DOCS / f"{sid}.md"
 
 
-def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None = None) -> int:
-    """Every service ships a non-empty doc named for its directory, and nothing else is a doc."""
+def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None = None,
+               node_docs: tuple[str, ...] = NODE_DOCS) -> int:
+    """Every service ships a non-empty doc named for its directory, every node tree ships its doc,
+    and nothing else is a doc."""
     failures = 0
     services = SERVICES if services is None else services
-    allowed = set(services) | set(PROJECT_DOCS)
+    allowed = set(services) | set(PROJECT_DOCS) | set(node_docs)
     if (docs / "README.md").exists():
         failure.add("docs/README.md must not exist; a doc is named after its subject")
         failures += 1
@@ -31,16 +36,18 @@ def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None =
         if path.name == "README.md":
             continue
         if path.stem not in allowed:
-            failure.add("docs/%s is not a service doc or a project doc" % path.name)
+            failure.add("docs/%s is not a service doc, a node doc or a project doc" % path.name)
             failures += 1
-    for sid in services:
+    required = [(sid, "service") for sid in services]
+    required += [(sid, "node") for sid in node_docs]
+    for sid, kind in required:
         path = docs / f"{sid}.md"
         if not path.is_file():
-            failure.add("missing service doc: docs/%s.md" % sid)
+            failure.add("missing %s doc: docs/%s.md" % (kind, sid))
             failures += 1
             continue
         if not path.read_text(encoding="utf-8").strip():
-            failure.add("empty service doc: docs/%s.md" % sid)
+            failure.add("empty %s doc: docs/%s.md" % (kind, sid))
             failures += 1
     return failures
 

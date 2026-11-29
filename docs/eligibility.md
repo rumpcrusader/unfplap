@@ -2,7 +2,8 @@
 
 Eligibility is the permanent identity gate: may this character take part in acts, be given
 anatomy, be listed as a character, and did she grant a specific action. It never answers "right
-now": the dynamic answer is the act gate's, and the live scene rows are the scene gate's.
+now": the durable relationship read is `mares`'s, and the live scene rows belong to the initiators
+and the Act.
 
 ## A capability, not an identity read
 
@@ -10,7 +11,8 @@ Each consumer asks about its own target and receives a yes or no. It never inspe
 provider's assertion itself, so the rules below can change without touching a caller. The three
 targets are the act, the anatomy and the character list; each takes the participation flag that
 belongs to it, and the character target takes none, so the Characters selector can always re-enable
-a mare who opted out of acts or anatomy.
+a mare who opted out of acts or anatomy. A young player form blocks every act; the Act runs that
+read in its own start checks.
 
 The identity predicate decides adulthood and sex once and is private to this service. The id-only
 form answers for a body that is not spawned yet, using the named shape's population identity. The
@@ -25,10 +27,8 @@ or anatomy target.
 A provider's `eligible` assertion is a tri-state override. True or false replaces the age flag,
 and an absent assertion lets the identity decide. It changes age, not sex: an asserted stallion is
 still no target. It belongs to the provider layer alone, so no player value can set it, and the
-same assertion answers the act gate's registration fact, which lets a provider pass that row for a
+same assertion answers `mares`'s durable readiness, which lets a provider pass that row for a
 pony the base game never registered.
-
-A young player blocks every act; the act gate reads the player's form as its own fact.
 
 ## Participation
 
@@ -45,7 +45,7 @@ alone, because that value was never the player's to clear.
 
 The profile's consent block is the stored per-mare consent, resolved from the shared defaults, a
 provider layer and the player's differences. Eligibility only hands it out; the live consent
-question and what each key means belong to the act gate.
+question and what each key means belong to the Act consent part.
 
 ## Records
 
@@ -63,5 +63,5 @@ asks for a capability and never duplicates one.
 
 ## Debug
 
-The debug line reads the act gate's relationship facts rather than an eligibility answer.
+The debug line reads `mares`'s relationship facts rather than an eligibility answer.
 Eligibility declares no debug action and prints no console line of its own.

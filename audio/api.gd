@@ -1,20 +1,23 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
-## The act's sound: the world playback pool, the base-game breath and her voice policy.
+## Scope: process
+## The act's sound and the outside-act flank smack: the process playback pool, the base-game breath
+## and her voice policy, plus the pack layer on the native FlankTouch player.
 
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POOL := preload("res://mods/unfplap/audio/pool.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
+const STOCK := preload("res://mods/unfplap/audio/stock_smack.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SELF := preload("res://mods/unfplap/audio/api.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
-## The process-lifetime cue players and the base-game sound child.
+## The process-lifetime cue players, the base-game sound child and the outside-act smack layer.
 var _pool: POOL = null
 var _sound: SOUND = null
+var _stock: STOCK = null
 ## The live Ponese mute the open handles receive on every change.
 var _muted := false
 ## The game's Ponese TTS switch, pushed to each open handle on every change.
@@ -32,6 +35,8 @@ func _ready() -> void:
 	_sound.name = "UnfplapActSound"
 	add_child(_sound)
 	_sound.build()
+	_stock = STOCK.new()
+	_stock.apply_settings(C.pack_smack_sound)
 	_muted = C.mute_ponese_audio
 	_tts = C.tts_enabled
 	CHANGE.on_changed(Callable(self, "_on_config_changed"))
@@ -39,6 +44,8 @@ func _ready() -> void:
 
 func on_world_closed() -> void:
 	_handles.clear()
+	if is_instance_valid(_stock):
+		_stock.clear()
 	if is_instance_valid(_pool):
 		_pool.silence()
 	if is_instance_valid(_sound):
@@ -50,15 +57,38 @@ func shutdown() -> void:
 	for handle: ActAudio in _handles.duplicate():
 		handle.end_act()
 	_handles.clear()
+	if is_instance_valid(_stock):
+		_stock.clear()
 	if is_instance_valid(_pool):
 		_pool.stop()
 	if is_instance_valid(_sound):
 		_sound.stop()
 
 
+## A pony body arrived from the roster: the outside-act smack layer may take her flank player.
+func pony_ready(pony: Node) -> void:
+	if is_instance_valid(_stock):
+		_stock.pony_ready(pony)
+
+
+## The act took this body's flank player: the stock stream goes back before the act's own impacts.
+func act_start(pony: Node) -> void:
+	if is_instance_valid(_stock):
+		_stock.act_start(pony)
+
+
+## The act gave the body back: the outside-act layer returns unless another act has it.
+func act_end(pony: Node) -> void:
+	if is_instance_valid(_stock):
+		_stock.act_end(pony)
+
+
 ## The settings edit reaches every open act without an act call: a changed mute restores the
-## saved voice volume and applies the new policy.
+## saved voice volume and applies the new policy. The outside-act smack layer follows the same
+## notification.
 func _on_config_changed() -> void:
+	if is_instance_valid(_stock):
+		_stock.apply_settings(C.pack_smack_sound)
 	var want := C.mute_ponese_audio
 	var speech := C.tts_enabled
 	if want == _muted and speech == _tts:
@@ -144,15 +174,16 @@ class ActAudio extends RefCounted:
 			return
 		var level := clampf(strength, 0.0, 1.0)
 		var limit := CATALOGUE.CONTACT_GAP_M
-		if body_slap and not tier.is_empty() and gap <= limit:
+		var plap := CATALOGUE.cue_for_plap(tier)
+		if body_slap and plap != CATALOGUE.Cue.NONE and gap <= limit:
 			var contact := 1.0 if limit <= 0.0 and gap <= 0.0 \
 				else 1.0 - clampf(gap / maxf(limit, 0.001), 0.0, 1.0)
-			_world._pool.play(CATALOGUE.cue_for_plap(tier), rump, 1.0,
+			_world._pool.play(plap, rump, 1.0,
 				CATALOGUE.plap_volume_db(level) + CATALOGUE.plap_contact_db(contact),
 				CATALOGUE.pitch_for(level))
 		if CATALOGUE.uses_bed(_impact_profile):
 			_play_bed(level, _bed_point(rump))
-		_world._pool.play("slide_in", rump, level, -12.0)
+		_world._pool.play(CATALOGUE.Cue.SLIDE_IN, rump, level, -12.0)
 
 	## True only on the frames that will fire the outward slide. The caller hands in the depth pair;
 	## keeping a local cursor would leave it behind whenever the tracker skips a frame.
@@ -164,7 +195,7 @@ class ActAudio extends RefCounted:
 		if not _open or _world == null or not crossing_out(before, now):
 			return
 		var level := clampf(strength, 0.0, 1.0)
-		_world._pool.play("slide_out", rump, level, -4.0)
+		_world._pool.play(CATALOGUE.Cue.SLIDE_OUT, rump, level, -4.0)
 		if CATALOGUE.uses_bed(_impact_profile):
 			_play_bed(level, _bed_point(rump))
 
@@ -191,7 +222,7 @@ class ActAudio extends RefCounted:
 	func mouth_kiss() -> void:
 		if not _open or _world == null:
 			return
-		_world._pool.play("mouth_kiss", _snout(), 0.55)
+		_world._pool.play(CATALOGUE.Cue.MOUTH_KISS, _snout(), 0.55)
 
 	## The base-game squee at her snout.
 	func climax() -> void:
@@ -232,7 +263,7 @@ class ActAudio extends RefCounted:
 
 	func _play_bed(level: float, at: Vector3) -> void:
 		if _bed_soft:
-			_world._pool.play("fabric", at, level)
+			_world._pool.play(CATALOGUE.Cue.FABRIC, at, level)
 
 	## `mute_ponese_audio`: keep the generated line and text HUD, but silence the Ponese audio for
 	## this act. A generated-voice pony is left alone.

@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/test_face_contact.gd
 
-const FACE := preload("res://mods/unfplap/poses/face_contact.gd")
+const FACE := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
@@ -40,7 +40,7 @@ class FakeFacts extends RefCounted:
 		return points
 
 
-class FakePoseNode extends "res://mods/unfplap/poses/skeleton_pose.gd":
+class FakePoseNode extends "res://mods/unfplap/act/pose/skeleton_pose.gd":
 	pass
 
 func near_v(a: Vector3, b: Vector3, eps := 0.0001) -> bool:

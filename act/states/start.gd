@@ -92,9 +92,6 @@ func _read_profile(ctx: T.Context) -> void:
 	var profile: Dictionary = C.char(ctx.mare_id).raw()
 	ctx.metrics.aftercare_min = int(profile.get("aftercare_min", ctx.metrics.aftercare_min))
 	ctx.metrics.cue_gap = C.char(ctx.mare_id).cue_gap
-	ctx.metrics.pose = ctx.request.pose
-	ctx.metrics.source = ctx.request.source
-	ctx.metrics.is_private = ctx.request.is_private
 	ctx.metrics.player_pony = World.player_is_pony()
 
 

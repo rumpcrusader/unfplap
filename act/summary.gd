@@ -41,25 +41,12 @@ func grade(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
 	return out
 
 
-## The identity and the act's own values travel with the verdict: the act's route, its pose and
-## source, the form she was wearing and the counters a stored row reads.
+## The identity and the ending travel with the verdict; the rest of the scored summary is built
+## from the act's meter.
 func _fill(out: Types.ActSummary, metrics: Types.ActMetrics) -> void:
 	out.pony_id = metrics.pony_id
 	out.event_id = metrics.event_id
-	out.serial = metrics.serial
 	out.ending = metrics.ending
-	out.duration_s = metrics.seconds
-	out.pose = metrics.pose
-	out.source = metrics.source
-	out.is_private = metrics.is_private
-	out.form_id = metrics.form_id
-	out.forms.assign(metrics.forms)
-	out.player_pony = metrics.player_pony
-	out.heat = metrics.heat
-	out.aftercare_min = metrics.aftercare_min
-	if metrics.meter != null:
-		out.thrusts = metrics.meter.thrusts
-		out.climaxes = metrics.meter.pony_climaxes
 
 
 func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
@@ -87,17 +74,16 @@ func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool
 	var early_ok := not ended_early
 
 	var applicable := C.w_climax + C.w_not_early
-	var passed := _check(out, "climax", climax_ok, C.w_climax) \
-		+ _check(out, "not_early", early_ok, C.w_not_early)
+	var passed := _check(out, climax_ok, C.w_climax) + _check(out, early_ok, C.w_not_early)
 	if seeks_talk:
 		applicable += C.w_talk
-		passed += _check(out, "talk", talk_ok, C.w_talk)
+		passed += _check(out, talk_ok, C.w_talk)
 	if seeks_touch:
 		applicable += C.w_touch
-		passed += _check(out, "touch", touch_ok, C.w_touch)
+		passed += _check(out, touch_ok, C.w_touch)
 	if motion_known:
 		applicable += C.w_motion
-		passed += _check(out, "motion", motion_ok, C.w_motion)
+		passed += _check(out, motion_ok, C.w_motion)
 
 	var dislikes_total := touch_dislikes_total + talk_dislikes
 	var severe := false
@@ -139,16 +125,13 @@ func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool
 	out.wants = _wants(out.reasons)
 	out.text = _text(out.grade, ended_early, out.reasons)
 	out.thought = _thought(out.grade, ended_early)
-	out.hud = _hud(out.grade, severe)
-	out.slot = "act_early" if ended_early else "act"
 	_peak(metrics, out, meter)
 
 
 ## One weighted check into the summary; returns its weight when it passed.
-func _check(out: Types.ActSummary, key: String, ok: bool, weight: float) -> float:
+func _check(out: Types.ActSummary, ok: bool, weight: float) -> float:
 	if weight <= 0.0:
 		return 0.0
-	out.checks[key] = ok
 	out.total += 1
 	if not ok:
 		return 0.0
@@ -256,20 +239,6 @@ func _stopped(out: Types.ActSummary, preferences: Dictionary, meter: ACT_METER) 
 	out.wants = _wants(out.reasons)
 	out.text = "Anon kept doing something she does not like, so the act stopped."
 	out.thought = "He kept doing something I do not like; I stopped him."
-	out.hud = ""
-	out.slot = "act_early"
-
-
-static func _hud(grade: String, severe: bool) -> String:
-	match grade:
-		"great":
-			return "Great · she felt adored"
-		"good":
-			return "Good · she felt wanted"
-		"bad":
-			return "Bad · she felt used and hurt" if severe else "Bad · she felt used"
-		_:
-			return "Neutral · she wanted more"
 
 
 ## Act text opens with the pair so the profile swaps in her name; after that prefix she is only

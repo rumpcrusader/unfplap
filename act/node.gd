@@ -356,9 +356,6 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.metrics.pony_id = request.mare_id
 	_ctx.metrics.event_id = request.event_id
 	_ctx.metrics.serial = request.serial
-	_ctx.metrics.pose = request.pose
-	_ctx.metrics.source = request.source
-	_ctx.metrics.is_private = request.is_private
 	_ctx.metrics.form_id = request.mare_id
 	_ctx.metrics.meter = ACT_METER.new()
 	_ctx.hud = hud

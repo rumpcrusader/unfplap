@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## borrowed avatar state and the service-bound pair setter. A bare Anon skeleton keeps it off every
 ## game scene.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_act_body.gd
+##     --script res://mods/unfplap/tests/act/pose/test_act_body.gd
 
 const ACT_BODY := preload("res://mods/unfplap/act/pose/missionary_anon.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")

@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The afterglow tail: the row gives both families a target and a flick, the state applies each
 ## once, and the tail handle's writes reach whichever tail modifier the pose profile installed.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_afterglow.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_afterglow.gd
 
 const AFTERCARE := preload("res://mods/unfplap/act/aftercare.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")

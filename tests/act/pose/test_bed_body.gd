@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## body is installed under the Act with a finite eye and mouth away from the pair. The camera part
 ## publishes the head clearance the bed view keeps his head out of her skull with.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act/test_bed_body.gd
+##     --script res://mods/unfplap/tests/act/pose/test_bed_body.gd
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")

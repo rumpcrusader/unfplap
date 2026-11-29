@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The authored pose edges: the typed validator, the documents' requirement and policy rows and
 ## the edge run. Plain dictionaries and `FileAccess` only: no scene, no node, no autoload.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_edge.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_edge.gd
 
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const TRANSITION_SPEC := preload("res://mods/unfplap/act/pose/transition_spec.gd")

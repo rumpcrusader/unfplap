@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## the two-base capture/blend/overlay math and the reused capture buffers. A bare skeleton and
 ## fake drivers keep it off every game file.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_blend.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_blend.gd
 
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 const DRIVER := preload("res://mods/unfplap/act/pose/pose_driver.gd")

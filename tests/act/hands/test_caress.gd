@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Caress sphere contact, path chain, hand shape and reach plan.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/hands/test_caress.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/hands/test_caress.gd
 
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const ARM := preload("res://mods/unfplap/shared/hands_reach_plan.gd")

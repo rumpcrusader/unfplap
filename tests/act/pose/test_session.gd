@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The pose session's act body and bed space: the `anon` act-body install and its live asset pair,
 ## and the bed frame follow the bed act camera reads.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_session.gd
+##     --script res://mods/unfplap/tests/act/pose/test_session.gd
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const T := preload("res://mods/unfplap/act/types.gd")

@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The visible tail chain: devkit hair tails use `mTail1..6`, fitted body exports use
 ## `pony_tail_01..05`. The resolver and both standing tail modifiers must work on either.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_tail_chain.gd
+##     --script res://mods/unfplap/tests/act/pose/test_tail_chain.gd
 
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")

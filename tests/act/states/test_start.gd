@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## spot, the placement writes his yaw, eye and position and locks the camera facing, and a bed act
 ## or an unsolvable spot writes nothing. The stance trim eases the placed eye line down and gives
 ## it back.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_start.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_start.gd
 
 const START := preload("res://mods/unfplap/act/states/start.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")

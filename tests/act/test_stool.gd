@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The per-act footstool handle: the reach rule, the case loans, the placed stack and the release.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/stool/test_act.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_stool.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT := preload("res://mods/unfplap/act/stool.gd")

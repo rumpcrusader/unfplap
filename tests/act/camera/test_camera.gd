@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's camera part and the live view: the lean and its smoothing, the shot response, the free
 ## look, the standing offsets, the bed lean and the look clamp.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act_camera/test_camera.gd
+##     --script res://mods/unfplap/tests/act/camera/test_camera.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")

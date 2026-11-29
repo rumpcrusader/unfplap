@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's reactions part: jiggle tuning, body-coat targets, the act smack, the rump blush and
 ## the climax hearts.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/reactions/test_reactions.gd
+##     --script res://mods/unfplap/tests/act/reactions/test_reactions.gd
 
 const REACTIONS := preload("res://mods/unfplap/act/reactions/reactions.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")

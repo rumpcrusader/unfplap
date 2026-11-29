@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure depth/stroke tracker tests.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_thrust.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/readiness/test_thrust.gd
 
 const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")

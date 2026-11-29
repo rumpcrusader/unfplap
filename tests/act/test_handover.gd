@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The body-change part without a scene: the watcher's one action per tick, the ordered release and
 ## resume seams, the watchdog and the failed swap, the provider's next-body adoption, and the
 ## once-per-act form offer and reveal against a fake provider.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/handover/test_handover.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_handover.gd
 
 const HANDOVER := preload("res://mods/unfplap/act/handover.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")

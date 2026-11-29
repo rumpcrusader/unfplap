@@ -39,16 +39,16 @@ TEST_FILE_READS = {
     "tests/config/test_document.gd": "the two player files it writes",
     "tests/config/test_file.gd": "the player file it writes",
     "tests/test_api.gd": "docs/api.md",
-    "tests/poses/test_pose_bake.gd": "the shipped standing asset bytes",
-    "tests/poses/test_pose_edge.gd": "the pose edge JSON fixtures",
-    "tests/hands/test_caress.gd": "the areas JSON fixture",
+    "tests/act/pose/test_pose_bake.gd": "the shipped standing asset bytes",
+    "tests/act/pose/test_pose_edge.gd": "the pose edge JSON fixtures",
+    "tests/act/hands/test_caress.gd": "the areas JSON fixture",
     "tests/anatomy/test_geometry.gd": "the coat shader's sample count",
 }
 
 # A fallback-to-default check is behaviour, not a copied default: the literal is the caller's
 # fallback argument. Only this pair is allowed to name a declaration default next to a literal.
 TEST_DEFAULT_FALLBACK = {
-    ("tests/poses/test_session.gd", "SETTINGS.chin_up_deg.default"),
+    ("tests/act/pose/test_session.gd", "SETTINGS.chin_up_deg.default"),
 }
 
 
@@ -57,10 +57,10 @@ def is_lab(path: Path) -> bool:
 
 
 def test_suites() -> list[Path]:
-    """The runner's discovery: tests/<name>.gd and tests/<dir>/<name>.gd, no manual labs."""
+    """The runner's discovery: up to three path components below tests/, no manual labs."""
     return sorted(
         path for path in TESTS.rglob("test_*.gd")
-        if len(path.relative_to(TESTS).parts) <= 2 and not is_lab(path)
+        if len(path.relative_to(TESTS).parts) <= 3 and not is_lab(path)
     )
 
 

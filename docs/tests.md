@@ -22,8 +22,10 @@ composition runs and releases on its one path. A detached free is a defect, not 
 
 ## Where a suite lives
 
-The directory is the map: a suite under `tests/<id>/` exercises `<id>/`, and a root-level suite
-crosses services or covers a shared pure module. One suite per file, named after the rule it pins;
+The directory is the map: a suite under `tests/<id>/` exercises `<id>/`, a suite under
+`tests/act/<part>/` exercises `act/<part>/`, `tests/act/states/` mirrors `act/states/` and
+`tests/act/` covers the act's own top level, and a root-level suite crosses services or covers a
+shared pure module. One suite per file, named after the rule it pins;
 each rule has exactly one suite, and a small pure module folds its checks into the suite of the
 facade that owns it instead of adding a file of its own.
 
@@ -48,8 +50,9 @@ disagree with it. `--quick` drops the static prechecks for iteration and is neve
 `--all` always runs them; `--list` prints what discovery found, `--self-test` proves the watchdog
 and `--smoke` boots the game from the source and fails on a script or parse error.
 
-Discovery collects the test scripts two levels deep and skips the manual labs. The parallelism is
-one job per core, capped, and the runner reads `TEST_JOBS` for an override.
+Discovery collects the test scripts up to three path components below `tests/` and skips the
+manual labs. The parallelism is one job per core, capped, and the runner reads `TEST_JOBS` for an
+override.
 
 A run prints only the suites that failed, each with its failure lines, and ends in one status line
 naming every failing suite, preceded by a `rerun:` line for the next attempt. A suite that leaves no

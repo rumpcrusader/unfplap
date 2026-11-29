@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The typed pose spec: the shipped rows, the shared validator and the base/driver rule.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_spec.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_spec.gd
 
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")

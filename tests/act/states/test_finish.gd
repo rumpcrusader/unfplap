@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The Finish policy: which bed sources hand the pair to the cuddle rejoin, and the rows that close
 ## it (view, form, grade, consent, place).
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_finish.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_finish.gd
 
 const FINISH := preload("res://mods/unfplap/act/states/finish.gd")
 const T := preload("res://mods/unfplap/act/types.gd")

@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## missionary prone sway slides and nods, both replaying their offset after the pose evaluator
 ## rewrites the body.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_sway.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_sway.gd
 
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")

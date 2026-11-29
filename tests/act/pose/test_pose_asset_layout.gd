@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## anchor/contact placement at four sizes, variants, the bed clearance and the spec asset
 ## resolution. Synthetic assets keep the suite away from the shipped file's numbers.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_asset_layout.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_asset_layout.gd
 
 const ASSETS := preload("res://mods/unfplap/act/pose/assets.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")

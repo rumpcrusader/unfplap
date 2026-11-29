@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## validation, the duration/constraint resolution, the channel weights and switches, the events,
 ## the completion and the reused arrays. Plain dictionaries only: no scene, no node, no autoload.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_state.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_state.gd
 
 const STATE := preload("res://mods/unfplap/act/pose/pose_state.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")

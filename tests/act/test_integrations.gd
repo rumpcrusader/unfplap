@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's integrations part without a world: begin resolves and saves each provider binding,
 ## one policy tick writes through them, a missing provider is skipped, reset restores every saved
 ## value, and the bond-stage ceiling read clamps to the context's range.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/integrations/test_service.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_integrations.gd
 
 const PART := preload("res://mods/unfplap/act/integrations.gd")
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")

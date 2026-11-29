@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The pose registry: the three shipped specs, the authored edge table, the unchanged public
 ## catalog and the table rules.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_registry.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_registry.gd
 
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")

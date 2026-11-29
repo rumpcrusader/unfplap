@@ -135,7 +135,7 @@ SUITE_RESULT_CASES = (
 FILE_READ_CASES = (
     ("file-read row names a suite", {"tests/act/test_node.gd": "the act fixture"},
      {"tests/act/test_node.gd"}, None),
-    ("stale file-read row", {"tests/hands/test_caress.gd": "the areas fixture"},
+    ("stale file-read row", {"tests/act/hands/test_caress.gd": "the areas fixture"},
      {"tests/act/test_node.gd"}, "no such suite"),
 )
 SCOPE_DECL_CASES = (

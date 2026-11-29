@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The hand-authored missionary pose asset the runtime poses from, and the rig check that refuses
 ## to pose a body missing one of its bones.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/poses/test_pose_asset.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/pose/test_pose_asset.gd
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 

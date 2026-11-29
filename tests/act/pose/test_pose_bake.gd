@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## path refusal. The shipped standing asset is the rig's rest pose plus the reference recipe, and
 ## the live base is proven equal to the old procedural pose on every owned bone (head included).
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_bake.gd
+##     --script res://mods/unfplap/tests/act/pose/test_pose_bake.gd
 
 const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -88,7 +88,7 @@ func _check_writer() -> void:
 	var loader: Variant = AUTHORED.new()
 	check(str(loader.call("load_file", path)).is_empty(), "the scratch asset loads")
 	check(not str(BAKE.write_asset(asset,
-		"res://mods/unfplap/tests/poses/fixtures/bake_guard.json")).is_empty(),
+		"res://mods/unfplap/tests/act/pose/fixtures/bake_guard.json")).is_empty(),
 		"the writer refuses a fixture path")
 	_free(sk)
 

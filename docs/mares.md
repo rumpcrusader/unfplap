@@ -18,7 +18,10 @@ Act and for a body swap.
 The roster creates and removes `MareInitiator` for every act-ready mare, `Heat` for every live adult
 mare and `Anatomy` for an anatomy target. The nodes are parented to the body and recreated after a
 body swap. The mare anatomy node is the membership: the form pipeline presents a body only when the
-roster has given it that node, and freeing the node withdraws her presentation.
+roster has given it that node, and freeing the node withdraws her presentation. The same scan hands
+every live adult mare to the audio service, which owns her outside-act pack smack; a young pony is
+never handed over, and a vetoed act or anatomy target still is, because the smack itself belongs to
+the game.
 
 ## A capability, not an identity read
 

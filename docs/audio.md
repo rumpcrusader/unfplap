@@ -64,8 +64,22 @@ its own validity guard. The service clears only the bound pony's id before the n
 against a changed or missing cache, so the game builds a fresh player under the presented body; it
 never touches another pony's entry.
 
+## The outside-act smack
+
+Outside an act, her flank smack plays the pack's hand variants on the game's own flank player: the
+variants ride the native play call, so the decal, the blush, the jiggle and her reaction stay on
+it, and only a body that carries that player is touched. The roster hands over every live adult
+mare it finds, so the layer reaches a mare added by another mod and a mare seen while the switch is
+off joins when it is turned on. A restore puts back exactly the stream, level and pitch the player
+had, whether the switch went off, the world closed or an act took her.
+
+An act takes the same player for its own per-impact variants and gives it back when it ends, so an
+act pony never carries both layers at once and a body swap mid-act moves the exclusion with her.
+The layer owns no per-frame work: it acts on the roster's handoff, the switch and the act's start
+and end.
+
 ## Settings and packs
 
-The Ponese mute is the act audio's only setting, and the base-game breath and climax are always on.
-The foley streams belong to the external resource pack, so a checkout without the pack cannot run
-the act.
+The service follows two settings: the Ponese mute for her voice inside an act and the pack smack
+switch for her flank outside one. The base-game breath and climax are always on. The foley streams
+belong to the external resource pack, so a checkout without the pack cannot run the act.

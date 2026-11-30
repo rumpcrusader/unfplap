@@ -9,6 +9,7 @@ const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"
@@ -23,6 +24,17 @@ class StubMares extends MARES:
 		if allowed is Dictionary:
 			return bool((allowed as Dictionary).get(target, false))
 		return true
+
+
+## The audio facade the roster hands adult mares to; it records the handoff instead of playing.
+class StubAudio extends AUDIO:
+	var handed: Array = []
+
+	func _ready() -> void:
+		pass
+
+	func pony_ready(pony: Node) -> void:
+		handed.append(pony)
 
 
 ## Her bond store: one romance-eligible mare and a world day.
@@ -63,6 +75,7 @@ var _world: FakeWorld
 var _player: Node3D
 var _core: CORE
 var _mares: MARES
+var _audio: StubAudio
 var _made := 0
 
 
@@ -82,6 +95,8 @@ func before() -> void:
 	WORLD.bind_player(_player)
 	_core = CORE.new()
 	_mares = StubMares.new(_make_initiator, _core)
+	_audio = StubAudio.new()
+	_mares.wire(_audio)
 
 
 func teardown() -> void:
@@ -94,6 +109,7 @@ func teardown() -> void:
 			node.free()
 	_mares.free()
 	_core.free()
+	_audio.free()
 
 
 func run() -> void:
@@ -104,6 +120,7 @@ func run() -> void:
 	_check_nodes_created()
 	_check_nodes_removed()
 	_check_non_target()
+	_check_smack_feed()
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
 	finish()
@@ -235,5 +252,27 @@ func _check_non_target() -> void:
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "an adult always gets a heat node")
 	check_null(pony.get_node_or_null(ANATOMY.NODE_NAME), "a non-target gets no anatomy node")
 	check_not_null(pony.get_node_or_null(MARES.INITIATOR_NAME), "she can still be act-ready")
+	check(_audio.handed.has(pony),
+		"a vetoed anatomy target is still an adult mare the smack layer may take")
 	pony.free()
+
+
+## The roster hands every live adult mare to the audio service and nobody else; a pony found on a
+## later scan still joins.
+func _check_smack_feed() -> void:
+	_audio.handed.clear()
+	var pony := _pony(MARE_ID)
+	var filly := _pony(YOUNG_ID, false)
+	_world.mares = [pony, filly]
+	_mares._physics_process(1.1)
+	check(_audio.handed.has(pony), "the roster hands an adult mare to the outside-act smack layer")
+	check(not _audio.handed.has(filly), "a young pony is never handed to the smack layer")
+	check_size(_audio.handed, 1, "one adult mare is one handoff")
+	var late := _pony(MARE_ID + "_late")
+	_world.mares = [pony, filly, late]
+	_mares._physics_process(1.1)
+	check(_audio.handed.has(late), "a mare found on a later scan still joins the layer")
+	pony.free()
+	filly.free()
+	late.free()
 

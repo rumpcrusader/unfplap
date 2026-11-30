@@ -293,6 +293,18 @@ func _check_build() -> void:
 	check(initiator_factory.get_object() == entry
 		and initiator_factory.get_method() == "_make_initiator",
 		"the roster builds initiators through the entry's factory")
+	check(entry.mares.get("_audio") == entry.audio,
+		"the roster is wired to the audio service that owns the outside-act smack")
+	# The body-change chain's stock smack binding is the act and body-swap handoff for the same
+	# audio service; without it a bind can only reach the roster's once-a-second scan.
+	var smack: Variant = null
+	for binding: Variant in entry.body_change.get("_bindings"):
+		if binding is Object and binding.has_method("binding_id") \
+				and binding.binding_id() == "stock_smack":
+			smack = binding
+	check(smack != null, "the body-change chain registers the stock smack binding")
+	check(smack != null and smack.get("adapter") == entry.audio,
+		"the stock smack binding hands bodies to the audio service")
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
 	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")

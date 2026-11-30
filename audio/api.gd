@@ -133,6 +133,9 @@ class ActAudio extends RefCounted:
 				or not is_instance_valid(_world._sound):
 			return
 		_bind(body, id, bed)
+		# The hands' first impact saves whatever stream the player holds; the pack layer must be
+		# off it by then, or the act would record the outside-act stream as the stock one.
+		_world.act_start(_pony)
 		tts = _world._tts
 		_open = true
 		if not _world._handles.has(self):
@@ -144,6 +147,7 @@ class ActAudio extends RefCounted:
 	## End the act's sound and give her voice back. The pool and the sound child stay for the next act.
 	func end_act() -> void:
 		_restore_voice()
+		var pony := _pony
 		_open = false
 		_vocal_cooldown = 0.0
 		_bind(null, "", null)
@@ -152,6 +156,9 @@ class ActAudio extends RefCounted:
 		_world._handles.erase(self)
 		_world._pool.silence()
 		_world._sound.silence()
+		# The hands put their saved stream back before this close, so the pack layer can take the
+		# player again; the exclusion ends with the act's hold on her.
+		_world.act_end(pony)
 
 	## The presented body changed: the snout, the bed point and the vocal id follow it, and the
 	## Ponese mute applies to the new body's own voice player.
@@ -159,6 +166,8 @@ class ActAudio extends RefCounted:
 		if _world == null:
 			return
 		_bind(body, id, bed)
+		# A swap presents a new body mid-act; the exclusion follows it before the next impact.
+		_world.act_start(_pony)
 		_apply_voice()
 
 	## One rendered frame: the vocal cooldown and the breath loop follow the act state and rate.

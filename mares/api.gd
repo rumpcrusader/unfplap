@@ -18,6 +18,7 @@ const FACTS := preload("res://mods/unfplap/mares/facts.gd")
 const IDENTITY_RECORD := preload("res://mods/unfplap/mares/identity_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
+const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
@@ -54,6 +55,8 @@ var _bodies: Dictionary[String, Node3D] = {}
 ## The entry's initiator factory: called with (pony, mares, heat), returns the node.
 var _initiator_factory: Callable
 var _anatomy_core: AnatomyCore
+## The audio service that owns the outside-act pack smack; null until `wire()`.
+var _audio: AUDIO = null
 var _scan_left := 0.0
 ## False once the entry shuts the service down: every capability read answers no.
 var _live := true
@@ -66,6 +69,12 @@ var _scene := SCENE.new()
 func _init(initiator_factory: Callable, anatomy_core: AnatomyCore) -> void:
 	_initiator_factory = initiator_factory
 	_anatomy_core = anatomy_core
+
+
+## Injects the peer that owns the outside-act pack smack; only the composition root calls this,
+## and an unwired roster hands over nothing.
+func wire(audio: AUDIO) -> void:
+	_audio = audio
 
 
 func _ready() -> void:
@@ -264,6 +273,10 @@ func _sync_nodes(pony: Node3D, ready: bool) -> void:
 	var heat := _sync(pony, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
 	_sync(pony, Anatomy.NODE_NAME, anatomy_ok, _make_anatomy.bind(pony, heat))
 	_sync(pony, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
+	# The outside-act pack smack is an adult-mare layer; `pony_ready()` is idempotent, so the
+	# scan repeats it safely and a mare who arrives after the layer enabled still joins.
+	if adult and is_instance_valid(_audio):
+		_audio.pony_ready(pony)
 
 
 func _make_heat(pony: Node3D) -> Node:

@@ -10,7 +10,7 @@ const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("config/api")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
 const UI_PLACEMENT := preload("res://mods/unfplap/config/ui/placement.gd")
@@ -283,6 +283,9 @@ var placement_revision := 0
 ## The shared change signal, aliased so a consumer connects to `C.updated`.
 var updated: Signal = CHANGE.updated
 
+## Emitted only when Enable debug's stored value changes; the entry connects it to the log gate.
+signal debug_mode_changed(enabled: bool)
+
 ## The final merged cast: base cast, provider ids, player override ids and live adult mares. It
 ## holds the one `default` entry and never `anon`.
 var chars: Dictionary[String, TYPES.CharacterConfiguration]:
@@ -314,7 +317,7 @@ func _init() -> void:
 	DOCUMENT.shipped_base(_decl_order)
 	for d: TYPES.Declaration in _decl_order:
 		if _decls.has(d.name):
-			LOG.error("config: duplicate declaration %s", [d.name])
+			L.error("duplicate declaration %s", [d.name])
 		_decls[d.name] = d
 		# A weak handle, so the catalogue never keeps the service alive through a cycle.
 		d._owner = weakref(self)
@@ -406,15 +409,18 @@ func _write(data: Dictionary) -> void:
 	_apply_values_from(_cache)
 	if not FILE_IO.write_pair(FILE_IO.paths(), DOCUMENT.settings_document(_cache),
 			DOCUMENT.characters_document(_cache)):
-		LOG.error("config: the new value is live in memory but was not saved")
+		L.error("the new value is live in memory but was not saved")
 
 
 ## Assign every field from a document. The stored value is sanitised once here, so a field read is
 ## always in its declared bounds and a hot consumer never clamps.
 func _apply_values_from(data: Dictionary) -> void:
+	var was_debug := debug_mode
 	for d: TYPES.Declaration in _decl_order:
 		var raw: Variant = DOCUMENT.read_path(data, d.path, d.default)
 		set(d.name, _field_value(d, raw))
+	if debug_mode != was_debug:
+		debug_mode_changed.emit(debug_mode)
 
 
 ## The typed field value for one raw stored value.
@@ -466,10 +472,10 @@ func _assert_parity() -> void:
 		fields[name] = true
 	for name: String in fields:
 		if not _decls.has(name):
-			LOG.error("config: field %s has no declaration", [name])
+			L.error("field %s has no declaration", [name])
 	for d: TYPES.Declaration in _decl_order:
 		if not fields.has(d.name):
-			LOG.error("config: declaration %s has no field", [d.name])
+			L.error("declaration %s has no field", [d.name])
 
 
 # ---------------------------------------------------------------- section state
@@ -785,7 +791,7 @@ func _ui_context(debug_builder: Callable) -> Dictionary:
 		"section_open": Callable(self, "_section_open"),
 		"set_section_open": Callable(self, "_set_section_open"),
 		"reload": Callable(self, "_reload"),
-		"debug": Callable(LOG, "debug"),
+		"debug": Callable(L, "debug"),
 		"debug_builder": debug_builder,
 		"chars": chars,
 		"save_character": Callable(self, "_save_character"),

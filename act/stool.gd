@@ -5,7 +5,7 @@ extends RefCounted
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/stool")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 
@@ -167,7 +167,7 @@ func take_items(need: int) -> bool:
 		slots.append(slot)
 	count = take
 	active = true
-	LOG.debug("stool items taken count=%d", [take])
+	L.debug("items taken count=%d", [take])
 	return true
 
 
@@ -189,10 +189,10 @@ func place(target: Vector3, yaw: float, floor: float) -> Vector3:
 		height_m = built.height
 		floor_y = floor
 		lifted = true
-		LOG.debug("stool placed count=%d height=%.3f floor=%.3f at=%s", [
+		L.debug("placed count=%d height=%.3f floor=%.3f at=%s", [
 			count, height_m, floor, str(Vector3(target.x, floor, target.z))])
 		return Vector3(target.x, floor + height_m + 0.005, target.z)
-	LOG.debug("stool placement failed at=%s", [str(Vector3(target.x, floor, target.z))])
+	L.debug("placement failed at=%s", [str(Vector3(target.x, floor, target.z))])
 	return target
 
 
@@ -215,7 +215,7 @@ func release() -> void:
 		if player.get("velocity") != null:
 			WORLD.set_velocity(player, Vector3.ZERO)
 		player.reset_physics_interpolation()
-		LOG.debug("stool lowered player floor=%.3f", [floor])
+		L.debug("lowered player floor=%.3f", [floor])
 	if not tokens.is_empty():
 		var briefcase := WORLD.inventory()
 		var store := inventory_store()
@@ -228,15 +228,15 @@ func release() -> void:
 				if not returned:
 					returned = briefcase.put(store, token, -1)
 			if returned:
-				LOG.debug("stool returned count=%d/%d slot=%d", [i + 1, tokens.size(), slot])
+				L.debug("returned count=%d/%d slot=%d", [i + 1, tokens.size(), slot])
 			else:
 				# With no world transform the loan is restored into the case the next time it
 				# opens; a save mid-act restores loans but does not resume the act.
-				LOG.debug("stool item restore pending token=%s", [token])
+				L.debug("item restore pending token=%s", [token])
 		tokens.clear()
 		slots.clear()
 	if was_active:
-		LOG.debug("stool released")
+		L.debug("released")
 	active = false
 	lifted = false
 	count = 0

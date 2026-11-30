@@ -9,7 +9,7 @@ const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd"
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
 const STILL_ZONE_DEBUG := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat")
 
 const BODY_ANAL_REACH := 0.09
 const VULVA_RELIEF_M := 0.002
@@ -452,7 +452,7 @@ func _log_once(text: String) -> void:
 	if _patch_log == text:
 		return
 	_patch_log = text
-	LOG.warning(text)
+	L.warning(text)
 
 
 ## A successful patch is a debug line, not a warning.
@@ -460,4 +460,4 @@ func _log_patch(text: String) -> void:
 	if _patch_log == text:
 		return
 	_patch_log = text
-	LOG.debug(text)
+	L.debug(text)

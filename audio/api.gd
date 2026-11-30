@@ -12,7 +12,7 @@ const STOCK := preload("res://mods/unfplap/audio/stock_smack.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SELF := preload("res://mods/unfplap/audio/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("audio/api")
 
 ## The process-lifetime cue players, the base-game sound child and the outside-act smack layer.
 var _pool: POOL = null
@@ -285,11 +285,11 @@ class ActAudio extends RefCounted:
 			return
 		_voice_player = _find_voice_player(_pony)
 		if not is_instance_valid(_voice_player):
-			LOG.debug("voice text-only: no voice player pony=%s", [_id])
+			SELF.L.debug("voice text-only: no voice player pony=%s", [_id])
 			return
 		_voice_volume_saved = _voice_player.volume_db
 		_voice_player.volume_db = -80.0
-		LOG.debug("voice text-only pony=%s %s", [_id, VOICE.describe(info)])
+		SELF.L.debug("voice text-only pony=%s %s", [_id, VOICE.describe(info)])
 
 	func _restore_voice() -> void:
 		if is_instance_valid(_voice_player):

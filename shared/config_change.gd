@@ -2,8 +2,7 @@ extends RefCounted
 ## The config change notification: one real signal, emitted once per edit. A listener re-reads what
 ## it caches; order is connection order, and a freed listener is dropped by the signal itself.
 ##
-## It sits here because shared modules cannot import services, and the log sink subscribes too.
-## The two wrapper functions keep the frozen log sink's own call shape.
+## It sits here because shared modules cannot import a service.
 
 class Signals extends RefCounted:
 	signal updated

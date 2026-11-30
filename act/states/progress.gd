@@ -14,7 +14,7 @@ const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Afterglow := preload("afterglow.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/progress")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The inner phase. The climax changes little: scoring pauses, presentation continues.
@@ -59,7 +59,7 @@ func enter(ctx: T.Context) -> void:
 	_readiness.activate()
 	_begin_consent(ctx)
 	ctx.hud.card(ctx.live)
-	LOG.debug("act progress pose=%s pony=%s heat=%s", [
+	L.debug("pose=%s pony=%s heat=%s", [
 		ctx.request.pose, ctx.mare_id, str(ctx.metrics.heat)])
 
 
@@ -174,7 +174,7 @@ func _begin_kiss(ctx: T.Context, side: float) -> void:
 		kiss.set_side(side)
 		kiss.set_shown(true)
 	ctx.host.touch("kiss")
-	LOG.debug("kiss start pose=%s pony=%s side=%.2f", [_family(ctx), ctx.mare_id, side])
+	L.debug("kiss start pose=%s pony=%s side=%.2f", [_family(ctx), ctx.mare_id, side])
 
 
 ## The kiss ended: the stock affection eases out and every reader falls with the kiss part. The shoulder
@@ -192,7 +192,7 @@ func _end_kiss(ctx: T.Context) -> void:
 	var view := ctx.camera.view_controller()
 	if view != null:
 		view.clear_glance()
-	LOG.debug("kiss stop pony=%s", [ctx.mare_id])
+	L.debug("kiss stop pony=%s", [ctx.mare_id])
 
 
 ## The kiss's soft repeat. It is keyed on the act's own kiss rather than on the stock release, so
@@ -308,7 +308,7 @@ func _begin_climax(ctx: T.Context) -> void:
 	var audio: RefCounted = ctx.audio
 	if audio != null:
 		audio.climax()
-	LOG.debug("act climax pony=%s count=%d", [ctx.mare_id, _readiness.climaxes()])
+	L.debug("climax pony=%s count=%d", [ctx.mare_id, _readiness.climaxes()])
 
 
 ## The span ran out: either the next stretch or the afterglow once she reached the act's limit.
@@ -340,7 +340,7 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 	if not is_instance_valid(ctx.mare) or not ctx.mare.is_inside_tree():
 		return false
 	if _interrupted(ctx):
-		LOG.debug("act scene interrupted pony=%s state=%s", [ctx.mare_id, name()])
+		L.debug("scene interrupted pony=%s state=%s", [ctx.mare_id, name()])
 		return false
 	var bed: Node3D = ctx.request.bed as Node3D
 	if is_instance_valid(bed):

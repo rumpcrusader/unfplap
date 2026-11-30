@@ -31,7 +31,7 @@ from .docs import (
     member_note_failures,
     type_note_failures,
 )
-from .entry import entry_shape_failures, lifecycle_failures
+from .entry import entry_shape_failures, lifecycle_failures, logger_name_failures
 from .failure import Failure
 from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
@@ -279,6 +279,31 @@ FIXED_NAME_CASES = (
      '_add_node(API.new(), API_NODE)\n', None),
     ("fixed child name missing", 'const API_NODE := "UnfplapOther"\n'
      '_add_node(API.new(), API_NODE)\n', "UnfplapApi is never assigned"),
+)
+# The per-file log view: one tagged declaration, no module-static handle and the sink exempt.
+LOGGER_OK = ('static var L := preload("res://mods/unfplap/shared/log.gd").L("act/x")\n'
+             "func run() -> void:\n\tL.debug(\"hello\")\n")
+LOGGER_CASES = (
+    ("logger view valid", "act/x.gd", LOGGER_OK, None),
+    ("logger view relative and read-only", "act/x.gd",
+     'static var L := preload("../shared/log.gd").L("act/x")\n'
+     "var _gate: Variant = L.enabled\n", None),
+    ("logger view unused", "act/x.gd", "func run() -> void:\n\tpass\n", None),
+    ("logger view missing", "act/x.gd", "var _gate: Variant = L.enabled\n",
+     "declares 0 `static var L` views"),
+    ("logger view declared twice", "act/x.gd", LOGGER_OK + LOGGER_OK, "declare exactly one"),
+    ("logger tag names another file", "act/x.gd",
+     'static var L := preload("res://mods/unfplap/shared/log.gd").L("act/y")\n'
+     "var _gate: Variant = L.enabled\n", "tags its log lines act/y"),
+    ("logger view from another sink", "act/x.gd",
+     'static var L := preload("res://mods/unfplap/shared/perf.gd").L("act/x")\n'
+     "var _gate: Variant = L.enabled\n", "the one sink is shared/log.gd"),
+    ("logger old handle", "act/x.gd",
+     'const LOG := preload("res://mods/unfplap/shared/log.gd")\n'
+     "func run() -> void:\n\tLOG.debug(\"hello\")\n", "removed LOG handle"),
+    ("logger old declaration only", "act/x.gd",
+     'const LOG := preload("res://mods/unfplap/shared/log.gd")\n', "removed LOG handle"),
+    ("logger sink exempt", "shared/log.gd", "var _gate: Variant = L.enabled\n", None),
 )
 GROUP_CASES = (
     ("group in the helper", 'const GROUP := "unfplap_world"\n'
@@ -637,7 +662,7 @@ ROOT_PURITY_CASES = (
      ALPHA_IMPORT + "var alpha: ALPHA\n"
      "func _build() -> void:\n\talpha.apply_settings()\n", "calls apply_settings()"),
     ("root reads a scene static", "_build",
-     "func _build() -> void:\n\tLOG.debug(\"boot\")\n", "reads LOG in _build()"),
+     "func _build() -> void:\n\tL.debug(\"boot\")\n", "reads L in _build()"),
     ("peer extraction in a wire argument", "_build",
      ALPHA_IMPORT + "var alpha: ALPHA\nvar beta: ALPHA\n"
      "func _build() -> void:\n\talpha = ALPHA.new()\n"
@@ -949,6 +974,14 @@ def entry_cases() -> int:
     return failures
 
 
+def logger_cases() -> int:
+    """Both directions for the per-file log view: the tag, the one declaration and the old handle."""
+    return sum(
+        expect(label, logger_name_failures(path, text), wanted)
+        for label, path, text, wanted in LOGGER_CASES
+    )
+
+
 def wiring_case_count() -> int:
     return sum(len(cases) for cases in (
         WIRE_CALL_CASES,
@@ -1110,6 +1143,7 @@ def main() -> int:
     failures += wiring_cases()
     failures += act_cases()
     failures += entry_cases()
+    failures += logger_cases()
     failures += config_cases()
     if failures:
         print("ARCH_RULES_FAIL %d" % failures)
@@ -1119,7 +1153,7 @@ def main() -> int:
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
         + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
-        + act_case_count() + entry_case_count()
+        + act_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

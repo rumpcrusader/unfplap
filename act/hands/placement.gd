@@ -6,7 +6,7 @@ const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const COAT := preload("res://mods/unfplap/act/hands/contact.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/placement")
 
 const PALM_CONTACT_MAX_STEP_M := 0.06
 const PALM_CONTACT_SOURCE_HITS := 2
@@ -263,7 +263,7 @@ func _log_precise(side: MODEL.Side, candidate: MODEL.Candidate, frame: Transform
 	if bool(_logged.get(key, false)):
 		return
 	_logged[key] = true
-	LOG.debug("precise caress side=%s mode=%s u=%.2f target=%s normal=%s finger=%s roll=%.0f over=%.3f r=%.3f", [
+	L.debug("precise caress side=%s mode=%s u=%.2f target=%s normal=%s finger=%s roll=%.0f over=%.3f r=%.3f", [
 		key, candidate.mode, candidate.u, str(frame.origin), str(candidate.normal),
 		str(candidate.finger), candidate.roll, context.hover, candidate.radius])
 

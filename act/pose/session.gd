@@ -11,7 +11,7 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const ENGINE := preload("res://mods/unfplap/act/pose/engine.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/session")
 
 ## The typed handles the engine returns, reachable from the facade so a consumer imports one file.
 ## They stay the engine's classes; this is an alias, never a second definition.
@@ -100,7 +100,7 @@ func request(pose_id: String) -> bool:
 		start.look = _look
 		start.camera_at = _camera_at
 		if not _engine.begin_act(start):
-			LOG.debug("pose request %s: begin refused", [pose_id])
+			L.debug("request %s: begin refused", [pose_id])
 			return false
 		_pose_id = pose_id
 		_phase_left = ENTER_SECONDS

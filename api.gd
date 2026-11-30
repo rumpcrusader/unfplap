@@ -8,7 +8,7 @@ extends Node
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("api")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
 
 ## The major version; a breaking change bumps it.
@@ -74,9 +74,9 @@ func register_mare(owner: Node, descriptor: Dictionary) -> Dictionary:
 	var result := C.register_provider(owner, descriptor)
 	if result.ok:
 		_watch_owner(owner)
-		LOG.debug("api registered %s from %s", [result.id, result.source])
+		L.debug("registered %s from %s", [result.id, result.source])
 	else:
-		LOG.warning("api register failed: %s", [", ".join(result.errors)])
+		L.warning("register failed: %s", [", ".join(result.errors)])
 	return result.to_dict()
 
 
@@ -89,7 +89,7 @@ func unregister_mare(owner: Node, id: String) -> Dictionary:
 			"errors": ["owner: must be a valid Node"]}
 	var removed := C.unregister_provider(owner.get_instance_id(), mare_id)
 	if removed:
-		LOG.debug("api unregistered %s", [mare_id])
+		L.debug("unregistered %s", [mare_id])
 	return {"ok": true, "id": mare_id, "removed": removed}
 
 

@@ -23,7 +23,7 @@ const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const DEBUG := preload("res://mods/unfplap/debug/api.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("main")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const BUILD_STAMP := preload("res://mods/unfplap/shared/build_stamp.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
@@ -70,15 +70,16 @@ func _ready() -> void:
 	set_process(true)
 	var mods: Variant = get_node_or_null("/root/Mods")
 	if mods == null:
-		LOG.error("the Mods autoload is missing; the mod is not loading")
+		L.error("the Mods autoload is missing; the mod is not loading")
 		set_process(false)
 		return
 	if not C.load():
-		LOG.error("shipped settings data is invalid; the mod is not loading")
+		L.error("shipped settings data is invalid; the mod is not loading")
 		set_process(false)
 		return
 	add_to_group("pony_prompt_notes")
-	LOG.bind(func() -> bool: return C.debug_mode)
+	C.debug_mode_changed.connect(L.set_debug)
+	L.set_debug(C.debug_mode)
 	PERF.bind(func() -> bool: return C.debug_perf, self)
 	_build()
 	BUILD_STAMP.log_stamp()
@@ -170,7 +171,7 @@ func _on_world(host: Node) -> void:
 
 
 func _on_world_closed(_host: Node) -> void:
-	LOG.debug("world closed")
+	L.debug("world closed")
 	_release()
 
 

@@ -5,7 +5,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const WING_SWEEP := preload("res://mods/unfplap/act/pose/wing_sweep.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/wing_control")
 
 const READINESS_MAX := 100.0
 const WING_FADE_SECONDS := 2.20
@@ -203,7 +203,7 @@ func begin_afterglow() -> void:
 	wings.set_process(false)
 	_wing_hold = false
 	_wing_hold_started = false
-	LOG.debug("wing afterglow return %.1fs from tuck=%.2f half=%.2f", [
+	L.debug("wing afterglow return %.1fs from tuck=%.2f half=%.2f", [
 		WING_AFTERGLOW_RETURN_SECONDS, _wing_return_from_tuck, _wing_return_from_half])
 
 
@@ -226,7 +226,7 @@ func _wing_return_tick(delta: float) -> void:
 		_wing_return_done = true
 		# The wing node's own process finalizes the fold: hides the open meshes, shows folded.
 		_wing_return_node.set_process(true)
-		LOG.debug("wing afterglow return complete")
+		L.debug("wing afterglow return complete")
 
 
 func _ensure_wing_sweep(family: String) -> void:
@@ -244,7 +244,7 @@ func _ensure_wing_sweep(family: String) -> void:
 		skeleton.add_child(sweep)
 		sweep.setup(skeleton, WING_SWEEP_DEG)
 		_wing_sweep = sweep
-		LOG.debug("wing sweep %.0f deg", [WING_SWEEP_DEG])
+		L.debug("wing sweep %.0f deg", [WING_SWEEP_DEG])
 	var last := skeleton.get_child_count() - 1
 	if _wing_sweep.get_index() != last:
 		skeleton.move_child(_wing_sweep, last)

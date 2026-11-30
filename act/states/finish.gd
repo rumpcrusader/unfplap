@@ -11,7 +11,7 @@ const Aftercare := preload("../aftercare.gd")
 const REJOIN := preload("../rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/finish")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var _reason: int
@@ -47,7 +47,7 @@ func enter(ctx: T.Context) -> void:
 		ctx.dialogue.end_act(ctx.request.event_id, true)
 	_grade_and_commit(ctx)
 	ctx.pose.exit()
-	LOG.debug("act finish reason=%s pony=%s grade=%s", [
+	L.debug("reason=%s pony=%s grade=%s", [
 		name(), ctx.mare_id, ctx.verdict.grade if ctx.verdict != null else "-"])
 
 

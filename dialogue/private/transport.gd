@@ -3,7 +3,7 @@ extends Node
 ## The process facade owns this module and gives it the tree and the live director read.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("dialogue/private/transport")
 
 const _MAX_QUEUE := 4
 
@@ -93,7 +93,7 @@ func run(definition: Definition, utterance: String, reply: Reply) -> Call:
 	if not _ensure_configured():
 		return null
 	if _queue.size() >= _MAX_QUEUE:
-		LOG.debug("classifier queue full id=%s", [definition.id])
+		L.debug("classifier queue full id=%s", [definition.id])
 		return null
 	var job := _Job.new()
 	job.definition = definition
@@ -110,12 +110,12 @@ func _valid(definition: Definition) -> bool:
 	if definition == null:
 		return false
 	if definition.id.is_empty() or definition.instruction.is_empty():
-		LOG.error("classifier definition has no id or instruction")
+		L.error("classifier definition has no id or instruction")
 		return false
 	if definition.input_bytes <= 0 or definition.output_tokens <= 0 \
 			or definition.reasoning_room < 0 or definition.max_attempts < 1 \
 			or definition.deadline_s <= 0.0:
-		LOG.error("classifier definition bounds are invalid id=%s", [definition.id])
+		L.error("classifier definition bounds are invalid id=%s", [definition.id])
 		return false
 	return true
 

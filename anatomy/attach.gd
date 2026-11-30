@@ -7,7 +7,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/attach")
 
 const ANATOMY_NAME := "UnfplapAnatomy"
 const ANCHOR_NAME := "UnfplapAnatomyAnchor"
@@ -71,7 +71,7 @@ func attach(mesh_path: String) -> bool:
 	var scene: PackedScene = load(mesh_path)
 	if scene == null:
 		last_error = "cannot load " + mesh_path
-		LOG.error("anatomy: %s", [last_error])
+		L.error("%s", [last_error])
 		return false
 	var instance: Node = scene.instantiate()
 	var found: MeshInstance3D = instance as MeshInstance3D

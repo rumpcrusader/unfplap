@@ -2,7 +2,7 @@ extends RefCounted
 ## Build stamp: the newest mtime over the mod's source files. A source file has a real mtime while
 ## a pack reports 0, so the entry's log line separates a source run from a packed build.
 
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("shared/build_stamp")
 
 ## The files whose newest mtime identifies the build. Kept small: one scan per process start.
 const PATHS: Array[String] = [
@@ -34,5 +34,5 @@ static func source_mtime() -> int:
 
 ## The one line the entry logs after construction.
 static func log_stamp() -> void:
-	LOG.debug("entry ready (debug logs %s) runtime_mtime=%d", [
-		"ON" if LOG.enabled else "OFF", source_mtime()])
+	L.debug("entry ready (debug logs %s) runtime_mtime=%d", [
+		"ON" if L.enabled else "OFF", source_mtime()])

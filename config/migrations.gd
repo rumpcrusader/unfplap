@@ -7,7 +7,7 @@ const DEPRECATIONS := preload("res://mods/unfplap/config/deprecations.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("config/migrations")
 
 ## Keys the mod no longer reads. Erased once on a schema upgrade: the load writes the merged cache
 ## back, so an ignored key would otherwise persist forever.
@@ -223,6 +223,6 @@ static func archive(path: String) -> void:
 	var source_global := ProjectSettings.globalize_path(path)
 	var target_global := ProjectSettings.globalize_path(target)
 	if DirAccess.rename_absolute(source_global, target_global) != OK:
-		LOG.warning("config: could not archive %s", [path])
+		L.warning("could not archive %s", [path])
 		return
-	LOG.warning("config: archived legacy placement file %s", [path])
+	L.warning("archived legacy placement file %s", [path])

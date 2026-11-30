@@ -6,7 +6,7 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const GAME := preload("res://mods/unfplap/debug/game.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/ui")
 const STYLE := GAME.MenuStyle
 
 
@@ -116,7 +116,7 @@ static func _action_button(name: String, action: Dictionary, font_size: int, tar
 		# The cycle slots change between Force and Clear after their own click.
 		button.text = TABLE.action_short(name, target) if compact \
 			else TABLE.action_label(name, target)
-		LOG.debug("action %s %s", [name, result]))
+		L.debug("action %s %s", [name, result]))
 	return button
 
 

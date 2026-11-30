@@ -6,7 +6,7 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/face/mood_face")
 
 const DURATION := 300.0
 const MOOD_FACES := ACT_FACE.MOOD_FACES
@@ -34,7 +34,7 @@ func _ready() -> void:
 	_apply_face()
 	_apply_blush()
 	if C.face_debug:
-		LOG.debug("mood face start mood=%s face=%s blush=%.2f", [mood, face, blush])
+		L.debug("start mood=%s face=%s blush=%.2f", [mood, face, blush])
 
 
 ## One act fixed step: age the hold, re-check the mood and re-apply the face. The face part calls
@@ -110,7 +110,7 @@ func _finish(reason := "") -> void:
 	if is_instance_valid(pony):
 		pony.remove_meta("unfplap_mood_face")
 	if C.face_debug:
-		LOG.debug("mood face end reason=%s mood=%s face=%s", [reason, mood, face])
+		L.debug("end reason=%s mood=%s face=%s", [reason, mood, face])
 	finished.emit(reason)
 	queue_free()
 

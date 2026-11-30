@@ -14,7 +14,7 @@ const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/input")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
@@ -621,7 +621,7 @@ func _hold_act_tick(delta: float) -> void:
 		return
 	_act_hold_fired = true
 	var climaxes := _hold_climaxes()
-	LOG.debug("hold act key phase=%s climaxes=%d", [phase, climaxes])
+	L.debug("hold act key phase=%s climaxes=%d", [phase, climaxes])
 	if phase == "Afterglow" or (phase == "Progress" and _is_climax()) or climaxes > 0:
 		_hold = true
 	elif _phase_set:
@@ -675,7 +675,7 @@ func _auto_layer_tick(delta: float) -> void:
 				_auto_cycle_shape()
 	_sync_auto()
 	if not actions.is_empty():
-		LOG.debug("auto layer %s min=%.0f%% max=%.0f%% pace=%.2f/s", [
+		L.debug("auto layer %s min=%.0f%% max=%.0f%% pace=%.2f/s", [
 			",".join(actions), _auto.min_depth * 100.0, _auto.max_depth * 100.0, _auto.pace])
 
 
@@ -699,7 +699,7 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	if key_down and not _kiss_logged:
 		_kiss_logged = true
 		var shown := _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown()
-		LOG.debug("kiss gate family=%s phase=%s live=%s f=%s w=%s side=%.2f forward=%.2f requested=(%.2f, %.2f) wanted=%s shown=%s used=%s panel=%s mouth=%s", [
+		L.debug("kiss gate family=%s phase=%s live=%s f=%s w=%s side=%.2f forward=%.2f requested=(%.2f, %.2f) wanted=%s shown=%s used=%s panel=%s mouth=%s", [
 			family, _phase_name(), str(allowed), str(key_down), str(forward_down), side,
 			forward, _lean_side(), _lean_forward(), str(wanted), str(shown),
 			str(_kiss_used), str(_panel.open), str(_mouth_contact())])
@@ -723,7 +723,7 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	start.start = true
 	start.side = _kiss_side
 	_kiss = start
-	LOG.debug("kiss ask family=%s forward=%.2f side=%.2f", [
+	L.debug("kiss ask family=%s forward=%.2f side=%.2f", [
 		family, forward, _kiss_side])
 
 
@@ -761,7 +761,7 @@ func _auto_toggle(share: float) -> void:
 	else:
 		_generator.stop()
 	_sync_auto()
-	LOG.debug("auto thrust %s pace=%.2f/s depth=%.0f%%", [
+	L.debug("auto thrust %s pace=%.2f/s depth=%.0f%%", [
 		"on" if _auto.on else "off", _auto.pace, _auto.max_depth * 100.0])
 
 
@@ -778,7 +778,7 @@ func _auto_cycle_shape() -> void:
 	var next := AutoStroke.next_shape(_generator.shape)
 	C.set_auto_shape(next)
 	_generator.set_shape(next)
-	LOG.debug("auto shape %s", [_generator.shape])
+	L.debug("auto shape %s", [_generator.shape])
 
 
 ## Mirror the generator and the layer into the one readout the callers hold.
@@ -936,7 +936,7 @@ func _keep_mouse_captured() -> bool:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not _mouse_recapture_logged:
 		_mouse_recapture_logged = true
-		LOG.debug("recaptured mouse during act")
+		L.debug("recaptured mouse during act")
 	return true
 
 

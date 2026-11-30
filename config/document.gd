@@ -10,7 +10,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("config/document")
 
 ## The player data schema version. Bump it when a one-time migration step is added, so an old
 ## file runs that step exactly once.
@@ -374,7 +374,7 @@ static func load(paths: Dictionary, declarations: Array[TYPES.Declaration]) -> D
 	if bool(moved["split"]):
 		characters = PROFILE.normalize_character_overrides(characters)
 	if bool(moved["recovered"]):
-		LOG.warning("config: kept the character data in %s and erased it from %s", [
+		L.warning("kept the character data in %s and erased it from %s", [
 			str(paths["characters"]), path])
 	var before := attach_characters(data.duplicate(true), characters)
 	data = attach_characters(data, characters)
@@ -488,9 +488,9 @@ static func _shipped_fail(message: String) -> void:
 	if _shipped_error.is_empty():
 		_shipped_error = message
 	if _shipped_problems <= 8:
-		LOG.error("config: %s", [message])
+		L.error("%s", [message])
 	elif _shipped_problems == 9:
-		LOG.error("config: further shipped-default problems suppressed")
+		L.error("further shipped-default problems suppressed")
 
 
 ## The one block that is code rather than shipped data: the section state.
@@ -518,7 +518,7 @@ static func log_migration(path: String, before: Dictionary, after: Dictionary,
 	if not schema_changed and total == 0:
 		return
 	if schema_changed:
-		LOG.warning("config: migrated %s (schema %d -> %d)", [
+		L.warning("migrated %s (schema %d -> %d)", [
 			path, file_version, SCHEMA_VERSION])
 	if total == 0:
 		return
@@ -535,7 +535,7 @@ static func log_migration(path: String, before: Dictionary, after: Dictionary,
 		lines.append("\t" + str(rows[index]))
 	if rows.size() > 12:
 		lines.append("\t… %d more" % (rows.size() - 12))
-	LOG.warning("config: %d migration change%s (%d changed, %d added, %d removed)\n%s", [
+	L.warning("%d migration change%s (%d changed, %d added, %d removed)\n%s", [
 		total, "" if total == 1 else "s", changed.size(), added.size(), removed.size(),
 		"\n".join(lines)])
 

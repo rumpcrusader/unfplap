@@ -23,17 +23,23 @@ CONFIG_WRITE = re.compile(
     r'|(?<![\w.])C\.updated\.emit\('
     r'|(?<![\w.])C\.(?:set|call)\(')
 TOP_VAR = re.compile(r'^(?:static\s+)?var\s+([A-Za-z_]\w*)')
+# The per-file log view: a handle like the config one, not a field the facade exposes.
+LOGGER_HANDLE = re.compile(
+    r'^static\s+var\s+L\s*:=\s*preload\(\s*"[^"]*shared/log\.gd"\s*\)\.L\(\s*"[^"]*"\s*\)$')
+CONFIG_MEMBER_DECL = re.compile(
+    r'^(?:var|func|const|static var|signal)\s+([A-Za-z_]\w*)')
 
 
 def config_members() -> set[str]:
-    """The public members of the one config facade: fields, methods and constants."""
+    """The public members of the one config facade: fields, methods, signals and constants."""
     path = ROOT / CONFIG_FACADE
     if not path.is_file():
         return set()
     out: set[str] = set()
     for line in path.read_text(encoding="utf-8").splitlines():
-        match = re.match(r'^(?:var|func|const|static var)\s+([A-Za-z_]\w*)', line)
-        if match and not match.group(1).startswith("_"):
+        match = CONFIG_MEMBER_DECL.match(line)
+        # The logger handle is machinery, not a setting a consumer may read through `C`.
+        if match and not match.group(1).startswith("_") and match.group(1) != "L":
             out.add(match.group(1))
     return out
 
@@ -80,13 +86,16 @@ def process_facade_field_failures(path: str, scope: str, text: str) -> list[str]
     """Only config exposes public fields; every other process facade keeps them private.
 
     The mandated `static var C := ...CFG` handle is the one import every consumer carries; it is
-    a handle, not a field the facade exposes.
+    a handle, not a field the facade exposes. The per-file `static var L` log view is the second
+    handle and obeys the same rule.
     """
     if scope != "process" or path == CONFIG_FACADE:
         return []
     out: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if line.strip() == CONFIG_IMPORT:
+            continue
+        if LOGGER_HANDLE.match(line.strip()):
             continue
         match = TOP_VAR.match(line)
         if match and not match.group(1).startswith("_"):

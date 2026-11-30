@@ -9,7 +9,7 @@ const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
 const CHEST_BACK := preload("res://mods/unfplap/act/pose/chest_back.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/standing_anon")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const THRUST_MAX_M := 0.045
@@ -121,7 +121,7 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
 				_lower_captured = true
-				LOG.debug("standing lower body pinned")
+				L.debug("standing lower body pinned")
 			if _lower_captured:
 				if left is Node3D:
 					(left as Node3D).global_transform = _lower_left
@@ -129,7 +129,7 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 					(right as Node3D).global_transform = _lower_right
 		elif _lower_captured:
 			_lower_captured = false
-			LOG.debug("standing lower body released")
+			L.debug("standing lower body released")
 
 
 ## The kiss's lateral distance at Anon's height.
@@ -204,7 +204,7 @@ func _install_palm_scale(avatar: Node3D) -> void:
 		return
 	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
 	if not is_instance_valid(skeleton):
-		LOG.debug("standing palm scale skipped: no skeleton")
+		L.debug("standing palm scale skipped: no skeleton")
 		return
 	_palm_scale = PALM_SCALE.new()
 	_palm_scale.name = "UnfplapPalmScale"
@@ -212,7 +212,7 @@ func _install_palm_scale(avatar: Node3D) -> void:
 	_palm_scale.factor = factor
 	_palm_scale.process_priority = 10
 	skeleton.add_child(_palm_scale)
-	LOG.debug("standing palm scale=%.2f size=%s", [factor, _ctx().camera.size_name])
+	L.debug("standing palm scale=%.2f size=%s", [factor, _ctx().camera.size_name])
 
 
 func _refresh_palm_scale() -> void:

@@ -10,7 +10,7 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("mare_initiator/node")
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
 const Mares := preload("res://mods/unfplap/mares/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
@@ -117,7 +117,7 @@ func _consider() -> void:
 	if not quiet.is_empty():
 		if quiet != _quiet_reason:
 			_quiet_reason = quiet
-			LOG.debug("request scan quiet id=%s reason=%s", [id, quiet])
+			L.debug("request scan quiet id=%s reason=%s", [id, quiet])
 		return
 	_quiet_reason = ""
 	var options := _options.build(_mare, _cuddle_asked)
@@ -140,7 +140,7 @@ func _consider() -> void:
 		# A decided no spends the full offer wait, so she does not ask again at once.
 		_pace.stamp(id)
 		_pace.clear_retry(id)
-		LOG.debug("request reasoning no id=%s", [id])
+		L.debug("request reasoning no id=%s", [id])
 		return
 	# The index belongs to the list the question was asked with; the pose guards against a list
 	# that changed while the reply was in flight.
@@ -159,9 +159,9 @@ func _consider() -> void:
 	_pending_cuddle = option.cuddle
 	var reason := _route.begin(option, id, line)
 	if reason.is_empty():
-		LOG.debug("request ask id=%s pose=%s", [id, option.pose])
+		L.debug("request ask id=%s pose=%s", [id, option.pose])
 		return
-	LOG.debug("request end id=%s reason=%s", [id, reason])
+	L.debug("request end id=%s reason=%s", [id, reason])
 	_retry(id)
 
 
@@ -216,7 +216,7 @@ func _finish(out: ROUTE.Outcome) -> void:
 		_pace.stamp(id)
 		return
 	if not out.reason.is_empty():
-		LOG.debug("request end id=%s reason=%s", [id, out.reason])
+		L.debug("request end id=%s reason=%s", [id, out.reason])
 	_retry(id)
 
 

@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/perf/test_perf.gd
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("tests/perf/test_perf")
 
 var perf_read := true
 
@@ -42,7 +42,7 @@ func _row(rows: Array, key: String) -> Dictionary:
 
 
 func run() -> void:
-	LOG.enabled = true
+	L.set_debug(true)
 	PERF.bind(Callable(self, "_switch"), null)
 	await _check_gate()
 	await _check_window()
@@ -64,11 +64,11 @@ func _check_gate() -> void:
 	PERF.end("off_chunk")
 	PERF.end_frame()
 	perf_read = true
-	LOG.enabled = false
+	L.set_debug(false)
 	PERF.start_frame()
 	check(not PERF.enabled, "the gate needs the debug switch")
 	PERF.end_frame()
-	LOG.enabled = true
+	L.set_debug(true)
 	PERF.start_frame()
 	check(PERF.enabled, "both switches open the gate")
 	check(PERF._open == 1, "the entry frame is the first open chunk")

@@ -14,7 +14,7 @@ const RUNTIME_BINDING := preload("res://mods/unfplap/body_change/runtime_binding
 const SMACK_BINDING := preload("res://mods/unfplap/body_change/smack_binding.gd")
 const WIRE := preload("res://mods/unfplap/body_change/wire.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("body_change/api")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 ## The game's `set_body_scale()` clamps the capsule to this range; a form carries the clamped
@@ -524,7 +524,7 @@ func _notify_refresh(body: Node3D, form: BODY_FORM.BodyForm) -> void:
 
 func _log_apply(body: Node3D, form: BODY_FORM.BodyForm, previous: BODY_FORM.BodyForm,
 		action: String) -> void:
-	if not LOG.enabled:
+	if not L.enabled:
 		return
 	var previous_id := "none"
 	if previous != null:
@@ -538,6 +538,6 @@ func _log_apply(body: Node3D, form: BODY_FORM.BodyForm, previous: BODY_FORM.Body
 			var binding_name := binding.binding_id().strip_edges()
 			names.append(binding_name if not binding_name.is_empty() else "?")
 	var bindings := ",".join(names) if not names.is_empty() else "-"
-	LOG.debug("body change body=%s pony=%s form=%s fit=%s rig=%s marker=%s scale=%.3f revision=%d prev=%s action=%s bindings=%s", [
+	L.debug("body=%s pony=%s form=%s fit=%s rig=%s marker=%s scale=%.3f revision=%d prev=%s action=%s bindings=%s", [
 		str(body.name), form.pony_id, form_id, form.fit_id, rig_id, marker, form.body_scale,
 		form.revision, previous_id, action, bindings])

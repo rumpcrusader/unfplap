@@ -7,7 +7,7 @@ const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/reach")
 
 ## Ease the hand from its rest frame onto the shoulder instead of teleporting it.
 const REACH_HAND_BLEND_S := 0.35
@@ -150,7 +150,7 @@ func _hold() -> void:
 	if not _hand_logged:
 		_hand_logged = true
 		var palm_normal: Vector3 = target.basis.x * (1.0 if side == MODEL.Side.LEFT else -1.0)
-		LOG.debug("reach hand side=%s target=%s x=%s y=%s z=%s fingers=%s palm=%s", [
+		L.debug("hand side=%s target=%s x=%s y=%s z=%s fingers=%s palm=%s", [
 			side_key, str(target.origin), str(target.basis.x), str(target.basis.y),
 			str(target.basis.z), str(-target.basis.z), str(palm_normal)])
 	_host().hold(side, frame)

@@ -21,7 +21,7 @@ const ORAL_TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const FACE_CONTACT := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/engine")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The act's live view fields.
@@ -221,14 +221,14 @@ func _begin(start: PT.PoseStart) -> bool:
 	if _released:
 		return false
 	if _started:
-		LOG.debug("pose session: begin refused, a pose is already live")
+		L.debug("session: begin refused, a pose is already live")
 		return false
 	if start == null:
 		return false
 	var pony := _pony()
 	var skeleton: Variant = pony.get("skeleton") if is_instance_valid(pony) else null
 	if not skeleton is Skeleton3D:
-		LOG.debug("pose session: no body skeleton to pose")
+		L.debug("session: no body skeleton to pose")
 		return false
 	# A fresh act starts with no edge and no target snapshot; a failed begin never gets here.
 	_abort_target()
@@ -302,7 +302,7 @@ func _begin(start: PT.PoseStart) -> bool:
 func _fill_view(spec: POSE_SPEC) -> void:
 	if spec == null:
 		_view.clear()
-		LOG.debug("pose view: no spec for the start pose")
+		L.debug("view: no spec for the start pose")
 		return
 	_view.fill(spec, _pose_config)
 
@@ -385,7 +385,7 @@ func request_pose(target_id: String, trigger: String, consent := "") -> PT.PoseR
 	_pose_node.set_weight(_run.weight)
 	if _oral_pair(from_id, target_id):
 		_oral_turn.begin(target_id == CATALOG.STANDING_ORAL, _view)
-	LOG.debug("pose request %s -> %s (%s): ok", [from_id, target_id, trigger])
+	L.debug("request %s -> %s (%s): ok", [from_id, target_id, trigger])
 	return PT.PoseResult.make("ok")
 
 
@@ -577,7 +577,7 @@ func _absorb_switches() -> void:
 		var target := _switch_target(name)
 		if name == "contact":
 			_apply_contact_switch(target)
-		LOG.debug("pose switch %s: %s", [name, target])
+		L.debug("switch %s: %s", [name, target])
 
 
 ## Point the view's contact at the authored kind. Leaving the mouth releases the viseme through
@@ -640,7 +640,7 @@ func _absorb_events() -> void:
 		var kind := str(event.get("kind", ""))
 		match kind:
 			"status":
-				LOG.debug("pose status %s: %s", [_target_id, str(event.get("value", ""))])
+				L.debug("status %s: %s", [_target_id, str(event.get("value", ""))])
 			"speech_stop":
 				if _ctx() != null and _ctx().host.speech_stop.is_valid():
 					_ctx().host.speech_stop.call()

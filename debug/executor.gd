@@ -7,7 +7,7 @@ extends Node
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/executor")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -121,7 +121,7 @@ func _exit_tree() -> void:
 
 ## A settings edit: the wheel closes when debug mode goes off.
 func apply_settings() -> void:
-	if not LOG.enabled:
+	if not L.enabled:
 		close_debug_wheel()
 
 
@@ -168,7 +168,7 @@ func action_bed_cuddle() -> String:
 
 func _bed_cuddle_sequence(target: Node) -> void:
 	var result: String = await DEBUG_BED.invite(self, target)
-	LOG.debug("bed cuddle: %s", [result])
+	L.debug("bed cuddle: %s", [result])
 
 
 ## Wheel-only: play Idle Life's deep stretch on the live act's pony, else the aimed mare. It
@@ -241,10 +241,10 @@ func _apply_cycle(phase_name: String, toggle: bool) -> String:
 	CYCLE.set_override(DEBUG_PONY.id(aimed.pony), phase)
 	if toggle:
 		var verb := "cleared" if phase == CYCLE.NORMAL else "forced"
-		LOG.debug("cycle %s %s=%s", [phase_name, str(aimed.pony.name), phase])
+		L.debug("cycle %s %s=%s", [phase_name, str(aimed.pony.name), phase])
 		return "%s %s for %s." % [phase_name.capitalize(), verb, str(aimed.pony.name)]
 	var label := "automatic" if phase_name.is_empty() else phase_name
-	LOG.debug("cycle override %s=%s", [str(aimed.pony.name), label])
+	L.debug("cycle override %s=%s", [str(aimed.pony.name), label])
 	return "Cycle for %s: %s." % [str(aimed.pony.name), label]
 
 
@@ -282,7 +282,7 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 		var answer: Variant = handover.call("request", true_form, shape_id, true)
 		if answer == null:
 			return "Form change refused."
-		LOG.debug("form change %s: %s", [label, str(answer.reason)])
+		L.debug("form change %s: %s", [label, str(answer.reason)])
 		var message := str(answer.message)
 		return message if not message.is_empty() else "Form change refused."
 	var body := _form_body()
@@ -293,7 +293,7 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 		started = body_change.request_own_form(body, BODY_CHANGE.Origin.PROVIDER)
 	else:
 		started = body_change.request_form(body, shape_id, BODY_CHANGE.Origin.PROVIDER)
-	LOG.debug("form change idle %s started=%s", [label, str(started)])
+	L.debug("form change idle %s started=%s", [label, str(started)])
 	if started:
 		return "Changing to %s." % label
 	return "She cannot take that form now."
@@ -335,9 +335,9 @@ func action_reload_pose() -> String:
 	else:
 		error = _reload_posed_base()
 	if not error.is_empty():
-		LOG.debug("pose reload failed: %s", [error])
+		L.debug("pose reload failed: %s", [error])
 		return "Pose reload failed: %s" % error
-	LOG.debug("pose reloaded")
+	L.debug("pose reloaded")
 	return "Reloaded the active posed base."
 
 
@@ -371,9 +371,9 @@ func _toggle_pose(from: String, to: String, trigger: String) -> String:
 		return "Pose request failed."
 	var pose_result := result as POSES.PoseResult
 	if not pose_result.ok:
-		LOG.debug("pose %s refused: %s (%s)", [target, pose_result.code, pose_result.reason])
+		L.debug("pose %s refused: %s (%s)", [target, pose_result.code, pose_result.reason])
 		return "Pose refused: %s." % pose_result.reason
-	LOG.debug("pose %s -> %s: %s", [active, target, pose_result.code])
+	L.debug("pose %s -> %s: %s", [active, target, pose_result.code])
 	return "Pose %s: %s." % [target, pose_result.code]
 
 
@@ -393,7 +393,7 @@ func action_show_data() -> String:
 		rows.append(str(item.get("title", "")))
 		for row: Variant in item.get("rows", []):
 			rows.append("  " + str(row))
-	LOG.block("DATA " + str(aimed.pony.name), rows)
+	L.block("DATA " + str(aimed.pony.name), rows)
 	return "Data written to the debug log for %s." % str(aimed.pony.name)
 
 
@@ -538,7 +538,7 @@ func action_force_act_face() -> String:
 		shown = ctx.face.force_face(face)
 	if not shown:
 		shown = FACE.react(aimed.pony, face, 3.0)
-	LOG.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
+	L.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
 	return "Act face %s: %s%s." % [str(aimed.pony.name), face,
 		"" if shown else " (a spoken line owns the face)"]
 
@@ -557,7 +557,7 @@ func action_reset_act_history() -> String:
 	if not ACT_HISTORY.reset(section, id):
 		return "No act history for %s." % str(aimed.pony.name)
 	WORLD.mods().save()
-	LOG.debug("act history reset for %s", [id])
+	L.debug("act history reset for %s", [id])
 	return "Act history cleared for %s." % str(aimed.pony.name)
 
 
@@ -655,7 +655,7 @@ func action_give_stool() -> String:
 	var slot := briefcase.grant(store, STOOL.ID, 1)
 	if slot < 0:
 		return "No room in the briefcase."
-	LOG.debug("stool granted slot=%d", [slot])
+	L.debug("stool granted slot=%d", [slot])
 	return "Footstool added."
 
 
@@ -812,7 +812,7 @@ func shape_source_active() -> bool:
 ## debug off from creating the node at all.
 func debug_wheel_input(event: InputEvent) -> bool:
 	if not is_instance_valid(_debug_wheel):
-		if not LOG.enabled:
+		if not L.enabled:
 			return false
 		if not event is InputEventMouseButton:
 			return false
@@ -849,7 +849,7 @@ func debug_wheel_allowed() -> bool:
 	var tree := get_tree()
 	var viewport: Viewport = get_viewport() if tree != null else null
 	var focus: Control = viewport.gui_get_focus_owner() if viewport != null else null
-	return TABLE.wheel_gate(LOG.enabled,
+	return TABLE.wheel_gate(L.enabled,
 		DisplayServer.get_name() == "headless",
 		WORLD.ready(),
 		tree != null and tree.paused, WORLD.headset_view(), DisplayServer.window_is_focused(),
@@ -878,7 +878,7 @@ func debug_wheel_context() -> WheelTarget:
 ## Run a wheel action and show its result as a toast, keeping the block in the log.
 func debug_wheel_action(name: String) -> String:
 	var result := TABLE.run(name, self)
-	LOG.debug("wheel %s: %s", [name, result])
+	L.debug("wheel %s: %s", [name, result])
 	if not result.is_empty() and is_instance_valid(hud):
 		hud.toast(result, 3.0)
 	return result

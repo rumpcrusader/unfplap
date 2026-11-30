@@ -4,7 +4,7 @@ extends RefCounted
 const BASE_INFO := preload("res://mods/unfplap/act/pose/pose_base_info.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/diagnostics")
 
 var _session: Variant = null
 var _assets: Variant = null
@@ -85,11 +85,11 @@ func trace_sample(state: int, handle: Variant) -> void:
 	if animation is AnimationPlayer:
 		clip = (animation as AnimationPlayer).current_animation
 		playing = (animation as AnimationPlayer).is_playing()
-	LOG.debug("pose trace f=%d root=%d:%s asset_root=%d trace=%d mode=%d clip=%s playing=%s G=%s", [
+	L.debug("trace f=%d root=%d:%s asset_root=%d trace=%d mode=%d clip=%s playing=%s G=%s", [
 		handle._trace_frames, root, str(pose_node.diag_root_name), pose_node.diag_asset_root,
 		pose_node.diag_trace, skeleton.modifier_callback_mode_process, clip, str(playing),
 		str(g)])
-	LOG.debug("pose trace f=%d root start=%s after=%s render=%s wanted=%s d=%.3f/%.3f | hips start=%s render=%s wanted=%s d=%.3f", [
+	L.debug("trace f=%d root start=%s after=%s render=%s wanted=%s d=%.3f/%.3f | hips start=%s render=%s wanted=%s d=%.3f", [
 		handle._trace_frames, str(pose_node.diag_root_start), str(pose_node.diag_root_after),
 		str(render_root), str(wanted_root),
 		render_root.origin.distance_to(wanted_root.origin),
@@ -249,14 +249,14 @@ func log_base() -> void:
 	var info := base_info()
 	var frame: Transform3D = info.frame
 	var missing: Array[String] = _session.readiness().rig_verdict("").missing
-	LOG.debug("pose base=%s reason=%s %s path=%s frame=%s variant=%s bones=%d missing=%d shots=%s frame_pose=%s scale=%.2f", [
+	L.debug("base=%s reason=%s %s path=%s frame=%s variant=%s bones=%d missing=%d shots=%s frame_pose=%s scale=%.2f", [
 		info.base, info.reason,
 		"ok" if info.available else "error", info.asset_path,
 		info.asset_frame, info.variant, info.bones,
 		missing.size(), "yes" if info.shots else "no",
 		str(frame) if _space.has_frame(frame) else "null", _body_scale()])
 	if not missing.is_empty():
-		LOG.debug("pose rig %s", [_session.readiness().rig_verdict("").reason])
+		L.debug("rig %s", [_session.readiness().rig_verdict("").reason])
 
 
 ## One line with where the pose actually put her, in world and bed space, once the weight settles.
@@ -287,14 +287,14 @@ func log_settled(state: int, anon_diag: Callable, handle: Variant) -> void:
 		var at := space * world
 		parts.append("%s=w%s/b(%.3f,%.3f,%.3f)" % [
 			str(pair[0]), str(world), at.x, at.y, at.z])
-	LOG.debug("missionary settled base=%s weight=%.2f %s", [
+	L.debug("missionary settled base=%s weight=%.2f %s", [
 		base_info().base, _session._basis_amount(), " ".join(parts)])
 	for row: String in rows(skeleton, base_info()):
-		LOG.debug("missionary diag %s", [str(row)])
+		L.debug("missionary diag %s", [str(row)])
 	if anon_diag.is_valid():
 		var text := str(anon_diag.call())
 		if not text.is_empty():
-			LOG.debug("anon diag %s", [text])
+			L.debug("anon diag %s", [text])
 
 
 ## Absolute body scale from the rig's own pivot, 1.0 when the pony is gone.

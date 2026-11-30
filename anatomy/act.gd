@@ -11,7 +11,7 @@ const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/act")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const WINKING_REST_OPEN := 0.6
@@ -458,7 +458,7 @@ func _aim_debug_tick(delta: float, part: PLAYER) -> void:
 	var fit := BODY_FORM.default_form(pony).fit_id
 	if is_instance_valid(anatomy):
 		fit = anatomy.form_fit_id()
-	LOG.debug("anatomy aim normal=%s hole=%s rear=%s hips=%s root=%s hip=%s fit=%s scale=%.2f pen=%.3f", [
+	L.debug("aim normal=%s hole=%s rear=%s hips=%s root=%s hip=%s fit=%s scale=%.2f pen=%.3f", [
 		str(_normal), str(hole_point()), str(hole_rear()), str(_hips_point()), str(root),
 		str(hip), fit, scale, _penetration()])
 

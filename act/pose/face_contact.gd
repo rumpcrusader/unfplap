@@ -2,7 +2,7 @@ extends RefCounted
 ## The bed face-sit contact driver: her pose follows his live mouth.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/face_contact")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 
@@ -150,7 +150,7 @@ func _log_once(text: String) -> void:
 	if _missing_logged:
 		return
 	_missing_logged = true
-	LOG.debug(text)
+	L.debug(text)
 
 
 ## His posed mouth, or INF while the act body is absent.

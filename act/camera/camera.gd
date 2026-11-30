@@ -17,7 +17,7 @@ const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/camera/camera")
 
 ## The shot the camera is in. `ACTIVE` is the stroke camera, `CLIMAX` its fixed wave and
 ## `AFTERGLOW` the held post-act shot; the Act names the phase it enters.
@@ -468,7 +468,7 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 			or paused or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if not lean_block_logged and shot != Shot.AFTERGLOW:
 			lean_block_logged = true
-			LOG.debug("lean blocked: free=%s pony=%s headset=%s paused=%s mouse=%d", [
+			L.debug("lean blocked: free=%s pony=%s headset=%s paused=%s mouse=%d", [
 				str(free_camera_active), str(_ctx().metrics.player_pony), str(_ctx().headset_view),
 				str(paused), Input.mouse_mode])
 		lean_idle(delta)
@@ -673,7 +673,7 @@ func start_lean_action(side: float) -> void:
 			view.hold_glance()
 		if hands != null:
 			hands.set_reach(Hands.Side.LEFT if shoulder == "L" else Hands.Side.RIGHT)
-	LOG.debug("action fire lean=%s side=%.2f kind=%s shoulder=%s", [
+	L.debug("action fire lean=%s side=%.2f kind=%s shoulder=%s", [
 		lean_profile(), side, lean_action_kind, shoulder])
 
 
@@ -806,7 +806,7 @@ func tick_free_look() -> void:
 	free_look_yaw = 0.0
 	free_look_pitch = 0.0
 	_free_look_saved = false
-	LOG.debug("free look %s", ["on" if active else "off"])
+	L.debug("free look %s", ["on" if active else "off"])
 
 
 ## Turn the player camera from the act's starting view. The base is captured on the first live

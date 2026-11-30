@@ -11,7 +11,7 @@ const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/anatomy_stage")
 
 var _ctx_ref: WeakRef = null
 
@@ -83,7 +83,7 @@ func _stage_row(dt: float) -> void:
 	if _row_left > 0.0:
 		return
 	_row_left = 1.0
-	LOG.debug("anatomy stage depth=%.3f penetration_m=%.3f", [
+	L.debug("depth=%.3f penetration_m=%.3f", [
 		float(_stage.depth), float(_stage.penetration_m)])
 
 
@@ -151,11 +151,11 @@ func _toggle_oral(act: ANATOMY_CORE.ActPresentation) -> void:
 		consent = "oral"
 	var result: POSE_TYPES.PoseResult = pose.request_pose(target, "oral", consent)
 	if result != null and result.ok:
-		LOG.debug("oral pose %s -> %s: ok", [from_id, target])
+		L.debug("oral pose %s -> %s: ok", [from_id, target])
 		if target == CATALOG.STANDING_ORAL:
 			_target_mouth(act)
 		return
-	LOG.debug("oral pose %s -> %s refused: %s (%s)", [
+	L.debug("oral pose %s -> %s refused: %s (%s)", [
 		from_id, target, str(result.code if result != null else ""),
 		str(result.reason if result != null else "")])
 	if result != null:

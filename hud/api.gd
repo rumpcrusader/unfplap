@@ -6,7 +6,7 @@ extends CanvasLayer
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("hud/api")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
@@ -238,7 +238,7 @@ func anatomy_status(text: String, seconds := 2.0) -> void:
 	if is_inside_tree():
 		WORLD.menu().show_toast(self, text, seconds)
 	else:
-		LOG.debug(text)
+		L.debug(text)
 
 
 ## Words in the game's prompt style: light ink, dark outline, no shadow.
@@ -674,7 +674,7 @@ func set_inventory_hidden(hidden: bool) -> void:
 	# layer flag from a bed/menu start must not keep the quick slots hidden.
 	briefcase.place_hotbar()
 	_inventory_hidden = false
-	LOG.debug("inventory HUD restored hud_hidden=%s hotbar=%s layer=%s", [
+	L.debug("inventory restored hud_hidden=%s hotbar=%s layer=%s", [
 		str(_inventory_hud_saved), str(_inventory_hotbar_visible),
 		str(_inventory_hud_layer_visible)])
 

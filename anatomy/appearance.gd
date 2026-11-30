@@ -12,7 +12,7 @@ const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/appearance")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
 const TEATS_PATH := ASSET_DIR + "teats.scn"
@@ -324,7 +324,7 @@ func _skinned_part(path: String, part_name: String) -> MeshInstance3D:
 		return null
 	var scene: PackedScene = load(path)
 	if scene == null:
-		LOG.error("anatomy: cannot load %s", [path])
+		L.error("cannot load %s", [path])
 		return null
 	var part: Node = scene.instantiate()
 	var meshes: Array = part.find_children("*", "MeshInstance3D", true, false)

@@ -47,6 +47,9 @@ WORLD_HELPER = "_attach"
 WORLD_ROOT = "_build"
 FIXED_CHILD_NAMES = ("UnfplapApi",)
 STATIC_VAR = re.compile(r"^static\s+var\s+(\w+)", re.MULTILINE)
+# The per-file log view is a handle, not state the facade owns: it lives on every consumer.
+LOGGER_HANDLE = re.compile(
+    r'^\s*static\s+var\s+L\s*:=\s*preload\(\s*"[^"]*shared/log\.gd"\s*\)\.L\(')
 WORLD_FACADE = "res://mods/unfplap/world/api.gd"
 
 # The node each tree's contract may be constructed by. A node is a scene object owned by one
@@ -660,6 +663,8 @@ def static_state_failures(path: str, scope: str, text: str) -> list[str]:
         line = lines[line_of(text, match.start()) - 1]
         # The config handle is the mandated import form on every consumer, a facade included.
         if "config/api.gd" in line and ".CFG" in line:
+            continue
+        if LOGGER_HANDLE.match(line):
             continue
         out.append(
             "%s:%d declares `static var %s`; a %s facade is an instance, not a registry" % (

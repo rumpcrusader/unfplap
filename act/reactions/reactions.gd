@@ -11,7 +11,7 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/reactions/reactions")
 
 ## The stock jiggle clamps its own impulse to 0.3..1.0; this scales the resolved amount.
 const JIGGLE_RUMP_SCALE := 2.8
@@ -219,7 +219,7 @@ func thrust(weight: float) -> void:
 	if not _jiggle_logged:
 		_jiggle_logged = true
 		var targets: Variant = flank.get("_jiggle_targets")
-		LOG.debug("jiggle rump at=%s root=%s normal=%s targets=%d index=%d mark=%s", [
+		L.debug("jiggle rump at=%s root=%s normal=%s targets=%d index=%d mark=%s", [
 			str(at), str(pony.global_position), str(normal),
 			(targets as Array).size() if targets is Array else -1,
 			int(flank.get("_jiggle_index")), str(decal.global_position)])
@@ -293,7 +293,7 @@ func clear_stock_marks() -> void:
 			(mark as Decal).visible = false
 		if ages is Array and i < (ages as Array).size():
 			ages[i] = 1000.0
-	LOG.debug("stock flank marks cleared count=%d", [(marks as Array).size()])
+	L.debug("stock flank marks cleared count=%d", [(marks as Array).size()])
 
 
 ## A strong thrust builds the standing rump blush. The decal is created on the first step.
@@ -402,7 +402,7 @@ func hearts_tick(delta: float) -> void:
 		_heart_index += 1
 		for i: int in count:
 			hearts_burst()
-		LOG.debug("climax hearts pulse t=%.2f count=%d", [at, count])
+		L.debug("climax hearts pulse t=%.2f count=%d", [at, count])
 
 
 ## Same effect as a boop (five drifting hearts, her heart colours) without counting a boop or
@@ -438,7 +438,7 @@ func hearts_burst_at(origin: Vector3) -> void:
 		var sprite: Variant = heart.get("sprite")
 		if sprite is Node3D:
 			(sprite as Node3D).global_position = moved
-	LOG.debug("climax dock hearts=%d", [(hearts.size() - before)])
+	L.debug("climax dock hearts=%d", [(hearts.size() - before)])
 
 
 ## Her dock is the tail base on the hair skeleton; fall back to the hips if it is unavailable.

@@ -10,7 +10,7 @@ const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/placement")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Her neck line in the authored stance, for a start whose live pose cannot report one yet.
@@ -99,7 +99,7 @@ func release() -> void:
 				anon.set_eye_height(_saved_eye_height)
 				anon.set_eye_y(_saved_stand_eye)
 			anon.set_pitch(_saved_pitch)
-			LOG.debug("frame restores Anon eye=%.3f pitch=%.4f", [_saved_stand_eye, _saved_pitch])
+			L.debug("frame restores Anon eye=%.3f pitch=%.4f", [_saved_stand_eye, _saved_pitch])
 	_owns_eye = false
 	_eye_base = 0.0
 	_stance_trim = 0.0
@@ -326,7 +326,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 		if view_ctl != null:
 			view_ctl.lock_facing()
 		if first:
-			LOG.debug("bed rig eye=%s yaw=%.4f pitch=%.4f aim_dot=%.2f" % [
+			L.debug("bed rig eye=%s yaw=%.4f pitch=%.4f aim_dot=%.2f" % [
 				str(eye_view.global_position if is_instance_valid(eye_view) else plan.target
 					+ Vector3.UP * plan.eye),
 				plan.yaw, plan.aim_pitch, _aim_dot(plan)])
@@ -338,7 +338,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	# because the camera's entry ran before this spot existed.
 	if _ctx.camera != null:
 		_ctx.camera.rebase_view()
-	LOG.debug("frame places Anon at=(%.4f, %.4f, %.4f) yaw=%.4f pitch=%.4f gap=%.3f eye=%.3f pony=(%.4f, %.4f, %.4f) neck=(%.4f, %.4f, %.4f)", [
+	L.debug("frame places Anon at=(%.4f, %.4f, %.4f) yaw=%.4f pitch=%.4f gap=%.3f eye=%.3f pony=(%.4f, %.4f, %.4f) neck=(%.4f, %.4f, %.4f)", [
 		target.x, target.y, target.z, plan.yaw, plan.aim_pitch, plan.gap, plan.eye,
 		_ctx.mare.global_position.x, _ctx.mare.global_position.y, _ctx.mare.global_position.z,
 		plan.neck.x, plan.neck.y, plan.neck.z])

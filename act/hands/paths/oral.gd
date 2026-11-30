@@ -2,7 +2,7 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing oral: a single authored node per hand on her head side, no chain and no fallback.
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/oral")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ORAL_PALM_ROLL_DEG := 24.0
@@ -97,16 +97,16 @@ func _path_for(anchor_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 	PERF.end("caress_path")
 	if not built:
 		_failed[key] = true
-		LOG.debug("caress oral head_side missing side=%s", [key])
+		L.debug("caress oral head_side missing side=%s", [key])
 		for note: String in path.debug_notes:
-			LOG.debug("caress %s", [note])
+			L.debug("caress %s", [note])
 		return null
 	_paths[key] = path
 	if context.debug:
-		LOG.debug("caress path side=%s path=oral anchors=1", [key])
+		L.debug("caress path side=%s path=oral anchors=1", [key])
 		var world := path.skinned()
 		for anchor: MODEL.AnchorWorld in world:
-			LOG.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
+			L.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
 				str(anchor.position), str(anchor.normal)])
 	return path
 

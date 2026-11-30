@@ -3,7 +3,7 @@ extends RefCounted
 ## together, and the raw read, preserve, write and remove. No schema or document rule lives here.
 
 const GAME := preload("res://mods/unfplap/config/game.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("config/file")
 
 const ID := "unfplap"
 const FILE := "settings.json"
@@ -55,7 +55,7 @@ static func write_pair(paths: Dictionary, settings_document: Dictionary,
 	var path := str(paths["characters"])
 	if characters_document.is_empty():
 		if not remove(path):
-			LOG.error("config: could not remove the stale %s", [path])
+			L.error("could not remove the stale %s", [path])
 			ok = false
 	elif not write(path, characters_document):
 		ok = false
@@ -68,7 +68,7 @@ static func _read_preserved(path: String, schema_version: int) -> Dictionary:
 	var problem := str(out["problem"])
 	if not problem.is_empty():
 		var backup := preserve(path)
-		LOG.error("config: %s %s; preserved as %s and starting from defaults", [
+		L.error("%s %s; preserved as %s and starting from defaults", [
 			path, problem, backup if not backup.is_empty() else "(could not preserve)"])
 	return out
 

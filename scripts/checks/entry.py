@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .context import ROOT, owner_of, read_text, shipped_sources
+from .context import ROOT, all_sources, owner_of, read_text, shipped_sources
 from .failure import Failure, rel
 from .text import (
     CALLABLE_TARGET,
@@ -41,8 +41,15 @@ HOOKS = ("on_world", "on_world_closed", "on_player", "shutdown")
 # A file over this many lines is reported as a smell, never as a failure. Size is a hint that a
 # module may be mixing concerns; the ownership and boundary rules below are the hard gates.
 LARGE_FILE_LINES = 1000
-# One sink and one profiler: every other shipped script reaches them through `LOG` and `PERF`.
+# One sink and one profiler: every other script reaches them through its own `L` view and `PERF`.
 LOG_MODULES = {"shared/log.gd", "shared/perf.gd"}
+LOG_MODULE = "shared/log.gd"
+# A consumer's logger use, its one declaration, and the removed module-static handle.
+LOGGER_USE = re.compile(r"(?<![\w.])L\.(?:debug|warning|error|block|enabled|set_debug)\b")
+LOGGER_DECL = re.compile(
+    r'^static\s+var\s+L\s*:=\s*preload\(\s*"([^"]+)"\s*\)\.L\(\s*"([^"]*)"\s*\)\s*$',
+    re.MULTILINE)
+OLD_LOGGER = re.compile(r"(?<![\w.])LOG\.|^\s*const\s+LOG\b", re.MULTILINE)
 LOG_BLEED = (
     "print(",
     "printerr(",
@@ -263,8 +270,40 @@ def check_service_bases(failure: Failure) -> None:
                     "hud/api.gd is missing %s(); it is the one non-base list service" % hook)
 
 
+def logger_name_failures(path: str, text: str) -> list[str]:
+    """Every file logs through its own tagged view; the module-static handle is gone.
+
+    The tag is the file's path below the mod root without `.gd`, so a line names its source
+    without the message repeating it. The sink itself is the one exempt file.
+    """
+    if path == LOG_MODULE:
+        return []
+    out: list[str] = []
+    for match in OLD_LOGGER.finditer(text):
+        out.append("%s:%d uses the removed LOG handle; declare its own `static var L`" % (
+            path, line_of(text, match.start())))
+    use = LOGGER_USE.search(text)
+    if use is None:
+        return out
+    declarations = list(LOGGER_DECL.finditer(text))
+    if len(declarations) != 1:
+        out.append("%s:%d logs through L but declares %d `static var L` views; declare exactly one"
+                   % (path, line_of(text, use.start()), len(declarations)))
+        return out
+    target, tag = declarations[0].group(1), declarations[0].group(2)
+    if not target.endswith(LOG_MODULE):
+        out.append("%s:%d declares its log view from %s; the one sink is %s" % (
+            path, line_of(text, declarations[0].start()), target, LOG_MODULE))
+    if tag != path.removesuffix(".gd"):
+        out.append("%s:%d tags its log lines %s; the tag is the file's own path without .gd" % (
+            path, line_of(text, declarations[0].start()), tag))
+    return out
+
+
 def check_log_bleed(failure: Failure) -> None:
     """Only the log sink prints and only the profiler reads a clock or an engine monitor."""
+    for path in all_sources():
+        failure.extend(logger_name_failures(rel(path), read_text(str(path))))
     for path in shipped_sources():
         name = rel(path)
         if name in LOG_MODULES:
@@ -274,7 +313,7 @@ def check_log_bleed(failure: Failure) -> None:
                 continue
             for needle in LOG_BLEED:
                 if needle in line:
-                    failure.add("%s:%d writes outside the one sink (%s): use LOG or PERF" % (
+                    failure.add("%s:%d writes outside the one sink (%s): use L or PERF" % (
                         name, number, needle))
 
 

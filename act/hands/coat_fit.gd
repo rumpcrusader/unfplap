@@ -3,7 +3,7 @@ extends RefCounted
 
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/coat_fit")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The coat neighbourhood the radius is fitted to, in rest-space metres.
@@ -84,7 +84,7 @@ static func primitive(pony: Node3D, region: String, position: Vector3,
 	_order.append(key)
 	while _order.size() > CACHE_LIMIT:
 		_cache.erase(_order.pop_front())
-	LOG.debug("caress fit mesh=%s region=%s r=%.3f err=%.2fmm snap=%.1fmm at=%s", [
+	L.debug("caress fit mesh=%s region=%s r=%.3f err=%.2fmm snap=%.1fmm at=%s", [
 		mesh.name, region, fitted.radius, fitted.residual_mm, fitted.snap_mm,
 		str(position)])
 	return fitted

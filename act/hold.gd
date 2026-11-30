@@ -5,7 +5,7 @@ extends RefCounted
 ## teardown serves every route.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hold")
 
 ## The act lease's owner namespace: `unfplap:<id>`.
 const TOKEN_ACT := "unfplap:"
@@ -98,7 +98,7 @@ func restore_scene() -> void:
 	player.global_transform = delta * scene.player
 	pony.global_transform = delta * scene.pony
 	pony.reset_physics_interpolation()
-	LOG.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
+	L.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
 		bed_shift, str((delta * scene.player).origin), str((delta * scene.pony).origin)])
 
 

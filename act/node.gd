@@ -56,7 +56,8 @@ const AudioService := preload("../audio/api.gd")
 const BodyChangeService := preload("../body_change/api.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const Cycle := preload("../shared/cycle.gd")
-const LOG := preload("../shared/log.gd")
+static var L := preload("../shared/log.gd").L("act/node")
+const SELF := preload("res://mods/unfplap/act/node.gd")
 const PERF := preload("../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -225,7 +226,7 @@ class ActSwap extends HandoverTypes.Swap:
 			look = camera.global_position
 			camera_at = look
 		if not ctx.pose.rebuild(pose_id, look, camera_at):
-			LOG.debug("body swap: the new body has no pose to rebuild pony=%s", [ctx.mare_id])
+			SELF.L.debug("body swap: the new body has no pose to rebuild pony=%s", [ctx.mare_id])
 			return
 		if ctx.reactions != null:
 			ctx.reactions.bind_tail(ctx.pose.tail())
@@ -620,7 +621,7 @@ func _take_handover(dt: float) -> bool:
 				return _watch_body()
 			_ctx.suspended = true
 			_ctx.input.set_suspended(true)
-			LOG.debug("act suspend body pony=%s state=%s", [_mare_id, _state_name()])
+			L.debug("suspend body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
 		HandoverTypes.Action.RESUME:
 			if not handover.resume():
@@ -628,10 +629,10 @@ func _take_handover(dt: float) -> bool:
 				return true
 			_ctx.suspended = false
 			_ctx.input.set_suspended(false)
-			LOG.debug("act resume body pony=%s state=%s", [_mare_id, _state_name()])
+			L.debug("resume body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
 		HandoverTypes.Action.FAIL:
-			LOG.debug("act body swap failed pony=%s reason=%s", [_mare_id, handover.fail_reason])
+			L.debug("body swap failed pony=%s reason=%s", [_mare_id, handover.fail_reason])
 			_lost_body()
 			return true
 		HandoverTypes.Action.END_RESTORE:
@@ -695,7 +696,7 @@ func _watch_body() -> bool:
 
 
 func _lost_body() -> void:
-	LOG.debug("act lost body pony=%s state=%s", [_mare_id, _state_name()])
+	L.debug("lost body pony=%s state=%s", [_mare_id, _state_name()])
 	# A start that never reached Progress writes no history; a live act ends as an early end.
 	var reason := Types.FinishReason.EARLY
 	if _state is Start:
@@ -709,7 +710,7 @@ func _lost_body() -> void:
 ## A change her AI starts inside the restore window can free the body under the act before the one
 ## exit has returned its state: the act is already ending, so finish the flush now.
 func _restore_interrupted() -> void:
-	LOG.debug("act restore interrupted by a body change pony=%s", [_mare_id])
+	L.debug("restore interrupted by a body change pony=%s", [_mare_id])
 	var finish := _state as Finish
 	if finish != null:
 		finish.flush(_ctx)
@@ -736,7 +737,7 @@ func _adopt_swap_body() -> void:
 ## Re-point every body handle at `body`. The act's state, serial and history survive; the caller
 ## owns the suspension flag and the scene work that follows.
 func _rebind(body: Node3D) -> void:
-	LOG.debug("act rebind body pony=%s state=%s", [_mare_id, _state_name()])
+	L.debug("rebind body pony=%s state=%s", [_mare_id, _state_name()])
 	_ctx.mare = body
 	_ctx.anatomy = _node(body, Anatomy.NODE_NAME) as Anatomy
 	# The old body's anatomy handle is closed with it; a resumed act enters the new body's own.
@@ -779,7 +780,7 @@ func _open_vr() -> void:
 		Callable(_host, "touch").bind("caress"), Callable(self, "_pony_value"),
 		Callable(self, "_vr_command"))
 	_ctx.vr = part
-	LOG.debug("act vr attached pose=%s pony=%s", [_ctx.request.pose, _mare_id])
+	L.debug("vr attached pose=%s pony=%s", [_ctx.request.pose, _mare_id])
 
 
 ## The act is leaving the live states: the part drops its scene handles. Safe to repeat.

@@ -4,7 +4,7 @@ extends RefCounted
 const FIT := preload("res://mods/unfplap/act/hands/coat_fit.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/anchors")
 const ANCHORS_FILES := {
 	"one": "res://mods/unfplap/act/hands/paths/anchors.json",
 	"two": "res://mods/unfplap/act/hands/paths/anchors2.json",
@@ -262,7 +262,7 @@ func _anchor(pony_node: Node3D, region: String, position: Vector3) -> MODEL.Anch
 	var primitive := FIT.primitive(pony_node, region, placed,
 		_fit_distance(pony_node, region))
 	if primitive == null:
-		LOG.debug("caress area miss region=%s rig=%s authored=%s mapped=%s", [
+		L.debug("caress area miss region=%s rig=%s authored=%s mapped=%s", [
 			region, _rig(pony_node).id, str(position), str(placed)])
 		return null
 	var influences: Array[MODEL.Influence] = []

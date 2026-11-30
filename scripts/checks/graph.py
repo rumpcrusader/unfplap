@@ -43,6 +43,8 @@ GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.
 ACT_NODE = ACT_ROOT + "/node.gd"
+# The log sink: each file's `L` is a view handle, never a preload const another file re-exports.
+LOG_MODULE = "shared/log.gd"
 
 
 def is_game(path: str) -> bool:
@@ -185,12 +187,15 @@ def reexport_rows(text_of: dict[str, str], aliases: dict[str, dict[str, str]]) -
     """The cross-module preload-const reach-throughs in one resolved alias map.
 
     Enums, nested classes and plain consts stay reachable; only a preload const is a re-export,
-    and a re-export is either removed or carried by the exception ledger.
+    and a re-export is either removed or carried by the exception ledger. The per-file log view is
+    a static handle rather than a preload const, so `<module>.L` is a member read, not a re-export.
     """
     found: dict[tuple[str, str, str], dict[str, str]] = {}
     for src, consts in aliases.items():
         for alias, target in consts.items():
             for const, const_target in aliases.get(target, {}).items():
+                if const == "L" and const_target == LOG_MODULE:
+                    continue
                 if not re.search(r"(?<![\w.])%s\.%s\b" % (re.escape(alias), re.escape(const)),
                                  text_of.get(src, "")):
                     continue

@@ -7,7 +7,7 @@ const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MISSIONARY := preload("res://mods/unfplap/act/pose/missionary_recipe.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 const STANDING_ORAL := preload("res://mods/unfplap/act/pose/standing_oral_recipe.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/skeleton_pose")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The typed live mode. `MODE_SINGLE` runs the one-driver fast path; `MODE_BLEND` evaluates both
@@ -498,4 +498,4 @@ func _dump_if_needed(sk: Skeleton3D, weight: float) -> void:
 	var text := "MISSIONARY"
 	for row: String in rows:
 		text += "\n\t" + row
-	LOG.debug(text)
+	L.debug(text)

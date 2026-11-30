@@ -5,7 +5,7 @@ extends RefCounted
 ## Import: shared/perf.gd
 ## The mod's only profiler: one window a second, one open-frame stack and one corner panel.
 
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("shared/perf")
 ## One window's length, in seconds of wall clock.
 const WINDOW_S := 1.0
 ## The frame the entry opens and closes around its own process.
@@ -81,7 +81,7 @@ static func bind(perf_read: Callable, entry: Node) -> void:
 
 ## Recompose the gate and open the entry's frame; a closed gate drops the window.
 static func start_frame() -> void:
-	enabled = _read.is_valid() and bool(_read.call()) and LOG.enabled
+	enabled = _read.is_valid() and bool(_read.call()) and L.enabled
 	if not enabled:
 		_hide()
 		_reset()
@@ -97,7 +97,7 @@ static func end_frame() -> void:
 	if not enabled:
 		return
 	if _open != 1 or _keys[0] != ENTRY:
-		_fail("perf: the entry frame closed at depth %d with %s open" % [
+		_fail("the entry frame closed at depth %d with %s open" % [
 			_open, _keys[0] if _open > 0 else "nothing"])
 		return
 	var now := Time.get_ticks_usec()
@@ -133,7 +133,7 @@ static func end(id: String) -> void:
 		return
 	var at := _open - 1
 	if _keys[at] != id:
-		_fail("perf: %s closed while %s was open" % [id, _keys[at]])
+		_fail("%s closed while %s was open" % [id, _keys[at]])
 		return
 	var usec := Time.get_ticks_usec() - _stamps[at]
 	_open = at
@@ -155,7 +155,7 @@ static func _record(id: String, usec: int, parent: String) -> void:
 
 ## A frame out of order is a caller bug: one error, and the window it belonged to is dropped.
 static func _fail(message: String) -> void:
-	LOG.error(message)
+	L.error(message)
 	_hide()
 	_reset()
 
@@ -187,7 +187,7 @@ static func _print_window(now: int, physics: int) -> void:
 		"frames": frames,
 	}
 	var rows := _layout()
-	var text := "perf fps=%d frame=%.1fms phys=%.1fms tick=%.2f draws=%d prims=%d" % [
+	var text := "fps=%d frame=%.1fms phys=%.1fms tick=%.2f draws=%d prims=%d" % [
 		int(info["fps"]), float(info["frame_ms"]), float(info["phys_ms"]), ticks,
 		int(info["draws"]), int(info["prims"])]
 	for row: Dictionary in rows:
@@ -202,7 +202,7 @@ static func _print_window(now: int, physics: int) -> void:
 			str(row["prefix"]) + str(row["key"]), total, "%.3fms" % (total / float(frames)),
 			peak, calls]
 	_rows = rows
-	LOG.debug(text)
+	L.debug(text)
 	_show(rows, info)
 	_reset()
 	_started = now

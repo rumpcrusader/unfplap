@@ -5,7 +5,7 @@ extends RefCounted
 ## The cel cutout/occlusion variants have no hook, so the patch injects one; a game update
 ## that breaks a hook yields null and the caller keeps the original shader.
 
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/body_coat_patch")
 
 const GAME_INCLUDE := "res://world/characters/hybrid_mare/flank_jiggle.gdshaderinc"
 const GAME_INCLUDE_LINE := "#include \"" + GAME_INCLUDE + "\""
@@ -53,7 +53,7 @@ static func patched(source: Shader) -> Shader:
 	if not near and not code.contains(GAME_CALL):
 		_cache[key] = null
 		if not source.resource_path.is_empty():
-			LOG.warning("body coat patch skipped: unexpected shader %s",
+			L.warning("body coat patch skipped: unexpected shader %s",
 				[source.resource_path])
 		return null
 	if near and not code.contains("const int ENTRIES"):

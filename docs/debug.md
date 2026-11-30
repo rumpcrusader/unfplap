@@ -74,8 +74,10 @@ runs.
 ## Logging and the perf panel
 
 Enable debug controls logging and the detailed overlays, not the HUD. Every line, including the rows
-of a multi-line block, carries the mod's prefix; one sink adds it, so no other module prints its own
-way.
+of a multi-line block, carries the mod prefix and the source file's path below the mod root, so
+interleaved game output cannot continue a mod line and a line names where it came from. One sink adds
+both, no other module prints its own way, and every file logs through its own view of that sink; the
+one shared gate is what Enable debug moves.
 
 Print perf logs is a separate switch and needs Enable debug too. With both on, the profiler prints
 one window a second and the corner panel shows the same tree as it printed, every row coloured

@@ -6,7 +6,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/changelings")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -987,7 +987,7 @@ func _register() -> void:
 	var result: Variant = api.call("register_mare", self, DESCRIPTOR.duplicate(true))
 	_registered = result is Dictionary and bool((result as Dictionary).get("ok", false))
 	if not _registered:
-		LOG.debug("[changelings] provider registration failed")
+		L.debug("provider registration failed")
 
 
 func _unregister() -> void:

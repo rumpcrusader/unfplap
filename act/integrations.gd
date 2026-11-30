@@ -8,7 +8,7 @@ const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const ACTION := preload("res://mods/unfplap/integrations/action.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
 const Readiness := preload("res://mods/unfplap/act/readiness/part.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/integrations")
 
 const POLICY := {"kissing": KISSING}
 
@@ -95,7 +95,7 @@ func begin() -> void:
 		if not _provider_ready(provider):
 			continue
 		if _start(provider):
-			LOG.debug("integration %s on", [provider.id])
+			L.debug("%s on", [provider.id])
 
 
 ## Per-tick provider actions. Idempotent and allocation-free after the first tick.
@@ -147,7 +147,7 @@ func apply_live_settings() -> void:
 			_stop(provider, "unavailable")
 		elif not provider.active and ready:
 			if _start(provider):
-				LOG.debug("integration %s on", [provider.id])
+				L.debug("%s on", [provider.id])
 
 
 ## Restore every saved value and forget the act. Idempotent.
@@ -157,7 +157,7 @@ func reset() -> void:
 	for provider: ProviderState in _providers:
 		if provider.active:
 			provider.active = false
-			LOG.debug("integration %s off", [provider.id])
+			L.debug("%s off", [provider.id])
 		_release_excitement(provider)
 		provider.pending.clear()
 		provider.bindings.clear()
@@ -294,7 +294,7 @@ func _stop(provider: ProviderState, reason: String) -> void:
 	_release_excitement(provider)
 	_restore_provider(provider.id)
 	if was_active:
-		LOG.debug("integration %s off: %s", [provider.id, reason])
+		L.debug("%s off: %s", [provider.id, reason])
 
 
 ## Ask the runtime for the act-level excitement Beat hold. Owners are refcounted, so the kiss

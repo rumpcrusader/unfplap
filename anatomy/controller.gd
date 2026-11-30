@@ -18,7 +18,7 @@ const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/controller")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
@@ -264,7 +264,7 @@ func _attach() -> void:
 	if not attach.attach(MARE_BITS_PATH):
 		if not _rig_logged:
 			_rig_logged = true
-			LOG.debug("anatomy skipped for %s: %s", [pony.name, attach.last_error])
+			L.debug("skipped for %s: %s", [pony.name, attach.last_error])
 		return
 	var mesh: MeshInstance3D = attach.mesh
 	var refined := GEOMETRY.refined_winking_mesh(mesh.mesh as ArrayMesh)
@@ -285,14 +285,14 @@ func _attach() -> void:
 	attach.mark_owned()
 	_apply_material()
 	if not coat_line.rebuild():
-		LOG.debug("coat line skipped: %s", [str(coat_line.last_error)])
+		L.debug("coat line skipped: %s", [str(coat_line.last_error)])
 	else:
-		LOG.debug("coat line built %s", [str(coat_line.summary())])
+		L.debug("coat line built %s", [str(coat_line.summary())])
 	set_process(true)
 	attach.apply_visibility(_act_visible())
 	_apply_body_coat()
 	invalidate_entrance()
-	LOG.debug("anatomy attached lift=%.3f", [PLACEMENT.LIFT])
+	L.debug("attached lift=%.3f", [PLACEMENT.LIFT])
 
 
 func _process(delta: float) -> void:

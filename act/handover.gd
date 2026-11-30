@@ -13,7 +13,7 @@ const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HT := preload("handover/types.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/handover")
 
 ## Watcher cadence and the watchdog that gives up on a swap with no new body.
 ## The provider observes its own pack faster, so a longer wait means no body is coming.
@@ -136,12 +136,12 @@ func release(swap_change: BODY_CHANGE) -> bool:
 	# Another system holding her would keep the old body as the act's owner. Release it before
 	# the flame takes the body; a failed release is logged and the watchdog still decides.
 	if WORLD.pony(body).is_held() and not swap.release_carry():
-		LOG.debug("body swap: could not release the held body")
+		L.debug("body swap: could not release the held body")
 	begin(swap_change)
 	# Leave the old body before it is freed. The Act keeps the act; the new body adopts the node.
 	swap.attach_to_world()
 	var source := change_source(swap_change)
-	LOG.debug("body swap suspend source=%s target=%s origin=%d form=%s pose=%s depth=%.3f climaxes=%d", [
+	L.debug("body swap suspend source=%s target=%s origin=%d form=%s pose=%s depth=%.3f climaxes=%d", [
 		source.source_id() if source != null else "?", swap_change.target_form_id,
 		int(swap_change.origin), change_form_id(swap_change), pose, reads.depth,
 		reads.climaxes])
@@ -163,7 +163,7 @@ func resume() -> bool:
 	if not suspended:
 		return false
 	if not is_instance_valid(reads.pony):
-		LOG.debug("body swap failed: no body to resume on")
+		L.debug("body swap failed: no body to resume on")
 		abort()
 		return false
 	var swap_change := change
@@ -188,7 +188,7 @@ func resume() -> bool:
 	swap.begin_integrations()
 	swap.sync_hud()
 	swap.resume_auto()
-	LOG.debug("body swap resumed form=%s pose=%s depth=%.3f climaxes=%d", [
+	L.debug("body swap resumed form=%s pose=%s depth=%.3f climaxes=%d", [
 		change_form_id(swap_change), pose, reads.depth, reads.climaxes])
 	complete_resume(swap_change, changed, confirmed)
 	if changed:
@@ -254,7 +254,7 @@ func request(true_form: bool, shape_id: String, by_player: bool) -> HT.Answer:
 	if not started:
 		return _answer(false, "the source refused", "She cannot take that form now.")
 	var label := "her true form" if true_form else C.char(shape_id).name
-	LOG.debug("body swap requested target=%s form=%s origin=%d pose=%s depth=%.3f climaxes=%d", [
+	L.debug("body swap requested target=%s form=%s origin=%d pose=%s depth=%.3f climaxes=%d", [
 		shape_id if not shape_id.is_empty() else "self",
 		"true" if true_form else "named", int(origin), pose, reads.depth, reads.climaxes])
 	return _answer(true, "", "Changing to %s." % label)
@@ -326,7 +326,7 @@ func _suspended_tick(delta: float) -> int:
 		if _swap_ready(swap_change, changing):
 			return HT.Action.RESUME
 		if elapsed >= BODY_SWAP_WATCHDOG_S:
-			LOG.debug("body swap watchdog; the new body never reported the shape, resuming")
+			L.debug("body swap watchdog; the new body never reported the shape, resuming")
 			return HT.Action.RESUME
 		return HT.Action.NONE
 	if not changing:
@@ -337,12 +337,12 @@ func _suspended_tick(delta: float) -> int:
 		# The read is the roster's current body, so a different live body is the replacement the
 		# source already presented. Resuming on it is the adoption; only no body is a failure.
 		if is_instance_valid(body):
-			LOG.debug("body swap settled; resuming on the presented body pony=%s", [str(body.name)])
+			L.debug("body swap settled; resuming on the presented body pony=%s", [str(body.name)])
 			return HT.Action.RESUME
 		return _fail("the source stopped without a new body")
 	if elapsed >= BODY_SWAP_WATCHDOG_S:
 		if is_instance_valid(body):
-			LOG.debug("body swap watchdog; a body survives, resuming")
+			L.debug("body swap watchdog; a body survives, resuming")
 			return HT.Action.RESUME
 		return _fail("watchdog expired with no body")
 	return HT.Action.NONE
@@ -396,7 +396,7 @@ func _restore_tick() -> int:
 		return HT.Action.NONE
 	if not change_changing(live):
 		return HT.Action.NONE
-	LOG.debug("body swap during restore; ending through the one exit")
+	L.debug("body swap during restore; ending through the one exit")
 	return HT.Action.END_RESTORE
 
 
@@ -480,9 +480,9 @@ func _on_player_line(text: String) -> void:
 			if answer.ok:
 				offer_pending = false
 				hint_tick()
-				LOG.debug("form change named by player id=%s shape=%s", [reads.mare_id, shape])
+				L.debug("form change named by player id=%s shape=%s", [reads.mare_id, shape])
 				return
-			LOG.debug("form change named by player refused id=%s shape=%s reason=%s", [
+			L.debug("form change named by player refused id=%s shape=%s reason=%s", [
 				reads.mare_id, shape, answer.reason])
 		var note := _source_named_note(provider, text)
 		if not note.is_empty():
@@ -492,9 +492,9 @@ func _on_player_line(text: String) -> void:
 			return
 		var result := request(true, "", true)
 		if result.ok:
-			LOG.debug("form reveal requested id=%s", [reads.mare_id])
+			L.debug("form reveal requested id=%s", [reads.mare_id])
 		else:
-			LOG.debug("form reveal refused id=%s reason=%s", [reads.mare_id, result.reason])
+			L.debug("form reveal refused id=%s reason=%s", [reads.mare_id, result.reason])
 
 
 ## The once-per-act gate stays here, so a refusal before the provider's trigger spends nothing.
@@ -520,7 +520,7 @@ func offer_tick() -> void:
 	offer_done = true
 	offer_pending = true
 	hint_tick()
-	LOG.debug("form shape offer id=%s climaxes=%d", [reads.mare_id, reads.climaxes])
+	L.debug("form shape offer id=%s climaxes=%d", [reads.mare_id, reads.climaxes])
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(reads.dialogue):
 		return
 	var act_id := reads.event_id
@@ -531,7 +531,7 @@ func offer_tick() -> void:
 	if key.is_empty():
 		return
 	reads.dialogue.note_reaction(key, reads.cue, reads.now + reads.reaction_max_age)
-	LOG.debug("utterance kind=reaction key=%s", [key])
+	L.debug("utterance kind=reaction key=%s", [key])
 
 
 ## The form state's debug label. It never reaches the act's published values: the HUD keeps no form row
@@ -549,7 +549,7 @@ func hint_tick() -> void:
 		return
 	form_hint_log = next
 	if not next.is_empty():
-		LOG.debug("form hint suppressed \"%s\"", [next])
+		L.debug("form hint suppressed \"%s\"", [next])
 
 
 ## The new body is up; her own form at the player's ask is the exceptional beat.
@@ -570,7 +570,7 @@ func complete_resume(swap_change: BODY_CHANGE, changed: bool, confirmed := false
 	if not target.is_empty() and shape != target:
 		_restore_shape_offer(target, by_player)
 		hint_tick()
-		LOG.debug("form change failed id=%s target=%s shape=%s exceptional=false", [
+		L.debug("form change failed id=%s target=%s shape=%s exceptional=false", [
 			reads.mare_id, target, shape if not shape.is_empty() else "self"])
 		return
 	if by_player and target.is_empty() and shape.is_empty() and provider != null:
@@ -583,7 +583,7 @@ func complete_resume(swap_change: BODY_CHANGE, changed: bool, confirmed := false
 		offer_pending = false
 		_apply_offer_accepted(swap_change)
 	hint_tick()
-	LOG.debug("form changed id=%s shape=%s exceptional=false", [
+	L.debug("form changed id=%s shape=%s exceptional=false", [
 		reads.mare_id, shape if not shape.is_empty() else "self"])
 
 
@@ -595,7 +595,7 @@ func _restore_shape_offer(target: String, by_player: bool) -> void:
 	if not offer_done or offer_pending:
 		return
 	offer_pending = true
-	LOG.debug("form change failed; the shape offer stands again id=%s", [reads.mare_id])
+	L.debug("form change failed; the shape offer stands again id=%s", [reads.mare_id])
 
 
 ## Once per act: the provider's typed effects become the readiness spike, cue and peak.
@@ -609,7 +609,7 @@ func _commit_form_reveal(swap_change: BODY_CHANGE) -> void:
 	_face(0.85)
 	_apply_form_effects(effects)
 	dispatch_event(BODY_CHANGE_POLICY.ActEvent.REVEALED, swap_change)
-	LOG.debug("form reveal id=%s event=%s readiness=%.0f", [
+	L.debug("form reveal id=%s event=%s readiness=%.0f", [
 		reads.mare_id, reads.event_id, reads.satisfaction])
 
 

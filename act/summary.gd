@@ -9,7 +9,7 @@ extends RefCounted
 const Types := preload("../shared/types.gd")
 const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/summary")
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -33,7 +33,7 @@ func grade(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
 		return out
 	if metrics.seconds < C.early_grace_s and meter.thrusts < C.min_thrusts:
 		_skip(out, "short_act")
-		LOG.debug("summary skip reasons=short_act seconds=%.1f thrusts=%d", [
+		L.debug("skip reasons=short_act seconds=%.1f thrusts=%d", [
 			metrics.seconds, meter.thrusts])
 		return out
 	_score(metrics, preferences, seeks_talk, seeks_touch, out, meter)
@@ -293,5 +293,5 @@ static func _wants(reasons: Array[String]) -> String:
 
 
 func _log(out: Types.ActSummary) -> void:
-	LOG.debug("summary grade=%s quality=%.2f checks=%d/%d reasons=%s", [
+	L.debug("grade=%s quality=%.2f checks=%d/%d reasons=%s", [
 		out.grade, out.quality, out.right, out.total, ",".join(out.reasons)])

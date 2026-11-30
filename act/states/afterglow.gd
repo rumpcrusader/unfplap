@@ -7,7 +7,7 @@ const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/afterglow")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var _rewarded := false
@@ -35,7 +35,7 @@ func enter(ctx: T.Context) -> void:
 		integrations.afterglow()
 	ctx.face.afterglow(_close_rewarded(ctx))
 	ctx.face.act_beat("afterglow", ctx.face.beat_context(), C.face_debug)
-	LOG.debug("act afterglow pose=%s pony=%s", [ctx.request.pose, ctx.mare_id])
+	L.debug("pose=%s pony=%s", [ctx.request.pose, ctx.mare_id])
 
 
 func present(dt: float, ctx: T.Context) -> void:

@@ -9,7 +9,7 @@ const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/kiss")
 
 ## The standing mouth offset the presentation may override, in metres at Anon's reference height.
 const KISS_MOUTH_DROP_M := 0.07
@@ -190,7 +190,7 @@ func _apply_kiss_forelegs() -> void:
 	settings["rear"] = 0.0
 	settings["hooves"] = 0.0
 	_kiss_forelegs_planted = true
-	LOG.debug("kiss forelegs planted")
+	L.debug("forelegs planted")
 
 
 func _restore_kiss_forelegs() -> void:
@@ -214,7 +214,7 @@ func _start_kiss_leg_pin() -> void:
 	skeleton.add_child(_kiss_leg_pin)
 	skeleton.move_child(_kiss_leg_pin, skeleton.get_child_count() - 1)
 	_kiss_leg_pin.capture()
-	LOG.debug("kiss foreleg pin captured")
+	L.debug("foreleg pin captured")
 
 
 func _stop_kiss_leg_pin() -> void:
@@ -229,17 +229,17 @@ func _start_base_kiss() -> bool:
 	var body := mare
 	if not is_instance_valid(body) or not WORLD.ready() \
 			or not is_instance_valid(WORLD.player_rig()):
-		LOG.debug("base kiss refuse reason=no_body pony=%s", [pony_id])
+		L.debug("base refuse reason=no_body pony=%s", [pony_id])
 		return false
 	var affection := body.get_node_or_null("Affection")
 	var affection_view := WORLD.affection()
 	var kisser := affection_view.kisser()
 	if not is_instance_valid(affection) or not is_instance_valid(kisser):
-		LOG.debug("base kiss refuse reason=no_kisser pony=%s affection=%s kisser=%s", [
+		L.debug("base refuse reason=no_kisser pony=%s affection=%s kisser=%s", [
 			pony_id, str(is_instance_valid(affection)), str(is_instance_valid(kisser))])
 		return false
 	if not str(affection.get("kind")).is_empty():
-		LOG.debug("base kiss refuse reason=busy pony=%s kind=%s", [
+		L.debug("base refuse reason=busy pony=%s kind=%s", [
 			pony_id, str(affection.get("kind"))])
 		return false
 	var anon := WORLD.anon()
@@ -251,7 +251,7 @@ func _start_base_kiss() -> bool:
 		var view: Camera3D = WORLD.camera()
 		var gap := body.global_position.distance_to(view.global_position) \
 			if is_instance_valid(view) else -1.0
-		LOG.debug("base kiss refuse reason=stock pony=%s gap=%.2f mouse=%d runtime=%s", [
+		L.debug("base refuse reason=stock pony=%s gap=%.2f mouse=%d runtime=%s", [
 			pony_id, gap, Input.mouse_mode, str(body.has_meta("relationship_runtime"))])
 		return false
 	_apply_kiss_forelegs()
@@ -269,7 +269,7 @@ func _start_base_kiss() -> bool:
 			skeleton.move_child(_base_kiss_pose, skeleton.get_child_count() - 1)
 			_pin_base_side()
 	_start_kiss_leg_pin()
-	LOG.debug("base kiss start pony=%s", [pony_id])
+	L.debug("base start pony=%s", [pony_id])
 	return true
 
 
@@ -406,7 +406,7 @@ func _kiss_diag() -> void:
 				head_roll = rad_to_deg(up.signed_angle_to(view_up, -view.global_basis.z.normalized()))
 	var lateral := MOTION.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
 		_amount, reads.standing_lean_scale, _kiss_side_m())
-	LOG.debug("kiss diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
+	L.debug("diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
 		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll,
 		skull_lateral, mouth_gap, limited, miss, cleared, lateral])
 

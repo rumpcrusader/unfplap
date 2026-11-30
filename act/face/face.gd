@@ -10,7 +10,7 @@ const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
 const MOOD_FACE := preload("res://mods/unfplap/act/face/mood_face.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/face/face")
 
 ## The face's phase. The Act names it; the lids follow it. A held afterglow reads the close
 ## variant when the close window was rewarded.
@@ -254,7 +254,7 @@ func beat(moment: String, context: BEAT) -> void:
 		if moment in ["climax", "afterglow"]:
 			end_face()
 		if moment == "climax" and debug_enabled:
-			LOG.debug("act face moment=climax style=%s score=%.2f face=wide", [
+			L.debug("moment=climax style=%s score=%.2f face=wide", [
 				plan.style, plan.style_debug.score])
 		return
 	set_act_face(plan.face, plan.hold_s)
@@ -264,12 +264,12 @@ func beat(moment: String, context: BEAT) -> void:
 		stare_release_until = _now() + plan.hold_s + 0.9
 	if debug_enabled:
 		if moment == "climax":
-			LOG.debug("act face moment=climax style=%s score=%.2f motion=%.2f both=%.2f affection=%.2f engagement=%.2f penalty=%.2f face=%s", [
+			L.debug("moment=climax style=%s score=%.2f motion=%.2f both=%.2f affection=%.2f engagement=%.2f penalty=%.2f face=%s", [
 				plan.style, plan.style_debug.score, plan.style_debug.motion,
 				plan.style_debug.both, plan.style_debug.affection,
 				plan.style_debug.engagement, plan.style_debug.penalty, plan.face])
 		else:
-			LOG.debug("act face moment=%s face=%s hold=%.1f", [
+			L.debug("moment=%s face=%s hold=%.1f", [
 				moment, plan.face, plan.hold_s])
 
 
@@ -287,14 +287,14 @@ func set_act_face(face: String, hold_s: float) -> bool:
 	var current := dialogue_face()
 	if not current.is_empty() and current != act_face:
 		if debug_enabled:
-			LOG.debug("act face skip face=%s owner=line current=%s", [face, current])
+			L.debug("skip face=%s owner=line current=%s", [face, current])
 		return false
 	face_view.set_dialogue(face)
 	if hold_s > 0.0:
 		face_view.finish_dialogue(hold_s)
 	act_face = face
 	if debug_enabled:
-		LOG.debug("act face set face=%s hold=%.1f", [face, hold_s])
+		L.debug("set face=%s hold=%.1f", [face, hold_s])
 	return true
 
 
@@ -310,7 +310,7 @@ func end_face() -> void:
 				and dialogue_face() == act_face:
 			face_view.clear_dialogue()
 			if debug_enabled:
-				LOG.debug("act face clear face=%s", [act_face])
+				L.debug("clear face=%s", [act_face])
 	act_face = ""
 
 

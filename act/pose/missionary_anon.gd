@@ -11,7 +11,7 @@ const HIP := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const REACH_PLAN := preload("res://mods/unfplap/shared/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/missionary_anon")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -218,7 +218,7 @@ func remove() -> void:
 		if is_instance_valid(skeleton) and _saved_bones.size() == skeleton.get_bone_count():
 			for i in skeleton.get_bone_count():
 				skeleton.set_bone_pose(i, _saved_bones[i])
-		LOG.debug("anon restore transform=%s process=%s leg=%.2f", [
+		L.debug("anon restore transform=%s process=%s leg=%.2f", [
 			str(_avatar_transform.origin), str(_avatar_processing), _leg_hide_influence])
 	_saved_bones.clear()
 	avatar = null
@@ -481,7 +481,7 @@ func _apply_lean(placed: Transform3D) -> void:
 		return
 	if not _lean_logged:
 		_lean_logged = true
-		LOG.debug("anon lean fwd=%.2f side=%.2f scale=%.2f pitch=%.1f°", [
+		L.debug("anon lean fwd=%.2f side=%.2f scale=%.2f pitch=%.1f°", [
 			lean_forward, lean_side, lean_scale, rad_to_deg(pitch)])
 	# His body is lying, so the nod and the turn are the bed's own axes: nod along the mattress,
 	# turn about the mattress normal. Both are converted into skeleton space once.
@@ -713,7 +713,7 @@ func _solve_hand(name: String, target: Vector3, hand_basis: Basis, natural := fa
 			var state := "ok" if reachable else "clamped"
 			if str(_reach_log_state.get(key, "")) != state:
 				_reach_log_state[key] = state
-				LOG.debug("caress arm side=%s %s shoulder=%.3f body=%.3f distance=%.3f max=%.3f stretch=%.2f", [
+				L.debug("caress arm side=%s %s shoulder=%.3f body=%.3f distance=%.3f max=%.3f stretch=%.2f", [
 					key, state, float(plan.get("shoulder_shift", 0.0)),
 					float(plan.get("body_shift", 0.0)), float(plan.get("distance", 0.0)),
 					float(plan.get("max_reach", 0.0)), stretch])

@@ -13,7 +13,7 @@ const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
 const DOCK_ATTACH := preload("res://mods/unfplap/anatomy/tail/dock_attach.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const DOCK_NAME := "OpenPonyDock"
@@ -188,7 +188,7 @@ func attach(pony: Node, form: BODY_FORM.BodyForm = null) -> void:
 	pony.tree_exiting.connect(func() -> void: _forget(pony))
 	_apply(row)
 	PERF.end("tail_attach")
-	LOG.debug("tail seat %s anchor=(%.3f,%.3f,%.3f) delta=(%.3f,%.3f,%.3f)", [
+	L.debug("%s anchor=(%.3f,%.3f,%.3f) delta=(%.3f,%.3f,%.3f)", [
 		row.id, row.anchor.x, row.anchor.y, row.anchor.z,
 		row.applied.x, row.applied.y, row.applied.z])
 
@@ -309,7 +309,7 @@ func refresh_all() -> void:
 			_apply_lift(row)
 		rebuilt += 1
 	if PERF.enabled and rebuilt > 0:
-		LOG.debug("tail perf refresh checked=%d rebuilt=%d", [checked, rebuilt])
+		L.debug("perf refresh checked=%d rebuilt=%d", [checked, rebuilt])
 	if style_changed:
 		for pony: Node in _rows.keys():
 			if is_instance_valid(pony):
@@ -339,7 +339,7 @@ func report_all() -> String:
 			exceptions += 1
 	if not lines.is_empty():
 		var base := C.char("default").placement
-		LOG.debug("tail seats default %s\n\t%s", [ANATOMY_PLACEMENT.text(base),
+		L.debug("seats default %s\n\t%s", [ANATOMY_PLACEMENT.text(base),
 			"\n\t".join(lines)])
 	return "tail seats: %d live, %d exceptions (see log)" % [count, exceptions]
 
@@ -408,18 +408,18 @@ func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
 	var skeleton := rig.skeleton_of(pony)
 	var dock := pony.find_child(DOCK_NAME, true, false) as MeshInstance3D
 	if link == null or skeleton == null or dock == null:
-		LOG.debug("tail seat: no body anchor for %s", [pony.name])
+		L.debug("no body anchor for %s", [pony.name])
 		return null
 	var hips := skeleton.find_bone("pony_hips")
 	var anchor := rig.dock_anchor(pony)
 	if hips < 0 or not anchor.is_finite():
-		LOG.debug("tail seat: no anchor for %s", [pony.name])
+		L.debug("no anchor for %s", [pony.name])
 		return null
 	# `effective_fit()` adds the game's seat shift for a seated tail; the seat delta below cancels
 	# it, so the dock keeps the player's fit.
 	var fit: DOCK_FIT = rig.dock_fit(pony)
 	if fit == null:
-		LOG.debug("tail seat: no dock fit for %s", [pony.name])
+		L.debug("no dock fit for %s", [pony.name])
 		return null
 	var identity := rig.identity_of(pony)
 	var id := str(pony.get_meta("relationship_id", ""))
@@ -767,7 +767,7 @@ func _log_perf() -> void:
 			skinned += 1
 		builds += row.builds
 		row.builds = 0
-	LOG.debug("tail perf seats=%d skinned=%d builds=%d/s", [seats, skinned, builds])
+	L.debug("perf seats=%d skinned=%d builds=%d/s", [seats, skinned, builds])
 
 
 func _source(row: SeatRow) -> String:

@@ -8,7 +8,7 @@ extends RefCounted
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/pony")
 
 ## The bond stages the sex-ready write never lowers: an engaged or married mare keeps her stage.
 const KEPT_STAGES := ["dating", "engaged", "married"]
@@ -264,6 +264,6 @@ static func _paused(pony: Node) -> bool:
 static func _report(pony: Node3D, rows: Array[String]) -> String:
 	var refused := not rows.is_empty() and rows[0].begins_with("record=refused:")
 	var title := "SEX READY %s" % str(pony.name)
-	LOG.block(title, rows)
+	L.block(title, rows)
 	return "Sex ready refused for %s." % str(pony.name) if refused \
 		else "Sex ready for %s." % str(pony.name)

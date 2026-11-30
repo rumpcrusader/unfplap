@@ -6,7 +6,7 @@ extends RefCounted
 ## decal, blush, jiggle and reaction stay on the game's own play call.
 
 const CUES := preload("res://mods/unfplap/shared/smack_cues.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("audio/stock_smack")
 
 
 class _Applied extends RefCounted:
@@ -42,10 +42,10 @@ func apply_settings(want: bool) -> void:
 		_prune()
 		for pony: Variant in _ponies:
 			_install(pony)
-		LOG.debug("pack smack on ponies=%d", [_ponies.size()])
+		L.debug("pack smack on ponies=%d", [_ponies.size()])
 		return
 	_restore_all()
-	LOG.debug("pack smack off")
+	L.debug("pack smack off")
 
 
 ## The act owns this pony's player: give the stock stream back before the act hands install
@@ -171,7 +171,7 @@ func _smack_stream() -> AudioStreamRandomizer:
 		if stream is AudioStream:
 			randomizer.add_stream(-1, stream)
 	if randomizer.streams_count <= 0:
-		LOG.debug("no pack smack stream")
+		L.debug("no pack smack stream")
 		return null
 	_randomizer = randomizer
 	return _randomizer

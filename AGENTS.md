@@ -128,9 +128,11 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   reachable, and `GAME.X` is the one allowed re-export.
 - **The top preload block is the dependency manifest.** Every script dependency is a top-level
   `const … := preload(...)` in the contiguous block directly below the doc header, in every `.gd`
-  including `tests/` and `tools/`. The one static import is the config handle,
-  `static var C := preload("res://mods/unfplap/config/api.gd").CFG`. A late or nested preload and a
-  `load()` of a script are gate failures; a runtime asset `load(path)` stays allowed.
+  including `tests/` and `tools/`. The two static imports are the config handle,
+  `static var C := preload("res://mods/unfplap/config/api.gd").CFG`, and the per-file log view,
+  `static var L := preload("<log path>").L("<the file's path below the mod root, without .gd>")`.
+  A late or nested preload and a `load()` of a script are gate failures; a runtime asset
+  `load(path)` stays allowed.
 - **Config reads.** A service reads its read-only config fields at use, hot or cold. There is no
   bulk act snapshot and no per-act cache: feature flags, presentation values and act values are
   read where they are used. The act's reaction, camera and dialogue configs are built once at
@@ -150,8 +152,9 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
 - **A correct boundary beats a line count.** Report `act/node.gd`'s size as information, not a goal.
 - **One sink, one profiler.** `shared/log.gd` is the only file that prints, warns, errors or
   builds the mod prefix, and `shared/perf.gd` the only one that reads a clock, an engine
-  monitor or the rendering info. Every other script calls `LOG` and `PERF`;
-  the static gate fails on a second one.
+  monitor or the rendering info. Every other script logs through its own `static var L` view and
+  calls `PERF`; the view's tag is the file's own path below the mod root without `.gd`, the static
+  gate checks that literal, and a second sink or the removed `LOG` handle fails it.
 - **Both modules are frozen.** `shared/log.gd` and `shared/perf.gd` are edited only with the
   user's explicit approval; their header is the contract and no `docs/` entry restates it.
 - **A timed chunk is one unconditional pair.** `PERF.begin("chunk")` and `PERF.end("chunk")`

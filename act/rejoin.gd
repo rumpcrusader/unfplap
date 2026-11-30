@@ -8,7 +8,7 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const SELF := preload("res://mods/unfplap/act/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/rejoin")
 
 ## The body child this helper keeps its name under, so a second one never starts on the same body.
 const NODE_NAME := "UnfplapBedRejoin"
@@ -61,20 +61,20 @@ func run() -> void:
 		queue_free()
 		return
 	if not player.has_method("sit_on") or not player.has_method("toggle_couch_sleep"):
-		LOG.debug("cuddle rejoin skipped reason=no_player_rest")
+		L.debug("cuddle skipped reason=no_player_rest")
 		_done = true
 		queue_free()
 		return
 	var rest: Node3D = WORLD.bed(bed_node).stock_rest()
 	if not is_instance_valid(rest):
-		LOG.debug("cuddle rejoin skipped reason=no_bed_rest")
+		L.debug("cuddle skipped reason=no_bed_rest")
 		_done = true
 		queue_free()
 		return
 	var couch := WORLD.bed(rest)
 	var seats := couch.couch_seats()
 	if seats.size() < 2:
-		LOG.debug("cuddle rejoin skipped reason=no_seats")
+		L.debug("cuddle skipped reason=no_seats")
 		_done = true
 		queue_free()
 		return
@@ -82,13 +82,13 @@ func run() -> void:
 	var guest_seat: Node3D = seats[1]
 	if player.get("seat") != player_seat:
 		if not WORLD.anon().sit_on(player_seat):
-			LOG.debug("cuddle rejoin failed reason=sit")
+			L.debug("cuddle failed reason=sit")
 			_done = true
 			queue_free()
 			return
 	if not bool(player.get_meta("couch_sleeping", false)):
 		if not WORLD.anon().toggle_couch_sleep():
-			LOG.debug("cuddle rejoin failed reason=recline")
+			L.debug("cuddle failed reason=recline")
 			_done = true
 			queue_free()
 			return
@@ -104,25 +104,25 @@ func run() -> void:
 	var note := ""
 	while Time.get_ticks_msec() < deadline:
 		if _cancelled():
-			LOG.debug("cuddle rejoin cancelled reason=act")
+			L.debug("cuddle cancelled reason=act")
 			_done = true
 			queue_free()
 			return
 		if not bool(player.get_meta("couch_sleeping", false)):
-			LOG.debug("cuddle rejoin cancelled reason=stood_up")
+			L.debug("cuddle cancelled reason=stood_up")
 			_done = true
 			queue_free()
 			return
 		# The stock accept path treats a social-talk lease as routine and its invite drops the
 		# seat argument, so open the bed here and pass the real guest seat.
 		if couch.couch_open() and couch.couch_invite(pony, guest_seat):
-			LOG.debug("cuddle rejoin invited bed=%s", [str(bed_node.name)])
+			L.debug("cuddle invited bed=%s", [str(bed_node.name)])
 			_done = true
 			queue_free()
 			return
 		note = rejoin_note(couch)
 		await tree.create_timer(RETRY_S).timeout
-	LOG.debug("cuddle rejoin failed reason=timeout %s", [note])
+	L.debug("cuddle failed reason=timeout %s", [note])
 	_done = true
 	queue_free()
 
@@ -162,7 +162,7 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 		fallback = front
 	var at: Vector3 = WORLD.bed(seat).exit_point(pony, fallback, clearance, radius)
 	if not at.is_finite():
-		LOG.debug("cuddle rejoin floor=no_space")
+		L.debug("cuddle floor=no_space")
 		return
 	var pose: Transform3D = pony.global_transform
 	pose.origin = at
@@ -174,7 +174,7 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 	if pony.get("velocity") != null:
 		WORLD.set_velocity(pony, Vector3.ZERO)
 	pony.reset_physics_interpolation()
-	LOG.debug("cuddle rejoin floor=%s", [str(at)])
+	L.debug("cuddle floor=%s", [str(at)])
 
 
 ## A compact state dump for the timeout line. Read-only: the stock invite stays the authority.

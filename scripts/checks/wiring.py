@@ -37,7 +37,7 @@ WIRING_EXEMPT = frozenset({
     "wire", "_init", "on_world", "on_player", "on_world_closed", "shutdown",
 })
 # A root may read nothing scene-wide and call nothing outside its composition verbs.
-ROOT_READS = ("WORLD.", "SETTINGS.", "LOG.", "PERF.")
+ROOT_READS = ("WORLD.", "SETTINGS.", "L.", "PERF.")
 # A `wire` body takes peers and assigns them: no tree, no scene.
 WIRE_TREE_CALLS = (
     "add_child", "get_tree", "get_node", "get_node_or_null", "is_inside_tree", "reparent",

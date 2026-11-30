@@ -8,7 +8,7 @@ const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const ANCHORS := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const DEBUG_DRAW := preload("res://mods/unfplap/act/hands/debug_draw.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/caress")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
@@ -80,7 +80,7 @@ func tick(delta: float) -> void:
 			_move_key_down[index] = move_held
 			if move_pressed:
 				_moving[index] = not _moving[index]
-				LOG.debug("caress movement side=%s %s", [
+				L.debug("movement side=%s %s", [
 					MODEL.side_letter(side), "on" if _moving[index] else "off"])
 		# The slapping hand owns the hold target during its swing; a re-press starts after it.
 		if _host().smack_owns(side):
@@ -143,7 +143,7 @@ func start(side: MODEL.Side) -> void:
 	_latched[index] = true
 	_phase[index] = 0.0
 	_host().engine().reset_hand(side)
-	LOG.debug("caress start side=%s", [MODEL.side_letter(side)])
+	L.debug("start side=%s", [MODEL.side_letter(side)])
 
 
 func end_side(side: MODEL.Side) -> void:
@@ -152,7 +152,7 @@ func end_side(side: MODEL.Side) -> void:
 		return
 	_host().release_hold(side)
 	_host().engine().reset_hand(side)
-	LOG.debug("caress stop side=%s", [MODEL.side_letter(side)])
+	L.debug("stop side=%s", [MODEL.side_letter(side)])
 	_active[index] = false
 	_latched[index] = false
 	_phase[index] = 0.0

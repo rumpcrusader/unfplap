@@ -13,7 +13,7 @@ const Stool := preload("../stool.gd")
 const Progress := preload("progress.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/start")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The entrance span: the act stays in Start until the pose settles and this much time has passed,
@@ -62,7 +62,7 @@ func enter(ctx: T.Context) -> void:
 	# The act is live: the entry's world-integration hooks run their one-shot start work (the
 	# worn-garment undress) from here, after the pose and the dialogue are in place.
 	ctx.host.announce_started(ctx.mare)
-	LOG.debug("act start pose=%s source=%s pony=%s private=%s", [
+	L.debug("pose=%s source=%s pony=%s private=%s", [
 		ctx.request.pose, ctx.request.source, ctx.mare_id, str(ctx.request.is_private)])
 
 

@@ -6,7 +6,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/pantyhose")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")
 ## The per-node cloth jiggle.
@@ -207,7 +207,7 @@ func rebuild_hull() -> String:
 	anatomy.rebuild_garment()
 	scan()
 	PERF.end("garment_hull")
-	LOG.debug("[pantyhose] garment hull rebuilt")
+	L.debug("garment hull rebuilt")
 	return "Garment hull rebuilt."
 
 
@@ -431,7 +431,7 @@ func _compat_material(original: Material) -> ShaderMaterial:
 	if variant.is_empty():
 		if not _mismatch_logged:
 			_mismatch_logged = true
-			LOG.debug("[pantyhose] garment material is not the verified pantyhose shader; cloth left alone")
+			L.debug("garment material is not the verified pantyhose shader; cloth left alone")
 		return null
 	var key := "%d|%s" % [source.get_instance_id(), variant]
 	var cached: Variant = _materials.get(key)
@@ -482,24 +482,24 @@ func act_started(pony: Node3D) -> void:
 	var wardrobe: Node = tree.get_first_node_in_group("pony_wardrobe")
 	if wardrobe == null or not wardrobe.has_method("set_worn") or not wardrobe.has_method("dress") \
 			or not wardrobe.has_method("wanted"):
-		LOG.debug("[pantyhose] undress skipped: no pony wardrobe")
+		L.debug("undress skipped: no pony wardrobe")
 		return
 	var identity: Variant = pony.get("identity")
 	var id := str(identity.get("id")) if identity != null else ""
 	if id.is_empty():
-		LOG.debug("[pantyhose] undress skipped: no pony id")
+		L.debug("undress skipped: no pony id")
 		return
 	var season: String = str(wardrobe.call("_season")) if wardrobe.has_method("_season") else "spring"
 	var kinds := _worn_hosiery(wardrobe.call("wanted", id, season))
 	if kinds.is_empty():
 		return
 	if _take_off_action(tree, id, kinds, wardrobe, season):
-		LOG.debug("[pantyhose] undress %s (%s) through take_off", [id, ", ".join(kinds)])
+		L.debug("undress %s (%s) through take_off", [id, ", ".join(kinds)])
 		return
 	for kind: String in kinds:
 		wardrobe.call("set_worn", id, kind, false)
 	wardrobe.call("dress", pony, id, season)
-	LOG.debug("[pantyhose] undress %s (%s)", [id, ", ".join(kinds)])
+	L.debug("undress %s (%s)", [id, ", ".join(kinds)])
 
 
 ## The worn kinds among `wanted()`'s `{kind: colour}` that are this pack's lower garments.
@@ -537,7 +537,7 @@ func _take_off_action(tree: SceneTree, id: String, kinds: Array[String], wardrob
 		actions.append({"id": "undress_" + kind, "type": "take_off", "kind": kind})
 	var error := str(coordinator.call("commit", id, actions, {}, turn))
 	if not error.is_empty():
-		LOG.debug("[pantyhose] take_off refused: %s", [error])
+		L.debug("take_off refused: %s", [error])
 		return false
 	return _worn_hosiery(wardrobe.call("wanted", id, season)).is_empty()
 
@@ -627,7 +627,7 @@ func _hide_overlay() -> void:
 	_overlay_texture = null
 	_overlay_parent = null
 	if _overlay_reason.begins_with("shown"):
-		LOG.debug("[pantyhose] hull overlay hidden")
+		L.debug("hull overlay hidden")
 	_overlay_reason = ""
 
 
@@ -645,7 +645,7 @@ func _note_overlay_reason(reason: String) -> void:
 	if _overlay_reason == reason:
 		return
 	_overlay_reason = reason
-	LOG.debug("[pantyhose] hull overlay: %s", [reason])
+	L.debug("hull overlay: %s", [reason])
 
 
 ## A continuous corner-grid surface coloured from blue (low) to red (high). The mesh is in the

@@ -3,7 +3,7 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const CONTACT := preload("res://mods/unfplap/act/hands/contact.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/standing")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const CARESS_UP_BIAS_M := 0.05
@@ -175,13 +175,13 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 		return null
 	_paths[key] = path
 	if context.debug:
-		LOG.debug("caress path side=%s path=areas anchors=%d", [
+		L.debug("caress path side=%s path=areas anchors=%d", [
 			MODEL.side_key(hand_side), path.anchors.size()])
 		for note: String in path.debug_notes:
-			LOG.debug("caress %s", [note])
+			L.debug("caress %s", [note])
 		var world := path.skinned()
 		for anchor: MODEL.AnchorWorld in world:
-			LOG.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
+			L.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
 				str(anchor.position), str(anchor.normal)])
 	return path
 

@@ -15,7 +15,7 @@ const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const LINES := preload("res://mods/unfplap/dialogue/private/line_queue.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("dialogue/private/act_lines")
 
 const RECENT_LINES := 8
 const ANGLES_REMEMBERED := 7
@@ -146,7 +146,7 @@ func admit_cue(now: float) -> String:
 	if _live.cue != _last_cue_log_text or decision != _last_cue_log_reason:
 		_last_cue_log_text = _live.cue
 		_last_cue_log_reason = decision
-		LOG.debug("cue text=\"%s\" admit=%s reason=%s override=%s", [
+		L.debug("cue text=\"%s\" admit=%s reason=%s override=%s", [
 			_live.cue, "yes" if admit else "no", decision, str(is_override)])
 	if not admit:
 		return ""
@@ -172,14 +172,14 @@ func tick() -> void:
 	if _game_ok():
 		line = LINES.state(key)
 	if line == HISTORY.LineState.ABSENT:
-		LOG.debug("utterance absent key=%s", [key])
+		L.debug("utterance absent key=%s", [key])
 		lines.drop_pending()
 		return
 	if line == HISTORY.LineState.DELIVERED:
 		# A released line keeps this state until speech stops and the hold passes. Log it once.
 		if key != _delivered_key:
 			_delivered_key = key
-			LOG.debug("utterance delivered key=%s age=%.1f", [
+			L.debug("utterance delivered key=%s age=%.1f", [
 				key, maxf(0.0, at - lines.pending_since())])
 		lines.note_finished(at, key)
 		_release_finished_utterance()
@@ -234,7 +234,7 @@ func bystander_tick(delta: float) -> void:
 	purpose += ACT_FACE.prompt_note("bystander")
 	if _bystander_line(str(row.id), event_id, purpose, valid):
 		_bystander_spoken.append(str(row.id))
-		LOG.debug("bystander line from %s", [row.id])
+		L.debug("bystander line from %s", [row.id])
 
 
 ## Idle-only: the apology repair and the one pending reminder line; this module reads the scene
@@ -264,7 +264,7 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 				WORLD.mods().save()
 				if _history != null:
 					_history.note(HISTORY.NoteKind.APOLOGY, pony_id, event_id)
-				LOG.debug("history apology id=%s", [pony_id])
+				L.debug("history apology id=%s", [pony_id])
 	_history_scan += delta
 	if _history_scan < 1.0:
 		return
@@ -296,7 +296,7 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 	ACT_HISTORY.mark_announced(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows, pony_id, kind)
 	WORLD.mods().save()
 	_history_reminder_at = now
-	LOG.debug("history line kind=%s key=%s", [kind, key])
+	L.debug("history line kind=%s key=%s", [kind, key])
 
 
 func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> String:
@@ -310,7 +310,7 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		return ""
 	var prompt: Variant = _prompt_node(prompt_key)
 	if prompt == null:
-		LOG.debug("utterance missing prompt kind=%s", [kind])
+		L.debug("utterance missing prompt kind=%s", [kind])
 		return ""
 	var face_note := ""
 	if kind == "cue":
@@ -375,11 +375,11 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		_utterance_done(key)
 	var queued := _utterance_line(act_id, suffix, purpose, valid, finished)
 	if queued.is_empty():
-		LOG.debug("utterance queue failed kind=%s text=\"%s\"", [kind, _live.cue])
+		L.debug("utterance queue failed kind=%s text=\"%s\"", [kind, _live.cue])
 		return ""
 	if not memory_id.is_empty():
 		_used_memory_ids.append(memory_id)
-	LOG.debug("utterance kind=%s text=\"%s\" key=%s", [kind, _live.cue, queued])
+	L.debug("utterance kind=%s text=\"%s\" key=%s", [kind, _live.cue, queued])
 	return queued
 
 
@@ -412,7 +412,7 @@ func _cancel_pending_utterance(reason := "") -> void:
 	lines.drop_pending()
 	if key.is_empty():
 		return
-	LOG.debug("utterance cancel reason=%s key=%s text=\"%s\" age=%.1f line=%s director=%s speech=%s", [
+	L.debug("utterance cancel reason=%s key=%s text=\"%s\" age=%.1f line=%s director=%s speech=%s", [
 		reason if not reason.is_empty() else "manual", key, pending_cue, age,
 		_line_state_name(line), director_state, str(_speech_busy())])
 	if _game_ok():
@@ -425,7 +425,7 @@ func end_act(event_id: String, keep_speaking := true) -> void:
 	if _game_ok():
 		var cancelled := LINES.cancel_prefix(LINES.key_prefix(event_id), keep_speaking)
 		if cancelled > 0:
-			LOG.debug("act lines cancelled=%d", [cancelled])
+			L.debug("cancelled=%d", [cancelled])
 	scheduler().drop_pending()
 
 
@@ -477,7 +477,7 @@ func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int, max_
 	if _climax_key.is_empty():
 		return ""
 	note_reaction(_climax_key, cue, _now() + max_age)
-	LOG.debug("utterance kind=reaction key=%s", [_climax_key])
+	L.debug("utterance kind=reaction key=%s", [_climax_key])
 	return _climax_key
 
 

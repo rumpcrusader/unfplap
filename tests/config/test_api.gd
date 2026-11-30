@@ -9,6 +9,12 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 
 var original := {}
+## The debug switch change signal's listener: the values it was handed, in order.
+var debug_values: Array[bool] = []
+
+
+func _on_debug_mode(enabled: bool) -> void:
+	debug_values.append(enabled)
 
 
 ## A settings page stand-in: the three private calls the settings tab makes and its redraw count.
@@ -65,6 +71,7 @@ func run() -> void:
 	_check_write_round_trip()
 	_check_coercion()
 	_check_live_controls()
+	_check_debug_signal()
 	_check_api_names()
 	_check_base_game_access()
 	if failures == 0:
@@ -142,6 +149,23 @@ func _check_live_controls() -> void:
 	check(C.curve == "hold", "the live shape control stores the waveform")
 	C.set_auto_shape(curve)
 	check(C.curve == curve, "the live shape control restores the waveform")
+
+
+## The debug switch's own signal fires only when the stored value actually changes.
+func _check_debug_signal() -> void:
+	var was_debug := C.debug_mode
+	debug_values.clear()
+	C.debug_mode_changed.connect(_on_debug_mode)
+	C._set_value("debug_mode", was_debug)
+	C._set_value("debug_mode", was_debug)
+	check(debug_values.is_empty(), "a write of the same value is silent")
+	var changed := not was_debug
+	C._set_value("debug_mode", changed)
+	check_eq(debug_values, [changed], "a change emits the new value once")
+	C._set_value("debug_mode", was_debug)
+	check_eq(debug_values, [changed, was_debug], "the restore emits the original value")
+	C.debug_mode_changed.disconnect(_on_debug_mode)
+	check_eq(C.debug_mode, was_debug, "the debug switch is left as it was")
 
 
 ## A script constant resolves a built-in before a same-named static function, so an API name that

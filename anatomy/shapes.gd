@@ -5,7 +5,7 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/shapes")
 
 const WINKING_CUT_DEPTH := 0.07
 const WINKING_CUT_FILLED := 0.9
@@ -387,13 +387,13 @@ func _measure_lip_radius() -> float:
 ## One grip readout per second: the world shaft radius, the mesh scale, the measured lip and the
 ## local hole target. This separates "the grip was told to open" from "the shader did not move".
 func _log_grip(shaft_radius: float, local: float, scale: float) -> void:
-	if not LOG.enabled:
+	if not L.enabled:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _grip_log_ms < 1000:
 		return
 	_grip_log_ms = now
-	LOG.debug("anatomy grip shaft=%.4f scale=%.3f lip=%.4f hole=%.4f wide=%.4f", [
+	L.debug("grip shaft=%.4f scale=%.3f lip=%.4f hole=%.4f wide=%.4f", [
 		shaft_radius, scale, _lip_radius, local, _wide])
 
 

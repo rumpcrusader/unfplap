@@ -3,7 +3,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY := preload("res://mods/unfplap/debug/pony.gd")
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/bed")
 
 ## A mare farther than this from the bed, or on another floor, is moved to the bed approach first.
 const TRANSPORT_RANGE_M := 8.0
@@ -285,7 +285,7 @@ static func _alive(host: Node, target: Node, rest: Node3D) -> bool:
 
 static func _report(pony: Node3D, accepted: bool, rows: Array[String]) -> String:
 	var title := "BED CUDDLE %s %s" % [str(pony.name), "accepted" if accepted else "refused"]
-	LOG.block(title, rows)
+	L.block(title, rows)
 	return "Bed cuddle started for %s." % str(pony.name) if accepted \
 		else "Bed cuddle refused for %s." % str(pony.name)
 

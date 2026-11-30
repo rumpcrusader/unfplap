@@ -10,7 +10,7 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const LOG := preload("res://mods/unfplap/shared/log.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/consent")
 
 ## One frame's verdict. Only `STOP` is a verb for the Act; `WARN` presented itself.
 const NONE := 0
@@ -144,7 +144,7 @@ func tick(_delta: float) -> int:
 func warn(level: int, distress: float) -> void:
 	_present_warning(level, true)
 	queue_warning(level)
-	LOG.debug("neglect warning=%d tier=%s distress=%.1f kind=%s", [
+	L.debug("neglect warning=%d tier=%s distress=%.1f kind=%s", [
 		level, tolerance, distress, _last_dislike()])
 
 

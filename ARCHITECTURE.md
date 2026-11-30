@@ -48,6 +48,7 @@ is no offer, initiation, negotiation or venue service.
 
 Cross-service records live in `shared/types.gd`; the act publishes `shared/act_live.gd`, the one
 snapshot the services outside it read. Inside the act, a record shared across subpackages lives in
-`act/types.gd`; a subpackage's own records live in its types module. The
-config handle is the one static import. The static gate is `scripts/check.sh --static`; its rules
-were rewritten with the node/per-act model. The frozen cross-mod API is `api.gd` and `docs/api.md`.
+`act/types.gd`; a subpackage's own records live in its types module. The config handle and the
+per-file log view are the two static imports. The static gate is `scripts/check.sh --static`; its
+rules were rewritten with the node/per-act model. The frozen cross-mod API is `api.gd` and
+`docs/api.md`.

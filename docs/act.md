@@ -73,7 +73,8 @@ before that capture; the cuddle rejoin a good end hands over is a body child tha
 Parts expose explicit entry points; none declares an engine frame callback.
 
 An optional anatomy part drives one presented anatomy act: it poses and steps it from the act's own
-phase, stroke and shot size, routes the hole and oral commands to its target and drops its handle
+phase, stroke and shot size, routes the hole command to the opening and the oral command to the
+pose's standing oral edge, reads her stored anal and oral consent for both, and drops its handle
 when the act ends. The anatomy node's own exit remains the only end. His part rides his own hips in
 every pose, because a bed act stands his own body on the mattress rather than a second one.
 

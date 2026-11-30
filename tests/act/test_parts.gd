@@ -261,6 +261,7 @@ func run() -> void:
 	_check_standing_alignment()
 	_check_progress_smack()
 	_check_consent_gate()
+	_check_consent_keys()
 	_check_consent_stop()
 	_check_consent_actions()
 	if failures == 0:
@@ -668,6 +669,20 @@ func _check_consent_gate() -> void:
 	check_eq(consent.tick(0.1), CONSENT.NONE, "an ended consent part ticks nothing")
 	check_null(consent.begin_stop("smack"), "an ended consent part opens no stop")
 	check(not consent.force("stop"), "an ended consent part schedules nothing")
+
+
+## Her stored consent keys are read at use from the merged record, so a player edit lands on the
+## next command. An empty id consents to nothing.
+func _check_consent_keys() -> void:
+	var consent := CONSENT.new(null, null, PONY, "event", null, null, null)
+	C._save_consent(PONY, {"oral": true, "anal": false})
+	check(consent.allows("oral"), "a stored oral consent reads true")
+	check(not consent.allows("anal"), "a stored anal refusal reads false")
+	C._save_consent(PONY, {"oral": false, "anal": true})
+	check(not consent.allows("oral"), "a stored oral refusal reads false")
+	check(consent.allows("anal"), "a stored anal consent reads true")
+	var empty := CONSENT.new(null, null, "", "event", null, null, null)
+	check(not empty.allows("oral"), "an empty mare id consents to nothing")
 
 
 ## A warning presents once, a stop waits for the next frame and a stop is its own fact.

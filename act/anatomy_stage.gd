@@ -7,8 +7,10 @@ extends RefCounted
 ## the Act is over so the reference graph does not outlive the act.
 
 const T := preload("res://mods/unfplap/act/types.gd")
+const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 
 var _ctx_ref: WeakRef = null
@@ -85,8 +87,9 @@ func _stage_row(dt: float) -> void:
 		float(_stage.depth), float(_stage.penetration_m)])
 
 
-## One discrete command the player's key or the VR hand queued. The hole toggles the opening; the
-## oral command asks for the mouth. A command with no anatomy handle is consumed and dropped.
+## One discrete command the player's key or the VR hand queued. The hole toggles the opening after
+## her consent; the oral command requests the pose's standing oral edge, or its return. A command
+## with no anatomy handle is consumed and dropped.
 func command(state: String, climax: bool) -> void:
 	if _ctx() == null or _ctx().input == null:
 		return
@@ -101,12 +104,74 @@ func command(state: String, climax: bool) -> void:
 	_stage.phase = phase_of(state, climax)
 	match id:
 		ACT_COMMANDS.HOLE:
-			if act.target() == ANATOMY_CORE.Target.ANUS:
-				act.target_vulva()
-			else:
-				act.target_anus()
+			_toggle_hole(act)
 		ACT_COMMANDS.ORAL:
+			_toggle_oral(act)
+
+
+## The hole command: the anal opening only after her stored consent, the vulva on a second press.
+## A target that is not one of the two openings is normalised to the vulva first.
+func _toggle_hole(act: ANATOMY_CORE.ActPresentation) -> void:
+	if act.target() == ANATOMY_CORE.Target.ANUS:
+		act.target_vulva()
+		return
+	if not act.can_target_vulva():
+		return
+	if act.target() != ANATOMY_CORE.Target.VULVA:
+		act.target_vulva()
+		return
+	if not _allows("anal"):
+		_show_status("%s is not into that" % _ctx().display_name())
+		return
+	act.target_anus()
+
+
+## The oral command: request the standing oral edge, or its return when it already runs. Her
+## consent is passed only on the forward edge; a refusal names her answer, not a missing edge.
+func _toggle_oral(act: ANATOMY_CORE.ActPresentation) -> void:
+	if not act.can_target_mouth():
+		return
+	var pose: POSE_TYPES.Pose = _ctx().pose
+	if pose == null:
+		return
+	var view: Variant = pose.view()
+	var from_id := str(view.id) if view != null else ""
+	var target := ""
+	if from_id == CATALOG.STANDING:
+		target = CATALOG.STANDING_ORAL
+	elif from_id == CATALOG.STANDING_ORAL:
+		target = CATALOG.STANDING
+	if target.is_empty():
+		return
+	var consent := ""
+	if target == CATALOG.STANDING_ORAL:
+		if not _allows("oral"):
+			_show_status("%s is not into that" % _ctx().display_name())
+			return
+		consent = "oral"
+	var result: POSE_TYPES.PoseResult = pose.request_pose(target, "oral", consent)
+	if result != null and result.ok:
+		LOG.debug("oral pose %s -> %s: ok", [from_id, target])
+		if target == CATALOG.STANDING_ORAL:
 			_target_mouth(act)
+		return
+	LOG.debug("oral pose %s -> %s refused: %s (%s)", [
+		from_id, target, str(result.code if result != null else ""),
+		str(result.reason if result != null else "")])
+	if result != null:
+		_show_status(result.reason)
+
+
+## Her stored consent for one anatomy command key.
+func _allows(key: String) -> bool:
+	return _ctx() != null and _ctx().consent != null and _ctx().consent.allows(key)
+
+
+## The act's one status line; a missing HUD is a quiet no-op.
+func _show_status(text: String) -> void:
+	if text.is_empty() or _ctx() == null or _ctx().hud == null:
+		return
+	_ctx().hud.anatomy_status(text, 2.0)
 
 
 ## The Act is over: give the handle and the context back so nothing of the act is kept alive.

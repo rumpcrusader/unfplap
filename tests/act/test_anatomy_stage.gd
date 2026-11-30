@@ -6,12 +6,16 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const CONSENT := preload("res://mods/unfplap/act/consent.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
 
 
 ## A presentation that records instead of posing a mesh. It keeps the two target rules the real
@@ -99,6 +103,147 @@ class Metered extends READINESS:
 		return live_penetration
 
 
+## The pose part the anatomy command reaches: its live view id and the one request it records.
+class FakePose extends POSE_TYPES.Pose:
+	var handle := POSE_VIEW.new()
+	var requests := 0
+	var last_target := ""
+	var last_trigger := ""
+	var last_consent := ""
+	var reply := "ok"
+
+	func request(_pose_id: String) -> bool:
+		return true
+
+	func exit() -> bool:
+		return false
+
+	func update(_dt: float) -> void:
+		pass
+
+	func present(_dt: float) -> void:
+		pass
+
+	func steady() -> bool:
+		return true
+
+	func idle() -> bool:
+		return true
+
+	func view() -> POSE_VIEW:
+		return handle
+
+	func sway_offset() -> Vector3:
+		return Vector3.ZERO
+
+	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
+		return false
+
+	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
+		pass
+
+	func bind_body(_mare: Node3D) -> void:
+		pass
+
+	func bind_ctx(_ctx: T.Context) -> void:
+		pass
+
+	func tail() -> POSE_TYPES.PoseTail:
+		return null
+
+	func act_body() -> POSE_TYPES.PoseActBody:
+		return null
+
+	func readiness() -> POSE_TYPES.PoseReadiness:
+		return null
+
+	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
+		return null
+
+	func request_pose(target_id: String, trigger := "", consent := "") -> POSE_TYPES.PoseResult:
+		requests += 1
+		last_target = target_id
+		last_trigger = trigger
+		last_consent = consent
+		return POSE_TYPES.PoseResult.make(reply, "refused")
+
+	func request_command(_command_id: String) -> bool:
+		return false
+
+	func snapshot_bones() -> void:
+		pass
+
+	func restore_bones() -> void:
+		pass
+
+	func write_render_frame(_body_scale: float) -> void:
+		pass
+
+	func follow_space(_family: String) -> void:
+		pass
+
+	func set_head_back(_value: float) -> void:
+		pass
+
+	func aim_look(_point: Vector3, _climaxing: bool) -> void:
+		pass
+
+	func trigger_ear_twitch(_impact: float) -> void:
+		pass
+
+	func stance_neck_point() -> Vector3:
+		return Vector3.INF
+
+	func settle() -> void:
+		pass
+
+	func fade_out() -> void:
+		pass
+
+	func apply_live_settings() -> void:
+		pass
+
+	func reload_authored(_candidate := "") -> String:
+		return ""
+
+	func release_mouth_contact() -> void:
+		pass
+
+	func pose_changed() -> void:
+		pass
+
+	func leave_pose_start() -> void:
+		pass
+
+	func leave_pose_body() -> void:
+		pass
+
+	func release_pose() -> void:
+		pass
+
+
+## The consent part the command reads: one grant table, no stored config.
+class FakeConsent extends CONSENT:
+	var granted := {"anal": true, "oral": true}
+
+	func _init() -> void:
+		pass
+
+	func allows(key: String) -> bool:
+		return bool(granted.get(key, false))
+
+
+## The HUD toast a refusal writes.
+class StatusHud extends HUD:
+	var toasts: Array[String] = []
+
+	func _init() -> void:
+		pass
+
+	func anatomy_status(text: String, _seconds := 2.0) -> void:
+		toasts.append(text)
+
+
 func run() -> void:
 	_check_pose()
 	_check_step()
@@ -177,7 +322,8 @@ func _check_climax() -> void:
 		"a new handle gets its own climax")
 
 
-## V toggles the opening and N asks for the mouth while the anatomy allows it.
+## V toggles the opening after her consent and N requests the standing oral edge while the anatomy
+## allows it; a refusal leaves the pose and names her answer.
 func _check_commands() -> void:
 	var ctx := _context()
 	var fake := FakeAct.new()
@@ -192,16 +338,64 @@ func _check_commands() -> void:
 	ctx.input.request_command(ACT_COMMANDS.HOLE)
 	stage.command("Progress", false)
 	check_eq(fake.target(), ANATOMY_CORE.Target.VULVA, "V turns the anatomy back")
+	var pose := ctx.pose as FakePose
 	ctx.input.request_command(ACT_COMMANDS.ORAL)
 	stage.command("Progress", false)
+	check_eq(pose.requests, 1, "N asks the pose part once")
+	check_eq(pose.last_target, CATALOG.STANDING_ORAL, "N requests the standing oral edge")
+	check_eq(pose.last_trigger, "oral", "the request is the oral trigger")
+	check_eq(pose.last_consent, "oral", "her oral consent travels with the request")
 	check_eq(fake.target(), ANATOMY_CORE.Target.MOUTH, "N targets the mouth")
 	check_eq(str(fake.last_view.contact_kind), "body",
 		"the mouth target leaves the live contact alone")
-	fake.target_now = ANATOMY_CORE.Target.VULVA
-	fake.mouth_open = false
+	pose.handle.id = CATALOG.STANDING_ORAL
 	ctx.input.request_command(ACT_COMMANDS.ORAL)
 	stage.command("Progress", false)
+	check_eq(pose.last_target, CATALOG.STANDING, "N returns from the oral edge")
+	check_eq(pose.last_consent, "", "the return edge needs no consent")
+	fake.target_now = ANATOMY_CORE.Target.VULVA
+	fake.mouth_open = false
+	var closed_requests := pose.requests
+	ctx.input.request_command(ACT_COMMANDS.ORAL)
+	stage.command("Progress", false)
+	check_eq(pose.requests, closed_requests, "a closed oral gate leaves the pose alone")
 	check_eq(fake.target(), ANATOMY_CORE.Target.VULVA, "a closed oral gate leaves the target")
+
+	var refused := _context()
+	var refused_fake := FakeAct.new()
+	refused.anatomy_act = refused_fake
+	var refused_hud := StatusHud.new()
+	refused.hud = refused_hud
+	var refused_stage := _stage(refused)
+	refused_stage.step(0.02, _view(), "Progress", false)
+	(refused.consent as FakeConsent).granted["oral"] = false
+	refused.input.request_command(ACT_COMMANDS.ORAL)
+	refused_stage.command("Progress", false)
+	check_eq((refused.pose as FakePose).requests, 0, "her oral refusal asks for no pose")
+	check_eq(refused_fake.target(), ANATOMY_CORE.Target.VULVA,
+		"her oral refusal leaves the target")
+	check(refused_hud.toasts.has("the pony is not into that"), "her oral refusal is shown")
+	refused_hud.free()
+
+	var anal_refused := _context()
+	var anal_fake := FakeAct.new()
+	anal_refused.anatomy_act = anal_fake
+	var anal_hud := StatusHud.new()
+	anal_refused.hud = anal_hud
+	var anal_stage := _stage(anal_refused)
+	anal_stage.step(0.02, _view(), "Progress", false)
+	(anal_refused.consent as FakeConsent).granted["anal"] = false
+	anal_refused.input.request_command(ACT_COMMANDS.HOLE)
+	anal_stage.command("Progress", false)
+	check_eq(anal_fake.target(), ANATOMY_CORE.Target.VULVA,
+		"her anal refusal leaves the opening")
+	check(anal_hud.toasts.has("the pony is not into that"), "her anal refusal is shown")
+	(anal_refused.consent as FakeConsent).granted["anal"] = true
+	anal_refused.input.request_command(ACT_COMMANDS.HOLE)
+	anal_stage.command("Progress", false)
+	check_eq(anal_fake.target(), ANATOMY_CORE.Target.ANUS, "her anal consent opens the anus")
+	anal_hud.free()
+
 	var dry_ctx := _context()
 	var dry := _stage(dry_ctx)
 	dry_ctx.input.request_command(ACT_COMMANDS.HOLE)
@@ -251,6 +445,10 @@ func _context() -> T.Context:
 	ctx.readiness = Metered.new()
 	ctx.input = ACT_INPUT.new()
 	ctx.input.bind()
+	var pose := FakePose.new()
+	pose.handle.id = CATALOG.STANDING
+	ctx.pose = pose
+	ctx.consent = FakeConsent.new()
 	return ctx
 
 

@@ -103,6 +103,14 @@ func reset() -> void:
 	_debug = ""
 
 
+## One stored consent key (`anal`, `oral` or `public`), read from the merged character record at
+## use so a settings edit lands on the next command. A missing id or key reads false.
+func allows(key: String) -> bool:
+	if mare_id.is_empty():
+		return false
+	return bool(C.char(mare_id).consent.get(key, false))
+
+
 ## One consent tick in a live phase. A forced debug warning or stop is consumed here so it lands
 ## on the next frame after the Debug panel closes. A polled meter warning is presented once.
 func tick(_delta: float) -> int:

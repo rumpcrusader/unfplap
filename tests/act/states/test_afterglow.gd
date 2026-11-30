@@ -38,9 +38,11 @@ class FakeMods extends RefCounted:
 		flicks.append(count)
 
 
-## The pose part the afterglow applies its row to: only the settle and the tail handle it calls.
+## The pose part the afterglow applies its row to: only the mouth release, the settle and the tail
+## handle it calls.
 class FakePose extends POSE_TYPES.Pose:
 	var settles := 0
+	var mouth_releases := 0
 	var handle: POSE_TYPES.PoseTail = null
 
 	func request(_pose_id: String) -> bool:
@@ -134,7 +136,7 @@ class FakePose extends POSE_TYPES.Pose:
 		return ""
 
 	func release_mouth_contact() -> void:
-		pass
+		mouth_releases += 1
 
 	func pose_changed() -> void:
 		pass
@@ -198,6 +200,7 @@ func _check_state_apply() -> void:
 	var state := AFTERGLOW.new()
 	state.call("_apply_presentation", ctx, _presentation)
 	var row := _presentation.presentation()
+	check_eq(pose.mouth_releases, 1, "the afterglow releases the mouth contact once")
 	check_eq(pose.settles, 1, "the afterglow settles the pose once")
 	check_eq(_mods.targets, [row.tail_target], "the afterglow applies the row's tail target once")
 	check_eq(_mods.flicks, [row.tail_flicks], "the afterglow applies the row's flick once")

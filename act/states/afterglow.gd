@@ -83,10 +83,12 @@ func exit(_ctx: T.Context) -> void:
 	pass
 
 
-## The afterglow row the part builds, applied to the pose part: the pose settles, then the tail
-## target and its flicks. The wings are the game's own fold, started here and ticked in `update`.
+## The afterglow row the part builds, applied to the pose part: the mouth contact releases, the
+## pose settles, then the tail target and its flicks. The wings are the game's own fold, started
+## here and ticked in `update`.
 func _apply_presentation(ctx: T.Context, afterglow: RefCounted) -> void:
 	var row: Variant = afterglow.presentation()
+	ctx.pose.release_mouth_contact()
 	ctx.pose.settle()
 	var tail := ctx.pose.tail()
 	tail.target(float(row.tail_target))

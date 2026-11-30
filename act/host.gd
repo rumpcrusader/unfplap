@@ -37,6 +37,9 @@ var hold_excitement := Callable()
 var release_excitement := Callable()
 ## Whether a named external mod is loaded this launch.
 var mod_enabled := Callable()
+## The act reached its presentation: the entry forwards it to the world integrations, whose pack
+## hooks run their one-shot act-start work (the worn-garment undress) from it.
+var on_act_started := Callable()
 
 
 ## Write the player look back through the runtime, which owns the captured snapshot.
@@ -103,6 +106,12 @@ func mod_active(id: String) -> bool:
 	if mod_enabled.is_valid():
 		return bool(mod_enabled.call(id))
 	return false
+
+
+## The successful start, once per act. A missing callback announces nothing.
+func announce_started(pony: Node3D) -> void:
+	if on_act_started.is_valid():
+		on_act_started.call(pony)
 
 
 ## A host value that may be missing: `null` outside a scene, so a caller tests it.

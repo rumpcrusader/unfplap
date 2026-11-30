@@ -195,6 +195,8 @@ func _remove_player_nodes() -> void:
 func _make_act(request: Types.ActStartRequest) -> Node:
 	var audio_act := AUDIO.ActAudio.new(audio)
 	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy_core, body_change)
+	# The successful start runs the world integrations' pack hooks (the worn-garment undress).
+	act.started.connect(Callable(integrations, "act_started"))
 	act.progress.connect(api._on_progress)
 	act.result.connect(api._on_result)
 	_live_act = act

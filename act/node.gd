@@ -69,6 +69,9 @@ const VR_STATES: Array[String] = ["Progress", "Afterglow"]
 ## One live snapshot per change, in the shared event format. The entry forwards it to the
 ## cross-mod API; the Act never reads the API and a suite that never subscribes emits into nothing.
 signal progress(report: ACT_EVENTS.Progress)
+## The successful start, once per act. The entry forwards it to the world integrations, whose pack
+## hooks run their act-start work from it; an aborted start emits none.
+signal started(pony: Node3D)
 ## The one committed result; a skipped or aborted act emits none.
 signal result(report: ACT_EVENTS.Result)
 
@@ -531,6 +534,7 @@ func _build_parts(audio: AudioService.ActAudio) -> void:
 	_host.hold_excitement = Callable(_ctx.hold, "hold_beat")
 	_host.release_excitement = Callable(_ctx.hold, "release_beat")
 	_host.mod_enabled = Callable(World.mods(), "active")
+	_host.on_act_started = Callable(self, "_announce_started")
 	# The authored oral visemes are letters for her mouth rig; an empty letter releases it.
 	_host.set_mouth_viseme = Callable(self, "_set_viseme")
 	# The stare and lock timings run on the act's processed clock, and the stay-close reward reads
@@ -969,6 +973,12 @@ func _pose_id() -> String:
 func _climaxes() -> int:
 	var readiness: Readiness = _ctx.readiness
 	return readiness.climaxes() if readiness != null else 0
+
+
+## The one act-start announcement: the start state calls the host after the presentation is in
+## place, and the entry connects this signal to the world integrations' pack hooks.
+func _announce_started(pony: Node3D) -> void:
+	started.emit(pony)
 
 
 ## One live snapshot when its change key differs from the last emission. `duration_s` is a

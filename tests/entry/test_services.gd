@@ -259,6 +259,14 @@ func _check_build() -> void:
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
 	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")
+	# The act's successful start is the world integrations' act-start hook (the worn-garment
+	# undress rides it), so the entry must forward it on the factory's act.
+	var request := Types.ActStartRequest.new()
+	request.mare_id = "entry_mare"
+	var act: Node = entry.call("_make_act", request)
+	check(act.started.is_connected(Callable(entry.get("integrations"), "act_started")),
+		"the entry forwards the act's successful start to the integrations service")
+	act.free()
 	root.remove_child(entry)
 	entry.free()
 

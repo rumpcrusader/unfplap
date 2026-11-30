@@ -59,6 +59,9 @@ func enter(ctx: T.Context) -> void:
 		return
 	_snapshot_scene(ctx)
 	_begin_presentation(ctx)
+	# The act is live: the entry's world-integration hooks run their one-shot start work (the
+	# worn-garment undress) from here, after the pose and the dialogue are in place.
+	ctx.host.announce_started(ctx.mare)
 	LOG.debug("act start pose=%s source=%s pony=%s private=%s", [
 		ctx.request.pose, ctx.request.source, ctx.mare_id, str(ctx.request.is_private)])
 

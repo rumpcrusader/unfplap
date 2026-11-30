@@ -22,6 +22,9 @@ TESTS = ROOT / "tests"
 
 SOURCE_SKIP_DIRS = {
     ".git", "dist", "assets", "sources", "tests", "tools", "scripts", "docs", ".godot",
+    # Local scaffold under review: pose/ is in .git/info/exclude and has no module owner yet.
+    # Remove this skip when the module is unignored and registered as a module in owner_of().
+    "pose",
 }
 # Every `.gd` in the repository: only the generated and fetched trees are not source.
 ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources"}

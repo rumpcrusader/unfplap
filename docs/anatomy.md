@@ -12,6 +12,11 @@ The shared `anatomy/` modules own the rig, parts, placement, coat, garment hull 
 are internal modules, not a service. The roster decides who receives the mare node, and the
 node's presence is the only answer; body change and the act's handover decide the presented form.
 
+A provider's form can be ready before the roster gives her the node. The node is presented with that
+stored form when it arrives, and again after a participation change recreates it, so a provider's
+fit and tail are in place on her first appearance; a body with no provider form keeps its own
+default.
+
 The anatomy is off when the feature is off: no node, no part. The act binds both nodes at Start and
 releases them at Finish.
 

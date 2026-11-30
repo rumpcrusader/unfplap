@@ -12,10 +12,15 @@ const SERVICE := preload("res://mods/unfplap/shared/service.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
+const BODY_CHANGE_RECORD := preload("res://mods/unfplap/shared/body_change.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
+const IDENTITY := preload("res://mods/unfplap/tests/support/fakes/fake_identity.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 
 ## The attached services, in `_build` order; the broadcast order is the same list.
@@ -27,6 +32,37 @@ const SERVICE_NAMES: Array[String] = [
 
 ## Every hook call, in the order the entry made it: `<id>.<hook>`.
 var order: Array = []
+
+
+## A provider that claims every body and prepares a fit distinct from the body's own default.
+class FakeSource extends "res://mods/unfplap/body_change/source.gd":
+	func is_active() -> bool:
+		return true
+
+	func handles_pony(_pony: Node3D) -> bool:
+		return true
+
+	func claims_body(_pony: Node3D) -> bool:
+		return true
+
+	func prepare_body(body: Node3D, _change: BODY_CHANGE_RECORD) -> BODY_FORM.BodyForm:
+		var form := BODY_FORM.default_form(body)
+		form.fit_id = "provider_fit"
+		return form
+
+
+class FakePony extends Node3D:
+	var identity: Resource
+
+
+func _pony(id: String) -> FakePony:
+	var pony := FakePony.new()
+	var identity := IDENTITY.new()
+	identity.id = id
+	pony.identity = identity
+	pony.set_meta("relationship_id", id)
+	root.add_child(pony)
+	return pony
 
 
 ## A base service with all four hooks. It records the hook, and the world root and player the scene
@@ -89,6 +125,7 @@ func run() -> void:
 	_check_api_node()
 	await _check_player_nodes()
 	_check_build()
+	_check_body_prepare()
 
 	body.free()
 	host.free()
@@ -268,6 +305,45 @@ func _check_build() -> void:
 		"the entry forwards the act's successful start to the integrations service")
 	act.free()
 	root.remove_child(entry)
+	entry.free()
+
+
+## A provider's form can be stored before the roster gives the body its anatomy node. The entry's
+## node hook presents that stored form, so the anatomy never falls back to the body's default fit.
+func _check_body_prepare() -> void:
+	var entry: Variant = MAIN.new()
+	var core := ANATOMY_CORE.new()
+	var change := BODY_CHANGE_SERVICE.new()
+	var source := FakeSource.new()
+	root.add_child(core)
+	root.add_child(change)
+	entry.set("anatomy_core", core)
+	entry.set("body_change", change)
+	change.register_source(source)
+	var pony := _pony("provider_mare")
+	entry.call("_on_pony", pony)
+	var prepared: BODY_FORM.BodyForm = change.form_for(pony)
+	check(prepared != null and prepared.fit_id == "provider_fit",
+		"a spawned body stores its provider form")
+	var node := ANATOMY.new(pony, null, core)
+	node.name = ANATOMY.NODE_NAME
+	pony.add_child(node)
+	entry.call("_on_mare_node", node)
+	var stored: BODY_FORM.BodyForm = core._parts.form_for(pony)
+	check(stored != null and stored.fit_id == "provider_fit",
+		"the anatomy node presents the provider form, not the body's default")
+	change.unbind_body(pony)
+	root.remove_child(node)
+	node.free()
+	root.remove_child(pony)
+	pony.free()
+	source.free()
+	change.shutdown()
+	root.remove_child(change)
+	change.free()
+	core.shutdown()
+	root.remove_child(core)
+	core.free()
 	entry.free()
 
 

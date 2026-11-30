@@ -47,13 +47,17 @@ const INK := Color("f4f1ff")
 const SHADE := Color("1a1624")
 const MUTED := Color(0.957, 0.945, 1.0, 0.6)
 
-## Both switches on. Recomposed once per frame, so a switch edit lands at the next boundary.
+## The profiler is measuring: either output is on and Enable debug allows the log. Recomposed once
+## per frame, so a switch edit lands at the next boundary.
 static var enabled := false
+## The console output is on this frame: only a window that prints reports its detail rows.
+static var logging := false
+## The panel output is on; the view is created on the first shown window.
+static var _showing := false
 
-## The perf switch read and the node that parents the panel: the entry binds them once.
-static var _read := Callable()
+## The node that parents the panel: the entry binds it once.
 static var _entry: Node = null
-## The panel, created on the first printed window.
+## The panel, created on the first shown window.
 static var _view: View = null
 
 # The open frames: one key and one start stamp per level, preallocated and reused.
@@ -73,19 +77,25 @@ static var _physics := -1
 static var _started := 0
 
 
-## Store the perf switch read and the entry node the panel hangs under. Idempotent.
-static func bind(perf_read: Callable, entry: Node) -> void:
-	_read = perf_read
+## Store the entry node the panel hangs under. Idempotent.
+static func bind(entry: Node) -> void:
 	_entry = entry
+
+
+## Set the console half from Perf output; the entry connects the config signal at boot.
+static func perf_enabled(on: bool) -> void:
+	logging = on
 
 
 ## Recompose the gate and open the entry's frame; a closed gate drops the window.
 static func start_frame() -> void:
-	enabled = _read.is_valid() and bool(_read.call()) and L.enabled
+	enabled = (logging or _showing) and L.enabled
 	if not enabled:
 		_hide()
 		_reset()
 		return
+	if not _showing:
+		_hide()
 	if _keys.size() == 0:
 		_keys.resize(STACK)
 		_stamps.resize(STACK)
@@ -171,7 +181,8 @@ static func _reset() -> void:
 	_open = 0
 
 
-## Print the window, hand its rows to the panel and start the next one.
+## Print the window when the console output is on, hand its rows to the panel when the panel is on,
+## and start the next one. The rows are always built, so a Show-only window still reports them.
 static func _print_window(now: int, physics: int) -> void:
 	var frames := maxi(1, _frames)
 	var ticks := float(maxi(0, physics - _physics)) / float(frames)
@@ -187,29 +198,31 @@ static func _print_window(now: int, physics: int) -> void:
 		"frames": frames,
 	}
 	var rows := _layout()
-	var text := "fps=%d frame=%.1fms phys=%.1fms tick=%.2f draws=%d prims=%d" % [
-		int(info["fps"]), float(info["frame_ms"]), float(info["phys_ms"]), ticks,
-		int(info["draws"]), int(info["prims"])]
-	for row: Dictionary in rows:
-		var total := float(row["total"])
-		# A residual row has no call of its own: only the unmeasured time is real.
-		var peak := "-"
-		var calls := "-"
-		if not bool(row["self"]):
-			peak = "%.2fms" % float(row["max"])
-			calls = str(int(row["calls"]))
-		text += "\n%-28s %8.2fms/s per-frame %8s max %7s calls %s" % [
-			str(row["prefix"]) + str(row["key"]), total, "%.3fms" % (total / float(frames)),
-			peak, calls]
 	_rows = rows
-	L.debug(text)
-	_show(rows, info)
+	if logging:
+		var text := "fps=%d frame=%.1fms phys=%.1fms tick=%.2f draws=%d prims=%d" % [
+			int(info["fps"]), float(info["frame_ms"]), float(info["phys_ms"]), ticks,
+			int(info["draws"]), int(info["prims"])]
+		for row: Dictionary in rows:
+			var total := float(row["total"])
+			# A residual row has no call of its own: only the unmeasured time is real.
+			var peak := "-"
+			var calls := "-"
+			if not bool(row["self"]):
+				peak = "%.2fms" % float(row["max"])
+				calls = str(int(row["calls"]))
+			text += "\n%-28s %8.2fms/s per-frame %8s max %7s calls %s" % [
+				str(row["prefix"]) + str(row["key"]), total, "%.3fms" % (total / float(frames)),
+				peak, calls]
+		L.debug(text)
+	if _showing:
+		_show(rows, info)
 	_reset()
 	_started = now
 	_physics = physics
 
 
-## Hand one window to the panel, which the entry parents the first time it prints.
+## Hand one window to the panel, which the entry parents the first time it shows.
 static func _show(rows: Array, info: Dictionary) -> void:
 	if not is_instance_valid(_entry):
 		return
@@ -218,6 +231,12 @@ static func _show(rows: Array, info: Dictionary) -> void:
 		_view.name = "UnfplapPerfView"
 		_entry.add_child(_view)
 	_view.show_window(rows, info)
+
+
+## Set the panel half from Perf output; the entry connects the config signal at boot. It is static
+## because the view is lazy, so the signal has a receiver before the first shown window.
+static func perf_view_enabled(on: bool) -> void:
+	_showing = on
 
 
 ## Hide the panel; a window already hidden costs one check.

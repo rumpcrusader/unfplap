@@ -15,6 +15,7 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 func run() -> void:
 	_check_migration()
+	_check_perf_migration()
 	_check_placement_migration()
 	if failures == 0:
 		print("CONFIG_MIGRATE_PASS")
@@ -63,6 +64,24 @@ func _check_migration() -> void:
 		"characters": {"fluttershy": {"cue_gap": 16.0}}}
 	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION) == unchanged,
 		"a current file has no structural step")
+
+
+## The old boolean perf switch becomes the output pill: on was print and panel, off was neither.
+func _check_perf_migration() -> void:
+	var enabled: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"debug_perf": true,
+	}, DOCUMENT.SCHEMA_VERSION)
+	check(str(enabled.get("perf_mode", "")) == "both",
+		"the old perf switch on becomes Both")
+	check(not enabled.has("debug_perf"), "the old perf key is erased")
+	var disabled: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"debug_perf": false,
+	}, DOCUMENT.SCHEMA_VERSION)
+	check(str(disabled.get("perf_mode", "")) == "none",
+		"the old perf switch off becomes None")
+	check(not disabled.has("debug_perf"), "the old perf key is erased when off")
 
 
 ## Every leaf path of a nested settings document.

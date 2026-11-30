@@ -73,6 +73,10 @@ func _ready() -> void:
 		L.error("the Mods autoload is missing; the mod is not loading")
 		set_process(false)
 		return
+	# Connected before the load so a saved Log, Show or Both reaches the profiler on boot; None
+	# needs no delivery because the service starts off.
+	C.perf_enabled.connect(PERF.perf_enabled)
+	C.perf_view_enabled.connect(PERF.perf_view_enabled)
 	if not C.load():
 		L.error("shipped settings data is invalid; the mod is not loading")
 		set_process(false)
@@ -80,7 +84,7 @@ func _ready() -> void:
 	add_to_group("pony_prompt_notes")
 	C.debug_mode_changed.connect(L.set_debug)
 	L.set_debug(C.debug_mode)
-	PERF.bind(func() -> bool: return C.debug_perf, self)
+	PERF.bind(self)
 	_build()
 	BUILD_STAMP.log_stamp()
 	mods.world_ready.connect(_on_world)

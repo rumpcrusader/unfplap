@@ -11,10 +11,21 @@ const GAME := preload("res://mods/unfplap/config/game.gd")
 var original := {}
 ## The debug switch change signal's listener: the values it was handed, in order.
 var debug_values: Array[bool] = []
+## The two Perf output halves' listeners: the values they were handed, in order.
+var perf_log_values: Array[bool] = []
+var perf_view_values: Array[bool] = []
 
 
 func _on_debug_mode(enabled: bool) -> void:
 	debug_values.append(enabled)
+
+
+func _on_perf_enabled(enabled: bool) -> void:
+	perf_log_values.append(enabled)
+
+
+func _on_perf_view_enabled(enabled: bool) -> void:
+	perf_view_values.append(enabled)
 
 
 ## A settings page stand-in: the three private calls the settings tab makes and its redraw count.
@@ -72,6 +83,7 @@ func run() -> void:
 	_check_coercion()
 	_check_live_controls()
 	_check_debug_signal()
+	_check_perf_signals()
 	_check_api_names()
 	_check_base_game_access()
 	if failures == 0:
@@ -166,6 +178,31 @@ func _check_debug_signal() -> void:
 	check_eq(debug_values, [changed, was_debug], "the restore emits the original value")
 	C.debug_mode_changed.disconnect(_on_debug_mode)
 	check_eq(C.debug_mode, was_debug, "the debug switch is left as it was")
+
+
+## Each Perf output half fires only when its own derived value changes.
+func _check_perf_signals() -> void:
+	var original_mode := C.perf_mode
+	C._set_value("perf_mode", "none")
+	perf_log_values.clear()
+	perf_view_values.clear()
+	C.perf_enabled.connect(_on_perf_enabled)
+	C.perf_view_enabled.connect(_on_perf_view_enabled)
+	C._set_value("perf_mode", "none")
+	check(perf_log_values.is_empty() and perf_view_values.is_empty(),
+		"a repeated None stays silent")
+	C._set_value("perf_mode", "log")
+	check_eq(perf_log_values, [true], "Log emits the console half once")
+	C._set_value("perf_mode", "both")
+	check_eq(perf_view_values, [true], "Both emits the panel half once")
+	C._set_value("perf_mode", "show")
+	check_eq(perf_log_values, [true, false], "Show turns the console half off")
+	C._set_value("perf_mode", "none")
+	check_eq(perf_view_values, [true, false], "None turns the panel half off")
+	C.perf_enabled.disconnect(_on_perf_enabled)
+	C.perf_view_enabled.disconnect(_on_perf_view_enabled)
+	C._set_value("perf_mode", original_mode)
+	check_eq(C.perf_mode, original_mode, "the perf output pill is left as it was")
 
 
 ## A script constant resolves a built-in before a same-named static function, so an API name that

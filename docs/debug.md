@@ -79,13 +79,15 @@ interleaved game output cannot continue a mod line and a line names where it cam
 both, no other module prints its own way, and every file logs through its own view of that sink; the
 one shared gate is what Enable debug moves.
 
-Print perf logs is a separate switch and needs Enable debug too. With both on, the profiler prints
-one window a second and the corner panel shows the same tree as it printed, every row coloured
-against its own target so a red cell is the place to look first. Every node the mod owns opens one
-chunk for each process, physics, input or skeleton-modification callback it runs, so a live tick
-always has a row; the per-mare chunks aggregate and report the live body count in the call column.
-A permanent first row gives the mod's whole cost in one line and keeps the window's worst single
-call, and the caption carries the engine frame numbers and the measured refresh rate once a second
-window exists. The panel ignores the mouse and never blocks the act view or the wheel.
+**Perf output** is a separate pill and needs Enable debug too. None leaves the profiler off and
+reading no clock. Log prints one window a second. Show draws the corner panel with the same tree,
+every row coloured against its own target so a red cell is the place to look first. Both does both.
+Every node the mod owns opens one chunk for each process, physics, input or skeleton-modification
+callback it runs, so a live tick always has a row; the per-mare chunks aggregate and report the
+live body count in the call column. A permanent first row gives the mod's whole cost in one line
+and keeps the window's worst single call, and the caption carries the engine frame numbers and the
+measured refresh rate once a second window exists. The panel ignores the mouse and never blocks
+the act view or the wheel.
 
-Either switch off hides the panel, and the next window redraws the same node.
+None, Log or a closed Enable debug keeps the panel hidden, and the next shown window redraws the
+same node.

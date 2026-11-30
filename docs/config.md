@@ -81,9 +81,10 @@ the next. The game's own four values are read-only mirrors refreshed from the ga
 autoload, and that refresh emits the same signal; the game key stays internal. A provider layer and
 a settled body change notify the same signal. The entry never relays a change itself.
 
-The debug switch has one extra signal of its own, emitted from that pass only when its stored value
-changes, so a write of the same value stays silent. The entry connects it straight to the shared log
-gate and applies the loaded value once when it wires the mod.
+The debug switch has one extra signal of its own, and Perf output has one per output half: the
+console and the panel. Each is emitted from that pass only when its own value changes, so a write
+that keeps it stays silent. The entry connects them straight to the shared log gate and the
+profiler and applies the loaded values once when it wires the mod.
 
 ## Persistence and migration
 

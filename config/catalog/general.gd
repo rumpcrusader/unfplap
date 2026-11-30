@@ -108,9 +108,11 @@ static func declarations() -> Array[TYPES.Declaration]:
 		+ "slow, Tease the other way; Saw has no easing; Hold pauses at full depth.",
 		GENERAL, "Auto Thrust"))
 
-	## Enables the profiler in `shared/perf.gd`; off means it reads no clock at all.
-	out.append(TYPES.flag("debug_perf", "debug_perf", "Print perf logs",
-		"Print the per-second performance block: the timed chunks as one tree, in an act and out of one alike. Requires Enable debug.", GENERAL, "") \
+	## Chooses the profiler outputs in `shared/perf.gd`; None leaves it reading no clock at all.
+	out.append(TYPES.choice("perf_mode", "perf_mode",
+		["none", "log", "show", "both"],
+		["None", "Log", "Show", "Both"],
+		"Perf output", "", GENERAL, "") \
 		.as_debug())
 
 	## Picks the climax face; `auto` scores the act in `face/` and chooses between the three

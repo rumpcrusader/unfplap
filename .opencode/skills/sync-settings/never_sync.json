@@ -1,7 +1,7 @@
 {
   "paths": [
     "debug_mode",
-    "debug_perf",
+    "perf_mode",
     "anatomy.anatomy_mode"
   ]
 }

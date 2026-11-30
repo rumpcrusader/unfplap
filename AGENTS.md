@@ -160,9 +160,9 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
 - **A timed chunk is one unconditional pair.** `PERF.begin("chunk")` and `PERF.end("chunk")`
   wrap a self-contained block and are never separated by an early `return`: an open frame at
   the frame's end is a bug the profiler reports and drops, not a shape to work around.
-- **Performance check.** With **Enable debug** + **Print perf logs**, read one `perf` block in
-  an act and one outside it before and after a change that touches the tick, the pose, the
-  camera or a service's composition. A chunk that moved into another chunk's row, or a row
+- **Performance check.** With **Enable debug** + **Perf output** set to **Log** or **Both**, read
+  one `perf` block in an act and one outside it before and after a change that touches the tick, the
+  pose, the camera or a service's composition. A chunk that moved into another chunk's row, or a row
   that grew without a matching change, is the signal; record the rows, never a claim.
 
 ## Documentation

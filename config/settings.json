@@ -116,7 +116,6 @@
 	},
 	"debug_hide_tails": false,
 	"debug_mode": false,
-	"debug_perf": false,
 	"features": {
 		"act_controls": true,
 		"act_input_shield": true,
@@ -188,6 +187,7 @@
 		"radius": 0.26,
 		"smack_intensity": 0.45
 	},
+	"perf_mode": "none",
 	"presentation": {
 		"act": {
 			"climax_mode": "fluster"

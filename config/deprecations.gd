@@ -116,6 +116,9 @@ static var _rules: Array[Rule] = [
 	deprecated("anatomy.coat_follow"),
 	# The separate log switch folded into the debug switch.
 	deprecated("debug_logs"),
+	# The perf switch became a four-way output pill; on printed and showed, off did neither.
+	deprecated("debug_perf").mapped(func(value: Variant) -> Dictionary:
+		return {"perf_mode": "both" if bool(value) else "none"}),
 	# The hull precision became separate width and height cells.
 	deprecated("debug.pantyhose_hull_resolution").mapped(func(value: Variant) -> Dictionary:
 		return {"debug.pantyhose_hull_width": value, "debug.pantyhose_hull_height": value}),

@@ -1,17 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The one profiler: the gate, the open-frame stack, one window a second, the rows and the panel
-## helpers.
+## The one profiler: the output halves, the gate, the open-frame stack, one window a second, the
+## rows and the panel helpers.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/perf/test_perf.gd
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tests/perf/test_perf")
-
-var perf_read := true
-
-
-func _switch() -> bool:
-	return perf_read
 
 
 func _frame() -> void:
@@ -43,50 +37,79 @@ func _row(rows: Array, key: String) -> Dictionary:
 
 func run() -> void:
 	L.set_debug(true)
-	PERF.bind(Callable(self, "_switch"), null)
-	await _check_gate()
+	PERF.bind(null)
+	_check_gate()
 	await _check_window()
 	await _check_tree()
 	await _check_discard()
 	_check_panel()
+	PERF.perf_enabled(false)
+	PERF.perf_view_enabled(false)
 	if failures == 0:
 		print("PERF_PASS")
 	finish()
 
 
-## Both switches on is the gate; off, a chunk costs nothing and the window stays shut.
+## Either output opens the gate; the two halves follow their own mode and debug can close both.
 func _check_gate() -> void:
-	perf_read = false
+	PERF.perf_enabled(false)
+	PERF.perf_view_enabled(false)
 	PERF.start_frame()
-	check(not PERF.enabled, "the gate needs the perf switch")
+	check(not PERF.enabled, "the gate is shut with no output")
+	check(not PERF.logging and not PERF._showing, "no output leaves both halves off")
 	PERF.begin("off_chunk")
 	check(PERF._open == 0, "an off frame opens no chunk")
 	PERF.end("off_chunk")
 	PERF.end_frame()
-	perf_read = true
-	L.set_debug(false)
+
+	PERF.perf_enabled(true)
 	PERF.start_frame()
-	check(not PERF.enabled, "the gate needs the debug switch")
-	PERF.end_frame()
-	L.set_debug(true)
-	PERF.start_frame()
-	check(PERF.enabled, "both switches open the gate")
+	check(PERF.enabled and PERF.logging, "Log opens the gate with the console half")
+	check(not PERF._showing, "Log leaves the panel half off")
 	check(PERF._open == 1, "the entry frame is the first open chunk")
 	PERF.end_frame()
 	check(PERF._open == 0, "the entry frame closes with the frame")
 
+	PERF.perf_enabled(false)
+	PERF.perf_view_enabled(true)
+	PERF.start_frame()
+	check(PERF.enabled, "Show opens the gate")
+	check(not PERF.logging and PERF._showing, "Show turns on only the panel half")
+	PERF.end_frame()
 
-## One window a second: the rows of a closed window are readable, and a short window is not.
+	PERF.perf_enabled(true)
+	PERF.start_frame()
+	check(PERF.enabled and PERF.logging and PERF._showing, "Both turns both halves on")
+	PERF.end_frame()
+
+	L.set_debug(false)
+	PERF.start_frame()
+	check(not PERF.enabled, "the debug gate closes either output")
+	PERF.begin("debug_off_chunk")
+	check(PERF._open == 0, "a debug-off frame opens no chunk")
+	PERF.end("debug_off_chunk")
+	PERF.end_frame()
+	L.set_debug(true)
+
+
+## One window a second: the rows of a closed window are readable, and a short window is not. The
+## window that closes here runs on the panel half alone, so the rows still exist without a print.
 func _check_window() -> void:
+	PERF.perf_enabled(true)
+	PERF.perf_view_enabled(false)
 	# The window that the gate check left open closes here, so the next one starts fresh.
 	await create_timer(1.1).timeout
 	_frame()
 	_frame_with("window_marker")
 	check(not _has(PERF.last_frame(), "window_marker"),
 		"a window under a second has not closed")
+	PERF.perf_enabled(false)
+	PERF.perf_view_enabled(true)
+	check(not PERF.logging and PERF._showing, "the open window switches to Show")
 	await create_timer(1.1).timeout
 	_frame_with("window_marker")
 	var rows := PERF.last_frame()
+	check(not PERF.logging, "the Show-only window prints no console block")
 	check(_has(rows, "window_marker"), "the window closes a second after it opened")
 	check(_has(rows, "entry_process"), "the entry frame is a row of the window")
 	var marker := _row(rows, "window_marker")

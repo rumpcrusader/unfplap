@@ -41,7 +41,7 @@ var max_depth: float = 0.0
 var min_depth: float = 0.0
 var pace: float = 0.0
 var curve: String = ""
-var debug_perf: bool = false
+var perf_mode: String = ""
 var climax_mode: String = ""
 var blush_arc: bool = false
 var face_debug: bool = false
@@ -286,6 +286,13 @@ var updated: Signal = CHANGE.updated
 ## Emitted only when Enable debug's stored value changes; the entry connects it to the log gate.
 signal debug_mode_changed(enabled: bool)
 
+## Emitted only when Perf output's console half changes; on means Log or Both. It is the console
+## output, not the whole profiler: Show keeps the profiler measuring with this off.
+signal perf_enabled(enabled: bool)
+
+## Emitted only when Perf output's panel half changes; on means Show or Both.
+signal perf_view_enabled(enabled: bool)
+
 ## The final merged cast: base cast, provider ids, player override ids and live adult mares. It
 ## holds the one `default` entry and never `anon`.
 var chars: Dictionary[String, TYPES.CharacterConfiguration]:
@@ -416,11 +423,29 @@ func _write(data: Dictionary) -> void:
 ## always in its declared bounds and a hot consumer never clamps.
 func _apply_values_from(data: Dictionary) -> void:
 	var was_debug := debug_mode
+	var was_logging := _perf_logging(perf_mode)
+	var was_showing := _perf_showing(perf_mode)
 	for d: TYPES.Declaration in _decl_order:
 		var raw: Variant = DOCUMENT.read_path(data, d.path, d.default)
 		set(d.name, _field_value(d, raw))
 	if debug_mode != was_debug:
 		debug_mode_changed.emit(debug_mode)
+	var logging := _perf_logging(perf_mode)
+	if logging != was_logging:
+		perf_enabled.emit(logging)
+	var showing := _perf_showing(perf_mode)
+	if showing != was_showing:
+		perf_view_enabled.emit(showing)
+
+
+## Perf output's console half: Log and Both print the window.
+func _perf_logging(mode: String) -> bool:
+	return mode == "log" or mode == "both"
+
+
+## Perf output's panel half: Show and Both draw the window.
+func _perf_showing(mode: String) -> bool:
+	return mode == "show" or mode == "both"
 
 
 ## The typed field value for one raw stored value.

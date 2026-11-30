@@ -96,7 +96,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	PERF.begin("tail_seat_process")
-	if PERF.enabled:
+	if PERF.logging:
 		_perf_window += delta
 		if _perf_window >= 1.0:
 			_perf_window = 0.0
@@ -308,7 +308,7 @@ func refresh_all() -> void:
 		else:
 			_apply_lift(row)
 		rebuilt += 1
-	if PERF.enabled and rebuilt > 0:
+	if PERF.logging and rebuilt > 0:
 		L.debug("perf refresh checked=%d rebuilt=%d", [checked, rebuilt])
 	if style_changed:
 		for pony: Node in _rows.keys():

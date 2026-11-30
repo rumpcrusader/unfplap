@@ -316,6 +316,8 @@ var _act_hold_fired := false
 var _kiss_used := false
 var _kiss_ready_at := 0
 var _kiss_side := 0.0
+## One gate line per kiss-key press, so a refusal names its own values in the debug log.
+var _kiss_logged := false
 
 ## The automatic stroke: the readout, the generator and the hold-X layer.
 var _auto := T.AutoReadout.new()
@@ -340,7 +342,7 @@ func _init() -> void:
 func bind(view: POSE_VIEW = null, ctx: T.Context = null) -> void:
 	if view != null:
 		_view = view
-	if _ctx() != null:
+	if ctx != null:
 		_ctx_ref = weakref(ctx)
 	if not _started:
 		start_act()
@@ -365,6 +367,7 @@ func start_act() -> void:
 	_reset_hold()
 	_kiss_used = false
 	_kiss_ready_at = 0
+	_kiss_logged = false
 	_mouse_recapture_logged = false
 	_started = true
 
@@ -676,15 +679,32 @@ func _auto_layer_tick(delta: float) -> void:
 			",".join(actions), _auto.min_depth * 100.0, _auto.max_depth * 100.0, _auto.pace])
 
 
-## The kiss key and the lean: one intent per frame. The state starts or stops the kiss module and
-## writes the touch; the part only decides whether the player asked.
+## The kiss key and the leaned view: one intent per frame. The state starts or stops the kiss module
+## and writes the touch; the part only decides whether the player asked.
 func _kiss_tick() -> void:
+	_kiss_step(Input.is_physical_key_pressed(KEY_F), Input.is_action_pressed("move_forward"))
+
+
+## One kiss decision from the raw key state. The leaned view is the authority, so the kiss follows
+## what the player sees rather than a key still being held; the requested side only latches which
+## side the kiss takes. `forward_down` is the W read for the gate log.
+func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	var family := _pose_family()
 	var allowed := _active()
+	var side := _lean_view_side()
+	var forward := _shot_lean()
 	var wanted := allowed and family in ["bed", "standing"] and not _panel.open \
 		and not _mouth_contact() \
-		and MOTION.kiss_wanted(family, Input.is_physical_key_pressed(KEY_F),
-			Input.is_action_pressed("move_forward"), _lean_side(), _lean_forward())
+		and MOTION.kiss_wanted(family, key_down, side, forward)
+	if key_down and not _kiss_logged:
+		_kiss_logged = true
+		var shown := _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown()
+		LOG.debug("kiss gate family=%s phase=%s live=%s f=%s w=%s side=%.2f forward=%.2f requested=(%.2f, %.2f) wanted=%s shown=%s used=%s panel=%s mouth=%s", [
+			family, _phase_name(), str(allowed), str(key_down), str(forward_down), side,
+			forward, _lean_side(), _lean_forward(), str(wanted), str(shown),
+			str(_kiss_used), str(_panel.open), str(_mouth_contact())])
+	elif not key_down:
+		_kiss_logged = false
 	if not wanted:
 		if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
 			var stop := T.KissIntent.new()
@@ -704,7 +724,7 @@ func _kiss_tick() -> void:
 	start.side = _kiss_side
 	_kiss = start
 	LOG.debug("kiss ask family=%s forward=%.2f side=%.2f", [
-		family, _lean_forward(), _kiss_side])
+		family, forward, _kiss_side])
 
 
 ## The requested lean, never the smoothed view, so a side switch and an immediate press latch the
@@ -720,6 +740,16 @@ func _lean_side() -> float:
 
 func _lean_forward() -> float:
 	return float(_ctx().camera.lean_forward) if _ctx() != null else 0.0
+
+
+## The side lean the camera is showing: the kiss trigger's authority.
+func _lean_view_side() -> float:
+	return float(_ctx().camera.lean_view_side) if _ctx() != null else 0.0
+
+
+## The forward lean the camera is showing, including the idle sway.
+func _shot_lean() -> float:
+	return float(_ctx().camera.shot_lean) if _ctx() != null else 0.0
 
 
 ## Turn it on from the hand's current share, or off.

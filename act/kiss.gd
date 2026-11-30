@@ -229,13 +229,18 @@ func _start_base_kiss() -> bool:
 	var body := mare
 	if not is_instance_valid(body) or not WORLD.ready() \
 			or not is_instance_valid(WORLD.player_rig()):
+		LOG.debug("base kiss refuse reason=no_body pony=%s", [pony_id])
 		return false
 	var affection := body.get_node_or_null("Affection")
 	var affection_view := WORLD.affection()
 	var kisser := affection_view.kisser()
 	if not is_instance_valid(affection) or not is_instance_valid(kisser):
+		LOG.debug("base kiss refuse reason=no_kisser pony=%s affection=%s kisser=%s", [
+			pony_id, str(is_instance_valid(affection)), str(is_instance_valid(kisser))])
 		return false
 	if not str(affection.get("kind")).is_empty():
+		LOG.debug("base kiss refuse reason=busy pony=%s kind=%s", [
+			pony_id, str(affection.get("kind"))])
 		return false
 	var anon := WORLD.anon()
 	var was_locked := anon.controls_locked()
@@ -243,6 +248,11 @@ func _start_base_kiss() -> bool:
 	var begun := affection_view.begin_from_pony(body)
 	anon.set_controls_locked(was_locked)
 	if not begun:
+		var view: Camera3D = WORLD.camera()
+		var gap := body.global_position.distance_to(view.global_position) \
+			if is_instance_valid(view) else -1.0
+		LOG.debug("base kiss refuse reason=stock pony=%s gap=%.2f mouse=%d runtime=%s", [
+			pony_id, gap, Input.mouse_mode, str(body.has_meta("relationship_runtime"))])
 		return false
 	_apply_kiss_forelegs()
 	_base_kiss_active = true

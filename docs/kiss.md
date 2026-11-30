@@ -13,9 +13,10 @@ starts it.
 
 ## The decision
 
-The kiss key held at a full lean asks for a kiss: the side lean in standing, the forward lean plus
-the forward key in missionary. A side press also pushes the forward target, so the forward key is
-what separates a real front lean from a sideways one. A kiss starts once per hold, and a completed
+The kiss key held at a full lean asks for a kiss: the side lean in standing and the forward lean in
+missionary. The leaned view is what asks, so releasing the lean key at full lean still counts. A side
+press also pushes the forward target, so in missionary the side's own share keeps a sideways lean
+out of the front kiss. A kiss starts once per hold, and a completed
 kiss holds off the next one briefly. The side is latched from the requested lean, not the lagging
 camera, so switching sides and pressing again cannot keep the old side.
 

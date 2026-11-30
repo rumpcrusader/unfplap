@@ -26,9 +26,12 @@ const KISS_LEAN_SIDE_M := 0.18
 const KISS_LEAN_DROP_M := 0.035
 ## The camera's yaw toward her at a full kiss lean, in degrees.
 const KISS_CAMERA_YAW_DEG := 10.0
-## The lean the standing and missionary keys ask for, in the leaning axis' own units.
+## The lean the standing kiss asks for, and the forward lean the bed kiss asks for.
 const STANDING_KISS_LEAN := 0.90
 const MISSIONARY_KISS_LEAN := 0.90
+## A bed side press also folds into the forward lean, so the side's own share tells a front lean
+## from a sideways one; a real front lean keeps it near zero.
+const MISSIONARY_KISS_SIDE_MAX := 0.50
 
 
 ## Pure mapping for tests: vector x is side, y is forward. Q/E contribute both.
@@ -68,17 +71,17 @@ static func lean_action_kind(profile: String, _side: float) -> String:
 	return ""
 
 
-## Whether the key and the lean ask for a kiss in this family. Pure, so the trigger is testable
-## without a scene; `forward_down` is required because the lean map folds a side press into the
-## forward axis.
-static func kiss_wanted(family: String, key_down: bool, forward_down: bool,
-		lean_side: float, lean_forward: float) -> bool:
+## The pure kiss decision: the key plus the view's own lean. The bed gate also reads the side share,
+## because the lean map adds a side press to the forward axis; standing reads the side alone.
+static func kiss_wanted(family: String, key_down: bool, lean_side: float,
+		lean_forward: float) -> bool:
 	if not key_down:
 		return false
 	if family == "standing":
 		return absf(lean_side) >= STANDING_KISS_LEAN
 	if family == "bed":
-		return forward_down and lean_forward >= MISSIONARY_KISS_LEAN
+		return lean_forward >= MISSIONARY_KISS_LEAN \
+			and absf(lean_side) < MISSIONARY_KISS_SIDE_MAX
 	return false
 
 

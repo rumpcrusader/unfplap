@@ -1,0 +1,51 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The shared act motion math the camera and the kiss trigger read: the lean mapping and the kiss
+## gate. Pure values only; no scene.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_motion.gd
+
+const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+
+
+func run() -> void:
+	_check_lean_map()
+	_check_kiss_wanted()
+	if failures == 0:
+		print("ACT_MOTION_PASS")
+	finish()
+
+
+## A side press folds into the forward target, which is why the bed gate also reads the side share.
+func _check_lean_map() -> void:
+	check(MOTION.lean_targets(-1.0, 0.0).is_equal_approx(Vector2(1.0, -1.0)),
+		"a side press asks for forward and side together")
+	check(MOTION.lean_targets(0.0, -1.0).is_equal_approx(Vector2(1.0, 0.0)),
+		"a forward press asks for forward alone")
+	check(MOTION.lean_targets(0.0, 1.0).is_equal_approx(Vector2(-1.0, 0.0)),
+		"a back press asks for the negative forward")
+
+
+## The leaned view is the authority: a full side lean asks in standing and a full front lean asks in
+## missionary, whether or not the lean key is still held.
+func _check_kiss_wanted() -> void:
+	check(not MOTION.kiss_wanted("standing", false, 1.0, 0.0),
+		"the standing kiss needs the kiss key")
+	check(MOTION.kiss_wanted("standing", true, 0.95, 0.0),
+		"a full standing side lean asks")
+	check(not MOTION.kiss_wanted("standing", true, 0.85, 0.0),
+		"a half standing side lean asks for no kiss")
+	check(MOTION.kiss_wanted("standing", true, -0.95, 0.0),
+		"either standing side asks")
+	check(not MOTION.kiss_wanted("bed", false, 0.0, 1.0),
+		"the bed kiss needs the kiss key")
+	check(MOTION.kiss_wanted("bed", true, 0.0, 0.95),
+		"a full bed front lean asks with no forward key held")
+	check(not MOTION.kiss_wanted("bed", true, 0.0, 0.85),
+		"a half bed front lean asks for no kiss")
+	check(MOTION.kiss_wanted("bed", true, 0.3, 0.95),
+		"a small side share still reads as a front lean")
+	check(not MOTION.kiss_wanted("bed", true, 1.0, 0.95),
+		"a folded side press stays a lean, not a front kiss")
+	check(not MOTION.kiss_wanted("oral", true, 0.0, 1.0),
+		"an unknown family asks for no kiss")
+	check(near(MOTION.kiss_pony_side(-0.7), -1.0) and near(MOTION.kiss_pony_side(0.0), 0.0),
+		"the latched side follows the lean's sign")

@@ -251,6 +251,7 @@ func run() -> void:
 	_check_part_defaults()
 	_check_penetration()
 	_check_input_verbs()
+	_check_kiss_trigger()
 	_check_seated_q()
 	_check_player_lock()
 	_check_hold_verbs()
@@ -289,6 +290,42 @@ func _check_input_verbs() -> void:
 	input.set_phase("Afterglow")
 	check(input.event(_key(KEY_G)), "the afterglow still consumes the smack key")
 	check(not input.take_smack(), "the afterglow queues no smack")
+
+
+## The kiss trigger follows the leaned view, not the keys still held: a full side lean asks in
+## standing, a full front lean in missionary, and a folded side press stays a lean.
+func _check_kiss_trigger() -> void:
+	var bed: Variant = _kiss_trigger("bed", 0.0, 1.0, true)
+	check(bed != null and bool(bed.start), "a full bed front lean asks without W held")
+	check(is_zero_approx(bed.side), "a centred bed kiss latches no side")
+	check(_kiss_trigger("bed", 0.0, 0.5, true) == null, "a half bed lean asks for no kiss")
+	check(_kiss_trigger("bed", 1.0, 1.0, true) == null,
+		"a folded side press stays a lean, not a front kiss")
+	check(_kiss_trigger("bed", 0.0, 1.0, false) == null, "no kiss key asks for no kiss")
+	var standing: Variant = _kiss_trigger("standing", -1.0, 0.0, true)
+	check(standing != null and bool(standing.start), "a full standing side lean asks")
+	check(near(standing.side, -1.0), "the standing kiss latches the leaned side")
+	check(_kiss_trigger("standing", 0.5, 1.0, true) == null,
+		"a half standing side lean asks for no kiss")
+
+
+## One kiss decision at a known leaned view and key state; the returned intent is the queue's.
+func _kiss_trigger(family: String, side: float, forward: float, key_down: bool) -> Variant:
+	var ctx: T.Context = T.Context.new()
+	ctx.metrics = T.Types.ActMetrics.new()
+	ctx.camera = CAMERA.new(ctx)
+	ctx.camera.lean_side = side
+	ctx.camera.lean_forward = forward
+	ctx.camera.lean_view_side = side
+	ctx.camera.shot_lean = forward
+	var view: RefCounted = POSE_VIEW.new()
+	view.family = family
+	view.contact_kind = "opening"
+	var input: RefCounted = INPUT.new()
+	input.bind(view, ctx)
+	input.set_phase("Progress")
+	input.call("_kiss_step", key_down, false)
+	return input.take_kiss()
 
 
 ## The seated Q hold is the input part's every-frame write, while the scene lease leaves it alone;

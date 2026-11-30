@@ -408,6 +408,8 @@ func begin_act(family: String, player_pony: bool, headset: bool) -> bool:
 		return false
 	free_camera_active = true
 	camera = main_camera()
+	if view != null:
+		view.capture_base()
 	if family == "standing" and is_instance_valid(camera):
 		view.prepare()
 		if standing_anon != null:

@@ -1022,8 +1022,8 @@ func _check_accessors() -> void:
 		node.free()
 
 
-## A standing act that ends while leaning gives the player camera's rotation back, not only its
-## position; a bed act has no live camera view and leaves the camera to the scene snapshot.
+## The act's one camera give-back: the base recorded before the act's first write comes back for
+## both families, rotation included.
 func _check_lean_exit() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
@@ -1047,15 +1047,24 @@ func _check_lean_exit() -> void:
 	standing.call("restore")
 	check(view.rotation.is_equal_approx(base),
 		"the standing restore gives the camera's rotation back")
-	check(not standing._standing_rotation_saved, "the restore clears the rotation token")
+	check(not standing._base_rotation_saved, "the restore clears the rotation token")
+
+	# A bed act writes the shot basis and the eye every tick; the same give-back restores the local
+	# transform the act found.
 	_pose(ctx, "bed")
 	view.rotation = base
-	ctx.camera = CAMERA.new(ctx)
-	ctx.camera.camera_owned = true
-	var bed_view: RefCounted = CAMERA_VIEW.new(ctx)
-	bed_view.call("restore")
+	view.position = Vector3(0.0, 1.7, 0.0)
+	var bed_part: CAMERA = CAMERA.new(ctx)
+	ctx.camera = bed_part
+	check(not bool(bed_part.begin_act("bed", false, false)), "a desktop bed act opens the view")
+	view.rotation = Vector3(0.6, 0.3, -0.2)
+	view.position = Vector3(0.0, 1.55, -0.1)
+	bed_part.bob = 0.02
+	bed_part.finish_act()
 	check(view.rotation.is_equal_approx(base),
-		"a bed restore leaves the game camera's rotation alone")
+		"the bed restore gives the camera's rotation back")
+	check(view.position.is_equal_approx(Vector3(0.0, 1.7, 0.0)),
+		"the bed restore gives the camera's position back")
 	_free_fixture(made)
 
 

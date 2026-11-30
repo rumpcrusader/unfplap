@@ -31,16 +31,16 @@ for the act so its capsule cannot resolve against the bed it stands in, and the 
 is what the forced pitch reproduces even while the entrance has her still standing beside the
 mattress. The camera stays at that eye; the lean blends the pose's authored shot bases — start at
 rest, the front shot on W, the back shot on S and the side shots on Q/E — so the view follows the
-authored look path instead of holding the start aim. The scene snapshot gives his spot and the
-start framing back at the exit; the placement gives the eye line and the aim back before it.
+authored look path instead of holding the start aim. The scene snapshot gives his spot and hers back
+at the exit; the view gives the camera's own local transform back, and the placement gives the eye
+line and the aim back before it.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
 `Finish(reason)`); the stable public names live only at the API boundary.
 Progress owns the readiness part, the input verbs, the kiss, the running scene check, the scene
-lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. It
-refreshes the bed snapshot's camera once the entrance has settled, and its live frames plus the
-afterglow's are the ones the optional VR part runs in.
+lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. Its
+live frames plus the afterglow's are the ones the optional VR part runs in.
 
 `Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel
 ends it early. It marks the act completed and holds the presentation and the close window. It does

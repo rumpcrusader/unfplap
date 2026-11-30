@@ -12,14 +12,12 @@ const TOKEN_ACT := "unfplap:"
 
 
 ## The pre-act scene token. A moving bed carries the whole scene with it, so the restore applies the
-## bed's rigid delta since this capture. The camera is kept whole because its child transform is
-## written after the rig is back in place.
+## bed's rigid delta since this capture. The camera is not part of it: the act's view owns the one
+## camera give-back.
 class Scene extends RefCounted:
 	var saved := false
 	var player := Transform3D.IDENTITY
 	var pony := Transform3D.IDENTITY
-	var camera: Camera3D = null
-	var camera_at := Transform3D.IDENTITY
 	var bed_saved := false
 	var bed := Transform3D.IDENTITY
 
@@ -67,9 +65,8 @@ func set_pose_family(family: String) -> void:
 	pose_family = family
 
 
-## Remember the player, her, the bed and the camera once the start's setup has placed the pair and
-## before the presentation takes the camera. A start with no body or no player has no scene to give
-## back.
+## Remember the player, her and the bed once the start's setup has placed the pair and before the
+## presentation takes the camera. A start with no body or no player has no scene to give back.
 func capture_scene(bed: Node3D) -> void:
 	scene.saved = false
 	scene.bed_saved = false
@@ -77,9 +74,6 @@ func capture_scene(bed: Node3D) -> void:
 	var player: Node3D = WORLD.player_rig()
 	if not is_instance_valid(pony) or not is_instance_valid(player):
 		return
-	scene.camera = WORLD.camera()
-	if is_instance_valid(scene.camera):
-		scene.camera_at = scene.camera.global_transform
 	scene.player = player.global_transform
 	scene.pony = pony.global_transform
 	scene.bed_saved = is_instance_valid(bed)
@@ -88,21 +82,8 @@ func capture_scene(bed: Node3D) -> void:
 	scene.saved = true
 
 
-## Refresh the camera's part of the token once the entrance has settled. The start captured it while
-## the shot was still opening, so its restore would put the camera back at the entrance's framing.
-## The player and her keep the start's capture: that is the spot the act began at, and the posed
-## position is not.
-func resnapshot_camera() -> void:
-	if not scene.saved:
-		return
-	scene.camera = WORLD.camera()
-	if is_instance_valid(scene.camera):
-		scene.camera_at = scene.camera.global_transform
-
-
-## Put the player, her and the camera back relative to the bed as the act found them. The player
-## goes back before the camera: setting his yaw rotates the camera child, so the snapshot camera
-## transform has to be applied last.
+## Put the player, her and the bed back relative to the bed as the act found them. The camera is the
+## act view's to give back; this token never writes it.
 func restore_scene() -> void:
 	if not scene.saved:
 		return
@@ -117,12 +98,8 @@ func restore_scene() -> void:
 	player.global_transform = delta * scene.player
 	pony.global_transform = delta * scene.pony
 	pony.reset_physics_interpolation()
-	if is_instance_valid(scene.camera):
-		scene.camera.global_transform = delta * scene.camera_at
-		scene.camera.make_current()
-	LOG.debug("scene restore: bed_shift=%.2f camera=%s player=%s pony=%s", [
-		bed_shift, str((delta * scene.camera_at).origin),
-		str((delta * scene.player).origin), str((delta * scene.pony).origin)])
+	LOG.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
+		bed_shift, str((delta * scene.player).origin), str((delta * scene.pony).origin)])
 
 
 ## Take the navigator: the act owns the lease and holds her in place. The token is the runtime's

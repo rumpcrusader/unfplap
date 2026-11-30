@@ -1,7 +1,8 @@
 extends RefCounted
-## The act's camera view: the standing offsets and their give-back, the authored bed look path,
-## the lean look, the facing lock, the glance and the look clamp, on the game camera the rig carries.
-## The Act's camera part owns the player write; this module owns the view's live offsets.
+## The act's camera view: the pre-act base and its one give-back, the standing offsets, the authored
+## bed look path, the lean look, the facing lock, the glance and the look clamp, on the game camera
+## the rig carries. The Act's camera part owns the player write; this module owns the view's live
+## offsets and the camera's only restore.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -36,11 +37,12 @@ var _pose_cfg_key := ""
 var _applied_bob := 0.0
 var _applied_lean := 0.0
 var _applied_side := 0.0
-var _standing_base_local := Vector3.ZERO
-var _standing_base_saved := false
-## The player camera's rotation before the act wrote the lean; the standing restore gives it back.
-var _standing_rotation := Vector3.ZERO
-var _standing_rotation_saved := false
+## The player camera's local transform before the act's first write; `restore()` is its one
+## give-back for both families.
+var _base_local := Vector3.ZERO
+var _base_saved := false
+var _base_rotation := Vector3.ZERO
+var _base_rotation_saved := false
 var _depth_prev := 0.0
 var _depth_speed := 0.0
 var _facing_basis := Basis.IDENTITY
@@ -207,15 +209,15 @@ func _kiss_camera_yaw_deg() -> float:
 	return C.camera_yaw_deg
 
 
-## The render-time eye write was the bed act's own camera; the game camera follows the rig now, so
-## this module writes nothing per frame for a bed act.
-## Put the player camera back where it stood; the act's live offsets are gone.
+## Put the player camera back at the local transform the act found. This is the act's only camera
+## give-back: both families use it, and the scene token never writes the camera. A camera the act
+## never took keeps its transform.
 func restore() -> void:
 	_sync()
 	if is_instance_valid(camera):
-		if _standing_base_saved:
-			camera.position = Vector3(_standing_base_local.x, float(_ctx().camera.eye_line),
-				_standing_base_local.z)
+		if _base_saved and not camera.top_level:
+			camera.position = Vector3(_base_local.x, float(_ctx().camera.eye_line),
+				_base_local.z)
 		elif camera.top_level:
 			if absf(_applied_bob) > 0.00001:
 				camera.global_position -= Vector3.UP * _applied_bob
@@ -227,15 +229,31 @@ func restore() -> void:
 			camera.position.y = float(_ctx().camera.eye_line)
 			camera.position.z += _applied_lean
 			camera.position.x -= _applied_side
+		if _base_rotation_saved:
+			camera.rotation = _base_rotation
 	_applied_bob = 0.0
 	_applied_lean = 0.0
 	_applied_side = 0.0
-	_standing_base_saved = false
-	if _standing_rotation_saved and is_instance_valid(camera):
-		camera.rotation = _standing_rotation
-	_standing_rotation_saved = false
+	_base_saved = false
+	_base_rotation_saved = false
+	_base_local = Vector3.ZERO
+	_base_rotation = Vector3.ZERO
 	_depth_prev = 0.0
 	_depth_speed = 0.0
+
+
+## Record the player camera's local transform before the act's first write. `begin_act()` calls it
+## as soon as the camera is taken; a standing placement re-reads the position later, but the
+## rotation stays the one the act found.
+func capture_base() -> void:
+	_sync()
+	if not is_instance_valid(camera):
+		return
+	_base_local = camera.position
+	_base_saved = true
+	if not _base_rotation_saved:
+		_base_rotation = camera.rotation
+		_base_rotation_saved = true
 
 
 ## The standing camera's own base state for a fresh act. The frame writes the base aim.
@@ -243,12 +261,12 @@ func prepare() -> void:
 	_sync()
 	if not is_instance_valid(camera):
 		return
-	_standing_base_local = camera.position
-	_standing_base_saved = true
+	_base_local = camera.position
+	_base_saved = true
 	# The placement rebases the view more than once; only the first save is the pre-act rotation.
-	if not _standing_rotation_saved:
-		_standing_rotation = camera.rotation
-		_standing_rotation_saved = true
+	if not _base_rotation_saved:
+		_base_rotation = camera.rotation
+		_base_rotation_saved = true
 	if _ctx() != null:
 		_ctx().host.mark_camera_basis_ready()
 		if _pose_family() == "standing" and _has_facing and not _facing_override_on:
@@ -297,10 +315,10 @@ func reset() -> void:
 	_applied_bob = 0.0
 	_applied_lean = 0.0
 	_applied_side = 0.0
-	_standing_base_saved = false
-	_standing_base_local = Vector3.ZERO
-	_standing_rotation = Vector3.ZERO
-	_standing_rotation_saved = false
+	_base_saved = false
+	_base_local = Vector3.ZERO
+	_base_rotation = Vector3.ZERO
+	_base_rotation_saved = false
 	_depth_prev = 0.0
 	_depth_speed = 0.0
 	_has_facing = false
@@ -403,11 +421,11 @@ func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> 
 		return
 	var seated := WORLD.anon().seat() != null
 	var eye_height := _standing_eye_height()
-	if _standing_base_saved and not camera.top_level and not seated:
+	if _base_saved and not camera.top_level and not seated:
 		camera.position = Vector3(
-			_standing_base_local.x + side,
+			_base_local.x + side,
 			eye_height + vertical,
-			_standing_base_local.z - forward)
+			_base_local.z - forward)
 		_applied_bob = vertical
 		_applied_lean = forward
 		_applied_side = side

@@ -99,7 +99,6 @@ class StubHold extends HOLD:
 	var log: Array[String] = []
 	var carries := 0
 	var snapshots := 0
-	var resnapshots := 0
 
 	func _init() -> void:
 		pass
@@ -116,10 +115,6 @@ class StubHold extends HOLD:
 		snapshots += 1
 		log.append("snapshot")
 		super.capture_scene(bed)
-
-	func resnapshot_camera() -> void:
-		resnapshots += 1
-		super.resnapshot_camera()
 
 
 ## The per-act footstool: the case loan, the floor read and the one placement, recorded.
@@ -601,14 +596,16 @@ func _check_cradle_placement() -> void:
 	bed.queue_free()
 
 
-## The lease's scene token: the start captures the pair the setup left, the entrance refresh moves
-## only the camera's part, and the restore applies the bed's own move before the camera.
+## The lease's scene token: the start captures the pair the setup left, and the restore applies the
+## bed's own move to them. The camera is the act view's give-back, so this token never writes it.
 func _check_hold_scene_restore() -> void:
 	var bed := Node3D.new()
 	bed.set_meta("mattress_top", 0.6)
 	root.add_child(bed)
 	var camera := Camera3D.new()
 	_rig.add_child(camera)
+	camera.position = Vector3(0.0, 1.7, 0.0)
+	camera.rotation = Vector3(0.1, 0.2, 0.0)
 	_rig.camera = camera
 	var ctx := _context(CATALOG.MISSIONARY, bed)
 	_prepare_rig()
@@ -617,24 +614,18 @@ func _check_hold_scene_restore() -> void:
 	check_eq(_hold.scene.pony, _mare.global_transform, "the token keeps her start spot")
 	check_eq(_hold.scene.player, _rig.global_transform, "the token keeps his start spot")
 	check_eq(_hold.scene.bed, bed.global_transform, "the token keeps the bed")
-	check(_hold.scene.camera == camera and _hold.scene.camera_at == camera.global_transform,
-		"the token keeps the shot")
-	camera.global_position += Vector3(0.0, 0.4, 0.0)
-	_hold.resnapshot_camera()
-	var shot := _hold.scene.camera_at
-	check_eq(shot, camera.global_transform, "the entrance refresh takes the settled shot")
-	check_eq(_hold.scene.pony, _mare.global_transform, "the refresh leaves her start spot alone")
-	# The bed moved under the pair: the restore carries them with it and gives the shot back last.
+	# The bed moved under the pair: the restore carries them with it and leaves the camera alone.
 	_mare.global_position = Vector3(9.0, 9.0, 9.0)
 	_rig.global_position = Vector3(-9.0, 0.0, -9.0)
 	bed.global_position = _hold.scene.bed.origin + Vector3(1.0, 0.0, 0.0)
+	var camera_at := camera.transform
 	_hold.restore_scene()
 	check(_mare.global_position.is_equal_approx(_hold.scene.pony.origin + Vector3(1.0, 0.0, 0.0)),
 		"the restore carries her with the bed")
 	check(_rig.global_position.is_equal_approx(_hold.scene.player.origin + Vector3(1.0, 0.0, 0.0)),
 		"the restore gives his spot back")
-	check(camera.global_position.is_equal_approx(shot.origin + Vector3(1.0, 0.0, 0.0)),
-		"the restore applies the settled shot last")
+	check(camera.transform.is_equal_approx(camera_at),
+		"the scene restore leaves the camera to the act view")
 	_rig.remove_child(camera)
 	camera.free()
 	_rig.camera = null

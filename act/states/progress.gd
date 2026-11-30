@@ -52,9 +52,6 @@ func enter(ctx: T.Context) -> void:
 	_kiss_sound_left = 0.0
 	ctx.climax = false
 	ctx.set_pose_presentation(true, false)
-	# The start snapshot caught Anon mid stand-up from the bed, so his eye line was the reclined
-	# one; the entrance is settled now, and restoring to this is what puts the camera back right.
-	_resnapshot_scene(ctx)
 	_readiness = ctx.readiness if ctx.readiness != null else Readiness.new()
 	ctx.readiness = _readiness
 	_readiness.start(ctx.mare_id, ctx.metrics)
@@ -116,16 +113,6 @@ func exit(ctx: T.Context) -> void:
 	_end_kiss(ctx)
 	# Progress owns the meter's scoring window; the afterglow drains from here.
 	_readiness.end_act()
-
-
-## The scene snapshot the restore uses, refreshed once the entrance has settled. Only a bed act
-## has a bed scene to give back. The start captured it while Anon was still standing up from the
-## bed, so his camera height was the reclined one.
-func _resnapshot_scene(ctx: T.Context) -> void:
-	if _family(ctx) != "bed":
-		return
-	if ctx.hold != null:
-		ctx.hold.resnapshot_camera()
 
 
 ## Her stored tolerance and the act's first-time note; the consent part owns the rest.

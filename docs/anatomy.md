@@ -17,6 +17,9 @@ stored form when it arrives, and again after a participation change recreates it
 fit and tail are in place on her first appearance; a body with no provider form keeps its own
 default.
 
+The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole
+opens behind them. The deform belongs to the body she draws, never to a wing or the dock.
+
 The anatomy is off when the feature is off: no node, no part. The act binds both nodes at Start and
 releases them at Finish.
 

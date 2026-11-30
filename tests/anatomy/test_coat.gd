@@ -309,6 +309,65 @@ func run() -> void:
 	multi_pony.free()
 	multi_model.queue_free()
 
+	# The dresser gives the folded wings the same coat shader. A wing drawn before a source body
+	# must not take the coat: the named body surface wins across meshes, like the surface rule.
+	var wing_mesh := ArrayMesh.new()
+	wing_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, coat_arrays)
+	wing_mesh.surface_set_material(0, coat_material)
+	var wing_model := Node3D.new()
+	get_root().add_child(wing_model)
+	var wing := MeshInstance3D.new()
+	wing.name = "wing folded_L"
+	wing.mesh = wing_mesh
+	wing_model.add_child(wing)
+	var named_mesh := ArrayMesh.new()
+	named_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, coat_arrays)
+	named_mesh.surface_set_material(0, teeth_source)
+	named_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, coat_arrays)
+	named_mesh.surface_set_material(1, teeth_source)
+	named_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, coat_arrays)
+	named_mesh.surface_set_material(2, body_source)
+	var named_body := MeshInstance3D.new()
+	named_body.name = "ChrysalisBody"
+	named_body.mesh = named_mesh
+	named_body.set_surface_override_material(0, coat_material)
+	wing_model.add_child(named_body)
+	var wing_pony := FakeCoatPony.new()
+	wing_pony._model = wing_model
+	var wing_resolved := BODY_COAT_SURFACE.resolve(wing_pony)
+	check(wing_resolved.get("mesh") == named_body,
+		"a source coat beats a wing drawn before it")
+	check(int(wing_resolved.get("surface", -1)) == 2,
+		"the named source coat wins across meshes")
+	check(BODY_COAT_SURFACE.coat_surface(wing) == 0,
+		"the wing itself carries an include-bearing coat surface")
+	# A mesh off the layers is not drawn even while its own visible flag is on; a drawn wing still
+	# must not take the coat in its place.
+	named_body.layers = 0
+	check(BODY_COAT_SURFACE.resolve(wing_pony).is_empty(),
+		"a wing is never the coat when the body is not drawn")
+	wing_pony.free()
+	wing_model.queue_free()
+
+	# An unnamed source body keeps the include fallback, so a mod body without a coat material
+	# name still gets the deform; a wing drawn before it is not the fallback.
+	var custom_model := Node3D.new()
+	get_root().add_child(custom_model)
+	var custom_wing := MeshInstance3D.new()
+	custom_wing.name = "wing folded_R"
+	custom_wing.mesh = coat_mesh
+	custom_model.add_child(custom_wing)
+	var custom_body := MeshInstance3D.new()
+	custom_body.name = "CustomBody"
+	custom_body.mesh = coat_mesh
+	custom_model.add_child(custom_body)
+	var custom_pony := FakeCoatPony.new()
+	custom_pony._model = custom_model
+	check(BODY_COAT_SURFACE.resolve(custom_pony).get("mesh") == custom_body,
+		"an unnamed source body still resolves by the coat include")
+	custom_pony.free()
+	custom_model.queue_free()
+
 	# The rig coat patch only replaces the flank_jiggle include and one call; a shader without
 	# those hooks is left alone instead of being half-patched.
 	var patch_source := Shader.new()

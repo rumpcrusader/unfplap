@@ -25,13 +25,14 @@ the rig untouched: it never ends an act. Nothing gates a start on the game's idl
 more; the act's own face entry already drops it.
 
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
-first, the eye it lands at and his authored facing become the rig's floor spot, yaw, eye line and
-forced aim, and the game camera he already carries becomes the shot. The rig is frozen for the act
-so its capsule cannot resolve against the bed it stands in, and the bed pose's own look is what the
-forced pitch reproduces even while the entrance has her still standing beside the mattress. The look
-is clamped around that aim, and the lean is a small pitch and roll on the same camera rather than a
-detached shot. The scene snapshot gives his spot back at the exit; the placement gives the eye line
-and the aim back before it.
+first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,
+eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen
+for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
+is what the forced pitch reproduces even while the entrance has her still standing beside the
+mattress. The camera stays at that eye; the lean blends the pose's authored shot bases — start at
+rest, the front shot on W, the back shot on S and the side shots on Q/E — so the view follows the
+authored look path instead of holding the start aim. The scene snapshot gives his spot and the
+start framing back at the exit; the placement gives the eye line and the aim back before it.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or

@@ -431,14 +431,30 @@ func _check_bed_framing() -> void:
 		(eye_value as Transform3D).origin.y - player.global_position.y),
 		"the eye line is his eye above the floor")
 	check(not player.is_physics_processing(), "the act body holds the rig out of physics")
-	# The clamp holds the authored aim: a look dragged off the cone is pulled back.
-	var yaw := float(player.rotation.y)
-	ctx.camera.look_yaw = yaw + 1.2
+	# The authored look path turns the camera at his eye: rest is the start shot, a forward lean is
+	# the front shot. The path owns the camera, so the bed clamp leaves it alone.
+	var look: Variant = session.view().authored
+	var look_shots: Dictionary = look.get("shots") if look != null else {}
 	ctx.camera.camera_owned = true
-	var view := CAMERA_VIEW.new(ctx)
-	view.call("clamp_look")
-	check(absf(angle_difference(yaw + 1.2, player.rotation.y)) <= CAMERA_VIEW.LOOK_YAW_LIMIT + 0.001,
-		"the bed clamp holds the look inside its cone")
+	ctx.camera.camera = cam
+	ctx.camera.free_camera_active = true
+	ctx.camera.shot_lean = 0.0
+	ctx.camera.lean_view_side = 0.0
+	var look_view := CAMERA_VIEW.new(ctx)
+	look_view.call("tick")
+	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "start")),
+		"the bed look starts at the authored start shot")
+	var eye_at := cam.global_position
+	ctx.camera.shot_lean = 1.0
+	look_view.call("tick")
+	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "front")),
+		"a forward lean takes the authored front shot")
+	check(cam.global_position.is_equal_approx(eye_at),
+		"the authored look path leaves the camera at his eye")
+	ctx.camera.shot_lean = 0.0
+	look_view.call("clamp_look")
+	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "front")),
+		"the bed clamp leaves the authored look alone")
 	# The release gives the eye line back; the scene snapshot owns the spot, and the act body's own
 	# release is what puts the rig back under physics.
 	var rig_placed := player.transform
@@ -523,6 +539,12 @@ func _camera_count(node: Node) -> int:
 	for child: Node in node.get_children():
 		count += _camera_count(child)
 	return count
+
+
+## One authored shot's world basis in the live bed frame.
+func _shot_world(frame: Transform3D, shots: Dictionary, id: String) -> Basis:
+	var shot: Transform3D = shots[id]
+	return (frame.basis * shot.basis).orthonormalized()
 
 
 ## One bone's world origin, or an infinite point when the rig has no such bone.

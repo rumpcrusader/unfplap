@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's camera part and the live view: the lean and its smoothing, the shot response, the free
-## look, the standing offsets, the bed lean and the look clamp.
+## look, the standing offsets, the authored bed look path and the look clamp.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/camera/test_camera.gd
 
@@ -8,6 +8,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -251,6 +252,7 @@ func run() -> void:
 	_check_session()
 	_check_shot()
 	_check_bed_rig()
+	_check_bed_look_path()
 	_check_accessors()
 	_check_lean()
 	_check_oral_lean()
@@ -352,8 +354,8 @@ func _check_shot() -> void:
 	_free_fixture(made)
 
 
-## A bed act owns no camera of its own: the game camera the rig carries is the only one, the bed's
-## lean is a pitch and a roll on it with no position offset, and the clamp holds the aim.
+## A bed act's camera stays at his eye and takes its orientation from the authored look path: rest,
+## forward, back and both sides select the saved shot bases. The camera position does not move.
 func _check_bed_rig() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
@@ -363,34 +365,98 @@ func _check_bed_rig() -> void:
 	check(not view.has_method("mount") and not view.has_method("unmount")
 		and not view.has_method("write_eye") and not view.has_method("view"),
 		"the view owns no act camera")
+	var asset: Variant = AUTHORED.shared()
+	check(asset != null and bool(asset.get("has_shots")),
+		"the authored missionary asset carries its look path")
+	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
+	var shots: Dictionary = asset.get("shots")
+	ctx.pose_view.authored = asset
+	ctx.pose_view.bed_frame = frame
 	ctx.camera.camera_owned = true
 	ctx.camera.camera = game_view
 	ctx.camera.free_camera_active = true
-	ctx.camera.standing_lean_scale = 1.0
-	ctx.camera.look_pitch = -0.2
-	ctx.camera.look_yaw = 0.3
-	player.rotation.y = 0.3
-	var base := game_view.transform
-	ctx.camera.lean_view_forward = 1.0
+	ctx.camera.shot_lean = 0.0
+	ctx.camera.lean_view_side = 0.0
+	player.rotation.y = 0.0
+	game_view.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.7, 0.0))
+	var base := game_view.global_transform.origin
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "start")),
+		"the bed look starts at the authored start basis")
+	ctx.camera.shot_lean = 1.0
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "front")),
+		"a forward lean takes the authored front look")
+	ctx.camera.shot_lean = -1.0
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "back")),
+		"a backward lean takes the authored back look")
+	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 1.0
 	view.call("tick")
-	check(near(game_view.rotation.x, -0.2 - deg_to_rad(MOTION.LEAN_PITCH_DEG)),
-		"the bed lean pitches the game camera down")
-	check(near(game_view.rotation.z, -deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG)),
-		"the bed lean rolls the game camera")
-	check(game_view.transform.origin.is_equal_approx(base.origin),
-		"the bed lean moves no position")
-	ctx.camera.lean_view_forward = 0.0
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "left")),
+		"a side lean takes the authored left look")
+	ctx.camera.lean_view_side = -1.0
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "right")),
+		"the other side takes the authored right look")
+	check(game_view.global_transform.origin.is_equal_approx(base),
+		"the authored look path leaves the camera at his eye")
 	ctx.camera.lean_view_side = 0.0
+	var kept := game_view.global_basis
+	ctx.pose_view.authored = null
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(kept),
+		"a missing authored path keeps the current aim")
+	# The bed path owns the camera orientation: the standing clamp must not write it back.
+	ctx.camera.look_pitch = -0.2
+	ctx.camera.look_yaw = 0.3
+	player._pitch = 1.4
 	player.rotation.y = 2.0
 	view.call("clamp_look")
-	check(near(angle_difference(0.3, player.rotation.y), CAMERA_VIEW.LOOK_YAW_LIMIT),
-		"the bed clamp holds his yaw inside the cone")
-	player._pitch = 1.4
-	view.call("clamp_look")
-	check(near(game_view.rotation.x, -0.2 + CAMERA_VIEW.LOOK_PITCH_LIMIT),
-		"the bed clamp holds his pitch inside the cone")
+	check(near(float(player._pitch), 1.4) and near(player.rotation.y, 2.0),
+		"the bed clamp leaves the rig look alone")
+	check(game_view.global_basis.is_equal_approx(kept),
+		"the bed clamp leaves the authored look alone")
 	_free_fixture(made)
+
+
+## The authored look path against the pose's own bed space: the live frame's +Z carries her head, so
+## every bed shot must look toward that side of the bed, not away down it.
+func _check_bed_look_path() -> void:
+	var asset: Variant = AUTHORED.shared()
+	check(asset != null and bool(asset.get("has_shots")), "the look path is loaded")
+	if asset == null:
+		return
+	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
+	var ctx: T.Context = _ctx_of()
+	var shot_view: RefCounted = VIEW.new()
+	shot_view.authored = asset
+	shot_view.bed_frame = frame
+	ctx.pose_view = shot_view
+	ctx.camera = CAMERA.new(ctx)
+	ctx.camera.camera_owned = true
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
+	var head_axis: Vector3 = frame.basis.z
+	for id: String in ["start", "front", "left", "right"]:
+		ctx.camera.shot_lean = 0.0
+		ctx.camera.lean_view_side = 0.0
+		match id:
+			"front":
+				ctx.camera.shot_lean = 1.0
+			"left":
+				ctx.camera.lean_view_side = 1.0
+			"right":
+				ctx.camera.lean_view_side = -1.0
+		var basis: Basis = view.call("_shot_basis", Vector3.ZERO, Basis.IDENTITY)
+		var forward := -basis.z.normalized()
+		check(forward.dot(head_axis) > 0.3,
+			"the %s look carries her head side: %.2f" % [id, forward.dot(head_axis)])
+
+
+static func _shot_world(frame: Transform3D, shots: Dictionary, id: String) -> Basis:
+	var shot: Transform3D = shots[id]
+	return (frame.basis * shot.basis).orthonormalized()
 
 
 func _check_lean() -> void:

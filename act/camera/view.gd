@@ -1,6 +1,6 @@
 extends RefCounted
-## The act's camera view: the standing offsets and their give-back, the lean look, the facing lock,
-## the glance and the look clamp, on the game camera the rig carries.
+## The act's camera view: the standing offsets and their give-back, the authored bed look path,
+## the lean look, the facing lock, the glance and the look clamp, on the game camera the rig carries.
 ## The Act's camera part owns the player write; this module owns the view's live offsets.
 
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -14,6 +14,8 @@ const MOUNTING_STANDING_CAMERA_LIFT_M := 0.10
 const LOOK_YAW_LIMIT := 0.785398
 const LOOK_PITCH_LIMIT := 0.785398
 const CAM_SPEED_SMOOTH_S := 0.06
+## The authored bed look path's five ends, in the order the blend weights index them.
+const SHOT_IDS := ["start", "back", "front", "left", "right"]
 
 var _ctx_ref: WeakRef = null
 
@@ -53,19 +55,26 @@ var _glance_sign := 1.0
 var _glance_sign_set := false
 var _glance_head_back := 0.0
 
+## The authored bed look path's bases, cached per asset: the bed-local rotation and whether the
+## asset carries it. The live blend weights are reused every tick.
+var _shot_asset_id := 0
+var _shot_local: Array[Basis] = []
+var _shot_present := PackedByteArray()
+var _shot_weights := PackedFloat32Array()
+
 
 func _init(ctx: T.Context = null) -> void:
 	_ctx_ref = weakref(ctx)
 
 
 ## One physics frame of the live view: the standing offsets and the lean on the game camera, or the
-## bed's own lean, which is a pitch and a roll on the same camera and never a position offset.
+## bed's authored look path, which turns the same camera at his eye and never moves his position.
 func tick() -> void:
 	_sync()
 	if not is_instance_valid(camera):
 		return
 	if _pose_family() == "bed":
-		_bed_lean()
+		_bed_look()
 		return
 	var lean_scale := float(_ctx().camera.standing_lean_scale)
 	_set_camera_offsets(float(_ctx().camera.bob) - float(_ctx().camera.lean_drop_m) - float(_ctx().camera.torso_drop),
@@ -82,17 +91,104 @@ func tick() -> void:
 			-1.5, 1.5)
 
 
-## The bed's lean: a small pitch and roll about the placement's aim. The eye line and his spot are
-## the placement's and stay put; a bed act has no position offsets.
-func _bed_lean() -> void:
+## A bed lean turns the camera only: the rig's spot and eye line belong to the placement, and the
+## basis is written globally because the rig's yaw is his facing rather than the shot's.
+func _bed_look() -> void:
 	if not bool(_ctx().camera.free_camera_active):
 		return
-	var lean_scale := float(_ctx().camera.standing_lean_scale)
-	var pitch := float(_ctx().camera.look_pitch) \
-		- deg_to_rad(MOTION.LEAN_PITCH_DEG) * float(_ctx().camera.lean_view_forward) * lean_scale
-	var roll := -deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * float(_ctx().camera.lean_view_side) * lean_scale
-	camera.rotation.x = clampf(pitch, -1.5, 1.5)
-	camera.rotation.z = roll
+	camera.global_basis = _shot_basis(camera.global_position, camera.global_basis)
+
+
+## Blend the authored look path for this lean. A missing asset or shot keeps the current aim.
+func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
+	if _ctx() == null:
+		return fallback
+	var pose_view: Variant = _ctx().pose_view
+	var asset: Variant = pose_view.authored if pose_view != null else null
+	var frame: Variant = pose_view.bed_frame if pose_view != null else null
+	if asset == null or not frame is Transform3D:
+		return fallback
+	_refresh_shots(asset)
+	var forward := clampf(float(_ctx().camera.shot_lean), -1.0, 1.0)
+	var side := clampf(float(_ctx().camera.lean_view_side), -1.0, 1.0)
+	var tf := absf(forward)
+	var ts := absf(side)
+	var total := maxf(1.0, tf + ts)
+	for i in _shot_weights.size():
+		_shot_weights[i] = 0.0
+	_shot_weights[0] = maxf(0.0, 1.0 - tf - ts) / total
+	if tf > 0.0001:
+		_shot_weights[2 if forward > 0.0 else 1] = tf / total
+	if ts > 0.0001:
+		_shot_weights[4 if side < 0.0 else 3] = ts / total
+	var frame_basis: Basis = (frame as Transform3D).basis
+	var aim: Vector3 = _ctx().host.call_value(_ctx().host.missionary_face_point, Vector3.INF)
+	var reference := Quaternion.IDENTITY
+	var have_reference := false
+	var qsum := Quaternion(0.0, 0.0, 0.0, 0.0)
+	var weight_sum := 0.0
+	for i in SHOT_IDS.size():
+		var weight := _shot_weights[i]
+		if weight <= 0.0001:
+			continue
+		var basis: Basis
+		if _shot_present[i] > 0:
+			basis = (frame_basis * _shot_local[i]).orthonormalized()
+		else:
+			basis = _aimed_basis(at, aim, frame_basis, fallback)
+		var q := basis.get_rotation_quaternion()
+		if not have_reference:
+			reference = q
+			have_reference = true
+		if q.dot(reference) < 0.0:
+			q = Quaternion(-q.x, -q.y, -q.z, -q.w)
+		qsum = Quaternion(qsum.x + q.x * weight, qsum.y + q.y * weight,
+			qsum.z + q.z * weight, qsum.w + q.w * weight)
+		weight_sum += weight
+	if weight_sum <= 0.0001 or qsum.length_squared() < 0.000001:
+		return fallback
+	return Basis(qsum.normalized())
+
+
+## The authored shot bases are bed-local; cache them per asset and carry the live bed frame each
+## tick, so a moving bed turns the shot with it.
+func _refresh_shots(asset: Variant) -> void:
+	var id: int = asset.get_instance_id() if asset != null else 0
+	if id == _shot_asset_id and _shot_local.size() == SHOT_IDS.size():
+		return
+	_shot_asset_id = id
+	_shot_local.resize(SHOT_IDS.size())
+	_shot_present.resize(SHOT_IDS.size())
+	_shot_present.fill(0)
+	_shot_weights.resize(SHOT_IDS.size())
+	var shots: Variant = asset.get("shots") if asset != null else null
+	if not shots is Dictionary:
+		return
+	for i in SHOT_IDS.size():
+		var shot: Variant = (shots as Dictionary).get(SHOT_IDS[i])
+		if shot is Transform3D:
+			_shot_local[i] = ((shot as Transform3D).basis).orthonormalized()
+			_shot_present[i] = 1
+
+
+## A missing shot's basis: look at her face from the eye, with the bed's head line as the pole when
+## the view steepens. A non-finite aim keeps the eye's own basis.
+static func _aimed_basis(at: Vector3, aim: Vector3, frame_basis: Basis, fallback: Basis) -> Basis:
+	if not aim.is_finite():
+		return fallback
+	var direction := aim - at
+	if not direction.is_finite() or direction.length_squared() < 0.000001:
+		return fallback
+	var dir := direction.normalized()
+	var steep := smoothstep(0.55, 0.95, absf(dir.dot(Vector3.UP)))
+	var head := frame_basis.z
+	head.y = 0.0
+	var pole := Vector3.UP
+	if head.length_squared() > 0.0001:
+		pole = Vector3.UP.lerp(head.normalized(), steep)
+	if pole.length_squared() < 0.0001:
+		pole = Vector3.UP
+	return Basis.looking_at(dir, pole.normalized())
 
 
 ## The camera's side travel: the lean's own offset crossfading into the kiss's as it blends in.
@@ -215,6 +311,10 @@ func reset() -> void:
 	_glance_back = false
 	_glance_sign_set = false
 	_glance_head_back = 0.0
+	_shot_asset_id = 0
+	_shot_local.clear()
+	_shot_present.clear()
+	_shot_weights.clear()
 
 
 func speed() -> float:
@@ -458,9 +558,12 @@ func _glance_angles() -> Vector3:
 
 
 ## The look clamp: his yaw inside a 45-degree cone of the act's aim, his pitch inside the same, and
-## a plain human camera's pitch written back where the game reads it. A bed act's rig is frozen and
-## has no mouse look, so this is what re-asserts the authored eye line and aim every tick.
+## a plain human camera's pitch written back where the game reads it.
 func _clamp_look() -> void:
+	if _pose_family() == "bed":
+		# The authored look path owns the bed camera's orientation; clamping the player camera here
+		# would overwrite the path's pitch on the render frame.
+		return
 	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
 		return
 	var body: Node3D = WORLD.player_rig()

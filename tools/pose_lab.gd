@@ -24,9 +24,10 @@ const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 
 const DEFAULT_POSE_ID := "missionary"
-## The authored camera positions of the act's shot, node name -> shot key: the neutral start (lean
-## 0), the pulled-back S end, the forward W end (the kiss), and the two side leans. Only the
-## positions are exported; the runtime aims them at her live face and vulva.
+## The authored camera transforms of the act's shot, node name -> shot key: the neutral start (lean
+## 0), the pulled-back S end, the forward W end (the kiss), and the two side leans. Their positions
+## and directions are exported; the bed's look path blends the directions, and the placement takes
+## the start's direction as the rig's base aim.
 const SHOT_NODES := [
 	["ShotStart", "start"],
 	["ShotBack", "back"],

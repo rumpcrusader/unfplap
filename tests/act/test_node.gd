@@ -72,6 +72,7 @@ class StubHud extends HUD:
 ## The dialogue calls the states make, recorded and harmless without a director.
 class StubDialogue extends DIALOGUE:
 	var ended := 0
+	var stopped := 0
 
 	func _init() -> void:
 		pass
@@ -87,6 +88,9 @@ class StubDialogue extends DIALOGUE:
 
 	func end_act(_event_id: String, _keep_speaking := true) -> void:
 		ended += 1
+
+	func stop_oral_turn(_pony_id: String) -> void:
+		stopped += 1
 
 	func history_note(_pony_id: String) -> String:
 		return ""
@@ -165,6 +169,17 @@ class FakeAnon extends Node3D:
 	var desktop_pose_driver: Node = null
 
 
+## The mare body the speech stop reads: the base game's speaking flag and its one stop verb.
+class FakeMare extends Node3D:
+	var speaking := false
+
+	func is_speaking() -> bool:
+		return speaking
+
+	func stop_speaking() -> void:
+		speaking = false
+
+
 ## Anon's rig with the controls flag the game's own inventory, fly and jump gates read.
 class FakePlayer extends Node3D:
 	var controls_locked := false
@@ -192,15 +207,24 @@ class FakeContext extends Node:
 	var state: Dictionary = {}
 
 
-## The anatomy handle the kiss and smack reaction reaches: it counts its one verb.
+## The anatomy handle the kiss and smack reaction reaches: it counts its one verb, and records the
+## viseme and mouth hold the oral edge owns.
 class FakeAct extends ANATOMY_CORE.ActPresentation:
 	var reacts := 0
+	var visemes: Array[String] = []
+	var holds := 0
 
 	func _init() -> void:
 		super(null, null, ANATOMY_CORE.PoseView.new(), Callable(), Callable())
 
 	func react() -> void:
 		reacts += 1
+
+	func set_mouth_viseme(letter: String) -> void:
+		visemes.append(letter)
+
+	func hold_mouth() -> void:
+		holds += 1
 
 
 var _world: FakeWorld
@@ -301,7 +325,7 @@ func _drop_act(act: Node) -> void:
 
 
 func _new_mare() -> Node3D:
-	var mare := Node3D.new()
+	var mare := FakeMare.new()
 	root.add_child(mare)
 	return mare
 
@@ -536,6 +560,19 @@ func _check_host_bindings() -> void:
 	ctx.host.announce_started(_mare)
 	check_eq(announced, [_mare, _mare], "each announcement forwards its own pony")
 	check(ctx.host.set_mouth_viseme.is_valid(), "the Act binds the authored viseme write")
+	var anatomy := FakeAct.new()
+	ctx.anatomy_act = anatomy
+	ctx.host.set_mouth_viseme.call("D")
+	check_eq(anatomy.visemes, ["D"], "the authored viseme reaches the anatomy provider")
+	ctx.host.set_mouth_viseme.call("")
+	check_eq(anatomy.visemes, ["D", ""], "the empty viseme releases the mouth")
+	var mare := _mare as FakeMare
+	mare.speaking = true
+	ctx.host.speech_stop.call()
+	check_eq(_dialogue.stopped, 1, "the oral edge stops the shared director turn")
+	check(not mare.speaking, "the oral edge stops her own voice")
+	check_eq(anatomy.holds, 1, "the oral edge re-asserts her mouth shape")
+	ctx.anatomy_act = null
 	check(ctx.face.clock.is_valid(), "the face reads the act's processed clock")
 	check(ctx.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
 	_drop_act(act)

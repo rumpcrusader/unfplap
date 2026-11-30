@@ -1120,17 +1120,23 @@ func _director() -> Node:
 func _speech_stop() -> void:
 	if _ctx.dialogue != null:
 		_ctx.dialogue.end_act(_ctx.request.event_id, false)
-
-
-## One authored oral viseme on her mouth rig; the empty letter releases it.
-func _set_viseme(letter: String) -> void:
+		_ctx.dialogue.stop_oral_turn(_ctx.mare_id)
 	if not is_instance_valid(_ctx.mare):
 		return
 	var view := World.pony(_ctx.mare)
-	if letter.is_empty():
-		view.clear_viseme()
-	else:
-		view.set_viseme(letter)
+	if not view.speaking():
+		return
+	view.stop_speaking()
+	if _ctx.anatomy_act != null:
+		_ctx.anatomy_act.hold_mouth()
+
+
+## One authored oral viseme on her mouth rig; the empty letter releases it. The anatomy provider
+## owns the held shape, so it is the one route: it stores the letter and re-applies it after a
+## speech stop.
+func _set_viseme(letter: String) -> void:
+	if _ctx.anatomy_act != null:
+		_ctx.anatomy_act.set_mouth_viseme(letter)
 
 
 ## The act's processed-time clock, for the parts that pace a line or a sound.

@@ -431,8 +431,9 @@ func _check_bed_framing() -> void:
 		(eye_value as Transform3D).origin.y - player.global_position.y),
 		"the eye line is his eye above the floor")
 	check(not player.is_physics_processing(), "the act body holds the rig out of physics")
-	# The authored look path turns the camera at his eye: rest is the start shot, a forward lean is
-	# the front shot. The path owns the camera, so the bed clamp leaves it alone.
+	# The authored look path moves and turns the camera from his eye: rest is the start shot, a
+	# forward lean is the front shot and its authored travel. The path owns the camera, so the bed
+	# clamp leaves it alone.
 	var look: Variant = session.view().authored
 	var look_shots: Dictionary = look.get("shots") if look != null else {}
 	ctx.camera.camera_owned = true
@@ -440,20 +441,32 @@ func _check_bed_framing() -> void:
 	ctx.camera.free_camera_active = true
 	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 0.0
+	ctx.camera.bob = 0.0
 	var look_view := CAMERA_VIEW.new(ctx)
+	look_view.call("capture_base")
 	look_view.call("tick")
 	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "start")),
 		"the bed look starts at the authored start shot")
 	var eye_at := cam.global_position
+	var start_at: Vector3 = (look_shots["start"] as Transform3D).origin
 	ctx.camera.shot_lean = 1.0
 	look_view.call("tick")
 	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "front")),
 		"a forward lean takes the authored front shot")
-	check(cam.global_position.is_equal_approx(eye_at),
-		"the authored look path leaves the camera at his eye")
+	check(cam.global_position.is_equal_approx(eye_at + frame.basis
+		* (((look_shots["front"] as Transform3D).origin - start_at) * pony.body_scale)),
+		"a forward lean takes the authored front travel")
 	ctx.camera.shot_lean = 0.0
+	ctx.camera.bob = 0.04
+	look_view.call("tick")
+	check(cam.global_position.is_equal_approx(eye_at + cam.global_basis.y.normalized() * 0.04),
+		"the thrust bob dips the bed camera")
+	ctx.camera.bob = 0.0
+	look_view.call("tick")
+	check(cam.global_position.is_equal_approx(eye_at),
+		"the bed camera returns to his eye when the bob settles")
 	look_view.call("clamp_look")
-	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "front")),
+	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "start")),
 		"the bed clamp leaves the authored look alone")
 	# The release gives the eye line back; the scene snapshot owns the spot, and the act body's own
 	# release is what puts the rig back under physics.

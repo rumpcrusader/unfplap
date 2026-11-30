@@ -6,6 +6,7 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -57,12 +58,12 @@ var _glance_sign := 1.0
 var _glance_sign_set := false
 var _glance_head_back := 0.0
 
-## The authored bed look path's bases, cached per asset: the bed-local rotation and whether the
-## asset carries it. The live blend weights are reused every tick.
-var _shot_asset_id := 0
-var _shot_local: Array[Basis] = []
-var _shot_present := PackedByteArray()
+## The authored bed look path's live blend: the reusable weights and the travel from the start shot
+## in bed space, plus whether the live asset supplied a usable path this tick. The asset is read
+## live, so a reload, a size variant or a moving bed owns the next tick.
 var _shot_weights := PackedFloat32Array()
+var _shot_offset_bed := Vector3.ZERO
+var _shot_valid := false
 
 
 func _init(ctx: T.Context = null) -> void:
@@ -70,7 +71,8 @@ func _init(ctx: T.Context = null) -> void:
 
 
 ## One physics frame of the live view: the standing offsets and the lean on the game camera, or the
-## bed's authored look path, which turns the same camera at his eye and never moves his position.
+## bed's authored look path, which turns and moves the same camera along the shot the lean and the
+## thrust ask for.
 func tick() -> void:
 	_sync()
 	if not is_instance_valid(camera):
@@ -93,24 +95,58 @@ func tick() -> void:
 			-1.5, 1.5)
 
 
-## A bed lean turns the camera only: the rig's spot and eye line belong to the placement, and the
-## basis is written globally because the rig's yaw is his facing rather than the shot's.
+## A bed lean drives the authored shot from the live eye: the blended row's origin travel carries
+## the lean-in and its basis carries the aim. The basis is global because the rig's yaw is his
+## facing rather than the shot's; the thrust bob is the additive dip on the eye.
 func _bed_look() -> void:
 	if not bool(_ctx().camera.free_camera_active):
 		return
-	camera.global_basis = _shot_basis(camera.global_position, camera.global_basis)
+	var at := camera.global_position
+	var basis := _shot_basis(at, camera.global_basis)
+	if _base_saved:
+		at = _bed_eye()
+		if _shot_valid:
+			var frame: Transform3D = _ctx().pose_view.bed_frame
+			at += frame.basis * (_shot_offset_bed * _missionary_body_scale())
+		var bob := float(_ctx().camera.bob)
+		at += basis.y.normalized() * bob
+		_applied_bob = bob
+	camera.global_transform = Transform3D(basis, at)
 
 
-## Blend the authored look path for this lean. A missing asset or shot keeps the current aim.
+## The camera's start point in the act: his eye on the placed rig. The pre-act local x/z are kept
+## and the act's eye line is the height the placement gave him.
+func _bed_eye() -> Vector3:
+	var body := WORLD.player_rig()
+	if not is_instance_valid(body):
+		return camera.global_position
+	return body.global_transform * Vector3(_base_local.x, float(_ctx().camera.eye_line),
+		_base_local.z)
+
+
+## Blend the authored look path for this lean: the bases and the travel from the start shot. A
+## missing asset or frame keeps the current aim and reports no path. Shots are read live through
+## `active_shots()`, so the live variant and a reload land on the next tick.
 func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
+	_shot_valid = false
+	_shot_offset_bed = Vector3.ZERO
 	if _ctx() == null:
 		return fallback
 	var pose_view: Variant = _ctx().pose_view
-	var asset: Variant = pose_view.authored if pose_view != null else null
+	var asset: AUTHORED = pose_view.authored as AUTHORED if pose_view != null else null
 	var frame: Variant = pose_view.bed_frame if pose_view != null else null
 	if asset == null or not frame is Transform3D:
 		return fallback
-	_refresh_shots(asset)
+	var shots: Variant = asset.active_shots()
+	if not shots is Dictionary or (shots as Dictionary).is_empty():
+		return fallback
+	var rows: Dictionary = shots
+	var start: Variant = rows.get("start")
+	var start_origin := Vector3.ZERO
+	if start is Transform3D:
+		start_origin = (start as Transform3D).origin
+	if _shot_weights.size() != SHOT_IDS.size():
+		_shot_weights.resize(SHOT_IDS.size())
 	var forward := clampf(float(_ctx().camera.shot_lean), -1.0, 1.0)
 	var side := clampf(float(_ctx().camera.lean_view_side), -1.0, 1.0)
 	var tf := absf(forward)
@@ -128,14 +164,17 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 	var reference := Quaternion.IDENTITY
 	var have_reference := false
 	var qsum := Quaternion(0.0, 0.0, 0.0, 0.0)
+	var offset_sum := Vector3.ZERO
 	var weight_sum := 0.0
 	for i in SHOT_IDS.size():
 		var weight := _shot_weights[i]
 		if weight <= 0.0001:
 			continue
+		var shot: Variant = rows.get(SHOT_IDS[i])
 		var basis: Basis
-		if _shot_present[i] > 0:
-			basis = (frame_basis * _shot_local[i]).orthonormalized()
+		if shot is Transform3D:
+			basis = (frame_basis * (shot as Transform3D).basis).orthonormalized()
+			offset_sum += ((shot as Transform3D).origin - start_origin) * weight
 		else:
 			basis = _aimed_basis(at, aim, frame_basis, fallback)
 		var q := basis.get_rotation_quaternion()
@@ -149,28 +188,9 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 		weight_sum += weight
 	if weight_sum <= 0.0001 or qsum.length_squared() < 0.000001:
 		return fallback
+	_shot_offset_bed = offset_sum
+	_shot_valid = true
 	return Basis(qsum.normalized())
-
-
-## The authored shot bases are bed-local; cache them per asset and carry the live bed frame each
-## tick, so a moving bed turns the shot with it.
-func _refresh_shots(asset: Variant) -> void:
-	var id: int = asset.get_instance_id() if asset != null else 0
-	if id == _shot_asset_id and _shot_local.size() == SHOT_IDS.size():
-		return
-	_shot_asset_id = id
-	_shot_local.resize(SHOT_IDS.size())
-	_shot_present.resize(SHOT_IDS.size())
-	_shot_present.fill(0)
-	_shot_weights.resize(SHOT_IDS.size())
-	var shots: Variant = asset.get("shots") if asset != null else null
-	if not shots is Dictionary:
-		return
-	for i in SHOT_IDS.size():
-		var shot: Variant = (shots as Dictionary).get(SHOT_IDS[i])
-		if shot is Transform3D:
-			_shot_local[i] = ((shot as Transform3D).basis).orthonormalized()
-			_shot_present[i] = 1
 
 
 ## A missing shot's basis: look at her face from the eye, with the bed's head line as the pole when
@@ -329,10 +349,9 @@ func reset() -> void:
 	_glance_back = false
 	_glance_sign_set = false
 	_glance_head_back = 0.0
-	_shot_asset_id = 0
-	_shot_local.clear()
-	_shot_present.clear()
 	_shot_weights.clear()
+	_shot_offset_bed = Vector3.ZERO
+	_shot_valid = false
 
 
 func speed() -> float:

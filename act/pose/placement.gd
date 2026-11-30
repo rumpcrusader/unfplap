@@ -9,6 +9,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -273,7 +274,10 @@ func _authored_look() -> Vector3:
 	var view: Variant = _ctx.pose.view()
 	if view == null or view.authored == null or not (view.bed_frame is Transform3D):
 		return Vector3.INF
-	var shots: Variant = view.authored.get("shots")
+	var asset: AUTHORED = view.authored as AUTHORED
+	if asset == null:
+		return Vector3.INF
+	var shots: Variant = asset.active_shots()
 	if not shots is Dictionary:
 		return Vector3.INF
 	var shot: Variant = (shots as Dictionary).get("start")

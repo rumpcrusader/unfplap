@@ -354,8 +354,8 @@ func _check_shot() -> void:
 	_free_fixture(made)
 
 
-## A bed act's camera stays at his eye and takes its orientation from the authored look path: rest,
-## forward, back and both sides select the saved shot bases. The camera position does not move.
+## A bed act's camera is the authored path: his eye is the start shot's point, and the lean moves
+## and turns it by the authored travel. The rig's yaw is not the shot's, so it is written globally.
 func _check_bed_rig() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
@@ -375,33 +375,73 @@ func _check_bed_rig() -> void:
 	ctx.camera.camera_owned = true
 	ctx.camera.camera = game_view
 	ctx.camera.free_camera_active = true
+	ctx.camera.eye_line = 1.7
 	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 0.0
+	ctx.camera.bob = 0.0
 	player.rotation.y = 0.0
 	game_view.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.7, 0.0))
-	var base := game_view.global_transform.origin
+	view.call("capture_base")
+	var eye := game_view.global_position
+	var start: Transform3D = shots["start"]
 	view.call("tick")
 	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "start")),
 		"the bed look starts at the authored start basis")
+	check(game_view.global_position.is_equal_approx(eye),
+		"the authored start shot leaves the camera at his eye")
 	ctx.camera.shot_lean = 1.0
 	view.call("tick")
 	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "front")),
 		"a forward lean takes the authored front look")
+	check(game_view.global_position.is_equal_approx(
+		eye + frame.basis * ((shots["front"] as Transform3D).origin - start.origin)),
+		"a forward lean takes the authored front travel")
 	ctx.camera.shot_lean = -1.0
 	view.call("tick")
 	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "back")),
 		"a backward lean takes the authored back look")
+	check(game_view.global_position.is_equal_approx(
+		eye + frame.basis * ((shots["back"] as Transform3D).origin - start.origin)),
+		"a backward lean takes the authored back travel")
 	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 1.0
 	view.call("tick")
 	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "left")),
 		"a side lean takes the authored left look")
+	check(game_view.global_position.is_equal_approx(
+		eye + frame.basis * ((shots["left"] as Transform3D).origin - start.origin)),
+		"a side lean takes the authored left travel")
 	ctx.camera.lean_view_side = -1.0
 	view.call("tick")
 	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "right")),
 		"the other side takes the authored right look")
-	check(game_view.global_transform.origin.is_equal_approx(base),
-		"the authored look path leaves the camera at his eye")
+	check(game_view.global_position.is_equal_approx(
+		eye + frame.basis * ((shots["right"] as Transform3D).origin - start.origin)),
+		"the other side takes the authored right travel")
+	# The thrust bob dips the shot along its own up and leaves the travel alone.
+	ctx.camera.lean_view_side = 0.0
+	ctx.camera.bob = 0.05
+	view.call("tick")
+	var rest_basis: Basis = _shot_world(frame, shots, "start")
+	check(game_view.global_position.is_equal_approx(
+		eye + rest_basis.y.normalized() * 0.05),
+		"the thrust bob dips the bed camera along the shot's up")
+	ctx.camera.bob = 0.0
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(eye),
+		"the bed camera returns to his eye when the bob settles")
+	# The shot rows are live data: a moved row lands on the next tick, never a cached copy.
+	var front_was: Transform3D = shots["front"]
+	var front_moved := front_was
+	front_moved.origin += Vector3(0.0, 0.0, 0.18)
+	shots["front"] = front_moved
+	ctx.camera.shot_lean = 1.0
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(
+		eye + frame.basis * (front_moved.origin - start.origin)),
+		"a moved authored shot lands on the next tick")
+	shots["front"] = front_was
+	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 0.0
 	var kept := game_view.global_basis
 	ctx.pose_view.authored = null

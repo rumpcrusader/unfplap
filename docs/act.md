@@ -29,11 +29,11 @@ first, the eye it lands at and the authored start shot's facing become the rig's
 eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
-mattress. The camera stays at that eye; the lean blends the pose's authored shot bases — start at
-rest, the front shot on W, the back shot on S and the side shots on Q/E — so the view follows the
-authored look path instead of holding the start aim. The scene snapshot gives his spot and hers back
-at the exit; the view gives the camera's own local transform back, and the placement gives the eye
-line and the aim back before it.
+mattress. His eye is the start shot's point: the lean blends the pose's authored shot bases and
+their travel — start at rest, the front shot on W, the back shot on S and the side shots on Q/E —
+so the view follows the authored look path instead of holding the start aim, and the thrust bob
+dips it. The scene snapshot gives his spot and hers back at the exit; the view gives the camera's
+own local transform back, and the placement gives the eye line and the aim back before it.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or

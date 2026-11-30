@@ -433,7 +433,9 @@ func _physics_process(dt: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _ctx == null or _ctx.done or _ctx.suspended or not World.ready():
 		return
+	PERF.begin("act_input")
 	_ctx.input.event(event)
+	PERF.end("act_input")
 
 
 ## The anatomy part's one discrete command, read before the state consumes its own verbs.

@@ -8,6 +8,7 @@ extends Node
 ## ever its own.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const LOG := preload("res://mods/unfplap/shared/log.gd")
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
@@ -56,27 +57,28 @@ func _init(mare: Node3D, lock: ActLock, mares: Mares, dialogue: Dialogue, heat: 
 
 
 func _physics_process(dt: float) -> void:
+	PERF.begin("mare_initiator_physics")
 	if not WORLD.ready() or not is_instance_valid(_mare):
 		_reset()
-		return
-	if _lock.locked() != _was_locked:
-		_was_locked = _lock.locked()
-		_serial += 1
-	var pony_form := WORLD.player_is_pony()
-	if pony_form != _player_pony:
-		_player_pony = pony_form
-		_serial += 1
-	if _route.active():
-		var out := _route.step()
-		if out.done:
-			_finish(out)
-		return
-	_tick_cuddle()
-	_scan_left -= dt
-	if _scan_left > 0.0:
-		return
-	_scan_left = POLICY.SCAN_INTERVAL_S
-	_consider()
+	else:
+		if _lock.locked() != _was_locked:
+			_was_locked = _lock.locked()
+			_serial += 1
+		var pony_form := WORLD.player_is_pony()
+		if pony_form != _player_pony:
+			_player_pony = pony_form
+			_serial += 1
+		if _route.active():
+			var out := _route.step()
+			if out.done:
+				_finish(out)
+		else:
+			_tick_cuddle()
+			_scan_left -= dt
+			if _scan_left <= 0.0:
+				_scan_left = POLICY.SCAN_INTERVAL_S
+				_consider()
+	PERF.end("mare_initiator_physics")
 
 
 func _exit_tree() -> void:

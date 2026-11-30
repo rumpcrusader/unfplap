@@ -23,6 +23,7 @@ const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const SCAN_SECONDS := 1.0
@@ -82,27 +83,28 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	PERF.begin("mares_physics")
 	if not WORLD.ready():
 		_clear()
-		return
-	_scan_left -= dt
-	if _scan_left > 0.0:
-		return
-	_scan_left = SCAN_SECONDS
-	_clear()
-	for pony: Node3D in WORLD.mares():
-		if not is_instance_valid(pony):
-			continue
-		var id := PONY_ID.of(pony)
-		if id.is_empty():
-			continue
-		_bodies[id] = pony
-	for id: String in _bodies:
-		var pony: Node3D = _bodies[id]
-		var ready := act_ready(id)
-		_sync_nodes(pony, ready)
-		if ready:
-			_rows.append(_row(pony, id))
+	else:
+		_scan_left -= dt
+		if _scan_left <= 0.0:
+			_scan_left = SCAN_SECONDS
+			_clear()
+			for pony: Node3D in WORLD.mares():
+				if not is_instance_valid(pony):
+					continue
+				var id := PONY_ID.of(pony)
+				if id.is_empty():
+					continue
+				_bodies[id] = pony
+			for id: String in _bodies:
+				var pony: Node3D = _bodies[id]
+				var ready := act_ready(id)
+				_sync_nodes(pony, ready)
+				if ready:
+					_rows.append(_row(pony, id))
+	PERF.end("mares_physics")
 
 
 ## A settings or provider edit: the next scan re-asks the gate, so a veto takes effect on the next

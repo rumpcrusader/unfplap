@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 ## the hand scales it finds and restores them when the act ends.
 
 const HAND_BONES := ["LeftHand", "RightHand"]
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 var skeleton: Skeleton3D
 var factor := 1.0
@@ -21,7 +22,9 @@ func _ready() -> void:
 
 
 func _process_modification() -> void:
+	PERF.begin("hands_scale")
 	apply_scale()
+	PERF.end("hands_scale")
 
 
 func apply_scale() -> void:

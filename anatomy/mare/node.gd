@@ -5,6 +5,7 @@ extends Node
 
 const Core := preload("../core.gd")
 const Heat := preload("../../heat/node.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The name the roster parents it under and the Act finds it by.
 const NODE_NAME := "UnfplapAnatomy"
@@ -26,12 +27,13 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
-	if not is_instance_valid(_core) or not is_instance_valid(_pony):
-		return
-	_core.rest(_pony, _heat.rest_open() if is_instance_valid(_heat) else 0.0)
-	var beats := _heat.take_wink() if is_instance_valid(_heat) else 0
-	if beats > 0:
-		_core.wink(_pony, beats)
+	PERF.begin("mare_anatomy_process")
+	if is_instance_valid(_core) and is_instance_valid(_pony):
+		_core.rest(_pony, _heat.rest_open() if is_instance_valid(_heat) else 0.0)
+		var beats := _heat.take_wink() if is_instance_valid(_heat) else 0
+		if beats > 0:
+			_core.wink(_pony, beats)
+	PERF.end("mare_anatomy_process")
 
 
 ## The Act's handles, bound at Start and released at Finish. The returned presentation is the handle

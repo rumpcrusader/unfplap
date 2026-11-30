@@ -6,6 +6,7 @@ extends SkeletonModifier3D
 ## added later only rotate or translate, so they cannot undo this scale.
 
 const HIDE_SCALE := 0.001
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 var bones: Array[StringName] = []
 
@@ -41,6 +42,12 @@ func restore() -> void:
 
 
 func _process_modification() -> void:
+	PERF.begin("tail_hide")
+	_apply()
+	PERF.end("tail_hide")
+
+
+func _apply() -> void:
 	if not _active:
 		return
 	var sk := get_skeleton()

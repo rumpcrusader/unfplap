@@ -4,6 +4,7 @@ extends Node
 
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const DURATION := 20.0
 const TUCK_LIFT := -0.34
 
@@ -40,19 +41,20 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _done:
 		return
+	PERF.begin("tail_tuck_physics")
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		_finish()
-		return
-	if _fade > 0.0:
+	elif _fade > 0.0:
 		_fade -= delta
 		if _fade <= 0.0:
 			_finish()
-		return
-	_left -= delta
-	if _left <= 0.0:
-		_fade = 1.0
-		if is_instance_valid(_tail):
-			_tail.target_amount = 0.0
+	else:
+		_left -= delta
+		if _left <= 0.0:
+			_fade = 1.0
+			if is_instance_valid(_tail):
+				_tail.target_amount = 0.0
+	PERF.end("tail_tuck_physics")
 
 
 func _finish() -> void:

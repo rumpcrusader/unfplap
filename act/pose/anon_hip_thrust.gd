@@ -4,6 +4,8 @@ extends SkeletonModifier3D
 ## downward alignment is not this modifier's: the act's stance takes it, and what stays here is
 ## the stroke with the horizontal residual.
 
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
+
 var offset_world := Vector3.ZERO
 
 ## How much of the offset each bone above the hips receives.
@@ -16,6 +18,12 @@ const PINNED := ["Neck", "Head",
 
 
 func _process_modification_with_delta(_delta: float) -> void:
+	PERF.begin("anon_hip_thrust")
+	_apply()
+	PERF.end("anon_hip_thrust")
+
+
+func _apply() -> void:
 	var sk := get_skeleton()
 	if sk == null or offset_world.length_squared() < 0.0000001:
 		return

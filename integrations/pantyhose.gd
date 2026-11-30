@@ -157,24 +157,25 @@ func apply_live_settings() -> void:
 ## The hull transform and every per-instance uniform update every frame. The worn nodes are
 ## re-discovered on a fixed fallback, not by a user setting.
 func _process(delta: float) -> void:
-	if not is_instance_valid(_game):
-		return
-	if _rebuild_at >= 0.0:
-		_rebuild_at -= delta
-		if _rebuild_at < 0.0:
-			rebuild_hull()
-	_update_overlay_transform()
-	_update_garments()
-	_discover_clock -= delta
-	if _discover_clock <= 0.0:
-		_discover_clock = DISCOVER_S
-		_discover()
-	var anatomy := _anatomy()
-	var mares: Variant = _game.get("mares")
-	if _show_hull and anatomy != null and mares is Array:
-		_scan_overlay(mares, anatomy)
-	else:
-		_hide_overlay()
+	PERF.begin("pantyhose_process")
+	if is_instance_valid(_game):
+		if _rebuild_at >= 0.0:
+			_rebuild_at -= delta
+			if _rebuild_at < 0.0:
+				rebuild_hull()
+		_update_overlay_transform()
+		_update_garments()
+		_discover_clock -= delta
+		if _discover_clock <= 0.0:
+			_discover_clock = DISCOVER_S
+			_discover()
+		var anatomy := _anatomy()
+		var mares: Variant = _game.get("mares")
+		if _show_hull and anatomy != null and mares is Array:
+			_scan_overlay(mares, anatomy)
+		else:
+			_hide_overlay()
+	PERF.end("pantyhose_process")
 
 
 ## One full pass, for the Rebuild action and the tests: re-discover the worn nodes and update

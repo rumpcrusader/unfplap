@@ -95,14 +95,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not PERF.enabled:
+	PERF.begin("tail_seat_process")
+	if PERF.enabled:
+		_perf_window += delta
+		if _perf_window >= 1.0:
+			_perf_window = 0.0
+			_log_perf()
+	else:
 		_perf_window = 0.0
-		return
-	_perf_window += delta
-	if _perf_window < 1.0:
-		return
-	_perf_window = 0.0
-	_log_perf()
+	PERF.end("tail_seat_process")
 
 
 ## The game's exact reference anchor, in body mesh space. Falls back to the body tail root.

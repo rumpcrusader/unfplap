@@ -79,9 +79,11 @@ way.
 
 Print perf logs is a separate switch and needs Enable debug too. With both on, the profiler prints
 one window a second and the corner panel shows the same tree as it printed, every row coloured
-against its own target so a red cell is the place to look first. A permanent first row gives the
-mod's whole cost in one line and keeps the window's worst single call, and the caption carries the
-engine frame numbers and the measured refresh rate once a second window exists. The panel ignores
-the mouse and never blocks the act view or the wheel.
+against its own target so a red cell is the place to look first. Every node the mod owns opens one
+chunk for each process, physics, input or skeleton-modification callback it runs, so a live tick
+always has a row; the per-mare chunks aggregate and report the live body count in the call column.
+A permanent first row gives the mod's whole cost in one line and keeps the window's worst single
+call, and the caption carries the engine frame numbers and the measured refresh rate once a second
+window exists. The panel ignores the mouse and never blocks the act view or the wheel.
 
 Either switch off hides the panel, and the next window redraws the same node.

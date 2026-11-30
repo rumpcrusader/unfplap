@@ -7,6 +7,7 @@ extends Node
 const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const GROUP := "ai_characters"
 ## Only the chain root is collapsed; every child bone inherits its scale, so the whole tail
 ## shrinks without stacking tiny scales down the chain.
@@ -45,11 +46,12 @@ func set_enabled(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	PERF.begin("tail_visibility_process")
 	_clock -= delta
-	if _clock > 0.0:
-		return
-	_clock = 0.25
-	_sync()
+	if _clock <= 0.0:
+		_clock = 0.25
+		_sync()
+	PERF.end("tail_visibility_process")
 
 
 func _sync() -> void:

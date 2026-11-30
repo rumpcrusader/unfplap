@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 ## restored after the move, so the view stays put while the chest clears it. 0 is off.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 var player: Node3D
 
@@ -11,7 +12,12 @@ var _head := -1
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	var back_m := C.chest_back_m
+	PERF.begin("chest_back")
+	_apply(C.chest_back_m)
+	PERF.end("chest_back")
+
+
+func _apply(back_m: float) -> void:
 	if absf(back_m) < 0.00001:
 		return
 	var sk := get_skeleton()

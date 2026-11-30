@@ -8,6 +8,7 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const FADE_SECONDS := 0.5
 ## The afterglow's lift off the mattress and its flick, the bed's share of the standing tail's two
@@ -119,6 +120,12 @@ func _flick_angle(delta: float) -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
+	PERF.begin("tail_lay")
+	_apply(delta)
+	PERF.end("tail_lay")
+
+
+func _apply(delta: float) -> void:
 	if not is_instance_valid(mare):
 		return
 	if not _cached:

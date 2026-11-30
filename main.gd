@@ -254,8 +254,10 @@ func _process(_delta: float) -> void:
 ## claim, so an unclaimed event keeps its normal path; the gate that keeps the wheel off without
 ## debug mode lives in the service.
 func _input(event: InputEvent) -> void:
+	PERF.begin("entry_input")
 	if debug != null and debug.wheel_event(event):
 		get_viewport().set_input_as_handled()
+	PERF.end("entry_input")
 
 
 ## The lock's live act, typed for the entry's own reads. The lock hands out plain Nodes because it

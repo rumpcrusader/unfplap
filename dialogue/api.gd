@@ -19,6 +19,7 @@ const TRANSPORT := preload("res://mods/unfplap/dialogue/private/transport.gd")
 const ACT_LINES := preload("res://mods/unfplap/dialogue/private/act_lines.gd")
 const REASONING := preload("res://mods/unfplap/dialogue/private/reasoning.gd")
 const LINES := preload("res://mods/unfplap/dialogue/private/line_queue.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const MAX_REASON_RESULTS := 8
 
@@ -146,7 +147,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	PERF.begin("dialogue_process")
 	_conversation.process(delta)
+	PERF.end("dialogue_process")
 
 
 ## The one process peer the service needs; the composition root calls it after history exists.

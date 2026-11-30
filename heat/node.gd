@@ -8,6 +8,7 @@ const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CYCLE_STATE := preload("res://mods/unfplap/shared/cycle_state.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The name the roster parents it under.
 const NODE_NAME := "UnfplapHeat"
@@ -42,23 +43,22 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(_pony):
-		return
-	_phase_left -= delta
-	if _phase_left > 0.0:
-		return
-	_phase_left = PHASE_POLL_S
-	var current := phase(_pony)
-	if current != _phase:
-		_phase = current
-		_wink_left = _interval() if current == CYCLE.HEAT else 0.0
-		_wink_beats = 0
-	if current != CYCLE.HEAT:
-		return
-	_wink_left -= PHASE_POLL_S
-	if _wink_left <= 0.0:
-		_wink_left = _interval()
-		_wink_beats = CYCLE.wink_burst_count(randf())
+	PERF.begin("heat_process")
+	if is_instance_valid(_pony):
+		_phase_left -= delta
+		if _phase_left <= 0.0:
+			_phase_left = PHASE_POLL_S
+			var current := phase(_pony)
+			if current != _phase:
+				_phase = current
+				_wink_left = _interval() if current == CYCLE.HEAT else 0.0
+				_wink_beats = 0
+			if current == CYCLE.HEAT:
+				_wink_left -= PHASE_POLL_S
+				if _wink_left <= 0.0:
+					_wink_left = _interval()
+					_wink_beats = CYCLE.wink_burst_count(randf())
+	PERF.end("heat_process")
 
 
 ## The cycle phase, for the callers that hold a pony rather than this node. The argument is ignored:

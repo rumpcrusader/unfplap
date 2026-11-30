@@ -7,6 +7,7 @@ const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const LOG := preload("res://mods/unfplap/shared/log.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 
@@ -961,11 +962,12 @@ func _source_mod() -> Node:
 
 ## The provider's own 10 Hz pack read. No runtime or base-service call pumps this.
 func _process(delta: float) -> void:
+	PERF.begin("changelings_process")
 	_observe_clock += maxf(0.0, delta)
-	if _observe_clock < OBSERVE_S:
-		return
-	_observe_clock = 0.0
-	poll()
+	if _observe_clock >= OBSERVE_S:
+		_observe_clock = 0.0
+		poll()
+	PERF.end("changelings_process")
 
 
 ## A copy has neither the pack meshes nor the spring tail.

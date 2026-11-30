@@ -25,6 +25,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const PLACE := preload("place.gd")
 const TARGET := preload("target.gd")
 const OFFER := preload("offer.gd")
@@ -98,38 +99,36 @@ func _install_action() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	PERF.begin("player_physics")
 	_restore_idle_q()
 	if _lock == null or _lock.locked():
 		_drop_offer()
 		_clear_hint()
 		_poll_left = 0.0
-		return
-	if not WORLD.ready() or WORLD.menu_open():
+	elif not WORLD.ready() or WORLD.menu_open():
 		_drop_offer()
 		_clear_hint()
-		return
-	_offer_step()
-	_poll_left -= dt
-	if _poll_left > 0.0:
-		return
-	_poll_left = HINT_POLL_S
-	var proposal := _target()
-	_write_hint(_hint_text_for(proposal), _hint_key_for(proposal))
+	else:
+		_offer_step()
+		_poll_left -= dt
+		if _poll_left <= 0.0:
+			_poll_left = HINT_POLL_S
+			var proposal := _target()
+			_write_hint(_hint_text_for(proposal), _hint_key_for(proposal))
+	PERF.end("player_physics")
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventKey:
-		return
-	var key := event as InputEventKey
-	if not key.pressed or key.echo:
-		return
-	if key.physical_keycode != ACT_KEYS.code(int(C.act_key)):
-		return
-	var focus := get_viewport().gui_get_focus_owner()
-	if focus is LineEdit or focus is TextEdit:
-		return
-	if try_start():
-		get_viewport().set_input_as_handled()
+	PERF.begin("player_input")
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo \
+				and key.physical_keycode == ACT_KEYS.code(int(C.act_key)):
+			var focus := get_viewport().gui_get_focus_owner()
+			if not (focus is LineEdit or focus is TextEdit):
+				if try_start():
+					get_viewport().set_input_as_handled()
+	PERF.end("player_input")
 
 
 ## The act key's one press entry: a fresh target read, the blocked note, or the start request.

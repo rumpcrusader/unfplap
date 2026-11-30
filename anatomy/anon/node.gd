@@ -16,10 +16,6 @@ func _init(player: Node3D, core: Core) -> void:
 	_core = core
 
 
-func _process(_dt: float) -> void:
-	pass
-
-
 func enter_act() -> void:
 	if is_instance_valid(_core):
 		_core.anon().encounter(true)

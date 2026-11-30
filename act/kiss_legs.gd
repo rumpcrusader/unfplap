@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 ## back to the captured hoof positions.
 
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const PASSES := 12
 const STEP_DEG := 8.0
 const REACH_EPS_M := 0.003
@@ -42,6 +43,12 @@ func capture() -> void:
 
 
 func _process_modification_with_delta(_delta: float) -> void:
+	PERF.begin("kiss_legs")
+	_apply()
+	PERF.end("kiss_legs")
+
+
+func _apply() -> void:
 	if not _captured:
 		return
 	var sk := get_skeleton()

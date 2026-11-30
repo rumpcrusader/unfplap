@@ -5,6 +5,7 @@ extends CanvasLayer
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const ACTIONS_NODE := preload("res://mods/unfplap/debug/executor.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The executor node that owns the gate, the context and the slots.
 var actions: ACTIONS_NODE
@@ -130,8 +131,10 @@ func handle_input(event: InputEvent) -> bool:
 func _process(_delta: float) -> void:
 	if not _open:
 		return
+	PERF.begin("wheel_process")
 	if not _can_stay():
 		close()
+	PERF.end("wheel_process")
 
 
 func _can_open() -> bool:

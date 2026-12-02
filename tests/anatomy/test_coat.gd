@@ -36,6 +36,17 @@ class FakeCoatPony extends Node3D:
 	var _model: Node3D
 
 
+class FakeCoatRig extends "res://mods/unfplap/anatomy/rig.gd":
+	var far := false
+
+	func model_of(pony: Node) -> Node:
+		var value: Variant = pony.get("_model")
+		return value as Node if value is Node else null
+
+	func far_mesh_shown(_pony: Node) -> bool:
+		return far
+
+
 class FakeAppearanceIdentity extends Resource:
 	var id := "test_mare"
 	var display_name := "Test Mare"
@@ -367,6 +378,32 @@ func run() -> void:
 		"an unnamed source body still resolves by the coat include")
 	custom_pony.free()
 	custom_model.queue_free()
+
+	# A culled or far body has no coat to patch: that skip is quiet. The warning is kept for a
+	# drawn body whose coat cannot be found.
+	var view_pony := FakeCoatPony.new()
+	var view_model := Node3D.new()
+	get_root().add_child(view_model)
+	view_pony._model = view_model
+	var view_rig := FakeCoatRig.new()
+	var view_coat := COAT.new()
+	view_coat.setup(view_pony, null, view_rig)
+	check(bool(view_coat.call("_body_drawn")), "a visible model is drawn")
+	view_model.hide()
+	check(not bool(view_coat.call("_body_drawn")), "a culled model is not drawn")
+	view_model.show()
+	view_rig.far = true
+	check(not bool(view_coat.call("_body_drawn")), "the far LOD is not the rig coat")
+	view_rig.far = false
+	var saved_deform := C.body_coat_deform
+	C._set_value("body_coat_deform", true)
+	view_model.hide()
+	view_coat.apply()
+	check(str(view_coat.get("_patch_log")).is_empty(),
+		"a body she is not drawing is a quiet skip")
+	C._set_value("body_coat_deform", saved_deform)
+	view_pony.free()
+	view_model.queue_free()
 
 	# The rig coat patch only replaces the flank_jiggle include and one call; a shader without
 	# those hooks is left alone instead of being half-patched.

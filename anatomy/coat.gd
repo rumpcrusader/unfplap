@@ -98,7 +98,8 @@ func apply() -> void:
 		return
 	var found := BODY_COAT.resolve(pony)
 	if found.is_empty():
-		_log_once("body coat skipped: no drawn coat")
+		if _body_drawn():
+			_log_once("body coat skipped: no drawn coat for %s" % pony.name)
 		restore()
 		return
 	var body := found.get("mesh") as MeshInstance3D
@@ -178,6 +179,19 @@ func restore() -> void:
 	_body_surface = 0
 	_body_original_shader = null
 	_body_outline_original_shader = null
+
+
+## True when the pony is drawn at rig detail: her model shows and the far LOD is not on.
+## A culled model and the far/impostor LOD are not a missing coat.
+func _body_drawn() -> bool:
+	if not is_instance_valid(pony) or rig == null:
+		return false
+	if rig.far_mesh_shown(pony):
+		return false
+	var model := rig.model_of(pony)
+	if not model is Node3D:
+		return false
+	return (model as Node3D).is_visible_in_tree()
 
 
 ## Advance the body-to-anatomy matrices used by the cut and the still zone. The static uniforms
@@ -447,7 +461,7 @@ func _ensure_zone_debug() -> void:
 
 
 ## One patch log line per body/material state, so a form change speaks and a steady frame does
-## not. A skipped patch is a warning, not a debug line.
+## not. A skipped patch on a drawn body is a warning; a body she is not drawing is a quiet skip.
 func _log_once(text: String) -> void:
 	if _patch_log == text:
 		return

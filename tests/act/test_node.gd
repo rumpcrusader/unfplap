@@ -305,6 +305,7 @@ func run() -> void:
 	_check_controls_restored_on_exit()
 	_check_lost_body_at_start()
 	_check_lost_body_live()
+	_check_world_less_exit_aborts()
 	_check_body_swap()
 	_check_pose_driver()
 	_check_presentation_bindings()
@@ -442,6 +443,23 @@ func _check_lost_body_live() -> void:
 	check_eq(_history.commits, commits, "a too-short act writes no history")
 	_drop_act(act)
 	_mare = _ensure_mare()
+
+
+## A live act whose world is gone exits as ABORTED: nothing is graded or written.
+func _check_world_less_exit_aborts() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	act._state = NamedState.new("Progress")
+	var commits := _history.commits
+	WORLD.bind_player(null)
+	check(not WORLD.ready(), "the facade is not ready without its rig")
+	root.remove_child(act)
+	check_eq(str(act._state.name()), "Finish(ABORTED)", "a world-less exit aborts")
+	check_eq(act.context().metrics.ending, Types.FinishReason.ABORTED,
+		"a world-less exit stays ungraded")
+	check_eq(_history.commits, commits, "a world-less exit writes no history")
+	_drop_act(act)
+	WORLD.bind_player(_player)
 
 
 ## A different live body re-binds every handle and keeps the pending state.

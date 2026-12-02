@@ -430,6 +430,8 @@ func run() -> void:
 	check(not bool(detached_part.call("showing")), "a parted-out mesh is not showing")
 	check(not (detached_part.call("root_now") as Vector3).is_finite(),
 		"a parted-out part reports no root")
+	check(is_zero_approx(float(detached_part.call("shaft_length_m"))),
+		"a parted-out part reports no visible shaft")
 	detached_part.call("reset_state")
 	check(detached_mesh.transform.is_equal_approx(detached_place),
 		"a parted-out reset leaves the mesh placement alone")

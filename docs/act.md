@@ -48,8 +48,9 @@ not grade.
 
 `Finish` is the one end sequence: grade the act once from its completion mark, commit the verdict,
 start the pose exit and advance it until idle, release every part and both anatomy handles, give the
-bed scene back, then set the Act done. An afterglow cancel stays a completed act.
-`_exit_tree` releases the lock and is the abort path. There is no second teardown.
+bed scene back while the world still holds it, then set the Act done. An afterglow cancel stays a completed act.
+`_exit_tree` releases the lock and is the abort path. A world already out of the tree makes that
+exit an abort: nothing is graded or written and no aftercare starts. There is no second teardown.
 
 A bed act that ended well hands the pair to the cuddle rejoin once the act is released, whichever
 bed source it started from: Anon is seated and reclined where the scene restore put him, she steps

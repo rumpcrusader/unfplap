@@ -140,9 +140,11 @@ static func unbind() -> void:
 	_clear_handles()
 
 
-## True while both bound handles are live; false outside a world and after a close.
+## True while both bound handles are live and in the scene tree; false outside a world, in the
+## tree-exiting gap before the unbind, and after a close.
 static func ready() -> bool:
-	return is_instance_valid(_game) and is_instance_valid(_player)
+	return is_instance_valid(_game) and _game.is_inside_tree() \
+		and is_instance_valid(_player) and _player.is_inside_tree()
 
 
 static func _clear_handles() -> void:

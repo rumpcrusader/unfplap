@@ -174,6 +174,9 @@ func _release_anatomy(ctx: T.Context) -> void:
 ## is handed to the helper, which outlives this node. His restored spot comes back before her stand,
 ## so the rejoin starts from the floor the act found.
 func _give_back_scene(ctx: T.Context) -> void:
+	# No live world, no scene to give back; a detached transform read would error.
+	if not World.ready():
+		return
 	var hold := ctx.hold
 	if hold != null:
 		hold.release_nav()

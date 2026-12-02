@@ -454,13 +454,16 @@ func _anatomy_step(dt: float) -> void:
 
 
 ## The Act node is destroyed without Finish (world close, a lost body): the abort path runs the
-## one teardown, then the lock goes. This is the only lock release.
+## one teardown, then the lock goes. This is the only lock release. When the game tree is already
+## gone there is no relationship store left to reach, so the exit stays ABORTED; a body that
+## vanished while the game still lives ends EARLY.
 func _exit_tree() -> void:
 	set_process(false)
 	set_physics_process(false)
 	_release_vr()
 	if _ctx != null and not _ctx.done:
-		var reason := Types.FinishReason.ABORTED if _state is Start else Types.FinishReason.EARLY
+		var reason := Types.FinishReason.ABORTED \
+			if _state is Start or not World.ready() else Types.FinishReason.EARLY
 		var finish := Finish.new(reason)
 		_transition(finish)
 		finish.flush(_ctx)

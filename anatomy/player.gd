@@ -283,7 +283,7 @@ func _head_scale_at(u: float) -> float:
 ## The placed shaft's visible length in metres, from the pelvis pivot to the tip on its axis. The
 ## act's depth scale and every placement are built on it, so a size or length change is physical.
 func shaft_length_m() -> float:
-	if not is_instance_valid(_mesh):
+	if not _in_tree():
 		return 0.0
 	return _part_length() * _world_scale()
 

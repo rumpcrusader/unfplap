@@ -7,11 +7,11 @@ objects around them — and never whether: every gate, offer and act rule stays 
 
 ## The bound pair
 
-The service's ready answer means both the world root and Anon's body are bound, and the world-only
-half serves a caller that must parent or hand off the scene root. This is the mod's one "is there
-a world" read; a service never names the entry to ask it. The entry is the only writer: it binds the
-world, binds the player body and unbinds on close. An unbound service answers its absent values,
-which means "no world yet", not a rule.
+The service's ready answer means both the world root and Anon's body are bound and still in the
+scene tree, and the world-only half serves a caller that must parent or hand off the scene root.
+This is the mod's one "is there a world" read; a service never names the entry to ask it. The entry
+is the only writer: it binds the world, binds the player body and unbinds on close. An unbound
+service answers its absent values, which means "no world yet", not a rule.
 
 ## What it answers
 

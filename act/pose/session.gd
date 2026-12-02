@@ -24,7 +24,7 @@ const PoseActBody := PT.PoseActBody
 var _phase := PT.Phase.NONE
 ## The live entrance and restore spans; the pose ramp runs on the same clock, and the timer keeps
 ## the phase moving on a rig that is not being re-skinned that frame.
-const ENTER_SECONDS := 0.6
+const ENTER_SECONDS := 0.2
 const EXIT_SECONDS := 0.4
 var _phase_left := 0.0
 var _engine: ENGINE = null

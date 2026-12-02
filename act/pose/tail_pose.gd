@@ -12,6 +12,9 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ASIDE_ANGLE := 0.55
 const LIFT_ANGLE := 0.42
+## The tail's weight ramp, on the same entrance and exit spans as the pose itself.
+const ENTER_SECONDS := 0.2
+const EXIT_SECONDS := 0.4
 var aside_angle := ASIDE_ANGLE
 var lift_angle := LIFT_ANGLE
 var flick_amplitude := FLICK_AMPLITUDE
@@ -191,8 +194,8 @@ func _apply(delta: float) -> void:
 	if _bones.is_empty() and not _root_ready:
 		return
 	var sk := get_skeleton()
-	var speed := 0.6 if target_amount > amount else 0.4
-	amount = move_toward(amount, target_amount, delta / maxf(speed, 0.01))
+	var ramp := ENTER_SECONDS if target_amount > amount else EXIT_SECONDS
+	amount = move_toward(amount, target_amount, delta / maxf(ramp, 0.01))
 	var flick := _flick_angle(delta)
 	if amount <= 0.001:
 		return

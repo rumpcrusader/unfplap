@@ -15,6 +15,11 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MODE_SINGLE := 0
 const MODE_BLEND := 1
 
+## The pose's weight ramp: the entrance matches the session's entrance span, the exit its slower
+## fade, so neither side settles late.
+const ENTER_SECONDS := 0.2
+const EXIT_SECONDS := 0.4
+
 const MISSIONARY_PATH := "poses/missionary_recipe.gd"
 const STANDING_PATH := "poses/standing_recipe.gd"
 const STANDING_ORAL_PATH := "poses/standing_oral_recipe.gd"
@@ -202,8 +207,8 @@ func _apply(delta: float) -> void:
 		return
 	if not _rig.cached:
 		_cache()
-	var speed := 0.6 if target_amount > amount else 0.4
-	amount = move_toward(amount, target_amount, delta / maxf(speed, 0.01))
+	var ramp := ENTER_SECONDS if target_amount > amount else EXIT_SECONDS
+	amount = move_toward(amount, target_amount, delta / maxf(ramp, 0.01))
 	if amount <= 0.001:
 		return
 	var weight := smoothstep(0.0, 1.0, amount)

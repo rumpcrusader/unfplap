@@ -249,14 +249,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Tail aside (yaw)", "How far the standing tail sweeps aside from her centreline.", POSES, "Standing") \
 		.with_unit("°").with_step(1.0).with_range(0.0, 90.0).as_debug())
 
-	## Moves her body with the thrust while the hooves stay planted; Anon's hips follow so the
-	## contact rocks with her.
-	out.append(TYPES.flag("standing_body_sway", "features.standing_body_sway",
-		"Sway her body",
-		"Move her body with the thrust while the hooves stay planted; Anon's hips follow so the contact rocks with her.",
-		POSES, "Standing › Motion") \
-		.as_debug())
-
 	## Flicks both ears on some thrusts; the standing motion module decides when.
 	out.append(TYPES.flag("thrust_ear_twitch", "features.thrust_ear_twitch",
 		"Twitch her ears", "Flick both ears on some thrusts.", POSES, "Standing › Motion") \

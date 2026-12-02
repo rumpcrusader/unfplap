@@ -4,7 +4,20 @@ extends RefCounted
 ## No scene access.
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+## The fixed neglect rules; no settings row produces them.
+const RULES := {
+	"decay_amount": 1.0,
+	"decay_seconds": 25.0,
+	"dislike_amount": 1.0,
+	"forgiving_warning": 4.0,
+	"like_relief": 1.0,
+	"normal_stop": 10.0,
+	"normal_warning_1": 1.0,
+	"normal_warning_2": 4.0,
+	"strict_stop": 3.0,
+	"strict_warning": 1.0,
+}
 
 var tier := "normal"
 var distress := 0.0
@@ -14,20 +27,9 @@ var last_dislike := ""
 var _decay_left := 0.0
 
 
-## The live rules, read at use from the config fields so a settings edit is picked up at once.
+## The fixed rules; readers must not write to the table.
 static func rules() -> Dictionary:
-	return {
-		"decay_amount": C.tolerance_decay_amount,
-		"decay_seconds": C.decay_seconds,
-		"dislike_amount": C.dislike_amount,
-		"forgiving_warning": C.forgiving_warning,
-		"like_relief": C.like_relief,
-		"normal_stop": C.normal_stop,
-		"normal_warning_1": C.normal_warning_1,
-		"normal_warning_2": C.normal_warning_2,
-		"strict_stop": C.strict_stop,
-		"strict_warning": C.strict_warning,
-	}
+	return RULES
 
 
 func reset(tolerance: String) -> void:

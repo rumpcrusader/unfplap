@@ -41,9 +41,10 @@ The panel order is General, Anatomy, Poses, World, Characters and Integrations. 
 position in the catalogue is its position on the page, and a section starts where it first appears.
 Poses is injected after Anatomy and is always present: its player rows are the oral and anal
 enables, and its tuning rows live in its Debug block. Turning on Enable debug adds one collapsed
-Debug section at the end of a tab, keeping the same group names. The Anatomy rows dim while the
-anatomy pill is Never. The act key is a hidden physical-key setting drawn by hand because a key
-capture is not one of the generic widgets. Each section remembers its open state by tab and group.
+Debug section at the end of a tab that has debug rows or debug actions, keeping the same group
+names. The Anatomy rows dim while the anatomy pill is Never. The act key is a hidden physical-key
+setting drawn by hand because a key capture is not one of the generic widgets. Each section
+remembers its open state by tab and group.
 
 ## Characters
 

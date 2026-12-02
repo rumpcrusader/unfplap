@@ -14,7 +14,6 @@ const STYLE := GAME.MenuStyle
 ## There is no installed/mismatch state; only the catalog decides what is listed.
 static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 		ctx: Dictionary, actions_builder := Callable()) -> Control:
-	experimental_notice(list, font_size)
 	var providers: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
 	if providers.is_empty():
 		list.add_child(STYLE.label("No supported integrations in this build.", "Faint",
@@ -57,19 +56,6 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 	# Debug-only integration switches and actions stay behind Enable debug, in the tab's one
 	# Debug block.
 	return PAGE.build(list, TYPES.INTEGRATIONS, font_size, page, ctx, actions_builder, true)
-
-
-## The Integrations tab opens with the blue Experimental banner. It is the tab's only status
-## block: the provider sections below stay catalog-driven and carry no installed/mismatch state.
-static func experimental_notice(list: VBoxContainer, font_size: int) -> void:
-	var panel := PanelContainer.new()
-	panel.name = "IntegrationsExperimental"
-	var style := STYLE.box(Color(STYLE.sky(), 0.16), Color(STYLE.sky(), 0.8), 1)
-	panel.add_theme_stylebox_override("panel", STYLE.rounded(style))
-	var label := STYLE.label("Experimental", "", font_size - 4)
-	label.add_theme_color_override("font_color", STYLE.sky())
-	panel.add_child(label)
-	list.add_child(panel)
 
 
 static func integration_version(parent: VBoxContainer, provider: Dictionary,

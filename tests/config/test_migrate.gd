@@ -47,6 +47,34 @@ func _check_migration() -> void:
 	check(near(float(anatomy.get("skin_tone", 0.0)), 0.4),
 		"a stored skin tone is kept as a number")
 
+	# The History, Neglect tolerance and idle-Heat rows are fixed values now; their blocks and
+	# keys are erased whole, and a sparse block loses only the retired rows.
+	var retired: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"history": {"bad_hurt": 3.0, "offer_min_s": 120.0},
+		"tolerance": {"normal_stop": 5.0},
+		"anatomy": {"wink_min_s": 8.0, "wink_peak": 0.8, "fluid_alpha": 0.2,
+			"drip": 0.1, "anal_scale": 1.1, "skin_tone": 0.4},
+		"features": {"standing_body_sway": false, "hud_readouts": true},
+		"relationship": {"promiscuity": "any"},
+	}, DOCUMENT.SCHEMA_VERSION)
+	check(not retired.has("history"), "an emptied history block is pruned")
+	check(not retired.has("tolerance"), "an emptied tolerance block is pruned")
+	var retired_anatomy: Dictionary = retired.get("anatomy", {})
+	check(not retired_anatomy.has("wink_min_s") and not retired_anatomy.has("wink_peak")
+		and not retired_anatomy.has("fluid_alpha") and not retired_anatomy.has("drip"),
+		"the fixed anatomy heat rows are erased")
+	check(near(float(retired_anatomy.get("anal_scale", 0.0)), 1.1)
+		and near(float(retired_anatomy.get("skin_tone", 0.0)), 0.4),
+		"a live anatomy value survives the retirement")
+	var retired_features: Dictionary = retired.get("features", {})
+	check(not retired_features.has("standing_body_sway"),
+		"the unconditional body sway flag is erased")
+	check(bool(retired_features.get("hud_readouts", false)),
+		"a live feature survives the sway retirement")
+	check(str((retired.get("relationship", {}) as Dictionary)
+		.get("promiscuity", "")) == "any", "pruning a retired block leaves its neighbour alone")
+
 	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.
 	var older: Dictionary = MIGRATIONS.migrate({
 		"version": DOCUMENT.SCHEMA_VERSION - 1,

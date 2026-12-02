@@ -4,10 +4,11 @@ extends Node3D
 ## and pool on the ground before fading. Her body is an ellipsoid that rides her hips, so stuck
 ## drops move with her.
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const MAX_DROPS := 220
+## The fixed opacity multiplier on every fluid droplet; no settings row produces it.
+const FLUID_ALPHA := 0.4
 const GRAVITY := 3.4
 const DRAG := 0.5
 const CREEP := 0.035
@@ -99,7 +100,7 @@ func clear() -> void:
 
 func _add(at: Vector3, velocity: Vector3, size: float, color: Color,
 		clear_seconds := 0.0) -> void:
-	color.a = clampf(color.a * C.fluid_alpha, 0.0, 1.0)
+	color.a = clampf(color.a * FLUID_ALPHA, 0.0, 1.0)
 	if color.a <= 0.0:
 		return
 	if _drops.size() >= MAX_DROPS:

@@ -201,8 +201,6 @@ func sway_offset() -> Vector3:
 
 func install_body_sway(skeleton: Skeleton3D) -> void:
 	var pony: Node3D = _session._pony()
-	if not _session._feature("standing_body_sway"):
-		return
 	_body_sway = BODY_SWAY.new()
 	_body_sway.name = "UnfplapBodySway"
 	_body_sway.mare = pony

@@ -35,8 +35,9 @@ static var _listener := func() -> void: refresh_debug_visibility()
 
 
 
-## Fill `list` with one tab's settings: the player sections, then the tab's debug rows in one
-## block. The block is always drawn, so toggling debug mode needs no rebuild of the panel.
+## Fill `list` with one tab's settings: the player sections, then the tab's debug rows and actions
+## in one block. The block is drawn once at build time and only its visibility follows debug mode,
+## so toggling debug mode needs no rebuild; a tab with no debug rows and no debug action draws none.
 static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		ctx: Dictionary, actions_builder := Callable(), debug_only := false) -> Control:
 	_context = ctx
@@ -71,23 +72,28 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		list.add_child(gate)
 	_build_sections(gate if gate != null else list, tab, "", player, font_size, page, ctx)
 	var host: VBoxContainer = gate if gate != null else list
-	var debug_section: Control = null
-	if debug.is_empty():
+	# Build the debug body first: a tab can carry no debug rows and only actions (World), and a
+	# tab with neither must not draw an empty heading.
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	_build_sections(body, tab, "Debug/", debug, font_size, page, ctx)
+	if actions_builder.is_valid():
+		actions_builder.call(body, font_size, tab)
+	if body.get_child_count() == 0:
+		body.free()
 		if gate != null:
 			_register_anatomy_gate(gate, gate_note)
 		return null
 	if host.get_child_count() > 0:
 		host.add_child(HSeparator.new())
-	debug_section = VBoxContainer.new()
+	var debug_section := VBoxContainer.new()
 	debug_section.name = "DebugSection"
 	debug_section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	debug_section.add_theme_constant_override("separation", 6)
 	debug_section.visible = _debug_enabled()
 	var open := bool(ctx.section_open.call(tab, "Debug"))
 	var header := WIDGETS.heading("Debug", font_size, false, open)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 6)
 	body.visible = open
 	header.toggled.connect(func(on: bool) -> void:
 		ctx.set_section_open.call(tab, "Debug", on)
@@ -95,9 +101,6 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	debug_section.add_child(header)
 	debug_section.add_child(body)
 	host.add_child(debug_section)
-	_build_sections(body, tab, "Debug/", debug, font_size, page, ctx)
-	if actions_builder.is_valid():
-		actions_builder.call(body, font_size, tab)
 	if gate != null:
 		_register_anatomy_gate(gate, gate_note)
 	return debug_section

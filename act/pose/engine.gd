@@ -275,8 +275,7 @@ func _begin(start: PT.PoseStart) -> bool:
 		if _feature("missionary_body_motion"):
 			_mods.install_prone_sway(skeleton)
 	elif family == "standing":
-		if _feature("standing_body_sway"):
-			_mods.install_body_sway(skeleton)
+		_mods.install_body_sway(skeleton)
 		if _feature("thrust_ear_twitch"):
 			_mods.install_ear_twitch()
 	_started = true
@@ -1050,7 +1049,7 @@ func _feature(name: String) -> bool:
 		"missionary_body_motion":
 			return C.missionary_body_motion
 		"standing_body_sway":
-			return C.standing_body_sway
+			return true
 		"thrust_ear_twitch":
 			return C.thrust_ear_twitch
 	return false

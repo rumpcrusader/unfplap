@@ -51,6 +51,77 @@ const RETIRED_PATHS := [
 	"auto_thrust.pace_step",
 ]
 
+## Debug rows that became fixed values. They carry no replacement path, so the load erases the
+## key itself; `RETIRED_EMPTY_PARENTS` then drops what they leave empty.
+const RETIRED_DEBUG_PATHS := [
+	"history.apology_repair",
+	"history.bad_hurt",
+	"history.decay_amount",
+	"history.decay_days",
+	"history.good_comfort",
+	"history.good_repair",
+	"history.great_comfort",
+	"history.great_repair",
+	"history.max_comfort",
+	"history.max_hurt",
+	"history.mild_hurt",
+	"history.offer_block_hurt",
+	"history.reminder_hurt",
+	"history.severe_hurt",
+	"history.withdraw_hurt",
+	"history.bad_max",
+	"history.early_grace_s",
+	"history.good_min",
+	"history.min_thrusts",
+	"history.p_dislike",
+	"history.p_miss",
+	"history.p_severe",
+	"history.p_silence",
+	"history.w_climax",
+	"history.w_motion",
+	"history.w_not_early",
+	"history.w_talk",
+	"history.w_touch",
+	"history.offer_base_s",
+	"history.offer_comfort_scale",
+	"history.offer_min_s",
+	"history.offer_weight_base",
+	"history.offer_weight_comfort",
+	"history.offer_weight_hurt",
+	"tolerance.decay_amount",
+	"tolerance.decay_seconds",
+	"tolerance.dislike_amount",
+	"tolerance.forgiving_warning",
+	"tolerance.like_relief",
+	"tolerance.normal_cooldown_s",
+	"tolerance.normal_stop",
+	"tolerance.normal_warning_1",
+	"tolerance.normal_warning_2",
+	"tolerance.strict_cooldown_s",
+	"tolerance.strict_stop",
+	"tolerance.strict_warning",
+	"anatomy.wink_min_s",
+	"anatomy.wink_max_s",
+	"anatomy.wink_peak",
+	"anatomy.heat_rest_open",
+	"anatomy.wink_open_min",
+	"anatomy.wink_open_max",
+	"anatomy.wink_timing",
+	"anatomy.fluid_size",
+	"anatomy.fluid_y_speed",
+	"anatomy.drip",
+	"anatomy.fluid_alpha",
+	"features.standing_body_sway",
+]
+
+## Parents the retired rows leave empty; a block that still has live rows stays.
+const RETIRED_EMPTY_PARENTS := [
+	"presentation.standing.kiss",
+	"presentation.standing.smack",
+	"history",
+	"tolerance",
+]
+
 
 ## Retired settings, then the single structural step. The retired entries run on every file, so a
 ## retired key can never linger; the version gate keeps the split to one run. A file older than
@@ -84,7 +155,9 @@ static func migrate_to_11(data: Dictionary) -> Dictionary:
 static func normalize_retired_keys(data: Dictionary) -> Dictionary:
 	for path: String in RETIRED_PATHS:
 		DOCUMENT.erase_path(data, path)
-	for parent: String in ["presentation.standing.kiss", "presentation.standing.smack"]:
+	for path: String in RETIRED_DEBUG_PATHS:
+		DOCUMENT.erase_path(data, path)
+	for parent: String in RETIRED_EMPTY_PARENTS:
 		var node: Variant = DOCUMENT.read_path(data, parent, null)
 		if node is Dictionary and (node as Dictionary).is_empty():
 			DOCUMENT.erase_path(data, parent)

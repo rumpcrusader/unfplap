@@ -246,10 +246,9 @@ func _check_integrations_panel() -> void:
 	var debug_section: Control = INTEGRATIONS_UI.build_integrations(list, 16, null, _context())
 	var labels: Array = []
 	_collect_labels(list, labels)
-	var notice := _find_named(list, "IntegrationsExperimental")
-	check(notice is PanelContainer, "the Integrations tab opens with the Experimental notice")
-	check(labels.size() > 0 and str(labels[0]) == "Experimental",
-		"the Experimental notice is the first text in the tab")
+	check(_find_named(list, "IntegrationsExperimental") == null
+		and not labels.has("Experimental"),
+		"the Integrations tab has no Experimental notice")
 	var providers: Array[Dictionary] = INTEGRATIONS.all()
 	check(not providers.is_empty(), "the Integrations tab has a provider")
 	for provider: Dictionary in providers:
@@ -350,8 +349,8 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 		if tab == TYPES.WORLD:
 			check(not labels.has("True form") and not labels.has("Form"),
 				"a bare node hides the gated form buttons")
-	# An action lives in exactly one tab's block. "Heat" is also the Anatomy section heading, so
-	# the World guard uses its row caption "Cycle" instead of the action's short label.
+	# An action lives in exactly one tab's block; the World guard uses its row caption "Cycle"
+	# instead of the action's short label.
 	if tab != TYPES.ANATOMY:
 		check(not labels.has("Pitch +"), "%s does not carry the anatomy actions" % tab)
 	if tab != TYPES.WORLD:

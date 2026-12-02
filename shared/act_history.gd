@@ -2,7 +2,6 @@ extends RefCounted
 ## Durable per-mare act history. Pure policy over one caller-resolved
 ## `Mods.state("unfplap").act_history` dictionary; no scene access.
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
@@ -17,42 +16,37 @@ const MAX_WANTS := 120
 ## `tests/summary/test_act_history.gd` is its reader and asserts that contract.
 static var revision := 0
 
-## The live rule table and the settings generation it was built from.
-static var _rules_generation := -1
-static var _rules_cache: Dictionary = {}
+## The fixed act-history rules. The values are code-owned; no settings row produces them.
+const RULES := {
+	"apology_repair": 1.0,
+	"bad_hurt": 1.0,
+	"decay_amount": 1.0,
+	"decay_days": 2.0,
+	"good_comfort": 1.0,
+	"good_repair": 1.0,
+	"great_comfort": 2.0,
+	"great_repair": 2.0,
+	"max_comfort": 8.0,
+	"max_hurt": 8.0,
+	"mild_hurt": 1.0,
+	"normal_cooldown_s": 300.0,
+	"offer_base_s": 600.0,
+	"offer_block_hurt": 4.0,
+	"offer_comfort_scale": 0.05,
+	"offer_min_s": 300.0,
+	"offer_weight_base": 0.7,
+	"offer_weight_comfort": 0.05,
+	"offer_weight_hurt": 0.12,
+	"reminder_hurt": 2.0,
+	"severe_hurt": 2.0,
+	"strict_cooldown_s": 600.0,
+	"withdraw_hurt": 6.0,
+}
 
 
-## The live rules for the current settings generation, read from the config fields.
+## The fixed rules; readers must not write to the table.
 static func rules() -> Dictionary:
-	if _rules_generation == C.generation:
-		return _rules_cache
-	_rules_cache = {
-		"apology_repair": C.apology_repair,
-		"bad_hurt": C.bad_hurt,
-		"decay_amount": C.decay_amount,
-		"decay_days": C.decay_days,
-		"good_comfort": C.good_comfort,
-		"good_repair": C.good_repair,
-		"great_comfort": C.great_comfort,
-		"great_repair": C.great_repair,
-		"max_comfort": C.max_comfort,
-		"max_hurt": C.max_hurt,
-		"mild_hurt": C.mild_hurt,
-		"normal_cooldown_s": C.normal_cooldown_s,
-		"offer_base_s": C.offer_base_s,
-		"offer_block_hurt": C.offer_block_hurt,
-		"offer_comfort_scale": C.offer_comfort_scale,
-		"offer_min_s": C.offer_min_s,
-		"offer_weight_base": C.offer_weight_base,
-		"offer_weight_comfort": C.offer_weight_comfort,
-		"offer_weight_hurt": C.offer_weight_hurt,
-		"reminder_hurt": C.reminder_hurt,
-		"severe_hurt": C.severe_hurt,
-		"strict_cooldown_s": C.strict_cooldown_s,
-		"withdraw_hurt": C.withdraw_hurt,
-	}
-	_rules_generation = C.generation
-	return _rules_cache
+	return RULES
 
 
 static func records(section: Dictionary) -> Dictionary:

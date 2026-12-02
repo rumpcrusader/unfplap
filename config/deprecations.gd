@@ -182,12 +182,4 @@ static var _rules: Array[Rule] = [
 	# value was pixels for one full stroke; 20 cm is the reference shaft, so its feel is kept.
 	deprecated("thrust.pixels_per_full").mapped(func(value: Variant) -> Dictionary:
 		return {"thrust.pixels_per_cm": float(value) / 20.0}),
-	# The single wink multiplier became an explicit opening range. Map the old 45-88% authored
-	# spread through the saved multiplier so the same beats are kept.
-	deprecated("anatomy.wink_peak").mapped(func(value: Variant) -> Dictionary:
-		var peak := maxf(float(value), 0.0)
-		return {
-			"anatomy.wink_open_min": clampf(0.45 * peak, 0.0, 1.0),
-			"anatomy.wink_open_max": clampf(0.88 * peak, 0.0, 1.0),
-		}),
 ]

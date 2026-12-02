@@ -17,7 +17,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 
 	## Hidden, coat-coloured or genitals; the seat and attach paths read it.
 	out.append(TYPES.choice("dock_style", "anatomy.dock_style",
-		["hide", "coat", "genitals"], ["Hide", "Coat", "Genitals"], "Dock style",
+		["hide", "coat", "genitals"], ["Hide", "Coat", "Genitals"], "Dock colour",
 		"", ANATOMY, "Mare"))
 
 	## Draws the ventral midline strip.
@@ -317,68 +317,4 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Draw the sampled rest line, the live bent and stretched line, and a cross-section marker at each sample.",
 		ANATOMY, "").as_debug())
 
-	## Shortest gap between idle heat winks; the heat module picks the next gap in this band.
-	out.append(TYPES.num("wink_min_s", "anatomy.wink_min_s", "Wink min gap",
-		"Shortest gap between idle heat winks, in seconds.", ANATOMY, "Heat") \
-		.with_unit("s").with_step(0.5).with_range(1.0, 120.0).as_debug())
-
-	## Longest gap between idle heat winks; the heat module picks the next gap in this band.
-	out.append(TYPES.num("wink_max_s", "anatomy.wink_max_s", "Wink max gap",
-		"Longest gap between idle heat winks, in seconds.", ANATOMY, "Heat") \
-		.with_unit("s").with_step(0.5).with_range(1.0, 120.0).as_debug())
-
-	## How open she rests between winks, as a share of the authored open shape; zero rests
-	## fully closed.
-	out.append(TYPES.num("heat_rest_open", "anatomy.heat_rest_open", "Rest open",
-		"How open she rests between winks, as a share of the authored open shape. 0 is fully closed.",
-		ANATOMY, "Heat") \
-		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0).as_debug())
-
-	## Shallowest opening of an idle wink; the heat module picks the opening inside this band
-	## each time.
-	out.append(TYPES.num("wink_open_min", "anatomy.wink_open_min",
-		"Wink open min",
-		"Shallowest opening of an idle wink, as a share of the authored open shape.",
-		ANATOMY, "Heat") \
-		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0).as_debug())
-
-	## Deepest opening of an idle wink; the heat module picks the opening inside this band each time.
-	out.append(TYPES.num("wink_open_max", "anatomy.wink_open_max",
-		"Wink open max",
-		"Deepest opening of an idle wink, as a share of the authored open shape.",
-		ANATOMY, "Heat") \
-		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0).as_debug())
-
-	## Scales the open, hold and close times of each wink; below one is quicker and the shape
-	## itself is unchanged.
-	out.append(TYPES.num("wink_timing", "anatomy.wink_timing", "Wink timing",
-		"Scale the open, hold and close times of each idle wink. Below 1 is quicker; above 1 is slower.",
-		ANATOMY, "Heat") \
-		.with_unit("×").with_step(0.05).with_range(0.25, 4.0).as_debug())
-
-	## Size of each idle heat droplet; the parent part scales it with the body.
-	out.append(TYPES.num("fluid_size", "anatomy.fluid_size", "Fluid size",
-		"Size of each idle heat droplet.", ANATOMY, "Heat") \
-		.with_unit("mm").with_step(0.5).with_scale(1000.0).with_range(0.0005, 0.02).as_debug())
-
-	## Vertical speed of each idle heat droplet; negative falls, positive rises, and the value
-	## is not clamped.
-	out.append(TYPES.num("fluid_y_speed", "anatomy.fluid_y_speed",
-		"Fluid Y speed",
-		"Vertical speed of each idle heat droplet in metres per second. Negative falls, positive rises; not clamped.",
-		ANATOMY, "Heat") \
-		.with_unit("m/s").with_step(0.01).as_debug())
-
-	## Scales the idle heat discharge, both droplet count and speed; zero turns the discharge
-	## off.
-	out.append(TYPES.num("drip", "anatomy.drip", "Discharge",
-		"Scale the idle heat discharge: droplet count and speed. 0 turns it off.",
-		ANATOMY, "Heat") \
-		.with_unit("×").with_step(0.05).with_range(0.0, 3.0).as_debug())
-
-	## Multiplies the opacity of every fluid droplet, act droplets included.
-	out.append(TYPES.num("fluid_alpha", "anatomy.fluid_alpha", "Fluid opacity",
-		"Multiply the opacity of every fluid droplet.", ANATOMY, "Heat") \
-		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0) \
-		.with_slider().as_debug())
 	return out

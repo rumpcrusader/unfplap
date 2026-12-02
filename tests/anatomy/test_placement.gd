@@ -204,7 +204,7 @@ func run() -> void:
 	rigged.free()
 	seat.free()
 
-	# Dock style is visibility/colour only. The old placement pinned the mesh top to the dock's
+	# Dock colour is visibility/colour only. The old placement pinned the mesh top to the dock's
 	# buried base ring, which dropped a low-docked mare's anatomy by up to 9 cm.
 	var place := ANATOMY.new()
 	place.setup(null, null, RIG.new())

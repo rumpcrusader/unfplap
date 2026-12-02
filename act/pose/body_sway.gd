@@ -1,5 +1,5 @@
 extends SkeletonModifier3D
-## Standing body sway on the thrust stroke (feature: standing_body_sway). The pelvis, chest, neck
+## Standing body sway on the thrust stroke. The pelvis, chest, neck
 ## and head move fore/aft with raw depth while both hind-femur and foreleg chains are pinned back
 ## to their original origins, so the hooves stay planted. The pelvis motion also publishes its
 ## world offset, which the standing Anon body applies to its pinned hip so the two move together.

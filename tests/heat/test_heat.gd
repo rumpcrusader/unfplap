@@ -87,8 +87,8 @@ func _check_override() -> void:
 ## The idle rest is open only in heat; the node caps the configured opening.
 func _check_rest() -> void:
 	CYCLE.set_override(ID, CYCLE.HEAT)
-	check_approx(_heat.rest_open(), clampf(C.heat_rest_open, 0.0, 1.0),
-		"the heat rest opening is the configured one")
+	check_approx(_heat.rest_open(), HEAT.REST_OPEN,
+		"the heat rest opening is the fixed one")
 	CYCLE.set_override(ID, CYCLE.DIESTRUS)
 	check_approx(_heat.rest_open(), 0.0, "a diestrus rest is closed")
 	CYCLE.set_override(ID, "")

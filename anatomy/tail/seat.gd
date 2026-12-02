@@ -71,7 +71,7 @@ var rig: RIG
 
 ## pony -> cached original values, target and live state.
 var _rows: Dictionary[Node, SeatRow] = {}
-## Last applied Dock style.
+## Last applied Dock colour.
 var _dock_style := ""
 static var _reference := Vector3.INF
 static var _reference_loaded := false

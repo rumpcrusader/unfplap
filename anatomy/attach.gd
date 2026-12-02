@@ -15,11 +15,15 @@ const FLUID_NAME := "UnfplapAnatomyFluid"
 const VISIBILITY_POLL_S := 0.2
 const IDLE_FLUID_COLOR := Color(0.9, 0.93, 1.0, 0.72)
 ## Idle heat discharge: drops leave the vulva along the ground under the fluid node's gravity.
-## Count and speed follow the Discharge debug setting.
+## Count and speed follow the fixed discharge value.
 const IDLE_FLUID_SPEED := 0.9
 ## Ignore the body ellipsoid for this long after a discharge spawn, so a drop leaving the vulva
 ## flies instead of sticking to the rump and creeping down to the tail.
 const IDLE_FLUID_CLEAR_S := 0.2
+## The fixed idle-heat droplet and discharge values; no settings row produces them.
+const DRIP := 0.2
+const FLUID_SIZE := 0.01
+const FLUID_Y_SPEED := -0.03
 
 var controller: CONTROLLER
 var pony: Node3D
@@ -200,17 +204,15 @@ func idle_discharge(count: int) -> void:
 		return
 	if not is_instance_valid(pony) or not pony.is_inside_tree() or not is_instance_valid(mesh):
 		return
-	var amount := maxf(C.drip, 0.0)
-	if amount <= 0.0:
-		return
+	var amount := DRIP
 	var node := fluid()
 	if not is_instance_valid(node):
 		return
 	node.ground_y = pony.global_position.y
 	var shots := maxi(1, int(round(float(count) * amount)))
 	node.spray(_hole_point(), _discharge_direction(), shots,
-		IDLE_FLUID_SPEED * amount, maxf(C.fluid_size, 0.0001),
-		IDLE_FLUID_COLOR, IDLE_FLUID_CLEAR_S, C.fluid_y_speed)
+		IDLE_FLUID_SPEED * amount, FLUID_SIZE,
+		IDLE_FLUID_COLOR, IDLE_FLUID_CLEAR_S, FLUID_Y_SPEED)
 
 
 func _apply_dock(anatomy_shown: bool) -> void:
@@ -237,7 +239,7 @@ func _hole_rear() -> Vector3:
 
 
 ## Horizontal direction away from the body. The anatomy mesh's own rear axis is used unless it
-## points back into the body; the vertical speed comes from the Fluid Y speed setting.
+## points back into the body; the vertical speed is the fixed fluid value.
 func _discharge_direction() -> Vector3:
 	var rear := _hole_rear()
 	var out := Vector3(rear.x, 0.0, rear.z)

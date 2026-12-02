@@ -11,7 +11,20 @@ const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/summary")
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+## The fixed score weights, penalties and thresholds; no settings row produces them.
+const EARLY_GRACE_S := 20.0
+const MIN_THRUSTS := 2.0
+const W_CLIMAX := 0.3
+const W_NOT_EARLY := 0.15
+const W_TALK := 0.2
+const W_TOUCH := 0.2
+const W_MOTION := 0.15
+const P_DISLIKE := 0.1
+const P_SEVERE := 0.15
+const P_SILENCE := 0.15
+const P_MISS := 0.1
+const GOOD_MIN := 0.8
+const BAD_MAX := 0.2
 
 
 ## Score one act. The Act fills the metrics; the readiness part supplies her resolved preferences
@@ -31,7 +44,7 @@ func grade(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
 		_stopped(out, preferences, meter)
 		_log(out)
 		return out
-	if metrics.seconds < C.early_grace_s and meter.thrusts < C.min_thrusts:
+	if metrics.seconds < EARLY_GRACE_S and meter.thrusts < MIN_THRUSTS:
 		_skip(out, "short_act")
 		L.debug("skip reasons=short_act seconds=%.1f thrusts=%d", [
 			metrics.seconds, meter.thrusts])
@@ -73,17 +86,17 @@ func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool
 	var motion_ok := intensity_ok and pattern_ok
 	var early_ok := not ended_early
 
-	var applicable := C.w_climax + C.w_not_early
-	var passed := _check(out, climax_ok, C.w_climax) + _check(out, early_ok, C.w_not_early)
+	var applicable := W_CLIMAX + W_NOT_EARLY
+	var passed := _check(out, climax_ok, W_CLIMAX) + _check(out, early_ok, W_NOT_EARLY)
 	if seeks_talk:
-		applicable += C.w_talk
-		passed += _check(out, talk_ok, C.w_talk)
+		applicable += W_TALK
+		passed += _check(out, talk_ok, W_TALK)
 	if seeks_touch:
-		applicable += C.w_touch
-		passed += _check(out, touch_ok, C.w_touch)
+		applicable += W_TOUCH
+		passed += _check(out, touch_ok, W_TOUCH)
 	if motion_known:
-		applicable += C.w_motion
-		passed += _check(out, motion_ok, C.w_motion)
+		applicable += W_MOTION
+		passed += _check(out, motion_ok, W_MOTION)
 
 	var dislikes_total := touch_dislikes_total + talk_dislikes
 	var severe := false
@@ -93,24 +106,24 @@ func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool
 	if dislikes_total >= 3:
 		severe = true
 	var silent := seeks_talk and player_lines == 0
-	var penalties := minf(dislikes_total * C.p_dislike, 0.20)
+	var penalties := minf(dislikes_total * P_DISLIKE, 0.20)
 	if severe:
-		penalties += C.p_severe
+		penalties += P_SEVERE
 	if silent:
-		penalties += C.p_silence
+		penalties += P_SILENCE
 	# A touch preference that was never met, or motion that did not match, keeps the act out of
 	# the good band without making it bad by itself.
 	if seeks_touch and has_touch_likes and touches_liked <= 0 and touch_dislikes_total == 0 \
 			and not ended_early:
-		penalties += C.p_miss
+		penalties += P_MISS
 	if motion_known and not motion_ok:
-		penalties += C.p_miss
+		penalties += P_MISS
 	out.quality = clampf((passed - penalties) / maxf(applicable, 0.01), 0.0, 1.0)
 
 	out.grade = "neutral"
-	if out.quality >= C.good_min:
+	if out.quality >= GOOD_MIN:
 		out.grade = "good"
-	elif out.quality <= C.bad_max:
+	elif out.quality <= BAD_MAX:
 		out.grade = "bad"
 	if out.grade == "good" and pony_climaxes >= 2 and dislikes_total == 0 and not silent \
 			and not ended_early:

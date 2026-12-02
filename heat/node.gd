@@ -15,6 +15,10 @@ const NODE_NAME := "UnfplapHeat"
 ## No cycle.
 const OFF := "none"
 const PHASE_POLL_S := 0.5
+## The fixed idle wink and rest values; no settings row produces them.
+const WINK_MIN_S := 12.0
+const WINK_MAX_S := 24.0
+const REST_OPEN := 0.15
 
 var _pony: Node3D
 var _enabled := true
@@ -84,9 +88,9 @@ func take_wink() -> int:
 
 func _snapshot() -> void:
 	_enabled = C.estrus_cycle
-	_wink_min = maxf(C.wink_min_s, 0.05)
-	_wink_max = maxf(C.wink_max_s, 0.05)
-	_rest_open = clampf(C.heat_rest_open, 0.0, 1.0)
+	_wink_min = maxf(WINK_MIN_S, 0.05)
+	_wink_max = maxf(WINK_MAX_S, 0.05)
+	_rest_open = clampf(REST_OPEN, 0.0, 1.0)
 
 
 func _interval() -> float:

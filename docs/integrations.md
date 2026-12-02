@@ -10,8 +10,8 @@ for the changelings pack.
 The catalog is the single source for both the tab and the adapter: a mod's identity, the version it
 was verified with, its feature names and its binding paths. A verified version says what the
 adapter was tested with, not a compatibility promise; the tab reports neither the installed version
-nor a mismatch. Each section is collapsible under an Experimental notice, and the tab's one Debug
-block carries the garment field rows.
+nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the garment
+field rows.
 
 ## Provider model
 

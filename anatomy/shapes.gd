@@ -9,6 +9,9 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/shapes")
 
 const WINKING_CUT_DEPTH := 0.07
 const WINKING_CUT_FILLED := 0.9
+## The fixed idle-wink opening and timing; no settings row produces them.
+const WINK_OPEN := 0.9
+const WINK_TIMING := 1.3
 
 var pony: Node3D
 var host: Node
@@ -240,16 +243,13 @@ func wink_burst(count: int, discharge_count: int, rest_open: float,
 	# AFTERGLOW/RESTORE can still hold the act's grip. Clear it so the idle wink reads as a wink.
 	if _fill > 0.0 or _wide > 0.0:
 		clear_part()
-	var open_a := clampf(C.wink_open_min, 0.0, 1.0)
-	var open_b := clampf(C.wink_open_max, 0.0, 1.0)
-	var open_min := minf(open_a, open_b)
-	var open_max := maxf(open_a, open_b)
-	var timing := maxf(C.wink_timing, 0.01)
+	var open := WINK_OPEN
+	var timing := WINK_TIMING
 	_tween = host.create_tween()
 	_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var from := _wink_amount
 	for i in count:
-		var peak := randf_range(open_min, open_max)
+		var peak := open
 		var opening := _tween.tween_method(set_idle_wink, from, peak,
 			randf_range(0.18, 0.38) * timing)
 		opening.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)

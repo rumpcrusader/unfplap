@@ -7,7 +7,6 @@ const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The base game's young ponies and the two adults whose identity resource does not match
 ## their written profile. They must stay out of the preference roster.

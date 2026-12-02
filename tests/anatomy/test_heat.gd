@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The idle heat animation: the resting open shape, one wink burst and the act suppression. The
-## estrus service owns the schedule; `tests/estrus` pins that half.
+## estrus service owns the schedule; `tests/heat` pins that half.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_heat.gd
 

@@ -22,9 +22,6 @@ const REST_OPEN := 0.15
 
 var _pony: Node3D
 var _enabled := true
-var _wink_min := 0.0
-var _wink_max := 0.0
-var _rest_open := 0.0
 var _phase := ""
 var _phase_left := 0.0
 var _wink_left := 0.0
@@ -76,7 +73,7 @@ func phase(_pony_arg: Node) -> String:
 
 ## The idle rest the anatomy node may present.
 func rest_open() -> float:
-	return _rest_open if phase(_pony) == CYCLE.HEAT else 0.0
+	return REST_OPEN if phase(_pony) == CYCLE.HEAT else 0.0
 
 
 ## Consume one scheduled wink burst, in beats; zero means no wink this frame.
@@ -88,10 +85,7 @@ func take_wink() -> int:
 
 func _snapshot() -> void:
 	_enabled = C.estrus_cycle
-	_wink_min = maxf(WINK_MIN_S, 0.05)
-	_wink_max = maxf(WINK_MAX_S, 0.05)
-	_rest_open = clampf(REST_OPEN, 0.0, 1.0)
 
 
 func _interval() -> float:
-	return CYCLE.wink_interval(_wink_min, _wink_max)
+	return CYCLE.wink_interval(WINK_MIN_S, WINK_MAX_S)

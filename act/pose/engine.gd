@@ -1048,8 +1048,6 @@ func _feature(name: String) -> bool:
 			return C.anatomy_oral
 		"missionary_body_motion":
 			return C.missionary_body_motion
-		"standing_body_sway":
-			return true
 		"thrust_ear_twitch":
 			return C.thrust_ear_twitch
 	return false

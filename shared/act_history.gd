@@ -13,40 +13,32 @@ const MAX_TEXT := 180
 const MAX_WANTS := 120
 
 ## The store's mutation counter: every stored-row write bumps it and reads or decay never do.
-## `tests/summary/test_act_history.gd` is its reader and asserts that contract.
 static var revision := 0
 
 ## The fixed act-history rules. The values are code-owned; no settings row produces them.
-const RULES := {
-	"apology_repair": 1.0,
-	"bad_hurt": 1.0,
-	"decay_amount": 1.0,
-	"decay_days": 2.0,
-	"good_comfort": 1.0,
-	"good_repair": 1.0,
-	"great_comfort": 2.0,
-	"great_repair": 2.0,
-	"max_comfort": 8.0,
-	"max_hurt": 8.0,
-	"mild_hurt": 1.0,
-	"normal_cooldown_s": 300.0,
-	"offer_base_s": 600.0,
-	"offer_block_hurt": 4.0,
-	"offer_comfort_scale": 0.05,
-	"offer_min_s": 300.0,
-	"offer_weight_base": 0.7,
-	"offer_weight_comfort": 0.05,
-	"offer_weight_hurt": 0.12,
-	"reminder_hurt": 2.0,
-	"severe_hurt": 2.0,
-	"strict_cooldown_s": 600.0,
-	"withdraw_hurt": 6.0,
-}
-
-
-## The fixed rules; readers must not write to the table.
-static func rules() -> Dictionary:
-	return RULES
+const APOLOGY_REPAIR := 1
+const BAD_HURT := 1
+const DECAY_AMOUNT := 1
+const DECAY_DAYS := 2.0
+const GOOD_COMFORT := 1
+const GOOD_REPAIR := 1
+const GREAT_COMFORT := 2
+const GREAT_REPAIR := 2
+const MAX_COMFORT := 8
+const MAX_HURT := 8
+const MILD_HURT := 1
+const NORMAL_COOLDOWN_S := 300.0
+const OFFER_BASE_S := 600.0
+const OFFER_BLOCK_HURT := 4
+const OFFER_COMFORT_SCALE := 0.05
+const OFFER_MIN_S := 300.0
+const OFFER_WEIGHT_BASE := 0.7
+const OFFER_WEIGHT_COMFORT := 0.05
+const OFFER_WEIGHT_HURT := 0.12
+const REMINDER_HURT := 2
+const SEVERE_HURT := 2
+const STRICT_COOLDOWN_S := 600.0
+const WITHDRAW_HURT := 6
 
 
 static func records(section: Dictionary) -> Dictionary:
@@ -97,23 +89,17 @@ static func commit(section: Dictionary, id: String, outcome: Dictionary,
 	var previous := tier_index(row)
 	var grade := str(outcome.get("grade", "neutral"))
 	var severe := bool(outcome.get("severe", false))
-	var regular := rules()
 	if grade == "good" or grade == "great":
-		var comfort_add := int(regular["great_comfort"]) if grade == "great" \
-			else int(regular["good_comfort"])
-		var repair := int(regular["great_repair"]) if grade == "great" \
-			else int(regular["good_repair"])
-		row["comfort"] = mini(int(regular["max_comfort"]),
-			int(row.get("comfort", 0)) + comfort_add)
+		var comfort_add := GREAT_COMFORT if grade == "great" else GOOD_COMFORT
+		var repair := GREAT_REPAIR if grade == "great" else GOOD_REPAIR
+		row["comfort"] = mini(MAX_COMFORT, int(row.get("comfort", 0)) + comfort_add)
 		row["hurt"] = maxi(0, int(row.get("hurt", 0)) - repair)
 		row["good"] = int(row.get("good", 0)) + 1
 		row["streak_good"] = int(row.get("streak_good", 0)) + 1
 		row["streak_bad"] = 0
 	elif grade == "bad":
-		var hurt_add := int(regular["severe_hurt"]) if severe \
-			else int(regular["bad_hurt"])
-		row["hurt"] = mini(int(regular["max_hurt"]),
-			int(row.get("hurt", 0)) + hurt_add)
+		var hurt_add := SEVERE_HURT if severe else BAD_HURT
+		row["hurt"] = mini(MAX_HURT, int(row.get("hurt", 0)) + hurt_add)
 		row["comfort"] = maxi(0, int(row.get("comfort", 0)) - 1)
 		row["bad"] = int(row.get("bad", 0)) + 1
 		row["streak_bad"] = int(row.get("streak_bad", 0)) + 1
@@ -121,13 +107,11 @@ static func commit(section: Dictionary, id: String, outcome: Dictionary,
 	else:
 		row["neutral"] = int(row.get("neutral", 0)) + 1
 		if bool(outcome.get("early", false)):
-			row["hurt"] = mini(int(regular["max_hurt"]),
-				int(row.get("hurt", 0)) + int(regular["mild_hurt"]))
+			row["hurt"] = mini(MAX_HURT, int(row.get("hurt", 0)) + MILD_HURT)
 	# The requested reveal is the act's one exceptional comfort beat: a great act's worth on top
 	# of the grade's own change. It never softens a bad act.
 	if bool(outcome.get("form_reveal", false)) and grade != "bad":
-		row["comfort"] = mini(int(regular["max_comfort"]),
-			int(row.get("comfort", 0)) + int(regular["great_comfort"]))
+		row["comfort"] = mini(MAX_COMFORT, int(row.get("comfort", 0)) + GREAT_COMFORT)
 	row["acts"] = int(row.get("acts", 0)) + 1
 	row["last_grade"] = grade
 	row["last_quality"] = clampf(float(outcome.get("quality", 0.0)), 0.0, 1.0)
@@ -139,8 +123,8 @@ static func commit(section: Dictionary, id: String, outcome: Dictionary,
 		row["last_day"] = now_day
 	if bool(outcome.get("stopped_by_her", false)):
 		var tolerance := str(outcome.get("tolerance", "normal"))
-		var cooldown := float(regular["strict_cooldown_s"]) \
-			if tolerance == "strict" else float(regular["normal_cooldown_s"])
+		var cooldown := STRICT_COOLDOWN_S \
+			if tolerance == "strict" else NORMAL_COOLDOWN_S
 		row["stop_until"] = Time.get_unix_time_from_system() + cooldown
 		row["last_stop_kind"] = tolerance
 		row["last_stop_at"] = Time.get_unix_time_from_system()
@@ -213,7 +197,7 @@ static func apology_repair(section: Dictionary, id: String, now_day: float) -> b
 	if now_day >= 0.0 and absf(last - now_day) < 0.001:
 		return false
 	var before := int(row.get("hurt", 0))
-	var amount := int(rules()["apology_repair"])
+	var amount := APOLOGY_REPAIR
 	row["hurt"] = maxi(0, before - amount)
 	row["last_apology_day"] = now_day
 	if now_day > 0.0:
@@ -240,13 +224,12 @@ static func reset(section: Dictionary, id: String) -> bool:
 
 
 static func tier_index(row: Dictionary) -> int:
-	var regular := rules()
 	var hurt := int(row.get("hurt", 0))
-	if hurt >= int(regular["withdraw_hurt"]):
+	if hurt >= WITHDRAW_HURT:
 		return 3
-	if hurt >= int(regular["offer_block_hurt"]):
+	if hurt >= OFFER_BLOCK_HURT:
 		return 2
-	if hurt >= int(regular["reminder_hurt"]):
+	if hurt >= REMINDER_HURT:
 		return 1
 	return 0
 
@@ -291,18 +274,16 @@ static func offer_weight(row: Dictionary) -> float:
 		return 0.0
 	if blocks_offers(row):
 		return 0.0
-	var regular := rules()
-	var value := float(regular["offer_weight_base"]) \
-		+ float(int(row.get("comfort", 0))) * float(regular["offer_weight_comfort"]) \
-		- float(int(row.get("hurt", 0))) * float(regular["offer_weight_hurt"])
+	var value := OFFER_WEIGHT_BASE \
+		+ float(int(row.get("comfort", 0))) * OFFER_WEIGHT_COMFORT \
+		- float(int(row.get("hurt", 0))) * OFFER_WEIGHT_HURT
 	return clampf(value, 0.0, 1.0)
 
 
 static func offer_cooldown(row: Dictionary, base_seconds := -1.0) -> float:
-	var regular := rules()
-	var base := base_seconds if base_seconds >= 0.0 else float(regular["offer_base_s"])
-	var scale := float(regular["offer_comfort_scale"])
-	var floor_s := float(regular["offer_min_s"])
+	var base := base_seconds if base_seconds >= 0.0 else OFFER_BASE_S
+	var scale := OFFER_COMFORT_SCALE
+	var floor_s := OFFER_MIN_S
 	return maxf(floor_s, base * (1.0 - float(int(row.get("comfort", 0))) * scale))
 
 
@@ -393,9 +374,8 @@ static func sanitize(raw: Variant) -> Dictionary:
 	for key: String in ["acts", "good", "bad", "neutral", "hurt", "comfort",
 			"streak_good", "streak_bad", "announced_tier"]:
 		out[key] = maxi(0, int(value.get(key, 0)))
-	var regular := rules()
-	out["hurt"] = mini(int(regular["max_hurt"]), int(out["hurt"]))
-	out["comfort"] = mini(int(regular["max_comfort"]), int(out["comfort"]))
+	out["hurt"] = mini(MAX_HURT, int(out["hurt"]))
+	out["comfort"] = mini(MAX_COMFORT, int(out["comfort"]))
 	out["announced_tier"] = mini(3, int(out["announced_tier"]))
 	out["last_grade"] = str(value.get("last_grade", "")).left(16)
 	out["last_quality"] = clampf(float(value.get("last_quality", 0.0)), 0.0, 1.0)
@@ -475,11 +455,11 @@ static func _decay(row: Dictionary, now_day: float) -> void:
 		row["last_day"] = now_day
 		return
 	var days := now_day - last
-	var period := maxf(1.0, float(rules()["decay_days"]))
+	var period := maxf(1.0, DECAY_DAYS)
 	if days < period:
 		return
 	var steps := int(days / period)
-	var amount := steps * int(rules()["decay_amount"])
+	var amount := steps * DECAY_AMOUNT
 	row["hurt"] = maxi(0, int(row.get("hurt", 0)) - amount)
 	row["last_day"] = now_day
 	_tidy_pending(row)

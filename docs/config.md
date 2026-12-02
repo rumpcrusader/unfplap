@@ -100,7 +100,8 @@ so a bad characters file never discards the settings file. A schema-10 file is s
 settings and characters documents, and a characters file that is already present wins over copies
 in the settings file. Anything older than that split keeps its retired keys, which this build
 ignores; the missing declarations take their shipped defaults and that loss is accepted. Retired
-keys are erased on load, and a retired setting declares the replacement it maps onto.
+keys are erased on load, and a retired setting declares the replacement it maps onto when it has
+one.
 
 A write rebuilds both documents from one in-memory view. The pair is not atomic: a failed write
 leaves the edit live in memory but unsaved and logs both the path and the errors. Hand editing is

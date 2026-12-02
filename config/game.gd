@@ -29,10 +29,6 @@ class MenuStyle:
 	static func rounded(style: StyleBox) -> StyleBox:
 		return MENU_STYLE.rounded(style)
 
-	## The style's sky blue.
-	static func sky() -> Color:
-		return MENU_STYLE.SKY
-
 	## The style's pink accent.
 	static func pink() -> Color:
 		return MENU_STYLE.PINK

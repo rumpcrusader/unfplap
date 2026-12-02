@@ -9,8 +9,8 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/migrations")
 
-## Keys the mod no longer reads. Erased once on a schema upgrade: the load writes the merged cache
-## back, so an ignored key would otherwise persist forever.
+## Keys the mod no longer reads. Erased on every load: the load writes the merged cache back, so
+## an ignored key would otherwise persist forever.
 const RETIRED_PATHS := [
 	"features.act_chat",
 	"features.act_text_only_ponese",
@@ -49,6 +49,7 @@ const RETIRED_PATHS := [
 	"thrust.camera_bob",
 	"thrust.camera_motion",
 	"auto_thrust.pace_step",
+	"anatomy.wink_peak",
 ]
 
 ## Debug rows that became fixed values. They carry no replacement path, so the load erases the
@@ -102,7 +103,6 @@ const RETIRED_DEBUG_PATHS := [
 	"tolerance.strict_warning",
 	"anatomy.wink_min_s",
 	"anatomy.wink_max_s",
-	"anatomy.wink_peak",
 	"anatomy.heat_rest_open",
 	"anatomy.wink_open_min",
 	"anatomy.wink_open_max",

@@ -6,6 +6,8 @@ const REST_COLOR := Color(0.35, 0.55, 1.0, 0.55)
 const LIVE_COLOR := Color(0.25, 1.0, 0.45, 0.95)
 const STRETCH_COLOR := Color(1.0, 0.35, 0.15, 0.95)
 const SQUASH_COLOR := Color(0.25, 0.75, 1.0, 0.95)
+## The coat's own skinned line before the total-length constraint.
+const RAW_COLOR := Color(1.0, 0.55, 0.2, 0.85)
 const FRAME_COLOR := Color(1.0, 0.85, 0.20, 0.85)
 ## Anatomy-local half-width of each cross-section marker.
 const FRAME_SCALE := 0.012
@@ -40,6 +42,7 @@ func update(data: Dictionary, shown: bool) -> void:
 			_mesh.clear_surfaces()
 		return
 	var rest: PackedVector3Array = data.get("rest", PackedVector3Array())
+	var raw: PackedVector3Array = data.get("raw", PackedVector3Array())
 	var live: PackedVector3Array = data.get("live", PackedVector3Array())
 	var basis_x: PackedVector3Array = data.get("basis_x", PackedVector3Array())
 	var basis_z: PackedVector3Array = data.get("basis_z", PackedVector3Array())
@@ -50,6 +53,8 @@ func update(data: Dictionary, shown: bool) -> void:
 	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for i in rest.size() - 1:
 		_segment(rest[i], rest[i + 1], REST_COLOR)
+		if raw.size() == rest.size():
+			_segment(raw[i], raw[i + 1], RAW_COLOR)
 		_segment(live[i], live[i + 1], _live_color(rest[i], rest[i + 1],
 			live[i], live[i + 1]))
 	for i in live.size():

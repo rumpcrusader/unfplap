@@ -98,12 +98,13 @@ static func body_local_direction(bind: Transform3D, mesh_transform: Transform3D,
 
 
 ## The body coat's midline through the anatomy: `count` samples across the anatomy's local Y
-## range, each the average of the outer-surface coat vertices within `band` of x = 0. The
-## `z_min`/`z_max` window keeps the far side of the body out. Returns body rest `points`, their
-## anatomy-local `local` positions and per-sample normalized bind-name -> weight `influences`.
-## A bin without a coat vertex is skipped and samples closer than `min_duplicate` in local Y
-## collapse. The caller passes the untrimmed anatomy placement so the line lives in the same
-## local space the shader deforms.
+## range. Curve bins collect the outer-surface coat vertices within `band` of x = 0, and the
+## curve is resampled to exactly `count` samples so the shader gets sixteen uniform segments.
+## The `z_min`/`z_max` window keeps the far side of the body out. Returns body rest `points`,
+## their anatomy-local `local` positions and per-sample normalized bind-name -> weight
+## `influences`. A bin without a coat vertex is skipped and curve points closer than
+## `min_duplicate` in local Y collapse. The caller passes the untrimmed anatomy placement so the
+## line lives in the same local space the shader deforms.
 static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Array,
 		weights: PackedFloat32Array, names: PackedStringArray, inv_base: Transform3D,
 		y_min: float, y_max: float, z_min: float, z_max: float, count: int, band: float,
@@ -118,24 +119,25 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 			or bones.size() != vertices.size() * stride or names.is_empty():
 		return {"points": points, "local": local_points, "influences": influences}
 	var span := y_max - y_min
+	var curve_count := maxi(count, 16)
 	var ids: Array[PackedInt32Array] = []
 	var top_z := PackedFloat32Array()
-	ids.resize(count)
-	top_z.resize(count)
+	ids.resize(curve_count)
+	top_z.resize(curve_count)
 	top_z.fill(-INF)
 	for i in vertices.size():
 		var local := inv_base * vertices[i]
 		if local.y < y_min or local.y > y_max or absf(local.x) > band \
 				or local.z < z_min or local.z > z_max:
 			continue
-		var bin := clampi(int(floor((local.y - y_min) / span * count)), 0, count - 1)
+		var bin := clampi(int(floor((local.y - y_min) / span * curve_count)), 0, curve_count - 1)
 		var bucket := ids[bin]
 		bucket.append(i)
 		ids[bin] = bucket
 		top_z[bin] = maxf(top_z[bin], local.z)
-	var rows: Array = []
+	var curve: Array = []
 	var floor_slab := maxf(outer_slab, 0.0)
-	for bin in count:
+	for bin in curve_count:
 		if ids[bin].is_empty():
 			continue
 		var floor_z := top_z[bin] - floor_slab
@@ -170,18 +172,89 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 		for bone: String in sum_weights.keys():
 			sum_weights[bone] = float(sum_weights[bone]) / total
 		var point := sum / float(n)
-		rows.append({"body": point, "local": inv_base * point, "influence": sum_weights})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		curve.append({"body": point, "local": inv_base * point, "influence": sum_weights})
+	curve.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["local"] as Vector3).y < (b["local"] as Vector3).y)
-	for row: Dictionary in rows:
+	var kept: Array = []
+	var prev_y := -INF
+	for row: Dictionary in curve:
 		var local: Vector3 = row["local"]
-		if not local_points.is_empty() \
-				and local.y - local_points[local_points.size() - 1].y < min_duplicate:
+		if not kept.is_empty() and local.y - prev_y < min_duplicate:
 			continue
-		points.append(row["body"])
+		kept.append(row)
+		prev_y = local.y
+	if kept.size() < 2:
+		return {"points": points, "local": local_points, "influences": influences}
+	var first_y: float = (kept[0]["local"] as Vector3).y
+	var last_y: float = (kept[kept.size() - 1]["local"] as Vector3).y
+	if last_y - first_y < min_duplicate:
+		return {"points": points, "local": local_points, "influences": influences}
+	for j in count:
+		var t := 0.0 if count == 1 else float(j) / float(count - 1)
+		var y := lerpf(first_y, last_y, t)
+		var segment := 0
+		for k in kept.size():
+			if (kept[k]["local"] as Vector3).y <= y:
+				segment = k
+		segment = mini(segment, kept.size() - 2)
+		var low: Dictionary = kept[segment]
+		var high: Dictionary = kept[segment + 1]
+		var local_low: Vector3 = low["local"]
+		var local_high: Vector3 = high["local"]
+		var f := clampf((y - local_low.y) / maxf(local_high.y - local_low.y, 0.00001),
+			0.0, 1.0)
+		var body: Vector3 = (low["body"] as Vector3).lerp(high["body"] as Vector3, f)
+		var local := local_low.lerp(local_high, f)
+		var sum_weights := {}
+		var influence_low: Dictionary = low["influence"]
+		var influence_high: Dictionary = high["influence"]
+		for bone: String in influence_low.keys():
+			sum_weights[bone] = float(sum_weights.get(bone, 0.0)) \
+				+ float(influence_low[bone]) * (1.0 - f)
+		for bone: String in influence_high.keys():
+			sum_weights[bone] = float(sum_weights.get(bone, 0.0)) \
+				+ float(influence_high[bone]) * f
+		var total := 0.0
+		for value: Variant in sum_weights.values():
+			total += float(value)
+		if total <= 0.0:
+			continue
+		for bone: String in sum_weights.keys():
+			sum_weights[bone] = float(sum_weights[bone]) / total
+		points.append(body)
 		local_points.append(local)
-		influences.append(row["influence"])
+		influences.append(sum_weights)
 	return {"points": points, "local": local_points, "influences": influences}
+
+
+## Enforce the rest line's total length on the raw skinned line, with the uppermost (last)
+## sample pinned to its rest point. The raw line is scaled about its own top and moved onto the
+## rest top: directions and relative segment lengths survive, so individual segments may still
+## stretch or shrink while the total stays the rest length. `out` is filled in place.
+static func coat_line_total_length(rest: PackedVector3Array, raw_live: PackedVector3Array,
+		out: PackedVector3Array) -> void:
+	if out.size() != rest.size():
+		out.resize(rest.size())
+	if rest.size() < 2 or raw_live.size() != rest.size():
+		for i in rest.size():
+			out[i] = rest[i]
+		return
+	var rest_total := 0.0
+	var raw_total := 0.0
+	for i in rest.size() - 1:
+		rest_total += rest[i].distance_to(rest[i + 1])
+		raw_total += raw_live[i].distance_to(raw_live[i + 1])
+	var last := rest.size() - 1
+	var anchor := rest[last]
+	if rest_total <= 0.000001 or raw_total <= 0.000001:
+		for i in rest.size():
+			out[i] = rest[i]
+		return
+	var scale := rest_total / raw_total
+	var raw_anchor := raw_live[last]
+	for i in rest.size():
+		out[i] = anchor + (raw_live[i] - raw_anchor) * scale
+	out[last] = anchor
 
 
 ## The shortest-arc rotation taking `from` to `to`.

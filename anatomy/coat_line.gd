@@ -8,7 +8,8 @@ const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
 
 const HIPS_BONE := "pony_hips"
 ## Must match `LINE_N` in `anatomy/anatomy.gdshader`; a source test pins the pair.
-const LINE_SAMPLES := 8
+## 16 segments: the coat line carries one sample per segment boundary.
+const LINE_SAMPLES := 17
 ## Samples closer than this in local Y are the same cross-section.
 const LINE_MIN_DUPLICATE_M := 0.002
 ## The midline is the outer-surface slab within this lateral band of the anatomy axis.
@@ -30,6 +31,8 @@ var last_error := ""
 ## sample count with the last frame.
 var _rest_local := PackedVector3Array()
 var _live := PackedVector3Array()
+## The coat's own skinned line before the total-length constraint; debug-only comparison.
+var _raw_live := PackedVector3Array()
 ## The same samples in body rest space, so each pose can skin them with the body bones.
 var _rest_body := PackedVector3Array()
 var _sample_bone_slots: Array[PackedInt32Array] = []
@@ -204,7 +207,8 @@ func _compute_frames() -> void:
 		var weights := _sample_weights[i]
 		for k in slots.size():
 			skinned += (_bone_matrices[slots[k]] * _rest_body[i]) * weights[k]
-		_live[i] = to_local * skinned
+		_raw_live[i] = to_local * skinned
+	GEOMETRY.coat_line_total_length(_rest_local, _raw_live, _live)
 	GEOMETRY.fill_line_frames(_rest_local, _live, _basis_x, _basis_y, _basis_z, _origin)
 	_upload_frames()
 
@@ -218,6 +222,7 @@ func rebuild() -> bool:
 	_pose_ready = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
+	_raw_live = PackedVector3Array()
 	_rest_body = PackedVector3Array()
 	_sample_bone_slots = []
 	_sample_weights = []
@@ -334,6 +339,7 @@ func rebuild() -> bool:
 		last_error = "anatomy bones are missing"
 		return false
 	_live.resize(_line_count)
+	_raw_live.resize(_line_count)
 	_hips_index = hips_index
 	_hips_rest = skeleton.get_bone_global_rest(_hips_index)
 	_built_mesh_id = mesh.mesh.get_instance_id()
@@ -363,6 +369,7 @@ func debug_data() -> Dictionary:
 		return {}
 	return {
 		"rest": _rest_local,
+		"raw": _raw_live,
 		"live": _live,
 		"basis_x": _basis_x,
 		"basis_z": _basis_z,
@@ -399,6 +406,13 @@ func _reset_frames() -> void:
 		_basis_y[i] = Vector3.UP
 		_basis_z[i] = Vector3.BACK
 		_origin[i] = Vector3.ZERO
+	# Debug-only lines: at rest the raw and constrained lines sit on the coat line, not at zero.
+	if _live.size() == _rest_local.size():
+		for i in _rest_local.size():
+			_live[i] = _rest_local[i]
+	if _raw_live.size() == _rest_local.size():
+		for i in _rest_local.size():
+			_raw_live[i] = _rest_local[i]
 
 
 func _upload_static() -> void:

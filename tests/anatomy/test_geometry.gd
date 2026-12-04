@@ -106,6 +106,57 @@ func run() -> void:
 	check((far_midline.get("points", PackedVector3Array()) as PackedVector3Array).is_empty(),
 		"the far side of the body is outside the sample window")
 
+	# The constrained line keeps the rest total length with its uppermost sample anchored.
+	var flat_rest := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.1, 0.0),
+		Vector3(0.0, 0.2, 0.0)])
+	var stretched_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.2, 0.0),
+		Vector3(0.0, 0.4, 0.0)])
+	var fixed := PackedVector3Array()
+	GEOMETRY.coat_line_total_length(flat_rest, stretched_raw, fixed)
+	check(fixed.size() == 3, "the constrained line keeps one point per sample")
+	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
+		"the constrained line keeps the rest total length")
+	check(fixed[2].is_equal_approx(flat_rest[2]), "the constrained top is anchored at rest")
+	check(near(fixed[1].y, 0.1) and near(fixed[0].y, 0.0),
+		"a uniformly stretched straight line scales back onto the rest line")
+
+	# Only the total is fixed: a segment can end up longer and its neighbour shorter than rest.
+	var uneven_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.05, 0.0),
+		Vector3(0.0, 0.25, 0.0)])
+	GEOMETRY.coat_line_total_length(flat_rest, uneven_raw, fixed)
+	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
+		"an uneven raw line is rescaled to the rest total length")
+	check(not near(fixed[0].distance_to(fixed[1]), 0.1)
+		and not near(fixed[1].distance_to(fixed[2]), 0.1),
+		"individual segments can stretch or shrink around the fixed total")
+
+	# Individual segments may stretch or shrink; only the total and the top are pinned.
+	var bent_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.05, 0.1, 0.0),
+		Vector3(0.05, 0.2, 0.0)])
+	GEOMETRY.coat_line_total_length(flat_rest, bent_raw, fixed)
+	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
+		"a bent raw line is rescaled to the rest total length")
+	check(fixed[2].is_equal_approx(flat_rest[2]), "the bent line keeps its top anchored")
+	check(absf(fixed[0].x) > 0.01 and fixed[1].y < flat_rest[2].y,
+		"a bent raw line keeps its lateral bend")
+
+	var short_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.05, 0.0),
+		Vector3(0.0, 0.1, 0.0)])
+	GEOMETRY.coat_line_total_length(flat_rest, short_raw, fixed)
+	check(near(_polyline_length(fixed), _polyline_length(flat_rest))
+		and fixed[1].is_equal_approx(flat_rest[1]) and fixed[0].is_equal_approx(flat_rest[0]),
+		"a short raw line scales up onto the rest line")
+
+	GEOMETRY.coat_line_total_length(flat_rest,
+		PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]), fixed)
+	check(fixed == flat_rest, "a collapsed raw line falls back to the rest line")
+	GEOMETRY.coat_line_total_length(flat_rest,
+		PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), fixed)
+	check(fixed == flat_rest, "a raw line with the wrong sample count falls back to rest")
+
+	# The line has sixteen segments; the shader arrays must match.
+	check(COAT_LINE.LINE_SAMPLES == 17, "the coat line has sixteen segments")
+
 	# The line frames: identity at rest, bend with the tangent and stretch along it.
 	var rest := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.1, 0.0),
 		Vector3(0.0, 0.2, 0.0)])
@@ -183,3 +234,10 @@ func run() -> void:
 		"the shader declares the coat line sample count")
 
 	finish()
+
+
+func _polyline_length(points: PackedVector3Array) -> float:
+	var total := 0.0
+	for i in points.size() - 1:
+		total += points[i].distance_to(points[i + 1])
+	return total

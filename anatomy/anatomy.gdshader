@@ -73,7 +73,7 @@ uniform float contour_amount = 1.0;
 // integration: the anatomy follows a vertical line sampled on the body coat. Each sample holds a
 // frame (three basis columns and an origin) that bends every cross-section and stretches it along
 // the line. The controller applies the same frames to the act's hole point and normal.
-const int LINE_N = 8;
+const int LINE_N = 17;
 uniform vec3 line_rest[LINE_N];
 uniform vec3 line_basis_x[LINE_N];
 uniform vec3 line_basis_y[LINE_N];

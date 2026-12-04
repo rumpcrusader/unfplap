@@ -303,11 +303,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Overlay the vulva still-zone ellipsoid on the body coat.",
 		ANATOMY, "Holes").as_debug())
 
-	## Bends the anatomy shell around the hind-leg line instead of keeping the mesh rigid;
-	## the bend is rebuilt when the coat line settles.
+	## Bends the anatomy shell around the drawn coat's midline instead of keeping the mesh rigid.
 	out.append(TYPES.flag("coat_line", "anatomy.coat_line",
 		"Coat line",
-		"Bend the anatomy shell around the hind-leg line. Off keeps the mesh rigid.",
+		"Bend the anatomy shell around the coat line. Off keeps the mesh rigid.",
 		ANATOMY, "").as_debug())
 
 	## Draws the sampled rest line, the live bent line and a cross-section marker at each

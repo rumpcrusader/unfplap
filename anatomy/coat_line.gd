@@ -1,17 +1,22 @@
 extends RefCounted
-## Per-pony coat line: the mesh's own vertical axis, bent by the hind legs, with the shader
-## bending every cross-section to match.
+## Per-pony coat line: the drawn body coat's midline through the intimate area, skinned with the
+## coat's own weights. The shader bends every cross-section of the anatomy to follow it, so a
+## stretched or fidgeting coat carries the shell instead of leaving it behind.
 
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
+const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
 
 const HIPS_BONE := "pony_hips"
 ## Must match `LINE_N` in `anatomy/anatomy.gdshader`; a source test pins the pair.
 const LINE_SAMPLES := 8
-## The hind-leg tip bones, in fallback order per side.
-const LEG_TIPS := ["pony_tibia_", "pony_femur_", "pony_flank_"]
-## How much of the leg tip's horizontal travel the line follows, and its local cap.
-const BEND_GAIN := 0.8
-const BEND_MAX_M := 0.04
+## Samples closer than this in local Y are the same cross-section.
+const LINE_MIN_DUPLICATE_M := 0.002
+## The midline is the outer-surface slab within this lateral band of the anatomy axis.
+const LINE_X_BAND_M := 0.02
+const LINE_OUTER_SLAB_M := 0.004
+## The coat sampling window extends this far past the anatomy mesh's own depth, so the far side
+## of the body can never become the line.
+const LINE_Z_MARGIN_M := 0.03
 
 var pony: Node3D
 var placement: RefCounted
@@ -21,20 +26,29 @@ var material: ShaderMaterial
 
 var last_error := ""
 
+## The line in anatomy-local space: the rest coat line and the skinned live one, padded to the
+## sample count with the last frame.
+var _rest_local := PackedVector3Array()
+var _live := PackedVector3Array()
+## The same samples in body rest space, so each pose can skin them with the body bones.
+var _rest_body := PackedVector3Array()
+var _sample_bone_slots: Array[PackedInt32Array] = []
+var _sample_weights: Array[PackedFloat32Array] = []
+var _unique_bones := PackedInt32Array()
+var _bone_bind: Array[Transform3D] = []
+var _bone_matrices: Array[Transform3D] = []
+var _bone_slot := {}
+
 var _hips_index := -1
 var _hips_rest := Transform3D.IDENTITY
 var _built_place := Transform3D.IDENTITY
 var _built_mesh_id := 0
+## The drawn coat the line was sampled from. A body swap or mesh rebuild invalidates it.
+var _body_mesh: MeshInstance3D
+var _body_mesh_id := 0
 var _built := false
-## A missing mesh or skeleton is a stable condition; do not scan for it every frame.
+## A missing mesh, skeleton or coat is a stable condition; do not scan for it every frame.
 var _retry_at_msec := 0
-
-## The line in anatomy-local space: the rest axis and the bent one, padded to the sample
-## count with the last frame.
-var _rest_local := PackedVector3Array()
-var _live := PackedVector3Array()
-var _leg_tips := PackedInt32Array()
-var _leg_rests := PackedVector3Array()
 
 ## The shader's per-sample columns and offsets, preallocated to `LINE_SAMPLES`.
 var _basis_x := PackedVector3Array()
@@ -108,8 +122,15 @@ func clear() -> void:
 	_pose_ready = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
-	_leg_tips = PackedInt32Array()
-	_leg_rests = PackedVector3Array()
+	_rest_body = PackedVector3Array()
+	_sample_bone_slots = []
+	_sample_weights = []
+	_unique_bones = PackedInt32Array()
+	_bone_bind = []
+	_bone_matrices = []
+	_bone_slot = {}
+	_body_mesh = null
+	_body_mesh_id = 0
 	last_error = ""
 
 
@@ -143,9 +164,12 @@ func tick(visible: bool) -> void:
 	if not base_value is Transform3D:
 		return
 	var base := base_value as Transform3D
+	var body_ok := is_instance_valid(_body_mesh) and _body_mesh.mesh != null \
+		and _body_mesh.is_visible_in_tree() \
+		and _body_mesh.mesh.get_instance_id() == _body_mesh_id
 	if not _built or _built_mesh_id == 0 or not is_instance_valid(mesh.mesh) \
 			or mesh.mesh.get_instance_id() != _built_mesh_id \
-			or not base.is_equal_approx(_built_place):
+			or not body_ok or not base.is_equal_approx(_built_place):
 		var now := Time.get_ticks_msec()
 		if now < _retry_at_msec:
 			return
@@ -165,35 +189,28 @@ func _on_skeleton_updated() -> void:
 	_pose_ready = true
 
 
-## Bend the line from the hind-leg tip travel relative to the pelvis and build its frames.
+## Skin every coat sample with its full body influence and build the line frames.
 func _compute_frames() -> void:
 	if not _enabled or not _built or _line_count < 2 or not is_instance_valid(skeleton) \
 			or not is_instance_valid(material):
 		return
 	var hips_delta := skeleton.get_bone_global_pose(_hips_index) * _hips_rest.affine_inverse()
-	var inv_hips := hips_delta.affine_inverse()
-	var inv_place := _built_place.affine_inverse()
-	var bend := Vector3.ZERO
-	var best := 0.0
-	for i in _leg_tips.size():
-		var pose := skeleton.get_bone_global_pose(_leg_tips[i])
-		var live_local := inv_place * inv_hips * pose.origin
-		var rest_local := inv_place * _leg_rests[i]
-		var delta := live_local - rest_local
-		var horizontal := Vector3(delta.x, 0.0, delta.z)
-		var length := horizontal.length()
-		if length > best:
-			best = length
-			bend = horizontal
-	if best > 0.000001:
-		bend = bend / best * minf(best * BEND_GAIN, BEND_MAX_M)
-	GEOMETRY.coat_line_bend(_rest_local, bend, _live)
+	var to_local := _built_place.affine_inverse() * hips_delta.affine_inverse()
+	for i in _unique_bones.size():
+		_bone_matrices[i] = skeleton.get_bone_global_pose(_unique_bones[i]) * _bone_bind[i]
+	for i in _rest_body.size():
+		var skinned := Vector3.ZERO
+		var slots := _sample_bone_slots[i]
+		var weights := _sample_weights[i]
+		for k in slots.size():
+			skinned += (_bone_matrices[slots[k]] * _rest_body[i]) * weights[k]
+		_live[i] = to_local * skinned
 	GEOMETRY.fill_line_frames(_rest_local, _live, _basis_x, _basis_y, _basis_z, _origin)
 	_upload_frames()
 
 
-## Rebuild the line from the anatomy mesh's local Y range. Called on attach, a mesh swap or a
-## placement change; not per frame.
+## Re-find the drawn body coat, resample the midline and rebuild the frames. Called on attach, a
+## body or mesh swap or a placement change; not per frame.
 func rebuild() -> bool:
 	_built = false
 	_built_mesh_id = 0
@@ -201,8 +218,15 @@ func rebuild() -> bool:
 	_pose_ready = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
-	_leg_tips = PackedInt32Array()
-	_leg_rests = PackedVector3Array()
+	_rest_body = PackedVector3Array()
+	_sample_bone_slots = []
+	_sample_weights = []
+	_unique_bones = PackedInt32Array()
+	_bone_bind = []
+	_bone_matrices = []
+	_bone_slot = {}
+	_body_mesh = null
+	_body_mesh_id = 0
 	last_error = ""
 	if not is_instance_valid(mesh) or not is_instance_valid(skeleton) \
 			or not is_instance_valid(placement):
@@ -231,27 +255,90 @@ func rebuild() -> bool:
 		return false
 	var y_min := vertices[0].y
 	var y_max := vertices[0].y
+	var z_min := vertices[0].z
+	var z_max := vertices[0].z
 	for vertex in vertices:
 		y_min = minf(y_min, vertex.y)
 		y_max = maxf(y_max, vertex.y)
-	_rest_local = GEOMETRY.coat_line_targets(y_min, y_max, LINE_SAMPLES)
-	if _rest_local.size() < 2:
-		last_error = "coat line samples collapse"
+		z_min = minf(z_min, vertex.z)
+		z_max = maxf(z_max, vertex.z)
+	var found := BODY_COAT.resolve(pony)
+	if found.is_empty():
+		last_error = "no drawn body coat"
 		return false
-	_line_count = _rest_local.size()
+	var body := found.get("mesh") as MeshInstance3D
+	var surface := int(found.get("surface", -1))
+	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
+			or surface >= body.mesh.get_surface_count() or body.skin == null:
+		last_error = "no skinned body coat"
+		return false
+	var body_arrays: Array = body.mesh.surface_get_arrays(surface)
+	if body_arrays.size() != Mesh.ARRAY_MAX or body_arrays[Mesh.ARRAY_VERTEX] == null \
+			or body_arrays[Mesh.ARRAY_BONES] == null or body_arrays[Mesh.ARRAY_WEIGHTS] == null:
+		last_error = "body coat is not skinned"
+		return false
+	var body_vertices: PackedVector3Array = body_arrays[Mesh.ARRAY_VERTEX]
+	var body_bones: PackedInt32Array = body_arrays[Mesh.ARRAY_BONES]
+	var body_weights: PackedFloat32Array = body_arrays[Mesh.ARRAY_WEIGHTS]
+	if body_vertices.is_empty():
+		last_error = "body coat has no vertices"
+		return false
+	var names := PackedStringArray()
+	var binds: Array[Transform3D] = []
+	for i in body.skin.get_bind_count():
+		names.append(String(body.skin.get_bind_name(i)))
+		binds.append(body.skin.get_bind_pose(i))
+	var samples := GEOMETRY.coat_line_midline(body_vertices, body_bones, body_weights,
+		names, base.affine_inverse(), y_min, y_max, z_min - LINE_Z_MARGIN_M,
+		z_max + LINE_Z_MARGIN_M, LINE_SAMPLES, LINE_X_BAND_M, LINE_OUTER_SLAB_M,
+		LINE_MIN_DUPLICATE_M)
+	var points: PackedVector3Array = samples.get("points", PackedVector3Array())
+	var locs: PackedVector3Array = samples.get("local", PackedVector3Array())
+	var influences: Array = samples.get("influences", [])
+	if points.size() < 2 or locs.size() != points.size() or influences.size() != points.size():
+		last_error = "no body coat at the anatomy"
+		return false
+	for i in points.size():
+		var influence: Dictionary = influences[i]
+		var slots := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var total := 0.0
+		for bone_name: String in influence.keys():
+			var weight := float(influence[bone_name])
+			if weight <= 0.0:
+				continue
+			var bone := skeleton.find_bone(bone_name)
+			if bone < 0:
+				continue
+			var slot := int(_bone_slot.get(bone, -1))
+			if slot < 0:
+				slot = _unique_bones.size()
+				_bone_slot[bone] = slot
+				_unique_bones.append(bone)
+				_bone_bind.append(_bind_pose(bone_name, names, binds))
+				_bone_matrices.append(Transform3D.IDENTITY)
+			slots.append(slot)
+			weights.append(weight)
+			total += weight
+		if slots.is_empty():
+			continue
+		if total > 0.0:
+			for k in weights.size():
+				weights[k] /= total
+		_rest_body.append(points[i])
+		_rest_local.append(locs[i])
+		_sample_bone_slots.append(slots)
+		_sample_weights.append(weights)
+	_line_count = _rest_body.size()
+	if _line_count < 2:
+		last_error = "anatomy bones are missing"
+		return false
 	_live.resize(_line_count)
-	for side: String in ["L", "R"]:
-		var tip := -1
-		for prefix: String in LEG_TIPS:
-			tip = skeleton.find_bone(prefix + side)
-			if tip >= 0:
-				break
-		if tip >= 0:
-			_leg_tips.append(tip)
-			_leg_rests.append(skeleton.get_bone_global_rest(tip).origin)
 	_hips_index = hips_index
 	_hips_rest = skeleton.get_bone_global_rest(_hips_index)
 	_built_mesh_id = mesh.mesh.get_instance_id()
+	_body_mesh = body
+	_body_mesh_id = body.mesh.get_instance_id()
 	_built_place = base
 	_built = true
 	_retry_at_msec = 0
@@ -259,6 +346,15 @@ func rebuild() -> bool:
 	_upload_static()
 	_upload_frames()
 	return true
+
+
+## The body bind pose for a bone name, in the body skin's bind order.
+func _bind_pose(bone_name: String, names: PackedStringArray,
+		binds: Array[Transform3D]) -> Transform3D:
+	var index := names.find(bone_name)
+	if index < 0 or index >= binds.size():
+		return Transform3D.IDENTITY
+	return binds[index]
 
 
 ## Debug-only view of the built line in anatomy-local space. Empty when the line is not built.

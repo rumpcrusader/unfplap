@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure anatomy geometry: the lip-radius rule, the body-local mapping,
-## the V2 anal ring weights/centre, the coat line targets/bend/frames and the shader sample sync.
+## the V2 anal ring weights/centre, the coat line midline/frames and the shader sample sync.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_geometry.gd
 
@@ -62,27 +62,49 @@ func run() -> void:
 	check(GEOMETRY.anal_ring_centre(extreme).distance_to(GEOMETRY.V2_ANAL_RING_EXTREME) < 0.0001,
 		"the extreme ring is the measured extreme point")
 
-	# The line targets span the mesh's local Y range at x = 0.
-	var targets := GEOMETRY.coat_line_targets(-0.04, 0.06, 3)
-	check(targets.size() == 3, "the line has one target per sample")
-	check(targets[0].is_equal_approx(Vector3(0.0, -0.04, 0.0)),
-		"the first target is the mesh's bottom")
-	check(targets[2].is_equal_approx(Vector3(0.0, 0.06, 0.0)),
-		"the last target is the mesh's top")
-	check(targets[1].is_equal_approx(Vector3(0.0, 0.01, 0.0)),
-		"the middle target is evenly spaced")
+	# The coat midline samples the outer surface near the anatomy axis and keeps the skin weights.
+	var verts := PackedVector3Array()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for y: float in [-0.05, -0.025, 0.0, 0.025, 0.05]:
+		verts.append(Vector3(0.0, y, 0.01))
+		bones.append_array(PackedInt32Array([0, 1]))
+		weights.append_array(PackedFloat32Array([0.75, 0.25]))
+		verts.append(Vector3(0.0, y, -0.01))
+		bones.append_array(PackedInt32Array([0, 1]))
+		weights.append_array(PackedFloat32Array([0.75, 0.25]))
+		verts.append(Vector3(0.0, y, -0.2))
+		bones.append_array(PackedInt32Array([0, 1]))
+		weights.append_array(PackedFloat32Array([0.75, 0.25]))
+	var names := PackedStringArray(["pony_hips", "pony_spine1"])
+	var midline := GEOMETRY.coat_line_midline(verts, bones, weights, names,
+		Transform3D.IDENTITY, -0.05, 0.05, -0.05, 0.05, 3, 0.02, 0.004, 0.002)
+	var points: PackedVector3Array = midline.get("points", PackedVector3Array())
+	var locs: PackedVector3Array = midline.get("local", PackedVector3Array())
+	var influences: Array = midline.get("influences", [])
+	check(points.size() == 3 and locs.size() == 3 and influences.size() == 3,
+		"the coat midline has one outer sample per bin")
+	check(locs[0].y < locs[1].y and locs[1].y < locs[2].y,
+		"the coat midline is sorted by local Y")
+	check(absf(locs[0].z - 0.01) < 0.0001 and absf(locs[0].x) < 0.0001,
+		"the coat midline takes the outer surface at x = 0")
+	var influence: Dictionary = influences[0]
+	check(near(float(influence.get("pony_hips", 0.0)), 0.75)
+		and near(float(influence.get("pony_spine1", 0.0)), 0.25),
+		"the coat midline keeps the sample's normalized skin weights")
 
-	# The live line is the rest line shifted by the bend, anchored at the top.
-	var bent_line := PackedVector3Array()
-	GEOMETRY.coat_line_bend(targets, Vector3(0.01, 0.0, 0.0), bent_line)
-	check(bent_line.size() == targets.size(), "the bend keeps one point per sample")
-	check(bent_line[2].is_equal_approx(targets[2]), "the top sample stays anchored")
-	check(bent_line[0].is_equal_approx(targets[0] + Vector3(0.01, 0.0, 0.0)),
-		"the bottom sample follows the bend")
-	check(bent_line[1].is_equal_approx(targets[1] + Vector3(0.005, 0.0, 0.0)),
-		"the middle sample follows half the bend")
-	GEOMETRY.coat_line_bend(targets, Vector3.ZERO, bent_line)
-	check(bent_line == targets, "a zero bend keeps the rest line")
+	# The far side of the body is outside the sampling window, so it can never become the line.
+	var far_verts := PackedVector3Array()
+	var far_bones := PackedInt32Array()
+	var far_weights := PackedFloat32Array()
+	for y: float in [-0.05, 0.0, 0.05]:
+		far_verts.append(Vector3(0.0, y, -0.2))
+		far_bones.append_array(PackedInt32Array([0, 1]))
+		far_weights.append_array(PackedFloat32Array([0.75, 0.25]))
+	var far_midline := GEOMETRY.coat_line_midline(far_verts, far_bones, far_weights, names,
+		Transform3D.IDENTITY, -0.05, 0.05, -0.05, 0.05, 3, 0.02, 0.004, 0.002)
+	check((far_midline.get("points", PackedVector3Array()) as PackedVector3Array).is_empty(),
+		"the far side of the body is outside the sample window")
 
 	# The line frames: identity at rest, bend with the tangent and stretch along it.
 	var rest := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.1, 0.0),

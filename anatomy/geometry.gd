@@ -1,7 +1,7 @@
 extends RefCounted
 ## Pure anatomy geometry: the winking-mesh rebuild, the lip-radius stability rule, the body-local
-## mapping and the V2 anal ring. It takes transforms, vertices and plain values; it reads no Node,
-## scene or settings.
+## mapping, the coat line midline and the V2 anal ring. It takes transforms, vertices and plain
+## values; it reads no Node, scene or settings.
 
 ## The authored `closed` shape also pulls the anal rim. The runtime rebuild masks that out.
 const WINK_ANAL_FROM_Y := 0.020
@@ -97,33 +97,91 @@ static func body_local_direction(bind: Transform3D, mesh_transform: Transform3D,
 	return (bind.basis.inverse() * (mesh_transform.basis * direction)).normalized()
 
 
-## The line targets: `count` local points at x = 0, evenly spaced across the mesh's local Y range.
-static func coat_line_targets(y_min: float, y_max: float, count: int) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	if count < 1:
-		return out
-	out.resize(count)
-	for i in count:
-		var t := 0.0 if count == 1 else float(i) / float(count - 1)
-		out[i] = Vector3(0.0, lerpf(y_min, y_max, t), 0.0)
-	return out
-
-
-## The live line: the rest line shifted by `bend` with a smooth falloff from the top (0) to the
-## bottom (1). `bend` is in the same local space as `rest`; `out` is filled in place.
-static func coat_line_bend(rest: PackedVector3Array, bend: Vector3,
-		out: PackedVector3Array) -> void:
-	if out.size() != rest.size():
-		out.resize(rest.size())
-	if rest.is_empty():
-		return
-	var y_min := rest[0].y
-	var y_max := rest[rest.size() - 1].y
-	var span := maxf(y_max - y_min, 0.000001)
-	for i in rest.size():
-		var t := (rest[i].y - y_min) / span
-		var falloff := smoothstep(0.0, 1.0, 1.0 - t)
-		out[i] = rest[i] + bend * falloff
+## The body coat's midline through the anatomy: `count` samples across the anatomy's local Y
+## range, each the average of the outer-surface coat vertices within `band` of x = 0. The
+## `z_min`/`z_max` window keeps the far side of the body out. Returns body rest `points`, their
+## anatomy-local `local` positions and per-sample normalized bind-name -> weight `influences`.
+## A bin without a coat vertex is skipped and samples closer than `min_duplicate` in local Y
+## collapse. The caller passes the untrimmed anatomy placement so the line lives in the same
+## local space the shader deforms.
+static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Array,
+		weights: PackedFloat32Array, names: PackedStringArray, inv_base: Transform3D,
+		y_min: float, y_max: float, z_min: float, z_max: float, count: int, band: float,
+		outer_slab: float, min_duplicate: float) -> Dictionary:
+	var points := PackedVector3Array()
+	var local_points := PackedVector3Array()
+	var influences: Array = []
+	if vertices.is_empty() or count < 1 or y_max <= y_min or z_max <= z_min or band <= 0.0:
+		return {"points": points, "local": local_points, "influences": influences}
+	var stride := bones.size() / vertices.size() if vertices.size() > 0 else 0
+	if stride <= 0 or weights.size() != bones.size() \
+			or bones.size() != vertices.size() * stride or names.is_empty():
+		return {"points": points, "local": local_points, "influences": influences}
+	var span := y_max - y_min
+	var ids: Array[PackedInt32Array] = []
+	var top_z := PackedFloat32Array()
+	ids.resize(count)
+	top_z.resize(count)
+	top_z.fill(-INF)
+	for i in vertices.size():
+		var local := inv_base * vertices[i]
+		if local.y < y_min or local.y > y_max or absf(local.x) > band \
+				or local.z < z_min or local.z > z_max:
+			continue
+		var bin := clampi(int(floor((local.y - y_min) / span * count)), 0, count - 1)
+		var bucket := ids[bin]
+		bucket.append(i)
+		ids[bin] = bucket
+		top_z[bin] = maxf(top_z[bin], local.z)
+	var rows: Array = []
+	var floor_slab := maxf(outer_slab, 0.0)
+	for bin in count:
+		if ids[bin].is_empty():
+			continue
+		var floor_z := top_z[bin] - floor_slab
+		var sum := Vector3.ZERO
+		var n := 0
+		var sum_weights := {}
+		for index: int in ids[bin]:
+			var local := inv_base * vertices[index]
+			if local.z < floor_z:
+				continue
+			sum += vertices[index]
+			n += 1
+			var start := index * stride
+			for k in stride:
+				var weight := weights[start + k]
+				if weight <= 0.0:
+					continue
+				var bind := bones[start + k]
+				if bind < 0 or bind >= names.size():
+					continue
+				var bone := String(names[bind])
+				if bone.is_empty():
+					continue
+				sum_weights[bone] = float(sum_weights.get(bone, 0.0)) + weight
+		if n < 1:
+			continue
+		var total := 0.0
+		for value: Variant in sum_weights.values():
+			total += float(value)
+		if total <= 0.0:
+			continue
+		for bone: String in sum_weights.keys():
+			sum_weights[bone] = float(sum_weights[bone]) / total
+		var point := sum / float(n)
+		rows.append({"body": point, "local": inv_base * point, "influence": sum_weights})
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["local"] as Vector3).y < (b["local"] as Vector3).y)
+	for row: Dictionary in rows:
+		var local: Vector3 = row["local"]
+		if not local_points.is_empty() \
+				and local.y - local_points[local_points.size() - 1].y < min_duplicate:
+			continue
+		points.append(row["body"])
+		local_points.append(local)
+		influences.append(row["influence"])
+	return {"points": points, "local": local_points, "influences": influences}
 
 
 ## The shortest-arc rotation taking `from` to `to`.

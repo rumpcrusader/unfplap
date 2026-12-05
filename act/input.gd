@@ -831,9 +831,15 @@ func _act_key(key: InputEventKey) -> bool:
 	if key.physical_keycode == KEY_N:
 		_command = ACT_COMMANDS.ORAL
 		return _consume_event(key)
-	# Enter opens the act chat and then hands the keyboard to the text field.
+	# Enter opens the act chat and then hands the keyboard to the text field. The opening press
+	# itself is taken: the field is focused by now, and the GUI would hand it the same press,
+	# whose empty submission closes the box again. Later presses reach the field through the
+	# text-focus guard.
 	if key.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and bool(WORLD.open_chat()):
-		return _consume_event(key)
+		var chat_view := _viewport_or_root()
+		if chat_view != null:
+			chat_view.set_input_as_handled()
+		return true
 	# X is consumed in every act state: AnonPony uses X to lie down, and the part polls it for the
 	# tap toggle and the hold-X auto settings layer.
 	if key.physical_keycode == KEY_X:

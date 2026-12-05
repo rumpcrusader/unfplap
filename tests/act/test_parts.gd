@@ -62,6 +62,46 @@ class FakeAnon extends Node3D:
 	var desktop_pose_driver: Node = null
 
 
+## The game's chat box as the act opens it: a focused field whose empty submission closes the box,
+## which is what the opening Enter must not trigger.
+class FakeChat extends CanvasLayer:
+	var _lock_owned := false
+	var field: LineEdit = null
+	var opened := false
+	var submitted := 0
+
+	func _open() -> bool:
+		if opened:
+			return false
+		opened = true
+		visible = true
+		if field == null:
+			field = LineEdit.new()
+			add_child(field)
+			field.text_submitted.connect(_submit)
+		field.grab_focus()
+		return true
+
+	func _submit(_text: String) -> void:
+		submitted += 1
+		_close()
+
+	func _close() -> void:
+		opened = false
+		visible = false
+		if is_instance_valid(field):
+			field.release_focus()
+
+
+## The act node's own input route, so a pushed event reaches the part exactly as it does in play.
+class InputProbe extends Node:
+	var input: RefCounted
+
+	func _input(event: InputEvent) -> void:
+		if input != null:
+			input.call("event", event)
+
+
 ## The world as the stock kiss reaches it: the game's own kisser, scripted.
 class FakeKissWorld extends Node:
 	var kisser: Node = null
@@ -251,6 +291,7 @@ func run() -> void:
 	_check_part_defaults()
 	_check_penetration()
 	_check_input_verbs()
+	await _check_chat_enter()
 	_check_kiss_trigger()
 	_check_seated_q()
 	_check_player_lock()
@@ -291,6 +332,43 @@ func _check_input_verbs() -> void:
 	input.set_phase("Afterglow")
 	check(input.event(_key(KEY_G)), "the afterglow still consumes the smack key")
 	check(not input.take_smack(), "the afterglow queues no smack")
+
+
+## Enter opens the act chat and takes that press: the field the chat just focused must not receive
+## the same event, whose empty submission would close the box again. The probe runs the part from
+## `_input`, so the GUI hand-off after it is the real one.
+func _check_chat_enter() -> void:
+	var world := Node.new()
+	var rig := FakeRig.new()
+	rig.controls_locked = true
+	var chat := FakeChat.new()
+	chat.name = "ChatBox"
+	world.add_child(chat)
+	root.add_child(world)
+	root.add_child(rig)
+	WORLD.bind_world(world)
+	WORLD.bind_player(rig)
+	var input := _new_input()
+	input.set_phase("Progress")
+	var probe := InputProbe.new()
+	probe.input = input
+	root.add_child(probe)
+	var enter := _key(KEY_ENTER)
+	enter.keycode = KEY_ENTER
+	root.push_input(enter)
+	check(chat.opened, "the act opens the chat past the controls lock")
+	check(rig.controls_locked, "the chat restores the controls lock")
+	check(root.is_input_handled(), "the opening press belongs to the act")
+	check_eq(chat.submitted, 0, "the freshly focused field does not submit the opening press")
+	chat._close()
+	await process_frame
+	root.remove_child(probe)
+	probe.free()
+	WORLD.unbind()
+	root.remove_child(world)
+	world.free()
+	root.remove_child(rig)
+	rig.free()
 
 
 ## The kiss trigger follows the leaned view, not the keys still held: a full side lean asks in

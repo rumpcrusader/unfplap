@@ -288,6 +288,15 @@ func heat(amount: float) -> void:
 	_check_thresholds()
 
 
+## Debug: fill the meter and raise the normal climax signal now. False before the scoring window
+## opens, during her climax and after her stop, so a forced climax never overrides consent.
+func force_climax() -> bool:
+	if not _scoring() or _stopped:
+		return false
+	heat(READINESS_MAX)
+	return true
+
+
 ## The act's climax span opened. The span is the Act's; the count, her mood and her cue follow.
 func begin_climax(span: float) -> void:
 	if not _scoring():

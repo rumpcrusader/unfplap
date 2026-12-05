@@ -671,6 +671,19 @@ func action_force_tolerance_stop() -> String:
 	return _debug_force_tolerance("stop")
 
 
+## Wheel-only: fill the live act's meter so Progress opens her normal climax on its next step.
+func action_force_climax() -> String:
+	var ctx := _context(_act())
+	if ctx == null or ctx.readiness == null:
+		return "No act is active."
+	if ctx.climax:
+		return "She is already climaxing."
+	if not ctx.readiness.force_climax():
+		return "She cannot climax now."
+	L.debug("force climax pony=%s", [ctx.mare_id])
+	return "Climax triggered for %s." % ctx.display_name()
+
+
 ## The consent part consumes the request on its next tick. It is live only once Progress started
 ## the act, so a Start-phase press refuses.
 func _debug_force_tolerance(kind: String) -> String:

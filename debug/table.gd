@@ -105,6 +105,13 @@ const ACTIONS := {
 		"panel": false,
 		"short": "Neglect stop",
 	},
+	"force_climax": {
+		"label": "Force climax",
+		"help": "Fill the live act's meter and trigger her climax now. The act's normal climax phase runs and its climax limit still ends in the afterglow.",
+		"method": "action_force_climax",
+		"panel": false,
+		"short": "Climax",
+	},
 	"force_act_face": {
 		"label": "Force act face",
 		"help": "Cycle the game's expression faces on the active act or the aimed mare.",
@@ -214,8 +221,9 @@ const WHEEL_PAGES := {
 	},
 	"act": {
 		"title": "Act",
-		"actions": ["show_data", "form_true", "form_name", "force_tolerance_warning",
-			"force_tolerance_stop", "force_act_face", "deep_stretch"],
+		"actions": ["show_data", "force_climax", "form_true", "form_name",
+			"force_tolerance_warning", "force_tolerance_stop", "force_act_face",
+			"deep_stretch"],
 	},
 }
 

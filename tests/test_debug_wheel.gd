@@ -72,8 +72,8 @@ func _check_pages() -> void:
 		"show_data", "bed_cuddle", "cycle_heat", "cycle_diestrus", "sex_ready",
 		"deep_stretch"], "the Mare page order is stable")
 	check(TABLE.wheel_actions("act") == [
-		"show_data", "force_tolerance_warning", "force_tolerance_stop", "force_act_face",
-		"deep_stretch"], "the Act page order is stable")
+		"show_data", "force_climax", "force_tolerance_warning", "force_tolerance_stop",
+		"force_act_face", "deep_stretch"], "the Act page order is stable")
 	for page: String in ["mare", "act"]:
 		var actions: Array[String] = TABLE.wheel_actions(page)
 		var seen := {}
@@ -118,6 +118,15 @@ func _check_registry() -> void:
 		"the sex-ready action has its wheel label")
 	check(not bool(TABLE.ACTIONS["force_act_face"].get("panel", true)),
 		"the face action is wheel-only")
+	check(TABLE.ACTIONS.has("force_climax"), "the force-climax action is registered")
+	check(str(TABLE.ACTIONS["force_climax"].get("label", "")) == "Force climax",
+		"the force-climax action label")
+	check(str(TABLE.ACTIONS["force_climax"].get("method", "")) == "action_force_climax",
+		"the force-climax action method")
+	check(str(TABLE.ACTIONS["force_climax"].get("short", "")) == "Climax",
+		"the force-climax wheel label")
+	check(not bool(TABLE.ACTIONS["force_climax"].get("panel", true)),
+		"the force-climax action is wheel-only")
 	check(TABLE.ACTIONS.has("deep_stretch"), "the deep-stretch action is registered")
 	check(not bool(TABLE.ACTIONS["deep_stretch"].get("panel", true)),
 		"the deep-stretch action is wheel-only")

@@ -255,6 +255,7 @@ func run() -> void:
 	_check_bed_look_path()
 	_check_accessors()
 	_check_lean()
+	_check_blocked_lean_look()
 	_check_oral_lean()
 	_check_standing_shot_offsets()
 	_check_lean_exit()
@@ -584,6 +585,45 @@ func _check_lean() -> void:
 	check(is_zero_approx(ctx.camera.lean_drop_m) and is_zero_approx(ctx.camera.lean_distance_m),
 		"the lean reset clears the kiss lean")
 	_free_fixture(made)
+
+
+## A blocked lean (the chat field's visible cursor) still writes the standing look: the rig pitch
+## and the camera pitch must follow the same decayed lean, or the view tick and the render clamp
+## alternate between two pitches and the camera jitters until the lean reaches rest.
+func _check_blocked_lean_look() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	var main: FakeMain = made["main"]
+	var player: FakePlayer = made["player"]
+	var hands: FakeHands = made["hands"]
+	_pose(ctx, "standing")
+	var view := CAMERA_VIEW.new(ctx)
+	camera.wire(ctx, hands, view)
+	camera.camera_owned = true
+	camera.free_camera_active = true
+	camera.camera = main.view
+	camera.look_pitch = -0.7
+	camera.standing_lean_scale = 1.0
+	camera.lean_forward = 1.0
+	camera.lean_view_forward = 1.0
+	player._pitch = -0.9
+	var pitch_previous := C.camera_pitch_deg
+	var mouse_previous := Input.mouse_mode
+	C._set_value("camera_pitch_deg", 0.0)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	camera.call("tick_lean", 0.1, false, false)
+	var expected := camera.look_pitch \
+		- deg_to_rad(MOTION.LEAN_PITCH_DEG) * absf(camera.lean_view_forward) * camera.standing_lean_scale
+	check(near(camera.lean_view_forward, camera.lean_forward),
+		"a blocked lean decays toward rest")
+	check(near(float(player.get("_pitch")), expected, 0.0001),
+		"a blocked lean writes his decayed look pitch")
+	check(near((main.view as Camera3D).rotation.x, expected, 0.0001),
+		"a blocked lean writes the same camera pitch")
+	_free_fixture(made)
+	C._set_value("camera_pitch_deg", pitch_previous)
+	Input.mouse_mode = mouse_previous
 
 
 ## Oral locks the body: no lean and no Q/E reach, while the caress keeps running.

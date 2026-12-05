@@ -472,6 +472,10 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 				str(free_camera_active), str(_ctx().metrics.player_pony), str(_ctx().headset_view),
 				str(paused), Input.mouse_mode])
 		lean_idle(delta)
+		# The view's shot still reads the decayed lean, so leaving his rig pitch at the last
+		# leaned value makes the render clamp and the view tick alternate between two pitches.
+		# That reads as camera jitter while a text field or a menu blocks the lean.
+		apply_standing_lean_look()
 		return
 	if mouth_contact():
 		oral_lean_tick(delta)

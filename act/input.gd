@@ -448,8 +448,13 @@ func poll(dt: float) -> void:
 func event(event_in: InputEvent) -> bool:
 	if _paused() or WORLD.menu_panel_open():
 		return false
+	if _debug_wheel_holds():
+		return false
 	if event_in is InputEventMouseButton:
-		return _mouse_button(event_in as InputEventMouseButton)
+		var button := event_in as InputEventMouseButton
+		if C.debug_mode and button.button_index == MOUSE_BUTTON_MIDDLE:
+			return false
+		return _mouse_button(button)
 	if event_in is InputEventMouseMotion:
 		return _mouse_motion(event_in as InputEventMouseMotion)
 	if not event_in is InputEventKey:
@@ -460,6 +465,13 @@ func event(event_in: InputEvent) -> bool:
 	if _text_focus():
 		return false
 	return _act_key(key)
+
+
+## The debug wheel's middle hold owns input while it is down: the act sees `_input` before the
+## entry that opens the wheel, so it yields the gesture or the wheel never opens. Middle has no
+## act meaning, and the held frame must not reach the act's thrust or free look.
+func _debug_wheel_holds() -> bool:
+	return C.debug_mode and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
 
 
 ## The signed depth-share move since the last read: what readiness applies to its one tracker.

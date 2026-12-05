@@ -324,6 +324,25 @@ func _check_input_verbs() -> void:
 	check(input.event(_key(KEY_G)), "a running act consumes the smack key")
 	check(input.take_smack(), "the smack key queues one smack")
 	check(not input.take_smack(), "a queued smack is read once")
+	# The debug wheel's hold reaches the entry: the act yields the middle press and the held
+	# frame, then resumes its own keys after the release.
+	var was_debug := C.debug_mode
+	C.debug_mode = true
+	var middle := InputEventMouseButton.new()
+	middle.button_index = MOUSE_BUTTON_MIDDLE
+	middle.pressed = true
+	check(not input.event(middle), "the act yields the wheel's middle press")
+	Input.parse_input_event(middle)
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(6.0, -6.0)
+	check(not input.event(motion), "the act yields while the wheel's hold is down")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_MIDDLE
+	release.pressed = false
+	Input.parse_input_event(release)
+	check(input.event(_key(KEY_G)), "the act resumes after the wheel's hold")
+	check(input.take_smack(), "the resumed key reaches the act")
+	C.debug_mode = was_debug
 	check(input.event(_key(KEY_V)), "the hole command key is the act's")
 	check_eq(input.take_command(), ACT_COMMANDS.HOLE, "V asks for the hole command")
 	check_empty(input.take_command(), "a command is read once")

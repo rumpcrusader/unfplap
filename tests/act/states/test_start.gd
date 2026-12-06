@@ -12,6 +12,7 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
@@ -453,6 +454,7 @@ func run() -> void:
 	_check_refit_before_place()
 	_check_placement_form()
 	_check_start_placement_size()
+	_check_eye_scale()
 	_check_pose_in()
 	_check_no_write_for_bed()
 	_check_no_write_non_finite()
@@ -736,6 +738,54 @@ func _check_start_placement_size() -> void:
 	C.pony_size = previous_size
 
 
+## The standing eye line is Anon's own eye times the act's per-size debug value, and a presented
+## royal body takes the royal value instead. Her live eye and the entrance never move it.
+func _check_eye_scale() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	var previous_size := C.pony_size
+	var canon := C.standing_anon_canon
+	var mounting := C.standing_anon_mounting
+	var same_height := C.standing_anon_same_height
+	var hoers := C.standing_anon_hoers
+	var royal := C.standing_anon_royal
+	C._set_value("standing_anon_canon", 0.9)
+	C._set_value("standing_anon_mounting", 1.1)
+	C._set_value("standing_anon_same_height", 0.8)
+	C._set_value("standing_anon_hoers", 1.2)
+	C._set_value("standing_anon_royal", 1.05)
+	var presets: Array[Array] = [
+		["canon", 0.9],
+		["mounting", 1.1],
+		["same height", 0.8],
+		["hoers", 1.2],
+	]
+	for row: Array in presets:
+		var preset := str(row[0])
+		var scale := float(row[1])
+		C.pony_size = preset
+		ctx.camera.enter(CATALOG.STANDING)
+		check(placement.place(), "the %s placement writes" % preset)
+		check_approx(_rig._stand_eye, 1.65 * scale,
+			"the %s value scales Anon's own eye" % preset, 0.0001)
+	var form := ctx.mare.form()
+	form.rig = BODY_PROFILE.rig_for_key("celestia")
+	form.body_scale = 1.35
+	ctx.mare._set_form(form)
+	C.pony_size = "canon"
+	ctx.camera.enter(CATALOG.STANDING)
+	check(placement.place(), "the royal placement writes")
+	check_approx(_rig._stand_eye, 1.65 * 1.05,
+		"a presented royal body takes the royal value", 0.0001)
+	C._set_value("standing_anon_canon", canon)
+	C._set_value("standing_anon_mounting", mounting)
+	C._set_value("standing_anon_same_height", same_height)
+	C._set_value("standing_anon_hoers", hoers)
+	C._set_value("standing_anon_royal", royal)
+	C.pony_size = previous_size
+
+
 ## The start's pose-in span is the shortened one: half the old entrance, so the act hands over
 ## after the pose settles without an extra hold.
 func _check_pose_in() -> void:
@@ -798,7 +848,7 @@ func _check_placement_writes() -> void:
 
 ## A body change re-solves the presented form's gap, eye line, root, yaw and aim and re-locks the
 ## view from that spot. The start's placement is not kept: the new form's entrance offset reaches
-## both his spot and his eye line, and the taller neck raises the aim from the new eye.
+## his spot, never his eye line, and the taller neck raises the aim from that eye.
 func _check_refit() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
@@ -828,9 +878,8 @@ func _check_refit() -> void:
 		_rig.global_position.z - _mare.global_position.z).length()
 	check_approx(new_flat - old_flat, 0.3 * 1.2,
 		"the new form's entrance offset re-solves the gap", 0.001)
-	check(_rig._stand_eye < eye, "the lower entrance re-solves the eye line")
-	check_approx(eye - _rig._stand_eye, 0.2 * 1.2,
-		"the new eye line carries the form's height offset", 0.001)
+	check_approx(_rig._stand_eye, eye, "the presented form's entrance never moves his eye line",
+		0.000001)
 	check(_rig._pitch > first_pitch, "the taller neck raises the aim from the new eye")
 	check(_looks[_looks.size() - 1] == Vector2(_rig.rotation.y, _rig._pitch),
 		"the re-solved look carries the new yaw and aim")

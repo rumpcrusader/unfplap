@@ -12,8 +12,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
-const CANON_STANDING_CAMERA_DROP_M := 0.10
-const MOUNTING_STANDING_CAMERA_LIFT_M := 0.10
 const LOOK_YAW_LIMIT := 0.785398
 const CAM_SPEED_SMOOTH_S := 0.06
 ## The authored bed look path's five ends, in the order the blend weights index them.
@@ -506,12 +504,7 @@ func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> 
 
 
 func _standing_eye_height() -> float:
-	var height := float(_ctx().camera.eye_line)
-	if str(_ctx().camera.size_name) == "canon":
-		height -= CANON_STANDING_CAMERA_DROP_M
-	elif str(_ctx().camera.size_name) == "mounting":
-		height += MOUNTING_STANDING_CAMERA_LIFT_M
-	return height
+	return float(_ctx().camera.eye_line)
 
 
 func _lock_body_facing() -> void:

@@ -9,7 +9,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -461,12 +460,24 @@ func _gap(form: BODY_FORM.BodyForm = null) -> float:
 func _stance_eye(body: Node3D, form: BODY_FORM.BodyForm = null) -> float:
 	if body.get("_stand_eye") == null or _ctx.player.anon().seat() != null:
 		return 0.0
-	var entrance := Vector2.ZERO
 	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
-	if presented != null:
-		entrance = _ctx.camera.entrance_offset_for(presented)
-	return BODY_PROFILE.standing_eye(_base_eye(), _ctx.camera.size_scale,
-		_ctx.camera.pony_eye_height(), entrance)
+	return _base_eye() * _eye_scale(presented)
+
+
+## Anon's whole standing body scale for the presented body: the pony size's debug value, or the
+## royal value for a body that draws its own rig. His eye line and the game's avatar scale follow
+## this one number; her eye and her entrance never move it.
+func _eye_scale(form: BODY_FORM.BodyForm) -> float:
+	if form != null and not form.rig.is_ordinary():
+		return C.standing_anon_royal
+	match _ctx.camera.size_name:
+		"mounting":
+			return C.standing_anon_mounting
+		"same height":
+			return C.standing_anon_same_height
+		"hoers":
+			return C.standing_anon_hoers
+	return C.standing_anon_canon
 
 
 ## His eye line before the act wrote one: the captured pre-act line once the placement owns the

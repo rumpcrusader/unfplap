@@ -249,6 +249,41 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Tail aside (yaw)", "How far the standing tail sweeps aside from her centreline.", POSES, "Standing") \
 		.with_unit("°").with_step(1.0).with_range(0.0, 90.0).as_debug())
 
+	## Scales Anon's whole standing body for the Canon pony size; one is his own eye.
+	out.append(TYPES.num("standing_anon_canon", "presentation.standing.anon.canon",
+		"Anon scale · canon",
+		"Scale Anon's whole standing body for the Canon pony size; 1 is his own eye.",
+		POSES, "Standing › Anon").with_unit("×").with_step(0.01).with_range(0.5, 1.5) \
+		.as_debug())
+
+	## Scales Anon's whole standing body for the JRHNBR pony size; one is his own eye.
+	out.append(TYPES.num("standing_anon_mounting", "presentation.standing.anon.mounting",
+		"Anon scale · JRHNBR",
+		"Scale Anon's whole standing body for the JRHNBR pony size; 1 is his own eye.",
+		POSES, "Standing › Anon").with_unit("×").with_step(0.01).with_range(0.5, 1.5) \
+		.as_debug())
+
+	## Scales Anon's whole standing body for the same-height pony size; one is his own eye.
+	out.append(TYPES.num("standing_anon_same_height", "presentation.standing.anon.same height",
+		"Anon scale · same height",
+		"Scale Anon's whole standing body for the same-height pony size; 1 is his own eye.",
+		POSES, "Standing › Anon").with_unit("×").with_step(0.01).with_range(0.5, 1.5) \
+		.as_debug())
+
+	## Scales Anon's whole standing body for the Hoers pony size; one is his own eye.
+	out.append(TYPES.num("standing_anon_hoers", "presentation.standing.anon.hoers",
+		"Anon scale · hoers",
+		"Scale Anon's whole standing body for the Hoers pony size; 1 is his own eye.",
+		POSES, "Standing › Anon").with_unit("×").with_step(0.01).with_range(0.5, 1.5) \
+		.as_debug())
+
+	## The same body scale for a presented royal body, whichever pony size the act uses.
+	out.append(TYPES.num("standing_anon_royal", "presentation.standing.anon.royal",
+		"Anon scale · royal",
+		"Scale Anon's whole standing body on a presented royal body; 1 is his own eye.",
+		POSES, "Standing › Anon").with_unit("×").with_step(0.01).with_range(0.5, 1.5) \
+		.as_debug())
+
 	## Flicks both ears on some thrusts; the standing motion module decides when.
 	out.append(TYPES.flag("thrust_ear_twitch", "features.thrust_ear_twitch",
 		"Twitch her ears", "Flick both ears on some thrusts.", POSES, "Standing › Motion") \

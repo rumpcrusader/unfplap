@@ -16,7 +16,10 @@ enters `Finish(ABORTED)`, which writes no history.
 A standing act has no bed to give back; its start writes the player's own placement instead. Anon
 lands on her centreline at the pose's gap with his yaw and aim on her authored neck line, the
 footstool stack rises under him when the pose spends one, and the camera's facing lock starts from
-that spot, so the shot holds her rather than drifting with the yaw he arrived with. With the anatomy
+that spot, so the shot holds her rather than drifting with the yaw he arrived with. His eye line is
+his own standing eye scaled by the act's per-size value, with a separate value for a presented royal
+body; her rest eye and the form's entrance never move it, so a shorter or taller body changes his
+spot and his aim but not his body scale. With the anatomy
 presented, an alignment that asks his pelvis down lowers the act's eye line instead of grading his
 torso, so the game's own stance takes the whole body and the camera down with it. The eye line and
 the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or a headset act has

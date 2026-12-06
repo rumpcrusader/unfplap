@@ -190,6 +190,13 @@
 			"size_group": "mounting"
 		},
 		"standing": {
+			"anon": {
+				"canon": 1.0,
+				"hoers": 1.0,
+				"mounting": 1.0,
+				"royal": 1.06,
+				"same height": 1.0
+			},
 			"camera_forward_m": 0.0,
 			"camera_pitch_deg": -6.0,
 			"chest_back_m": 0.0,

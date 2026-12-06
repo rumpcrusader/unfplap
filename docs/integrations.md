@@ -46,12 +46,15 @@ controller creates the open-wing node the shiver needs.
 ## Pantyhose and Panties
 
 The garment module is world-side: it lifts a worn piece over the anatomy and carries the coat's own
-rump wobble into the cloth. The lift samples a shared depth field of the anatomy at rest. The field
-covers the closed body only, so a player who keeps the undress off during an act can see the opened
-shapes through the cloth; normally the piece is gone by then. The adapter updates the hull
-transform and every per-node uniform each frame, re-discovers the worn nodes on a slower fallback,
-and overrides only the worn node, so two mares never share a transform. When neither the lift nor
-the wobble needs the copied shader, the original material comes back.
+rump wobble into the cloth. The lift samples a shared depth field of the anatomy at rest. It follows
+the coat line the anatomy follows: the cloth's live point is mapped back through the line's frames,
+the field is sampled there, and the lift is mapped forward on the same line, so a moving coat takes
+the cloth with it. The field covers the closed body only, so a player who keeps the undress off
+during an act can see the opened shapes through the cloth; normally the piece is gone by then. The
+adapter updates the hull transform, the line and every per-node uniform each frame, re-discovers the
+worn nodes on a slower fallback, and overrides only the worn node, so two mares never share a
+transform or a line. When neither the lift nor the wobble needs the copied shader, the original
+material comes back.
 
 Cloth jiggle follows the game's own wobble rather than running a second simulator. It reads the
 live field from the first reference pair that carries one and whose mesh is visible, otherwise from
@@ -60,7 +63,8 @@ non-positive amount leaves the cloth rigid with its lift. The copied shaders run
 spring, ripple and vertical bob on the cloth after the lift, and the bob follows the body's up
 rather than a trimmed piece's own axis. The six per-node jiggle uniforms and the ten hull uniforms
 fill the shader's instance-uniform budget exactly, so a new per-node value has to be packed into an
-existing one.
+existing one; the coat line frames travel as regular per-material uniforms, one copied material per
+pony.
 
 At act start the module reads what she wears from the pack and sends the game's own take-off action
 through the director, falling back to the wardrobe calls when that path is unavailable. She stays

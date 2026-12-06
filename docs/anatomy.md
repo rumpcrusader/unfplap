@@ -18,7 +18,9 @@ fit and tail are in place on her first appearance; a body with no provider form 
 default.
 
 The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole
-opens behind them. The deform belongs to the body she draws, never to a wing or the dock.
+opens behind them. The deform belongs to the body she draws, never to a wing or the dock. The
+anatomy shell follows the drawn coat's midline: each cross-section bends and stretches with the
+line, so the pose that moves the coat carries the shell with it.
 
 The anatomy is off when the feature is off: no node, no part. The act's body session binds both
 nodes at Start and releases them at Finish.

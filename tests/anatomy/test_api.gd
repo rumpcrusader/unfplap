@@ -44,6 +44,7 @@ func run() -> void:
 	check(api.entrance_point(null) == Vector3.INF, "an absent anatomy has no entrance")
 	check(handle.debug_scale() == Vector3.INF, "an absent part has no debug scale")
 	check(api.garment(null).hull() == null, "an absent garment has no hull")
+	check(api.garment(null).coat_line() == null, "an absent garment has no coat line")
 	check(api.begin_act(null, view) == null, "no presented pony begins no act")
 	api.free()
 

@@ -42,7 +42,7 @@ TEST_FILE_READS = {
     "tests/act/pose/test_pose_bake.gd": "the shipped standing asset bytes",
     "tests/act/pose/test_pose_edge.gd": "the pose edge JSON fixtures",
     "tests/act/hands/test_caress.gd": "the areas JSON fixture",
-    "tests/anatomy/test_geometry.gd": "the coat shader's sample count",
+    "tests/anatomy/test_geometry.gd": "the anatomy and garment shader sample counts",
 }
 
 # A fallback-to-default check is behaviour, not a copied default: the literal is the caller's

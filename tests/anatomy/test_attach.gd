@@ -43,6 +43,9 @@ func run() -> void:
 	check(stored != null and stored.is_own() and stored.pony_id == "twilight_sparkle",
 		"a null form presents the body's own default")
 	check(api.garment(pony) == api.garment(pony), "the garment handle is cached per pony")
+	var line := api.garment(pony).coat_line()
+	check(line != null, "a presented pony publishes a coat line")
+	check(not line.active, "a line with no drawn coat stays inactive")
 
 	# The same body with a revised form updates the existing controller instead of adding one.
 	var revised := BODY_FORM.default_form(pony)

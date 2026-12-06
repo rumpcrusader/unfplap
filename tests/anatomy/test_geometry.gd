@@ -228,10 +228,17 @@ func run() -> void:
 		origin).is_equal_approx(direction.normalized()),
 		"the opening normal mixes its two frames")
 
-	# The shader's sample count must match the module.
+	# The anatomy and garment shaders' sample count must match the module.
 	var shader := FileAccess.get_file_as_string("res://mods/unfplap/anatomy/anatomy.gdshader")
 	check(shader.contains("const int LINE_N = %d;" % COAT_LINE.LINE_SAMPLES),
-		"the shader declares the coat line sample count")
+		"the anatomy shader declares the coat line sample count")
+	var garment_shader := FileAccess.get_file_as_string(
+		"res://mods/unfplap/integrations/shaders/pantyhose_common.gdshaderinc")
+	check(garment_shader.contains("const int LINE_N = %d;" % COAT_LINE.LINE_SAMPLES),
+		"the garment shader declares the coat line sample count")
+	check(garment_shader.contains("hull_line_basis_x")
+		and garment_shader.contains("hull_line_live_y"),
+		"the garment shader exposes the coat line frames")
 
 	finish()
 

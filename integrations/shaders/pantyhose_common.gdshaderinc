@@ -5,7 +5,8 @@
 // (`res://mods/pantyhose/shaders/hosiery_common.gdshaderinc`). The hull uniforms and
 // `HOSIERY_HULL_VERTEX` are Unfplap's, and so is the jiggle include at the end
 // (`pantyhose_jiggle.gdshaderinc`, written by `integrations/garment_jiggle.gd`); the ten hull
-// instance uniforms and that include's six are exactly Godot's sixteen per shader. See
+// instance uniforms and that include's six are exactly Godot's sixteen per shader. The coat line
+// frames are regular per-material uniforms, so the instance budget stays full. See
 // `docs/integrations.md` and `CREDITS.md`.
 //
 // Coordinates are the body's REST pose (CUSTOM0.xyz, about metres on a mare), so patterns stay
@@ -41,30 +42,90 @@ instance uniform vec3 hull_basis_inv_z = vec3(0.0, 0.0, 1.0);
 instance uniform float hull_margin = 0.0;
 instance uniform float hull_min_margin = 0.0;
 
-#define HOSIERY_HULL_VERTEX \
-	if (hull_on > 0.5) { \
-		mat3 hull_basis = mat3(hull_basis_x, hull_basis_y, hull_basis_z); \
-		mat3 hull_basis_inv = mat3(hull_basis_inv_x, hull_basis_inv_y, hull_basis_inv_z); \
-		vec3 hull_local = hull_basis_inv * (VERTEX - hull_origin); \
-		vec2 hull_uv = (hull_local.xy - hull_domain.xy) / hull_domain.zw; \
-		if (hull_uv.x > 0.0 && hull_uv.x < 1.0 && hull_uv.y > 0.0 && hull_uv.y < 1.0) { \
-			float hull_raw = textureLod(hull_texture, hull_uv, 0.0).r; \
-			if (hull_raw >= 0.0) { \
-				float hull_surface = mix(hull_z_range.x, hull_z_range.y, hull_raw); \
-				float hull_ramp = smoothstep(0.0, max(hull_domain.z * 0.5, 0.0001), abs(hull_local.x)); \
-				float hull_margin_now = mix(hull_min_margin, hull_margin, hull_ramp); \
-				float hull_push = hull_surface + hull_margin_now - hull_local.z; \
-				if (hull_push > 0.0) { \
-					float hull_edge = min(min(hull_uv.x, 1.0 - hull_uv.x), min(hull_uv.y, 1.0 - hull_uv.y)); \
-					float hull_fade = smoothstep(0.0, 0.03, hull_edge); \
-					float hull_scale = max(length(hull_basis_z), 0.0001); \
-					vec3 hull_axis = hull_basis_z / hull_scale; \
-					VERTEX += hull_axis * (hull_push * hull_scale * hull_fade); \
-					NORMAL = normalize(mix(NORMAL, hull_axis, clamp(hull_push * 20.0, 0.0, 1.0) * 0.8)); \
-				} \
-			} \
-		} \
+// The coat line the anatomy follows, published per pony. The cloth is mapped back through the
+// selected rest-to-live frame before the rest field is sampled, then lifted forward on the same
+// frame. `hull_line_live_y` is the live local Y of each sample, so the shader can find the frame
+// from the cloth's live position. The arrays are regular uniforms: the ten hull and six jiggle
+// instance values already fill Godot's sixteen-per-shader budget.
+const int LINE_N = 17;
+uniform bool hull_line_on = false;
+uniform vec3 hull_line_basis_x[LINE_N];
+uniform vec3 hull_line_basis_y[LINE_N];
+uniform vec3 hull_line_basis_z[LINE_N];
+uniform vec3 hull_line_origin[LINE_N];
+uniform float hull_line_live_y[LINE_N];
+
+bool hull_line_frame(float y, out mat3 basis, out vec3 origin) {
+	int i = 0;
+	for (int k = 0; k < LINE_N; k++) {
+		if (hull_line_live_y[k] <= y) {
+			i = k;
+		}
 	}
+	i = min(i, LINE_N - 2);
+	float span = max(hull_line_live_y[i + 1] - hull_line_live_y[i], 0.00001);
+	float f = clamp((y - hull_line_live_y[i]) / span, 0.0, 1.0);
+	basis = mat3(mix(hull_line_basis_x[i], hull_line_basis_x[i + 1], f),
+		mix(hull_line_basis_y[i], hull_line_basis_y[i + 1], f),
+		mix(hull_line_basis_z[i], hull_line_basis_z[i + 1], f));
+	origin = mix(hull_line_origin[i], hull_line_origin[i + 1], f);
+	return true;
+}
+
+void hosiery_hull(inout vec3 vertex, inout vec3 normal) {
+	if (hull_on < 0.5) {
+		return;
+	}
+	mat3 hull_basis = mat3(hull_basis_x, hull_basis_y, hull_basis_z);
+	mat3 hull_basis_inv = mat3(hull_basis_inv_x, hull_basis_inv_y, hull_basis_inv_z);
+	vec3 hull_local = hull_basis_inv * (vertex - hull_origin);
+	vec3 hull_rest = hull_local;
+	mat3 line_basis = mat3(1.0);
+	vec3 line_origin = vec3(0.0);
+	if (hull_line_on) {
+		hull_line_frame(hull_local.y, line_basis, line_origin);
+		hull_rest = inverse(line_basis) * (hull_local - line_origin);
+	}
+	vec2 hull_uv = (hull_rest.xy - hull_domain.xy) / hull_domain.zw;
+	if (hull_uv.x <= 0.0 || hull_uv.x >= 1.0 || hull_uv.y <= 0.0 || hull_uv.y >= 1.0) {
+		return;
+	}
+	float hull_raw = textureLod(hull_texture, hull_uv, 0.0).r;
+	if (hull_raw < 0.0) {
+		return;
+	}
+	float hull_surface = mix(hull_z_range.x, hull_z_range.y, hull_raw);
+	float hull_ramp = smoothstep(0.0, max(hull_domain.z * 0.5, 0.0001), abs(hull_rest.x));
+	float hull_margin_now = mix(hull_min_margin, hull_margin, hull_ramp);
+	float hull_edge = min(min(hull_uv.x, 1.0 - hull_uv.x), min(hull_uv.y, 1.0 - hull_uv.y));
+	float hull_fade = smoothstep(0.0, 0.03, hull_edge);
+	if (hull_line_on) {
+		vec3 surface_live = line_basis * vec3(hull_rest.xy, hull_surface) + line_origin;
+		vec3 line_z_axis = line_basis * vec3(0.0, 0.0, 1.0);
+		float line_z = max(length(line_z_axis), 0.0001);
+		vec3 axis_live = line_z_axis / line_z;
+		float margin_live = hull_margin_now / line_z;
+		float hull_push = margin_live - dot(hull_local - surface_live, axis_live);
+		if (hull_push > 0.0) {
+			vec3 target = surface_live + axis_live * margin_live;
+			vertex += hull_basis * (target - hull_local) * hull_fade;
+			vec3 axis_model = normalize(hull_basis * axis_live);
+			normal = normalize(mix(normal, axis_model,
+				clamp(hull_push * 20.0, 0.0, 1.0) * 0.8));
+		}
+		return;
+	}
+	float hull_push = hull_surface + hull_margin_now - hull_rest.z;
+	if (hull_push > 0.0) {
+		float hull_scale = max(length(hull_basis_z), 0.0001);
+		vec3 hull_axis = hull_basis_z / hull_scale;
+		vertex += hull_axis * (hull_push * hull_scale * hull_fade);
+		normal = normalize(mix(normal, hull_axis,
+			clamp(hull_push * 20.0, 0.0, 1.0) * 0.8));
+	}
+}
+
+#define HOSIERY_HULL_VERTEX hosiery_hull(VERTEX, NORMAL);
 
 vec3 plane_weights(vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0));

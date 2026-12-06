@@ -5,9 +5,11 @@ extends RefCounted
 
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
+const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 
 const HIPS_BONE := "pony_hips"
-## Must match `LINE_N` in `anatomy/anatomy.gdshader`; a source test pins the pair.
+## Must match `LINE_N` in `anatomy/anatomy.gdshader` and in the garment line include; a source
+## test pins both.
 ## 16 segments: the coat line carries one sample per segment boundary.
 const LINE_SAMPLES := 17
 ## Samples closer than this in local Y are the same cross-section.
@@ -53,11 +55,8 @@ var _built := false
 ## A missing mesh, skeleton or coat is a stable condition; do not scan for it every frame.
 var _retry_at_msec := 0
 
-## The shader's per-sample columns and offsets, preallocated to `LINE_SAMPLES`.
-var _basis_x := PackedVector3Array()
-var _basis_y := PackedVector3Array()
-var _basis_z := PackedVector3Array()
-var _origin := PackedVector3Array()
+## The published frames: the anatomy shader and the garment lift read the same table.
+var _frames := COAT_FRAMES.new()
 var _line_count := 0
 ## The debug toggle. Off uploads `line_count = 0`, so the mesh stays rigid.
 var _enabled := false
@@ -87,6 +86,7 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 	_enabled = false
 	_hidden = true
 	_pose_ready = false
+	_reset_frames()
 
 
 ## The material is recreated whenever the anatomy appearance changes; the line keeps its state on
@@ -94,10 +94,17 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 func set_material(material_node: ShaderMaterial) -> void:
 	material = material_node
 	if not is_instance_valid(material):
+		_frames.active = false
 		return
+	_pose_ready = false
 	_upload_static()
 	_reset_frames()
 	_upload_frames()
+
+
+## The frames the anatomy shader bends with, published for the garment lift.
+func frames() -> COAT_FRAMES:
+	return _frames
 
 
 ## One debug line for the attach log: the sample count and its local Y range.
@@ -123,6 +130,7 @@ func clear() -> void:
 	_enabled = false
 	_hidden = true
 	_pose_ready = false
+	_frames.active = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
 	_rest_body = PackedVector3Array()
@@ -197,6 +205,7 @@ func _compute_frames() -> void:
 	if not _enabled or not _built or _line_count < 2 or not is_instance_valid(skeleton) \
 			or not is_instance_valid(material):
 		return
+	_ensure_upload_arrays()
 	var hips_delta := skeleton.get_bone_global_pose(_hips_index) * _hips_rest.affine_inverse()
 	var to_local := _built_place.affine_inverse() * hips_delta.affine_inverse()
 	for i in _unique_bones.size():
@@ -209,7 +218,12 @@ func _compute_frames() -> void:
 			skinned += (_bone_matrices[slots[k]] * _rest_body[i]) * weights[k]
 		_raw_live[i] = to_local * skinned
 	GEOMETRY.coat_line_total_length(_rest_local, _raw_live, _live)
-	GEOMETRY.fill_line_frames(_rest_local, _live, _basis_x, _basis_y, _basis_z, _origin)
+	GEOMETRY.fill_line_frames(_rest_local, _live, _frames.basis_x, _frames.basis_y,
+		_frames.basis_z, _frames.origin)
+	var last := _line_count - 1
+	for i in LINE_SAMPLES:
+		_frames.live_y[i] = _live[mini(i, last)].y
+	_frames.active = _enabled and _line_count >= 2
 	_upload_frames()
 
 
@@ -220,6 +234,7 @@ func rebuild() -> bool:
 	_built_mesh_id = 0
 	_line_count = 0
 	_pose_ready = false
+	_frames.active = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
 	_raw_live = PackedVector3Array()
@@ -233,6 +248,8 @@ func rebuild() -> bool:
 	_body_mesh = null
 	_body_mesh_id = 0
 	last_error = ""
+	# A failed build must not leave the anatomy material or the garment on the old line.
+	_upload_static()
 	if not is_instance_valid(mesh) or not is_instance_valid(skeleton) \
 			or not is_instance_valid(placement):
 		last_error = "no anatomy mesh"
@@ -371,8 +388,8 @@ func debug_data() -> Dictionary:
 		"rest": _rest_local,
 		"raw": _raw_live,
 		"live": _live,
-		"basis_x": _basis_x,
-		"basis_z": _basis_z,
+		"basis_x": _frames.basis_x,
+		"basis_z": _frames.basis_z,
 	}
 
 
@@ -380,32 +397,42 @@ func debug_data() -> Dictionary:
 func deform_point(local: Vector3) -> Vector3:
 	if not _built or _line_count < 2:
 		return local
-	return GEOMETRY.line_point_at(local, _rest_local, _basis_x, _basis_y, _basis_z, _origin)
+	return GEOMETRY.line_point_at(local, _rest_local, _frames.basis_x, _frames.basis_y,
+		_frames.basis_z, _frames.origin)
 
 
 ## The deformed local direction for the act's opening normal. Matches the shader's mapping.
 func deform_direction(local: Vector3) -> Vector3:
 	if not _built or _line_count < 2:
 		return local
-	return GEOMETRY.line_direction_at(local, _rest_local, _basis_x, _basis_y,
-		_basis_z, _origin)
+	return GEOMETRY.line_direction_at(local, _rest_local, _frames.basis_x, _frames.basis_y,
+		_frames.basis_z, _frames.origin)
 
 
 func _ensure_upload_arrays() -> void:
-	if _basis_x.size() != LINE_SAMPLES:
-		_basis_x.resize(LINE_SAMPLES)
-		_basis_y.resize(LINE_SAMPLES)
-		_basis_z.resize(LINE_SAMPLES)
-		_origin.resize(LINE_SAMPLES)
+	if _frames.basis_x.size() == LINE_SAMPLES \
+			and _frames.basis_y.size() == LINE_SAMPLES \
+			and _frames.basis_z.size() == LINE_SAMPLES \
+			and _frames.origin.size() == LINE_SAMPLES \
+			and _frames.live_y.size() == LINE_SAMPLES:
+		return
+	_frames.basis_x.resize(LINE_SAMPLES)
+	_frames.basis_y.resize(LINE_SAMPLES)
+	_frames.basis_z.resize(LINE_SAMPLES)
+	_frames.origin.resize(LINE_SAMPLES)
+	_frames.live_y.resize(LINE_SAMPLES)
 
 
 func _reset_frames() -> void:
 	_ensure_upload_arrays()
 	for i in LINE_SAMPLES:
-		_basis_x[i] = Vector3.RIGHT
-		_basis_y[i] = Vector3.UP
-		_basis_z[i] = Vector3.BACK
-		_origin[i] = Vector3.ZERO
+		_frames.basis_x[i] = Vector3.RIGHT
+		_frames.basis_y[i] = Vector3.UP
+		_frames.basis_z[i] = Vector3.BACK
+		_frames.origin[i] = Vector3.ZERO
+		_frames.live_y[i] = _rest_local[mini(i, _rest_local.size() - 1)].y \
+			if not _rest_local.is_empty() else 0.0
+	_frames.active = false
 	# Debug-only lines: at rest the raw and constrained lines sit on the coat line, not at zero.
 	if _live.size() == _rest_local.size():
 		for i in _rest_local.size():
@@ -433,7 +460,7 @@ func _upload_frames() -> void:
 	if not is_instance_valid(material):
 		return
 	_ensure_upload_arrays()
-	material.set_shader_parameter("line_basis_x", _basis_x)
-	material.set_shader_parameter("line_basis_y", _basis_y)
-	material.set_shader_parameter("line_basis_z", _basis_z)
-	material.set_shader_parameter("line_origin", _origin)
+	material.set_shader_parameter("line_basis_x", _frames.basis_x)
+	material.set_shader_parameter("line_basis_y", _frames.basis_y)
+	material.set_shader_parameter("line_basis_z", _frames.basis_z)
+	material.set_shader_parameter("line_origin", _frames.origin)

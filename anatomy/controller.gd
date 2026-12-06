@@ -9,6 +9,7 @@ const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const COAT := preload("res://mods/unfplap/anatomy/coat.gd")
 const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
+const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const COAT_LINE_DEBUG := preload("res://mods/unfplap/anatomy/coat_line_debug.gd")
 const PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
@@ -483,6 +484,11 @@ func detach() -> void:
 
 
 # --------------------------------------------------------------------------- garment hull
+
+## The coat line frames a garment lift follows; the line owns and fills the view.
+func coat_line_frames() -> COAT_FRAMES:
+	return coat_line.frames() if coat_line != null else null
+
 
 ## The worn-garment depth field for the refined anatomy mesh; null when detached.
 ## No per-frame settings read: width, height and smoothing are read on setup/apply_live.

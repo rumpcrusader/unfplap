@@ -1,10 +1,11 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## Pantyhose & Panties world adapter: keeps worn panties and pantyhose clear of the optional
-## anatomy, lets the cloth follow the rump wobble and starts each act undressed.
+## anatomy, lets the cloth follow the coat line and the rump wobble, and starts each act undressed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/pantyhose")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
@@ -66,7 +67,7 @@ var _mismatch_logged := false
 var _tracked: Dictionary = {}
 ## garment node -> Applied
 var _applied: Dictionary = {}
-## original material instance id + variant -> compatibility material
+## original material instance id + variant + pony -> compatibility material
 var _materials: Dictionary = {}
 ## The debug heatmap. It is top-level and copies the anatomy transform, so a hidden anatomy
 ## still shows it.
@@ -271,16 +272,19 @@ func _update_garments() -> void:
 		var visible: bool = _bulge and garment != null and bool(garment.visible())
 		var hull: Variant = null
 		var xform := Transform3D.IDENTITY
+		var line: COAT_FRAMES = null
 		if visible:
 			hull = garment.hull()
 			if hull != null:
 				xform = garment.transform()
-		_apply_node(mesh_node, pony as Node3D, hull, xform)
+				line = garment.coat_line()
+		_apply_node(mesh_node, pony as Node3D, hull, xform, line)
 
 
 ## Gives the surfaces the compatibility override plus the lift values and, with the flag on, the
 ## pony's wobble. Restores the node when neither is needed.
-func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Transform3D) -> void:
+func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Transform3D,
+		line: COAT_FRAMES) -> void:
 	if hull == null and not _jiggle_enabled:
 		_restore_if_applied(node)
 		return
@@ -316,7 +320,7 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 	var any := false
 	for i in count:
 		var original := mesh.surface_get_material(i)
-		var compat := _compat_material(original)
+		var compat := _compat_material(original, pony)
 		if compat == null:
 			var saved: Variant = applied.originals[i] if i < applied.originals.size() else null
 			var fallback: Material = saved if saved is Material else null
@@ -327,6 +331,7 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 			compat.set_shader_parameter("hull_texture", texture)
 			compat.set_shader_parameter("hull_domain", domain_vec)
 			compat.set_shader_parameter("hull_z_range", z_range)
+			_apply_line(compat, line)
 		if node.get_surface_override_material(i) != compat:
 			node.set_surface_override_material(i, compat)
 		any = true
@@ -357,6 +362,20 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 	elif applied.jiggling:
 		GARMENT_JIGGLE.clear(node)
 		applied.jiggling = false
+
+
+## The coat line frames are per pony, so they live on the per-pony copied material. An inactive
+## line clears the flag and the shader takes the rest-only path.
+func _apply_line(compat: ShaderMaterial, line: COAT_FRAMES) -> void:
+	if line == null or not line.active:
+		compat.set_shader_parameter("hull_line_on", false)
+		return
+	compat.set_shader_parameter("hull_line_on", true)
+	compat.set_shader_parameter("hull_line_basis_x", line.basis_x)
+	compat.set_shader_parameter("hull_line_basis_y", line.basis_y)
+	compat.set_shader_parameter("hull_line_basis_z", line.basis_z)
+	compat.set_shader_parameter("hull_line_origin", line.origin)
+	compat.set_shader_parameter("hull_line_live_y", line.live_y)
 
 
 ## Millimetres as anatomy-local units. The shader scales the push back, so the slider reads
@@ -420,7 +439,7 @@ func _restore_all() -> void:
 
 # --------------------------------------------------------------------------- compatibility material
 
-func _compat_material(original: Material) -> ShaderMaterial:
+func _compat_material(original: Material, pony: Node3D) -> ShaderMaterial:
 	if not original is ShaderMaterial:
 		return null
 	var source := original as ShaderMaterial
@@ -433,7 +452,7 @@ func _compat_material(original: Material) -> ShaderMaterial:
 			_mismatch_logged = true
 			L.debug("garment material is not the verified pantyhose shader; cloth left alone")
 		return null
-	var key := "%d|%s" % [source.get_instance_id(), variant]
+	var key := "%d|%s|%d" % [source.get_instance_id(), variant, pony.get_instance_id()]
 	var cached: Variant = _materials.get(key)
 	if cached is ShaderMaterial:
 		return cached as ShaderMaterial

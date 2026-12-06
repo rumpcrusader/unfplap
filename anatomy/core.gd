@@ -6,6 +6,7 @@ extends "res://mods/unfplap/shared/service.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PARTS := preload("res://mods/unfplap/anatomy/parts.gd")
@@ -231,6 +232,12 @@ class Garment extends RefCounted:
 		if not is_instance_valid(_controller):
 			return null
 		return _controller.garment_hull()
+
+	## The coat line the garment lift must follow. A detached controller answers null.
+	func coat_line() -> COAT_FRAMES:
+		if not is_instance_valid(_controller):
+			return null
+		return _controller.coat_line_frames()
 
 	func transform() -> Transform3D:
 		if not is_instance_valid(_controller):

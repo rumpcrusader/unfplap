@@ -19,7 +19,8 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 - `mares` — the live rosters, act readiness and the durable identity gate; it creates the
   per-mare nodes.
 - `history` — the lasting record and the memory.
-- `anatomy` internals — two nodes, one shared internal core; no facade service.
+- `anatomy` internals — two nodes, one shared internal core; no facade service. Its coat line
+  frames are published as a `shared/` read model for the garment lift.
 - `body_change`, `integrations`, `stool` — the feature services.
 - `debug` — the process debug surface.
 

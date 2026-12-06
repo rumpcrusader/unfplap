@@ -219,42 +219,14 @@ func _kiss_side_m() -> float:
 	return C.lean_side * float(_ctx().camera.anon_height_scale)
 
 
-## The standing look's pitch: his held look and the lean, blended toward her live mouth as the
-## kiss amount rises. The view tick and the rig write take this one value, so the camera and his
-## body pitch together instead of the camera keeping the standing angle.
+## The standing look's pitch: his held look and the lean, as in the pose without a kiss. The kiss
+## moves him with its own travel and yaw, but never tilts his view to chase her mouth.
 func _standing_pitch(lean_scale: float) -> float:
-	var pitch := float(_ctx().camera.look_pitch) - deg_to_rad(MOTION.LEAN_PITCH_DEG) \
-		* absf(float(_ctx().camera.lean_view_forward)) * lean_scale \
-		+ deg_to_rad(C.camera_pitch_deg)
-	var amount := clampf(_kiss_amount(), 0.0, 1.0)
-	if amount > 0.0 and is_instance_valid(camera):
-		var mouth := _kiss_mouth_point()
-		var eye := camera.global_position
-		if mouth.is_finite() and eye.is_finite():
-			var flat := Vector2(mouth.x - eye.x, mouth.z - eye.z).length()
-			if flat > 0.0001:
-				pitch = lerpf(pitch, atan2(mouth.y - eye.y, flat), amount)
-	return clampf(pitch, -1.5, 1.5)
-
-
-## Her live mouth for the kiss aim: the stock affection's own point while the act holds it, else
-## the visible muzzle so a missing affection still aims at her face rather than his eye.
-func _kiss_mouth_point() -> Vector3:
-	var body := _body()
-	if body == null:
-		return Vector3.INF
-	var pony := body.pony()
-	if pony == null:
-		return Vector3.INF
-	var affection := body.affection()
-	if affection != null:
-		var point := pony.mouth_point(affection)
-		if point.is_finite():
-			return point
-	var muzzle := pony.muzzle_world()
-	if muzzle.is_finite():
-		return muzzle
-	return pony.nose_world()
+	return clampf(
+		float(_ctx().camera.look_pitch) - deg_to_rad(MOTION.LEAN_PITCH_DEG) \
+			* absf(float(_ctx().camera.lean_view_forward)) * lean_scale
+		+ deg_to_rad(C.camera_pitch_deg),
+		-1.5, 1.5)
 
 
 ## The camera's over-the-shoulder yaw at a full kiss lean.

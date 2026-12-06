@@ -185,14 +185,6 @@ class FakeKissSession extends SESSION:
 		amount = value
 
 
-## The stock affection's mouth point, read through the body handle.
-class FakeAffection extends Node:
-	var point := Vector3.ZERO
-
-	func mouth_point() -> Vector3:
-		return point
-
-
 ## A form driver with its own view limit.
 class FakeForm extends Node:
 	var clamps := 0
@@ -1380,9 +1372,6 @@ func _check_view_writes() -> void:
 	WORLD.bind_world(game)
 	var pony := FakePony.new()
 	root.add_child(pony)
-	var affection := FakeAffection.new()
-	affection.name = "Affection"
-	pony.add_child(affection)
 	var nav := FakeNavigator.new()
 	nav.name = "Navigator"
 	pony.add_child(nav)
@@ -1487,34 +1476,23 @@ func _check_view_writes() -> void:
 	view.call("apply_lean_look")
 	check(near(main.view.rotation.x, 0.0), "her form driver keeps the camera pitch")
 	player.form_driver = null
-	# The kiss pitch: his body and the camera blend from the standing angle to her live mouth.
+	# A standing kiss keeps the pose's own pitch, as in v0.7.2: the view does not tilt to follow
+	# her mouth, and the render clamp never puts a second pitch on the rig or the camera.
 	var session: FakeKissSession = ctx.body_session
 	session.amount = 1.0
 	ctx.camera.lean_view_forward = 0.0
 	main.view.rotation.x = 0.0
 	player._pitch = 0.0
-	affection.point = main.view.global_position + Vector3(0.0, 0.5, -0.5)
 	view.call("apply_lean_look")
-	var raised := atan2(0.5, 0.5)
-	check(near(float(player._pitch), raised, 0.0001),
-		"the kiss pitches his body to her live mouth")
-	check(near(main.view.rotation.x, raised, 0.0001),
-		"the kiss pitches the camera to her live mouth")
-	affection.point = main.view.global_position + Vector3(0.0, -0.5, -0.5)
-	view.call("apply_lean_look")
-	check(near(float(player._pitch), -raised, 0.0001), "a low mouth pitches him down")
-	# A kiss above the old 45-degree aim cone is still the act's pitch: the render clamp must not
-	# put a second value on the rig or the camera, or the view alternates between the two.
-	affection.point = main.view.global_position + Vector3(0.0, 3.0, -0.05)
-	view.call("apply_lean_look")
-	var steep := float(player._pitch)
-	check(steep > float(ctx.camera.look_pitch) + 0.7,
-		"the steep kiss pitch is beyond the old look cone")
+	check(near(float(player._pitch), 0.1, 0.0001),
+		"a kiss keeps the standing pitch on the rig")
+	check(near(main.view.rotation.x, 0.1, 0.0001),
+		"a kiss keeps the standing pitch on the camera")
 	view.call("clamp_look")
-	check(near(float(player._pitch), steep, 0.0001),
-		"the standing clamp leaves the kiss pitch on the rig")
-	check(near(main.view.rotation.x, steep, 0.0001),
-		"the standing clamp leaves the kiss pitch on the camera")
+	check(near(float(player._pitch), 0.1, 0.0001),
+		"the standing clamp leaves the standing pitch on the rig")
+	check(near(main.view.rotation.x, 0.1, 0.0001),
+		"the standing clamp leaves the standing pitch on the camera")
 	view.prepare()
 	view.call("tick")
 	check(near(float(player._pitch), main.view.rotation.x, 0.0001),

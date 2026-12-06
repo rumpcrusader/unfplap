@@ -5,8 +5,8 @@ lean and leaves the Act one intent; the live state consumes it and calls the bod
 or end the kiss. The body's kiss module owns what every other system reads: whether the stock kiss
 is active, whether the act's kiss is shown and the latched side.
 The camera owns the lean-in: its own amount, the forward
-and sideways travel, the over-the-shoulder yaw and, in standing, the pitch toward her live mouth.
-The body's face module owns the bed kiss's expression layer. The
+and sideways travel and the over-the-shoulder yaw. The body's face module owns the bed kiss's
+expression layer. The
 body's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
 starts it.
@@ -39,8 +39,8 @@ rear and hoof kiss rows are zeroed for the run and put back after; the act-level
 the whole kiss, so no unicorn sparkle reads as a spell. The game's kisser is inactive for the act's
 length, so the act feeds it his live mouth and face itself. The target is his lips, not his eye:
 the game's own mouth offset below the camera, moved by the presentation's extra mouth offsets. His
-body and the camera both pitch toward her presented mouth as the kiss amount rises, so a taller
-form is met at her lips instead of the standing neck line.
+view keeps the standing lean angle at the kiss; only the kiss's own yaw and travel move him toward
+her. Her lips come to his, so a taller form is met at his mouth instead of his eye.
 
 ## Bed
 

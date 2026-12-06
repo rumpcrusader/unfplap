@@ -114,13 +114,22 @@ func _bed_look() -> void:
 	camera.global_transform = Transform3D(basis, at)
 
 
-## The camera's start point in the act: his eye on the placed rig. The pre-act local x/z are kept
-## and the act's eye line is the height the placement gave him.
+## The eye the bed write starts from. The rig is placed once, so a settled pose must read the act
+## body itself or a switch would leave the camera on the old spot; an edge keeps the old eye until
+## the cut.
 func _bed_eye() -> Vector3:
-	var body := _ctx().player.rig() if _ctx() != null and _ctx().player != null else null
-	if not is_instance_valid(body):
+	var view: Variant = _ctx().pose_view if _ctx() != null else null
+	var body: Variant = null
+	if _ctx() != null and (view == null or int(view.pose_state) != POSE_VIEW.TRANSITIONING):
+		body = _ctx().host.missionary_body()
+	if body != null and bool(body.live()):
+		var value: Variant = body.eye_transform()
+		if value is Transform3D and (value as Transform3D).origin.is_finite():
+			return (value as Transform3D).origin
+	var rig := _ctx().player.rig() if _ctx() != null and _ctx().player != null else null
+	if not is_instance_valid(rig):
 		return camera.global_position
-	return body.global_transform * Vector3(_base_local.x, float(_ctx().camera.eye_line),
+	return rig.global_transform * Vector3(_base_local.x, float(_ctx().camera.eye_line),
 		_base_local.z)
 
 

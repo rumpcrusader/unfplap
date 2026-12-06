@@ -55,6 +55,10 @@ class FakeBoop extends Node:
 ## The posed Anon body's eye: the transform `missionary_anon.gd` caches for the frame.
 class FakeActBody extends Node:
 	var eye: Variant = Transform3D.IDENTITY
+	var alive := true
+
+	func live() -> bool:
+		return alive
 
 	func eye_transform() -> Variant:
 		return eye
@@ -283,6 +287,7 @@ func run() -> void:
 	_check_suspend_shot_phase()
 	_check_shot()
 	_check_bed_rig()
+	_check_bed_eye()
 	_check_bed_look_path()
 	_check_accessors()
 	_check_lean()
@@ -628,6 +633,47 @@ func _check_bed_rig() -> void:
 		"the bed clamp leaves the rig look alone")
 	check(game_view.global_basis.is_equal_approx(kept),
 		"the bed clamp leaves the authored look alone")
+	_free_fixture(made)
+
+
+## A pose switch moves his authored act body while the frozen rig stays put: the bed camera reads
+## the live act body's eye, not the rig spot the act started on.
+func _check_bed_eye() -> void:
+	var made := _fixture()
+	var ctx: T.Context = made["ctx"]
+	var player: FakePlayer = made["player"]
+	var game_view: Camera3D = (made["main"] as FakeMain).view
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
+	ctx.camera.camera_owned = true
+	ctx.camera.camera = game_view
+	ctx.camera.free_camera_active = true
+	ctx.camera.eye_line = 1.7
+	player.global_position = Vector3(5.0, 0.0, 5.0)
+	game_view.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.7, 0.0))
+	view.call("capture_base")
+	var body := FakeActBody.new()
+	root.add_child(body)
+	ctx.host.missionary_anon = func() -> Variant: return body
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.9, 2.0))
+	ctx.pose_view.pose_state = VIEW.TRANSITIONING
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(Vector3(5.0, 1.7, 5.0)),
+		"an authored edge holds the source eye on the rig")
+	ctx.pose_view.pose_state = VIEW.STEADY
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(body.eye.origin),
+		"a settled bed pose reads the live act body's eye")
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(-0.5, 0.6, -1.0))
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(body.eye.origin),
+		"a pose switch moves the bed camera to the new act body eye")
+	body.alive = false
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(Vector3(5.0, 1.7, 5.0)),
+		"a released act body falls back to the placed rig eye")
+	ctx.host.missionary_anon = Callable()
+	root.remove_child(body)
+	body.free()
 	_free_fixture(made)
 
 

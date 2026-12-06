@@ -15,7 +15,6 @@ const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CANON_STANDING_CAMERA_DROP_M := 0.10
 const MOUNTING_STANDING_CAMERA_LIFT_M := 0.10
 const LOOK_YAW_LIMIT := 0.785398
-const LOOK_PITCH_LIMIT := 0.785398
 const CAM_SPEED_SMOOTH_S := 0.06
 ## The authored bed look path's five ends, in the order the blend weights index them.
 const SHOT_IDS := ["start", "back", "front", "left", "right"]
@@ -87,10 +86,10 @@ func tick() -> void:
 			float(_ctx().camera.lean_view_forward), lean_scale)
 		+ float(_ctx().camera.lean_distance_m) + float(_ctx().camera.torso_forward)
 		+ C.camera_forward_m, _lateral_offset(lean_scale))
-	if bool(_ctx().camera.free_camera_active) and is_instance_valid(camera):
-		camera.rotation.z = (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * float(_ctx().camera.lean_view_side) \
-			+ deg_to_rad(MOTION.LEAN_ROLL_DEG) * float(_ctx().camera.lean_view_forward)) * lean_scale
-		camera.rotation.x = _standing_pitch(lean_scale)
+	# The offsets are final here, so one look write serves the rig and the camera from the eye the
+	# player actually has this step. A second pitch computed before the offsets would alternate
+	# with this one on the render clamp.
+	apply_lean_look()
 
 
 ## A bed lean drives the authored shot from the live eye: the blended row's origin travel carries
@@ -406,8 +405,36 @@ func tick_depth(delta: float) -> void:
 	_depth_speed_tick(delta)
 
 
+## The standing look: yaw and pitch from the live lean and the kiss, written to the rig and the
+## camera together. `tick` calls it once after the camera offsets, so both read the same eye; the
+## render clamp must never write this pitch again.
 func apply_lean_look() -> void:
-	_apply_standing_lean_look()
+	if _ctx() == null or _ctx().player == null or _ctx().camera == null:
+		return
+	if not bool(_ctx().camera.free_camera_active) or _pose_family() != "standing" \
+			or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view):
+		return
+	if not WORLD.ready() or not is_instance_valid(_ctx().player.rig()):
+		return
+	var body: Node3D = _ctx().player.rig()
+	var lean_scale := float(_ctx().camera.standing_lean_scale)
+	var yaw := float(_ctx().camera.look_yaw) + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
+		* float(_ctx().camera.lean_view_side) * lean_scale
+	# Turn a little further toward her while kissing, over the shoulder.
+	yaw += deg_to_rad(_kiss_camera_yaw_deg()) * _kiss_amount() \
+		* _kiss_side()
+	var pitch := _standing_pitch(lean_scale)
+	body.rotation.y = yaw
+	var anon := _ctx().player.anon()
+	anon.set_pitch(pitch)
+	# A form driver applies its own view limit and pitch to its camera; a plain human camera is
+	# the one the act writes.
+	if anon.form() == null:
+		var view: Camera3D = _ctx().player.camera()
+		if is_instance_valid(view):
+			view.rotation.z = (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * float(_ctx().camera.lean_view_side) \
+				+ deg_to_rad(MOTION.LEAN_ROLL_DEG) * float(_ctx().camera.lean_view_forward)) * lean_scale
+			view.rotation.x = pitch
 
 
 func lock_facing() -> void:
@@ -441,31 +468,6 @@ func _depth_speed_tick(delta: float) -> void:
 	_depth_prev = depth
 	var alpha := 1.0 - exp(-delta / maxf(CAM_SPEED_SMOOTH_S, 0.001))
 	_depth_speed = lerpf(_depth_speed, raw_speed, alpha)
-
-
-## Standing yaw/pitch from the lean vector, applied to the player camera on top of the base aim.
-func _apply_standing_lean_look() -> void:
-	if not bool(_ctx().camera.free_camera_active) or _pose_family() != "standing" \
-			or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view):
-		return
-	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
-			or not is_instance_valid(_ctx().player.rig()):
-		return
-	var body: Node3D = _ctx().player.rig()
-	var lean_scale := float(_ctx().camera.standing_lean_scale)
-	var yaw := float(_ctx().camera.look_yaw) + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
-		* float(_ctx().camera.lean_view_side) * lean_scale
-	# Turn a little further toward her while kissing, over the shoulder.
-	yaw += deg_to_rad(_kiss_camera_yaw_deg()) * _kiss_amount() \
-		* _kiss_side()
-	var pitch := _standing_pitch(lean_scale)
-	body.rotation.y = yaw
-	var anon := _ctx().player.anon()
-	anon.set_pitch(pitch)
-	if anon.form() == null:
-		var view: Camera3D = _ctx().player.camera()
-		if is_instance_valid(view):
-			view.rotation.x = pitch
 
 
 func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> void:
@@ -641,8 +643,9 @@ func _glance_angles() -> Vector3:
 	return Vector3(clampf(pitch, -0.35, 0.55), clampf(yaw, -yaw_limit, yaw_limit), 0.0)
 
 
-## The look clamp: his yaw inside a 45-degree cone of the act's aim, his pitch inside the same, and
-## a plain human camera's pitch written back where the game reads it.
+## The look clamp: his yaw inside a 45-degree cone of the act's aim. The standing look owns the
+## pitch, so the clamp never rewrites it: a second pitch on the render frame is what made the kiss
+## flicker between the view's aim and the cone's edge.
 func _clamp_look() -> void:
 	if _pose_family() == "bed":
 		# The authored look path owns the bed camera's orientation; clamping the player camera here
@@ -653,23 +656,11 @@ func _clamp_look() -> void:
 		return
 	var body: Node3D = _ctx().player.rig()
 	var anon := _ctx().player.anon()
-	var form := anon.form()
 	# AnonPony lying/sitting has her own body-yaw limit; never widen it.
 	anon.clamp_view()
 	var yaw_delta := angle_difference(float(_ctx().camera.look_yaw), float(body.rotation.y))
 	if absf(yaw_delta) > LOOK_YAW_LIMIT:
 		body.rotation.y = float(_ctx().camera.look_yaw) + clampf(yaw_delta, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
-	if WORLD.headset_view():
-		return
-	var pitch_now := anon.pitch()
-	if not is_finite(pitch_now):
-		return
-	var want := float(_ctx().camera.look_pitch) + clampf(pitch_now - float(_ctx().camera.look_pitch), -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT)
-	if absf(pitch_now - want) > 0.00001:
-		anon.set_pitch(want)
-	var view: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
-	if form == null and is_instance_valid(view):
-		view.rotation.x = want
 
 
 ## The act's typed body handle, or null outside an act.

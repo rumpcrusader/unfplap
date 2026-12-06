@@ -798,9 +798,9 @@ func _check_lean_hold() -> void:
 	_free_fixture(made)
 
 
-## A blocked lean (the chat field's visible cursor) still writes the standing look: the rig pitch
-## and the camera pitch must follow the same held lean, or the view tick and the render clamp
-## alternate between two pitches and the camera jitters until the lean reaches rest.
+## A blocked lean (the chat field's visible cursor) still writes the standing look: the same held
+## lean reaches the rig and the camera from the view's one write, with no render clamp pitch to
+## alternate against.
 func _check_blocked_lean_look() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
@@ -824,6 +824,7 @@ func _check_blocked_lean_look() -> void:
 	C._set_value("camera_pitch_deg", 0.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	camera.call("tick_lean", 0.1, false, false)
+	camera.call("apply_motion")
 	var expected := camera.look_pitch \
 		- deg_to_rad(MOTION.LEAN_PITCH_DEG) * absf(camera.lean_view_forward) * camera.standing_lean_scale
 	check_approx(camera.lean_view_forward, 0.9, "a blocked lean keeps its position", 0.001)
@@ -866,7 +867,10 @@ func _check_oral_lean() -> void:
 	check(not camera.side_return_armed, "oral drops the side return latch")
 	check(hands.calls.has("tick:true"), "oral keeps ticking the caress hands")
 	check(not hands.calls.has("tick:false"), "oral never stops the caress input")
-	check(view.calls.has("apply_lean_look"), "oral keeps the standing look response")
+	check(not view.calls.has("apply_lean_look"),
+		"the oral tick leaves the standing look to the view's own tick")
+	camera.call("apply_motion")
+	check(view.calls.has("tick"), "the standing view still follows the oral tick")
 	for _i in 200:
 		camera.call("oral_lean_tick", 0.05)
 	check(near(camera.lean_forward, 0.0) and near(camera.lean_side, 0.0)
@@ -1358,7 +1362,7 @@ func _check_lean_exit() -> void:
 	_free_fixture(made)
 
 
-## The standing view's writes: the pitch clamp, the facing clear, the glance weights and the camera
+## The standing view's writes: the look cone, the facing clear, the glance weights and the camera
 ## aim all reach the game through the accessors.
 func _check_view_writes() -> void:
 	var main := FakeMain.new()
@@ -1418,11 +1422,10 @@ func _check_view_writes() -> void:
 	var view: RefCounted = CAMERA_VIEW.new(ctx)
 	view.call("_sync")
 
-	# The free-look clamp holds the base look plus 45 degrees.
+	# The standing look owns the pitch: the free-look clamp never rewrites it.
 	player._pitch = 1.2
 	view.call("clamp_look")
-	check(near(float(player._pitch), float(ctx.camera.look_pitch) + CAMERA_VIEW.LOOK_PITCH_LIMIT),
-		"the look pitch clamps at the cone edge")
+	check(near(float(player._pitch), 1.2), "the standing clamp leaves the view's pitch alone")
 	game.headset_view = true
 	player._pitch = 1.2
 	view.call("clamp_look")
@@ -1500,6 +1503,22 @@ func _check_view_writes() -> void:
 	affection.point = main.view.global_position + Vector3(0.0, -0.5, -0.5)
 	view.call("apply_lean_look")
 	check(near(float(player._pitch), -raised, 0.0001), "a low mouth pitches him down")
+	# A kiss above the old 45-degree aim cone is still the act's pitch: the render clamp must not
+	# put a second value on the rig or the camera, or the view alternates between the two.
+	affection.point = main.view.global_position + Vector3(0.0, 3.0, -0.05)
+	view.call("apply_lean_look")
+	var steep := float(player._pitch)
+	check(steep > float(ctx.camera.look_pitch) + 0.7,
+		"the steep kiss pitch is beyond the old look cone")
+	view.call("clamp_look")
+	check(near(float(player._pitch), steep, 0.0001),
+		"the standing clamp leaves the kiss pitch on the rig")
+	check(near(main.view.rotation.x, steep, 0.0001),
+		"the standing clamp leaves the kiss pitch on the camera")
+	view.prepare()
+	view.call("tick")
+	check(near(float(player._pitch), main.view.rotation.x, 0.0001),
+		"the view tick writes one pitch to the rig and the camera")
 	session.amount = 0.0
 	view.call("apply_lean_look")
 	check(near(float(player._pitch), 0.1, 0.0001),

@@ -142,6 +142,12 @@ func settle() -> void:
 	if is_instance_valid(_tail):
 		_tail.amount = 1.0
 		_tail.target_amount = 1.0
+	if is_instance_valid(_tail_lay):
+		# The bed's tail lay has its own slow fade; a rebuild must not replay it either.
+		_tail_lay.amount = 1.0
+		_tail_lay.target_amount = 1.0
+		_tail_lay.lift_amount = 0.0
+		_tail_lay.lift_target = 0.0
 
 
 func install_tail() -> void:

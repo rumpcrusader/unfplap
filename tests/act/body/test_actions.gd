@@ -376,6 +376,8 @@ class FakePlacement extends PLACEMENT:
 	func place() -> bool:
 		log.append("placement.place")
 		return true
+	func rebind_view() -> void:
+		log.append("placement.rebind_view")
 	func release() -> void:
 		log.append("placement.release")
 
@@ -700,11 +702,15 @@ func _check_resume() -> void:
 	check_eq(log, ["pose.bind_body", "face.bind", "kiss.bind_body", "reactions.bind_body",
 		"hold.rebind", "stool.rebind", "pose.apply_live_settings", "audio.begin_act",
 		"pose.snapshot_bones", "pose.rebuild", "stage.pose", "reactions.bind_tail",
-		"camera.begin_act", "camera.restore_shot", "placement.place", "wings.reset",
+		"camera.begin_act", "camera.restore_shot", "placement.rebind_view", "wings.reset",
 		"hold.claim_nav", "hold.pause_face_turn", "face.reset_act_face",
 		"pose.pose_changed", "camera.pose_changed", "hands.pose_changed", "stage.pose",
 		"integrations.reset", "integrations.begin", "consent.set_live(true)"],
 		"resume runs the retarget, snapshot, rebuild and presentation order")
+	check(not log.has("placement.place"),
+		"a body change keeps the start placement and its eye line")
+	check(_index(log, "camera.restore_shot") < _index(log, "placement.rebind_view"),
+		"the placed view re-reads its base after the shot is restored")
 	check_same(_pose.snapshot_node, _mare_node, "the snapshot is taken on the new body")
 	check(_index(log, "pose.bind_body") < _index(log, "pose.snapshot_bones"),
 		"the retarget precedes the new snapshot")

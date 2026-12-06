@@ -58,6 +58,10 @@ var _saved_eye_height := 0.0
 ## the act only ever crouches; the release gives the pre-act line back either way.
 var _eye_base := 0.0
 var _stance_trim := 0.0
+## The last placed root, for the view's facing latch after a body change. The rig and the eye line
+## stay the start's; only the view re-reads them.
+var _placed_transform := Transform3D.IDENTITY
+var _placed := false
 
 
 func bind(ctx: T.Context) -> void:
@@ -104,8 +108,25 @@ func release() -> void:
 	_owns_eye = false
 	_eye_base = 0.0
 	_stance_trim = 0.0
+	_placed = false
+	_placed_transform = Transform3D.IDENTITY
 	_body = null
 	_ctx = null
+
+
+## Re-assert the view the start placed, without solving again. A body change keeps the rig's spot
+## and eye line, but the suspended camera drops its facing latch; this restores that latch and
+## re-reads the view base, so a new form's entrance offset cannot move the camera.
+func rebind_view() -> void:
+	if _ctx == null or _ctx.camera == null:
+		return
+	var view := _ctx.camera.view_controller()
+	if _placed and view != null and _placed_transform.is_finite():
+		if _family() == "bed":
+			view.lock_facing()
+		else:
+			view.begin_facing(_placed_transform)
+	_ctx.camera.rebase_view()
 
 
 ## Carry the downward part of the standing alignment on the act's eye line: returns the drop this
@@ -319,6 +340,8 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	_reset_pelvis()
 	_write_look(plan)
 	plan.root_transform.origin = target
+	_placed_transform = plan.root_transform
+	_placed = true
 	if bed:
 		# The game owns the camera's pitch write only through its own look; the frozen rig writes none
 		# else applies it, so the act writes the authored pitch on the camera the placement chose.

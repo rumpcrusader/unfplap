@@ -449,6 +449,7 @@ func run() -> void:
 	_check_guard_gone()
 	_check_presentation_placement()
 	_check_placement_writes()
+	_check_rebind_view()
 	_check_placement_form()
 	_check_no_write_for_bed()
 	_check_no_write_non_finite()
@@ -759,6 +760,34 @@ func _check_placement_writes() -> void:
 	check(is_finite(gap), "the solved gap is finite")
 	var flat := Vector2(_rig.global_position.x - her.x, _rig.global_position.z - her.z).length()
 	check_approx(flat, gap, "his spot carries the configured gap offset", 0.001)
+
+
+## A body change keeps the placed rig and eye line and restores only the view's facing latch. The
+## handover must not re-solve the placement, because a new form's entrance offset would move the
+## camera.
+func _check_rebind_view() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	ctx.camera.camera_owned = true
+	check(placement.place(), "the placement writes before the body change")
+	var eye := _rig._stand_eye
+	var spot := _rig.global_position
+	var looks := _looks.size()
+	var facings := _view.facings
+	_view.reset_facing()
+	check(not _view._has_facing, "the suspension clears the facing latch")
+	placement.rebind_view()
+	check_eq(_view.facings, facings + 1, "the body change re-locks the placed facing")
+	check(_view.facing.origin.is_equal_approx(spot),
+		"the facing lock keeps the placed spot")
+	check_approx(_rig._stand_eye, eye, "the body change keeps the eye line", 0.000001)
+	check(_rig.global_position.is_equal_approx(spot), "the body change keeps the rig spot")
+	check_eq(_looks.size(), looks, "the body change writes no new look")
+	var last := _view.order.size() - 1
+	check_eq(_view.order[last - 2], "facing", "the view re-locks before it re-reads its base")
+	check_eq(_view.order[last - 1], "prepare", "the view re-reads its base")
+	check_eq(_view.order[last], "tick", "the view re-applies the framing")
 
 
 ## A bed act writes nothing through the placement.

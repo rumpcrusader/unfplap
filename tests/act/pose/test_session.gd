@@ -195,6 +195,8 @@ func _check_unmount_rebuild() -> void:
 	check_eq(engine._state, POSE_VIEW.STEADY, "the rebuild leaves the engine steady")
 	check(session.steady(), "the rebuilt session is steady")
 	check(is_instance_valid(engine._pose_node), "the rebuild installs a new pose node")
+	check(engine._pose_node.amount == 1.0 and engine._pose_node.target_amount == 1.0,
+		"the rebuilt pose starts settled instead of replaying the entrance")
 	check(engine._pose_node.get_parent() == pony.skeleton,
 		"the rebuilt node lands under the same body skeleton")
 	check(engine._saved_skeleton == null, "the rebuild does not take a snapshot")
@@ -212,6 +214,8 @@ func _check_unmount_rebuild() -> void:
 	check(session.rebuild("", Vector3.ZERO, Vector3.INF), "the new body rebuilds the pose")
 	check(engine._pose_node.get_parent() == new_skeleton,
 		"the rebuilt pose node lands under the new body skeleton")
+	check(engine._pose_node.amount == 1.0 and engine._pose_node.target_amount == 1.0,
+		"the new body's rebuilt pose also starts settled")
 	check_same(engine._saved_skeleton, new_skeleton, "the new body keeps its own snapshot")
 	root.remove_child(new_pony)
 	new_pony.free()

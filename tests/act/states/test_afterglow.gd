@@ -274,5 +274,12 @@ func _check_handle_routes() -> void:
 	check(near(float(lay.lift_target), 0.35), "the bed tail takes the target")
 	check(near(float(lay.get("_flick_cycles")), 2.0), "the bed tail takes the flick")
 	check_eq(float(lay.get("_flick_time")), 0.0, "the bed tail's flick starts on the next frame")
+	# A rebuilt pose settles both live tails; the bed lay's own slow fade must not replay.
+	standing.settle()
+	bed.settle()
+	check(near(float(pose_tail.amount), 1.0), "settle puts the standing tail at full")
+	check(near(float(lay.amount), 1.0), "settle puts the bed tail lay at full")
+	check(near(float(lay.lift_amount), 0.0) and near(float(lay.lift_target), 0.0),
+		"settle clears the bed tail's lift")
 	pose_tail.free()
 	lay.free()

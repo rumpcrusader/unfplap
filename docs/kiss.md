@@ -5,8 +5,8 @@ lean and leaves the Act one intent; the live state consumes it and calls the bod
 or end the kiss. The body's kiss module owns what every other system reads: whether the stock kiss
 is active, whether the act's kiss is shown and the latched side.
 The camera owns the lean-in: its own amount, the forward
-and sideways travel, the over-the-shoulder yaw and, in standing, the pitch toward her live mouth.
-The body's face module owns the bed kiss's expression layer. The
+and sideways travel, the over-the-shoulder yaw and, in standing, the pitch and reach toward her
+mouth. The body's face module owns the bed kiss's expression layer. The
 body's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
 starts it.
@@ -54,11 +54,16 @@ rig camera the act shapes, not with the kiss. There is no stock affection to end
 
 The kiss amount ramps in and out on its own curve; the forward drop and travel are distances the
 camera eases with it, and the lateral offset crossfades from the lean's to the kiss's instead of
-adding both, which would overshoot her neck. The side lean is latched for the whole kiss, release
-included. The camera fades its kiss path from the act's own latch, so the path is already easing out
-when the player lets go; the stock kiss's slower pose release follows it, with the side still held
-and the player's own lean exactly where it was. The kiss's mouth sound repeats on its own interval for both poses, keyed on the kiss
-being active rather than on the fade.
+adding both, which would overshoot her neck. A standing kiss also closes the eye to the mouth she
+held when the kiss started, stopping at the configured clearance and never past the configured
+travel. That anchor is fixed for the kiss, so the eye cannot retreat as her neck reaches it, and
+his body stays on the act's own alignment while the view leans to her face. The side lean is
+latched for the whole kiss, release included. The camera fades its kiss path from the act's own
+latch, so the path is already easing out when the player lets go; the stock kiss's slower pose
+release follows it, with the side still held and the player's own lean exactly where it was. The
+standing look reaches the camera and the face her stock pose reads as one frame, so she turns to
+the view the player actually has. The kiss's mouth sound repeats on its own interval for both poses,
+keyed on the kiss being active rather than on the fade.
 
 ## Boundaries
 

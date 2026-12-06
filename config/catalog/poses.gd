@@ -378,6 +378,20 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Kiss mouth right", "Anon's mouth target sideways at the kiss.", POSES, "Standing › Kiss") \
 		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 
+	## The distance the kiss camera keeps from her pre-kiss mouth when it closes in.
+	out.append(TYPES.num("kiss_reach_clearance_m", "presentation.standing.kiss.reach_clearance_m",
+		"Kiss reach clearance",
+		"How far Anon's eye stays from her mouth at a full kiss; lower pulls him closer.",
+		POSES, "Standing › Kiss") \
+		.with_unit("cm").with_step(1.0).with_scale(100.0).with_range(0.05, 0.6).as_debug())
+
+	## The most the kiss camera may travel toward her mouth from its placed spot.
+	out.append(TYPES.num("kiss_reach_limit_m", "presentation.standing.kiss.reach_limit_m",
+		"Kiss reach limit",
+		"The most the kiss camera moves toward her mouth from its placed spot.",
+		POSES, "Standing › Kiss") \
+		.with_unit("cm").with_step(5.0).with_scale(100.0).with_range(0.0, 2.0).as_debug())
+
 	## Bow of the lift path toward her rump in the smack recipe; the contact point stays put.
 	out.append(TYPES.num("arc_m", "presentation.standing.smack.arc_m", "Palm arc",
 		"Bow of the lift path toward her rump.", POSES, "Standing › Smack") \

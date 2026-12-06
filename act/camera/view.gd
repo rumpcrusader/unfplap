@@ -63,6 +63,11 @@ var _shot_weights := PackedFloat32Array()
 var _shot_offset_bed := Vector3.ZERO
 var _shot_valid := false
 
+## The mouth point a standing kiss closes in on, captured once per kiss: her live mouth would move
+## the eye back as her neck reaches it, and the two would chase each other.
+var _kiss_reach_anchor := Vector3.INF
+var _kiss_reach_node: Node3D = null
+
 
 func _init(ctx: T.Context = null) -> void:
 	_ctx_ref = weakref(ctx)
@@ -84,9 +89,10 @@ func tick() -> void:
 			float(_ctx().camera.lean_view_forward), lean_scale)
 		+ float(_ctx().camera.lean_distance_m) + float(_ctx().camera.torso_forward)
 		+ C.camera_forward_m, _lateral_offset(lean_scale))
-	# The offsets are final here, so one look write serves the rig and the camera from the eye the
-	# player actually has this step. A second pitch computed before the offsets would alternate
-	# with this one on the render clamp.
+	# The close-in follows the offsets and precedes the look: the pitch aims from the eye the player
+	# actually has this step. The look then writes the rig and the camera together, so no second
+	# pitch can alternate with it on the render clamp.
+	_kiss_close_in()
 	apply_lean_look()
 
 
@@ -217,6 +223,40 @@ func _lateral_offset(lean_scale: float) -> float:
 ## The kiss's lateral distance at Anon's height.
 func _kiss_side_m() -> float:
 	return C.lean_side * float(_ctx().camera.anon_height_scale)
+
+
+## A standing kiss needs the eye within her neck's reach, so it eases toward the mouth she had
+## before the kiss. The captured point is deliberate: follow her live mouth and the eye retreats
+## exactly as far as her neck advances. The cap keeps the move a lean.
+func _kiss_close_in() -> void:
+	if _ctx() == null or _ctx().player == null or _ctx().camera == null:
+		return
+	if not bool(_ctx().camera.free_camera_active) or bool(_ctx().metrics.player_pony) \
+			or bool(_ctx().headset_view) or _ctx().player.anon().seat() != null:
+		return
+	if not is_instance_valid(camera):
+		return
+	if pony != _kiss_reach_node:
+		_kiss_reach_anchor = Vector3.INF
+		_kiss_reach_node = pony
+	var amount := clampf(_kiss_amount(), 0.0, 1.0)
+	if amount <= 0.0001:
+		_kiss_reach_anchor = Vector3.INF
+		return
+	if not _kiss_reach_anchor.is_finite():
+		var mouth := _kiss_mouth_point()
+		if not mouth.is_finite():
+			return
+		_kiss_reach_anchor = mouth
+	var to_mouth := _kiss_reach_anchor - camera.global_position
+	var distance := to_mouth.length()
+	if distance <= 0.0001:
+		return
+	var clearance := maxf(C.kiss_reach_clearance_m, 0.0)
+	var travel := clampf(distance - clearance, 0.0, maxf(C.kiss_reach_limit_m, 0.0)) * amount
+	if travel <= 0.0001:
+		return
+	camera.global_position += to_mouth / distance * travel
 
 
 ## The standing look's pitch: his held look and the lean, blended toward her live mouth as the

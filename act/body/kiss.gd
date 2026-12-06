@@ -434,6 +434,7 @@ func _kiss_diag() -> void:
 	var pony_view: Variant = body.pony() if body != null else null
 	var cam_roll := 0.0
 	var head_roll := 0.0
+	var head_yaw := 0.0
 	var skull_lateral := 0.0
 	var mouth_gap := -1.0
 	var view := _mouth_view()
@@ -456,10 +457,17 @@ func _kiss_diag() -> void:
 				var up := head_t.basis.y.normalized()
 				var view_up := view.global_basis.y.normalized()
 				head_roll = rad_to_deg(up.signed_angle_to(view_up, -view.global_basis.z.normalized()))
+				var head_flat := -head_t.basis.z
+				head_flat.y = 0.0
+				if is_instance_valid(mare):
+					var body_flat := -mare.global_basis.z
+					body_flat.y = 0.0
+					if head_flat.length_squared() > 0.0001 and body_flat.length_squared() > 0.0001:
+						head_yaw = rad_to_deg(body_flat.signed_angle_to(head_flat, Vector3.UP))
 	var lateral := Motion.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
 		_amount, reads.standing_lean_scale, _kiss_side_m())
-	L.debug("diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
-		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll,
+	L.debug("diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f head_yaw=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
+		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll, head_yaw,
 		skull_lateral, mouth_gap, limited, miss, cleared, lateral])
 
 

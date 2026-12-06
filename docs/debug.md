@@ -77,7 +77,9 @@ Enable debug controls logging and the detailed overlays, not the HUD. Every line
 of a multi-line block, carries the mod prefix and the source file's path below the mod root, so
 interleaved game output cannot continue a mod line and a line names where it came from. One sink adds
 both, no other module prints its own way, and every file logs through its own view of that sink; the
-one shared gate is what Enable debug moves.
+one shared gate is what Enable debug moves. The cross-mod API relay logs each delivered
+`act_progress` and `act_result` payload under the `api` tag, so the event stream a consumer receives
+can be read from the log.
 
 **Perf output** is a separate pill and needs Enable debug too. None leaves the profiler off and
 reading no clock. Log prints one window a second. Show draws the corner panel with the same tree,

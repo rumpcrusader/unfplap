@@ -153,6 +153,14 @@ static func _export_state(state: String, climax: bool) -> String:
 
 
 func _deliver_progress(data: Dictionary) -> void:
+	if L.enabled:
+		var climaxes: Dictionary = data.get("climaxes", {})
+		L.debug("act_progress id=%d state=%s pony=%s form=%s pose=%s t=%.1f mood=%s climaxes=%d/%d heat=%s", [
+			int(data.get("act_id", 0)), str(data.get("state", "")), str(data.get("pony_id", "")),
+			str(data.get("form_id", "")), str(data.get("pose", "")),
+			float(data.get("duration_s", 0.0)), str(data.get("mood", "")),
+			int(climaxes.get("current", 0)), int(climaxes.get("limit", 0)),
+			str(data.get("heat", false))])
 	act_progress.emit(data)
 
 
@@ -162,6 +170,17 @@ func _on_result(report: ACT_EVENTS.Result) -> void:
 
 
 func _deliver_result(data: Dictionary) -> void:
+	if L.enabled:
+		var climaxes: Dictionary = data.get("climaxes", {})
+		var outcome: Dictionary = data.get("outcome", {})
+		L.debug("act_result id=%d pony=%s form=%s forms=%s pose=%s t=%.1f thrusts=%d climaxes=%d/%d grade=%s reasons=%s romance=%d mood=%s", [
+			int(data.get("act_id", 0)), str(data.get("pony_id", "")),
+			str(data.get("form_id", "")), str(data.get("forms", [])),
+			str(data.get("pose", "")), float(data.get("duration_s", 0.0)),
+			int(data.get("thrusts", 0)), int(climaxes.get("current", 0)),
+			int(climaxes.get("limit", 0)), str(data.get("grade", "")),
+			str(data.get("stop_reasons", [])), int(outcome.get("romance", 0)),
+			str(outcome.get("mood", ""))])
 	act_result.emit(data)
 
 

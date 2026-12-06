@@ -2,11 +2,13 @@ extends RefCounted
 ## The act's one player placement: the standing solve of Anon's spot in front of her, or the bed
 ## solve that shapes his rig to the body the bed pose just placed. Both write the same values on
 ## the rig — his yaw, the eye line, the aim and the facing lock — and `release()` gives them back.
-## The pose service freezes a bed act's rig; the scene snapshot, not this part, returns the spot.
+## A body change or a revised form re-solves the standing placement for the presented body; the
+## pose service freezes a bed act's rig, and the scene snapshot, not this part, returns the spot.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -58,8 +60,8 @@ var _saved_eye_height := 0.0
 ## the act only ever crouches; the release gives the pre-act line back either way.
 var _eye_base := 0.0
 var _stance_trim := 0.0
-## The last placed root, for the view's facing latch after a body change. The rig and the eye line
-## stay the start's; only the view re-reads them.
+## The last placed root, for the view's facing latch after a body change. A refit replaces it with
+## the new form's solved spot; the release clears it.
 var _placed_transform := Transform3D.IDENTITY
 var _placed_yaw := 0.0
 var _placed := false
@@ -85,7 +87,34 @@ func place() -> bool:
 	var body := _ctx.player.rig()
 	if not is_instance_valid(body) or not _ctx.mare.live():
 		return false
-	var plan := _solve(body)
+	var plan := _solve(body, _ctx.mare.form())
+	if not plan.valid:
+		return false
+	_apply(body, plan)
+	return true
+
+
+## Re-solve the placement for the presented body after a body change or a form revision. A live
+## standing act takes the new form's gap, eye line, root, yaw and aim; a bed act keeps the rig the
+## start shaped and only re-locks the facing the suspension dropped. False before a placement has
+## landed, so a handover inside Start waits for the start's own placement, and for a rig she rides
+## in front of, which the placement never places.
+func refit(form: BODY_FORM.BodyForm = null) -> bool:
+	if _ctx == null or _ctx.player == null or not _placed:
+		return false
+	var view := _ctx.camera.view_controller() if _ctx.camera != null else null
+	if _family() != "standing":
+		if view != null and _placed_transform.is_finite():
+			view.lock_facing()
+		if _ctx.camera != null:
+			_ctx.camera.rebase_view()
+		return true
+	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
+		return false
+	var body := _ctx.player.rig()
+	if not is_instance_valid(body) or _ctx.mare == null or not _ctx.mare.live():
+		return false
+	var plan := _solve(body, form if form != null else _ctx.mare.form())
 	if not plan.valid:
 		return false
 	_apply(body, plan)
@@ -114,30 +143,6 @@ func release() -> void:
 	_placed_yaw = 0.0
 	_body = null
 	_ctx = null
-
-
-## Re-assert the view the start placed, without solving again. A body change keeps the rig's spot
-## and eye line, but the suspended camera drops its facing latch; this restores that latch and
-## re-reads the view base, so a new form's entrance offset cannot move the camera.
-func rebind_view() -> void:
-	if _ctx == null or _ctx.camera == null:
-		return
-	var view := _ctx.camera.view_controller()
-	if _placed and view != null and _placed_transform.is_finite():
-		if _family() == "bed":
-			view.lock_facing()
-		else:
-			view.begin_facing(_placed_transform)
-			var pitch := float(_ctx.camera.look_pitch)
-			var body := _ctx.player.rig() if _ctx.player != null else null
-			if _eye_base > 0.0 and _ctx.mare != null and is_instance_valid(body):
-				var neck := _neck_point(_ctx.mare.position(), body)
-				pitch = aim_pitch_for(neck, _placed_transform.origin, _eye_base)
-				_ctx.camera.note_player_eye_height(_eye_base)
-			# The view's own prepare() re-derives the facing from look_yaw; write the placed yaw
-			# and the new body's aim together, or the old look would win the rebase.
-			_ctx.host.write_look(_placed_yaw, pitch)
-	_ctx.camera.rebase_view()
 
 
 ## Carry the downward part of the standing alignment on the act's eye line: returns the drop this
@@ -225,15 +230,16 @@ static func aim_pitch_for(neck: Vector3, target: Vector3, eye: float) -> float:
 	return clampf(atan2(neck.y - (target.y + eye), flat), -1.0, 1.0)
 
 
-## One solve: the scene reads, the gap, the eye line and the aim. It touches nothing.
-func _solve(body: Node3D) -> Plan:
+## One solve: the scene reads, the gap, the eye line and the aim. `form` is the presented body's
+## descriptor the caller is solving for; it touches nothing.
+func _solve(body: Node3D, form: BODY_FORM.BodyForm = null) -> Plan:
 	var plan := Plan.new()
 	var forward := forward_for(_ctx.mare.node(), body)
 	if not forward.is_finite() or forward.length_squared() < 0.0001:
 		return plan
 	var her_at := _ctx.mare.position()
-	plan.gap = _gap()
-	plan.eye = _stance_eye(body)
+	plan.gap = _gap(form)
+	plan.eye = _stance_eye(body, form)
 	plan.yaw = yaw_for(forward)
 	plan.target = base_target(her_at, forward, plan.gap, body.global_position.y)
 	plan.neck = _neck_point(her_at, body)
@@ -436,27 +442,29 @@ func _gaps() -> Dictionary:
 
 ## Her centre to Anon: the tuned gap, his height scale, the presented form's entrance offset and
 ## the configured placement offset. The standing gap is a placement view, not the contact
-## distance.
-func _gap() -> float:
+## distance. `form` is the descriptor being solved for; null reads the handle's current form.
+func _gap(form: BODY_FORM.BodyForm = null) -> float:
 	var gaps := _gaps()
 	var size := _ctx.camera.size_name
 	if not gaps.has(size):
 		size = "same height"
 	var entrance := Vector2.ZERO
-	if _ctx.mare != null:
-		entrance = _ctx.camera.entrance_offset_for(_ctx.mare.form())
+	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
+	if presented != null:
+		entrance = _ctx.camera.entrance_offset_for(presented)
 	return float(gaps.get(size, 0.0)) * _ctx.camera.same_height_scale + entrance.y \
 		+ C.gap_offset_m
 
 
 ## The standing eye line from his own base and the presented form, never from a previous override.
 ## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for.
-func _stance_eye(body: Node3D) -> float:
+func _stance_eye(body: Node3D, form: BODY_FORM.BodyForm = null) -> float:
 	if body.get("_stand_eye") == null or _ctx.player.anon().seat() != null:
 		return 0.0
 	var entrance := Vector2.ZERO
-	if _ctx.mare != null:
-		entrance = _ctx.camera.entrance_offset_for(_ctx.mare.form())
+	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
+	if presented != null:
+		entrance = _ctx.camera.entrance_offset_for(presented)
 	return BODY_PROFILE.standing_eye(_base_eye(), _ctx.camera.size_scale,
 		_ctx.camera.pony_eye_height(), entrance)
 

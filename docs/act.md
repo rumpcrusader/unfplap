@@ -21,10 +21,11 @@ presented, an alignment that asks his pelvis down lowers the act's eye line inst
 torso, so the game's own stance takes the whole body and the camera down with it. The eye line and
 the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or a headset act has
 her placed in front of that rig instead, because she rides it. A placement that cannot solve leaves
-the rig untouched: it never ends an act. A body change keeps the placement the start wrote; the
-handover does not re-solve the rig or its eye line, but it does re-aim the standing look at the new
-body's neck. Nothing gates a start on the game's idle presentation any more; the act's own face entry
-already drops it.
+the rig untouched: it never ends an act. A body change and a same-body form revision re-solve the
+standing placement for the presented body — its gap, eye line, spot, yaw and aim — so the new form
+drives the shot instead of the form the act started on. A handover before the start has placed him
+leaves the start's own placement to run. Nothing gates a start on the game's idle presentation any
+more; the act's own face entry already drops it.
 
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
 first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,

@@ -449,7 +449,8 @@ func run() -> void:
 	_check_guard_gone()
 	_check_presentation_placement()
 	_check_placement_writes()
-	_check_rebind_view()
+	_check_refit()
+	_check_refit_before_place()
 	_check_placement_form()
 	_check_start_placement_size()
 	_check_pose_in()
@@ -795,10 +796,10 @@ func _check_placement_writes() -> void:
 	check_approx(flat, gap, "his spot carries the configured gap offset", 0.001)
 
 
-## A body change keeps the placed rig and eye line and restores the view's facing latch, then
-## re-aims the standing look at the new body's neck. The handover must not re-solve the placement,
-## because a new form's entrance offset would move the camera.
-func _check_rebind_view() -> void:
+## A body change re-solves the presented form's gap, eye line, root, yaw and aim and re-locks the
+## view from that spot. The start's placement is not kept: the new form's entrance offset reaches
+## both his spot and his eye line, and the taller neck raises the aim from the new eye.
+func _check_refit() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var placement := _new_placement(ctx)
@@ -806,25 +807,49 @@ func _check_rebind_view() -> void:
 	check(placement.place(), "the placement writes before the body change")
 	var eye := _rig._stand_eye
 	var spot := _rig.global_position
-	var looks := _looks.size()
 	var first_pitch := _rig._pitch
 	var facings := _view.facings
 	_view.reset_facing()
 	check(not _view._has_facing, "the suspension clears the facing latch")
 	_pose.neck = Vector3(0.0, 2.4, 0.0)
-	placement.rebind_view()
-	check_eq(_view.facings, facings + 1, "the body change re-locks the placed facing")
-	check(_view.facing.origin.is_equal_approx(spot),
-		"the facing lock keeps the placed spot")
-	check_approx(_rig._stand_eye, eye, "the body change keeps the eye line", 0.000001)
-	check(_rig.global_position.is_equal_approx(spot), "the body change keeps the rig spot")
-	check_eq(_looks.size(), looks + 1, "the body change re-aims the standing look")
-	check(_looks[_looks.size() - 1].y > first_pitch,
-		"the taller neck raises the aim at the placed eye")
+	var form := ctx.mare.form()
+	form.body_scale = 1.2
+	form.rig.rear_y -= 0.2
+	form.rig.rear_z += 0.3
+	ctx.mare._set_form(form)
+	check(placement.refit(form), "the body change re-solves the presented form")
+	check_eq(_view.facings, facings + 1, "the body change re-locks the new placed facing")
+	check(_view.facing.origin.is_equal_approx(_rig.global_position),
+		"the facing lock stands on the new spot")
+	check(_rig.global_position.distance_to(spot) > 0.1, "the body change moves his spot")
+	var old_flat := Vector2(spot.x - _mare.global_position.x,
+		spot.z - _mare.global_position.z).length()
+	var new_flat := Vector2(_rig.global_position.x - _mare.global_position.x,
+		_rig.global_position.z - _mare.global_position.z).length()
+	check_approx(new_flat - old_flat, 0.3 * 1.2,
+		"the new form's entrance offset re-solves the gap", 0.001)
+	check(_rig._stand_eye < eye, "the lower entrance re-solves the eye line")
+	check_approx(eye - _rig._stand_eye, 0.2 * 1.2,
+		"the new eye line carries the form's height offset", 0.001)
+	check(_rig._pitch > first_pitch, "the taller neck raises the aim from the new eye")
+	check(_looks[_looks.size() - 1] == Vector2(_rig.rotation.y, _rig._pitch),
+		"the re-solved look carries the new yaw and aim")
 	var last := _view.order.size() - 1
-	check_eq(_view.order[last - 2], "facing", "the view re-locks before it re-reads its base")
-	check_eq(_view.order[last - 1], "prepare", "the view re-reads its base")
-	check_eq(_view.order[last], "tick", "the view re-applies the framing")
+	check_eq(_view.order[last - 2], "facing", "the refit re-locks before it re-reads its base")
+	check_eq(_view.order[last - 1], "prepare", "the refit re-reads its base")
+	check_eq(_view.order[last], "tick", "the refit re-applies the framing")
+	check(not placement.has_method("rebind_view"),
+		"the old facing-only rebind is gone; the presented form drives the placement")
+
+
+## A handover before the start placed anything leaves the start's own placement to run.
+func _check_refit_before_place() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	check(not placement.refit(ctx.mare.form()), "a refit before the placement does nothing")
+	check_eq(_rig.global_position, RIG_AT, "a pre-placement refit leaves his spot alone")
+	check_eq(_view.facings, 0, "a pre-placement refit locks no facing")
 
 
 ## A bed act writes nothing through the placement.

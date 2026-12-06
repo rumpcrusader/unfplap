@@ -24,6 +24,7 @@ const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/act/integrations.gd")
@@ -378,8 +379,9 @@ class FakePlacement extends PLACEMENT:
 	func place() -> bool:
 		log.append("placement.place")
 		return true
-	func rebind_view() -> void:
-		log.append("placement.rebind_view")
+	func refit(_form: BODY_FORM.BodyForm = null) -> bool:
+		log.append("placement.refit")
+		return true
 	func release() -> void:
 		log.append("placement.release")
 
@@ -704,14 +706,14 @@ func _check_resume() -> void:
 	check_eq(log, ["pose.bind_body", "face.bind", "kiss.bind_body", "reactions.bind_body",
 		"hold.rebind", "stool.rebind", "pose.apply_live_settings", "audio.begin_act",
 		"pose.snapshot_bones", "pose.rebuild", "stage.pose", "reactions.bind_tail",
-		"camera.begin_act", "camera.restore_shot", "camera.restore_lean", "placement.rebind_view",
+		"camera.begin_act", "camera.restore_shot", "camera.restore_lean", "placement.refit",
 		"wings.reset",
 		"hold.claim_nav", "hold.pause_face_turn", "face.reset_act_face",
 		"pose.pose_changed", "camera.pose_changed", "hands.pose_changed", "stage.pose",
 		"integrations.reset", "integrations.begin", "consent.set_live(true)"],
 		"resume runs the retarget, snapshot, rebuild and presentation order")
 	check(not log.has("placement.place"),
-		"a body change keeps the start placement and its eye line")
+		"a body change re-solves the placement instead of replaying the start")
 	check(_index(log, "camera.restore_shot") < _index(log, "camera.restore_lean"),
 		"the resume restores the held lean before the view rebase")
 	check_same(_pose.snapshot_node, _mare_node, "the snapshot is taken on the new body")
@@ -785,19 +787,22 @@ func _check_refresh() -> void:
 	actions.refresh(form, 1.0)
 	var log := _all_log()
 	check_contains(log, "pose.apply_live_settings", "a refresh re-reads the live pose settings")
-	check_contains(log, "hands.reset", "a scale change resets the hand paths")
+	check_contains(log, "hands.reset", "a form revision resets the hand paths")
 	check(_index(log, "hands.reset") < _index(log, "hands.pose_changed"),
 		"the path reset precedes the pose fan-out")
 	check_contains(log, "stage.refresh_body_form", "a refresh re-poses the live anatomy")
 	check_contains(log, "reactions.bind_body", "a refresh re-points the reaction surfaces")
-	check_contains(log, "placement.place", "a scale change re-solves the placement")
+	check_contains(log, "placement.refit", "a form revision re-solves the placement")
 	check_contains(log, "camera.reset_visual_for_form", "a scale change resets the shot")
 	check(not log.has("pose.rebuild"), "a same-body refresh never rebuilds the pose")
-	var unchanged := _fixture()
+	var same := _fixture()
 	_wire_log()
-	actions = unchanged
-	actions.refresh(_ctx.mare.form(), 1.0)
-	check(not _all_log().has("placement.place"), "an unchanged scale keeps the placement")
+	same.refresh(_ctx.mare.form(), _ctx.mare.form().body_scale)
+	var same_log := _all_log()
+	check_contains(same_log, "hands.reset", "a same-scale form revision still resets the hands")
+	check_contains(same_log, "placement.refit", "a same-scale form revision still re-solves")
+	check(not same_log.has("camera.reset_visual_for_form"),
+		"a same-scale form revision keeps the shot's smoothed state")
 
 
 func _check_release() -> void:

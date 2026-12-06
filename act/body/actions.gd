@@ -229,10 +229,11 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 		ctx.camera.begin_act(family, bool(ctx.metrics.player_pony), bool(ctx.headset_view))
 		ctx.camera.restore_shot()
 		ctx.camera.restore_lean()
-	# The placement is the start's contract: a body change restores its view, facing and aim,
-	# never the rig or the eye line, so a form's entrance offset cannot lower the act's camera.
+	# The handle and the pose are already retargeted here; re-solving from the live form is what
+	# keeps the new body's gap and eye from being left on the old body's spot. A handover inside
+	# Start has nothing placed yet, so `refit` leaves that to the start.
 	if ctx.placement != null:
-		ctx.placement.rebind_view()
+		ctx.placement.refit(_form)
 	elif ctx.camera != null:
 		ctx.camera.rebase_view()
 	if _wings != null:
@@ -259,8 +260,8 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 
 
 ## A same-body form revision: the pose's live config, the hands' targets, the anatomy's live pose,
-## the reaction surfaces, and the placement when the presented size changed. No rebuild and no
-## camera or audio reopen.
+## the reaction surfaces, and the placement for the presented form. No rebuild and no camera or
+## audio reopen; the shot's smoothed state starts over only when the presented size changed.
 func refresh(form: BodyForm.BodyForm, previous_scale: float) -> void:
 	var ctx := _ctx
 	if ctx == null:
@@ -269,18 +270,18 @@ func refresh(form: BodyForm.BodyForm, previous_scale: float) -> void:
 	if ctx.pose != null:
 		ctx.pose.apply_live_settings()
 	if ctx.hands != null:
-		if not is_equal_approx(scale, previous_scale):
-			ctx.hands.reset()
+		# A revised form keeps no path cache: a same-scale mesh or skeleton swap would leave
+		# every anchor and hold on the body before it.
+		ctx.hands.reset()
 		ctx.hands.pose_changed(ctx.pose.view() if ctx.pose != null else null)
 	if ctx.anatomy_stage != null:
 		ctx.anatomy_stage.refresh_body_form()
 	if _reactions != null and ctx.mare != null:
 		_reactions.bind_body(ctx.mare)
-	if not is_equal_approx(scale, previous_scale):
-		if ctx.placement != null:
-			ctx.placement.place()
-		if ctx.camera != null:
-			ctx.camera.reset_visual_for_form()
+	if ctx.camera != null and not is_equal_approx(scale, previous_scale):
+		ctx.camera.reset_visual_for_form()
+	if ctx.placement != null:
+		ctx.placement.refit(form)
 
 
 ## The body-bound parts that precede the scene give-back: the placement, consent, the presentation

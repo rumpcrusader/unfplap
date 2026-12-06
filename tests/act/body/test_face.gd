@@ -199,6 +199,7 @@ func before() -> void:
 	root.add_child(_mouth)
 	_kiss = FakeKiss.new()
 	_pose = FakePose.new()
+	_pose.pose = "missionary"
 	_pose.handle.family = "bed"
 	_pose.handle.glance_face = 0.0
 
@@ -214,6 +215,7 @@ func run() -> void:
 	_check_clock()
 	_check_kiss_layer()
 	_check_glance_face()
+	_check_pose_face()
 	_check_line_face()
 	_check_bind()
 	_check_post_act_face()
@@ -236,10 +238,14 @@ func _check_enter() -> void:
 	var face := _face()
 	check(face.body != null and face.body.node() == _pony, "the face binds the presented body")
 	check_same(face.host, root, "the face keeps the host it writes under")
+	var sets := _expressions.dialogue_set.size()
 	face.enter()
 	check(_expressions.touches.has("unfplap_state"), "the act's own touch source is set")
 	check_eq(_expressions.stares.back(), "true:0.45", "the act's lids are applied")
 	check_eq(face.phase, FACE.Phase.ACTIVE, "the face enters its active phase")
+	check_eq(_expressions.dialogue_set.size(), sets + 1, "the missionary act sets its resting face")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
+	check_eq(face.act_face, "affectionate", "the act holds the resting face")
 	face.climax()
 	check_eq(_expressions.stares.back(), "true:0.00", "the climax closes the lids")
 	check_eq(face.phase, FACE.Phase.CLIMAX, "the face enters the climax phase")
@@ -247,6 +253,7 @@ func _check_enter() -> void:
 	check_eq(_expressions.stares.back(), "true:0.95", "a rewarded close keeps the tighter lids")
 	face.afterglow(false)
 	check_eq(_expressions.stares.back(), "true:0.90", "an unrewarded close relaxes the lids")
+	face.end_face()
 	face.reset_act_face()
 	check_eq(_expressions.stares.back(), "true:0.45", "a retarget re-applies the act's lids")
 	check_eq(face.act_face, "", "the face reset holds no spoken face")
@@ -279,6 +286,8 @@ func _check_kiss_layer() -> void:
 ## A look-back glance lowers the act's lids and adds a warm smile source, but a spoken line owns
 ## the expression; the release runs once when the glance and the line are gone.
 func _check_glance_face() -> void:
+	_pose.pose = "standing"
+	_pose.handle.family = "standing"
 	_pose.handle.glance_face = 1.0
 	var face := _face()
 	face.enter()
@@ -301,6 +310,72 @@ func _check_glance_face() -> void:
 	face.exit()
 	check(_expressions.releases.has("unfplap_glance"), "exit releases the glance smile")
 	_pose.handle.glance_face = 0.0
+	_pose.pose = "missionary"
+	_pose.handle.family = "bed"
+
+
+## The missionary act holds the game's affection face between beats; a spoken line and the
+## climax and afterglow keep their own faces, and the other poses hold none.
+func _check_pose_face() -> void:
+	_pose.pose = "missionary"
+	_pose.handle.family = "bed"
+	var face := _face()
+	var sets := _expressions.dialogue_set.size()
+	face.enter()
+	check_eq(_expressions.dialogue_set.size(), sets + 1, "the active act sets its resting face")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.size(), sets + 1, "a held resting face is written once")
+	# A spoken line owns the expression for its hold; the heart eyes return after it ends.
+	_expressions.dialogue_face = "happy"
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.size(), sets + 1, "a spoken line keeps the resting face off")
+	_expressions.dialogue_face = ""
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.size(), sets + 2, "the resting face returns after a line")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the returned face is the heart eyes")
+	# A warning owns the act face for its hold; the heart eyes come back when it clears.
+	check(face.set_act_face("annoyed", 3.0), "a warning takes the act face")
+	face.update(0.016)
+	check_eq(face.act_face, "annoyed", "the resting face does not overwrite the warning")
+	_expressions.dialogue_face = ""
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
+	# The climax and the afterglow name their own faces.
+	face.climax()
+	face.act_beat("climax", BEAT.new(), false)
+	var climaxed := _expressions.dialogue_set.size()
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.size(), climaxed, "the climax does not re-hold the heart eyes")
+	face.afterglow(false)
+	face.act_beat("afterglow", BEAT.new(), false)
+	var closed := _expressions.dialogue_set.size()
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.size(), closed, "the afterglow does not re-hold the heart eyes")
+	# The active act restores it, and a pose change drops only this part's face.
+	face.enter()
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the active act restores the heart eyes")
+	face.reset_act_face()
+	check_eq(face.act_face, "affectionate", "a retarget keeps the resting face")
+	_pose.pose = "bed_facesit"
+	face.update(0.016)
+	check_eq(face.act_face, "", "the internal face-sit drops the heart eyes")
+	check_eq(_expressions.dialogue_face, "", "the face-sit drop clears the face it owned")
+	_pose.pose = "missionary"
+	face.update(0.016)
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "missionary restores the heart eyes")
+	face.exit()
+	# A standing act holds no resting face.
+	_pose.pose = "standing"
+	_pose.handle.family = "standing"
+	face = _face()
+	var standing := _expressions.dialogue_set.size()
+	face.enter()
+	check_eq(_expressions.dialogue_set.size(), standing, "a standing act sets no resting face")
+	check_eq(face.act_face, "", "a standing act holds no face")
+	face.exit()
+	_pose.pose = "missionary"
+	_pose.handle.family = "bed"
 
 
 ## A spoken line always wins; the act's own face applies only when it owns the expression.
@@ -313,9 +388,11 @@ func _check_line_face() -> void:
 	_expressions.dialogue_face = ""
 	check(face.set_act_face("happy", 3.0), "an unowned face applies")
 	check_eq(face.act_face, "happy", "the applied face is remembered")
+	var clears := _expressions.clears
 	face.end_face()
 	check_eq(face.act_face, "", "the act's face is dropped")
-	check_eq(_expressions.clears, 1, "the act's face clears the controller's dialogue face")
+	check_eq(_expressions.clears, clears + 1,
+		"the act's face clears the controller's dialogue face")
 	var context := BEAT.new()
 	check_not_null(face.beat_context(), "the beat context is a fresh record")
 	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
@@ -388,6 +465,7 @@ func _check_update() -> void:
 	face.update(0.016)
 	check(_expressions.releases.has("affection"), "the kiss layer releases with the kiss")
 	_pose.family_name = "standing"
+	_pose.pose = "standing"
 	face.update(0.016)
 	check_eq(face.phase, FACE.Phase.ACTIVE, "a standing update keeps the active lids")
 	var unbound := FACE.new(null, root, null, null, Callable())

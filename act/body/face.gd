@@ -3,8 +3,8 @@ extends RefCounted
 ## body presentation modules `BodyActions` owns; the Act names a moment and never sees this file.
 ##
 ## Nothing here ticks on its own — the body actions call every entry. The game's face controller does
-## its work in the fixed step, so the lids, the kiss layer and the held mood face all write there and
-## this part needs no render-time write.
+## its work in the fixed step, so the lids, the pose's resting face, the kiss layer and the held mood
+## face all write there and this part needs no render-time write.
 
 const ActFace := preload("../../shared/act_face.gd")
 const Beat := preload("../../shared/face_beat.gd")
@@ -13,6 +13,7 @@ const World := preload("../../world/api.gd")
 const Body := preload("handle.gd")
 const Kiss := preload("kiss.gd")
 const PoseTypes := preload("../pose/types.gd")
+const PoseSpecs := preload("../../shared/pose_specs.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/face")
 
 ## The face's phase. The Act names it; the lids follow it. A held afterglow reads the close
@@ -26,6 +27,10 @@ const AFTERGLOW_LIDS := 0.9
 const AFTERGLOW_CLOSE_LIDS := 0.95
 const GLANCE_LIDS := 0.75
 const GLANCE_SMILE := 0.62
+
+## The game's affection line face: heart eyes, a warm smile and her blush. The missionary act holds
+## it between beats; the game's own line-face table decides whether a build ships the name.
+const MISSIONARY_FACE := "affectionate"
 
 ## The stable body the face writes to. It is a handle, so a body swap re-points it and the cached
 ## node follows through `bind`.
@@ -63,6 +68,8 @@ var _close_rewarded := false
 var glance := 0.0
 ## True while the glance's warm smile source is applied, so its release runs once.
 var _glance_smile_on := false
+## The resting face this part put on the live pose, so a pose change drops only its own face.
+var _pose_face := ""
 ## The per-frame lid context, filled in place so the tick allocates nothing.
 var _eyes := Beat.new()
 ## Whether the kiss's expression layer is applied, so its release runs once at zero.
@@ -83,10 +90,12 @@ func enter() -> void:
 	phase = Phase.ACTIVE
 	_close_rewarded = false
 	glance = 0.0
+	_pose_face = ""
 	end_mood_face()
 	end_face()
 	clear_face()
 	set_face(0.45, ACT_LIDS)
+	_hold_pose_face()
 
 
 ## The act's own smile, with the lids the act wears outside a kiss. The form beat names only how
@@ -101,14 +110,17 @@ func reset_act_face() -> void:
 	glance = 0.0
 	clear_face()
 	set_face(0.45, ACT_LIDS)
+	_hold_pose_face()
 
 
-## One fixed step: the lids answer the phase, the bed kiss writes its expression layer and the
-## held mood face ages. All three must run here to beat the game's own face controller.
+## One fixed step: the lids answer the phase, the pose's resting face is held, the bed kiss writes
+## its expression layer and the held mood face ages. All four must run here to beat the game's own
+## face controller.
 func update(dt: float) -> void:
 	glance = _glance_weight()
 	_glance_smile_tick()
 	eyes_for(phase, _close_rewarded, _kiss_active())
+	_hold_pose_face()
 	if _pose_family() == "bed":
 		kiss_face(_kiss_amount())
 	if is_instance_valid(mood_face):
@@ -464,6 +476,7 @@ func start_upset(mood: String) -> void:
 func shutdown() -> void:
 	end_face()
 	_release_glance_smile()
+	_pose_face = ""
 	glance = 0.0
 	if is_instance_valid(mood_face):
 		mood_face.queue_free()
@@ -497,6 +510,35 @@ func _kiss_amount() -> float:
 func _pose_family() -> String:
 	var view: Variant = pose.view() if pose != null else null
 	return str(view.family) if view != null else ""
+
+
+## The pose id from the pose part; empty when it has no request.
+func _pose_id() -> String:
+	return pose.pose_id() if pose != null else ""
+
+
+## The face this pose wears between beats: the missionary act keeps the game's affection face;
+## every other pose keeps only the act's own smile.
+func _pose_face_for() -> String:
+	return MISSIONARY_FACE if _pose_id() == PoseSpecs.MISSIONARY else ""
+
+
+## Hold the pose's resting face on the active act. A spoken line, a warning or an overwhelmed
+## beat owns the expression for its hold, and the resting face returns after it. The climax and
+## the afterglow name their own faces, so this writes nothing there.
+func _hold_pose_face() -> void:
+	if phase != Phase.ACTIVE:
+		return
+	var wanted := _pose_face_for()
+	if wanted == _pose_face:
+		if not wanted.is_empty() and dialogue_face().is_empty():
+			set_act_face(wanted, 0.0)
+		return
+	if not _pose_face.is_empty() and act_face == _pose_face:
+		end_face()
+	_pose_face = wanted
+	if not wanted.is_empty() and dialogue_face().is_empty():
+		set_act_face(wanted, 0.0)
 
 
 func _kiss_active() -> bool:

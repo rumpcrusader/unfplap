@@ -9,6 +9,7 @@ const ASSETS := preload("res://mods/unfplap/act/pose/assets.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const ANON_RIG := preload("res://player/anon_body.tscn")
 
 ## The one session read the readiness and asset parts make: the spec registry and the live view.
 ## A full session would own the whole pose engine, and its parts hold the engine back, so the
@@ -35,6 +36,7 @@ func run() -> void:
 	_check_variants()
 	_check_resolution()
 	_check_facesit_asset()
+	await _check_facesit_camera()
 	await _check_bed_clearance()
 	if failures == 0:
 		print("POSE_ASSET_LAYOUT_PASS")
@@ -357,6 +359,128 @@ func _check_facesit_asset() -> void:
 		var placed: Vector3 = pose.call("place_origin", pose.call("contact_world", frame), frame, size)
 		check(near(placed.y, frame.origin.y, 0.00001),
 			"the face-sit contact sits on the mattress at %.2f" % size)
+
+
+## The face-sit shots are authored for Anon's eye, not for an orbit around the pair: every shot
+## origin is his eye in bed space and every shot frames her from there.
+func _check_facesit_camera() -> void:
+	var path := "res://mods/unfplap/act/pose/bed_facesit_pose.json"
+	var pose: Variant = AUTHORED.shared(path)
+	check(bool(pose.get("available")), "the face-sit camera asset loads")
+	if not bool(pose.get("available")):
+		return
+	var mare_scene := _scene("res://world/characters/hybrid_mare/body.glb")
+	var anon_scene := _scene("res://player/anon_body.tscn")
+	anon_scene.set_process(false)
+	anon_scene.set_physics_process(false)
+	await process_frame
+	var mare_skel := _first_skeleton(mare_scene)
+	var anon_skel := _first_skeleton(anon_scene)
+	check(mare_skel != null and anon_skel != null, "the face-sit camera bodies have skeletons")
+	if mare_skel == null or anon_skel == null:
+		return
+	var frame := Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.0, 0.7, -2.0))
+	mare_scene.global_transform = frame * (pose.call("active_root") as Transform3D)
+	mare_skel.reset_bone_poses()
+	_apply_local_rest(mare_skel, pose.call("active_bones") as Dictionary)
+	mare_skel.force_update_all_bone_transforms()
+	var anon_world: Transform3D = frame * (pose.call("active_anon_transform") as Transform3D)
+	var anon_at: Vector3 = pose.call("place_origin", anon_world.origin, frame, 1.0)
+	anon_scene.global_transform = Transform3D(anon_world.basis, anon_at)
+	anon_skel.reset_bone_poses()
+	_apply_local_rest(anon_skel, pose.call("active_anon_bones") as Dictionary)
+	anon_skel.force_update_all_bone_transforms()
+	var eye := _facesit_eye(anon_scene, anon_skel)
+	check(eye.origin.is_finite(), "the face-sit camera reads Anon's eye")
+	if not eye.origin.is_finite():
+		return
+	var eye_frame := frame.affine_inverse() * eye.origin
+	var head := _bone_world(mare_skel, "pony_head")
+	var neck := _bone_world(mare_skel, "pony_neck2")
+	var face := head
+	if head.is_finite() and neck.is_finite() and (head - neck).length_squared() > 0.000001:
+		face = head + (head - neck).normalized() * 0.12
+	var targets := {
+		"start": (_bone_world(mare_skel, "pony_spine3")
+			+ _bone_world(mare_skel, "pony_neck1")) * 0.5,
+		"front": face,
+		"back": _bone_world(mare_skel, "pony_hips"),
+		"left": _bone_world(mare_skel, "pony_femur_L"),
+		"right": _bone_world(mare_skel, "pony_femur_R"),
+	}
+	var shots: Dictionary = pose.get("shots")
+	for key: String in ["start", "front", "back", "left", "right"]:
+		var shot: Transform3D = shots.get(key)
+		check(near_v(shot.origin, eye_frame, 0.01),
+			"the %s face-sit shot sits at Anon's eye: %.3f m" % [
+				key, shot.origin.distance_to(eye_frame)])
+		var target_point: Vector3 = targets[key]
+		var target := frame.affine_inverse() * target_point
+		var to_target := target - eye_frame
+		check(to_target.length_squared() > 0.000001, "the %s face-sit target is away" % key)
+		var forward := -shot.basis.z.normalized()
+		var dot := forward.dot(to_target.normalized())
+		check(dot > 0.95, "the %s face-sit shot frames her: %.2f" % [key, dot])
+
+
+## One scene the check keeps alive until the suite's shared cleanup.
+func _scene(path: String) -> Node:
+	var scene: Node = load(path).instantiate()
+	root.add_child(scene)
+	_scenes.append(scene)
+	return scene
+
+
+## The first Skeleton3D under a body scene.
+func _first_skeleton(scene: Node) -> Skeleton3D:
+	for node: Node in scene.find_children("*", "Skeleton3D", true, false):
+		return node as Skeleton3D
+	return null
+
+
+## The asset's local-rest rule, bone by bone. The lab and the act body's blend path apply the
+## authored blocks this way.
+func _apply_local_rest(sk: Skeleton3D, bones: Dictionary) -> void:
+	for key: Variant in bones:
+		var name := str(key)
+		var bone := sk.find_bone(name)
+		if bone < 0:
+			continue
+		var entry: Dictionary = bones[key]
+		var rest := sk.get_bone_rest(bone)
+		var rotation: Quaternion = entry.get("rotation", Quaternion.IDENTITY)
+		var position: Vector3 = entry.get("position", Vector3.ZERO)
+		sk.set_bone_pose_rotation(bone,
+			(rest.basis * Basis(rotation)).get_rotation_quaternion().normalized())
+		sk.set_bone_pose_position(bone, rest.basis * position + rest.origin)
+		sk.set_bone_pose_scale(bone, rest.basis.get_scale())
+
+
+## Anon's eye in world space: the posed Head plus the game's eye offset, exactly the act body's
+## cached eye rule.
+func _facesit_eye(rig: Node3D, sk: Skeleton3D) -> Transform3D:
+	var head := sk.find_bone("Head")
+	if head < 0:
+		return Transform3D.IDENTITY
+	var head_world: Transform3D = sk.global_transform * sk.get_bone_global_pose(head)
+	var offset: Variant = rig.get("head_offset")
+	var head_offset: Vector3 = offset if offset is Vector3 else Vector3(0, -0.089, 0.083)
+	var forward: Variant = rig.get("desktop_body_forward")
+	if forward is float or forward is int:
+		head_offset.z -= float(forward)
+	var scale_value: Variant = rig.get("model_scale")
+	var model_scale := float(scale_value) if scale_value is float or scale_value is int else 1.0
+	var rest := sk.get_bone_global_rest(head).basis.orthonormalized()
+	var facing := rest.inverse() * Basis(Vector3.UP, PI)
+	return head_world * Transform3D(facing, -(facing * head_offset * model_scale))
+
+
+## One bone's world origin, or INF when the rig lacks it.
+func _bone_world(sk: Skeleton3D, name: String) -> Vector3:
+	var bone := sk.find_bone(name)
+	if bone < 0:
+		return Vector3.INF
+	return sk.global_transform * sk.get_bone_global_pose(bone).origin
 
 
 ## A body that is not the mare's own hangs further from its armature root, so the mare's root

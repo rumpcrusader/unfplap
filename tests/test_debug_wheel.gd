@@ -22,6 +22,14 @@ class PhaseNode extends Node:
 		return phase
 
 
+## The pose gate the wheel asks while it builds the Act page.
+class PoseNode extends Node:
+	var facesit := false
+
+	func facesit_available() -> bool:
+		return facesit
+
+
 ## A stand-in for the actions node: the gate, the context and the slot dispatch.
 class WheelActions extends "res://mods/unfplap/debug/executor.gd":
 	var last_action := ""
@@ -74,6 +82,17 @@ func _check_pages() -> void:
 	check(TABLE.wheel_actions("act") == [
 		"show_data", "force_climax", "force_tolerance_warning", "force_tolerance_stop",
 		"force_act_face", "deep_stretch"], "the Act page order is stable")
+	var gate := PoseNode.new()
+	check(not TABLE.wheel_actions("act", gate).has("facesit_variant"),
+		"the face-sit slot is off the Act page outside its pair")
+	gate.facesit = true
+	check(TABLE.wheel_actions("act", gate) == [
+		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
+		"force_tolerance_stop", "force_act_face", "deep_stretch"],
+		"the face-sit slot joins the Act page in its pair")
+	check(not TABLE.wheel_actions("mare", gate).has("facesit_variant"),
+		"the face-sit slot stays on the Act page")
+	gate.free()
 	for page: String in ["mare", "act"]:
 		var actions: Array[String] = TABLE.wheel_actions(page)
 		var seen := {}
@@ -86,7 +105,7 @@ func _check_pages() -> void:
 
 func _check_registry() -> void:
 	for settings_only: String in ["reset_act_history", "reload_pose", "give_stool",
-			"cycle_auto", "facesit_variant"]:
+			"cycle_auto"]:
 		check(TABLE.ACTIONS.has(settings_only),
 			"the settings-only action %s stays registered" % settings_only)
 		check(not _wheel_has(settings_only), "the wheel leaves %s to settings" % settings_only)
@@ -96,6 +115,13 @@ func _check_registry() -> void:
 		for name: String in TABLE.wheel_actions(page):
 			check(not bool(TABLE.ACTIONS[name].get("panel", true)),
 				"the wheel action %s stays off the settings blocks" % name)
+	var facesit: Dictionary = TABLE.ACTIONS.get("facesit_variant", {})
+	check(not facesit.is_empty(), "the face-sit action is registered")
+	check(not bool(facesit.get("panel", true)), "the face-sit action is wheel-only")
+	check(str(facesit.get("short", "")) == "Face-sit",
+		"the face-sit action has its wheel label")
+	check(str(facesit.get("requires", "")) == "facesit_pose",
+		"the face-sit action names its pose gate")
 	for name: String in TABLE.ACTIONS:
 		if name.begins_with("anatomy_") or name.begins_with("tail_") \
 				or name.begins_with("placement_"):

@@ -21,6 +21,9 @@ const ACTIONS := {
 		"label": "Pose: face-sit",
 		"help": "Toggle the internal bed face-sit in a live missionary act. Refuses while the pose changes, a kiss runs or the anatomy body is unavailable; never ends the act.",
 		"method": "action_facesit_variant",
+		"panel": false,
+		"short": "Face-sit",
+		"requires": "facesit_pose",
 	},
 	"show_data": {
 		"label": "Show data",
@@ -221,7 +224,7 @@ const WHEEL_PAGES := {
 	},
 	"act": {
 		"title": "Act",
-		"actions": ["show_data", "force_climax", "form_true", "form_name",
+		"actions": ["show_data", "force_climax", "facesit_variant", "form_true", "form_name",
 			"force_tolerance_warning", "force_tolerance_stop", "force_act_face",
 			"deep_stretch"],
 	},
@@ -245,19 +248,27 @@ static func wheel_actions(page: String, node: Node = null) -> Array[String]:
 				out.append(str(name))
 	return out
 
-## The action's optional runtime gate. Only `shape_source` exists today: its buttons stay off
-## every surface while no shape-changing source is installed.
+## The action's optional runtime gate. `shape_source` keeps the form buttons off every surface
+## until a shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its two
+## live poses. A node that answers the gate's read may be passed; the executor is the one that does.
 static func action_available(name: String, node: Node = null) -> bool:
 	var entry: Variant = ACTIONS.get(name)
 	if not entry is Dictionary:
 		return false
-	if str((entry as Dictionary).get("requires", "")) != "shape_source":
+	var required := str((entry as Dictionary).get("requires", ""))
+	if required.is_empty():
 		return true
-	# Any node that answers the gate may be passed; the executor is the one that does.
-	var gate: Variant = node
-	if not is_instance_valid(gate) or not gate.has_method("shape_source_active"):
+	var gate_method := ""
+	if required == "shape_source":
+		gate_method = "shape_source_active"
+	elif required == "facesit_pose":
+		gate_method = "facesit_available"
+	else:
 		return false
-	return bool(gate.call("shape_source_active"))
+	var gate: Variant = node
+	if not is_instance_valid(gate) or not gate.has_method(gate_method):
+		return false
+	return bool(gate.call(gate_method))
 
 static func wheel_title(page: String) -> String:
 	var entry: Variant = WHEEL_PAGES.get(page)

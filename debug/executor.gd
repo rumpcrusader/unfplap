@@ -352,6 +352,16 @@ func action_facesit_variant() -> String:
 	return _toggle_pose(CATALOG.MISSIONARY, CATALOG.BED_FACESIT, "facesit")
 
 
+## The face-sit toggle's wheel gate: the live view is one side of the pair.
+func facesit_available() -> bool:
+	var ctx := _context(_act())
+	if ctx == null or ctx.pose == null:
+		return false
+	var view: Variant = ctx.pose.view()
+	var id := str(view.id) if view != null else ""
+	return id == CATALOG.MISSIONARY or id == CATALOG.BED_FACESIT
+
+
 ## One variant toggle: `from` is the public pose whose edge enters the internal `to`, and the two
 ## edges are each other's reverse. Only the pose part decides, so both buttons report alike.
 func _toggle_pose(from: String, to: String, trigger: String) -> String:
@@ -816,8 +826,9 @@ func action_placement_show() -> String:
 	return report
 
 
-## The actions' optional `requires` gate. Only `shape_source` exists today: the form buttons stay
-## off every surface while no shape-changing source is installed.
+## The actions' optional `requires` gate. `shape_source` keeps the form buttons off every surface
+## while no shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its
+## live pair.
 func shape_source_active() -> bool:
 	return is_instance_valid(body_change) and body_change.active()
 

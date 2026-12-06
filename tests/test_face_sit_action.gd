@@ -160,10 +160,31 @@ class FakeAct extends "res://mods/unfplap/act/node.gd":
 
 
 func run() -> void:
+	_check_gate()
 	_check_action()
 	if failures == 0:
 		print("FACE_SIT_ACTION_PASS")
 	finish()
+
+
+func _check_gate() -> void:
+	var executor := EXECUTOR.new()
+	root.add_child(executor)
+	var act := FakeAct.new()
+	var pose := FakePose.new()
+	act.ctx.pose = pose
+	executor.host = EXECUTOR.Host.new()
+	check(not executor.facesit_available(), "no live act closes the face-sit gate")
+	executor.host.act = func() -> Node: return act
+	pose.view_id = CATALOG.STANDING
+	check(not executor.facesit_available(), "a standing view closes the face-sit gate")
+	pose.view_id = CATALOG.MISSIONARY
+	check(executor.facesit_available(), "a missionary view opens the face-sit gate")
+	pose.view_id = CATALOG.BED_FACESIT
+	check(executor.facesit_available(), "a face-sit view keeps the gate open")
+	root.remove_child(executor)
+	executor.free()
+	act.free()
 
 
 func _check_action() -> void:

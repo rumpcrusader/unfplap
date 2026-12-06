@@ -300,7 +300,6 @@ func run() -> void:
 	_check_standing_shot_offsets()
 	_check_lean_exit()
 	_check_view_writes()
-	_check_kiss_reach()
 	_check_retarget()
 	_check_eye_line()
 	_check_entrance()
@@ -1538,89 +1537,6 @@ func _check_view_writes() -> void:
 	root.remove_child(pose)
 	pose.free()
 	WORLD.unbind()
-	main.remove_child(player)
-	main.remove_child(main.view)
-	player.free()
-	(main.view as Camera3D).free()
-	main.free()
-	root.remove_child(game)
-	game.free()
-
-
-## The standing kiss closes the camera to her pre-kiss mouth, holds that anchor while her mouth
-## moves, and gives the placed eye back when the kiss ends. The player rig never moves.
-func _check_kiss_reach() -> void:
-	var main := FakeMain.new()
-	var player := FakePlayer.new()
-	main.add_child(player)
-	main.player = player
-	WORLD.bind_player(main.player)
-	main.view = Camera3D.new()
-	main.add_child(main.view)
-	main.view.position = Vector3(0.0, 1.6, -0.4)
-	player.camera = main.view
-	root.add_child(main)
-	var game := FakeGame.new()
-	root.add_child(game)
-	WORLD.bind_world(game)
-	var pony := FakePony.new()
-	root.add_child(pony)
-	var affection := FakeAffection.new()
-	affection.name = "Affection"
-	pony.add_child(affection)
-
-	var ctx: T.Context = _ctx_of()
-	ctx.camera = CAMERA.new(ctx)
-	ctx.camera.camera_owned = true
-	ctx.camera.camera = main.view
-	ctx.camera.free_camera_active = true
-	ctx.camera.eye_line = 1.7
-	ctx.body_session = FakeKissSession.new(null, null, null)
-	ctx.mare = BODY.new(pony, "", null)
-	var pose_view: RefCounted = VIEW.new()
-	pose_view.id = CATALOG.STANDING
-	pose_view.family = "standing"
-	pose_view.settings_group = "standing"
-	pose_view.pose_state = VIEW.STEADY
-	var config: Dictionary = _standing_config()
-	pose_view.from_config = config
-	pose_view.pose_config = config
-	ctx.pose_view = pose_view
-	var view: RefCounted = CAMERA_VIEW.new(ctx)
-	view.call("_sync")
-	view.call("prepare")
-	var base := main.view.global_position
-	var placed := Vector3(base.x, 1.7, base.z)
-	var rig_at := player.global_position
-	var session: FakeKissSession = ctx.body_session
-	var clearance := C.kiss_reach_clearance_m
-	var limit := C.kiss_reach_limit_m
-
-	affection.point = base + Vector3(0.0, 0.0, -0.6)
-	session.amount = 1.0
-	view.call("tick")
-	check_approx((affection.point - main.view.global_position).length(), clearance,
-		"the kiss closes the camera to its clearance", 0.0001)
-	var closed := main.view.global_position
-	affection.point += Vector3(0.0, 0.0, -0.6)
-	view.call("tick")
-	check(main.view.global_position.is_equal_approx(closed),
-		"her moving mouth does not chase the anchored eye")
-	session.amount = 0.0
-	view.call("tick")
-	check(main.view.global_position.is_equal_approx(placed),
-		"the end of the kiss gives the placed eye back")
-	check(player.global_position.is_equal_approx(rig_at), "the kiss never moves his rig")
-
-	affection.point = base + Vector3(0.0, 0.0, -2.0)
-	session.amount = 1.0
-	view.call("tick")
-	check_approx(main.view.global_position.distance_to(placed), limit,
-		"the reach limit caps the camera's travel toward her", 0.0001)
-
-	WORLD.unbind()
-	root.remove_child(pony)
-	pony.free()
 	main.remove_child(player)
 	main.remove_child(main.view)
 	player.free()

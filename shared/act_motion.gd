@@ -20,6 +20,9 @@ const HIP_SMOOTH_S := 0.04
 const GLANCE_BACK_FADE := 0.45
 ## Yaw limit for a look-back glance. She turns farther over her shoulder than a normal glance.
 const GLANCE_BACK_YAW := 1.62
+## The body's share of a full standing glance turn, in degrees. The pose overlay splits it across
+## the spine; the head and neck own the rest of the gaze.
+const GLANCE_TORSO_DEG := 9.0
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18

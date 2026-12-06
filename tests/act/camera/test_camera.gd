@@ -1460,6 +1460,31 @@ func _check_view_writes() -> void:
 	view.call("drive_glance", 0.1)
 	check(secondary.looks.size() == 3, "the glance turns without an eye controller")
 
+	# The torso share follows the glance side, eases to rest and holds still on the mouth contact.
+	ctx.camera.lean_forward = 0.0
+	ctx.camera.forced_glance = "L"
+	for _i: int in 4:
+		view.call("drive_glance", 0.2)
+	check(pose_view.glance_turn > 0.5, "a forced glance turns the torso toward her side")
+	ctx.camera.forced_glance = "R"
+	for _i: int in 6:
+		view.call("drive_glance", 0.2)
+	check(pose_view.glance_turn < -0.5, "the opposite glance turns the torso the other way")
+	ctx.camera.forced_glance = ""
+	view.clear_glance()
+	for _i: int in 6:
+		view.call("drive_glance", 0.2)
+	check(absf(pose_view.glance_turn) < 0.05, "an ended glance eases the torso back")
+	pose_view.contact_kind = "mouth"
+	ctx.camera.forced_glance = "L"
+	for _i: int in 4:
+		view.call("drive_glance", 0.2)
+	check(absf(pose_view.glance_turn) < 0.05,
+		"the mouth contact holds the torso glance still")
+	pose_view.contact_kind = "opening"
+	view.call("begin_facing", Transform3D.IDENTITY)
+	check(is_zero_approx(pose_view.glance_turn), "a new facing clears the torso glance")
+
 	# The standing lean look: the rig pitch and, for a plain rig, the player camera.
 	ctx.camera.forced_glance = ""
 	ctx.camera.lean_forward = 0.0

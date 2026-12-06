@@ -52,11 +52,14 @@ var views: Array[String] = []
 var public_pose := false
 var offerable := false
 
-# The only values that change per tick: the contact kind, its target and the facing basis.
+# The only values that change per tick: the contact kind, its target, the facing basis and the
+# glance's torso turn.
 var contact_kind := "none"
 var contact_target := Vector3.INF
 var facing := Basis.IDENTITY
 var facing_amount := 0.0
+## The standing glance's torso turn, signed -1..1. The camera writes it; the pose overlay reads it.
+var glance_turn := 0.0
 
 ## The live space the authored pose is rendered in, or null outside a pose.
 var bed_frame: Variant = null
@@ -136,5 +139,6 @@ func clear() -> void:
 	contact_target = Vector3.INF
 	facing = Basis.IDENTITY
 	facing_amount = 0.0
+	glance_turn = 0.0
 	bed_frame = null
 	authored = null

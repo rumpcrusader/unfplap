@@ -3,6 +3,7 @@ extends "res://mods/unfplap/act/pose/pose_driver.gd"
 ## the small breathing and weight shift that keep the free frame alive.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 
 const STANDING_BOW := 2.4
 const STANDING_FORELEG := 2.0
@@ -99,6 +100,7 @@ func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> voi
 	var clock := float(state.get("clock", 0.0))
 	_breathe(rig, sk, weight, clock)
 	_lean(rig, sk, weight, clock)
+	_glance_torso(rig, sk, weight, float(state.get("glance_turn", 0.0)))
 
 
 ## The full stance: the bow, foreleg bend and spread, hind spread and the neck/chin curve. Bake and
@@ -276,6 +278,21 @@ func _lean(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
 		+ sin(TAU * clock / LIFE_LEAN_DRIFT_S + phase * 1.7 + 1.1) * 0.35
 	for bone: int in rig.spine:
 		rig.rotate(sk, bone, axis, LIFE_LEAN_ARCH * lean * weight)
+
+
+## The shoulder turn a glance adds. The camera owns the glance; this only spreads its share across
+## the spine, so the frame turns with the head instead of the neck taking the whole look.
+func _glance_torso(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
+	var clamped := clampf(turn, -1.0, 1.0)
+	if absf(clamped) < 0.0001 or rig.spine.is_empty():
+		return
+	var axis: Vector3 = rig.up_axis(sk)
+	if axis.length_squared() < 0.000001:
+		return
+	var total := deg_to_rad(MOTION.GLANCE_TORSO_DEG) * clamped * weight
+	var per := total / float(rig.spine.size())
+	for bone: int in rig.spine:
+		rig.rotate(sk, bone, axis, per)
 
 
 ## Different mares should not breathe and shift their weight in unison.

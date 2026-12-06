@@ -198,6 +198,7 @@ func _check_standing_life() -> void:
 		"head_back": 0.0,
 		"clock": 0.0,
 		"contact_kind": "opening",
+		"glance_turn": 0.0,
 	}
 	recipe.call("apply_overlay", rig, skeleton, 0.0, state)
 	check(_poses_equal(_bone_poses(skeleton), base),
@@ -219,8 +220,24 @@ func _check_standing_life() -> void:
 	check(max_side > 0.002, "the live layer leans the spine to the side")
 	check(max_depth > 0.001, "the live layer breathes the spine fore and aft")
 
-	_restore_bones(skeleton, base)
 	state["clock"] = 6.0
+	_restore_bones(skeleton, base)
+	state["glance_turn"] = 1.0
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	var look_left := skeleton.get_bone_global_pose(chest).basis.z
+	_restore_bones(skeleton, base)
+	state["glance_turn"] = -1.0
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	var look_right := skeleton.get_bone_global_pose(chest).basis.z
+	check(look_left.angle_to(look_right) > 0.2,
+		"the glance turns the whole spine, not only the neck")
+	check(signf(look_left.x) != signf(look_right.x),
+		"the two glance sides turn the torso opposite ways")
+	state["glance_turn"] = 0.0
+
+	_restore_bones(skeleton, base)
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var first := _bone_poses(skeleton)

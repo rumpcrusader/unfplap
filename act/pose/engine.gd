@@ -166,6 +166,7 @@ func _pony_id() -> String:
 func _sync_pose_live() -> void:
 	if is_instance_valid(_pose_node):
 		_pose_node.contact_kind = str(_view.contact_kind)
+		_pose_node.glance_turn = float(_view.glance_turn)
 
 
 ## The entrance ramp has settled, so the pose is fully applied.

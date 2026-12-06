@@ -226,6 +226,11 @@ func smack_owns(side: MODEL.Side) -> bool:
 	return _smack != null and _smack.owns_hand(side)
 
 
+## The reaching hand is not a caress target while its shoulder hold is live.
+func reach_owns(side: MODEL.Side) -> bool:
+	return _reach != null and _reach.owns(side)
+
+
 func hand_frame(side: MODEL.Side) -> Transform3D:
 	var hand := _hand_driver()
 	if not is_instance_valid(hand) or not hand.has_method("hand_frame"):

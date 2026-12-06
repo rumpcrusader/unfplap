@@ -82,8 +82,9 @@ func tick(delta: float) -> void:
 				_moving[index] = not _moving[index]
 				L.debug("movement side=%s %s", [
 					MODEL.side_letter(side), "on" if _moving[index] else "off"])
-		# The slapping hand owns the hold target during its swing; a re-press starts after it.
-		if _host().smack_owns(side):
+		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
+		# while its shoulder hold is live; a re-press starts after either.
+		if _host().smack_owns(side) or _host().reach_owns(side):
 			continue
 		if _latched[index]:
 			if not _active[index]:
@@ -104,8 +105,9 @@ func present(delta: float) -> void:
 		if not _active[index]:
 			continue
 		var side := _side_for_index(index)
-		# The slapping hand owns the hold target during its swing.
-		if _host() == null or _host().smack_owns(side):
+		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
+		# while its shoulder hold is live.
+		if _host() == null or _host().smack_owns(side) or _host().reach_owns(side):
 			continue
 		_set_hand(side, true, delta)
 

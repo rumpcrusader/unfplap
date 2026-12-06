@@ -48,11 +48,17 @@ func _host() -> PORT:
 
 ## Start or hold the shoulder reach on one hand.
 func start(side: MODEL.Side) -> void:
-	if _host() == null or side == MODEL.Side.NONE:
+	var host := _host()
+	if host == null or side == MODEL.Side.NONE:
 		return
+	# A side flip is a new reach. `settle` only scheduled the old hand's return, and this start
+	# cancels it, so release the old hold here or that hand stays pinned to its old shoulder.
+	if _shoulder != MODEL.Side.NONE and _shoulder != side:
+		host.release_hold(_shoulder)
+	_returning = false
+	_return_side = MODEL.Side.NONE
 	_shoulder = side
 	_holding = true
-	_returning = false
 	_hand_started = 0
 	_hand_logged = false
 	_hold()

@@ -14,6 +14,7 @@ const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const REACH := preload("res://mods/unfplap/act/hands/reach.gd")
 const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
@@ -84,6 +85,10 @@ class CaressPort extends PORT:
 	var engine_now: Variant = null
 	var holds: Array[String] = []
 	var released: Array[String] = []
+	var reach_sides: Array[String] = []
+
+	func reach_owns(side: MODEL.Side) -> bool:
+		return MODEL.side_key(side) in reach_sides
 
 	func pony() -> Node3D:
 		return pony_node
@@ -797,6 +802,7 @@ func run() -> void:
 	_check_anchor_remap()
 	_check_fit_reject()
 	_check_hold_release()
+	_check_reach_owner()
 	_check_render_hold()
 	if failures == 0:
 		print("HANDS_PASS")
@@ -861,6 +867,34 @@ func _check_hold_release() -> void:
 		"the part exit clears both holds before the graph drops")
 
 
+## One hand has one owner: a side flip releases the old reaching hand, and the caress leaves a
+## reach-owned hand alone until the shoulder hold lets go.
+func _check_reach_owner() -> void:
+	var port := CaressPort.new()
+	var reach := REACH.new(port, null)
+	reach.start(MODEL.Side.LEFT)
+	reach.start(MODEL.Side.RIGHT)
+	check_eq(port.released, ["left"], "a side flip releases the old reaching hand")
+	port.released.clear()
+	reach.start(MODEL.Side.RIGHT)
+	check_empty(port.released, "a held reach is not released on its own side")
+	reach.start(MODEL.Side.LEFT)
+	check_eq(port.released, ["right"], "flipping back releases the other hand")
+	reach.reset()
+	port.released.clear()
+
+	var ctx := T.Context.new()
+	var controller := CONTROLLER.new(ctx)
+	check(not controller.reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
+	controller.set_reach(MODEL.Side.LEFT)
+	check(controller.reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
+	check(not controller.reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
+	controller.set_reach(MODEL.Side.RIGHT)
+	check(controller.reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
+	controller.set_reach(MODEL.Side.NONE)
+	check(not controller.reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
+
+
 ## The palm target is written from the render step, not the fixed step: the caress reads her posed
 ## bones, so a fixed-step write steps the hand against the body the frame draws.
 func _check_render_hold() -> void:
@@ -888,6 +922,13 @@ func _check_render_hold() -> void:
 	check_eq(port.holds, ["left"], "the render frame writes the palm target")
 	caress.present(0.016)
 	check_eq(port.holds.size(), 2, "every render frame refreshes its own target")
+	port.reach_sides = ["left"]
+	port.holds.clear()
+	caress.present(0.016)
+	check_empty(port.holds, "a reach-owned hand is not written by the caress")
+	port.reach_sides.clear()
+	caress.present(0.016)
+	check_eq(port.holds, ["left"], "a latched caress resumes after the reach lets go")
 	caress.end()
 	check_eq(port.released, ["left"], "ending the caress releases the hold")
 	root.remove_child(pony)

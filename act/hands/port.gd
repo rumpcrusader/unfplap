@@ -52,6 +52,11 @@ func smack_owns(_side: MODEL.Side) -> bool:
 	return false
 
 
+## True while the shoulder reach owns this hand; the caress yields it like a smack does.
+func reach_owns(_side: MODEL.Side) -> bool:
+	return false
+
+
 func hand_frame(_side: MODEL.Side) -> Transform3D:
 	return Transform3D(Basis(), Vector3.INF)
 

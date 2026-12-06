@@ -256,6 +256,7 @@ func run() -> void:
 	check(is_zero_approx(bare.lean_drop_m) and is_zero_approx(bare.lean_distance_m),
 		"the kiss lean starts clear")
 	_check_session()
+	_check_enter_refresh()
 	_check_suspend_restore()
 	_check_suspend_facing()
 	_check_suspend_shot_phase()
@@ -264,6 +265,7 @@ func run() -> void:
 	_check_bed_look_path()
 	_check_accessors()
 	_check_lean()
+	_check_lean_hold()
 	_check_blocked_lean_look()
 	_check_oral_lean()
 	_check_standing_shot_offsets()
@@ -327,6 +329,30 @@ func _check_session() -> void:
 	_free_fixture(made)
 
 
+## The start placement reads the camera's live size, eye and torso values. The entry fills them
+## before the placement, so the opening stance is not the part's defaults.
+func _check_enter_refresh() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	_pose(ctx, "standing")
+	var previous_size := C.pony_size
+	var previous_height := C.anon_height_scale
+	C.pony_size = "mounting"
+	C.anon_height_scale = 1.0
+	camera.enter("standing")
+	check_eq(camera.size_name, "mounting", "the entry refreshes the configured pony size")
+	check_approx(camera.size_scale, 0.80, "the entry refreshes the size scale", 0.001)
+	check_approx(camera.same_height_scale, 1.0, "the entry refreshes the height scale", 0.001)
+	check_approx(camera.palm_scale_factor, C.missionary_size().palm_scale,
+		"the entry refreshes the palm scale", 0.001)
+	check(camera.eye_line > 0.0, "the entry refreshes the player eye line")
+	check(camera.torso_forward > 0.0, "the entry refreshes the standing torso hinge")
+	_free_fixture(made)
+	C.pony_size = previous_size
+	C.anon_height_scale = previous_height
+
+
 ## A body change captures the shot before the view is given back, and the resume reopens the camera
 ## and restores it. A revised form resets the smoothed shot and the standing facing.
 func _check_suspend_restore() -> void:
@@ -336,12 +362,25 @@ func _check_suspend_restore() -> void:
 	camera.call("begin_act", "standing", false, false)
 	camera.shot = CAMERA.Shot.AFTERGLOW
 	camera.bob = 0.2
+	camera.lean_forward = 0.8
+	camera.lean_side = -0.6
+	camera.lean_view_forward = 0.7
+	camera.lean_view_side = -0.5
+	camera.lean_sway = 0.02
+	camera.hold_rock_clock = 2.0
 	camera.suspend_act()
 	check(not camera.camera_owned, "a swap release gives the camera back")
 	check(view.calls.has("restore"), "a swap release restores the view")
+	check_approx(camera._suspended_lean_forward, 0.8, "the release captures the forward lean", 0.001)
+	check_approx(camera._suspended_lean_side, -0.6, "the release captures the side lean", 0.001)
 	camera.call("begin_act", "standing", false, false)
 	camera.restore_shot()
+	camera.restore_lean()
 	check_eq(camera.shot, CAMERA.Shot.AFTERGLOW, "the resume restores the captured shot")
+	check_approx(camera.lean_forward, 0.8, "the resume restores the forward lean", 0.001)
+	check_approx(camera.lean_side, -0.6, "the resume restores the side lean", 0.001)
+	check_approx(camera.lean_view_forward, 0.7, "the resume restores the forward view", 0.001)
+	check_approx(camera.lean_view_side, -0.5, "the resume restores the side view", 0.001)
 	camera.bob = 0.2
 	camera.lean = 0.2
 	view.calls.clear()
@@ -664,8 +703,42 @@ func _check_lean() -> void:
 	_free_fixture(made)
 
 
+## A released lean keeps its position. The normal tick holds it, and the idle path (a menu, a
+## visible cursor or a paused tree) holds it too; only the act's reset and exit return it.
+func _check_lean_hold() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	_pose(ctx, "standing")
+	var mouse_previous := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	camera.camera_owned = true
+	camera.free_camera_active = true
+	camera.standing_lean_scale = 1.0
+	camera.lean_forward = 1.0
+	camera.lean_view_forward = 1.0
+	camera.lean_side = 0.8
+	camera.lean_view_side = 0.8
+	camera.call("tick_lean", 0.1, false, false)
+	check_approx(camera.lean_forward, 1.0, "a released forward lean holds", 0.001)
+	check_approx(camera.lean_view_forward, 1.0, "a released forward view holds", 0.001)
+	check_approx(camera.lean_side, 0.8, "a released side lean holds", 0.001)
+	check_approx(camera.lean_view_side, 0.8, "a released side view holds", 0.001)
+	camera.lean_forward = 1.0
+	camera.lean_view_forward = 0.9
+	camera.lean_side = 0.8
+	camera.lean_view_side = 0.7
+	camera.lean_idle(0.1)
+	check_approx(camera.lean_forward, 1.0, "an idle lean keeps the forward target", 0.001)
+	check_approx(camera.lean_view_forward, 0.9, "an idle lean keeps the forward view", 0.001)
+	check_approx(camera.lean_side, 0.8, "an idle lean keeps the side target", 0.001)
+	check_approx(camera.lean_view_side, 0.7, "an idle lean keeps the side view", 0.001)
+	Input.mouse_mode = mouse_previous
+	_free_fixture(made)
+
+
 ## A blocked lean (the chat field's visible cursor) still writes the standing look: the rig pitch
-## and the camera pitch must follow the same decayed lean, or the view tick and the render clamp
+## and the camera pitch must follow the same held lean, or the view tick and the render clamp
 ## alternate between two pitches and the camera jitters until the lean reaches rest.
 func _check_blocked_lean_look() -> void:
 	var made := _fixture()
@@ -683,7 +756,7 @@ func _check_blocked_lean_look() -> void:
 	camera.look_pitch = -0.7
 	camera.standing_lean_scale = 1.0
 	camera.lean_forward = 1.0
-	camera.lean_view_forward = 1.0
+	camera.lean_view_forward = 0.9
 	player._pitch = -0.9
 	var pitch_previous := C.camera_pitch_deg
 	var mouse_previous := Input.mouse_mode
@@ -692,10 +765,9 @@ func _check_blocked_lean_look() -> void:
 	camera.call("tick_lean", 0.1, false, false)
 	var expected := camera.look_pitch \
 		- deg_to_rad(MOTION.LEAN_PITCH_DEG) * absf(camera.lean_view_forward) * camera.standing_lean_scale
-	check(near(camera.lean_view_forward, camera.lean_forward),
-		"a blocked lean decays toward rest")
+	check_approx(camera.lean_view_forward, 0.9, "a blocked lean keeps its position", 0.001)
 	check(near(float(player.get("_pitch")), expected, 0.0001),
-		"a blocked lean writes his decayed look pitch")
+		"a blocked lean writes his held look pitch")
 	check(near((main.view as Camera3D).rotation.x, expected, 0.0001),
 		"a blocked lean writes the same camera pitch")
 	_free_fixture(made)

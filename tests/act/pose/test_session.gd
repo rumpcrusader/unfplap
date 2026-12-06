@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act/pose/test_session.gd
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
+const SKELETON_POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -37,6 +38,8 @@ class FakeAvatar extends Node3D:
 
 
 func run() -> void:
+	check_approx(POSES.ENTER_SECONDS, 0.1, "the pose session entrance is halved", 0.000001)
+	check_approx(SKELETON_POSE.ENTER_SECONDS, 0.1, "the pose ramp entrance is halved", 0.000001)
 	_check_anon_pair()
 	_check_bed_frame()
 	_check_unmount_rebuild()

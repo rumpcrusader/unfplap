@@ -18,7 +18,7 @@ const MODE_BLEND := 1
 
 ## The pose's weight ramp: the entrance matches the session's entrance span, the exit its slower
 ## fade, so neither side settles late.
-const ENTER_SECONDS := 0.2
+const ENTER_SECONDS := 0.1
 const EXIT_SECONDS := 0.4
 
 const MISSIONARY_PATH := "poses/missionary_recipe.gd"

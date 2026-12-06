@@ -17,7 +17,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The entrance span: the act stays in Start until the pose settles and this much time has passed,
 ## so a fast pose load cannot skip the entrance blend.
-const POSE_IN_SECONDS := 0.2
+const POSE_IN_SECONDS := 0.1
 
 var _abort := false
 var _pose_in_left := POSE_IN_SECONDS

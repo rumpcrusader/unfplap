@@ -32,6 +32,8 @@ func _add_body_tail(body: Skeleton3D) -> void:
 
 
 func run() -> void:
+	check_approx(TAIL_POSE.ENTER_SECONDS, 0.1, "the standing tail entrance is halved", 0.000001)
+	check_approx(TAIL_LAY.FADE_SECONDS, 0.25, "the bed tail fade is halved", 0.000001)
 	var pony := FakePony.new()
 	var body := Skeleton3D.new()
 	body.add_bone("pony_hips")

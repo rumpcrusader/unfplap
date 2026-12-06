@@ -61,6 +61,7 @@ var _stance_trim := 0.0
 ## The last placed root, for the view's facing latch after a body change. The rig and the eye line
 ## stay the start's; only the view re-reads them.
 var _placed_transform := Transform3D.IDENTITY
+var _placed_yaw := 0.0
 var _placed := false
 
 
@@ -110,6 +111,7 @@ func release() -> void:
 	_stance_trim = 0.0
 	_placed = false
 	_placed_transform = Transform3D.IDENTITY
+	_placed_yaw = 0.0
 	_body = null
 	_ctx = null
 
@@ -126,6 +128,15 @@ func rebind_view() -> void:
 			view.lock_facing()
 		else:
 			view.begin_facing(_placed_transform)
+			var pitch := float(_ctx.camera.look_pitch)
+			var body := _ctx.player.rig() if _ctx.player != null else null
+			if _eye_base > 0.0 and _ctx.mare != null and is_instance_valid(body):
+				var neck := _neck_point(_ctx.mare.position(), body)
+				pitch = aim_pitch_for(neck, _placed_transform.origin, _eye_base)
+				_ctx.camera.note_player_eye_height(_eye_base)
+			# The view's own prepare() re-derives the facing from look_yaw; write the placed yaw
+			# and the new body's aim together, or the old look would win the rebase.
+			_ctx.host.write_look(_placed_yaw, pitch)
 	_ctx.camera.rebase_view()
 
 
@@ -341,6 +352,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	_write_look(plan)
 	plan.root_transform.origin = target
 	_placed_transform = plan.root_transform
+	_placed_yaw = plan.yaw
 	_placed = true
 	if bed:
 		# The game owns the camera's pitch write only through its own look; the frozen rig writes none

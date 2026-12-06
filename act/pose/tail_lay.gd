@@ -10,7 +10,7 @@ const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
-const FADE_SECONDS := 0.5
+const FADE_SECONDS := 0.25
 ## The afterglow's lift off the mattress and its flick, the bed's share of the standing tail's two
 ## motions: a laid tail cannot use the standing modifier, so it carries them here.
 const LIFT_ANGLE := 0.42

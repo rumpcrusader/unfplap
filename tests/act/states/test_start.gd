@@ -451,6 +451,8 @@ func run() -> void:
 	_check_placement_writes()
 	_check_rebind_view()
 	_check_placement_form()
+	_check_start_placement_size()
+	_check_pose_in()
 	_check_no_write_for_bed()
 	_check_no_write_non_finite()
 	_check_pony_front()
@@ -715,6 +717,37 @@ func _check_placement_form() -> void:
 		"the placement reads the presented form's entrance offset", 0.001)
 
 
+## The camera entry refreshes the configured size before the placement. A start therefore uses
+## the pose's configured gap, not the camera part's default same-height fallback.
+func _check_start_placement_size() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	var previous_size := C.pony_size
+	C.pony_size = "canon"
+	ctx.camera.enter(CATALOG.STANDING)
+	check_eq(ctx.camera.size_name, "canon", "the camera entry carries the configured size")
+	check(placement.place(), "the configured-size placement writes")
+	var her := _mare.global_position
+	var flat := Vector2(_rig.global_position.x - her.x, _rig.global_position.z - her.z).length()
+	check_approx(flat, 0.3 + C.gap_offset_m,
+		"the opening placement uses the configured canon gap", 0.001)
+	C.pony_size = previous_size
+
+
+## The start's pose-in span is the shortened one: half the old entrance, so the act hands over
+## after the pose settles without an extra hold.
+func _check_pose_in() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var start := _new_start(ctx)
+	check_approx(START.POSE_IN_SECONDS, 0.1, "the start pose-in span is halved", 0.000001)
+	check(start.update(0.05, ctx) == null, "the shortened pose-in still holds at half its span")
+	var next: Variant = start.update(0.06, ctx)
+	check(next != null and str(next.name()) == "Progress",
+		"the start hands over after the shortened pose-in")
+
+
 ## The standing placement: his spot on her centreline, the stance, the stool, the look, the facing.
 func _check_placement_writes() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
@@ -762,9 +795,9 @@ func _check_placement_writes() -> void:
 	check_approx(flat, gap, "his spot carries the configured gap offset", 0.001)
 
 
-## A body change keeps the placed rig and eye line and restores only the view's facing latch. The
-## handover must not re-solve the placement, because a new form's entrance offset would move the
-## camera.
+## A body change keeps the placed rig and eye line and restores the view's facing latch, then
+## re-aims the standing look at the new body's neck. The handover must not re-solve the placement,
+## because a new form's entrance offset would move the camera.
 func _check_rebind_view() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
@@ -774,16 +807,20 @@ func _check_rebind_view() -> void:
 	var eye := _rig._stand_eye
 	var spot := _rig.global_position
 	var looks := _looks.size()
+	var first_pitch := _rig._pitch
 	var facings := _view.facings
 	_view.reset_facing()
 	check(not _view._has_facing, "the suspension clears the facing latch")
+	_pose.neck = Vector3(0.0, 2.4, 0.0)
 	placement.rebind_view()
 	check_eq(_view.facings, facings + 1, "the body change re-locks the placed facing")
 	check(_view.facing.origin.is_equal_approx(spot),
 		"the facing lock keeps the placed spot")
 	check_approx(_rig._stand_eye, eye, "the body change keeps the eye line", 0.000001)
 	check(_rig.global_position.is_equal_approx(spot), "the body change keeps the rig spot")
-	check_eq(_looks.size(), looks, "the body change writes no new look")
+	check_eq(_looks.size(), looks + 1, "the body change re-aims the standing look")
+	check(_looks[_looks.size() - 1].y > first_pitch,
+		"the taller neck raises the aim at the placed eye")
 	var last := _view.order.size() - 1
 	check_eq(_view.order[last - 2], "facing", "the view re-locks before it re-reads its base")
 	check_eq(_view.order[last - 1], "prepare", "the view re-reads its base")

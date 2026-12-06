@@ -69,6 +69,13 @@ var _climax_elapsed := 0.0
 var _suspended_shot := Shot.ACTIVE
 var _suspended_climax_seconds := 0.0
 var _suspended_climax_elapsed := 0.0
+## The lean captured with the shot; a body change must not drop the position the player left.
+var _suspended_lean_forward := 0.0
+var _suspended_lean_side := 0.0
+var _suspended_lean_view_forward := 0.0
+var _suspended_lean_view_side := 0.0
+var _suspended_lean_sway := 0.0
+var _suspended_hold_rock_clock := 0.0
 
 ## Act-session ownership. Each flag marks external state this act took and must give back.
 var camera_owned := false
@@ -178,6 +185,9 @@ func enter(pose: String) -> void:
 	reset_lean_state()
 	if _ctx() == null:
 		return
+	# The placement that follows the entry reads the size, eye and torso values; fill them now so
+	# the opening stance is the configured one, not the part's defaults.
+	_refresh()
 	begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
 
 
@@ -462,6 +472,12 @@ func suspend_act() -> void:
 	_suspended_shot = shot
 	_suspended_climax_seconds = _climax_seconds
 	_suspended_climax_elapsed = _climax_elapsed
+	_suspended_lean_forward = lean_forward
+	_suspended_lean_side = lean_side
+	_suspended_lean_view_forward = lean_view_forward
+	_suspended_lean_view_side = lean_view_side
+	_suspended_lean_sway = lean_sway
+	_suspended_hold_rock_clock = hold_rock_clock
 	if view != null:
 		view.reset_facing()
 	if camera_owned:
@@ -473,6 +489,17 @@ func restore_shot() -> void:
 	shot = _suspended_shot
 	_climax_seconds = _suspended_climax_seconds
 	_climax_elapsed = _suspended_climax_elapsed
+
+
+## Put the lean back after `begin_act` reopened the camera on the new body. `begin_act` resets the
+## lean for a fresh act; a resume must keep the position the player left, not snap to rest.
+func restore_lean() -> void:
+	lean_forward = _suspended_lean_forward
+	lean_side = _suspended_lean_side
+	lean_view_forward = _suspended_lean_view_forward
+	lean_view_side = _suspended_lean_view_side
+	lean_sway = _suspended_lean_sway
+	hold_rock_clock = _suspended_hold_rock_clock
 
 
 ## A revised form changed the presented size: the shot's smoothed state and the standing facing
@@ -608,15 +635,12 @@ func _kiss_ramp(delta: float) -> void:
 	lean_distance_m = forward * height * amount
 
 
-## No input this frame: drop the hands, release the pose action and return the lean to rest.
-func lean_idle(delta: float) -> void:
+## No input this frame: drop the hands and release the pose action, but keep the lean position.
+## The player's release holds; only the act's own reset and exit return the lean to rest.
+func lean_idle(_delta: float) -> void:
 	if hands != null:
 		hands.set_actionable(false)
 	end_lean_action()
-	lean_forward = move_toward(lean_forward, 0.0, delta / MOTION.LEAN_RETURN_SECONDS)
-	lean_side = move_toward(lean_side, 0.0, delta / MOTION.LEAN_RETURN_SECONDS)
-	lean_view_forward = lean_forward
-	lean_view_side = lean_side
 
 
 ## One step of the thrust camera. The targets come from the Act's phase (stroke speed or the

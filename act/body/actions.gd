@@ -228,8 +228,9 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	if ctx.camera != null:
 		ctx.camera.begin_act(family, bool(ctx.metrics.player_pony), bool(ctx.headset_view))
 		ctx.camera.restore_shot()
-	# The placement is the start's contract: a body change restores its view and facing, never the
-	# rig or the eye line, so a form's entrance offset cannot lower the act's camera.
+		ctx.camera.restore_lean()
+	# The placement is the start's contract: a body change restores its view, facing and aim,
+	# never the rig or the eye line, so a form's entrance offset cannot lower the act's camera.
 	if ctx.placement != null:
 		ctx.placement.rebind_view()
 	elif ctx.camera != null:

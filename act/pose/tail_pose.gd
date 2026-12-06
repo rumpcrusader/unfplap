@@ -13,7 +13,7 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const ASIDE_ANGLE := 0.55
 const LIFT_ANGLE := 0.42
 ## The tail's weight ramp, on the same entrance and exit spans as the pose itself.
-const ENTER_SECONDS := 0.2
+const ENTER_SECONDS := 0.1
 const EXIT_SECONDS := 0.4
 var aside_angle := ASIDE_ANGLE
 var lift_angle := LIFT_ANGLE

@@ -19,6 +19,11 @@ const MIN_NORMAL_DOT := 0.5
 const MAX_DISTANCE_M := 0.06
 ## How far a point can miss once mapped onto a body these areas did not come from.
 const REMAPPED_DISTANCE_M := 0.12
+## A remapped point that misses by more than this is the wrong region of a different body, not a
+## local snap: reject it so the path falls back instead of placing the palm on a bad sphere.
+const REMAPPED_SNAP_M := 0.035
+## The fewest coat vertices a sphere needs; fewer is a flat patch with no curvature to fit.
+const MIN_FIT_VERTICES := 4
 const CACHE_LIMIT := 32
 
 static var _cache: Dictionary = {}
@@ -110,6 +115,8 @@ static func _fit(mesh: MeshInstance3D, skeleton: Skeleton3D, position: Vector3,
 				best_vertex = i
 	if best_vertex < 0 or best_distance > max_distance * max_distance:
 		return null
+	if max_distance > MAX_DISTANCE_M and sqrt(best_distance) > REMAPPED_SNAP_M:
+		return null
 	var arrays := mesh.mesh.surface_get_arrays(best_surface)
 	var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -131,9 +138,16 @@ static func _fit(mesh: MeshInstance3D, skeleton: Skeleton3D, position: Vector3,
 		if vertex_normal.dot(normal) < MIN_NORMAL_DOT:
 			continue
 		near.append(vs[i])
+	var remapped := max_distance > MAX_DISTANCE_M
+	if remapped and near.size() < MIN_FIT_VERTICES:
+		return null
 	var fitted := MODEL.CoatPrimitive.new()
 	fitted.normal = normal
 	fitted.radius = _fit_radius(point, normal, near)
+	if remapped and fitted.radius >= MAX_RADIUS_M - 0.000001:
+		# The radius scan fell back to the cap: no local curvature, so this is not a sphere the
+		# palm can ride. The procedural path is the honest fallback.
+		return null
 	fitted.center = point - normal * fitted.radius
 	fitted.residual_mm = sqrt(_radius_error(point, normal, near, fitted.radius)
 		/ maxf(float(near.size()), 1.0)) * 1000.0

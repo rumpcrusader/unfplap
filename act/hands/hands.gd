@@ -60,10 +60,13 @@ func present(dt: float) -> void:
 		_controller.present(dt)
 
 
-## Leave the part: drop the controller and its module graph. The Act calls it once.
+## Leave the part: clear the game's hold targets while the body handles still answer, then drop
+## the controller and its module graph. The Act calls it once.
 func exit() -> void:
 	_live = false
 	_actionable = false
+	if _controller != null:
+		_controller.release_all()
 	_release()
 
 

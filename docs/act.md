@@ -23,7 +23,9 @@ the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or
 her placed in front of that rig instead, because she rides it. A placement that cannot solve leaves
 the rig untouched: it never ends an act. A body change and a same-body form revision re-solve the
 standing placement for the presented body — its gap, eye line, spot, yaw and aim — so the new form
-drives the shot instead of the form the act started on. A handover before the start has placed him
+drives the shot instead of the form the act started on. A form revision also clears the hands'
+cached paths and game holds, so a same-scale mesh swap cannot keep the previous body's anchors under
+a palm. A handover before the start has placed him
 leaves the start's own placement to run. Nothing gates a start on the game's idle presentation any
 more; the act's own face entry already drops it.
 
@@ -83,6 +85,12 @@ phase, stroke and shot size, routes the hole command to the opening and the oral
 pose's standing oral edge, reads her stored anal and oral consent for both, and drops its handle
 when the act ends. The anatomy node's own exit remains the only end. His part rides his own hips in
 every pose, because a bed act stands his own body on the mattress rather than a second one.
+
+A caress reads the presented body's live scale for its authored areas and rejects a fitted sphere
+that misses a remapped coat or has no local curvature, so an unfamiliar form falls back to the
+procedural flank instead of riding a wrong sphere. The hands clear both game hold targets on a fresh
+act, a form revision and the part exit, so a released hold cannot survive into the restore or the
+next act.
 
 ## Values and lifetime
 

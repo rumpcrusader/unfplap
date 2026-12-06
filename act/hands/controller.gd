@@ -155,8 +155,10 @@ func smack() -> void:
 
 
 ## Idempotent per-act reset; the exit, a fresh act and a body swap call it. The cached flank node
-## belongs to the old body, so the next sync resolves the new one.
+## belongs to the old body, so the next sync resolves the new one; both game hold targets are
+## cleared while the old handles still exist.
 func reset() -> void:
+	release_all()
 	_flank = null
 	_caress.reset()
 	_smack.reset()
@@ -252,6 +254,13 @@ func release_hold(side: MODEL.Side) -> void:
 		return
 	if _ctx() != null and _ctx().player != null:
 		_ctx().player.anon().clear_hold_target(hand, MODEL.side_key(side))
+
+
+## Clear both game holds while the body handle still answers. Without this the last palm target
+## outlives the part and the next act starts under a stale hand.
+func release_all() -> void:
+	release_hold(MODEL.Side.LEFT)
+	release_hold(MODEL.Side.RIGHT)
 
 
 ## True when `frame` differs from the last applied frame by more than the deadband, in position

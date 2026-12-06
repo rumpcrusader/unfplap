@@ -74,6 +74,7 @@ class FakePony extends Node3D:
 	var _model: Node3D
 	var skeleton: Skeleton3D
 	var head: Variant = null
+	var body_scale := 1.0
 
 
 ## The caress's host seam, recording the palm writes instead of reaching a body.
@@ -98,6 +99,17 @@ class CaressPort extends PORT:
 
 	func release_hold(side: MODEL.Side) -> void:
 		released.append(MODEL.side_key(side))
+
+
+## The controller's two-hold release, recorded without a body or a game hand driver.
+class RecordingController extends CONTROLLER:
+	var calls: Array[String] = []
+
+	func _init(ctx: T.Context = null) -> void:
+		super(ctx)
+
+	func release_hold(side: MODEL.Side) -> void:
+		calls.append(MODEL.side_key(side))
 
 
 ## The production sample of a built path: skin the stored anchors and read the chain there.
@@ -782,10 +794,71 @@ func run() -> void:
 	check(near(float(body_plan.get("body_shift", 0.0)), 0.15, 0.001),
 		"the body cap is used after the shoulder cap")
 
+	_check_anchor_remap()
+	_check_fit_reject()
+	_check_hold_release()
 	_check_render_hold()
 	if failures == 0:
 		print("HANDS_PASS")
 	finish()
+
+
+## The authored area map uses the presented body's live scale. A form presented smaller than its
+## rig profile must still land on the coat it is actually wearing.
+func _check_anchor_remap() -> void:
+	var pony := FakePony.new()
+	root.add_child(pony)
+	pony.set_meta("body_fit_id", "celestia")
+	pony.body_scale = 1.35
+	var authored := Vector3(0.1, 0.641, 0.3961)
+	var mapped: Vector3 = PATH._body_position(pony, "torso", authored)
+	check(mapped.is_equal_approx(Vector3(0.1 * 1.35,
+		0.853 + 0.1 * 1.35, 0.3329 + 0.1 * 1.35)),
+		"the authored area maps through the live body scale")
+	pony.body_scale = 1.67
+	var taller: Vector3 = PATH._body_position(pony, "torso", authored)
+	check(taller.y > mapped.y and taller.z > mapped.z,
+		"a larger presented body maps the same authored point farther out")
+	check(PATH._body_position(pony, "head", authored).is_equal_approx(authored),
+		"a head area keeps the authored point on every body")
+	root.remove_child(pony)
+	pony.free()
+
+
+## A remapped point that misses the coat by more than its own allowance, or a patch with no
+## curvature, is not a sphere the palm can ride: the fit is rejected so the path can fall back.
+func _check_fit_reject() -> void:
+	var made := _path_fixture()
+	var pony: FakePony = made["pony"]
+	var far: Variant = FIT.primitive(pony, "torso", Vector3(0.1, 0.15, 0.1),
+		FIT.REMAPPED_DISTANCE_M)
+	check(far == null, "a remapped point beyond the snap allowance is rejected")
+	var flat: Variant = FIT.primitive(pony, "torso", Vector3(0.1, 0.1, 0.1),
+		FIT.REMAPPED_DISTANCE_M)
+	check(flat == null, "a remapped flat patch with no fitted curvature is rejected")
+	(made["root"] as Node).free()
+	pony.free()
+
+
+## Both game hold targets are cleared on a fresh act, the controller's reset and the part exit,
+## while the body handles still exist; a stale caress cannot survive into the restore.
+func _check_hold_release() -> void:
+	var ctx := T.Context.new()
+	var controller := RecordingController.new(ctx)
+	controller.reset()
+	check_eq(controller.calls, ["left", "right"],
+		"the controller reset clears both game hold targets")
+	controller.calls.clear()
+	var hands := HANDS.new(ctx)
+	hands._controller._release()
+	hands._controller = controller
+	hands.enter()
+	check_eq(controller.calls, ["left", "right"],
+		"a fresh act clears the previous act's holds")
+	controller.calls.clear()
+	hands.exit()
+	check_eq(controller.calls, ["left", "right"],
+		"the part exit clears both holds before the graph drops")
 
 
 ## The palm target is written from the render step, not the fixed step: the caress reads her posed

@@ -283,17 +283,28 @@ func _anchor(pony_node: Node3D, region: String, position: Vector3) -> MODEL.Anch
 
 
 ## Authored areas are mare rest points; a winking body reads them through the anatomy rig map. A
-## head area is exempt: the head is the game's own head on every body it sits on.
+## head area is exempt: the head is the game's own head on every body it sits on. The offset uses
+## the presented body's live scale, so a form presented smaller than its rig profile still lands on
+## the coat it is wearing.
 static func _body_position(pony_node: Node3D, region: String, position: Vector3) -> Vector3:
 	if region == "head":
 		return position
 	var rig := _rig(pony_node)
 	if rig == null or rig.is_ordinary():
 		return position
-	var size := maxf(rig.scale, 0.1)
+	var size := maxf(_body_scale(pony_node), 0.1)
 	return Vector3(position.x * size,
 		rig.rear_y + (position.y - BODY_PROFILE.WINKING_REAR_Y) * size,
 		rig.rear_z + (position.z - BODY_PROFILE.WINKING_REAR_Z) * size)
+
+
+## The presented body's live scale, or 1.0 when the body cannot report one.
+static func _body_scale(pony_node: Node3D) -> float:
+	var live: Variant = pony_node.get("body_scale") if is_instance_valid(pony_node) else null
+	if live == null:
+		return 1.0
+	var scale := float(live)
+	return scale if is_finite(scale) and scale > 0.0 else 1.0
 
 
 ## A remapped point may miss the coat by more than an authored one does, so it may snap farther.

@@ -1,5 +1,6 @@
 extends "res://mods/unfplap/act/pose/pose_driver.gd"
-## Standing skeleton recipe and the baked-base delta.
+## Standing skeleton recipe, the baked-base delta and the live overlay: the moveable head-back and
+## the small breathing and weight shift that keep the free frame alive.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 
@@ -9,6 +10,16 @@ const STANDING_FORELEG_SPREAD := 0.172
 const STANDING_HIND_SPREAD := 0.32
 const STANDING_CHIN_UP_DEG := 30.0
 const STANDING_NECK_DOWN_DEG := 30.0
+
+## The live layer's share. The game's own standing idle is overwritten by the absolute authored
+## pose, so these are the small parts of it the act keeps. The pelvis is never moved: the hooves and
+## the act contact stay planted.
+const LIFE_BREATH_PERIOD_S := 4.3
+const LIFE_BREATH_ARCH := 0.012
+const LIFE_BREATH_NECK := 0.008
+const LIFE_LEAN_PERIOD_S := 9.7
+const LIFE_LEAN_DRIFT_S := 19.3
+const LIFE_LEAN_ARCH := 0.009
 
 var _config: Dictionary = {}
 
@@ -75,13 +86,19 @@ func _apply_difference(rig, sk: Skeleton3D, weight: float) -> void:
 	_spread_fore(rig, sk, weight, _value("foreleg_spread"))
 
 
-## The moveable neck overlay: the head-back lift. The oral swing is the oral row's own delta, so
-## it is not part of this base pose.
+## The moveable overlay: the head-back lift and the live body layer. The oral swing is the oral
+## row's own delta, so it is not part of this base pose. The mouth contact holds the live layer
+## still, so the oral anchor is not moved.
 func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> void:
 	_config = state.get("config", {})
 	var head_back := float(state.get("head_back", 0.0))
 	if head_back > 0.001:
 		_raise_head(rig, sk, weight * head_back)
+	if weight <= 0.001 or str(state.get("contact_kind", "")) == "mouth":
+		return
+	var clock := float(state.get("clock", 0.0))
+	_breathe(rig, sk, weight, clock)
+	_lean(rig, sk, weight, clock)
 
 
 ## The full stance: the bow, foreleg bend and spread, hind spread and the neck/chin curve. Bake and
@@ -223,3 +240,44 @@ func _raise_head(rig, sk: Skeleton3D, weight: float) -> void:
 	var angles: Array[float] = [0.24, 0.22, 0.18]
 	for i: int in rig.neck.size():
 		rig.rotate(sk, rig.neck[i], axis, angles[mini(i, angles.size() - 1)] * weight)
+
+
+## The chest rise and fall: the loins lift the back a hair and the withers level it again, so the
+## barrel between them breathes. The neck follows with a smaller share, and the head follows the
+## neck through the rig instead of taking its own write.
+func _breathe(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
+	if rig.spine.is_empty():
+		return
+	var axis: Vector3 = rig.right_axis(sk)
+	if axis.length_squared() < 0.000001:
+		return
+	var breath := sin(TAU * clock / LIFE_BREATH_PERIOD_S + _life_phase(sk))
+	rig.rotate(sk, rig.spine[0], axis, LIFE_BREATH_ARCH * breath * weight)
+	if rig.spine.size() > 1:
+		rig.rotate(sk, rig.spine[rig.spine.size() - 1], axis,
+			-LIFE_BREATH_ARCH * breath * weight)
+	var neck_count := maxi(0, rig.neck.size() - 1)
+	if neck_count > 0:
+		var per := LIFE_BREATH_NECK * breath * weight / float(neck_count)
+		for i: int in neck_count:
+			rig.rotate(sk, rig.neck[i], axis, per)
+
+
+## A slow side-to-side weight shift in the spine. The two periods are incommensurate so the lean
+## does not settle into one mechanical beat; the hips stay put, so the contact and the hooves do not.
+func _lean(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
+	if rig.spine.is_empty():
+		return
+	var axis: Vector3 = rig.forward_axis(sk)
+	if axis.length_squared() < 0.000001:
+		return
+	var phase := _life_phase(sk)
+	var lean := sin(TAU * clock / LIFE_LEAN_PERIOD_S + phase) * 0.65 \
+		+ sin(TAU * clock / LIFE_LEAN_DRIFT_S + phase * 1.7 + 1.1) * 0.35
+	for bone: int in rig.spine:
+		rig.rotate(sk, bone, axis, LIFE_LEAN_ARCH * lean * weight)
+
+
+## Different mares should not breathe and shift their weight in unison.
+static func _life_phase(sk: Skeleton3D) -> float:
+	return fposmod(float(sk.get_instance_id()) * 0.61803398875, TAU)

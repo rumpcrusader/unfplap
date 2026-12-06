@@ -161,6 +161,13 @@ func _pony_id() -> String:
 	return _ctx().mare_id if _ctx() != null else ""
 
 
+## Push the live per-tick pose values onto the pose node before it writes. The view stays the
+## authority; the pose node only carries the values the overlay reads.
+func _sync_pose_live() -> void:
+	if is_instance_valid(_pose_node):
+		_pose_node.contact_kind = str(_view.contact_kind)
+
+
 ## The entrance ramp has settled, so the pose is fully applied.
 func entered() -> bool:
 	return _started and (not is_instance_valid(_pose_node) or _pose_node.amount >= 0.999)
@@ -517,6 +524,7 @@ func _fill_transition_view() -> void:
 func tick(delta: float) -> void:
 	if _released:
 		return
+	_sync_pose_live()
 	if _ctx() != null:
 		var auto: Variant = _ctx().input.auto_readout() if _ctx() != null and _ctx().input != null else null
 		_oral_turn.pace = auto.pace if auto != null else 0.0
@@ -1032,6 +1040,7 @@ func write_render_frame(body_scale: float) -> void:
 	var pony := _pony()
 	if not is_instance_valid(pony):
 		return
+	_sync_pose_live()
 	var family := str(_view.family)
 	if family == "standing":
 		# Same order as the bed family: sync the ground frame, write the pose after every writer of

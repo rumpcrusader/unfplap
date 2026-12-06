@@ -47,6 +47,9 @@ var to_delta := ""
 var driver_objects: Dictionary = {}
 var look_point := Vector3.ZERO
 var head_back := 0.0
+## The live overlay's contact gate, synced from the pose view before each write. The mouth contact
+## holds the idle layer still so the oral anchor is not moved.
+var contact_kind := "none"
 var amount := 0.0
 var target_amount := 0.0
 var climaxing := false
@@ -240,6 +243,7 @@ func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 	var state := {
 		"look_point": look_point,
 		"head_back": head_back,
+		"contact_kind": contact_kind,
 		"climaxing": climaxing,
 		"clock": _clock,
 		"config": _from_config,

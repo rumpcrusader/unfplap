@@ -32,6 +32,11 @@ a palm. A handover before the start has placed him
 leaves the start's own placement to run. Nothing gates a start on the game's idle presentation any
 more; the act's own face entry already drops it.
 
+Her standing frame is not frozen: the authored pose carries a small live layer of breath and a
+slow spine weight shift, scaled by the pose's own ramp. The layer rotates the spine only, so the
+pelvis stays over the act contact and the hooves and standing placement do not move. The standing
+oral contact holds the layer still, so the oral anchor is not dragged with it.
+
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
 first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,
 eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen

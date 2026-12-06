@@ -1,12 +1,14 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The pose modifiers' sway: the standing body sway follows depth outside the oral segment and the
-## missionary prone sway slides and nods, both replaying their offset after the pose evaluator
-## rewrites the body.
+## The pose modifiers' sway and the standing live overlay: the body sway follows depth outside the
+## oral segment, the prone sway slides and nods, and the standing recipe breathes, leans and holds
+## still on the oral contact.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_pose_sway.gd
 
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
+const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
+const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
@@ -24,6 +26,7 @@ class FakeReadiness extends READINESS:
 func run() -> void:
 	_check_body_sway()
 	_check_prone_sway()
+	_check_standing_life()
 	finish()
 
 
@@ -168,3 +171,101 @@ func _check_prone_sway() -> void:
 	root.remove_child(mare)
 	skeleton.free()
 	mare.free()
+
+
+## The standing recipe's live layer: breath and a side lean move the spine, weight zero and the
+## mouth contact hold it still, and a rewritten base gets the same layer again.
+func _check_standing_life() -> void:
+	var mare := Node3D.new()
+	var skeleton := Skeleton3D.new()
+	root.add_child(mare)
+	root.add_child(skeleton)
+	_add_rest(skeleton, "pony_hips", "", Vector3.ZERO)
+	_add_rest(skeleton, "pony_spine1", "pony_hips", Vector3(0.0, 0.2, 0.0))
+	_add_rest(skeleton, "pony_spine2", "pony_spine1", Vector3(0.0, 0.18, 0.0))
+	_add_rest(skeleton, "pony_spine3", "pony_spine2", Vector3(0.0, 0.16, 0.0))
+	_add_rest(skeleton, "pony_neck1", "pony_spine3", Vector3(0.0, 0.15, 0.0))
+	_add_rest(skeleton, "pony_neck2", "pony_neck1", Vector3(0.0, 0.14, 0.0))
+	_add_rest(skeleton, "pony_head", "pony_neck2", Vector3(0.0, 0.12, 0.0))
+	skeleton.reset_bone_poses()
+	skeleton.force_update_all_bone_transforms()
+	var rig: Variant = RIG.new()
+	rig.call("cache", mare, skeleton)
+	var recipe: Variant = RECIPE.new()
+	var base := _bone_poses(skeleton)
+	var state := {
+		"config": {},
+		"head_back": 0.0,
+		"clock": 0.0,
+		"contact_kind": "opening",
+	}
+	recipe.call("apply_overlay", rig, skeleton, 0.0, state)
+	check(_poses_equal(_bone_poses(skeleton), base),
+		"the zero-weight live layer leaves the standing base alone")
+
+	var hips := skeleton.find_bone("pony_hips")
+	var chest := skeleton.find_bone("pony_spine3")
+	var max_side := 0.0
+	var max_depth := 0.0
+	for step: int in 24:
+		_restore_bones(skeleton, base)
+		state["clock"] = float(step) * 0.85
+		recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+		skeleton.force_update_all_bone_transforms()
+		var offset := skeleton.get_bone_global_pose(chest).origin \
+			- skeleton.get_bone_global_pose(hips).origin
+		max_side = maxf(max_side, absf(offset.x))
+		max_depth = maxf(max_depth, absf(offset.z))
+	check(max_side > 0.002, "the live layer leans the spine to the side")
+	check(max_depth > 0.001, "the live layer breathes the spine fore and aft")
+
+	_restore_bones(skeleton, base)
+	state["clock"] = 6.0
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	var first := _bone_poses(skeleton)
+	_restore_bones(skeleton, base)
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	check(_poses_equal(_bone_poses(skeleton), first),
+		"a rewritten base gets the same live layer, not an accumulated one")
+
+	_restore_bones(skeleton, base)
+	state["contact_kind"] = "mouth"
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	check(_poses_equal(_bone_poses(skeleton), base),
+		"the mouth contact holds the live layer still")
+
+	root.remove_child(skeleton)
+	root.remove_child(mare)
+	skeleton.free()
+	mare.free()
+
+
+func _add_rest(sk: Skeleton3D, name: String, parent_name: String, at: Vector3) -> void:
+	var bone := sk.add_bone(name)
+	if not parent_name.is_empty():
+		sk.set_bone_parent(bone, sk.find_bone(parent_name))
+	sk.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+
+
+func _bone_poses(sk: Skeleton3D) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i: int in sk.get_bone_count():
+		out.append(sk.get_bone_pose(i))
+	return out
+
+
+func _restore_bones(sk: Skeleton3D, poses: Array[Transform3D]) -> void:
+	for i: int in mini(sk.get_bone_count(), poses.size()):
+		sk.set_bone_pose(i, poses[i])
+
+
+func _poses_equal(a: Array[Transform3D], b: Array[Transform3D]) -> bool:
+	if a.size() != b.size():
+		return false
+	for i: int in a.size():
+		if not a[i].is_equal_approx(b[i]):
+			return false
+	return true

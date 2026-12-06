@@ -7,13 +7,17 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const START_SUITE := preload("res://mods/unfplap/tests/act/states/test_start.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_ID := "kiss_mare"
 
 
 func run() -> void:
 	_check_defaults()
+	_check_release_latch()
 	_check_side_conversion()
+	_check_mouth_offset()
 	_check_reads()
 	_check_bind()
 	_check_reset()
@@ -22,11 +26,73 @@ func run() -> void:
 	finish()
 
 
+## The stock kiss is fed Anon's lips: the game's own offset below the camera plus the standing
+## presentation's extra offsets. The shipped zeros must not turn the target back into his eye.
+func _check_mouth_offset() -> void:
+	var pose := START_SUITE.StubPose.new()
+	var kiss := KISS.new(null, PONY_ID, null, null, null)
+	kiss.set("_pose", pose)
+	kiss.reads.anon_height_scale = 1.2
+	var drop_previous := C.mouth_drop
+	var forward_previous := C.mouth_forward
+	var right_previous := C.mouth_right
+	C._set_value("mouth_drop", 0.03)
+	C._set_value("mouth_forward", 0.01)
+	C._set_value("mouth_right", 0.04)
+	pose.handle.family = "standing"
+	var standing: Vector3 = kiss.call("_kiss_mouth_offset")
+	check(standing.is_equal_approx(Vector3(0.04, -(0.07 + 0.03), -(0.02 + 0.01)) * 1.2),
+		"the standing kiss targets the lips plus the presentation offsets")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.position = Vector3(1.0, 2.0, 3.0)
+	camera.rotation.y = 0.4
+	var target: Vector3 = kiss.call("_target", camera)
+	check(target.is_equal_approx(camera.global_position + camera.global_basis * standing),
+		"the stock kiss target is his mouth, not the camera origin")
+	pose.handle.family = "bed"
+	check((kiss.call("_kiss_mouth_offset") as Vector3).is_equal_approx(
+		Vector3(0.0, -0.07, -0.02) * 1.2),
+		"a non-standing kiss keeps the fixed mouth offset")
+	C._set_value("mouth_drop", drop_previous)
+	C._set_value("mouth_forward", forward_previous)
+	C._set_value("mouth_right", right_previous)
+	root.remove_child(camera)
+	camera.free()
+
+
 func _check_defaults() -> void:
 	var kiss := KISS.new(null, "", null, null, null)
 	check(is_zero_approx(kiss.amount()) and not kiss.active() and is_zero_approx(kiss.side()),
 		"the kiss reads start clear")
 	check(not kiss.shown(), "the kiss shown latch starts clear")
+
+
+## The shown answer is the act's latch: the stock kiss's own release has its own running answer,
+## and the camera can fade the kiss path as soon as the player lets go.
+func _check_release_latch() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var kiss := KISS.new(BODY.new(pony, PONY_ID, null), PONY_ID, null, null, null)
+	kiss.set_shown(false)
+	kiss.set("_base_kiss_releasing", true)
+	kiss.set("_base_kiss_active", false)
+	check(not kiss.shown(), "the shown answer is the act latch, not the stock release")
+	check(kiss.active(), "the stock release still reports itself active")
+	kiss.set_side(0.6)
+	kiss.set("_base_kiss_active", true)
+	kiss.set("_base_kiss_releasing", false)
+	kiss.stop()
+	check(is_equal_approx(kiss.side(), 0.6),
+		"the latched side survives the end of the stock kiss")
+	kiss.set("_base_kiss_releasing", true)
+	kiss.call("_restore_base_kiss_pose")
+	check(is_equal_approx(kiss.side(), 0.6),
+		"the latched side survives the stock pose's release")
+	kiss.reset()
+	check(is_zero_approx(kiss.side()), "the act's reset clears the latched side")
+	root.remove_child(pony)
+	pony.free()
 
 
 ## The stock kiss takes the pony's own sign; the act's latch keeps the raw lean the camera reads.

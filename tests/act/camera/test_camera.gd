@@ -20,6 +20,7 @@ const CAMERA_CONFIG := preload("res://mods/unfplap/act/camera/config.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 
 
 
@@ -165,6 +166,33 @@ class FakeEyes extends Node:
 	var target_weight := 0.0
 
 
+## The kiss's live reads, without a body session's parts: the amount, shown latch and side.
+class FakeKissSession extends SESSION:
+	var amount := 0.0
+	var live_shown := false
+	var side_value := 0.0
+
+	func kiss_amount() -> float:
+		return amount
+
+	func kiss_shown() -> bool:
+		return live_shown
+
+	func kiss_side() -> float:
+		return side_value
+
+	func kiss_set_amount(value: float) -> void:
+		amount = value
+
+
+## The stock affection's mouth point, read through the body handle.
+class FakeAffection extends Node:
+	var point := Vector3.ZERO
+
+	func mouth_point() -> Vector3:
+		return point
+
+
 ## A form driver with its own view limit.
 class FakeForm extends Node:
 	var clamps := 0
@@ -256,6 +284,7 @@ func run() -> void:
 	check(is_zero_approx(bare.lean_drop_m) and is_zero_approx(bare.lean_distance_m),
 		"the kiss lean starts clear")
 	_check_session()
+	_check_kiss_release()
 	_check_enter_refresh()
 	_check_suspend_restore()
 	_check_suspend_facing()
@@ -326,6 +355,38 @@ func _check_session() -> void:
 	check(not bool(camera.call("begin_act", "standing", true, false)),
 		"a player-pony act takes no camera")
 	camera.call("finish_act")
+	_free_fixture(made)
+
+
+## The kiss path fades from the act's own latch, keeps the latched side through the stock pose
+## release, and leaves the base Q/E lean exactly where the player held it.
+func _check_kiss_release() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	_pose(ctx, "standing")
+	var session := FakeKissSession.new(null, null, null)
+	session.amount = 1.0
+	session.live_shown = false
+	session.side_value = 0.6
+	ctx.body_session = session
+	var lean_previous := C.lean_forward
+	C._set_value("lean_forward", 0.12)
+	camera.lean_forward = 0.8
+	camera.lean_view_forward = 0.8
+	camera.call("_kiss_ramp", 0.05)
+	check(session.amount < 1.0 and session.amount > 0.0,
+		"the kiss path fades as soon as the act latch ends")
+	check(is_equal_approx(session.side_value, 0.6), "the latched kiss side survives the fade")
+	check(is_equal_approx(camera.lean_forward, 0.8),
+		"the base lean holds through the kiss release")
+	check(camera.lean_distance_m > 0.0 and camera.lean_distance_m < 0.12,
+		"the fading kiss travel is below its full value")
+	session.amount = 0.0
+	session.live_shown = true
+	camera.call("_kiss_ramp", 0.05)
+	check(session.amount > 0.0, "a new kiss eases the path back in")
+	C._set_value("lean_forward", lean_previous)
 	_free_fixture(made)
 
 
@@ -1315,6 +1376,9 @@ func _check_view_writes() -> void:
 	WORLD.bind_world(game)
 	var pony := FakePony.new()
 	root.add_child(pony)
+	var affection := FakeAffection.new()
+	affection.name = "Affection"
+	pony.add_child(affection)
 	var nav := FakeNavigator.new()
 	nav.name = "Navigator"
 	pony.add_child(nav)
@@ -1330,6 +1394,8 @@ func _check_view_writes() -> void:
 	var ctx: T.Context = _ctx_of()
 	ctx.camera = CAMERA.new(ctx)
 	ctx.camera.camera_owned = true
+	ctx.camera.camera = main.view
+	ctx.body_session = FakeKissSession.new(null, null, null)
 	ctx.mare = BODY.new(pony, "", null)
 	ctx.camera.free_camera_active = true
 	ctx.camera.look_yaw = 0.0
@@ -1418,6 +1484,26 @@ func _check_view_writes() -> void:
 	view.call("apply_lean_look")
 	check(near(main.view.rotation.x, 0.0), "her form driver keeps the camera pitch")
 	player.form_driver = null
+	# The kiss pitch: his body and the camera blend from the standing angle to her live mouth.
+	var session: FakeKissSession = ctx.body_session
+	session.amount = 1.0
+	ctx.camera.lean_view_forward = 0.0
+	main.view.rotation.x = 0.0
+	player._pitch = 0.0
+	affection.point = main.view.global_position + Vector3(0.0, 0.5, -0.5)
+	view.call("apply_lean_look")
+	var raised := atan2(0.5, 0.5)
+	check(near(float(player._pitch), raised, 0.0001),
+		"the kiss pitches his body to her live mouth")
+	check(near(main.view.rotation.x, raised, 0.0001),
+		"the kiss pitches the camera to her live mouth")
+	affection.point = main.view.global_position + Vector3(0.0, -0.5, -0.5)
+	view.call("apply_lean_look")
+	check(near(float(player._pitch), -raised, 0.0001), "a low mouth pitches him down")
+	session.amount = 0.0
+	view.call("apply_lean_look")
+	check(near(float(player._pitch), 0.1, 0.0001),
+		"no kiss keeps the standing look pitch")
 	C._set_value("camera_pitch_deg", pitch_previous)
 	C._set_value("glance_back_speed", glance_previous)
 

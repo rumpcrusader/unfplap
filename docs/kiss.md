@@ -5,8 +5,8 @@ lean and leaves the Act one intent; the live state consumes it and calls the bod
 or end the kiss. The body's kiss module owns what every other system reads: whether the stock kiss
 is active, whether the act's kiss is shown and the latched side.
 The camera owns the lean-in: its own amount, the forward
-and sideways travel, the over-the-shoulder yaw and the missionary aim from his eye to his authored
-mouth. The body's face module owns the bed kiss's expression layer. The
+and sideways travel, the over-the-shoulder yaw and, in standing, the pitch toward her live mouth.
+The body's face module owns the bed kiss's expression layer. The
 body's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
 starts it.
@@ -37,7 +37,10 @@ The stock kiss bends her chest to reach him after the act's own upper-arm pin, s
 captures both hoof tips before the bend and solves the real foreleg chains back to them. The stock
 rear and hoof kiss rows are zeroed for the run and put back after; the act-level Beat is held for
 the whole kiss, so no unicorn sparkle reads as a spell. The game's kisser is inactive for the act's
-length, so the act feeds it his live mouth and face itself.
+length, so the act feeds it his live mouth and face itself. The target is his lips, not his eye:
+the game's own mouth offset below the camera, moved by the presentation's extra mouth offsets. His
+body and the camera both pitch toward her presented mouth as the kiss amount rises, so a taller
+form is met at her lips instead of the standing neck line.
 
 ## Bed
 
@@ -52,14 +55,18 @@ rig camera the act shapes, not with the kiss. There is no stock affection to end
 The kiss amount ramps in and out on its own curve; the forward drop and travel are distances the
 camera eases with it, and the lateral offset crossfades from the lean's to the kiss's instead of
 adding both, which would overshoot her neck. The side lean is latched for the whole kiss, release
-included. The kiss's mouth sound repeats on its own interval for both poses, keyed on the kiss
+included. The camera fades its kiss path from the act's own latch, so the path is already easing out
+when the player lets go; the stock kiss's slower pose release follows it, with the side still held
+and the player's own lean exactly where it was. The kiss's mouth sound repeats on its own interval for both poses, keyed on the kiss
 being active rather than on the fade.
 
 ## Boundaries
 
 The body's kiss module is the only place the kiss is visible to the rest of the act: `active()`,
-`amount()`, `side()` and its shown answer, which is the player's latch or the stock kiss still
-easing out. The live state latches the side, the camera eases the amount and the module reports the
+`amount()`, `side()` and its shown answer, which is the player's latch. The stock kiss's own
+running and easing state is its separate `active()` answer; the face, the input and the glance ask
+both, so the stock pose keeps her head and expression through its release. The live state latches
+the side, the camera eases the amount and the module reports the
 stock kiss's own state. A world close puts the stock rows back even when the act never reached its
 exit. The Act owns the state machine and the teardown, the camera the shot and the aim, the body the
 expression and the act the trigger and the score.

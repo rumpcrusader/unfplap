@@ -13,7 +13,8 @@ const PlayerBody := preload("player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/kiss")
 
-## The standing mouth offset the presentation may override, in metres at Anon's reference height.
+## The stock kisser's lip offset under his eye, at the reference height. The standing settings add
+## to it.
 const KISS_MOUTH_DROP_M := 0.07
 const KISS_MOUTH_FORWARD_M := 0.02
 ## The stock pose's side hold: effectively forever, so its own side switch cannot fire mid-kiss.
@@ -151,15 +152,16 @@ func active() -> bool:
 	return _base_kiss_active or _base_kiss_releasing
 
 
-## The Progress state's own latch: the kiss the player asked for this act. The standing stock kiss
-## outlives it through its release, so the live answer is the latch or the stock kiss; nothing else
-## writes either one.
+## The Progress state's own latch: the kiss the player asked for this act. The stock kiss
+## outlives it through its release, which `active()` answers; a reader that must follow both asks
+## the two together.
 var _shown := false
 
 
-## The live kiss answer: the state's own latch, or the game's kiss while its release eases.
+## The player's latch only; the stock kiss keeps its own running answer. The camera ramps from
+## this one, so a stock release cannot hold the shot at full lean.
 func shown() -> bool:
-	return _shown or active()
+	return _shown
 
 
 func set_shown(value: bool) -> void:
@@ -199,14 +201,16 @@ func _kiss_height_scale() -> float:
 	return reads.anon_height_scale
 
 
-## The standing kiss's mouth offset; the fixed constants outside the standing pose.
+## Anon's lips: the base game's own mouth offset from the camera origin, plus the standing
+## presentation's additional offsets. The shipped zeros therefore mean "no extra offset", not
+## "aim at his eye".
 func _kiss_mouth_offset() -> Vector3:
 	var drop := KISS_MOUTH_DROP_M
 	var forward := KISS_MOUTH_FORWARD_M
 	var right := 0.0
 	if _pose_family() == "standing":
-		drop = C.mouth_drop
-		forward = C.mouth_forward
+		drop += C.mouth_drop
+		forward += C.mouth_forward
 		right = C.mouth_right
 	return Vector3(right, -drop, -forward) * _kiss_height_scale()
 
@@ -339,12 +343,13 @@ func _end_base_kiss() -> void:
 	_base_kiss_releasing = is_instance_valid(_base_kiss_pose)
 	if not _base_kiss_releasing:
 		_base_kiss_affection = null
-		_kiss_pony_side = 0.0
 		_restore_kiss_forelegs()
 		_stop_kiss_leg_pin()
 
 
 ## Keep the AffectionPose last while its own 0.6 s release eases out, then restore the child order.
+## The latched side survives the release: the camera is still fading its lateral path, and a new
+## kiss or the act's reset is the only thing that changes it.
 func _restore_base_kiss_pose() -> void:
 	_restore_kiss_forelegs()
 	_stop_kiss_leg_pin()
@@ -359,7 +364,6 @@ func _restore_base_kiss_pose() -> void:
 	_base_kiss_pose = null
 	_base_kiss_pose_index = -1
 	_base_kiss_affection = null
-	_kiss_pony_side = 0.0
 	_restore_base_kiss_excitement()
 
 

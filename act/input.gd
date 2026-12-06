@@ -282,9 +282,11 @@ func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 
 
-## The body's kiss latch; false outside an act or before the session is built.
+## The body's kiss latch or its stock release; false outside an act or before the session is built.
 func _kiss_shown() -> bool:
-	return _ctx() != null and _ctx().body_session != null and _ctx().body_session.kiss_shown()
+	if _ctx() == null or _ctx().body_session == null:
+		return false
+	return _ctx().body_session.kiss_shown() or _ctx().body_session.kiss_active()
 
 var _viewport: Viewport = null
 ## The Act's state name and her climax count, pushed by the Act node; a bare part reads the

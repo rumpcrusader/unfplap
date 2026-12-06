@@ -485,4 +485,4 @@ func _pose_family() -> String:
 
 
 func _kiss_active() -> bool:
-	return kiss != null and kiss.shown()
+	return kiss != null and (kiss.shown() or kiss.active())

@@ -411,7 +411,8 @@ func _face_ready() -> String:
 	var anatomy_body: Variant = _ctx().host.missionary_body() if _ctx() != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
 		return "the anatomy is not available"
-	if _ctx() != null and _ctx().body_session != null and _ctx().body_session.kiss_shown():
+	if _ctx() != null and _ctx().body_session != null \
+			and (_ctx().body_session.kiss_shown() or _ctx().body_session.kiss_active()):
 		return "a kiss is running"
 	return ""
 

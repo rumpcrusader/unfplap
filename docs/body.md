@@ -36,7 +36,9 @@ revision refreshes without a suspend.
 The body owns face, reactions, kiss, wings and the per-act voice. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
 they never hold those modules or read their private state. The presentation modules own their own
-values and their own debug reads. Camera, hands and the pose stay Act parts with their own surfaces.
+values and their own debug reads. A look-back glance softens her lids and warms the act's smile;
+the face reads that glance weight from the pose and releases it without taking the expression from
+a spoken line. Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
 each time it is asked and keeps no reference of its own, and it is the only surface for flank,

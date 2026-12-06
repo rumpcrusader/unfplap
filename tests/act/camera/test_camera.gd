@@ -1466,6 +1466,7 @@ func _check_view_writes() -> void:
 	for _i: int in 4:
 		view.call("drive_glance", 0.2)
 	check(pose_view.glance_turn > 0.5, "a forced glance turns the torso toward her side")
+	check(pose_view.glance_face > 0.5, "a look-back glance softens her face")
 	ctx.camera.forced_glance = "R"
 	for _i: int in 6:
 		view.call("drive_glance", 0.2)
@@ -1475,15 +1476,19 @@ func _check_view_writes() -> void:
 	for _i: int in 6:
 		view.call("drive_glance", 0.2)
 	check(absf(pose_view.glance_turn) < 0.05, "an ended glance eases the torso back")
+	check(absf(pose_view.glance_face) < 0.05, "an ended glance returns her face")
 	pose_view.contact_kind = "mouth"
 	ctx.camera.forced_glance = "L"
 	for _i: int in 4:
 		view.call("drive_glance", 0.2)
 	check(absf(pose_view.glance_turn) < 0.05,
 		"the mouth contact holds the torso glance still")
+	check(absf(pose_view.glance_face) < 0.05,
+		"the mouth contact holds the glance face still")
 	pose_view.contact_kind = "opening"
 	view.call("begin_facing", Transform3D.IDENTITY)
 	check(is_zero_approx(pose_view.glance_turn), "a new facing clears the torso glance")
+	check(is_zero_approx(pose_view.glance_face), "a new facing clears the glance face")
 
 	# The standing lean look: the rig pitch and, for a plain rig, the player camera.
 	ctx.camera.forced_glance = ""

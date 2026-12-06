@@ -39,6 +39,7 @@ func _check_defaults(view: RefCounted) -> void:
 	check(view.facing == Basis.IDENTITY and view.facing_amount == 0.0,
 		"a fresh view has no facing")
 	check(is_zero_approx(view.glance_turn), "a fresh view has no glance turn")
+	check(is_zero_approx(view.glance_face), "a fresh view has no glance face")
 	check(view.bed_frame == null and view.authored == null,
 		"a fresh view carries no live space or asset")
 	check(view.forms.is_empty() and view.views.is_empty(), "a fresh view declares no support")
@@ -69,7 +70,9 @@ func _check_fill(view: RefCounted, spec: Variant, config: Dictionary) -> void:
 	view.contact_kind = "mouth"
 	check(view.contact_kind == "mouth", "the contact kind is writable")
 	view.glance_turn = 0.4
+	view.glance_face = 0.6
 	check(is_equal_approx(view.glance_turn, 0.4), "the glance turn is writable")
+	check(is_equal_approx(view.glance_face, 0.6), "the glance face is writable")
 	view.bed_frame = Transform3D.IDENTITY
 	view.authored = spec
 	check(view.bed_frame is Transform3D and is_same(view.authored, spec),
@@ -117,6 +120,7 @@ func _check_clear(view: RefCounted, spec: Variant, config: Dictionary) -> void:
 	check(view.contact_target == Vector3.INF, "clear drops the contact target")
 	check(view.facing == Basis.IDENTITY and view.facing_amount == 0.0, "clear drops the facing")
 	check(is_zero_approx(view.glance_turn), "clear drops the glance turn")
+	check(is_zero_approx(view.glance_face), "clear drops the glance face")
 	check(view.bed_frame == null and view.authored == null,
 		"clear drops the live space and asset")
 	check(view.forms.is_empty() and view.views.is_empty(), "clear empties the support lists")

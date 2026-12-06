@@ -200,6 +200,7 @@ func before() -> void:
 	_kiss = FakeKiss.new()
 	_pose = FakePose.new()
 	_pose.handle.family = "bed"
+	_pose.handle.glance_face = 0.0
 
 
 func teardown() -> void:
@@ -212,6 +213,7 @@ func run() -> void:
 	_check_enter()
 	_check_clock()
 	_check_kiss_layer()
+	_check_glance_face()
 	_check_line_face()
 	_check_bind()
 	_check_post_act_face()
@@ -272,6 +274,33 @@ func _check_kiss_layer() -> void:
 	check_eq(_expressions.releases.size(), before + 1, "the release runs once at zero")
 	face.kiss_face(0.0)
 	check_eq(_expressions.releases.size(), before + 1, "a second zero writes nothing")
+
+
+## A look-back glance lowers the act's lids and adds a warm smile source, but a spoken line owns
+## the expression; the release runs once when the glance and the line are gone.
+func _check_glance_face() -> void:
+	_pose.handle.glance_face = 1.0
+	var face := _face()
+	face.enter()
+	face.update(0.016)
+	check(_expressions.touches.count("unfplap_glance") == 1,
+		"the glance adds its warm smile source")
+	check_eq(_expressions.stares.back(), "true:0.75", "the glance softens the act's lids")
+	_expressions.dialogue_face = "happy"
+	face.update(0.016)
+	check(_expressions.touches.count("unfplap_glance") == 1,
+		"a spoken line keeps the glance from adding another smile")
+	check(_expressions.releases.has("unfplap_glance"),
+		"a spoken line releases the glance smile")
+	_expressions.dialogue_face = ""
+	_pose.handle.glance_face = 0.0
+	face.update(0.016)
+	check_eq(_expressions.stares.back(), "true:0.45", "the glance returns the act's lids")
+	_pose.handle.glance_face = 1.0
+	face.update(0.016)
+	face.exit()
+	check(_expressions.releases.has("unfplap_glance"), "exit releases the glance smile")
+	_pose.handle.glance_face = 0.0
 
 
 ## A spoken line always wins; the act's own face applies only when it owns the expression.

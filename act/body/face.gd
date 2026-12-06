@@ -19,11 +19,13 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/face")
 ## variant when the close window was rewarded.
 enum Phase { ACTIVE, CLIMAX, AFTERGLOW }
 
-## The act's eyelid values, applied outside a kiss.
+## The act's eyelid values, applied outside a kiss, and the look-back glance's softer pair.
 const ACT_LIDS := 0.45
 const CLIMAX_LIDS := 0.0
 const AFTERGLOW_LIDS := 0.9
 const AFTERGLOW_CLOSE_LIDS := 0.95
+const GLANCE_LIDS := 0.75
+const GLANCE_SMILE := 0.62
 
 ## The stable body the face writes to. It is a handle, so a body swap re-points it and the cached
 ## node follows through `bind`.
@@ -56,6 +58,11 @@ var debug_enabled := false
 ## The live phase and the close window's reward, read by the lid tick.
 var phase := Phase.ACTIVE
 var _close_rewarded := false
+## The look-back's live face weight. The pose view publishes it; it stays zero outside the glance
+## and never takes the expression from a spoken line.
+var glance := 0.0
+## True while the glance's warm smile source is applied, so its release runs once.
+var _glance_smile_on := false
 ## The per-frame lid context, filled in place so the tick allocates nothing.
 var _eyes := Beat.new()
 ## Whether the kiss's expression layer is applied, so its release runs once at zero.
@@ -75,6 +82,7 @@ func _init(body_in: Body = null, host_in: Node = null, kiss_in: Kiss = null,
 func enter() -> void:
 	phase = Phase.ACTIVE
 	_close_rewarded = false
+	glance = 0.0
 	end_mood_face()
 	end_face()
 	clear_face()
@@ -90,6 +98,7 @@ func set_smile(smile: float) -> void:
 ## Re-apply the act's own face on a retarget: the active smile and lids, without restarting the
 ## phase or the held mood face.
 func reset_act_face() -> void:
+	glance = 0.0
 	clear_face()
 	set_face(0.45, ACT_LIDS)
 
@@ -97,6 +106,8 @@ func reset_act_face() -> void:
 ## One fixed step: the lids answer the phase, the bed kiss writes its expression layer and the
 ## held mood face ages. All three must run here to beat the game's own face controller.
 func update(dt: float) -> void:
+	glance = _glance_weight()
+	_glance_smile_tick()
 	eyes_for(phase, _close_rewarded, _kiss_active())
 	if _pose_family() == "bed":
 		kiss_face(_kiss_amount())
@@ -139,6 +150,7 @@ func bind(body_in: Body, host_in: Node) -> void:
 		return
 	var node := body_in.node()
 	if _bound_node != node:
+		_release_glance_smile()
 		end_mood_face()
 	body = body_in
 	host = host_in
@@ -171,6 +183,7 @@ func set_face(smile: float, lids: float, hold_seconds := 0.0) -> void:
 func clear_face() -> void:
 	if is_instance_valid(face_timer):
 		face_timer.stop()
+	_release_glance_smile()
 	var pony := _pony()
 	if pony == null:
 		return
@@ -208,7 +221,7 @@ func eyes_tick(context: Beat) -> void:
 	var lids := -1.0
 	match context.state:
 		Phase.ACTIVE:
-			lids = ACT_LIDS
+			lids = lerpf(ACT_LIDS, GLANCE_LIDS, glance)
 		Phase.CLIMAX:
 			lids = CLIMAX_LIDS
 		Phase.AFTERGLOW:
@@ -368,8 +381,8 @@ func rows(context: Beat) -> Array[String]:
 	result.append("pony=%s state=%d hud_mood=%s base_mood=%s" % [
 		str(pony.name) if pony != null else "?", context.state,
 		str(context.hud_mood), str(context.base_mood)])
-	result.append("act_face=%s dialogue_face=%s stare_release=%.2f" % [
-		act_face, dialogue_face(), maxf(0.0, stare_release_until - _now())])
+	result.append("act_face=%s dialogue_face=%s glance=%.2f stare_release=%.2f" % [
+		act_face, dialogue_face(), glance, maxf(0.0, stare_release_until - _now())])
 	var fluster := World.face(pony).fluster_amount() if pony != null else 0.0
 	result.append("climax_mode=%s blush_arc=%s fluster=%.2f" % [
 		str(context.mode), str(context.blush_arc), fluster])
@@ -450,6 +463,8 @@ func start_upset(mood: String) -> void:
 ## Teardown: drop the held face and the act's own face.
 func shutdown() -> void:
 	end_face()
+	_release_glance_smile()
+	glance = 0.0
 	if is_instance_valid(mood_face):
 		mood_face.queue_free()
 	mood_face = null
@@ -486,3 +501,39 @@ func _pose_family() -> String:
 
 func _kiss_active() -> bool:
 	return kiss != null and (kiss.shown() or kiss.active())
+
+
+## The look-back glance's weight from the live pose view, or zero outside a pose.
+func _glance_weight() -> float:
+	if pose == null:
+		return 0.0
+	var view: Variant = pose.view()
+	if view == null:
+		return 0.0
+	return clampf(float(view.glance_face), 0.0, 1.0)
+
+
+## The glance's warm smile: live only outside a kiss and a spoken line, so neither is overwritten.
+func _glance_smile_tick() -> void:
+	var active := glance > 0.001 and phase == Phase.ACTIVE and not _kiss_active() \
+		and dialogue_face().is_empty()
+	if not active:
+		_release_glance_smile()
+		return
+	var pony := _pony()
+	if pony == null:
+		return
+	var face_view := World.face(pony)
+	if face_view.controller() == null:
+		return
+	face_view.touch("unfplap_glance", GLANCE_SMILE * glance, 0.0)
+	_glance_smile_on = true
+
+
+func _release_glance_smile() -> void:
+	if not _glance_smile_on:
+		return
+	var pony := _pony()
+	if pony != null:
+		World.face(pony).release_touch("unfplap_glance")
+	_glance_smile_on = false

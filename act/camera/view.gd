@@ -58,6 +58,8 @@ var _glance_head_back := 0.0
 ## The torso share of the glance, signed and eased with the head-back. The pose overlay owns the
 ## spine write; this value is the only thing it reads.
 var _glance_turn := 0.0
+## The look-back face weight, eased with the same fade and read by the body's face.
+var _glance_face := 0.0
 
 ## The authored bed look path's live blend: the reusable weights and the travel from the start shot
 ## in bed space, plus whether the live asset supplied a usable path this tick. The asset is read
@@ -313,7 +315,8 @@ func begin_facing(transform: Transform3D) -> void:
 	_glance_sign_set = false
 	_glance_head_back = 0.0
 	_glance_turn = 0.0
-	_publish_glance_turn()
+	_glance_face = 0.0
+	_publish_glance()
 	# The standing placement starts before the pose session builds; arm the first wait when the
 	# config is available on the first drive tick instead of reading an empty config here.
 	_glance_wait = -1.0
@@ -360,7 +363,8 @@ func reset() -> void:
 	_glance_sign_set = false
 	_glance_head_back = 0.0
 	_glance_turn = 0.0
-	_publish_glance_turn()
+	_glance_face = 0.0
+	_publish_glance()
 	_shot_weights.clear()
 	_shot_offset_bed = Vector3.ZERO
 	_shot_valid = false
@@ -377,7 +381,8 @@ func reset_facing() -> void:
 	_glance_left = 0.0
 	_glance_back = false
 	_glance_turn = 0.0
-	_publish_glance_turn()
+	_glance_face = 0.0
+	_publish_glance()
 
 
 func tick_depth(delta: float) -> void:
@@ -527,6 +532,7 @@ func _drive_glance(delta: float) -> void:
 			_glance_head_back = move_toward(_glance_head_back, 0.0, delta / _glance_back_fade())
 			_ctx().host.set_head_back.call(_glance_head_back)
 		_ease_glance_turn(delta, 0.0)
+		_ease_glance_face(delta, 0.0)
 		_ctx().host.write_forced_glance("")
 		_glance_left = 0.0
 		_glance_back = false
@@ -535,17 +541,19 @@ func _drive_glance(delta: float) -> void:
 	# look up at Anon instead of waiting for a random glance.
 	var lean_up: bool = float(_ctx().camera.lean_forward) >= 0.95 \
 		and absf(float(_ctx().camera.lean_side)) <= 0.2 and not _kiss_active()
+	var back_target := 0.0
 	if _pose_live() and _ctx().host.set_head_back.is_valid():
-		var back_target := 1.0 if (not str(_ctx().camera.forced_glance).is_empty() or lean_up \
+		back_target = 1.0 if (not str(_ctx().camera.forced_glance).is_empty() or lean_up \
 			or (_glance_left > 0.0 and _glance_back)) else 0.0
 		_glance_head_back = move_toward(_glance_head_back, back_target, delta / _glance_back_fade())
 		_ctx().host.set_head_back.call(_glance_head_back)
+	var turn_locked := _mouth_contact()
+	_ease_glance_face(delta, 0.0 if turn_locked else back_target)
 	# The forced, lean-up and random glances all read the pose config. The standing placement can
 	# begin before the pose session builds, so wait for the config instead of indexing an empty one.
 	if _pose_cfg.is_empty():
 		_ease_glance_turn(delta, 0.0)
 		return
-	var turn_locked := _mouth_contact()
 	var secondary: Object = body.physical().secondary()
 	if not str(_ctx().camera.forced_glance).is_empty():
 		_glance_sign_set = true
@@ -593,13 +601,22 @@ func _drive_glance(delta: float) -> void:
 func _ease_glance_turn(delta: float, target: float) -> void:
 	_glance_turn = move_toward(_glance_turn, clampf(target, -1.0, 1.0),
 		delta / _glance_back_fade())
-	_publish_glance_turn()
+	_publish_glance()
 
 
-func _publish_glance_turn() -> void:
+## The look-back face weight, eased with the same fade as the head-back. The face reads it; the
+## camera never writes an expression.
+func _ease_glance_face(delta: float, target: float) -> void:
+	_glance_face = move_toward(_glance_face, clampf(target, 0.0, 1.0),
+		delta / _glance_back_fade())
+	_publish_glance()
+
+
+func _publish_glance() -> void:
 	var view: Variant = _ctx().pose_view if _ctx() != null else null
 	if view != null:
 		view.glance_turn = _glance_turn
+		view.glance_face = _glance_face
 
 
 ## True while the pose owns the mouth contact. The oral anchor holds still, so the torso turn is

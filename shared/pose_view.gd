@@ -60,6 +60,8 @@ var facing := Basis.IDENTITY
 var facing_amount := 0.0
 ## The standing glance's torso turn, signed -1..1. The camera writes it; the pose overlay reads it.
 var glance_turn := 0.0
+## The look-back glance's face weight, 0..1. The camera writes it; the body's face reads it.
+var glance_face := 0.0
 
 ## The live space the authored pose is rendered in, or null outside a pose.
 var bed_frame: Variant = null
@@ -140,5 +142,6 @@ func clear() -> void:
 	facing = Basis.IDENTITY
 	facing_amount = 0.0
 	glance_turn = 0.0
+	glance_face = 0.0
 	bed_frame = null
 	authored = null

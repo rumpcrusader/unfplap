@@ -33,8 +33,9 @@ func enter(ctx: T.Context) -> void:
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.afterglow()
-	ctx.face.afterglow(_close_rewarded(ctx))
-	ctx.face.act_beat("afterglow", ctx.face.beat_context(), C.face_debug)
+	if ctx.body_session != null:
+		ctx.body_session.face_afterglow(_close_rewarded(ctx))
+		ctx.body_session.face_beat("afterglow", ctx.body_session.face_beat_context(), C.face_debug)
 	L.debug("pose=%s pony=%s", [ctx.request.pose, ctx.mare_id])
 
 
@@ -57,23 +58,22 @@ func update(dt: float, ctx: T.Context) -> T.State:
 	ctx.camera.update(dt, World.paused())
 	ctx.hands.set_actionable(ctx.camera.at_actions_allowed())
 	ctx.hands.update(dt)
-	ctx.reactions.blush_tick(dt)
-	ctx.face.update(dt)
-	var kiss: RefCounted = ctx.kiss
-	if kiss != null:
-		kiss.tick(dt)
+	if ctx.body_session != null:
+		ctx.body_session.reactions_blush_tick(dt)
+		ctx.body_session.face_update(dt)
+		ctx.body_session.kiss_tick(dt)
 	ctx.dialogue.tick()
 	var afterglow: RefCounted = ctx.afterglow
 	if afterglow != null:
 		afterglow.close_tick(dt)
-	var wings: RefCounted = ctx.wings
-	if wings != null:
-		wings.afterglow_tick(dt)
+	if ctx.body_session != null:
+		ctx.body_session.wings_afterglow_tick(dt)
 	# The close window rewards a caress while it runs; the face keeps the reward it earned.
 	var rewarded := _close_rewarded(ctx)
 	if rewarded != _rewarded:
 		_rewarded = rewarded
-		ctx.face.afterglow(rewarded)
+		if ctx.body_session != null:
+			ctx.body_session.face_afterglow(rewarded)
 	if held:
 		return Finish.new(Types.FinishReason.COMPLETED)
 	return null
@@ -81,6 +81,21 @@ func update(dt: float, ctx: T.Context) -> T.State:
 
 func exit(_ctx: T.Context) -> void:
 	pass
+
+
+## The body resumed inside the held afterglow: the session rebuilt the pose and the camera, and the
+## state re-applies its own row, wing fold, provider presentation and close face.
+func resume_body(ctx: T.Context) -> void:
+	if ctx.camera != null:
+		ctx.camera.afterglow()
+	var afterglow: RefCounted = ctx.afterglow
+	if afterglow != null:
+		_apply_presentation(ctx, afterglow)
+	var integrations: RefCounted = ctx.integrations
+	if integrations != null:
+		integrations.afterglow()
+	if ctx.body_session != null:
+		ctx.body_session.face_afterglow(_close_rewarded(ctx))
 
 
 ## The afterglow row the part builds, applied to the pose part: the mouth contact releases, the
@@ -94,10 +109,8 @@ func _apply_presentation(ctx: T.Context, afterglow: RefCounted) -> void:
 	tail.target(float(row.tail_target))
 	if int(row.tail_flicks) > 0:
 		tail.flick(int(row.tail_flicks))
-	if bool(row.wings):
-		var wings: RefCounted = ctx.wings
-		if wings != null:
-			wings.begin_afterglow()
+	if bool(row.wings) and ctx.body_session != null:
+		ctx.body_session.wings_begin_afterglow()
 
 
 ## Whether the close window earned its reward; a bed afterglow has no window.

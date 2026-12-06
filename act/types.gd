@@ -9,8 +9,6 @@ const Host := preload("host.gd")
 const PoseTypes := preload("pose/types.gd")
 const Camera := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
-const Face := preload("face/face.gd")
-const Reactions := preload("reactions/reactions.gd")
 const ActInput := preload("input.gd")
 const Consent := preload("consent.gd")
 const Hold := preload("hold.gd")
@@ -18,17 +16,15 @@ const ActLock := preload("../act_lock/api.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
 const AfterglowPresentation := preload("afterglow_presentation.gd")
-const Kiss := preload("kiss.gd")
-const Wings := preload("pose/wing_control.gd")
 const Integrations := preload("integrations.gd")
 const Mares := preload("../mares/api.gd")
 const History := preload("../history/api.gd")
 const Hud := preload("../hud/api.gd")
-const AudioService := preload("../audio/api.gd")
-const Anatomy := preload("../anatomy/mare/node.gd")
 const AnatomyCore := preload("../anatomy/core.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
-const AnonAnatomy := preload("../anatomy/anon/node.gd")
+const Body := preload("body/handle.gd")
+const PlayerBody := preload("body/player_body.gd")
+const BodySession := preload("body/session.gd")
 const Readiness := preload("readiness/part.gd")
 const Dialogue := preload("../dialogue/api.gd")
 const Handover := preload("handover.gd")
@@ -60,9 +56,12 @@ class AutoReadout extends RefCounted:
 ## stays private to that state.
 class Context extends RefCounted:
 	var request: Types.ActStartRequest = Types.ActStartRequest.new()
-	var player: Node
-	## The mare's live body, re-read from the roster after a body swap.
-	var mare: Node3D
+	## The player's stable handle: the rig, the visible body and his typed world views.
+	var player: PlayerBody
+	## The mare's stable presented-body handle; the roster re-points it after a body change.
+	var mare: Body
+	## The act's body part: the one surface the states and the handover call for the body claims.
+	var body_session: BodySession
 	## The mare's stored character rows and the act's fixed step, the frame values the parts read.
 	var profile: Dictionary = {}
 	var physics_delta := 0.0
@@ -84,16 +83,11 @@ class Context extends RefCounted:
 	var pose_view: PoseView
 	var camera: Camera
 	var hands: Hands
-	var face: Face
-	var reactions: Reactions
 	var hud: Hud
-	## Found as nodes on the pair; null when the optional part is off.
-	var anatomy: Anatomy
 	## The live anatomy act handle: the start and a resume set it, the anatomy's own exit ends it.
 	var anatomy_act: AnatomyCore.ActPresentation
 	## The Act's anatomy part: it poses and steps the handle above and routes its commands.
 	var anatomy_stage: AnatomyStage
-	var anon_anatomy: AnonAnatomy
 	var mares: Mares
 	var history: History
 	var dialogue: Dialogue
@@ -111,11 +105,7 @@ class Context extends RefCounted:
 	var placement: Placement
 	## The held afterglow's presentation and close window.
 	var afterglow: AfterglowPresentation
-	var kiss: Kiss
-	var wings: Wings
 	var integrations: Integrations
-	## The audio service's per-act handle; null when audio is off.
-	var audio: AudioService.ActAudio
 	## The body-change part: the swap record and the watcher the Act applies one action from.
 	var handover: Handover
 	## The optional room-scale module; null on desktop, in a bed act and without the anatomy.
@@ -129,7 +119,7 @@ class Context extends RefCounted:
 
 	## The mare's display name, or the neutral one when the body is gone.
 	func display_name() -> String:
-		return str(mare.name) if is_instance_valid(mare) else "the pony"
+		return mare.display_name() if mare != null else "the pony"
 
 
 	## The pose's own presentation flags. The Act sets them at each state entry; the pose reads
@@ -161,3 +151,8 @@ class State extends RefCounted:
 	## Called on the state being left, before the next state enters.
 	@abstract
 	func exit(ctx: Context) -> void
+
+	## The state re-asserts its own presentation after a successful body resume. A state without a
+	## swap-specific presentation keeps the no-op.
+	func resume_body(_ctx: Context) -> void:
+		pass

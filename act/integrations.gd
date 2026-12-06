@@ -231,7 +231,8 @@ func _refresh_binding(provider: ProviderState, binding: String) -> Node:
 
 
 func _resolve(steps: Array) -> Variant:
-	var current: Variant = _ctx().mare if _ctx() != null else null
+	var mare := _ctx().mare if _ctx() != null else null
+	var current: Variant = mare.node() if mare != null else null
 	for raw: Variant in steps:
 		if not raw is Dictionary:
 			return null
@@ -412,12 +413,9 @@ static func _has_property(node: Node, property: String) -> bool:
 
 
 func _find_affection() -> Node:
-	if _ctx() == null:
+	if _ctx() == null or _ctx().mare == null:
 		return null
-	var pony: Variant = _ctx().mare
-	if pony is Node:
-		return (pony as Node).get_node_or_null("Affection")
-	return null
+	return _ctx().mare.affection()
 
 
 func _affection_kind() -> String:

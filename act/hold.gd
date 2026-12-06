@@ -5,6 +5,8 @@ extends RefCounted
 ## teardown serves every route.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("body/handle.gd")
+const PlayerBody := preload("body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hold")
 
 ## The act lease's owner namespace: `unfplap:<id>`.
@@ -23,7 +25,9 @@ class Scene extends RefCounted:
 
 
 ## The body the lease holds; the Act re-binds it after a body swap.
-var pony: Node3D = null
+var body: Body = null
+## The player whose rig and controls the lease holds.
+var player: PlayerBody = null
 ## The pose family the face-turn hold reads; the Act keeps it current.
 var pose_family := ""
 ## The scene the act found: the player, her, the bed and the camera. It is captured by Start once
@@ -31,7 +35,10 @@ var pose_family := ""
 var scene := Scene.new()
 ## The bed the token was captured on, so the restore can apply its own move.
 var scene_bed: Node3D = null
-var nav: Node = null
+## The navigator view the claim made, kept beside its node so a body swap gives back the old
+## body's lease rather than the new body's.
+var _nav_view: WORLD.Navigator = null
+var _nav_node: Node = null
 var token := ""
 var nav_old_wander := true
 var face_turn_rate_owned := false
@@ -51,13 +58,33 @@ var _beat_saved := false
 var _beat_paused := false
 
 
-func _init(pony_in: Node3D) -> void:
-	pony = pony_in
+func _init(body_in: Body, player_in: PlayerBody) -> void:
+	body = body_in
+	player = player_in
 
 
-## A body swap re-points the same ledger at the new body; the ownership flags are unchanged.
-func rebind(pony_in: Node3D) -> void:
-	pony = pony_in
+## A body swap re-points the same ledger at the new body; the ownership flags are unchanged. A
+## shared Beat hold survives the swap, so the new body's own timer is resolved and paused here.
+func rebind(body_in: Body) -> void:
+	body = body_in
+	_beat = null
+	_beat_saved = false
+	_beat_paused = false
+	if _beat_holders.is_empty():
+		return
+	_resolve_beat()
+	if is_instance_valid(_beat):
+		_beat.paused = true
+
+
+## Release the body-bound claims before a swap: restore the old kisser's process and the old Beat,
+## then forget them. The player's controls stay locked for the act; that is the exit's release.
+func release_body() -> void:
+	if is_instance_valid(kisser) and kisser_processing:
+		kisser.set_physics_process(true)
+	kisser = null
+	kisser_processing = false
+	_restore_beat()
 
 
 ## The Act keeps the current pose family here; only the standing face-turn hold reads it.
@@ -71,11 +98,11 @@ func capture_scene(bed: Node3D) -> void:
 	scene.saved = false
 	scene.bed_saved = false
 	scene_bed = bed
-	var player: Node3D = WORLD.player_rig()
-	if not is_instance_valid(pony) or not is_instance_valid(player):
+	var rig := player.rig() if player != null else null
+	if body == null or body.node() == null or not is_instance_valid(rig):
 		return
-	scene.player = player.global_transform
-	scene.pony = pony.global_transform
+	scene.player = rig.global_transform
+	scene.pony = body.transform()
 	scene.bed_saved = is_instance_valid(bed)
 	if scene.bed_saved:
 		scene.bed = bed.global_transform
@@ -87,17 +114,17 @@ func capture_scene(bed: Node3D) -> void:
 func restore_scene() -> void:
 	if not scene.saved:
 		return
-	var player: Node3D = WORLD.player_rig()
-	if not is_instance_valid(pony) or not is_instance_valid(player):
+	var rig := player.rig() if player != null else null
+	if body == null or body.node() == null or not is_instance_valid(rig):
 		return
 	var delta := Transform3D.IDENTITY
 	var bed_shift := 0.0
 	if is_instance_valid(scene_bed) and scene.bed_saved:
 		delta = scene_bed.global_transform * scene.bed.affine_inverse()
 		bed_shift = scene_bed.global_position.distance_to(scene.bed.origin)
-	player.global_transform = delta * scene.player
-	pony.global_transform = delta * scene.pony
-	pony.reset_physics_interpolation()
+	rig.global_transform = delta * scene.player
+	body.reset_motion(delta * scene.pony)
+	body.reset_physics_interpolation()
 	L.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
 		bed_shift, str((delta * scene.player).origin), str((delta * scene.pony).origin)])
 
@@ -109,11 +136,13 @@ func claim_nav(owner_id: String) -> bool:
 
 
 func _claim(owner_id: String) -> bool:
-	if not is_instance_valid(pony):
+	if body == null or not body.live():
 		return false
-	var lease := WORLD.navigator(pony)
-	nav = lease.node()
-	if nav == null:
+	var lease := body.navigator()
+	if lease == null:
+		return false
+	var nav_node := lease.node()
+	if nav_node == null:
 		return false
 	if lease.reserved() != "":
 		return false
@@ -122,42 +151,48 @@ func _claim(owner_id: String) -> bool:
 	lease.stay()
 	lease.set_owner(token)
 	lease.set_wander(false)
-	return lease.owner() == token
+	if lease.owner() != token:
+		return false
+	_nav_view = lease
+	_nav_node = nav_node
+	return true
 
 
 ## Re-assert the lease on every tick if another system changed the owner.
 func keep_nav() -> void:
-	# The handle the claim recorded, not the live body read: a teardown that lost the body still
+	# The view the claim recorded, not the live body read: a teardown that lost the body still
 	# has to give the lease back.
-	if nav == null or not is_instance_valid(nav):
+	if _nav_view == null or _nav_node == null or not is_instance_valid(_nav_node):
 		return
-	var lease := WORLD.navigator(nav)
-	if lease.owner() != token:
-		lease.stay()
-		lease.set_owner(token)
-		lease.set_wander(false)
+	if _nav_view.owner() != token:
+		_nav_view.stay()
+		_nav_view.set_owner(token)
+		_nav_view.set_wander(false)
 
 
 ## Give the navigator back and restore the wander flag it had before the act.
 func release_nav() -> void:
-	if nav == null or not is_instance_valid(nav):
-		nav = null
+	if _nav_view == null or _nav_node == null or not is_instance_valid(_nav_node):
+		_nav_view = null
+		_nav_node = null
 		token = ""
 		return
-	var lease := WORLD.navigator(nav)
-	if lease.owner() == token:
-		lease.set_owner("")
-	lease.set_wander(nav_old_wander)
-	nav = null
+	if _nav_view.owner() == token:
+		_nav_view.set_owner("")
+	_nav_view.set_wander(nav_old_wander)
+	_nav_view = null
+	_nav_node = null
 	token = ""
 
 
 ## Hold the standing face-turn rate at zero without pausing locomotion or emotions. A forced call
 ## also pauses it in a non-standing pose, for the failed-start report.
 func pause_face_turn(force: bool = false) -> void:
-	if (not force and pose_family != "standing") or not is_instance_valid(pony):
+	if (not force and pose_family != "standing") or body == null or not body.live():
 		return
-	var view := WORLD.pony(pony)
+	var view := body.pony()
+	if view == null:
+		return
 	if face_turn_rate_owned:
 		if absf(view.face_turn_rate()) > 0.0001:
 			view.set_face_turn_rate(0.0)
@@ -172,8 +207,10 @@ func pause_face_turn(force: bool = false) -> void:
 
 
 func restore_face_turn() -> void:
-	if face_turn_rate_owned and is_instance_valid(pony):
-		WORLD.pony(pony).set_face_turn_rate(face_turn_rate_saved)
+	if face_turn_rate_owned and body != null and body.live():
+		var view := body.pony()
+		if view != null:
+			view.set_face_turn_rate(face_turn_rate_saved)
 	face_turn_rate_owned = false
 	face_turn_rate_saved = -1.0
 
@@ -181,9 +218,11 @@ func restore_face_turn() -> void:
 ## Drop the conversation listener while the act owns her attention, so another speaker cannot turn
 ## her away. The Act passes false in the afterglow and the restore.
 func keep_attention(held := true) -> void:
-	if not held or not is_instance_valid(pony):
+	if not held or body == null or not body.live():
 		return
-	WORLD.navigator(pony).set_conversation_target(null, false)
+	var view := body.navigator()
+	if view != null:
+		view.set_conversation_target(null, false)
 
 
 ## Hold the player's controls for the act: movement with the game's `kiss_hold` meta and the game's
@@ -192,18 +231,18 @@ func keep_attention(held := true) -> void:
 ## lease's: the act's input shield writes it while the act lives and the player initiator owns the
 ## idle value it restores afterwards.
 func lock_player() -> void:
-	if not WORLD.ready():
+	if not WORLD.ready() or player == null:
 		return
-	var body: Node3D = WORLD.player_rig()
-	if not is_instance_valid(body):
+	var rig := player.rig()
+	if not is_instance_valid(rig):
 		return
 	if not controls_owned:
-		controls_saved = WORLD.anon().controls_locked()
+		controls_saved = player.controls_locked()
 		controls_owned = true
-	WORLD.anon().set_controls_locked(true)
-	had_kiss_hold = body.has_meta("kiss_hold")
+	player.set_controls_locked(true)
+	had_kiss_hold = player.kiss_hold()
 	if not had_kiss_hold:
-		body.set_meta("kiss_hold", true)
+		player.set_kiss_hold(true)
 	var found: Node = WORLD.affection().kisser()
 	if is_instance_valid(found):
 		kisser = found
@@ -220,12 +259,11 @@ func unlock_player() -> void:
 		kisser.set_physics_process(true)
 	kisser = null
 	kisser_processing = false
-	if is_instance_valid(WORLD.player_rig()):
-		var body: Node3D = WORLD.player_rig()
+	if player != null and is_instance_valid(player.rig()):
 		if controls_owned:
-			WORLD.anon().set_controls_locked(controls_saved)
-		if not had_kiss_hold and body.has_meta("kiss_hold"):
-			body.remove_meta("kiss_hold")
+			player.set_controls_locked(controls_saved)
+		if not had_kiss_hold and player.kiss_hold():
+			player.set_kiss_hold(false)
 	controls_owned = false
 	controls_saved = false
 	locked_player = false
@@ -237,7 +275,8 @@ func release_carry() -> bool:
 	if not is_instance_valid(WORLD.world_root()):
 		return false
 	var reach: Node = WORLD.interactor()
-	if not is_instance_valid(reach) or not is_instance_valid(pony):
+	var pony := body.node() if body != null else null
+	if not is_instance_valid(reach) or pony == null:
 		return false
 	if not WORLD.affection().carry_ours(reach, pony):
 		return false
@@ -249,13 +288,14 @@ func release_carry() -> bool:
 
 ## End the game's cuddle session before the act takes the pose.
 func end_cuddle() -> void:
-	if not is_instance_valid(pony):
+	if body == null:
 		return
-	var session: Node = pony.get_node_or_null("CuddleSession")
+	var physical := body.physical()
+	var session: Node = physical.cuddle_session()
 	if session != null and (bool(session.get("enabled")) or float(session.get("blend")) > 0.0):
 		WORLD.affection().end_cuddle(session)
-	if pony.has_meta("cuddle_active"):
-		pony.remove_meta("cuddle_active")
+	if physical.cuddle_active():
+		physical.clear_cuddle()
 
 
 ## Acquire a named hold on the game's excitement Beat: the first holder saves the current pause
@@ -286,12 +326,12 @@ func release_beat(owner: String) -> void:
 
 
 func _resolve_beat() -> void:
-	if not is_instance_valid(pony):
+	if body == null or not body.live():
 		return
-	var excitement: Variant = pony.get("excitement")
-	if not excitement is Node:
+	var excitement := body.physical().excitement()
+	if excitement == null:
 		return
-	var beat: Variant = (excitement as Node).get_node_or_null("Beat")
+	var beat: Variant = excitement.get_node_or_null("Beat")
 	if not beat is Timer:
 		return
 	_beat = beat as Timer

@@ -16,6 +16,13 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
+const BODY_ACTIONS := preload("res://mods/unfplap/act/body/actions.gd")
+const STOOL_SERVICE := preload("res://mods/unfplap/stool/api.gd")
 
 const MARE_ID := "node_mare"
 
@@ -157,11 +164,12 @@ class Harness extends RefCounted:
 	var history: HISTORY
 	var hud: HUD
 	var dialogue: DIALOGUE
+	var stool_service: STOOL_SERVICE = null
 	var builds := 0
 
 	func build(request: Types.ActStartRequest) -> Node:
 		builds += 1
-		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null)
+		return ACT.new(request, lock, mares, history, hud, dialogue, null, stool_service, null)
 
 
 ## Anon's body under the player rig: it carries the desktop driver the Act's facts answer.
@@ -172,12 +180,71 @@ class FakeAnon extends Node3D:
 ## The mare body the speech stop reads: the base game's speaking flag and its one stop verb.
 class FakeMare extends Node3D:
 	var speaking := false
+	var skeleton: Variant = null
+	var excitement: Variant = null
+	var body_scale := 1.0
 
 	func is_speaking() -> bool:
 		return speaking
 
 	func stop_speaking() -> void:
 		speaking = false
+
+
+## The stool facade the Act builds its part from; the swap check only re-points the handle.
+class FakeStoolService extends STOOL_SERVICE:
+	func _init() -> void:
+		pass
+
+
+## The navigator the scene lease claims; plain fields the game's typed reads set.
+class FakeNavigator extends Node:
+	var command_owner := ""
+	var reserved_by := ""
+	var wander_enabled := true
+	var face_point := Vector3.ZERO
+
+	func stay() -> void:
+		pass
+
+	func set_conversation_target(_target: Variant, _turn: bool) -> void:
+		pass
+
+
+## The session whose release plan fails; the Act must route it to the one exit, not a resume.
+class FailingSession extends SESSION:
+	func _is_live() -> bool:
+		return true
+
+	func suspend_for_swap() -> bool:
+		return false
+
+
+## The wing controller's act verbs, recorded without a scene, so the swap smoke can count the
+## release and the resume's re-arm.
+class FakeWings extends WINGS:
+	var resets := 0
+	var releases := 0
+
+	func _init() -> void:
+		pass
+
+	func reset() -> void:
+		resets += 1
+
+	func release() -> void:
+		releases += 1
+
+
+## A live state that counts its resume hook, so a failed suspend can prove it never ran.
+class ResumeState extends NamedState:
+	var resumes := 0
+
+	func _init(value: String) -> void:
+		super(value)
+
+	func resume_body(_ctx: T.Context) -> void:
+		resumes += 1
 
 
 ## Anon's rig with the controls flag the game's own inventory, fly and jump gates read.
@@ -307,6 +374,11 @@ func run() -> void:
 	_check_lost_body_live()
 	_check_world_less_exit_aborts()
 	_check_body_swap()
+	_check_body_composition()
+	_check_body_form_refresh()
+	_check_prepare_adoption_caches()
+	_check_live_swap()
+	_check_watch_failed_suspend()
 	_check_pose_driver()
 	_check_presentation_bindings()
 	_check_host_bindings()
@@ -331,13 +403,14 @@ func _new_mare() -> Node3D:
 	return mare
 
 
-func _request() -> Types.ActStartRequest:
+func _request(mare: Node3D = null, bed: Node3D = null) -> Types.ActStartRequest:
 	var request := Types.ActStartRequest.new()
 	request.initiator = Types.Initiator.PLAYER
-	request.mare = _mares.current
+	request.mare = mare if mare != null else _mares.current
 	request.mare_id = MARE_ID
 	request.pose = CATALOG.MISSIONARY
 	request.source = "bed_side"
+	request.bed = bed
 	request.is_private = true
 	return request
 
@@ -467,19 +540,238 @@ func _check_body_swap() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
 	var before: T.Context = act.context()
+	var handle := before.mare
 	var swap := _new_mare()
 	_mares.swap_to = swap
 	act._physics_process(0.016)
 	check_same(act.context(), before, "the act keeps its one context")
-	check_same(act.context().mare, swap, "the act re-points at the new body")
+	check_same(act.context().mare, handle, "the body handle is stable across the retarget")
+	check_same(act.context().mare.node(), swap, "the act re-points at the new body")
 	check(not act.context().suspended, "the act is not left suspended after the re-bind")
 	check_eq(act.context().live.state, "Start", "the re-bind does not reset the state")
 	check_eq(str(act._state.name()), "Start", "the state survives the body swap")
+	check_same(act.context().body_session.mare(), handle,
+		"the session keeps the one stable handle")
+	check_eq(act.context().metrics.forms, [MARE_ID],
+		"a roster retarget onto the same own form does not repeat the sequence")
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "the pending start still ends the act")
 	_drop_act(act)
 	swap.free()
 	_mare = _ensure_mare()
+
+
+## The Act's body composition: the session owns the claims, consent and the afterglow read it, and
+## the handover is wired to it. The Host's anatomy react is the session's verb.
+func _check_body_composition() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	check_not_null(ctx.body_session, "the Act builds its one body session")
+	check_same(ctx.consent.session, ctx.body_session, "consent holds the act's session")
+	check_same(ctx.afterglow.session, ctx.body_session, "the afterglow holds the act's session")
+	check_same(ctx.handover.body, ctx.body_session, "the handover owns the act's session")
+	check_eq(ctx.body_session.binding_id(), "act_body", "the session names its binding")
+	check(ctx.host.play_mouth_kiss.is_valid(), "the kiss sound reaches the session")
+	var anatomy := FakeAct.new()
+	ctx.anatomy_act = anatomy
+	ctx.host.touch("kiss")
+	check_eq(anatomy.reacts, 1, "the Host's kiss react reaches the session once")
+	ctx.anatomy_act = null
+	_drop_act(act)
+
+
+## A form revision reaches the Act as one form sequence entry: the session's signal is the Act's
+## one note, and a repeat of the same form does not extend the sequence.
+func _check_body_form_refresh() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	var session: T.BodySession = ctx.body_session
+	var form := BODY_FORM.default_form(ctx.mare.node())
+	form.form_id = "shape_b"
+	form.revision = 1
+	session._adopt_handle(ctx.mare.node(), form)
+	check_eq(ctx.metrics.form_id, "shape_b", "the Act notes the adopted form")
+	check_eq(ctx.metrics.forms.size(), 2, "the adopted form extends the sequence once")
+	session._adopt_handle(ctx.mare.node(), form)
+	check_eq(ctx.metrics.forms.size(), 2, "the same form does not repeat the sequence")
+	check_eq(ctx.live.form_hint, "", "the form stays out of the HUD")
+	_drop_act(act)
+
+
+## A replacement body with the parts the body-bound caches read: a pose skeleton, a navigator, a
+## flank and the shared excitement Beat.
+func _live_mare(name: String, with_nav := false) -> FakeMare:
+	var mare := FakeMare.new()
+	mare.name = name
+	root.add_child(mare)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	mare.add_child(skeleton)
+	mare.skeleton = skeleton
+	if with_nav:
+		var navigator := FakeNavigator.new()
+		navigator.name = "Navigator"
+		mare.add_child(navigator)
+	var flank := Node.new()
+	flank.name = "FlankTouch"
+	mare.add_child(flank)
+	var excitement := Node.new()
+	excitement.name = "Excitement"
+	mare.add_child(excitement)
+	var beat := Timer.new()
+	beat.name = "Beat"
+	excitement.add_child(beat)
+	mare.excitement = excitement
+	return mare
+
+
+## The shared excitement Beat a hold resolves from a body.
+func _beat_of(mare: FakeMare) -> Timer:
+	return mare.excitement.get_node("Beat") as Timer
+
+
+## The session's private implementation, where the presentation modules live; a suite reaches it to
+## swap one stub in and to read the module caches a body change re-points.
+func _ops(ctx: T.Context) -> BODY_ACTIONS:
+	return ctx.body_session._ops as BODY_ACTIONS
+
+
+## A body adopted before Start prepares has no pose yet: Start still builds it on the replacement,
+## and the pose build rebinds every body-bound cache first.
+func _check_prepare_adoption_caches() -> void:
+	var bed := Node3D.new()
+	bed.name = "AdoptionBed"
+	root.add_child(bed)
+	var old := _mare
+	var swap := _live_mare("AdoptedMare")
+	var act: Node = _lock.acquire(_request(old, bed))
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	_mares.swap_to = swap
+	check(act._watch_body(), "the pre-prepare roster fallback adopts the replacement")
+	check_same(ctx.mare.node(), swap, "the handle retargets before the pose build")
+	check(_ops(ctx)._kiss.mare == old, "the kiss still caches the old body before prepare")
+	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
+	check(_ops(ctx)._reactions.body.node() == swap,
+		"the reaction surfaces read the retargeted handle")
+	check(ctx.body_session.prepare_act(5.0), "the adopted body builds its pose")
+	check(ctx.pose._engine._started, "the pose starts on the adopted body")
+	check(ctx.pose._engine._pose_node.get_parent() == swap.skeleton,
+		"the pose node lands under the adopted skeleton")
+	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
+		"the adopted body has its own bone snapshot")
+	check(_ops(ctx)._kiss.mare == swap, "prepare re-points the kiss at the adopted body")
+	check(_ops(ctx)._face.body.node() == swap, "prepare re-points the face at the adopted body")
+	check(_ops(ctx)._reactions.body.node() == swap,
+		"prepare re-points the reactions at the adopted body")
+	check(ctx.hold.body.node() == swap, "prepare re-points the hold at the adopted body")
+	ctx.hands.tick(0.0, false)
+	check(ctx.hands._controller._flank == swap.get_node("FlankTouch"),
+		"prepare resolves the adopted body's flank")
+	_drop_act(act)
+	_mares.swap_to = null
+	swap.free()
+	root.remove_child(bed)
+	bed.free()
+
+
+## A live roster fallback: the pose is rebuilt and snapshotted on the replacement, every body-bound
+## cache follows, the camera keeps its climax shot, the hold keeps its Beat holder, and the per-act
+## anatomy climax flag survives.
+func _check_live_swap() -> void:
+	var bed := Node3D.new()
+	bed.name = "SwapBed"
+	root.add_child(bed)
+	var old := _live_mare("LiveOldMare")
+	var swap := _live_mare("LiveNewMare", true)
+	var service := FakeStoolService.new()
+	_harness.stool_service = service
+	var act: Node = _lock.acquire(_request(old, bed))
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	_ops(ctx)._wings = FakeWings.new()
+	check(ctx.body_session.prepare_act(5.0), "the swap fixture builds its pose")
+	check_not_null(ctx.stool, "the swap fixture builds the stool handle")
+	check(ctx.stool.body.node() == old, "the stool starts on the old body")
+	var old_beat := _beat_of(old)
+	ctx.hold.hold_beat("test")
+	check(old_beat.paused, "the hold pauses the old body's Beat")
+	var kisser := Node.new()
+	kisser.name = "SwapKisser"
+	root.add_child(kisser)
+	kisser.set_physics_process(false)
+	ctx.hold.kisser = kisser
+	ctx.hold.kisser_processing = true
+	ctx.anatomy_stage._climax_fired = true
+	ctx.camera.climax(3.0)
+	ctx.camera.view.begin_facing(Transform3D.IDENTITY)
+	check(ctx.camera.view._has_facing, "the swap fixture sets the facing latch")
+	_mares.swap_to = swap
+	check(act._watch_body(), "the roster fallback adopts the live replacement")
+	check_same(ctx.mare.node(), swap, "the live handle retargets once")
+	check(not ctx.suspended, "the live roster fallback is not left suspended")
+	check(ctx.body_session._is_live(), "the session stays live after the resume")
+	check(ctx.pose._engine._started, "the pose rebuilds on the new body")
+	check(ctx.pose._engine._pose_node.get_parent() == swap.skeleton,
+		"the rebuilt pose node lands under the new skeleton")
+	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
+		"the new body's snapshot is taken before the rebuild")
+	check(_ops(ctx)._kiss.mare == swap, "the kiss follows the new body")
+	check(_ops(ctx)._face.body.node() == swap, "the face follows the new body")
+	check(_ops(ctx)._reactions.body.node() == swap, "the reactions follow the new body")
+	check(ctx.hold.body.node() == swap, "the hold follows the new body")
+	ctx.hands.tick(0.0, false)
+	check(ctx.hands._controller._flank == swap.get_node("FlankTouch"),
+		"the hands resolve the new flank")
+	check(ctx.stool.body.node() == swap, "the stool follows the new body")
+	check_same(ctx.consent.session, ctx.body_session, "consent keeps the one session")
+	check(ctx.consent.session.mare().node() == swap, "consent reads the new body through it")
+	check(ctx.consent.live, "the resume reopens consent")
+	check(ctx.anatomy_stage._climax_fired, "the per-act climax flag survives the swap")
+	check_eq((_ops(ctx)._wings as FakeWings).releases, 1, "the swap releases the wings once")
+	check_eq((_ops(ctx)._wings as FakeWings).resets, 1, "the resume re-arms the wings once")
+	check(not ctx.camera.view._has_facing, "the swap release cleared the old facing latch")
+	check_eq(ctx.camera.shot, CAMERA.Shot.CLIMAX, "the resume restores the climax shot")
+	check_eq(ctx.metrics.forms, [MARE_ID], "a same-form swap does not repeat the sequence")
+	check(not old_beat.paused, "the old Beat gets its save state back")
+	check(kisser.is_physics_processing(), "the old kisser's processing is restored")
+	check_null(ctx.hold.kisser, "the release forgets the old kisser")
+	check_same(ctx.hold._beat, _beat_of(swap), "the hold resolves the new body's Beat")
+	check(_beat_of(swap).paused, "the surviving hold pauses the new Beat")
+	_drop_act(act)
+	_mares.swap_to = null
+	_harness.stool_service = null
+	service.free()
+	root.remove_child(kisser)
+	kisser.free()
+	swap.free()
+	old.free()
+	root.remove_child(bed)
+	bed.free()
+
+
+## A failed suspend inside the Act's own roster watch ends the act; it never resumes the state.
+func _check_watch_failed_suspend() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	var state := ResumeState.new("Progress")
+	act._state = state
+	ctx.handover.body = FailingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
+	var swap := _new_mare()
+	_mares.swap_to = swap
+	check(act._watch_body(), "a failed roster suspend is spent by the watch")
+	check(ctx.done, "the failed roster suspend ends the act")
+	check_eq(state.resumes, 0, "the failed suspend never resumes the state")
+	check_eq(str(act._state.name()), "Finish(EARLY)", "a failed live swap ends as early")
+	check_eq(ctx.metrics.ending, Types.FinishReason.EARLY,
+		"the metrics carry the failed swap's early end")
+	_drop_act(act)
+	_mares.swap_to = null
+	swap.free()
+
 
 
 ## A despawned body leaves the tree before it is freed: the roster no longer lists it and the Act
@@ -513,7 +805,7 @@ func _check_controls_restored_on_exit() -> void:
 		var act: Node = _lock.acquire(_request())
 		root.add_child(act)
 		var ctx: T.Context = act.context()
-		ctx.hold = HOLD.new(_player)
+		ctx.hold = HOLD.new(ctx.mare, ctx.player)
 		ctx.hold.lock_player()
 		check(player.controls_locked, "the act holds his controls while it lives")
 		root.remove_child(act)
@@ -591,6 +883,6 @@ func _check_host_bindings() -> void:
 	check(not mare.speaking, "the oral edge stops her own voice")
 	check_eq(anatomy.holds, 1, "the oral edge re-asserts her mouth shape")
 	ctx.anatomy_act = null
-	check(ctx.face.clock.is_valid(), "the face reads the act's processed clock")
+	check(_ops(ctx)._face.clock.is_valid(), "the face reads the act's processed clock")
 	check(ctx.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
 	_drop_act(act)

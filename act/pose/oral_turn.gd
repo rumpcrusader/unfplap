@@ -278,10 +278,9 @@ func _erase_from(config: Variant) -> void:
 
 ## The presented body, or null outside a scene.
 func _pony() -> Node3D:
-	if _ctx() == null:
+	if _ctx() == null or _ctx().mare == null:
 		return null
-	var value: Variant = _ctx().mare
-	return value as Node3D if is_instance_valid(value) else null
+	return _ctx().mare.node()
 
 
 ## Her live mouth point, or INF when the anatomy stage has not written one.

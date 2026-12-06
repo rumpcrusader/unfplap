@@ -84,14 +84,12 @@ func run() -> void:
 		and not host.on_smack.is_valid() and not host.on_anatomy_react.is_valid(),
 		"the touch callbacks start absent")
 	host.touch("caress")
-	host.smack_hit(0.4)
 	check(not host.mod_active("kissing"), "an absent mod gate reads as inactive")
 	check(host.pose_driver() == null, "an absent pose driver returns null")
 	host.on_caress = Callable(sink, "touch_event").bind("caress")
 	host.on_kiss = Callable(sink, "touch_event").bind("kiss")
 	host.on_smack = Callable(sink, "touch_event").bind("smack")
 	host.on_anatomy_react = Callable(sink, "react")
-	host.on_smack_hit = Callable(sink, "impact")
 	host.mod_enabled = Callable(sink, "mod_on")
 	host.touch("kiss")
 	check(sink.touch_calls == 1 and sink.touch_kind == "kiss",
@@ -106,8 +104,6 @@ func run() -> void:
 		"a smack reaches the meter and the anatomy")
 	host.touch("unknown")
 	check(sink.touch_calls == 3, "an unknown kind dispatches nothing")
-	host.smack_hit(0.25)
-	check(is_equal_approx(sink.impact_strength, 0.25), "the smack callback receives the strength")
 	check(not host.mod_active("kissing"), "the mod gate reports an inactive mod")
 	sink.mod_active = true
 	check(host.mod_active("kissing"), "the mod gate reports an active mod")

@@ -18,11 +18,14 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
-const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -82,26 +85,12 @@ class StubDialogue extends DIALOGUE:
 		return 0.0
 
 
-## Her face entry, counted so the ledger shows it ran.
-class StubFace extends FACE:
-	var entered := 0
-
-	func _init() -> void:
-		pass
-
-	func enter() -> void:
-		entered += 1
-
-
 ## The scene lease the start takes: the carry it frees, the navigator it claims and the scene token
 ## it captures, recorded. The token itself is the real one.
 class StubHold extends HOLD:
 	var log: Array[String] = []
 	var carries := 0
 	var snapshots := 0
-
-	func _init() -> void:
-		pass
 
 	func release_carry() -> bool:
 		carries += 1
@@ -173,6 +162,23 @@ class StubPlacement extends PLACEMENT:
 		pass
 
 
+## The body part the start presentation enters, recorded: the real placement is the step this probe
+## wants to see from the session's own enter.
+class StubOps extends BODY_OPS:
+	var ctx: T.Context = null
+
+	func prepare(_climax_seconds: float) -> bool:
+		return true
+
+	func enter() -> void:
+		if ctx == null:
+			return
+		if ctx.camera != null:
+			ctx.camera.enter(ctx.request.pose)
+		if ctx.placement != null:
+			ctx.placement.place()
+
+
 ## Her authored neck line and the pose config the placement reads, without a pose engine.
 class StubPose extends PT.Pose:
 	var handle := POSE_VIEW.new()
@@ -211,6 +217,18 @@ class StubPose extends PT.Pose:
 
 	func bind_body(_mare: Node3D) -> void:
 		pass
+
+	func unmount_body() -> void:
+		pass
+
+	func rebind_contacts(_view: PT.PoseView) -> void:
+		pass
+
+	func family() -> String:
+		return ""
+
+	func pose_id() -> String:
+		return ""
 
 	func bind_ctx(_ctx: PT.T.Context) -> void:
 		pass
@@ -369,7 +387,8 @@ class ProbeStart extends START:
 			super._begin_presentation(ctx)
 			return
 		log.append("presentation")
-		_place_player(ctx)
+		if ctx.placement != null:
+			ctx.placement.place()
 
 
 var _world: Node
@@ -381,7 +400,6 @@ var _stool: StubStool
 var _view: FakeView
 var _pose: StubPose
 var _hold: StubHold
-var _face: StubFace
 ## The process-scope stubs are Nodes: one pair for every case, freed with the suite.
 var _hud: StubHud
 var _dialogue: StubDialogue
@@ -411,6 +429,9 @@ func before() -> void:
 
 func teardown() -> void:
 	_release_placement()
+	if _ctx != null and _ctx.body_session != null:
+		_ctx.body_session.release_graph()
+		_ctx.body_session = null
 	WORLD.unbind()
 	for node: Node in [_mare, _rig, _world, _mares, _hud, _dialogue]:
 		if is_instance_valid(node):
@@ -428,6 +449,7 @@ func run() -> void:
 	_check_guard_gone()
 	_check_presentation_placement()
 	_check_placement_writes()
+	_check_placement_form()
 	_check_no_write_for_bed()
 	_check_no_write_non_finite()
 	_check_pony_front()
@@ -449,11 +471,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_pose.handle.family = "standing" if pose == CATALOG.STANDING else "bed"
 	_pose.handle.pose_config = {"gaps": {"same height": 0.5, "canon": 0.3}}
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
-	_hold = StubHold.new()
-	_hold.pony = _mare
-	_face = StubFace.new()
 	var placement := StubPlacement.new()
-	_hold.log = _log
 	placement.log = _log
 	_rig.log = _log
 	var request := Types.ActStartRequest.new()
@@ -466,7 +484,10 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	request.is_private = true
 	var ctx: T.Context = _ctx
 	ctx.request = request
-	ctx.mare = _mare
+	ctx.mare = BODY.new(_mare, MARE_ID, null)
+	ctx.player = PLAYER_BODY.new(_rig, _rig)
+	_hold = StubHold.new(ctx.mare, ctx.player)
+	_hold.log = _log
 	ctx.mare_id = MARE_ID
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.metrics.pony_id = MARE_ID
@@ -476,11 +497,13 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.hold = _hold
 	ctx.stool = _stool
 	ctx.placement = placement
-	ctx.face = _face
 	ctx.hands = HANDS.new(ctx)
 	ctx.camera = CAMERA.new(ctx, ctx.hands, _view)
 	ctx.hud = _hud
 	ctx.dialogue = _dialogue
+	var ops := StubOps.new()
+	ops.ctx = ctx
+	ctx.body_session = SESSION.new(ctx.mare, ctx.player, ops)
 	return ctx
 
 
@@ -542,6 +565,8 @@ func _new_start(ctx: T.Context, full := false) -> ProbeStart:
 	var start := ProbeStart.new()
 	start.log = _log
 	start.full_presentation = full
+	if full and ctx.body_session != null:
+		ctx.body_session.prepare_act(0.0)
 	start.enter(ctx)
 	return start
 
@@ -566,7 +591,7 @@ func _check_ledger_order() -> void:
 		"the placement follows the camera's entry")
 	check_eq(_stool.taken, 0, "a bed pose takes no footstool")
 	check_eq(_stool.reset_calls, 1, "the start resets the footstool part once")
-	check_eq(_face.entered, 1, "the start enters her face once")
+	check_eq(_log.count("presentation"), 1, "the start enters the body presentation once")
 	bed.queue_free()
 
 
@@ -671,6 +696,22 @@ func _check_presentation_placement() -> void:
 		"the camera's entry precedes the facing lock and the rebase")
 	check_eq(_view.facings, 1, "the presentation locks the facing once")
 	check(_rig.global_position.distance_to(RIG_AT) > 0.1, "the presentation places the rig")
+
+
+## The placement reads the presented form from the handle: a revised entrance offset reaches the
+## solved gap, so the act's own form store is not a second read.
+func _check_placement_form() -> void:
+	var ctx := _context(CATALOG.STANDING, null, "desktop")
+	_prepare_rig()
+	var placement := _new_placement(ctx)
+	ctx.handover = null
+	var ordinary: float = placement.call("_gap")
+	var form := ctx.mare.form()
+	form.rig.rear_z += 0.25
+	ctx.mare._set_form(form)
+	var revised: float = placement.call("_gap")
+	check_approx(revised - ordinary, 0.25,
+		"the placement reads the presented form's entrance offset", 0.001)
 
 
 ## The standing placement: his spot on her centreline, the stance, the stool, the look, the facing.

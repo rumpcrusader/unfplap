@@ -1,10 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The act's reactions part: jiggle tuning, body-coat targets, the act smack, the rump blush and
-## the climax hearts.
+## The body's reactions module: jiggle tuning, body-coat targets, the act smack, the rump blush,
+## the climax hearts and the full reset a body retarget runs.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act/reactions/test_reactions.gd
+##     --script res://mods/unfplap/tests/act/body/test_reactions.gd
 
-const REACTIONS := preload("res://mods/unfplap/act/reactions/reactions.gd")
+const REACTIONS := preload("res://mods/unfplap/act/body/reactions.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -78,22 +79,22 @@ class FakeAnatomy extends ANATOMY:
 			body_coat_refresh()
 		for pair: Variant in target_pairs:
 			if pair is Array and (pair as Array).size() >= 2:
-				var material: Variant = (pair as Array)[0]
+				var material_pair: Variant = (pair as Array)[0]
 				var body_node: Variant = (pair as Array)[1]
-				if material is ShaderMaterial and body_node is MeshInstance3D:
-					_add(targets, material, body_node)
+				if material_pair is ShaderMaterial and body_node is MeshInstance3D:
+					_add(targets, material_pair, body_node)
 		if target_pairs.is_empty() and material != null and mesh != null:
 			_add(targets, material, mesh)
 			if outline != null:
 				_add(targets, outline, mesh)
 		return true
 
-	func _add(targets: Array, material: ShaderMaterial, body_node: MeshInstance3D) -> void:
+	func _add(targets: Array, shader: ShaderMaterial, body_node: MeshInstance3D) -> void:
 		for target: Variant in targets:
 			if target is Array and not (target as Array).is_empty() \
-					and (target as Array)[0] == material:
+					and (target as Array)[0] == shader:
 				return
-		targets.append([material, body_node])
+		targets.append([shader, body_node])
 
 
 class FakeBoop extends Node:
@@ -108,9 +109,10 @@ class FakePony extends Node3D:
 	var skeleton: Variant = null
 	var hair_skeleton: Variant = null
 
+
 ## The act tuning the part takes: the block plus the family, size and climax length.
 func tune(block := {}, family := "", size := 1.0, climax := 5.0) -> RefCounted:
-	var context := REACTIONS.CONTEXT.new()
+	var context := REACTIONS.Context.new()
 	context.fill(jiggle_block(block), family, size, climax)
 	return context
 
@@ -136,12 +138,27 @@ func run() -> void:
 	_check_smack()
 	_check_blush()
 	_check_hearts()
+	_check_bind_body_reset()
 	_check_accessors()
 	_check_rump_point()
 
 	if failures == 0:
 		print("REACTIONS_PASS")
 	finish()
+
+
+## A body handle over the fake pony, so the module reads its node at use.
+func _body(pony: Node3D) -> BODY:
+	return BODY.new(pony, "reactions_mare", null)
+
+
+## The pony's flank as the game attaches it: the child the body view resolves.
+func _flank_on(pony: Node3D) -> FakeFlank:
+	var flank := FakeFlank.new()
+	flank.name = "FlankTouch"
+	pony.add_child(flank)
+	root.add_child(pony)
+	return flank
 
 
 func _check_defaults() -> void:
@@ -164,25 +181,22 @@ func _check_defaults() -> void:
 
 
 func _check_body_coat_target() -> void:
-	var flank := FakeFlank.new()
-	var body := MeshInstance3D.new()
+	var pony := FakePony.new()
+	var flank := _flank_on(pony)
+	var mesh := MeshInstance3D.new()
 	var anatomy := FakeAnatomy.new()
-	anatomy.mesh = body
+	anatomy.mesh = mesh
 	anatomy.material = ShaderMaterial.new()
 	anatomy.outline = ShaderMaterial.new()
 	flank._jiggle_targets = []
 	var was_on := C.body_coat_deform
 	C._set_value("body_coat_deform", true)
-	var pony := FakePony.new()
-	var reactions := REACTIONS.new()
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.wire(anatomy)
-	reactions.bind_scene(pony, flank)
 	flank._jiggle_targets = []
 	anatomy.refreshes = 0
-	root.add_child(pony)
-	root.add_child(flank)
+	root.add_child(mesh)
 	root.add_child(anatomy)
-	root.add_child(body)
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 2, "body and outline join the jiggle targets")
 	check(anatomy.refreshes == 1, "an empty target list refreshes the anatomy coat")
@@ -191,7 +205,7 @@ func _check_body_coat_target() -> void:
 	var near_mesh := MeshInstance3D.new()
 	var near_material := ShaderMaterial.new()
 	root.add_child(near_mesh)
-	anatomy.target_pairs = [[anatomy.material, body], [anatomy.outline, body],
+	anatomy.target_pairs = [[anatomy.material, mesh], [anatomy.outline, mesh],
 		[near_material, near_mesh]]
 	flank._jiggle_targets = []
 	reactions.body_coat_target()
@@ -206,21 +220,20 @@ func _check_body_coat_target() -> void:
 	near_mesh.free()
 	root.remove_child(anatomy)
 	anatomy.free()
-	root.remove_child(body)
-	body.free()
-	root.remove_child(flank)
-	flank.free()
+	root.remove_child(mesh)
+	mesh.free()
+	root.remove_child(pony)
+	pony.free()
 
 
 func _check_radius() -> void:
-	var flank := FakeFlank.new()
-	root.add_child(flank)
+	var pony := FakePony.new()
+	var flank := _flank_on(pony)
 	var material := ShaderMaterial.new()
 	var mesh := Node3D.new()
 	root.add_child(mesh)
 	flank._jiggle_targets = [[material, mesh]]
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(null, flank)
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.configure(tune({"radius": 0.30}))
 	reactions.apply_radius()
 	check(near(float(material.get_shader_parameter("jiggle_radius")), 0.30),
@@ -234,23 +247,20 @@ func _check_radius() -> void:
 		"restoring clears the radius override")
 	root.remove_child(mesh)
 	mesh.free()
-	root.remove_child(flank)
-	flank.free()
+	root.remove_child(pony)
+	pony.free()
 
 
 func _check_thrust() -> void:
-	var flank := FakeFlank.new()
+	var pony := FakePony.new()
+	var flank := _flank_on(pony)
 	var first_mark := Decal.new()
 	var second_mark := Decal.new()
 	flank.marks = [first_mark, second_mark]
 	flank._jiggle_targets = []
-	var pony := FakePony.new()
-	root.add_child(pony)
-	root.add_child(flank)
 	flank.add_child(first_mark)
 	flank.add_child(second_mark)
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(pony, flank)
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.configure(tune({"intensity": 0.2, "radius": 0.26}, "standing", 0.66))
 	reactions.thrust(0.8)
 	check(flank.jiggle_calls == 1, "a thrust starts one jiggle")
@@ -260,22 +270,18 @@ func _check_thrust() -> void:
 	check(not first_mark.visible, "the rump mark stays hidden as the jiggle center")
 	reactions.thrust(0.0)
 	check(near(flank._jiggle_amount, 0.0), "a zero-weight stroke settles to no wobble")
-	root.remove_child(flank)
-	flank.free()
 	root.remove_child(pony)
 	pony.free()
 
 
 func _check_smack() -> void:
-	var flank := FakeFlank.new()
+	var pony := FakePony.new()
+	var flank := _flank_on(pony)
 	flank._jiggle_targets = []
 	flank._jiggle_amount = 0.08
 	var tail_host := FakeTailHost.new()
 	var tail := POSES.PoseTail.new(tail_host)
-	var pony := FakePony.new()
-	root.add_child(pony)
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(pony, flank)
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.bind_tail(tail)
 	reactions.configure(tune({"smack_intensity": 0.5}, "standing", 1.0))
 	reactions.smack(0.8)
@@ -289,7 +295,6 @@ func _check_smack() -> void:
 	reactions.tail_thrust(0.4)
 	check(near(tail_host.last_strength, 0.4 * 0.66 * 0.2),
 		"the thrust tail impulse scales with the stroke and the size")
-	flank.free()
 	root.remove_child(pony)
 	pony.free()
 
@@ -300,9 +305,8 @@ func _check_blush() -> void:
 		var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
 		FLANK_TOUCH.texture = ImageTexture.create_from_image(image)
 	var pony := FakePony.new()
-	root.add_child(pony)
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(pony)
+	_flank_on(pony)
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.configure(tune({}, "bed"))
 	reactions.add_blush(1.0)
 	check(near(reactions.rump_blush, 0.0), "the missionary act has no rump blush")
@@ -339,8 +343,7 @@ func _check_hearts() -> void:
 	root.add_child(pony)
 	root.add_child(boop)
 	root.add_child(hair)
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(pony)
+	var reactions := REACTIONS.new(_body(pony))
 	reactions.configure(tune({}, "", 1.0, 5.0))
 	check(reactions.dock_point().is_equal_approx(Vector3.ZERO), "the dock follows the tail base")
 	hair.position = Vector3(1.0, 2.0, 3.0)
@@ -368,14 +371,63 @@ func _check_hearts() -> void:
 	pony.free()
 
 
+## A body change re-points the part and starts every per-body surface clean: the old decal, the
+## radius override, the stock marks and the blush state do not survive.
+func _check_bind_body_reset() -> void:
+	var old_pony := FakePony.new()
+	var old_flank := _flank_on(old_pony)
+	var material := ShaderMaterial.new()
+	var mesh := Node3D.new()
+	root.add_child(mesh)
+	old_flank._jiggle_targets = [[material, mesh]]
+	var was_texture: Variant = FLANK_TOUCH.texture
+	if FLANK_TOUCH.texture == null:
+		var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		FLANK_TOUCH.texture = ImageTexture.create_from_image(image)
+	var reactions := REACTIONS.new(_body(old_pony))
+	reactions.configure(tune({"radius": 0.3}, "standing"))
+	reactions.apply_radius()
+	reactions.add_blush(1.0)
+	check(near(float(material.get_shader_parameter("jiggle_radius")), 0.3),
+		"the old body carries the radius override")
+	check_not_null(old_pony.get_node_or_null("UnfplapRumpBlush"),
+		"the old body carries the blush decal")
+
+	var new_pony := FakePony.new()
+	var new_flank := _flank_on(new_pony)
+	var old_mark := Decal.new()
+	new_flank.marks = [old_mark]
+	new_flank.ages = [0.0]
+	new_flank.add_child(old_mark)
+	reactions.bind_body(_body(new_pony))
+	check(reactions.body != null and reactions.body.node() == new_pony,
+		"the part follows the new body")
+	check_same(reactions.flank, new_flank, "the flank re-resolves on the new body")
+	check(material.get_shader_parameter("jiggle_radius") == null,
+		"the old body's radius override is restored")
+	check(near(reactions.rump_blush, 0.0), "the blush starts over")
+	check(not bool(reactions.get("_jiggle_logged")), "the jiggle log flag starts over")
+	check(not old_mark.visible and near(float(new_flank.ages[0]), 1000.0),
+		"the new body's stock marks are cleared")
+	var old_decal: Variant = old_pony.get_node_or_null("UnfplapRumpBlush")
+	check(old_decal == null or (old_decal as Node).is_queued_for_deletion(),
+		"the old body's decal is freed")
+	FLANK_TOUCH.texture = was_texture
+	root.remove_child(mesh)
+	mesh.free()
+	root.remove_child(new_pony)
+	new_pony.free()
+	root.remove_child(old_pony)
+	old_pony.free()
+
+
 ## The skeleton-less rump fallback is the shared anchor the standing cone uses.
 func _check_rump_point() -> void:
 	var pony := FakePony.new()
 	root.add_child(pony)
 	pony.global_position = Vector3(1.0, 0.0, 2.0)
 	pony.rotation_degrees = Vector3(0.0, 35.0, 0.0)
-	var reactions := REACTIONS.new()
-	reactions.bind_scene(pony)
+	var reactions := REACTIONS.new(_body(pony))
 	check(reactions.rump_point().is_equal_approx(RUMP_CONE.approx_point(pony)),
 		"the skeleton-less rump point is the shared approximate anchor")
 	root.remove_child(pony)

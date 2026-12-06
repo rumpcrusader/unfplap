@@ -8,7 +8,6 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Hands := preload("res://mods/unfplap/act/hands/hands.gd")
-const Kiss := preload("res://mods/unfplap/act/kiss.gd")
 const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
 const CameraConfig := preload("res://mods/unfplap/act/camera/config.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -65,6 +64,11 @@ var standing_anon: Variant = null
 var shot := Shot.ACTIVE
 var _climax_seconds := 0.0
 var _climax_elapsed := 0.0
+## The shot captured when a body swap released the old body; `restore_shot` puts it back after the
+## resume reopened the camera, so a swap inside CLIMAX/Afterglow does not drop the phase.
+var _suspended_shot := Shot.ACTIVE
+var _suspended_climax_seconds := 0.0
+var _suspended_climax_elapsed := 0.0
 
 ## Act-session ownership. Each flag marks external state this act took and must give back.
 var camera_owned := false
@@ -335,10 +339,10 @@ func pose_changed(pose_view: POSE_VIEW) -> void:
 ## Aim the pose's look point for this rendered frame, after the pose write but before the shot, so
 ## the head solve follows this frame's lean.
 func write_look_target() -> void:
-	if _ctx() == null or not is_instance_valid(WORLD.player_rig()):
+	if _ctx() == null or _ctx().player == null or not is_instance_valid(_ctx().player.rig()):
 		return
-	var eye: Camera3D = WORLD.camera()
-	var amount := clampf(_ctx().kiss.amount() if _ctx().kiss != null else 0.0, 0.0, 1.0)
+	var eye: Camera3D = _ctx().player.camera()
+	var amount := clampf(_kiss_amount(), 0.0, 1.0)
 	var point := _look_point
 	if is_instance_valid(eye):
 		if pose_family() == "bed":
@@ -404,7 +408,8 @@ func begin_act(family: String, player_pony: bool, headset: bool) -> bool:
 		return true
 	if player_pony or headset:
 		return false
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
+			or not is_instance_valid(_ctx().player.rig()):
 		return false
 	free_camera_active = true
 	camera = main_camera()
@@ -448,6 +453,35 @@ func reset_shot() -> void:
 	lean_velocity = 0.0
 	back = 0.0
 	back_target = 0.0
+
+
+## Capture the live shot before a body change gives the old body's view back. `restore_shot` puts it
+## on the reopened camera after the resume, so a swap inside the climax or the afterglow keeps the
+## phase it was presented in.
+func suspend_act() -> void:
+	_suspended_shot = shot
+	_suspended_climax_seconds = _climax_seconds
+	_suspended_climax_elapsed = _climax_elapsed
+	if view != null:
+		view.reset_facing()
+	if camera_owned:
+		finish_act()
+
+
+## Put the captured shot back after `begin_act` reopened the camera on the new body.
+func restore_shot() -> void:
+	shot = _suspended_shot
+	_climax_seconds = _suspended_climax_seconds
+	_climax_elapsed = _suspended_climax_elapsed
+
+
+## A revised form changed the presented size: the shot's smoothed state and the standing facing
+## were derived from the old body, so both start over. The pose, the camera claim and the audio stay.
+func reset_visual_for_form() -> void:
+	reset_shot()
+	camera_basis_ready = false
+	if view != null:
+		view.reset_facing()
 
 
 ## Lean/caress remain live through the afterglow in both poses. Missionary keeps its passive
@@ -543,16 +577,27 @@ func oral_lean_tick(delta: float) -> void:
 	apply_standing_lean_look()
 
 
+## The act's body session, or null outside an act; the kiss reads go through it.
+func _session() -> RefCounted:
+	return _ctx().body_session if _ctx() != null else null
+
+
+## The eased kiss lean, or zero when no body session or no kiss is bound.
+func _kiss_amount() -> float:
+	var session := _session()
+	return session.kiss_amount() if session != null else 0.0
+
+
 ## The kiss's own lean: the camera eases the amount in with the kiss and out after it, and every
 ## other system reads the three values it writes.
 func _kiss_ramp(delta: float) -> void:
-	var kiss: Kiss = _ctx().kiss
-	if kiss == null:
+	var session := _session()
+	if session == null:
 		return
-	var active := kiss.shown()
-	var amount := move_toward(kiss.amount(), 1.0 if active else 0.0,
+	var active: bool = session.kiss_shown()
+	var amount := move_toward(session.kiss_amount(), 1.0 if active else 0.0,
 		delta / maxf(KISS_FADE_IN if active else KISS_FADE_OUT, 0.001))
-	kiss.set_amount(amount)
+	session.kiss_set_amount(amount)
 	var drop := MOTION.KISS_LEAN_DROP_M
 	var forward := MOTION.KISS_LEAN_M
 	if pose_family() == "standing":
@@ -700,8 +745,8 @@ func reset_lean_state() -> void:
 	if hands != null:
 		hands.reset()
 	if _ctx() != null:
-		if _ctx().kiss != null:
-			_ctx().kiss.set_amount(0.0)
+		if _session() != null:
+			_session().kiss_set_amount(0.0)
 		lean_drop_m = 0.0
 		lean_distance_m = 0.0
 	lean_action_spent = false
@@ -716,10 +761,10 @@ func reset_lean_state() -> void:
 
 ## Middle of the neck chain: midpoint of pony_neck1 and pony_neck2 world origins.
 func neck_midpoint() -> Vector3:
-	var pony := _pony_node()
-	if not is_instance_valid(pony):
+	var view := _pony_view()
+	if view == null:
 		return Vector3.INF
-	var skeleton := WORLD.pony(pony).skeleton()
+	var skeleton := view.skeleton()
 	if skeleton == null:
 		return Vector3.INF
 	var first := skeleton.find_bone("pony_neck1")
@@ -735,10 +780,10 @@ func neck_midpoint() -> Vector3:
 
 ## Her missionary face point: the head carried forward from the neck, for the kiss lean.
 func missionary_face_point() -> Vector3:
-	var pony := _pony_node()
-	if not is_instance_valid(pony):
+	var view := _pony_view()
+	if view == null:
 		return Vector3.INF
-	var skeleton := WORLD.pony(pony).skeleton()
+	var skeleton := view.skeleton()
 	if skeleton == null:
 		return Vector3.INF
 	var head := skeleton.find_bone("pony_head")
@@ -752,12 +797,17 @@ func missionary_face_point() -> Vector3:
 	var direction := at - base
 	if direction.length_squared() < 0.000001:
 		return at
-	return at + direction.normalized() * 0.12 * WORLD.pony(pony).body_scale()
+	return at + direction.normalized() * 0.12 * view.body_scale()
 
 
 ## The presented body, or null outside an act.
 func _pony_node() -> Node3D:
-	return _ctx().mare if _ctx() != null else null
+	return _ctx().mare.node() if _ctx() != null and _ctx().mare != null else null
+
+
+## Her typed body view, or null outside an act.
+func _pony_view() -> WORLD.Pony:
+	return _ctx().mare.pony() if _ctx() != null and _ctx().mare != null else null
 
 
 ## Dispatch the live view. Both families shape the game camera the rig carries; debug free look
@@ -871,8 +921,8 @@ func _palm_scale_factor_now() -> float:
 
 func _eye_line_now() -> float:
 	var body := player_body()
-	if is_instance_valid(body):
-		var eye := WORLD.anon().eye_height()
+	if is_instance_valid(body) and _ctx() != null and _ctx().player != null:
+		var eye := _ctx().player.eye_height()
 		if not is_nan(eye):
 			return eye
 		if body.get("_stand_eye") != null:
@@ -883,10 +933,10 @@ func _eye_line_now() -> float:
 ## Her live eye line in Anon's root frame, from the rest head bone: the OpenPony rest sits at eye
 ## height, a bow must not move the camera, and the root may stand on a raised floor.
 func pony_eye_height() -> float:
-	var pony := _pony_node()
-	if not is_instance_valid(pony):
+	var view := _pony_view()
+	if view == null:
 		return NAN
-	var skeleton := WORLD.pony(pony).skeleton()
+	var skeleton := view.skeleton()
 	if skeleton == null:
 		return NAN
 	var head := skeleton.find_bone("pony_head")
@@ -926,16 +976,16 @@ func invert_y() -> bool:
 
 ## The live player rig, or null outside a scene.
 func player_body() -> Node3D:
-	if _ctx() == null:
+	if _ctx() == null or _ctx().player == null:
 		return null
-	return WORLD.player_rig()
+	return _ctx().player.rig()
 
 
 ## The player's eye camera, or null.
 func main_camera() -> Camera3D:
-	if _ctx() == null:
+	if _ctx() == null or _ctx().player == null:
 		return null
-	return WORLD.camera()
+	return _ctx().player.camera()
 
 
 func apply_standing_lean_look() -> void:

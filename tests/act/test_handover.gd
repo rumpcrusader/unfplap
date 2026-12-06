@@ -5,6 +5,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_handover.gd
 
 const HANDOVER := preload("res://mods/unfplap/act/handover.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const HT := preload("res://mods/unfplap/act/handover/types.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
@@ -19,8 +23,8 @@ const MARE_ID := "handover_mare"
 const EVENT_ID := "act_handover"
 
 
-## The ordered seams the Act implements, recorded so the release and resume order is one assert.
-class SwapStub extends HT.Swap:
+## The act's six hooks, recorded so the release and resume order is one assert.
+class FakeHooks extends HT.Hooks:
 	var calls: Array[String] = []
 	var adoptable: Node = null
 	var adopt_result := false
@@ -29,88 +33,56 @@ class SwapStub extends HT.Swap:
 		calls.append("release_carry")
 		return false
 
-	func attach_to_world() -> void:
-		calls.append("attach_to_world")
-
-	func release_contacts() -> void:
-		calls.append("release_contacts")
-
 	func remember_auto() -> void:
 		calls.append("remember_auto")
-
-	func release_act_body() -> void:
-		calls.append("release_act_body")
-
-	func release_scene() -> void:
-		calls.append("release_scene")
-
-	func release_swap_pose() -> void:
-		calls.append("release_swap_pose")
-
-	func restore_camera() -> void:
-		calls.append("restore_camera")
-
-	func stop_breath() -> void:
-		calls.append("stop_breath")
-
-	func resume_body() -> void:
-		calls.append("resume_body")
-
-	func prepare_anatomy_act() -> void:
-		calls.append("prepare_anatomy_act")
-
-	func apply_resume_settings() -> void:
-		calls.append("apply_resume_settings")
-
-	func rebind_reactions() -> void:
-		calls.append("rebind_reactions")
-
-	func rebuild_act_pose() -> void:
-		calls.append("rebuild_act_pose")
-
-	func reset_visual_for_form() -> void:
-		calls.append("reset_visual_for_form")
-
-	func reset_pelvis() -> void:
-		calls.append("reset_pelvis")
-
-	func reset_lean() -> void:
-		calls.append("reset_lean")
-
-	func open_camera() -> void:
-		calls.append("open_camera")
-
-	func reset_wings() -> void:
-		calls.append("reset_wings")
-
-	func claim_nav() -> void:
-		calls.append("claim_nav")
-
-	func pause_face_turn() -> void:
-		calls.append("pause_face_turn")
-
-	func reset_face() -> void:
-		calls.append("reset_face")
-
-	func apply_pose_change() -> void:
-		calls.append("apply_pose_change")
-
-	func begin_integrations() -> void:
-		calls.append("begin_integrations")
-
-	func sync_hud() -> void:
-		calls.append("sync_hud")
 
 	func resume_auto() -> void:
 		calls.append("resume_auto")
 
-	func rebind_body() -> void:
-		calls.append("rebind_body")
+	func sync_hud() -> void:
+		calls.append("sync_hud")
 
 	func adopt_pending_body(body: Node) -> bool:
 		calls.append("adopt_pending_body")
 		adoptable = body
 		return adopt_result
+
+	func open_vr() -> void:
+		calls.append("open_vr")
+
+
+## The body part behind the session, recorded so the claim order is one assert.
+class FakeOps extends BODY_OPS:
+	var calls: Array[String] = []
+	var suspend_ok := true
+	var resume_ok := true
+
+	func prepare(_climax_seconds: float) -> bool:
+		calls.append("prepare")
+		return true
+
+	func enter() -> void:
+		calls.append("enter")
+
+	func suspend() -> bool:
+		calls.append("suspend")
+		return suspend_ok
+
+	func resume(_form: BodyForm.BodyForm) -> bool:
+		calls.append("resume")
+		return resume_ok
+
+	func refresh(_form: BodyForm.BodyForm, _previous_scale: float) -> void:
+		calls.append("refresh")
+
+	func release_parts() -> void:
+		calls.append("release_parts")
+
+	func release_end() -> void:
+		calls.append("release_end")
+
+	func release_graph() -> void:
+		calls.append("release_graph")
 
 
 ## The typed provider behind a change: its own pack state, presented form and form policy.
@@ -282,7 +254,9 @@ var _dialogue: FakeDialogue
 var _director: FakeDirector
 var _history: StubHistory
 var _reads: HT.Reads
-var _swap: SwapStub
+var _ops: FakeOps
+var _hooks: FakeHooks
+var _session: SESSION
 var _part: HANDOVER
 var _faces: Array[float] = []
 var _heats: Array[float] = []
@@ -326,7 +300,12 @@ func teardown() -> void:
 func run() -> void:
 	_check_suspend()
 	_check_resume()
+	_check_failed_suspend()
+	_check_refused_resume()
 	_check_watchdog()
+	_check_roster_adoption()
+	_check_roster_failed_suspend()
+	_check_prepare_adoption()
 	_check_next_body_adoption()
 	_check_fail()
 	_check_end_restore()
@@ -336,6 +315,7 @@ func run() -> void:
 	_check_reveal()
 	_check_offer_accepted()
 	_check_no_provider()
+	_check_release_graph()
 	if failures == 0:
 		print("HANDOVER_PASS")
 	finish()
@@ -344,7 +324,6 @@ func run() -> void:
 ## One fresh reads/swap pair per case; the shared provider nodes are reset too.
 func _fixture() -> HANDOVER:
 	_reads = HT.Reads.new()
-	_swap = SwapStub.new()
 	_reads.mare_id = MARE_ID
 	_reads.event_id = EVENT_ID
 	_faces.clear()
@@ -382,7 +361,12 @@ func _fixture() -> HANDOVER:
 	_dialogue.keys.clear()
 	_history.impressions.clear()
 	_history.peaks.clear()
-	_part = HANDOVER.new(_reads, _swap, _history, _service)
+	_ops = FakeOps.new()
+	_hooks = FakeHooks.new()
+	var body := BODY.new(_pony, MARE_ID, BODY_FORM.default_form(_pony))
+	var player := PLAYER_BODY.new()
+	_session = SESSION.new(body, player, _ops)
+	_part = HANDOVER.new(_reads, _session, _hooks, _history, _service)
 	return _part
 
 
@@ -396,8 +380,8 @@ func _change(previous: Node3D, target: String, origin := BODY_CHANGE.Origin.PROV
 	return change
 
 
-## A provider reports a change on her live body: the watcher suspends once, and the Act's release
-## seams run in the one order.
+## A provider reports a change on her live body: the watcher suspends once, the auto stroke stops
+## before the claims go and the session runs the one release plan.
 func _check_suspend() -> void:
 	var part := _fixture()
 	_reads.live = true
@@ -411,9 +395,8 @@ func _check_suspend() -> void:
 	check_eq(part.tick(0.01), HT.Action.SUSPEND, "a live change suspends the act")
 	check_same(part.candidate, change, "the watcher hands the change to the Act")
 	check(part.release(change), "the watched change is released once")
-	check_eq(_swap.calls, ["attach_to_world", "release_contacts", "remember_auto",
-		"release_act_body", "release_scene", "release_swap_pose", "restore_camera",
-		"stop_breath"], "the release seams run in the scene order")
+	check_eq(_hooks.calls, ["remember_auto"], "the release stops the auto stroke before the claims")
+	check_eq(_ops.calls, ["suspend"], "the session runs the one release plan")
 	check(part.suspended, "the part is suspended after the release")
 	check_same(part.change, change, "the release keeps the change record")
 	check_eq(part.pose, "missionary", "the release keeps the live pose id")
@@ -421,8 +404,8 @@ func _check_suspend() -> void:
 	check_eq(part.tick(0.01), HT.Action.NONE, "a still-changing swap waits")
 
 
-## The new body arrives and presents the requested shape: one resume rebuilds every body-bound
-## system in order and reports the form settled.
+## The new body arrives and presents the requested shape: the session retargets once, rebuilds and
+## reports the form settled, and the Act's HUD/auto/VR hooks follow.
 func _check_resume() -> void:
 	var part := _fixture()
 	_reads.live = true
@@ -438,26 +421,61 @@ func _check_resume() -> void:
 	_source.shape = "shape_a"
 	_source.changing = false
 	check_eq(part.tick(0.01), HT.Action.RESUME, "the adopted body is ready to resume")
-	_swap.calls.clear()
+	_hooks.calls.clear()
+	_ops.calls.clear()
 	check(part.resume(), "the resume applies")
-	check_eq(_swap.calls, ["resume_body", "prepare_anatomy_act", "apply_resume_settings",
-		"rebind_reactions", "rebuild_act_pose", "reset_visual_for_form", "reset_pelvis",
-		"reset_lean", "open_camera", "reset_wings", "claim_nav", "pause_face_turn",
-		"reset_face", "apply_pose_change", "begin_integrations", "sync_hud", "resume_auto"],
-		"the resume seams run in the scene order")
+	check_eq(_ops.calls, ["resume"], "the session retargets and rebuilds once")
+	check_eq(_hooks.calls, ["sync_hud", "resume_auto", "open_vr"],
+		"the Act's HUD, auto and VR hooks run after the claims")
 	check(not part.suspended, "a resumed part is live again")
 	check_null(part.change, "the resume drops the change record")
 	check_eq(_policy.events, [BODY_CHANGE_POLICY.ActEvent.FORM_SETTLED],
 		"the resumed form is reported settled once")
+	check_same(_session.mare().node(), _new_pony, "the session retargets the handle once")
+
+
+## A failed release plan is remembered, and the next watcher tick sends the act to its one exit
+## instead of resuming half-released parts.
+func _check_failed_suspend() -> void:
+	var part := _fixture()
+	_reads.live = true
+	_reads.pony = _pony
+	var change := _change(_pony, "shape_a")
+	_source.changing = true
+	_service.live = change
+	_ops.suspend_ok = false
+	check(part.release(change), "a failed release plan still reports the release ran")
+	check(part.suspend_failed, "the part remembers the failed plan")
+	check(part.suspended, "the release record stays suspended for the one exit")
+	check_eq(_hooks.calls, ["remember_auto", "resume_auto"],
+		"a failed plan gives the auto stroke back")
+	check_eq(part.tick(0.01), HT.Action.FAIL, "the failed suspend fails the change")
+	part.abort()
+	check(not part.suspend_failed, "the one exit clears the remembered plan")
+	check(not part.suspended, "the one exit clears the release record")
+
+
+## A resume whose rebuild is refused ends the change; the session stays suspended for the exit.
+func _check_refused_resume() -> void:
+	var part := _fixture()
+	_reads.live = true
+	_reads.pony = _pony
+	var change := _change(_pony, "")
+	_source.changing = true
+	check(part.release(change), "the fixture releases the old body")
+	_ops.resume_ok = false
+	check(not part.resume(), "a refused rebuild ends the resume")
+	check(not part.suspended, "the refused resume clears the handover's suspension")
 
 
 ## A swap still in progress waits, and a change whose body survives the watchdog resumes anyway.
 func _check_watchdog() -> void:
 	var part := _fixture()
+	_reads.live = true
 	_reads.pony = _pony
 	var change := _change(_pony, "")
-	part.begin(change)
 	_source.changing = true
+	check(part.release(change), "the fixture releases the old body")
 	check_eq(part.tick(0.1), HT.Action.NONE, "a changing swap before the watchdog waits")
 	check_eq(part.tick(HANDOVER.BODY_SWAP_WATCHDOG_S), HT.Action.RESUME,
 		"the watchdog resumes on a body that survived")
@@ -465,8 +483,68 @@ func _check_watchdog() -> void:
 	check(not part.suspended, "the watchdog resume clears the suspension")
 
 
-## A provider that reports the new body on the change: the part asks the Act to adopt it after the
-## grace, and never resumes the old body under it.
+## The roster fallback is Handover policy: a body with no provider record still releases and
+## retargets through the session instead of a second Act bind.
+func _check_roster_adoption() -> void:
+	var part := _fixture()
+	check(_session.prepare_act(5.0), "the fixture session builds its pose")
+	_ops.calls.clear()
+	_reads.live = true
+	_reads.pony = _pony
+	check(part.adopt_roster_body(_new_pony), "a roster replacement is adopted")
+	check_eq(_hooks.calls, ["remember_auto", "sync_hud", "resume_auto", "open_vr"],
+		"the roster adoption runs the same hooks after the claims")
+	check_eq(_ops.calls, ["suspend", "resume"], "the roster adoption runs the release and resume")
+	check_same(_session.mare().node(), _new_pony, "the roster adoption retargets the handle")
+
+
+## A roster adoption whose release plan fails records the failure and runs no resume; the next tick
+## is the Act's one exit, not a live retarget.
+func _check_roster_failed_suspend() -> void:
+	var part := _fixture()
+	check(_session.prepare_act(5.0), "the failed-roster fixture prepares")
+	_ops.calls.clear()
+	_hooks.calls.clear()
+	_ops.suspend_ok = false
+	check(part.adopt_roster_body(_new_pony), "the roster adoption reports the release ran")
+	check(part.suspend_failed, "the roster adoption remembers the failed plan")
+	check_eq(_ops.calls, ["suspend"], "the failed roster adoption runs no resume")
+	check_eq(_hooks.calls, ["remember_auto", "resume_auto"],
+		"the failed plan gives the auto stroke back")
+	check_same(_session.mare().node(), _pony, "the failed roster adoption keeps the old body")
+	check_eq(part.tick(0.01), HT.Action.FAIL, "the failed roster adoption fails the change")
+	part.abort()
+	check(not part.suspend_failed, "the one exit clears the remembered failure")
+
+
+## The graph break nulls every reference the part owns, so a finished act keeps none of the scene.
+func _check_release_graph() -> void:
+	var part := _fixture()
+	var change := _change(_pony, "")
+	part.begin(change)
+	part.release_graph()
+	check_null(part.body, "the graph break drops the session")
+	check_null(part.hooks, "the graph break drops the Act hooks")
+	check_null(part.change, "the graph break drops the change record")
+	check_null(part.new_pony, "the graph break drops the pending body")
+	check_null(part.reads, "the graph break drops the read record")
+	check_null(part.history, "the graph break drops the history")
+	check_null(part.body_change, "the graph break drops the form service")
+
+
+## A body that changes before Start prepared has no pose to release: the handle binds and the
+## Act's HUD notes the form; Start still builds the pose on the replacement.
+func _check_prepare_adoption() -> void:
+	var part := _fixture()
+	check(not _session._is_live(), "the fixture session has not prepared")
+	check(part.adopt_roster_body(_new_pony), "a pre-prepare replacement is adopted")
+	check_same(_session.mare().node(), _new_pony, "the handle retargets without a pose rebuild")
+	check_empty(_ops.calls, "a pre-prepare adoption runs no release plan")
+	check_eq(_hooks.calls, ["sync_hud"], "a pre-prepare adoption still syncs the HUD")
+
+
+## A reported next body is offered to the Act's roster check; a rejected one leaves the act on the
+## body that survived.
 func _check_next_body_adoption() -> void:
 	var part := _fixture()
 	_reads.pony = _pony
@@ -474,12 +552,12 @@ func _check_next_body_adoption() -> void:
 	change.next_body = _new_pony
 	part.begin(change)
 	_source.changing = false
-	_swap.adopt_result = true
+	_hooks.adopt_result = true
 	check_eq(part.tick(HANDOVER.BODY_SWAP_ADOPT_GRACE_S + 0.1), HT.Action.NONE,
 		"a reported next body keeps the act suspended")
-	check_same(_swap.adoptable, _new_pony, "the part hands the reported body to the Act")
+	check_same(_hooks.adoptable, _new_pony, "the part hands the reported body to the Act")
 	check(part.suspended, "the pending body does not resume on the old one")
-	_swap.adopt_result = false
+	_hooks.adopt_result = false
 	check_eq(part.tick(0.1), HT.Action.RESUME,
 		"a reported body the roster rejects resumes on the surviving one")
 

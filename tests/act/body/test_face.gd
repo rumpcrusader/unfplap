@@ -1,0 +1,366 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The body's face module: the act's smile and lids, the kiss expression layer, the beat table's
+## line-face rule, the node-change bind, the act clock and the post-act face that still lands after
+## the part released its claims.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/act/body/test_face.gd
+
+const FACE := preload("res://mods/unfplap/act/body/face.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
+const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+
+const MARE_ID := "face_mare"
+
+
+## The game's expression controller as the face writes it: the touch layer, the stare, the two
+## mouth shapes and the dialogue face a line owns.
+class FakeExpressions extends Node:
+	var dialogue_face := ""
+	var touches: Array[String] = []
+	var releases: Array[String] = []
+	var stares: Array[String] = []
+	var mouth: Array[String] = []
+	var dialogue_set: Array[String] = []
+	var dialogue_end: Array[float] = []
+	var clears := 0
+	var flusters := 0
+	var fluster_amount := 0.0
+
+	func touch(source: String, _smile: float, _lids: float) -> void:
+		touches.append(source)
+
+	func release_touch(source: String) -> void:
+		releases.append(source)
+
+	func stare(on: bool, lids := NAN) -> void:
+		stares.append("%s:%.2f" % [str(on), lids])
+
+	func set_expression(name: String, amount: float) -> void:
+		mouth.append("%s=%.2f" % [name, amount])
+
+	func set_dialogue(face: String) -> void:
+		dialogue_face = face
+		dialogue_set.append(face)
+
+	func finish_dialogue(seconds: float) -> void:
+		dialogue_end.append(seconds)
+
+	func clear_dialogue() -> void:
+		dialogue_face = ""
+		clears += 1
+
+	func fluster(_seconds: float, _peeks := true) -> void:
+		flusters += 1
+
+
+## The head's mouth rig the kiss's two shapes are written on.
+class FakeMouth extends Node:
+	var writes: Array[String] = []
+
+	func set_expression(name: String, amount: float) -> void:
+		writes.append("%s=%.2f" % [name, amount])
+
+
+class FakeHead extends Node:
+	var mouth: Variant = null
+
+
+class FakePony extends Node3D:
+	var expressions: Variant = null
+	var head: Variant = null
+
+
+## The kiss reads the face layer takes; a test scripts the amount and the shown latch.
+class FakeKiss extends KISS:
+	var shown_value := false
+	var amount_value := 0.0
+
+	func _init() -> void:
+		pass
+
+	func shown() -> bool:
+		return shown_value
+
+	func amount() -> float:
+		return amount_value
+
+
+## The pose family the face's kiss layer gates on, with the full abstract surface a suite builds.
+class FakePose extends PT.Pose:
+	var handle := POSE_VIEW.new()
+	var family_name := "bed"
+	var pose := ""
+
+	func request(_pose_id: String) -> bool:
+		return true
+	func exit() -> bool:
+		return false
+	func update(_dt: float) -> void:
+		pass
+	func present(_dt: float) -> void:
+		pass
+	func steady() -> bool:
+		return true
+	func idle() -> bool:
+		return true
+	func view() -> PT.PoseView:
+		return handle
+	func family() -> String:
+		return family_name
+	func pose_id() -> String:
+		return pose
+	func sway_offset() -> Vector3:
+		return Vector3.ZERO
+	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
+		return false
+	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
+		pass
+	func bind_body(_mare: Node3D) -> void:
+		pass
+	func unmount_body() -> void:
+		pass
+	func rebind_contacts(_view: PT.PoseView) -> void:
+		pass
+	func bind_ctx(_ctx: T.Context) -> void:
+		pass
+	func tail() -> PT.PoseTail:
+		return null
+	func act_body() -> PT.PoseActBody:
+		return null
+	func readiness() -> PT.PoseReadiness:
+		return null
+	func diagnostics() -> PT.PoseDiagnostics:
+		return null
+	func request_pose(_target_id: String, _trigger := "", _consent := "") -> PT.PoseResult:
+		return null
+	func request_command(_command_id: String) -> bool:
+		return false
+	func snapshot_bones() -> void:
+		pass
+	func restore_bones() -> void:
+		pass
+	func write_render_frame(_body_scale: float) -> void:
+		pass
+	func follow_space(_family: String) -> void:
+		pass
+	func set_head_back(_value: float) -> void:
+		pass
+	func aim_look(_point: Vector3, _climaxing: bool) -> void:
+		pass
+	func trigger_ear_twitch(_impact: float) -> void:
+		pass
+	func stance_neck_point() -> Vector3:
+		return Vector3.INF
+	func settle() -> void:
+		pass
+	func fade_out() -> void:
+		pass
+	func apply_live_settings() -> void:
+		pass
+	func reload_authored(_candidate := "") -> String:
+		return ""
+	func release_mouth_contact() -> void:
+		pass
+	func pose_changed() -> void:
+		pass
+	func leave_pose_start() -> void:
+		pass
+	func leave_pose_body() -> void:
+		pass
+	func release_pose() -> void:
+		pass
+
+
+var _pony: FakePony
+var _expressions: FakeExpressions
+var _head: FakeHead
+var _mouth: FakeMouth
+var _kiss: FakeKiss
+var _pose: FakePose
+
+
+func before() -> void:
+	_pony = FakePony.new()
+	_pony.name = "FaceMare"
+	root.add_child(_pony)
+	_expressions = FakeExpressions.new()
+	_pony.expressions = _expressions
+	root.add_child(_expressions)
+	_mouth = FakeMouth.new()
+	_head = FakeHead.new()
+	_head.mouth = _mouth
+	_pony.head = _head
+	root.add_child(_head)
+	root.add_child(_mouth)
+	_kiss = FakeKiss.new()
+	_pose = FakePose.new()
+	_pose.handle.family = "bed"
+
+
+func teardown() -> void:
+	for node: Node in [_mouth, _head, _expressions, _pony]:
+		if is_instance_valid(node):
+			node.free()
+
+
+func run() -> void:
+	_check_enter()
+	_check_clock()
+	_check_kiss_layer()
+	_check_line_face()
+	_check_bind()
+	_check_post_act_face()
+	_check_update()
+	_check_world_react()
+	if failures == 0:
+		print("ACT_BODY_FACE_PASS")
+	finish()
+
+
+func _face() -> FACE:
+	return FACE.new(BODY.new(_pony, MARE_ID, null), root, _kiss, _pose, Callable(self, "_clock"))
+
+
+func _clock() -> float:
+	return 12.5
+
+
+func _check_enter() -> void:
+	var face := _face()
+	check(face.body != null and face.body.node() == _pony, "the face binds the presented body")
+	check_same(face.host, root, "the face keeps the host it writes under")
+	face.enter()
+	check(_expressions.touches.has("unfplap_state"), "the act's own touch source is set")
+	check_eq(_expressions.stares.back(), "true:0.45", "the act's lids are applied")
+	check_eq(face.phase, FACE.Phase.ACTIVE, "the face enters its active phase")
+	face.climax()
+	check_eq(_expressions.stares.back(), "true:0.00", "the climax closes the lids")
+	check_eq(face.phase, FACE.Phase.CLIMAX, "the face enters the climax phase")
+	face.afterglow(true)
+	check_eq(_expressions.stares.back(), "true:0.95", "a rewarded close keeps the tighter lids")
+	face.afterglow(false)
+	check_eq(_expressions.stares.back(), "true:0.90", "an unrewarded close relaxes the lids")
+	face.reset_act_face()
+	check_eq(_expressions.stares.back(), "true:0.45", "a retarget re-applies the act's lids")
+	check_eq(face.act_face, "", "the face reset holds no spoken face")
+
+
+## The act's processed clock is the face's time source; the moved `ctx.face.clock` assertion.
+func _check_clock() -> void:
+	var face := _face()
+	check(face.clock.is_valid(), "the face reads the act's processed clock")
+	check_approx(face._now(), 12.5, "the face reads the act clock's value")
+	var bare := FACE.new()
+	check_approx(bare._now(), 0.0, "an unbound face clock reads as zero")
+
+
+func _check_kiss_layer() -> void:
+	var face := _face()
+	face.kiss_face(1.0)
+	check(_expressions.touches.has("affection"), "the kiss adds its smile source")
+	check(_mouth.writes.has("pout=0.18"), "the kiss sets the pout shape")
+	check(_mouth.writes.has("open_soft=0.03"), "the kiss sets the open mouth shape")
+	var before := _expressions.releases.size()
+	face.kiss_face(0.0)
+	check(_expressions.releases.has("affection"), "the kiss releases its smile source at zero")
+	check(_mouth.writes.has("pout=0.00"), "the kiss releases the pout shape at zero")
+	check_eq(_expressions.releases.size(), before + 1, "the release runs once at zero")
+	face.kiss_face(0.0)
+	check_eq(_expressions.releases.size(), before + 1, "a second zero writes nothing")
+
+
+## A spoken line always wins; the act's own face applies only when it owns the expression.
+func _check_line_face() -> void:
+	var face := _face()
+	_expressions.dialogue_face = "happy"
+	check(not face.set_act_face("angry", 3.0), "a line-owned face refuses the act's face")
+	check(not face.set_act_face("happy", 3.0), "a line that owns the expression keeps it")
+	check_eq(face.act_face, "", "a refused face is not remembered")
+	_expressions.dialogue_face = ""
+	check(face.set_act_face("happy", 3.0), "an unowned face applies")
+	check_eq(face.act_face, "happy", "the applied face is remembered")
+	face.end_face()
+	check_eq(face.act_face, "", "the act's face is dropped")
+	check_eq(_expressions.clears, 1, "the act's face clears the controller's dialogue face")
+	var context := BEAT.new()
+	check_not_null(face.beat_context(), "the beat context is a fresh record")
+	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
+
+
+## The node is the comparison: a new body restarts the held face, a refresh keeps it.
+func _check_bind() -> void:
+	var face := _face()
+	face.start_mood_face("", "relaxed", 0.0, false)
+	check_not_null(face.mood_face, "the post-act face starts on the bound body")
+	face.bind(BODY.new(_pony, MARE_ID, null), root)
+	check_not_null(face.mood_face, "a same-node bind keeps the held face")
+	var other := FakePony.new()
+	other.name = "FaceOther"
+	root.add_child(other)
+	face.bind(BODY.new(other, MARE_ID, null), root)
+	check_null(face.mood_face, "a new-node bind drops the old body's held face")
+	check(face.body.node() == other, "the bind re-points the face at the new body")
+	var handle := BODY.new(_pony, MARE_ID, null)
+	var retarget := FACE.new(handle, root, _kiss, _pose, Callable(self, "_clock"))
+	retarget.start_mood_face("", "relaxed", 0.0, false)
+	handle._bind(other, null)
+	retarget.bind(handle, root)
+	check_null(retarget.mood_face, "a retargeted handle drops the old body's held face")
+	root.remove_child(other)
+	other.free()
+	face.end_mood_face()
+
+
+## `exit` keeps the body and the host: Finish still runs the post-act face after the release.
+func _check_post_act_face() -> void:
+	var face := _face()
+	face.enter()
+	face.exit()
+	check(face.body != null and face.body.node() == _pony, "exit retains the body")
+	check_same(face.host, root, "exit retains the host")
+	check_null(face.mood_face, "exit drops the held post-act face")
+	face.start_mood_face("", "relaxed", 0.0, true)
+	check_not_null(face.mood_face, "the post-act face lands after the part exited")
+	check(face.warm_note, "a warm post-act face keeps its note")
+	face.start_upset("annoyed")
+	check_not_null(face.mood_face, "the refusal face lands after the part exited")
+	check_eq(face.mood_face.face, "annoyed", "the refusal face is the mood's own")
+	face.end_mood_face()
+
+
+## The no-act fallback is the world's one-shot face: a debug preview or a witness reaction with
+## no body session to call. It reads the same line-face table the body's face does.
+func _check_world_react() -> void:
+	_expressions.dialogue_face = ""
+	var ends_before := _expressions.dialogue_end.size()
+	check(WORLD.Face.react(_pony, "relaxed", 3.0), "the no-act fallback writes a one-shot face")
+	check(_expressions.dialogue_set.has("relaxed"), "the fallback sets the game's line face")
+	check_eq(_expressions.dialogue_end.size(), ends_before + 1, "the fallback holds the face once")
+	_expressions.dialogue_face = "happy"
+	check(not WORLD.Face.react(_pony, "angry", 3.0), "a line-owned face refuses the fallback")
+	check(not WORLD.Face.react(null, "angry", 3.0), "an absent pony has no fallback")
+	check(not WORLD.Face.react(_pony, "not_a_face", 3.0), "an unknown face is refused")
+	_expressions.dialogue_face = ""
+
+
+## The fixed step reads the body's kiss and ages the held face without a scene crash.
+func _check_update() -> void:
+	var face := _face()
+	face.enter()
+	_kiss.amount_value = 1.0
+	face.update(0.016)
+	check(_expressions.touches.has("affection"), "the bed kiss layer follows the kiss amount")
+	_kiss.amount_value = 0.0
+	face.update(0.016)
+	check(_expressions.releases.has("affection"), "the kiss layer releases with the kiss")
+	_pose.family_name = "standing"
+	face.update(0.016)
+	check_eq(face.phase, FACE.Phase.ACTIVE, "a standing update keeps the active lids")
+	var unbound := FACE.new(null, root, null, null, Callable())
+	unbound.update(0.016)
+	check_null(unbound.body, "an unbound face stays inert")

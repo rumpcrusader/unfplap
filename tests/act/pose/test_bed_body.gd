@@ -19,6 +19,8 @@ const ANON_BODY := preload("res://player/anon_body.tscn")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 
 const PLAYER_AT := Vector3(5.0, 0.0, 5.0)
 const PONY_AT := Vector3(2.0, 0.0, 2.0)
@@ -144,7 +146,8 @@ func _check_placement_leaves_the_rig() -> void:
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.pose = CATALOG.MISSIONARY
-	ctx.mare = mare
+	ctx.mare = BODY.new(mare, "", null)
+	ctx.player = PLAYER_BODY.new(player, player)
 	var placement := PLACEMENT.new()
 	placement.bind(ctx)
 	check(not placement.place(), "a bed family with no placed body places nothing")
@@ -203,7 +206,8 @@ func _bed_body(fan_out := true) -> Dictionary:
 	root.add_child(bed)
 	var ctx: T.Context = T.Context.new()
 	ctx.camera = CAMERA.new(ctx)
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
+	ctx.player = PLAYER_BODY.new(player, player)
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed
@@ -358,7 +362,8 @@ func _check_bed_framing() -> void:
 	bed.set_meta("mattress_top", BED_TOP)
 	var ctx: T.Context = T.Context.new()
 	ctx.camera = CAMERA.new(ctx)
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
+	ctx.player = PLAYER_BODY.new(player, player)
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed

@@ -10,7 +10,7 @@ const MODIFIERS := preload("res://mods/unfplap/act/pose/modifiers.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
-const WINGS := preload("res://mods/unfplap/act/pose/wing_control.gd")
+const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 
@@ -77,6 +77,18 @@ class FakePose extends POSE_TYPES.Pose:
 
 	func bind_body(_mare: Node3D) -> void:
 		pass
+
+	func unmount_body() -> void:
+		pass
+
+	func rebind_contacts(_view: POSE_TYPES.PoseView) -> void:
+		pass
+
+	func family() -> String:
+		return ""
+
+	func pose_id() -> String:
+		return ""
 
 	func bind_ctx(_ctx: POSE_TYPES.T.Context) -> void:
 		pass
@@ -158,7 +170,7 @@ var _tail: POSE_TYPES.PoseTail
 
 func before() -> void:
 	_presentation = AFTERGLOW_PRESENTATION.new()
-	_presentation.wire(null, null, null)
+	_presentation.wire(null, null)
 	_mods = FakeMods.new()
 	_tail = POSE_TYPES.PoseTail.new(_mods)
 

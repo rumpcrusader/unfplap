@@ -3,7 +3,9 @@
 The body-change mechanism gives a presented body its typed form, moves a pony between bodies when a
 provider supplies another shape, and refreshes every body-bound system through one fan-out. It owns
 the form store, the apply path and the index of live changes; a provider owns its pack, its forms
-and its own timing. The act, the pose and the camera keep their own state.
+and its own timing. The act, the pose and the camera keep their own state. The act's body session is
+a separate owner: it takes the one suspend/resume an act performs around a body it is driving, and
+the service never resumes an act.
 
 ## One identity, one form
 
@@ -88,13 +90,14 @@ puts the offer back, so the player can ask again in the same act.
 ## Bindings
 
 Every body-bound system joins the fan-out in registration order. The built-in chain covers the
-anatomy and the tail seat, the Act observing the body, the level-of-detail caches, worn
+anatomy and the tail seat, the act's body session, the level-of-detail caches, worn
 garments and the stock smack layer. A system that is absent or driven by a switched-off pack
 registers nothing, and the rest of the chain still runs.
 
 Each binding is scene-free: it reads the handle it was built from and adds no line to the entry. A
 binding added later joins the end of the same fan-out, and a body the Act is not driving is inert
-rather than broken.
+rather than broken. An act's session registers while the act runs, so a form revision on the same
+body takes the refresh path and not a suspend.
 
 ## Failure and restore
 

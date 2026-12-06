@@ -1,15 +1,15 @@
 extends Node
 ## The held post-act face node: it yields to a spoken line and ends when the mood's freshness
-## does. The face part starts it and drives `tick` from the act's fixed step; the node has no
+## does. The body's face starts it and drives `tick` from the act's fixed step; the node has no
 ## engine frame of its own.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
+const World := preload("../../world/api.gd")
+const ActFace := preload("../../shared/act_face.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/face/mood_face")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/mood_face")
 
 const DURATION := 300.0
-const MOOD_FACES := ACT_FACE.MOOD_FACES
+const MOOD_FACES := ActFace.MOOD_FACES
 const MOOD_CHECK_SECONDS := 0.5
 
 signal finished(reason: String)
@@ -27,7 +27,7 @@ var _applied_face := false
 
 func _ready() -> void:
 	if not is_instance_valid(pony) or not pony.is_inside_tree() or face.is_empty() \
-			or not ACT_FACE.valid_face(face, WORLD.face(pony).line_faces()):
+			or not ActFace.valid_face(face, World.face(pony).line_faces()):
 		queue_free()
 		return
 	pony.set_meta("unfplap_mood_face", true)
@@ -60,7 +60,7 @@ func tick(delta: float) -> void:
 
 
 func _apply_face() -> void:
-	var face_view := WORLD.face(pony)
+	var face_view := World.face(pony)
 	var controller := face_view.controller()
 	if controller == null or not is_instance_valid(controller):
 		return
@@ -74,7 +74,7 @@ func _apply_face() -> void:
 func _apply_blush() -> void:
 	if blush <= 0.0:
 		return
-	WORLD.face(pony).sustain_blush(blush)
+	World.face(pony).sustain_blush(blush)
 
 
 ## Her AI can commit a newer mood in a later reply. The face must not outlive the note it shows.
@@ -84,7 +84,7 @@ func _mood_still_ours() -> bool:
 	var id := str(pony.get_meta("relationship_id", ""))
 	if id.is_empty():
 		return true
-	var committed := WORLD.director().impression_mood(id)
+	var committed := World.director().impression_mood(id)
 	if committed.is_empty():
 		return true
 	return committed == mood
@@ -93,7 +93,7 @@ func _mood_still_ours() -> bool:
 func _clear_face() -> void:
 	if not _applied_face or not is_instance_valid(pony):
 		return
-	var face_view := WORLD.face(pony)
+	var face_view := World.face(pony)
 	var controller := face_view.controller()
 	if controller == null or not is_instance_valid(controller) \
 			or not controller.has_method("clear_dialogue"):

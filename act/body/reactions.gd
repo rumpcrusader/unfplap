@@ -1,17 +1,19 @@
 extends RefCounted
-## The act's reactions part: thrust and climax presentation, the rump jiggle, its coat target,
-## the smack, the rump blush and the heart bursts.
+## The body's reactions: thrust and climax presentation, the rump jiggle, its coat target, the
+## smack, the rump blush and the heart bursts. It is one of the body presentation modules
+## `BodyActions` owns; the Act names the moment and never sees this file.
 ##
-## The Act owns one part per act and calls `enter`, `update`, `present` and `exit`; the part has
-## no engine frame of its own. It binds the mare's body and her anatomy node, and reads the
+## `BodyActions` binds the stable body handle and re-points it on a body change; the module reads the
+## current node at use and keeps no node of its own. It binds the mare's anatomy node, and reads the
 ## camera's size preset so the jiggle follows the body.
 
-const CONTEXT := preload("res://mods/unfplap/act/reactions/context.gd")
-const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Context := preload("reactions_context.gd")
+const Camera := preload("../camera/camera.gd")
+const World := preload("../../world/api.gd")
+const RumpCone := preload("../../shared/rump_cone.gd")
+const Body := preload("handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/reactions/reactions")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/reactions")
 
 ## The stock jiggle clamps its own impulse to 0.3..1.0; this scales the resolved amount.
 const JIGGLE_RUMP_SCALE := 2.8
@@ -21,9 +23,9 @@ const RUMP_BLUSH_STEP := 0.0525
 const RUMP_BLUSH_MAX := 0.375
 const RUMP_BLUSH_DECAY := 0.006
 
-## Scene handles. The Act binds the body and its flank; the mare's anatomy node is the typed
-## handle for the coat and the outline materials.
-var pony: Node3D = null
+## The stable body this part presents; a retarget re-points it through `bind_body`.
+var body: Body = null
+## The flank contact control on the current body, or an injected one.
 var flank: Node = null
 ## The mare's anatomy node, or null when the anatomy is off. It is an optional node on the body,
 ## not a part of this act, so the part asks it only for what it needs.
@@ -52,25 +54,46 @@ var _heart_times: Array[float] = []
 var _heart_counts: Array[int] = []
 
 
-## The Act binds the mare's body and her anatomy node when it builds the part.
-func _init(pony_node: Node3D = null, anatomy_node: Variant = null) -> void:
-	pony = pony_node
-	anatomy = anatomy_node
+## The part starts empty; `BodyActions` binds the body once the parts it reads exist.
+func _init(body_in: Body = null) -> void:
+	body = body_in
+	if body_in != null:
+		anatomy = body_in.anatomy()
+		flank = body_in.physical().flank_node()
+
+
+## Re-point the part at the presented body and start its per-body state clean. A body change must
+## not leave the old decal, radius override, stock marks or blush behind.
+func bind_body(body_in: Body) -> void:
+	if body_in == null:
+		return
+	body = body_in
+	anatomy = body_in.anatomy()
+	flank = body_in.physical().flank_node()
+	if is_instance_valid(_rump_decal):
+		_rump_decal.queue_free()
+	_rump_decal = null
+	restore_radius()
+	_radius_materials.clear()
+	clear_stock_marks()
 	_follow_coat()
+	apply_radius()
+	rump_blush = 0.0
+	_jiggle_logged = false
 
 
 ## Enter the act: take the reaction tuning from the settings and the size preset, apply the
 ## jiggle radius, clear the stock marks and start a fresh per-act state. `span_seconds` is
 ## Progress's fixed climax span.
 func enter(family: String, span_seconds: float) -> void:
-	var tuning := CONTEXT.new()
+	var tuning := Context.new()
 	tuning.fill({
 		"radius": C.radius,
 		"center_height_m": C.center_height_m,
 		"center_back_m": C.center_back_m,
 		"intensity": C.intensity,
 		"smack_intensity": C.smack_intensity,
-	}, family, CAMERA.jiggle_size_scale_for(C.pony_size, C.anon_height_scale), span_seconds)
+	}, family, Camera.jiggle_size_scale_for(C.pony_size, C.anon_height_scale), span_seconds)
 	configure(tuning)
 	apply_radius()
 	begin_act()
@@ -93,19 +116,12 @@ func wire(anatomy_api: Variant) -> void:
 	anatomy = anatomy_api
 
 
-## The presented body and its flank; the Act binds them at the act start and on every body swap.
-func bind_scene(pony_node: Node3D, flank_ctl: Node = null) -> void:
-	pony = pony_node
-	if flank_ctl != null:
-		flank = flank_ctl
-	_follow_coat()
-
-
 ## Ask the anatomy node to register its current and future coat/outline materials with the flank.
 func _follow_coat() -> void:
 	if not is_instance_valid(anatomy) or not anatomy.has_method("follow_body_coat"):
 		return
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return
 	if not is_instance_valid(flank):
 		flank = pony.get_node_or_null("FlankTouch")
@@ -113,13 +129,13 @@ func _follow_coat() -> void:
 		anatomy.follow_body_coat(pony, flank)
 
 
-## The standing tail handle changes with the pose, so the Act binds it when the pose builds.
+## The standing tail handle changes with the pose, so `BodyActions` binds it when the pose builds.
 func bind_tail(tail_ctl: Variant) -> void:
 	tail = tail_ctl
 
 
 ## Take the act's reaction tuning.
-func configure(context: CONTEXT) -> void:
+func configure(context: Context) -> void:
 	pose_family = context.pose_family
 	size_scale = context.size_scale
 	climax_seconds = context.climax_seconds
@@ -166,13 +182,14 @@ func body_coat_target() -> void:
 ## The thrust's rump wobble. `FlankTouch` holds one jiggle at a time, so both flanks share the
 ## one center.
 func thrust(weight: float) -> void:
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return
 	if not is_instance_valid(flank):
 		flank = pony.get_node_or_null("FlankTouch")
 	if not is_instance_valid(flank) or not flank.has_method("_start_jiggle"):
 		return
-	WORLD.flank(flank).wake_tick()
+	World.flank(flank).wake_tick()
 	var marks: Variant = flank.get("marks")
 	if not marks is Array or (marks as Array).size() < 2:
 		return
@@ -183,8 +200,8 @@ func thrust(weight: float) -> void:
 	var normal := back
 	if normal.length_squared() < 0.001:
 		return
-	var at: Vector3 = pony.global_position + Vector3.UP * RUMP_CONE.APPROX_HEIGHT \
-		+ back * RUMP_CONE.APPROX_BACK
+	var at: Vector3 = pony.global_position + Vector3.UP * RumpCone.APPROX_HEIGHT \
+		+ back * RumpCone.APPROX_BACK
 	var sk: Variant = pony.get("skeleton")
 	if sk is Skeleton3D:
 		var skeleton := sk as Skeleton3D
@@ -204,17 +221,17 @@ func thrust(weight: float) -> void:
 	# The stock jiggle clamps its own impulse to 0.3..1. Pass a full stroke and scale the
 	# resolved amount here, so a soft stroke can wobble almost not at all.
 	var wobble := clampf(weight, 0.0, 1.0)
-	WORLD.flank(flank).start_jiggle(0, 1.0)
+	World.flank(flank).start_jiggle(0, 1.0)
 	body_coat_target()
 	# One shader center now covers both flanks, so scale the resolved amount up. Smaller ponies
 	# get less shader travel from the same thrust impulse.
-	var amount := WORLD.flank(flank).jiggle_amount()
+	var amount := World.flank(flank).jiggle_amount()
 	if not is_nan(amount):
-		WORLD.flank(flank).set_jiggle_amount(amount * wobble * JIGGLE_RUMP_SCALE
+		World.flank(flank).set_jiggle_amount(amount * wobble * JIGGLE_RUMP_SCALE
 			* size_scale * jiggle_intensity)
 		# The stock jiggle already ran a frame at the full amount; refresh it so a soft thrust does
 		# not pop.
-		WORLD.flank(flank).process(0.0)
+		World.flank(flank).process(0.0)
 	apply_radius()
 	if not _jiggle_logged:
 		_jiggle_logged = true
@@ -235,13 +252,13 @@ func tail_thrust(weight: float) -> void:
 ## A smack has already started the native cheek jiggle. Carry it into the same tail-base
 ## propagation as a thrust.
 func smack(_strength: float) -> void:
-	if not is_instance_valid(pony):
+	if _pony() == null:
 		return
 	if is_instance_valid(flank):
 		body_coat_target()
-		var amount := WORLD.flank(flank).jiggle_amount()
+		var amount := World.flank(flank).jiggle_amount()
 		if not is_nan(amount):
-			WORLD.flank(flank).set_jiggle_amount(amount * jiggle_smack_intensity)
+			World.flank(flank).set_jiggle_amount(amount * jiggle_smack_intensity)
 	apply_radius()
 	if pose_family == "standing" and tail != null:
 		tail.thrust(size_scale * jiggle_smack_intensity)
@@ -278,7 +295,8 @@ func restore_radius() -> void:
 ## The act has its own rump blush and smack mark, so the stock redness mark is cleared at act
 ## start; a smack outside the act keeps it.
 func clear_stock_marks() -> void:
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return
 	flank = pony.get_node_or_null("FlankTouch")
 	if not is_instance_valid(flank):
@@ -318,7 +336,8 @@ func blush_tick(delta: float) -> void:
 		_rump_decal.visible = false
 		return
 	var point := rump_point()
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return
 	var back: Vector3 = pony.global_basis.z.normalized()
 	var across := Vector3.UP.cross(back).normalized()
@@ -333,11 +352,12 @@ func blush_tick(delta: float) -> void:
 func _ensure_rump_decal() -> void:
 	if is_instance_valid(_rump_decal):
 		return
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return
 	if not is_instance_valid(flank):
 		flank = pony.get_node_or_null("FlankTouch")
-	var texture: Variant = WORLD.flank(pony).rump_blush_texture()
+	var texture: Variant = World.flank(pony).rump_blush_texture()
 	if not texture is Texture2D:
 		return
 	var decal := Decal.new()
@@ -358,10 +378,11 @@ func _ensure_rump_decal() -> void:
 ## The rump center: the hind-femur midpoint plus the tuned height and backset, with the
 ## body-position fallback when the skeleton is unavailable.
 func rump_point() -> Vector3:
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return Vector3.INF
 	var back: Vector3 = pony.global_basis.z.normalized()
-	var point: Vector3 = RUMP_CONE.approx_point(pony)
+	var point: Vector3 = RumpCone.approx_point(pony)
 	var sk: Variant = pony.get("skeleton")
 	if sk is Skeleton3D:
 		var skeleton := sk as Skeleton3D
@@ -408,14 +429,17 @@ func hearts_tick(delta: float) -> void:
 ## Same effect as a boop (five drifting hearts, her heart colours) without counting a boop or
 ## restarting the blush/squeak reaction.
 func hearts_burst() -> void:
-	WORLD.face(pony).celebrate()
+	var pony := _pony()
+	if pony != null:
+		World.face(pony).celebrate()
 
 
 ## A boop-heart burst moved to `origin` while keeping its random spread and drift.
 func hearts_burst_at(origin: Vector3) -> void:
-	if not is_instance_valid(pony) or not origin.is_finite():
+	var pony := _pony()
+	if pony == null or not origin.is_finite():
 		return
-	var boop := WORLD.pony(pony).boop()
+	var boop := World.pony(pony).boop()
 	if boop == null:
 		return
 	var stored: Variant = boop.get("_hearts")
@@ -423,7 +447,7 @@ func hearts_burst_at(origin: Vector3) -> void:
 		return
 	var hearts: Array = stored
 	var before := hearts.size()
-	if not WORLD.face(pony).celebrate():
+	if not World.face(pony).celebrate():
 		return
 	if hearts.size() <= before:
 		return
@@ -443,7 +467,8 @@ func hearts_burst_at(origin: Vector3) -> void:
 
 ## Her dock is the tail base on the hair skeleton; fall back to the hips if it is unavailable.
 func dock_point() -> Vector3:
-	if not is_instance_valid(pony):
+	var pony := _pony()
+	if pony == null:
 		return Vector3.INF
 	if not pony.is_inside_tree():
 		return pony.position
@@ -452,12 +477,16 @@ func dock_point() -> Vector3:
 		var tail_bone := (hair as Skeleton3D).find_bone("mTail1")
 		if tail_bone >= 0:
 			return (hair as Skeleton3D).global_transform * (hair as Skeleton3D).get_bone_global_pose(tail_bone).origin
-	var body: Variant = pony.get("skeleton")
-	if body is Skeleton3D:
-		var hips := (body as Skeleton3D).find_bone("pony_hips")
+	var frame: Variant = pony.get("skeleton")
+	if frame is Skeleton3D:
+		var skeleton := frame as Skeleton3D
+		var hips := skeleton.find_bone("pony_hips")
 		if hips >= 0:
-			return (body as Skeleton3D).global_transform * (body as Skeleton3D).get_bone_global_pose(hips).origin \
+			return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin \
 				+ pony.global_basis.z.normalized() * 0.18 + Vector3.UP * 0.05
 	return pony.global_position + Vector3.UP * 0.7
 
 
+## The current body node, read at use so a retarget needs no cache.
+func _pony() -> Node3D:
+	return body.node() if body != null else null

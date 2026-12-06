@@ -1025,12 +1025,8 @@ func _set_anger(pony: Node3D, step: int) -> String:
 	impressions.call("commit", id, {"mood": mood},
 		"unfplap-lab-mood:%s:%d" % [id, Time.get_ticks_usec()])
 	# Show the same held face the refusal/stop paths use, so the anger keys are a real preview.
-	var runtime: Node = pony.get_node_or_null("UnfplapRuntime")
-	if runtime != null and runtime.has_method("_start_upset"):
-		if next == 0:
-			runtime.call("_end_upset")
-		else:
-			runtime.call("_start_upset", mood)
+	if next > 0:
+		WORLD.Face.react(pony, mood, 3.0)
 	var after := str(impressions.call("profile", id).get("mood", "neutral"))
 	var anger := 0.0
 	var rel: Variant = pony.get_meta("relationship_runtime")
@@ -1232,8 +1228,7 @@ func _clear_busy(pony: Node3D) -> String:
 		if pony.has_meta(meta):
 			pony.remove_meta(meta)
 			notes.append("cleared " + meta)
-	var runtime: Node = pony.get_node_or_null("UnfplapRuntime")
-	if runtime != null and int(runtime.act.state) == 0 and pony.has_meta("sex_active"):
+	if pony.has_meta("sex_active"):
 		pony.remove_meta("sex_active")
 		notes.append("cleared sex_active")
 	return "none" if notes.is_empty() else ", ".join(notes)

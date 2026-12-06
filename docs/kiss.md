@@ -1,13 +1,13 @@
 # Kiss
 
-The act's kiss belongs to four owners and no service. The input decision reads the kiss key and the
-lean and leaves the Act one intent; the live state consumes it and starts or ends the kiss. The
-kiss part owns what every other system reads: whether the stock kiss is active, whether the act's
-kiss is shown and the latched side.
+The act's kiss is a body action and no service. The input decision reads the kiss key and the
+lean and leaves the Act one intent; the live state consumes it and calls the body session to start
+or end the kiss. The body's kiss module owns what every other system reads: whether the stock kiss
+is active, whether the act's kiss is shown and the latched side.
 The camera owns the lean-in: its own amount, the forward
 and sideways travel, the over-the-shoulder yaw and the missionary aim from his eye to his authored
-mouth. The face owns the bed kiss's expression layer. The
-act's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
+mouth. The body's face module owns the bed kiss's expression layer. The
+body's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
 starts it.
 
@@ -57,9 +57,9 @@ being active rather than on the fade.
 
 ## Boundaries
 
-The kiss part is the only place the kiss is visible to the rest of the act: `active()`, `amount()`,
-`side()` and its shown answer, which is the player's latch or the stock kiss still easing out. The
-live state latches the side, the camera eases the amount and the part reports the stock kiss's own
-state. A world close puts the stock rows back even when the act never reached its exit.
-The Act owns the state machine and the teardown, the camera the shot and the aim, the face the
+The body's kiss module is the only place the kiss is visible to the rest of the act: `active()`,
+`amount()`, `side()` and its shown answer, which is the player's latch or the stock kiss still
+easing out. The live state latches the side, the camera eases the amount and the module reports the
+stock kiss's own state. A world close puts the stock rows back even when the act never reached its
+exit. The Act owns the state machine and the teardown, the camera the shot and the aim, the body the
 expression and the act the trigger and the score.

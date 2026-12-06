@@ -5,15 +5,19 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const INPUT := preload("res://mods/unfplap/act/input.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
-const KISS := preload("res://mods/unfplap/act/kiss.gd")
+const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const REACTIONS := preload("res://mods/unfplap/act/reactions/reactions.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
+const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -25,6 +29,7 @@ const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY := "test_mare"
@@ -38,6 +43,10 @@ var _driver_node: Node = null
 class Driver extends Node:
 	var holds: Array[String] = []
 	var released: Array[String] = []
+	var torso := 0
+
+	func apply_torso_pose(_hip: Node3D, _facing: Basis) -> void:
+		torso += 1
 
 	func set_hold_target(side: String, _frame: Transform3D, _kind := "hold") -> void:
 		holds.append(side)
@@ -60,6 +69,23 @@ class FakeRig extends Node3D:
 ## Anon's body under the player rig: it carries the live desktop driver.
 class FakeAnon extends Node3D:
 	var desktop_pose_driver: Node = null
+
+
+## A body with the game's excitement node the shared Beat reads.
+class BodyWithBeat extends Node3D:
+	var excitement: Variant = null
+
+
+## The navigator lease the hold claims: its owner, reservation and wander flag are the game's own
+## plain fields, and the stay is counted so a re-assert is observable.
+class FakeNav extends Node:
+	var command_owner := ""
+	var reserved_by := ""
+	var wander_enabled := true
+	var stays := 0
+
+	func stay() -> void:
+		stays += 1
 
 
 ## The game's chat box as the act opens it: a focused field whose empty submission closes the box,
@@ -167,7 +193,35 @@ class StubReadiness extends READINESS:
 
 
 ## The reactions part the progress input calls, counted rather than jiggling a scene.
-class StubReactions extends REACTIONS:
+## The body session the progress kiss calls: the start/end verbs counted, no actions behind them.
+class KissSession extends SESSION:
+	var begins := 0
+	var ends := 0
+
+	func _init() -> void:
+		pass
+
+	func kiss_begin(_side: float) -> bool:
+		begins += 1
+		return true
+
+	func kiss_end() -> void:
+		ends += 1
+
+
+## The camera view's glance, counted so the kiss end's clear is one assert.
+class SpyView extends CAMERA_VIEW:
+	var clears := 0
+
+	func _init() -> void:
+		pass
+
+	func clear_glance() -> void:
+		clears += 1
+
+
+## The body session the progress input calls: the smack verb counted, with no actions behind it.
+class StubSession extends SESSION:
 	var smacks := 0
 
 	func _init() -> void:
@@ -295,13 +349,17 @@ func run() -> void:
 	_check_kiss_trigger()
 	_check_seated_q()
 	_check_player_lock()
+	_check_hold_body_rebind()
+	_check_hold_nav_rebind()
 	_check_hold_verbs()
 	_check_auto_stroke()
 	_check_hand_driver()
 	await _check_standing_driver()
 	_check_standing_alignment()
 	_check_progress_smack()
+	_check_kiss_touch()
 	_check_consent_gate()
+	_check_consent_live()
 	_check_consent_keys()
 	_check_consent_stop()
 	_check_consent_actions()
@@ -438,7 +496,11 @@ func _check_seated_q() -> void:
 	rig.seat = seat
 	WORLD.bind_world(world)
 	WORLD.bind_player(rig)
+	var ctx := T.Context.new()
+	ctx.camera = CAMERA.new(ctx)
+	ctx.player = PLAYER_BODY.new(rig, rig)
 	var input := _new_input()
+	input.bind(null, ctx)
 	input.set_phase("Progress")
 	input.poll(0.01)
 	check(rig._q_held, "a seated poll writes the Q hold")
@@ -452,7 +514,7 @@ func _check_seated_q() -> void:
 
 	var pony := Node3D.new()
 	root.add_child(pony)
-	var hold: RefCounted = HOLD.new(pony)
+	var hold: RefCounted = HOLD.new(BODY.new(pony, "hold"), PLAYER_BODY.new(rig, rig))
 	rig.seat = seat
 	rig._q_held = false
 	rig.remove_meta("kiss_hold")
@@ -488,7 +550,7 @@ func _check_player_lock() -> void:
 	WORLD.bind_player(rig)
 	var pony := Node3D.new()
 	root.add_child(pony)
-	var hold: HOLD = HOLD.new(pony)
+	var hold: HOLD = HOLD.new(BODY.new(pony, "lock"), PLAYER_BODY.new(rig, rig))
 	hold.lock_player()
 	check(rig.controls_locked, "the scene lock holds his controls")
 	hold.unlock_player()
@@ -516,7 +578,8 @@ func _check_player_lock() -> void:
 	root.add_child(kisser)
 	world.kisser = kisser
 	hold.lock_player()
-	var kiss: RefCounted = KISS.new(body, PONY, null, hold)
+	var kiss: RefCounted = KISS.new(BODY.new(body, PONY, null), PONY, null, hold,
+		PLAYER_BODY.new(rig, rig))
 	check(not kiss.start(1.0), "a refused stock kiss reports it did not start")
 	check_eq(kisser.calls, 1, "the stock kiss is asked once")
 	check(kisser.saw_locked == false, "the stock kiss's one call sees his controls free")
@@ -527,6 +590,95 @@ func _check_player_lock() -> void:
 	for node: Node in [kisser, body, pony, rig, world]:
 		root.remove_child(node)
 		node.free()
+
+
+## A body swap releases the old Beat's hold and kisser without unlocking the player, then pauses the
+## new body's own Beat for the holders that survived.
+func _check_hold_body_rebind() -> void:
+	var old := BodyWithBeat.new()
+	old.name = "OldBeatBody"
+	root.add_child(old)
+	var new := BodyWithBeat.new()
+	new.name = "NewBeatBody"
+	root.add_child(new)
+	var third := BodyWithBeat.new()
+	third.name = "IdleBeatBody"
+	root.add_child(third)
+	var old_beat := _beat_for(old)
+	var new_beat := _beat_for(new)
+	var third_beat := _beat_for(third)
+	var kisser := Node.new()
+	root.add_child(kisser)
+	kisser.set_physics_process(false)
+	var hold: HOLD = HOLD.new(BODY.new(old, "old_beat"), PLAYER_BODY.new(null, null))
+	hold.kisser = kisser
+	hold.kisser_processing = true
+	hold.hold_beat("kiss")
+	check(old_beat.paused, "the hold pauses the old body's Beat")
+	hold.release_body()
+	check(not old_beat.paused, "the release restores the old Beat's pause state")
+	check(hold.kisser == null, "the release forgets the old kisser")
+	check(kisser.is_physics_processing(), "the release restores the old kisser's processing")
+	check(hold._beat == null, "the release forgets the old Beat")
+	hold.rebind(BODY.new(new, "new_beat"))
+	check_same(hold._beat, new_beat, "the rebind resolves the new body's Beat")
+	check(new_beat.paused, "the rebind pauses the new Beat for the surviving holder")
+	hold.release_beat("kiss")
+	check(not new_beat.paused, "the last release restores the new Beat's own pause")
+	check(hold._beat == null, "the last release forgets the Beat")
+	hold.rebind(BODY.new(third, "third_beat"))
+	check(hold._beat == null, "a rebind with no holders resolves nothing")
+	check(not third_beat.paused, "a rebind with no holders leaves the Beat alone")
+	for node: Node in [kisser, third, new, old]:
+		root.remove_child(node)
+		node.free()
+
+
+## A body swap keeps the claimed navigator view: a keep and a release after the rebind act on the
+## old body's lease and leave the new body's navigator alone.
+func _check_hold_nav_rebind() -> void:
+	var old := Node3D.new()
+	old.name = "OldNavBody"
+	root.add_child(old)
+	var new := Node3D.new()
+	new.name = "NewNavBody"
+	root.add_child(new)
+	var old_nav := FakeNav.new()
+	old_nav.name = "Navigator"
+	old.add_child(old_nav)
+	var new_nav := FakeNav.new()
+	new_nav.name = "Navigator"
+	new.add_child(new_nav)
+	var hold: HOLD = HOLD.new(BODY.new(old, "old_nav"), PLAYER_BODY.new(null, null))
+	check(hold.claim_nav("nav_test"), "the hold claims the old body's navigator")
+	check_eq(old_nav.command_owner, "unfplap:nav_test", "the claim owns the old navigator")
+	check(not old_nav.wander_enabled, "the claim stops the old navigator's wander")
+	hold.rebind(BODY.new(new, "new_nav"))
+	old_nav.command_owner = "other"
+	hold.keep_nav()
+	check_eq(old_nav.command_owner, "unfplap:nav_test",
+		"the keep re-asserts the old lease after the rebind")
+	hold.release_nav()
+	check_eq(old_nav.command_owner, "", "the release frees the old body's lease")
+	check(old_nav.wander_enabled, "the release restores the old navigator's wander")
+	check_eq(new_nav.command_owner, "", "the new body's navigator was never claimed")
+	check(new_nav.wander_enabled, "the new body's navigator keeps its wander")
+	check_null(hold._nav_view, "the release forgets the claimed view")
+	for node: Node in [new, old]:
+		root.remove_child(node)
+		node.free()
+
+
+## One body's excitement node with the Beat the hold resolves.
+func _beat_for(body: BodyWithBeat) -> Timer:
+	var excitement := Node.new()
+	excitement.name = "Excitement"
+	body.add_child(excitement)
+	var beat := Timer.new()
+	beat.name = "Beat"
+	excitement.add_child(beat)
+	body.excitement = excitement
+	return beat
 
 
 ## The bed stroke lands the standing act's depth: the depth scale and the meter's read are the same
@@ -554,7 +706,7 @@ func _check_part_defaults() -> void:
 		"the meter starts warming with no cue")
 	check(readiness.climaxes() == 0, "climaxes start at zero")
 	check(is_zero_approx(readiness.depth()), "the depth starts at zero")
-	var kiss: RefCounted = KISS.new(null, "", null, null)
+	var kiss: RefCounted = KISS.new(null, "", null, null, null)
 	check(is_zero_approx(kiss.amount()) and not kiss.active() and is_zero_approx(kiss.side()),
 		"the kiss reads start clear")
 
@@ -614,6 +766,7 @@ func _check_hand_driver() -> void:
 	var view := POSE_VIEW.new()
 	view.family = "standing"
 	ctx.pose_view = view
+	ctx.player = PLAYER_BODY.new()
 	ctx.host.desktop_pose_driver = Callable(self, "_pose_driver")
 	var controller := CONTROLLER.new(ctx)
 	var frame := Transform3D(Basis.IDENTITY, Vector3(0.1, 0.2, 0.3))
@@ -654,12 +807,12 @@ func _check_progress_smack() -> void:
 	input.set_phase("Progress")
 	var hands := StubHands.new()
 	var readiness := StubReadiness.new()
-	var reactions := StubReactions.new()
+	var session := StubSession.new()
 	var ctx := T.Context.new()
 	ctx.input = input
 	ctx.hands = hands
 	ctx.readiness = readiness
-	ctx.reactions = reactions
+	ctx.body_session = session
 	var progress := PROGRESS.new()
 	# The state reads its own meter field, which `enter` fills from the context.
 	progress.set("_readiness", readiness)
@@ -667,14 +820,39 @@ func _check_progress_smack() -> void:
 	progress.call("_take_input", ctx)
 	check_eq(hands.smacks, 1, "a consumed smack presents the hand swing")
 	check_eq(readiness.touches, ["smack"], "a consumed smack still touches the meter")
-	check_eq(reactions.smacks, 1, "a consumed smack still fires the reaction")
+	check_eq(session.smacks, 1, "a consumed smack still fires the body's reaction")
 	progress.call("_take_input", ctx)
 	check_eq(hands.smacks, 1, "a smack is presented once per take")
 	check_eq(readiness.touches.size(), 1, "a spent smack touches the meter once")
 
 
-## The standing part installs its wrapper on the player's live driver, the wrapper answers the part
-## itself, and the part gives the original driver back.
+## The kiss start/end are the body's verbs; the Act keeps the meter touch and the glance clear.
+func _check_kiss_touch() -> void:
+	var ctx := T.Context.new()
+	var session := KissSession.new()
+	ctx.body_session = session
+	ctx.camera = CAMERA.new(ctx)
+	var view := SpyView.new()
+	ctx.camera.view = view
+	ctx.pose = POSES.new(null, null, ctx)
+	ctx.pose_view = ctx.pose.view()
+	var touches: Array[String] = []
+	var glances: Array[String] = []
+	ctx.host.on_kiss = func() -> void: touches.append("kiss")
+	ctx.host.set_forced_glance = func(side: String) -> void: glances.append(side)
+	var progress := PROGRESS.new()
+	progress.call("_begin_kiss", ctx, 0.4)
+	check_eq(session.begins, 1, "the kiss start asks the body session")
+	check_eq(touches, ["kiss"], "the kiss start touches the meter once")
+	progress.call("_end_kiss", ctx)
+	check_eq(session.ends, 1, "the kiss end asks the body session")
+	check_eq(glances, [""], "the kiss end clears the forced glance")
+	check_eq(view.clears, 1, "the kiss end clears the view glance")
+	progress.call("_end_kiss", ctx)
+	check_eq(session.ends, 1, "a kiss that already ended asks nothing again")
+	ctx.pose.exit()
+
+
 func _check_standing_driver() -> void:
 	var world := Node.new()
 	var rig := FakeRig.new()
@@ -693,6 +871,7 @@ func _check_standing_driver() -> void:
 	var view := POSE_VIEW.new()
 	view.family = "standing"
 	ctx.pose_view = view
+	ctx.player = PLAYER_BODY.new(rig, avatar)
 	var part := ProbeStanding.new(ctx)
 	part.install()
 	var wrapper := WORLD.anon().pose_driver()
@@ -704,6 +883,14 @@ func _check_standing_driver() -> void:
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(part.thrusts, 1, "the wrapper runs the act's hip thrust")
 	check_eq(part.leans, 1, "the wrapper runs the act's lean")
+	check(wrapper.player == ctx.player, "the wrapper carries the act's player handle")
+	check_eq(original.torso, 1, "the wrapper writes his torso pose through the player's driver")
+	wrapper.player = null
+	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
+	check_eq(original.torso, 1, "a wrapper without a player handle writes nothing")
+	wrapper.player = ctx.player
+	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
+	check_eq(original.torso, 2, "the wrapper's player handle is the one it writes through")
 	part.remove()
 	check(WORLD.anon().pose_driver() == original, "the part gives the player's driver back")
 	# The wrapper is queue-freed by the part; the frame lets its deletion land before the rig goes.
@@ -760,25 +947,50 @@ func _check_standing_alignment() -> void:
 	check_eq(placement.resets, 2, "removing the part puts the placed line back")
 
 
+## The consent part's one body surface: a session over a bare presented body. A null pony is a part
+## with no body, which is the ended and key-only cases.
+func _session(pony: Node3D) -> SESSION:
+	return SESSION.new(BODY.new(pony, PONY, null), PLAYER_BODY.new(), BODY_OPS.new())
+
+
 ## A part that is not live answers nothing and opens no stop.
 func _check_consent_gate() -> void:
-	var consent := CONSENT.new(null, null, PONY, "event", null, null, null)
+	var consent := CONSENT.new(null, null, PONY, "event", null, null)
 	check_eq(consent.tick(0.1), CONSENT.NONE, "an ended consent part ticks nothing")
 	check_null(consent.begin_stop("smack"), "an ended consent part opens no stop")
 	check(not consent.force("stop"), "an ended consent part schedules nothing")
 
 
+## The swap's live switch: a suspended consent cannot present or queue a warning, and the resume
+## returns the same part to the live phase.
+func _check_consent_live() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
+	consent.start("normal", true)
+	consent.set_live(false)
+	check(not consent.force("warning"), "a suspended consent queues no warning")
+	check(not consent.force("stop"), "a suspended consent queues no stop")
+	check_eq(consent.tick(0.1), CONSENT.NONE, "a suspended consent ticks nothing")
+	consent.set_live(true)
+	check(consent.force("warning"), "a resumed consent queues the debug warning")
+	check_eq(consent.tick(0.1), CONSENT.WARN, "the resumed consent presents the warning")
+	consent.set_live(false)
+	check_eq(consent.tick(0.1), CONSENT.NONE, "the suspended phase blocks a later warning")
+	pony.free()
+
+
 ## Her stored consent keys are read at use from the merged record, so a player edit lands on the
 ## next command. An empty id consents to nothing.
 func _check_consent_keys() -> void:
-	var consent := CONSENT.new(null, null, PONY, "event", null, null, null)
+	var consent := CONSENT.new(null, null, PONY, "event", null, null)
 	C._save_consent(PONY, {"oral": true, "anal": false})
 	check(consent.allows("oral"), "a stored oral consent reads true")
 	check(not consent.allows("anal"), "a stored anal refusal reads false")
 	C._save_consent(PONY, {"oral": false, "anal": true})
 	check(not consent.allows("oral"), "a stored oral refusal reads false")
 	check(consent.allows("anal"), "a stored anal consent reads true")
-	var empty := CONSENT.new(null, null, "", "event", null, null, null)
+	var empty := CONSENT.new(null, null, "", "event", null, null)
 	check(not empty.allows("oral"), "an empty mare id consents to nothing")
 
 
@@ -786,7 +998,7 @@ func _check_consent_keys() -> void:
 func _check_consent_stop() -> void:
 	var pony := Node3D.new()
 	root.add_child(pony)
-	var consent := CONSENT.new(pony, null, PONY, "event", null, null, null)
+	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
 	var readiness := StubReadiness.new()
 	readiness.warning = 1
 	readiness.distress_now = 5.0
@@ -817,7 +1029,7 @@ func _check_consent_stop() -> void:
 func _check_consent_actions() -> void:
 	var pony := Node3D.new()
 	root.add_child(pony)
-	var consent := CONSENT.new(pony, null, PONY, "event", null, null, null)
+	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
 	consent.start("normal", true)
 	check(consent.force("warning"), "the debug warning is queued")
 	check_eq(consent.tick(0.1), CONSENT.WARN, "the debug warning presents")

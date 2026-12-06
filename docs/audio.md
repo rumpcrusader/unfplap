@@ -54,7 +54,7 @@ of its own.
 
 The rendered tick runs the vocal cooldown down and drives the breath from the act state and the live
 thrust rate: posing in and restore are silent, the active act breathes, the climax peaks and the
-afterglow fades. A body swap cuts the breath and the next act restarts it.
+afterglow fades. A body swap cuts the breath and the resume restarts it under the new body.
 
 ## The game's vocal cache
 

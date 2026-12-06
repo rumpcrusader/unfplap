@@ -1,8 +1,8 @@
 # Act
 
 One Act node runs one act. It is constructed by `act_lock` from a start request, lives under the
-entry, and owns exactly one mare and the player. It holds her id, not her body, so a body change
-rebinds its handles without restarting the act.
+entry, and owns exactly one mare and the player. It holds her id and a stable body handle, so a body
+change rebinds its handles without restarting the act.
 
 ## States
 
@@ -38,9 +38,9 @@ own local transform back, and the placement gives the eye line and the aim back 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
 `Finish(reason)`); the stable public names live only at the API boundary.
-Progress owns the readiness part, the input verbs, the kiss, the running scene check, the scene
-lease, consent, the camera, hands, face, reactions, the line channel and the provider bindings. Its
-live frames plus the afterglow's are the ones the optional VR part runs in.
+Progress owns the readiness part, the input verbs, the running scene check, the scene lease, consent,
+the camera, hands, the line channel and the provider bindings, and calls the body session's
+presentation verbs. Its live frames plus the afterglow's are the ones the optional VR part runs in.
 
 `Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel
 ends it early. It marks the act completed and holds the presentation and the close window. It does
@@ -61,15 +61,17 @@ out of the seat's reach the rejoin gives up quietly and the scene restore is the
 ## Parts
 
 The Act owns its parts; they are not services. `pose` holds the authored pose session and the
-render-time write. `camera`, `hands`, `face` and `reactions` are presentation. `readiness` is
+render-time write. `camera` and `hands` are presentation. `readiness` is
 Progress's meter. The summary is a plain grader Finish calls; it is not a part. `input` turns raw
-input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`, `kiss`,
+input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`,
 `aftercare`, `handover`,
-`integrations` and `vr` are per-act modules. The held afterglow presentation and the post-act
-aftercare are separate parts; the aftercare beat node outlives the Act. `hold` is the scene lease:
-it takes the navigator and the player's controls, gives back what it took, and owns the pre-act
-scene token the exit restores. A cradled mare is laid on the mattress by the start's own setup,
-before that capture; the cuddle rejoin a good end hands over is a body child that outlives the Act.
+`integrations` and `vr` are per-act modules. The body session is the Act's one body surface: it
+holds the stable body handles and the presentation the body owns. The held afterglow presentation
+and the post-act aftercare are separate parts; the aftercare beat node outlives the Act. `hold` is
+the scene lease: it takes the navigator and the player's controls, gives back what it took, and owns
+the pre-act scene token the exit restores. A cradled mare is laid on the mattress by the start's own
+setup, before that capture; the cuddle rejoin a good end hands over is a body child that outlives
+the Act.
 
 Parts expose explicit entry points; none declares an engine frame callback.
 
@@ -87,6 +89,6 @@ owner's typed reads, never through a shared record. Consumers outside the act re
 
 The `handover` part is
 live: it runs before the state update and suspends or resumes the act around a body the body-change
-service swaps. A vanished body ends the act; a new body from the roster rebinds the body handles
-and keeps the state. The Act never allocates a serial, never decides whether an act may start and
-never sees an offer record.
+service swaps. A vanished body ends the act; a new body from the roster rebinds the body session
+and the parts it points at and keeps the state. The Act never allocates a serial, never decides
+whether an act may start and never sees an offer record.

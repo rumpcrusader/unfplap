@@ -9,6 +9,7 @@ const TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 
 
 
@@ -43,7 +44,7 @@ func _live(scale := 1.0) -> Dictionary:
 	var stage := FakeStage.new()
 	stage.mouth_at = pony.to_global(Vector3(0.0, 1.3, 0.5))
 	var ctx: T.Context = T.Context.new()
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
 	ctx.anatomy_stage = stage
 	ctx.host.play_mouth_kiss = func() -> void: kisses.append(true)
 	var turn: RefCounted = TURN.new()

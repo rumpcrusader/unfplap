@@ -9,7 +9,9 @@ from .failure import Failure, rel
 
 # The docs that are not service contracts: the frozen cross-mod surface, the project docs and the
 # node/act systems that have no `api.gd`.
-PROJECT_DOCS = ("api", "kiss", "tests", "quality", "vr")
+PROJECT_DOCS = ("api", "body", "kiss", "tests", "quality", "vr")
+# Every project doc is required; unlike the allowed set, this list cannot grow or shrink silently.
+REQUIRED_PROJECT_DOCS = PROJECT_DOCS
 # The act and node trees: no facade, but each ships its doc at the tree's name.
 NODE_DOCS = ("act", "anatomy", "heat", "player_initiator", "mare_initiator")
 # A facade's public types carry a `##` note; api.gd's public members are the strict surface.
@@ -23,9 +25,10 @@ def doc_path(sid: str) -> Path:
 
 
 def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None = None,
-               node_docs: tuple[str, ...] = NODE_DOCS) -> int:
+               node_docs: tuple[str, ...] = NODE_DOCS,
+               project_docs: tuple[str, ...] = REQUIRED_PROJECT_DOCS) -> int:
     """Every service ships a non-empty doc named for its directory, every node tree ships its doc,
-    and nothing else is a doc."""
+    every required project doc exists, and nothing else is a doc."""
     failures = 0
     services = SERVICES if services is None else services
     allowed = set(services) | set(PROJECT_DOCS) | set(node_docs)
@@ -40,6 +43,7 @@ def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None =
             failures += 1
     required = [(sid, "service") for sid in services]
     required += [(sid, "node") for sid in node_docs]
+    required += [(sid, "project") for sid in project_docs]
     for sid, kind in required:
         path = docs / f"{sid}.md"
         if not path.is_file():

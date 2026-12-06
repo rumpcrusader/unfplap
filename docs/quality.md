@@ -70,9 +70,10 @@ group, the graph, the surface audit and the three ledger writers — run on the 
 
 The docs gate checks naming and existence only. A service's doc is `docs/<id>.md`, named after its
 directory, non-empty; every `docs/*.md` is a service doc, one of the act and node docs (`act`,
-`anatomy`, `heat`, `player_initiator`, `mare_initiator`) or one of the project docs (`api`, `kiss`,
-`tests`, `quality`, `vr`); and no index exists, because the path is the name. A facade's public
-types carry a `##` note, and the cross-mod surface's public functions are named in `docs/api.md`.
+`anatomy`, `heat`, `player_initiator`, `mare_initiator`) or one of the project docs (`api`, `body`,
+`kiss`, `tests`, `quality`, `vr`); every project doc is required; and no index exists, because the
+path is the name. A facade's public types carry a `##` note, and the cross-mod surface's public
+functions are named in `docs/api.md`.
 
 The gate never judges a doc's content: what a doc owes its reader, that it does not inventory the
 code and that comments do not copy it are contracts in `AGENTS.md` and `ARCHITECTURE.md`.

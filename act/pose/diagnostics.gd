@@ -3,7 +3,6 @@ extends RefCounted
 
 const BASE_INFO := preload("res://mods/unfplap/act/pose/pose_base_info.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/diagnostics")
 
 var _session: Variant = null
@@ -197,9 +196,12 @@ func rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 				var b := (other_sk as Skeleton3D).find_bone("pony_hips")
 				if b >= 0:
 					hips_at = (other_sk as Skeleton3D).global_transform * (other_sk as Skeleton3D).get_bone_global_pose(b).origin
+			var posture_value: Variant = other.get("posture")
+			if posture_value == null:
+				posture_value = other.get("posture_requested")
 			nearest.append("%s d=%.1f posture=%s hips=%s" % [
 				str(other.name), distance,
-				WORLD.pony(other).posture_requested(), str(hips_at)])
+				str(posture_value) if posture_value != null else "?", str(hips_at)])
 	out.append("nearby=%d %s" % [nearest.size(), "; ".join(nearest)])
 	return out
 

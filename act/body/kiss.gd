@@ -1,15 +1,17 @@
 extends RefCounted
-## The act's kiss part, standing only: the game's own kiss, and the legs that must not slide under
+## The body's kiss part, standing only: the game's own kiss, and the legs that must not slide under
 ## it. Her bed kiss is a gaze the camera aims and a face the face system animates; her score is the
-## Act's call site. One per act.
+## Act's call site. One per act, owned by `BodyActions`.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const KISS_LEGS := preload("res://mods/unfplap/act/kiss_legs.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
-const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
-const HOLD := preload("res://mods/unfplap/act/hold.gd")
+const World := preload("../../world/api.gd")
+const KissLegs := preload("kiss_legs.gd")
+const Motion := preload("../../shared/act_motion.gd")
+const PoseTypes := preload("../pose/types.gd")
+const Hold := preload("../hold.gd")
+const Body := preload("handle.gd")
+const PlayerBody := preload("player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/kiss")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/kiss")
 
 ## The standing mouth offset the presentation may override, in metres at Anon's reference height.
 const KISS_MOUTH_DROP_M := 0.07
@@ -18,8 +20,8 @@ const KISS_MOUTH_FORWARD_M := 0.02
 const KISS_SIDE_HOLD_S := 9999.0
 
 
-## The live act values the kiss reads. The Act fills this once per act and keeps it current; the
-## kiss never reads the Act node.
+## The live act values the kiss reads. `BodyActions` fills this once per act and keeps it current;
+## the kiss never reads the Act node.
 class Reads extends RefCounted:
 	var anon_height_scale := 1.0
 	var lean_view_side := 0.0
@@ -30,12 +32,14 @@ class Reads extends RefCounted:
 	var live := false
 
 
-## The body the kiss works on; the Act re-binds it after a swap.
+## The stable body the kiss works on; `mare` is its node, re-pointed by `bind_body` on a change.
+var body: Body = null
 var mare: Node3D = null
 var pony_id := ""
 var reads := Reads.new()
 var _pose: PoseTypes.Pose = null
-var _hold: HOLD = null
+var _hold: Hold = null
+var _player: PlayerBody = null
 var _base_kiss_active := false
 var _base_kiss_releasing := false
 ## Latched for the whole kiss (including the Affection release) so rock noise cannot flip sides.
@@ -48,18 +52,21 @@ var _base_kiss_pose: SkeletonModifier3D = null
 var _base_kiss_pose_index := -1
 var _base_kiss_excitement: Node = null
 var _kiss_forelegs_planted := false
-var _kiss_leg_pin: KISS_LEGS = null
+var _kiss_leg_pin: KissLegs = null
 ## The game's own kiss rows, as the player left them, captured by the first zeroing and put back by
 ## `reset()` or `restore_rows()`. Static because the rows outlive the act that lifted them.
 static var _saved_rear := NAN
 static var _saved_hooves := NAN
 
 
-func _init(mare_in: Node3D, pony_id_in: String, pose: PoseTypes.Pose, hold: HOLD) -> void:
-	mare = mare_in
+func _init(body_in: Body, pony_id_in: String, pose: PoseTypes.Pose, hold: Hold,
+		player: PlayerBody) -> void:
+	body = body_in
+	mare = body_in.node() if body_in != null else null
 	pony_id = pony_id_in
 	_pose = pose
 	_hold = hold
+	_player = player
 
 
 ## The live pose family from the pose view; empty outside a built pose.
@@ -68,14 +75,35 @@ func _pose_family() -> String:
 	return str(pose_view.family) if pose_view != null else ""
 
 
-## A kiss the act asked for; false when the game refused, so the act can tell and score nothing.
-## Latches `side` (already in the pony's sign) and captures both hoof tips before the pose bends.
+## A body swap re-points the same kiss at the new body. The cached node is the comparison: the
+## stable handle is unchanged across a retarget. The active kiss, the shown latch and the stock
+## rows start over, so a stale kiss cannot survive the flame.
+func bind_body(body_in: Body) -> void:
+	if body_in == null:
+		return
+	var node := body_in.node()
+	if node == mare:
+		body = body_in
+		return
+	# Reset while the old body is still the one the stock kiss/modifier belong to.
+	reset()
+	set_shown(false)
+	body = body_in
+	mare = node
+
+
+## A kiss the act asked for; `side` is the raw lean side the player asked with. The stock kiss takes
+## the pony's own sign, then the act's latch keeps the raw value the camera and the pose read.
+## False when the game refused, so the act can tell and score nothing.
 func start(side: float) -> bool:
 	if _base_kiss_active or _base_kiss_releasing:
 		return false
-	_kiss_pony_side = side
+	_kiss_pony_side = Motion.kiss_pony_side(side)
 	_kiss_diag_clock = 0.0
-	return _start_base_kiss()
+	if not _start_base_kiss():
+		return false
+	_kiss_pony_side = side
+	return true
 
 
 ## One frame: feed the paused stock kisser his mouth and face, hold the side pin, finish a release.
@@ -99,9 +127,10 @@ func stop() -> void:
 	_end_base_kiss()
 
 
-## The act is over: stop the kiss and put back every global it changed.
+## The act is over: stop the kiss, clear the act's shown latch and put back every global it changed.
 func reset() -> void:
 	stop()
+	set_shown(false)
 	_kiss_pony_side = 0.0
 	_restore_base_kiss_pose()
 
@@ -110,7 +139,7 @@ func reset() -> void:
 static func restore_rows() -> void:
 	if is_nan(_saved_rear):
 		return
-	var settings := WORLD.affection().kiss_settings()
+	var settings := World.affection().kiss_settings()
 	settings["rear"] = _saved_rear
 	settings["hooves"] = _saved_hooves
 	_saved_rear = NAN
@@ -155,6 +184,16 @@ func set_side(value: float) -> void:
 	_kiss_pony_side = value
 
 
+## The act's per-frame read feed, written once per step by `BodyActions.kiss_reads`.
+func apply_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: float,
+		lean_scale: float) -> void:
+	reads.live = live
+	reads.camera = camera
+	reads.lean_view_side = lean_side
+	reads.anon_height_scale = height_scale
+	reads.standing_lean_scale = lean_scale
+
+
 ## Anon's chosen height over the reference rig, the scale his mouth offset was tuned on.
 func _kiss_height_scale() -> float:
 	return reads.anon_height_scale
@@ -174,7 +213,7 @@ func _kiss_mouth_offset() -> Vector3:
 
 ## The kiss's lateral distance at Anon's height; the fixed constant outside the standing pose.
 func _kiss_side_m() -> float:
-	var side := MOTION.KISS_LEAN_SIDE_M
+	var side := Motion.KISS_LEAN_SIDE_M
 	if _pose_family() == "standing":
 		side = C.lean_side
 	return side * _kiss_height_scale()
@@ -183,7 +222,7 @@ func _kiss_side_m() -> float:
 func _apply_kiss_forelegs() -> void:
 	if _kiss_forelegs_planted:
 		return
-	var settings := WORLD.affection().kiss_settings()
+	var settings := World.affection().kiss_settings()
 	if is_nan(_saved_rear):
 		_saved_rear = float(settings.get("rear", 1.0))
 		_saved_hooves = float(settings.get("hooves", 1.0))
@@ -205,12 +244,13 @@ func _restore_kiss_forelegs() -> void:
 func _start_kiss_leg_pin() -> void:
 	if is_instance_valid(_kiss_leg_pin) or not is_instance_valid(mare):
 		return
-	var skeleton := WORLD.pony(mare).skeleton()
+	var skeleton := _skeleton()
 	if skeleton == null:
 		return
-	_kiss_leg_pin = KISS_LEGS.new()
+	_kiss_leg_pin = KissLegs.new()
 	_kiss_leg_pin.name = "UnfplapKissLegPin"
 	_kiss_leg_pin.mare = mare
+	_kiss_leg_pin.pony_view = body.pony()
 	skeleton.add_child(_kiss_leg_pin)
 	skeleton.move_child(_kiss_leg_pin, skeleton.get_child_count() - 1)
 	_kiss_leg_pin.capture()
@@ -223,16 +263,24 @@ func _stop_kiss_leg_pin() -> void:
 	_kiss_leg_pin = null
 
 
+## The body's live skeleton, or null when the handle or the rig is absent.
+func _skeleton() -> Skeleton3D:
+	if body == null:
+		return null
+	var pony := body.pony()
+	return pony.skeleton() if pony != null else null
+
+
 ## Reuse the game's own kiss; the pose modifier is moved last so its IK layers on top.
 ## Its eligibility checks read `controls_locked`, so unlock for that one call only.
 func _start_base_kiss() -> bool:
-	var body := mare
-	if not is_instance_valid(body) or not WORLD.ready() \
-			or not is_instance_valid(WORLD.player_rig()):
+	var body_node := mare
+	if not is_instance_valid(body_node) or not World.ready() \
+			or _player == null or not is_instance_valid(_player.rig()):
 		L.debug("base refuse reason=no_body pony=%s", [pony_id])
 		return false
-	var affection := body.get_node_or_null("Affection")
-	var affection_view := WORLD.affection()
+	var affection := body_node.get_node_or_null("Affection")
+	var affection_view := World.affection()
 	var kisser := affection_view.kisser()
 	if not is_instance_valid(affection) or not is_instance_valid(kisser):
 		L.debug("base refuse reason=no_kisser pony=%s affection=%s kisser=%s", [
@@ -242,17 +290,16 @@ func _start_base_kiss() -> bool:
 		L.debug("base refuse reason=busy pony=%s kind=%s", [
 			pony_id, str(affection.get("kind"))])
 		return false
-	var anon := WORLD.anon()
-	var was_locked := anon.controls_locked()
-	anon.set_controls_locked(false)
-	var begun := affection_view.begin_from_pony(body)
-	anon.set_controls_locked(was_locked)
+	var was_locked := _player.controls_locked()
+	_player.set_controls_locked(false)
+	var begun := affection_view.begin_from_pony(body_node)
+	_player.set_controls_locked(was_locked)
 	if not begun:
-		var view: Camera3D = WORLD.camera()
-		var gap := body.global_position.distance_to(view.global_position) \
+		var view := _player.camera()
+		var gap := body_node.global_position.distance_to(view.global_position) \
 			if is_instance_valid(view) else -1.0
 		L.debug("base refuse reason=stock pony=%s gap=%.2f mouse=%d runtime=%s", [
-			pony_id, gap, Input.mouse_mode, str(body.has_meta("relationship_runtime"))])
+			pony_id, gap, Input.mouse_mode, str(body_node.has_meta("relationship_runtime"))])
 		return false
 	_apply_kiss_forelegs()
 	_base_kiss_active = true
@@ -260,7 +307,7 @@ func _start_base_kiss() -> bool:
 	_base_kiss_affection = affection
 	_suppress_base_kiss_excitement()
 	var pose_node: Variant = affection.get("pose")
-	var skeleton := WORLD.pony(body).skeleton()
+	var skeleton := _skeleton()
 	if pose_node is SkeletonModifier3D and skeleton != null:
 		var index := skeleton.get_children().find(pose_node)
 		if index >= 0:
@@ -280,15 +327,15 @@ func _end_base_kiss() -> void:
 	_restore_base_kiss_excitement()
 	var affection := _base_kiss_affection
 	if is_instance_valid(affection):
-		var affection_view := WORLD.affection()
+		var affection_view := World.affection()
 		if str(affection.get("kind")) == "kiss":
 			affection_view.end(affection)
 		# Even if the affection already ended itself, clear its 60 s stare afterglow.
 		affection_view.cancel_afterglow(affection)
-	if is_instance_valid(WORLD.world_root()):
-		WORLD.affection().clear_kisser()
-	if is_instance_valid(WORLD.player_rig()) and reads.live:
-		WORLD.player_rig().set_meta("kiss_hold", true)
+	if is_instance_valid(World.world_root()):
+		World.affection().clear_kisser()
+	if _player != null and is_instance_valid(_player.rig()) and reads.live:
+		_player.set_kiss_hold(true)
 	_base_kiss_releasing = is_instance_valid(_base_kiss_pose)
 	if not _base_kiss_releasing:
 		_base_kiss_affection = null
@@ -302,10 +349,10 @@ func _restore_base_kiss_pose() -> void:
 	_restore_kiss_forelegs()
 	_stop_kiss_leg_pin()
 	if is_instance_valid(_base_kiss_pose):
-		WORLD.affection().release_side(_base_kiss_pose)
+		World.affection().release_side(_base_kiss_pose)
 	_base_kiss_releasing = false
 	if is_instance_valid(_base_kiss_pose) and is_instance_valid(mare):
-		var skeleton := WORLD.pony(mare).skeleton()
+		var skeleton := _skeleton()
 		if skeleton != null:
 			var index := clampi(_base_kiss_pose_index, 0, skeleton.get_child_count() - 1)
 			skeleton.move_child(_base_kiss_pose, index)
@@ -321,15 +368,15 @@ func _restore_base_kiss_pose() -> void:
 func _suppress_base_kiss_excitement() -> void:
 	if is_instance_valid(_base_kiss_excitement):
 		return
-	if not is_instance_valid(mare):
+	if body == null:
 		return
-	var excitement: Variant = mare.get("excitement")
-	if not excitement is Node:
+	var excitement := body.physical().excitement()
+	if excitement == null:
 		return
-	_base_kiss_excitement = excitement as Node
+	_base_kiss_excitement = excitement
 	if _hold != null:
 		_hold.hold_beat("kiss")
-	WORLD.affection().settle_excitement(_base_kiss_excitement)
+	World.affection().settle_excitement(_base_kiss_excitement)
 
 
 func _restore_base_kiss_excitement() -> void:
@@ -345,7 +392,7 @@ func _pin_base_side() -> void:
 		return
 	if absf(_kiss_pony_side) <= 0.5:
 		return
-	var affection_view := WORLD.affection()
+	var affection_view := World.affection()
 	if not affection_view.side_known(_base_kiss_pose):
 		return
 	affection_view.pin_side(_base_kiss_pose, _kiss_pony_side, KISS_SIDE_HOLD_S)
@@ -360,7 +407,7 @@ func _update_base_kiss() -> void:
 	var view := _mouth_view()
 	if not is_instance_valid(view):
 		return
-	WORLD.affection().feed(affection, _target(view), view.global_position,
+	World.affection().feed(affection, _target(view), view.global_position,
 		view.global_basis.orthonormalized())
 
 
@@ -380,23 +427,24 @@ func _kiss_diag() -> void:
 		limited = rad_to_deg(float(pose.get("limited")))
 		miss = float(pose.get("miss"))
 		cleared = str(pose.get("cleared_by"))
+	var pony_view: Variant = body.pony() if body != null else null
 	var cam_roll := 0.0
 	var head_roll := 0.0
 	var skull_lateral := 0.0
 	var mouth_gap := -1.0
 	var view := _mouth_view()
-	if is_instance_valid(view) and is_instance_valid(mare):
+	if is_instance_valid(view) and pony_view != null:
 		var target := _target(view)
 		var right := view.global_basis.x.normalized()
-		var mouth := WORLD.pony(mare).mouth_point(affection)
+		var mouth: Vector3 = pony_view.mouth_point(affection)
 		if mouth.is_finite():
 			mouth_gap = mouth.distance_to(target)
-		var skull := WORLD.pony(mare).skull_world()
+		var skull: Vector3 = pony_view.skull_world()
 		if skull.is_finite():
 			skull_lateral = (skull - target).dot(right)
 		var camera: Camera3D = reads.camera
 		cam_roll = rad_to_deg(camera.rotation.z) if is_instance_valid(camera) else 0.0
-		var skeleton := WORLD.pony(mare).skeleton()
+		var skeleton: Skeleton3D = pony_view.skeleton()
 		if skeleton != null:
 			var head_bone := skeleton.find_bone("pony_head")
 			if head_bone >= 0:
@@ -404,7 +452,7 @@ func _kiss_diag() -> void:
 				var up := head_t.basis.y.normalized()
 				var view_up := view.global_basis.y.normalized()
 				head_roll = rad_to_deg(up.signed_angle_to(view_up, -view.global_basis.z.normalized()))
-	var lateral := MOTION.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
+	var lateral := Motion.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
 		_amount, reads.standing_lean_scale, _kiss_side_m())
 	L.debug("diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
 		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll,
@@ -420,8 +468,7 @@ func _target(view: Camera3D) -> Vector3:
 ## Anon's actual mouth camera. A bed act frames the shot through a separate view, so the game
 ## camera is the one his mouth belongs to.
 func _mouth_view() -> Camera3D:
-	if is_instance_valid(WORLD.world_root()):
-		var view: Camera3D = WORLD.camera()
-		if is_instance_valid(view):
-			return view
+	var view := _player.camera() if _player != null else null
+	if is_instance_valid(view):
+		return view
 	return reads.camera

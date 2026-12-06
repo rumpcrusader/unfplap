@@ -9,6 +9,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/anatomy_stage")
@@ -24,8 +25,9 @@ func _ctx() -> T.Context:
 ## because the presentation keeps what it is handed.
 var _view := ANATOMY_CORE.PoseView.new()
 var _stage := ANATOMY_CORE.ActStage.new()
-## The handle the last climax was fired for, so one handle gets one climax.
-var _climaxed: RefCounted = null
+## True once this act's climax has fired for the live handle. A per-act flag, not a handle
+## identity: a swap replaces the handle and must not fire the climax a second time.
+var _climax_fired := false
 ## The two world points and the two live targets this part owns; the pose layers, the shot and the
 ## card read them instead of a record.
 var _opening := Vector3.ZERO
@@ -67,8 +69,8 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	act.stage(dt, _stage)
 	_hole_ready = act.can_target_vulva()
 	_oral_ready = act.can_target_mouth()
-	if _stage.phase == ANATOMY_CORE.Phase.CLIMAX and _climaxed != act:
-		_climaxed = act
+	if _stage.phase == ANATOMY_CORE.Phase.CLIMAX and not _climax_fired:
+		_climax_fired = true
 		act.climax()
 	var opening := act.frame_point()
 	_opening = opening if opening.is_finite() else Vector3.ZERO
@@ -174,6 +176,27 @@ func _show_status(text: String) -> void:
 	_ctx().hud.anatomy_status(text, 2.0)
 
 
+## A body swap closes the live handle: drop it and the target points but keep the part's context and
+## this act's climax flag, so the resume enters a new handle without a second climax.
+func clear_handle() -> void:
+	var ctx := _ctx()
+	if ctx != null:
+		ctx.anatomy_act = null
+	_hole_ready = false
+	_oral_ready = false
+	_opening = Vector3.ZERO
+	_mouth = Vector3.ZERO
+
+
+## A revised form re-presented her mesh: pose the live handle again without re-entering the act, so
+## the anatomy's own view follows the new mesh while the act's handle stays the one that entered.
+func refresh_body_form() -> void:
+	var ctx := _ctx()
+	if ctx == null or ctx.pose == null:
+		return
+	pose(ctx.pose.view())
+
+
 ## The Act is over: give the handle and the context back so nothing of the act is kept alive.
 func release() -> void:
 	if _ctx() != null:
@@ -183,7 +206,7 @@ func release() -> void:
 		_mouth = Vector3.ZERO
 		_ctx().anatomy_act = null
 	_ctx_ref = null
-	_climaxed = null
+	_climax_fired = false
 
 
 ## The act's state name and its climax phase as the anatomy phase. Anything else is the entrance.
@@ -225,7 +248,10 @@ func _fill(view: Variant) -> void:
 
 ## His live anatomy handle, or null outside an act or with the anatomy part off.
 func anon() -> ANATOMY_CORE.AnonBody:
-	return _ctx().anon_anatomy.handle() if _ctx() != null and _ctx().anon_anatomy != null else null
+	if _ctx() == null or _ctx().player == null:
+		return null
+	var node := _ctx().player.anatomy() as ANON_ANATOMY
+	return node.handle() if node != null else null
 
 
 ## Her live opening and mouth in world space, and the two targets the card offers.

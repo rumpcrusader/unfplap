@@ -160,7 +160,7 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	var context := _coat_context(hand_side)
 	var clearance := PLACEMENT.palm_clearance_for(_host().body_scale(),
 		C.hover_m)
-	out.target = engine.coat_frame(pony, hand_side, world_centre, normal,
+	out.target = engine.coat_frame(_host().body(), hand_side, world_centre, normal,
 		finger_hint(out.caressing, forward), clearance, context)
 	out.valid = out.target.is_finite()
 	return out
@@ -216,7 +216,7 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3,
 		var across := up.cross(normal).normalized()
 		var angle := randf() * TAU
 		var shift := (up * cos(angle) + across * sin(angle)) * (sqrt(randf()) * radius)
-		var contact := CONTACT.contact(pony, point_world + shift, normal, _ignore())
+		var contact := CONTACT.contact(_host().body(), point_world + shift, normal, _ignore())
 		if contact.source == "flank":
 			point_world = contact.point
 			normal = contact.normal.normalized()
@@ -229,8 +229,9 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3,
 
 ## Nearest point on the posed FlankSurface patch; the body hull is deliberately not consulted.
 func _closest_flank_contact(point_world: Vector3) -> MODEL.FlankContact:
+	var body := _host().body() if _host() != null else null
 	var flank := _host().flank() if _host() != null else null
-	if not is_instance_valid(flank):
+	if body == null or not is_instance_valid(flank):
 		return null
 	var surface: Variant = CONTACT.flank_surface(flank)
 	if surface == null:
@@ -238,8 +239,7 @@ func _closest_flank_contact(point_world: Vector3) -> MODEL.FlankContact:
 	var frame := CONTACT.flank_frame(flank)
 	if not frame.is_finite():
 		return null
-	var pony := _host().pony()
-	CONTACT.flank_update(pony, flank)
+	CONTACT.flank_update(body)
 	var faces := CONTACT.flank_faces(flank)
 	var normals := CONTACT.flank_vertex_normals(flank)
 	if faces.is_empty() or normals.is_empty():
@@ -253,7 +253,7 @@ func _closest_flank_contact(point_world: Vector3) -> MODEL.FlankContact:
 	if local_normal.length_squared() < 0.5:
 		local_normal = Vector3.UP
 	# Refine onto the real triangle so the palm normal matches the coat at that point.
-	var refined := CONTACT.flank_contact(flank, local_point, local_normal)
+	var refined := CONTACT.flank_contact(body.physical().flank(), flank, local_point, local_normal)
 	if refined != null:
 		local_point = refined.point
 		local_normal = refined.normal

@@ -10,14 +10,6 @@
     },
     {
       "from": "debug/executor.gd",
-      "to": "act/face/face.gd",
-      "kind": "act-private",
-      "owner": "debug",
-      "reason": "The live expression is read through the Act's typed context; only the no-live-act fallback calls the face module's static reaction on the aimed mare, and no published handle owns that reaction. Waits for a face handle that outlives the act.",
-      "expires": "next-review"
-    },
-    {
-      "from": "debug/executor.gd",
       "to": "act/pose/session.gd",
       "kind": "act-private",
       "owner": "debug",

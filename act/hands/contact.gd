@@ -2,6 +2,7 @@ extends RefCounted
 ## Coat queries shared by every caress mode; base-game dictionaries are parsed here.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("res://mods/unfplap/act/body/handle.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 
 
@@ -45,13 +46,15 @@ static func _entry_of(value: Variant) -> MODEL.TouchEntry:
 
 
 ## PonyTouchBody.nearest() without the ignored regions, optionally restricted to a region list.
-static func nearest_touch(pony: Node3D, point: Vector3, ignore: Array[String],
+## The view answers the query; the raw touch body supplies the entry table the filtered fallback
+## walks, which the view does not expose.
+## `body` is that raw touch node for the filtered entry fallback, not a World access.
+static func nearest_touch(touch: WORLD.Flank, body: Node, point: Vector3, ignore: Array[String],
 		allowed: Array[String] = []) -> MODEL.TouchHit:
 	var out := MODEL.TouchHit.new()
-	var touch: Variant = pony.get("touch_body") if is_instance_valid(pony) else null
-	if touch == null or not touch.has_method("nearest"):
+	if touch == null or not is_instance_valid(body) or not body.has_method("nearest"):
 		return out
-	var near: Dictionary = WORLD.flank(touch).touch_nearest(point)
+	var near: Dictionary = touch.touch_nearest(point)
 	var entry := _entry_of(near.get("entry"))
 	if ignore.is_empty() and allowed.is_empty():
 		if entry != null:
@@ -77,7 +80,7 @@ static func nearest_touch(pony: Node3D, point: Vector3, ignore: Array[String],
 		if normal is Vector3:
 			out.normal = normal
 		return out
-	var entries: Variant = touch.get("_entries")
+	var entries: Variant = body.get("_entries")
 	if not entries is Array:
 		return out
 	var best_distance := INF
@@ -103,19 +106,22 @@ static func nearest_touch(pony: Node3D, point: Vector3, ignore: Array[String],
 
 
 ## Nearest coat point and normal for a palm: the flank patch first, then the body hulls.
-static func contact(pony: Node3D, point: Vector3, outward_hint: Vector3,
+static func contact(body: Body, point: Vector3, outward_hint: Vector3,
 		ignore: Array[String] = [], regions: Array[String] = []) -> MODEL.Contact:
 	var out := MODEL.Contact.new()
 	out.point = point
 	out.normal = outward_hint
-	if not is_instance_valid(pony):
+	var pony := body.node() if body != null else null
+	if pony == null:
 		return out
+	var physical := body.physical()
 	var outward := outward_hint.normalized()
 	if outward.length_squared() < 0.5:
 		outward = pony.global_basis.x.normalized()
 	out.normal = outward
-	var flank: Node = pony.get_node_or_null("FlankTouch")
-	if is_instance_valid(flank) and regions.is_empty():
+	var flank := physical.flank_node()
+	var flank_view := physical.flank()
+	if flank != null and flank_view != null and regions.is_empty():
 		var surface: Variant = flank.get("surface")
 		var frame := flank_frame(flank)
 		var sk: Variant = pony.get("skeleton")
@@ -129,9 +135,9 @@ static func contact(pony: Node3D, point: Vector3, outward_hint: Vector3,
 				or (bounds as AABB).grow(reach + 0.02).has_point(local_point)
 			if near_flank:
 				if surface.has_method("update_pose") and sk is Skeleton3D:
-					WORLD.flank(flank).update_surface(surface, sk, frame)
+					flank_view.update_surface(surface, sk, frame)
 				var local_palm: Vector3 = (frame.basis.inverse() * -outward).normalized()
-				var hit := flank_contact(flank, local_point, local_palm)
+				var hit := flank_contact(flank_view, flank, local_point, local_palm)
 				if hit != null:
 					var hit_world: Vector3 = frame * hit.point
 					var hit_normal: Vector3 = (frame.basis.inverse().transposed() \
@@ -142,7 +148,7 @@ static func contact(pony: Node3D, point: Vector3, outward_hint: Vector3,
 					out.normal = hit_normal
 					out.source = "flank"
 					return out
-	var near := nearest_touch(pony, point, ignore, regions)
+	var near := nearest_touch(physical.touch(), physical.touch_body(), point, ignore, regions)
 	if near.hit and near.entry != null:
 		var hit_normal: Vector3 = (near.entry.world.basis * near.normal).normalized()
 		var distance := near.distance
@@ -223,26 +229,30 @@ static func flank_vertex_normals(flank: Node) -> PackedVector3Array:
 
 
 ## Skin the patch to the act skeleton before its faces are read.
-static func flank_update(pony: Node3D, flank: Node) -> void:
+static func flank_update(body: Body) -> void:
+	var pony := body.node() if body != null else null
+	var flank := body.physical().flank_node() if body != null else null
+	if pony == null or flank == null:
+		return
 	var surface: Variant = flank_surface(flank)
 	if surface == null or not surface.has_method("update_pose"):
 		return
-	var sk: Variant = pony.get("skeleton") if is_instance_valid(pony) else null
+	var sk: Variant = pony.get("skeleton")
 	if sk is Skeleton3D:
-		WORLD.flank(flank).update_surface(surface, sk, flank_frame(flank))
+		body.physical().flank().update_surface(surface, sk, flank_frame(flank))
 
 
 ## Refine a local patch point onto the real triangle so the palm normal follows the coat.
-static func flank_contact(flank: Node, local_point: Vector3,
+static func flank_contact(view: WORLD.Flank, flank: Node, local_point: Vector3,
 		local_normal: Vector3) -> MODEL.FlankContact:
 	var surface: Variant = flank_surface(flank)
-	if surface == null or not surface.has_method("contact"):
+	if view == null or surface == null or not surface.has_method("contact"):
 		return null
 	var reach := 0.10
 	var radii := flank_radii(flank)
 	if radii.z > 0.0:
 		reach = radii.z
-	var raw := WORLD.flank(flank).surface_contact(surface, local_point, -local_normal, reach)
+	var raw := view.surface_contact(surface, local_point, -local_normal, reach)
 	if raw.is_empty():
 		return null
 	var raw_point: Variant = raw.get("position")

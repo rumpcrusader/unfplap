@@ -18,6 +18,29 @@ from .act import (
     start_gate_failures,
     state_failures,
 )
+from .act_body import (
+    body_construction_failures,
+    context_handle_failures,
+    debug_manifest_failures,
+    engine_callback_failures,
+    forbidden_act_failures,
+    handle_writer_failures,
+    lifecycle_call_failures,
+    manifest_failures,
+    physical_construction_failures,
+    physical_instance_failures,
+    physical_method_failures,
+    physical_reader_failures,
+    preload_alias_failures,
+    presentation_field_failures,
+    production_debug_failures,
+    raw_world_failures,
+    relative_preload_failures,
+    resume_definition_failures,
+    surface_failures,
+    swap_seam_failures,
+    tick_order_failures,
+)
 from .config import (
     import_failures,
     member_failures,
@@ -27,6 +50,7 @@ from .config import (
 )
 from .context import ROOT
 from .docs import (
+    REQUIRED_PROJECT_DOCS,
     check_docs,
     member_note_failures,
     type_note_failures,
@@ -345,18 +369,18 @@ CROSS_CASES = (
      'const CORE := preload("res://mods/unfplap/anatomy/core.gd")\n',
      {}, set(), None),
     ("cross-scope act part still fails", "debug/executor.gd",
-     {"debug/executor.gd": "process", "act/face/face.gd": "world"},
-     'const FACE := preload("res://mods/unfplap/act/face/face.gd")\n',
-     {}, set(), "preloads the world file act/face/face.gd from the process scope"),
+     {"debug/executor.gd": "process", "act/body/face.gd": "world"},
+     'const FACE := preload("res://mods/unfplap/act/body/face.gd")\n',
+     {}, set(), "preloads the world file act/body/face.gd from the process scope"),
     ("cross-scope act-private exception", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/types.gd": "world"},
      'const TYPES := preload("res://mods/unfplap/act/types.gd")\n',
      {}, {("debug/executor.gd", "act/types.gd")}, None),
     ("cross-scope exception is pair-exact", "debug/executor.gd",
-     {"debug/executor.gd": "process", "act/face/face.gd": "world"},
-     'const FACE := preload("res://mods/unfplap/act/face/face.gd")\n',
+     {"debug/executor.gd": "process", "act/body/face.gd": "world"},
+     'const FACE := preload("res://mods/unfplap/act/body/face.gd")\n',
      {}, {("debug/executor.gd", "act/types.gd")},
-     "preloads the world file act/face/face.gd from the process scope"),
+     "preloads the world file act/body/face.gd from the process scope"),
 )
 NODE_FACTORY_OWNERS = {"act/node.gd": {"main.gd"}, "heat/node.gd": {"mares/api.gd"}}
 IMPORT_CASES = (
@@ -573,21 +597,281 @@ LIFECYCLE_CASES = (
     ("hook never broadcast", LIFECYCLE_OK.replace("\tservice.shutdown()\n", ""),
      "does not broadcast shutdown()"),
 )
+PROJECT_DOC_FILES = tuple("%s.md" % sid for sid in REQUIRED_PROJECT_DOCS)
+MISSING_BODY_DOCS = tuple(name for name in PROJECT_DOC_FILES if name != "body.md")
 DOC_CASES = (
-    ("doc naming valid", ["alpha"], ["alpha"], ("api.md", "tests.md", "quality.md", "vr.md"),
-     (), (), None),
-    ("doc missing service doc", ["alpha"], ["alpha", "beta"], (), (), (),
+    ("doc naming valid", ["alpha"], ["alpha"], PROJECT_DOC_FILES, (), (), None),
+    ("doc missing service doc", ["alpha"], ["alpha", "beta"], PROJECT_DOC_FILES, (), (),
      "missing service doc: docs/beta.md"),
-    ("doc empty service doc", ["alpha"], ["alpha"], (), ("alpha",), (),
+    ("doc empty service doc", ["alpha"], ["alpha"], PROJECT_DOC_FILES, ("alpha",), (),
      "empty service doc: docs/alpha.md"),
-    ("doc stray doc", ["alpha"], ["alpha"], ("stray.md",), (), (),
+    ("doc stray doc", ["alpha"], ["alpha"], PROJECT_DOC_FILES + ("stray.md",), (), (),
      "docs/stray.md is not a service doc"),
-    ("doc no readme", ["alpha"], ["alpha"], ("README.md",), (), (),
+    ("doc no readme", ["alpha"], ["alpha"], PROJECT_DOC_FILES + ("README.md",), (), (),
      "docs/README.md must not exist"),
-    ("doc node doc valid", ["heat"], [], (), (), ("heat",), None),
-    ("doc missing node doc", [], [], (), (), ("heat",), "missing node doc: docs/heat.md"),
-    ("doc stray node doc", [], [], ("poses.md",), (), ("heat",),
+    ("doc node doc valid", ["heat"], [], PROJECT_DOC_FILES, (), ("heat",), None),
+    ("doc missing node doc", [], [], PROJECT_DOC_FILES, (), ("heat",),
+     "missing node doc: docs/heat.md"),
+    ("doc stray node doc", [], [], PROJECT_DOC_FILES + ("poses.md",), (), ("heat",),
      "docs/poses.md is not a service doc"),
+    ("doc missing body doc", ["alpha"], ["alpha"], MISSING_BODY_DOCS, (), (),
+     "missing project doc: docs/body.md"),
+)
+BODY_CONTEXT_CASES = (
+    ("context handles", "var mare: Body\nvar player: PlayerBody\n"
+     "var body_session: BodySession\n", None),
+    ("context raw mare", "var mare: Node3D\nvar player: PlayerBody\n"
+     "var body_session: BodySession\n", "Context.mare must be a Body handle"),
+    ("context raw player", "var mare: Body\nvar player: Node\n"
+     "var body_session: BodySession\n", "Context.player must be a PlayerBody"),
+)
+BODY_WRITER_CASES = (
+    ("handle retarget in actions", "act/body/actions.gd",
+     "func enter() -> void:\n\tctx.mare._bind(null, null)\n", None),
+    ("handle clear in finish", "act/states/finish.gd",
+     "func flush() -> void:\n\tctx.mare._clear()\n", "only the body package retargets"),
+    ("handle built in actions", "act/body/actions.gd",
+     "func enter() -> void:\n\tvar body := Body.new(null)\n",
+     "only act/node.gd constructs the handle"),
+    ("handle built in node", "act/node.gd",
+     "func _build() -> void:\n\tvar body := Body.new(null)\n", None),
+)
+BODY_LIFECYCLE_CASES = (
+    ("lifecycle driven by actions", "act/body/actions.gd",
+     "func enter() -> void:\n\tctx.camera.finish_act()\n", None),
+    ("camera exit from finish", "act/states/finish.gd",
+     "func flush() -> void:\n\tctx.camera.exit()\n", "only act/body/actions.gd"),
+    ("pose snapshot in start", "act/states/start.gd",
+     "func enter(ctx: T.Context) -> void:\n\tctx.pose.snapshot_bones()\n",
+     "only act/body/actions.gd"),
+    ("anatomy stage step in node", "act/node.gd",
+     "func _physics_process(dt: float) -> void:\n\tctx.anatomy_stage.step(dt)\n", None),
+    ("finish flush pose release", "act/states/finish.gd",
+     "func flush() -> void:\n\tctx.pose.release_pose()\n\tctx.pose.restore_bones()\n", None),
+    ("finish release pose elsewhere", "act/states/finish.gd",
+     "func _release() -> void:\n\tctx.pose.release_pose()\n", "only act/body/actions.gd"),
+)
+BODY_SWAP_CASES = (
+    ("swap seam session resume", "act/body/session.gd",
+     "func resume_after_swap(body: Node3D) -> bool:\n\treturn true\n", None),
+    ("legacy rebind", "act/node.gd",
+     "func _rebind(body: Node3D) -> void:\n\tpass\n", "one body retarget path"),
+    ("legacy swap class", "act/body/legacy.gd",
+     "class Swap:\n\tpass\n", "one body retarget path"),
+    ("hooks outside the types", "act/node.gd",
+     "class Hooks:\n\tpass\n", "one body retarget path"),
+    ("hooks in the handover types", "act/handover/types.gd",
+     "class Hooks:\n\tpass\n", None),
+    ("second lifecycle definition", "act/body/legacy.gd",
+     "func resume_after_swap() -> void:\n\tpass\n", "only act/body/session.gd"),
+    ("body resume hook", "act/body/legacy.gd",
+     "func resume_body(body: Body) -> void:\n\tpass\n", "body-shaped resume_body"),
+    ("state resume hook", "act/states/progress.gd",
+     "func resume_body(ctx: Context) -> void:\n\tpass\n", None),
+)
+BODY_RESUME_CASES = (
+    ("one act resume", "act/handover.gd",
+     "func resume() -> bool:\n\treturn true\n", None),
+    ("second act resume", "act/node.gd",
+     "func resume() -> bool:\n\treturn true\n", "act/handover.gd is the one Act resume"),
+)
+BODY_RAW_WORLD_CASES = (
+    ("raw world in body package", "act/body/handle.gd",
+     "func pony(node: Node3D) -> void:\n\tvar view := World.pony(node)\n", None),
+    ("node construction exception", "act/node.gd",
+     "func _build() -> void:\n\t_ctx.player = "
+     "PlayerBody.new(World.player_rig(), World.player_body())\n", None),
+    ("raw pony in camera", "act/camera/camera.gd",
+     "func enter() -> void:\n\tvar view := World.pony(pony)\n",
+     "the body handle owns the world views"),
+    ("raw WORLD pony in progress", "act/states/progress.gd",
+     "func update() -> void:\n\tvar view := WORLD.pony(mare)\n",
+     "the body handle owns the world views"),
+    ("raw navigator in hold", "act/hold.gd",
+     "func claim_nav() -> void:\n\tvar view := World.navigator(pony)\n",
+     "the body handle owns the world views"),
+    ("second node construction", "act/node.gd",
+     "func _build() -> void:\n\t_ctx.player = "
+     "PlayerBody.new(World.player_rig(), World.player_body())\n"
+     "\t_ctx.mare = World.player_body()\n", "the body handle owns the world views"),
+    ("raw player form in start", "act/states/start.gd",
+     "func _read_profile(ctx: T.Context) -> void:\n"
+     "\tctx.metrics.player_pony = World.player_is_pony()\n",
+     "the body handle owns the world views"),
+)
+BODY_MANIFEST_CASES = (
+    ("manifest complete", "act/body/actions.gd",
+     "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n\t\"act/b.gd\",\n]\n",
+     "BODY_PARTS", ("act/a.gd", "act/b.gd"), lambda _unit: True, None),
+    ("manifest missing unit", "act/body/actions.gd",
+     "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n]\n",
+     "BODY_PARTS", ("act/a.gd", "act/b.gd"), lambda _unit: True,
+     "act/b.gd is not in the BODY_PARTS registry"),
+    ("manifest extra unit", "act/body/actions.gd",
+     "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n\t\"act/body_extra.gd\",\n]\n",
+     "BODY_PARTS", ("act/a.gd",), lambda _unit: True,
+     "registry has an unowned unit"),
+    ("manifest missing file", "act/body/actions.gd",
+     "const BODY_PARTS: Array[String] = [\n\t\"act/missing.gd\",\n]\n",
+     "BODY_PARTS", ("act/missing.gd",), lambda _unit: False,
+     "names a missing file"),
+)
+BODY_CONSTRUCTION_CASES = (
+    ("session built by node", "act/node.gd",
+     'const BodySession := preload("../body/session.gd")\n'
+     "func _build() -> void:\n\tvar session := BodySession.new()\n", None),
+    ("session built by start", "act/states/start.gd",
+     'const BodySession := preload("../body/session.gd")\n'
+     "func enter() -> void:\n\tvar session := BodySession.new()\n",
+     "only act/node.gd constructs the session"),
+    ("session built by tests", "tests/act/body/test_session.gd",
+     'const BodySession := preload("../../act/body/session.gd")\n'
+     "func build() -> void:\n\tvar session := BodySession.new()\n", None),
+)
+BODY_CALLBACK_CASES = (
+    ("body session explicit", "act/body/session.gd",
+     "func enter_act() -> void:\n\tpass\n", None),
+    ("body session process", "act/body/session.gd",
+     "func _physics_process(dt: float) -> void:\n\tpass\n",
+     "body session is not a frame owner"),
+    ("wings own the switch", "act/body/wings.gd",
+     "func fold() -> void:\n\twing.set_process(true)\n", None),
+)
+BODY_SURFACE_CASES = (
+    ("typed body function",
+     "func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:\n\treturn true\n",
+     None),
+    ("weak body function",
+     "func resume_after_swap(body):\n\treturn true\n",
+     "public body surface has a weak signature"),
+    ("variant body function",
+     "func impact(event: Variant) -> void:\n\tpass\n",
+     "public body surface has a weak signature"),
+)
+BODY_ALIAS_CASES = (
+    ("Pascal body alias", "act/body/handle.gd",
+     'const BodyForm := preload("../../shared/body_form.gd")\n', None),
+    ("upper snake body alias", "act/body/handle.gd",
+     'const BODY_FORM := preload("../../shared/body_form.gd")\n',
+     "body imports are PascalCase"),
+)
+BODY_RELATIVE_CASES = (
+    ("relative body preload", "act/body/handle.gd",
+     'const BodyForm := preload("../../shared/body_form.gd")\n', None),
+    ("res body preload", "act/body/handle.gd",
+     'const BodyForm := preload("res://mods/unfplap/shared/body_form.gd")\n',
+     "touched body modules use relative preloads"),
+    ("fixed config preload", "act/body/kiss.gd",
+     'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', None),
+)
+BODY_FORBIDDEN_CASES = (
+    ("body calls pose rebuild", "act/body/actions.gd",
+     "func prepare() -> void:\n\tctx.pose.rebuild(\"\", Vector3.ZERO, Vector3.ZERO)\n", None),
+    ("body reads readiness", "act/body/actions.gd",
+     "func prepare() -> void:\n\tvar ready := ctx.readiness\n",
+     "the body package has no story state"),
+    ("body releases the lock", "act/body/session.gd",
+     "func release_graph() -> void:\n\t_act_lock.release(self)\n",
+     "the Act owns the one lock release"),
+    ("body consent lifecycle", "act/body/actions.gd",
+     "func suspend() -> void:\n\tif ctx.consent != null:\n\t\tctx.consent.set_live(false)\n", None),
+)
+BODY_PRESENTATION_CASES = (
+    ("body presentation in body", "act/body/actions.gd",
+     "func enter() -> void:\n\t_face.enter()\n", None),
+    ("ctx face in progress", "act/states/progress.gd",
+     "func update() -> void:\n\tvar face := ctx.face\n",
+     "the body presentation is owned by the body session"),
+    ("ctx face in consent", "act/consent.gd",
+     "func enter() -> void:\n\tvar face := ctx.face\n",
+     "the body presentation is owned by the body session"),
+    ("ctx kiss resolved", "act/camera/view.gd",
+     "func enter() -> void:\n\tvar kiss := _ctx().kiss\n",
+     "resolve _ctx() in the presentation field gate"),
+    ("session face verb passes", "act/states/progress.gd",
+     "func update() -> void:\n\tctx.body_session.face_enter()\n", None),
+)
+BODY_DEBUG_CASES = (
+    ("debug session surface", "manifest", "act/body/session.gd",
+     "func debug_face_rows(context: FaceBeat) -> Array[String]:\n\treturn []\n"
+     "func debug_face_force(face: String) -> bool:\n\treturn true\n"
+     "func debug_face_sync_settings(debug: bool) -> void:\n\tpass\n", None),
+    ("unprefixed debug verb", "manifest", "act/body/session.gd",
+     "func face_rows(context: FaceBeat) -> Array[String]:\n\treturn []\n",
+     "debug-only body surface must be debug_*"),
+    ("production debug call", "production", "act/states/progress.gd",
+     "func update() -> void:\n\tctx.body_session.debug_face_force(\"happy\")\n",
+     "debug-only body surface must be debug_*"),
+    ("production unprefixed debug call", "production", "act/states/progress.gd",
+     "func update() -> void:\n\tctx.body_session.face_force(\"happy\")\n",
+     "debug-only body surface must be debug_*"),
+    ("executor debug call", "production", "debug/executor.gd",
+     "func force() -> void:\n\tctx.body_session.debug_face_force(\"happy\")\n", None),
+)
+BODY_PHYSICAL_CONSTRUCTION_CASES = (
+    ("physical built by handle", "act/body/handle.gd",
+     'const BodyPhysical := preload("physical.gd")\n'
+     "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n", None),
+    ("physical built by consumer", "act/hands/controller.gd",
+     'const BodyPhysical := preload("../body/physical.gd")\n'
+     "func _ready() -> void:\n\tvar physical := BodyPhysical.new(null)\n",
+     "Body.physical() owns the one instance"),
+)
+BODY_PHYSICAL_READER_CASES = (
+    ("physical reader allowed", "act/hold.gd",
+     "func update() -> void:\n\tvar physical := body.physical()\n", None),
+    ("physical reader denied", "act/states/progress.gd",
+     "func update() -> void:\n\tvar physical := ctx.mare.physical()\n",
+     "only the physical consumers read BodyPhysical"),
+)
+BODY_PHYSICAL_METHOD_CASES = (
+    ("body has no physical method", "act/body/handle.gd",
+     "func node() -> Node3D:\n\treturn null\n", None),
+    ("body defines flank", "act/body/handle.gd",
+     "func flank() -> World.Flank:\n\treturn null\n",
+     "physical parts live on BodyPhysical"),
+)
+BODY_PHYSICAL_INSTANCE_CASES = (
+    ("one physical instance",
+     "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n"
+     "func physical() -> BodyPhysical:\n\treturn _physical\n", None),
+    ("two physical instances",
+     "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n"
+     "\tvar extra := BodyPhysical.new(self)\n"
+     "func physical() -> BodyPhysical:\n\treturn _physical\n",
+     "Body must create exactly one BodyPhysical"),
+)
+BODY_TICK_CASES = (
+    ("fixed step order", "act/node.gd",
+     "func _physics_process(dt: float) -> void:\n"
+     "\t_sync_frame()\n"
+     "\t_emit_progress(_state_name(), _pose_id())\n"
+     "\t_ctx.input.set_phase(_state_name())\n"
+     "\t_ctx.input.set_climaxes(0)\n"
+     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\tvar spent := _take_handover(dt)\n"
+     "\t_vr_step(dt)\n"
+     "\t_ctx.input.poll(dt)\n"
+     "\t_ctx.camera.look_input(look)\n"
+     "\t_anatomy_command()\n"
+     "\tvar next := _state.update(dt, _ctx)\n"
+     "\t_anatomy_step(dt)\n", None),
+    ("handover after vr", "act/node.gd",
+     "func _physics_process(dt: float) -> void:\n"
+     "\t_sync_frame()\n"
+     "\t_emit_progress(_state_name(), _pose_id())\n"
+     "\t_ctx.input.set_phase(_state_name())\n"
+     "\t_ctx.input.set_climaxes(0)\n"
+     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\t_vr_step(dt)\n"
+     "\tvar spent := _take_handover(dt)\n"
+     "\t_ctx.input.poll(dt)\n"
+     "\t_ctx.camera.look_input(look)\n"
+     "\t_anatomy_command()\n"
+     "\tvar next := _state.update(dt, _ctx)\n"
+     "\t_anatomy_step(dt)\n", "out of order"),
+    ("fixed step elsewhere", "act/states/progress.gd",
+     "func _physics_process(dt: float) -> void:\n\tpass\n", None),
 )
 # The wiring fixtures share one synthetic world: `alpha/api.gd` is the only facade, `main.gd` its
 # root. Each rule is driven in both directions so a gutted rule fails the self-test.
@@ -773,8 +1057,58 @@ def doc_cases() -> int:
         with tempfile.TemporaryDirectory() as tmp:
             docs = docs_fixture(Path(tmp), created, extra, empty)
             failure = Failure()
-            check_docs(failure, docs=docs, services=services, node_docs=node_docs)
+            check_docs(failure, docs=docs, services=services, node_docs=node_docs,
+                       project_docs=REQUIRED_PROJECT_DOCS)
             failures += expect(label, failure.messages, wanted)
+    return failures
+
+
+def body_cases() -> int:
+    """Both directions for every act body rule."""
+    failures = 0
+    for label, text, wanted in BODY_CONTEXT_CASES:
+        failures += expect(label, context_handle_failures(text), wanted)
+    for label, path, text, wanted in BODY_WRITER_CASES:
+        failures += expect(label, handle_writer_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_LIFECYCLE_CASES:
+        failures += expect(label, lifecycle_call_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_SWAP_CASES:
+        failures += expect(label, swap_seam_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_RESUME_CASES:
+        failures += expect(label, resume_definition_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_RAW_WORLD_CASES:
+        failures += expect(label, raw_world_failures(path, text), wanted)
+    for label, path, text, name, expected, exists, wanted in BODY_MANIFEST_CASES:
+        failures += expect(
+            label, manifest_failures(path, text, name, expected, exists), wanted)
+    for label, path, text, wanted in BODY_CONSTRUCTION_CASES:
+        failures += expect(label, body_construction_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_CALLBACK_CASES:
+        failures += expect(label, engine_callback_failures(path, text), wanted)
+    for label, text, wanted in BODY_SURFACE_CASES:
+        failures += expect(label, surface_failures("fixture.gd", text), wanted)
+    for label, path, text, wanted in BODY_ALIAS_CASES:
+        failures += expect(label, preload_alias_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_RELATIVE_CASES:
+        failures += expect(label, relative_preload_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_FORBIDDEN_CASES:
+        failures += expect(label, forbidden_act_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_PRESENTATION_CASES:
+        failures += expect(label, presentation_field_failures(path, text), wanted)
+    for label, rule, path, text, wanted in BODY_DEBUG_CASES:
+        found = (debug_manifest_failures(text) if rule == "manifest"
+                 else production_debug_failures(path, text))
+        failures += expect(label, found, wanted)
+    for label, path, text, wanted in BODY_PHYSICAL_CONSTRUCTION_CASES:
+        failures += expect(label, physical_construction_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_PHYSICAL_READER_CASES:
+        failures += expect(label, physical_reader_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_PHYSICAL_METHOD_CASES:
+        failures += expect(label, physical_method_failures(path, text), wanted)
+    for label, text, wanted in BODY_PHYSICAL_INSTANCE_CASES:
+        failures += expect(label, physical_instance_failures(text), wanted)
+    for label, path, text, wanted in BODY_TICK_CASES:
+        failures += expect(label, tick_order_failures(path, text), wanted)
     return failures
 
 
@@ -1029,6 +1363,31 @@ def act_case_count() -> int:
     ))
 
 
+def body_case_count() -> int:
+    return sum(len(cases) for cases in (
+        BODY_CONTEXT_CASES,
+        BODY_WRITER_CASES,
+        BODY_LIFECYCLE_CASES,
+        BODY_SWAP_CASES,
+        BODY_RESUME_CASES,
+        BODY_RAW_WORLD_CASES,
+        BODY_MANIFEST_CASES,
+        BODY_CONSTRUCTION_CASES,
+        BODY_CALLBACK_CASES,
+        BODY_SURFACE_CASES,
+        BODY_ALIAS_CASES,
+        BODY_RELATIVE_CASES,
+        BODY_FORBIDDEN_CASES,
+        BODY_PRESENTATION_CASES,
+        BODY_DEBUG_CASES,
+        BODY_PHYSICAL_CONSTRUCTION_CASES,
+        BODY_PHYSICAL_READER_CASES,
+        BODY_PHYSICAL_METHOD_CASES,
+        BODY_PHYSICAL_INSTANCE_CASES,
+        BODY_TICK_CASES,
+    ))
+
+
 def entry_case_count() -> int:
     return len(ENTRY_SHAPE_CASES) + len(LIFECYCLE_CASES)
 
@@ -1142,6 +1501,7 @@ def main() -> int:
     failures += scope_cases()
     failures += wiring_cases()
     failures += act_cases()
+    failures += body_cases()
     failures += entry_cases()
     failures += logger_cases()
     failures += config_cases()
@@ -1153,7 +1513,7 @@ def main() -> int:
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
         + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
-        + act_case_count() + entry_case_count() + len(LOGGER_CASES)
+        + act_case_count() + body_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

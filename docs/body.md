@@ -1,0 +1,74 @@
+# Body
+
+The act's body is one stable handle over a presented body that may change shape or be replaced.
+The handle keeps the identity id and the current form; the node and its typed views are read at use
+and are never cached by a consumer. A body that leaves the scene leaves the handle live but unbound.
+
+The body package under `act/body/` is the only writer of that handle. The Act states, the handover
+and the body-bound parts ask the body session for the action they need; they never repoint the
+handle and never keep a second form store. The body-change service is the world-side form store and
+fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns the
+one suspend/resume around a body the act is driving, and the service never resumes an act.
+
+## The handle and the session
+
+`Body` is the mare's handle and `PlayerBody` the player's. Each answers the current node, form,
+scale, transform and identity, and exposes typed world views for the game reads the body owns. The
+node is the one escape hatch for a game API that structurally needs it; it is guarded by the live
+answer and is never stored across a body change. A consumer does not test the handle itself for
+validity, does not resolve her form from the roster and does not read a provider record. Those are
+body-service questions.
+
+`BodySession` is the act's one body surface. It carries the stable handles, the current suspended
+and live phase, and the presentation verbs the states and the debug tools call. `BodyActions` is
+the ordered implementation beneath the session: it drives each body-bound part's setup and release,
+and keeps the presentation modules out of the state code. A new body-bound system joins that package
+and its manifest; it does not grow a second session or a second retarget path.
+
+The Act still owns the per-frame order. The session adds one indirection per body verb, not a
+frame: the states keep calling pose present, camera present, hands present and their own updates in
+the order they already do. The body's lifecycle phases are the act setup, the live act, the one
+suspend for a change, the resume on the new body, and the one exit sequence. A same-body form
+revision refreshes without a suspend.
+
+## Presentation
+
+The body owns face, reactions, kiss, wings and the per-act voice. The states name the moment —
+entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
+they never hold those modules or read their private state. The presentation modules own their own
+values and their own debug reads. Camera, hands and the pose stay Act parts with their own surfaces.
+
+The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
+each time it is asked and keeps no reference of its own, and it is the only surface for flank,
+touch, excitement, secondary and the cuddle markers. `PlayerBody` carries the player-only markers
+that belong to the rig, such as the kiss hold and the couch sleep. Flank and touch answers are null
+when the raw game part is absent or stale; a caller guards the view instead of building one from a
+raw node.
+
+## The body-bound parts
+
+`Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` and the
+hands controller still cache the current body node because their game APIs write it; they are the
+exception to the handle-only rule, re-pointed only by `BodyActions` at the same suspend/resume seam
+that moves the handle. The body package's presentation modules cache nothing: they read
+`Body.node()` or `BodyPhysical` at use. The cache is never a second body source — it is the same
+presented body the handle resolves, and a part that outlives the act drops it with its own release.
+
+## Debug surface
+
+Every public session member that exists only for debug starts with `debug_`. The production states
+never call one; the debug executor and the suites do. The body modules keep their own debug methods
+private unless they are on the session under that prefix, and the session's debug verbs are a
+manifest: a new one is a deliberate addition, not an inferred public surface.
+
+## Relationships and the deferral
+
+The body session is what the anatomy act, the per-act audio and the body-change binding are
+rebound through; `docs/anatomy.md`, `docs/audio.md` and `docs/body_change.md` own their own policy.
+The world service still resolves the live body and its typed views; `docs/world.md` owns that read.
+Kiss has its own document because its scoring and its camera and expression owners span the act,
+the body and the camera.
+
+A mid-act change of the player's body is not watched. `PlayerBody` can retarget its rig and its
+visible body through its internal bind, but no watcher calls it: the act assumes the player's body
+it started with. The mare's body is the one the handover may replace.

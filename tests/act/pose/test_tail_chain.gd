@@ -10,6 +10,7 @@ const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_TUCK := preload("res://mods/unfplap/act/pose/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 
 
 
@@ -174,7 +175,7 @@ func run() -> void:
 	check(TAIL_CHAIN.custom_root(pony) == null, "no metadata means no custom root")
 
 	var tuck: Node = TAIL_TUCK.new()
-	tuck.set("pony", pony)
+	tuck.set("body", BODY.new(pony, "tail_tuck"))
 	root.add_child(tuck)
 	var tucked: Variant = tuck.get("_tail")
 	check(tucked != null and tucked.get_parent() == body,

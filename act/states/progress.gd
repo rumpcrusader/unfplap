@@ -8,8 +8,7 @@ extends "../types.gd".State
 const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Readiness := preload("../readiness/part.gd")
-const Kiss := preload("../kiss.gd")
-const MOTION := preload("../../shared/act_motion.gd")
+const BodyImpact := preload("../body/types.gd").BodyImpact
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Afterglow := preload("afterglow.gd")
 const Finish := preload("finish.gd")
@@ -34,10 +33,12 @@ var _readiness: Readiness
 var _phase := Phase.ACTIVE
 var _span := 0.0
 var _check_left := 0.0
-## The act's own kiss is on. The kiss part follows this, not the stock kiss's release, so the camera,
-## the face and the gaze fall with the player's request.
+## The act's own kiss is on. The body's kiss follows this, not the stock kiss's release, so the
+## camera, the face and the gaze fall with the player's request.
 var _kiss_on := false
 var _kiss_sound_left := 0.0
+## The stroke event record, filled in place so the impact fan-out allocates nothing.
+var _hit := BodyImpact.new()
 
 
 func name() -> String:
@@ -68,9 +69,8 @@ func present(dt: float, ctx: T.Context) -> void:
 	ctx.camera.present(dt)
 	ctx.hands.present(dt)
 	ctx.hud.card(ctx.live)
-	var audio: RefCounted = ctx.audio
-	if audio != null:
-		audio.tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
+	if ctx.body_session != null:
+		ctx.body_session.voice_tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
@@ -103,7 +103,8 @@ func update(dt: float, ctx: T.Context) -> T.State:
 	if not _scene_step(ctx, dt):
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
-	ctx.face.update(dt)
+	if ctx.body_session != null:
+		ctx.body_session.face_update(dt)
 	return null
 
 
@@ -113,6 +114,21 @@ func exit(ctx: T.Context) -> void:
 	_end_kiss(ctx)
 	# Progress owns the meter's scoring window; the afterglow drains from here.
 	_readiness.end_act()
+
+
+## The body resumed inside this state: the session rebuilt the pose, the camera and the sound, and
+## the phase's own shot is re-asserted here. A climax keeps its remaining span and its one
+## presentation; the active shot starts clean.
+func resume_body(ctx: T.Context) -> void:
+	if ctx.camera == null:
+		return
+	if _phase == Phase.CLIMAX:
+		ctx.camera.climax(maxf(_span, 0.0))
+		if ctx.body_session != null:
+			ctx.body_session.reactions_climax()
+			ctx.body_session.face_climax()
+		return
+	ctx.camera.reset_shot()
 
 
 ## Her stored tolerance and the act's first-time note; the consent part owns the rest.
@@ -135,16 +151,18 @@ func _take_input(ctx: T.Context) -> void:
 		_dispatch(ctx, _readiness.thrust(stroke))
 	if ctx.input.take_smack():
 		_readiness.touch("smack")
-		ctx.reactions.smack(1.0)
+		if ctx.body_session != null:
+			ctx.body_session.smack(1.0)
 		ctx.hands.smack()
 
 
-## One kiss frame. The input part decided whether the player asked; the state owns the kiss part and
+## One kiss frame. The input part decided whether the player asked; the state owns the kiss latch and
 ## the state every reader follows, so a refused stock kiss is no kiss and no score. The stock
 ## affection can end itself underneath the act (a hug release); the act's kiss goes with it.
 func _take_kiss(ctx: T.Context) -> void:
-	var kiss := ctx.kiss as Kiss
-	if _kiss_on and _family(ctx) == "standing" and (kiss == null or not kiss.active()):
+	if ctx.body_session == null:
+		return
+	if _kiss_on and _family(ctx) == "standing" and not ctx.body_session.kiss_active():
 		_end_kiss(ctx)
 	if ctx.input != null:
 		var intent := ctx.input.take_kiss()
@@ -153,41 +171,31 @@ func _take_kiss(ctx: T.Context) -> void:
 				_end_kiss(ctx)
 			elif intent.start:
 				_begin_kiss(ctx, intent.side)
-	if kiss != null:
-		kiss.set_shown(_kiss_on)
+	ctx.body_session.kiss_set_shown(_kiss_on)
 
 
 ## A kiss the act asked for. The standing pose takes the game's own kiss, which can refuse; the bed
-## kiss is the face's expression layer and has nothing to start. The latched side is the player's
-## lean, kept in the kiss part for the camera's own use.
+## kiss is the face's expression layer and has nothing to start. The side is the player's raw lean;
+## the body's kiss keeps it for the camera's own use.
 func _begin_kiss(ctx: T.Context, side: float) -> void:
-	if _kiss_on:
+	if _kiss_on or ctx.body_session == null:
 		return
-	var kiss := ctx.kiss as Kiss
-	var started := true
-	if _family(ctx) == "standing":
-		started = kiss != null and kiss.start(MOTION.kiss_pony_side(side))
-	if not started:
+	if not ctx.body_session.kiss_begin(side):
 		return
 	_kiss_on = true
-	if kiss != null:
-		kiss.set_side(side)
-		kiss.set_shown(true)
 	ctx.host.touch("kiss")
 	L.debug("kiss start pose=%s pony=%s side=%.2f", [_family(ctx), ctx.mare_id, side])
 
 
-## The kiss ended: the stock affection eases out and every reader falls with the kiss part. The shoulder
-## glance a full lean fired is dropped here, so its own timer starts again instead of returning
-## mid-kiss.
+## The kiss ended: the stock affection eases out and every reader falls with the body's kiss. The
+## shoulder glance a full lean fired is dropped here, so its own timer starts again instead of
+## returning mid-kiss.
 func _end_kiss(ctx: T.Context) -> void:
 	if not _kiss_on:
 		return
 	_kiss_on = false
-	var kiss := ctx.kiss as Kiss
-	if kiss != null:
-		kiss.stop()
-		kiss.set_shown(false)
+	if ctx.body_session != null:
+		ctx.body_session.kiss_end()
 	ctx.host.write_forced_glance("")
 	var view := ctx.camera.view_controller()
 	if view != null:
@@ -210,7 +218,7 @@ func _kiss_sound_tick(ctx: T.Context, dt: float) -> void:
 
 
 ## The stroke fan-out: a closed stroke's bottom is the plap, the jiggle, the ears and the blush.
-## The meter owns the math and the events; this only presents them.
+## The meter owns the math and the events; this only presents them, through the one body impact.
 func _dispatch(ctx: T.Context, events: Array) -> void:
 	for event: Variant in events:
 		if str(event.kind) != "impact":
@@ -219,20 +227,17 @@ func _dispatch(ctx: T.Context, events: Array) -> void:
 
 
 func _impact(ctx: T.Context, event: Variant) -> void:
+	if ctx.body_session == null:
+		return
 	var view: Variant = ctx.pose.view()
 	var contact := str(view.contact_kind) if view != null else "none"
-	var quiet := contact == "mouth" or contact == "face"
-	if not quiet:
-		ctx.reactions.thrust(float(event.jiggle))
-		ctx.reactions.tail_thrust(float(event.jiggle))
-	if _family(ctx) == "standing":
-		ctx.reactions.add_blush(float(event.visual))
-	ctx.wings.on_thrust(float(event.visual))
-	var audio: RefCounted = ctx.audio
-	if audio != null:
-		audio.impact(str(event.tier), float(event.strength), ctx.reactions.rump_point(),
-			float(event.gap), not quiet)
-		audio.vocal()
+	_hit.jiggle = float(event.jiggle)
+	_hit.visual = float(event.visual)
+	_hit.tier = str(event.tier)
+	_hit.strength = float(event.strength)
+	_hit.gap = float(event.gap)
+	_hit.quiet = contact == "mouth" or contact == "face"
+	ctx.body_session.impact(_hit)
 
 
 ## The scene lease, kept every frame: the navigator, her attention and the face turn.
@@ -269,14 +274,12 @@ func _camera_frame(ctx: T.Context, dt: float) -> void:
 ## The act's own presentation: her reaction surfaces, the kiss, the wings and the provider
 ## bindings.
 func _presentation(ctx: T.Context, dt: float) -> void:
-	ctx.reactions.update(dt)
-	var kiss: RefCounted = ctx.kiss
-	if kiss != null:
-		kiss.tick(dt)
+	if ctx.body_session != null:
+		ctx.body_session.reactions_update(dt)
+		ctx.body_session.kiss_tick(dt)
 	_kiss_sound_tick(ctx, dt)
-	var wings: RefCounted = ctx.wings
-	if wings != null:
-		wings.tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock)
+	if ctx.body_session != null:
+		ctx.body_session.wings_tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.tick(dt, _phase == Phase.CLIMAX)
@@ -299,15 +302,14 @@ func _begin_climax(ctx: T.Context) -> void:
 	ctx.climax = true
 	_readiness.begin_climax(CLIMAX_SECONDS)
 	ctx.camera.climax(CLIMAX_SECONDS)
-	ctx.reactions.schedule_hearts()
-	ctx.reactions.hearts_burst_at(ctx.reactions.dock_point())
-	ctx.face.climax()
-	ctx.face.act_beat("climax", ctx.face.beat_context(), C.face_debug)
+	if ctx.body_session != null:
+		ctx.body_session.reactions_climax()
+		ctx.body_session.face_climax()
+		ctx.body_session.face_beat("climax", ctx.body_session.face_beat_context(), C.face_debug)
 	ctx.dialogue.end_act(ctx.request.event_id, true)
 	ctx.hud.set_state(name())
-	var audio: RefCounted = ctx.audio
-	if audio != null:
-		audio.climax()
+	if ctx.body_session != null:
+		ctx.body_session.voice_climax()
 	L.debug("climax pony=%s count=%d", [ctx.mare_id, _readiness.climaxes()])
 
 
@@ -318,9 +320,10 @@ func _advance_climax(ctx: T.Context, dt: float) -> bool:
 		return false
 	_readiness.end_climax()
 	ctx.camera.reset_shot()
-	# Back to the act's own face. The part has no phase setter, so its act entry is the one route
-	# that both resets the phase and re-applies the active face.
-	ctx.face.enter()
+	# Back to the act's own face: the body's face entry is the one route that both resets the phase
+	# and re-applies the active face.
+	if ctx.body_session != null:
+		ctx.body_session.face_enter()
 	if _readiness.climaxes() >= int(C.max_pony_climaxes):
 		return true
 	_phase = Phase.ACTIVE
@@ -337,7 +340,7 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 	_check_left = CHECK_SECONDS
 	if not World.ready():
 		return false
-	if not is_instance_valid(ctx.mare) or not ctx.mare.is_inside_tree():
+	if ctx.mare == null or not ctx.mare.live():
 		return false
 	if _interrupted(ctx):
 		L.debug("scene interrupted pony=%s state=%s", [ctx.mare_id, name()])
@@ -351,16 +354,18 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 ## The interruptions the act will not survive: she was picked up, or a stock affection that is not
 ## the act's own kiss started on her. The act's kiss is part of the act, not an interruption.
 func _interrupted(ctx: T.Context) -> bool:
-	if World.pony(ctx.mare).is_held():
+	if ctx.mare == null:
 		return true
-	var affection := ctx.mare.get_node_or_null("Affection")
+	if ctx.mare.is_held():
+		return true
+	var affection := ctx.mare.affection()
 	if affection == null:
 		return false
 	var kind: Variant = affection.get("kind")
 	if not kind is String or (kind as String).is_empty():
 		return false
-	var kiss := ctx.kiss as Kiss
-	return not (kind == "kiss" and kiss != null and kiss.active())
+	var kissed := ctx.body_session != null and ctx.body_session.kiss_active()
+	return not (kind == "kiss" and kissed)
 
 
 func _family(ctx: T.Context) -> String:

@@ -30,13 +30,16 @@ Act and its parts live under `act/`; the per-body nodes are `player_initiator/`,
 ## The act
 
 One Act runs one act: `Start -> Progress (ACTIVE/CLIMAX) -> Afterglow -> Finish(reason)`. Finish is
-the one end sequence. `_exit_tree` is the one lock release. The Act holds the mare id and re-reads
-her body from `mares`; a body change rebinds the parts without resetting the state.
+the one end sequence. `_exit_tree` is the one lock release. The Act holds the mare id and a stable
+body handle and re-reads her body from `mares` through it; a body change rebinds the body session
+and its parts without resetting the state.
 
-The Act owns its parts as typed modules: pose, camera, hands, face, reactions, readiness, input,
-consent, hold, rest, stool, the held afterglow presentation, aftercare, handover, integrations and
-the optional VR module. The summary is a plain grader Finish calls, not a part; the aftercare beat
-is a short-lived node that outlives the Act. Parts expose explicit `update`/`present` entry points and declare no engine frame callback.
+The Act owns its parts as typed modules: pose, camera, hands, readiness, input, consent, hold, rest,
+stool, the held afterglow presentation, aftercare, handover, integrations and the optional VR
+module. The body session is the act's single body surface and owns the presentation the body
+carries: face, reactions, kiss, wings and the per-act voice. The summary is a plain grader Finish
+calls, not a part; the aftercare beat is a short-lived node that outlives the Act. Parts expose
+explicit `update`/`present` entry points and declare no engine frame callback.
 
 ## Proposals
 

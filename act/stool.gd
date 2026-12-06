@@ -4,6 +4,8 @@ extends RefCounted
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("body/handle.gd")
+const PlayerBody := preload("body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/stool")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
@@ -12,8 +14,9 @@ const PROP := preload("res://mods/unfplap/stool/prop.gd")
 ## The world-scope stool facade the session creates this handle from. It holds the settings reads
 ## and the pure/item calls.
 var facade: SERVICE = null
-var pony: Node3D = null
-var player: Node3D = null
+## The act's stable body and player handles; a swap re-points them.
+var body: Body = null
+var player: PlayerBody = null
 ## The world anatomy API; the Anon part comes from its handle.
 var anatomy: ANATOMY = null
 
@@ -32,18 +35,18 @@ var slots: Array[int] = []
 
 ## Bind the scene nodes for this act. The runtime refreshes them on every access, so a suite can
 ## build a runtime without entering the tree.
-func bind(facade_node: SERVICE, pony_node: Node3D, player_node: Node3D,
+func bind(facade_node: SERVICE, body_in: Body, player_in: PlayerBody,
 		anatomy_api: ANATOMY) -> void:
 	facade = facade_node
-	pony = pony_node
-	player = player_node
+	body = body_in
+	player = player_in
 	anatomy = anatomy_api
 
 
 ## A body swap re-points the same stack at the new body; the live stack state is unchanged.
-func rebind(pony_node: Node3D, player_node: Node3D, anatomy_api: ANATOMY) -> void:
-	pony = pony_node
-	player = player_node
+func rebind(body_in: Body, player_in: PlayerBody, anatomy_api: ANATOMY) -> void:
+	body = body_in
+	player = player_in
 	anatomy = anatomy_api
 
 
@@ -56,11 +59,13 @@ func applies() -> bool:
 		return false
 	if C.anatomy_mode == "never":
 		return false
-	if not WORLD.ready() or not is_instance_valid(pony):
+	if not WORLD.ready():
 		return false
-	if not is_instance_valid(player):
+	var pony := body.node() if body != null else null
+	var rig := player.rig() if player != null else null
+	if not is_instance_valid(pony) or not is_instance_valid(rig):
 		return false
-	if WORLD.anon().form_is_pony():
+	if player.is_pony():
 		return false
 	if WORLD.headset_view():
 		return false
@@ -74,6 +79,10 @@ func applies() -> bool:
 func gap_m() -> float:
 	if not applies():
 		return NAN
+	var pony := body.node()
+	var rig := player.rig()
+	if not is_instance_valid(pony) or not is_instance_valid(rig):
+		return NAN
 	var anon := anatomy.anon()
 	if not anon.prepare():
 		return NAN
@@ -81,7 +90,7 @@ func gap_m() -> float:
 	var part := anon.root_now()
 	if not opening.is_finite() or not part.is_finite():
 		return NAN
-	return facade.gap(opening.y, pony.global_position.y, part.y, player.global_position.y)
+	return facade.gap(opening.y, pony.global_position.y, part.y, rig.global_position.y)
 
 
 func needed_count() -> int:
@@ -106,9 +115,11 @@ func case_count() -> int:
 
 func state_text() -> String:
 	var store := inventory_store()
+	var pony := body.node() if body != null else null
+	var rig := player.rig() if player != null else null
 	var anatomy_ok := anatomy != null
 	var opening := Vector3.INF
-	if anatomy_ok:
+	if anatomy_ok and is_instance_valid(pony):
 		opening = anatomy.entrance_point(pony)
 	var anon := anatomy.anon() if anatomy != null else null
 	var part := Vector3.ZERO
@@ -119,10 +130,10 @@ func state_text() -> String:
 			part = value
 			part_ok = true
 	var hoof_y: float = pony.global_position.y if is_instance_valid(pony) else 0.0
-	var foot_y: float = player.global_position.y if is_instance_valid(player) else 0.0
+	var foot_y: float = rig.global_position.y if is_instance_valid(rig) else 0.0
 	var gap := NAN
 	if anatomy_ok and part_ok and facade != null \
-			and is_instance_valid(pony) and is_instance_valid(player):
+			and is_instance_valid(pony) and is_instance_valid(rig):
 		gap = facade.gap(opening.y, hoof_y, part.y, foot_y)
 	var threshold := 0.20
 	var height := 0.20
@@ -177,8 +188,22 @@ func take_items(need: int) -> bool:
 func place(target: Vector3, yaw: float, floor: float) -> Vector3:
 	if not active or facade == null:
 		return target
+	# A re-placement on the same act (a resume or a revised size) replaces the stack instead of
+	# overwriting the handle and leaking the old prop.
+	if prop != null and facade != null:
+		facade.free_prop(prop)
+		prop = null
+		node = null
+	elif is_instance_valid(node):
+		node.queue_free()
+		node = null
+	# A failed replacement must not leave the previous stack's lift state behind.
+	height_m = 0.0
+	floor_y = 0.0
+	lifted = false
 	var step := facade.height_m()
 	var ignore: PhysicsBody3D = null
+	var pony := body.node() if body != null else null
 	if pony is PhysicsBody3D:
 		ignore = pony as PhysicsBody3D
 	var built := facade.build_prop(facade, Vector3(target.x, floor, target.z), yaw,
@@ -205,15 +230,15 @@ func release() -> void:
 		node.queue_free()
 	prop = null
 	node = null
-	if lifted and is_instance_valid(player):
-		var at: Vector3 = player.global_position
+	var rig := player.rig() if player != null else null
+	if lifted and is_instance_valid(rig):
+		var at: Vector3 = rig.global_position
 		var floor := floor_y
-		var candidate := floor_y_at(Vector3(at.x, at.y + 0.2, at.z), player)
+		var candidate := floor_y_at(Vector3(at.x, at.y + 0.2, at.z), rig)
 		if is_finite(candidate) and absf(candidate - floor_y) < 0.5:
 			floor = candidate
-		player.global_position = Vector3(at.x, floor + 0.002, at.z)
-		if player.get("velocity") != null:
-			WORLD.set_velocity(player, Vector3.ZERO)
+		rig.global_position = Vector3(at.x, floor + 0.002, at.z)
+		player.set_velocity(Vector3.ZERO)
 		player.reset_physics_interpolation()
 		L.debug("lowered player floor=%.3f", [floor])
 	if not tokens.is_empty():
@@ -260,9 +285,9 @@ func reset() -> void:
 
 
 ## The floor under a standing spot. The player is excluded so his own capsule cannot answer.
-func floor_y_at(at: Vector3, body: Node3D) -> float:
+func floor_y_at(at: Vector3, rig: Node3D) -> float:
 	if facade != null:
-		return facade.floor_y_at(at, body)
+		return facade.floor_y_at(at, rig)
 	return NAN
 
 

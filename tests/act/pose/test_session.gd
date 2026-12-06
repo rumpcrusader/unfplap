@@ -11,6 +11,9 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
 const BED_TOP := 0.6
@@ -36,6 +39,10 @@ class FakeAvatar extends Node3D:
 func run() -> void:
 	_check_anon_pair()
 	_check_bed_frame()
+	_check_unmount_rebuild()
+	_check_refused_rebuild()
+	_check_freed_pose_contact()
+	_check_rebind_contacts()
 	await _check_bed_head_side()
 	if failures == 0:
 		print("POSE_SESSION_PASS")
@@ -74,7 +81,8 @@ func _bed_session() -> Dictionary:
 	root.add_child(bed)
 	var ctx: T.Context = T.Context.new()
 	ctx.camera = CAMERA.new(ctx)
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
+	ctx.player = PLAYER_BODY.new(player, avatar)
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed
@@ -129,6 +137,10 @@ func _check_anon_pair() -> void:
 	session.pose_changed()
 	check(session.act_body().node() == adapter,
 		"a steady fan-out keeps the adapter instead of installing another")
+	var ctx: T.Context = made["ctx"]
+	var pose: Variant = session._engine._pose_node
+	check_same(pose.pony_view, ctx.mare.pony(), "the evaluator carries her typed body view")
+	check_same(pose._rig.pony_view, pose.pony_view, "the rig caches the evaluator's body view")
 	_free_bed_session(made)
 
 
@@ -156,6 +168,117 @@ func _check_bed_frame() -> void:
 	session.leave_pose_start()
 	check(view.bed_frame == null, "the pose-start leave clears the view's bed frame")
 	_free_bed_session(made)
+
+
+## A real unmount is a partial teardown, not the final clear: the phase and the engine state go back
+## to IDLE, the pose id and family stay, and the retained pose rebuilds on the new body.
+func _check_unmount_rebuild() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var pony: FakePony = made["pony"]
+	var engine: Variant = session._engine
+	check_eq(engine._state, POSE_VIEW.STEADY, "the fixture pose is steady")
+	check_eq(session.pose_id(), CATALOG.MISSIONARY, "the fixture keeps its pose id")
+	session.snapshot_bones()
+	check_same(engine._saved_skeleton, pony.skeleton, "the fixture snapshotted her skeleton")
+	session.unmount_body()
+	check(not engine._started, "the unmount clears the started flag")
+	check_eq(engine._state, POSE_VIEW.IDLE, "the unmount resets the engine state")
+	check(session.idle(), "the session reports no live pose after the unmount")
+	check_null(engine._pose_node, "the unmount drops the old pose node")
+	check(engine._saved_skeleton == null, "the unmount clears the old bone snapshot")
+	check_eq(session.pose_id(), CATALOG.MISSIONARY, "the unmount keeps the pose id")
+	check_eq(session.family(), "bed", "the unmount keeps the pose family")
+	check(session.rebuild("", Vector3(1.0, 0.0, 2.0), Vector3(1.0, 0.0, 3.0)),
+		"the retained pose rebuilds after the unmount")
+	check(engine._started, "the rebuild starts the engine again")
+	check_eq(engine._state, POSE_VIEW.STEADY, "the rebuild leaves the engine steady")
+	check(session.steady(), "the rebuilt session is steady")
+	check(is_instance_valid(engine._pose_node), "the rebuild installs a new pose node")
+	check(engine._pose_node.get_parent() == pony.skeleton,
+		"the rebuilt node lands under the same body skeleton")
+	check(engine._saved_skeleton == null, "the rebuild does not take a snapshot")
+
+	# The same path on a replacement body: the new skeleton owns the rebuilt node.
+	session.unmount_body()
+	var new_pony := FakePony.new()
+	new_pony.name = "RebuiltPony"
+	var new_skeleton := Skeleton3D.new()
+	new_pony.add_child(new_skeleton)
+	new_pony.skeleton = new_skeleton
+	root.add_child(new_pony)
+	session.bind_body(new_pony)
+	session.snapshot_bones()
+	check(session.rebuild("", Vector3.ZERO, Vector3.INF), "the new body rebuilds the pose")
+	check(engine._pose_node.get_parent() == new_skeleton,
+		"the rebuilt pose node lands under the new body skeleton")
+	check_same(engine._saved_skeleton, new_skeleton, "the new body keeps its own snapshot")
+	root.remove_child(new_pony)
+	new_pony.free()
+	_free_bed_session(made)
+
+
+## A rebuild the engine refuses leaves the session idle, keeps the pose id and never starts.
+func _check_refused_rebuild() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var engine: Variant = session._engine
+	session.unmount_body()
+	var bare := FakePony.new()
+	bare.name = "BarePony"
+	root.add_child(bare)
+	session.bind_body(bare)
+	check(not session.rebuild("", Vector3.ZERO, Vector3.INF),
+		"a new body without a skeleton refuses the rebuild")
+	check(not engine._started, "a refused rebuild leaves the engine unstarted")
+	check_eq(engine._state, POSE_VIEW.IDLE, "a refused rebuild leaves the engine idle")
+	check(session.idle(), "a refused rebuild leaves the session idle")
+	check_eq(session.pose_id(), CATALOG.MISSIONARY, "a refused rebuild keeps the pose id")
+	session.bind_body(null)
+	root.remove_child(bare)
+	bare.free()
+	_free_bed_session(made)
+
+
+## A pose node freed before the unmount must not break the contact restore: the face and oral
+## captures are cleared without touching the dead node.
+func _check_freed_pose_contact() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var engine: Variant = session._engine
+	engine._face_driver.active = true
+	engine._oral_turn.active = true
+	engine._pose_node.free()
+	session.unmount_body()
+	check(not engine._started, "a freed pose node still unmounts")
+	check_eq(engine._state, POSE_VIEW.IDLE, "a freed pose node still resets the engine state")
+	check(not engine._face_driver.active, "a freed pose node still clears the face contact")
+	check(not engine._oral_turn.active, "a freed pose node still clears the oral contact")
+	check_null(engine._pose_node, "a freed pose node is dropped")
+	_free_bed_session(made)
+
+
+## The contact drivers re-begin only for the contact they serve, after the rebuilt stage points.
+func _check_rebind_contacts() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var view: POSE_VIEW = session.view()
+	session.unmount_body()
+	check(session.rebuild("", Vector3.ZERO, Vector3.INF), "the contact fixture rebuilds")
+	view.contact_kind = "mouth"
+	session.rebind_contacts(view)
+	check(session._engine._oral_turn.active, "a mouth contact re-begins the oral turn")
+	view.contact_kind = "face"
+	session.rebind_contacts(view)
+	check(session._engine._face_driver.active, "a face contact re-begins the face driver")
+	view.contact_kind = "body"
+	session._engine._oral_turn.reset()
+	session._engine._face_driver.reset()
+	session.rebind_contacts(view)
+	check(not session._engine._oral_turn.active and not session._engine._face_driver.active,
+		"a body contact re-begins no driver")
+	_free_bed_session(made)
+
 
 
 ## The live bed frame's own axes against her real posed body: her head and neck lie along the

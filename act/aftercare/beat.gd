@@ -3,7 +3,7 @@ extends Node
 ## outlives the Act without an engine frame callback in this module.
 
 const TAIL := preload("../pose/tail_pose.gd")
-const WORLD := preload("../../world/api.gd")
+const Body := preload("../body/handle.gd")
 
 ## The node's name, so a second start does not stack a second beat on the body.
 const NODE_NAME := "UnfplapAftercare"
@@ -16,7 +16,7 @@ const TAIL_FLICK_AMPLITUDE := 0.55
 const FLICK_MIN := 1.4
 const FLICK_MAX := 2.4
 
-var pony: Node3D = null
+var body: Body = null
 var body_language := true
 
 var _done := false
@@ -33,12 +33,13 @@ var _flick_clock := 0.0
 func run() -> void:
 	if _done:
 		return
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if body == null or not body.live():
 		_finish()
 		return
+	var pony := body.node()
 	pony.set_meta("sex_aftercare", true)
 	if body_language:
-		var hair := WORLD.pony(pony).hair_skeleton()
+		var hair := body.pony().hair_skeleton()
 		if hair != null:
 			_tail = TAIL.new()
 			_tail.name = "UnfplapAftercareTail"
@@ -50,7 +51,7 @@ func run() -> void:
 			_tail.target_amount = 1.0
 			hair.add_child(_tail)
 			_flick_clock = randf_range(FLICK_MIN, FLICK_MAX)
-	var lease := WORLD.navigator(pony)
+	var lease := body.navigator()
 	_nav = lease.node()
 	if _nav != null:
 		_nav_owner = lease.owner()
@@ -68,7 +69,7 @@ func _step(elapsed: float) -> void:
 		return
 	var dt := clampf(elapsed - _elapsed, 0.0, 0.1)
 	_elapsed = elapsed
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if body == null or not body.live():
 		_finish()
 		return
 	if elapsed >= DURATION:
@@ -87,7 +88,9 @@ func _step(elapsed: float) -> void:
 func _hold_nav() -> void:
 	if _nav == null or not is_instance_valid(_nav):
 		return
-	var lease := WORLD.navigator(pony)
+	var lease := body.navigator()
+	if lease == null:
+		return
 	if lease.owner() != OWNER:
 		lease.stay()
 		lease.set_owner(OWNER)
@@ -98,11 +101,12 @@ func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	if is_instance_valid(pony):
+	var pony := body.node() if body != null else null
+	if pony != null:
 		pony.remove_meta("sex_aftercare")
 		if _nav != null and is_instance_valid(_nav):
-			var lease := WORLD.navigator(pony)
-			if lease.owner() == OWNER:
+			var lease := body.navigator()
+			if lease != null and lease.owner() == OWNER:
 				lease.set_owner(_nav_owner)
 				lease.set_wander(_nav_wander)
 	_nav = null

@@ -1,7 +1,6 @@
 extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Missionary caress path: the authored area chain with the reach-aware walk back.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/missionary")
@@ -173,7 +172,7 @@ func _camera_position() -> Vector3:
 	var value: Variant = _ctx().camera.camera if _ctx() != null and _ctx().camera != null else null
 	if value is Camera3D and is_instance_valid(value):
 		return (value as Camera3D).global_position
-	var cam: Camera3D = WORLD.camera()
+	var cam: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
 	if cam != null:
 		return cam.global_position
 	return Vector3.INF

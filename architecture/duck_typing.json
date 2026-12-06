@@ -9,10 +9,6 @@
       "count": 6
     },
     {
-      "file": "act/states/start.gd",
-      "count": 1
-    },
-    {
       "file": "anatomy/player_host.gd",
       "count": 1
     },

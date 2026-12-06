@@ -1,5 +1,5 @@
 extends RefCounted
-## The act's reaction tuning; `configure()` reads one instance per act.
+## The body's reaction tuning; `configure()` reads one instance per act.
 
 var pose_family := ""
 var size_scale := 1.0

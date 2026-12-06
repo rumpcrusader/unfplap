@@ -258,6 +258,14 @@ class Pose extends RefCounted:
 	@abstract
 	func view() -> PoseView
 
+	## The pose family the act is in; empty before the first request.
+	@abstract
+	func family() -> String
+
+	## The pose id the act is in; empty before the first request.
+	@abstract
+	func pose_id() -> String
+
 	## The standing body sway's last world offset; zero while no sway is installed.
 	@abstract
 	func sway_offset() -> Vector3
@@ -273,6 +281,16 @@ class Pose extends RefCounted:
 	## Re-bind the posed body and the act's read model after a swap.
 	@abstract
 	func bind_body(mare: Node3D) -> void
+
+	## Remove the old body's pose claims without breaking the part graph: the pose node, the
+	## modifiers, the space and the contact captures go while the pose id, the family and the engine
+	## stay for the rebuild on the new body.
+	@abstract
+	func unmount_body() -> void
+
+	## Re-begin the oral/face contact drivers after a swap rebuilt the stage points.
+	@abstract
+	func rebind_contacts(view: PoseView) -> void
 
 	@abstract
 	func bind_ctx(ctx: T.Context) -> void

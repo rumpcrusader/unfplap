@@ -159,10 +159,11 @@ func _drive_depth() -> void:
 
 ## integration: real hands caress when the game's touch body reports petting.
 func _read_hands() -> void:
-	var pony: Variant = pony_source.call() if pony_source.is_valid() else null
-	if not is_instance_valid(pony):
+	var source: Variant = pony_source.call() if pony_source.is_valid() else null
+	if source == null:
 		return
-	var body: Variant = pony.get("touch_body")
+	var physical: Variant = source.physical()
+	var body: Variant = physical.touch_body() if physical != null else null
 	if body != null and bool(body.get("petting")) and touch.is_valid():
 		if touch != _touch_source:
 			_touch_source = touch

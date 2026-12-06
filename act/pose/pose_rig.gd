@@ -4,6 +4,8 @@ extends RefCounted
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 var mare: Node3D
+## The typed body view for the raw `mare`, set with the cache; null on a synthetic rig.
+var pony_view: WORLD.Pony = null
 var root := -1
 var hips := -1
 var spine: Array[int] = []
@@ -14,9 +16,10 @@ var limits: Variant = null
 var cached := false
 
 
-func cache(mare_node: Node3D, sk: Skeleton3D) -> void:
+func cache(mare_node: Node3D, sk: Skeleton3D, pony_view_in: WORLD.Pony = null) -> void:
 	cached = true
 	mare = mare_node
+	pony_view = pony_view_in
 	limits = mare.get("joint_limits")
 	hips = sk.find_bone("pony_hips")
 	root = hips
@@ -93,9 +96,9 @@ func rotate_free(sk: Skeleton3D, bone: int, axis: Vector3, angle: float) -> void
 
 ## Joint-limit clamp for `rotate()`; skipped for direct global-pose corrections.
 func _limit(sk: Skeleton3D, bone: int) -> void:
-	if limits == null:
+	if limits == null or pony_view == null:
 		return
-	var held := WORLD.pony(mare).joint_constrain(limits, bone,
+	var held := pony_view.joint_constrain(limits, bone,
 		Basis(sk.get_bone_pose_rotation(bone)))
 	sk.set_bone_pose_rotation(bone, held.get_rotation_quaternion())
 

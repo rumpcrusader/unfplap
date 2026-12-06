@@ -6,6 +6,7 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -67,7 +68,7 @@ func bind(ctx: T.Context) -> void:
 ## shaped to the body the pose just placed on the bed. False leaves every value alone, which is the
 ## answer for a rig she is placed in front of, a headset, and a solve that did not land finite.
 func place() -> bool:
-	if _ctx == null or not WORLD.ready():
+	if _ctx == null or _ctx.player == null or not WORLD.ready():
 		return false
 	var family := _family()
 	if family == "bed":
@@ -76,8 +77,8 @@ func place() -> bool:
 		return false
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return _place_pony_front()
-	var body := WORLD.player_rig()
-	if not is_instance_valid(body) or not is_instance_valid(_ctx.mare):
+	var body := _ctx.player.rig()
+	if not is_instance_valid(body) or not _ctx.mare.live():
 		return false
 	var plan := _solve(body)
 	if not plan.valid:
@@ -92,8 +93,8 @@ func place() -> bool:
 func release() -> void:
 	if _captured:
 		_captured = false
-		if is_instance_valid(_body):
-			var anon := WORLD.anon()
+		if is_instance_valid(_body) and _ctx != null and _ctx.player != null:
+			var anon := _ctx.player.anon()
 			if _owns_eye:
 				anon.set_stand_eye(_saved_stand_eye)
 				anon.set_eye_height(_saved_eye_height)
@@ -152,7 +153,9 @@ func _can_own_eye() -> bool:
 ## release gives its own saved triple back, because a rig's eye height may differ from its stand
 ## line.
 func _write_stand_eye(eye: float) -> void:
-	var anon := WORLD.anon()
+	if _ctx == null or _ctx.player == null:
+		return
+	var anon := _ctx.player.anon()
 	anon.set_stand_eye(eye)
 	anon.set_eye_height(eye)
 	anon.set_eye_y(eye)
@@ -193,10 +196,10 @@ static func aim_pitch_for(neck: Vector3, target: Vector3, eye: float) -> float:
 ## One solve: the scene reads, the gap, the eye line and the aim. It touches nothing.
 func _solve(body: Node3D) -> Plan:
 	var plan := Plan.new()
-	var forward := forward_for(_ctx.mare, body)
+	var forward := forward_for(_ctx.mare.node(), body)
 	if not forward.is_finite() or forward.length_squared() < 0.0001:
 		return plan
-	var her_at := _ctx.mare.global_position
+	var her_at := _ctx.mare.position()
 	plan.gap = _gap()
 	plan.eye = _stance_eye(body)
 	plan.yaw = yaw_for(forward)
@@ -218,8 +221,8 @@ func _solve(body: Node3D) -> Plan:
 func _place_bed() -> bool:
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return false
-	var body := WORLD.player_rig()
-	if not is_instance_valid(body) or not is_instance_valid(_ctx.mare) or _ctx.pose == null:
+	var body := _ctx.player.rig()
+	if not is_instance_valid(body) or not _ctx.mare.live() or _ctx.pose == null:
 		return false
 	# The start runs before the first render frame, so the body the eye comes from has to be placed
 	# here: the same render write the frame will make, on the live bed frame.
@@ -295,7 +298,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	var first := not _captured
 	_capture(body)
 	body.rotation.y = plan.yaw
-	var anon := WORLD.anon()
+	var anon := _ctx.player.anon()
 	anon.set_pitch(plan.aim_pitch)
 	if plan.eye > 0.0 and anon.seat() == null:
 		_write_stand_eye(plan.eye)
@@ -311,7 +314,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 		target = _ctx.stool.place(target, plan.yaw, floor_y)
 	body.global_position = target
 	if body.get("velocity") != null:
-		WORLD.set_velocity(body, Vector3.ZERO)
+		_ctx.player.set_velocity(Vector3.ZERO)
 	body.reset_physics_interpolation()
 	_reset_pelvis()
 	_write_look(plan)
@@ -319,7 +322,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 	if bed:
 		# The game owns the camera's pitch write only through its own look; the frozen rig writes none
 		# else applies it, so the act writes the authored pitch on the camera the placement chose.
-		var eye_view := WORLD.camera()
+		var eye_view := _ctx.player.camera()
 		if anon.form() == null and is_instance_valid(eye_view):
 			eye_view.rotation.x = plan.aim_pitch
 		var view_ctl := _ctx.camera.view_controller() if _ctx.camera != null else null
@@ -340,7 +343,7 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 		_ctx.camera.rebase_view()
 	L.debug("frame places Anon at=(%.4f, %.4f, %.4f) yaw=%.4f pitch=%.4f gap=%.3f eye=%.3f pony=(%.4f, %.4f, %.4f) neck=(%.4f, %.4f, %.4f)", [
 		target.x, target.y, target.z, plan.yaw, plan.aim_pitch, plan.gap, plan.eye,
-		_ctx.mare.global_position.x, _ctx.mare.global_position.y, _ctx.mare.global_position.z,
+		_ctx.mare.position().x, _ctx.mare.position().y, _ctx.mare.position().z,
 		plan.neck.x, plan.neck.y, plan.neck.z])
 
 
@@ -356,12 +359,13 @@ func _aim_dot(plan: Plan) -> float:
 ## An AnonPony rig or a headset has no desktop stance to write: she goes in front of it along its
 ## own view, and the rig keeps the camera it already had.
 func _place_pony_front() -> bool:
-	var pony := _ctx.mare
-	var player := WORLD.player_rig()
-	if not is_instance_valid(pony) or not is_instance_valid(player):
+	if not _ctx.mare.live():
+		return false
+	var player := _ctx.player.rig()
+	if not is_instance_valid(player):
 		return false
 	var forward := Vector3.FORWARD
-	var view := WORLD.camera()
+	var view := _ctx.player.camera()
 	if is_instance_valid(view):
 		forward = -view.global_basis.z
 	forward.y = 0.0
@@ -375,8 +379,8 @@ func _place_pony_front() -> bool:
 	at.y = player.global_position.y
 	if not at.is_finite():
 		return false
-	pony.reset_motion(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
-	pony.reset_physics_interpolation()
+	_ctx.mare.reset_motion(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
+	_ctx.mare.reset_physics_interpolation()
 	return true
 
 
@@ -404,8 +408,8 @@ func _gap() -> float:
 	if not gaps.has(size):
 		size = "same height"
 	var entrance := Vector2.ZERO
-	if _ctx.handover != null:
-		entrance = _ctx.camera.entrance_offset_for(_ctx.handover.form())
+	if _ctx.mare != null:
+		entrance = _ctx.camera.entrance_offset_for(_ctx.mare.form())
 	return float(gaps.get(size, 0.0)) * _ctx.camera.same_height_scale + entrance.y \
 		+ C.gap_offset_m
 
@@ -413,11 +417,11 @@ func _gap() -> float:
 ## The standing eye line from his own base and the presented form, never from a previous override.
 ## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for.
 func _stance_eye(body: Node3D) -> float:
-	if body.get("_stand_eye") == null or WORLD.anon().seat() != null:
+	if body.get("_stand_eye") == null or _ctx.player.anon().seat() != null:
 		return 0.0
 	var entrance := Vector2.ZERO
-	if _ctx.handover != null:
-		entrance = _ctx.camera.entrance_offset_for(_ctx.handover.form())
+	if _ctx.mare != null:
+		entrance = _ctx.camera.entrance_offset_for(_ctx.mare.form())
 	return BODY_PROFILE.standing_eye(_base_eye(), _ctx.camera.size_scale,
 		_ctx.camera.pony_eye_height(), entrance)
 
@@ -427,10 +431,10 @@ func _stance_eye(body: Node3D) -> float:
 func _base_eye() -> float:
 	if _captured and _owns_eye:
 		return _saved_stand_eye
-	var reported := WORLD.anon().eye_height()
+	var reported := _ctx.player.eye_height()
 	if not is_nan(reported):
 		return reported
-	var body := WORLD.player_rig()
+	var body := _ctx.player.rig()
 	if is_instance_valid(body) and body.get("_stand_eye") != null:
 		return float(body.get("_stand_eye"))
 	return 1.6
@@ -447,16 +451,15 @@ func _neck_point(her_at: Vector3, body: Node3D) -> Vector3:
 	var her_eye := _ctx.camera.pony_eye_height()
 	if is_finite(her_eye):
 		return Vector3(her_at.x, body.global_position.y + her_eye, her_at.z)
-	var scale := clampf(WORLD.pony(_ctx.mare).body_scale(), 0.5, 2.5)
+	var scale := clampf(_ctx.mare.scale(), 0.5, 2.5)
 	return Vector3(her_at.x, her_at.y + STANDING_NECK_HEIGHT_M * scale, her_at.z)
 
 
 ## His body scale, the same number the pose placement and the anatomy use.
 func _body_scale() -> float:
-	if not is_instance_valid(_ctx.mare):
+	if _ctx.mare == null or not _ctx.mare.live():
 		return 1.0
-	var value: Variant = _ctx.mare.get("body_scale")
-	return float(value) if value != null else 1.0
+	return _ctx.mare.scale()
 
 
 ## The floor under the standing spot, with the player excluded so his own capsule cannot answer.
@@ -499,7 +502,9 @@ func _write_look(plan: Plan) -> void:
 
 ## The old body's Hips handshake must not survive the teleport; the player's anatomy owns it.
 func _reset_pelvis() -> void:
-	var anon := _ctx.anon_anatomy
+	if _ctx == null or _ctx.player == null:
+		return
+	var anon := _ctx.player.anatomy() as ANON_ANATOMY
 	if not is_instance_valid(anon):
 		return
 	var handle := anon.handle()

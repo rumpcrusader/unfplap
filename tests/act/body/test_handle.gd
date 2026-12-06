@@ -1,0 +1,231 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The stable presented-body handle: construction without a node, retarget and clear, the stable id
+## and form, the typed world views, the physical part read, the heat child resolved at use, and the
+## body-state reads and writes.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/act/body/test_handle.gd
+
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const HEAT := preload("res://mods/unfplap/heat/node.gd")
+const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
+
+
+## A body with the members the game's typed reads ask for.
+class FakePony extends Node3D:
+	var body_scale := 1.25
+	var sleeping := true
+	var held := false
+	var on_ground := true
+	var posture := "stand"
+	var posture_requests: Array[String] = []
+	var velocity := Vector3.ZERO
+
+	func is_held() -> bool:
+		return held
+
+	func grounded() -> bool:
+		return on_ground
+
+	func posture_status() -> Dictionary:
+		return {"requested": posture}
+
+	func request_posture(value: String) -> void:
+		posture = value
+		posture_requests.append(value)
+
+
+## The optional cycle child, answered deterministically: the real heat node reads the world's
+## relationship runtime, which this suite does not need.
+class FakeHeat extends HEAT:
+	var value := CYCLE.HEAT
+
+	func phase(_pony_arg: Node) -> String:
+		return value
+
+
+## The stock attachment node's typed read.
+class FakeAffection extends Node:
+	var kind := "kiss"
+
+
+func _make_pony(scale := 1.0) -> FakePony:
+	var pony := FakePony.new()
+	pony.body_scale = scale
+	root.add_child(pony)
+	return pony
+
+
+func run() -> void:
+	_check_construction()
+	_check_retarget()
+	_check_form()
+	_check_clear()
+	_check_physical_parts()
+	_check_heat()
+	_check_state()
+	_check_velocity()
+	if failures == 0:
+		print("ACT_BODY_HANDLE_PASS")
+	finish()
+
+
+func _check_construction() -> void:
+	var empty := BODY.new()
+	check_not_null(empty.form(), "a handle with no node still carries a form")
+	check_null(empty.node(), "a handle with no node has no node")
+	check(not empty.live(), "a handle with no node is not live")
+	check_eq(empty.form_id(), "", "an unbound handle has no form id")
+	check_eq(empty.display_name(), "", "an unbound handle has no name")
+	check_approx(empty.scale(), 1.0, "an unbound handle reads the ordinary scale")
+	check_eq(empty.position(), Vector3.ZERO, "an unbound handle has no position")
+	check_eq(empty.basis(), Basis.IDENTITY, "an unbound handle has no basis")
+	check_not_null(empty.physical(), "every handle constructs its physical sub-view")
+	check(empty.anatomy() == null, "an unbound handle has no anatomy")
+	check(not empty.is_held() and not empty.grounded(), "an unbound handle reports no body state")
+	check(not empty.in_heat() and not empty.sleeping(), "an unbound handle reports no cycle state")
+
+
+func _check_retarget() -> void:
+	var first := _make_pony(1.4)
+	var body := BODY.new(first, "stable_id", BODY_FORM.default_form(first))
+	check_same(body.node(), first, "the handle binds the presented node")
+	check(body.live(), "a bound node inside the tree is live")
+	check_approx(body.scale(), 1.4, "the live scale follows the body")
+	check_same(body.pony()._bound(), first, "the typed pony view follows the body")
+	check_same(body.navigator()._bound(), first, "the typed navigator view follows the body")
+	check_same(body.physical(), body.physical(), "the physical sub-view is one stable instance")
+	var second := _make_pony(0.8)
+	body._bind(second, BODY_FORM.default_form(second))
+	check_same(body.node(), second, "the handle retargets the node")
+	check_same(body.pony()._bound(), second, "the typed pony view retargets")
+	check_same(body.navigator()._bound(), second, "the typed navigator view retargets")
+	check_same(body.physical(), body.physical(), "the physical sub-view survives the retarget")
+	check_approx(body.scale(), 0.8, "the live scale follows the retarget")
+	check_eq(body.id(), "stable_id", "the id survives the retarget")
+	# A freed node is not a usable state: the handle reads its zeroes, not a dangling pointer.
+	var third := _make_pony()
+	body._bind(third, BODY_FORM.default_form(third))
+	third.free()
+	check_null(body.node(), "a freed node reads null")
+	check(not body.live(), "a freed node is not live")
+	check_eq(body.position(), Vector3.ZERO, "a freed body has no position")
+	second.free()
+	first.free()
+
+
+func _check_form() -> void:
+	var pony := _make_pony(1.0)
+	pony.name = "BodyName"
+	var own := BODY.new(pony, "identity_id")
+	check_eq(own.form_id(), "identity_id", "the own form reads as the identity")
+	check_eq(own.display_name(), "BodyName", "a form without a name falls back to the node")
+	var form := BODY_FORM.BodyForm.new()
+	form.form_id = "shape_b"
+	form.form_name = "Shape B"
+	form.body_scale = 1.4
+	var borrowed := BODY.new(pony, "identity_id", form)
+	check_eq(borrowed.form_id(), "shape_b", "a borrowed form keeps its provider id")
+	check_eq(borrowed.display_name(), "Shape B", "a borrowed form keeps its display name")
+	borrowed._set_form(BODY_FORM.default_form(pony))
+	check_eq(borrowed.form_id(), "identity_id", "a same-body form revision re-reads the id")
+	pony.free()
+
+
+func _check_clear() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "kept_id")
+	body._clear()
+	check_null(body.node(), "the clear drops the node")
+	check_null(body.pony(), "the clear drops the typed pony view")
+	check_null(body.navigator(), "the clear drops the typed navigator view")
+	check_eq(body.id(), "kept_id", "the clear keeps the identity id")
+	check_not_null(body.form(), "the clear keeps a form")
+	check(not body.live(), "a cleared handle is not live")
+	pony.free()
+
+
+func _check_physical_parts() -> void:
+	var pony := _make_pony()
+	var flank := Node3D.new()
+	flank.name = "FlankTouch"
+	pony.add_child(flank)
+	var body := BODY.new(pony, "physical")
+	check_same(body.physical().flank_node(), flank, "the physical view reads the flank child")
+	check_same(body.physical().flank()._bound(), flank, "the flank view binds the raw flank node")
+	pony.free()
+	check_null(body.physical().flank(), "a freed body has no flank")
+	check_null(body.physical().touch(), "a freed body has no touch view")
+
+
+func _check_heat() -> void:
+	var first := _make_pony()
+	var body := BODY.new(first, "heat")
+	check(not body.in_heat(), "a body with no heat child is not in heat")
+	var heat := FakeHeat.new(null)
+	heat.name = HEAT.NODE_NAME
+	first.add_child(heat)
+	check(body.in_heat(), "the current body's heat child answers the cycle")
+	var second := _make_pony()
+	body._bind(second, BODY_FORM.default_form(second))
+	check(not body.in_heat(), "a retarget resolves the new body's heat child, not the old one")
+	var second_heat := FakeHeat.new(null)
+	second_heat.name = HEAT.NODE_NAME
+	second_heat.value = HEAT.OFF
+	second.add_child(second_heat)
+	check(not body.in_heat(), "the new body's own phase answers")
+	second_heat.value = CYCLE.HEAT
+	check(body.in_heat(), "the same child is read again at use")
+	first.free()
+	second.free()
+
+
+func _check_state() -> void:
+	var pony := _make_pony(2.0)
+	var body := BODY.new(pony, "state")
+	body.request_posture("lie_down")
+	check_eq(body.posture(), "lie_down", "a posture request reaches the body")
+	check_eq(pony.posture_requests, ["lie_down"], "the request is the body's own write")
+	pony.held = true
+	pony.on_ground = true
+	check(body.is_held(), "the held read follows the body")
+	check(body.grounded(), "the grounded read follows the body")
+	pony.sleeping = true
+	check(body.sleeping(), "the sleeping read follows the body")
+	body.wake()
+	check(not pony.sleeping, "the wake clears the game's sleeping flag")
+	body.set_sex_active(true)
+	check(pony.has_meta("sex_active"), "the sex marker is set on the body")
+	body.clear_sex_active()
+	check(not pony.has_meta("sex_active"), "the sex marker is cleared from the body")
+	var affection := FakeAffection.new()
+	affection.name = "Affection"
+	pony.add_child(affection)
+	check_same(body.affection(), affection, "the stock attachment is a typed read")
+	check_eq(body.affection_kind(), "kiss", "the attachment kind is read from the node")
+	var before := body.transform()
+	body.set_basis(Basis(Vector3.UP, 0.5))
+	check_eq(body.position(), before.origin, "a basis write leaves the position alone")
+	body.reset_motion(Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, 4.0)))
+	check(body.position().is_equal_approx(Vector3(3.0, 0.0, 4.0)),
+		"a reset motion puts the body at the full transform")
+	check_same(body.node(), pony, "the node read stays the presented body")
+	pony.free()
+
+
+func _check_velocity() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "velocity")
+	body.set_velocity(Vector3(1.0, 0.0, 2.0))
+	check_eq(pony.velocity, Vector3(1.0, 0.0, 2.0), "the velocity write reaches the body")
+	var loose := FakePony.new()
+	var detached := BODY.new(loose, "detached")
+	detached.set_velocity(Vector3.ONE)
+	check_eq(loose.velocity, Vector3.ZERO, "a body outside the tree is not written")
+	loose.free()
+	var gone := _make_pony()
+	var dead := BODY.new(gone, "dead")
+	gone.free()
+	dead.set_velocity(Vector3.ONE)
+	check_null(dead.node(), "a velocity write on a dead body is ignored")
+	pony.free()

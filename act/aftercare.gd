@@ -4,6 +4,7 @@ extends RefCounted
 
 const AT := preload("aftercare/types.gd")
 const BEAT := preload("aftercare/beat.gd")
+const Body := preload("body/handle.gd")
 
 
 ## The after-act decision. A partner stop keeps the tail tucked; otherwise the healthy summary,
@@ -21,16 +22,17 @@ func post_act(stopped: bool, satisfied: float, aftercare_min: int,
 	return plan
 
 
-## Parent the aftercare node to the body, so it survives the Act. Returns false when there is
-## nothing to host: the body is gone or a node is already running.
-func start_aftercare(pony: Node3D, plan: AT.PostAct) -> bool:
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+## Parent the aftercare node to the presented body, so it survives the Act. Returns false when
+## there is nothing to host: the body is gone or a node is already running.
+func start_aftercare(body: Body, plan: AT.PostAct) -> bool:
+	if body == null or not body.live():
 		return false
+	var pony := body.node()
 	if pony.get_node_or_null(BEAT.NODE_NAME) != null:
 		return false
 	var node := BEAT.new()
 	node.name = BEAT.NODE_NAME
-	node.pony = pony
+	node.body = body
 	node.body_language = plan.body_language
 	pony.add_child(node)
 	node.run()

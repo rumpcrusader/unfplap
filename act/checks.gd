@@ -19,9 +19,9 @@ static func can_start(ctx: T.Context) -> bool:
 	if not World.ready() or not World.can_interact():
 		return false
 	# A young player form is a hard no for every act, the same adult gate every mare passes.
-	if World.anon().form_is_young():
+	if ctx.player != null and ctx.player.is_young():
 		return false
-	if not is_instance_valid(ctx.mare) or not ctx.mare.is_inside_tree():
+	if ctx.mare == null or not ctx.mare.live():
 		return false
 	if not ctx.mares.act_ready(ctx.mare_id):
 		return false
@@ -32,10 +32,10 @@ static func can_start(ctx: T.Context) -> bool:
 ## it answers its own rows rather than the roster's held veto.
 static func _available(ctx: T.Context) -> bool:
 	if str(ctx.request.source) != CRADLE:
-		return ctx.mares.available(ctx.mare)
-	var carried := World.affection().carry_ours(World.interactor(), ctx.mare)
-	return CRADLE_RULES.ready(carried, bool(ctx.mare.get("sleeping")),
-		World.pony(ctx.mare).cradle_drowse())
+		return ctx.mares.available(ctx.mare.node())
+	var carried := World.affection().carry_ours(World.interactor(), ctx.mare.node())
+	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(),
+		ctx.mare.pony().cradle_drowse() if ctx.mare.pony() != null else 0.0)
 
 
 ## The request's pose and place: a pose the part can enter, and the bed the scene row requires.

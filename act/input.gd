@@ -280,6 +280,12 @@ var _ctx_ref: WeakRef = null
 ## the whole act alive after the node is freed.
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+
+
+## The body's kiss latch; false outside an act or before the session is built.
+func _kiss_shown() -> bool:
+	return _ctx() != null and _ctx().body_session != null and _ctx().body_session.kiss_shown()
+
 var _viewport: Viewport = null
 ## The Act's state name and her climax count, pushed by the Act node; a bare part reads the
 ## context instead. The empty name means the act is already running.
@@ -710,7 +716,7 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 		and MOTION.kiss_wanted(family, key_down, side, forward)
 	if key_down and not _kiss_logged:
 		_kiss_logged = true
-		var shown := _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown()
+		var shown := _kiss_shown()
 		L.debug("kiss gate family=%s phase=%s live=%s f=%s w=%s side=%.2f forward=%.2f requested=(%.2f, %.2f) wanted=%s shown=%s used=%s panel=%s mouth=%s", [
 			family, _phase_name(), str(allowed), str(key_down), str(forward_down), side,
 			forward, _lean_side(), _lean_forward(), str(wanted), str(shown),
@@ -718,14 +724,14 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	elif not key_down:
 		_kiss_logged = false
 	if not wanted:
-		if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
+		if _kiss_shown():
 			var stop := T.KissIntent.new()
 			stop.stop = true
 			_kiss = stop
 			_kiss_ready_at = Time.get_ticks_msec() + KISS_RESTART_COOLDOWN_MS
 		_kiss_used = false
 		return
-	if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
+	if _kiss_shown():
 		return
 	if _kiss_used or Time.get_ticks_msec() < _kiss_ready_at:
 		return
@@ -962,23 +968,22 @@ func _keep_mouse_captured() -> bool:
 ## physical key every frame, so this is the act's per-frame writer; the player initiator keeps the
 ## idle value and writes it back once the lock is free.
 func _hold_seated_q() -> void:
-	var body: Variant = WORLD.player_rig()
-	if not is_instance_valid(body):
+	var player := _ctx().player if _ctx() != null else null
+	if player == null or not is_instance_valid(player.rig()):
 		return
-	if body.get("seat") != null:
-		WORLD.anon().set_q_held(true)
+	if player.seat() != null:
+		player.set_q_held(true)
 
 
 func _hold_movement() -> void:
-	var body: Variant = WORLD.player_rig()
-	if not is_instance_valid(body):
+	var player := _ctx().player if _ctx() != null else null
+	if player == null or not is_instance_valid(player.rig()):
 		return
 	# Keep the camera free but stop walking, jumping, and couch-sleep toggles.
-	if not body.has_meta("kiss_hold"):
-		body.set_meta("kiss_hold", true)
+	player.set_kiss_hold(true)
 	Input.action_release("move_jump")
-	WORLD.anon().set_space_hold(0.0)
-	WORLD.anon().set_rest_held(true)
+	player.set_space_hold(0.0)
+	player.set_rest_held(true)
 	_movement_held = true
 
 
@@ -986,12 +991,11 @@ func _release_movement() -> void:
 	if not _movement_held:
 		return
 	_movement_held = false
-	var body: Variant = WORLD.player_rig()
-	if not is_instance_valid(body):
+	var player := _ctx().player if _ctx() != null else null
+	if player == null or not is_instance_valid(player.rig()):
 		return
-	if body.has_meta("kiss_hold"):
-		body.remove_meta("kiss_hold")
-	WORLD.anon().set_rest_held(false)
+	player.set_kiss_hold(false)
+	player.set_rest_held(false)
 
 
 func _paused() -> bool:

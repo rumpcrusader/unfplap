@@ -152,8 +152,8 @@ func _pony() -> Node3D:
 		return _body
 	if _ctx() == null:
 		return null
-	var value: Variant = _ctx().mare
-	return value as Node3D if is_instance_valid(value) else null
+	var value: Node3D = _ctx().mare.node() if _ctx().mare != null else null
+	return value if is_instance_valid(value) else null
 
 
 ## The act's stable id, or "" outside an act.
@@ -242,6 +242,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	_pose_node = POSE.new()
 	_pose_node.name = "UnfplapPose"
 	_pose_node.mare = pony
+	_pose_node.pony_view = _ctx().mare.pony() if _ctx() != null and _ctx().mare != null else null
 	# Fill the view first: the active settings group, not the act's start id, drives the live config.
 	# The sync merges in place, so the modifier, the view and the runtime share one object.
 	var start_spec: Variant = _registry.spec(start_id)
@@ -410,7 +411,7 @@ func _face_ready() -> String:
 	var anatomy_body: Variant = _ctx().host.missionary_body() if _ctx() != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
 		return "the anatomy is not available"
-	if _ctx() != null and _ctx().kiss != null and _ctx().kiss.shown():
+	if _ctx() != null and _ctx().body_session != null and _ctx().body_session.kiss_shown():
 		return "a kiss is running"
 	return ""
 
@@ -589,7 +590,10 @@ func _apply_contact_switch(kind: String) -> void:
 	if kind == "face":
 		_face_driver.begin(_view, _space.frame(_view))
 	elif previous == "face":
-		_face_driver.restore(_view, _pose_node)
+		if is_instance_valid(_pose_node):
+			_face_driver.restore(_view, _pose_node)
+		else:
+			_face_driver.reset()
 	if kind != "mouth" and _ctx() != null and _ctx().host.set_mouth_viseme.is_valid():
 		_ctx().host.set_mouth_viseme.call("")
 
@@ -607,6 +611,8 @@ func release_mouth_contact() -> void:
 ## view's contact target, is a no-op outside a face contact, and allocates nothing.
 func _face_tick(delta: float) -> void:
 	if _face_driver == null or str(_view.contact_kind) != "face":
+		return
+	if not is_instance_valid(_pose_node):
 		return
 	var level := 0.0
 	if _ctx() != null:
@@ -806,7 +812,10 @@ func leave_pose_start() -> void:
 		return
 	_readiness._reset()
 	if _face_driver != null and _face_driver.active:
-		_face_driver.restore(_view, _pose_node)
+		if is_instance_valid(_pose_node):
+			_face_driver.restore(_view, _pose_node)
+		else:
+			_face_driver.reset()
 	_mods.release_tail_lay()
 	_space.reset()
 
@@ -819,6 +828,60 @@ func leave_pose_body() -> void:
 	_mods.remove_extras()
 
 
+## Remove the old body's pose claims without the final clear: the pose node, the modifiers, the
+## space and the contact captures go, while the engine, the view, the config, the registry and the
+## assets stay for the rebuild. The bone snapshot is cleared so the new body takes a fresh one,
+## and the engine state returns to IDLE so a mid-edge swap cannot leave `request_pose()` busy.
+func unmount_body() -> void:
+	if _released:
+		return
+	leave_pose_start()
+	leave_pose_body()
+	if _face_driver != null and _face_driver.active:
+		if is_instance_valid(_pose_node):
+			_face_driver.restore(_view, _pose_node)
+		else:
+			_face_driver.reset()
+	if _oral_turn != null:
+		_oral_turn.restore(_view)
+		_oral_turn.reset()
+	_abort_target()
+	if _act_body_host != null:
+		_act_body_host.release()
+	if is_instance_valid(_pose_node):
+		_drop(_pose_node)
+	_pose_node = null
+	if _mods != null:
+		_mods.release()
+		_mods.remove_extras()
+		_mods.release_tail_lay()
+	if _space != null:
+		_space.reset()
+	_pose_config.clear()
+	_from_asset = null
+	_target_asset = null
+	_started = false
+	_tail_anchor = Vector3.INF
+	_state = POSE_STATE.next(_state, "exit")
+	_state = POSE_STATE.next(_state, "released")
+	restore_bones()
+
+
+## Re-begin the contact drivers on the new body: the face-sit driver after the rebuilt frame, or the
+## oral turn when the mouth contact survived the swap. A pose without a contact keeps none.
+func rebind_contacts(view: POSE_VIEW) -> void:
+	if _released or view == null:
+		return
+	var kind := str(view.contact_kind)
+	if kind == "face":
+		if _face_driver != null:
+			_face_driver.begin(view, _space.frame(view))
+		return
+	if kind == "mouth":
+		if _oral_turn != null:
+			_oral_turn.begin(str(view.id) == CATALOG.STANDING_ORAL, view)
+
+
 ## The final pose clear: free the pose modifier and the standing tail and reset the act's state, so
 ## the next `begin()` starts clean. Safe to repeat; a pose change never calls it.
 func release_pose() -> void:
@@ -827,8 +890,10 @@ func release_pose() -> void:
 	# A release aborts a live edge and returns the oral frame before the view is cleared; it never
 	# runs a second act exit.
 	_oral_turn.restore(_view)
-	_face_driver.restore(_view, _pose_node)
-	_face_driver.reset()
+	if _face_driver != null:
+		if is_instance_valid(_pose_node):
+			_face_driver.restore(_view, _pose_node)
+		_face_driver.reset()
 	_abort_target()
 	_state = POSE_STATE.next(_state, "exit")
 	_act_body_host.release()

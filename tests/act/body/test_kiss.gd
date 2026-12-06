@@ -1,0 +1,96 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The body's kiss module: the raw side the act asks with, the pony-signed side the stock kiss
+## latches, the shown latch, the per-frame reads and the node comparison a body change re-points on.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/act/body/test_kiss.gd
+
+const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+
+const PONY_ID := "kiss_mare"
+
+
+func run() -> void:
+	_check_defaults()
+	_check_side_conversion()
+	_check_reads()
+	_check_bind()
+	_check_reset()
+	if failures == 0:
+		print("ACT_BODY_KISS_PASS")
+	finish()
+
+
+func _check_defaults() -> void:
+	var kiss := KISS.new(null, "", null, null, null)
+	check(is_zero_approx(kiss.amount()) and not kiss.active() and is_zero_approx(kiss.side()),
+		"the kiss reads start clear")
+	check(not kiss.shown(), "the kiss shown latch starts clear")
+
+
+## The stock kiss takes the pony's own sign; the act's latch keeps the raw lean the camera reads.
+## A refused stock kiss reports false and leaves the latch where the request left it.
+func _check_side_conversion() -> void:
+	var kiss := KISS.new(null, PONY_ID, null, null, null)
+	check(not kiss.start(0.4), "a kiss without a live world is refused")
+	check(is_equal_approx(kiss.side(), MOTION.kiss_pony_side(0.4)),
+		"start converts the raw side for the stock kiss")
+	check(is_equal_approx(MOTION.kiss_pony_side(0.4), 1.0), "the pony sign of a right lean is one")
+	check(not kiss.start(-0.2), "a kiss is still refused")
+	check(is_equal_approx(kiss.side(), -1.0), "a left lean converts to the other pony side")
+	kiss.set_side(0.35)
+	check_approx(kiss.side(), 0.35, "the act's side latch keeps the raw lean")
+
+
+## `apply_reads` is the one per-frame feed the Act writes through the session.
+func _check_reads() -> void:
+	var kiss := KISS.new(null, PONY_ID, null, null, null)
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	kiss.apply_reads(true, camera, 0.25, 1.1, 0.9)
+	check(kiss.reads.live, "the live phase is fed")
+	check_same(kiss.reads.camera, camera, "the mouth camera is fed")
+	check_approx(kiss.reads.lean_view_side, 0.25, "the leaned view side is fed")
+	check_approx(kiss.reads.anon_height_scale, 1.1, "his height scale is fed")
+	check_approx(kiss.reads.standing_lean_scale, 0.9, "the standing lean scale is fed")
+	root.remove_child(camera)
+	camera.free()
+
+
+## The kiss compares the presented node, not the stable handle: the same body keeps the live latch,
+## and a replacement node starts the kiss over.
+func _check_bind() -> void:
+	var old := Node3D.new()
+	old.name = "OldKissBody"
+	root.add_child(old)
+	var fresh := Node3D.new()
+	fresh.name = "NewKissBody"
+	root.add_child(fresh)
+	var kiss := KISS.new(BODY.new(old, PONY_ID, null), PONY_ID, null, null, null)
+	kiss.set_shown(true)
+	kiss.bind_body(BODY.new(old, PONY_ID, null))
+	check(kiss.shown(), "a same-node bind keeps the live kiss latch")
+	check_same(kiss.mare, old, "a same-node bind keeps the kissed body")
+	kiss.bind_body(BODY.new(fresh, PONY_ID, null))
+	check(not kiss.shown(), "a new-node bind clears the shown latch")
+	check_same(kiss.mare, fresh, "a new-node bind re-points the kiss")
+	check(kiss.body.node() == fresh, "the handle is the one the bind stored")
+	for node: Node in [fresh, old]:
+		root.remove_child(node)
+		node.free()
+
+
+## The act's teardown starts the kiss state over, shown latch included.
+func _check_reset() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var kiss := KISS.new(BODY.new(pony, PONY_ID, null), PONY_ID, null, null, null)
+	kiss.set_shown(true)
+	kiss.set_amount(0.8)
+	kiss.set_side(0.5)
+	kiss.reset()
+	check(not kiss.shown(), "the reset clears the shown latch")
+	check(is_zero_approx(kiss.side()), "the reset clears the latched side")
+	root.remove_child(pony)
+	pony.free()

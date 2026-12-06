@@ -4,15 +4,18 @@ extends SkeletonModifier3D
 ## the hooves would otherwise slide. This modifier runs last and CCDs the real foreleg chains
 ## back to the captured hoof positions.
 
-const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const Rig := preload("../pose/pose_rig.gd")
+const World := preload("../../world/api.gd")
+const PERF := preload("../../shared/perf.gd")
 const PASSES := 12
 const STEP_DEG := 8.0
 const REACH_EPS_M := 0.003
 
 var mare: Node3D
+## The typed body view for the raw `mare`, so the rig's joint clamp keeps its limits.
+var pony_view: World.Pony = null
 
-var _rig := RIG.new()
+var _rig := Rig.new()
 var _legs: Array[Dictionary] = []
 var _targets: Array[Vector3] = []
 var _captured := false
@@ -23,7 +26,7 @@ func capture() -> void:
 	if sk == null or not is_instance_valid(mare):
 		return
 	if not _rig.cached:
-		_rig.cache(mare, sk)
+		_rig.cache(mare, sk, pony_view)
 	_legs.clear()
 	_targets.clear()
 	for side: String in ["L", "R"]:

@@ -1,0 +1,137 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The passive physical sub-view: one stable instance, a weak parent reference, no cached node, and
+## every read following the owning handle's current body, with null when a raw part is absent.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/act/body/test_physical.gd
+
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PHYSICAL := preload("res://mods/unfplap/act/body/physical.gd")
+const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+
+
+## A body with the optional physical parts, each named as the game exposes it.
+class FakePony extends Node3D:
+	var touch_body: Node = null
+	var excitement: Node = null
+	var secondary: Object = null
+
+
+func _make_pony() -> FakePony:
+	var pony := FakePony.new()
+	root.add_child(pony)
+	return pony
+
+
+func _add_part(pony: FakePony, node_name: String) -> Node3D:
+	var part := Node3D.new()
+	part.name = node_name
+	pony.add_child(part)
+	return part
+
+
+func run() -> void:
+	_check_stable_view()
+	_check_weak_parent()
+	_check_retarget()
+	_check_nulls()
+	_check_cuddle()
+	_check_no_direct_methods()
+	if failures == 0:
+		print("ACT_BODY_PHYSICAL_PASS")
+	finish()
+
+
+func _check_stable_view() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "physical")
+	var view := body.physical()
+	check_not_null(view, "a body always exposes a physical view")
+	check_same(view, body.physical(), "the body keeps one physical view instance")
+	body._bind(pony, BODY_FORM.default_form(pony))
+	check_same(view, body.physical(), "a retarget keeps the same physical view")
+	pony.free()
+
+
+func _check_weak_parent() -> void:
+	var pony := _make_pony()
+	var view := _view_for(pony)
+	check_null(view._owner(), "the physical view does not keep its owning body alive")
+	check_null(view._node(), "a collected owner reads no body")
+	check_null(view.flank(), "a collected owner has no flank view")
+	check_null(view.touch_body(), "a collected owner has no touch body")
+	check(not view.cuddle_active(), "a collected owner has no cuddle marker")
+	pony.free()
+
+
+## A body bound to `pony` and dropped as soon as its physical view is taken.
+func _view_for(pony: FakePony) -> PHYSICAL:
+	var body := BODY.new(pony, "weak")
+	return body.physical()
+
+
+func _check_retarget() -> void:
+	var first := _make_pony()
+	var first_flank := _add_part(first, "FlankTouch")
+	var first_touch := _add_part(first, "TouchBody")
+	first.touch_body = first_touch
+	var first_excitement := _add_part(first, "Excitement")
+	first.excitement = first_excitement
+	var first_secondary := Node.new()
+	first.add_child(first_secondary)
+	first.secondary = first_secondary
+	var first_cuddle := _add_part(first, "CuddleSession")
+	var body := BODY.new(first, "physical")
+	var view := body.physical()
+	check_same(view.flank_node(), first_flank, "the flank node follows the current body")
+	check_same(view.flank()._bound(), first_flank, "the flank view binds the raw flank node")
+	check_same(view.touch_body(), first_touch, "the touch body follows the current body")
+	check_same(view.touch()._bound(), first_touch, "the touch view binds the raw touch body")
+	check_same(view.excitement(), first_excitement, "the excitement node follows the current body")
+	check_same(view.secondary(), first_secondary, "the secondary gaze follows the current body")
+	check_same(view.cuddle_session(), first_cuddle, "the cuddle session follows the current body")
+	var second := _make_pony()
+	var second_flank := _add_part(second, "FlankTouch")
+	var second_touch := _add_part(second, "TouchBody")
+	second.touch_body = second_touch
+	body._bind(second, BODY_FORM.default_form(second))
+	check_same(view.flank_node(), second_flank, "a retarget re-reads the flank child")
+	check_same(view.touch_body(), second_touch, "a retarget re-reads the touch body")
+	check_null(view.excitement(), "a part the new body lacks reads null")
+	check_null(view.secondary(), "a gaze object the new body lacks reads null")
+	check_same(view, body.physical(), "the retarget does not replace the sub-view")
+	first.free()
+	second.free()
+
+
+func _check_nulls() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "empty")
+	var view := body.physical()
+	check_null(view.flank_node(), "a body with no flank child reads no flank node")
+	check_null(view.flank(), "a missing raw flank answers no view")
+	check_null(view.touch_body(), "a body with no touch body reads none")
+	check_null(view.touch(), "a missing raw touch body answers no view")
+	check_null(view.excitement(), "a body with no excitement reads none")
+	check_null(view.secondary(), "a body with no gaze reads none")
+	pony.free()
+
+
+func _check_cuddle() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "cuddle")
+	var view := body.physical()
+	check(not view.cuddle_active(), "a fresh body has no cuddle marker")
+	pony.set_meta("cuddle_active", true)
+	check(view.cuddle_active(), "the marker is read off the current body")
+	view.clear_cuddle()
+	check(not pony.has_meta("cuddle_active"), "the clear drops the marker")
+	check(not view.cuddle_active(), "the cleared body reads no cuddle")
+	pony.free()
+
+
+func _check_no_direct_methods() -> void:
+	var body := BODY.new()
+	check(not body.has_method("flank"), "the presentation handle has no direct flank read")
+	check(not body.has_method("touch_body"), "the presentation handle has no direct touch read")
+	check(not body.has_method("excitement"), "the presentation handle has no direct excitement read")
+	check(not body.has_method("cuddle_active"), "the presentation handle has no direct cuddle read")

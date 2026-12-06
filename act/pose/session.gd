@@ -19,6 +19,17 @@ const PoseResult := PT.PoseResult
 const PoseTail := PT.PoseTail
 const PoseActBody := PT.PoseActBody
 
+## The player-bound internals the engine owns. They follow the player handle and have no separate
+## retarget path; the review manifest names them so a new one is a deliberate change.
+const PLAYER_PARTS: Array[String] = [
+	"act/pose/act_body_host.gd",
+	"act/pose/standing_anon.gd",
+	"act/pose/missionary_anon.gd",
+	"act/pose/anon_hip_thrust.gd",
+	"act/pose/anon_thrust.gd",
+	"act/pose/chest_back.gd",
+]
+
 ## The engine's one state value, mirrored into the view: a request enters, the entrance ramp makes
 ## it steady, an edge returns it to steady and the fade-out returns it to none.
 var _phase := PT.Phase.NONE
@@ -47,6 +58,8 @@ var _look := Vector3.ZERO
 var _camera_at := Vector3.INF
 ## The pose the act is in, kept across the engine's release so a body swap can rebuild it.
 var _pose_id := ""
+## The pose family the act is in, kept across a body unmount for the rebuild and the camera.
+var _family := ""
 
 
 func _init(mare: Node = null, player: Node = null, ctx: T.Context = null,
@@ -103,6 +116,7 @@ func request(pose_id: String) -> bool:
 			L.debug("request %s: begin refused", [pose_id])
 			return false
 		_pose_id = pose_id
+		_family = str(_view.family)
 		_phase_left = ENTER_SECONDS
 		_phase = PT.Phase.ENTERING
 		return true
@@ -134,6 +148,7 @@ func rebuild(pose_id := "", look := Vector3.ZERO, camera_at := Vector3.INF) -> b
 	if not _engine.rebuild_act(start):
 		return false
 	_pose_id = target
+	_family = str(_view.family)
 	_phase = PT.Phase.STEADY
 	_view.pose_state = POSE_VIEW.STEADY
 	return true
@@ -169,6 +184,7 @@ func update(dt: float) -> void:
 			_tick(dt)
 			if not _engine.blending():
 				_pose_id = str(_view.id)
+				_family = str(_view.family)
 				_phase = PT.Phase.STEADY
 		PT.Phase.EXITING:
 			_phase_left -= maxf(dt, 0.0)
@@ -196,6 +212,33 @@ func idle() -> bool:
 
 func view() -> POSE_VIEW:
 	return _view
+
+
+## The pose family the act is in; empty before the first request.
+func family() -> String:
+	return _family
+
+
+## The pose id the act is in, kept across a body unmount; empty before the first request.
+func pose_id() -> String:
+	return _pose_id
+
+
+## Remove the old body's pose claims without the final clear: a body swap rebuilds on the new body.
+## The pose id, the family and the engine survive; the bone snapshot is cleared for the new one.
+func unmount_body() -> void:
+	if _engine == null:
+		return
+	_engine.unmount_body()
+	if _phase != PT.Phase.NONE:
+		_view.pose_state = POSE_VIEW.IDLE
+	_phase = PT.Phase.NONE
+
+
+## Re-begin the mouth or face contact drivers after the new stage points exist.
+func rebind_contacts(view: POSE_VIEW) -> void:
+	if _engine != null:
+		_engine.rebind_contacts(view)
 
 
 ## The standing tail consumers move; a released pose's handle is a no-op.

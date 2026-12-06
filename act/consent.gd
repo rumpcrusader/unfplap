@@ -2,13 +2,16 @@ extends RefCounted
 ## The act's consent part: the tolerance warning, its one line, the stop facts and the physical
 ## refusal. One per act. The Act polls `tick()` from the live phases and applies `STOP` through
 ## Finish; the meter's own math stays in `act/readiness/tolerance.gd`.
+##
+## The part holds the act's body session, not a node: the mare's body, the face moments and the
+## player's rig are the session's typed reads, so a body change needs no rebind here.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/consent")
 
@@ -26,12 +29,11 @@ class Stop extends RefCounted:
 	var tolerance := "normal"
 
 
-## The body and the act's collaborators; the Act re-binds the body after a swap.
-var mare: Node3D = null
+## The act's one body surface and the act's own collaborators.
+var session: SESSION = null
 var host: Node = null
 var mare_id := ""
 var event_id := ""
-var face: FACE = null
 ## The Progress state's meter. It owns the part; it hands the same handle here when it starts.
 var readiness: READINESS = null
 var dialogue: DIALOGUE = null
@@ -54,13 +56,12 @@ var _pending_stop := false
 var _pending_kind := ""
 
 
-func _init(mare_in: Node3D, host_in: Node, mare_id_in: String, event_id_in: String,
-		face_in: FACE, dialogue_in: DIALOGUE, history_in: HISTORY) -> void:
-	mare = mare_in
+func _init(session_in: SESSION, host_in: Node, mare_id_in: String, event_id_in: String,
+		dialogue_in: DIALOGUE, history_in: HISTORY) -> void:
+	session = session_in
 	host = host_in
 	mare_id = mare_id_in
 	event_id = event_id_in
-	face = face_in
 	dialogue = dialogue_in
 	history = history_in
 
@@ -69,11 +70,6 @@ func _init(mare_in: Node3D, host_in: Node, mare_id_in: String, event_id_in: Stri
 ## Consent reads the meter and never scores it.
 func bind_readiness(value: READINESS) -> void:
 	readiness = value
-
-
-## A body swap re-points the same part at the new body; the stop state is unchanged.
-func rebind(mare_in: Node3D) -> void:
-	mare = mare_in
 
 
 ## A new act: no line from the last one can still be owned, and the live phase begins.
@@ -155,9 +151,8 @@ func _present_warning(level: int, track: bool) -> void:
 	var cue := "She doesn't like that." if level <= 1 else "She is warning you."
 	if readiness != null:
 		readiness.cue(cue, 4.0)
-	if is_instance_valid(face) and is_instance_valid(mare):
-		face.ensure_bound(mare, host)
-		face.act_beat("warning", face_context(), C.face_debug)
+	if _body_live() and session != null:
+		session.face_beat("warning", face_context(), C.face_debug)
 
 
 ## The consent beat's act values: the same two the face table reads at every act moment.
@@ -177,7 +172,7 @@ func queue_warning(level: int) -> void:
 	var act_id := event_id
 	var line_event := "%s:tolerance_warning:%d" % [event_id, Time.get_ticks_usec()]
 	var valid := DIALOGUE.Validity.of(func() -> bool:
-		return is_instance_valid(mare) and live and event_id == act_id)
+		return _body_live() and live and event_id == act_id)
 	var fallback := ("Don't do that." if level <= 1 else "I said stop that.") \
 		+ " Begin with [annoyed] or [calm]."
 	warning_key = dialogue.reaction_line(
@@ -212,16 +207,17 @@ func finish_stop(strict: bool, upset: bool) -> void:
 	if strict:
 		request_space()
 		buck_or_push()
-	if upset and is_instance_valid(face) and is_instance_valid(mare):
-		face.start_upset("angry" if strict else "annoyed")
+	if upset and _body_live() and session != null:
+		session.face_upset("angry" if strict else "annoyed")
 	queue_stop_line(strict)
 
 
 ## Strict only: withdraw the bond's standing invitation. A body without the relationship runtime
 ## is a quiet no-op.
 func request_space() -> void:
-	if is_instance_valid(mare):
-		WORLD.relationship().request_space(mare, mare_id)
+	var node := _body_node()
+	if is_instance_valid(node):
+		WORLD.relationship().request_space(node, mare_id)
 
 
 ## One post-act line, presented once the act is ended. The summary already says why she stopped.
@@ -233,26 +229,31 @@ func queue_stop_line(strict: bool) -> void:
 		fallback = "I told you to stop. Get off me and give me space. Begin with [angry] or [sad]."
 	var line_event := "tolerance_stop_%s_%d" % [mare_id, Time.get_ticks_usec()]
 	var valid := DIALOGUE.Validity.of(func() -> bool:
-		return is_instance_valid(mare) and not live)
+		return _body_live() and not live)
 	dialogue.reaction_line(HISTORY.Reaction.TOLERANCE_STOP, line_event, fallback, valid)
 
 
 ## The physical refusal: the game's own buck, or the knockdown when the affection cannot.
 func buck_or_push() -> bool:
-	if not is_instance_valid(mare) or not is_instance_valid(WORLD.world_root()):
+	var node := _body_node()
+	if not is_instance_valid(node) or not is_instance_valid(WORLD.world_root()):
 		return false
-	var affection: Node = mare.get_node_or_null("Affection")
-	if affection != null:
-		if WORLD.affection().buck(affection, WORLD.player_body()):
+	var affection: Node = node.get_node_or_null("Affection")
+	if affection != null and session != null and session.player() != null:
+		if WORLD.affection().buck(affection, session.player().visible_body()):
 			return true
-	var body: Node3D = WORLD.player_rig()
+	if session == null or session.player() == null:
+		return false
+	var body := session.player().rig()
 	if not is_instance_valid(body):
 		return false
-	var anon := WORLD.anon()
+	var anon := session.player().anon()
+	if anon == null:
+		return false
 	var knockdown: Object = anon.knockdown()
 	if knockdown == null:
 		return false
-	var direction: Vector3 = mare.global_position - body.global_position
+	var direction: Vector3 = node.global_position - body.global_position
 	direction.y = 0.25
 	if direction.length_squared() < 0.0001:
 		direction = -body.global_basis.z
@@ -265,6 +266,17 @@ func force(kind: String) -> bool:
 		return false
 	_debug = kind
 	return true
+
+
+## The presented body's node, or null when the session is gone or her body is not live.
+func _body_node() -> Node3D:
+	if session == null or session.mare() == null:
+		return null
+	return session.mare().node()
+
+
+func _body_live() -> bool:
+	return session != null and session.mare() != null and session.mare().live()
 
 
 func _distress() -> float:

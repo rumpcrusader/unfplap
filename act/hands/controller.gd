@@ -2,7 +2,6 @@ extends "res://mods/unfplap/act/hands/port.gd"
 ## Composition root for the per-hand actions; it never places a palm.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PATH_SELECTOR := preload("res://mods/unfplap/act/hands/path_selector.gd")
@@ -142,7 +141,7 @@ func smack() -> void:
 	var target := _target.target(_caress.active(MODEL.Side.LEFT),
 		_caress.active(MODEL.Side.RIGHT), _reach.owns(MODEL.Side.LEFT),
 		_reach.owns(MODEL.Side.RIGHT), float(_ctx().camera.lean_side), _pose_family() == "standing")
-	if target.valid and is_instance_valid(WORLD.player_rig()):
+	if target.valid and _ctx().player != null and is_instance_valid(_ctx().player.rig()):
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
 			_caress.end_side(target.side)
@@ -155,8 +154,10 @@ func smack() -> void:
 	_smack.instant(target.index, target.at)
 
 
-## Idempotent per-act reset; the exit, a fresh act and a body swap call it.
+## Idempotent per-act reset; the exit, a fresh act and a body swap call it. The cached flank node
+## belongs to the old body, so the next sync resolves the new one.
 func reset() -> void:
+	_flank = null
 	_caress.reset()
 	_smack.reset()
 	_reach.reset()
@@ -177,6 +178,11 @@ func any_active() -> bool:
 
 func pony() -> Node3D:
 	return _pony
+
+
+## The mare's stable body handle; the coat placement reads its typed views.
+func body() -> Body:
+	return _ctx().mare if _ctx() != null else null
 
 
 func driver() -> Node:
@@ -202,9 +208,8 @@ func smack_zone_radius() -> float:
 
 
 func body_scale() -> float:
-	if is_instance_valid(_pony) and _pony.get("body_scale") != null:
-		return clampf(float(_pony.get("body_scale")), 0.5, 2.0)
-	return 1.0
+	var mare := _ctx().mare if _ctx() != null else null
+	return clampf(mare.scale(), 0.5, 2.0) if mare != null and mare.live() else 1.0
 
 
 func frozen() -> bool:
@@ -223,7 +228,7 @@ func hand_frame(side: MODEL.Side) -> Transform3D:
 	var hand := _hand_driver()
 	if not is_instance_valid(hand) or not hand.has_method("hand_frame"):
 		return Transform3D(Basis(), Vector3.INF)
-	return WORLD.anon().hand_frame(hand, MODEL.side_key(side))
+	return _ctx().player.anon().hand_frame(hand, MODEL.side_key(side))
 
 
 func hold(side: MODEL.Side, frame: Transform3D) -> void:
@@ -236,7 +241,8 @@ func hold(side: MODEL.Side, frame: Transform3D) -> void:
 		return
 	if frame.is_finite():
 		_held[key] = frame
-	WORLD.anon().set_hold_target(hand, key, frame, "rub")
+	if _ctx() != null and _ctx().player != null:
+		_ctx().player.anon().set_hold_target(hand, key, frame, "rub")
 
 
 func release_hold(side: MODEL.Side) -> void:
@@ -244,7 +250,8 @@ func release_hold(side: MODEL.Side) -> void:
 	_held.erase(MODEL.side_key(side))
 	if not is_instance_valid(hand) or not hand.has_method("clear_hold_target"):
 		return
-	WORLD.anon().clear_hold_target(hand, MODEL.side_key(side))
+	if _ctx() != null and _ctx().player != null:
+		_ctx().player.anon().clear_hold_target(hand, MODEL.side_key(side))
 
 
 ## True when `frame` differs from the last applied frame by more than the deadband, in position
@@ -264,7 +271,10 @@ func flank() -> Node:
 func flank_impact(index: int, at: Vector3, strength: float) -> void:
 	if not is_instance_valid(_flank):
 		return
-	WORLD.flank(_flank).impact(index, at, strength)
+	var mare := _ctx().mare if _ctx() != null else null
+	var view := mare.physical().flank() if mare != null else null
+	if view != null:
+		view.impact(index, at, strength)
 
 
 func touch(kind: String) -> void:
@@ -273,8 +283,8 @@ func touch(kind: String) -> void:
 
 
 func impact(strength: float) -> void:
-	if _ctx() != null:
-		_ctx().host.smack_hit(strength)
+	if _ctx() != null and _ctx().body_session != null:
+		_ctx().body_session.smack(strength)
 
 
 ## Read the live scene handles and configs from the typed act view.
@@ -283,11 +293,12 @@ func _sync() -> void:
 		_pony = null
 		_profile = {}
 		return
-	_pony = _ctx().mare if _ctx().mare is Node3D else null
+	var mare := _ctx().mare
+	_pony = mare.node() if mare != null else null
 	var profile: Variant = _ctx().profile
 	_profile = profile if profile is Dictionary else {}
-	if not is_instance_valid(_flank) and is_instance_valid(_pony):
-		_flank = _pony.get_node_or_null("FlankTouch")
+	if not is_instance_valid(_flank) and is_instance_valid(_pony) and mare != null:
+		_flank = mare.physical().flank_node()
 
 
 ## The act camera position; the path anchors are chosen on the side it actually sees.

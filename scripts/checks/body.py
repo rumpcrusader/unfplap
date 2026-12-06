@@ -5,13 +5,12 @@ import re
 
 from .context import ROOT, read_text, shipped_sources
 from .failure import Failure, rel
-from .text import call_lines, function_body
+from .text import function_body
 
-# The five body-bound systems `body_change.wire()` builds and registers. The entry names none of
+# The four body-bound systems `body_change.wire()` builds and registers. The entry names none of
 # them: a new binding adds a preload to the service, not to the composition root.
 BODY_BINDINGS = (
     "body_change/anatomy_binding.gd",
-    "body_change/runtime_binding.gd",
     "body_change/lod_binding.gd",
     "body_change/garment_binding.gd",
     "body_change/smack_binding.gd",
@@ -60,20 +59,6 @@ def check_body(failure: Failure) -> None:
     if ".on_offer_accepted(" not in function_body(handover, "_apply_offer_accepted"):
         failure.add("_apply_offer_accepted() must execute the typed policy's on_offer_accepted()")
 
-    # One runtime binding: the body-change service builds it with the rest of the chain, and the
-    # binding never runs the act exit or a second resume.
-    binding_path = ROOT / "body_change" / "runtime_binding.gd"
-    if not binding_path.is_file():
-        failure.add("missing body_change/runtime_binding.gd")
-    else:
-        binding = read_text(str(binding_path))
-        if 'extends "res://mods/unfplap/shared/body_binding.gd"' not in binding:
-            failure.add("body_change/runtime_binding.gd must extend the typed body binding")
-        if 'return "runtime"' not in binding:
-            failure.add('body_change/runtime_binding.gd must name itself "runtime"')
-        for needle in ("_end_session(", "_resume_after_body_swap("):
-            if call_lines(binding, needle):
-                failure.add("body_change/runtime_binding.gd must not call %s" % needle)
     # The service builds every binding from the facades the entry hands it, so a new body-bound
     # system adds a preload and a register call to the service and no line to the entry.
     if "func wire(" not in service:

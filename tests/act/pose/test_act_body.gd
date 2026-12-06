@@ -12,6 +12,7 @@ const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 
 const HIPS := "Hips"
 const SPINE := "Spine"
@@ -52,6 +53,7 @@ class BareNodeHost extends ACT_BODY_HOST:
 func _ctx() -> T.Context:
 	var ctx := T.Context.new()
 	ctx.camera = CAMERA.new(ctx)
+	ctx.player = PLAYER_BODY.new(WORLD.player_rig(), WORLD.player_body())
 	return ctx
 
 

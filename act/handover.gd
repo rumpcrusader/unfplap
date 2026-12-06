@@ -1,7 +1,7 @@
 extends RefCounted
-## The act's body-change part: the swap record, the watcher decision and the form request. The Act
-## supplies the ordered release/resume seams through `Swap` and re-binds its own handles when a
-## resume lands; the part decides when, owns the record and the once-per-act form interaction.
+## The act's body-change part: the swap record, the watcher decision and the form request. It owns
+## the policy; `BodySession` owns the body claims and the Act supplies the six scene hooks. The part
+## decides when, owns the record and the once-per-act form interaction; it never binds a body.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
@@ -12,6 +12,7 @@ const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HT := preload("handover/types.gd")
+const BODY_SESSION := preload("body/session.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/handover")
 
@@ -29,12 +30,17 @@ const FORM_HINT_SHAPE := "Say to her: name the pony she should wear."
 const FORM_REVEAL_MEMORY := "form_reveal"
 
 var reads := HT.Reads.new()
-var swap: HT.Swap = null
+## The act's body part: the one claim lifecycle the release and resume call.
+var body: BODY_SESSION = null
+## The Act's six scene and input hooks; null only in a part that has already been released.
+var hooks: HT.Hooks = null
 var history: HISTORY = null
 ## The world body-change service the form reads go through; null in a suite.
 var body_change: BODY_CHANGE_SERVICE = null
 
 var suspended := false
+## The release plan ran but reported failure: the Act must end instead of resuming.
+var suspend_failed := false
 var change: BODY_CHANGE = null
 var new_pony: Node = null
 var pose := ""
@@ -60,20 +66,22 @@ var form_hint_log := ""
 var form_hint_debug := false
 
 
-func _init(reads_in: HT.Reads, swap_in: HT.Swap, history_in: HISTORY = null,
-		body_change_in: BODY_CHANGE_SERVICE = null) -> void:
+func _init(reads_in: HT.Reads, body_in: BODY_SESSION, hooks_in: HT.Hooks,
+		history_in: HISTORY = null, body_change_in: BODY_CHANGE_SERVICE = null) -> void:
 	reads = reads_in
-	swap = swap_in
+	body = body_in
+	hooks = hooks_in
 	history = history_in
 	body_change = body_change_in
 
 
-## Break the Act <-> handover <-> swap cycle once the act is done. Idempotent; the part is inert
+## Break the Act <-> handover <-> session cycle once the act is done. Idempotent; the part is inert
 ## afterwards.
 func release_graph() -> void:
-	if swap != null:
-		swap.release_graph()
-	swap = null
+	body = null
+	hooks = null
+	change = null
+	new_pony = null
 	reads = null
 	history = null
 	body_change = null
@@ -82,6 +90,8 @@ func release_graph() -> void:
 ## One watcher or suspended-act tick; it only returns the action the Act applies.
 func tick(delta: float) -> int:
 	candidate = null
+	if suspend_failed:
+		return HT.Action.FAIL
 	if reads.restoring:
 		return _restore_tick()
 	if suspended:
@@ -108,6 +118,7 @@ func begin(swap_change: BODY_CHANGE) -> void:
 	if suspended or swap_change == null:
 		return
 	suspended = true
+	suspend_failed = false
 	change = swap_change
 	new_pony = null
 	shape_confirmed = false
@@ -124,70 +135,61 @@ func adopt(swap_body: Node) -> void:
 
 
 ## Release the old body for a change; the act keeps its state.
-## True only when this call released it: the Act applies one action, never a repeat.
+## True only when this call released it: the Act applies one action, never a repeat. A release plan
+## that fails sets `suspend_failed` and still returns true, because the act must end instead of
+## running half-released.
 func release(swap_change: BODY_CHANGE) -> bool:
-	if suspended or not reads.live or swap_change == null:
+	if suspended or not reads.live or swap_change == null or body == null \
+			or body.mare() == null:
 		return false
-	var body := reads.pony
-	if body == null or swap_change.previous_body != body:
+	var target := body.mare().node()
+	if target == null or swap_change.previous_body != target:
 		return false
 	if not change_changing(swap_change):
 		return false
-	# Another system holding her would keep the old body as the act's owner. Release it before
-	# the flame takes the body; a failed release is logged and the watchdog still decides.
-	if WORLD.pony(body).is_held() and not swap.release_carry():
+	# Another system holding her would keep the old body as the act's owner. Release it before the
+	# flame takes the body; a failed release is logged and the watchdog still decides.
+	if body.mare().is_held() and (hooks == null or not hooks.release_carry()):
 		L.debug("body swap: could not release the held body")
 	begin(swap_change)
-	# Leave the old body before it is freed. The Act keeps the act; the new body adopts the node.
-	swap.attach_to_world()
 	var source := change_source(swap_change)
 	L.debug("body swap suspend source=%s target=%s origin=%d form=%s pose=%s depth=%.3f climaxes=%d", [
 		source.source_id() if source != null else "?", swap_change.target_form_id,
 		int(swap_change.origin), change_form_id(swap_change), pose, reads.depth,
 		reads.climaxes])
-	# The old body's contact and input state must not survive the flame. The new pose owns the
-	# contact after resume; a held key or a running auto stroke would otherwise fire on it.
-	swap.release_contacts()
-	swap.remember_auto()
-	swap.release_act_body()
-	swap.release_scene()
-	swap.release_swap_pose()
-	swap.restore_camera()
-	swap.stop_breath()
+	# The auto stroke stops before the body claims go, so no move lands on the body being released.
+	if hooks != null:
+		hooks.remember_auto()
+	if not body.suspend_for_swap():
+		suspend_failed = true
+		if hooks != null:
+			hooks.resume_auto()
+		return true
 	return true
 
 
 ## Resume the same act on the adopted body, rebuilding the body-bound systems in order.
-## State and history survive; a missing body returns false and ends through the one exit.
+## State and history survive; a missing body or a refused pose returns false and ends through the
+## one exit. The change record is captured before `finish()` clears it.
 func resume() -> bool:
 	if not suspended:
-		return false
-	if not is_instance_valid(reads.pony):
-		L.debug("body swap failed: no body to resume on")
-		abort()
 		return false
 	var swap_change := change
 	var changed := is_instance_valid(new_pony)
 	var confirmed := shape_confirmed
+	var target: Node3D = new_pony as Node3D if is_instance_valid(new_pony) else reads.pony
+	if not is_instance_valid(target) or body == null:
+		abort()
+		return false
+	# `new_pony` is set only by the Act's roster-checked adopt_pending_body hook.
 	finish()
-	swap.resume_body()
-	swap.prepare_anatomy_act()
-	swap.apply_resume_settings()
-	swap.rebind_reactions()
-	swap.rebuild_act_pose()
-	swap.reset_visual_for_form()
-	# The bed path has no placement fit; clear the old body's Hips handshake for every resume.
-	swap.reset_pelvis()
-	swap.reset_lean()
-	swap.open_camera()
-	swap.reset_wings()
-	swap.claim_nav()
-	swap.pause_face_turn()
-	swap.reset_face()
-	swap.apply_pose_change()
-	swap.begin_integrations()
-	swap.sync_hud()
-	swap.resume_auto()
+	if not body.resume_after_swap(target, _form_for(target)):
+		abort()
+		return false
+	if hooks != null:
+		hooks.sync_hud()
+		hooks.resume_auto()
+		hooks.open_vr()
 	L.debug("body swap resumed form=%s pose=%s depth=%.3f climaxes=%d", [
 		change_form_id(swap_change), pose, reads.depth, reads.climaxes])
 	complete_resume(swap_change, changed, confirmed)
@@ -196,10 +198,56 @@ func resume() -> bool:
 	return true
 
 
-## The new body is ready and the Act resumes. The pose stays: the resume rebuilds it last. The
-## cadence restarts so the first live tick does not read the service again.
+## The roster fallback: a body changed without a provider record. This is still Handover policy,
+## not a direct session call from the Act. The not-live path binds the handle only, so Start still
+## builds the pose on the replacement body.
+func adopt_roster_body(target: Node3D) -> bool:
+	if not is_instance_valid(target):
+		return false
+	if suspended:
+		adopt(target)
+		return true
+	if body == null:
+		return false
+	if not body._is_live():
+		body._adopt_handle(target, _form_for(target))
+		if hooks != null:
+			hooks.sync_hud()
+		return true
+	if body.mare() != null and body.mare().is_held() \
+			and (hooks == null or not hooks.release_carry()):
+		L.debug("body swap: could not release the held body")
+	if hooks != null:
+		hooks.remember_auto()
+	if not body.suspend_for_swap():
+		suspend_failed = true
+		if hooks != null:
+			hooks.resume_auto()
+		return true
+	if not body.resume_after_swap(target, _form_for(target)):
+		return false
+	if hooks != null:
+		hooks.sync_hud()
+		hooks.resume_auto()
+		hooks.open_vr()
+	return true
+
+
+## The form the presented body carries, through the body-change service; the handle is the one
+## read, never the stale roster record.
+func _form_for(target: Node3D) -> BODY_FORM.BodyForm:
+	if is_instance_valid(body_change) and is_instance_valid(target):
+		var form := body_change.form_for(target)
+		if form != null:
+			return form
+	return BODY_FORM.default_form(target)
+
+
+## The new body is ready and the Act resumes. The cadence restarts so the first live tick does not
+## read the service again.
 func finish() -> void:
 	suspended = false
+	suspend_failed = false
 	change = null
 	new_pony = null
 	shape_confirmed = false
@@ -210,6 +258,7 @@ func finish() -> void:
 ## The act ended through the one exit: drop the swap record and the pending marker.
 func abort() -> void:
 	suspended = false
+	suspend_failed = false
 	change = null
 	new_pony = null
 	shape_confirmed = false
@@ -235,22 +284,22 @@ func request(true_form: bool, shape_id: String, by_player: bool) -> HT.Answer:
 			"A form change is already in progress.")
 	if not reads.live:
 		return _answer(false, "no live act", "No live act.")
-	var body := reads.pony
-	if body == null:
+	var pony := reads.pony
+	if pony == null or body == null or body.mare() == null:
 		return _answer(false, "no body", "No body to change.")
-	if WORLD.pony(body).is_held():
+	if body.mare().is_held():
 		return _answer(false, "she is held", "She is being held right now.")
 	var owner := service()
 	if owner == null:
 		return _answer(false, "no shape-changing source", "No shape-changing mare.")
-	if active_change_for(body) != null:
+	if active_change_for(pony) != null:
 		return _answer(false, "the source is already changing", "She is already changing.")
 	var origin := BODY_CHANGE.Origin.PLAYER if by_player else BODY_CHANGE.Origin.PROVIDER
 	var started := false
 	if true_form:
-		started = owner.request_own_form(body, origin)
+		started = owner.request_own_form(pony, origin)
 	else:
-		started = owner.request_form(body, shape_id, origin)
+		started = owner.request_form(pony, shape_id, origin)
 	if not started:
 		return _answer(false, "the source refused", "She cannot take that form now.")
 	var label := "her true form" if true_form else C.char(shape_id).name
@@ -260,15 +309,11 @@ func request(true_form: bool, shape_id: String, by_player: bool) -> HT.Answer:
 	return _answer(true, "", "Changing to %s." % label)
 
 
-## The presented body's form, through the wired body-change service; a part without the service
-## (a suite or a lab harness) falls back to the identity's typed default own form.
+## The presented body's form: the handle is the one read, never the roster record the Act filled.
 func form() -> BODY_FORM.BodyForm:
-	var owner := service()
-	if owner != null:
-		var stored := owner.form_for(reads.pony)
-		if stored != null:
-			return stored
-	return BODY_FORM.default_form(reads.pony)
+	if body != null and body.mare() != null:
+		return body.mare().form()
+	return BODY_FORM.default_form(reads.pony if reads != null else null)
 
 
 ## The act pony's provider, through the body-change service's typed source lookup. The part knows
@@ -382,7 +427,7 @@ func _late_body_pending(swap_change: BODY_CHANGE) -> bool:
 		return false
 	if elapsed < BODY_SWAP_ADOPT_GRACE_S:
 		return true
-	return swap != null and swap.adopt_pending_body(newcomer)
+	return hooks != null and hooks.adopt_pending_body(newcomer)
 
 
 ## A change her AI starts inside the restore window can free the body under the act before the
@@ -404,6 +449,7 @@ func _restore_tick() -> int:
 func _fail(reason: String) -> int:
 	fail_reason = reason
 	suspended = false
+	suspend_failed = false
 	change = null
 	new_pony = null
 	shape_confirmed = false

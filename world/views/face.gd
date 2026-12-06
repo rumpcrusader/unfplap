@@ -2,6 +2,7 @@ extends RefCounted
 ## Her expression controller, dialogue face and blush, bound to her node.
 
 const GAME := preload("res://mods/unfplap/world/game.gd")
+const ActFace := preload("../../shared/act_face.gd")
 
 var _pony: Node
 
@@ -75,3 +76,18 @@ func set_expression(name: String, amount: float) -> void:
 ## The base game's line-face table the act validates a face name against.
 func line_faces() -> Dictionary:
 	return GAME.line_faces().rows
+
+
+## One-shot face for a caller with no live act, such as a debug preview or a witness reaction. It
+## reads the same line-face table the act's face part does and refuses when a spoken line owns the
+## face. Static because no body handle exists outside an act.
+static func react(pony: Node, face: String, seconds: float = 3.0) -> bool:
+	if not is_instance_valid(pony):
+		return false
+	var hold := ActFace.react_hold(pony, face, seconds, GAME.line_faces().rows)
+	if hold < 0.0:
+		return false
+	GAME.set_dialogue(GAME.expressions_of(pony), face)
+	if hold > 0.0:
+		GAME.finish_dialogue(GAME.expressions_of(pony), hold)
+	return true

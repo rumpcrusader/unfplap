@@ -20,8 +20,8 @@ default.
 The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole
 opens behind them. The deform belongs to the body she draws, never to a wing or the dock.
 
-The anatomy is off when the feature is off: no node, no part. The act binds both nodes at Start and
-releases them at Finish.
+The anatomy is off when the feature is off: no node, no part. The act's body session binds both
+nodes at Start and releases them at Finish.
 
 Every anatomy member that exists only for the debug panel is named `debug_*`, and a new one keeps
 that prefix so the debug-only surface is visible at the call site.

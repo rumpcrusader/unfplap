@@ -10,6 +10,7 @@ const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
@@ -144,7 +145,7 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	var ctx: T.Context = T.Context.new()
 	var readiness := FakeReadiness.new()
 	ctx.readiness = readiness
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
 	var pose := POSE_VIEW.new()
 	pose.family = "bed"
 	ctx.pose_view = pose

@@ -9,8 +9,6 @@ var on_kiss := Callable()
 var on_smack := Callable()
 ## A kiss or a smack also makes the anatomy mesh react, because the act already knows the kind.
 var on_anatomy_react := Callable()
-## The reactions' smack impact, for the jiggle and the rump blush fan-out.
-var on_smack_hit := Callable()
 ## Services and write-backs that stay runtime-owned.
 var set_look := Callable()
 var set_forced_glance := Callable()
@@ -76,12 +74,6 @@ func touch(kind: String) -> void:
 				on_smack.call()
 	if kind in ["kiss", "smack"] and on_anatomy_react.is_valid():
 		on_anatomy_react.call()
-
-
-## One smack impact of `strength`, for the jiggle and rump blush fan-out.
-func smack_hit(strength: float) -> void:
-	if on_smack_hit.is_valid():
-		on_smack_hit.call(strength)
 
 
 ## The game's desktop pose driver, or null when the avatar has none.

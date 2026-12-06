@@ -28,6 +28,13 @@ func name() -> String:
 
 func enter(ctx: T.Context) -> void:
 	_done = false
+	# The one restore's first signal: the body session stops taking form refreshes and unregisters
+	# before any part is released, so a world refresh cannot land under the teardown.
+	if ctx.body_session != null:
+		ctx.body_session.begin_exit()
+	ctx.suspended = false
+	if ctx.input != null:
+		ctx.input.set_suspended(false)
 	ctx.climax = false
 	ctx.set_pose_presentation(false, false)
 	# A suspended body change never outlives the act; this is the same exit, not a second one.
@@ -75,6 +82,8 @@ func exit(_ctx: T.Context) -> void:
 func flush(ctx: T.Context) -> void:
 	if _done:
 		return
+	if ctx.body_session != null:
+		ctx.body_session.begin_exit()
 	if ctx.pose != null and not ctx.pose.idle():
 		ctx.pose.release_pose()
 		ctx.pose.restore_bones()
@@ -112,7 +121,8 @@ func _grade_and_commit(ctx: T.Context) -> void:
 
 
 ## The one release, in the order the parts were taken. Every step is idempotent and reads only what
-## it still owns, so a failed start restores exactly what it took.
+## it still owns, so a failed start restores exactly what it took. The body session owns the body
+## claims; the Act keeps the scene give-back between its two halves.
 func _release(ctx: T.Context) -> void:
 	if ctx.readiness != null:
 		ctx.readiness.end_act()
@@ -120,54 +130,25 @@ func _release(ctx: T.Context) -> void:
 	if hold != null:
 		hold.restore_face_turn()
 		hold.unlock_player()
-	# The eye line comes back before the camera's exit, which reads it once more as it restores.
-	if ctx.placement != null:
-		ctx.placement.release()
-	_reset_face(ctx)
-	ctx.camera.exit()
-	ctx.reactions.exit()
-	ctx.hands.exit()
-	_release_anatomy(ctx)
-	var stool: RefCounted = ctx.stool
-	if stool != null:
-		stool.release()
-	if is_instance_valid(ctx.mare):
-		ctx.mare.remove_meta("sex_active")
+	if ctx.body_session != null:
+		ctx.body_session.exit_parts()
 	_give_back_scene(ctx)
-	var audio: RefCounted = ctx.audio
-	if audio != null:
-		audio.end_act()
-	var integrations: RefCounted = ctx.integrations
-	if integrations != null:
-		integrations.reset()
+	if ctx.body_session != null:
+		ctx.body_session.exit_end()
 	if World.ready():
 		ctx.hud.hide_all()
 	_post_act(ctx)
 	if ctx.consent != null:
 		ctx.consent.end_act()
 	_stop_presentation(ctx)
+	# The session breaks the Context/Actions cycle after the post-act face has been presented; the
+	# handover's graph goes last because it holds the session.
+	if ctx.body_session != null:
+		ctx.body_session.release_graph()
+		ctx.body_session = null
 	if ctx.handover != null:
 		ctx.handover.release_graph()
 		ctx.handover = null
-
-
-func _reset_face(ctx: T.Context) -> void:
-	ctx.face.exit()
-	var kiss: RefCounted = ctx.kiss
-	if kiss != null:
-		kiss.reset()
-	var wings: RefCounted = ctx.wings
-	if wings != null:
-		wings.release()
-
-
-func _release_anatomy(ctx: T.Context) -> void:
-	if is_instance_valid(ctx.anatomy):
-		ctx.anatomy.exit_act()
-	if is_instance_valid(ctx.anon_anatomy):
-		ctx.anon_anatomy.exit_act()
-	if ctx.anatomy_stage != null:
-		ctx.anatomy_stage.release()
 
 
 ## The bed and the navigator go back before the pose is freed, then the rejoin for a good bed end
@@ -183,10 +164,10 @@ func _give_back_scene(ctx: T.Context) -> void:
 	var frame := str(PoseSpecs.spec(ctx.request.pose).get("frame", ""))
 	if hold != null and frame == "bed":
 		hold.restore_scene()
-	if is_instance_valid(ctx.mare) and ctx.mare.get("posture") != null:
+	if ctx.mare != null and ctx.mare.live():
 		ctx.mare.request_posture("stand")
 	if _rejoin_wanted(ctx, frame):
-		REJOIN.start(ctx.mare, ctx.request.bed as Node3D, ctx.act_lock)
+		REJOIN.start(ctx.mare, ctx.player, ctx.request.bed as Node3D, ctx.act_lock)
 
 
 ## A bed act that can return to the cuddle: desktop human Anon at the unforced end of an act that
@@ -203,7 +184,7 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 		return false
 	if ctx.metrics.player_pony or World.headset_view():
 		return false
-	if not World.ready() or not is_instance_valid(World.player_rig()):
+	if not World.ready() or ctx.player == null or not is_instance_valid(ctx.player.rig()):
 		return false
 	if ctx.verdict != null and not ctx.verdict.skipped:
 		return ctx.verdict.grade != "bad"
@@ -214,7 +195,7 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 ## The post-act: the tail tuck after a partner stop, or the aftercare beat with its face. The beat
 ## node is parented to her body, so it outlives this Act. A failed start starts no aftercare.
 func _post_act(ctx: T.Context) -> void:
-	if _reason == Types.FinishReason.ABORTED or not is_instance_valid(ctx.mare):
+	if _reason == Types.FinishReason.ABORTED or ctx.mare == null or not ctx.mare.live():
 		return
 	var aftercare := Aftercare.new()
 	var stopped := ctx.consent != null and bool(ctx.consent.stopped_by_her)
@@ -227,7 +208,8 @@ func _post_act(ctx: T.Context) -> void:
 	var tolerance := str(C.char(ctx.mare_id).preferences.get("tolerance", "normal"))
 	if not bool(aftercare.start_aftercare(ctx.mare, plan)):
 		return
-	ctx.face.start_post_act(plan.face_context(ctx.verdict, tolerance))
+	if ctx.body_session != null:
+		ctx.body_session.face_post_act(plan.face_context(ctx.verdict, tolerance))
 
 
 ## The consent stop's presentation lands after the teardown, once, so her refusal is never cut by

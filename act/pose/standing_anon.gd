@@ -68,8 +68,8 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 	if not facing.is_finite() or facing.z.length_squared() < 0.0001:
 		return
 	var scale := 1.0
-	if is_instance_valid(pony) and pony.get("body_scale") != null:
-		scale = clampf(float(pony.get("body_scale")), 0.5, 2.5)
+	if _ctx() != null and _ctx().mare != null and _ctx().mare.live():
+		scale = clampf(_ctx().mare.scale(), 0.5, 2.5)
 	var travel := THRUST_TRAVEL
 	var forward := -facing.z.normalized()
 	var ctx := _ctx()
@@ -162,12 +162,15 @@ func _lower_body_of(hip: Node3D) -> Node:
 
 func _install_anon_thrust() -> void:
 	_remove_anon_thrust()
-	if not _standing_family() or bool(_ctx().metrics.player_pony) or not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	var player := _ctx().player if _ctx() != null else null
+	if not _standing_family() or bool(_ctx().metrics.player_pony) or not WORLD.ready() \
+			or player == null or not is_instance_valid(player.rig()):
 		return
-	var avatar := WORLD.player_rig().find_child("AnonBody", true, false) as Node3D
+	var rig := player.rig()
+	var avatar := rig.find_child("AnonBody", true, false) as Node3D
 	if not is_instance_valid(avatar):
 		return
-	var original := WORLD.anon().pose_driver()
+	var original := player.anon().pose_driver()
 	if not is_instance_valid(original):
 		return
 	var driver := ANON_THRUST.new()
@@ -176,8 +179,9 @@ func _install_anon_thrust() -> void:
 	# The wrapper answers the act's hip and lean itself: its session is this part, which reads the
 	# live context and owns the hip target.
 	driver.session = self
-	WORLD.player_rig().add_child(driver)
-	WORLD.anon().set_pose_driver(driver)
+	driver.player = player
+	rig.add_child(driver)
+	player.anon().set_pose_driver(driver)
 	_anon_thrust_driver = driver
 	_anon_thrust_original = original
 	_anon_thrust_avatar = avatar
@@ -189,7 +193,7 @@ func _install_anon_thrust() -> void:
 		skeleton.add_child(_hip_thrust)
 		_chest_back = CHEST_BACK.new()
 		_chest_back.name = "UnfplapChestBack"
-		_chest_back.player = WORLD.player_rig()
+		_chest_back.player = rig
 		_chest_back.process_priority = 30
 		skeleton.add_child(_chest_back)
 	_install_palm_scale(avatar)
@@ -248,8 +252,9 @@ func _remove_anon_thrust() -> void:
 		_chest_back.queue_free()
 	_chest_back = null
 	if is_instance_valid(_anon_thrust_avatar) and is_instance_valid(_anon_thrust_original) \
-			and WORLD.anon().pose_driver() == _anon_thrust_driver:
-		WORLD.anon().set_pose_driver(_anon_thrust_original)
+			and _ctx() != null and _ctx().player != null \
+			and _ctx().player.anon().pose_driver() == _anon_thrust_driver:
+		_ctx().player.anon().set_pose_driver(_anon_thrust_original)
 	if is_instance_valid(_anon_thrust_driver):
 		_anon_thrust_driver.session = null
 		_anon_thrust_driver.queue_free()
@@ -264,12 +269,13 @@ func _remove_anon_thrust() -> void:
 func _desktop_pose_driver() -> Node:
 	if is_instance_valid(_anon_thrust_driver):
 		return _anon_thrust_driver
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	var player := _ctx().player if _ctx() != null else null
+	if not WORLD.ready() or player == null or not is_instance_valid(player.rig()):
 		return null
-	var avatar: Node = WORLD.player_rig().find_child("AnonBody", true, false)
+	var avatar: Node = player.rig().find_child("AnonBody", true, false)
 	if not is_instance_valid(avatar):
 		return null
-	return WORLD.anon().pose_driver()
+	return player.anon().pose_driver()
 
 
 ## Read the live scene handles from the typed act view. The runtime rewrites the view before
@@ -278,16 +284,18 @@ func _sync() -> void:
 	if _ctx() == null:
 		pony = null
 		return
-	pony = _ctx().mare
+	pony = _ctx().mare.node() if _ctx().mare != null else null
 
 
-## The kiss part's live reads; zero and inactive outside a kiss.
+## The body session's kiss reads; zero and inactive outside an act.
 func _kiss_amount() -> float:
-	return _ctx().kiss.amount() if _ctx() != null and _ctx().kiss != null else 0.0
+	var session: RefCounted = _ctx().body_session if _ctx() != null else null
+	return session.kiss_amount() if session != null else 0.0
 
 
 func _kiss_side() -> float:
-	return _ctx().kiss.side() if _ctx() != null and _ctx().kiss != null else 0.0
+	var session: RefCounted = _ctx().body_session if _ctx() != null else null
+	return session.kiss_side() if session != null else 0.0
 
 
 ## The act's live depth, or zero while no readiness part is bound.

@@ -256,10 +256,11 @@ func _check_forward() -> void:
 	check_approx(forward.length(), 1.0, "the axis is normalized")
 	check_approx(forward.x, 1.0, "the axis follows her facing, not the world")
 	check_approx(forward.z, 0.0, "a pitched body does not tilt the axis")
+	var body := ctx.mare
 	ctx.mare = null
 	check(act._vr_forward().is_equal_approx(Vector3.FORWARD),
 		"no live body falls back to the world's forward")
-	ctx.mare = _mare
+	ctx.mare = body
 	_drop_act(act)
 
 

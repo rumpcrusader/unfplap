@@ -1,0 +1,311 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The stable player handle: the rig and the visible body, the typed player view, the camera, the
+## absent anatomy, the player predicates, the rig-targeted eye/seat/control/marker writes and the
+## rest-hand and hold-target passthroughs.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/act/body/test_player_body.gd
+
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+
+class FakeGame extends Node:
+	var headset_view := false
+
+
+## Anon's visible body under the rig: it carries the desktop driver the act parks.
+class FakeAvatar extends Node3D:
+	var desktop_pose_driver: Node = null
+
+
+## The rig the game moves, with the members the typed player writes read.
+class FakeRig extends CharacterBody3D:
+	var camera: Camera3D = null
+	var seat: Node = null
+	var form_driver: Node = null
+	var controls_locked := false
+	var _stand_eye := 1.7
+	var _eye_height := 1.7
+	var _pitch := 0.2
+	var _q_held := false
+	var _space_hold := 0.0
+	var _rest_held := false
+	var eye := 1.72
+	var eye_y := NAN
+	var stood_up := 0
+	var couch_toggles := 0
+	var motions := 0
+	var sat: Array[Node3D] = []
+	var knockdown: Object = null
+
+	func eye_height() -> float:
+		return eye
+
+	func _set_eye_y(y: float) -> void:
+		eye_y = y
+
+	func force_stand_up() -> void:
+		stood_up += 1
+
+	func sit_on(seat_node: Node3D) -> bool:
+		sat.append(seat_node)
+		return true
+
+	func toggle_couch_sleep() -> bool:
+		couch_toggles += 1
+		return true
+
+	func reset_motion(at: Transform3D) -> void:
+		motions += 1
+		global_transform = at
+
+
+## A hand driver: each palm write is recorded, so the passthrough is observable.
+class Driver extends Node:
+	var holds: Array[String] = []
+	var released: Array[String] = []
+	var torso := 0
+	var rest_sets := 0
+	var rest_clears := 0
+
+	func set_hold_target(side: String, _frame: Transform3D, _kind := "hold") -> void:
+		holds.append(side)
+
+	func clear_hold_target(side: String) -> void:
+		released.append(side)
+
+	func hand_frame(_side: String) -> Transform3D:
+		return Transform3D.IDENTITY
+
+	func apply_torso_pose(_hip: Node3D, _facing: Basis) -> void:
+		torso += 1
+
+	func set_rest_hand_targets(_left: Node3D, _right: Node3D) -> void:
+		rest_sets += 1
+
+	func clear_rest_hand_targets(_left: Node3D, _right: Node3D) -> void:
+		rest_clears += 1
+
+
+## The knockdown handle the rig's body carries.
+class FakeKnockdown extends Node:
+	var starts := 0
+
+	func start(_body: Node3D, _direction: Vector3) -> void:
+		starts += 1
+
+
+## The live player form the game's own reader sees; the group is the game's.
+class FakeForm extends Node:
+	var form: Dictionary = {}
+
+
+var _game: FakeGame
+var _rig: FakeRig
+var _avatar: FakeAvatar
+var _camera: Camera3D
+var _space_pose: Node3D
+var _rest_left: Node3D
+var _rest_right: Node3D
+var _driver: Driver
+var _form: FakeForm
+
+
+func before() -> void:
+	_game = FakeGame.new()
+	root.add_child(_game)
+	_rig = FakeRig.new()
+	root.add_child(_rig)
+	_avatar = FakeAvatar.new()
+	_avatar.name = "AnonBody"
+	_rig.add_child(_avatar)
+	_camera = Camera3D.new()
+	_rig.add_child(_camera)
+	_rig.camera = _camera
+	_space_pose = Node3D.new()
+	_rest_left = Node3D.new()
+	_rest_right = Node3D.new()
+	_driver = Driver.new()
+	_avatar.add_child(_driver)
+	_avatar.desktop_pose_driver = _driver
+	_form = FakeForm.new()
+	root.add_child(_form)
+	WORLD.bind_world(_game)
+	WORLD.bind_player(_rig)
+
+
+func teardown() -> void:
+	WORLD.unbind()
+	if is_instance_valid(_form):
+		_form.free()
+	for node: Node in [_space_pose, _rest_left, _rest_right, _rig, _game]:
+		if is_instance_valid(node):
+			node.free()
+
+
+func run() -> void:
+	_check_bind()
+	_check_camera_anatomy()
+	_check_player_view()
+	_check_controls()
+	_check_eye_line()
+	_check_knockdown()
+	_check_pose_and_hand_targets()
+	_check_seat_and_markers()
+	_check_rig_writes()
+	if failures == 0:
+		print("ACT_BODY_PLAYER_PASS")
+	finish()
+
+
+func _check_bind() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_same(player.rig(), _rig, "the handle keeps the game's rig")
+	check_same(player.visible_body(), _avatar, "the handle keeps the visible body")
+	check_same(player.node(), _avatar, "the presented body is the visible body")
+	var bare := PLAYER_BODY.new(_rig)
+	check_same(bare.visible_body(), _rig, "a rig without a shown body presents itself")
+	var unbound := PLAYER_BODY.new()
+	check_null(unbound.rig(), "a handle with no rig reads none")
+	check_null(unbound.visible_body(), "a handle with no rig has no visible body")
+	check(not unbound.live(), "a handle with no rig is not live")
+	player._bind_player(_rig, _avatar)
+	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")
+
+
+func _check_camera_anatomy() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_same(player.camera(), _camera, "the player camera is the bound rig's own")
+	check_null(player.anatomy(), "a rig without the anatomy child reads none")
+	var anatomy := ANON_ANATOMY.new(_rig, null)
+	anatomy.name = ANON_ANATOMY.NODE_NAME
+	_rig.add_child(anatomy)
+	check_same(player.anatomy(), anatomy, "the per-player anatomy node is found on the rig")
+	_rig.remove_child(anatomy)
+	anatomy.free()
+
+
+func _check_player_view() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_same(player.anon()._bound(), _rig, "the typed player view is bound to the rig")
+	check_same(player.anon(), player.anon(), "the typed player view is stable")
+	check(not player.is_pony(), "a plain human rig is not a pony")
+	check(not player.is_young(), "a plain human rig is not young")
+	_form.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "young", "eyes": "blue"}
+	_form.add_to_group("player_pony_form")
+	check(player.is_pony(), "the live pony form answers the player predicate")
+	check(player.is_young(), "the live young form answers the age predicate")
+	_form.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "adult", "eyes": "blue"}
+	check(not player.is_young(), "the adult form is not young")
+	var form := Node.new()
+	_rig.form_driver = form
+	check_same(player.anon().form(), form, "the player form read is the typed view's")
+	_rig.form_driver = null
+	form.free()
+	_form.remove_from_group("player_pony_form")
+	check(not player.is_pony(), "a removed form is not a pony")
+
+
+func _check_controls() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check(not player.controls_locked(), "a fresh rig reads unlocked")
+	player.set_controls_locked(true)
+	check(_rig.controls_locked, "the control lock writes the rig")
+	check(player.controls_locked(), "the lock read follows the rig")
+
+
+func _check_eye_line() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_approx(player.eye_height(), 1.72, "the eye height is the rig's own report")
+	player.set_stand_eye(1.65)
+	check_approx(_rig._stand_eye, 1.65, "the stand eye writes the rig")
+	player.set_eye_height(1.66)
+	check_approx(_rig._eye_height, 1.66, "the eye height write reaches the rig")
+	player.set_eye_y(1.67)
+	check_approx(_rig.eye_y, 1.67, "the eye placement write reaches the rig")
+	check_approx(player.pitch(), 0.2, "the pitch is the rig's own look")
+	player.set_pitch(0.4)
+	check_approx(_rig._pitch, 0.4, "the pitch write reaches the rig")
+	player.force_stand_up()
+	check_eq(_rig.stood_up, 1, "the stand-up is the rig's own verb")
+
+
+func _check_knockdown() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_null(player.knockdown(), "a rig without a knockdown handle reads none")
+	check(not player.start_knockdown(Vector3.FORWARD), "a missing handle refuses the push")
+	var handle := FakeKnockdown.new()
+	_rig.add_child(handle)
+	_rig.knockdown = handle
+	check_same(player.knockdown(), handle, "the knockdown handle is the rig's own")
+	check(player.start_knockdown(Vector3.FORWARD), "the push reaches the handle")
+	check_eq(handle.starts, 1, "the handle starts once")
+	_rig.knockdown = null
+	_rig.remove_child(handle)
+	handle.free()
+
+
+func _check_pose_and_hand_targets() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_same(player.pose_driver(), _driver, "the pose driver is the shown body's own")
+	player.set_pose_driver(null)
+	check_null(_avatar.desktop_pose_driver, "the pose driver write reaches the shown body")
+	player.apply_torso_pose(_driver, _space_pose, Basis.IDENTITY)
+	check_eq(_driver.torso, 1, "the torso pose reaches the driver")
+	player.set_rest_hand_targets(_driver, _rest_left, _rest_right)
+	check_eq(_driver.rest_sets, 1, "the rest hand targets reach the driver")
+	player.clear_rest_hand_targets(_driver, _rest_left, _rest_right)
+	check_eq(_driver.rest_clears, 1, "the rest hand release reaches the driver")
+	player.set_hold_target(_driver, "left", Transform3D.IDENTITY, "rub")
+	check_eq(_driver.holds, ["left"], "the hold target reaches the driver")
+	player.clear_hold_target(_driver, "left")
+	check_eq(_driver.released, ["left"], "the hold release reaches the driver")
+	check_eq(player.hand_frame(_driver, "left"), Transform3D.IDENTITY,
+		"the hand frame read reaches the driver")
+
+
+func _check_seat_and_markers() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_null(player.seat(), "a standing rig has no seat")
+	var seat := Node3D.new()
+	_rig.add_child(seat)
+	_rig.seat = seat
+	check_same(player.seat(), seat, "the seat is the rig's own")
+	check(player.sit_on(_space_pose), "the seat write is the rig's own verb")
+	check_eq(_rig.sat, [_space_pose], "the seat op receives the seat")
+	check(player.toggle_couch_sleep(), "the couch toggle is the rig's own verb")
+	check_eq(_rig.couch_toggles, 1, "the couch toggle reaches the rig")
+	check(not player.couch_sleeping(), "a fresh rig has no couch marker")
+	player.set_couch_sleeping(true)
+	check(player.couch_sleeping(), "the couch marker is set on the rig")
+	check(_rig.get_meta("couch_sleeping", false), "the couch marker lives on the rig")
+	player.set_couch_sleeping(false)
+	check(not _rig.has_meta("couch_sleeping"), "clearing the couch marker removes it")
+	check(not player.kiss_hold(), "a fresh rig has no kiss hold")
+	player.set_kiss_hold(true)
+	check(player.kiss_hold(), "the kiss hold is set on the rig")
+	check(not player.has_meta("kiss_hold"), "the kiss marker is not written on the visible body")
+	player.set_kiss_hold(false)
+	check(not _rig.has_meta("kiss_hold"), "clearing the kiss hold removes it")
+	check(not player.q_held(), "a fresh rig holds no Q")
+	player.set_q_held(true)
+	check(player.q_held(), "the Q hold reaches the rig")
+	player.set_space_hold(0.25)
+	check_approx(_rig._space_hold, 0.25, "the space hold reaches the rig")
+	player.set_rest_held(true)
+	check(_rig._rest_held, "the rest hold reaches the rig")
+	_rig.remove_child(seat)
+	seat.free()
+
+
+func _check_rig_writes() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	player.set_velocity(Vector3(1.0, 0.0, 2.0))
+	check_eq(_rig.velocity, Vector3(1.0, 0.0, 2.0), "the velocity write reaches the rig")
+	player.reset_physics_interpolation()
+	player.reset_motion(Transform3D(Basis.IDENTITY, Vector3(4.0, 0.0, 5.0)))
+	check_eq(_rig.motions, 1, "the motion reset is the rig's own verb")
+	check(_rig.global_position.is_equal_approx(Vector3(4.0, 0.0, 5.0)),
+		"the motion reset puts the rig at the transform")
+	check(not player.has_method("form_driver"), "the handle exposes no form driver")

@@ -8,6 +8,7 @@ const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 
 
 ## The Act node the debug host returns: a real Act type, kept out of the tree, with the typed
@@ -35,7 +36,7 @@ func _check_action() -> void:
 	var act := FakeAct.new()
 	var body := Node3D.new()
 	body.name = "Rarity"
-	act.ctx.mare = body
+	act.ctx.mare = BODY.new(body, "test_mare", null)
 	executor.host = EXECUTOR.Host.new()
 	executor.host.act = func() -> Node: return act
 

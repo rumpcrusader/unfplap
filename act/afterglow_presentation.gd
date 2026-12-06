@@ -3,8 +3,7 @@ extends RefCounted
 ## commits the close history once it has the verdict. This part lives with the Act, not after it.
 
 const Types := preload("../shared/types.gd")
-const FACE := preload("face/face.gd")
-const REACTIONS := preload("reactions/reactions.gd")
+const SESSION := preload("body/session.gd")
 const HISTORY := preload("../history/api.gd")
 const POSE_VIEW := preload("../shared/pose_view.gd")
 const ACT_HISTORY := preload("../shared/act_history.gd")
@@ -37,8 +36,7 @@ var event_id := ""
 ## presentation row.
 var view: POSE_VIEW = null
 ## The close window's own collaborators. An unbound part (a pure suite) skips the presentation.
-var face: FACE = null
-var reactions: REACTIONS = null
+var session: SESSION = null
 var history: HISTORY = null
 ## Hands' caress signal; the close window counts its time.
 var caress_active := Callable()
@@ -56,9 +54,8 @@ var _close_committed := false
 
 ## The phase's act collaborators, handed over once by the Act node; an unwired part (a pure suite)
 ## skips the close presentation.
-func wire(face_in: FACE, reactions_in: REACTIONS, history_in: HISTORY) -> void:
-	face = face_in
-	reactions = reactions_in
+func wire(session_in: SESSION, history_in: HISTORY) -> void:
+	session = session_in
 	history = history_in
 
 
@@ -111,10 +108,9 @@ func _finish_close() -> void:
 	close_caress_earned = close_caress_seconds >= STAY_CLOSE_CARESS_SECONDS
 	L.debug("stay close caressed=%s caress_seconds=%.1f", [
 		str(close_caress_earned), close_caress_seconds])
-	if is_instance_valid(face):
-		face.set_face(0.9, FACE.AFTERGLOW_CLOSE_LIDS)
-	if is_instance_valid(reactions):
-		reactions.hearts_burst()
+	if session != null:
+		session.face_afterglow(true)
+		session.reactions_hearts_burst()
 
 
 ## The close window's history. Finish calls this once the verdict exists; the face and hearts

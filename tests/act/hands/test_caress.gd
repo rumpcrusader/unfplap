@@ -18,6 +18,8 @@ const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 
 
 class FlankPony extends Node3D:
@@ -634,7 +636,8 @@ func run() -> void:
 	check(prefetched >= 20, "the background fit covers every authored area")
 	var warm_ctx: T.Context = T.Context.new()
 	warm_ctx.camera = CAMERA.new(warm_ctx)
-	warm_ctx.mare = stand_pony
+	warm_ctx.mare = BODY.new(stand_pony, "", null)
+	warm_ctx.player = PLAYER_BODY.new(stand_pony, stand_pony)
 	warm_ctx.camera.lean_forward = 0.0
 	warm_ctx.physics_delta = 0.016
 	var warm_view: RefCounted = VIEW.new()
@@ -755,7 +758,8 @@ func run() -> void:
 	var coat_context := MODEL.CoatContext.new()
 	coat_context.contact_smooth = 0.0
 	coat_context.normal_deg_s = 0.0
-	var coat_frame: Transform3D = coat_engine.call("coat_frame", flank_pony, MODEL.Side.RIGHT,
+	var coat_body := BODY.new(flank_pony, "", null)
+	var coat_frame: Transform3D = coat_engine.call("coat_frame", coat_body, MODEL.Side.RIGHT,
 		Vector3(0.0, 1.0, 0.0), Vector3.UP, Vector3.FORWARD, 0.02, coat_context)
 	check(coat_frame.is_finite(), "the shared engine builds a hull palm frame")
 	check(near(coat_frame.origin.y, 1.02, 0.001),

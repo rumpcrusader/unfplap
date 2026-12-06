@@ -5,10 +5,11 @@ extends Node
 const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const Body := preload("res://mods/unfplap/act/body/handle.gd")
 const DURATION := 20.0
 const TUCK_LIFT := -0.34
 
-var pony: Node3D
+var body: Body = null
 var runtime: Node
 
 var _left := DURATION
@@ -18,9 +19,10 @@ var _tail: TAIL
 
 
 func _ready() -> void:
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if body == null or not body.live():
 		queue_free()
 		return
+	var pony := body.node()
 	var found: Dictionary = TAIL_CHAIN.resolve(pony)
 	if found.is_empty():
 		return
@@ -42,7 +44,7 @@ func _physics_process(delta: float) -> void:
 	if _done:
 		return
 	PERF.begin("tail_tuck_physics")
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if body == null or not body.live():
 		_finish()
 	elif _fade > 0.0:
 		_fade -= delta

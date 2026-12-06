@@ -6,6 +6,7 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("res://mods/unfplap/act/body/handle.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
@@ -117,7 +118,7 @@ func _bed_look() -> void:
 ## The camera's start point in the act: his eye on the placed rig. The pre-act local x/z are kept
 ## and the act's eye line is the height the placement gave him.
 func _bed_eye() -> Vector3:
-	var body := WORLD.player_rig()
+	var body := _ctx().player.rig() if _ctx() != null and _ctx().player != null else null
 	if not is_instance_valid(body):
 		return camera.global_position
 	return body.global_transform * Vector3(_base_local.x, float(_ctx().camera.eye_line),
@@ -412,9 +413,10 @@ func _apply_standing_lean_look() -> void:
 	if not bool(_ctx().camera.free_camera_active) or _pose_family() != "standing" \
 			or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view):
 		return
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
+			or not is_instance_valid(_ctx().player.rig()):
 		return
-	var body: Node3D = WORLD.player_rig()
+	var body: Node3D = _ctx().player.rig()
 	var lean_scale := float(_ctx().camera.standing_lean_scale)
 	var yaw := float(_ctx().camera.look_yaw) + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
 		* float(_ctx().camera.lean_view_side) * lean_scale
@@ -427,10 +429,10 @@ func _apply_standing_lean_look() -> void:
 		+ deg_to_rad(C.camera_pitch_deg),
 		-1.5, 1.5)
 	body.rotation.y = yaw
-	var anon := WORLD.anon()
+	var anon := _ctx().player.anon()
 	anon.set_pitch(pitch)
 	if anon.form() == null:
-		var view: Camera3D = WORLD.camera()
+		var view: Camera3D = _ctx().player.camera()
 		if is_instance_valid(view):
 			view.rotation.x = pitch
 
@@ -438,7 +440,7 @@ func _apply_standing_lean_look() -> void:
 func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> void:
 	if not is_instance_valid(camera):
 		return
-	var seated := WORLD.anon().seat() != null
+	var seated := _ctx() != null and _ctx().player != null and _ctx().player.anon().seat() != null
 	var eye_height := _standing_eye_height()
 	if _base_saved and not camera.top_level and not seated:
 		camera.position = Vector3(
@@ -485,13 +487,16 @@ func _lock_body_facing() -> void:
 	# The facing lock holds only while a pose is live; the Act's exit resets the facing.
 	if not _pose_live():
 		return
+	var view := _body()
+	if view == null or view.node() != pony or view.navigator() == null:
+		return
 	var t: Transform3D = pony.global_transform
 	var scale := t.basis.get_scale()
 	t.basis = (_facing_override if _facing_override_on else _facing_basis).scaled(scale)
 	pony.global_transform = t
 	# stay() clears the route, but conversation facing still writes face_point and can make
 	# her take a turn step. Clear both late in the tick so the act owns the body facing.
-	WORLD.navigator(pony).clear_facing()
+	view.navigator().clear_facing()
 
 
 func _glance_back_fade() -> float:
@@ -503,6 +508,10 @@ func _glance_back_fade() -> float:
 func _drive_glance(delta: float) -> void:
 	if not _has_facing or _pose_family() != "standing" or not is_instance_valid(pony):
 		return
+	var body := _body()
+	if body == null or body.node() != pony or body.pony() == null:
+		return
+	var body_view := body.pony()
 	# The base kiss owns the head and gaze while it runs or releases. Clear the shoulder reach's
 	# forced over-the-shoulder look so the two head poses do not fight and clip.
 	if _kiss_active():
@@ -526,12 +535,12 @@ func _drive_glance(delta: float) -> void:
 	# begin before the pose session builds, so wait for the config instead of indexing an empty one.
 	if _pose_cfg.is_empty():
 		return
-	var secondary: Object = pony.get("secondary")
+	var secondary: Object = body.physical().secondary()
 	if not str(_ctx().camera.forced_glance).is_empty():
 		_glance_sign_set = true
 		_glance_sign = 1.0 if str(_ctx().camera.forced_glance) == "L" else -1.0
 		_glance_back = true
-		if WORLD.pony(pony).look_toward(secondary, _glance_angles(), 0.4):
+		if body_view.look_toward(secondary, _glance_angles(), 0.4):
 			_aim_eyes_at_player()
 		return
 	if lean_up:
@@ -539,7 +548,7 @@ func _drive_glance(delta: float) -> void:
 			_glance_sign = 1.0
 			_glance_sign_set = true
 		_glance_back = true
-		if WORLD.pony(pony).look_toward(secondary, _glance_angles(), 0.3):
+		if body_view.look_toward(secondary, _glance_angles(), 0.3):
 			_aim_eyes_at_player()
 		return
 	if not is_instance_valid(secondary) or not secondary.has_method("look_toward"):
@@ -548,7 +557,7 @@ func _drive_glance(delta: float) -> void:
 		_glance_wait = randf_range(float(_pose_cfg["glance_min"]), float(_pose_cfg["glance_max"]))
 	if _glance_left > 0.0:
 		_glance_left -= delta
-		WORLD.pony(pony).look_toward(secondary, _glance_angles(), 0.4)
+		body_view.look_toward(secondary, _glance_angles(), 0.4)
 		_aim_eyes_at_player()
 		if _glance_left <= 0.0:
 			_glance_wait = randf_range(float(_pose_cfg["glance_min"]), float(_pose_cfg["glance_max"]))
@@ -558,7 +567,7 @@ func _drive_glance(delta: float) -> void:
 		_glance_left = float(_pose_cfg["glance_hold"])
 		_glance_back = randf() < float(_pose_cfg["glance_back_chance"])
 		_glance_sign_set = false
-	WORLD.pony(pony).look_toward(secondary, Vector3.ZERO, 0.4)
+	body_view.look_toward(secondary, Vector3.ZERO, 0.4)
 
 
 ## Pupils/eyes follow Anon during a glance. The native eye modifier exposes `target_world` and
@@ -566,16 +575,23 @@ func _drive_glance(delta: float) -> void:
 func _aim_eyes_at_player() -> void:
 	if not is_instance_valid(pony):
 		return
-	var view: Camera3D = WORLD.camera()
+	var body := _body()
+	if body == null or body.node() != pony or body.pony() == null:
+		return
+	var view: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
 	var target: Vector3 = view.global_position if is_instance_valid(view) else pony.global_position
-	WORLD.pony(pony).aim_eyes(target)
+	body.pony().aim_eyes(target)
 
 
 func _glance_angles() -> Vector3:
-	var head := WORLD.pony(pony).listen_point()
+	var body := _body()
+	if body == null or body.node() != pony or body.pony() == null:
+		return Vector3.ZERO
+	var head := body.pony().listen_point()
 	var target: Vector3 = head
-	if is_instance_valid(WORLD.player_rig()):
-		var view: Camera3D = WORLD.camera()
+	var player := _ctx().player if _ctx() != null else null
+	if player != null and is_instance_valid(player.rig()):
+		var view: Camera3D = player.camera()
 		if is_instance_valid(view):
 			target = view.global_position
 	var local: Vector3 = pony.global_basis.inverse() * (target - head)
@@ -601,10 +617,11 @@ func _clamp_look() -> void:
 		# The authored look path owns the bed camera's orientation; clamping the player camera here
 		# would overwrite the path's pitch on the render frame.
 		return
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
+			or not is_instance_valid(_ctx().player.rig()):
 		return
-	var body: Node3D = WORLD.player_rig()
-	var anon := WORLD.anon()
+	var body: Node3D = _ctx().player.rig()
+	var anon := _ctx().player.anon()
 	var form := anon.form()
 	# AnonPony lying/sitting has her own body-yaw limit; never widen it.
 	anon.clamp_view()
@@ -619,13 +636,18 @@ func _clamp_look() -> void:
 	var want := float(_ctx().camera.look_pitch) + clampf(pitch_now - float(_ctx().camera.look_pitch), -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT)
 	if absf(pitch_now - want) > 0.00001:
 		anon.set_pitch(want)
-	var view: Camera3D = WORLD.camera()
+	var view: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
 	if form == null and is_instance_valid(view):
 		view.rotation.x = want
 
 
+## The act's typed body handle, or null outside an act.
+func _body() -> Body:
+	return _ctx().mare if _ctx() != null else null
+
+
 func _sync() -> void:
-	pony = _ctx().mare if _ctx() != null else null
+	pony = _body().node() if _body() != null else null
 	bed = _ctx().request.bed if _ctx() != null else null
 	camera = _ctx().camera.camera if _ctx() != null else null
 	var view: Variant = _ctx().pose_view if _ctx() != null else null
@@ -641,20 +663,25 @@ func _sync() -> void:
 
 
 ## The pose family from the pose view: `bed` and `standing` are the two views.
-## The kiss part's live reads, or the no-kiss values outside an act.
+## The act's body session, or null outside an act; the kiss reads go through it.
+func _session() -> RefCounted:
+	return _ctx().body_session if _ctx() != null else null
+
+
+## The kiss's live reads, or the no-kiss values outside an act.
 func _kiss_amount() -> float:
-	var kiss: RefCounted = _ctx().kiss if _ctx() != null else null
-	return kiss.amount() if kiss != null else 0.0
+	var session := _session()
+	return session.kiss_amount() if session != null else 0.0
 
 
 func _kiss_side() -> float:
-	var kiss: RefCounted = _ctx().kiss if _ctx() != null else null
-	return kiss.side() if kiss != null else 0.0
+	var session := _session()
+	return session.kiss_side() if session != null else 0.0
 
 
 func _kiss_active() -> bool:
-	var kiss: RefCounted = _ctx().kiss if _ctx() != null else null
-	return kiss.shown() if kiss != null else false
+	var session := _session()
+	return session.kiss_shown() if session != null else false
 
 
 func _pose_family() -> String:
@@ -672,8 +699,9 @@ func _missionary_body_scale() -> float:
 	# The real body size, the same number the pose placement and the anatomy use. The body scales
 	# with the rig, so the eye, the head clearance and the kiss distance must too; a floor keeps
 	# a degenerate rig from dividing by zero.
-	if is_instance_valid(pony) and pony.get("body_scale") != null:
-		return maxf(float(pony.get("body_scale")), 0.1)
+	var body := _body()
+	if body != null and body.live():
+		return maxf(body.scale(), 0.1)
 	return 1.0
 
 

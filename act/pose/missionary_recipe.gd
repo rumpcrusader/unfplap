@@ -4,7 +4,6 @@ extends "res://mods/unfplap/act/pose/pose_driver.gd"
 ## base resets the head bone to rest and the gaze solve aims its frame at Anon.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 var _config: Dictionary = {}
 
@@ -101,10 +100,12 @@ func _head_gaze_frame(rig, sk: Skeleton3D) -> Dictionary:
 					"up": world.basis.y.normalized()}
 		# A headless/test rig may not have the link. Fall back to the head skeleton's own gaze
 		# from the last update, then to the body bone.
-		var forward := WORLD.pony(mare).awareness()
-		var origin := WORLD.pony(mare).skull_world()
-		if forward.length_squared() > 0.000001 and origin.is_finite():
-			return {"origin": origin, "forward": forward.normalized(), "up": Vector3.UP}
+		var view: Variant = rig.pony_view
+		if view != null:
+			var forward: Vector3 = view.awareness()
+			var origin: Vector3 = view.skull_world()
+			if forward.length_squared() > 0.000001 and origin.is_finite():
+				return {"origin": origin, "forward": forward.normalized(), "up": Vector3.UP}
 	return {"origin": world.origin, "forward": world.basis.z.normalized(),
 		"up": world.basis.y.normalized()}
 

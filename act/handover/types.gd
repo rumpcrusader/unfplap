@@ -1,7 +1,7 @@
 extends RefCounted
-## The body-change part's own types: the watcher action, the read side the Act fills and the
-## release/resume seams the Act implements. The part and the Act both import this file; the part's
-## behaviour stays in `act/handover.gd`.
+## The body-change part's own types: the watcher action, the read side the Act fills and the six
+## hooks the Act implements. The part and the Act both import this file; the part's behaviour stays
+## in `act/handover.gd`.
 
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 
@@ -42,97 +42,27 @@ class Reads extends RefCounted:
 	var dialogue: DIALOGUE = null
 
 
-## The ordered release/resume seams the Act implements. Every method is a no-op by default, so a
-## suite can drive the handover without a scene.
-class Swap extends RefCounted:
-	## Break the owner's back-reference to this adapter before the Act frees its parts.
-	func release_graph() -> void:
-		pass
-
-	func attach_to_world() -> void:
-		pass
-
+## The six hooks the body-change part asks the Act for: the scene and input state the part cannot
+## own. Every method is a no-op by default, so a suite can drive the handover without a scene.
+class Hooks extends RefCounted:
 	func release_carry() -> bool:
 		return false
 
-	func release_contacts() -> void:
-		pass
-
 	func remember_auto() -> void:
-		pass
-
-	func release_act_body() -> void:
-		pass
-
-	func release_scene() -> void:
-		pass
-
-	func release_swap_pose() -> void:
-		pass
-
-	func restore_camera() -> void:
-		pass
-
-	func stop_breath() -> void:
-		pass
-
-	func resume_body() -> void:
-		pass
-
-	func prepare_anatomy_act() -> void:
-		pass
-
-	func apply_resume_settings() -> void:
-		pass
-
-	func rebind_reactions() -> void:
-		pass
-
-	func rebuild_act_pose() -> void:
-		pass
-
-	func reset_visual_for_form() -> void:
-		pass
-
-	func reset_pelvis() -> void:
-		pass
-
-	func reset_lean() -> void:
-		pass
-
-	func open_camera() -> void:
-		pass
-
-	func reset_wings() -> void:
-		pass
-
-	func claim_nav() -> void:
-		pass
-
-	func pause_face_turn() -> void:
-		pass
-
-	func reset_face() -> void:
-		pass
-
-	func apply_pose_change() -> void:
-		pass
-
-	func begin_integrations() -> void:
-		pass
-
-	func sync_hud() -> void:
 		pass
 
 	func resume_auto() -> void:
 		pass
 
-	func rebind_body() -> void:
+	func sync_hud() -> void:
 		pass
 
-	## Adopt a body whose spawn hook was late. False means the roster has not seen it yet.
+	## The Act checks the roster and asks the handover to own the pending body.
 	func adopt_pending_body(_body: Node) -> bool:
 		return false
+
+	func open_vr() -> void:
+		pass
 
 
 ## One form request's typed answer.

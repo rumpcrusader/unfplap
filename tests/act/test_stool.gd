@@ -10,6 +10,8 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 
 
 
@@ -20,6 +22,7 @@ class FakeFacade extends "res://mods/unfplap/stool/api.gd":
 	var height := 0.20
 	var built: Array = []
 	var freed: Array = []
+	var fail_next := false
 
 	func gap(_opening: float, _hoof: float, _root: float, _foot: float) -> float:
 		return gap_value
@@ -50,6 +53,10 @@ class FakeFacade extends "res://mods/unfplap/stool/api.gd":
 
 	func build_prop(_host: Node, at: Vector3, _yaw: float, _count: int = 1, _step: float = 0.20,
 			_ignore: PhysicsBody3D = null) -> PROP.Stack:
+		if fail_next:
+			fail_next = false
+			built.append(null)
+			return null
 		var node := Node3D.new()
 		node.name = "FakeStool"
 		built.append(node)
@@ -129,11 +136,42 @@ func _fixture() -> Dictionary:
 	root.add_child(game)
 	root.add_child(inventory)
 	var act: RefCounted = ACT.new()
-	act.bind(facade, pony, player, main.anatomy)
+	var body := BODY.new(pony, "stool_mare")
+	var player_body := PLAYER_BODY.new(player, player)
+	act.bind(facade, body, player_body, main.anatomy)
 	return {
 		"act": act, "facade": facade, "pony": pony, "player": player, "main": main,
 		"game": game, "inventory": inventory, "store": store, "anatomy": main.anatomy,
+		"body": body, "player_body": player_body,
 	}
+
+
+## A failed re-placement clears the previous stack's lift, height and floor, so release cannot lower
+## the player on state the old stack left behind.
+func _check_failed_replacement() -> void:
+	var made := _fixture()
+	var act: RefCounted = made["act"]
+	var store = made["store"]
+	var player: Node3D = made["player"]
+	store.slots[0] = {"id": ITEM.ID, "count": 1}
+	store.slots[1] = {"id": ITEM.ID, "count": 1}
+	check(bool(act.call("take_items", 2)), "the failed-replacement fixture takes two units")
+	check(is_equal_approx((act.call("place", Vector3(1.0, 0.5, 2.0), 0.0, 0.0) as Vector3).y,
+		0.405), "the fixture places one stack")
+	player.global_position = Vector3(1.0, 0.405, 2.0)
+	(made["facade"] as FakeFacade).fail_next = true
+	var target := Vector3(2.0, 0.5, 3.0)
+	var answer: Vector3 = act.call("place", target, 0.0, 0.0)
+	check(answer.is_equal_approx(target), "a failed re-placement answers the unraised target")
+	check(act.get("node") == null, "a failed re-placement drops the prop handle")
+	check(act.get("prop") == null, "a failed re-placement drops the stack record")
+	check(not bool(act.get("lifted")), "a failed re-placement clears the lift")
+	check_approx(float(act.get("height_m")), 0.0, "a failed re-placement clears the height")
+	check_approx(float(act.get("floor_y")), 0.0, "a failed re-placement clears the floor")
+	act.call("release")
+	check(is_equal_approx(player.global_position.y, 0.405),
+		"the release cannot lower him with the failed stack's stale state")
+	_free(made)
 
 
 func _free(made: Dictionary) -> void:
@@ -158,7 +196,9 @@ func _free(made: Dictionary) -> void:
 func run() -> void:
 	_check_rule()
 	_check_items()
+	_check_rebind()
 	_check_place_release()
+	_check_failed_replacement()
 
 	if failures == 0:
 		print("STOOL_ACT_PASS")
@@ -212,6 +252,23 @@ func _check_items() -> void:
 	_free(made)
 
 
+## A body swap re-points the stool's handle; the reach rule and the debug row read the new body.
+func _check_rebind() -> void:
+	var made := _fixture()
+	var act: RefCounted = made["act"]
+	var swap := Node3D.new()
+	swap.name = "SwapBody"
+	root.add_child(swap)
+	act.call("rebind", BODY.new(swap, "stool_swap"), made["player_body"], made["anatomy"])
+	check(str(act.call("state_text")).contains("pony=SwapBody"),
+		"the rebind reads the new body through the handle")
+	check(bool(act.call("applies")), "the rebind keeps the stool rule live")
+	act.call("rebind", made["body"], made["player_body"], made["anatomy"])
+	root.remove_child(swap)
+	swap.free()
+	_free(made)
+
+
 func _check_place_release() -> void:
 	var made := _fixture()
 	var act: RefCounted = made["act"]
@@ -229,9 +286,17 @@ func _check_place_release() -> void:
 	check((act.get("tokens") as Array).size() == 2, "placing keeps both checked-out tokens")
 	check((act.get("slots") as Array).size() == 2, "placing keeps both case slots")
 	check((made["facade"] as FakeFacade).built.size() == 1, "the facade built one stack")
+	var first_node: Node3D = act.get("node")
+	act.call("place", target + Vector3(1.0, 0.0, 0.0), 0.0, 0.0)
+	check((made["facade"] as FakeFacade).freed.size() == 1,
+		"a re-placement frees the old stack first")
+	check((made["facade"] as FakeFacade).built.size() == 2,
+		"a re-placement builds one new stack")
+	check(is_instance_valid(act.get("node")) and act.get("node") != first_node,
+		"a re-placement keeps the new prop")
 	player.global_position = Vector3(1.0, 0.4, 2.0)
 	act.call("release")
-	check((made["facade"] as FakeFacade).freed.size() == 1, "the release frees the stack")
+	check((made["facade"] as FakeFacade).freed.size() == 2, "the release frees the stack")
 	check(act.get("node") == null, "the release drops the prop handle")
 	check(not bool(act.get("lifted")), "the release lowers the stack")
 	check(is_equal_approx(player.global_position.y, 0.002), "the release lowers the player")

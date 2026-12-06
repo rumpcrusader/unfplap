@@ -1,0 +1,248 @@
+extends RefCounted
+## A stable presented body: the current node, its form, the identity id and the typed world views
+## resolved from that node. The node and the form may change; this object does not. Only the act's
+## body package retargets it, and a consumer reads the node at use instead of caching it.
+
+const BodyForm := preload("../../shared/body_form.gd")
+const World := preload("../../world/api.gd")
+const Anatomy := preload("../../anatomy/mare/node.gd")
+const Heat := preload("../../heat/node.gd")
+const Cycle := preload("../../shared/cycle.gd")
+const BodyPhysical := preload("physical.gd")
+
+## The current body; null while unbound, cleared, or bound to a node that was freed.
+var _node: Node3D = null
+var _form: BodyForm.BodyForm = null
+var _id := ""
+## The typed views are re-pointed on every bind and dropped by the clear.
+var _pony: World.Pony = null
+var _navigator: World.Navigator = null
+## One passive physical sub-view for the pair's whole life; it reads the node at use.
+var _physical: BodyPhysical = null
+
+
+## A null form becomes BodyForm.default_form(node); the physical sub-view is created once
+## here and retained across every retarget.
+func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null) -> void:
+	_id = id
+	_physical = BodyPhysical.new(self)
+	_bind(node, form if form != null else BodyForm.default_form(node))
+
+
+## Internal: retarget to the presented body and form. Session/actions only.
+func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
+	_node = node if is_instance_valid(node) else null
+	_form = form if form != null else BodyForm.default_form(_node)
+	_pony = World.pony(_node) if _node != null else null
+	_navigator = World.navigator(_node) if _node != null else null
+
+
+## Internal: replace the form on the same presented body. Session/actions only.
+func _set_form(form: BodyForm.BodyForm) -> void:
+	if form != null:
+		_form = form
+
+
+## Internal: drop the node and views but keep the id. Session/actions only.
+func _clear() -> void:
+	_node = null
+	_pony = null
+	_navigator = null
+
+
+## True while the presented node exists and is inside the tree.
+func live() -> bool:
+	return is_instance_valid(_node) and _node.is_inside_tree()
+
+
+## The stable identity id, unchanged by a form change.
+func id() -> String:
+	return _id
+
+
+## The current form; never null while the handle is constructed.
+func form() -> BodyForm.BodyForm:
+	return _form
+
+
+## The current form id, or the identity id for the own form.
+func form_id() -> String:
+	var value := _form.form_id.strip_edges() if _form != null else ""
+	return value if not value.is_empty() else _id
+
+
+## The form's display name, or the node's name when the form has none.
+func display_name() -> String:
+	var named := _form.form_name.strip_edges() if _form != null else ""
+	if not named.is_empty():
+		return named
+	if is_instance_valid(_node):
+		return str(_node.name)
+	return _id
+
+
+## The presented body's live scale; 1.0 when the body is gone.
+func scale() -> float:
+	var view := pony()
+	return view.body_scale() if view != null else 1.0
+
+
+## The presented body's world position; ZERO when the body is gone.
+func position() -> Vector3:
+	return _node.global_position if is_instance_valid(_node) else Vector3.ZERO
+
+
+## The presented body's world basis; IDENTITY when the body is gone.
+func basis() -> Basis:
+	return _node.global_basis if is_instance_valid(_node) else Basis.IDENTITY
+
+
+## A basis-only write for the camera view; never resets motion. A full transform write
+## (Hold's scene restore) uses reset_motion().
+func set_basis(value: Basis) -> void:
+	if is_instance_valid(_node):
+		_node.global_basis = value
+
+
+## The presented body's world transform; IDENTITY when the body is gone.
+func transform() -> Transform3D:
+	return _node.global_transform if is_instance_valid(_node) else Transform3D.IDENTITY
+
+
+## The one raw-node escape hatch, for APIs that require the current node.
+## Never cache it across a body change; guard with live().
+func node() -> Node3D:
+	return _node if is_instance_valid(_node) else null
+
+
+## The typed physical views the remaining parts read. The face/reactions/kiss/wings
+## views are private to act/body and have no public accessor here.
+func pony() -> World.Pony:
+	if _pony == null and is_instance_valid(_node):
+		_pony = World.pony(_node)
+	return _pony
+
+
+func navigator() -> World.Navigator:
+	if _navigator == null and is_instance_valid(_node):
+		_navigator = World.navigator(_node)
+	return _navigator
+
+
+## The passive physical-part sub-view. It reads the current node at use and never
+## caches it; only the physical consumers in the plan are allowed to call this.
+func physical() -> BodyPhysical:
+	return _physical
+
+
+## The per-body anatomy node (cast to the mare node), or null when off.
+func anatomy() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	return _node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
+
+
+## Her requested posture name; empty when the body keeps no posture.
+func posture() -> String:
+	var view := pony()
+	return view.posture_requested() if view != null else ""
+
+
+## Request a posture; a body with no posture ignores it.
+func request_posture(value: String) -> void:
+	var view := pony()
+	if view != null:
+		view.request_posture(value)
+
+
+## True while the game holds her.
+func is_held() -> bool:
+	return pony().is_held() if pony() != null else false
+
+
+## True while the body reports itself grounded.
+func grounded() -> bool:
+	return pony().grounded() if pony() != null else false
+
+
+## True while the optional heat cycle says she is in heat. Resolve the current body's
+## UnfplapHeat child at use; never cache the Heat node across a retarget.
+func in_heat() -> bool:
+	if not is_instance_valid(_node):
+		return false
+	var heat := _node.get_node_or_null(Heat.NODE_NAME) as Heat
+	if heat == null:
+		return false
+	return heat.phase(_node) == Cycle.HEAT
+
+
+## True while the game marks her asleep.
+func sleeping() -> bool:
+	if not is_instance_valid(_node):
+		return false
+	return bool(_node.get("sleeping"))
+
+
+## Clear the game's sleeping flag.
+func wake() -> void:
+	if not is_instance_valid(_node) or _node.get("sleeping") == null:
+		return
+	_node.sleeping = false
+
+
+## Set or clear the act's sex-active marker.
+func set_sex_active(on: bool) -> void:
+	if is_instance_valid(_node):
+		_node.set_meta("sex_active", on)
+
+
+func clear_sex_active() -> void:
+	if is_instance_valid(_node) and _node.has_meta("sex_active"):
+		_node.remove_meta("sex_active")
+
+
+## The stock Affection attachment node, or null. This is a typed game-attachment read,
+## not a second body-handle escape; node() stays the only presented-body escape.
+func affection() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	return _node.get_node_or_null("Affection")
+
+
+## The stock Affection kind, or "".
+func affection_kind() -> String:
+	var node := affection()
+	if node == null:
+		return ""
+	var kind: Variant = node.get("kind")
+	return kind if kind is String else ""
+
+
+## Reset the body's physics interpolation.
+func reset_physics_interpolation() -> void:
+	if is_instance_valid(_node):
+		_node.reset_physics_interpolation()
+
+
+## Put the body at a transform without its own motion; this is the full-transform path
+## Hold's scene restore uses.
+func reset_motion(at: Transform3D) -> void:
+	if not is_instance_valid(_node):
+		return
+	if _node.has_method("reset_motion"):
+		_node.reset_motion(at)
+		return
+	_node.global_transform = at
+
+
+## Set the presented body's velocity; the player handle has its own rig-targeted overload.
+func set_velocity(value: Vector3) -> void:
+	if live():
+		World.set_velocity(_node, value)
+
+
+## Release a game rest/couch lease on this body.
+func release_rest() -> bool:
+	if not is_instance_valid(_node):
+		return true
+	return World.release_rest(_node)

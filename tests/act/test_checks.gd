@@ -10,6 +10,8 @@ const MARES := preload("res://mods/unfplap/mares/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 
 
@@ -71,7 +73,8 @@ func before() -> void:
 	_ctx.request.mare = _mare
 	_ctx.request.mare_id = "check_mare"
 	_ctx.request.pose = CATALOG.MISSIONARY
-	_ctx.mare = _mare
+	_ctx.mare = BODY.new(_mare, "check_mare", null)
+	_ctx.player = PLAYER_BODY.new(_player, _player)
 	_ctx.mare_id = "check_mare"
 	_ctx.mares = _mares
 
@@ -114,12 +117,12 @@ func _check_roster_gate() -> void:
 	check(not CHECKS.can_start(_ctx), "a mare who is not available cannot start")
 	_mares.available_now = true
 	var parked := Node3D.new()
-	_ctx.mare = parked
+	_ctx.mare = BODY.new(parked, "parked", null)
 	check(not CHECKS.can_start(_ctx), "a body outside the tree cannot start")
 	parked.free()
 	_ctx.mare = null
 	check(not CHECKS.can_start(_ctx), "a missing body cannot start")
-	_ctx.mare = _mare
+	_ctx.mare = BODY.new(_mare, "check_mare", null)
 	check(CHECKS.can_start(_ctx), "the ready pair starts")
 
 
@@ -166,7 +169,7 @@ func _check_pose_place() -> void:
 func _check_cradle_gate() -> void:
 	var mare := FakeCradleMare.new()
 	root.add_child(mare)
-	_ctx.mare = mare
+	_ctx.mare = BODY.new(mare, "check_cradle", null)
 	_ctx.request.mare = mare
 	_ctx.request.source = CHECKS.CRADLE
 	_mares.available_now = false
@@ -190,6 +193,6 @@ func _check_cradle_gate() -> void:
 	_ctx.request.source = ""
 	_mares.available_now = true
 	check(CHECKS.can_start(_ctx), "the other sources keep the roster's row")
-	_ctx.mare = _mare
+	_ctx.mare = BODY.new(_mare, "check_mare", null)
 	_ctx.request.mare = _mare
 	mare.queue_free()

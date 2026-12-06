@@ -145,6 +145,18 @@ class FakePose extends POSE_TYPES.Pose:
 	func bind_body(_mare: Node3D) -> void:
 		pass
 
+	func unmount_body() -> void:
+		pass
+
+	func rebind_contacts(_view: POSE_VIEW) -> void:
+		pass
+
+	func family() -> String:
+		return ""
+
+	func pose_id() -> String:
+		return ""
+
 	func bind_ctx(_ctx: T.Context) -> void:
 		pass
 
@@ -307,7 +319,8 @@ func _check_step() -> void:
 		"the afterglow phase reaches the anatomy")
 
 
-## Her climax fires once per handle, on the first climax step.
+## Her climax fires once per act, across a handle replacement: a swap that enters a new handle in
+## CLIMAX must not fire the act's climax twice.
 func _check_climax() -> void:
 	var ctx := _context()
 	var fake := FakeAct.new()
@@ -315,11 +328,15 @@ func _check_climax() -> void:
 	var stage := _stage(ctx)
 	stage.step(0.02, _view(), "Progress", true)
 	stage.step(0.02, _view(), "Progress", true)
-	check_eq(fake.climaxes, 1, "one handle gets one anatomy climax")
-	ctx.anatomy_act = FakeAct.new()
+	check_eq(fake.climaxes, 1, "one act fires one anatomy climax")
+	var resumed := FakeAct.new()
+	ctx.anatomy_act = resumed
+	stage.clear_handle()
+	check(ctx.anatomy_act == null, "the swap clears the closed handle")
+	ctx.anatomy_act = resumed
 	stage.step(0.02, _view(), "Progress", true)
-	check_eq((ctx.anatomy_act as FakeAct).climaxes, 1,
-		"a new handle gets its own climax")
+	check_eq(resumed.climaxes, 0, "a resumed handle gets no second climax")
+	check_eq(resumed.stages.size(), 1, "the cleared stage still steps the new handle")
 
 
 ## V toggles the opening after her consent and N requests the standing oral edge while the anatomy

@@ -10,6 +10,13 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
+const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
+const POSES := preload("res://mods/unfplap/act/pose/session.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
 
 const MARE_ID := "finish_mare"
 
@@ -28,6 +35,41 @@ class StubReadiness extends READINESS:
 ## The bound world the view rows read.
 class FakeGame extends Node:
 	var headset_view := false
+
+
+## The session's one exit surface, recorded so the teardown order is one assert.
+class RecordingSession extends SESSION:
+	var log: Array[String] = []
+
+	func begin_exit() -> void:
+		log.append("begin_exit")
+
+	func exit_parts() -> void:
+		log.append("exit_parts")
+
+	func exit_end() -> void:
+		log.append("exit_end")
+
+	func release_graph() -> void:
+		log.append("release_graph")
+
+	func face_post_act(_context: FaceBeat) -> void:
+		log.append("face_post_act")
+
+
+## The HUD calls Finish makes on a ready world.
+class StubHud extends HUD:
+	func _init() -> void:
+		pass
+
+	func act_inventory(_hidden: bool) -> void:
+		pass
+
+	func hide_act() -> void:
+		pass
+
+	func hide_all() -> void:
+		pass
 
 
 var _world: FakeGame
@@ -61,6 +103,8 @@ func run() -> void:
 	_check_view_and_form()
 	_check_grade()
 	_check_place_and_consent()
+	_check_finish_teardown()
+	_check_post_act_face()
 	if failures == 0:
 		print("ACT_FINISH_PASS")
 	finish()
@@ -110,6 +154,47 @@ func _check_place_and_consent() -> void:
 	check(not _wanted(stopped), "her own stop closes the rejoin")
 
 
+## Finish's one session exit: begin_exit first, then the release halves around the scene give-back,
+## and the graph break last.
+func _check_finish_teardown() -> void:
+	var ctx: T.Context = _context("")
+	ctx.request.bed = null
+	ctx.pose = POSES.new(null, null, ctx)
+	ctx.hud = StubHud.new()
+	var session := RecordingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
+	ctx.body_session = session
+	var finish := FINISH.new(Types.FinishReason.ABORTED)
+	finish.enter(ctx)
+	check_eq(session.log, ["begin_exit"], "Finish.enter begins the one exit first")
+	check(not ctx.done, "begin_exit does not finish the act by itself")
+	finish.call("_release", ctx)
+	check_eq(session.log, ["begin_exit", "exit_parts", "exit_end", "release_graph"],
+		"the parts release, the scene gives back and the graph breaks in order")
+	check_null(ctx.body_session, "the release clears the finished session handle")
+	var hud: StubHud = ctx.hud
+	ctx.hud = null
+	hud.free()
+
+
+## The post-act face is a session verb, and it still lands after the parts were released.
+func _check_post_act_face() -> void:
+	var ctx: T.Context = _context("")
+	ctx.request.bed = null
+	var session := RecordingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
+	ctx.body_session = session
+	session.exit_parts()
+	var finish := FINISH.new(Types.FinishReason.COMPLETED)
+	finish.call("_post_act", ctx)
+	check_eq(session.log, ["exit_parts", "face_post_act"],
+		"the post-act face lands after the parts released")
+	var beat: Node = _mare.get_node_or_null("UnfplapAftercare")
+	check_not_null(beat, "the aftercare beat starts on her body")
+	if beat != null:
+		check_same(beat.get_parent(), _mare, "the aftercare beat parents under her body")
+		check_same(beat.get("body"), ctx.mare, "the aftercare beat holds the body handle")
+		beat.free()
+
+
 func _wanted(ctx: T.Context, frame := "bed") -> bool:
 	var finish := FINISH.new(Types.FinishReason.COMPLETED)
 	return bool(finish.call("_rejoin_wanted", ctx, frame))
@@ -124,7 +209,8 @@ func _context(source: String) -> T.Context:
 	ctx.request.source = source
 	ctx.request.bed = _bed
 	ctx.request.serial = 3
-	ctx.mare = _mare
+	ctx.mare = BODY.new(_mare, MARE_ID, null)
+	ctx.player = PLAYER_BODY.new(_rig, _rig)
 	ctx.mare_id = MARE_ID
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.metrics.aftercare_min = 10
@@ -132,6 +218,7 @@ func _context(source: String) -> T.Context:
 	ctx.verdict = Types.ActSummary.new()
 	ctx.verdict.skipped = false
 	ctx.verdict.grade = "great"
-	ctx.consent = CONSENT.new(_mare, null, MARE_ID, "event", null, null, null)
+	ctx.consent = CONSENT.new(SESSION.new(ctx.mare, ctx.player, BODY_OPS.new()), null, MARE_ID,
+		"event", null, null)
 	ctx.consent.start("normal", true)
 	return ctx

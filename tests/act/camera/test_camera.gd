@@ -18,6 +18,8 @@ const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const CAMERA_CONFIG := preload("res://mods/unfplap/act/camera/config.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 
 
 
@@ -126,6 +128,9 @@ class FakeView extends CAMERA_VIEW:
 	func begin_facing(_transform: Transform3D) -> void:
 		calls.append("begin_facing")
 
+	func reset_facing() -> void:
+		calls.append("reset_facing")
+
 
 class FakePony extends Node3D:
 	var skeleton: Variant = null
@@ -213,6 +218,7 @@ func _fixture() -> Dictionary:
 func _ctx_of() -> T.Context:
 	var ctx := T.Context.new()
 	ctx.metrics = T.Types.ActMetrics.new()
+	ctx.player = PLAYER_BODY.new(WORLD.player_rig(), WORLD.player_body())
 	return ctx
 
 
@@ -250,6 +256,9 @@ func run() -> void:
 	check(is_zero_approx(bare.lean_drop_m) and is_zero_approx(bare.lean_distance_m),
 		"the kiss lean starts clear")
 	_check_session()
+	_check_suspend_restore()
+	_check_suspend_facing()
+	_check_suspend_shot_phase()
 	_check_shot()
 	_check_bed_rig()
 	_check_bed_look_path()
@@ -315,6 +324,74 @@ func _check_session() -> void:
 	check(not bool(camera.call("begin_act", "standing", true, false)),
 		"a player-pony act takes no camera")
 	camera.call("finish_act")
+	_free_fixture(made)
+
+
+## A body change captures the shot before the view is given back, and the resume reopens the camera
+## and restores it. A revised form resets the smoothed shot and the standing facing.
+func _check_suspend_restore() -> void:
+	var made := _fixture()
+	var camera: Variant = made["camera"]
+	var view: FakeView = made["view"]
+	camera.call("begin_act", "standing", false, false)
+	camera.shot = CAMERA.Shot.AFTERGLOW
+	camera.bob = 0.2
+	camera.suspend_act()
+	check(not camera.camera_owned, "a swap release gives the camera back")
+	check(view.calls.has("restore"), "a swap release restores the view")
+	camera.call("begin_act", "standing", false, false)
+	camera.restore_shot()
+	check_eq(camera.shot, CAMERA.Shot.AFTERGLOW, "the resume restores the captured shot")
+	camera.bob = 0.2
+	camera.lean = 0.2
+	view.calls.clear()
+	camera.reset_visual_for_form()
+	check(near(camera.bob, 0.0) and near(camera.lean, 0.0),
+		"a form reset clears the smoothed shot")
+	check(view.calls.has("reset_facing"), "a form reset clears the standing facing")
+	_free_fixture(made)
+
+
+## The real view's facing latch is what the standing placement sets; the swap release clears it so
+## the resume cannot re-derive the old look from the old body.
+func _check_suspend_facing() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	var view := CAMERA_VIEW.new(ctx)
+	camera.wire(ctx, made["hands"] as HANDS, view)
+	ctx.camera = camera
+	camera.camera_owned = true
+	camera.camera = (made["main"] as FakeMain).view
+	camera.free_camera_active = true
+	view.begin_facing(Transform3D(Basis(Vector3.UP, 0.4), Vector3.ZERO))
+	check(view._has_facing, "the standing placement sets the facing latch")
+	camera.suspend_act()
+	check(not view._has_facing, "the swap release clears the facing latch")
+	check(not camera.camera_owned, "the swap release gives the camera back again")
+	_free_fixture(made)
+
+
+## The captured climax shot and its elapsed span survive the reopened camera.
+func _check_suspend_shot_phase() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	camera.call("begin_act", "standing", false, false)
+	camera.climax(3.0)
+	camera.present(0.5)
+	check_eq(camera.shot, CAMERA.Shot.CLIMAX, "the fixture enters the climax shot")
+	camera.suspend_act()
+	check_eq(camera._suspended_shot, CAMERA.Shot.CLIMAX, "the release captures the climax shot")
+	check_approx(camera._suspended_climax_seconds, 3.0, "the release captures the climax span")
+	check_approx(camera._suspended_climax_elapsed, 0.5, "the release captures the elapsed climax")
+	camera.shot = CAMERA.Shot.ACTIVE
+	camera._climax_seconds = 0.0
+	camera._climax_elapsed = 0.0
+	camera.call("begin_act", "standing", false, false)
+	camera.restore_shot()
+	check_eq(camera.shot, CAMERA.Shot.CLIMAX, "the resume restores the climax shot")
+	check_approx(camera._climax_seconds, 3.0, "the resume restores the climax span")
+	check_approx(camera._climax_elapsed, 0.5, "the resume restores the elapsed climax")
 	_free_fixture(made)
 
 
@@ -706,7 +783,7 @@ func _check_eye_line() -> void:
 	var skeleton := Skeleton3D.new()
 	pony.add_child(skeleton)
 	pony.skeleton = skeleton
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
 
 	var base: float = camera.eye_line
 	var preset: float = base * float(camera.size_scale)
@@ -969,7 +1046,7 @@ func _check_standing_cache() -> void:
 	var early_secondary := FakeSecondary.new()
 	early_pony.secondary = early_secondary
 	root.add_child(early_pony)
-	early_ctx.mare = early_pony
+	early_ctx.mare = BODY.new(early_pony, "", null)
 	early_ctx.camera = CAMERA.new(early_ctx)
 	ctx.camera.camera_owned = true
 	early_ctx.camera.lean_forward = 1.0
@@ -1001,7 +1078,7 @@ func _check_neck() -> void:
 	skeleton.set_bone_pose_position(0, Vector3(0.0, 1.0, 0.0))
 	skeleton.set_bone_pose_position(1, Vector3(0.0, 1.2, 0.0))
 	pony.skeleton = skeleton
-	(made["ctx"] as T.Context).mare = pony
+	(made["ctx"] as T.Context).mare = BODY.new(pony, "", null)
 	var midpoint: Vector3 = camera.call("neck_midpoint")
 	check(near(midpoint.y, 1.1), "the neck point is the midpoint of both neck bones")
 	root.remove_child(pony)
@@ -1181,7 +1258,7 @@ func _check_view_writes() -> void:
 	var ctx: T.Context = _ctx_of()
 	ctx.camera = CAMERA.new(ctx)
 	ctx.camera.camera_owned = true
-	ctx.mare = pony
+	ctx.mare = BODY.new(pony, "", null)
 	ctx.camera.free_camera_active = true
 	ctx.camera.look_yaw = 0.0
 	ctx.camera.look_pitch = 0.1

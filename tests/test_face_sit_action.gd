@@ -64,6 +64,18 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func bind_body(_mare: Node3D) -> void:
 		pass
 
+	func unmount_body() -> void:
+		pass
+
+	func rebind_contacts(_view: VIEW) -> void:
+		pass
+
+	func family() -> String:
+		return ""
+
+	func pose_id() -> String:
+		return ""
+
 	func bind_ctx(_ctx: TYPES.Context) -> void:
 		pass
 

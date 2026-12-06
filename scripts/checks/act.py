@@ -45,7 +45,7 @@ ENGINE_FRAME_ALLOWED = {
     "act/hold.gd": "pauses the game kisser's own process",
     "act/pose/missionary_anon.gd": "parks Anon's avatar process while the authored body drives it",
     "act/pose/tail_tuck.gd": "the tuck helper owns its short engine-driven fold",
-    "act/pose/wing_control.gd": "parks the game wing node during the afterglow fold",
+    "act/body/wings.gd": "parks the game wing node during the afterglow fold",
 }
 # The one teardown order: grade and commit, start the pose exit, release the parts, set done. The
 # grade lives in the helper so the flush route shares it; the helper commits after it grades.
@@ -227,3 +227,8 @@ def check_act(failure: Failure) -> None:
         if name != ACT_NODE and re.search(r"^\s*_act_lock\.release\(", text, re.MULTILINE):
             failure.add("%s releases the act lock; act/node.gd:_exit_tree() is the one release"
                         % name)
+
+    # The body package's own rules; imported here so the rules module does not cycle back.
+    from .act_body import check_act_body
+
+    check_act_body(failure)

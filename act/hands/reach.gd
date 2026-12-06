@@ -132,7 +132,8 @@ func _hold() -> void:
 	var context := _coat_context(reach_key, delta)
 	# Palm flat on the shoulder coat: the shared hull frame keeps the fingers forward with the
 	# palm inward.
-	var target := engine.coat_frame(pony, side, shoulder.palm, shoulder.outward,
+	var body := _ctx().mare if _ctx() != null else null
+	var target := engine.coat_frame(body, side, shoulder.palm, shoulder.outward,
 		-pony.global_basis.z, clearance, context)
 	if _hand_started <= 0:
 		_hand_started = Time.get_ticks_msec()

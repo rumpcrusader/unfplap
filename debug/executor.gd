@@ -13,7 +13,6 @@ const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
-const FACE := preload("res://mods/unfplap/act/face/face.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -176,8 +175,8 @@ func _bed_cuddle_sequence(target: Node) -> void:
 func action_deep_stretch() -> String:
 	var target: Node = null
 	var ctx := _context(_act())
-	if ctx != null and is_instance_valid(ctx.mare):
-		target = ctx.mare
+	if ctx != null and ctx.mare != null and ctx.mare.live():
+		target = ctx.mare.node()
 	else:
 		target = _aim()
 	return DEBUG_STRETCH.stretch(_idle_life, target as Node3D)
@@ -489,9 +488,10 @@ func _debug_act_rows(act: ACT) -> Array[String]:
 	if readiness != null:
 		rows.append("climaxes=%d satisfaction=%.2f" % [
 			readiness.climaxes(), readiness.satisfaction()])
-	if ctx.face != null:
+	if ctx.body_session != null:
 		rows.append("face:")
-		for row: Variant in ctx.face.rows(ctx.face.beat_context()):
+		for row: Variant in ctx.body_session.debug_face_rows(
+				ctx.body_session.face_beat_context()):
 			rows.append("  " + str(row))
 	if ctx.pose != null and view != null:
 		rows.append("pose state:")
@@ -533,11 +533,12 @@ func action_force_act_face() -> String:
 	var face := str(faces[_debug_face_index])
 	var shown := false
 	var ctx := _context(_act())
-	if ctx != null and ctx.face != null and _context_id(_act()) == _debug_pony_id(aimed.pony):
-		ctx.face.sync_settings(C.face_debug)
-		shown = ctx.face.force_face(face)
+	if ctx != null and ctx.body_session != null \
+			and _context_id(_act()) == _debug_pony_id(aimed.pony):
+		ctx.body_session.debug_face_sync_settings(C.face_debug)
+		shown = ctx.body_session.debug_face_force(face)
 	if not shown:
-		shown = FACE.react(aimed.pony, face, 3.0)
+		shown = WORLD.Face.react(aimed.pony, face, 3.0)
 	L.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
 	return "Act face %s: %s%s." % [str(aimed.pony.name), face,
 		"" if shown else " (a spoken line owns the face)"]
@@ -877,8 +878,8 @@ func debug_wheel_context() -> WheelTarget:
 	var ctx := _context(_act())
 	if ctx != null:
 		out.act = true
-		if is_instance_valid(ctx.mare):
-			out.pony = ctx.mare
+		if ctx.mare != null and ctx.mare.live():
+			out.pony = ctx.mare.node()
 			out.source = "act"
 		return out
 	var target: Node = _aim()

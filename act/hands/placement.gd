@@ -2,6 +2,7 @@ extends RefCounted
 ## Pose-free palm placement: oval, sphere snap, smoothing and the single-point palm frame.
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const Body := preload("res://mods/unfplap/act/body/handle.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const COAT := preload("res://mods/unfplap/act/hands/contact.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
@@ -43,16 +44,17 @@ func frame(pony: Node3D, path: PATH_BASE, side: MODEL.Side,
 
 ## Hull placement used by the reach hand and the smack recovery. The caress never comes through
 ## here: a contact that only the body hull could give is not a caress.
-func coat_frame(pony: Node3D, side: MODEL.Side, point: Vector3, outward_hint: Vector3,
+func coat_frame(body: Body, side: MODEL.Side, point: Vector3, outward_hint: Vector3,
 		finger: Vector3, clearance: float, context: MODEL.CoatContext) -> Transform3D:
 	var key := context.state_key if not context.state_key.is_empty() else side_key(side)
-	var hit := COAT.contact(pony, point, outward_hint, context.ignore, context.regions)
+	var hit := COAT.contact(body, point, outward_hint, context.ignore, context.regions)
 	var source := hit.source
 	var hit_point := hit.point
 	var hit_normal := hit.normal
 	if hit_normal.length_squared() < 0.5:
 		hit_normal = outward_hint.normalized()
-	hit_normal = COAT.stable_outward(pony, hit_point, hit_normal, context.radial)
+	hit_normal = COAT.stable_outward(body.node() if body != null else null, hit_point,
+		hit_normal, context.radial)
 	if context.contact_smooth <= 0.0:
 		return HAND.place(hit_point, hit_normal, finger, side_key(side), "palm", 0.0,
 			clearance + context.extra_hover)

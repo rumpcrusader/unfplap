@@ -101,9 +101,10 @@ var _palm_scale: PALM_SCALE
 
 func install(context: T.Context) -> bool:
 	_ctx_ref = weakref(context)
-	if not WORLD.ready() or not is_instance_valid(WORLD.player_rig()):
+	if context.player == null or not WORLD.ready() or not is_instance_valid(context.player.rig()):
 		return false
-	avatar = WORLD.anon().body()
+	var player := context.player
+	avatar = player.anon().body()
 	if not is_instance_valid(avatar):
 		return false
 	skeleton = avatar.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -138,8 +139,8 @@ func install(context: T.Context) -> bool:
 	_install_palm_scale()
 	# His own drivers: the desktop pose driver poses the torso and the body IK the limbs. Both are
 	# parked for the act; the pose we write is the only pose.
-	_driver = WORLD.anon().pose_driver()
-	WORLD.anon().set_pose_driver(null)
+	_driver = player.anon().pose_driver()
+	player.anon().set_pose_driver(null)
 	# Only the body IK is parked: it is the *pose driver* (it builds his body from the player camera
 	# markers, i.e. the standing body). Every hider stays on: they only hide parts.
 	var ik: Variant = avatar.get("_body_ik")
@@ -151,12 +152,12 @@ func install(context: T.Context) -> bool:
 		_body_ik.active = false
 	# The rig's own physics holds the capsule and the eye-height write; the act's placement owns both
 	# values now, so it is held for the act and given back in `remove()`.
-	_rig = WORLD.player_rig()
+	_rig = player.rig()
 	if is_instance_valid(_rig):
 		_rig_physics = _rig.is_physics_processing()
 		_rig.set_physics_process(false)
 		if _rig.get("velocity") != null:
-			WORLD.set_velocity(_rig, Vector3.ZERO)
+			player.set_velocity(Vector3.ZERO)
 	# His own `_process` drives the IK targets, height feedback, finger curl and `LegHide`; the act
 	# writes all of that itself, so the mattress-height camera would read as a crouch, the legs
 	# would collapse and the fists would overwrite the authored fingers. The skeleton keeps updating.
@@ -206,7 +207,8 @@ func remove() -> void:
 	_leg_hide = null
 	_body_ik = null
 	if is_instance_valid(avatar):
-		WORLD.anon().set_pose_driver(_driver)
+		if _ctx() != null and _ctx().player != null:
+			_ctx().player.anon().set_pose_driver(_driver)
 		# The act wrote his world placement every frame; the presentation's own frame takes him
 		# back, then the saved transform and top-level flag put him exactly where the game last had
 		# him.

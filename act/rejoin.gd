@@ -8,6 +8,8 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const SELF := preload("res://mods/unfplap/act/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const Body := preload("res://mods/unfplap/act/body/handle.gd")
+const PlayerBody := preload("res://mods/unfplap/act/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/rejoin")
 
 ## The body child this helper keeps its name under, so a second one never starts on the same body.
@@ -18,7 +20,8 @@ const WINDOW_S := 30.0
 ## The Act releases the lock in its destructor, after Finish has called here.
 const LOCK_RELEASE_WAIT_S := 1.0
 
-var pony: Node3D = null
+var body: Body = null
+var player: PlayerBody = null
 var bed_node: Node3D = null
 var act_lock: ACT_LOCK = null
 var _done := false
@@ -27,17 +30,19 @@ var _done := false
 ## Finish's one call: spawn the helper on her body and run it. The body child's name is the
 ## one-instance authority, so an act that ends while an older helper is still trying starts no
 ## second one.
-static func start(pony_body: Node3D, bed: Node3D, lock: ACT_LOCK) -> void:
-	if not is_instance_valid(pony_body) or not is_instance_valid(bed):
+static func start(body: Body, player: PlayerBody, bed: Node3D, lock: ACT_LOCK) -> void:
+	if body == null or player == null or not body.live() or not is_instance_valid(bed):
 		return
-	if not pony_body.is_inside_tree() or pony_body.get_node_or_null(NODE_NAME) != null:
+	var pony := body.node()
+	if pony.get_node_or_null(NODE_NAME) != null:
 		return
 	var helper: Node = SELF.new()
 	helper.name = NODE_NAME
-	helper.pony = pony_body
+	helper.body = body
+	helper.player = player
 	helper.bed_node = bed
 	helper.act_lock = lock
-	pony_body.add_child(helper)
+	pony.add_child(helper)
 	helper.run()
 
 
@@ -46,21 +51,21 @@ func run() -> void:
 		_done = true
 		queue_free()
 		return
-	if _done or not is_instance_valid(pony) or not pony.is_inside_tree():
+	if _done or body == null or not body.live():
 		_done = true
 		queue_free()
 		return
-	var tree: SceneTree = pony.get_tree()
+	var tree: SceneTree = body.node().get_tree()
 	if tree == null:
 		_done = true
 		queue_free()
 		return
-	var player: Node3D = WORLD.player_rig()
-	if not WORLD.ready() or not is_instance_valid(player):
+	var rig: Node3D = player.rig()
+	if not WORLD.ready() or not is_instance_valid(rig):
 		_done = true
 		queue_free()
 		return
-	if not player.has_method("sit_on") or not player.has_method("toggle_couch_sleep"):
+	if not rig.has_method("sit_on") or not rig.has_method("toggle_couch_sleep"):
 		L.debug("cuddle skipped reason=no_player_rest")
 		_done = true
 		queue_free()
@@ -80,14 +85,14 @@ func run() -> void:
 		return
 	var player_seat: Node3D = seats[0]
 	var guest_seat: Node3D = seats[1]
-	if player.get("seat") != player_seat:
-		if not WORLD.anon().sit_on(player_seat):
+	if player.seat() != player_seat:
+		if not player.sit_on(player_seat):
 			L.debug("cuddle failed reason=sit")
 			_done = true
 			queue_free()
 			return
-	if not bool(player.get_meta("couch_sleeping", false)):
-		if not WORLD.anon().toggle_couch_sleep():
+	if not player.couch_sleeping():
+		if not player.toggle_couch_sleep():
 			L.debug("cuddle failed reason=recline")
 			_done = true
 			queue_free()
@@ -108,14 +113,14 @@ func run() -> void:
 			_done = true
 			queue_free()
 			return
-		if not bool(player.get_meta("couch_sleeping", false)):
+		if not player.couch_sleeping():
 			L.debug("cuddle cancelled reason=stood_up")
 			_done = true
 			queue_free()
 			return
 		# The stock accept path treats a social-talk lease as routine and its invite drops the
 		# seat argument, so open the bed here and pass the real guest seat.
-		if couch.couch_open() and couch.couch_invite(pony, guest_seat):
+		if couch.couch_open() and couch.couch_invite(body.node(), guest_seat):
 			L.debug("cuddle invited bed=%s", [str(bed_node.name)])
 			_done = true
 			queue_free()
@@ -142,7 +147,7 @@ func _wait_lock_release() -> bool:
 
 ## A new act or a lost body ends the rejoin; the lock is the one live-act authority.
 func _cancelled() -> bool:
-	if not is_instance_valid(pony) or not is_inside_tree():
+	if body == null or not body.live() or not is_inside_tree():
 		return true
 	if act_lock != null and act_lock.locked():
 		return true
@@ -151,8 +156,10 @@ func _cancelled() -> bool:
 
 ## Stand her on clear floor beside the bed; the restore leaves her on the mattress.
 func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
-	if not is_instance_valid(pony) or not is_instance_valid(seat) or not is_instance_valid(rest):
+	if body == null or not body.live() or not is_instance_valid(seat) \
+			or not is_instance_valid(rest):
 		return
+	var pony := body.node()
 	var profile: Variant = pony.get("profile")
 	var clearance := float(profile.get("clearance")) if profile != null else 1.2
 	var radius := float(profile.get("radius")) if profile != null else 0.25
@@ -170,17 +177,18 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 	if absf(euler.x) > 0.01 or absf(euler.z) > 0.01:
 		# A support-recovery tilt would fight the collider every tick; keep the facing yaw.
 		pose.basis = Basis(Vector3.UP, euler.y) * Basis.from_scale(pose.basis.get_scale())
-	pony.reset_motion(pose)
+	body.reset_motion(pose)
 	if pony.get("velocity") != null:
-		WORLD.set_velocity(pony, Vector3.ZERO)
-	pony.reset_physics_interpolation()
+		body.set_velocity(Vector3.ZERO)
+	body.reset_physics_interpolation()
 	L.debug("cuddle floor=%s", [str(at)])
 
 
 ## A compact state dump for the timeout line. Read-only: the stock invite stays the authority.
 func rejoin_note(couch: WORLD.Bed) -> String:
 	var parts := PackedStringArray()
-	if is_instance_valid(pony):
+	if body != null and body.live():
+		var pony := body.node()
 		var status: Dictionary = pony.posture_status() if pony.has_method("posture_status") else {}
 		parts.append("posture=" + str(status.get("requested", "")))
 		parts.append("grounded=" + str(pony.grounded()))

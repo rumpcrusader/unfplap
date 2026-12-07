@@ -28,7 +28,6 @@ const Integrations := preload("integrations.gd")
 const ConsentPart := preload("consent.gd")
 const AfterglowPresentation := preload("afterglow_presentation.gd")
 const ACT_COMMANDS := preload("../shared/act_commands.gd")
-const ACT_METER := preload("../shared/act_meter.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
 const StoolService := preload("../stool/api.gd")
@@ -166,7 +165,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.metrics.event_id = request.event_id
 	_ctx.metrics.serial = request.serial
 	_ctx.metrics.form_id = request.mare_id
-	_ctx.metrics.meter = ACT_METER.new()
+	_ctx.metrics.meter = Types.ActMeter.new()
 	_ctx.hud = hud
 	_ctx.dialogue = dialogue
 	_ctx.mares = mares

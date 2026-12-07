@@ -7,7 +7,6 @@ extends RefCounted
 ## counters against the resolved preferences the caller passes.
 
 const Types := preload("../shared/types.gd")
-const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/summary")
 
@@ -63,7 +62,7 @@ func _fill(out: Types.ActSummary, metrics: Types.ActMetrics) -> void:
 
 
 func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
-		seeks_touch: bool, out: Types.ActSummary, meter: ACT_METER) -> void:
+		seeks_touch: bool, out: Types.ActSummary, meter: Types.ActMeter) -> void:
 	out.skipped = false
 	var has_touch_likes := not (preferences.get("touch", []) as Array).is_empty()
 	var touch_dislikes_total := _touch_total(meter)
@@ -153,7 +152,7 @@ func _check(out: Types.ActSummary, ok: bool, weight: float) -> float:
 
 
 func _reasons(ended_early: bool, seeks_talk: bool, talk_ok: bool, player_lines: int,
-		meter: ACT_METER, motion_known: bool, intensity_ok: bool, pattern_ok: bool,
+		meter: Types.ActMeter, motion_known: bool, intensity_ok: bool, pattern_ok: bool,
 		has_touch_likes: bool, touches_liked: int) -> Array[String]:
 	var reasons: Array[String] = []
 	if ended_early:
@@ -188,7 +187,7 @@ func _mood(grade: String, severe: bool) -> String:
 	return "relaxed"
 
 
-func _touch_total(meter: ACT_METER) -> int:
+func _touch_total(meter: Types.ActMeter) -> int:
 	var total := 0
 	for count: Variant in meter.touch_dislikes.values():
 		total += int(count)
@@ -197,7 +196,7 @@ func _touch_total(meter: ACT_METER) -> int:
 
 ## The peak is the strongest clean act, kept with the exchange that carries why she liked it. A
 ## later cue can infer the feeling from the words without any name-specific instruction.
-func _peak(metrics: Types.ActMetrics, out: Types.ActSummary, meter: ACT_METER) -> void:
+func _peak(metrics: Types.ActMetrics, out: Types.ActSummary, meter: Types.ActMeter) -> void:
 	if not out.positive:
 		return
 	if not RELATIONSHIP_CUE.peak_eligible(meter.peak_satisfaction, meter.both_matches,
@@ -228,7 +227,7 @@ func _skip(out: Types.ActSummary, reason: String) -> void:
 
 
 ## A stop is always a severe bad act, even if the surrounding action checklist would be clean.
-func _stopped(out: Types.ActSummary, preferences: Dictionary, meter: ACT_METER) -> void:
+func _stopped(out: Types.ActSummary, preferences: Dictionary, meter: Types.ActMeter) -> void:
 	out.skipped = false
 	out.grade = "bad"
 	out.quality = 0.0

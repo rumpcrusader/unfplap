@@ -2,9 +2,6 @@ extends RefCounted
 ## Types shared by the redesign. Must be imported as `const Types = ...`.
 ## Nothing here reads a service; a service never imports another service's internals.
 
-## The readiness record the Act fills and the summary reads.
-const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
-
 ## Who brought the act. A value domain, not a state identity.
 enum Initiator { PLAYER, MARE }
 
@@ -37,6 +34,32 @@ class ActReady extends RefCounted:
 	var heat: Node
 
 
+## What one act's readiness counted, taken once when the act produces its verdict. Readiness is the
+## only writer and the summary reads it afterwards; the dislike map is handed over as a copy, so a
+## live act can never change a score.
+class ActMeter extends RefCounted:
+	## The scoring counters, one per thing the grade rewards or punishes.
+	var thrusts: int
+	var pony_climaxes: int
+	var talk_liked: int
+	var talk_dislikes: int
+	var touches_liked: int
+	var touch_dislikes: Dictionary
+	var player_lines: int
+	var intensity_total: int
+	var intensity_right: int
+	var pattern_total: int
+	var pattern_right: int
+
+	## The peak's inputs: how strongly the act landed, how much of it matched, and what he last said.
+	var peak_satisfaction: float
+	var both_matches: int
+	var dislikes: int
+	var liked_touch: int
+	var liked_talk: int
+	var player_talk: String
+
+
 ## The act facts the summary scores. The Act fills one record and the summary reads it once.
 class ActMetrics extends RefCounted:
 	var pony_id := ""
@@ -47,7 +70,7 @@ class ActMetrics extends RefCounted:
 	var ending := FinishReason.ABORTED
 	var seconds := 0.0
 	var act_spoken_at := 0.0
-	var meter: ACT_METER
+	var meter: ActMeter
 	var last_line := ""
 	var last_line_at := 0.0
 	var form_id := ""

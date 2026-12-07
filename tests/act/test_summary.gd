@@ -4,7 +4,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const SUMMARY := preload("res://mods/unfplap/act/summary.gd")
 const TYPES := preload("res://mods/unfplap/shared/types.gd")
-const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -127,6 +126,6 @@ func _metrics() -> TYPES.ActMetrics:
 	metrics.event_id = "act_summary"
 	metrics.seconds = 400.0
 	metrics.ending = TYPES.FinishReason.COMPLETED
-	metrics.meter = ACT_METER.new()
+	metrics.meter = TYPES.ActMeter.new()
 	metrics.meter.thrusts = 60
 	return metrics

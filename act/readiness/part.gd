@@ -12,7 +12,6 @@ extends RefCounted
 ## never recomputes a stroke.
 
 const Types := preload("../../shared/types.gd")
-const ACT_METER := preload("res://mods/unfplap/shared/act_meter.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 const TOLERANCE := preload("res://mods/unfplap/act/readiness/tolerance.gd")
@@ -41,7 +40,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The counter record the Act's metrics hold. It starts as this part's own so a detached read
 ## before `start` is still typed; `start` adopts the Act's record when it has one.
-var _meter := ACT_METER.new()
+var _meter := Types.ActMeter.new()
 var _preferences: Dictionary = {}
 var _want_intensity := "firm"
 var _want_pattern := "steady"

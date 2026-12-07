@@ -92,16 +92,25 @@ func _apply_difference(rig, sk: Skeleton3D, weight: float) -> void:
 ## still, so the oral anchor is not moved.
 func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> void:
 	_config = state.get("config", {})
+	var glance_turn := float(state.get("glance_turn", 0.0))
+	var held := str(state.get("contact_kind", "")) == "mouth"
+	# The standing neck and head already sit near their pitch limits. A glance first blends them
+	# back toward rest, like the stock kiss's own neck rebase, so the throw-back and chin have room
+	# to move instead of clamping against the authored curve.
+	if not held and weight > 0.001:
+		var glance := MOTION.glance_weight(glance_turn)
+		if glance > 0.001:
+			_rebase_glance_neck(rig, sk, glance)
 	var head_back := float(state.get("head_back", 0.0))
 	if head_back > 0.001:
 		_raise_head(rig, sk, weight * head_back)
-	if weight <= 0.001 or str(state.get("contact_kind", "")) == "mouth":
+	if weight <= 0.001 or held:
 		return
 	var clock := float(state.get("clock", 0.0))
 	var breath_clock := float(state.get("breath_clock", clock))
 	_breathe(rig, sk, weight, breath_clock, float(state.get("satisfaction", 0.0)))
 	_lean(rig, sk, weight, clock)
-	_glance_chain(rig, sk, weight, float(state.get("glance_turn", 0.0)))
+	_glance_chain(rig, sk, weight, glance_turn)
 
 
 ## The full stance: the bow, foreleg bend and spread, hind spread and the neck/chin curve. Bake and
@@ -283,6 +292,21 @@ func _lean(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
 		rig.rotate(sk, bone, axis, LIFE_LEAN_ARCH * lean * weight)
 
 
+## Blend the neck and head local rotations toward rest before a glance; the standing base already
+## spends most of their pitch range, so an additive chin would clamp. This is the kiss's own trick
+## without borrowing its target: the glance then builds a fresh look-back from a neutral neck.
+func _rebase_glance_neck(rig, sk: Skeleton3D, amount: float) -> void:
+	var count := mini(rig.neck.size(), 3)
+	if count <= 0:
+		return
+	for i: int in count:
+		var bone: int = rig.neck[i]
+		var rest := sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var current := sk.get_bone_pose_rotation(bone)
+		sk.set_bone_pose_rotation(bone, current.slerp(rest, amount))
+	sk.force_update_all_bone_transforms()
+
+
 ## The look passes up the frame: a small spine turn, then a larger neck turn, with the head's own
 ## gaze riding on top. Every glance also adds a chin lift spread over the neck and head, so no one
 ## joint takes the whole amount. The hips are untouched, so the planted legs and contact stay put.
@@ -309,6 +333,8 @@ func _glance_chain(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
 	for i: int in neck_count:
 		rig.rotate(sk, rig.neck[i], axis,
 			MOTION.glance_chain_angle(clamped, spine_count + i) * weight)
+	if rig.neck.size() >= 3:
+		rig.rotate(sk, rig.neck[2], axis, MOTION.glance_head_angle(clamped) * weight)
 
 
 ## Different mares should not breathe and shift their weight in unison.

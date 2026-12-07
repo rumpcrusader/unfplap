@@ -258,6 +258,20 @@ func _check_standing_life() -> void:
 		"an ordinary side glance gets the full chin lift")
 	check(signf(look_left.x) != signf(look_right.x),
 		"the two glance sides turn the torso opposite ways")
+	# A neck already pitched by the standing curve is rebased before the glance, so the chin and
+	# head yaw are not added on top of an already-clamped local rotation.
+	_restore_bones(skeleton, base)
+	for name: String in ["pony_neck1", "pony_neck2", "pony_head"]:
+		var bone := skeleton.find_bone(name)
+		var pitched := skeleton.get_bone_pose(bone)
+		pitched.basis = Basis(Vector3.RIGHT, 0.45) * pitched.basis
+		skeleton.set_bone_pose(bone, pitched)
+	skeleton.force_update_all_bone_transforms()
+	state["glance_turn"] = 1.0
+	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+	skeleton.force_update_all_bone_transforms()
+	check(skeleton.get_bone_pose_rotation(head).get_angle() < 0.6,
+		"the glance rebases the standing neck before adding its chin and yaw")
 	state["glance_turn"] = 0.0
 
 	_restore_bones(skeleton, base)

@@ -94,3 +94,10 @@ func _check_glance_chain() -> void:
 		"the chin lift follows the glance size, not its side")
 	check(near(MOTION.glance_chin_angle(0.0, 0), 0.0),
 		"a zero glance adds no chin lift")
+	check(near(MOTION.glance_weight(MOTION.GLANCE_SIDE_TURN), 1.0),
+		"an ordinary side glance reaches the full glance weight")
+	check(near(MOTION.glance_head_angle(-1.0), -MOTION.glance_head_angle(1.0)),
+		"the head yaw share follows the requested side")
+	check(near(MOTION.glance_head_angle(MOTION.GLANCE_SIDE_TURN),
+		MOTION.glance_head_angle(1.0)),
+		"an ordinary side glance gets the full head yaw share")

@@ -33,6 +33,8 @@ const GLANCE_SIDE_TURN := 0.65
 ## no one joint takes the whole amount.
 const GLANCE_CHIN_DEG := 50.0
 const GLANCE_CHIN_WEIGHTS: Array[float] = [0.32, 0.34, 0.34]
+## The head's own yaw share, in degrees, so the muzzle follows the neck chain toward Anon.
+const GLANCE_HEAD_DEG := 24.0
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18
@@ -67,12 +69,23 @@ static func glance_chain_angle(turn: float, joint: int) -> float:
 		* GLANCE_CHAIN_WEIGHTS[at]
 
 
+## How far the glance has risen from rest: zero at no glance, one at an ordinary side glance.
+## The chin, head yaw and neck rebase all use the same point, so a side glance gets the full pose.
+static func glance_weight(turn: float) -> float:
+	return clampf(absf(clampf(turn, -1.0, 1.0)) / GLANCE_SIDE_TURN, 0.0, 1.0)
+
+
 ## One neck/head joint's extra chin lift in radians. The lift follows the glance's side, not its
 ## size, and reaches full at an ordinary side glance; it is added on top of the throw-back.
 static func glance_chin_angle(turn: float, joint: int) -> float:
 	var at := clampi(joint, 0, GLANCE_CHIN_WEIGHTS.size() - 1)
-	var scale := clampf(absf(clampf(turn, -1.0, 1.0)) / GLANCE_SIDE_TURN, 0.0, 1.0)
-	return deg_to_rad(GLANCE_CHIN_DEG) * scale * GLANCE_CHIN_WEIGHTS[at]
+	return deg_to_rad(GLANCE_CHIN_DEG) * glance_weight(turn) * GLANCE_CHIN_WEIGHTS[at]
+
+
+## The head's own yaw share in radians, signed with the glance.
+static func glance_head_angle(turn: float) -> float:
+	return deg_to_rad(GLANCE_HEAD_DEG) * glance_weight(turn) \
+		* signf(clampf(turn, -1.0, 1.0))
 
 
 ## Forward and backward leans use different distances. JRHNBR (`1.0`) is the reference size;

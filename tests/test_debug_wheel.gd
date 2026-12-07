@@ -25,9 +25,13 @@ class PhaseNode extends Node:
 ## The pose gate the wheel asks while it builds the Act page.
 class PoseNode extends Node:
 	var facesit := false
+	var glance := false
 
 	func facesit_available() -> bool:
 		return facesit
+
+	func glance_available() -> bool:
+		return glance
 
 
 ## A stand-in for the actions node: the gate, the context and the slot dispatch.
@@ -92,6 +96,13 @@ func _check_pages() -> void:
 		"the face-sit slot joins the Act page in its pair")
 	check(not TABLE.wheel_actions("mare", gate).has("facesit_variant"),
 		"the face-sit slot stays on the Act page")
+	gate.glance = true
+	check(TABLE.wheel_actions("act", gate) == [
+		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
+		"force_tolerance_stop", "force_act_face", "force_glance", "deep_stretch"],
+		"the glance slot joins the Act page in a standing act")
+	check(not TABLE.wheel_actions("mare", gate).has("force_glance"),
+		"the glance slot stays on the Act page")
 	gate.free()
 	for page: String in ["mare", "act"]:
 		var actions: Array[String] = TABLE.wheel_actions(page)
@@ -144,6 +155,14 @@ func _check_registry() -> void:
 		"the sex-ready action has its wheel label")
 	check(not bool(TABLE.ACTIONS["force_act_face"].get("panel", true)),
 		"the face action is wheel-only")
+	var glance: Dictionary = TABLE.ACTIONS.get("force_glance", {})
+	check(not glance.is_empty(), "the glance action is registered")
+	check(not bool(glance.get("panel", true)), "the glance action is wheel-only")
+	check(str(glance.get("short", "")) == "Glance", "the glance action has its wheel label")
+	check(str(glance.get("requires", "")) == "glance_pose",
+		"the glance action names its pose gate")
+	check(str(glance.get("method", "")) == "action_force_glance",
+		"the glance action method")
 	check(TABLE.ACTIONS.has("force_climax"), "the force-climax action is registered")
 	check(str(TABLE.ACTIONS["force_climax"].get("label", "")) == "Force climax",
 		"the force-climax action label")

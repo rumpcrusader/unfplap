@@ -58,9 +58,10 @@ missing bond store refuses before anything changes.
 
 The remaining actions change the live game state through the service that owns it, or edit whichever
 placement the placement editor selects, which shares the aimed-mare rule with every other action. The
-pose actions reload the authored base or toggle an internal variant and never end the act. A hull
-rebuild asks the garment pack to rebuild its depth field and is inert without the pack. Every action
-returns one line for its surface while the detailed rows go to the log.
+pose actions reload the authored base or toggle an internal variant and never end the act. The
+standing act's glance action cycles the over-the-shoulder look left, right and off; a bed act hides
+it. A hull rebuild asks the garment pack to rebuild its depth field and is inert without the pack.
+Every action returns one line for its surface while the detailed rows go to the log.
 
 ## The console
 

@@ -554,6 +554,34 @@ func action_force_act_face() -> String:
 		"" if shown else " (a spoken line owns the face)"]
 
 
+## The glance toggle's wheel gate: the live view is the standing family.
+func glance_available() -> bool:
+	var ctx := _context(_act())
+	return ctx != null and ctx.camera != null and ctx.camera.pose_family() == "standing"
+
+
+## Wheel-only: cycle the standing act's over-the-shoulder glance left, right and off. The lean
+## action owns the same camera field; this is only a debug trigger for it.
+func action_force_glance() -> String:
+	var ctx := _context(_act())
+	if ctx == null or ctx.camera == null or ctx.camera.pose_family() != "standing":
+		return "Only in a standing act."
+	var side := str(ctx.camera.forced_glance)
+	var next := ""
+	if side.is_empty():
+		next = "L"
+	elif side == "L":
+		next = "R"
+	ctx.camera.note_forced_glance(next)
+	var shown := "off"
+	if next == "L":
+		shown = "left"
+	elif next == "R":
+		shown = "right"
+	L.debug("force glance %s pony=%s", [shown, ctx.mare_id])
+	return "Glance %s." % shown
+
+
 ## Debug: clear the aimed mare's long-term act history.
 func action_reset_act_history() -> String:
 	if not is_instance_valid(WORLD.player_rig()):

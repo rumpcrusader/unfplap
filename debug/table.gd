@@ -122,6 +122,14 @@ const ACTIONS := {
 		"panel": false,
 		"short": "Next face",
 	},
+	"force_glance": {
+		"label": "Glance back",
+		"help": "Turn the standing act's over-the-shoulder glance left, right or off.",
+		"method": "action_force_glance",
+		"panel": false,
+		"short": "Glance",
+		"requires": "glance_pose",
+	},
 	# integration: the generic form change. The buttons appear only while an installed source is
 	# active; the act's own handover keeps the act, and the idle action only tests the source.
 	"form_true": {
@@ -226,7 +234,7 @@ const WHEEL_PAGES := {
 		"title": "Act",
 		"actions": ["show_data", "force_climax", "facesit_variant", "form_true", "form_name",
 			"force_tolerance_warning", "force_tolerance_stop", "force_act_face",
-			"deep_stretch"],
+			"force_glance", "deep_stretch"],
 	},
 }
 
@@ -250,7 +258,8 @@ static func wheel_actions(page: String, node: Node = null) -> Array[String]:
 
 ## The action's optional runtime gate. `shape_source` keeps the form buttons off every surface
 ## until a shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its two
-## live poses. A node that answers the gate's read may be passed; the executor is the one that does.
+## live poses; `glance_pose` keeps the glance toggle on a standing live act. A node that answers
+## the gate's read may be passed; the executor is the one that does.
 static func action_available(name: String, node: Node = null) -> bool:
 	var entry: Variant = ACTIONS.get(name)
 	if not entry is Dictionary:
@@ -263,6 +272,8 @@ static func action_available(name: String, node: Node = null) -> bool:
 		gate_method = "shape_source_active"
 	elif required == "facesit_pose":
 		gate_method = "facesit_available"
+	elif required == "glance_pose":
+		gate_method = "glance_available"
 	else:
 		return false
 	var gate: Variant = node

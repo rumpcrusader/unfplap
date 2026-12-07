@@ -236,6 +236,10 @@ func _draw_wheel(canvas: Control) -> void:
 	var font_size := clampi(roundi(outer * 0.052), 12, 18)
 	var count := _slots.size()
 	var step := TAU / float(maxi(1, count))
+	# More slots shrink only the slot labels; the centre stays legible.
+	var slot_font_size := font_size
+	if count > 8:
+		slot_font_size = clampi(roundi(float(font_size) * 8.0 / float(count)), 10, font_size)
 	canvas.draw_circle(center, outer + 18.0, Color(0.04, 0.015, 0.07, 0.86))
 	canvas.draw_arc(center, outer + 18.0, 0.0, TAU, 96, Color(0.95, 0.5, 0.7, 0.25), 2.0, true)
 	for i in count:
@@ -250,8 +254,8 @@ func _draw_wheel(canvas: Control) -> void:
 		var mid := start + step * 0.5
 		var at := center + Vector2(cos(mid), sin(mid)) * ((inner + outer) * 0.5)
 		var label := TABLE.action_short(str(_slots[i]), actions)
-		canvas.draw_string(font, at + Vector2(-outer * 0.5, font_size * 0.35), label,
-			HORIZONTAL_ALIGNMENT_CENTER, outer, font_size,
+		canvas.draw_string(font, at + Vector2(-outer * 0.5, slot_font_size * 0.35), label,
+			HORIZONTAL_ALIGNMENT_CENTER, outer, slot_font_size,
 			Color.WHITE if hot else Color(0.95, 0.88, 0.92, 0.9))
 	canvas.draw_circle(center, inner * 0.92, Color(0.045, 0.02, 0.07, 0.96))
 	canvas.draw_arc(center, inner * 0.92, 0.0, TAU, 72, Color(0.95, 0.55, 0.72, 0.35), 1.5, true)

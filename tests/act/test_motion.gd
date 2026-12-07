@@ -10,6 +10,7 @@ func run() -> void:
 	_check_lean_map()
 	_check_kiss_wanted()
 	_check_breath_scales()
+	_check_glance_chain()
 	if failures == 0:
 		print("ACT_MOTION_PASS")
 	finish()
@@ -62,3 +63,22 @@ func _check_breath_scales() -> void:
 		"full satisfaction doubles the breath rate and strength")
 	check(MOTION.breath_scales(2.0).is_equal_approx(Vector2(2.0, 2.0)),
 		"a meter past full stays clamped")
+
+
+## The glance is one chain: every joint has a share, the shares sum to one, and the head's gaze
+## owns the part above the neck.
+func _check_glance_chain() -> void:
+	var total := 0.0
+	for weight: float in MOTION.GLANCE_CHAIN_WEIGHTS:
+		total += weight
+	check(near(total, 1.0), "the glance chain distributes one share")
+	var previous := 0.0
+	for joint: int in MOTION.GLANCE_CHAIN_WEIGHTS.size():
+		var angle := absf(MOTION.glance_chain_angle(1.0, joint))
+		check(angle > previous, "each glance chain joint takes a larger share")
+		check(angle < 0.25, "each glance chain joint stays small")
+		previous = angle
+	check(MOTION.glance_chain_angle(-1.0, 0) < 0.0,
+		"the glance chain keeps the requested side")
+	check(near(MOTION.glance_chain_angle(0.0, 0), 0.0),
+		"a zero glance turns no chain joint")

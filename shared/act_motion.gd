@@ -20,13 +20,12 @@ const HIP_SMOOTH_S := 0.04
 const GLANCE_BACK_FADE := 0.45
 ## Yaw limit for a look-back glance. She turns farther over her shoulder than a normal glance.
 const GLANCE_BACK_YAW := 1.62
-## The body's share of a full standing glance turn, in degrees. The pose overlay splits it across
-## the spine; the head and neck own the rest of the gaze.
-const GLANCE_TORSO_DEG := 30.0
-## The live breath's rate and strength at a satisfaction share. Both reach two at full warmth.
-static func breath_scales(satisfaction: float) -> Vector2:
-	var value := 1.0 + clampf(satisfaction, 0.0, 1.0)
-	return Vector2(value, value)
+## The chain's share of a full standing glance turn, in degrees. The pose overlay spreads it from
+## the spine into the neck; the head and its gaze own the rest.
+const GLANCE_CHAIN_DEG := 30.0
+## The chain's per-joint shares, lowest spine to highest neck. Each joint takes a small local
+## angle, so the chest turns less than the neck and the head follows without a body-wide tilt.
+const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.08, 0.11, 0.14, 0.31, 0.36]
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18
@@ -46,6 +45,19 @@ static func lean_targets(move_x: float, move_y: float) -> Vector2:
 	var side := clampf(move_x, -1.0, 1.0)
 	var forward := clampf(-move_y + absf(side), -1.0, 1.0)
 	return Vector2(forward, side)
+
+
+## The live breath's rate and strength at a satisfaction share. Both reach two at full warmth.
+static func breath_scales(satisfaction: float) -> Vector2:
+	var value := 1.0 + clampf(satisfaction, 0.0, 1.0)
+	return Vector2(value, value)
+
+
+## One chain joint's local yaw in radians for a normalized turn, lowest joint first.
+static func glance_chain_angle(turn: float, joint: int) -> float:
+	var at := clampi(joint, 0, GLANCE_CHAIN_WEIGHTS.size() - 1)
+	return deg_to_rad(GLANCE_CHAIN_DEG) * clampf(turn, -1.0, 1.0) \
+		* GLANCE_CHAIN_WEIGHTS[at]
 
 
 ## Forward and backward leans use different distances. JRHNBR (`1.0`) is the reference size;

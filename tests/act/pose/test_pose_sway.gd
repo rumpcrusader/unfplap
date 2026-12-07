@@ -223,6 +223,7 @@ func _check_standing_life() -> void:
 	check(max_side > 0.002, "the live layer leans the spine to the side")
 	check(max_depth > 0.001, "the live layer breathes the spine fore and aft")
 
+	var neck := skeleton.find_bone("pony_neck2")
 	state["clock"] = 6.0
 	state["breath_clock"] = 6.0
 	_restore_bones(skeleton, base)
@@ -230,13 +231,21 @@ func _check_standing_life() -> void:
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var look_left := skeleton.get_bone_global_pose(chest).basis.z
+	var neck_left := skeleton.get_bone_global_pose(neck).basis.z
+	var neck_local := skeleton.get_bone_pose_rotation(neck).get_angle()
 	_restore_bones(skeleton, base)
 	state["glance_turn"] = -1.0
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var look_right := skeleton.get_bone_global_pose(chest).basis.z
-	check(look_left.angle_to(look_right) > 0.5,
-		"the glance turns the whole spine strongly, not only the neck")
+	var neck_right := skeleton.get_bone_global_pose(neck).basis.z
+	var chest_turn := look_left.angle_to(look_right)
+	var neck_turn := neck_left.angle_to(neck_right)
+	check(chest_turn > 0.25, "the glance still turns the chest")
+	check(chest_turn < 0.5, "the chest takes only a small share of the glance chain")
+	check(neck_turn > 0.8 and neck_turn > chest_turn * 2.0,
+		"the neck chain continues the glance past the chest")
+	check(neck_local < 0.25, "each chain joint keeps a small local angle")
 	check(signf(look_left.x) != signf(look_right.x),
 		"the two glance sides turn the torso opposite ways")
 	state["glance_turn"] = 0.0

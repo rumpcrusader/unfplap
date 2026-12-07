@@ -101,7 +101,7 @@ func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> voi
 	var breath_clock := float(state.get("breath_clock", clock))
 	_breathe(rig, sk, weight, breath_clock, float(state.get("satisfaction", 0.0)))
 	_lean(rig, sk, weight, clock)
-	_glance_torso(rig, sk, weight, float(state.get("glance_turn", 0.0)))
+	_glance_chain(rig, sk, weight, float(state.get("glance_turn", 0.0)))
 
 
 ## The full stance: the bow, foreleg bend and spread, hind spread and the neck/chin curve. Bake and
@@ -283,19 +283,23 @@ func _lean(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
 		rig.rotate(sk, bone, axis, LIFE_LEAN_ARCH * lean * weight)
 
 
-## The shoulder turn a glance adds. The camera owns the glance; this only spreads its share across
-## the spine, so the frame turns with the head instead of the neck taking the whole look.
-func _glance_torso(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
+## The look passes up the frame: a small spine turn, then a larger neck turn, with the head's own
+## gaze riding on top. The hips are untouched, so the planted legs and the act contact stay put.
+func _glance_chain(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
 	var clamped := clampf(turn, -1.0, 1.0)
 	if absf(clamped) < 0.0001 or rig.spine.is_empty():
 		return
 	var axis: Vector3 = rig.up_axis(sk)
 	if axis.length_squared() < 0.000001:
 		return
-	var total := deg_to_rad(MOTION.GLANCE_TORSO_DEG) * clamped * weight
-	var per := total / float(rig.spine.size())
-	for bone: int in rig.spine:
-		rig.rotate(sk, bone, axis, per)
+	var spine_count := mini(rig.spine.size(), 3)
+	for i: int in spine_count:
+		rig.rotate(sk, rig.spine[i], axis,
+			MOTION.glance_chain_angle(clamped, i) * weight)
+	var neck_count := mini(maxi(0, rig.neck.size() - 1), 2)
+	for i: int in neck_count:
+		rig.rotate(sk, rig.neck[i], axis,
+			MOTION.glance_chain_angle(clamped, spine_count + i) * weight)
 
 
 ## Different mares should not breathe and shift their weight in unison.

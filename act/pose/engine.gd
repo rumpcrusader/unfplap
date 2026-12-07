@@ -59,7 +59,7 @@ var _run: POSE_STATE.Run = null
 var _from_id := ""
 var _target_id := ""
 var _target_spec: POSE_SPEC = null
-## The target's pose block, by reference from the view's `to_config`.
+## The target's pose block snapshot, the view's `to_config`.
 var _target_config: Dictionary = {}
 ## The authored asset on each side of the live edge, or the live pose's asset outside one; the
 ## target side is cached at request and adopted on completion.
@@ -772,12 +772,14 @@ func _adopt_target_config() -> void:
 		_pose_node.pose_config = _pose_config
 
 
-## The pose block for a settings group. Standing folds in its typed chin, neck and tail settings;
-## other groups use the live settings block unchanged.
+## The pose block for a settings group, copied so a transition snapshot can be cleared without
+## touching the character's stored block. Standing folds in its typed chin, neck and tail settings;
+## other groups use the copied live block unchanged.
 func _config_for_group(group: String) -> Dictionary:
 	var record := C.char(_pony_id())
 	var block: Variant = record.poses.get(group)
-	var config: Dictionary = block if block is Dictionary else CATALOG.defaults(group)
+	var source: Dictionary = block if block is Dictionary else CATALOG.defaults(group)
+	var config := source.duplicate(true)
 	if group != CATALOG.STANDING:
 		return config
 	config["chin_up_deg"] = C.chin_up_deg

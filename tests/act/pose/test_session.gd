@@ -15,6 +15,7 @@ const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const CONFIG := preload("res://mods/unfplap/config/api.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
 const BED_TOP := 0.6
@@ -42,6 +43,7 @@ func run() -> void:
 	check_approx(SKELETON_POSE.ENTER_SECONDS, 0.1, "the pose ramp entrance is halved", 0.000001)
 	_check_anon_pair()
 	_check_bed_frame()
+	_check_config_snapshot()
 	_check_unmount_rebuild()
 	_check_refused_rebuild()
 	_check_freed_pose_contact()
@@ -170,6 +172,37 @@ func _check_bed_frame() -> void:
 		"a still bed leaves the frame alone")
 	session.leave_pose_start()
 	check(view.bed_frame == null, "the pose-start leave clears the view's bed frame")
+	_free_bed_session(made)
+
+
+## The character's stored pose block must survive a transition snapshot. A config read is a copy,
+## so clearing or mutating the target side never wipes the settings the next edge reads.
+func _check_config_snapshot() -> void:
+	var made := _bed_session()
+	var ctx: T.Context = made["ctx"]
+	ctx.mare_id = "minuette"
+	var session: POSES = made["session"]
+	var engine: Variant = session._engine
+	var first: Dictionary = engine._config_for_group("standing")
+	var second: Dictionary = engine._config_for_group("standing")
+	check(first.has("bow") and first.has("foreleg_spread"),
+		"the standing config carries the recipe keys")
+	check(not is_same(first, second), "each config read is its own snapshot")
+	var bow := float(second.get("bow", -2.0))
+	first["bow"] = -1.0
+	first["foreleg"] = -1.0
+	check(float(second.get("bow", -2.0)) == bow,
+		"mutating one snapshot leaves the next read alone")
+	var stored: Dictionary = CONFIG.CFG.char("minuette").poses.get("standing", {})
+	check(float(stored.get("bow", -2.0)) == bow,
+		"the character's stored block keeps its pose values")
+	engine._target_config = engine._config_for_group("standing")
+	engine._abort_target()
+	var after: Dictionary = CONFIG.CFG.char("minuette").poses.get("standing", {})
+	check(float(after.get("bow", -2.0)) == bow,
+		"clearing the target snapshot leaves the stored block intact")
+	check(engine._target_config.is_empty(),
+		"the cleared snapshot is the target, not the stored block")
 	_free_bed_session(made)
 
 

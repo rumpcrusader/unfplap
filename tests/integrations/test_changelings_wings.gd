@@ -121,7 +121,7 @@ func _check_attach() -> void:
 
 
 ## Two seconds at the low tempo end on a whole number of cycles, so the pose is the pure lowered
-## angle and the flutter adds nothing.
+## angle; a quarter cycle more reaches the flutter's peak.
 func _check_lower() -> void:
 	_helper.tick(2.0, 0.0)
 	var negative := _side(_rig, "UnfplapWingFlutterNeg")
@@ -130,13 +130,19 @@ func _check_lower() -> void:
 		return
 	var negative_tip := negative.transform * Vector3(-0.4, 1.5, 0.2)
 	var positive_tip := positive.transform * Vector3(0.4, 1.5, 0.2)
-	check(negative_tip.y < 1.2, "the negative wing lowers to the side")
-	check(positive_tip.y < 1.2, "the positive wing lowers to the side")
+	check(negative_tip.y < 1.4, "the negative wing lowers to the side")
+	check(positive_tip.y < 1.4, "the positive wing lowers to the side")
 	var negative_angle := atan2(negative.transform.basis.x.y, negative.transform.basis.x.x)
 	var positive_angle := atan2(positive.transform.basis.x.y, positive.transform.basis.x.x)
-	check(negative_angle > 0.8, "the negative wing turns down and out")
-	check(positive_angle < -0.8, "the positive wing turns down and out")
+	check_approx(negative_angle, deg_to_rad(WINGS.LOWER_DEG),
+		"the negative wing lowers to the requested angle", 0.001)
+	check_approx(positive_angle, -deg_to_rad(WINGS.LOWER_DEG),
+		"the positive wing mirrors the lowering", 0.001)
 	check_approx(negative_angle, -positive_angle, "the two wings mirror each other", 0.001)
+	_helper.tick(0.25 / WINGS.HZ_LOW, 0.0)
+	negative_angle = atan2(negative.transform.basis.x.y, negative.transform.basis.x.x)
+	check_approx(negative_angle, deg_to_rad(WINGS.LOWER_DEG + WINGS.FLUTTER_DEG),
+		"one quarter cycle reaches the flutter's peak", 0.001)
 
 
 func _check_tempo() -> void:

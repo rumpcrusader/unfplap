@@ -143,7 +143,14 @@ class FakePony extends Node3D:
 	var identity: Variant = null
 	var boop_node: Variant = null
 	var eye_motion: Variant = null
+	var attention: Variant = null
 	var body_scale := 1.0
+
+
+## The game's attention record: the glance now feeds its eye point and interest too.
+class FakeAttention extends RefCounted:
+	var eye_target := Vector3.ZERO
+	var interest := 0.0
 
 
 class FakeSecondary extends Node:
@@ -1326,7 +1333,20 @@ func _check_accessors() -> void:
 	check(eyes.target_world.is_equal_approx(Vector3(1.0, 2.0, 3.0))
 		and near(eyes.target_weight, 1.0),
 		"the eye aim writes the world target at full weight")
+	var attention := FakeAttention.new()
+	pony.eye_motion = eyes
+	pony.attention = attention
+	GAME.focus_eyes(pony, Vector3(3.0, 2.0, 1.0))
+	check(eyes.target_world.is_equal_approx(Vector3(3.0, 2.0, 1.0))
+		and near(eyes.target_weight, 1.0),
+		"the glance focus writes the native eye target")
+	check(attention.eye_target.is_equal_approx(Vector3(3.0, 2.0, 1.0))
+		and near(attention.interest, 1.0),
+		"the glance focus also feeds the game's attention")
 	GAME.aim_eyes(null, Vector3.ZERO)
+	GAME.focus_eyes(null, Vector3.ZERO)
+	pony.attention = null
+	pony.eye_motion = null
 
 	pony.global_position = Vector3(1.0, 2.0, 3.0)
 	check(GAME.listen_point(pony).is_equal_approx(Vector3(1.0, 3.0, 3.0)),

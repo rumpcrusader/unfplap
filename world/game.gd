@@ -1918,6 +1918,18 @@ static func aim_eyes(eye_motion: Node, target: Vector3) -> void:
 	eye_motion.set("target_weight", 1.0)
 
 
+## Point both the native eyes and the game's own attention at a world point. A glance needs the
+## attention target too: the pony's eye update writes the modifier from it after the act's read.
+static func focus_eyes(pony: Node, target: Vector3) -> void:
+	if not is_instance_valid(pony):
+		return
+	aim_eyes(eye_motion_of(pony), target)
+	var attention: Variant = pony.get("attention")
+	if attention != null and is_instance_valid(attention):
+		attention.set("eye_target", target)
+		attention.set("interest", 1.0)
+
+
 ## Where she listens from: her own point, or her root plus `UP` when the body answers none.
 static func listen_point(pony: Node) -> Vector3:
 	if not is_instance_valid(pony):

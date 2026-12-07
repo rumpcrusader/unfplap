@@ -654,7 +654,14 @@ func _aim_eyes_at_player() -> void:
 		return
 	var view: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
 	var target: Vector3 = view.global_position if is_instance_valid(view) else pony.global_position
-	body.pony().aim_eyes(target)
+	body.pony().focus_eyes(target)
+
+
+## The render-time eye write for a glance: the pony's own eye update can replace the modifier's
+## target after the act's fixed step, so re-aim once after every game writer for the frame.
+func focus_glance_eyes() -> void:
+	if _glance_head_back > 0.001 or absf(_glance_turn) > 0.001 or _glance_face > 0.001:
+		_aim_eyes_at_player()
 
 
 func _glance_angles() -> Vector3:

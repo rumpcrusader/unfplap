@@ -188,6 +188,12 @@ func aim_eyes(target: Vector3) -> void:
 	GAME.aim_eyes(GAME.eye_motion_of(_pony), target)
 
 
+## Aim the eyes and the game's attention together, so the eye update cannot replace the glance's
+## target with a stray attention point.
+func focus_eyes(target: Vector3) -> void:
+	GAME.focus_eyes(_pony, target)
+
+
 ## Clamp a bone basis through her joint limits.
 func joint_constrain(limits: Object, bone: int, basis: Basis) -> Basis:
 	return GAME.joint_constrain(limits, bone, basis)

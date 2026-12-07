@@ -96,6 +96,12 @@ ordinary talk, a negated line and a description select nothing. The adapter refu
 already wears, herself, an ambiguous tie and a body it cannot copy, and answers a short note for
 those; ordinary talk gets no note.
 
+In a standing act her own body's wings are the act's one special wing shape. The act lowers them
+from the folded rest pose out to her sides and flutters them, quickening as she climbs and fastest
+while she climaxes; the afterglow settles them back to folded. The act drives the insect wings her
+own body already presents, and a borrowed shape or any other pony keeps the stock wing
+presentation.
+
 ## Failure
 
 An absent pack, a renamed node or a missing field is a quiet no-op, so a pack update cannot crash

@@ -55,11 +55,16 @@ class FakeWingNode extends Node:
 class FakePony extends Node3D:
 	var identity: Variant = null
 	var excitement: Variant = null
+	var skeleton: Skeleton3D = null
 
 
 var _pony: FakePony
 var _beat: FakeBeat
 var _wing_node: FakeWingNode
+var _chrysalis_pony: FakePony
+var _chrysalis_beat: FakeBeat
+var _chrysalis_wing_node: FakeWingNode
+var _chrysalis_wing: MeshInstance3D
 var _clock_value := 5.0
 
 
@@ -76,11 +81,34 @@ func before() -> void:
 	_wing_node.name = "Wings"
 	_beat.add_child(_wing_node)
 	_beat.wing_node = _wing_node
+	_chrysalis_pony = FakePony.new()
+	_chrysalis_pony.name = "ChrysalisWingsMare"
+	root.add_child(_chrysalis_pony)
+	_chrysalis_pony.identity = FakeIdentity.new()
+	var chrysalis_skeleton := Skeleton3D.new()
+	chrysalis_skeleton.name = "Skeleton"
+	_chrysalis_pony.add_child(chrysalis_skeleton)
+	chrysalis_skeleton.add_bone("pony_spine3")
+	_chrysalis_pony.skeleton = chrysalis_skeleton
+	_chrysalis_wing = MeshInstance3D.new()
+	_chrysalis_wing.name = "Wings"
+	_chrysalis_wing.mesh = _chrysalis_wing_mesh()
+	chrysalis_skeleton.add_child(_chrysalis_wing)
+	_chrysalis_beat = FakeBeat.new()
+	_chrysalis_beat.name = "Excitement"
+	_chrysalis_pony.add_child(_chrysalis_beat)
+	_chrysalis_pony.excitement = _chrysalis_beat
+	_chrysalis_wing_node = FakeWingNode.new()
+	_chrysalis_wing_node.name = "Wings"
+	_chrysalis_beat.add_child(_chrysalis_wing_node)
+	_chrysalis_beat.wing_node = _chrysalis_wing_node
 
 
 func teardown() -> void:
 	if is_instance_valid(_pony):
 		_pony.free()
+	if is_instance_valid(_chrysalis_pony):
+		_chrysalis_pony.free()
 
 
 func run() -> void:
@@ -89,6 +117,7 @@ func run() -> void:
 	_check_thrust_flutter()
 	_check_afterglow_fold()
 	_check_afterglow_rearm()
+	_check_chrysalis()
 	_check_inert()
 	if failures == 0:
 		print("ACT_BODY_WINGS_PASS")
@@ -97,6 +126,23 @@ func run() -> void:
 
 func _clock() -> float:
 	return _clock_value
+
+
+## Her own body's single wing surface, two triangles meeting at the centreline.
+func _chrysalis_wing_mesh() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3(-0.03, 0.9, -0.05), Vector3(-0.4, 1.5, 0.2), Vector3(-0.2, 1.4, 0.2),
+		Vector3(0.03, 0.9, -0.05), Vector3(0.4, 1.5, 0.2), Vector3(0.2, 1.4, 0.2),
+	])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 3, 4, 5])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.resource_name = "cq_Wings"
+	mesh.surface_set_material(0, material)
+	return mesh
 
 
 func _wings() -> WINGS:
@@ -166,6 +212,23 @@ func _check_afterglow_rearm() -> void:
 	wings.reset()
 	wings.begin_afterglow()
 	check(bool(wings.get("_wing_returning")), "the afterglow re-arms after a reset")
+
+
+## A standing Chrysalis body takes the own-mesh flutter; a bed body keeps the stock game hold.
+func _check_chrysalis() -> void:
+	var wings := WINGS.new(BODY.new(_chrysalis_pony, "chrysalis", null), Callable(self, "_clock"))
+	wings.reset()
+	wings.tick(0.1, "standing", 0.0, 0.0)
+	check(not _chrysalis_wing.visible, "the standing tick animates her own wing mesh")
+	check(_chrysalis_wing_node.holds.is_empty(),
+		"the standing tick does not take the game wing hold")
+	wings.release()
+	check(_chrysalis_wing.visible, "the release restores her own wing mesh")
+	wings.reset()
+	wings.tick(0.1, "bed", 0.0, 0.0)
+	check(_chrysalis_wing.visible, "a bed tick leaves her own wings folded")
+	check(_chrysalis_wing_node.holds.has("unfplap"), "the bed tick keeps the stock game hold")
+	wings.release()
 
 
 ## A module with no body and no clock is inert, and an idle wing return tick does nothing.

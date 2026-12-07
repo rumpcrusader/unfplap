@@ -1,9 +1,10 @@
 extends RefCounted
 ## The body's wings: hold, spread, flutter and the afterglow fold. It is one of the body
-## presentation modules `BodyActions` owns; it only drives the pony's wing node and the wing-sweep
-## skeleton modifier.
+## presentation modules `BodyActions` owns; it drives the pony's wing node, the wing-sweep
+## skeleton modifier and the one integration whose own wing mesh it animates itself.
 
 const WingSweep := preload("../pose/wing_sweep.gd")
+const CustomWings := preload("../../integrations/changelings_wings.gd")
 const World := preload("../../world/api.gd")
 const Body := preload("handle.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/wings")
@@ -50,6 +51,9 @@ var _wing_return_node: Node
 var _wing_return_progress := 0.0
 var _wing_return_from_tuck := 0.0
 var _wing_return_from_half := 0.0
+## The integration's own-mesh flutter; null while the act drives the game wing node.
+var _custom: CustomWings = null
+var _custom_tried := false
 
 
 ## One wing part per act, bound to the body handle and the act clock.
@@ -59,6 +63,7 @@ func _init(body_in: Body = null, clock_in := Callable()) -> void:
 
 
 func reset() -> void:
+	_release_custom()
 	var pony := _pony()
 	_winged = body.pony().has_wings() if pony != null and body.pony() != null else false
 	_wing_clock = 0.0
@@ -82,10 +87,13 @@ func reset() -> void:
 ## Per-tick wing presentation. The Act still owns readiness and the clock. `family` is the pose
 ## view's family: `bed` keeps the stock spread progression, standing holds the half-open pose.
 func tick(delta: float, family: String, satisfaction: float, act_seconds: float) -> void:
-	if not _winged:
-		return
 	var pony := _pony()
 	if pony == null:
+		return
+	if family == "standing" and _ensure_custom(pony):
+		_custom.tick(delta, satisfaction)
+		return
+	if not _winged:
 		return
 	if _wing_returning:
 		_wing_return_tick(delta)
@@ -140,6 +148,8 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float)
 ## fan-out does not need to know about wing state.
 func on_thrust(impact: float) -> void:
 	_wing_flick = lerpf(WING_FLICK_MIN, WING_FLICK_MAX, impact)
+	if is_instance_valid(_custom):
+		return
 	if not _winged or _wing_hold:
 		return
 	var now := _now()
@@ -152,6 +162,7 @@ func on_thrust(impact: float) -> void:
 
 
 func release() -> void:
+	_release_custom()
 	if _wing_returning:
 		if is_instance_valid(_wing_return_node):
 			_wing_return_node.set_process(true)
@@ -175,6 +186,9 @@ func release() -> void:
 ## Afterglow: drive the return fold while the held state owns the tick. The part has no engine
 ## frame, so the Afterglow state calls this once per fixed step.
 func afterglow_tick(delta: float) -> void:
+	if is_instance_valid(_custom):
+		_custom.afterglow_tick(delta)
+		return
 	if _wing_returning:
 		_wing_return_tick(delta)
 
@@ -182,6 +196,9 @@ func afterglow_tick(delta: float) -> void:
 ## Afterglow: clear the act's wing hold, then drive the same WingTuck blend to a full fold
 ## over WING_AFTERGLOW_RETURN_SECONDS. The game's own release path only takes 0.3 s.
 func begin_afterglow() -> void:
+	if is_instance_valid(_custom):
+		_custom.begin_afterglow(WING_AFTERGLOW_RETURN_SECONDS)
+		return
 	if not _winged:
 		return
 	if not is_instance_valid(_wings_node):
@@ -258,6 +275,28 @@ func _clear_wing_sweep() -> void:
 	if is_instance_valid(_wing_sweep):
 		_wing_sweep.queue_free()
 	_wing_sweep = null
+
+
+## Try the own-mesh flutter once for this act; a failed attach leaves the stock path in place.
+func _ensure_custom(pony: Node3D) -> bool:
+	if is_instance_valid(_custom):
+		return true
+	if _custom_tried or body == null:
+		return false
+	_custom_tried = true
+	var helper := CustomWings.new()
+	if not helper.attach(pony, body.id()):
+		return false
+	_custom = helper
+	return true
+
+
+## Restore the own-mesh flutter and re-arm the try for the next act or body.
+func _release_custom() -> void:
+	if is_instance_valid(_custom):
+		_custom.release()
+	_custom = null
+	_custom_tried = false
 
 
 ## The current body node, read at use so a retarget needs no cache.

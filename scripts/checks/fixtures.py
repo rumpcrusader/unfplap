@@ -118,7 +118,6 @@ ALLOWED = (
     ("hud/api.gd", "hud/game.gd"),
     ("world/views/pony.gd", "world/game.gd"),
     ("history/api.gd", "shared/act_history.gd"),
-    ("shared/mods.gd", "world/api.gd"),
 )
 FORBIDDEN = (
     ("mares/api.gd", "anatomy/rig.gd"),
@@ -128,6 +127,7 @@ FORBIDDEN = (
     ("anatomy/core.gd", "world/game.gd"),
     ("shared/x.gd", "world/game.gd"),
     ("shared/x.gd", "world/api.gd"),
+    ("shared/mods.gd", "world/api.gd"),
     ("shared/act_face.gd", "res://world/characters/hybrid_mare/face_poses.gd"),
     ("debug/x.gd", "world/game.gd"),
     ("config/api.gd", "world/api.gd"),

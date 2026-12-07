@@ -1,8 +1,8 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Pure pose options: capability plus placement produces the offerable list.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/pose_options/test_pose_options.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mare_initiator/test_pose_options.gd
 
-const OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 

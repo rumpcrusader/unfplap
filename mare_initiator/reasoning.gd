@@ -3,7 +3,7 @@ extends RefCounted
 ## in the exact keys the dialogue service reads back. The dialogue owns the instruction, the
 ## transport and the reply; this module owns only the question's shape.
 
-const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const MODE := "mare_offer"
 
 

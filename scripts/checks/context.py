@@ -64,10 +64,6 @@ PLAIN_FACADES = {
     WORLD_STATIC: "the static scene read facade",
     "act_lock/api.gd": "the act lock is a plain RefCounted the entry owns",
 }
-# The one shared module that reads the scene: the mod's registry section is the store every
-# per-mare row lives in, and the game's registry is reachable only through the world facade.
-# Any other shared module takes its values as arguments.
-SHARED_STORE_EDGES = frozenset({("shared/mods.gd", WORLD_STATIC)})
 # A facade the entry never attaches: the static read facade is bound, the config handle is read
 # through its one static.
 UNATTACHED_FACADES = {WORLD_STATIC, "config/api.gd"}

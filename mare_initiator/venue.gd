@@ -4,7 +4,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const POLICY := preload("policy.gd")
 
 

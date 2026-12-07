@@ -9,7 +9,7 @@ extends RefCounted
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 const VENUE := preload("venue.gd")

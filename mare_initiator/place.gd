@@ -8,7 +8,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MEASURE := preload("res://mods/unfplap/stool/measure.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")

@@ -10,7 +10,6 @@ from .context import (
     EXCEPTIONS,
     ROOT,
     SERVICES,
-    SHARED_STORE_EDGES,
     Owner,
     is_node_contract,
     load_json,
@@ -114,8 +113,6 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     if kind == "game" and src not in GAME_SOURCES:
         return False, kind, so, to
     if so is None or to is None:
-        return True, kind, so, to
-    if (src, tgt) in SHARED_STORE_EDGES:
         return True, kind, so, to
     if so.kind == "orchestrator":
         return True, kind, so, to

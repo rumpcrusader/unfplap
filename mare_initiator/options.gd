@@ -3,7 +3,7 @@ extends RefCounted
 ## formation rows. The order is the live one: cuddle, bed, then standing.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/shared/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const VENUE := preload("venue.gd")
 const PLACE := preload("place.gd")
 

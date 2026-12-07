@@ -5,10 +5,11 @@ extends RefCounted
 ##
 ## A recreated initiator (a body swap) reads the same stored row, so pacing survives the swap.
 
-const Mods := preload("res://mods/unfplap/shared/mods.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const POLICY := preload("policy.gd")
 
+const MOD_ID := "unfplap"
 const KEY := "request_times"
 const NEVER := -100000.0
 
@@ -26,7 +27,7 @@ func ready(id: String, in_heat: bool) -> bool:
 
 ## The effective wait: the history's offer cooldown, quartered in heat.
 func wait_seconds(id: String, in_heat: bool) -> float:
-	var section := Mods.section()
+	var section := _section()
 	var row := ACT_HISTORY.effective_row(section, id, ACT_HISTORY.day_now())
 	var wait := ACT_HISTORY.offer_cooldown(row)
 	return POLICY.heat_cooldown(wait) if in_heat else wait
@@ -38,8 +39,8 @@ func stamp(id: String) -> void:
 		return
 	var times := _rows()
 	times[id] = Time.get_unix_time_from_system()
-	Mods.section()[KEY] = times
-	Mods.save()
+	_section()[KEY] = times
+	_save()
 	_retry_at.erase(id)
 
 
@@ -51,8 +52,8 @@ func clear(id: String) -> void:
 	if not times.has(id):
 		return
 	times.erase(id)
-	Mods.section()[KEY] = times
-	Mods.save()
+	_section()[KEY] = times
+	_save()
 	_retry_at.erase(id)
 
 
@@ -83,8 +84,16 @@ func _last(id: String) -> float:
 
 
 func _rows() -> Dictionary:
-	var value: Variant = Mods.section().get(KEY, {})
+	var value: Variant = _section().get(KEY, {})
 	return value if value is Dictionary else {}
+
+
+func _section() -> Dictionary:
+	return WORLD.mods().state(MOD_ID).rows
+
+
+func _save() -> void:
+	WORLD.mods().save()
 
 
 func _now() -> float:

@@ -5,7 +5,7 @@ extends Node
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-const CYCLE_STATE := preload("res://mods/unfplap/shared/cycle_state.gd")
+const CYCLE_STATE := preload("res://mods/unfplap/heat/cycle_state.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")

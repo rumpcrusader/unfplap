@@ -283,8 +283,8 @@ func _check_kiss_layer() -> void:
 	check_eq(_expressions.releases.size(), before + 1, "a second zero writes nothing")
 
 
-## A look-back glance lowers the act's lids and adds a warm smile source, but a spoken line owns
-## the expression; the release runs once when the glance and the line are gone.
+## A glance wears the game's affectionate face without the act's stare covering its eyes. A spoken
+## line owns the expression; clearing the glance returns the act's own face and lids.
 func _check_glance_face() -> void:
 	_pose.pose = "standing"
 	_pose.handle.family = "standing"
@@ -292,23 +292,26 @@ func _check_glance_face() -> void:
 	var face := _face()
 	face.enter()
 	face.update(0.016)
-	check(_expressions.touches.count("unfplap_glance") == 1,
-		"the glance adds its warm smile source")
-	check_eq(_expressions.stares.back(), "true:0.85", "the glance softens the act's lids")
+	check(_expressions.dialogue_set.has("affectionate"),
+		"the glance wears the affectionate face")
+	check_eq(face.act_face, "affectionate", "the glance owns the affectionate face")
+	check(face.act_eyes_released, "the glance releases the act's stare for the expression")
+	var sets_before := _expressions.dialogue_set.size()
 	_expressions.dialogue_face = "happy"
 	face.update(0.016)
-	check(_expressions.touches.count("unfplap_glance") == 1,
-		"a spoken line keeps the glance from adding another smile")
-	check(_expressions.releases.has("unfplap_glance"),
-		"a spoken line releases the glance smile")
+	check_eq(_expressions.dialogue_set.size(), sets_before,
+		"a spoken line keeps the glance from taking the face")
+	check_eq(face.act_face, "", "the line takes the glance's face claim")
 	_expressions.dialogue_face = ""
 	_pose.handle.glance_face = 0.0
 	face.update(0.016)
-	check_eq(_expressions.stares.back(), "true:0.45", "the glance returns the act's lids")
+	check_eq(_expressions.dialogue_face, "", "the cleared glance leaves no spoken face")
+	check(not face.act_eyes_released, "the cleared glance returns the act's lids")
 	_pose.handle.glance_face = 1.0
 	face.update(0.016)
 	face.exit()
-	check(_expressions.releases.has("unfplap_glance"), "exit releases the glance smile")
+	check_eq(face.act_face, "", "exit drops the glance's affectionate face")
+	check_eq(_expressions.dialogue_face, "", "exit clears the affectionate dialogue face")
 	_pose.handle.glance_face = 0.0
 	_pose.pose = "missionary"
 	_pose.handle.family = "bed"

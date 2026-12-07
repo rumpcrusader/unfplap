@@ -85,11 +85,11 @@ func _check_glance_chain() -> void:
 	var chin_total := 0.0
 	for joint: int in MOTION.GLANCE_CHIN_WEIGHTS.size():
 		chin_total += MOTION.glance_chin_angle(1.0, joint)
-	check(near(chin_total, deg_to_rad(50.0), 0.001),
+	check(near(chin_total, deg_to_rad(30.0), 0.001),
 		"a full glance adds its whole extra chin lift")
-	check(near(MOTION.glance_chin_angle(MOTION.GLANCE_SIDE_TURN, 0),
-		MOTION.glance_chin_angle(1.0, 0)),
-		"an ordinary side glance gets the full chin lift")
+	check(MOTION.glance_chin_angle(MOTION.GLANCE_SIDE_TURN, 0)
+		< MOTION.glance_chin_angle(1.0, 0),
+		"an ordinary side glance takes a share of the chin lift")
 	check(near(MOTION.glance_chin_angle(-1.0, 0), MOTION.glance_chin_angle(1.0, 0)),
 		"the chin lift follows the glance size, not its side")
 	check(near(MOTION.glance_chin_angle(0.0, 0), 0.0),

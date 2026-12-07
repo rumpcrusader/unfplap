@@ -38,10 +38,12 @@ meter warms; the weight shift stays slight. The pelvis is never rotated, so it s
 contact and the hooves and standing placement do not move. The glance runs a small turn up the
 spine and into the neck; the chest takes only a small share, and her head's own gaze carries the
 look past it. Every glance throws her head back toward Anon and lifts her chin, split across the
-neck and head so no joint takes it all; a look-back turns the chain much farther. The glance first
-eases the neck and head back from the standing curve, so the fresh throw-back and chin have room
-instead of clamping against the standing pose's used range. The standing oral contact holds the
-layer still, so the oral anchor is not dragged with it.
+neck and head so no joint takes it all; a look-back takes the full lift and turns the chain much
+farther, while a side glance takes its share. A glance wears the game's affectionate face, with a
+spoken line still owning the expression. The glance first eases the neck and head back from the
+standing curve, so the fresh throw-back and chin have room instead of clamping against the standing
+pose's used range. The standing oral contact holds the layer still, so the oral anchor is not
+dragged with it.
 
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
 first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,

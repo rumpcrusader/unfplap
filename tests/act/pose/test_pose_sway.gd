@@ -254,8 +254,8 @@ func _check_standing_life() -> void:
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var head_half := skeleton.get_bone_pose_rotation(head).get_angle()
-	check(near(head_half, head_full, 0.001),
-		"an ordinary side glance gets the full chin lift")
+	check(head_half > 0.1 and head_half < head_full,
+		"an ordinary side glance keeps its own chin share")
 	check(signf(look_left.x) != signf(look_right.x),
 		"the two glance sides turn the torso opposite ways")
 	# A neck already pitched by the standing curve is rebased before the glance, so the chin and

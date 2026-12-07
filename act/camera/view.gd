@@ -556,14 +556,16 @@ func _drive_glance(delta: float) -> void:
 	var forced := str(_ctx().camera.forced_glance)
 	var glancing := not forced.is_empty() or lean_up or _glance_left > 0.0
 	var look_back := not forced.is_empty() or lean_up or (_glance_left > 0.0 and _glance_back)
-	# Every glance gets the full throw-back. The face layer stays a look-back cue, so the side
-	# glance keeps the act's ordinary face.
-	var throw_target := 1.0 if glancing else 0.0
+	# Every glance throws the head back; a side glance takes most of the throw, a look-back all of
+	# it. The affectionate face is a glance cue on every glance.
+	var throw_target := 0.0
+	if glancing:
+		throw_target = 1.0 if look_back else 0.75
 	if _pose_live() and _ctx().host.set_head_back.is_valid():
 		_glance_head_back = move_toward(_glance_head_back, throw_target, delta / _glance_back_fade())
 		_ctx().host.set_head_back.call(_glance_head_back)
 	var turn_locked := _mouth_contact()
-	_ease_glance_face(delta, 0.0 if turn_locked or not look_back else 1.0)
+	_ease_glance_face(delta, 0.0 if turn_locked or not glancing else 1.0)
 	# The forced, lean-up and random glances all read the pose config. The standing placement can
 	# begin before the pose session builds, so wait for the config instead of indexing an empty one.
 	if _pose_cfg.is_empty():

@@ -38,11 +38,11 @@ both wings half-open and folds the near wing closed on the leaning side, complet
 the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
 they never hold those modules or read their private state. The presentation modules own their own
-values and their own debug reads. A look-back glance softens her lids and warms the act's smile;
-the face reads that glance weight from the pose and releases it without taking the expression from
-a spoken line. The missionary act holds the game's affectionate face — heart eyes and blush —
-through the active strokes; a spoken line or a warning takes the face for its own hold and the
-heart eyes return after it, while the climax and the post-act face keep their own policies.
+values and their own debug reads. A glance wears the game's affectionate face; the face reads that
+glance weight from the pose and releases it without taking the expression from a spoken line. The
+missionary act holds the same affectionate face — heart eyes and blush — through the active
+strokes; a spoken line or a warning takes the face for its own hold and the heart eyes return after
+it, while the climax and the post-act face keep their own policies.
 Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node

@@ -4,7 +4,7 @@ extends RefCounted
 
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
-const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
+const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")

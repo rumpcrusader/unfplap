@@ -61,8 +61,8 @@ alone, because that value was never the player's to clear.
 
 ## Consent
 
-The stored consent block is resolved by `config`, from the shared defaults, a provider layer and the
-player's differences. The gate does not read it: the live consent question and what each key means
+The stored consent block is resolved by `config`, from the consent defaults, a provider layer and
+the player's differences. The gate does not read it: the live consent question and what each key means
 belong to the Act consent part, which reads the block through `config`.
 
 ## Records

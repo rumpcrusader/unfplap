@@ -6,7 +6,7 @@ extends RefCounted
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
-const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
+const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 ## Height cap of the unfolded pony list; the page scrolls the rest.

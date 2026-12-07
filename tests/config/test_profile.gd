@@ -12,7 +12,7 @@ const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const CONSENT := preload("res://mods/unfplap/shared/consent.gd")
+const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 
 
 func run() -> void:

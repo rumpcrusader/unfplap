@@ -247,15 +247,15 @@ func _check_standing_life() -> void:
 	check(chest_turn < 0.5, "the chest takes only a small share of the glance chain")
 	check(neck_turn > 0.8 and neck_turn > chest_turn * 2.0,
 		"the neck chain continues the glance past the chest")
-	check(neck_local < 0.5, "each chain joint keeps a small local angle")
+	check(neck_local < 0.55, "each chain joint keeps a small local angle")
 	check(head_full > 0.08, "a full glance adds the head's chin lift")
 	_restore_bones(skeleton, base)
 	state["glance_turn"] = 0.65
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var head_half := skeleton.get_bone_pose_rotation(head).get_angle()
-	check(head_half > 0.04 and head_half < head_full,
-		"an ordinary glance still lifts the chin")
+	check(near(head_half, head_full, 0.001),
+		"an ordinary side glance gets the full chin lift")
 	check(signf(look_left.x) != signf(look_right.x),
 		"the two glance sides turn the torso opposite ways")
 	state["glance_turn"] = 0.0

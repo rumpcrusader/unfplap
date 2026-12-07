@@ -26,10 +26,13 @@ const GLANCE_CHAIN_DEG := 55.0
 ## The chain's per-joint shares, lowest spine to highest neck. Each joint takes a small local
 ## angle, so the chest turns less than the neck and the head follows without a body-wide tilt.
 const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.04, 0.06, 0.08, 0.40, 0.42]
-## The extra chin lift a look carries, in degrees at a full turn, split over the neck and head so
+## The ordinary side glance's share of a full turn. The chin uses this as its full-lift point, so
+## every glance gets the whole chin lift rather than a fraction of it.
+const GLANCE_SIDE_TURN := 0.65
+## The extra chin lift a look carries, in degrees at a full lift, split over the neck and head so
 ## no one joint takes the whole amount.
-const GLANCE_CHIN_DEG := 30.0
-const GLANCE_CHIN_WEIGHTS: Array[float] = [0.4, 0.4, 0.2]
+const GLANCE_CHIN_DEG := 50.0
+const GLANCE_CHIN_WEIGHTS: Array[float] = [0.32, 0.34, 0.34]
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18
@@ -64,12 +67,12 @@ static func glance_chain_angle(turn: float, joint: int) -> float:
 		* GLANCE_CHAIN_WEIGHTS[at]
 
 
-## One neck/head joint's extra chin lift in radians. The lift follows the glance's size, not its
-## side, and is added on top of the look-back throw-back.
+## One neck/head joint's extra chin lift in radians. The lift follows the glance's side, not its
+## size, and reaches full at an ordinary side glance; it is added on top of the throw-back.
 static func glance_chin_angle(turn: float, joint: int) -> float:
 	var at := clampi(joint, 0, GLANCE_CHIN_WEIGHTS.size() - 1)
-	return deg_to_rad(GLANCE_CHIN_DEG) * absf(clampf(turn, -1.0, 1.0)) \
-		* GLANCE_CHIN_WEIGHTS[at]
+	var scale := clampf(absf(clampf(turn, -1.0, 1.0)) / GLANCE_SIDE_TURN, 0.0, 1.0)
+	return deg_to_rad(GLANCE_CHIN_DEG) * scale * GLANCE_CHIN_WEIGHTS[at]
 
 
 ## Forward and backward leans use different distances. JRHNBR (`1.0`) is the reference size;

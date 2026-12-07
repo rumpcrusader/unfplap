@@ -1,28 +1,55 @@
 extends SkeletonModifier3D
-## The standing wing pose: the small two-wing sweep and the near wing's fold over Anon while she
-## leans. Runs after the game's WingTuck modifier, which owns the base wing pose.
+## The standing wing pose: the small two-wing sweep and the near wing's own tuck at her side while
+## she leans. Runs after the game's WingTuck modifier, which owns the base wing pose.
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-
-## The near wing's forward swing and downward drop from the held half-open pose. The closed fold
-## keeps the open mesh, so the drop lays it over his shoulder instead of across his chest.
-const FOLD_SWING_DEG := 132.0
-const FOLD_DROP_DEG := 38.0
+const WingTuck := preload("res://mods/unfplap/shared/wing_tuck.gd")
 
 var amount := 0.0
 var angle_deg := 10.0
-## Which wing folds over him: +1 her left, -1 her right, 0 neither.
+## Which wing tucks at her side: +1 her left, -1 her right, 0 neither.
 var fold_side := 0.0
-## How far the near wing is over him: 0 is the held half-open pose, 1 the full wing-over.
+## How far the near wing is tucked: 0 is the held half-open pose, 1 the authored folded pose.
 var fold := 0.0
 var _left := -1
 var _right := -1
+## The authored tuck rows for each side, in the order of `_tuck_left_pose`/`_tuck_right_pose`.
+var _tuck_left: Array[int] = []
+var _tuck_right: Array[int] = []
+var _tuck_left_pose: Array[Quaternion] = []
+var _tuck_right_pose: Array[Quaternion] = []
 
 
-func setup(skeleton: Skeleton3D, degrees: float) -> void:
+func setup(skeleton: Skeleton3D, degrees: float, rows: WingTuck) -> void:
 	angle_deg = degrees
 	_left = skeleton.find_bone("pony_WingBase_L")
 	_right = skeleton.find_bone("pony_WingBase_R")
+	_tuck_left.clear()
+	_tuck_right.clear()
+	_tuck_left_pose.clear()
+	_tuck_right_pose.clear()
+	for i: int in rows.names.size():
+		var bone_name := rows.names[i]
+		var side := 0
+		if bone_name.ends_with("_L"):
+			side = 1
+		elif bone_name.ends_with("_R"):
+			side = -1
+		else:
+			continue
+		var bone := skeleton.find_bone(bone_name)
+		if bone < 0:
+			continue
+		# The game's own WingTuck builds each row from the wing bone's rest rotation, so the act
+		# tucks to the authored pose instead of inventing a second wing pose.
+		var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var tuck := rest * rows.rotations[i]
+		if side > 0:
+			_tuck_left.append(bone)
+			_tuck_left_pose.append(tuck)
+		else:
+			_tuck_right.append(bone)
+			_tuck_right_pose.append(tuck)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -33,7 +60,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	PERF.end("wing_pose")
 
 
-## The sweep and the fold in one pass, the fold on top of the sweep. The suites call this without
+## The sweep and the tuck in one pass, the tuck on top of the sweep. The suites call this without
 ## a playing skeleton modifier.
 func _apply(skeleton: Skeleton3D) -> void:
 	if absf(amount) >= 0.001:
@@ -43,17 +70,20 @@ func _apply(skeleton: Skeleton3D) -> void:
 		_sweep(skeleton, _right, angle)
 	if absf(fold) < 0.001 or absf(fold_side) < 0.5:
 		return
-	var side := 1.0 if fold_side > 0.0 else -1.0
-	var root := _left if side > 0.0 else _right
-	if root < 0:
-		return
-	# The roots point out and back. Turning the near root away from its side carries it forward
-	# across her front; the down turn about the body's forward axis then lays it over him.
-	var pose := skeleton.get_bone_global_pose(root)
-	var swing := Basis(Vector3.UP, -side * deg_to_rad(FOLD_SWING_DEG * fold))
-	var drop := Basis(Vector3.FORWARD, side * deg_to_rad(FOLD_DROP_DEG * fold))
-	pose.basis = drop * swing * pose.basis
-	skeleton.set_bone_global_pose(root, pose)
+	if fold_side > 0.0:
+		_tuck(skeleton, _tuck_left, _tuck_left_pose)
+	else:
+		_tuck(skeleton, _tuck_right, _tuck_right_pose)
+
+
+## Blend the selected wing's bones from the held pose toward the authored tuck, leaving the other
+## wing's bones untouched.
+func _tuck(skeleton: Skeleton3D, bones: Array[int], poses: Array[Quaternion]) -> void:
+	var weight := clampf(fold, 0.0, 1.0)
+	for i: int in bones.size():
+		var bone := bones[i]
+		var current := skeleton.get_bone_pose_rotation(bone)
+		skeleton.set_bone_pose_rotation(bone, current.slerp(poses[i], weight))
 
 
 func _sweep(skeleton: Skeleton3D, bone: int, angle: float) -> void:

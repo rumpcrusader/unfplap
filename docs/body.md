@@ -34,8 +34,8 @@ revision refreshes without a suspend.
 ## Presentation
 
 The body owns face, reactions, kiss, wings and the per-act voice. The standing wing controller holds
-both wings half-open and folds the near wing over Anon as the side lean builds, completing the fold
-with the kiss on its latched side. The states name the moment —
+both wings half-open and folds the near wing closed on the leaning side, completing the fold with
+the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
 they never hold those modules or read their private state. The presentation modules own their own
 values and their own debug reads. A look-back glance softens her lids and warms the act's smile;

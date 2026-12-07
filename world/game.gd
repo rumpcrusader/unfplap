@@ -26,6 +26,7 @@ const FACE_POSES := preload("res://world/characters/hybrid_mare/face_poses.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
+const WingTuck := preload("res://mods/unfplap/shared/wing_tuck.gd")
 
 
 ## One cached world-context bond row: whether the cache holds her, and its love level.
@@ -2447,6 +2448,33 @@ static func wings_of(excitement: Node) -> Node:
 	return null
 
 
+## The authored wing-tuck rows, keyed by wing bone name; an empty set when the asset cannot be
+## read. The game's own WingTuck folds both wings from this same document.
+static func wing_tuck_offsets() -> WingTuck:
+	var rows := WingTuck.new()
+	var text := FileAccess.get_file_as_string(
+		"res://world/characters/hybrid_mare/wing_tuck.json")
+	if text.is_empty():
+		return rows
+	var parsed: Variant = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		return rows
+	var offsets: Variant = (parsed as Dictionary).get("rest_offsets")
+	if not offsets is Dictionary:
+		return rows
+	for bone_name: String in offsets:
+		var values: Variant = offsets[bone_name]
+		if not values is Array:
+			continue
+		var row := values as Array
+		if row.size() < 4:
+			continue
+		rows.names.append(bone_name)
+		rows.rotations.append(Quaternion(float(row[0]), float(row[1]), float(row[2]),
+			float(row[3])))
+	return rows
+
+
 ## Take the wing hold at `value`; false without the hold op or when it refuses.
 static func wing_hold_at(wings: Node, owner: String, value: float) -> bool:
 	if not is_instance_valid(wings) or not wings.has_method("hold_at"):
@@ -2501,6 +2529,34 @@ static func set_wing_tuck(wings: Node, value: float) -> void:
 static func set_wing_half(wings: Node, value: float) -> void:
 	if is_instance_valid(wings):
 		wings.set("half", value)
+
+
+## Show the near side's folded mesh and hide its open mesh, leaving the other side alone. The
+## wing node's own open/folded switch owns both sides, so the act reapplies its side while held.
+static func wing_set_side_folded(wings: Node, side: float, folded: bool) -> void:
+	if not is_instance_valid(wings) or absf(side) < 0.5:
+		return
+	var suffix := "_L" if side > 0.0 else "_R"
+	var open_mesh := _wing_side_mesh(wings.get("meshes"), suffix)
+	var folded_mesh := _wing_side_mesh(wings.get("folded"), suffix)
+	if open_mesh == null or folded_mesh == null:
+		return
+	open_mesh.visible = not folded
+	folded_mesh.visible = folded
+
+
+## The one wing mesh on `suffix` from the node's open or folded pair.
+static func _wing_side_mesh(rows: Variant, suffix: String) -> MeshInstance3D:
+	if not rows is Array:
+		return null
+	var meshes := rows as Array
+	for row: Variant in meshes:
+		if not row is MeshInstance3D:
+			continue
+		var mesh := row as MeshInstance3D
+		if String(mesh.name).ends_with(suffix):
+			return mesh
+	return null
 
 
 ## Forward one desktop torso pose to the body's own driver; a driver without the op is left alone.

@@ -2,6 +2,7 @@ extends RefCounted
 ## Her wing node and the excitement Beat that owns the stock spread, bound to either one.
 
 const GAME := preload("res://mods/unfplap/world/game.gd")
+const WingTuck := preload("res://mods/unfplap/shared/wing_tuck.gd")
 
 var _node: Node
 
@@ -17,6 +18,11 @@ func _bound() -> Node:
 ## Her wing node, read off the excitement Beat that owns it.
 func node() -> Node:
 	return GAME.wings_of(_node)
+
+
+## The authored tuck pose's rows, keyed by wing bone name.
+func tuck_offsets() -> WingTuck:
+	return GAME.wing_tuck_offsets()
 
 
 ## Take the act's half-open hold on the wing node; false without the op.
@@ -55,3 +61,8 @@ func set_tuck(value: float) -> void:
 
 func set_half(value: float) -> void:
 	GAME.set_wing_half(_node, value)
+
+
+## Show or hide the near side's folded mesh, leaving the far side to the wing node.
+func set_side_folded(side: float, folded: bool) -> void:
+	GAME.wing_set_side_folded(_node, side, folded)

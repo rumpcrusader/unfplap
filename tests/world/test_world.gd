@@ -454,6 +454,8 @@ class FakeWings extends Node:
 	var holds: Array = []
 	var releases: Array = []
 	var opens: Array = []
+	var meshes: Array = []
+	var folded: Array = []
 
 	func hold_at(by: String, value: float) -> bool:
 		holds.append([by, value])
@@ -1711,8 +1713,27 @@ func _check_turn_and_wing_accessors() -> void:
 		"an identity without the op has no wings")
 	check(not GAME.identity_has_wings(null), "no identity has no wings")
 
+	var tuck := GAME.wing_tuck_offsets()
+	check(not tuck.names.is_empty(), "the authored wing tuck offsets load")
+	check(tuck.names.has("pony_WingBase_L") and tuck.names.has("pony_WingBase_R"),
+		"the wing tuck covers both roots")
+
 	var wings := FakeWings.new()
 	root.add_child(wings)
+	var open_l := MeshInstance3D.new()
+	open_l.name = "wing open_L"
+	var open_r := MeshInstance3D.new()
+	open_r.name = "wing open_R"
+	var fold_l := MeshInstance3D.new()
+	fold_l.name = "wing folded_L"
+	fold_l.visible = false
+	var fold_r := MeshInstance3D.new()
+	fold_r.name = "wing folded_R"
+	fold_r.visible = false
+	for mesh: MeshInstance3D in [open_l, open_r, fold_l, fold_r]:
+		wings.add_child(mesh)
+	wings.meshes = [open_l, open_r]
+	wings.folded = [fold_l, fold_r]
 	var excitement := FakeWingedExcitement.new()
 	root.add_child(excitement)
 	excitement.wings = wings
@@ -1751,6 +1772,13 @@ func _check_turn_and_wing_accessors() -> void:
 	GAME.set_wing_half(wings, 0.25)
 	check(is_equal_approx(wings.tuck, 0.75) and is_equal_approx(wings.half, 0.25),
 		"the fold blends take the writes")
+	GAME.wing_set_side_folded(wings, -1.0, true)
+	check(not open_r.visible and fold_r.visible and open_l.visible and not fold_l.visible,
+		"the near side swaps to its folded mesh alone")
+	GAME.wing_set_side_folded(wings, -1.0, false)
+	check(open_r.visible and not fold_r.visible, "the near side returns to its open mesh")
+	GAME.wing_set_side_folded(wings, 0.0, true)
+	GAME.wing_set_side_folded(null, 1.0, true)
 	check(not GAME.wing_opened(plain), "a node without the flag reads closed")
 	GAME.set_wing_opened(plain, true)
 	GAME.set_wing_tuck(plain, 0.5)

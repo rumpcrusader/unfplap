@@ -33,6 +33,10 @@ const WING_FOLD_LEAN_MIN := 0.20
 const WING_FOLD_LEAN_SHARE := 0.60
 const WING_FOLD_RISE_S := 0.45
 const WING_FOLD_FALL_S := 0.80
+## The open mesh becomes the folded mesh only at the end of the tuck, with a little hysteresis so
+## the switch does not flicker at the smoothing edge.
+const WING_FOLD_SHOW := 0.98
+const WING_FOLD_HIDE := 0.85
 
 ## The stable body the wings drive; the node is read at use.
 var body: Body = null
@@ -56,6 +60,8 @@ var _wings_node: Node
 var _wing_pose: WingPose
 var _fold := 0.0
 var _fold_side := 0.0
+## The side whose folded mesh is showing instead of its open mesh; 0 while neither is switched.
+var _folded_side := 0.0
 var _wing_returning := false
 var _wing_return_done := false
 var _wing_return_node: Node
@@ -100,7 +106,7 @@ func reset() -> void:
 
 ## Per-tick wing presentation. The Act still owns readiness and the clock. `family` is the pose
 ## view's family: `bed` keeps the stock spread progression, standing holds the half-open pose and
-## folds the near wing on the live lean. `lean_side` is the camera's smoothed side lean.
+## tucks the near wing at her side on the live lean. `lean_side` is the camera's smoothed side lean.
 func tick(delta: float, family: String, satisfaction: float, act_seconds: float,
 		lean_side: float) -> void:
 	var pony := _pony()
@@ -282,13 +288,14 @@ func _tick_fold(delta: float, family: String, lean_side: float) -> void:
 	var target := 0.0
 	var lean := clampf(absf(lean_side), 0.0, 1.0)
 	if lean > WING_FOLD_LEAN_MIN:
-		desired_side = signf(lean_side)
+		# Anon leaning left folds her left wing; the act's lean sign is his, not hers.
+		desired_side = -signf(lean_side)
 		target = smoothstep(WING_FOLD_LEAN_MIN, 1.0, lean) * WING_FOLD_LEAN_SHARE
 	if kiss != null:
 		var amount := clampf(kiss.amount(), 0.0, 1.0)
 		if amount > 0.0:
 			if absf(kiss.side()) > 0.001:
-				desired_side = signf(kiss.side())
+				desired_side = -signf(kiss.side())
 			target = maxf(target, amount)
 	if desired_side == 0.0:
 		target = 0.0
@@ -312,21 +319,46 @@ func _ensure_wing_pose(family: String) -> void:
 		return
 	var skeleton := sk as Skeleton3D
 	if not is_instance_valid(_wing_pose):
+		var offsets := World.wings(_wings_node).tuck_offsets()
 		var pose := WingPose.new()
 		pose.name = "UnfplapWingPose"
 		skeleton.add_child(pose)
-		pose.setup(skeleton, WING_SWEEP_DEG)
+		pose.setup(skeleton, WING_SWEEP_DEG, offsets)
 		_wing_pose = pose
-		L.debug("wing pose sweep %.0f deg", [WING_SWEEP_DEG])
+		L.debug("wing pose sweep %.0f deg tuck rows=%d", [WING_SWEEP_DEG, offsets.names.size()])
 	var last := skeleton.get_child_count() - 1
 	if _wing_pose.get_index() != last:
 		skeleton.move_child(_wing_pose, last)
 	_wing_pose.amount = 1.0
 	_wing_pose.fold = _fold
 	_wing_pose.fold_side = _fold_side
+	_tick_fold_mesh()
+
+
+## The game's own hold shows both open meshes every tick, so the selected side's folded mesh is
+## reapplied here while the tuck is at its end.
+func _tick_fold_mesh() -> void:
+	if not is_instance_valid(_wings_node):
+		return
+	if _folded_side != 0.0:
+		if _fold <= WING_FOLD_HIDE:
+			_clear_side_fold()
+		else:
+			World.wings(_wings_node).set_side_folded(_folded_side, true)
+		return
+	if _fold >= WING_FOLD_SHOW and absf(_fold_side) > 0.5:
+		_folded_side = _fold_side
+		World.wings(_wings_node).set_side_folded(_folded_side, true)
+
+
+func _clear_side_fold() -> void:
+	if _folded_side != 0.0 and is_instance_valid(_wings_node):
+		World.wings(_wings_node).set_side_folded(_folded_side, false)
+	_folded_side = 0.0
 
 
 func _clear_wing_pose() -> void:
+	_clear_side_fold()
 	if is_instance_valid(_wing_pose):
 		_wing_pose.queue_free()
 	_wing_pose = null

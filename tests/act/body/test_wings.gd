@@ -7,6 +7,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
+const WING_POSE := preload("res://mods/unfplap/act/pose/wing_pose.gd")
+const WING_TUCK := preload("res://mods/unfplap/shared/wing_tuck.gd")
 
 const PONY_ID := "wings_mare"
 
@@ -55,6 +57,8 @@ class FakeWingNode extends Node:
 	var holds: Array[String] = []
 	var hold_value := 0.0
 	var releases: Array[String] = []
+	var meshes: Array = []
+	var folded: Array = []
 
 	func hold_at(owner: String, value: float) -> bool:
 		holds.append(owner)
@@ -77,6 +81,10 @@ class FakePony extends Node3D:
 var _pony: FakePony
 var _beat: FakeBeat
 var _wing_node: FakeWingNode
+var _wing_open_l: MeshInstance3D
+var _wing_open_r: MeshInstance3D
+var _wing_fold_l: MeshInstance3D
+var _wing_fold_r: MeshInstance3D
 var _sk: Skeleton3D
 var _chrysalis_pony: FakePony
 var _chrysalis_beat: FakeBeat
@@ -98,6 +106,20 @@ func before() -> void:
 	_wing_node.name = "Wings"
 	_beat.add_child(_wing_node)
 	_beat.wing_node = _wing_node
+	_wing_open_l = MeshInstance3D.new()
+	_wing_open_l.name = "wing open_L"
+	_wing_open_r = MeshInstance3D.new()
+	_wing_open_r.name = "wing open_R"
+	_wing_fold_l = MeshInstance3D.new()
+	_wing_fold_l.name = "wing folded_L"
+	_wing_fold_l.visible = false
+	_wing_fold_r = MeshInstance3D.new()
+	_wing_fold_r.name = "wing folded_R"
+	_wing_fold_r.visible = false
+	for mesh: MeshInstance3D in [_wing_open_l, _wing_open_r, _wing_fold_l, _wing_fold_r]:
+		_wing_node.add_child(mesh)
+	_wing_node.meshes = [_wing_open_l, _wing_open_r]
+	_wing_node.folded = [_wing_fold_l, _wing_fold_r]
 	_sk = Skeleton3D.new()
 	_sk.name = "Skeleton3D"
 	_sk.add_bone("pony_WingBase_L")
@@ -200,6 +222,7 @@ func _check_reset() -> void:
 	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	check(_wing_node.holds.has("unfplap"), "the act takes the wing hold")
 	check(bool(wings.get("_wing_hold")), "the hold is latched")
+	check(wings.get("_wing_pose") != null, "the standing tick installs the wing pose")
 	wings.release()
 	check(_wing_node.releases.has("unfplap"), "the release gives the wing hold back")
 	check(not bool(wings.get("_wing_hold")), "the release clears the hold latch")
@@ -225,7 +248,7 @@ func _check_lean_fold() -> void:
 	wings.reset()
 	for i: int in 10:
 		wings.tick(0.1, "standing", 0.0, 0.0, 1.0)
-	check(float(wings.get("_fold_side")) > 0.0, "a right lean folds her left wing over him")
+	check(float(wings.get("_fold_side")) < 0.0, "a right lean folds her right wing")
 	check_approx(float(wings.get("_fold")), 0.6,
 		"a plain full lean is a partial fold", 0.02)
 	for i: int in 20:
@@ -243,13 +266,20 @@ func _check_kiss_fold() -> void:
 	wings.reset()
 	for i: int in 10:
 		wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
-	check(float(wings.get("_fold_side")) < 0.0, "a left kiss folds her right wing over him")
+	check(float(wings.get("_fold_side")) > 0.0, "a left kiss folds her left wing")
 	check_approx(float(wings.get("_fold")), 1.0, "the kiss completes the fold", 0.02)
+	check(float(wings.get("_folded_side")) > 0.0, "the full tuck shows her folded mesh")
+	check(not _wing_open_l.visible and _wing_fold_l.visible,
+		"the folded side hides its open mesh")
+	check(_wing_open_r.visible and not _wing_fold_r.visible,
+		"the far side keeps its open mesh")
 	kiss.amount_value = 0.0
 	for i: int in 20:
 		wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	check_approx(float(wings.get("_fold")), 0.0, "the ended kiss unfolds the wing", 0.02)
 	check_approx(float(wings.get("_fold_side")), 0.0, "the ended kiss clears the side")
+	check(float(wings.get("_folded_side")) == 0.0 and _wing_open_l.visible
+		and not _wing_fold_l.visible, "the open mesh returns when the tuck ends")
 
 
 ## Flipping the lean mid-fold opens the wing before the other side takes it, so it never crosses
@@ -260,46 +290,42 @@ func _check_fold_latch() -> void:
 	for i: int in 5:
 		wings.tick(0.1, "standing", 0.0, 0.0, 0.8)
 	var held := float(wings.get("_fold"))
-	check(held > 0.0 and float(wings.get("_fold_side")) > 0.0, "the lean starts a fold")
+	check(held > 0.0 and float(wings.get("_fold_side")) < 0.0, "the lean starts a fold")
 	wings.tick(0.1, "standing", 0.0, 0.0, -0.8)
 	check(float(wings.get("_fold")) < held, "an opposite lean opens the wing first")
-	check(float(wings.get("_fold_side")) > 0.0, "the old side holds while it opens")
+	check(float(wings.get("_fold_side")) < 0.0, "the old side holds while it opens")
 	for i: int in 6:
 		wings.tick(0.1, "standing", 0.0, 0.0, -0.8)
-	check(float(wings.get("_fold_side")) < 0.0,
+	check(float(wings.get("_fold_side")) > 0.0,
 		"the opposite lean folds the other wing after it opens")
 
 
-## The modifier turns only the near root and carries its tip forward, not just sideways.
+## The modifier tucks only the selected side's bones to the authored rows.
 func _check_fold_pose() -> void:
-	var kiss := FakeKiss.new()
-	kiss.amount_value = 1.0
-	kiss.side_value = 1.0
-	var wings := _wings(kiss)
-	wings.reset()
-	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
-	var pose: Variant = wings.get("_wing_pose")
-	check(pose != null, "the standing tick installs the wing pose")
-	if pose == null:
-		return
+	var pose := WING_POSE.new()
+	_sk.add_child(pose)
+	var rows := WING_TUCK.new()
+	rows.names = PackedStringArray(["pony_WingBase_L", "pony_WingBase_R"])
+	rows.rotations.append(Quaternion(0.0, 0.3826834, 0.0, 0.9238795))
+	rows.rotations.append(Quaternion(0.0, 0.3826834, 0.0, 0.9238795))
+	pose.setup(_sk, 10.0, rows)
 	pose.amount = 0.0
-	var left := _sk.find_bone("pony_WingBase_L")
-	var right := _sk.find_bone("pony_WingBase_R")
-	var tip := _sk.find_bone("pony_WingBaseF_L")
-	_sk.force_update_all_bone_transforms()
-	var before := _sk.get_bone_global_pose(left)
-	var before_right := _sk.get_bone_global_pose(right)
-	var before_tip := _sk.get_bone_global_pose(tip).origin
 	pose.fold = 1.0
 	pose.fold_side = 1.0
+	var left := _sk.find_bone("pony_WingBase_L")
+	var right := _sk.find_bone("pony_WingBase_R")
+	var tuck := Quaternion(0.0, 0.3826834, 0.0, 0.9238795)
 	pose._apply(_sk)
-	var after := _sk.get_bone_global_pose(left)
-	check(not after.basis.is_equal_approx(before.basis), "the near root takes the fold")
-	check(_sk.get_bone_global_pose(right).basis.is_equal_approx(before_right.basis),
-		"the far root keeps the held pose")
-	_sk.force_update_all_bone_transforms()
-	var after_tip := _sk.get_bone_global_pose(tip).origin
-	check(after_tip.z < before_tip.z, "the near wing tip moves forward across him")
+	check(_sk.get_bone_pose_rotation(left).is_equal_approx(tuck),
+		"the selected wing reaches the authored tuck")
+	check(_sk.get_bone_pose_rotation(right).is_equal_approx(Quaternion.IDENTITY),
+		"the far wing keeps the held pose")
+	pose.fold_side = -1.0
+	pose._apply(_sk)
+	check(_sk.get_bone_pose_rotation(right).is_equal_approx(tuck),
+		"the other side tucks when selected")
+	check(_sk.get_bone_pose_rotation(left).is_equal_approx(tuck),
+		"an already tucked side is not unfolded by the other")
 
 
 ## The afterglow fold drives the wing node's tuck blend and parks its own process for the return.

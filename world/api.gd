@@ -17,7 +17,7 @@ const MENU_VIEW := preload("res://mods/unfplap/world/views/menu.gd")
 const RELATIONSHIP_VIEW := preload("res://mods/unfplap/world/views/relationship.gd")
 const MODS_VIEW := preload("res://mods/unfplap/world/views/mods.gd")
 const AFFECTION_VIEW := preload("res://mods/unfplap/world/views/affection.gd")
-const PRIVACY_RULES := preload("res://mods/unfplap/shared/privacy_rules.gd")
+const PRIVACY_RULES := preload("res://mods/unfplap/world/privacy_rules.gd")
 const INTERACTOR_PATH := "res://player/interactor.gd"
 
 ## One pony's body reads and writes, bound to her node; every member answers typed zeroes when the

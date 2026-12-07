@@ -2,8 +2,8 @@ extends RefCounted
 ## The act's one player placement: the standing solve of Anon's spot in front of her, or the bed
 ## solve that shapes his rig to the body the bed pose just placed. Both write the same values on
 ## the rig — his yaw, the eye line, the aim and the facing lock — and `release()` gives them back.
-## A body change or a revised form re-solves the standing placement for the presented body; the
-## pose service freezes a bed act's rig, and the scene snapshot, not this part, returns the spot.
+## A body change or a revised form re-solves the standing path for the new body; the pose service
+## freezes a bed act's rig, and the scene snapshot, not this part, returns the spot.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")

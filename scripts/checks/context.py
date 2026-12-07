@@ -215,9 +215,11 @@ def owner_of(path: str) -> Owner | None:
 
 @lru_cache(maxsize=1)
 def _shipped_sources() -> tuple[Path, ...]:
+    # The skip names are root directories. Matching any component would hide a nested `act/pose/`
+    # behind the root `pose/` scaffold's skip.
     return tuple(sorted(
         path for path in ROOT.rglob("*.gd")
-        if not (set(path.relative_to(ROOT).parts) & SOURCE_SKIP_DIRS)
+        if path.relative_to(ROOT).parts[0] not in SOURCE_SKIP_DIRS
     ))
 
 

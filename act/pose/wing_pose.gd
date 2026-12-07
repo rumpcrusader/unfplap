@@ -13,7 +13,7 @@ var fold_side := 0.0
 var fold := 0.0
 var _left := -1
 var _right := -1
-## The authored tuck rows for each side, in the order of `_tuck_left_pose`/`_tuck_right_pose`.
+## The authored tuck rows for each side, in the order of the left and right pose arrays.
 var _tuck_left: Array[int] = []
 var _tuck_right: Array[int] = []
 var _tuck_left_pose: Array[Quaternion] = []

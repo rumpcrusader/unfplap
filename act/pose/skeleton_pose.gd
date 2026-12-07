@@ -51,8 +51,8 @@ var driver_objects: Dictionary = {}
 var look_point := Vector3.ZERO
 var head_back := 0.0
 ## The live overlay's contact gate, torso glance and satisfaction-scaled breath, synced from the
-## engine before each write. The mouth contact holds the idle layer still so the oral anchor is not
-## moved.
+## engine before each write. The mouth contact holds the idle layer still, keeping the oral anchor
+## in place.
 var contact_kind := "none"
 var glance_turn := 0.0
 var satisfaction := 0.0

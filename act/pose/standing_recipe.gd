@@ -88,8 +88,8 @@ func _apply_difference(rig, sk: Skeleton3D, weight: float) -> void:
 
 
 ## The moveable overlay: the head-back lift and the live body layer. The oral swing is the oral
-## row's own delta, so it is not part of this base pose. The mouth contact holds the live layer
-## still, so the oral anchor is not moved.
+## row's own delta, so it is not part of this base pose. The mouth contact freezes the live layer,
+## keeping the oral anchor in place.
 func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> void:
 	_config = state.get("config", {})
 	var glance_turn := float(state.get("glance_turn", 0.0))

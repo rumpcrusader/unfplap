@@ -125,6 +125,7 @@ func run() -> void:
 	_check_api_node()
 	await _check_player_nodes()
 	_check_build()
+	_check_build_stamp()
 	_check_body_prepare()
 
 	body.free()
@@ -357,6 +358,16 @@ func _check_body_prepare() -> void:
 	root.remove_child(core)
 	core.free()
 	entry.free()
+
+
+## The ready line's source scan: the pure max, the non-negative file scan and a non-empty list.
+func _check_build_stamp() -> void:
+	check(MAIN.newest([0, 0, 0]) == 0, "an empty build has no stamp")
+	check(MAIN.newest([1, 7, 3]) == 7, "the newest mtime wins")
+	check(MAIN.newest([9, 9, 9]) == 9, "equal mtimes keep the stamp")
+	check(MAIN.newest([]) == 0, "no files means no stamp")
+	check(MAIN.source_mtime() >= 0, "the source scan returns a non-negative mtime")
+	check(MAIN.PATHS.size() > 0, "the stamp scans at least one source file")
 
 
 ## The bare entry's factories are never called by this suite; they only have to be valid.

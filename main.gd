@@ -25,7 +25,6 @@ const API := preload("res://mods/unfplap/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("main")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const BUILD_STAMP := preload("res://mods/unfplap/shared/build_stamp.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -35,6 +34,17 @@ const SETTINGS_PAGE_PATH := "res://world/ui/settings_page.gd"
 const HOOKS: Array[String] = ["on_world", "on_world_closed", "on_player", "shutdown"]
 const WORLD_GROUP := "unfplap_world"
 const API_NODE := "UnfplapApi"
+## The files whose newest mtime identifies the build. A source file has a real mtime while a pack
+## reports 0, so the ready line separates a source run from a packed build.
+const PATHS: Array[String] = [
+	"res://mods/unfplap/main.gd",
+	"res://mods/unfplap/act/node.gd",
+	"res://mods/unfplap/act/readiness/thrust.gd",
+	"res://mods/unfplap/shared/preferences.gd",
+	"res://mods/unfplap/dialogue/utterance.gd",
+	"res://mods/unfplap/act/pose/missionary_recipe.gd",
+	"res://mods/unfplap/act/pose/standing_recipe.gd",
+]
 
 var _services: Array[Node] = []
 
@@ -86,7 +96,7 @@ func _ready() -> void:
 	L.set_debug(C.debug_mode)
 	PERF.bind(self)
 	_build()
-	BUILD_STAMP.log_stamp()
+	log_stamp()
 	mods.world_ready.connect(_on_world)
 	mods.world_closed.connect(_on_world_closed)
 	mods.player_ready.connect(_on_player)
@@ -299,3 +309,25 @@ func _shutdown_services() -> void:
 		service.shutdown()
 		service.queue_free()
 	_services.clear()
+
+
+## The newest mtime in a list. Pure: the entry suite feeds values instead of files.
+static func newest(mtimes: Array[int]) -> int:
+	var newest := 0
+	for mtime: int in mtimes:
+		newest = maxi(newest, mtime)
+	return newest
+
+
+## The newest mtime over the source files, or 0 in a pack.
+static func source_mtime() -> int:
+	var mtimes: Array[int] = []
+	for path: String in PATHS:
+		mtimes.append(FileAccess.get_modified_time(path))
+	return newest(mtimes)
+
+
+## The one line the entry logs after construction.
+static func log_stamp() -> void:
+	L.debug("entry ready (debug logs %s) runtime_mtime=%d", [
+		"ON" if L.enabled else "OFF", source_mtime()])

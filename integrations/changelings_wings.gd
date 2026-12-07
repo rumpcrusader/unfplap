@@ -16,11 +16,11 @@ const ROOT_BAND := 0.01
 const READINESS_MAX := 100.0
 const CLIMAX_LEVEL := 0.999
 const LOWER_DEG := 40.0
-const FLUTTER_DEG := 3.5
+const FLUTTER_DEG := 2.45
 const LOWER_SECONDS := 1.6
-const HZ_LOW := 7.0
-const HZ_PEAK := 10.0
-const HZ_CLIMAX := 16.0
+const HZ_LOW := 14.0
+const HZ_PEAK := 20.0
+const HZ_CLIMAX := 32.0
 const AXIS := Vector3(0.0, 0.0, 1.0)
 
 

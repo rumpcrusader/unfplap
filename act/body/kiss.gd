@@ -5,7 +5,7 @@ extends RefCounted
 
 const World := preload("../../world/api.gd")
 const KissLegs := preload("kiss_legs.gd")
-const Motion := preload("../../shared/act_motion.gd")
+const Motion := preload("../motion.gd")
 const PoseTypes := preload("../pose/types.gd")
 const Hold := preload("../hold.gd")
 const Body := preload("handle.gd")

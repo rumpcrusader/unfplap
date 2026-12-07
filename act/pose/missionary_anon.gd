@@ -6,7 +6,7 @@ extends Node
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const HIP := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const REACH_PLAN := preload("res://mods/unfplap/shared/hands_reach_plan.gd")

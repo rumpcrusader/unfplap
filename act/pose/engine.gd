@@ -21,7 +21,7 @@ const ORAL_TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const FACE_CONTACT := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/engine")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

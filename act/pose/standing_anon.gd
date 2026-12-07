@@ -8,7 +8,7 @@ const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
 const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PALM_SCALE := preload("res://mods/unfplap/shared/hands_scale.gd")
 const CHEST_BACK := preload("res://mods/unfplap/act/pose/chest_back.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/standing_anon")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

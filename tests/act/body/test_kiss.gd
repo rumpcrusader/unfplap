@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const START_SUITE := preload("res://mods/unfplap/tests/act/states/test_start.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

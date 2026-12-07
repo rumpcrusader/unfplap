@@ -9,7 +9,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("res://mods/unfplap/act/body/handle.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 const LOOK_YAW_LIMIT := 0.785398

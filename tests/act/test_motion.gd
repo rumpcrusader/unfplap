@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## gate. Pure values only; no scene.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_motion.gd
 
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 
 
 func run() -> void:

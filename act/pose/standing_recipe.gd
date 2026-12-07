@@ -3,7 +3,7 @@ extends "res://mods/unfplap/act/pose/pose_driver.gd"
 ## the small breathing and weight shift that keep the free frame alive.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 
 const STANDING_BOW := 2.4
 const STANDING_FORELEG := 2.0

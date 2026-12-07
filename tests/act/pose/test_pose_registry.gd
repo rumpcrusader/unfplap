@@ -49,6 +49,12 @@ func _check_shipped() -> void:
 	check(facesit != null and missionary != null
 		and facesit.start_setup == missionary.start_setup,
 		"the bed face-sit keeps the bed placement")
+	check(facesit != null and facesit.driver == "poses/facesit_recipe.gd",
+		"the bed face-sit owns its head recipe")
+	check(missionary != null and str(missionary.camera.get("eye", "")) == "rig",
+		"missionary keeps the placed rig camera base")
+	check(facesit != null and str(facesit.camera.get("eye", "")) == "act_body",
+		"the bed face-sit reads the live act body eye")
 
 
 func _check_edges() -> void:

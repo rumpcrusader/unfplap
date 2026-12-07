@@ -6,6 +6,7 @@ const DRIVER := preload("res://mods/unfplap/act/pose/pose_driver.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MISSIONARY := preload("res://mods/unfplap/act/pose/missionary_recipe.gd")
+const FACESIT := preload("res://mods/unfplap/act/pose/facesit_recipe.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 const STANDING_ORAL := preload("res://mods/unfplap/act/pose/standing_oral_recipe.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/skeleton_pose")
@@ -22,12 +23,14 @@ const ENTER_SECONDS := 0.1
 const EXIT_SECONDS := 0.4
 
 const MISSIONARY_PATH := "poses/missionary_recipe.gd"
+const FACESIT_PATH := "poses/facesit_recipe.gd"
 const STANDING_PATH := "poses/standing_recipe.gd"
 const STANDING_ORAL_PATH := "poses/standing_oral_recipe.gd"
 ## The shipped procedural drivers, by the spec's `driver`/`delta` path. A suite may inject fakes
 ## through `driver_objects`.
 const DRIVERS := {
 	MISSIONARY_PATH: MISSIONARY,
+	FACESIT_PATH: FACESIT,
 	STANDING_PATH: STANDING,
 	STANDING_ORAL_PATH: STANDING_ORAL,
 }

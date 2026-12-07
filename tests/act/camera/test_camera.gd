@@ -654,6 +654,7 @@ func _check_bed_eye() -> void:
 	var body := FakeActBody.new()
 	root.add_child(body)
 	ctx.host.missionary_anon = func() -> Variant: return body
+	ctx.pose_view.camera = {"eye": "act_body"}
 	body.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.9, 2.0))
 	ctx.pose_view.pose_state = VIEW.TRANSITIONING
 	view.call("tick")
@@ -662,11 +663,15 @@ func _check_bed_eye() -> void:
 	ctx.pose_view.pose_state = VIEW.STEADY
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(body.eye.origin),
-		"a settled bed pose reads the live act body's eye")
+		"a settled face-sit reads the live act body's eye")
 	body.eye = Transform3D(Basis.IDENTITY, Vector3(-0.5, 0.6, -1.0))
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(body.eye.origin),
-		"a pose switch moves the bed camera to the new act body eye")
+		"a pose switch moves the face-sit camera to the new act body eye")
+	ctx.pose_view.camera = {"eye": "rig"}
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(Vector3(5.0, 1.7, 5.0)),
+		"a rig-eye row keeps the placed rig base")
 	body.alive = false
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(Vector3(5.0, 1.7, 5.0)),

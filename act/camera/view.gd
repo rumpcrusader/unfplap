@@ -114,18 +114,21 @@ func _bed_look() -> void:
 	camera.global_transform = Transform3D(basis, at)
 
 
-## The eye the bed write starts from. The rig is placed once, so a settled pose must read the act
-## body itself or a switch would leave the camera on the old spot; an edge keeps the old eye until
-## the cut.
+## The eye the bed write starts from, chosen by the pose row's `camera.eye`. `act_body` reads the
+## live act body's cached eye once the pose settles, so the face-sit camera stays on his face; an
+## edge keeps the rig base until the target cut. Other rows keep the rig the placement shaped.
 func _bed_eye() -> Vector3:
 	var view: Variant = _ctx().pose_view if _ctx() != null else null
-	var body: Variant = null
-	if _ctx() != null and (view == null or int(view.pose_state) != POSE_VIEW.TRANSITIONING):
-		body = _ctx().host.missionary_body()
-	if body != null and bool(body.live()):
-		var value: Variant = body.eye_transform()
-		if value is Transform3D and (value as Transform3D).origin.is_finite():
-			return (value as Transform3D).origin
+	var mode := ""
+	if view != null:
+		mode = str(view.camera.get("eye", ""))
+	if mode == "act_body" and _ctx() != null \
+			and (view == null or int(view.pose_state) != POSE_VIEW.TRANSITIONING):
+		var body: Variant = _ctx().host.missionary_body()
+		if body != null and bool(body.live()):
+			var value: Variant = body.eye_transform()
+			if value is Transform3D and (value as Transform3D).origin.is_finite():
+				return (value as Transform3D).origin
 	var rig := _ctx().player.rig() if _ctx() != null and _ctx().player != null else null
 	if not is_instance_valid(rig):
 		return camera.global_position

@@ -45,8 +45,9 @@ first, the eye it lands at and the authored start shot's facing become the rig's
 eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
-mattress. The live act body's eye is the camera's base point once a pose settles; an authored edge
-holds the source eye until the target cut. The lean blends the pose's authored shot bases and their
+mattress. The pose row chooses the camera's base point: the face-sit reads the live act body's eye
+once it settles, and an authored edge holds the source base until the target cut; the missionary
+keeps the rig the placement shaped. The lean blends the pose's authored shot bases and their
 travel — start at rest, the front shot on W, the back shot on S and the side shots on Q/E — so the
 view follows the authored look path instead of holding the start aim, and the thrust bob dips it. The scene snapshot gives his spot and hers back at the exit; the view gives the camera's
 own local transform back, and the placement gives the eye line and the aim back before it.

@@ -106,6 +106,7 @@ func run() -> void:
 	_check_non_finite()
 	_check_render_order()
 	_check_shipped_driver()
+	_check_facesit_driver()
 	_check_oral_delta()
 	if failures == 0:
 		print("POSE_BLEND_PASS")
@@ -524,6 +525,27 @@ func _check_shipped_driver() -> void:
 	var index := sk.find_bone("pony_spine1")
 	check(_angle_to(sk.get_bone_pose(index), 0.0) > 0.001,
 		"the shipped standing driver writes the baked base")
+	_free_graph(made)
+
+
+## The face-sit recipe is a separate driver: it loads from its own path and its overlay leaves the
+## head alone instead of running the missionary gaze at Anon.
+func _check_facesit_driver() -> void:
+	var made := _graph()
+	var sk: Skeleton3D = made["sk"]
+	var pose_node: Node = made["pose_node"]
+	pose_node.call("set_pose", POSE.FACESIT_PATH, POSE.FACESIT_PATH, "", "", {}, {})
+	check(pose_node.from_driver == POSE.FACESIT_PATH, "the pair names the face-sit driver")
+	var driver: Variant = pose_node.driver_objects.get(POSE.FACESIT_PATH)
+	check(driver is DRIVER, "the face-sit recipe loads from the driver table")
+	check(driver != pose_node.driver_objects.get(POSE.MISSIONARY_PATH),
+		"the face-sit recipe is not the missionary driver")
+	var neck := sk.find_bone("pony_neck1")
+	var before := sk.get_bone_pose(neck)
+	driver.apply_overlay(pose_node._rig, sk, 1.0,
+		{"look_point": Vector3(1.0, 2.0, 3.0)})
+	check(sk.get_bone_pose(neck).is_equal_approx(before),
+		"the face-sit overlay leaves her head alone")
 	_free_graph(made)
 
 

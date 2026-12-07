@@ -389,6 +389,11 @@ func satisfaction() -> float:
 	return _satisfaction
 
 
+## Her satisfaction as a 0..1 share, for presentation that follows the live meter.
+func satisfaction_level() -> float:
+	return clampf(_satisfaction / READINESS_MAX, 0.0, 1.0)
+
+
 ## Her mood band; the Act presents it and the face table reads it.
 func mood() -> String:
 	return _mood

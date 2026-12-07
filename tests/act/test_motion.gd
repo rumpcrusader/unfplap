@@ -9,6 +9,7 @@ const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 func run() -> void:
 	_check_lean_map()
 	_check_kiss_wanted()
+	_check_breath_scales()
 	if failures == 0:
 		print("ACT_MOTION_PASS")
 	finish()
@@ -49,3 +50,15 @@ func _check_kiss_wanted() -> void:
 		"an unknown family asks for no kiss")
 	check(near(MOTION.kiss_pony_side(-0.7), -1.0) and near(MOTION.kiss_pony_side(0.0), 0.0),
 		"the latched side follows the lean's sign")
+
+
+## The live breath runs at its base rate and strength until the meter warms, then reaches double.
+func _check_breath_scales() -> void:
+	check(MOTION.breath_scales(0.0).is_equal_approx(Vector2.ONE),
+		"a cold meter keeps the base breath")
+	check(MOTION.breath_scales(0.5).is_equal_approx(Vector2(1.5, 1.5)),
+		"half satisfaction gives half the extra breath")
+	check(MOTION.breath_scales(1.0).is_equal_approx(Vector2(2.0, 2.0)),
+		"full satisfaction doubles the breath rate and strength")
+	check(MOTION.breath_scales(2.0).is_equal_approx(Vector2(2.0, 2.0)),
+		"a meter past full stays clamped")

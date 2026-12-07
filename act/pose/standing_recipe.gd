@@ -20,7 +20,7 @@ const LIFE_BREATH_ARCH := 0.012
 const LIFE_BREATH_NECK := 0.008
 const LIFE_LEAN_PERIOD_S := 9.7
 const LIFE_LEAN_DRIFT_S := 19.3
-const LIFE_LEAN_ARCH := 0.009
+const LIFE_LEAN_ARCH := 0.0045
 
 var _config: Dictionary = {}
 
@@ -98,7 +98,8 @@ func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> voi
 	if weight <= 0.001 or str(state.get("contact_kind", "")) == "mouth":
 		return
 	var clock := float(state.get("clock", 0.0))
-	_breathe(rig, sk, weight, clock)
+	var breath_clock := float(state.get("breath_clock", clock))
+	_breathe(rig, sk, weight, breath_clock, float(state.get("satisfaction", 0.0)))
 	_lean(rig, sk, weight, clock)
 	_glance_torso(rig, sk, weight, float(state.get("glance_turn", 0.0)))
 
@@ -246,21 +247,23 @@ func _raise_head(rig, sk: Skeleton3D, weight: float) -> void:
 
 ## The chest rise and fall: the loins lift the back a hair and the withers level it again, so the
 ## barrel between them breathes. The neck follows with a smaller share, and the head follows the
-## neck through the rig instead of taking its own write.
-func _breathe(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
+## neck through the rig instead of taking its own write. The clock is already rate-scaled by the
+## pose engine; the meter's warmth sets the strength.
+func _breathe(rig, sk: Skeleton3D, weight: float, clock: float, satisfaction: float) -> void:
 	if rig.spine.is_empty():
 		return
 	var axis: Vector3 = rig.right_axis(sk)
 	if axis.length_squared() < 0.000001:
 		return
+	var scales := MOTION.breath_scales(satisfaction)
 	var breath := sin(TAU * clock / LIFE_BREATH_PERIOD_S + _life_phase(sk))
-	rig.rotate(sk, rig.spine[0], axis, LIFE_BREATH_ARCH * breath * weight)
+	var arch := LIFE_BREATH_ARCH * scales.y
+	rig.rotate(sk, rig.spine[0], axis, arch * breath * weight)
 	if rig.spine.size() > 1:
-		rig.rotate(sk, rig.spine[rig.spine.size() - 1], axis,
-			-LIFE_BREATH_ARCH * breath * weight)
+		rig.rotate(sk, rig.spine[rig.spine.size() - 1], axis, -arch * breath * weight)
 	var neck_count := maxi(0, rig.neck.size() - 1)
 	if neck_count > 0:
-		var per := LIFE_BREATH_NECK * breath * weight / float(neck_count)
+		var per := LIFE_BREATH_NECK * scales.y * breath * weight / float(neck_count)
 		for i: int in neck_count:
 			rig.rotate(sk, rig.neck[i], axis, per)
 

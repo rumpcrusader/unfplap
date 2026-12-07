@@ -23,6 +23,10 @@ const GLANCE_BACK_YAW := 1.62
 ## The body's share of a full standing glance turn, in degrees. The pose overlay splits it across
 ## the spine; the head and neck own the rest of the gaze.
 const GLANCE_TORSO_DEG := 9.0
+## The live breath's rate and strength at a satisfaction share. Both reach two at full warmth.
+static func breath_scales(satisfaction: float) -> Vector2:
+	var value := 1.0 + clampf(satisfaction, 0.0, 1.0)
+	return Vector2(value, value)
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18

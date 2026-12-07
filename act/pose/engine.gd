@@ -21,6 +21,7 @@ const ORAL_TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const FACE_CONTACT := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
+const MOTION := preload("res://mods/unfplap/shared/act_motion.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/engine")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -34,6 +35,9 @@ var _released := false
 
 ## The live pose config, one object shared by the view and the evaluator.
 var _pose_config: Dictionary = {}
+## The satisfaction-scaled breath phase. It advances on the pose's own tick, so a changing rate
+## changes frequency without jumping the sine.
+var _breath_clock := 0.0
 ## The standing tail handle consumers move; it no-ops while no tail is installed.
 var _tail_handle: PT.PoseTail = null
 ## The act-body handle consumers read; it reports nothing while no body is installed.
@@ -167,6 +171,15 @@ func _sync_pose_live() -> void:
 	if is_instance_valid(_pose_node):
 		_pose_node.contact_kind = str(_view.contact_kind)
 		_pose_node.glance_turn = float(_view.glance_turn)
+		_pose_node.satisfaction = _satisfaction_level()
+		_pose_node.breath_clock = _breath_clock
+
+
+## The live meter as a 0..1 share, or zero before the readiness part exists.
+func _satisfaction_level() -> float:
+	if _ctx() == null or _ctx().readiness == null:
+		return 0.0
+	return _ctx().readiness.satisfaction_level()
 
 
 ## The entrance ramp has settled, so the pose is fully applied.
@@ -525,6 +538,7 @@ func _fill_transition_view() -> void:
 func tick(delta: float) -> void:
 	if _released:
 		return
+	_breath_clock += maxf(delta, 0.0) * MOTION.breath_scales(_satisfaction_level()).x
 	_sync_pose_live()
 	if _ctx() != null:
 		var auto: Variant = _ctx().input.auto_readout() if _ctx() != null and _ctx().input != null else null

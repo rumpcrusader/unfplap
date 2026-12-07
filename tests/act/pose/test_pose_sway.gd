@@ -199,6 +199,8 @@ func _check_standing_life() -> void:
 		"clock": 0.0,
 		"contact_kind": "opening",
 		"glance_turn": 0.0,
+		"satisfaction": 0.0,
+		"breath_clock": 0.0,
 	}
 	recipe.call("apply_overlay", rig, skeleton, 0.0, state)
 	check(_poses_equal(_bone_poses(skeleton), base),
@@ -211,6 +213,7 @@ func _check_standing_life() -> void:
 	for step: int in 24:
 		_restore_bones(skeleton, base)
 		state["clock"] = float(step) * 0.85
+		state["breath_clock"] = float(step) * 0.85
 		recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 		skeleton.force_update_all_bone_transforms()
 		var offset := skeleton.get_bone_global_pose(chest).origin \
@@ -221,6 +224,7 @@ func _check_standing_life() -> void:
 	check(max_depth > 0.001, "the live layer breathes the spine fore and aft")
 
 	state["clock"] = 6.0
+	state["breath_clock"] = 6.0
 	_restore_bones(skeleton, base)
 	state["glance_turn"] = 1.0
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
@@ -246,6 +250,23 @@ func _check_standing_life() -> void:
 	skeleton.force_update_all_bone_transforms()
 	check(_poses_equal(_bone_poses(skeleton), first),
 		"a rewritten base gets the same live layer, not an accumulated one")
+
+	var max_breath := 0.0
+	for step: int in 12:
+		state["breath_clock"] = float(step) * 0.4
+		state["satisfaction"] = 0.0
+		_restore_bones(skeleton, base)
+		recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+		skeleton.force_update_all_bone_transforms()
+		var calm := skeleton.get_bone_global_pose(chest).origin
+		state["satisfaction"] = 1.0
+		_restore_bones(skeleton, base)
+		recipe.call("apply_overlay", rig, skeleton, 1.0, state)
+		skeleton.force_update_all_bone_transforms()
+		var warm := skeleton.get_bone_global_pose(chest).origin
+		max_breath = maxf(max_breath, calm.distance_to(warm))
+	check(max_breath > 0.0005, "satisfaction deepens the live breath")
+	state["satisfaction"] = 0.0
 
 	_restore_bones(skeleton, base)
 	state["contact_kind"] = "mouth"

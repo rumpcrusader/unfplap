@@ -22,10 +22,14 @@ const GLANCE_BACK_FADE := 0.45
 const GLANCE_BACK_YAW := 1.62
 ## The chain's share of a full standing glance turn, in degrees. The pose overlay spreads it from
 ## the spine into the neck; the head and its gaze own the rest.
-const GLANCE_CHAIN_DEG := 30.0
+const GLANCE_CHAIN_DEG := 42.0
 ## The chain's per-joint shares, lowest spine to highest neck. Each joint takes a small local
 ## angle, so the chest turns less than the neck and the head follows without a body-wide tilt.
-const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.08, 0.11, 0.14, 0.31, 0.36]
+const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.06, 0.08, 0.10, 0.37, 0.39]
+## The extra chin lift a look carries, in degrees at a full turn, split over the neck and head so
+## no one joint takes the whole amount.
+const GLANCE_CHIN_DEG := 30.0
+const GLANCE_CHIN_WEIGHTS: Array[float] = [0.4, 0.4, 0.2]
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_SIDE_M := 0.18
@@ -58,6 +62,14 @@ static func glance_chain_angle(turn: float, joint: int) -> float:
 	var at := clampi(joint, 0, GLANCE_CHAIN_WEIGHTS.size() - 1)
 	return deg_to_rad(GLANCE_CHAIN_DEG) * clampf(turn, -1.0, 1.0) \
 		* GLANCE_CHAIN_WEIGHTS[at]
+
+
+## One neck/head joint's extra chin lift in radians. The lift follows the glance's size, not its
+## side, and is added on top of the look-back throw-back.
+static func glance_chin_angle(turn: float, joint: int) -> float:
+	var at := clampi(joint, 0, GLANCE_CHIN_WEIGHTS.size() - 1)
+	return deg_to_rad(GLANCE_CHIN_DEG) * absf(clampf(turn, -1.0, 1.0)) \
+		* GLANCE_CHIN_WEIGHTS[at]
 
 
 ## Forward and backward leans use different distances. JRHNBR (`1.0`) is the reference size;

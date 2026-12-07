@@ -284,7 +284,8 @@ func _lean(rig, sk: Skeleton3D, weight: float, clock: float) -> void:
 
 
 ## The look passes up the frame: a small spine turn, then a larger neck turn, with the head's own
-## gaze riding on top. The hips are untouched, so the planted legs and the act contact stay put.
+## gaze riding on top. Every glance also adds a chin lift spread over the neck and head, so no one
+## joint takes the whole amount. The hips are untouched, so the planted legs and contact stay put.
 func _glance_chain(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
 	var clamped := clampf(turn, -1.0, 1.0)
 	if absf(clamped) < 0.0001 or rig.spine.is_empty():
@@ -292,6 +293,14 @@ func _glance_chain(rig, sk: Skeleton3D, weight: float, turn: float) -> void:
 	var axis: Vector3 = rig.up_axis(sk)
 	if axis.length_squared() < 0.000001:
 		return
+	# Lift the chin first, while the neck is still on the authored line; the turn then carries the
+	# lifted head-chain around instead of pitching each already-yawed joint on a body axis.
+	if rig.neck.size() >= 3:
+		var chin_axis: Vector3 = rig.right_axis(sk)
+		if chin_axis.length_squared() >= 0.000001:
+			for i: int in 3:
+				rig.rotate(sk, rig.neck[i], chin_axis,
+					MOTION.glance_chin_angle(clamped, i) * weight)
 	var spine_count := mini(rig.spine.size(), 3)
 	for i: int in spine_count:
 		rig.rotate(sk, rig.spine[i], axis,

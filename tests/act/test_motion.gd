@@ -76,9 +76,18 @@ func _check_glance_chain() -> void:
 	for joint: int in MOTION.GLANCE_CHAIN_WEIGHTS.size():
 		var angle := absf(MOTION.glance_chain_angle(1.0, joint))
 		check(angle > previous, "each glance chain joint takes a larger share")
-		check(angle < 0.25, "each glance chain joint stays small")
+		check(angle < 0.35, "each glance chain joint stays small")
 		previous = angle
 	check(MOTION.glance_chain_angle(-1.0, 0) < 0.0,
 		"the glance chain keeps the requested side")
 	check(near(MOTION.glance_chain_angle(0.0, 0), 0.0),
 		"a zero glance turns no chain joint")
+	var chin_total := 0.0
+	for joint: int in MOTION.GLANCE_CHIN_WEIGHTS.size():
+		chin_total += MOTION.glance_chin_angle(1.0, joint)
+	check(near(chin_total, deg_to_rad(30.0), 0.001),
+		"a full glance adds its whole extra chin lift")
+	check(near(MOTION.glance_chin_angle(-1.0, 0), MOTION.glance_chin_angle(1.0, 0)),
+		"the chin lift follows the glance size, not its side")
+	check(near(MOTION.glance_chin_angle(0.0, 0), 0.0),
+		"a zero glance adds no chin lift")

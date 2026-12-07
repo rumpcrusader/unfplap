@@ -3,7 +3,7 @@ extends RefCounted
 ## the held afterglow row is `afterglow_presentation.gd`.
 
 const Types := preload("../../shared/types.gd")
-const BEAT := preload("../../shared/face_beat.gd")
+const BEAT := preload("../face_beat.gd")
 
 
 ## The post-act decision: the tail tuck after a partner stop, or the earned aftercare beat.

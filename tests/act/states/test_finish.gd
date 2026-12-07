@@ -14,7 +14,7 @@ const BODY := preload("res://mods/unfplap/act/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
-const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
+const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 

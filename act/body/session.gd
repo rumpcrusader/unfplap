@@ -11,7 +11,7 @@ const PlayerBody := preload("player_body.gd")
 const BodyOps := preload("ops.gd")
 const BodyForm := preload("../../shared/body_form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
-const FaceBeat := preload("../../shared/face_beat.gd")
+const FaceBeat := preload("../face_beat.gd")
 const BodyChangeService := preload("../../body_change/api.gd")
 
 ## The presented form changed on a retarget or a same-body refresh; the Act notes the sequence and

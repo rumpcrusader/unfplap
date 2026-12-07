@@ -36,7 +36,7 @@ const AFTERGLOW_PRESENTATION := preload("res://mods/unfplap/act/afterglow_presen
 const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const BEAT := preload("res://mods/unfplap/shared/face_beat.gd")
+const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 
 const MARE_ID := "actions_mare"
 

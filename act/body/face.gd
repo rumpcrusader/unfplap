@@ -7,7 +7,7 @@ extends RefCounted
 ## face all write there and this part needs no render-time write.
 
 const ActFace := preload("../../shared/act_face.gd")
-const Beat := preload("../../shared/face_beat.gd")
+const Beat := preload("../face_beat.gd")
 const MoodFace := preload("mood_face.gd")
 const World := preload("../../world/api.gd")
 const Body := preload("handle.gd")

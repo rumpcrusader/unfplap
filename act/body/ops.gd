@@ -5,7 +5,7 @@ extends RefCounted
 
 const BodyForm := preload("../../shared/body_form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
-const FaceBeat := preload("../../shared/face_beat.gd")
+const FaceBeat := preload("../face_beat.gd")
 
 
 func prepare(_climax_seconds: float) -> bool:

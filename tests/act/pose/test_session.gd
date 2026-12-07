@@ -278,6 +278,10 @@ func _check_rebind_contacts() -> void:
 	view.contact_kind = "face"
 	session.rebind_contacts(view)
 	check(session._engine._face_driver.active, "a face contact re-begins the face driver")
+	session._engine._face_rebegin = true
+	session._engine._face_tick(0.0)
+	check(not session._engine._face_rebegin,
+		"a completed face edge resolves its re-capture on the next tick")
 	view.contact_kind = "body"
 	session._engine._oral_turn.reset()
 	session._engine._face_driver.reset()

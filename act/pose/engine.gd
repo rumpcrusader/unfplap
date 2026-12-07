@@ -76,6 +76,9 @@ var _oral_turn: ORAL_TURN
 ## The bed face-sit contact driver. The contact switch to `face` begins it and the reverse switch
 ## or the one act exit restores it; it never ends the act.
 var _face_driver: FACE_CONTACT
+## A face-sit edge completed after the contact switch captured its mid-blend pair; the next tick
+## re-captures from the settled target pose.
+var _face_rebegin := false
 ## The act's own Anon body on the `act_body` specs, or null on the player-body specs; its channel,
 ## install and placement live in `act/pose/act_body_host.gd`.
 var _act_body_host: ACT_BODY_HOST = null
@@ -255,6 +258,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	_abort_target()
 	_oral_turn.reset()
 	_face_driver.reset()
+	_face_rebegin = false
 	_state = POSE_STATE.next(_state, "begin")
 	var start_id := start.pose_id
 	var bed: Variant = _ctx().request.bed if _ctx() != null else null
@@ -311,7 +315,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	# A row whose base contact is already `face` starts the live mouth follow here, only to capture
 	# the residual: the authored asset is already on the bed.
 	if str(_view.contact_kind) == "face":
-		_face_driver.begin(_view, _space.frame(_view))
+		_begin_face_contact()
 		_face_tick(0.0)
 	# The start's own install: the fan-out is the one edge that reaches the act body, and a fresh
 	# start has no later edge to wait for. Idempotent, so the swap and the settings paths still fan
@@ -579,6 +583,7 @@ func tick(delta: float) -> void:
 	_state = POSE_STATE.next(_state, "complete")
 	_view.pose_state = _state
 	_view.contact_kind = _spec_contact_kind(_target_spec)
+	_face_rebegin = _view.contact_kind == "face"
 	_view.from_id = _view.id
 	_view.to_id = _view.id
 	_view.from_config = _pose_config
@@ -611,8 +616,9 @@ func _apply_contact_switch(kind: String) -> void:
 		return
 	var previous := str(_view.contact_kind)
 	_view.contact_kind = kind
+	_face_rebegin = false
 	if kind == "face":
-		_face_driver.begin(_view, _space.frame(_view))
+		_begin_face_contact()
 	elif previous == "face":
 		if is_instance_valid(_pose_node):
 			_face_driver.restore(_view, _pose_node)
@@ -631,13 +637,28 @@ func release_mouth_contact() -> void:
 	_oral_turn.release_contact(_view)
 
 
+## The one face-contact begin: the pose node drops its last residual first, then the driver captures
+## the live mouth/opening. A missing provider leaves the authored pose in place.
+func _begin_face_contact(target_view: POSE_VIEW = null) -> void:
+	if _face_driver == null or _space == null:
+		return
+	var view: POSE_VIEW = target_view if target_view != null else _view
+	if is_instance_valid(_pose_node):
+		_pose_node.contact_offset = Vector3.ZERO
+	_face_rebegin = false
+	_face_driver.begin(view, _space.frame(view))
+
+
 ## Advance the face driver from the live depth: it writes the pose node's frame-space offset and the
 ## view's contact target, is a no-op outside a face contact, and allocates nothing.
 func _face_tick(delta: float) -> void:
 	if _face_driver == null or str(_view.contact_kind) != "face":
+		_face_rebegin = false
 		return
 	if not is_instance_valid(_pose_node):
 		return
+	if _face_rebegin:
+		_begin_face_contact()
 	var level := 0.0
 	if _ctx() != null:
 		level = clampf(_ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0, 0.0, 1.0)
@@ -834,6 +855,7 @@ func restore_bones() -> void:
 func leave_pose_start() -> void:
 	if _released:
 		return
+	_face_rebegin = false
 	_readiness._reset()
 	if _face_driver != null and _face_driver.active:
 		if is_instance_valid(_pose_node):
@@ -899,7 +921,7 @@ func rebind_contacts(view: POSE_VIEW) -> void:
 	var kind := str(view.contact_kind)
 	if kind == "face":
 		if _face_driver != null:
-			_face_driver.begin(view, _space.frame(view))
+			_begin_face_contact(view)
 		return
 	if kind == "mouth":
 		if _oral_turn != null:
@@ -913,6 +935,7 @@ func release_pose() -> void:
 		return
 	# A release aborts a live edge and returns the oral frame before the view is cleared; it never
 	# runs a second act exit.
+	_face_rebegin = false
 	_oral_turn.restore(_view)
 	if _face_driver != null:
 		if is_instance_valid(_pose_node):

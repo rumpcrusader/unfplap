@@ -1,6 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The bed face-sit contact driver: the begin capture, the mouth follow, the depth press, the
-## moving-bed carry, the missing-provider hold and the one restore. A node-less facade and fakes only.
+## The bed face-sit contact driver: the begin capture, the zero sentinel, the mouth follow, the
+## depth press, the moving-bed carry, the missing-provider hold, the pose-change re-capture and the
+## one restore. A node-less facade and fakes only.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_face_contact.gd
 
@@ -48,22 +49,24 @@ func target_of(driver: Variant) -> Vector3:
 
 func run() -> void:
 	_check_capture()
+	_check_zero_opening()
 	_check_follow()
 	_check_press()
 	_check_moving_bed()
 	_check_missing_provider()
+	_check_recapture()
 	_check_restore()
 	if failures == 0:
 		print("FACE_CONTACT_PASS")
 	finish()
 
 
-## The anatomy part as this suite needs it: one opening point, read live.
+## The anatomy part as this suite needs it: the live points it reads.
 class FakeStage extends STAGE:
-	var opening_at := Vector3.INF
+	var points: FakePoints = null
 
 	func opening() -> Vector3:
-		return opening_at
+		return points.opening_point() if points != null else Vector3.INF
 
 
 ## The context each driver holds weakly; the suite keeps it alive for the check's duration.
@@ -72,7 +75,7 @@ var _ctx_keep: Array[T.Context] = []
 
 func _make(points: FakePoints) -> Variant:
 	var stage := FakeStage.new()
-	stage.opening_at = points.opening_point()
+	stage.points = points
 	var ctx: T.Context = T.Context.new()
 	ctx.anatomy_stage = stage
 	ctx.host.missionary_anon = func() -> Variant: return points
@@ -113,15 +116,37 @@ func _check_capture() -> void:
 	check(not bool(no_frame.get("captured")), "a refused begin captures nothing")
 
 
+func _check_zero_opening() -> void:
+	var points := FakePoints.new()
+	points.mouth = Vector3(0.2, 0.3, -0.4)
+	var driver: Variant = _make(points)
+	var view: Variant = _view()
+	var frame := Transform3D.IDENTITY
+	var node := FakePoseNode.new()
+	check(not bool(driver.call("begin", view, frame)),
+		"the zero opening sentinel does not capture")
+	check(bool(driver.get("active")), "the zero opening keeps the driver live")
+	check(not bool(driver.get("captured")), "the zero opening captures no residual")
+	check(near_v(offset_of(driver), Vector3.ZERO), "the zero opening leaves the offset at zero")
+	driver.call("tick", 1.0, view, 1.0, frame, node)
+	check(near_v(node.contact_offset, Vector3.ZERO),
+		"a missing opening leaves the authored pose in place")
+	check(near_v(view.get("contact_target") as Vector3, points.mouth),
+		"the missing opening still points the view at his mouth")
+	node.free()
+
+
 func _check_follow() -> void:
 	var points := FakePoints.new()
+	points.opening = Vector3(0.5, 0.4, 0.3)
+	points.mouth = points.opening
 	var driver: Variant = _make(points)
 	var view: Variant = _view()
 	var frame := Transform3D.IDENTITY
 	var node := FakePoseNode.new()
 	driver.call("begin", view, frame)
 	check(near_v(offset_of(driver), Vector3.ZERO), "a zero residual starts at zero")
-	points.mouth = Vector3(0.01, 0.0, 0.0)
+	points.mouth = points.opening + Vector3(0.01, 0.0, 0.0)
 	driver.call("tick", 1.0, view, 0.0, frame, node)
 	check(offset_of(driver).x > 0.009, "the offset follows the moved mouth")
 	check(near_v(node.contact_offset, offset_of(driver)), "the node gets the world offset")
@@ -135,7 +160,8 @@ func _check_follow() -> void:
 
 func _check_press() -> void:
 	var points := FakePoints.new()
-	points.mouth = Vector3(0.05, 0.0, 0.0)
+	points.opening = Vector3(0.01, 0.0, 0.0)
+	points.mouth = Vector3(0.06, 0.0, 0.0)
 	var driver: Variant = _make(points)
 	var view: Variant = _view()
 	var frame := Transform3D.IDENTITY
@@ -208,6 +234,23 @@ func _check_missing_provider() -> void:
 	points.mouth = Vector3.INF
 	driver.call("tick", 0.2, view, 0.5, frame, node)
 	node.free()
+
+
+func _check_recapture() -> void:
+	var points := FakePoints.new()
+	points.opening = Vector3(0.1, 0.2, -0.3)
+	points.mouth = points.opening + Vector3(0.02, 0.0, 0.0)
+	var driver: Variant = _make(points)
+	var view: Variant = _view()
+	var frame := Transform3D.IDENTITY
+	check(bool(driver.call("begin", view, frame)), "the first pose captures")
+	check(near_v(offset_of(driver), Vector3(0.02, 0.0, 0.0)),
+		"the first pose drives the residual")
+	points.opening += Vector3(0.2, 0.1, 0.0)
+	points.mouth = points.opening + Vector3(0.05, 0.0, 0.0)
+	check(bool(driver.call("begin", view, frame)), "the settled pose re-captures")
+	check(near_v(offset_of(driver), Vector3(0.05, 0.0, 0.0)),
+		"the new pair drives the residual")
 
 
 func _check_restore() -> void:

@@ -14,6 +14,9 @@ const OFFSET_RATE := 9.0
 const PRESS_M := 0.025
 const ROCK_M := 0.012
 const ROCK_RATE := 2.4
+## The anatomy stage's unwritten opening is the zero sentinel; a point this close to the world
+## origin is not a provider.
+const OPENING_EPS_SQ := 0.0000001
 
 ## The act context the driver reads: the pony, his posed mouth and her opening.
 var _ctx_ref: WeakRef = null
@@ -47,8 +50,9 @@ func bind(context: T.Context) -> void:
 	_ctx_ref = weakref(context)
 
 
-## Capture the live frame, his mouth and her opening point. A missing frame or point still
-## activates the driver, so a later tick can recover.
+## Capture the live frame, his mouth and her opening point. A missing frame or provider still
+## activates the driver, so a later begin can recover; it never writes an offset without a valid
+## pair.
 func begin(view: POSE_VIEW, frame: Variant) -> bool:
 	active = true
 	captured = false
@@ -63,7 +67,7 @@ func begin(view: POSE_VIEW, frame: Variant) -> bool:
 	var mouth := _face_point()
 	var opening := _opening_point()
 	if not mouth.is_finite() or not opening.is_finite():
-		_log_once("face contact: no mouth/opening provider")
+		_log_once("face contact: no mouth/opening provider; keeping the authored pose")
 		if view != null and mouth.is_finite():
 			view.contact_target = mouth
 		return false
@@ -164,7 +168,13 @@ func _face_point() -> Vector3:
 	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
 
 
-## Her live opening point, or INF when the anatomy stage has not written one.
+## Her live opening point, or INF when the anatomy stage has not written one. The stage's zero
+## sentinel is not a world point.
 func _opening_point() -> Vector3:
-	var value: Vector3 = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
-	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
+	var value: Variant = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
+	if not value is Vector3:
+		return Vector3.INF
+	var point: Vector3 = value
+	if not point.is_finite() or point.length_squared() < OPENING_EPS_SQ:
+		return Vector3.INF
+	return point

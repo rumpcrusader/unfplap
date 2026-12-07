@@ -61,7 +61,7 @@ func _init(ctx: T.Context, host: Node, audio: AudioService.ActAudio,
 	_kiss = BodyKiss.new(ctx.mare, ctx.mare_id, ctx.pose, ctx.hold, ctx.player)
 	_face = BodyFace.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
 	_reactions = BodyReactions.new(ctx.mare)
-	_wings = BodyWings.new(ctx.mare, ctx.host.now)
+	_wings = BodyWings.new(ctx.mare, ctx.host.now, _kiss)
 
 
 # ----------------------------------------------------------------------------- lifecycle
@@ -500,9 +500,10 @@ func kiss_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: fl
 
 # ----------------------------------------------------------------------------- wings and voice
 
-func wings_tick(dt: float, family: String, satisfaction: float, seconds: float) -> void:
+func wings_tick(dt: float, family: String, satisfaction: float, seconds: float,
+		lean_side: float) -> void:
 	if _wings != null:
-		_wings.tick(dt, family, satisfaction, seconds)
+		_wings.tick(dt, family, satisfaction, seconds, lean_side)
 
 
 func wings_afterglow_tick(dt: float) -> void:

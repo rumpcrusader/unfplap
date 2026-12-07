@@ -1,12 +1,13 @@
 extends RefCounted
 ## The body's wings: hold, spread, flutter and the afterglow fold. It is one of the body
-## presentation modules `BodyActions` owns; it drives the pony's wing node, the wing-sweep
-## skeleton modifier and the one integration whose own wing mesh it animates itself.
+## presentation modules `BodyActions` owns; it drives the pony's wing node, the standing wing pose
+## modifier and the one integration whose own wing mesh it animates itself.
 
-const WingSweep := preload("../pose/wing_sweep.gd")
+const WingPose := preload("../pose/wing_pose.gd")
 const CustomWings := preload("../../integrations/changelings_wings.gd")
 const World := preload("../../world/api.gd")
 const Body := preload("handle.gd")
+const Kiss := preload("kiss.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/wings")
 
 const READINESS_MAX := 100.0
@@ -26,11 +27,19 @@ const WING_STANDING_SPREAD := 0.25
 const WING_AFTERGLOW_RETURN_SECONDS := 6.0
 const WING_FLUTTER_COOLDOWN_S := 1.80
 const WING_SWEEP_DEG := 10.0
+## The side lean starts the fold, and a plain full lean holds this share of it; the standing kiss
+## completes the rest on its latched side.
+const WING_FOLD_LEAN_MIN := 0.20
+const WING_FOLD_LEAN_SHARE := 0.60
+const WING_FOLD_RISE_S := 0.45
+const WING_FOLD_FALL_S := 0.80
 
 ## The stable body the wings drive; the node is read at use.
 var body: Body = null
 ## The act's processed-time clock; unbound outside an act reads as zero.
 var clock := Callable()
+## The body's kiss: the fold follows its eased amount and keeps its latched side through release.
+var kiss: Kiss = null
 
 var _winged := false
 var _wing_clock := 0.0
@@ -44,7 +53,9 @@ var _wing_jitter_goal := 0.0
 var _wing_jitter_clock := 0.0
 var _last_wing_flutter := -1000.0
 var _wings_node: Node
-var _wing_sweep: WingSweep
+var _wing_pose: WingPose
+var _fold := 0.0
+var _fold_side := 0.0
 var _wing_returning := false
 var _wing_return_done := false
 var _wing_return_node: Node
@@ -56,10 +67,11 @@ var _custom: CustomWings = null
 var _custom_tried := false
 
 
-## One wing part per act, bound to the body handle and the act clock.
-func _init(body_in: Body = null, clock_in := Callable()) -> void:
+## One wing part per act, bound to the body handle, the act clock and the body's kiss.
+func _init(body_in: Body = null, clock_in := Callable(), kiss_in: Kiss = null) -> void:
 	body = body_in
 	clock = clock_in
+	kiss = kiss_in
 
 
 func reset() -> void:
@@ -76,17 +88,21 @@ func reset() -> void:
 	_wing_jitter_goal = 0.0
 	_wing_jitter_clock = 0.0
 	_last_wing_flutter = -1000.0
+	_fold = 0.0
+	_fold_side = 0.0
 	_wing_returning = false
 	_wing_return_done = false
 	_wing_return_node = null
 	_wing_return_progress = 0.0
-	_clear_wing_sweep()
+	_clear_wing_pose()
 	_wings_node = null
 
 
 ## Per-tick wing presentation. The Act still owns readiness and the clock. `family` is the pose
-## view's family: `bed` keeps the stock spread progression, standing holds the half-open pose.
-func tick(delta: float, family: String, satisfaction: float, act_seconds: float) -> void:
+## view's family: `bed` keeps the stock spread progression, standing holds the half-open pose and
+## folds the near wing on the live lean. `lean_side` is the camera's smoothed side lean.
+func tick(delta: float, family: String, satisfaction: float, act_seconds: float,
+		lean_side: float) -> void:
 	var pony := _pony()
 	if pony == null:
 		return
@@ -100,8 +116,10 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float)
 		return
 	var excitement := _excitement()
 	if excitement == null:
+		_clear_wing_pose()
 		return
 	_wing_flick = move_toward(_wing_flick, 0.0, delta / WING_FLICK_DECAY)
+	_tick_fold(delta, family, lean_side)
 	if not _wing_hold:
 		var wings: Node = World.wings(excitement).node()
 		if wings != null and wings.has_method("hold_at"):
@@ -126,7 +144,7 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float)
 			_wing_hold_started = true
 		_wing_hold_value = move_toward(_wing_hold_value, target_hold, delta / WING_FADE_SECONDS)
 		World.wings(_wings_node).hold("unfplap", _wing_hold_value)
-		_ensure_wing_sweep(family)
+		_ensure_wing_pose(family)
 		return
 	# Fallback when the half-open wing pose is unavailable.
 	if satisfaction >= READINESS_MAX * 0.75:
@@ -163,6 +181,8 @@ func on_thrust(impact: float) -> void:
 
 func release() -> void:
 	_release_custom()
+	_fold = 0.0
+	_fold_side = 0.0
 	if _wing_returning:
 		if is_instance_valid(_wing_return_node):
 			_wing_return_node.set_process(true)
@@ -170,14 +190,14 @@ func release() -> void:
 		_wing_return_done = false
 		_wing_return_node = null
 		_wing_return_progress = 0.0
-		_clear_wing_sweep()
+		_clear_wing_pose()
 		_wing_hold = false
 		_wing_hold_started = false
 		_wings_node = null
 		return
 	if _wing_hold and is_instance_valid(_wings_node) and _wings_node.has_method("release_hold"):
 		World.wings(_wings_node).release_hold("unfplap")
-	_clear_wing_sweep()
+	_clear_wing_pose()
 	_wing_hold = false
 	_wing_hold_started = false
 	_wings_node = null
@@ -196,6 +216,8 @@ func afterglow_tick(delta: float) -> void:
 ## Afterglow: clear the act's wing hold, then drive the same WingTuck blend to a full fold
 ## over WING_AFTERGLOW_RETURN_SECONDS. The game's own release path only takes 0.3 s.
 func begin_afterglow() -> void:
+	_fold = 0.0
+	_fold_side = 0.0
 	if is_instance_valid(_custom):
 		_custom.begin_afterglow(WING_AFTERGLOW_RETURN_SECONDS)
 		return
@@ -208,7 +230,7 @@ func begin_afterglow() -> void:
 	if not is_instance_valid(_wings_node) or not _wings_node.has_method("release_hold"):
 		return
 	var wings: Node = _wings_node
-	_clear_wing_sweep()
+	_clear_wing_pose()
 	World.wings(wings).release_hold("unfplap")
 	World.wings(wings).set_open(false)
 	var tuck_value: Variant = wings.get("tuck")
@@ -249,32 +271,65 @@ func _wing_return_tick(delta: float) -> void:
 		L.debug("wing afterglow return complete")
 
 
-func _ensure_wing_sweep(family: String) -> void:
+## The fold target: the live side lean eases it in, and the kiss's eased amount completes it on
+## its latched side. A side change waits for the old fold to open rather than crossing her body.
+func _tick_fold(delta: float, family: String, lean_side: float) -> void:
+	if family != "standing":
+		_fold = 0.0
+		_fold_side = 0.0
+		return
+	var desired_side := 0.0
+	var target := 0.0
+	var lean := clampf(absf(lean_side), 0.0, 1.0)
+	if lean > WING_FOLD_LEAN_MIN:
+		desired_side = signf(lean_side)
+		target = smoothstep(WING_FOLD_LEAN_MIN, 1.0, lean) * WING_FOLD_LEAN_SHARE
+	if kiss != null:
+		var amount := clampf(kiss.amount(), 0.0, 1.0)
+		if amount > 0.0:
+			if absf(kiss.side()) > 0.001:
+				desired_side = signf(kiss.side())
+			target = maxf(target, amount)
+	if desired_side == 0.0:
+		target = 0.0
+	elif _fold <= 0.001:
+		_fold_side = desired_side
+	elif signf(_fold_side) != signf(desired_side):
+		target = 0.0
+	var duration := WING_FOLD_RISE_S if target > _fold else WING_FOLD_FALL_S
+	_fold = move_toward(_fold, target, delta / duration)
+	if _fold <= 0.001 and target <= 0.001:
+		_fold_side = 0.0
+
+
+func _ensure_wing_pose(family: String) -> void:
 	var pony := _pony()
 	if family != "standing" or not _wing_hold or pony == null:
-		_clear_wing_sweep()
+		_clear_wing_pose()
 		return
 	var sk: Variant = pony.get("skeleton")
 	if not sk is Skeleton3D:
 		return
 	var skeleton := sk as Skeleton3D
-	if not is_instance_valid(_wing_sweep):
-		var sweep := WingSweep.new()
-		sweep.name = "UnfplapWingSweep"
-		skeleton.add_child(sweep)
-		sweep.setup(skeleton, WING_SWEEP_DEG)
-		_wing_sweep = sweep
-		L.debug("wing sweep %.0f deg", [WING_SWEEP_DEG])
+	if not is_instance_valid(_wing_pose):
+		var pose := WingPose.new()
+		pose.name = "UnfplapWingPose"
+		skeleton.add_child(pose)
+		pose.setup(skeleton, WING_SWEEP_DEG)
+		_wing_pose = pose
+		L.debug("wing pose sweep %.0f deg", [WING_SWEEP_DEG])
 	var last := skeleton.get_child_count() - 1
-	if _wing_sweep.get_index() != last:
-		skeleton.move_child(_wing_sweep, last)
-	_wing_sweep.amount = 1.0
+	if _wing_pose.get_index() != last:
+		skeleton.move_child(_wing_pose, last)
+	_wing_pose.amount = 1.0
+	_wing_pose.fold = _fold
+	_wing_pose.fold_side = _fold_side
 
 
-func _clear_wing_sweep() -> void:
-	if is_instance_valid(_wing_sweep):
-		_wing_sweep.queue_free()
-	_wing_sweep = null
+func _clear_wing_pose() -> void:
+	if is_instance_valid(_wing_pose):
+		_wing_pose.queue_free()
+	_wing_pose = null
 
 
 ## Try the own-mesh flutter once for this act; a failed attach leaves the stock path in place.

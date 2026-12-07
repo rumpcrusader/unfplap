@@ -321,9 +321,10 @@ func kiss_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: fl
 
 
 # Wings and voice: called at the states' current order points.
-func wings_tick(dt: float, family: String, satisfaction: float, seconds: float) -> void:
+func wings_tick(dt: float, family: String, satisfaction: float, seconds: float,
+		lean_side: float) -> void:
 	if _ops != null:
-		_ops.wings_tick(dt, family, satisfaction, seconds)
+		_ops.wings_tick(dt, family, satisfaction, seconds, lean_side)
 
 
 func wings_afterglow_tick(dt: float) -> void:

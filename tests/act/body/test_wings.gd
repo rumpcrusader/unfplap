@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 
 const PONY_ID := "wings_mare"
 
@@ -13,6 +14,21 @@ const PONY_ID := "wings_mare"
 class FakeIdentity extends Resource:
 	func has_wings() -> bool:
 		return true
+
+
+## The body's kiss view the fold reads; only the two values the wings ask.
+class FakeKiss extends KISS:
+	var amount_value := 0.0
+	var side_value := 0.0
+
+	func _init() -> void:
+		pass
+
+	func amount() -> float:
+		return amount_value
+
+	func side() -> float:
+		return side_value
 
 
 ## The excitement Beat the wing node hangs off, with the two ops the module calls.
@@ -61,6 +77,7 @@ class FakePony extends Node3D:
 var _pony: FakePony
 var _beat: FakeBeat
 var _wing_node: FakeWingNode
+var _sk: Skeleton3D
 var _chrysalis_pony: FakePony
 var _chrysalis_beat: FakeBeat
 var _chrysalis_wing_node: FakeWingNode
@@ -81,6 +98,19 @@ func before() -> void:
 	_wing_node.name = "Wings"
 	_beat.add_child(_wing_node)
 	_beat.wing_node = _wing_node
+	_sk = Skeleton3D.new()
+	_sk.name = "Skeleton3D"
+	_sk.add_bone("pony_WingBase_L")
+	_sk.add_bone("pony_WingBase_R")
+	var tip_l := _sk.add_bone("pony_WingBaseF_L")
+	var tip_r := _sk.add_bone("pony_WingBaseF_R")
+	_sk.set_bone_parent(tip_l, 0)
+	_sk.set_bone_parent(tip_r, 1)
+	_sk.set_bone_rest(tip_l, Transform3D(Basis.IDENTITY, Vector3(-0.11, 0.0, 0.0)))
+	_sk.set_bone_rest(tip_r, Transform3D(Basis.IDENTITY, Vector3(0.11, 0.0, 0.0)))
+	_sk.reset_bone_poses()
+	_pony.add_child(_sk)
+	_pony.skeleton = _sk
 	_chrysalis_pony = FakePony.new()
 	_chrysalis_pony.name = "ChrysalisWingsMare"
 	root.add_child(_chrysalis_pony)
@@ -115,6 +145,10 @@ func run() -> void:
 	_check_clock()
 	_check_reset()
 	_check_thrust_flutter()
+	_check_lean_fold()
+	_check_kiss_fold()
+	_check_fold_latch()
+	_check_fold_pose()
 	_check_afterglow_fold()
 	_check_afterglow_rearm()
 	_check_chrysalis()
@@ -145,8 +179,8 @@ func _chrysalis_wing_mesh() -> ArrayMesh:
 	return mesh
 
 
-func _wings() -> WINGS:
-	return WINGS.new(BODY.new(_pony, PONY_ID, null), Callable(self, "_clock"))
+func _wings(kiss_in: FakeKiss = null) -> WINGS:
+	return WINGS.new(BODY.new(_pony, PONY_ID, null), Callable(self, "_clock"), kiss_in)
 
 
 ## The act's processed time keeps the flutter cooldown; an unbound clock reads as zero.
@@ -163,7 +197,7 @@ func _check_reset() -> void:
 	var wings := _wings()
 	wings.reset()
 	check(bool(wings.get("_winged")), "the reset finds the body's wings")
-	wings.tick(0.1, "standing", 0.0, 0.0)
+	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	check(_wing_node.holds.has("unfplap"), "the act takes the wing hold")
 	check(bool(wings.get("_wing_hold")), "the hold is latched")
 	wings.release()
@@ -185,11 +219,94 @@ func _check_thrust_flutter() -> void:
 	check_eq(_beat.flutters, 2, "a thrust after the cooldown flutters again")
 
 
+## A side lean folds the near wing partway; the released lean opens it and clears the side.
+func _check_lean_fold() -> void:
+	var wings := _wings()
+	wings.reset()
+	for i: int in 10:
+		wings.tick(0.1, "standing", 0.0, 0.0, 1.0)
+	check(float(wings.get("_fold_side")) > 0.0, "a right lean folds her left wing over him")
+	check_approx(float(wings.get("_fold")), 0.6,
+		"a plain full lean is a partial fold", 0.02)
+	for i: int in 20:
+		wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
+	check_approx(float(wings.get("_fold")), 0.0, "the released lean unfolds the wing", 0.02)
+	check_approx(float(wings.get("_fold_side")), 0.0, "the released lean clears the side")
+
+
+## A standing kiss completes the fold on its latched side even without a live side lean.
+func _check_kiss_fold() -> void:
+	var kiss := FakeKiss.new()
+	kiss.amount_value = 1.0
+	kiss.side_value = -1.0
+	var wings := _wings(kiss)
+	wings.reset()
+	for i: int in 10:
+		wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
+	check(float(wings.get("_fold_side")) < 0.0, "a left kiss folds her right wing over him")
+	check_approx(float(wings.get("_fold")), 1.0, "the kiss completes the fold", 0.02)
+	kiss.amount_value = 0.0
+	for i: int in 20:
+		wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
+	check_approx(float(wings.get("_fold")), 0.0, "the ended kiss unfolds the wing", 0.02)
+	check_approx(float(wings.get("_fold_side")), 0.0, "the ended kiss clears the side")
+
+
+## Flipping the lean mid-fold opens the wing before the other side takes it, so it never crosses
+## through her body.
+func _check_fold_latch() -> void:
+	var wings := _wings()
+	wings.reset()
+	for i: int in 5:
+		wings.tick(0.1, "standing", 0.0, 0.0, 0.8)
+	var held := float(wings.get("_fold"))
+	check(held > 0.0 and float(wings.get("_fold_side")) > 0.0, "the lean starts a fold")
+	wings.tick(0.1, "standing", 0.0, 0.0, -0.8)
+	check(float(wings.get("_fold")) < held, "an opposite lean opens the wing first")
+	check(float(wings.get("_fold_side")) > 0.0, "the old side holds while it opens")
+	for i: int in 6:
+		wings.tick(0.1, "standing", 0.0, 0.0, -0.8)
+	check(float(wings.get("_fold_side")) < 0.0,
+		"the opposite lean folds the other wing after it opens")
+
+
+## The modifier turns only the near root and carries its tip forward, not just sideways.
+func _check_fold_pose() -> void:
+	var kiss := FakeKiss.new()
+	kiss.amount_value = 1.0
+	kiss.side_value = 1.0
+	var wings := _wings(kiss)
+	wings.reset()
+	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
+	var pose: Variant = wings.get("_wing_pose")
+	check(pose != null, "the standing tick installs the wing pose")
+	if pose == null:
+		return
+	pose.amount = 0.0
+	var left := _sk.find_bone("pony_WingBase_L")
+	var right := _sk.find_bone("pony_WingBase_R")
+	var tip := _sk.find_bone("pony_WingBaseF_L")
+	_sk.force_update_all_bone_transforms()
+	var before := _sk.get_bone_global_pose(left)
+	var before_right := _sk.get_bone_global_pose(right)
+	var before_tip := _sk.get_bone_global_pose(tip).origin
+	pose.fold = 1.0
+	pose.fold_side = 1.0
+	pose._apply(_sk)
+	var after := _sk.get_bone_global_pose(left)
+	check(not after.basis.is_equal_approx(before.basis), "the near root takes the fold")
+	check(_sk.get_bone_global_pose(right).basis.is_equal_approx(before_right.basis),
+		"the far root keeps the held pose")
+	_sk.force_update_all_bone_transforms()
+	var after_tip := _sk.get_bone_global_pose(tip).origin
+	check(after_tip.z < before_tip.z, "the near wing tip moves forward across him")
+
+
 ## The afterglow fold drives the wing node's tuck blend and parks its own process for the return.
 func _check_afterglow_fold() -> void:
 	var wings := _wings()
 	wings.reset()
-	wings.tick(0.1, "standing", 0.0, 0.0)
+	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	_wing_node.tuck = 0.2
 	_wing_node.half = 0.8
 	wings.begin_afterglow()
@@ -208,7 +325,7 @@ func _check_afterglow_fold() -> void:
 func _check_afterglow_rearm() -> void:
 	var wings := _wings()
 	wings.reset()
-	wings.tick(0.1, "standing", 0.0, 0.0)
+	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	wings.reset()
 	wings.begin_afterglow()
 	check(bool(wings.get("_wing_returning")), "the afterglow re-arms after a reset")
@@ -218,14 +335,14 @@ func _check_afterglow_rearm() -> void:
 func _check_chrysalis() -> void:
 	var wings := WINGS.new(BODY.new(_chrysalis_pony, "chrysalis", null), Callable(self, "_clock"))
 	wings.reset()
-	wings.tick(0.1, "standing", 0.0, 0.0)
+	wings.tick(0.1, "standing", 0.0, 0.0, 0.0)
 	check(not _chrysalis_wing.visible, "the standing tick animates her own wing mesh")
 	check(_chrysalis_wing_node.holds.is_empty(),
 		"the standing tick does not take the game wing hold")
 	wings.release()
 	check(_chrysalis_wing.visible, "the release restores her own wing mesh")
 	wings.reset()
-	wings.tick(0.1, "bed", 0.0, 0.0)
+	wings.tick(0.1, "bed", 0.0, 0.0, 0.0)
 	check(_chrysalis_wing.visible, "a bed tick leaves her own wings folded")
 	check(_chrysalis_wing_node.holds.has("unfplap"), "the bed tick keeps the stock game hold")
 	wings.release()
@@ -235,7 +352,7 @@ func _check_chrysalis() -> void:
 func _check_inert() -> void:
 	var bare := WINGS.new()
 	bare.reset()
-	bare.tick(0.1, "bed", 0.0, 0.0)
+	bare.tick(0.1, "bed", 0.0, 0.0, 0.0)
 	bare.afterglow_tick(0.1)
 	bare.on_thrust(1.0)
 	bare.release()

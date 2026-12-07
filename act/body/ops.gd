@@ -81,7 +81,8 @@ func kiss_reads(_live: bool, _camera: Camera3D, _lean_side: float, _height_scale
 		_lean_scale: float) -> void:
 	pass
 
-func wings_tick(_dt: float, _family: String, _satisfaction: float, _seconds: float) -> void:
+func wings_tick(_dt: float, _family: String, _satisfaction: float, _seconds: float,
+		_lean_side: float) -> void:
 	pass
 func wings_afterglow_tick(_dt: float) -> void:
 	pass

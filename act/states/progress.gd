@@ -279,7 +279,9 @@ func _presentation(ctx: T.Context, dt: float) -> void:
 		ctx.body_session.kiss_tick(dt)
 	_kiss_sound_tick(ctx, dt)
 	if ctx.body_session != null:
-		ctx.body_session.wings_tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock)
+		var lean_side := ctx.camera.lean_view_side if ctx.camera != null else 0.0
+		ctx.body_session.wings_tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock,
+			lean_side)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.tick(dt, _phase == Phase.CLIMAX)

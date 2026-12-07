@@ -330,7 +330,8 @@ class FakeWings extends WINGS:
 		log.append("wings.reset")
 	func release() -> void:
 		log.append("wings.release")
-	func tick(_dt: float, _family: String, _satisfaction: float, _seconds: float) -> void:
+	func tick(_dt: float, _family: String, _satisfaction: float, _seconds: float,
+			_lean_side: float) -> void:
 		log.append("wings.tick")
 	func afterglow_tick(_dt: float) -> void:
 		log.append("wings.afterglow_tick")

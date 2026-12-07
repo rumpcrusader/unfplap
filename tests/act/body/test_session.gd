@@ -136,7 +136,8 @@ class FakeOps extends BODY_OPS:
 			_lean_scale: float) -> void:
 		calls.append("kiss_reads")
 
-	func wings_tick(_dt: float, _family: String, _satisfaction: float, _seconds: float) -> void:
+	func wings_tick(_dt: float, _family: String, _satisfaction: float, _seconds: float,
+			_lean_side: float) -> void:
 		calls.append("wings_tick")
 
 	func wings_afterglow_tick(_dt: float) -> void:
@@ -295,7 +296,7 @@ func _check_presentation_verbs() -> void:
 	session.kiss_tick(0.016)
 	session.kiss_end()
 	session.kiss_reads(true, null, 0.2, 1.0, 0.8)
-	session.wings_tick(0.016, "bed", 40.0, 3.0)
+	session.wings_tick(0.016, "bed", 40.0, 3.0, 0.0)
 	session.wings_afterglow_tick(0.016)
 	session.wings_begin_afterglow()
 	session.voice_tick(0.016, "Progress", 1.0, false)

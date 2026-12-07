@@ -1522,8 +1522,10 @@ func _check_view_writes() -> void:
 	for _i: int in 6:
 		view.call("drive_glance", 0.2)
 	check(pose_view.glance_turn < -0.5, "the opposite glance turns the torso the other way")
-	# A normal side glance carries most of the shoulder turn but not the look-back face.
+	# A normal side glance carries most of the shoulder turn and throws the head back, but it does
+	# not keep the look-back face.
 	ctx.camera.forced_glance = ""
+	pose.head_back = 0.0
 	view._glance_left = 1.0
 	view._glance_back = false
 	view._glance_sign_set = true
@@ -1531,6 +1533,8 @@ func _check_view_writes() -> void:
 	for _i: int in 4:
 		view.call("drive_glance", 0.2)
 	check(pose_view.glance_turn > 0.4, "a normal side glance carries most of the torso turn")
+	check(pose.head_back > 0.0 and pose.head_back < 0.9,
+		"a normal side glance throws the head back partway")
 	check(absf(pose_view.glance_face) < 0.05,
 		"a normal side glance does not keep the look-back face")
 	view.clear_glance()

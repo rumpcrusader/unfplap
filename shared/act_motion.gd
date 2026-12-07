@@ -22,10 +22,10 @@ const GLANCE_BACK_FADE := 0.45
 const GLANCE_BACK_YAW := 1.62
 ## The chain's share of a full standing glance turn, in degrees. The pose overlay spreads it from
 ## the spine into the neck; the head and its gaze own the rest.
-const GLANCE_CHAIN_DEG := 42.0
+const GLANCE_CHAIN_DEG := 55.0
 ## The chain's per-joint shares, lowest spine to highest neck. Each joint takes a small local
 ## angle, so the chest turns less than the neck and the head follows without a body-wide tilt.
-const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.06, 0.08, 0.10, 0.37, 0.39]
+const GLANCE_CHAIN_WEIGHTS: Array[float] = [0.04, 0.06, 0.08, 0.40, 0.42]
 ## The extra chin lift a look carries, in degrees at a full turn, split over the neck and head so
 ## no one joint takes the whole amount.
 const GLANCE_CHIN_DEG := 30.0

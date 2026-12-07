@@ -76,7 +76,7 @@ func _check_glance_chain() -> void:
 	for joint: int in MOTION.GLANCE_CHAIN_WEIGHTS.size():
 		var angle := absf(MOTION.glance_chain_angle(1.0, joint))
 		check(angle > previous, "each glance chain joint takes a larger share")
-		check(angle < 0.35, "each glance chain joint stays small")
+		check(angle < 0.45, "each glance chain joint stays small")
 		previous = angle
 	check(MOTION.glance_chain_angle(-1.0, 0) < 0.0,
 		"the glance chain keeps the requested side")

@@ -37,9 +37,10 @@ slow spine weight shift, scaled by the pose's own ramp. The breath quickens and 
 meter warms; the weight shift stays slight. The pelvis is never rotated, so it stays over the act
 contact and the hooves and standing placement do not move. The glance runs a small turn up the
 spine and into the neck; the chest takes only a small share, and her head's own gaze carries the
-look past it. Every glance also lifts her chin, split across the neck and head so no joint takes it
-all; a look-back turns the chain much farther and its own throw-back adds to the lift. The standing
-oral contact holds the layer still, so the oral anchor is not dragged with it.
+look past it. Every glance also throws her head back toward Anon and lifts her chin, split across
+the neck and head so no joint takes it all; a look-back turns the chain much farther and its own
+throw-back adds to the lift. The standing oral contact holds the layer still, so the oral anchor is
+not dragged with it.
 
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
 first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,

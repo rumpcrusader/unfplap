@@ -247,7 +247,7 @@ func _check_standing_life() -> void:
 	check(chest_turn < 0.5, "the chest takes only a small share of the glance chain")
 	check(neck_turn > 0.8 and neck_turn > chest_turn * 2.0,
 		"the neck chain continues the glance past the chest")
-	check(neck_local < 0.4, "each chain joint keeps a small local angle")
+	check(neck_local < 0.5, "each chain joint keeps a small local angle")
 	check(head_full > 0.08, "a full glance adds the head's chin lift")
 	_restore_bones(skeleton, base)
 	state["glance_turn"] = 0.65

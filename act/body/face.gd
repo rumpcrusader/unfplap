@@ -25,8 +25,8 @@ const ACT_LIDS := 0.45
 const CLIMAX_LIDS := 0.0
 const AFTERGLOW_LIDS := 0.9
 const AFTERGLOW_CLOSE_LIDS := 0.95
-const GLANCE_LIDS := 0.75
-const GLANCE_SMILE := 0.62
+const GLANCE_LIDS := 0.85
+const GLANCE_SMILE := 0.72
 
 ## The game's affection line face: heart eyes, a warm smile and her blush. The missionary act holds
 ## it between beats; the game's own line-face table decides whether a build ships the name.

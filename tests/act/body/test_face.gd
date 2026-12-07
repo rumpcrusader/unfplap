@@ -294,7 +294,7 @@ func _check_glance_face() -> void:
 	face.update(0.016)
 	check(_expressions.touches.count("unfplap_glance") == 1,
 		"the glance adds its warm smile source")
-	check_eq(_expressions.stares.back(), "true:0.75", "the glance softens the act's lids")
+	check_eq(_expressions.stares.back(), "true:0.85", "the glance softens the act's lids")
 	_expressions.dialogue_face = "happy"
 	face.update(0.016)
 	check(_expressions.touches.count("unfplap_glance") == 1,

@@ -590,8 +590,9 @@ func _drive_glance(delta: float) -> void:
 		_glance_left -= delta
 		body_view.look_toward(secondary, _glance_angles(), 0.4)
 		_aim_eyes_at_player()
-		# The gaze call latches the shoulder sign, so the torso target is read after it.
-		var turn := _glance_sign * (1.0 if _glance_back else 0.35)
+		# The gaze call latches the shoulder sign, so the torso target is read after it. A side
+		# glance still carries most of the shoulder turn; a look-back takes the full share.
+		var turn := _glance_sign * (1.0 if _glance_back else 0.65)
 		if _glance_left <= 0.0:
 			_glance_wait = randf_range(float(_pose_cfg["glance_min"]), float(_pose_cfg["glance_max"]))
 		_ease_glance_turn(delta, 0.0 if turn_locked else turn)

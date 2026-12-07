@@ -235,8 +235,8 @@ func _check_standing_life() -> void:
 	recipe.call("apply_overlay", rig, skeleton, 1.0, state)
 	skeleton.force_update_all_bone_transforms()
 	var look_right := skeleton.get_bone_global_pose(chest).basis.z
-	check(look_left.angle_to(look_right) > 0.2,
-		"the glance turns the whole spine, not only the neck")
+	check(look_left.angle_to(look_right) > 0.5,
+		"the glance turns the whole spine strongly, not only the neck")
 	check(signf(look_left.x) != signf(look_right.x),
 		"the two glance sides turn the torso opposite ways")
 	state["glance_turn"] = 0.0

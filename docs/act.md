@@ -36,8 +36,9 @@ Her standing frame is not frozen: the authored pose carries a small live layer o
 slow spine weight shift, scaled by the pose's own ramp. The breath quickens and deepens as the
 meter warms; the weight shift stays slight. The layer rotates the spine only, so the pelvis stays
 over the act contact and the hooves and standing placement do not move. The glance adds a shoulder
-turn to the same layer, so her frame follows the look instead of the neck taking all of it. The
-standing oral contact holds the layer still, so the oral anchor is not dragged with it.
+turn to the same layer; a look-back turns her frame much farther than a side glance, so the look
+reads through her body instead of the neck alone. The standing oral contact holds the layer still,
+so the oral anchor is not dragged with it.
 
 A bed act poses his own body on the bed and then shapes his rig to it, once: his pose is written
 first, the eye it lands at and the authored start shot's facing become the rig's floor spot, yaw,

@@ -315,6 +315,13 @@ func _check_rebind_contacts() -> void:
 	session._engine._face_tick(0.0)
 	check(not session._engine._face_rebegin,
 		"a completed face edge resolves its re-capture on the next tick")
+	view.contact = {"follow": false}
+	var face_offset := session._engine._pose_node
+	face_offset.contact_offset = Vector3(1.0, 2.0, 3.0)
+	session._engine._face_tick(0.0)
+	check(face_offset.contact_offset.is_zero_approx(),
+		"a no-follow face contact keeps the authored pose")
+	view.contact = {}
 	view.contact_kind = "body"
 	session._engine._oral_turn.reset()
 	session._engine._face_driver.reset()

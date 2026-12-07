@@ -55,6 +55,8 @@ func _check_shipped() -> void:
 		"missionary keeps the placed rig camera base")
 	check(facesit != null and str(facesit.camera.get("eye", "")) == "act_body",
 		"the bed face-sit reads the live act body eye")
+	check(facesit != null and not bool(facesit.contact.get("follow", true)),
+		"the bed face-sit keeps the authored seat")
 
 
 func _check_edges() -> void:

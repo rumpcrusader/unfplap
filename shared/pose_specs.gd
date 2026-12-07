@@ -177,7 +177,7 @@ const SPECS := {
 		"game_posture": "stand",
 		"drive_policy": "missionary",
 		"anon": {"mode": "act_body", "profile": "facesit"},
-		"contact": {"kind": "face", "aim": "part", "trims": "missionary"},
+		"contact": {"kind": "face", "aim": "part", "trims": "missionary", "follow": false},
 		"camera": {"profile": "missionary_shots", "facing": "anon_eye", "eye": "act_body"},
 		"hands": {"path": "missionary"},
 		"controls": {"set": "facesit"},

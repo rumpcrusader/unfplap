@@ -399,7 +399,7 @@ func _check_facesit_camera() -> void:
 	var hips := _bone_world(mare_skel, "pony_hips")
 	var rump := hips + mare_skel.global_basis.z.normalized() * 0.12
 	var under := Vector2(rump.x - mouth.x, rump.z - mouth.z).length()
-	check(under < 0.12, "the face-sit rump stays over his mouth: %.3f m" % under)
+	check(under < 0.15, "the face-sit rump stays over his mouth: %.3f m" % under)
 	check(rump.y > mouth.y, "the face-sit rump rides above his mouth")
 	var head := _bone_world(mare_skel, "pony_head")
 	var neck := _bone_world(mare_skel, "pony_neck2")

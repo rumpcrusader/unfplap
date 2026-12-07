@@ -649,6 +649,12 @@ func _begin_face_contact(target_view: POSE_VIEW = null) -> void:
 	_face_driver.begin(view, _space.frame(view))
 
 
+## Whether the live face contact may move her root. The internal face-sit keeps the authored
+## seat (`follow: false`); other face rows keep the live mouth correction.
+func _face_follows() -> bool:
+	return bool(_view.contact.get("follow", true))
+
+
 ## Advance the face driver from the live depth: it writes the pose node's frame-space offset and the
 ## view's contact target, is a no-op outside a face contact, and allocates nothing.
 func _face_tick(delta: float) -> void:
@@ -656,6 +662,10 @@ func _face_tick(delta: float) -> void:
 		_face_rebegin = false
 		return
 	if not is_instance_valid(_pose_node):
+		return
+	if not _face_follows():
+		_pose_node.contact_offset = Vector3.ZERO
+		_face_rebegin = false
 		return
 	if _face_rebegin:
 		_begin_face_contact()

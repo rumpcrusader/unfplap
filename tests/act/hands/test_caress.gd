@@ -3,7 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/hands/test_caress.gd
 
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
-const ARM := preload("res://mods/unfplap/shared/hands_reach_plan.gd")
+const ARM := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const FIT := preload("res://mods/unfplap/act/hands/coat_fit.gd")
 const SYSTEM := preload("res://mods/unfplap/act/hands/placement.gd")

@@ -1065,6 +1065,9 @@ func write_render_frame(body_scale: float) -> void:
 		if is_instance_valid(_pose_node) and standing_sk is Skeleton3D:
 			_apply_render(standing_sk as Skeleton3D)
 			_mods.apply_render(standing_sk as Skeleton3D, "standing")
+			# The presentation parts read bone global poses after this write; settle them now, so a
+			# live lean or glance moves the palm, kiss and anatomy touches with the rendered body.
+			(standing_sk as Skeleton3D).force_update_all_bone_transforms()
 		return
 	if family != "bed":
 		return

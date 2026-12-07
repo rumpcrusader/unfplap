@@ -99,7 +99,9 @@ every pose, because a bed act stands his own body on the mattress rather than a 
 
 A caress reads the presented body's live scale for its authored areas and rejects a fitted sphere
 that misses a remapped coat or has no local curvature, so an unfamiliar form falls back to the
-procedural flank instead of riding a wrong sphere. One hand has one owner: a shoulder reach takes
+procedural flank instead of riding a wrong sphere. The standing pose's render write settles the
+bones before the presentation parts read them, so a live breath, lean or glance moves every palm,
+kiss and anatomy contact with the rendered body. One hand has one owner: a shoulder reach takes
 its hand from a latched caress while it holds, and a lean that flips sides releases the old hand
 before the other reaches, so neither stays pinned to a shoulder it no longer holds. The hands clear
 both game hold targets on a fresh act, a form revision and the part exit, so a released hold cannot

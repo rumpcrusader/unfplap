@@ -644,6 +644,29 @@ func run() -> void:
 		and (area_back_candidates[0] as MODEL.Candidate).point.x < 0.0,
 		"backward lean reaches the area flank_back")
 
+	# The authored spheres are skinned to her body; a torso turn must carry the contacts with it.
+	var anchor_path: Variant = PATH.new()
+	check(bool(anchor_path.call("build_areas", stand_pony, MODEL.Side.LEFT, "standing")),
+		"the authored standing areas build for the skin")
+	var still_world: Array = anchor_path.call("skinned")
+	for name: String in ["pony_spine1", "pony_spine2", "pony_spine3"]:
+		var bone := body_sk.find_bone(name)
+		if bone < 0:
+			continue
+		var bone_pose := body_sk.get_bone_pose(bone)
+		bone_pose.basis = Basis(Vector3.UP, 0.12) * bone_pose.basis
+		body_sk.set_bone_pose(bone, bone_pose)
+	body_sk.force_update_all_bone_transforms()
+	var turned_world: Array = anchor_path.call("skinned")
+	var anchor_shift := 0.0
+	for i: int in mini(still_world.size(), turned_world.size()):
+		anchor_shift = maxf(anchor_shift, ((still_world[i] as MODEL.AnchorWorld).position
+			.distance_to((turned_world[i] as MODEL.AnchorWorld).position)))
+	check(anchor_shift > 0.005,
+		"the authored caress spheres follow a turn of her spine")
+	body_sk.reset_bone_poses()
+	body_sk.force_update_all_bone_transforms()
+
 	# The background fit fills the cache one area per tick while the act poses, and the warm
 	# build waits for it so the first caress press pays nothing.
 	var prefetched := 0

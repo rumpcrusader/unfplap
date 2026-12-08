@@ -68,8 +68,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
   border-bottom: 1px solid var(--line);
   z-index: 8;
 }
-.brand { font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
-.brand span { color: var(--faint); font-weight: 400; }
 .scope-switch, .detail-switch { display: flex; gap: 2px; padding: 2px; background: #0b0d12; border: 1px solid var(--line); border-radius: 6px; }
 .scope-switch button, .detail-switch button { border: 0; background: transparent; color: var(--muted); padding: 3px 8px; font-size: 11px; border-radius: 4px; }
 .scope-switch button.on, .detail-switch button.on { background: var(--panel2); color: var(--text); box-shadow: 0 0 0 1px var(--line2) inset; }
@@ -553,7 +551,6 @@ body[data-detail="names"] .edge.hot { opacity: .9; }
 @media (max-width: 900px) {
   #sidebar { width: 190px; flex-basis: 190px; }
   #inspector { display: none; }
-  .brand span { display: none; }
 }
 
 /* ---------- shared report nav (injected by the report server or the dump) ---------- */

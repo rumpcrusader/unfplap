@@ -28,9 +28,6 @@ html,body{margin:0;background:var(--bg);color:var(--text);
 a{color:inherit}
 .topbar{display:flex;align-items:center;gap:14px;min-height:46px;padding:0 16px;
   background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
-.topbar .brand{font-weight:650;white-space:nowrap;letter-spacing:.01em}
-.topbar .brand a{text-decoration:none}
-.topbar .brand span{color:var(--faint);font-weight:400}
 .topbar nav{display:flex;gap:2px;padding:2px;background:#0b0d12;border:1px solid var(--line);
   border-radius:6px}
 .topbar nav a{color:var(--muted);text-decoration:none;padding:3px 10px;font-size:11.5px;
@@ -127,13 +124,11 @@ def render(
 		'<title>%s</title>\n<style>%s%s</style>\n</head>\n'
 		'<body data-view="%s">\n'
 		'<header class="topbar">'
-		'<div class="brand"><a href="%s">unfplap <span>/ report</span></a></div>'
 		'%s%s</header>\n'
 		'<main class="page">\n%s\n</main>\n'
 		'%s\n%s\n</body>\n</html>\n'
 	) % (
 		escape(title), CSS, css, escape(view),
-		escape((hrefs or {}).get(VIEWS[0][0]) or (prefix + VIEWS[0][0])),
 		_nav(view, prefix, hrefs), repo, body, payload, script_tag,
 	)
 

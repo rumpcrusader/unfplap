@@ -21,6 +21,8 @@ from statistics import mean
 
 SCHEMA = 1
 MAX_ROOTS = 12
+## The soft per-frame target. It marks the report and never fails a run.
+DEFAULT_TARGET_MOD_MS = 1.0
 COLORS = [
     "#ff6b81", "#ffd166", "#7ee08a", "#70a1ff", "#c792ea", "#ffa8c7",
     "#4dd0e1", "#f6a35c", "#9ccc65", "#ba68c8", "#64b5f6", "#e57373",
@@ -353,16 +355,21 @@ def write_markdown(view: dict, path: Path) -> None:
     lines.append("World `%s` · %d mares · profiler panel on · window %s · %s" % (
         run.get("world_id", ""), int(run.get("population", 0)),
         run.get("window", ""), run.get("profiler", "")))
+    target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines.append("")
-    lines.append("| scenario | frames | wall p50 | p95 | p99 | max | fps | mod ms/f | share | top root |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+    lines.append("Soft target: mod mean ≤ %.2f ms/frame. It is a marker, not a gate." % target)
+    lines.append("")
+    lines.append("| scenario | frames | wall p50 | p95 | p99 | max | fps | mod ms/f | share | target | top root |")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|")
     for scenario in view["scenarios"]:
         stats = scenario["stats"]
         top = next((key for key in scenario["root_keys"] if key != "other"), "-")
-        lines.append("| %s | %d | %.2f | %.2f | %.2f | %.2f | %.0f | %.3f | %.1f%% | %s |" % (
+        lines.append("| %s | %d | %.2f | %.2f | %.2f | %.2f | %.0f | %.3f | %.1f%% | %s | %s |" % (
             scenario["label"], stats["frames"], stats["wall"]["p50"], stats["wall"]["p95"],
             stats["wall"]["p99"], stats["wall"]["max"], stats["fps"],
-            stats["mod"]["mean"], stats["mod_share"], top))
+            stats["mod"]["mean"], stats["mod_share"],
+            "n/a" if scenario.get("within_target") is None
+            else ("within" if scenario["within_target"] else "over"), top))
     lines.append("")
     for scenario in view["scenarios"]:
         lines.append("## %s" % scenario["label"])
@@ -428,8 +435,8 @@ h1{margin:0 0 4px;font-size:24px;letter-spacing:.2px}h2{margin:28px 0 10px;font-
 .sub{color:var(--muted)}.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{background:#261f36;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);font-size:12px}
 main{padding:18px 26px 60px;max-width:1500px;margin:0 auto}section{margin-top:18px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.metric{font-size:22px;font-weight:650}.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.metric{font-size:20px;font-weight:650;white-space:nowrap}.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
 tr.click{cursor:pointer}tr.click:hover{background:#241d36}tr.sel{background:#2c2344}
@@ -449,9 +456,9 @@ canvas{width:100%;height:auto;display:block;background:#100e17;border:1px solid 
 <main>
 <section class="cards" id="cards"></section>
 <section><h2>Scenarios</h2><div class="card"><div class="tabs" id="tabs"></div>
-<table><thead><tr><th>scenario</th><th>frames</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>fps</th><th>mod ms/f</th><th>share</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div></section>
+<table><thead><tr><th>scenario</th><th>frames</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>fps</th><th>mod ms/f</th><th>share</th><th>target</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div></section>
 <section><h2 id="title">Timeline</h2><div class="card">
-<div class="legend" id="lineLegend"><span style="color:#f4f1ff">wall mean</span><span style="color:#ff6b81">wall peak</span><span style="color:#70a1ff">process</span><span style="color:#7ee08a">physics</span><span style="color:#ffd166">mod peak</span></div>
+<div class="legend" id="lineLegend"><span style="color:#f4f1ff">wall mean</span><span style="color:#ff6b81">wall peak</span><span style="color:#70a1ff">process</span><span style="color:#7ee08a">physics</span><span style="color:#ffd166">mod peak</span><span style="color:#c792ea">target</span></div>
 <div class="legend" id="legend"></div>
 <canvas id="frames" width="1400" height="430"></canvas>
 <div class="hint" id="frameHint">Drag-free chart: hover for a bucket; the spike table below names exact frames.</div>
@@ -499,8 +506,9 @@ function drawFrames(s){
   ctx.clearRect(0,0,w,h);const b=buckets(s);if(!b.length)return;
   const topH=Math.round(h*0.40),gap=18,botY=topH+gap,botH=h-botY-22;
   const tMax=Math.max(0.001,b[b.length-1].t);
+  const target=DATA.targets.mod_ms_per_frame;
   const wallMax=Math.max(1,...b.map(x=>x.wmax),...b.map(x=>x.process));
-  const modMax=Math.max(0.01,...b.map(x=>x.mmax),...b.map(x=>x.mod));
+  const modMax=Math.max(0.01,target*1.12,...b.map(x=>x.mmax),...b.map(x=>x.mod));
   const x=(i)=>18+(w-36)*(i/(b.length-1||1));
   const yTop=(v)=>topH-8-(topH-18)*(v/wallMax);
   const yBot=(v)=>h-14-(botH-6)*(v/modMax);
@@ -511,12 +519,22 @@ function drawFrames(s){
   // wall max / mean and process
   const line=(arr,ys,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();arr.forEach((v,i)=>{const px=x(i),py=ys(v);i?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke();};
   line(b.map(x=>x.wmax),yTop,'#ff6b8144',1);line(b.map(x=>x.wall),yTop,'#f4f1ff',1.6);line(b.map(x=>x.process),yTop,'#70a1ff',1.1);line(b.map(x=>x.physics),yTop,'#7ee08a',1.1);
+  // the soft target zone sits behind the stack, then a dashed line and a label on top
+  const ty=yBot(target);
+  ctx.fillStyle='rgba(199,146,234,0.09)';ctx.fillRect(18,ty,w-36,(h-14)-ty);
   // stacked roots
   for(let i=0;i<b.length;i++){const bx=x(i);const bw=Math.max(1,(w-36)/b.length-0.4);
     let y=h-14;const vis=s.root_keys.map((k,idx)=>idx).filter(idx=>!state.hidden.has(s.root_keys[idx]));
     for(const idx of vis){const v=b[i].roots[idx];if(v<=0)continue;const bh=(botH-6)*(v/modMax);y-=bh;ctx.fillStyle=COLORS[idx%COLORS.length];ctx.fillRect(bx-bw/2,y,bw,bh);}
   }
   line(b.map(x=>x.mmax),yBot,'#ffd166',1.2);
+  // the soft target: a dashed marker, never a failure
+  ctx.save();ctx.setLineDash([6,5]);ctx.strokeStyle='#e0b0ff';ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.moveTo(18,ty);ctx.lineTo(w-18,ty);ctx.stroke();ctx.restore();
+  const tLabel='target '+fmt(target,2)+' ms/f';
+  const tWidth=ctx.measureText(tLabel).width;
+  ctx.fillStyle='rgba(18,16,26,0.86)';ctx.fillRect(w-24-tWidth,ty-13,tWidth+6,13);
+  ctx.fillStyle='#e0b0ff';ctx.fillText(tLabel,w-21-tWidth,ty-3);
   // time axis under the stack
   const firstT=s.frames.length?s.frames[0].t:0,lastT=s.frames.length?s.frames[s.frames.length-1].t:0;
   for(let g=0;g<=4;g++){const px=x(Math.round((b.length-1)*g/4));const t=firstT+(lastT-firstT)*g/4;ctx.fillStyle='#a79fbe';ctx.fillText(fmt(t,1)+'s',px-8,h-2);}
@@ -544,7 +562,9 @@ function summary(){
   const body=$('summary');body.innerHTML='';
   DATA.scenarios.forEach((s,i)=>{const st=s.stats;const tr=document.createElement('tr');tr.className='click'+(i===state.scenario?' sel':'');
     tr.onclick=()=>{state.scenario=i;state.spike=-1;summary();detail();draw();};
-    tr.innerHTML=`<td>${s.label}${s.ok?'':' <span class="bad">!</span>'}</td><td>${st.frames}</td><td>${fmt(st.wall.p50)}</td><td>${fmt(st.wall.p95)}</td><td>${fmt(st.wall.p99)}</td><td>${fmt(st.wall.max)}</td><td>${fmt(st.fps,0)}</td><td>${fmt(st.mod.mean,3)}</td><td>${pct(st.mod_share)}</td><td class="sub">${s.state_end}</td>`;
+    const target=s.within_target===null?'n/a':(s.within_target?'within':'over');
+    const targetClass=s.within_target===null?'sub':(s.within_target?'good':'warn');
+    tr.innerHTML=`<td>${s.label}${s.ok?'':' <span class="bad">!</span>'}</td><td>${st.frames}</td><td>${fmt(st.wall.p50)}</td><td>${fmt(st.wall.p95)}</td><td>${fmt(st.wall.p99)}</td><td>${fmt(st.wall.max)}</td><td>${fmt(st.fps,0)}</td><td>${fmt(st.mod.mean,3)}</td><td>${pct(st.mod_share)}</td><td class="${targetClass}">${target}</td><td class="sub">${s.state_end}</td>`;
     body.appendChild(tr);});
 }
 function tabs(){
@@ -556,7 +576,9 @@ function detail(){
   const s=DATA.scenarios[state.scenario];const st=s.stats;
   const cards=$('cards');cards.innerHTML='';
   const add=(label,value,cls='')=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<div class="label">${label}</div><div class="metric ${cls}">${value}</div>`;cards.appendChild(d);};
-  add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('capacity fps',fmt(st.fps,0));add('mod mean',fmt(st.mod.mean,3)+' ms/f');add('mod share',pct(st.mod_share));add('top root',topRoot(s));
+  const targetState=s.within_target===null?'n/a':(s.within_target?'within':'over');
+  const targetClass=s.within_target===null?'':(s.within_target?'good':'warn');
+  add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('capacity fps',fmt(st.fps,0));add('mod mean',fmt(st.mod.mean,3)+' ms/f');add('mod share',pct(st.mod_share));add('mod target',fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');add('vs target',targetState,targetClass);add('top root',topRoot(s));
   const legends=$('legend');legends.innerHTML='';
   s.root_keys.forEach((k,i)=>{const sp=document.createElement('span');sp.className=state.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
     sp.onclick=()=>{if(state.hidden.has(k))state.hidden.delete(k);else state.hidden.add(k);detail();draw();};legends.appendChild(sp);});
@@ -584,8 +606,8 @@ function header(){
   const run=DATA.run;$('sub').textContent=`${run.when} · Godot ${(run.engine||{}).string||''} · ${run.gpu||''} · ${run.display||''} · world ${run.world_id||''}`;
   const chips=$('chips');chips.innerHTML='';
   const add=(k,v)=>{const c=document.createElement('span');c.className='chip';c.textContent=k+': '+v;chips.appendChild(c);};
-  add('mod',run.mod_version||'?');add('game',run.game_version||'?');add('population',run.population);add('anatomy',(run.settings||{}).anatomy_mode||'?');add('estrus',(run.settings||{}).estrus_cycle?'on':'off');add('vsync',run.vsync||'?');add('window',(run.window||[]).join('×'));
-  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
+  add('mod',run.mod_version||'?');add('game',run.game_version||'?');add('population',run.population);add('anatomy',(run.settings||{}).anatomy_mode||'?');add('estrus',(run.settings||{}).estrus_cycle?'on':'off');add('vsync',run.vsync||'?');add('window',(run.window||[]).join('×'));add('target','mod ≤ '+fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');
+  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
 }
 header();tabs();summary();detail();draw();
 </script>
@@ -595,19 +617,23 @@ header();tabs();summary();detail();draw();
 
 def text_summary(view: dict) -> str:
     run = view["run"]
+    target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines = ["unfplap perf · %s" % run.get("when", ""),
              "%s · %s · mod %s · world %s · %d mares" % (
                  (run.get("engine", {}) or {}).get("string", ""), run.get("gpu", ""),
                  run.get("mod_version", ""), run.get("world_id", ""),
-                 int(run.get("population", 0)))]
-    lines.append("%-28s %6s %8s %8s %8s %8s %7s" % (
-        "scenario", "frames", "p50 ms", "p95 ms", "p99 ms", "mod ms/f", "share"))
+                 int(run.get("population", 0))),
+             "soft target: mod mean <= %.2f ms/frame (not a gate)" % target]
+    lines.append("%-28s %6s %8s %8s %8s %8s %7s %8s" % (
+        "scenario", "frames", "p50 ms", "p95 ms", "p99 ms", "mod ms/f", "share", "target"))
     for scenario in view["scenarios"]:
         stats = scenario["stats"]
-        lines.append("%-28s %6d %8.2f %8.2f %8.2f %8.3f %6.1f%%" % (
+        target_state = ("n/a" if scenario.get("within_target") is None
+                        else ("within" if scenario["within_target"] else "over"))
+        lines.append("%-28s %6d %8.2f %8.2f %8.2f %8.3f %6.1f%% %8s" % (
             scenario["label"][:28], stats["frames"], stats["wall"]["p50"],
             stats["wall"]["p95"], stats["wall"]["p99"], stats["mod"]["mean"],
-            stats["mod_share"]))
+            stats["mod_share"], target_state))
     return "\n".join(lines)
 
 
@@ -632,12 +658,23 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, default=Path("dist/perf"))
     parser.add_argument("--baseline", default="auto")
     parser.add_argument("--title", default="unfplap perf")
+    parser.add_argument("--target-mod-ms", type=float, default=DEFAULT_TARGET_MOD_MS,
+                        help="soft target for the mod's mean per-frame cost; never fails a run")
     args = parser.parse_args()
     run_path = args.run.expanduser()
     if not run_path.is_file():
         raise SystemExit("no such run: %s" % run_path)
     run = load(run_path)
+    target_mod = max(0.0, float(args.target_mod_ms))
     scenarios = [scenario_view(item) for item in run.get("scenarios", [])]
+    for scenario in scenarios:
+        value = float(scenario["stats"]["mod"]["mean"])
+        scenario["target_mod_ms"] = target_mod
+        # A profiler-off capture has no mod series: it is not "within", it is not measured.
+        scenario["within_target"] = (value <= target_mod
+                                     if scenario.get("profiled", True) else None)
+        scenario["target_delta"] = ((value - target_mod) / target_mod * 100.0
+                                    if target_mod > 0.0 else 0.0)
     view = {
         "schema": SCHEMA,
         "title": args.title,
@@ -647,6 +684,7 @@ def main() -> int:
         "errors": run.get("errors", []),
         "palette": COLORS,
         "baseline": None,
+        "targets": {"mod_ms_per_frame": target_mod},
         "method": {"root_note": "the outer callbacks"},
     }
     out_dir = args.out_dir.expanduser()

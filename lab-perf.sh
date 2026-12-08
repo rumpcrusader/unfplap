@@ -51,6 +51,7 @@ fi
 
 python3 "$ROOT/scripts/perf_report.py" "$report" \
 	--out-dir "$ROOT/dist/perf" --baseline "$BASELINE" \
+	--target-mod-ms "${PERF_TARGET_MOD_MS:-1.0}" \
 	2>&1 | tee -a "$ROOT/last-run.log"
 
 if [[ "$status" -ne 0 ]]; then

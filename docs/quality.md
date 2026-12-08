@@ -117,3 +117,8 @@ scripts can emit and which of them the run actually saw, so an unexercised aspec
 of silently missing. The lab's own overhead — the profiler's panel and its window boundary — is part
 of the measurement and is called out; the run's world setup and settings travel with the data so a
 comparison is only made between like runs.
+
+The mod's mean per-frame target is a soft marker, one millisecond by default: a scenario over it is
+coloured and named, and the run still exits zero. The page draws the target across the frame stack,
+the scenario table carries a within/over cell, and the tool's option moves the target without
+changing the data or turning the report into a gate.

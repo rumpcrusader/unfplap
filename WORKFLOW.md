@@ -107,7 +107,8 @@ and ends each act itself, samples the profiler's window rows and per-frame chunk
 its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dist/perf/`:
 `index.html` is the readable page and `summary.md` the same data as text; earlier runs are kept under
 `dist/perf/runs/` for the baseline. `scripts/perf_report.py` is the reading half and accepts any run
-file directly. The report is evidence, not a gate; `PERF_TIMEOUT` caps the run.
+file directly. The report is evidence, not a gate; `PERF_TIMEOUT` caps the run and
+`PERF_TARGET_MOD_MS` moves the soft target from its 1 ms/frame default.
 
 ## Lint
 

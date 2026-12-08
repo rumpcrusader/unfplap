@@ -201,6 +201,7 @@ scripts/test.sh [<suite>...]  # no argument runs every suite; also --list, --smo
 scripts/check.sh [--parse]    # no argument parses every script and runs the static gate
 scripts/lint.sh               # gdlint over the shipped scripts
 ./lab.sh                      # manual lab; also lab-stress.sh, lab-vr.sh
+./lab-perf.sh                 # on demand only; never part of the test gate or CI
 ```
 
 Everything else — run from source, the labs, build, bisect and release — is in `WORKFLOW.md`.

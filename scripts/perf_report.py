@@ -8,7 +8,8 @@ against an earlier run and writes a self-contained page (no network, no external
 Usage:
     scripts/perf_report.py RUN.json [--out-dir dist/perf] [--baseline auto|FILE] [--title TEXT]
 
-The report is a report, not a gate: it never exits nonzero for a regression.
+The report is built on demand from a lab run, not by the test gate or CI, and it is not a gate: it
+never exits nonzero for a regression.
 """
 from __future__ import annotations
 
@@ -164,11 +165,16 @@ def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
     raw_keys = list(scenario.get("root_keys", []))
     raw_frames = scenario.get("frames", [])
     means = []
+    maxes = []
     for index in range(len(raw_keys)):
         values = [float(frame.get("root_ms", [])[index]) for frame in raw_frames
                   if index < len(frame.get("root_ms", []))]
         means.append(mean(values) if values else 0.0)
-    order = sorted(range(len(raw_keys)), key=lambda index: means[index], reverse=True)
+        maxes.append(max(values) if values else 0.0)
+    # A spike-only row has a low mean and a high peak; rank by both so the rebuild row survives
+    # the chart's top-N cut instead of disappearing into "other".
+    order = sorted(range(len(raw_keys)), key=lambda index: means[index] + maxes[index] * 0.25,
+                   reverse=True)
     keep = [index for index in order if means[index] > 0.0][:MAX_ROOTS]
     other = [index for index in order if means[index] > 0.0 and index not in keep]
     keys = [raw_keys[index] for index in keep]
@@ -352,8 +358,9 @@ def write_markdown(view: dict, path: Path) -> None:
         run.get("gpu", ""), run.get("display", ""), run.get("mod_version", ""),
         run.get("game_version", "")))
     lines.append("")
-    lines.append("World `%s` · %d mares · profiler panel on · window %s · %s" % (
+    lines.append("World `%s` · %d live (%d test) · profiler panel on · window %s · %s" % (
         run.get("world_id", ""), int(run.get("population", 0)),
+        int(run.get("test_population", run.get("population", 0))),
         run.get("window", ""), run.get("profiler", "")))
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines.append("")
@@ -606,8 +613,8 @@ function header(){
   const run=DATA.run;$('sub').textContent=`${run.when} · Godot ${(run.engine||{}).string||''} · ${run.gpu||''} · ${run.display||''} · world ${run.world_id||''}`;
   const chips=$('chips');chips.innerHTML='';
   const add=(k,v)=>{const c=document.createElement('span');c.className='chip';c.textContent=k+': '+v;chips.appendChild(c);};
-  add('mod',run.mod_version||'?');add('game',run.game_version||'?');add('population',run.population);add('anatomy',(run.settings||{}).anatomy_mode||'?');add('estrus',(run.settings||{}).estrus_cycle?'on':'off');add('vsync',run.vsync||'?');add('window',(run.window||[]).join('×'));add('target','mod ≤ '+fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');
-  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
+  add('mod',run.mod_version||'?');add('game',run.game_version||'?');add('population',(run.population||0)+' live');add('test mares',run.test_population??run.population);add('anatomy',(run.settings||{}).anatomy_mode||'?');add('estrus',(run.settings||{}).estrus_cycle?'on':'off');add('vsync',run.vsync||'?');add('window',(run.window||[]).join('×'));add('target','mod ≤ '+fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');
+  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
 }
 header();tabs();summary();detail();draw();
 </script>
@@ -619,10 +626,11 @@ def text_summary(view: dict) -> str:
     run = view["run"]
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines = ["unfplap perf · %s" % run.get("when", ""),
-             "%s · %s · mod %s · world %s · %d mares" % (
+             "%s · %s · mod %s · world %s · %d live (%d test) mares" % (
                  (run.get("engine", {}) or {}).get("string", ""), run.get("gpu", ""),
                  run.get("mod_version", ""), run.get("world_id", ""),
-                 int(run.get("population", 0))),
+                 int(run.get("population", 0)),
+                 int(run.get("test_population", run.get("population", 0)))),
              "soft target: mod mean <= %.2f ms/frame (not a gate)" % target]
     lines.append("%-28s %6s %8s %8s %8s %8s %7s %8s" % (
         "scenario", "frames", "p50 ms", "p95 ms", "p99 ms", "mod ms/f", "share", "target"))

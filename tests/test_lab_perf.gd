@@ -1,6 +1,7 @@
 extends "res://mods/unfplap/tests/test_lab.gd"
 ## Automated perf lab: the world baseline and both offerable poses, sampled every frame.
-## The profiler's own window rows and its per-frame totals are both captured, so the report can
+## Run on demand only: it needs the live display, is not a suite, and is never part of the test
+## gate or CI. The profiler's window rows and per-frame totals are both captured, so the report can
 ## show a stacked per-frame chart and the chunk tree that explains each second.
 ##   ./lab-perf.sh
 ##
@@ -30,7 +31,8 @@ const ACT_MARES := {"missionary": "rarity", "standing": "fluttershy"}
 ## The act's callback roots are split one level for the per-frame chart: the act node, its state
 ## step, its presentation callback, and the state's present step. Their direct children become
 ## stack rows, so a frame shows the act's functional parts instead of one opaque block.
-const STACK_EXPAND := ["act_physics", "act_state", "act_render", "act_present"]
+const STACK_EXPAND := ["act_physics", "act_state", "act_render", "act_present",
+	"anatomy_process", "anatomy_coat_line"]
 
 ## The frame's pre-entry snapshot, one process priority above the entry's own: the act's
 ## callbacks have run and the entry has not. The lab reads this copy after the entry, so the
@@ -489,6 +491,20 @@ func _pony(id: String) -> Node3D:
 	return null
 
 
+## Every live mare the game spawned, not only the lab's test set. The changelings visit can add
+## Chrysalis after the prune, and her anatomy controller is part of the measured cost.
+func _live_ponies() -> Array:
+	var out: Array = []
+	if not is_instance_valid(game):
+		return out
+	var list: Variant = game.get("mares")
+	if list is Array:
+		for node: Variant in list:
+			if is_instance_valid(node):
+				out.append(node)
+	return out
+
+
 func _entry_act_ready(id: String) -> bool:
 	var mares: Variant = _entry.get("mares")
 	if mares == null:
@@ -593,7 +609,8 @@ func _report() -> Dictionary:
 				"perf_mode": C.perf_mode,
 				"debug_mode": C.debug_mode,
 			},
-			"population": _test_ponies().size(),
+			"population": _live_ponies().size(),
+			"test_population": _test_ponies().size(),
 			"test_mare": ACT_MARES,
 			"world_setup": "normal lab: population, life, needs and time paused; background AI off",
 			"profiler": "panel on (Show) so the window rows exist without the console print",

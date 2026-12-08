@@ -80,5 +80,7 @@ builds a node owns its release.
 
 The manual labs need a live world and are not in the headless gate. Run the phase's lab and record
 the result in the phase notes; when it cannot run in the current environment, say so instead of
-claiming it passed. The perf lab is one of them: its run is data for the report, not a pass/fail
-suite. The commands are in `WORKFLOW.md`.
+claiming it passed. The perf lab is one of them and is on demand only: its run is data for the
+report, not a pass/fail suite, and it is never added to the test runner or CI. The profiler's own
+contract suite stays in the headless gate because it checks behaviour, not game cost. The commands
+are in `WORKFLOW.md`.

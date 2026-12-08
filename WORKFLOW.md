@@ -102,6 +102,11 @@ The perf lab profiles the settled world and both offerable poses, one frame at a
 ./lab-perf.sh --baseline FILE # compare with a named run
 ```
 
+Run it on demand only. It is not part of the per-task gate, `scripts/test.sh` or CI: it needs the
+live display and the fetched assets, takes several minutes, and its numbers depend on the machine,
+the world state and the installed mods. Run it when a performance question needs evidence, not after
+every change.
+
 It needs the live display, the test world and the fetched assets. The run is unattended: it starts
 and ends each act itself, samples the profiler's window rows and per-frame chunk totals, and writes
 its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dist/perf/`:

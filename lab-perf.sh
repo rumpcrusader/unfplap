@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run the automated perf lab (world, missionary, standing) and build its HTML/Markdown report.
+# On demand only: not part of the test gate or CI; needs the live display.
 # Usage: ./lab-perf.sh [--baseline auto|FILE]
 # Godot 4.5 and python3 must be on PATH. The game window must be visible.
 # The lab writes its raw JSON under user://; the report is copied into dist/perf/ (gitignored).

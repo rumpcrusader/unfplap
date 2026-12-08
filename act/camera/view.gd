@@ -129,10 +129,10 @@ func _bed_eye() -> Vector3:
 			var value: Variant = body.eye_transform()
 			if value is Transform3D and (value as Transform3D).origin.is_finite():
 				return (value as Transform3D).origin
-	var rig := _ctx().player.rig() if _ctx() != null and _ctx().player != null else null
-	if not is_instance_valid(rig):
+	var player := _ctx().player if _ctx() != null else null
+	if player == null or not player.live():
 		return camera.global_position
-	return rig.global_transform * Vector3(_base_local.x, float(_ctx().camera.eye_line),
+	return player.rig_transform() * Vector3(_base_local.x, float(_ctx().camera.eye_line),
 		_base_local.z)
 
 
@@ -410,9 +410,8 @@ func apply_lean_look() -> void:
 	if not bool(_ctx().camera.free_camera_active) or _pose_family() != "standing" \
 			or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view):
 		return
-	if not WORLD.ready() or not is_instance_valid(_ctx().player.rig()):
+	if not WORLD.ready() or not _ctx().player.live():
 		return
-	var body: Node3D = _ctx().player.rig()
 	var lean_scale := float(_ctx().camera.standing_lean_scale)
 	var yaw := float(_ctx().camera.look_yaw) + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
 		* float(_ctx().camera.lean_view_side) * lean_scale
@@ -420,7 +419,7 @@ func apply_lean_look() -> void:
 	yaw += deg_to_rad(_kiss_camera_yaw_deg()) * _kiss_amount() \
 		* _kiss_side()
 	var pitch := _standing_pitch(lean_scale)
-	body.rotation.y = yaw
+	_ctx().player.set_rig_yaw(yaw)
 	var anon := _ctx().player.anon()
 	anon.set_pitch(pitch)
 	# A form driver applies its own view limit and pitch to its camera; a plain human camera is
@@ -671,7 +670,7 @@ func _glance_angles() -> Vector3:
 	var head := body.pony().listen_point()
 	var target: Vector3 = head
 	var player := _ctx().player if _ctx() != null else null
-	if player != null and is_instance_valid(player.rig()):
+	if player != null and player.live():
 		var view: Camera3D = player.camera()
 		if is_instance_valid(view):
 			target = view.global_position
@@ -700,15 +699,15 @@ func _clamp_look() -> void:
 		# would overwrite the path's pitch on the render frame.
 		return
 	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
-			or not is_instance_valid(_ctx().player.rig()):
+			or not _ctx().player.live():
 		return
-	var body: Node3D = _ctx().player.rig()
 	var anon := _ctx().player.anon()
 	# AnonPony lying/sitting has her own body-yaw limit; never widen it.
 	anon.clamp_view()
-	var yaw_delta := angle_difference(float(_ctx().camera.look_yaw), float(body.rotation.y))
+	var yaw_delta := angle_difference(float(_ctx().camera.look_yaw), _ctx().player.rig_yaw())
 	if absf(yaw_delta) > LOOK_YAW_LIMIT:
-		body.rotation.y = float(_ctx().camera.look_yaw) + clampf(yaw_delta, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT)
+		_ctx().player.set_rig_yaw(float(_ctx().camera.look_yaw)
+			+ clampf(yaw_delta, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT))
 
 
 ## The act's typed body handle, or null outside an act.

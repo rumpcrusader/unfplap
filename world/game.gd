@@ -541,10 +541,9 @@ static func bond_mark_met(bonds: Object, id: String) -> bool:
 
 
 ## Withdraw a bond's standing invitation; nothing happens without the store's op.
-static func request_space(pony: Node, id: String) -> void:
-	var bonds := bonds_of(pony)
-	if bonds != null and bonds.has_method("request_space"):
-		bonds.call("request_space", id)
+static func request_space(store: Object, id: String) -> void:
+	if is_instance_valid(store) and store.has_method("request_space"):
+		store.call("request_space", id)
 
 
 ## The TTS node's own voice mode; an absent node answers the Ponese default.

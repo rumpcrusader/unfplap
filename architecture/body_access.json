@@ -37,19 +37,7 @@
       "expires": "next-review"
     },
     {
-      "from": "act/camera/view.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/checks.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/consent.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"
@@ -133,12 +121,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/pose/missionary_anon.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/pose/placement.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -160,12 +142,6 @@
       "from": "act/pose/standing_anon.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/pose/standing_anon.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
       "expires": "next-review"
     },
     {

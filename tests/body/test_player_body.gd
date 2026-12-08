@@ -154,6 +154,7 @@ func run() -> void:
 	_check_pose_and_hand_targets()
 	_check_seat_and_markers()
 	_check_rig_writes()
+	_check_presentation_lease()
 	if failures == 0:
 		print("ACT_BODY_PLAYER_PASS")
 	finish()
@@ -309,8 +310,54 @@ func _check_rig_writes() -> void:
 	player.set_rig_transform(Transform3D(Basis.IDENTITY, Vector3(2.0, 0.0, 3.0)))
 	check(_rig.global_position.is_equal_approx(Vector3(2.0, 0.0, 3.0)),
 		"the rig transform write reaches the rig")
+	player.set_rig_yaw(1.25)
+	check(is_equal_approx(player.rig_yaw(), 1.25), "the rig yaw write answers its own read")
+	check(is_equal_approx(_rig.rotation.y, 1.25), "the rig yaw write reaches the rig")
+	_rig.set_physics_process(true)
+	check(player.park_physics(), "the park answers the rig's physics state")
+	check(not _rig.is_physics_processing(), "the park stops the rig's physics")
+	check_eq(_rig.velocity, Vector3.ZERO, "the park stills the rig")
+	player.resume_physics(true)
+	check(_rig.is_physics_processing(), "the resume gives a running rig its physics back")
+	player.resume_physics(false)
+	check(not _rig.is_physics_processing(), "the resume restores a stopped rig")
 	player.reset_motion(Transform3D(Basis.IDENTITY, Vector3(4.0, 0.0, 5.0)))
 	check_eq(_rig.motions, 1, "the motion reset is the rig's own verb")
 	check(_rig.global_position.is_equal_approx(Vector3(4.0, 0.0, 5.0)),
 		"the motion reset puts the rig at the transform")
 	check(not player.has_method("form_driver"), "the handle exposes no form driver")
+
+
+## The desktop avatar lease: the game's own drivers, modifiers and frame are parked and given back.
+func _check_presentation_lease() -> void:
+	var ik := SkeletonModifier3D.new()
+	ik.name = "BodyIK"
+	_avatar.add_child(ik)
+	var leg := SkeletonModifier3D.new()
+	leg.name = "LegHide"
+	_avatar.add_child(leg)
+	leg.influence = 0.7
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	player.set_pose_driver(_driver)
+	_avatar.top_level = false
+	_avatar.set_process(true)
+	var before := _avatar.transform
+	check_null(PLAYER_BODY.new().take_presentation(), "a handle with no avatar takes no lease")
+	var lease := player.take_presentation()
+	check(lease != null, "the lease takes the desktop avatar")
+	check(not _avatar.is_processing(), "the lease stops the avatar's own process")
+	check(_avatar.top_level, "the lease puts the avatar in world space")
+	check_null(player.pose_driver(), "the lease parks the game's pose driver")
+	check(not ik.active, "the lease parks the body IK")
+	check(is_equal_approx(leg.influence, 0.0), "the lease parks the leg hide")
+	player.return_presentation(lease)
+	check(_avatar.is_processing(), "the return restores the avatar's process")
+	check(not _avatar.top_level, "the return restores the avatar's frame")
+	check_eq(_avatar.transform, before, "the return restores the avatar's pose")
+	check_same(player.pose_driver(), _driver, "the return gives the pose driver back")
+	check(ik.active, "the return re-arms the body IK")
+	check(is_equal_approx(leg.influence, 0.7), "the return restores the leg hide")
+	_avatar.remove_child(ik)
+	_avatar.remove_child(leg)
+	ik.free()
+	leg.free()

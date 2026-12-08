@@ -70,9 +70,9 @@ func mark_met(store: Object, id: String) -> bool:
 	return GAME.bond_mark_met(store, id)
 
 
-## Withdraw the bond's standing invitation; nothing happens without the store's op.
-func request_space(pony: Node, id: String) -> void:
-	GAME.request_space(pony, id)
+## Withdraw the bond's standing invitation for one identity; nothing happens without the store's op.
+func request_space(id: String) -> void:
+	GAME.request_space(bonds(), id)
 
 
 ## Write a bond record back through the store's own save; false without the store's op.

@@ -2637,7 +2637,7 @@ func _check_relationship_mods_affection() -> void:
 	check(is_equal_approx(relations.day(bonds), 12.5), "the store's day is read")
 	check(relations.mark_met(bonds, "rarity") and bonds.met == ["rarity"],
 		"the met mark reaches the store")
-	relations.request_space(pony, "rarity")
+	relations.request_space("rarity")
 	check(bonds.spaces == ["rarity"], "the space request reaches the store")
 
 	var existing: Node = root.get_node_or_null("Mods")
@@ -2747,7 +2747,7 @@ func _check_relationship_mods_affection() -> void:
 	check(not bare.welcomes(null, "rarity", "kiss") and is_nan(bare.day(null)),
 		"no store welcomes nothing and has no day")
 	check(not bare.mark_met(null, "rarity"), "no store takes no met mark")
-	bare.request_space(null, "rarity")
+	bare.request_space("rarity")
 
 	var bare_affection := WORLD.affection()
 	check(bare_affection.kisser() == null and not bare_affection.begin_from_pony(pony),

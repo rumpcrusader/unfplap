@@ -44,9 +44,79 @@ func rig_transform() -> Transform3D:
 	return _rig.global_transform if is_instance_valid(_rig) else Transform3D.IDENTITY
 
 
+## The rig's heading, radians: the yaw the act's free look and its clamp write.
+func rig_yaw() -> float:
+	return _rig.rotation.y if is_instance_valid(_rig) else 0.0
+
+
+## What an act parked on the desktop presentation avatar, given back whole.
+class PresentationLease extends RefCounted:
+	var processing := true
+	var transform := Transform3D.IDENTITY
+	var top_level := false
+	var driver: Node = null
+	var ik: SkeletonModifier3D = null
+	var ik_active := true
+	var leg_hide: SkeletonModifier3D = null
+	var leg_influence := 0.0
+
+
 ## The typed player view for the bound rig.
 func anon() -> World.Anon:
 	return _anon()
+
+
+## Hand the desktop presentation avatar to the act: stop its own process and pose driver, park the
+## limb and leg modifiers, and put it in world space on the pose it had. Null without an avatar.
+## The body IK is the standing pose driver and the leg hide would collapse the authored legs, so
+## both are parked; every other hider stays on.
+func take_presentation() -> PresentationLease:
+	var avatar := _anon().body()
+	if not is_instance_valid(avatar):
+		return null
+	var lease := PresentationLease.new()
+	lease.processing = avatar.is_processing()
+	lease.transform = avatar.transform
+	lease.top_level = avatar.top_level
+	lease.driver = pose_driver()
+	set_pose_driver(null)
+	var ik: Variant = avatar.get("_body_ik")
+	if not is_instance_valid(ik):
+		ik = avatar.find_child("BodyIK", true, false)
+	if ik is SkeletonModifier3D:
+		lease.ik = ik as SkeletonModifier3D
+		lease.ik_active = lease.ik.active
+		lease.ik.active = false
+	var leg: Variant = avatar.find_child("LegHide", true, false)
+	if leg is SkeletonModifier3D:
+		lease.leg_hide = leg as SkeletonModifier3D
+		lease.leg_influence = lease.leg_hide.influence
+		lease.leg_hide.influence = 0.0
+	# His placement is the act's world placement. The presentation follows the rig, so the body must
+	# not ride it: top-level for the act, with the global pose kept on the way in.
+	if not avatar.top_level:
+		var placed := avatar.global_transform
+		avatar.top_level = true
+		avatar.global_transform = placed
+	avatar.set_process(false)
+	return lease
+
+
+## Give the parked avatar back: pose driver, modifiers, top-level, pose and process.
+func return_presentation(lease: PresentationLease) -> void:
+	if lease == null:
+		return
+	if lease.driver != null:
+		set_pose_driver(lease.driver)
+	if is_instance_valid(lease.leg_hide):
+		lease.leg_hide.influence = lease.leg_influence
+	if is_instance_valid(lease.ik):
+		lease.ik.active = lease.ik_active
+	var avatar := _anon().body()
+	if is_instance_valid(avatar):
+		avatar.top_level = lease.top_level
+		avatar.transform = lease.transform
+		avatar.set_process(lease.processing)
 
 
 ## The player camera the act uses.
@@ -204,6 +274,29 @@ func set_rest_held(held: bool) -> void:
 func set_rig_transform(at: Transform3D) -> void:
 	if is_instance_valid(_rig):
 		_rig.global_transform = at
+
+
+## Set the rig's heading; the pitch and roll the game owns are untouched.
+func set_rig_yaw(value: float) -> void:
+	if is_instance_valid(_rig):
+		_rig.rotation.y = value
+
+
+## Park the rig's own physics while the act drives his pose; the answer is what resume needs.
+func park_physics() -> bool:
+	if not is_instance_valid(_rig):
+		return false
+	var was := _rig.is_physics_processing()
+	_rig.set_physics_process(false)
+	if _rig.get("velocity") != null:
+		set_velocity(Vector3.ZERO)
+	return was
+
+
+## Give the rig's physics back the way park_physics found it.
+func resume_physics(was: bool) -> void:
+	if is_instance_valid(_rig):
+		_rig.set_physics_process(was)
 
 
 ## Rig-targeted physical writes; never the visible body. These intentionally override the

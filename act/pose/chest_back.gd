@@ -4,8 +4,9 @@ extends SkeletonModifier3D
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 
-var player: Node3D
+var player: PlayerBody
 
 var _chest := -1
 var _head := -1
@@ -21,7 +22,7 @@ func _apply(back_m: float) -> void:
 	if absf(back_m) < 0.00001:
 		return
 	var sk := get_skeleton()
-	if sk == null or not is_instance_valid(player):
+	if sk == null or player == null or not player.live():
 		return
 	if _chest < 0:
 		_chest = sk.find_bone("Chest")
@@ -33,7 +34,7 @@ func _apply(back_m: float) -> void:
 	var head_pose := sk.get_bone_global_pose(_head) if _head >= 0 else Transform3D.IDENTITY
 	var chest_pose := sk.get_bone_global_pose(_chest)
 	var scale := maxf(sk.global_basis.get_scale().x, 0.001)
-	var back := (sk.global_transform.affine_inverse().basis * player.global_basis.z).normalized()
+	var back := (sk.global_transform.affine_inverse().basis * player.rig_transform().basis.z).normalized()
 	chest_pose.origin += back * (back_m / scale)
 	sk.set_bone_global_pose(_chest, chest_pose)
 	# Keep the camera/head where BodyIK put it; the neck absorbs the offset.

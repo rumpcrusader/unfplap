@@ -27,7 +27,6 @@ var pony: Variant
 var _hip_phase := 0.0
 var _anon_thrust_driver: ANON_THRUST
 var _anon_thrust_original: Node
-var _anon_thrust_avatar: Node3D
 var _hip_thrust: HIP_THRUST
 var _palm_scale: PALM_SCALE
 var _chest_back: CHEST_BACK
@@ -163,15 +162,12 @@ func _lower_body_of(hip: Node3D) -> Node:
 func _install_anon_thrust() -> void:
 	_remove_anon_thrust()
 	var player := _ctx().player if _ctx() != null else null
-	if not _standing_family() or bool(_ctx().metrics.player_pony) or not WORLD.ready() \
-			or player == null or not is_instance_valid(player.rig()):
+	if not _standing_family() or player == null or bool(_ctx().metrics.player_pony) \
+			or not WORLD.ready():
 		return
-	var rig := player.rig()
-	var avatar := rig.find_child("AnonBody", true, false) as Node3D
-	if not is_instance_valid(avatar):
-		return
+	var avatar := player.anon().body()
 	var original := player.anon().pose_driver()
-	if not is_instance_valid(original):
+	if not is_instance_valid(avatar) or not is_instance_valid(original):
 		return
 	var driver := ANON_THRUST.new()
 	driver.name = "UnfplapAnonThrust"
@@ -180,11 +176,10 @@ func _install_anon_thrust() -> void:
 	# live context and owns the hip target.
 	driver.session = self
 	driver.player = player
-	rig.add_child(driver)
+	avatar.add_child(driver)
 	player.anon().set_pose_driver(driver)
 	_anon_thrust_driver = driver
 	_anon_thrust_original = original
-	_anon_thrust_avatar = avatar
 	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
 	if is_instance_valid(skeleton):
 		_hip_thrust = HIP_THRUST.new()
@@ -193,7 +188,7 @@ func _install_anon_thrust() -> void:
 		skeleton.add_child(_hip_thrust)
 		_chest_back = CHEST_BACK.new()
 		_chest_back.name = "UnfplapChestBack"
-		_chest_back.player = rig
+		_chest_back.player = player
 		_chest_back.process_priority = 30
 		skeleton.add_child(_chest_back)
 	_install_palm_scale(avatar)
@@ -220,7 +215,7 @@ func _install_palm_scale(avatar: Node3D) -> void:
 
 
 func _refresh_palm_scale() -> void:
-	if not _standing_family() or not is_instance_valid(_anon_thrust_avatar):
+	if not _standing_family():
 		return
 	var factor: float = float(_ctx().camera.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
@@ -230,7 +225,9 @@ func _refresh_palm_scale() -> void:
 		if not is_equal_approx(_palm_scale.factor, factor):
 			_palm_scale.factor = factor
 		return
-	_install_palm_scale(_anon_thrust_avatar)
+	var player := _ctx().player if _ctx() != null else null
+	if player != null:
+		_install_palm_scale(player.anon().body())
 
 
 func _remove_palm_scale() -> void:
@@ -251,16 +248,16 @@ func _remove_anon_thrust() -> void:
 	if is_instance_valid(_chest_back):
 		_chest_back.queue_free()
 	_chest_back = null
-	if is_instance_valid(_anon_thrust_avatar) and is_instance_valid(_anon_thrust_original) \
-			and _ctx() != null and _ctx().player != null \
-			and _ctx().player.anon().pose_driver() == _anon_thrust_driver:
-		_ctx().player.anon().set_pose_driver(_anon_thrust_original)
+	var player := _ctx().player if _ctx() != null else null
+	if player != null and is_instance_valid(_anon_thrust_driver) \
+			and is_instance_valid(_anon_thrust_original) \
+			and player.anon().pose_driver() == _anon_thrust_driver:
+		player.anon().set_pose_driver(_anon_thrust_original)
 	if is_instance_valid(_anon_thrust_driver):
 		_anon_thrust_driver.session = null
 		_anon_thrust_driver.queue_free()
 	_anon_thrust_driver = null
 	_anon_thrust_original = null
-	_anon_thrust_avatar = null
 
 
 ## Called after anon_body has set the hip target, through the desktop pose-driver wrapper.
@@ -270,10 +267,7 @@ func _desktop_pose_driver() -> Node:
 	if is_instance_valid(_anon_thrust_driver):
 		return _anon_thrust_driver
 	var player := _ctx().player if _ctx() != null else null
-	if not WORLD.ready() or player == null or not is_instance_valid(player.rig()):
-		return null
-	var avatar: Node = player.rig().find_child("AnonBody", true, false)
-	if not is_instance_valid(avatar):
+	if player == null or not WORLD.ready():
 		return null
 	return player.anon().pose_driver()
 

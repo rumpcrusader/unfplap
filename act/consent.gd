@@ -212,12 +212,11 @@ func finish_stop(strict: bool, upset: bool) -> void:
 	queue_stop_line(strict)
 
 
-## Strict only: withdraw the bond's standing invitation. A body without the relationship runtime
-## is a quiet no-op.
+## Strict only: withdraw the bond's standing invitation. A world without the runtime is a quiet
+## no-op.
 func request_space() -> void:
-	var node := _body_node()
-	if is_instance_valid(node):
-		WORLD.relationship().request_space(node, mare_id)
+	if not mare_id.is_empty():
+		WORLD.relationship().request_space(mare_id)
 
 
 ## One post-act line, presented once the act is ended. The summary already says why she stopped.
@@ -263,13 +262,7 @@ func force(kind: String) -> bool:
 	return true
 
 
-## The presented body's node, or null when the session is gone or her body is not live.
-func _body_node() -> Node3D:
-	if session == null or session.mare() == null:
-		return null
-	return session.mare().node()
-
-
+## The presented body is live: the session and her handle are both there.
 func _body_live() -> bool:
 	return session != null and session.mare() != null and session.mare().live()
 

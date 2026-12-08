@@ -11,6 +11,7 @@ const HIP := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const REACH_PLAN := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/act/pose/hands_scale.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/missionary_anon")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -51,19 +52,10 @@ var from_asset: AUTHORED = null
 var to_asset: AUTHORED = null
 var asset_weight := 1.0
 
-var _body_ik: SkeletonModifier3D
-var _body_ik_was_active := true
-var _leg_hide: SkeletonModifier3D
-var _leg_hide_influence := 0.0
-var _driver: Node
-var _avatar_processing := true
-var _avatar_transform := Transform3D.IDENTITY
-## The body is the game's own Anon, a child of his presentation. The act's placement is world
-## space, so the body is top-level for the act and its parent's move cannot carry it twice.
-var _avatar_top_level := false
-## The rig the body hangs off is held out of physics for the act: a resolving capsule would shove
-## the eye line the placement owns, and the act body is not moved by the rig.
-var _rig: Node3D
+## The avatar lease: the game's own drivers, modifiers, process and frame, given back on release.
+var _lease: PlayerBody.PresentationLease = null
+## The rig the body hangs off is parked out of physics for the act: a resolving capsule would
+## shove the eye line the placement owns, and the act body is not moved by the rig.
 var _rig_physics := true
 ## Every bone's local transform before the act, put back whole: the authored pose keeps its stretched
 ## positions and the game re-poses rotations after the act but not every bone position.
@@ -101,7 +93,7 @@ var _palm_scale: PALM_SCALE
 
 func install(context: T.Context) -> bool:
 	_ctx_ref = weakref(context)
-	if context.player == null or not WORLD.ready() or not is_instance_valid(context.player.rig()):
+	if context.player == null or not WORLD.ready() or not context.player.live():
 		return false
 	var player := context.player
 	avatar = player.anon().body()
@@ -110,16 +102,10 @@ func install(context: T.Context) -> bool:
 	skeleton = avatar.find_child("Skeleton3D", true, false) as Skeleton3D
 	if not is_instance_valid(skeleton):
 		return false
-	_avatar_processing = avatar.is_processing()
-	_avatar_transform = avatar.transform
-	_avatar_top_level = avatar.top_level
-	# His placement is the act's world placement. The presentation (top-level itself) follows the
-	# rig, so the body must not ride it: top-level for the act, and the global pose kept on the way
-	# in rather than jumping to the parent's frame until the first render write.
-	if not avatar.top_level:
-		var placed := avatar.global_transform
-		avatar.top_level = true
-		avatar.global_transform = placed
+	# His own drivers are parked with the avatar lease; the pose we write is the only pose.
+	_lease = player.take_presentation()
+	if _lease == null:
+		return false
 	_hand_offsets.clear()
 	for side: String in ["left", "right"]:
 		var offset_key := "left_hand_offset" if side == "left" else "right_hand_offset"
@@ -137,38 +123,9 @@ func install(context: T.Context) -> bool:
 		_saved_bones.append(skeleton.get_bone_pose(i))
 	_scale = avatar.scale
 	_install_palm_scale()
-	# His own drivers: the desktop pose driver poses the torso and the body IK the limbs. Both are
-	# parked for the act; the pose we write is the only pose.
-	_driver = player.anon().pose_driver()
-	player.anon().set_pose_driver(null)
-	# Only the body IK is parked: it is the *pose driver* (it builds his body from the player camera
-	# markers, i.e. the standing body). Every hider stays on: they only hide parts.
-	var ik: Variant = avatar.get("_body_ik")
-	if not is_instance_valid(ik):
-		ik = avatar.find_child("BodyIK", true, false)
-	if ik is SkeletonModifier3D:
-		_body_ik = ik as SkeletonModifier3D
-		_body_ik_was_active = _body_ik.active
-		_body_ik.active = false
 	# The rig's own physics holds the capsule and the eye-height write; the act's placement owns both
-	# values now, so it is held for the act and given back in `remove()`.
-	_rig = player.rig()
-	if is_instance_valid(_rig):
-		_rig_physics = _rig.is_physics_processing()
-		_rig.set_physics_process(false)
-		if _rig.get("velocity") != null:
-			player.set_velocity(Vector3.ZERO)
-	# His own `_process` drives the IK targets, height feedback, finger curl and `LegHide`; the act
-	# writes all of that itself, so the mattress-height camera would read as a crouch, the legs
-	# would collapse and the fists would overwrite the authored fingers. The skeleton keeps updating.
-	avatar.set_process(false)
-	# The legs are part of the authored pose: never let the last seated state collapse them. The
-	# modifier stays active, just at zero.
-	var leg_hide: Variant = avatar.find_child("LegHide", true, false)
-	if leg_hide is SkeletonModifier3D:
-		_leg_hide = leg_hide as SkeletonModifier3D
-		_leg_hide_influence = _leg_hide.influence
-		_leg_hide.influence = 0.0
+	# values now, so it is parked for the act and given back in `remove()`.
+	_rig_physics = player.park_physics()
 	# The desktop eye relative to the head bone, from the body's own values. `REST_FACING` is a
 	# 180° yaw, so its inverse is itself.
 	var offset: Variant = avatar.get("head_offset")
@@ -196,32 +153,21 @@ func install(context: T.Context) -> bool:
 func remove() -> void:
 	active = false
 	_eye_cached = false
-	if is_instance_valid(_rig):
-		_rig.set_physics_process(_rig_physics)
-	_rig = null
+	var player := _ctx().player if _ctx() != null else null
+	if player != null:
+		player.resume_physics(_rig_physics)
+		player.return_presentation(_lease)
 	_remove_palm_scale()
-	if is_instance_valid(_leg_hide):
-		_leg_hide.influence = _leg_hide_influence
-	if is_instance_valid(_body_ik):
-		_body_ik.active = _body_ik_was_active
-	_leg_hide = null
-	_body_ik = null
 	if is_instance_valid(avatar):
-		if _ctx() != null and _ctx().player != null:
-			_ctx().player.anon().set_pose_driver(_driver)
-		# The act wrote his world placement every frame; the presentation's own frame takes him
-		# back, then the saved transform and top-level flag put him exactly where the game last had
-		# him.
-		avatar.top_level = _avatar_top_level
-		avatar.transform = _avatar_transform
-		avatar.set_process(_avatar_processing)
 		# Visibility and process mode are the presentation's hold, already released by the frame;
 		# restoring the parked snapshot here would freeze his own pose driver for good.
 		if is_instance_valid(skeleton) and _saved_bones.size() == skeleton.get_bone_count():
 			for i in skeleton.get_bone_count():
 				skeleton.set_bone_pose(i, _saved_bones[i])
-		L.debug("anon restore transform=%s process=%s leg=%.2f", [
-			str(_avatar_transform.origin), str(_avatar_processing), _leg_hide_influence])
+		if _lease != null:
+			L.debug("anon restore transform=%s process=%s leg=%.2f", [
+				str(_lease.transform.origin), str(_lease.processing), _lease.leg_influence])
+	_lease = null
 	_saved_bones.clear()
 	avatar = null
 	skeleton = null

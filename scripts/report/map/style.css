@@ -240,8 +240,14 @@ body[data-lod="section"] .section { background: transparent; border-color: trans
 }
 .class-box:hover { border-color: #4a566f; border-left-color: var(--group); }
 .class-box.selected { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 4; }
-.class-box.neighbor { border-color: color-mix(in srgb, var(--group) 55%, var(--line2)); }
+.class-box.neighbor {
+  border-color: color-mix(in srgb, var(--group) 70%, #ffffff);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--group) 55%, transparent),
+              0 0 16px color-mix(in srgb, var(--group) 30%, transparent);
+  z-index: 3;
+}
 .class-box.dim { opacity: .15; }
+.class-box.names.neighbor { background: color-mix(in srgb, var(--group) 42%, #12161e); }
 .class-box.expanded { opacity: 1; outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
 .class-box[data-scope="game"], .class-box[data-scope="other"] { border-style: dashed; background: #0d1016; }
 .class-box[data-scope="game"] .class-head, .class-box[data-scope="other"] .class-head { background: #11151d; }

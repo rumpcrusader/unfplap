@@ -5,6 +5,7 @@ import argparse
 import sys
 
 from .act import check_act
+from .body_access import audit_body_access, check_body_access, write_body_access
 from .components import check_components
 from .config import check_config
 from .context import ROOT, SERVICES, TYPING_DEBT, component_ids, load_json
@@ -99,6 +100,7 @@ STEPS = (
     ("act", check_act),
     ("owners", check_owners),
     ("components", check_components),
+    ("body_access", check_body_access),
     ("scope", _scope_group),
     ("wiring", check_wiring),
     ("tests", check_tests),
@@ -112,22 +114,26 @@ def check(groups: tuple[str, ...] | None = None) -> int:
     failure = Failure()
     selected = set(groups) if groups else None
     exceptions = 0
+    body_access = 0
     for name, step in STEPS:
         if selected is not None and name not in selected:
             continue
         result = step(failure)
         if name == "graph":
             exceptions = result or 0
+        elif name == "body_access":
+            body_access = result or 0
     failures = len(failure.messages)
     for message in failure.messages:
         print("FAIL", message)
     report_large_files()
-    print("ARCH_RESULT services=%d components=%d shared=%d exceptions=%d typing_debt=%d "
-          "failures=%d" % (
+    print("ARCH_RESULT services=%d components=%d shared=%d exceptions=%d body_access=%d "
+          "typing_debt=%d failures=%d" % (
               len(SERVICES),
               len(component_ids()),
               len(list((ROOT / "shared").glob("*.gd"))),
               exceptions,
+              body_access,
               len(load_json(TYPING_DEBT, {"debt": []}).get("debt", [])),
               failures,
           ))
@@ -144,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list-suites", action="store_true")
     parser.add_argument("--graph", action="store_true")
     parser.add_argument("--audit-surface", action="store_true")
+    parser.add_argument("--audit-body-access", action="store_true")
+    parser.add_argument("--write-body-access", action="store_true")
     parser.add_argument("--write-exceptions", action="store_true")
     parser.add_argument("--write-debt", action="store_true")
     parser.add_argument("--write-duck-typing", action="store_true")
@@ -157,6 +165,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.audit_surface:
         audit_surface()
+        return 0
+    if args.audit_body_access:
+        audit_body_access()
+        return 0
+    if args.write_body_access:
+        write_body_access()
         return 0
     if args.write_exceptions:
         write_exceptions()

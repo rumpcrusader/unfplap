@@ -42,7 +42,8 @@ owner. It ships `docs/<id>.md`.
 
 `body/` is the first component: the stable mare and player body handles and the passive physical
 view. The Act holds the mare's handle; the body session and the presentation modules remain act
-parts under `act/body/`.
+parts under `act/body/`. Raw presented-body access belongs to those two packages; the body-access
+gate reports the remaining act-tree escapes and its ledger may only shrink.
 
 ## The act
 

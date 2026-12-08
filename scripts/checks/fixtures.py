@@ -41,6 +41,13 @@ from .act_body import (
     swap_seam_failures,
     tick_order_failures,
 )
+from .body_access import (
+    access_rows,
+    body_access_diff,
+    body_access_keys,
+    body_access_ledger_rows,
+    body_access_path_allowed,
+)
 from .components import (
     component_edge_allowed,
     component_registry_failures,
@@ -684,6 +691,56 @@ COMPONENT_READ_CASES = (
     ("component reads node-private", "node-private", False),
     ("component reads component-private", "component-private", False),
 )
+BODY_ACCESS_ALIAS = 'const Body := preload("res://mods/unfplap/body/handle.gd")\n'
+PLAYER_ACCESS_ALIAS = 'const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")\n'
+BODY_ACCESS_CASES = (
+    ("typed field body node", "act/x.gd",
+     BODY_ACCESS_ALIAS + "var body: Body\nfunc f() -> void:\n\tbody.node()\n",
+     ["body.node"]),
+    ("typed param player rig", "act/x.gd",
+     PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.rig()\n",
+     ["player.rig"]),
+    ("inferred local body", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(ctx: Ctx) -> void:\n\tvar body := ctx.mare\n\tbody.node()\n",
+     ["body.node"]),
+    ("direct ctx mare", "act/x.gd",
+     "func f(ctx: Ctx) -> void:\n\tctx.mare.node()\n", ["body.node"]),
+    ("direct ctx player", "act/x.gd",
+     "func f(ctx: Ctx) -> void:\n\tctx.player.node()\n", ["player.node"]),
+    ("direct player rig", "act/x.gd",
+     "func f(ctx: Ctx) -> void:\n\tctx.player.rig()\n", ["player.rig"]),
+    ("session mare", "act/x.gd",
+     "func f(session: BodySession) -> void:\n\tsession.mare().node()\n", ["body.node"]),
+    ("typed views allowed", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n"
+     "\tbody.pony()\n\tbody.navigator()\n\tbody.physical()\n", []),
+    ("comment ignored", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\t# body.node()\n", []),
+    ("player visible body", "act/x.gd",
+     PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.visible_body()\n",
+     ["player.visible_body"]),
+    ("body affection", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.affection()\n",
+     ["body.affection"]),
+    ("player anatomy", "act/x.gd",
+     PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.anatomy()\n",
+     ["player.anatomy"]),
+    ("body rig is not an access", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.rig()\n", []),
+)
+BODY_ACCESS_PATH_CASES = (
+    ("body component exempt", "body/handle.gd", True),
+    ("act body package exempt", "act/body/face.gd", True),
+    ("test tree exempt", "tests/body/test_handle.gd", True),
+    ("tools exempt", "tools/x.gd", True),
+    ("act consumer reported", "act/rejoin.gd", False),
+)
+BODY_ACCESS_DIFF_CASES = (
+    ("new and stale rows",
+     {("a.gd", "body.node"), ("b.gd", "player.rig")},
+     {("b.gd", "player.rig"), ("c.gd", "body.node")},
+     ([("a.gd", "body.node")], [("c.gd", "body.node")])),
+)
 BODY_CONTEXT_CASES = (
     ("context handles", "var mare: Body\nvar player: PlayerBody\n"
      "var body_session: BodySession\n", None),
@@ -1162,6 +1219,39 @@ def component_cases() -> int:
     return failures
 
 
+def body_access_cases() -> int:
+    """Both directions for the raw body-access report and its ledger rows."""
+    failures = 0
+    for label, path, text, wanted in BODY_ACCESS_CASES:
+        found = [str(row["access"]) for row in access_rows(path, text)]
+        if found != wanted:
+            print("FAIL %s: %s != %s" % (label, found, wanted))
+            failures += 1
+    for label, path, wanted in BODY_ACCESS_PATH_CASES:
+        actual = body_access_path_allowed(path)
+        if actual != wanted:
+            print("FAIL %s: %s != %s" % (label, actual, wanted))
+            failures += 1
+    for label, current, ledger, wanted in BODY_ACCESS_DIFF_CASES:
+        actual = body_access_diff(current, ledger)
+        if actual != wanted:
+            print("FAIL %s: %s != %s" % (label, actual, wanted))
+            failures += 1
+    rows = [
+        {"from": "a.gd", "line": 1, "access": "body.node"},
+        {"from": "a.gd", "line": 2, "access": "body.node"},
+        {"from": "b.gd", "line": 1, "access": "player.rig"},
+    ]
+    ledger_rows = body_access_ledger_rows(rows)
+    if len(ledger_rows) != 2:
+        print("FAIL body access ledger dedupe: %d != 2" % len(ledger_rows))
+        failures += 1
+    if body_access_keys(rows) != {("a.gd", "body.node"), ("b.gd", "player.rig")}:
+        print("FAIL body access keys")
+        failures += 1
+    return failures
+
+
 def body_cases() -> int:
     """Both directions for every act body rule."""
     failures = 0
@@ -1467,6 +1557,11 @@ def component_case_count() -> int:
             + len(COMPONENT_EDGE_CASES) + len(COMPONENT_READ_CASES))
 
 
+def body_access_case_count() -> int:
+    return (len(BODY_ACCESS_CASES) + len(BODY_ACCESS_PATH_CASES)
+            + len(BODY_ACCESS_DIFF_CASES) + 2)
+
+
 def body_case_count() -> int:
     return sum(len(cases) for cases in (
         BODY_CONTEXT_CASES,
@@ -1599,6 +1694,7 @@ def main() -> int:
     failures += doc_cases()
     failures += component_doc_cases()
     failures += component_cases()
+    failures += body_access_cases()
     failures += rule_cases()
     failures += import_cases()
     failures += reexport_cases()
@@ -1619,8 +1715,8 @@ def main() -> int:
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
         + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
-        + act_case_count() + body_case_count() + component_case_count() + entry_case_count()
-        + len(LOGGER_CASES)
+        + act_case_count() + body_case_count() + component_case_count()
+        + body_access_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

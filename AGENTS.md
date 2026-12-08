@@ -126,6 +126,10 @@ it fixes no file name. Its public surface is the reviewed file list in
   sequence.
 - **A component's public files are only the registry's list.** Internals stay private; no consumer
   preloads a file the registry does not name, and no component reads another owner's private file.
+- **Raw body access stays in the body package.** Outside `body/` and `act/body/`, code asks the body
+  handle for the action or typed view it needs; it does not call `node()`, `rig()`,
+  `visible_body()`, `anatomy()` or `affection()`. The body-access gate reports the remaining sites
+  and its ledger may only shrink.
 - **No reach-ins, no allocation churn.** A system must not preload `main.gd` or reach into another
   service, and reuses the act's handles and event
   dictionaries instead of allocating per frame. The entry constructs and binds; it never dispatches

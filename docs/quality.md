@@ -64,16 +64,27 @@ size is reported as a smell, never as a cap.
 
 The checker owns the rule roster: read it before changing the tree it guards. Every rule has both
 directions in its self-test, and the ledgers may only shrink. Its maintenance modes — one rule
-group, the graph, the surface audit and the three ledger writers — run on the checker itself.
+group, the graph, the surface audit and the ledger writers — run on the checker itself.
+
+## Body access gate
+
+The body-access gate scans the act tree outside `body/` and `act/body/` for raw presented-body
+escapes: `Body.node()`, `PlayerBody.rig()`, `PlayerBody.visible_body()`, `Body.anatomy()`,
+`PlayerBody.anatomy()`, `Body.affection()` and `PlayerBody.affection()`. It is advisory while the
+migration runs: it prints new and stale rows and the summary, but it does not fail the build.
+`architecture/body_access.json` is the baseline, keyed by file and access kind so line moves do not
+churn it. The ledger may only shrink; once the baseline is accepted, the same check rejects a new
+access and a stale row. `--audit-body-access` prints every current row;
+`--write-body-access` refreshes the baseline.
 
 ## Documentation gate
 
 The docs gate checks naming and existence only. A service's doc is `docs/<id>.md`, named after its
-directory, non-empty; every `docs/*.md` is a service doc, one of the act and node docs (`act`,
-`anatomy`, `heat`, `player_initiator`, `mare_initiator`) or one of the project docs (`api`, `body`,
-`kiss`, `tests`, `quality`, `vr`); every project doc is required; and no index exists, because the
-path is the name. A facade's public types carry a `##` note, and the cross-mod surface's public
-functions are named in `docs/api.md`.
+directory, non-empty; every `docs/*.md` is a service doc, a component doc named for its directory,
+one of the act and node docs (`act`, `anatomy`, `heat`, `player_initiator`, `mare_initiator`) or
+one of the project docs (`api`, `component`, `kiss`, `tests`, `quality`, `vr`); every required doc
+exists; and no index exists, because the path is the name. A facade's public types carry a `##`
+note, and the cross-mod surface's public functions are named in `docs/api.md`.
 
 The gate never judges a doc's content: what a doc owes its reader, that it does not inventory the
 code and that comments do not copy it are contracts in `AGENTS.md` and `ARCHITECTURE.md`.

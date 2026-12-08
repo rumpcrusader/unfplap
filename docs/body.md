@@ -63,6 +63,15 @@ that moves the handle. The act body package's presentation modules cache nothing
 `Body.node()` or `BodyPhysical` at use. The cache is never a second body source — it is the same
 presented body the handle resolves, and a part that outlives the act drops it with its own release.
 
+## Raw access
+
+The body component and the act body package are the only code that touches the raw presented node.
+Every other consumer asks the handle for the action or typed view it needs; it does not call
+`node()`, `rig()`, `visible_body()`, `anatomy()` or `affection()` itself.
+
+The body-access gate reports the raw accesses that remain in the act tree and compares them with
+`architecture/body_access.json`. The ledger is the migration list and may only shrink.
+
 ## Debug surface
 
 Every public session member that exists only for debug starts with `debug_`. The production states

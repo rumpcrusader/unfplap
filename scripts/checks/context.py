@@ -26,8 +26,9 @@ SOURCE_SKIP_DIRS = {
     # Remove this skip when the module is unignored and registered as a module in owner_of().
     "pose",
 }
-# Every `.gd` in the repository: only the generated and fetched trees are not source.
-ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources"}
+# Every `.gd` in the repository: only the generated and fetched trees are not source, plus the
+# local redesign workspace `.gitignore` excludes.
+ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources", "_redesign"}
 
 # A service facade carries one name, `api.gd`, so an entry point is never ambiguous. The base class
 # under `shared/` is not a facade and keeps its own name.

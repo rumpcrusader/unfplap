@@ -53,6 +53,8 @@ func _check_migration() -> void:
 		"version": DOCUMENT.SCHEMA_VERSION,
 		"history": {"bad_hurt": 3.0, "offer_min_s": 120.0},
 		"tolerance": {"normal_stop": 5.0},
+		"cues": {"base_stable_seconds": 3.0, "reaction_max_age_seconds": 31.0},
+		"talk": {"receptive_seconds": 9.0},
 		"anatomy": {"wink_min_s": 8.0, "wink_peak": 0.8, "fluid_alpha": 0.2,
 			"drip": 0.1, "anal_scale": 1.1, "skin_tone": 0.4},
 		"features": {"standing_body_sway": false, "hud_readouts": true},
@@ -60,6 +62,8 @@ func _check_migration() -> void:
 	}, DOCUMENT.SCHEMA_VERSION)
 	check(not retired.has("history"), "an emptied history block is pruned")
 	check(not retired.has("tolerance"), "an emptied tolerance block is pruned")
+	check(not retired.has("cues"), "an emptied cues block is pruned")
+	check(not retired.has("talk"), "an emptied talk block is pruned")
 	var retired_anatomy: Dictionary = retired.get("anatomy", {})
 	check(not retired_anatomy.has("wink_min_s") and not retired_anatomy.has("wink_peak")
 		and not retired_anatomy.has("fluid_alpha") and not retired_anatomy.has("drip"),

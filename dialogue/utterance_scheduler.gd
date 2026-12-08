@@ -7,16 +7,16 @@ extends RefCounted
 const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
 const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 
+## The fixed line pacing; the per-mare cue gap arrives with the act.
+const BASE_STABLE_S := 2.0
+const OVERRIDE_STABLE_S := 0.5
+const UTTERANCE_GAP_S := 18.0
+const DEMAND_GAP_S := 28.0
+const DEMAND_REPEAT_S := 45.0
+const CUE_MAX_AGE_S := 20.0
+const RELEASE_HOLD_S := 1.0
+
 var cue_gap: float
-## Pacing fields the debug settings override; the runtime pushes them when an act opens and on
-## a live edit.
-var base_stable_s: float
-var override_stable_s: float
-var utterance_gap_s: float
-var demand_gap_s: float
-var demand_repeat_s: float
-var max_age_s: float
-var release_hold_s: float
 ## Why the last `admit_cue()` call returned false, for the runtime's debug log.
 var last_reason := ""
 
@@ -83,9 +83,9 @@ func observe_cue(now: float, cue: String) -> void:
 func demand_blocked(cue: String, now: float) -> bool:
 	if not is_demand(cue):
 		return false
-	if now - _last_demand_at < demand_gap_s:
+	if now - _last_demand_at < DEMAND_GAP_S:
 		return true
-	return cue == _last_demand_text and now - _last_demand_at < demand_repeat_s
+	return cue == _last_demand_text and now - _last_demand_at < DEMAND_REPEAT_S
 
 
 ## Whether a cue may become a line. Pure: call `note_cue_queued` only after the director accepts.
@@ -98,14 +98,14 @@ func admit_cue(now: float, cue: String, is_override: bool) -> bool:
 	if cue == _last_cue_text:
 		last_reason = "repeat"
 		return false
-	var stable := override_stable_s if is_override else base_stable_s
+	var stable := OVERRIDE_STABLE_S if is_override else BASE_STABLE_S
 	if now - _cue_changed_at < stable:
 		last_reason = "stable"
 		return false
 	if now - _last_cue_line_at < cue_gap:
 		last_reason = "cue_gap"
 		return false
-	if now - _last_utterance_at < utterance_gap_s:
+	if now - _last_utterance_at < UTTERANCE_GAP_S:
 		last_reason = "utterance_gap"
 		return false
 	if demand_blocked(cue, now):
@@ -121,7 +121,7 @@ func note_cue_queued(now: float, key: String, cue: String, demand: bool, is_over
 	if demand:
 		_last_demand_text = cue
 		_last_demand_at = now
-	_begin_slot(key, "cue", cue, now + max_age_s)
+	_begin_slot(key, "cue", cue, now + CUE_MAX_AGE_S)
 	_pending_override = is_override
 	_pending_at = now
 
@@ -171,7 +171,7 @@ func note_finished(now: float, key: String) -> void:
 
 
 func release_ready(now: float) -> bool:
-	return not _done_key.is_empty() and now - _done_at >= release_hold_s
+	return not _done_key.is_empty() and now - _done_at >= RELEASE_HOLD_S
 
 
 func release() -> void:

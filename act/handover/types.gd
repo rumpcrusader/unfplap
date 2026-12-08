@@ -30,7 +30,6 @@ class Reads extends RefCounted:
 	var satisfaction := 0.0
 	var cue := ""
 	var now := 0.0
-	var reaction_max_age := 0.0
 	## The form beat's writes; missing callables are no-ops.
 	var set_face := Callable()
 	var add_heat := Callable()

@@ -521,7 +521,6 @@ func _fill_handover(handover: Handover) -> void:
 	read.satisfaction = readiness.satisfaction() if readiness != null else 0.0
 	read.cue = readiness.cue_text() if readiness != null else ""
 	read.now = _ctx.clock
-	read.reaction_max_age = C.reaction_max_age_seconds
 	read.dialogue = _ctx.dialogue
 	handover.set_form_hint_debug(C.debug_mode)
 
@@ -736,7 +735,7 @@ func _form_heat(amount: float) -> void:
 
 
 func _form_cue(text: String) -> void:
-	_ctx.readiness.cue(text, C.override_seconds)
+	_ctx.readiness.cue(text, Readiness.CUE_OVERRIDE_SECONDS)
 
 
 func _form_status(text: String) -> void:

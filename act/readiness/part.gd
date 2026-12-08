@@ -31,6 +31,12 @@ const THRUST_SCORE_MIN_INTERVAL := 0.2
 const ASSIST_CAP := 60.0
 const TOUCH_HEAT := 6.0
 const TALK_HEAT := 6.0
+## The fixed touch, talk and override-cue timing; no settings row produces them.
+const TOUCH_COOLDOWN_S := 4.0
+const TALK_COOLDOWN_S := 8.0
+const RECEPTIVE_S := 8.0
+const OVERWHELMED_CUE_S := 1.2
+const CUE_OVERRIDE_SECONDS := 10.0
 ## How long a stroke's depth and tempo stay on her cue after the last one.
 const STROKE_MEMORY_S := 1.2
 ## The run-down after the act: the meter falls linearly while the afterglow reads it.
@@ -208,7 +214,7 @@ func touch(kind: String) -> void:
 		_observe_like(kind)
 	var now := _clock
 	# One shared scoring cooldown: alternating caress/kiss/smack must not bypass the cap.
-	if now - _last_touch_at < C.touch_cooldown_seconds:
+	if now - _last_touch_at < TOUCH_COOLDOWN_S:
 		return
 	_last_touch_at = now
 	_last_touch = kind
@@ -216,17 +222,17 @@ func touch(kind: String) -> void:
 		_meter.touches_liked += 1
 		_meter.liked_touch += 1
 		_write_cue("She likes that." if _satisfaction < ASSIST_CAP
-			else "She needs more than your hands.", C.override_seconds)
-		_receptive_until = now + C.receptive_seconds
+			else "She needs more than your hands.", CUE_OVERRIDE_SECONDS)
+		_receptive_until = now + RECEPTIVE_S
 		if _satisfaction < ASSIST_CAP:
 			heat(minf(TOUCH_HEAT, ASSIST_CAP - _satisfaction))
 		L.debug("touch like kind=%s readiness=%.0f", [kind, _satisfaction])
 	elif _prefers("dislikes", kind):
 		_meter.dislikes += 1
 		heat(-TOUCH_HEAT)
-		_overwhelmed_left = C.overwhelmed_seconds
+		_overwhelmed_left = OVERWHELMED_CUE_S
 		_overwhelmed = _overwhelmed_left > 0.0
-		_write_cue("She doesn't like that.", C.override_seconds)
+		_write_cue("She doesn't like that.", CUE_OVERRIDE_SECONDS)
 		L.debug("touch dislike kind=%s readiness=%.0f", [kind, _satisfaction])
 	# A neutral touch sets no override; the live base cue stays on screen.
 
@@ -248,7 +254,7 @@ func talk(text: String) -> void:
 	elif _prefers("talk", category):
 		_observe_like(category)
 	var now := _clock
-	if now - _last_talk_at < C.talk_cooldown_seconds:
+	if now - _last_talk_at < TALK_COOLDOWN_S:
 		return
 	_last_talk_at = now
 	_last_talk = category
@@ -256,20 +262,20 @@ func talk(text: String) -> void:
 		_meter.talk_liked += 1
 		_meter.liked_talk += 1
 		_write_cue("She likes that." if _satisfaction < ASSIST_CAP
-			else "She needs you to move.", C.override_seconds)
-		_receptive_until = now + C.receptive_seconds
+			else "She needs you to move.", CUE_OVERRIDE_SECONDS)
+		_receptive_until = now + RECEPTIVE_S
 		if _satisfaction < ASSIST_CAP:
 			heat(minf(TALK_HEAT, ASSIST_CAP - _satisfaction))
 		L.debug("talk like category=%s readiness=%.0f", [category, _satisfaction])
 	elif _prefers("dislikes", category):
 		_meter.dislikes += 1
 		heat(-TALK_HEAT)
-		_overwhelmed_left = C.overwhelmed_seconds
+		_overwhelmed_left = OVERWHELMED_CUE_S
 		_overwhelmed = _overwhelmed_left > 0.0
-		_write_cue("She didn't like that.", C.override_seconds)
+		_write_cue("She didn't like that.", CUE_OVERRIDE_SECONDS)
 		L.debug("talk dislike category=%s readiness=%.0f", [category, _satisfaction])
 	else:
-		_write_cue("She listens.", C.override_seconds)
+		_write_cue("She listens.", CUE_OVERRIDE_SECONDS)
 
 
 ## Her cue for this many seconds: the act's own lines, a warning and a form's line come in here.

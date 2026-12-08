@@ -51,7 +51,7 @@ var _climax_key := ""
 
 
 ## Bind one live act's facts and history store, and start its line state. The Act calls this at
-## Start; `configure` follows with the act's pacing.
+## Start with the act's per-mare cue gap.
 func bind(live: ACT_LIVE, history: HISTORY, now: float, gap: float) -> void:
 	_live = live
 	_history = history
@@ -76,31 +76,15 @@ func attach_history(history: HISTORY) -> void:
 	_history = history
 
 
-## Push the live talk/cue pacing into the pure scheduler, overriding what `reset` read. The Act
-## calls this after its reset when it holds its own pacing record.
-func configure(base_stable: float, override_stable: float, utterance_gap: float, demand_gap: float,
-		demand_repeat: float, max_age: float, release_hold: float) -> void:
-	var lines := scheduler()
-	lines.base_stable_s = base_stable
-	lines.override_stable_s = override_stable
-	lines.utterance_gap_s = utterance_gap
-	lines.demand_gap_s = demand_gap
-	lines.demand_repeat_s = demand_repeat
-	lines.max_age_s = max_age
-	lines.release_hold_s = release_hold
-
-
 func scheduler() -> UTTERANCE_SCHEDULER:
 	if _scheduler == null:
 		_scheduler = UTTERANCE_SCHEDULER.new()
 	return _scheduler
 
 
-## Start a fresh act's line state. The pacing configuration is re-read from the live settings, so a
-## per-mare act never keeps the previous act's pacing; a later `configure` overrides it.
+## Start a fresh act's line state. The scheduler's pacing is fixed; only this act's cue gap varies.
 func reset(now: float, gap: float) -> void:
 	scheduler().reset(now, gap)
-	_apply_config()
 	_serial = 0
 	_delivered_key = ""
 	_used_angles.clear()
@@ -110,18 +94,6 @@ func reset(now: float, gap: float) -> void:
 	_bystander_wait = 0.0
 	_last_cue_log_text = ""
 	_last_cue_log_reason = ""
-
-
-## The talk/cue pacing fields the scheduler reads; the debug settings own their values.
-func _apply_config() -> void:
-	var lines := scheduler()
-	lines.base_stable_s = C.base_stable_seconds
-	lines.override_stable_s = C.override_stable_seconds
-	lines.utterance_gap_s = C.utterance_gap_seconds
-	lines.demand_gap_s = C.demand_gap_seconds
-	lines.demand_repeat_s = C.demand_repeat_seconds
-	lines.max_age_s = C.max_age_seconds
-	lines.release_hold_s = C.release_hold_seconds
 
 
 ## One cue decision per tick. Returns the queued director key, or "".

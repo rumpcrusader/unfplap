@@ -28,6 +28,8 @@ const FORM_HINT_ASK := "Say to her: ask to see the real her."
 const FORM_HINT_SHAPE := "Say to her: name the pony she should wear."
 ## The effects memory kind the provider may carry for the reveal's impression.
 const FORM_REVEAL_MEMORY := "form_reveal"
+## The fixed lifetime of the form offer's reaction slot; no settings row produces it.
+const REACTION_MAX_AGE_S := 30.0
 
 var reads := HT.Reads.new()
 ## The act's body part: the one claim lifecycle the release and resume call.
@@ -576,7 +578,7 @@ func offer_tick() -> void:
 		"%s:form_offer" % act_id, prompt, valid)
 	if key.is_empty():
 		return
-	reads.dialogue.note_reaction(key, reads.cue, reads.now + reads.reaction_max_age)
+	reads.dialogue.note_reaction(key, reads.cue, reads.now + REACTION_MAX_AGE_S)
 	L.debug("utterance kind=reaction key=%s", [key])
 
 

@@ -52,8 +52,8 @@ parser. Nothing is registered centrally, so one caller cannot borrow another's i
 A cue is event-driven, not a timer: it must change and stay changed, and a live touch or talk
 override gets a shorter hold because its cue disappears with the override. Demand cues are paced with
 a wider gap and guarded against the identical text repeating. The same text is not queued twice in a
-row, but may return after another cue. The **Talk & cues** debug settings own the pacing values; the
-per-mare cue gap is the profile's.
+row, but may return after another cue. The line channel owns the pacing values; the per-mare cue
+gap is the profile's.
 
 Only one line owns the shared utterance slot at a time. A cue asks whether the slot is free and
 whether the director or the pony is already talking; a reaction bypasses the cue pacing but resets

@@ -112,12 +112,27 @@ const RETIRED_DEBUG_PATHS := [
 	"anatomy.drip",
 	"anatomy.fluid_alpha",
 	"features.standing_body_sway",
+	"cues.base_stable_seconds",
+	"cues.demand_gap_seconds",
+	"cues.demand_repeat_seconds",
+	"cues.max_age_seconds",
+	"cues.override_seconds",
+	"cues.override_stable_seconds",
+	"cues.overwhelmed_seconds",
+	"cues.reaction_max_age_seconds",
+	"cues.release_hold_seconds",
+	"cues.utterance_gap_seconds",
+	"talk.receptive_seconds",
+	"talk.talk_cooldown_seconds",
+	"talk.touch_cooldown_seconds",
 ]
 
 ## Parents the retired rows leave empty; a block that still has live rows stays.
 const RETIRED_EMPTY_PARENTS := [
 	"presentation.standing.kiss",
 	"presentation.standing.smack",
+	"cues",
+	"talk",
 	"history",
 	"tolerance",
 ]

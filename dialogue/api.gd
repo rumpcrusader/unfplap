@@ -12,7 +12,6 @@ extends "res://mods/unfplap/shared/service.gd"
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
-const UTTERANCE_SCHEDULER := preload("res://mods/unfplap/dialogue/utterance_scheduler.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const CONVERSATION := preload("res://mods/unfplap/dialogue/private/conversation.gd")
 const TRANSPORT := preload("res://mods/unfplap/dialogue/private/transport.gd")
@@ -67,17 +66,6 @@ class Validity extends RefCounted:
 		var out := Validity.new()
 		out.test = rule
 		return out
-
-
-## The seven cue-pacing values; the act start fills one.
-class Pacing extends RefCounted:
-	var base_stable := 0.0
-	var override_stable := 0.0
-	var utterance_gap := 0.0
-	var demand_gap := 0.0
-	var demand_repeat := 0.0
-	var max_age := 0.0
-	var release_hold := 0.0
 
 
 ## The act values one prompt note carries; the act view fills one instance per note.
@@ -192,30 +180,16 @@ func shutdown() -> void:
 # ------------------------------------------------------------------------------------ the act
 
 ## Bind one live act's line channel: its facts, the history store and a fresh line state. The Act
-## calls this once at Start; `configure` follows with the act's pacing values. An act taking the
-## field ends every reasoning round that was still forming an offer.
+## calls this once at Start. An act taking the field ends every reasoning round that was still
+## forming an offer.
 func begin_act(live: ACT_LIVE, now: float, gap: float) -> void:
 	_reset_reasoning()
 	_lines.bind(live, _history, now, gap)
 
 
-## Push the act's talk/cue pacing into the pure scheduler, after its reset. The facade otherwise
-## reads the live settings at each reset, so this call is only for a caller-held pacing record.
-func configure(pacing: Pacing) -> void:
-	if pacing == null:
-		return
-	_lines.configure(pacing.base_stable, pacing.override_stable, pacing.utterance_gap,
-		pacing.demand_gap, pacing.demand_repeat, pacing.max_age, pacing.release_hold)
-
-
 ## Start a fresh act's line state at `now`, with `gap` as the per-mare cue gap.
 func reset(now: float, gap: float) -> void:
 	_lines.reset(now, gap)
-
-
-## The act's pure cue scheduler, for the act's debug reads and its tests.
-func scheduler() -> UTTERANCE_SCHEDULER:
-	return _lines.scheduler()
 
 
 ## One cue decision per tick. Returns the queued director key, or "".

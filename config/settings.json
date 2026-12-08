@@ -84,18 +84,6 @@
 	"controls": {
 		"act_key": 54.0
 	},
-	"cues": {
-		"base_stable_seconds": 2.0,
-		"demand_gap_seconds": 28.0,
-		"demand_repeat_seconds": 45.0,
-		"max_age_seconds": 20.0,
-		"override_seconds": 10.0,
-		"override_stable_seconds": 0.5,
-		"overwhelmed_seconds": 1.2,
-		"reaction_max_age_seconds": 30.0,
-		"release_hold_seconds": 1.0,
-		"utterance_gap_seconds": 18.0
-	},
 	"debug": {
 		"pantyhose_hull_height": 128.0,
 		"pantyhose_hull_margin_mm": 4.0,
@@ -234,11 +222,6 @@
 	},
 	"relationship": {
 		"promiscuity": "marefriend"
-	},
-	"talk": {
-		"receptive_seconds": 8.0,
-		"talk_cooldown_seconds": 8.0,
-		"touch_cooldown_seconds": 4.0
 	},
 	"thrust": {
 		"max_pony_climaxes": 3.0,

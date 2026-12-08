@@ -193,12 +193,12 @@ func _cradle_anchor(ctx: T.Context, bed: Node3D) -> Transform3D:
 				return at
 	if not ctx.mare.live():
 		return Transform3D.IDENTITY
-	var pony := ctx.mare.node()
-	var along := -pony.global_basis.z
+	var along := -ctx.mare.basis().z
 	along.y = 0.0
 	along = along.normalized() if along.length_squared() > 0.0001 else Vector3.FORWARD
-	var player := ctx.player.rig() if ctx.player != null else null
-	var player_at: Vector3 = player.global_position if is_instance_valid(player) else pony.global_position
+	var player_at: Vector3 = ctx.mare.position()
+	if ctx.player != null and ctx.player.live():
+		player_at = ctx.player.rig_transform().origin
 	# The pose frames from the bed rather than from her root, so only her landing point and facing
 	# are needed: the drawn top, the near half where Anon stands, and the bed's own axis.
 	var top := float(bed.get_meta("mattress_top", 0.6))

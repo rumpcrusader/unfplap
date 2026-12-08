@@ -150,6 +150,21 @@ class FakeAffection extends Node:
 	var kind := ""
 
 
+## Her body for the interruption rule: the held flag and the stock affection kind, scripted.
+class InterruptBody extends BODY:
+	var held := false
+	var stock_kind := ""
+
+	func _init() -> void:
+		pass
+
+	func is_held() -> bool:
+		return held
+
+	func affection_kind() -> String:
+		return stock_kind
+
+
 ## The standing part with its two wrapper answers counted, so the wrapper's wiring is observable.
 class ProbeStanding extends STANDING:
 	var thrusts := 0
@@ -197,9 +212,13 @@ class StubReadiness extends READINESS:
 class KissSession extends SESSION:
 	var begins := 0
 	var ends := 0
+	var active := false
 
 	func _init() -> void:
 		pass
+
+	func kiss_active() -> bool:
+		return active
 
 	func kiss_begin(_side: float) -> bool:
 		begins += 1
@@ -357,6 +376,7 @@ func run() -> void:
 	await _check_standing_driver()
 	_check_standing_alignment()
 	_check_progress_smack()
+	_check_progress_interrupted()
 	_check_kiss_touch()
 	_check_consent_gate()
 	_check_consent_live()
@@ -824,6 +844,34 @@ func _check_progress_smack() -> void:
 	progress.call("_take_input", ctx)
 	check_eq(hands.smacks, 1, "a smack is presented once per take")
 	check_eq(readiness.touches.size(), 1, "a spent smack touches the meter once")
+
+
+## The interruption rule: a body with no stock affection at all is never an interruption, and a
+## stock kiss interrupts only while the act's own kiss is not the one running.
+func _check_progress_interrupted() -> void:
+	var mare := InterruptBody.new()
+	var ctx := T.Context.new()
+	ctx.mare = mare
+	var progress := PROGRESS.new()
+	check(not bool(progress.call("_interrupted", ctx)),
+		"a body with no stock affection does not interrupt")
+	mare.held = true
+	check(bool(progress.call("_interrupted", ctx)), "a body the game holds interrupts")
+	mare.held = false
+	mare.stock_kind = "pet"
+	check(bool(progress.call("_interrupted", ctx)),
+		"a stock affection other than the kiss interrupts")
+	mare.stock_kind = "kiss"
+	check(bool(progress.call("_interrupted", ctx)),
+		"a stock kiss with no session of ours interrupts")
+	var session := KissSession.new()
+	session.active = true
+	ctx.body_session = session
+	check(not bool(progress.call("_interrupted", ctx)),
+		"the act's own kiss is not an interruption")
+	session.active = false
+	check(bool(progress.call("_interrupted", ctx)),
+		"a stock kiss left after ours ends interrupts")
 
 
 ## The kiss start/end are the body's verbs; the Act keeps the meter touch and the glance clear.

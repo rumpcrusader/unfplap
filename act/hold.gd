@@ -98,10 +98,9 @@ func capture_scene(bed: Node3D) -> void:
 	scene.saved = false
 	scene.bed_saved = false
 	scene_bed = bed
-	var rig := player.rig() if player != null else null
-	if body == null or body.node() == null or not is_instance_valid(rig):
+	if body == null or body.node() == null or player == null or not player.live():
 		return
-	scene.player = rig.global_transform
+	scene.player = player.rig_transform()
 	scene.pony = body.transform()
 	scene.bed_saved = is_instance_valid(bed)
 	if scene.bed_saved:
@@ -114,15 +113,14 @@ func capture_scene(bed: Node3D) -> void:
 func restore_scene() -> void:
 	if not scene.saved:
 		return
-	var rig := player.rig() if player != null else null
-	if body == null or body.node() == null or not is_instance_valid(rig):
+	if body == null or body.node() == null or player == null or not player.live():
 		return
 	var delta := Transform3D.IDENTITY
 	var bed_shift := 0.0
 	if is_instance_valid(scene_bed) and scene.bed_saved:
 		delta = scene_bed.global_transform * scene.bed.affine_inverse()
 		bed_shift = scene_bed.global_position.distance_to(scene.bed.origin)
-	rig.global_transform = delta * scene.player
+	player.set_rig_transform(delta * scene.player)
 	body.reset_motion(delta * scene.pony)
 	body.reset_physics_interpolation()
 	L.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
@@ -231,10 +229,7 @@ func keep_attention(held := true) -> void:
 ## lease's: the act's input shield writes it while the act lives and the player initiator owns the
 ## idle value it restores afterwards.
 func lock_player() -> void:
-	if not WORLD.ready() or player == null:
-		return
-	var rig := player.rig()
-	if not is_instance_valid(rig):
+	if not WORLD.ready() or player == null or not player.live():
 		return
 	if not controls_owned:
 		controls_saved = player.controls_locked()
@@ -259,7 +254,7 @@ func unlock_player() -> void:
 		kisser.set_physics_process(true)
 	kisser = null
 	kisser_processing = false
-	if player != null and is_instance_valid(player.rig()):
+	if player != null and player.live():
 		if controls_owned:
 			player.set_controls_locked(controls_saved)
 		if not had_kiss_hold and player.kiss_hold():

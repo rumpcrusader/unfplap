@@ -1,6 +1,7 @@
 extends RefCounted
 ## The standing oral turn: root/facing mirror, opening/mouth anchor, style motion, kiss idle.
 
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const ORAL_ANCHOR_RATE := 0.8
 const ORAL_STYLE_MIN_S := 3.5
@@ -59,30 +60,30 @@ func bind(context: Variant) -> void:
 ## Start the forward or reverse turn. The forward capture is the only read of the root, the facing,
 ## the opening and the mirrored target; a reverse edge reuses it.
 func begin(is_forward: bool, view: Variant) -> bool:
-	if not is_instance_valid(_pony()):
+	var mare := _ctx().mare if _ctx() != null else null
+	if mare == null or not mare.live():
 		return false
 	forward = is_forward
 	active = true
 	_kiss_left = 0.0
 	if is_forward:
-		_capture()
+		_capture(mare)
 	elif not _captured:
-		_capture()
+		_capture(mare)
 		_to = _from
 	if view != null:
 		view.contact_target = _opening if _opening.is_finite() else Vector3.INF
 	return _captured
 
 
-func _capture() -> void:
-	var pony := _pony()
-	_from = pony.global_position
-	_from_basis = pony.global_transform.basis.orthonormalized()
+func _capture(mare: Body) -> void:
+	_from = mare.position()
+	_from_basis = mare.basis().orthonormalized()
 	_opening = _opening_point()
 	var mouth := _mouth_point()
 	if mouth.is_finite() and _opening.is_finite():
-		var scale: Vector3 = pony.global_transform.basis.get_scale()
-		var local: Vector3 = pony.global_transform.affine_inverse() * mouth
+		var scale: Vector3 = mare.basis().get_scale()
+		var local: Vector3 = mare.transform().affine_inverse() * mouth
 		var turned: Basis = Basis(Vector3.UP, PI) * _from_basis
 		var to: Vector3 = _opening - turned * (local * scale)
 		_to = Vector3(to.x, _from.y, to.z)
@@ -101,15 +102,15 @@ func _capture() -> void:
 ## Advance the turn from the edge weight: forward eases 0 -> 1, reverse walks the same clock back.
 ## The style motion writes the oral keys into both config sides.
 func tick(delta: float, view: Variant, weight: float) -> void:
-	var pony := _pony()
-	if not active or not _captured or not is_instance_valid(pony):
+	var mare := _ctx().mare if _ctx() != null else null
+	if not active or not _captured or mare == null or not mare.live():
 		return
 	var eased := smoothstep(0.0, 1.0, clampf(weight, 0.0, 1.0))
 	if not forward:
 		eased = 1.0 - eased
 	facing = Basis(Vector3.UP, PI * eased) * _from_basis
 	facing_amount = eased
-	pony.global_position = _from.lerp(_to, eased)
+	mare.set_position(_from.lerp(_to, eased))
 	var mouth := _mouth_point()
 	var mouth_contact := view != null and str(view.contact_kind) == "mouth"
 	if forward and mouth_contact and eased >= 0.999:
@@ -142,11 +143,11 @@ func release_contact(view: Variant) -> void:
 ## Put the captured root and facing back and erase the oral keys once. All three exit routes
 ## call it, and a repeat call changes nothing.
 func restore(view: Variant) -> void:
-	var pony := _pony()
-	if _captured and is_instance_valid(pony):
-		pony.global_position = _from
-		var scale: Vector3 = pony.global_transform.basis.get_scale()
-		pony.global_transform.basis = _from_basis.scaled(scale)
+	var mare := _ctx().mare if _ctx() != null else null
+	if _captured and mare != null and mare.live():
+		mare.set_position(_from)
+		var scale: Vector3 = mare.basis().get_scale()
+		mare.set_basis(_from_basis.scaled(scale))
 	if view != null:
 		_erase_keys(view)
 		view.facing = Basis.IDENTITY
@@ -274,13 +275,6 @@ func _erase_from(config: Variant) -> void:
 	data.erase("oral_pitch")
 	data.erase("oral_yaw")
 	data.erase("oral_roll")
-
-
-## The presented body, or null outside a scene.
-func _pony() -> Node3D:
-	if _ctx() == null or _ctx().mare == null:
-		return null
-	return _ctx().mare.node()
 
 
 ## Her live mouth point, or INF when the anatomy stage has not written one.

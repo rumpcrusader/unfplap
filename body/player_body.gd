@@ -39,6 +39,11 @@ func visible_body() -> Node3D:
 	return _visible if is_instance_valid(_visible) else rig()
 
 
+## The rig's world transform, the thing the game moves and a scene restore replays.
+func rig_transform() -> Transform3D:
+	return _rig.global_transform if is_instance_valid(_rig) else Transform3D.IDENTITY
+
+
 ## The typed player view for the bound rig.
 func anon() -> World.Anon:
 	return _anon()
@@ -193,6 +198,12 @@ func set_space_hold(seconds: float) -> void:
 
 func set_rest_held(held: bool) -> void:
 	_anon().set_rest_held(held)
+
+
+## Put the rig at a transform for a scene restore; never resets its motion.
+func set_rig_transform(at: Transform3D) -> void:
+	if is_instance_valid(_rig):
+		_rig.global_transform = at
 
 
 ## Rig-targeted physical writes; never the visible body. These intentionally override the

@@ -392,18 +392,14 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 ## The interruptions the act will not survive: she was picked up, or a stock affection that is not
 ## the act's own kiss started on her. The act's kiss is part of the act, not an interruption.
 func _interrupted(ctx: T.Context) -> bool:
-	if ctx.mare == null:
+	if ctx.mare == null or ctx.mare.is_held():
 		return true
-	if ctx.mare.is_held():
+	var kind := ctx.mare.affection_kind()
+	if kind.is_empty():
+		return false
+	if kind != "kiss":
 		return true
-	var affection := ctx.mare.affection()
-	if affection == null:
-		return false
-	var kind: Variant = affection.get("kind")
-	if not kind is String or (kind as String).is_empty():
-		return false
-	var kissed := ctx.body_session != null and ctx.body_session.kiss_active()
-	return not (kind == "kiss" and kissed)
+	return ctx.body_session == null or not ctx.body_session.kiss_active()
 
 
 func _family(ctx: T.Context) -> String:

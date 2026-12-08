@@ -49,7 +49,6 @@ func _ctx() -> T.Context:
 var _providers: Array[ProviderState] = []
 var _saved: Array[Saved] = []
 var _actions: Array = []
-var _affection: Node = null
 var _begun := false
 var _afterglow := false
 ## The state the provider context reports. This part is driven by Progress and Afterglow, so the
@@ -87,7 +86,6 @@ func begin() -> void:
 	_afterglow = false
 	_state = "Start"
 	_climax = false
-	_affection = _find_affection()
 	for provider: ProviderState in _providers:
 		_clear_provider(provider)
 		_refresh_all(provider)
@@ -167,7 +165,6 @@ func reset() -> void:
 	_afterglow = false
 	_state = "IDLE"
 	_climax = false
-	_affection = null
 
 
 ## Turn the catalog's binding rows into a path of prebuilt child NodePaths.
@@ -412,18 +409,12 @@ static func _has_property(node: Node, property: String) -> bool:
 	return false
 
 
-func _find_affection() -> Node:
-	if _ctx() == null or _ctx().mare == null:
-		return null
-	return _ctx().mare.affection()
-
-
+## The stock affection kind on her current body, or "" when there is none.
 func _affection_kind() -> String:
-	if not is_instance_valid(_affection):
-		_affection = _find_affection()
-	if not is_instance_valid(_affection):
+	var ctx := _ctx()
+	if ctx == null or ctx.mare == null:
 		return ""
-	return str(_affection.get("kind"))
+	return ctx.mare.affection_kind()
 
 
 ## Write the act context's values into the provider's reusable context.

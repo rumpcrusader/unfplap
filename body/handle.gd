@@ -104,6 +104,12 @@ func set_basis(value: Basis) -> void:
 		_node.global_basis = value
 
 
+## A position-only write for the oral turn's root path; never resets motion.
+func set_position(value: Vector3) -> void:
+	if is_instance_valid(_node):
+		_node.global_position = value
+
+
 ## The presented body's world transform; IDENTITY when the body is gone.
 func transform() -> Transform3D:
 	return _node.global_transform if is_instance_valid(_node) else Transform3D.IDENTITY

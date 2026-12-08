@@ -238,26 +238,22 @@ func buck_or_push() -> bool:
 	var node := _body_node()
 	if not is_instance_valid(node) or not is_instance_valid(WORLD.world_root()):
 		return false
+	var mare := session.mare()
+	var player := session.player()
 	var affection: Node = node.get_node_or_null("Affection")
-	if affection != null and session != null and session.player() != null:
-		if WORLD.affection().buck(affection, session.player().visible_body()):
+	if affection != null and player != null:
+		if WORLD.affection().buck(affection, player.visible_body()):
 			return true
-	if session == null or session.player() == null:
+	if player == null or not player.live():
 		return false
-	var body := session.player().rig()
-	if not is_instance_valid(body):
+	if player.knockdown() == null:
 		return false
-	var anon := session.player().anon()
-	if anon == null:
-		return false
-	var knockdown: Object = anon.knockdown()
-	if knockdown == null:
-		return false
-	var direction: Vector3 = node.global_position - body.global_position
+	var at := player.rig_transform()
+	var direction: Vector3 = mare.position() - at.origin
 	direction.y = 0.25
 	if direction.length_squared() < 0.0001:
-		direction = -body.global_basis.z
-	return anon.start_knockdown(direction.normalized() * 3.0)
+		direction = -at.basis.z
+	return player.start_knockdown(direction.normalized() * 3.0)
 
 
 ## Debug actions run from the paused settings page; the request is consumed on the next tick.

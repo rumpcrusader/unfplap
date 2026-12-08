@@ -170,6 +170,7 @@ func _check_bind() -> void:
 	check_null(unbound.rig(), "a handle with no rig reads none")
 	check_null(unbound.visible_body(), "a handle with no rig has no visible body")
 	check(not unbound.live(), "a handle with no rig is not live")
+	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
 	player._bind_player(_rig, _avatar)
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")
 
@@ -304,6 +305,10 @@ func _check_rig_writes() -> void:
 	player.set_velocity(Vector3(1.0, 0.0, 2.0))
 	check_eq(_rig.velocity, Vector3(1.0, 0.0, 2.0), "the velocity write reaches the rig")
 	player.reset_physics_interpolation()
+	check_eq(player.rig_transform(), _rig.global_transform, "the rig transform is the rig's own")
+	player.set_rig_transform(Transform3D(Basis.IDENTITY, Vector3(2.0, 0.0, 3.0)))
+	check(_rig.global_position.is_equal_approx(Vector3(2.0, 0.0, 3.0)),
+		"the rig transform write reaches the rig")
 	player.reset_motion(Transform3D(Basis.IDENTITY, Vector3(4.0, 0.0, 5.0)))
 	check_eq(_rig.motions, 1, "the motion reset is the rig's own verb")
 	check(_rig.global_position.is_equal_approx(Vector3(4.0, 0.0, 5.0)),

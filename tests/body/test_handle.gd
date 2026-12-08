@@ -206,6 +206,11 @@ func _check_state() -> void:
 	var before := body.transform()
 	body.set_basis(Basis(Vector3.UP, 0.5))
 	check_eq(body.position(), before.origin, "a basis write leaves the position alone")
+	body.set_position(Vector3(2.0, 0.0, 5.0))
+	check(body.position().is_equal_approx(Vector3(2.0, 0.0, 5.0)),
+		"a position write moves the body and keeps its basis")
+	check(body.basis().is_equal_approx(Basis(Vector3.UP, 0.5)),
+		"the position write leaves the basis alone")
 	body.reset_motion(Transform3D(Basis.IDENTITY, Vector3(3.0, 0.0, 4.0)))
 	check(body.position().is_equal_approx(Vector3(3.0, 0.0, 4.0)),
 		"a reset motion puts the body at the full transform")

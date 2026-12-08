@@ -56,12 +56,6 @@
     },
     {
       "from": "act/consent.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/consent.gd",
       "access": "player.visible_body",
       "reason": "The stock affection or pose API takes the visible body node; waits for a typed action.",
       "expires": "next-review"
@@ -100,18 +94,6 @@
       "from": "act/hold.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/hold.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/integrations.gd",
-      "access": "body.affection",
-      "reason": "The stock affection attachment is still read directly; waits for a typed affection handle.",
       "expires": "next-review"
     },
     {
@@ -163,12 +145,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/pose/oral_turn.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/pose/placement.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -217,21 +193,9 @@
       "expires": "next-review"
     },
     {
-      "from": "act/states/progress.gd",
-      "access": "body.affection",
-      "reason": "The stock affection attachment is still read directly; waits for a typed affection handle.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/states/start.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/states/start.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
       "expires": "next-review"
     },
     {

@@ -57,7 +57,6 @@ const dom = {
 const state = {
   graph: null,
   scope: 'shipped',
-  detail: 'names',
   cards: new Map(),
   packageSections: [],
   packageGroups: [],
@@ -136,9 +135,6 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const hash = parseHash();
   const scope = hash.scope === 'all' || params.get('scope') === 'all' ? 'all' : 'shipped';
-  state.detail = hash.detail === 'full' || params.get('detail') === 'full' ? 'full' : 'names';
-  document.body.dataset.detail = state.detail;
-  updateDetailButtons();
   await loadGraph(scope, {
     initial: true,
     select: params.get('select') || '',
@@ -219,8 +215,6 @@ function setGraph(graph) {
   dom.sections.replaceChildren();
   dom.labels.replaceChildren();
   dom.searchResults.hidden = true;
-  document.body.dataset.detail = state.detail;
-  updateDetailButtons();
   state.components = new Set((graph.components || []).map((row) => row.id));
   buildModel(graph);
   state.expanded = new Set([...state.expanded].filter((id) => state.cards.has(id)));
@@ -532,12 +526,12 @@ function layoutPackageGroup(group) {
 }
 
 function applyCardDetail(card) {
-  if (state.detail === 'names' && !state.expanded.has(card.id)) {
-    card.w = card.nameW;
-    card.h = card.nameH;
-  } else {
+  if (state.expanded.has(card.id)) {
     card.w = card.fullW;
     card.h = card.fullH;
+  } else {
+    card.w = card.nameW;
+    card.h = card.nameH;
   }
 }
 
@@ -769,7 +763,7 @@ function buildEdges() {
 
 function memberRowY(card, memberPath) {
   if (!memberPath) return null;
-  if (state.detail !== 'full' && !state.expanded.has(card.id)) return null;
+  if (!state.expanded.has(card.id)) return null;
   const index = card.rowByKey.get(memberPath);
   if (index === undefined) return null;
   return card.y + HEADER_H + index * ROW_H + ROW_H / 2;
@@ -1138,7 +1132,6 @@ function renderVisible() {
   const y0 = (-state.cam.y) / z - margin;
   const x1 = (width - state.cam.x) / z + margin;
   const y1 = (height - state.cam.y) / z + margin;
-  const lod = document.body.dataset.lod;
 
   for (const section of state.sections) {
     if (!section.el) ensureSectionEl(section);
@@ -1165,7 +1158,7 @@ function renderVisible() {
   const packageMode = Boolean(state.selectedPackage);
   for (const card of visibleCards) {
     const expanded = state.expanded.has(card.id);
-    const mode = expanded ? 'full' : state.detail === 'names' ? 'names' : lod === 'full' ? 'full' : lod === 'class' ? 'compact' : 'overview';
+    const mode = expanded ? 'full' : 'names';
     const node = ensureClassEl(card);
     if (card.mode !== mode) {
       renderClassBody(card, mode);
@@ -1179,8 +1172,6 @@ function renderVisible() {
     node.style.top = `${card.y}px`;
     node.style.width = `${card.w}px`;
     node.style.height = `${card.h}px`;
-    node.classList.toggle('compact', mode === 'compact');
-    node.classList.toggle('overview', mode === 'overview');
     node.classList.toggle('names', mode === 'names');
     node.classList.toggle('expanded', expanded);
     node.classList.toggle('selected', state.selected === card.id);
@@ -1197,7 +1188,7 @@ function renderVisible() {
 function renderClassBody(card, mode) {
   if (!card.bodyEl) return;
   card.bodyEl.replaceChildren();
-  if (mode === 'compact' || mode === 'overview' || mode === 'names') return;
+  if (mode === 'names') return;
   for (const row of card.rows) {
     if (row.kind === 'compartment') {
       const node = elem('div', 'compartment');
@@ -1341,18 +1332,6 @@ function renderLabels() {
     });
     dom.labels.append(label);
   }
-  addSelectedClassLabel();
-}
-
-function addSelectedClassLabel() {
-  if (!state.selected || state.detail === 'names' || state.cam.z >= FULL_Z) return;
-  const card = state.cards.get(state.selected);
-  if (!card) return;
-  const label = elem('div', 'class-label', displayName(card.file));
-  label.style.setProperty('--group', groupColor(card.file.section));
-  label.style.left = `${state.cam.x + card.x * state.cam.z + 6}px`;
-  label.style.top = `${state.cam.y + (card.y + 4) * state.cam.z}px`;
-  dom.labels.append(label);
 }
 
 /* --------------------------------------------------------------- camera */
@@ -1590,9 +1569,17 @@ function revealSelection(id, member = '') {
     toast(`class not found: ${id}`, true);
     return;
   }
-  if (member && state.detail === 'names') setDetail('full');
+  if (member) expandCard(id);
   selectFile(id, { member, reveal: Boolean(member) });
   if (!member) fitClass(id);
+}
+
+function expandCard(id) {
+  const card = state.cards.get(id);
+  if (!card || state.expanded.has(id)) return;
+  state.expanded.add(id);
+  applyCardDetail(card);
+  relayoutMap();
 }
 
 function revealMember(id, memberPath) {
@@ -2139,18 +2126,12 @@ function renderStats() {
   const stats = state.graph?.stats;
   if (!stats) return;
   dom.stats.textContent = `${stats.files} files · ${stats.members} members · ${stats.edges} edges · ${stats.type_edges} types · ${state.graph.commit || '?'}`;
-  dom.stats.title = `scope ${state.scope} · ${state.detail} · ${stats.components} components · ${stats.reach_in} reach-ins · ${stats.single_module} single-module · ${stats.isolated} isolated · scanned in ${state.graph.scan_ms} ms · ${state.graph.warnings.length} outline warnings · bounds ${Math.round(state.bounds.w)}×${Math.round(state.bounds.h)}`;
+  dom.stats.title = `scope ${state.scope} · ${stats.components} components · ${stats.reach_in} reach-ins · ${stats.single_module} single-module · ${stats.isolated} isolated · scanned in ${state.graph.scan_ms} ms · ${state.graph.warnings.length} outline warnings · bounds ${Math.round(state.bounds.w)}×${Math.round(state.bounds.h)}`;
 }
 
 function updateScopeButtons() {
   for (const button of $$('[data-scope]')) {
     button.classList.toggle('on', button.dataset.scope === state.scope);
-  }
-}
-
-function updateDetailButtons() {
-  for (const button of $$('[data-detail]')) {
-    button.classList.toggle('on', button.dataset.detail === state.detail);
   }
 }
 
@@ -2195,16 +2176,6 @@ function relayoutMap(options = {}) {
   applyLayers();
   applyCamera();
   scheduleHash();
-}
-
-function setDetail(detail) {
-  if (!state.graph || detail === state.detail || (detail !== 'names' && detail !== 'full')) return;
-  state.detail = detail;
-  document.body.dataset.detail = detail;
-  updateDetailButtons();
-  state.selectedSection = null;
-  for (const card of state.cards.values()) applyCardDetail(card);
-  relayoutMap({ fit: true });
 }
 
 function setLoading(on, text = '') {
@@ -2293,7 +2264,6 @@ function parseHash() {
     member: params.get('member') || '',
     section: params.get('section') || '',
     scope: params.get('scope') || '',
-    detail: params.get('detail') || '',
     focus: params.get('focus') === '1',
     z: number('z'),
     x: number('x'),
@@ -2313,7 +2283,6 @@ function updateHash() {
   if (state.selectedMember) params.set('member', state.selectedMember);
   if (state.selectedSection) params.set('section', state.selectedSection);
   params.set('scope', state.scope);
-  params.set('detail', state.detail);
   params.set('z', state.cam.z.toFixed(4));
   params.set('x', center.x.toFixed(1));
   params.set('y', center.y.toFixed(1));
@@ -2334,10 +2303,6 @@ function bindUI() {
       const scope = button.dataset.scope;
       if (scope !== state.scope) loadGraph(scope, { preserve: false });
     });
-  }
-
-  for (const button of $$('[data-detail]')) {
-    button.addEventListener('click', () => setDetail(button.dataset.detail));
   }
 
   dom.search.addEventListener('input', () => {

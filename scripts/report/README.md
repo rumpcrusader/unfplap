@@ -33,7 +33,7 @@ from `file://` works for growth and perf, but the map's JSON fetch needs an orig
 The interactive class map, unchanged from its own tool:
 
 - packages and classes on an unbounded canvas; wheel zooms, drag or arrows pan, `0`/`F` fits;
-- `names`/`full` detail, `shipped`/`all scripts` scope;
+- `shipped`/`all scripts` scope; a card shows its name until its `+` expands its members;
 - edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, coloured
   by read (green), write (red) or mixed;
 - selecting a class keeps its relations, hides the rest and dims unrelated classes; the inspector
@@ -45,17 +45,6 @@ The interactive class map, unchanged from its own tool:
 
 Deep links: `/map?select=<path>` focuses a class, `/map#section=<package>` fits a package.
 
-## Wiring
-
-- `main.py` — arguments, warm-up, the static dump and `--self-test`.
-- `server.py` — routes, static files, gzip JSON, the shell frame around each view.
-- `shell.py` — the shared dark frame: palette, header, nav, JSON data block.
-- `repo.py` — git history, per-blob measurement, the history cache and HEAD sizes.
-- `growth.py` — the growth page body, data and map links.
-- `perf.py` — the perf view and standalone page; `scripts/perf_report.py` is its CLI wrapper.
-- `map/scan.py`, `map/outline.py` — the class graph. Imports and ownership come from the
-  architecture gate's own resolver; the outline parser is a browsing aid, not a compiler.
-- `web/growth.js`, `web/perf.js` — the two chart scripts, shared by the server and the dump.
 ### `/perf`
 
 The newest run in `dist/perf/runs/`; the run chips switch between runs. It is the same view
@@ -78,3 +67,14 @@ facade or component opens its class, a directory opens its package.
 - Facades are `api.gd`, `service.gd` and `node.gd` grouped by directory; components come from
   `architecture/components.json` and sum their public files.
 
+## Wiring
+
+- `main.py` — arguments, warm-up, the static dump and `--self-test`.
+- `server.py` — routes, static files, gzip JSON, the shell frame around each view.
+- `shell.py` — the shared dark frame: palette, header, nav, JSON data block.
+- `repo.py` — git history, per-blob measurement, the history cache and HEAD sizes.
+- `growth.py` — the growth page body, data and map links.
+- `perf.py` — the perf view and standalone page; `scripts/perf_report.py` is its CLI wrapper.
+- `map/scan.py`, `map/outline.py` — the class graph. Imports and ownership come from the
+  architecture gate's own resolver; the outline parser is a browsing aid, not a compiler.
+- `web/growth.js`, `web/perf.js` — the two chart scripts, shared by the server and the dump.

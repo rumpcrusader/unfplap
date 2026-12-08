@@ -48,7 +48,8 @@ def check_release(failure: Failure) -> None:
         if not (ROOT / name).is_file():
             failure.add("missing release file: %s" % name)
 
-    # The manifest is the entry contract: one known id, a dotted version and the project's game.
+    # The manifest is the entry contract: one known id, a stable or candidate version and the
+    # project's game.
     try:
         manifest = json.loads(read_text(str(ROOT / "mod.json")))
     except (OSError, json.JSONDecodeError) as error:
@@ -59,8 +60,8 @@ def check_release(failure: Failure) -> None:
         manifest = {}
     if manifest.get("id") != "unfplap":
         failure.add('mod.json id must be "unfplap"')
-    if not re.fullmatch(r"\d+\.\d+\.\d+", str(manifest.get("version", ""))):
-        failure.add("mod.json version must be MAJOR.MINOR.PATCH")
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-rc\.\d+)?", str(manifest.get("version", ""))):
+        failure.add("mod.json version must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rc.N")
     if "extends" in manifest:
         failure.add("mod.json must declare an entry, not an extends")
     if manifest.get("entry") != "res://mods/unfplap/main.gd":

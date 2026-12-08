@@ -3,10 +3,11 @@
 #
 #   scripts/prepare_release.sh              -> print the current version, target game and tags
 #   scripts/prepare_release.sh 0.3.2        -> bump mod.json and insert the changelog section
+#   scripts/prepare_release.sh 0.3.2-rc.1   -> the same for a release candidate
 #
-# The script refuses a dirty tree, an existing tag, a version that does not increase, a version
-# that does not match the latest v* tag, a changelog whose top section does not match it, and a
-# mod.json game_version that does not match project.godot. It never commits.
+# The script refuses a dirty tree, an existing tag, a version that does not increase by SemVer
+# precedence, a version that does not match the latest v* tag, a changelog whose top section does
+# not match it, and a mod.json game_version that does not match project.godot. It never commits.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,13 +15,32 @@ cd "$ROOT"
 
 fail() { echo "RELEASE_PREPARE_FAIL $*" >&2; exit 1; }
 
-usage() { sed -n '2,9p' "$0"; }
+usage() { sed -n '2,10p' "$0"; }
 
+# Git's version:refname sort puts a candidate above its final release, so pick the latest tag by
+# SemVer precedence instead.
 last_tag() {
 	local tags
-	tags="$(git tag --merged HEAD --sort=-v:refname --list 'v[0-9]*')" || return 1
+	tags="$(git tag --merged HEAD --list 'v[0-9]*')" || return 1
 	[ -n "$tags" ] || return 0
-	printf '%s\n' "$tags" | sed -n '1p'
+	printf '%s\n' "$tags" | python3 -c '
+import re
+import sys
+
+pattern = re.compile(r"v(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$")
+best = None
+for line in sys.stdin:
+	tag = line.strip()
+	match = pattern.fullmatch(tag)
+	if match is None:
+		continue
+	major, minor, patch, candidate = match.groups()
+	key = (int(major), int(minor), int(patch), 1 if candidate is None else 0, int(candidate or 0))
+	if best is None or key > best[0]:
+		best = (key, tag)
+if best is not None:
+	print(best[1])
+'
 }
 
 case "${1:-}" in
@@ -56,7 +76,7 @@ PY
 fi
 
 VERSION="$1"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "version must be MAJOR.MINOR.PATCH: $VERSION"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || fail "version must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rc.N: $VERSION"
 [ -f "$ROOT/../../project.godot" ] || fail "run from the mod inside the full game project"
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
 if git rev-parse --verify --quiet "refs/tags/v$VERSION" >/dev/null; then
@@ -80,9 +100,13 @@ def fail(why):
     raise SystemExit("RELEASE_PREPARE_FAIL " + why)
 
 def semver(text):
-    if not re.fullmatch(r"\d+\.\d+\.\d+", str(text)):
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?", str(text))
+    if match is None:
         return None
-    return tuple(int(part) for part in str(text).split("."))
+    major, minor, patch, candidate = match.groups()
+    # A stable release sorts above every candidate of the same base; candidates compare by their
+    # counter.
+    return (int(major), int(minor), int(patch), 1 if candidate is None else 0, int(candidate or 0))
 
 mod = json.loads(mod_path.read_text(encoding="utf-8"))
 current = str(mod.get("version", ""))

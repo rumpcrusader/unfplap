@@ -194,8 +194,9 @@ Docs-only commits do not need bisecting; use `git bisect skip` if one is picked.
 
 Use `/release`. The runbook is `.opencode/skills/release/SKILL.md`. The agent prepares and
 validates locally; the maintainer reviews the release commit, pushes it and the annotated tag, and
-handles CI and both publish workflows: `publish-store` for the community store and
-`publish-index` for the self-hosted mod index.
+handles CI. A stable `vX.Y.Z` tag also goes to both publish workflows: `publish-store` for the
+community store and `publish-index` for the self-hosted mod index. A `vX.Y.Z-rc.N` tag stops at
+the GitHub pre-release; the publish scripts refuse it.
 
 ## What not to do
 

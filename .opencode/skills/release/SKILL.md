@@ -8,8 +8,9 @@ metadata:
 # Unfplap release
 
 Run from the mod repository root (`mods/unfplap`). The agent prepares and validates; the user
-reviews, pushes the commit and annotated tag, and handles the store. The release is done when the
-tag is pushed.
+reviews, pushes the commit and annotated tag, and, for a stable release, handles the store. The
+release is done when the tag is pushed. A release candidate (`vX.Y.Z-rc.N`) is a GitHub
+pre-release; only the stable `vX.Y.Z` tag goes to the store and index.
 
 ## 0. Assets
 
@@ -33,7 +34,11 @@ packed at build time.
 - Read `mod.json` and `project.godot` (`config/version`).
 - Run `scripts/prepare_release.sh` with no argument to print the current version, target game,
   last tag and commit count.
-- Ask the user for the next version (patch/minor/major) and confirm the target game.
+- Ask whether this is a release candidate or the stable release, and confirm the target game.
+  A candidate is `<next stable>-rc.N` with N starting at 1; the stable release follows the last
+  candidate for the same base. A candidate is feature-frozen: fixes and polish only.
+- The stable release is a fresh commit even when the code matches the last candidate; it sets
+  `mod.json` and the changelog to the stable version.
 - If `project.godot` and `mod.json.game_version` differ, stop. Update compatibility in a separate
   commit; do not mix it into the release commit.
 
@@ -44,6 +49,10 @@ section with `- TODO`, and prints the commits since the previous tag.
 
 Draft the changelog from those commits:
 
+- A candidate section lists only the changes since the previous tag.
+- A stable section lists the complete player-facing delta since the last stable release and absorbs
+  the candidate sections for the same base: remove their headings and fold their bullets into the
+  stable section. Candidate tags keep their own notes.
 - Ignore tests, build, docs and internal debug work.
 - Group multi-commit feature work into one bullet.
 - Do not re-advertise a feature from an earlier release. A major player-visible rework may be one
@@ -89,12 +98,20 @@ When the user approves, give the exact push and tag commands from the review pac
 them. The user pushes the commit to the repository default branch, creates the annotated tag
 `v<version>` on the reviewed commit, and pushes the tag.
 
-The release is done when the tag is pushed. Do not wait for CI, do not poll the store, and do not
+The release is done when the tag is pushed. CI builds the pack and creates the GitHub release; a
+candidate tag is marked as a pre-release. Do not wait for CI, do not poll the store, and do not
 create a release state file.
 
 ## 6. After the tag
 
-Give this reminder, then stop:
+A release candidate stops here. Give this reminder, then stop:
+
+1. Confirm the GitHub pre-release asset and its `.sha256`; install that exact pck once.
+2. Tell testers to remove any earlier unfplap pack before installing the candidate.
+3. Do not run `publish-store` or `publish-index`; both scripts refuse a candidate tag.
+4. Collect fixes for the next candidate.
+
+A stable release continues:
 
 1. Confirm the GitHub release asset and its `.sha256`; install that exact pck once.
 2. Run `publish-store` as a dry run, then submit.
@@ -111,7 +128,8 @@ reads `scripts/index_listing.json` and the public listing; it does not write eit
 ## Failure
 
 - Before the tag is pushed: fix, amend the local commit, rerun `check_release.sh`.
-- After the tag is pushed: never move or reuse the tag. Publish a new patch release.
+- After the tag is pushed: never move or reuse the tag. A candidate becomes `rc.N+1`; a stable
+  release becomes a new patch release.
 - If `build.sh` reports `ASSETS_MISSING`, `ASSETS_STALE` or `ASSETS_EXTRA`, run
   `scripts/fetch_assets.sh`. If the change is intentional, repack and upload the archive, commit
   `scripts/asset_pack.json`, and rerun the check.

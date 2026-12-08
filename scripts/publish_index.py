@@ -10,6 +10,8 @@
                                                         submit a same-version or older release
   scripts/publish_index.py --tag v0.5.1 --id 7          preview a specific listing id
 
+Release candidates (vX.Y.Z-rc.N) stay on GitHub; this script publishes stable vX.Y.Z tags only.
+
 A preview downloads the release pack and its .sha256, verifies both, reads the public listing,
 and prints the exact payload and the action it would take. It never writes to the index.
 --submit performs that action and prints INDEX_CREATED, INDEX_UPDATED or INDEX_SKIPPED.
@@ -44,7 +46,7 @@ STATE_FILE = ROOT / "scripts" / "index_listing.json"
 REPO = os.environ.get("GITHUB_REPOSITORY") or "rumpcrusader/unfplap"
 GITHUB_TOKEN = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
 INDEX_TOKEN = os.environ.get("HE_MOD_TOKEN", "").strip()
-VERSION_RE = re.compile(r"^\d+(?:\.\d+)*$")
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 
 def fail(message):
@@ -149,7 +151,7 @@ def resolve_tag(tag):
         fail(f"release tags start with v: {tag}")
     version = tag[1:]
     if not VERSION_RE.fullmatch(version):
-        fail(f"unexpected release version: {version}")
+        fail(f"release candidates stay on GitHub; the index takes stable vX.Y.Z tags: {tag}")
     return tag, version
 
 

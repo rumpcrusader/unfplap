@@ -82,7 +82,7 @@ if [ "$CI" -eq 1 ]; then
 		fail "tag $TAG is not on $BRANCH"
 	fi
 	VERSION="${TAG#v}"
-	[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "tag must be vMAJOR.MINOR.PATCH: $TAG"
+	[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || fail "tag must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N: $TAG"
 	scripts/check_release_metadata.py "$VERSION" --tag "$TAG" --mode ci --notes-out "$NOTES"
 	if [ -n "$NOTES" ]; then echo "Release notes written to $NOTES"; fi
 	echo "RELEASE_CHECK_CI_OK tag=$TAG version=$VERSION"

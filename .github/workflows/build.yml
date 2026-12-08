@@ -82,3 +82,6 @@ jobs:
             dist/*.pck
             dist/*.pck.sha256
           body_path: ${{ runner.temp }}/release_notes.md
+          # A candidate is a pre-release, so /releases/latest keeps pointing at the last stable
+          # release for the store and index.
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}

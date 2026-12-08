@@ -9,7 +9,9 @@ import pathlib
 import re
 import sys
 
-HEADING = re.compile(r"^v\d+\.\d+\.\d+$")
+VERSION = r"\d+\.\d+\.\d+(?:-rc\.\d+)?"
+HEADING = re.compile(r"^v" + VERSION + r"$")
+VERSION_RE = re.compile(r"^" + VERSION + r"$")
 
 
 def fail(why):
@@ -42,8 +44,8 @@ def main():
     root = pathlib.Path.cwd()
     mod = json.loads((root / "mod.json").read_text(encoding="utf-8"))
     version = args.version
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        fail("version must be MAJOR.MINOR.PATCH: %s" % version)
+    if not VERSION_RE.fullmatch(version):
+        fail("version must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rc.N: %s" % version)
     if str(mod.get("version", "")) != version:
         fail("mod.json version %s does not match %s" % (mod.get("version", ""), version))
     game_version = str(mod.get("game_version", ""))

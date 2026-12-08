@@ -14,7 +14,8 @@
 #
 # The store is the static page at https://unrivaled-cannoli-17cf6d.netlify.app/; its form POSTs
 # straight to Supabase with the publishable key below, which is public in that page, not a secret.
-# Rows land unapproved, so the store admin still reviews every submission.
+# Rows land unapproved, so the store admin still reviews every submission. Release candidates
+# (vX.Y.Z-rc.N) stay on GitHub; this script publishes stable vX.Y.Z tags only.
 #
 # Environment: GITHUB_REPOSITORY (owner/repo) and GH_TOKEN (optional; both are set in Actions).
 set -euo pipefail
@@ -109,6 +110,10 @@ case "$TAG" in
 	v*) VERSION="${TAG#v}" ;;
 	*) echo "release tags start with v: $TAG" >&2; exit 1 ;;
 esac
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+	echo "release candidates stay on GitHub; the store takes stable vX.Y.Z tags: $TAG" >&2
+	exit 1
+fi
 
 api "https://api.github.com/repos/$REPO/releases/tags/$TAG" "$work/release.json"
 python3 - "$work/release.json" "$work/asset.json" "$work/sum_asset.json" "$VERSION" <<'PY'

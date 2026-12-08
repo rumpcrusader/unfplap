@@ -8,8 +8,8 @@ const KissLegs := preload("kiss_legs.gd")
 const Motion := preload("../motion.gd")
 const PoseTypes := preload("../pose/types.gd")
 const Hold := preload("../hold.gd")
-const Body := preload("handle.gd")
-const PlayerBody := preload("player_body.gd")
+const Body := preload("../../body/handle.gd")
+const PlayerBody := preload("../../body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/kiss")
 

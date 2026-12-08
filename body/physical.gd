@@ -2,7 +2,7 @@ extends RefCounted
 ## A passive sub-view of the current body's physical parts. It holds a weak parent reference, reads
 ## the owning handle's node at use and never caches one, so it follows a retarget without a rebind.
 
-const World := preload("../../world/api.gd")
+const World := preload("../world/api.gd")
 
 var _owner_ref: WeakRef = null
 

@@ -11,7 +11,7 @@ const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
 const World := preload("../../world/api.gd")
 const RumpCone := preload("../../shared/rump_cone.gd")
-const Body := preload("handle.gd")
+const Body := preload("../../body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/reactions")
 

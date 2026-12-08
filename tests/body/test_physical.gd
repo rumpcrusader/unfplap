@@ -2,10 +2,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The passive physical sub-view: one stable instance, a weak parent reference, no cached node, and
 ## every read following the owning handle's current body, with null when a raw part is absent.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act/body/test_physical.gd
+##     --script res://mods/unfplap/tests/body/test_physical.gd
 
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
-const PHYSICAL := preload("res://mods/unfplap/act/body/physical.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
+const PHYSICAL := preload("res://mods/unfplap/body/physical.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 
 

@@ -7,9 +7,11 @@ the working knowledge for `unfplap` only. It holds the project rules; the concep
 ## Finding the doc
 
 The directory is the name: a service's directory `<id>/` is its doc `docs/<id>.md`, and its facade
-is always `<id>/api.gd`. A file under `act/`, `player_initiator/`, `mare_initiator/`, `anatomy/`, `heat/`, `shared/` or `main.gd` belongs to
-the system that owns it, or to its own frozen header. `docs/api.md` is the frozen cross-mod API
-contract; the project docs are named after their subject. There is no index, and a new service ships
+is always `<id>/api.gd`. A component's directory `<id>/` is its doc `docs/<id>.md`, and its public
+surface is `architecture/components.json`. A file under `act/`, `body/`, `player_initiator/`,
+`mare_initiator/`, `anatomy/`, `heat/`, `shared/` or `main.gd` belongs to the system that owns it,
+or to its own frozen header. `docs/api.md` is the frozen cross-mod API contract; the project docs
+are named after their subject. There is no index, and a new service or component ships
 `docs/<id>.md`.
 
 Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shipped defaults is
@@ -64,7 +66,8 @@ Read `WORKFLOW.md` before any task. Commit in small, testable units; never push.
 
 1. The code, its tests and the doc text the change makes false are one code commit. A standalone
    `docs:` commit is only for docs no code change touched.
-2. A new service ships `docs/<id>.md` in the same commit.
+2. A new service ships `docs/<id>.md` in the same commit; a new component ships its doc and its
+   `architecture/components.json` row.
 3. Suites are added or retargeted; `scripts/test.sh <touched>` passes, `scripts/check.sh` is
    clean and `scripts/lint.sh` is clean before the commit.
 4. `scripts/test.sh` passes once, at the end of the code phase.
@@ -100,6 +103,19 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
   a public member is proposed with its justification and the list of consumers; an unapproved
   surface change is a defect, however small.
 
+## Component API
+
+A component is one top-level directory and one concept. It has no facade and no node contract, and
+it fixes no file name. Its public surface is the reviewed file list in
+`architecture/components.json`; every other file in the directory is private.
+
+- **Only the registry is public.** A consumer preloads a public component file, never a private one.
+  Adding, removing or renaming a public file is a public-surface change and follows the same
+  approval rule as a service member.
+- **A component reads outward, not inward.** It may read service facades, public node contracts,
+  shared data and other components' public files. It never reads a service-private, node-private or
+  act-private file.
+
 ## Non-negotiables
 
 - **Order is load-bearing.** `act/tick.gd:tick` and its `render` (render-time pose write), the
@@ -108,6 +124,8 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
 - **One teardown.** `act/states/finish.gd` is the only exit path and its own routes plus the consent stop
   are its only callers; the static gate enforces it. Do not add a second exit
   sequence.
+- **A component's public files are only the registry's list.** Internals stay private; no consumer
+  preloads a file the registry does not name, and no component reads another owner's private file.
 - **No reach-ins, no allocation churn.** A system must not preload `main.gd` or reach into another
   service, and reuses the act's handles and event
   dictionaries instead of allocating per frame. The entry constructs and binds; it never dispatches

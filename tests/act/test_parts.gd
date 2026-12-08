@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const INPUT := preload("res://mods/unfplap/act/input.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
@@ -29,7 +29,7 @@ const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY := "test_mare"

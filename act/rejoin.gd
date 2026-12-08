@@ -8,8 +8,8 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const SELF := preload("res://mods/unfplap/act/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const Body := preload("res://mods/unfplap/act/body/handle.gd")
-const PlayerBody := preload("res://mods/unfplap/act/body/player_body.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/rejoin")
 
 ## The body child this helper keeps its name under, so a second one never starts on the same body.

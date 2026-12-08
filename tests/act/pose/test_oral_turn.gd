@@ -9,7 +9,7 @@ const TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 
 
 

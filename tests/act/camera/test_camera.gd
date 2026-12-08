@@ -18,8 +18,8 @@ const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const CAMERA_CONFIG := preload("res://mods/unfplap/act/camera/config.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 
 

@@ -3,7 +3,7 @@ extends "handle.gd"
 ## view and the per-player anatomy node. BodyForm and World are inherited from the presentation
 ## handle; the rig-targeted writes live here because the mare never uses them.
 
-const AnonAnatomy := preload("../../anatomy/anon/node.gd")
+const AnonAnatomy := preload("../anatomy/anon/node.gd")
 
 ## The rig the game moves, seats and controls; null outside a scene or a suite.
 var _rig: Node3D = null

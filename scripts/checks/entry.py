@@ -130,7 +130,7 @@ def check_owners(failure: Failure) -> None:
         name = rel(path)
         if owner_of(name) is None:
             failure.add("%s has no owner: a shipped .gd belongs to a service, to a node tree, to "
-                        "shared/ or to main.gd, api.gd" % name)
+                        "a component, to shared/ or to main.gd, api.gd" % name)
 
 
 def check_boundaries(failure: Failure) -> None:

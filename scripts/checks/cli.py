@@ -5,8 +5,9 @@ import argparse
 import sys
 
 from .act import check_act
+from .components import check_components
 from .config import check_config
-from .context import ROOT, SERVICES, TYPING_DEBT, load_json
+from .context import ROOT, SERVICES, TYPING_DEBT, component_ids, load_json
 from .docs import (
     audit_surface,
     check_api_docs,
@@ -50,7 +51,7 @@ def _graph_group(failure: Failure) -> int:
 
 
 def _docs_group(failure: Failure) -> None:
-    check_docs(failure)
+    check_docs(failure, component_docs=component_ids())
     check_facade_notes(failure)
     check_api_docs(failure)
 
@@ -97,6 +98,7 @@ STEPS = (
     ("sink", check_log_bleed),
     ("act", check_act),
     ("owners", check_owners),
+    ("components", check_components),
     ("scope", _scope_group),
     ("wiring", check_wiring),
     ("tests", check_tests),
@@ -120,13 +122,15 @@ def check(groups: tuple[str, ...] | None = None) -> int:
     for message in failure.messages:
         print("FAIL", message)
     report_large_files()
-    print("ARCH_RESULT services=%d shared=%d exceptions=%d typing_debt=%d failures=%d" % (
-        len(SERVICES),
-        len(list((ROOT / "shared").glob("*.gd"))),
-        exceptions,
-        len(load_json(TYPING_DEBT, {"debt": []}).get("debt", [])),
-        failures,
-    ))
+    print("ARCH_RESULT services=%d components=%d shared=%d exceptions=%d typing_debt=%d "
+          "failures=%d" % (
+              len(SERVICES),
+              len(component_ids()),
+              len(list((ROOT / "shared").glob("*.gd"))),
+              exceptions,
+              len(load_json(TYPING_DEBT, {"debt": []}).get("debt", [])),
+              failures,
+          ))
     if failures:
         print("ARCH_FAIL")
         return 1

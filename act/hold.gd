@@ -5,8 +5,8 @@ extends RefCounted
 ## teardown serves every route.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("body/handle.gd")
-const PlayerBody := preload("body/player_body.gd")
+const Body := preload("../body/handle.gd")
+const PlayerBody := preload("../body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hold")
 
 ## The act lease's owner namespace: `unfplap:<id>`.

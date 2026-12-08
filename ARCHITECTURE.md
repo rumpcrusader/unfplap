@@ -24,9 +24,25 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 - `body_change`, `integrations`, `stool` — the feature services.
 - `debug` — the process debug surface.
 
-Each service facade is `api.gd` with one `## Scope:` field. A node has `node.gd` and no facade. The
-Act and its parts live under `act/`; the per-body nodes are `player_initiator/`, `mare_initiator/`,
-`anatomy/mare/`, `anatomy/anon/` and `heat/`.
+Each service facade is `api.gd` with one `## Scope:` field. A node has `node.gd` and no facade. A
+component has neither: its public surface is the reviewed file list in
+`architecture/components.json`, and the rest of its directory is private. The Act and its parts
+live under `act/`; the per-body nodes are `player_initiator/`, `mare_initiator/`, `anatomy/mare/`,
+`anatomy/anon/` and `heat/`.
+
+## Components
+
+A component is a top-level directory that owns one concept. It is not a service and it is not a
+node tree: no facade and no scene contract. Its shape inside the directory is free.
+
+The registry names the component's scope and its public files. Only those files may be preloaded
+from outside; every other file is private. A component reads service facades, public node
+contracts, shared data and other components' public files, and never a private file of another
+owner. It ships `docs/<id>.md`.
+
+`body/` is the first component: the stable mare and player body handles and the passive physical
+view. The Act holds the mare's handle; the body session and the presentation modules remain act
+parts under `act/body/`.
 
 ## The act
 

@@ -10,7 +10,7 @@ const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_TUCK := preload("res://mods/unfplap/act/pose/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 
 
 

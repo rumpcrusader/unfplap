@@ -41,6 +41,11 @@ from .act_body import (
     swap_seam_failures,
     tick_order_failures,
 )
+from .components import (
+    component_edge_allowed,
+    component_registry_failures,
+    component_target_kind,
+)
 from .config import (
     import_failures,
     member_failures,
@@ -118,6 +123,11 @@ ALLOWED = (
     ("hud/api.gd", "hud/game.gd"),
     ("world/views/pony.gd", "world/game.gd"),
     ("history/api.gd", "shared/act_history.gd"),
+    ("act/node.gd", "body/handle.gd"),
+    ("act/body/session.gd", "body/player_body.gd"),
+    ("body/handle.gd", "world/api.gd"),
+    ("body/handle.gd", "anatomy/mare/node.gd"),
+    ("body/player_body.gd", "anatomy/anon/node.gd"),
 )
 FORBIDDEN = (
     ("mares/api.gd", "anatomy/rig.gd"),
@@ -138,6 +148,11 @@ FORBIDDEN = (
     ("player_initiator/node.gd", "act/pose/session.gd"),
     ("main.gd", "act/types.gd"),
     ("api.gd", "act/pose/session.gd"),
+    ("act/body/face.gd", "body/physical.gd"),
+    ("body/handle.gd", "act/types.gd"),
+    ("body/handle.gd", "anatomy/rig.gd"),
+    ("body/handle.gd", "world/views/pony.gd"),
+    ("world/api.gd", "body/physical.gd"),
 )
 GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
@@ -598,7 +613,6 @@ LIFECYCLE_CASES = (
      "does not broadcast shutdown()"),
 )
 PROJECT_DOC_FILES = tuple("%s.md" % sid for sid in REQUIRED_PROJECT_DOCS)
-MISSING_BODY_DOCS = tuple(name for name in PROJECT_DOC_FILES if name != "body.md")
 DOC_CASES = (
     ("doc naming valid", ["alpha"], ["alpha"], PROJECT_DOC_FILES, (), (), None),
     ("doc missing service doc", ["alpha"], ["alpha", "beta"], PROJECT_DOC_FILES, (), (),
@@ -614,8 +628,61 @@ DOC_CASES = (
      "missing node doc: docs/heat.md"),
     ("doc stray node doc", [], [], PROJECT_DOC_FILES + ("poses.md",), (), ("heat",),
      "docs/poses.md is not a service doc"),
-    ("doc missing body doc", ["alpha"], ["alpha"], MISSING_BODY_DOCS, (), (),
-     "missing project doc: docs/body.md"),
+)
+COMPONENT_DOC_CASES = (
+    ("component doc valid", ["alpha"], ["alpha.md"], None),
+    ("component doc missing", ["alpha"], [], "missing component doc: docs/alpha.md"),
+)
+COMPONENT_REGISTRY_CASES = (
+    ("component registry valid",
+     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     {"alpha/a.gd"}, {"alpha"}, None),
+    ("component duplicate id",
+     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]},
+      {"id": "alpha", "scope": "world", "public": ["alpha/b.gd"]}],
+     {"alpha/a.gd", "alpha/b.gd"}, {"alpha"}, "duplicate component id"),
+    ("component bad id",
+     [{"id": "Alpha", "scope": "world", "public": ["Alpha/a.gd"]}],
+     {"Alpha/a.gd"}, {"Alpha"}, "component id must be lower_snake_case"),
+    ("component bad scope",
+     [{"id": "alpha", "scope": "scene", "public": ["alpha/a.gd"]}],
+     {"alpha/a.gd"}, {"alpha"}, "component scope must be one of"),
+    ("component empty public",
+     [{"id": "alpha", "scope": "world", "public": []}],
+     set(), {"alpha"}, "component public surface is empty"),
+    ("component outside root",
+     [{"id": "alpha", "scope": "world", "public": ["beta/a.gd"]}],
+     {"beta/a.gd"}, {"alpha"}, "is outside alpha/"),
+    ("component missing public",
+     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     set(), {"alpha"}, "public file alpha/a.gd is missing"),
+    ("component api facade",
+     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     {"alpha/a.gd", "alpha/api.gd"}, {"alpha"}, "carries api.gd"),
+    ("component reserved root",
+     [{"id": "shared", "scope": "world", "public": ["shared/a.gd"]}],
+     {"shared/a.gd"}, {"shared"}, "is a reserved root"),
+    ("component missing root",
+     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     {"alpha/a.gd"}, set(), "component root alpha/ is missing"),
+)
+COMPONENT_EDGE_CASES = (
+    ("public target", "alpha/a.gd", frozenset({"alpha/a.gd"}), "component"),
+    ("private target", "alpha/b.gd", frozenset({"alpha/a.gd"}), "component-private"),
+)
+COMPONENT_READ_CASES = (
+    ("component reads self", "self", True),
+    ("component reads shared", "shared", True),
+    ("component reads store", "store", True),
+    ("component reads read model", "read model", True),
+    ("component reads service", "service", True),
+    ("component reads node", "node", True),
+    ("component reads component", "component", True),
+    ("component reads act", "act", False),
+    ("component reads act-private", "act-private", False),
+    ("component reads service-private", "service-private", False),
+    ("component reads node-private", "node-private", False),
+    ("component reads component-private", "component-private", False),
 )
 BODY_CONTEXT_CASES = (
     ("context handles", "var mare: Body\nvar player: PlayerBody\n"
@@ -676,7 +743,7 @@ BODY_RESUME_CASES = (
      "func resume() -> bool:\n\treturn true\n", "act/handover.gd is the one Act resume"),
 )
 BODY_RAW_WORLD_CASES = (
-    ("raw world in body package", "act/body/handle.gd",
+    ("raw world in body package", "body/handle.gd",
      "func pony(node: Node3D) -> void:\n\tvar view := World.pony(node)\n", None),
     ("node construction exception", "act/node.gd",
      "func _build() -> void:\n\t_ctx.player = "
@@ -749,16 +816,16 @@ BODY_SURFACE_CASES = (
      "public body surface has a weak signature"),
 )
 BODY_ALIAS_CASES = (
-    ("Pascal body alias", "act/body/handle.gd",
+    ("Pascal body alias", "body/handle.gd",
      'const BodyForm := preload("../../shared/body_form.gd")\n', None),
-    ("upper snake body alias", "act/body/handle.gd",
+    ("upper snake body alias", "body/handle.gd",
      'const BODY_FORM := preload("../../shared/body_form.gd")\n',
      "body imports are PascalCase"),
 )
 BODY_RELATIVE_CASES = (
-    ("relative body preload", "act/body/handle.gd",
+    ("relative body preload", "body/handle.gd",
      'const BodyForm := preload("../../shared/body_form.gd")\n', None),
-    ("res body preload", "act/body/handle.gd",
+    ("res body preload", "body/handle.gd",
      'const BodyForm := preload("res://mods/unfplap/shared/body_form.gd")\n',
      "touched body modules use relative preloads"),
     ("fixed config preload", "act/body/kiss.gd",
@@ -809,11 +876,11 @@ BODY_DEBUG_CASES = (
      "func force() -> void:\n\tctx.body_session.debug_face_force(\"happy\")\n", None),
 )
 BODY_PHYSICAL_CONSTRUCTION_CASES = (
-    ("physical built by handle", "act/body/handle.gd",
+    ("physical built by handle", "body/handle.gd",
      'const BodyPhysical := preload("physical.gd")\n'
      "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n", None),
     ("physical built by consumer", "act/hands/controller.gd",
-     'const BodyPhysical := preload("../body/physical.gd")\n'
+     'const BodyPhysical := preload("../../body/physical.gd")\n'
      "func _ready() -> void:\n\tvar physical := BodyPhysical.new(null)\n",
      "Body.physical() owns the one instance"),
 )
@@ -825,9 +892,9 @@ BODY_PHYSICAL_READER_CASES = (
      "only the physical consumers read BodyPhysical"),
 )
 BODY_PHYSICAL_METHOD_CASES = (
-    ("body has no physical method", "act/body/handle.gd",
+    ("body has no physical method", "body/handle.gd",
      "func node() -> Node3D:\n\treturn null\n", None),
-    ("body defines flank", "act/body/handle.gd",
+    ("body defines flank", "body/handle.gd",
      "func flank() -> World.Flank:\n\treturn null\n",
      "physical parts live on BodyPhysical"),
 )
@@ -1060,6 +1127,38 @@ def doc_cases() -> int:
             check_docs(failure, docs=docs, services=services, node_docs=node_docs,
                        project_docs=REQUIRED_PROJECT_DOCS)
             failures += expect(label, failure.messages, wanted)
+    return failures
+
+
+def component_doc_cases() -> int:
+    failures = 0
+    for label, components, extra, wanted in COMPONENT_DOC_CASES:
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = docs_fixture(Path(tmp), [], tuple(extra))
+            failure = Failure()
+            check_docs(failure, docs=docs, services=[], node_docs=(), project_docs=(),
+                       component_docs=tuple(components))
+            failures += expect(label, failure.messages, wanted)
+    return failures
+
+
+def component_cases() -> int:
+    """Both directions for the component registry, public surface and read rules."""
+    failures = 0
+    for label, entries, files, roots, wanted in COMPONENT_REGISTRY_CASES:
+        found = component_registry_failures(
+            entries, lambda path: path in files, lambda cid: cid in roots)
+        failures += expect(label, found, wanted)
+    for label, path, public, wanted in COMPONENT_EDGE_CASES:
+        actual = component_target_kind(path, public)
+        if actual != wanted:
+            print("FAIL %s: %s != %s" % (label, actual, wanted))
+            failures += 1
+    for label, kind, wanted in COMPONENT_READ_CASES:
+        actual = component_edge_allowed(kind)
+        if actual != wanted:
+            print("FAIL %s: %s != %s" % (label, actual, wanted))
+            failures += 1
     return failures
 
 
@@ -1363,6 +1462,11 @@ def act_case_count() -> int:
     ))
 
 
+def component_case_count() -> int:
+    return (len(COMPONENT_DOC_CASES) + len(COMPONENT_REGISTRY_CASES)
+            + len(COMPONENT_EDGE_CASES) + len(COMPONENT_READ_CASES))
+
+
 def body_case_count() -> int:
     return sum(len(cases) for cases in (
         BODY_CONTEXT_CASES,
@@ -1493,6 +1597,8 @@ def main() -> int:
             print("FAIL re-export not detected: %s -> %s" % (src, to))
             failures += 1
     failures += doc_cases()
+    failures += component_doc_cases()
+    failures += component_cases()
     failures += rule_cases()
     failures += import_cases()
     failures += reexport_cases()
@@ -1513,7 +1619,8 @@ def main() -> int:
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
         + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
-        + act_case_count() + body_case_count() + entry_case_count() + len(LOGGER_CASES)
+        + act_case_count() + body_case_count() + component_case_count() + entry_case_count()
+        + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
     return 0

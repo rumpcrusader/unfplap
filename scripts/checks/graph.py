@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 
+from .components import component_edge_allowed, component_target_kind
 from .context import (
     ARCH,
     ACT_ROOT,
@@ -11,6 +12,7 @@ from .context import (
     ROOT,
     SERVICES,
     Owner,
+    component_table,
     is_node_contract,
     load_json,
     owner_of,
@@ -75,6 +77,10 @@ def edge_kind(src: str, tgt: str) -> tuple[str, Owner | None, Owner | None]:
         return "external", so, None
     if so and to and so.id == to.id:
         return "self", so, to
+    if to.kind == "component":
+        component = component_table().get(to.id)
+        public = component.public if component is not None else frozenset()
+        return component_target_kind(tgt, public), so, to
     if to.kind == "service":
         if tgt in PUBLIC_SERVICE_FILES:
             return "service", so, to
@@ -108,6 +114,9 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # preload a part, even when the ledger would let the owner through.
     if kind == "act-private":
         return False, kind, so, to
+    # A component is public only through its reviewed files; every other file is private.
+    if kind == "component-private":
+        return False, kind, so, to
     # One game boundary: only a game-layer accessor preloads a base-game module; every other
     # module reads the game through a facade.
     if kind == "game" and src not in GAME_SOURCES:
@@ -119,6 +128,11 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # One accessor per service: shared code takes values, and no service reads another's game.gd.
     if tgt.endswith("/game.gd") and not owns_game_accessor(src, tgt):
         return False, kind, so, to
+
+    # A component reads service facades, node contracts, shared data and other public
+    # components; it never reads a private file of another owner.
+    if so.kind == "component":
+        return component_edge_allowed(kind), kind, so, to
 
     # Anatomy is a presentation leaf: every file reads the world facade, identity, settings and
     # shared data; it never reads a domain service, and outside files may preload only its public
@@ -136,15 +150,15 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # never reads another service's private file or the act's parts.
     if so.kind == "node":
         if kind in ("self", "service", "service-private", "node", "node-private",
-                    "shared", "store", "read model"):
+                    "shared", "store", "read model", "component"):
             return True, kind, so, to
         return False, kind, so, to
-    # The act tree reads service facades and their typed helpers, node trees, shared data and its
-    # own parts. It never reads another service's internals across a scope boundary; the
-    # cross-scope rule names that edge.
+    # The act tree reads service facades and their typed helpers, node trees, components, shared
+    # data and its own parts. It never reads another service's internals across a scope boundary;
+    # the cross-scope rule names that edge.
     if so.kind == "act":
         if kind in ("self", "service", "service-private", "node", "node-private",
-                    "shared", "store", "read model"):
+                    "shared", "store", "read model", "component"):
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "shared":
@@ -167,7 +181,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         # branch never sees.
         if so.id == "config" and to.kind in ("service", "node", "act") and to.id != "config":
             return False, "layer", so, to
-        if kind in ("self", "service", "shared", "store", "read model"):
+        if kind in ("self", "service", "shared", "store", "read model", "component"):
             # The two game-layer services are peers: neither reads the other's facade.
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to

@@ -7,16 +7,16 @@ from __future__ import annotations
 
 import re
 
-from .context import ACT_ROOT, ROOT, all_sources, read_text
+from .context import ACT_ROOT, ROOT, all_sources, component_ids, read_text
 from .failure import Failure, rel
 from .imports import preload_aliases, resolve_import
 from .text import enclosing_function, function_body, function_offsets, line_of, mask_comments
 from .typing import weak_signature
 
 BODY_ROOT = "act/body/"
-BODY_HANDLE = "act/body/handle.gd"
-BODY_PHYSICAL = "act/body/physical.gd"
-BODY_PLAYER = "act/body/player_body.gd"
+BODY_HANDLE = "body/handle.gd"
+BODY_PHYSICAL = "body/physical.gd"
+BODY_PLAYER = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
 BODY_OPS = "act/body/ops.gd"
 BODY_ACTIONS = "act/body/actions.gd"
@@ -134,18 +134,18 @@ BODY_PHYSICAL_METHODS = (
 BODY_NORMALIZED = (
     "act/body/actions.gd",
     "act/body/face.gd",
-    "act/body/handle.gd",
     "act/body/kiss.gd",
     "act/body/kiss_legs.gd",
     "act/body/mood_face.gd",
     "act/body/ops.gd",
-    "act/body/physical.gd",
-    "act/body/player_body.gd",
     "act/body/reactions.gd",
     "act/body/reactions_context.gd",
     "act/body/session.gd",
     "act/body/types.gd",
     "act/body/wings.gd",
+    "body/handle.gd",
+    "body/physical.gd",
+    "body/player_body.gd",
 )
 FIXED_PRELOAD_ALIASES = {"T", "PERF", "C", "L"}
 BODY_ALLOWED_C = 'static var C := preload("res://mods/unfplap/config/api.gd").CFG'
@@ -155,6 +155,10 @@ PRESENTATION_FIELDS = re.compile(
 PRELOAD_LITERAL = re.compile(r'preload\s*\(\s*["\']([^"\']+)["\']')
 DECLARATION = re.compile(
     r"^(?:const|static var)\s+([A-Za-z_]\w*)[^\n]*preload\s*\(", re.MULTILINE)
+
+
+def _in_component(path: str) -> bool:
+    return any(path.startswith(cid + "/") for cid in component_ids())
 
 
 def _alias_targets(path: str, text: str) -> dict[str, str]:
@@ -323,7 +327,7 @@ def world_aliases(path: str, text: str) -> set[str]:
 def raw_world_failures(path: str, text: str, aliases: set[str] | None = None) -> list[str]:
     """No raw World body accessor outside the body package; the node construction is the one
     exact exception."""
-    if path.startswith(BODY_ROOT) or path.startswith("tests/"):
+    if path.startswith(BODY_ROOT) or _in_component(path) or path.startswith("tests/"):
         return []
     code = mask_comments(text)
     names = world_aliases(path, text) if aliases is None else aliases
@@ -561,7 +565,8 @@ def physical_construction_failures(path: str, text: str) -> list[str]:
 
 def physical_reader_failures(path: str, text: str) -> list[str]:
     """Only the physical consumers read Body.physical()."""
-    if path.startswith(BODY_ROOT) or path.startswith("tests/") or path.startswith("tools/"):
+    if path.startswith(BODY_ROOT) or _in_component(path) \
+            or path.startswith("tests/") or path.startswith("tools/"):
         return []
     if any(path == allowed or path.startswith(allowed) for allowed in BODY_PHYSICAL_READERS):
         return []
@@ -623,6 +628,15 @@ def check_act_body(failure: Failure) -> None:
         failure.extend(tick_order_failures(name, text))
         if name.startswith(BODY_ROOT):
             failure.extend(engine_callback_failures(name, text))
+
+    # The component files carry the handle and its physical view; the body rules follow them out
+    # of the act tree so a move cannot drop the one-writer and one-retarget checks.
+    for cid in component_ids():
+        for path in sorted((ROOT / cid).rglob("*.gd")):
+            name = rel(path)
+            text = read_text(str(path))
+            failure.extend(handle_writer_failures(name, text))
+            failure.extend(swap_seam_failures(name, text))
 
     actions_path = ROOT / BODY_ACTIONS
     session_path = ROOT / BODY_SESSION

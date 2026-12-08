@@ -22,9 +22,11 @@ from .context import (
     SERVICES,
     UNATTACHED_FACADES,
     WORLD_STATIC,
+    component_scope,
     declaration_of,
     facade_for,
     facade_scope,
+    is_component_public,
     is_node_contract,
     load_json,
     owner_of,
@@ -583,6 +585,8 @@ def file_scope(path: str) -> str:
         return ""
     if owner.kind in ("act", "node"):
         return "world"
+    if owner.kind == "component":
+        return component_scope(owner.id)
     if owner.kind not in ("service", "store"):
         return ""
     return facade_scope(owner.id)
@@ -627,9 +631,11 @@ def cross_scope_failures(path: str, text: str, scope_of=None,
             continue
         if target == ACT_NODE or is_node_contract(target) or target in PUBLIC_NODE_FILES:
             continue
+        if is_component_public(target):
+            continue
         if (path, target) in exceptions:
             continue
-        if owner is None or owner.kind not in ("service", "act", "node"):
+        if owner is None or owner.kind not in ("service", "act", "node", "component"):
             continue
         out.append(
             "%s:%d preloads the %s file %s from the %s scope" % (

@@ -3,7 +3,7 @@ extends Node
 ## outlives the Act without an engine frame callback in this module.
 
 const TAIL := preload("../pose/tail_pose.gd")
-const Body := preload("../body/handle.gd")
+const Body := preload("../../body/handle.gd")
 
 ## The node's name, so a second start does not stack a second beat on the body.
 const NODE_NAME := "UnfplapAftercare"

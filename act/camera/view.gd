@@ -6,7 +6,7 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("res://mods/unfplap/act/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const MOTION := preload("res://mods/unfplap/act/motion.gd")

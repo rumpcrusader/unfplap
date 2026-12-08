@@ -4,7 +4,7 @@ extends RefCounted
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
-const Body := preload("res://mods/unfplap/act/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 
 
 func pony() -> Node3D:

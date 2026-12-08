@@ -10,7 +10,7 @@ const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 

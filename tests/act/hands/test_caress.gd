@@ -19,8 +19,8 @@ const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 
 class FlankPony extends Node3D:

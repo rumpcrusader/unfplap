@@ -2,7 +2,7 @@ extends RefCounted
 ## Coat queries shared by every caress mode; base-game dictionaries are parsed here.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("res://mods/unfplap/act/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 
 

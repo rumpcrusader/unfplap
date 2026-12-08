@@ -18,6 +18,7 @@ ARCH = ROOT / "architecture"
 EXCEPTIONS = ARCH / "exceptions.json"
 TYPING_DEBT = ARCH / "typing_debt.json"
 DUCK_TYPING = ARCH / "duck_typing.json"
+COMPONENTS = ARCH / "components.json"
 TESTS = ROOT / "tests"
 
 SOURCE_SKIP_DIRS = {
@@ -93,6 +94,13 @@ class Owner:
     kind: str
 
 
+@dataclass(frozen=True)
+class Component:
+    id: str
+    scope: str
+    public: frozenset[str]
+
+
 @lru_cache(maxsize=None)
 def read_text(path: str) -> str:
     return Path(path).read_text(encoding="utf-8")
@@ -102,6 +110,46 @@ def load_json(path: Path, default):
     if not path.exists():
         return default
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def component_table() -> dict[str, Component]:
+    """The reviewed component registry; a malformed file is reported by the component gate."""
+    try:
+        data = load_json(COMPONENTS, {"components": []})
+    except (OSError, ValueError):
+        return {}
+    rows = data.get("components", []) if isinstance(data, dict) else []
+    out: dict[str, Component] = {}
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cid = str(row.get("id", "")).strip()
+        scope = str(row.get("scope", "")).strip()
+        public = row.get("public", [])
+        if not cid or not isinstance(public, list):
+            continue
+        paths = frozenset(
+            str(path).strip() for path in public
+            if isinstance(path, str) and str(path).strip()
+        )
+        out[cid] = Component(cid, scope, paths)
+    return out
+
+
+def component_ids() -> tuple[str, ...]:
+    return tuple(sorted(component_table()))
+
+
+def component_scope(cid: str) -> str:
+    component = component_table().get(cid)
+    return component.scope if component is not None else ""
+
+
+def is_component_public(path: str) -> bool:
+    return any(path in component.public for component in component_table().values())
 
 
 @lru_cache(maxsize=None)
@@ -157,11 +205,14 @@ def facade_scope(sid: str) -> str:
 
 def service_ids() -> list[str]:
     found: set[str] = set()
+    components = set(component_ids())
     for name in FACADE_NAMES:
         found.update(
             p.parent.name
             for p in ROOT.glob(f"*/{name}")
-            if not p.parent.name.startswith(".") and p.parent.name != "shared"
+            if not p.parent.name.startswith(".")
+            and p.parent.name != "shared"
+            and p.parent.name not in components
         )
     return sorted(found)
 
@@ -190,6 +241,11 @@ def owner_of(path: str) -> Owner | None:
     path = posixpath.normpath(path.strip())
     if path in ORCHESTRATORS:
         return Owner(path[:-3], path, False, "orchestrator")
+    # A component is a top-level concept with a reviewed public file surface. Its public files
+    # are its contract; every other file below the root is private.
+    for cid, component in component_table().items():
+        if path == cid or path.startswith(cid + "/"):
+            return Owner(cid, path, path not in component.public, "component")
     # The act tree and the per-body node trees are their own owners: they may preload service
     # facades, and a service that preloads their contract is a host import, not an edge.
     if path.startswith(ACT_ROOT + "/"):

@@ -1,18 +1,20 @@
 # Body
 
-The act's body is one stable handle over a presented body that may change shape or be replaced.
-The handle keeps the identity id and the current form; the node and its typed views are read at use
-and are never cached by a consumer. A body that leaves the scene leaves the handle live but unbound.
+The body component under `body/` is one stable handle over a presented body that may change shape
+or be replaced. The handle keeps the identity id and the current form; the node and its typed views
+are read at use and are never cached by a consumer. A body that leaves the scene leaves the handle
+live but unbound.
 
-The body package under `act/body/` is the only writer of that handle. The Act states, the handover
-and the body-bound parts ask the body session for the action they need; they never repoint the
-handle and never keep a second form store. The body-change service is the world-side form store and
-fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns the
-one suspend/resume around a body the act is driving, and the service never resumes an act.
+The act's body package under `act/body/` is the only writer of that handle. The Act states, the
+handover and the body-bound parts ask the body session for the action they need; they never repoint
+the handle and never keep a second form store. The body-change service is the world-side form store
+and fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns
+the one suspend/resume around a body the act is driving, and the service never resumes an act.
 
 ## The handle and the session
 
-`Body` is the mare's handle and `PlayerBody` the player's. Each answers the current node, form,
+`Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
+answers the current node, form,
 scale, transform and identity, and exposes typed world views for the game reads the body owns. The
 node is the one escape hatch for a game API that structurally needs it; it is guarded by the live
 answer and is never stored across a body change. A consumer does not test the handle itself for
@@ -57,7 +59,7 @@ raw node.
 `Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` and the
 hands controller still cache the current body node because their game APIs write it; they are the
 exception to the handle-only rule, re-pointed only by `BodyActions` at the same suspend/resume seam
-that moves the handle. The body package's presentation modules cache nothing: they read
+that moves the handle. The act body package's presentation modules cache nothing: they read
 `Body.node()` or `BodyPhysical` at use. The cache is never a second body source — it is the same
 presented body the handle resolves, and a part that outlives the act drops it with its own release.
 

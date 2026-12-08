@@ -3,9 +3,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## absent anatomy, the player predicates, the rig-targeted eye/seat/control/marker writes and the
 ## rest-hand and hold-target passthroughs.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act/body/test_player_body.gd
+##     --script res://mods/unfplap/tests/body/test_player_body.gd
 
-const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 

@@ -1,0 +1,12 @@
+{
+  "components": [
+    {
+      "id": "body",
+      "scope": "world",
+      "public": [
+        "body/handle.gd",
+        "body/player_body.gd"
+      ]
+    }
+  ]
+}

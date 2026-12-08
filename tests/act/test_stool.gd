@@ -10,8 +10,8 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/act/body/player_body.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 
 

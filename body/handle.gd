@@ -3,11 +3,11 @@ extends RefCounted
 ## resolved from that node. The node and the form may change; this object does not. Only the act's
 ## body package retargets it, and a consumer reads the node at use instead of caching it.
 
-const BodyForm := preload("../../shared/body_form.gd")
-const World := preload("../../world/api.gd")
-const Anatomy := preload("../../anatomy/mare/node.gd")
-const Heat := preload("../../heat/node.gd")
-const Cycle := preload("../../shared/cycle.gd")
+const BodyForm := preload("../shared/body_form.gd")
+const World := preload("../world/api.gd")
+const Anatomy := preload("../anatomy/mare/node.gd")
+const Heat := preload("../heat/node.gd")
+const Cycle := preload("../shared/cycle.gd")
 const BodyPhysical := preload("physical.gd")
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.

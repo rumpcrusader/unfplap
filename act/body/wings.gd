@@ -6,7 +6,7 @@ extends RefCounted
 const WingPose := preload("../pose/wing_pose.gd")
 const CustomWings := preload("../../integrations/changelings_wings.gd")
 const World := preload("../../world/api.gd")
-const Body := preload("handle.gd")
+const Body := preload("../../body/handle.gd")
 const Kiss := preload("kiss.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/wings")
 

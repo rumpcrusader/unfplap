@@ -3,9 +3,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## and form, the typed world views, the physical part read, the heat child resolved at use, and the
 ## body-state reads and writes.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/act/body/test_handle.gd
+##     --script res://mods/unfplap/tests/body/test_handle.gd
 
-const BODY := preload("res://mods/unfplap/act/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")

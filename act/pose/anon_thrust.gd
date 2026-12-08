@@ -2,7 +2,7 @@ extends Node3D
 ## Forwards the desktop Anon body's pose driver and adds the act's hip thrust and lean after the body
 ## has placed its IK targets. The original driver still owns all action poses and rest-hand targets.
 
-const PlayerBody := preload("res://mods/unfplap/act/body/player_body.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 
 var original: Node
 ## The player handle the act installed this wrapper for; null outside an act.

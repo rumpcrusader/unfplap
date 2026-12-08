@@ -6,6 +6,7 @@ extends RefCounted
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const HIPS_BONE := "pony_hips"
 ## Must match `LINE_N` in `anatomy/anatomy.gdshader` and in the garment line include; a source
@@ -20,6 +21,7 @@ const LINE_OUTER_SLAB_M := 0.004
 ## The coat sampling window extends this far past the anatomy mesh's own depth, so the far side
 ## of the body can never become the line.
 const LINE_Z_MARGIN_M := 0.03
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat_line")
 
 var pony: Node3D
 var placement: RefCounted
@@ -58,6 +60,11 @@ var _retry_at_msec := 0
 ## The published frames: the anatomy shader and the garment lift read the same table.
 var _frames := COAT_FRAMES.new()
 var _line_count := 0
+## What asked for the last rebuild, for the failure log: the tick's condition or `direct` on the
+## attach call.
+var _rebuild_reason := ""
+## The last failure signature logged, so a retry loop logs once per mare and reason, not per 2 s.
+var _failure_logged := ""
 ## The debug toggle. Off uploads `line_count = 0`, so the mesh stays rigid.
 var _enabled := false
 ## The last visibility the controller passed. The skeleton signal skips while hidden.
@@ -184,11 +191,30 @@ func tick(visible: bool) -> void:
 		var now := Time.get_ticks_msec()
 		if now < _retry_at_msec:
 			return
+		_rebuild_reason = _trigger_reason(body_ok, base)
 		if not rebuild():
 			_retry_at_msec = now + 2000
 			return
 	if not _pose_ready:
 		_compute_frames()
+
+
+## Which condition asked for the rebuild, in the order the tick tests them. The text is for the
+## debug log only; the retry and rebuild decisions never branch on it.
+func _trigger_reason(body_ok: bool, base: Transform3D) -> String:
+	if not _built:
+		return "not_built"
+	if _built_mesh_id == 0:
+		return "no_built_mesh"
+	if not is_instance_valid(mesh) or mesh.mesh == null:
+		return "no_anatomy_mesh"
+	if mesh.mesh.get_instance_id() != _built_mesh_id:
+		return "anatomy_mesh_changed"
+	if not body_ok:
+		return "body_not_ok"
+	if not base.is_equal_approx(_built_place):
+		return "base_changed"
+	return "unknown"
 
 
 ## The skeleton's final pose, after every `SkeletonModifier3D`. Outside this signal the skeleton
@@ -200,8 +226,15 @@ func _on_skeleton_updated() -> void:
 	_pose_ready = true
 
 
-## Skin every coat sample with its full body influence and build the line frames.
+## Skin every coat sample with its full body influence and build the line frames. The wrapper
+## times the skeleton signal's per-frame compute; the body below keeps its early exits.
 func _compute_frames() -> void:
+	PERF.begin("coat_line_compute")
+	_compute_frames_body()
+	PERF.end("coat_line_compute")
+
+
+func _compute_frames_body() -> void:
 	if not _enabled or not _built or _line_count < 2 or not is_instance_valid(skeleton) \
 			or not is_instance_valid(material):
 		return
@@ -227,9 +260,24 @@ func _compute_frames() -> void:
 	_upload_frames()
 
 
-## Re-find the drawn body coat, resample the midline and rebuild the frames. Called on attach, a
-## body or mesh swap or a placement change; not per frame.
+## Rebuild the coat line. The wrapper owns the profiler chunk and the retry log; the private body
+## below is the body-coat scan the retry loop is expensive for.
 func rebuild() -> bool:
+	PERF.begin("coat_line_rebuild")
+	var ok := _rebuild()
+	PERF.end("coat_line_rebuild")
+	if ok:
+		_failure_logged = ""
+		L.debug("coat line rebuilt id=%s samples=%d trigger=%s", [
+			_pony_id(), _line_count, _reason()])
+	else:
+		_log_failure()
+	return ok
+
+
+## Re-find the drawn body coat, resample the midline and rebuild the frames. Called on attach, a
+## body or mesh swap or a placement change; the retry path calls it through the wrapper.
+func _rebuild() -> bool:
 	_built = false
 	_built_mesh_id = 0
 	_line_count = 0
@@ -369,6 +417,47 @@ func rebuild() -> bool:
 	_upload_static()
 	_upload_frames()
 	return true
+
+
+func _pony_id() -> String:
+	if not is_instance_valid(pony):
+		return "?"
+	var id := str(pony.get_meta("relationship_id", ""))
+	return id if not id.is_empty() else String(pony.name)
+
+
+func _reason() -> String:
+	return _rebuild_reason if not _rebuild_reason.is_empty() else "direct"
+
+
+## One line per mare and failure signature: the retry loop is otherwise silent, and this names
+## which side of the build failed (body skin/skeleton, anatomy mesh or the midline scan).
+func _log_failure() -> void:
+	var body_name := "-"
+	var body_visible := false
+	var body_skin := false
+	var body_skeleton := "-"
+	var body_mesh_id := 0
+	if is_instance_valid(_body_mesh):
+		body_name = String(_body_mesh.name)
+		body_visible = _body_mesh.is_visible_in_tree()
+		body_skin = _body_mesh.skin != null
+		body_skeleton = String(_body_mesh.skeleton)
+		if _body_mesh.mesh != null:
+			body_mesh_id = _body_mesh.mesh.get_instance_id()
+	var anatomy_mesh_id := 0
+	if is_instance_valid(mesh) and mesh.mesh != null:
+		anatomy_mesh_id = mesh.mesh.get_instance_id()
+	var signature := "%s|%s|%s|%s|%s|%d|%d|%d" % [
+		_pony_id(), _reason(), last_error, str(body_visible), str(body_skin),
+		body_mesh_id, anatomy_mesh_id, _built_mesh_id]
+	if signature == _failure_logged:
+		return
+	_failure_logged = signature
+	L.debug("coat line failed id=%s trigger=%s error=%s built=%s line=%d body=%s visible=%s skin=%s skeleton=%s body_mesh=%d anatomy_mesh=%d built_mesh=%d", [
+		_pony_id(), _reason(), last_error, str(_built), _line_count, body_name,
+		str(body_visible), str(body_skin), body_skeleton, body_mesh_id, anatomy_mesh_id,
+		_built_mesh_id])
 
 
 ## The body bind pose for a bone name, in the body skin's bind order.

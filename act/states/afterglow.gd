@@ -7,6 +7,7 @@ const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/afterglow")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -40,34 +41,54 @@ func enter(ctx: T.Context) -> void:
 
 
 func present(dt: float, ctx: T.Context) -> void:
+	PERF.begin("present_pose")
 	ctx.pose.present(dt)
+	PERF.end("present_pose")
+	PERF.begin("present_camera")
 	ctx.camera.present(dt)
+	PERF.end("present_camera")
+	PERF.begin("present_hands")
 	ctx.hands.present(dt)
+	PERF.end("present_hands")
+	PERF.begin("present_hud")
 	ctx.hud.card(ctx.live)
+	PERF.end("present_hud")
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
 	var held := _take_hold(ctx)
+	PERF.begin("afterglow_pose")
 	ctx.pose.update(dt)
+	PERF.end("afterglow_pose")
 	if _take_cancel(ctx):
 		return Finish.new(Types.FinishReason.EARLY)
 	# No kiss starts in the held afterglow. The part only eases out the one Progress ended, and a
 	# request queued on the way in is dropped here rather than left for the next act.
 	if ctx.input != null:
 		ctx.input.take_kiss()
+	PERF.begin("afterglow_camera")
 	ctx.camera.update(dt, World.paused())
 	ctx.hands.set_actionable(ctx.camera.at_actions_allowed())
 	ctx.hands.update(dt)
+	PERF.end("afterglow_camera")
 	if ctx.body_session != null:
+		PERF.begin("afterglow_face")
 		ctx.body_session.reactions_blush_tick(dt)
 		ctx.body_session.face_update(dt)
 		ctx.body_session.kiss_tick(dt)
+		PERF.end("afterglow_face")
+	PERF.begin("afterglow_line")
 	ctx.dialogue.tick()
+	PERF.end("afterglow_line")
 	var afterglow: RefCounted = ctx.afterglow
 	if afterglow != null:
+		PERF.begin("afterglow_close")
 		afterglow.close_tick(dt)
+		PERF.end("afterglow_close")
 	if ctx.body_session != null:
+		PERF.begin("afterglow_wings")
 		ctx.body_session.wings_afterglow_tick(dt)
+		PERF.end("afterglow_wings")
 	# The close window rewards a caress while it runs; the face keeps the reward it earned.
 	var rewarded := _close_rewarded(ctx)
 	if rewarded != _rewarded:

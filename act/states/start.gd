@@ -12,6 +12,7 @@ const Stool := preload("../stool.gd")
 const Progress := preload("progress.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/start")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -66,14 +67,20 @@ func enter(ctx: T.Context) -> void:
 func present(dt: float, ctx: T.Context) -> void:
 	if _abort:
 		return
+	PERF.begin("present_pose")
 	ctx.pose.present(dt)
+	PERF.end("present_pose")
+	PERF.begin("present_camera")
 	ctx.camera.present(dt)
+	PERF.end("present_camera")
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
 	if _abort:
 		return Finish.new(Types.FinishReason.ABORTED)
+	PERF.begin("start_pose")
 	ctx.pose.update(dt)
+	PERF.end("start_pose")
 	if _take_cancel(ctx):
 		return Finish.new(Types.FinishReason.EARLY)
 	_pose_in_left = maxf(0.0, _pose_in_left - dt)

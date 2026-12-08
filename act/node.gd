@@ -182,7 +182,9 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 func _ready() -> void:
 	_ctx.input.bind_viewport(get_viewport())
 	_state = Start.new()
+	PERF.begin("act_start")
 	_state.enter(_ctx)
+	PERF.end("act_start")
 	# Publish the entrance now, so the first frame's HUD and caption already read Start.
 	_sync_frame()
 	_api_note_form()
@@ -192,7 +194,9 @@ func _process(dt: float) -> void:
 	if _ctx == null or _ctx.done or _ctx.suspended or not World.ready():
 		return
 	PERF.begin("act_render")
+	PERF.begin("act_present")
 	_state.present(dt, _ctx)
+	PERF.end("act_present")
 	PERF.end("act_render")
 
 
@@ -201,39 +205,55 @@ func _physics_process(dt: float) -> void:
 		return
 	PERF.begin("act_physics")
 	_ctx.clock += dt
+	PERF.begin("act_sync")
 	_sync_frame()
+	PERF.end("act_sync")
+	PERF.begin("act_emit")
 	_emit_progress(_state_name(), _pose_id())
+	PERF.end("act_emit")
 	_ctx.input.set_phase(_state_name())
 	_ctx.input.set_climaxes(_ctx.readiness.climaxes() if _ctx.readiness != null else 0)
 	_ctx.input.set_suspended(_ctx.suspended)
 	# A body change is its own step: the act is suspended for it and no state work runs on a
 	# handle that still points at the old body.
+	PERF.begin("act_handover")
 	var spent := _take_handover(dt)
+	PERF.end("act_handover")
 	var stepping := not spent and not _ctx.suspended and World.ready()
 	if stepping:
+		PERF.begin("act_poll")
 		_vr_step(dt)
 		_ctx.input.poll(dt)
 		if _ctx.camera != null:
 			var look := _ctx.input.take_look()
 			if look != Vector2.ZERO:
 				_ctx.camera.look_input(look)
+		PERF.end("act_poll")
 		_anatomy_command()
+		PERF.begin("act_state")
 		var next: T.State = _state.update(dt, _ctx)
+		PERF.end("act_state")
 		if next != null:
 			_transition(next)
 			# The step that changes the word reports it, so a short exit still reports Finish.
+			PERF.begin("act_emit")
 			_emit_progress(_state_name(), _pose_id())
+			PERF.end("act_emit")
 		_anatomy_step(dt)
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
 	if spent or stepping:
+		PERF.begin("act_close")
 		if _ctx.verdict != null and not _result_sent:
 			_result_sent = true
 			_emit_result()
 		# A spent route (lost body, restore interruption) can enter Finish itself, so the word is
 		# reported here as well as after a state update.
+		PERF.begin("act_emit")
 		_emit_progress(_state_name(), _pose_id())
+		PERF.end("act_emit")
 		_finish_if_done()
+		PERF.end("act_close")
 	PERF.end("act_physics")
 
 
@@ -276,7 +296,9 @@ func _exit_tree() -> void:
 			if _state is Start or not World.ready() else Types.FinishReason.EARLY
 		var finish := Finish.new(reason)
 		_transition(finish)
+		PERF.begin("act_exit")
 		finish.flush(_ctx)
+		PERF.end("act_exit")
 	if _lock_released:
 		return
 	_lock_released = true
@@ -402,9 +424,11 @@ func _on_body_form_changed(_form: BodyForm.BodyForm) -> void:
 func _transition(next: T.State) -> void:
 	if _ctx.done:
 		return
+	PERF.begin("act_transition")
 	_state.exit(_ctx)
 	_state = next
 	_state.enter(_ctx)
+	PERF.end("act_transition")
 
 
 func _finish_if_done() -> void:

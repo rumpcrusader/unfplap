@@ -13,6 +13,7 @@ const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Afterglow := preload("afterglow.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/progress")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -65,34 +66,64 @@ func enter(ctx: T.Context) -> void:
 
 
 func present(dt: float, ctx: T.Context) -> void:
+	PERF.begin("present_pose")
 	ctx.pose.present(dt)
+	PERF.end("present_pose")
+	PERF.begin("present_camera")
 	ctx.camera.present(dt)
+	PERF.end("present_camera")
+	PERF.begin("present_hands")
 	ctx.hands.present(dt)
+	PERF.end("present_hands")
+	PERF.begin("present_hud")
 	ctx.hud.card(ctx.live)
+	PERF.end("present_hud")
 	if ctx.body_session != null:
+		PERF.begin("present_voice")
 		ctx.body_session.voice_tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
+		PERF.end("present_voice")
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
 	# Read the hold every frame, in every phase: a hold that fires during the climax is spent, so
 	# the afterglow still needs a fresh press.
 	var held := _take_hold(ctx)
+	PERF.begin("progress_pose")
 	ctx.pose.update(dt)
+	PERF.end("progress_pose")
 	if _take_cancel(ctx):
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("progress_verb")
 	_take_input(ctx)
 	_take_kiss(ctx)
-	_dispatch(ctx, _readiness.tick(dt))
+	PERF.end("progress_verb")
+	PERF.begin("progress_readiness")
+	var events := _readiness.tick(dt)
+	PERF.end("progress_readiness")
+	PERF.begin("progress_dispatch")
+	_dispatch(ctx, events)
+	PERF.end("progress_dispatch")
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("progress_hold")
 	_hold_frame(ctx)
-	if _consent_stop(ctx, dt):
+	PERF.end("progress_hold")
+	PERF.begin("progress_consent")
+	var consent_stop := _consent_stop(ctx, dt)
+	PERF.end("progress_consent")
+	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("progress_camera")
 	_camera_frame(ctx, dt)
+	PERF.end("progress_camera")
+	PERF.begin("progress_presentation")
 	_presentation(ctx, dt)
+	PERF.end("progress_presentation")
+	PERF.begin("progress_line")
 	_line_frame(ctx, dt)
+	PERF.end("progress_line")
 	if _phase == Phase.ACTIVE:
 		if _readiness.climaxed():
 			_begin_climax(ctx)
@@ -100,11 +131,16 @@ func update(dt: float, ctx: T.Context) -> T.State:
 			return Afterglow.new()
 	elif _advance_climax(ctx, dt):
 		return Afterglow.new()
-	if not _scene_step(ctx, dt):
+	PERF.begin("progress_scene")
+	var scene_ok := _scene_step(ctx, dt)
+	PERF.end("progress_scene")
+	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
 	if ctx.body_session != null:
+		PERF.begin("progress_face")
 		ctx.body_session.face_update(dt)
+		PERF.end("progress_face")
 	return null
 
 

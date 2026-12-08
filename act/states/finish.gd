@@ -11,6 +11,7 @@ const Aftercare := preload("../aftercare.gd")
 const REJOIN := preload("../rejoin.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/finish")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -59,12 +60,18 @@ func enter(ctx: T.Context) -> void:
 
 
 func present(dt: float, ctx: T.Context) -> void:
+	PERF.begin("present_pose")
 	ctx.pose.present(dt)
+	PERF.end("present_pose")
+	PERF.begin("present_camera")
 	ctx.camera.present(dt)
+	PERF.end("present_camera")
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
+	PERF.begin("finish_pose")
 	ctx.pose.update(dt)
+	PERF.end("finish_pose")
 	if _done or not ctx.pose.idle():
 		return null
 	_release(ctx)

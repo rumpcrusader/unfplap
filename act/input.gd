@@ -971,7 +971,7 @@ func _keep_mouse_captured() -> bool:
 ## idle value and writes it back once the lock is free.
 func _hold_seated_q() -> void:
 	var player := _ctx().player if _ctx() != null else null
-	if player == null or not is_instance_valid(player.rig()):
+	if player == null or not player.live():
 		return
 	if player.seat() != null:
 		player.set_q_held(true)
@@ -979,7 +979,7 @@ func _hold_seated_q() -> void:
 
 func _hold_movement() -> void:
 	var player := _ctx().player if _ctx() != null else null
-	if player == null or not is_instance_valid(player.rig()):
+	if player == null or not player.live():
 		return
 	# Keep the camera free but stop walking, jumping, and couch-sleep toggles.
 	player.set_kiss_hold(true)
@@ -994,7 +994,7 @@ func _release_movement() -> void:
 		return
 	_movement_held = false
 	var player := _ctx().player if _ctx() != null else null
-	if player == null or not is_instance_valid(player.rig()):
+	if player == null or not player.live():
 		return
 	player.set_kiss_hold(false)
 	player.set_rest_held(false)

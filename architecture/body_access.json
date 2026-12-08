@@ -109,12 +109,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/input.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/integrations.gd",
       "access": "body.affection",
       "reason": "The stock affection attachment is still read directly; waits for a typed affection handle.",

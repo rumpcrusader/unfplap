@@ -45,6 +45,10 @@ view. The Act holds the mare's handle; the body session and the presentation mod
 parts under `act/body/`. Raw presented-body access belongs to those two packages; the body-access
 gate reports the remaining act-tree escapes and its ledger may only shrink.
 
+`body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
+and does not route through the world facade; the exception is provisional, and a formal contract for
+direct component game access is pending.
+
 ## The act
 
 One Act runs one act: `Start -> Progress (ACTIVE/CLIMAX) -> Afterglow -> Finish(reason)`. Finish is

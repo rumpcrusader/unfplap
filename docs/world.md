@@ -86,9 +86,10 @@ The accessor layer is stateless: every read takes the scene handle it needs, and
 gone or was renamed yields a typed zero instead of an error — a handle reads null, a flag false, a
 measurement `NAN`, a point zero or infinite, a list empty; a clamp hands back its input. A freed or
 mismatched argument takes the same quiet answer. The game-private quirk members are mirrored here,
-so a game version change is a change in this layer and never in a caller. A typed copy or a typed
-view is the only allocating answer; the per-frame accessors copy nothing, and the few calls that
-rebuild or sense go through the game's own allocation.
+so a game version change is a change in this layer and never in a caller, except the body component,
+which reads the game directly. A typed copy or a typed view is the only allocating answer; the
+per-frame accessors copy nothing, and the few calls that rebuild or sense go through the game's own
+allocation.
 
 ## Data and boundary
 

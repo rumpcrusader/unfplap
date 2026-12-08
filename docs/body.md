@@ -63,6 +63,14 @@ that moves the handle. The act body package's presentation modules cache nothing
 `Body.node()` or `BodyPhysical` at use. The cache is never a second body source — it is the same
 presented body the handle resolves, and a part that outlives the act drops it with its own release.
 
+## Game access
+
+`body/` is the one component allowed to read the base game directly: it carries no `game.gd`
+accessor and does not route through the world facade. The exception is provisional and awaits a
+formal contract. Its typed world views remain the current surface while that migration is open, and
+a direct read keeps the accessor layer's quiet answer — a missing member is a typed zero, never an
+error.
+
 ## Raw access
 
 The body component and the act body package are the only code that touches the raw presented node.

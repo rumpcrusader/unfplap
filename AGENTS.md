@@ -144,7 +144,9 @@ it fixes no file name. Its public surface is the reviewed file list in
 - **One game boundary.** A base-game import lives only in `<service>/game.gd`; a `game.gd` exists
   only in a game-layer service directory; only that service's own files import it. Every other file
   reads the game through a facade, and the `/root/Settings` and `/root/Mods` literals obey the same
-  rule. The static gate fails a new base-game import outside one.
+  rule. The static gate fails a new base-game import outside one. The body component is the one
+  exception: it reads the base game directly, with no accessor file and no world facade
+  (provisional; see `ARCHITECTURE.md`).
 - **No preload re-exports.** A file uses only the preload consts it declares. Reaching another
   module's `const … := preload(...)` fails the gate; enums, nested classes and plain constants stay
   reachable, and `GAME.X` is the one allowed re-export.

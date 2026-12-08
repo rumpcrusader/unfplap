@@ -56,11 +56,11 @@ zero on failure. Use a parser-based ratchet if complexity gating is wanted.
 
 The static gate scans the preload graph and enforces the ownership model: every shipped path has an
 owner, the entry is the one composition root for the process and world scopes, game access has one
-home per game-layer service, the top preload block is the dependency manifest, a service owns its
-state behind one typed facade and no file reaches through it, a per-body node is a tree's `node.gd`
-contract plus private modules, a pure table two systems share lives in `shared/`, and the act keeps
-its one state, its one transition per physics step, its finish order and its one lock release. File
-size is reported as a smell, never as a cap.
+home per game-layer service, except the body component's direct reads, the top preload block is the
+dependency manifest, a service owns its state behind one typed facade and no file reaches through it,
+a per-body node is a tree's `node.gd` contract plus private modules, a pure table two systems share
+lives in `shared/`, and the act keeps its one state, its one transition per physics step, its finish
+order and its one lock release. File size is reported as a smell, never as a cap.
 
 The checker owns the rule roster: read it before changing the tree it guards. Every rule has both
 directions in its self-test, and the ledgers may only shrink. Its maintenance modes — one rule

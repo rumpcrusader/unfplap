@@ -41,6 +41,10 @@ PUBLIC_NODE_FILES = {"anatomy/core.gd"}
 GAME_LAYER = {"world", "config", "debug", "hud"}
 # The accessor files the base-game import rule allows, one per game-layer member.
 GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
+# The body component reads the base game directly, with no `<service>/game.gd` accessor and no
+# world facade. A provisional exception to the one-game-boundary rule, pending a formal contract;
+# see ARCHITECTURE.md ("Components").
+DIRECT_GAME_COMPONENTS = {"body"}
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.
 ACT_NODE = ACT_ROOT + "/node.gd"
@@ -118,8 +122,9 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     if kind == "component-private":
         return False, kind, so, to
     # One game boundary: only a game-layer accessor preloads a base-game module; every other
-    # module reads the game through a facade.
-    if kind == "game" and src not in GAME_SOURCES:
+    # module reads the game through a facade, except the body component's direct reads.
+    if kind == "game" and src not in GAME_SOURCES \
+            and (so is None or so.id not in DIRECT_GAME_COMPONENTS):
         return False, kind, so, to
     if so is None or to is None:
         return True, kind, so, to

@@ -159,11 +159,13 @@ FORBIDDEN = (
     ("body/handle.gd", "act/types.gd"),
     ("body/handle.gd", "anatomy/rig.gd"),
     ("body/handle.gd", "world/views/pony.gd"),
+    ("body/handle.gd", "world/game.gd"),
     ("world/api.gd", "body/physical.gd"),
 )
 GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
     ("debug/game.gd", "res://world/ui/menu_style.gd"),
+    ("body/handle.gd", "res://world/characters/hybrid_mare/pony_flank_touch.gd"),
 )
 # Real cross-module preload-const reach-throughs, one per known site.
 REEXPORTS = ()

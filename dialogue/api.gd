@@ -227,12 +227,6 @@ func note_reaction(key: String, cue_text: String, until: float) -> void:
 	_lines.note_reaction(key, cue_text, until)
 
 
-## One generated climax line, or none when her mouth is busy or the roll is silent.
-func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int,
-		max_age: float) -> String:
-	return _lines.climax_line(mouth_busy, cue, act_id, count, max_age)
-
-
 ## Interrupt the director only if this mare owns its turn.
 func stop_oral_turn(pony_id: String) -> void:
 	_lines.stop_oral_turn(pony_id)

@@ -10,9 +10,6 @@ const MEMORY_WORLD := preload("res://mods/unfplap/history/world.gd")
 const PERCEPTION := preload("res://mods/unfplap/history/perception.gd")
 const STORE := preload("res://mods/unfplap/history/store.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
-const ACT_FACE := preload("res://mods/unfplap/shared/act_face.gd")
-const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
-const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("history/api")
@@ -188,65 +185,8 @@ func form_reveal_peak(id: String, event_id: String, score: float) -> Peak:
 	return out
 
 
-## Fallback text for the climax and early-end reactions.
-static func _reaction_base(reaction: int) -> String:
-	match reaction:
-		Reaction.CLIMAX:
-			return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
-		Reaction.END_EARLY:
-			var row: Dictionary = PROMPTS_DATA.prompts_block("act.end_early")
-			return PROMPT_TEXT.render(str(row.get("normal", "")), {})
-	return ""
-
-
-## Queue one mod-owned line and report whether it was accepted.
-func line(request: LineRequest) -> Line:
-	var out := Line.new()
-	if request == null or request.id.is_empty():
-		return out
-	var game := _game()
-	if game == null:
-		return out
-	match request.kind:
-		LineKind.REACTION:
-			var name := TEXT.reaction_name(request.reaction)
-			var purpose := request.purpose
-			if purpose.strip_edges().is_empty():
-				purpose = _reaction_base(request.reaction)
-			if request.reaction == Reaction.CLIMAX:
-				purpose += " Include a private first-person [thought: ...] impression of this moment in your reply."
-			if not purpose.contains("[face"):
-				purpose += ACT_FACE.prompt_note(name)
-			out.key = TEXT.key(request.event_id, "reply", name)
-			out.queued = DIALOGUE.queue(game, request.id, purpose, out.key, request.valid,
-				Callable())
-		LineKind.BYSTANDER:
-			out.key = TEXT.key(request.event_id, "bystander", request.id)
-			out.queued = DIALOGUE.queue(game, request.id, request.purpose, out.key,
-				request.valid, Callable())
-		_:
-			out.key = TEXT.key(request.event_id, "line", request.suffix)
-			var line_key := out.key
-			var finished := Callable()
-			if request.finished.is_valid():
-				finished = func() -> void: request.finished.call(line_key)
-			out.queued = DIALOGUE.queue(game, request.id, request.purpose, line_key,
-				request.valid, finished)
-	return out
-
-
-## What the director currently holds for one mod-owned key, as a `LineState` value.
-func line_state(key: String) -> LineState:
-	return DIALOGUE.state(_game(), key) as LineState
-
-
 func cancel_line(key: String) -> void:
 	DIALOGUE.cancel(_game(), key)
-
-
-## Drop every mod-owned line for one act, keeping a line that has started speaking.
-func cancel_act(event_id: String, keep_speaking := true) -> int:
-	return DIALOGUE.cancel_prefix(_game(), TEXT.key_prefix(event_id), keep_speaking)
 
 
 ## The private relationship facts for a cue prompt.

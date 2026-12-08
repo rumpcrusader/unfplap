@@ -13,23 +13,6 @@ const WITNESS_TAILS := [
 ]
 
 
-## One mod-owned director key. Every key is prefixed so the act owns its lines.
-static func key(event_id: String, kind: String, suffix: String) -> String:
-	return "unfplap:%s:%s:%s" % [event_id, kind, suffix]
-
-
-static func key_prefix(event_id: String) -> String:
-	return "unfplap:%s:" % event_id
-
-
-## Keep only a line that has actually started speaking. A line that is merely queued or still
-## being generated must not outlive the act.
-static func keep_active(state: int, key_value: String, active: String,
-		keep_speaking: bool) -> bool:
-	return keep_speaking and state == FACTS.LineState.SPEAKING \
-		and not key_value.is_empty() and key_value == active
-
-
 ## The idempotent suffix for one impression slot.
 static func impression_suffix(slot: int) -> String:
 	match slot:
@@ -75,27 +58,6 @@ static func form_reveal_thought() -> String:
 
 static func form_reveal_peak_text() -> String:
 	return "Anon asked to see the real me, and I let him."
-
-
-## The line-key and face-note name for one reaction.
-static func reaction_name(reaction: int) -> String:
-	match reaction:
-		FACTS.Reaction.END_EARLY:
-			return "end_early"
-		FACTS.Reaction.HISTORY_REFUSAL:
-			return "history_refusal"
-		FACTS.Reaction.HISTORY_REMINDER:
-			return "history_reminder"
-		FACTS.Reaction.HISTORY_COMPLAINT:
-			return "history_complaint"
-		FACTS.Reaction.TOLERANCE_WARNING:
-			return "tolerance_warning"
-		FACTS.Reaction.TOLERANCE_STOP:
-			return "tolerance_stop"
-		FACTS.Reaction.FORM_OFFER:
-			return "form_offer"
-		_:
-			return "climax"
 
 
 ## The event-id fragment for one stop reason.

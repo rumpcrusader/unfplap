@@ -46,8 +46,6 @@ var _history_scan := 0.0
 var _history_reminder_at := -1000.0
 var _last_cue_log_text := ""
 var _last_cue_log_reason := ""
-## The last queued climax line, read by its own validity window after the queue call.
-var _climax_key := ""
 
 
 ## Bind one live act's facts and history store, and start its line state. The Act calls this at
@@ -68,7 +66,6 @@ func clear() -> void:
 	_history_scan = 0.0
 	_history_reminder_at = -1000.0
 	_delivered_key = ""
-	_climax_key = ""
 
 
 ## The history store arrives after the channel exists; keep the channel's view current.
@@ -427,30 +424,6 @@ func _reaction_line_for(id: String, reaction: int, event_id: String, fallback: S
 ## Reserve the shared utterance slot for an already queued reaction.
 func note_reaction(key: String, cue_text: String, until: float) -> void:
 	scheduler().note_reaction_queued(_now(), key, cue_text, until)
-
-
-## One generated climax line, or none when her mouth is busy or the roll is silent. The act view
-## supplies the identity the validity window re-reads when the line is delivered.
-func climax_line(mouth_busy: bool, cue: String, act_id: String, count: int, max_age: float) -> String:
-	if mouth_busy or _live == null or not _game_ok():
-		return ""
-	var climax_id := "%s:pony_climax:%d" % [act_id, count]
-	var expires := _now() + max_age
-	var valid := func() -> bool:
-		if not is_instance_valid(_live.pony) or str(_live.event_id) != act_id \
-				or int(_live.pony_climaxes) != count:
-			return false
-		if _now() <= expires:
-			return true
-		return LINES.state(_climax_key) == HISTORY.LineState.SPEAKING
-	var prompt := PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
-	_climax_key = _reaction_line_for(_live.pony_id, HISTORY.Reaction.CLIMAX, climax_id,
-		prompt, valid)
-	if _climax_key.is_empty():
-		return ""
-	note_reaction(_climax_key, cue, _now() + max_age)
-	L.debug("utterance kind=reaction key=%s", [_climax_key])
-	return _climax_key
 
 
 ## Interrupt the director only if this mare owns its turn, so a bystander's line is not cut.

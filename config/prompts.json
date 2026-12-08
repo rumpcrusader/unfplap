@@ -30,10 +30,6 @@
 			"preferences_line": "Your preferences: {preferences}.",
 			"recent_line": "Do not repeat: {recent}."
 		},
-		"climax": {
-			"slots": [],
-			"template": "You have just climaxed. Say one short sentence, at most 12 words, in your own voice. Begin with [surprised], [happy] or [calm]. Staying quiet is fine."
-		},
 		"end_early": {
 			"severe": "Anon stopped early and you are hurt. Say one short, quiet sentence. Begin with [sad] or [calm]. Do not explain or negotiate. Saying nothing is fine.",
 			"normal": "Anon stopped before the act finished. Say one short sentence about how you feel right now, in your own voice. Begin with [sad] or [calm]. Do not review the act, do not list what you want next time, and do not lecture. One sentence, at most 10 words. Saying nothing is fine."

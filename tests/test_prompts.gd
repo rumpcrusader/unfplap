@@ -9,7 +9,7 @@ const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 ## Every id the phase's consumers name; a typo here must fail against the document.
 const CONSUMER_IDS := [
-	"act.cue", "act.utterance", "act.climax", "act.end_early", "act.bystander",
+	"act.cue", "act.utterance", "act.end_early", "act.bystander",
 	"act.bystander_setting", "act.note", "act.note.body", "act.note.caress",
 	"act.state_line", "act.seed", "act.angles", "act.speech_feel",
 	"act.speech_feel_frequency",

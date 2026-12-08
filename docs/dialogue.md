@@ -62,10 +62,9 @@ a line is audible it is left alone.
 
 A cue queues only while she can speak. The pose's contact must not be a mouth contact, and the bed
 face-sit's face contact is not one, so it queues and speaks normally. Entering oral ends the act's
-own lines, stops her base-game voice and re-asserts the oral mouth shape; no climax line is queued
-while oral lasts, and bystanders keep their own turns. Every climax and afterglow boundary and every
-act end cancels queued and generating lines, while a line already speaking may finish; the early-stop
-line is queued after that cancel.
+own lines, stops her base-game voice and re-asserts the oral mouth shape; bystanders keep their own
+turns. Every climax and afterglow boundary and every act end cancels queued and generating lines,
+while a line already speaking may finish; the early-stop line is queued after that cancel.
 
 ## What the cue carries
 
@@ -96,8 +95,8 @@ interjections pace her words to the strokes.
 ## Reactions and bystanders
 
 A reaction is a generated line with a validity rule the channel re-asks when it delivers, so a stale
-line is dropped and a speaking one may finish. The act's reactions are the climax, an intentional
-early end, a history refusal, the tolerance warning and stop, and the body-change offer once per act.
+line is dropped and a speaking one may finish. The act's reactions are an intentional early end, a
+history refusal, the tolerance warning and stop, and the body-change offer once per act.
 
 The bystander pass is always on. It picks one adult observer who can perceive the act, waits before
 the first line, then repeats on a chance roll up to its cap; its validity rule checks the observer,

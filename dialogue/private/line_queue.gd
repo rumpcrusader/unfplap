@@ -108,12 +108,12 @@ static func request(request: HISTORY.LineRequest) -> HISTORY.Line:
 		return out
 	match request.kind:
 		HISTORY.LineKind.REACTION:
+			if request.reaction == HISTORY.Reaction.NONE:
+				return out
 			var name := reaction_name(request.reaction)
 			var purpose := request.purpose
 			if purpose.strip_edges().is_empty():
 				purpose = _reaction_base(request.reaction)
-			if request.reaction == HISTORY.Reaction.CLIMAX:
-				purpose += " Include a private first-person [thought: ...] impression of this moment in your reply."
 			if not purpose.contains("[face"):
 				purpose += ACT_FACE.prompt_note(name)
 			out.key = key(request.event_id, "reply", name)
@@ -149,7 +149,7 @@ static func reaction_name(reaction: int) -> String:
 		HISTORY.Reaction.FORM_OFFER:
 			return "form_offer"
 		_:
-			return "climax"
+			return "none"
 
 
 ## Keep only a line that has actually started speaking. A queued or generating row must not
@@ -160,11 +160,9 @@ static func _keep_active(state: int, key_value: String, active: String,
 		and not key_value.is_empty() and key_value == active
 
 
-## Fallback text for the climax and early-end reactions.
+## Fallback text for the early-end reaction.
 static func _reaction_base(reaction: int) -> String:
 	match reaction:
-		HISTORY.Reaction.CLIMAX:
-			return PROMPT_TEXT.render(PROMPTS_DATA.prompts_block("act.climax"), {})
 		HISTORY.Reaction.END_EARLY:
 			var row: Dictionary = PROMPTS_DATA.prompts_block("act.end_early")
 			return PROMPT_TEXT.render(str(row.get("normal", "")), {})

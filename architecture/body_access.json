@@ -55,12 +55,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/consent.gd",
-      "access": "player.visible_body",
-      "reason": "The stock affection or pose API takes the visible body node; waits for a typed action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/handover.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",

@@ -235,17 +235,16 @@ func queue_stop_line(strict: bool) -> void:
 
 ## The physical refusal: the game's own buck, or the knockdown when the affection cannot.
 func buck_or_push() -> bool:
-	var node := _body_node()
-	if not is_instance_valid(node) or not is_instance_valid(WORLD.world_root()):
+	if session == null:
 		return false
 	var mare := session.mare()
+	if mare == null or not mare.live():
+		return false
 	var player := session.player()
-	var affection: Node = node.get_node_or_null("Affection")
-	if affection != null and player != null:
-		if WORLD.affection().buck(affection, player.visible_body()):
-			return true
 	if player == null or not player.live():
 		return false
+	if mare.buck(player):
+		return true
 	if player.knockdown() == null:
 		return false
 	var at := player.rig_transform()

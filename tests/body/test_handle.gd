@@ -9,6 +9,7 @@ const BODY := preload("res://mods/unfplap/body/handle.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
+const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 
 
 ## A body with the members the game's typed reads ask for.
@@ -49,6 +50,21 @@ class FakeAffection extends Node:
 	var kind := "kiss"
 
 
+## The game's own affection node with the buck scripted, so the handle's answer is observable. The
+## game's ready wants a real pony skeleton, which this fixture does not build.
+class BuckingAffection extends PONY_AFFECTION:
+	var bucks := 0
+	var last_target: CharacterBody3D = null
+
+	func _ready() -> void:
+		pass
+
+	func buck(player: CharacterBody3D) -> bool:
+		bucks += 1
+		last_target = player
+		return true
+
+
 func _make_pony(scale := 1.0) -> FakePony:
 	var pony := FakePony.new()
 	pony.body_scale = scale
@@ -64,6 +80,7 @@ func run() -> void:
 	_check_physical_parts()
 	_check_heat()
 	_check_state()
+	_check_buck()
 	_check_velocity()
 	if failures == 0:
 		print("ACT_BODY_HANDLE_PASS")
@@ -216,6 +233,28 @@ func _check_state() -> void:
 		"a reset motion puts the body at the full transform")
 	check_same(body.node(), pony, "the node read stays the presented body")
 	pony.free()
+
+
+## The body-to-body buck: no attachment and a dead target never reach the game, and a live one
+## hands the game the target's presented physics body.
+func _check_buck() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "buck")
+	var target := CharacterBody3D.new()
+	root.add_child(target)
+	var other := BODY.new(target, "target")
+	check(not body.buck(null), "a null target is not bucked")
+	check(not body.buck(other), "a body with no affection attachment does not buck")
+	var attachment := BuckingAffection.new()
+	attachment.name = "Affection"
+	pony.add_child(attachment)
+	check(body.buck(other), "the affection buck answers through the handle")
+	check_eq(attachment.bucks, 1, "the game's buck is asked once")
+	check_same(attachment.last_target, target, "the buck receives the target's presented body")
+	check(not body.buck(BODY.new()), "a target with no body is not bucked")
+	check_eq(attachment.bucks, 1, "a target with no body never reaches the game")
+	pony.free()
+	target.free()
 
 
 func _check_velocity() -> void:

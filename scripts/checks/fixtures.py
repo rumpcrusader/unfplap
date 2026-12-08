@@ -889,6 +889,11 @@ BODY_RELATIVE_CASES = (
      "touched body modules use relative preloads"),
     ("fixed config preload", "act/body/kiss.gd",
      'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', None),
+    ("game resource full path", "body/handle.gd",
+     'const PonyAffection := preload("res://world/relationships/pony_affection.gd")\n', None),
+    ("game resource relative escape", "body/handle.gd",
+     'const PonyAffection := preload("../../../world/relationships/pony_affection.gd")\n',
+     "game resources use their full path"),
 )
 BODY_FORBIDDEN_CASES = (
     ("body calls pose rebuild", "act/body/actions.gd",

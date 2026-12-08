@@ -303,7 +303,6 @@ class FakeAffection extends Node:
 	var face := Basis.IDENTITY
 	var ended := 0
 	var cancelled := 0
-	var bucks := 0
 	var mouth := Vector3(1.0, 1.0, 1.0)
 
 	func end() -> void:
@@ -311,10 +310,6 @@ class FakeAffection extends Node:
 
 	func cancel_afterglow() -> void:
 		cancelled += 1
-
-	func buck(_body: Node3D) -> bool:
-		bucks += 1
-		return true
 
 	func mouth_point() -> Vector3:
 		return mouth
@@ -2692,8 +2687,6 @@ func _check_relationship_mods_affection() -> void:
 	affection_view.cancel_afterglow(affection)
 	check(affection.ended == 1 and affection.cancelled == 1,
 		"the view ends the affection and its afterglow")
-	check(affection_view.buck(affection, pony) and affection.bucks == 1,
-		"the view lets her buck")
 
 	var pose := FakeKissPose.new()
 	root.add_child(pose)
@@ -2763,8 +2756,7 @@ func _check_relationship_mods_affection() -> void:
 	bare_affection.end(null)
 	bare_affection.cancel_afterglow(null)
 	bare_affection.feed(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY)
-	check(not bare_affection.side_known(null) and not bare_affection.buck(null, pony),
-		"no node answers the typed zeroes")
+	check(not bare_affection.side_known(null), "no node answers the typed zeroes")
 	bare_affection.pin_side(null, 1.0, 1.0)
 	bare_affection.release_side(null)
 	bare_affection.settle_excitement(null)

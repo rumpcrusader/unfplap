@@ -156,7 +156,9 @@ it fixes no file name. Its public surface is the reviewed file list in
   `static var C := preload("res://mods/unfplap/config/api.gd").CFG`, and the per-file log view,
   `static var L := preload("<log path>").L("<the file's path below the mod root, without .gd>")`.
   A late or nested preload and a `load()` of a script are gate failures; a runtime asset
-  `load(path)` stays allowed.
+  `load(path)` stays allowed. A mod file names another mod file by a path relative to itself; a
+  base-game resource is named by its full `res://world/…` or `res://player/…` path, never by a `..`
+  escape out of the mod.
 - **Config reads.** A service reads its read-only config fields at use, hot or cold. There is no
   bulk act snapshot and no per-act cache: feature flags, presentation values and act values are
   read where they are used. The act's reaction, camera and dialogue configs are built once at

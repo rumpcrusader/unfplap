@@ -47,7 +47,9 @@ gate reports the remaining act-tree escapes and its ledger may only shrink.
 
 `body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
 and does not route through the world facade; the exception is provisional, and a formal contract for
-direct component game access is pending.
+direct component game access is pending. A base-game resource is preloaded by its full
+`res://world/…` or `res://player/…` path; a mod-to-mod preload stays relative to the file that
+names it.
 
 ## The act
 

@@ -1572,13 +1572,6 @@ static func line_faces() -> LineFaces:
 	return out
 
 
-## Let her Affection buck at Anon; false without the op or when it refuses.
-static func affection_buck(affection: Node, body: Node3D) -> bool:
-	if not is_instance_valid(affection) or not affection.has_method("buck"):
-		return false
-	return bool(affection.call("buck", body))
-
-
 ## The knockdown handle Anon's body carries; null when it has none.
 static func knockdown_of(body: Node3D) -> Object:
 	if not is_instance_valid(body):

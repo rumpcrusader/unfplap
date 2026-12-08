@@ -5,6 +5,7 @@ extends RefCounted
 
 const BodyForm := preload("../shared/body_form.gd")
 const World := preload("../world/api.gd")
+const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const Anatomy := preload("../anatomy/mare/node.gd")
 const Heat := preload("../heat/node.gd")
 const Cycle := preload("../shared/cycle.gd")
@@ -222,6 +223,21 @@ func affection_kind() -> String:
 		return ""
 	var kind: Variant = node.get("kind")
 	return kind if kind is String else ""
+
+
+## She bucks the given body: the game's own affection buck, refused while she is held, seated or
+## out of the target's reach. The peer is a Body/PlayerBody; a mod script carries no class name,
+## so it is typed RefCounted and read as a handle at use. The game acts on a physics body, and
+## every player form presents one.
+func buck(other: RefCounted) -> bool:
+	var peer: Variant = other
+	if peer == null:
+		return false
+	var target := peer.node() as CharacterBody3D
+	var attachment := affection() as PonyAffection
+	if target == null or attachment == null:
+		return false
+	return attachment.buck(target)
 
 
 ## Reset the body's physics interpolation.

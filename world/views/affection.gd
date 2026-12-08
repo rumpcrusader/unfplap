@@ -70,11 +70,6 @@ func settle_excitement(excitement: Node) -> void:
 	GAME.settle_excitement(excitement)
 
 
-## Let her Affection buck at Anon; false without the op or when it refuses.
-func buck(affection: Node, body: Node3D) -> bool:
-	return GAME.affection_buck(affection, body)
-
-
 ## End a cuddle session at once.
 func end_cuddle(session: Node) -> void:
 	GAME.cuddle_end(session)

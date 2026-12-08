@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>unfplap / class map</title>
+<link rel="stylesheet" href="/map/style.css">
+</head>
+<body class="class-map">
+<div id="app">
+  <header id="toolbar">
+    <div class="brand"><a href="/map">unfplap <span>/ class map</span></a></div>
+    <nav id="deck-nav"><!--DECK_NAV--></nav>
+    <div class="scope-switch" role="group" aria-label="Scope">
+      <button type="button" data-scope="shipped" class="on">shipped</button>
+      <button type="button" data-scope="all">all scripts</button>
+    </div>
+    <div class="detail-switch" role="group" aria-label="Detail">
+      <button type="button" data-detail="names" class="on">names</button>
+      <button type="button" data-detail="full">full</button>
+    </div>
+    <div class="search-wrap">
+      <input id="search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search classes and members…" aria-label="Search classes and members">
+      <div id="search-results" class="popover" hidden></div>
+    </div>
+    <div class="toolbar-actions">
+      <button type="button" id="fit" title="Fit the whole map (0)">fit</button>
+      <button type="button" id="fit-section" title="Fit the selected section" disabled>section</button>
+      <button type="button" id="inspector-toggle" title="Show or hide the inspector">inspector</button>
+      <button type="button" id="relations" title="Show or hide relation layers">relations</button>
+      <button type="button" id="rebuild" title="Rescan the working tree (R)">rebuild</button>
+      <button type="button" id="help" title="Controls and shortcuts (?)">?</button>
+    </div>
+    <div id="stats" class="stats"></div>
+  </header>
+
+  <div id="body">
+    <aside id="sidebar" aria-label="Packages">
+      <div class="side-head">
+        <span id="side-title">packages</span>
+        <button type="button" id="sidebar-toggle" title="Collapse the package list">‹</button>
+      </div>
+      <div id="section-list" class="section-list"></div>
+    </aside>
+
+    <main id="viewport" tabindex="0" aria-label="Class map canvas">
+      <div id="grid"></div>
+      <div id="world">
+        <svg id="edges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs id="edge-defs"></defs>
+          <g id="class-edges"></g>
+          <g id="class-type-edges"></g>
+        </svg>
+        <div id="packages"></div>
+        <div id="sections"></div>
+        <div id="classes"></div>
+      </div>
+      <div id="guides" aria-hidden="true"></div>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="hud">
+        <span id="zoom-label">100%</span>
+        <span class="hud-sep">·</span>
+        <span id="cursor-label">0, 0</span>
+      </div>
+      <div id="minimap" aria-label="Minimap">
+        <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div id="tooltip" hidden></div>
+      <div id="loading">
+        <div class="spinner"></div>
+        <div id="loading-text">scanning the working tree…</div>
+      </div>
+    </main>
+
+    <aside id="inspector" class="collapsed" aria-label="Class details">
+      <div id="inspector-empty" class="empty-inspector">
+        <div class="empty-kicker">class inspector</div>
+        <p>Select a class to see its base, members, dependencies and dependents.</p>
+        <p class="muted">Wheel to zoom, drag to pan. <kbd>/</kbd> searches every member.</p>
+      </div>
+      <div id="inspector-content" hidden></div>
+    </aside>
+  </div>
+
+  <div id="relations-panel" class="panel" hidden>
+    <div class="panel-head">relations <button type="button" data-close="relations-panel">×</button></div>
+    <label><input type="checkbox" data-layer="extends" checked> inheritance <span class="swatch extends"></span></label>
+    <label><input type="checkbox" data-layer="preload" checked> preload dependency <span class="swatch preload"></span></label>
+    <label><input type="checkbox" data-layer="load" checked> runtime load <span class="swatch load"></span></label>
+    <label><input type="checkbox" data-layer="type" checked> member types <span class="swatch type"></span></label>
+    <hr>
+    <label><input type="checkbox" data-layer="static" checked> static imports (<code>C</code>, <code>L</code>)</label>
+    <label><input type="checkbox" data-layer="special"> hide edges to <code>log</code>, <code>perf</code>, <code>config/api</code></label>
+    <label><input type="checkbox" data-layer="edgesOnSelection"> hide all edges when nothing is selected</label>
+    <div class="flow-legend">
+      <span><i class="swatch read"></i>read</span>
+      <span><i class="swatch write"></i>write</span>
+      <span><i class="swatch mixed"></i>mixed</span>
+    </div>
+    <label title="Uncheck to hide the base-game package"><input type="checkbox" data-layer="basegame" checked> base-game package</label>
+    <label><input type="checkbox" data-layer="game" checked> game boundary edges</label>
+    <div class="flag-legend">
+      <span><b>❗</b> reach-in from another package (non-shared)</span>
+      <span><b>⚠️</b> shared class reached from one module</span>
+      <span><b>💀</b> no incoming or outgoing edges</span>
+    </div>
+    <div class="panel-note"><code>shared/</code> has its own fixed top layer. The business layer is one horizontal row split left (world/process services: <code>dialogue</code>, <code>audio</code>, <code>mares</code>, <code>history</code>) and right (everything else); both sides are anchored to the centre and sorted by member count, largest nearest the middle. Then the foundational row (<code>config</code>, <code>world</code>, <code>body</code>, <code>integrations</code>, <code>debug</code>, <code>hud</code>, <code>entry</code>), then the base game. Dotted lines mark the zones.</div>
+  </div>
+
+  <div id="help-panel" class="panel wide" hidden>
+    <div class="panel-head">controls <button type="button" data-close="help-panel">×</button></div>
+    <div class="help-grid">
+      <div><kbd>wheel</kbd> zoom at cursor</div>
+      <div><kbd>drag</kbd> pan the infinite canvas</div>
+      <div><kbd>double-click</kbd> class → fit class; empty → zoom in</div>
+      <div>node <kbd>+</kbd> expand members and member links</div>
+      <div><kbd>0</kbd> / <kbd>F</kbd> fit the whole map</div>
+      <div><kbd>+</kbd> / <kbd>−</kbd> zoom</div>
+      <div><kbd>←↑↓→</kbd> pan</div>
+      <div><kbd>/</kbd> search classes and members</div>
+      <div><kbd>Ctrl</kbd>+<kbd>C</kbd> copy selected class path</div>
+      <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copy path + links</div>
+      <div><kbd>R</kbd> rebuild the scan</div>
+      <div><kbd>Esc</kbd> clear selection / close panels</div>
+      <div><b>inspector</b> pin or collapse the inspector</div>
+      <div><kbd>?</kbd> this panel</div>
+    </div>
+    <div class="panel-note">
+      Text is real DOM text, not a bitmap: select it, zoom as far as you like. The canvas has no
+      edge; package boxes are only the content's bounds. Click a package title card to focus that
+      package; its container background does nothing. Member rows are drawn when they are legible,
+      and every member of the class is always present.
+    </div>
+    <div class="panel-note">
+      Dotted lines separate the shared layer, business layer, foundational row and base game; a vertical dotted line splits the business layer down the middle. ❗ marks a non-shared
+      class another package reaches into directly; ⚠️ marks a shared class reached from one module;
+      💀 marks a class with no edges at all. Use a name node's <b>+</b> button to show its members and
+      member-level dependencies.
+    </div>
+  </div>
+
+  <div id="doc-modal" class="modal" hidden>
+    <div class="modal-body">
+      <div class="panel-head"><span id="doc-title">doc</span><button type="button" data-close="doc-modal">×</button></div>
+      <pre id="doc-text"></pre>
+    </div>
+  </div>
+
+  <div id="toast" role="status"></div>
+</div>
+<script type="module" src="/map/app.js"></script>
+</body>
+</html>

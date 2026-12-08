@@ -112,8 +112,33 @@ and ends each act itself, samples the profiler's window rows and per-frame chunk
 its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dist/perf/`:
 `index.html` is the readable page and `summary.md` the same data as text; earlier runs are kept under
 `dist/perf/runs/` for the baseline. `scripts/perf_report.py` is the reading half and accepts any run
-file directly. The report is evidence, not a gate; `PERF_TIMEOUT` caps the run and
-`PERF_TARGET_MOD_MS` moves the soft target from its 1 ms/frame default.
+file directly, and the report server below browses the same runs at `/perf`. The report is
+evidence, not a gate; `PERF_TIMEOUT` caps the run and `PERF_TARGET_MOD_MS` moves the soft target
+from its 1 ms/frame default.
+
+## Report
+
+The three development views — repo growth, the perf lab's runs and the class map — are one local
+server:
+
+```bash
+scripts/report.sh                    # http://0.0.0.0:8000/
+scripts/report.sh --port 9000 --no-open
+scripts/report.sh --dump dist/report-site
+scripts/report.sh --self-test
+```
+
+`/growth` recomputes the git history incrementally, keeping its rows and blob measurements in
+`dist/report/history.json`, so a restart only measures the commits that changed. `/perf` lists
+`dist/perf/runs/` and renders a run without running the lab. `/map` is the interactive class map:
+it rescans the working tree on start, reads imports through the architecture gate's resolver, and
+links a chunk and a growth bar back to the class it measures. The server binds all interfaces by
+default and has no authentication; use `--host 127.0.0.1` on a network you do not trust.
+
+It is development tooling: nothing under `scripts/` ships, and the command is not part of the
+per-task gate, `scripts/test.sh` or CI. `--dump DIR` writes a static copy for a build agent; serve
+the directory over HTTP because the map loads its graph as JSON. The tool's README is
+`scripts/report/README.md`.
 
 ## Lint
 
@@ -141,7 +166,7 @@ belongs in the code comment or the contract doc, not in git.
 
 Scopes: `camera`, `missionary`, `standing`, `thrust`, `hips`, `config`, `hud`,
 `dialogue`, `initiation`, `memory`, `audio`, `cues`, `docs`, `tests`, `build`, `ci`, `lint`,
-`release`, `anatomy`, `vr`.
+`release`, `anatomy`, `vr`, `report`.
 
 Never use `WIP`, `fixes`, `stuff`, `misc` or `cleanup` as the whole message: say what changed.
 

@@ -224,6 +224,7 @@ scripts/check.sh [--parse]    # no argument parses every script and runs the sta
 scripts/lint.sh               # gdlint over the shipped scripts
 ./lab.sh                      # manual lab; also lab-stress.sh, lab-vr.sh
 ./lab-perf.sh                 # on demand only; never part of the test gate or CI
+scripts/report.sh             # growth, perf and class map on one port; --dump, --self-test
 ```
 
 Everything else — run from source, the labs, build, bisect and release — is in `WORKFLOW.md`.

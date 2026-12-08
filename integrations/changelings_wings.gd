@@ -6,6 +6,7 @@ extends RefCounted
 ## the mesh-space rest root and the skin carries the rotated wing with the body. A borrowed shape,
 ## another body or a missing pack mesh is a quiet no-op.
 
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/changelings_wings")
 
 const ID := "chrysalis"
@@ -128,8 +129,7 @@ func tick(delta: float, satisfaction: float) -> void:
 	var hz := HZ_CLIMAX if level >= CLIMAX_LEVEL else lerpf(HZ_LOW, HZ_PEAK, level)
 	_phase += TAU * hz * step
 	var base := deg_to_rad(LOWER_DEG) * amount
-	var flutter := deg_to_rad(FLUTTER_DEG) * amount * sin(_phase)
-	_apply(base + flutter)
+	_apply(base + _flutter(amount))
 
 
 ## Start the afterglow's return to the folded rest pose over `seconds`. Safe to repeat.
@@ -151,8 +151,7 @@ func afterglow_tick(delta: float) -> void:
 	var remain := 1.0 - smoothstep(0.0, 1.0, _settle_progress)
 	var amount := smoothstep(0.0, 1.0, _entering)
 	var base := deg_to_rad(LOWER_DEG) * amount * remain
-	var flutter := deg_to_rad(FLUTTER_DEG) * amount * remain * sin(_phase)
-	_apply(base + flutter)
+	_apply(base + _flutter(amount * remain))
 	if _settle_progress >= 1.0:
 		_restore()
 
@@ -257,6 +256,13 @@ func _clone(original: MeshInstance3D, side_mesh: ArrayMesh, material: Material,
 	clone.set_surface_override_material(0, material)
 	original.get_parent().add_child(clone)
 	return clone
+
+
+## The oscillation at its eased share of the lower; the switch leaves the lower without it.
+func _flutter(scale: float) -> float:
+	if not C.queen_wing_flutter:
+		return 0.0
+	return deg_to_rad(FLUTTER_DEG) * scale * sin(_phase)
 
 
 ## Rotate both clones around their own rest roots. Positive opens both wings down and out; the

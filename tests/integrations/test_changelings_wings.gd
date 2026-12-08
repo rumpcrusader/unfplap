@@ -6,6 +6,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const WINGS := preload("res://mods/unfplap/integrations/changelings_wings.gd")
 
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
 const OWN_ID := "chrysalis"
 const OTHER_ID := "fluttershy"
 
@@ -57,6 +59,7 @@ func run() -> void:
 	_check_attach()
 	_check_lower()
 	_check_tempo()
+	_check_flutter_switch()
 	_check_hinge()
 	_check_afterglow()
 	_check_release()
@@ -157,6 +160,42 @@ func _check_tempo() -> void:
 	check(high_delta > low_delta * 1.5, "the climax flutter is faster")
 
 
+## The debug switch holds the lowered wings still and leaves the afterglow's lower in place.
+func _check_flutter_switch() -> void:
+	var before := C.queen_wing_flutter
+	var negative := _side(_rig, "UnfplapWingFlutterNeg")
+	if negative == null:
+		return
+	C._set_value("queen_wing_flutter", false)
+	_helper.tick(0.1, 0.0)
+	var still := _wing_angle(negative)
+	_helper.tick(0.1, 0.0)
+	check_approx(_wing_angle(negative), still,
+		"the switch holds the lowered wing at one angle", 0.000001)
+	check_approx(still, deg_to_rad(WINGS.LOWER_DEG),
+		"the held wing stays at the lower angle", 0.001)
+	C._set_value("queen_wing_flutter", true)
+	var trembles := false
+	for _tick: int in 8:
+		_helper.tick(0.125 / WINGS.HZ_LOW, 0.0)
+		if absf(_wing_angle(negative) - deg_to_rad(WINGS.LOWER_DEG)) > 0.001:
+			trembles = true
+	check(trembles, "the switch resumes the tremble")
+
+	var helper := WINGS.new()
+	check(helper.attach(_other.pony, OWN_ID), "the afterglow toggle body attaches")
+	C._set_value("queen_wing_flutter", false)
+	helper.tick(2.0, 0.0)
+	helper.begin_afterglow(1.0)
+	helper.afterglow_tick(0.5)
+	var other_negative := _side(_other, "UnfplapWingFlutterNeg")
+	check(other_negative != null and near(_wing_angle(other_negative),
+		deg_to_rad(WINGS.LOWER_DEG) * 0.5),
+		"the switch holds the afterglow settle without the tremble")
+	helper.release()
+	C._set_value("queen_wing_flutter", before)
+
+
 ## The hinge is the wing's rest root; the spine3 skin carries the rotated wing with the body.
 func _check_hinge() -> void:
 	var negative := _side(_rig, "UnfplapWingFlutterNeg")
@@ -208,6 +247,10 @@ func _check_inert() -> void:
 
 func _side(rig: Rig, node_name: String) -> MeshInstance3D:
 	return rig.skeleton.get_node_or_null(node_name) as MeshInstance3D
+
+
+func _wing_angle(node: MeshInstance3D) -> float:
+	return atan2(node.transform.basis.x.y, node.transform.basis.x.x)
 
 
 func _triangles(node: MeshInstance3D) -> int:

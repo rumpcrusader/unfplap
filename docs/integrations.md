@@ -11,7 +11,7 @@ The catalog is the single source for both the tab and the adapter: a mod's ident
 was verified with, its feature names and its binding paths. A verified version says what the
 adapter was tested with, not a compatibility promise; the tab reports neither the installed version
 nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the garment
-field rows.
+field rows and the queen's wing flutter switch.
 
 ## Provider model
 
@@ -98,9 +98,10 @@ those; ordinary talk gets no note.
 
 In a standing act her own body's wings are the act's one special wing shape. The act lowers them
 from the folded rest pose out to her sides and flutters them, quickening as she climbs and fastest
-while she climaxes; the afterglow settles them back to folded. The act drives the insect wings her
-own body already presents, and a borrowed shape or any other pony keeps the stock wing
-presentation.
+while she climaxes; the afterglow settles them back to folded. The Debug block's Queen wing flutter
+switch holds them still at that lowered angle; the lower and the afterglow settle are unchanged.
+The act drives the insect wings her own body already presents, and a borrowed shape or any other
+pony keeps the stock wing presentation.
 
 ## Failure
 

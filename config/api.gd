@@ -199,6 +199,7 @@ var promiscuity: String = ""
 var estrus_cycle: bool = false
 var act_speech_feel: bool = false
 var kissing_reactions: bool = false
+var queen_wing_flutter: bool = false
 var pantyhose_undress: bool = false
 var pantyhose_bulge: bool = false
 var pantyhose_jiggle: bool = false

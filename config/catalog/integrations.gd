@@ -16,6 +16,13 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Play the Kissing mod's horn, wing and earth-pony reactions during the act.",
 		INTEGRATIONS, ""))
 
+	## Holds the changelings queen's lowered own wings still when off; the lower and the
+	## afterglow settle stay.
+	out.append(TYPES.flag("queen_wing_flutter", "features.queen_wing_flutter",
+		"Queen wing flutter",
+		"Flutter the changelings queen's lowered wings during the standing act. Off lowers them without the tremble.",
+		INTEGRATIONS, "").as_debug())
+
 	## Takes her panties and pantyhose off when an act starts and leaves her undressed
 	## afterwards.
 	out.append(TYPES.flag("pantyhose_undress", "features.pantyhose_undress",

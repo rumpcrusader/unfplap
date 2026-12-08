@@ -128,12 +128,13 @@ scripts/report.sh --dump dist/report-site
 scripts/report.sh --self-test
 ```
 
-`/growth` recomputes the git history incrementally, keeping its rows and blob measurements in
-`dist/report/history.json`, so a restart only measures the commits that changed. `/perf` lists
-`dist/perf/runs/` and renders a run without running the lab. `/map` is the interactive class map:
-it rescans the working tree on start, reads imports through the architecture gate's resolver, and
-links a chunk and a growth bar back to the class it measures. The server binds all interfaces by
-default and has no authentication; use `--host 127.0.0.1` on a network you do not trust.
+`/map` is the interactive class map: it rescans the working tree on start and reads imports
+through the architecture gate's resolver. `/perf` lists `dist/perf/runs/` and renders a run
+without running the lab. `/growth` recomputes the git history incrementally, keeping its rows and
+blob measurements in `dist/report/history.json`, so a restart only measures the commits that
+changed. A chunk and a growth bar link back to the class they measure, and `/` opens the map. The
+server binds all interfaces by default and has no authentication; use `--host 127.0.0.1` on a
+network you do not trust.
 
 It is development tooling: nothing under `scripts/` ships, and the command is not part of the
 per-task gate, `scripts/test.sh` or CI. `--dump DIR` writes a static copy for a build agent; serve

@@ -139,6 +139,10 @@ class Inner extends Node:
 		assert status == 200 and b'"runs"' in body, (status, body[:80])
 		status, body = get("/perf")
 		assert status == 200 and (b"report-data" in body or b"No perf runs" in body), status
+		status, body = get("/")
+		assert status == 200 and b'id="deck-nav"' in body, status
+		assert (body.index(b'href="/map"') < body.index(b'href="/perf"')
+		        < body.index(b'href="/growth"')), "the nav reads map, perf, growth"
 		status, body = get("/map")
 		assert status == 200 and b"DECK_NAV" not in body and b'id="deck-nav"' in body, status
 		status, body = get("/map/style.css")
@@ -163,11 +167,17 @@ def dump(root: Path, out: Path, report: server.Report) -> None:
 	(out / "map").mkdir(exist_ok=True)
 	shutil.copy2(HERE / "web" / "growth.js", out / "web" / "growth.js")
 	shutil.copy2(HERE / "web" / "perf.js", out / "web" / "perf.js")
-	hrefs = {"growth": "index.html", "perf": "perf.html", "map": "map/index.html"}
+	hrefs = {"map": "map/index.html", "perf": "perf.html", "growth": "growth.html"}
 	payload, body = growth.render(report.tracker, "", "map/index.html")
-	(out / "index.html").write_text(shell.render(
+	(out / "growth.html").write_text(shell.render(
 		view="growth", title="unfplap / growth", body=body, data=payload,
 		script="web/growth.js", css=growth.CSS, prefix="", hrefs=hrefs,
+		repo_line=shell.repo_line(root, report.repo_info())), encoding="utf-8")
+	landing = ('<div class="card"><h2>unfplap report</h2><p class="hint">Three views of this '
+	           'checkout: <a href="map/index.html">map</a> · <a href="perf.html">perf</a> · '
+	           '<a href="growth.html">growth</a>.</p></div>')
+	(out / "index.html").write_text(shell.render(
+		view="", title="unfplap / report", body=landing, prefix="", hrefs=hrefs,
 		repo_line=shell.repo_line(root, report.repo_info())), encoding="utf-8")
 	(out / "perf.html").write_text(report.perf_page("", prefix="", hrefs=hrefs, show_runs=False),
 	                               encoding="utf-8")

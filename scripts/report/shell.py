@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from html import escape
 
-VIEWS = (("growth", "growth"), ("perf", "perf"), ("map", "map"))
+VIEWS = (("map", "map"), ("perf", "perf"), ("growth", "growth"))
 
 CSS = r"""
 :root{
@@ -133,7 +133,7 @@ def render(
 		'%s\n%s\n</body>\n</html>\n'
 	) % (
 		escape(title), CSS, css, escape(view),
-		escape((hrefs or {}).get(view) or (prefix + view)),
+		escape((hrefs or {}).get(VIEWS[0][0]) or (prefix + VIEWS[0][0])),
 		_nav(view, prefix, hrefs), repo, body, payload, script_tag,
 	)
 

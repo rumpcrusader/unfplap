@@ -189,7 +189,7 @@ class Report:
 	def map_page(self, prefix: str = "/", hrefs: dict | None = None) -> str:
 		html = (MAP / "index.html").read_text(encoding="utf-8")
 		nav = []
-		for ident in ("growth", "perf", "map"):
+		for ident, _label in shell.VIEWS:
 			href = (hrefs or {}).get(ident, prefix + ident)
 			classes = ' class="on"' if ident == "map" else ""
 			nav.append('<a href="%s"%s>%s</a>' % (shell.escape(href), classes, ident))
@@ -231,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
 	def _error(self, status: int, message: str) -> None:
 		report = self.server.report
 		body = ('<div class="card"><h2>%d</h2><p class="hint">%s</p>'
-		        '<p class="hint"><a href="/growth">back to growth</a></p></div>'
+		        '<p class="hint"><a href="/">back to the report</a></p></div>'
 		        % (status, shell.escape(message)))
 		self._html(status, shell.render(view="growth", title="unfplap / report", body=body,
 		                                prefix="/", repo_line=""))
@@ -257,7 +257,10 @@ class Handler(BaseHTTPRequestHandler):
 		report = self.server.report
 		prefix = self.server.prefix
 		try:
-			if path in ("/", "/growth", "/growth/"):
+			if path in ("/", "/map", "/map/", "/map/index.html"):
+				self._html(200, report.map_page(prefix))
+				return
+			if path in ("/growth", "/growth/"):
 				self._html(200, report.growth_page(prefix))
 				return
 			if path == "/api/growth":
@@ -272,9 +275,6 @@ class Handler(BaseHTTPRequestHandler):
 				return
 			if path == "/api/runs":
 				self._json(200, {"runs": report.run_list(prefix=prefix)})
-				return
-			if path in ("/map", "/map/", "/map/index.html"):
-				self._html(200, report.map_page(prefix))
 				return
 			if path == "/api/graph":
 				scope = (query.get("scope") or ["shipped"])[0]

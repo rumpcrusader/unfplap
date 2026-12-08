@@ -71,6 +71,7 @@ const state = {
   selectedMember: '',
   selectedPackage: null,
   selectedPackageCards: new Set(),
+  selectedPackageNeighbors: new Set(),
   expanded: new Set(),
   components: new Set(),
   selectedSection: null,
@@ -203,6 +204,7 @@ function setGraph(graph) {
   const previous = state.selected;
   state.selectedPackage = null;
   state.selectedPackageCards = new Set();
+  state.selectedPackageNeighbors = new Set();
   state.cards.clear();
   state.sections = [];
   state.sectionMap.clear();
@@ -933,6 +935,15 @@ function packageSelectionCards(selection) {
   return new Set(selection.sections.flatMap((section) => section.cards.map((card) => card.id)));
 }
 
+function packageSelectionNeighbors(ids) {
+  const out = new Set();
+  for (const edge of [...state.edges, ...state.typeEdges]) {
+    if (ids.has(edge.s) && !ids.has(edge.t)) out.add(edge.t);
+    else if (ids.has(edge.t) && !ids.has(edge.s)) out.add(edge.s);
+  }
+  return out;
+}
+
 function refreshPackageSelection(selection) {
   if (!selection) return null;
   if (selection.kind === 'group') {
@@ -946,6 +957,7 @@ function refreshPackageSelection(selection) {
 function clearPackageSelection() {
   state.selectedPackage = null;
   state.selectedPackageCards = new Set();
+  state.selectedPackageNeighbors = new Set();
   for (const group of state.packageGroups) group.titleEl?.classList.remove('selected');
   for (const label of $$('.package-label, .section-label', dom.labels)) label.classList.remove('selected');
 }
@@ -953,6 +965,7 @@ function clearPackageSelection() {
 function selectPackage(selection) {
   state.selectedPackage = selection;
   state.selectedPackageCards = packageSelectionCards(selection);
+  state.selectedPackageNeighbors = packageSelectionNeighbors(state.selectedPackageCards);
   state.selected = null;
   state.selectedMember = '';
   state.selectedSection = null;
@@ -1016,6 +1029,10 @@ function ensureSectionEl(section) {
     node.dataset.kind = section.kind;
     node.style.setProperty('--group', section.color);
     const head = elem('div', 'section-head');
+    head.addEventListener('click', (event) => {
+      event.stopPropagation();
+      selectPackage(packageSelectionForSection(section));
+    });
     const title = elem('span', 'section-title', section.label);
     const sub = elem('span', 'section-sub');
     head.append(title);
@@ -1175,10 +1192,12 @@ function renderVisible() {
     node.classList.toggle('names', mode === 'names');
     node.classList.toggle('expanded', expanded);
     node.classList.toggle('selected', state.selected === card.id);
-    node.classList.toggle('neighbor', !packageMode && Boolean(state.focus && state.selected
-      && state.selected !== card.id && state.cards.get(state.selected)?.neighbors.has(card.id)));
+    node.classList.toggle('neighbor', packageMode
+      ? state.selectedPackageNeighbors.has(card.id)
+      : Boolean(state.focus && state.selected
+        && state.selected !== card.id && state.cards.get(state.selected)?.neighbors.has(card.id)));
     node.classList.toggle('dim', packageMode
-      ? !state.selectedPackageCards.has(card.id)
+      ? !state.selectedPackageCards.has(card.id) && !state.selectedPackageNeighbors.has(card.id)
       : Boolean(state.focus && state.selected
         && state.selected !== card.id && !state.cards.get(state.selected)?.neighbors.has(card.id)));
   }
@@ -2157,6 +2176,7 @@ function relayoutMap(options = {}) {
   if (packageSelection) {
     state.selectedPackage = refreshPackageSelection(packageSelection);
     state.selectedPackageCards = state.selectedPackage ? packageSelectionCards(state.selectedPackage) : new Set();
+    state.selectedPackageNeighbors = packageSelectionNeighbors(state.selectedPackageCards);
   }
   renderPackages();
   renderSections();

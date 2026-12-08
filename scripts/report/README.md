@@ -36,8 +36,9 @@ The interactive class map, unchanged from its own tool:
 - `shipped`/`all scripts` scope; a card shows its name until its `+` expands its members;
 - edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, coloured
   by read (green), write (red) or mixed;
-- selecting a class keeps its relations, hides the rest and dims unrelated classes; the inspector
-  shows lines at HEAD, members, and copy buttons;
+- selecting a class keeps its relations, hides the rest and dims unrelated classes; selecting a
+  package header lights its files and the files they connect to; the inspector shows lines at HEAD,
+  members, and copy buttons;
 - ❗ marks a non-entry class another package reaches into directly; ⚠️ a shared class used by one
   module; 💀 a class with no edges. The relations panel explains all three and hides
   `shared/log.gd`, `shared/perf.gd` and `config/api.gd` if asked;

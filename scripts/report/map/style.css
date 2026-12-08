@@ -172,7 +172,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
   font-size: 12px;
   white-space: nowrap;
 }
-body[data-lod="section"] .package-title, body[data-lod="class"] .package-title { opacity: 0; }
+body[data-lod="section"] .package-title, body[data-lod="class"] .package-title { opacity: 0; pointer-events: none; }
 .package-overlay {
   position: absolute;
   pointer-events: none;
@@ -219,6 +219,9 @@ body[data-lod="section"] .package-title, body[data-lod="class"] .package-title {
   background: color-mix(in srgb, var(--group) 7%, rgba(17, 20, 27, .9));
   cursor: pointer;
 }
+/* Hidden headers at the lower zoom levels must not swallow canvas drags. */
+body[data-lod="full"] .section-head { pointer-events: auto; }
+body[data-lod="full"] .section-head:hover { background: color-mix(in srgb, var(--group) 14%, rgba(17, 20, 27, .9)); }
 .section-title { font-family: var(--mono); font-size: 12px; color: var(--text); white-space: nowrap; }
 .section-title::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 2px; background: var(--group); }
 .section-sub { color: var(--faint); font-family: var(--mono); font-size: 9px; white-space: nowrap; }

@@ -191,7 +191,7 @@ func _rejoin_wanted(ctx: T.Context, frame: String) -> bool:
 		return false
 	if ctx.metrics.player_pony or World.headset_view():
 		return false
-	if not World.ready() or ctx.player == null or not is_instance_valid(ctx.player.rig()):
+	if not World.ready() or ctx.player == null or not ctx.player.live():
 		return false
 	if ctx.verdict != null and not ctx.verdict.skipped:
 		return ctx.verdict.grade != "bad"

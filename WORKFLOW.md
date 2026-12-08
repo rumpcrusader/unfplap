@@ -93,6 +93,22 @@ With no argument the same tool reports the source tree, `--scope` picks `shipped
   shadows source edits.
 - New `.gd` files must be tracked before a build; the pack manifest reads `git ls-files`.
 
+## Perf lab
+
+The perf lab profiles the settled world and both offerable poses, one frame at a time:
+
+```bash
+./lab-perf.sh                 # compare with the newest earlier run
+./lab-perf.sh --baseline FILE # compare with a named run
+```
+
+It needs the live display, the test world and the fetched assets. The run is unattended: it starts
+and ends each act itself, samples the profiler's window rows and per-frame chunk totals, and writes
+its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dist/perf/`:
+`index.html` is the readable page and `summary.md` the same data as text; earlier runs are kept under
+`dist/perf/runs/` for the baseline. `scripts/perf_report.py` is the reading half and accepts any run
+file directly. The report is evidence, not a gate; `PERF_TIMEOUT` caps the run.
+
 ## Lint
 
 `scripts/lint.sh` runs gdlint 4.5.0 over the shipped `.gd` files and the test suites. Install the

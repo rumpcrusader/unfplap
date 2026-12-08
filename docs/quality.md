@@ -102,3 +102,18 @@ sidecar split, and no other section repeats a size.
 
 The report's own self-test runs in the source-checks CI job, and the build job appends the report to
 the run's summary, so every run shows the composition of the pack it produced.
+
+## Perf report
+
+The perf report turns one lab run into a page and a Markdown summary. It is not a gate: no threshold
+turns a regression into a failure, and the raw run stays the evidence. It keeps the profiler's
+window rows as the chunk tree and the per-frame chunk series as the stacked timeline, so an average,
+a spike and the part that owns it are read together. The engine's frame-time distribution and the
+game's cost sit beside the mod's own cost, never as a share of a claimed capped rate.
+
+The report compares with an earlier run by scenario and by chunk, not across them: a start, an
+active pass and a finish have different frame counts. It also lists every profiler key the shipped
+scripts can emit and which of them the run actually saw, so an unexercised aspect is named instead
+of silently missing. The lab's own overhead — the profiler's panel and its window boundary — is part
+of the measurement and is called out; the run's world setup and settings travel with the data so a
+comparison is only made between like runs.

@@ -8,6 +8,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -19,6 +20,8 @@ class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity
 
 class FakePony extends Node3D:
 	var identity: Resource
+	var skeleton: Skeleton3D
+	var _model: Node3D
 
 
 func _pony(id: String) -> FakePony:
@@ -28,6 +31,20 @@ func _pony(id: String) -> FakePony:
 	pony.identity = identity
 	pony.set_meta("relationship_id", id)
 	root.add_child(pony)
+	return pony
+
+
+## A body with the game's real mare rig and coat, so the anatomy can attach and be measured.
+func _rigged_pony(id: String) -> FakePony:
+	var pony := _pony(id)
+	var scene := load("res://world/characters/hybrid_mare/body.glb").instantiate() as Node3D
+	pony._model = scene
+	pony.add_child(scene)
+	for child: Node in scene.find_children("*", "Skeleton3D", true, false):
+		var found := child as Skeleton3D
+		if found.find_bone("pony_hips") >= 0:
+			pony.skeleton = found
+			break
 	return pony
 
 
@@ -85,6 +102,43 @@ func run() -> void:
 	api.present(body)
 	check(is_instance_valid(api._parts.controller(body)),
 		"the core presents a body the roster assigned")
+
+	# A provider form can arrive after the node presented the body's default: the change service
+	# revises the same shared handle in place. The controller must refit from what it built, or the
+	# anatomy keeps the ordinary placement.
+	var anatomy_mode := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
+	var rigged := _rigged_pony("chrysalis")
+	(rigged.identity as FakeIdentity).character_id = "celestia"
+	rigged.set_meta("body_fit_id", "chrysalis")
+	var mare_form := BODY_FORM.BodyForm.new()
+	mare_form.pony_id = "chrysalis"
+	mare_form.fit_id = "chrysalis"
+	var rigged_handle := BODY_HANDLE.for_id("chrysalis", rigged, mare_form)
+	api.present(rigged, rigged_handle)
+	var rigged_controller := api._parts.controller(rigged)
+	check(is_instance_valid(rigged_controller), "a rigged body attaches its controller")
+	if is_instance_valid(rigged_controller):
+		check_eq(rigged_controller.placement.rig_id, "",
+			"the first form builds the shared mare placement")
+		var mare_scale: float = rigged_controller.placement.base_place().basis.get_scale().x
+		var princess := BODY_FORM.BodyForm.new()
+		princess.pony_id = "chrysalis"
+		princess.fit_id = "chrysalis"
+		princess.rig_id = "celestia"
+		BODY_HANDLE.for_id("chrysalis", rigged, princess)
+		api.present(rigged, rigged_handle)
+		check(api._parts.controller(rigged) == rigged_controller,
+			"an in-place revision keeps the controller")
+		check_eq(rigged_controller.placement.rig_id, "celestia",
+			"an in-place revision refits the princess rig")
+		check_approx(rigged_controller.placement.base_place().basis.get_scale().x,
+			mare_scale * BODY_RIG.size_of("celestia"),
+			"the anatomy follows the princess body size")
+	api.withdraw(rigged)
+	C._set_value("anatomy_mode", anatomy_mode)
+	root.remove_child(rigged)
+	rigged.free()
 
 	api.shutdown()
 	root.remove_child(api)

@@ -66,6 +66,11 @@ func run() -> void:
 	pony.set_meta("body_fit_id", "chrysalis")
 	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)),
 		"the body-fit metadata wins over the identity shape")
+	# The default own form keeps the identity's body shape as its rig even when the placement fit
+	# is a provider's custom row: the row is hers, her body is Celestia's.
+	var own := BODY_FORM.default_form(pony)
+	check_eq(own.fit_id, "chrysalis", "the default own form keeps the placement fit")
+	check_eq(own.rig_id, "celestia", "a custom placement row never names the body shape")
 	pony.remove_meta("body_fit_id")
 	pony.identity = null
 	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)), "no identity has no worn body shape")

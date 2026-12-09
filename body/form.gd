@@ -3,6 +3,7 @@ extends RefCounted
 ## that is not presented yet, or record the one that is leaving; `Body` owns the live one and the
 ## operations on it.
 
+const BodyRig := preload("../shared/body_rig.gd")
 const PonyId := preload("../shared/pony_id.gd")
 
 
@@ -27,8 +28,8 @@ class BodyForm extends RefCounted:
 		return form_id.is_empty()
 
 
-## Build the identity's own form for a pony: stable id, own name and fit, the body she is wearing as
-## the shape key, no source marker or tail root, and the body's live scale. A provider overrides it
+## Build the identity's own form for a pony: stable id, own name and fit, the body shape the identity
+## itself wears, no source marker or tail root, and the body's live scale. A provider overrides it
 ## with its form.
 static func default_form(pony: Node3D) -> BodyForm:
 	var form := BodyForm.new()
@@ -42,7 +43,10 @@ static func default_form(pony: Node3D) -> BodyForm:
 		if display != null and not str(display).strip_edges().is_empty():
 			form.form_name = str(display).strip_edges()
 	form.fit_id = body_fit_id(pony)
-	form.rig_id = form.fit_id
+	# A fit key names a body shape only when it is a known one; otherwise it is a placement row on
+	# the identity's own body (a provider's custom row is not the shape it sits on).
+	form.rig_id = form.fit_id if not BodyRig.is_ordinary(form.fit_id) \
+		else identity_key(identity)
 	var live_scale: Variant = pony.get("body_scale")
 	form.body_scale = maxf(float(live_scale), 0.1) if live_scale != null else 1.0
 	return form

@@ -32,6 +32,10 @@ var pony: Node3D
 var rig: RIG
 ## The presented body's shared handle. The form it carries is what the controller measures from.
 var _handle: Body = null
+## The rig and fit the placement and the parts were built for. The shared handle revises its form
+## in place, so the handle object cannot answer what changed since that build.
+var _built_rig_id := ""
+var _built_fit_id := ""
 ## The anatomy facade's dock-colour refresh. Called after attach/detach/tone changes.
 var dock_refresh := Callable()
 ## The status callback the API binds to its one signal. The act carries it.
@@ -137,14 +141,15 @@ func form_fit_id() -> String:
 ## A revised form on the same body: update the placement rig/fit and rebuild the parts that were
 ## fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
 func refresh_handle(value: Body) -> void:
-	var previous := handle()
 	set_handle(value)
 	invalidate_entrance()
 	if not is_attached():
 		return
 	var current := handle()
+	if current == null:
+		return
 	attach.mark_owned()
-	if _same_rig_and_fit(previous, current):
+	if _built_rig_id == current.rig_id() and _built_fit_id == current.fit_id():
 		apply_live()
 		return
 	var mesh: MeshInstance3D = attach.mesh
@@ -158,18 +163,12 @@ func refresh_handle(value: Body) -> void:
 		appearance.clear()
 		appearance.set_mesh(mesh, attach.skeleton)
 		appearance.attach_parts()
+	_built_rig_id = current.rig_id()
+	_built_fit_id = current.fit_id()
 	attach.mark_owned()
 	_apply_material()
 	_apply_place()
 	_apply_body_coat()
-
-
-## True when the two handles present the same body: the shape key and the placement row are
-## unchanged, and every number the anatomy measures from derives from those two.
-static func _same_rig_and_fit(a: Body, b: Body) -> bool:
-	if a == null or b == null:
-		return a == b
-	return a.fit_id() == b.fit_id() and a.rig_id() == b.rig_id()
 
 
 ## Create the per-act controller, owned here until `end_act()`.
@@ -272,6 +271,8 @@ func _attach() -> void:
 	appearance.set_handle(current)
 	appearance.set_mesh(mesh, attach.skeleton)
 	appearance.attach_parts()
+	_built_rig_id = current.rig_id()
+	_built_fit_id = current.fit_id()
 	attach.mark_owned()
 	_apply_material()
 	if not coat_line.rebuild():

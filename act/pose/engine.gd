@@ -141,26 +141,22 @@ func bind_ctx(ctx: T.Context) -> void:
 	_bind_face()
 
 
-## The body this engine poses, re-bound after a body swap.
 ## The standing body sway's last world offset, through the installed modifier.
 func sway_offset() -> Vector3:
 	return _mods.sway_offset() if _mods != null else Vector3.ZERO
 
 
+## The body this engine poses. The pose session binds it on construction and again on every body
+## swap, so the engine never reads the handle.
 func bind_body(body: Node3D) -> void:
 	if _released:
 		return
 	_body = body
 
 
-## The presented body, or null outside a scene.
+## The bound body, or null before the bind and after it is freed.
 func _pony() -> Node3D:
-	if is_instance_valid(_body):
-		return _body
-	if _ctx() == null:
-		return null
-	var value: Node3D = _ctx().mare.node() if _ctx().mare != null else null
-	return value if is_instance_valid(value) else null
+	return _body if is_instance_valid(_body) else null
 
 
 ## The act's stable id, or "" outside an act.

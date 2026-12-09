@@ -13,8 +13,8 @@
   --preload: #7f93b5;
   --load: #63c9d9;
   --type: #b58cff;
-  --incoming: #61c878;
-  --outgoing: #e06c75;
+  --incoming: #e06c75;
+  --outgoing: #61c878;
   --both: #79b8ff;
   --game: #7b8496;
   --row: 18px;
@@ -352,6 +352,9 @@ body[data-lod="section"] .section { background: transparent; border-color: trans
 .edge.extends { stroke: var(--extends); stroke-width: calc(1.45px * var(--edge-scale, 1)); opacity: .68; }
 .edge.load { stroke: var(--load); stroke-dasharray: 2 3; }
 .edge.type-edge { stroke: var(--type); stroke-dasharray: 1 3; opacity: .32; }
+.edge.dep-in { stroke: var(--incoming); }
+.edge.dep-out { stroke: var(--outgoing); }
+.edge.dep-both { stroke: var(--both); }
 .edge.static { opacity: .28; }
 .edge.hot { opacity: 1; stroke-width: calc(2px * var(--edge-scale, 1)); }
 .edge.dim { opacity: .06; }

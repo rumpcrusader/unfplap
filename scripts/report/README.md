@@ -38,9 +38,10 @@ The interactive class map, unchanged from its own tool:
   per class pair and coloured by kind; a pair that runs both ways is one line with arrows at both
   ends;
 - selecting a class keeps its relations, hides the rest and dims unrelated classes; its neighbours
-  are coloured by dependency direction: incoming green (they depend on the selection), outgoing red
-  (the selection depends on them), both blue. Selecting a package name does the same for its
-  external files; the inspector shows lines at HEAD, members, and copy buttons;
+  and the edges they share are coloured by dependency direction: incoming red (they depend on the
+  selection), outgoing green (the selection depends on them), both blue. Selecting a package name
+  does the same for its external files; the inspector shows lines at HEAD, members, and copy
+  buttons;
 - ❗ marks a non-entry class another package reaches into directly; ⚠️ a shared class used by one
   module; 💀 a class with no edges. The relations panel explains all three and hides
   `shared/log.gd`, `shared/perf.gd` and `config/api.gd` if asked;

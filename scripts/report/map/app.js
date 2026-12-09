@@ -1685,7 +1685,7 @@ function clearSelection() {
   }
   for (const section of state.sections) section.el?.classList.remove('selected');
   for (const edge of [...state.edges, ...state.typeEdges]) {
-    edge.el?.classList.remove('hot', 'dim', 'hidden');
+    edge.el?.classList.remove('hot', 'dim', 'hidden', 'dep-in', 'dep-out', 'dep-both');
   }
   showInspectorEmpty();
   setInspector(false);
@@ -1737,6 +1737,36 @@ function cssEscape(text) {
   return text.replace(/["\\]/g, '\\$&');
 }
 
+function edgeDirection(edge, id) {
+  let incoming = false;
+  let outgoing = false;
+  if (state.selectedPackage) {
+    const ids = state.selectedPackageCards;
+    for (const link of edgeLinks(edge)) {
+      const fromInside = ids.has(link.s);
+      const toInside = ids.has(link.t);
+      if (fromInside && !toInside) outgoing = true;
+      else if (toInside && !fromInside) incoming = true;
+    }
+  } else if (id) {
+    for (const link of edgeLinks(edge)) {
+      if (link.s === id) outgoing = true;
+      if (link.t === id) incoming = true;
+    }
+  }
+  if (incoming && outgoing) return 'both';
+  if (incoming) return 'in';
+  if (outgoing) return 'out';
+  return '';
+}
+
+function setEdgeDirection(edge, direction) {
+  if (!edge.el) return;
+  edge.el.classList.toggle('dep-in', direction === 'in');
+  edge.el.classList.toggle('dep-out', direction === 'out');
+  edge.el.classList.toggle('dep-both', direction === 'both');
+}
+
 function highlightEdges(id) {
   if (state.selectedPackage) {
     const ids = state.selectedPackageCards;
@@ -1745,6 +1775,7 @@ function highlightEdges(id) {
       edge.el?.classList.toggle('hot', touches);
       edge.el?.classList.toggle('hidden', !touches);
       edge.el?.classList.remove('dim');
+      setEdgeDirection(edge, touches ? edgeDirection(edge, id) : '');
     }
     return;
   }
@@ -1754,6 +1785,7 @@ function highlightEdges(id) {
     edge.el?.classList.toggle('hot', touches);
     edge.el?.classList.toggle('hidden', focused && !touches);
     edge.el?.classList.remove('dim');
+    setEdgeDirection(edge, touches ? edgeDirection(edge, id) : '');
   }
 }
 

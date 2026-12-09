@@ -1,6 +1,54 @@
 {
   "accesses": [
     {
+      "from": "act/body/actions.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/actions.gd",
+      "access": "player.rig",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/face.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/kiss.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/kiss.gd",
+      "access": "player.rig",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/reactions.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/session.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
+      "from": "act/body/wings.gd",
+      "access": "body.node",
+      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "expires": "next-review"
+    },
+    {
       "from": "act/hands/controller.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -52,6 +100,30 @@
       "from": "act/stool.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
+      "expires": "next-review"
+    },
+    {
+      "from": "debug/executor.gd",
+      "access": "body.node",
+      "reason": "The debug tools hand the act's mare to the game's own idle API; waits for a typed action.",
+      "expires": "next-review"
+    },
+    {
+      "from": "tests/act/body/test_session.gd",
+      "access": "body.node",
+      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
+      "expires": "next-review"
+    },
+    {
+      "from": "tests/act/test_handover.gd",
+      "access": "body.node",
+      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
+      "expires": "next-review"
+    },
+    {
+      "from": "tests/act/test_node.gd",
+      "access": "body.node",
+      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
       "expires": "next-review"
     }
   ]

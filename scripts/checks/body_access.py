@@ -1,15 +1,17 @@
-"""The body-access report: raw presented-body escapes outside the body package.
+"""The body-access report: raw presented-body escapes outside the body component.
 
-The first stage is advisory. It reports the act tree's remaining raw handle accesses and compares
-them with a baseline ledger; it does not fail the build. The ledger is the migration list and may
-only shrink before the check is promoted to enforcement.
+The first stage is advisory. It reports the mod's remaining raw handle accesses and compares them
+with a baseline ledger; it does not fail the build. The ledger is the migration list and may only
+shrink before the check is promoted to enforcement. The body component and that component's own
+tests are the only code outside it: the act's presentation package writes the handle but reads the
+node like any other consumer, so it is on the ledger rather than excused from it.
 """
 from __future__ import annotations
 
 import json
 import re
 
-from .context import ARCH, ROOT, load_json, read_text
+from .context import ARCH, all_sources, load_json, read_text
 from .failure import Failure, rel
 from .imports import preload_aliases, resolve_import
 from .text import line_of, mask_comments
@@ -19,7 +21,7 @@ BODY_HANDLE = "body/handle.gd"
 PLAYER_BODY = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
 
-BODY_METHODS = ("node", "affection")
+BODY_METHODS = ("node", "anatomy", "affection")
 PLAYER_METHODS = ("node", "rig", "visible_body", "affection")
 
 # The act context fields and the body-session reads that always mean a body handle.
@@ -36,6 +38,7 @@ PLAYER_RECEIVERS = {
 
 REASONS = {
     "body.node": "The body node is still handed to a stock scene API; waits for a typed body action.",
+    "body.anatomy": "The anatomy view is still read directly; waits for a typed body action.",
     "player.node": "The player node is still read directly; waits for a typed player action.",
     "player.rig": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
     "player.visible_body": "The stock affection or pose API takes the visible body node; waits for a typed action.",
@@ -43,10 +46,18 @@ REASONS = {
     "player.affection": "The stock affection attachment is still read directly; waits for a typed affection handle.",
 }
 
+# A path outranks the access kind: the act's presentation package owns the handle's writes, not the
+# raw reads, so its rows say that instead of repeating the stock-API reason.
+PATH_REASONS = {
+    "act/body/": "The act's presentation package holds the node until it folds into the body component.",
+    "debug/": "The debug tools hand the act's mare to the game's own idle API; waits for a typed action.",
+    "tests/act/": "A suite still asserts on the raw node; it moves to the handle's own reads.",
+}
+
 
 def body_access_path_allowed(path: str) -> bool:
-    """The body package, tests and tools are outside the report."""
-    return path.startswith(("body/", "act/body/", "tests/", "tools/"))
+    """The body component and the body component's own tests are outside the report."""
+    return path.startswith(("body/", "tests/body/"))
 
 
 def _aliases(path: str, text: str) -> dict[str, str]:
@@ -145,14 +156,15 @@ def access_rows(path: str, text: str) -> list[dict[str, object]]:
 
 
 def scan_body_access() -> list[dict[str, object]]:
-    """The act tree's raw accesses outside the body package."""
+    """The mod's raw accesses outside the body component."""
     rows: list[dict[str, object]] = []
-    for path in sorted((ROOT / "act").rglob("*.gd")):
+    for path in all_sources():
         name = rel(path)
         if body_access_path_allowed(name):
             continue
         rows.extend(access_rows(name, read_text(str(path))))
-    return rows
+    return sorted(rows, key=lambda row: (str(row["from"]), int(row["line"]),
+                                         str(row["access"])))
 
 
 def body_access_keys(rows: list[dict[str, object]]) -> set[tuple[str, str]]:
@@ -166,6 +178,13 @@ def body_access_diff(current: set[tuple[str, str]],
     return sorted(current - ledger), sorted(ledger - current)
 
 
+def _reason(path: str, access: str) -> str:
+    for prefix, reason in PATH_REASONS.items():
+        if path.startswith(prefix):
+            return reason
+    return REASONS.get(access, "Existing raw body access; waits for a typed body action.")
+
+
 def body_access_ledger_rows(rows: list[dict[str, object]]) -> list[dict[str, str]]:
     """One reviewed row per file and access kind; line numbers stay out of the ledger."""
     found: dict[tuple[str, str], dict[str, str]] = {}
@@ -176,7 +195,7 @@ def body_access_ledger_rows(rows: list[dict[str, object]]) -> list[dict[str, str
         found[key] = {
             "from": key[0],
             "access": key[1],
-            "reason": REASONS.get(key[1], "Existing raw body access; waits for a typed body action."),
+            "reason": _reason(key[0], key[1]),
             "expires": "next-review",
         }
     return [found[key] for key in sorted(found)]

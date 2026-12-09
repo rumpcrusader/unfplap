@@ -717,7 +717,11 @@ BODY_ACCESS_CASES = (
      "func f(session: BodySession) -> void:\n\tsession.mare().node()\n", ["body.node"]),
     ("typed views allowed", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n"
-     "\tbody.pony()\n\tbody.navigator()\n\tbody.physical()\n", []),
+     "\tbody.pony()\n\tbody.navigator()\n\tbody.physical()\n"
+     "\tbody.coat()\n\tbody.tail()\n", []),
+    ("typed body anatomy", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.anatomy()\n",
+     ["body.anatomy"]),
     ("comment ignored", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\t# body.node()\n", []),
     ("player visible body", "act/x.gd",
@@ -734,10 +738,12 @@ BODY_ACCESS_CASES = (
 )
 BODY_ACCESS_PATH_CASES = (
     ("body component exempt", "body/handle.gd", True),
-    ("act body package exempt", "act/body/face.gd", True),
-    ("test tree exempt", "tests/body/test_handle.gd", True),
-    ("tools exempt", "tools/x.gd", True),
+    ("body tests exempt", "tests/body/test_handle.gd", True),
+    ("act body package reported", "act/body/face.gd", False),
+    ("other suites reported", "tests/act/test_node.gd", False),
+    ("tools reported", "tools/x.gd", False),
     ("act consumer reported", "act/rejoin.gd", False),
+    ("debug consumer reported", "debug/executor.gd", False),
 )
 BODY_ACCESS_DIFF_CASES = (
     ("new and stale rows",

@@ -41,9 +41,11 @@ contracts, shared data and other components' public files, and never a private f
 owner. It ships `docs/<id>.md`.
 
 `body/` is the first component: the stable mare and player body handles and the passive physical
-view. The Act holds the mare's handle; the body session and the presentation modules remain act
-parts under `act/body/`. Raw presented-body access belongs to those two packages; the body-access
-gate reports the remaining act-tree escapes and its ledger may only shrink.
+view. Every consumer may construct a handle from a node it holds; only the body package retargets
+one. The Act holds the mare's handle; the body session and the presentation modules remain act
+parts under `act/body/`, and they are the handle's only writers. Raw presented-body reads belong to
+`body/` alone, so the act's presentation package sits on the body-access ledger with every other
+consumer, and the ledger may only shrink.
 
 `body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
 and does not route through the world facade; the exception is provisional, and a formal contract for

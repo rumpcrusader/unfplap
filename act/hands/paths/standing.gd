@@ -2,7 +2,6 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing caress path: the marked-area chain with the procedural flank/rump fallback.
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-const Coat := preload("res://mods/unfplap/body/coat.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/standing")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -76,7 +75,7 @@ func _authored_candidates(hand_side: MODEL.Side, context: MODEL.CaressContext,
 
 func _procedural_candidate(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> MODEL.Candidate:
-	var coat := _coat_view()
+	var coat := _coat()
 	if coat == null or not coat.present():
 		return null
 	var centers := coat.centers()
@@ -166,7 +165,7 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 		return path
 	PERF.begin("caress_path")
 	path = PATH.new()
-	var built := path.build_areas(pony, hand_side, "standing")
+	var built := path.build_areas(pony, _coat(), hand_side, "standing")
 	PERF.end("caress_path")
 	if not built:
 		_path_failed[key] = true

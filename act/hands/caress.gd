@@ -57,7 +57,10 @@ func tick(delta: float) -> void:
 		end()
 		_oral_was_active = false
 		return
-	ANCHORS.prefit_tick(_host().pony())
+	var host := _host()
+	var body := host.body() if host != null else null
+	if body != null:
+		ANCHORS.prefit_tick(host.pony(), body.coat())
 	_oral_tick()
 	warm()
 	# Hold-X auto settings owns A/D and Z/C, so the keys freeze while the layer is open.

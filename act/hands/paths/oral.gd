@@ -93,7 +93,7 @@ func _path_for(anchor_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 		return path
 	PERF.begin("caress_path")
 	path = PATH.new()
-	var built := path.build_single_area(pony, anchor_side, "head_side")
+	var built := path.build_single_area(pony, _coat(), anchor_side, "head_side")
 	PERF.end("caress_path")
 	if not built:
 		_failed[key] = true

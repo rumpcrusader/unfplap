@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const ARM := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-const FIT := preload("res://mods/unfplap/act/hands/coat_fit.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 const SYSTEM := preload("res://mods/unfplap/act/hands/placement.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const FLANK := preload("res://mods/unfplap/act/hands/paths/standing.gd")
@@ -21,6 +21,9 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+
+## The handles behind the coat views, kept for the suite's run: a view holds its owner weakly.
+var _handles: Array[BODY] = []
 
 
 class FlankPony extends Node3D:
@@ -332,11 +335,12 @@ func run() -> void:
 	body_pony._model = body_scene as Node3D
 	body_pony.skeleton = body_sk
 	body_pony.head = fake_head
-	var torso_primitive: Variant = FIT.primitive(body_pony, "torso", flank_authored)
+	var torso_primitive: Variant = _coat_for(body_pony).primitive("torso", flank_authored,
+		Coat.MAX_DISTANCE_M)
 	check(torso_primitive != null, "the coat fit returns a primitive for an authored area")
 	if torso_primitive != null:
-		check(float(torso_primitive.radius) >= FIT.MIN_RADIUS_M
-			and float(torso_primitive.radius) <= FIT.MAX_RADIUS_M,
+		check(float(torso_primitive.radius) >= Coat.MIN_RADIUS_M
+			and float(torso_primitive.radius) <= Coat.MAX_RADIUS_M,
 			"the fitted radius stays inside the scan bounds")
 		check((torso_primitive.normal as Vector3).length() > 0.99,
 			"the fitted sphere carries a unit coat normal")
@@ -344,17 +348,20 @@ func run() -> void:
 			"the fitted sphere carries its skin influences")
 		check(float(torso_primitive.residual_mm) < 20.0,
 			"the fitted sphere stays close to the coat")
-		check(FIT.primitive(body_pony, "torso", flank_authored) == torso_primitive,
+		check(_coat_for(body_pony).primitive("torso", flank_authored, Coat.MAX_DISTANCE_M)
+			== torso_primitive,
 			"the coat fit is cached per skin and area")
-	var head_primitive: Variant = FIT.primitive(head_pony, "head", head_side_left)
-	check(head_primitive != null and float(head_primitive.radius) >= FIT.MIN_RADIUS_M,
+	var head_primitive: Variant = _coat_for(head_pony).primitive("head", head_side_left,
+		Coat.MAX_DISTANCE_M)
+	check(head_primitive != null and float(head_primitive.radius) >= Coat.MIN_RADIUS_M,
 		"the head area fits its own sphere")
-	check(FIT.primitive(head_pony, "torso", Vector3(100.0, 100.0, 100.0)) == null,
+	check(_coat_for(head_pony).primitive("torso", Vector3(100.0, 100.0, 100.0),
+		Coat.MAX_DISTANCE_M) == null,
 		"an area beyond the coat tolerance finds no primitive")
 
 	# Authored anchors from the Blender vertex groups, one fitted sphere each.
 	var authored_path: Variant = PATH.new()
-	check(bool(authored_path.call("build", body_pony, MODEL.Side.RIGHT)),
+	check(bool(authored_path.call("build", body_pony, _coat_for(body_pony), MODEL.Side.RIGHT)),
 		"the authored path builds on the real body")
 	var built: MODEL.Sample = _sample_path(authored_path, 0.0)
 	check(built != null, "the built path samples")
@@ -367,7 +374,7 @@ func run() -> void:
 	var authored_sides: Array[MODEL.Side] = [MODEL.Side.LEFT, MODEL.Side.RIGHT]
 	for side: MODEL.Side in authored_sides:
 		var side_name := MODEL.side_key(side)
-		var anchors: Array = authored_path.call("_build_authored", body_pony, side, "one")
+		var anchors: Array = authored_path.call("_build_authored", body_pony, _coat_for(body_pony), side, "one")
 		check(anchors.size() == 5, "the authored %s path has five anchors" % side_name)
 		var authored_ids: Array = []
 		for anchor_value: Variant in anchors:
@@ -388,7 +395,7 @@ func run() -> void:
 				"the authored %s %s is on the authored %s side" % [side_name, anchor.id, side_name])
 			check(anchor.radius > 0.0 and not anchor.influences.is_empty(),
 				"the authored %s %s carries its sphere and skin" % [side_name, anchor.id])
-		var anchors_two: Array = authored_path.call("_build_authored", body_pony, side, "two")
+		var anchors_two: Array = authored_path.call("_build_authored", body_pony, _coat_for(body_pony), side, "two")
 		check(anchors_two.size() == 3,
 			"the authored %s second path has three anchors" % side_name)
 		var ids_two: Array = []
@@ -404,7 +411,8 @@ func run() -> void:
 
 	# Marked area chain: the JSON standing order is a lean-sampled chain of fitted spheres.
 	var area_path: Variant = PATH.new()
-	check(bool(area_path.call("build_areas", body_pony, MODEL.Side.LEFT, "standing")),
+	check(bool(area_path.call("build_areas", body_pony, _coat_for(body_pony), MODEL.Side.LEFT,
+		"standing")),
 		"the marked area path builds for the left hand")
 	var area_ids: Array = []
 	for anchor_value: Variant in (area_path.get("anchors") as Array):
@@ -438,7 +446,8 @@ func run() -> void:
 		check(area_neutral.center.is_finite() and area_neutral.radius > 0.0,
 			"the area sample carries its fitted sphere")
 	var area_right: Variant = PATH.new()
-	check(bool(area_right.call("build_areas", body_pony, MODEL.Side.RIGHT, "standing")),
+	check(bool(area_right.call("build_areas", body_pony, _coat_for(body_pony), MODEL.Side.RIGHT,
+		"standing")),
 		"the marked area path builds for the right hand")
 	var area_right_start: MODEL.Sample = _sample_path(area_right, 0.0)
 	check(area_right_start != null and area_right_start.point.x > 0.0,
@@ -450,7 +459,8 @@ func run() -> void:
 	var single_sides: Array[MODEL.Side] = [MODEL.Side.LEFT, MODEL.Side.RIGHT]
 	for side: MODEL.Side in single_sides:
 		var side_name := MODEL.side_key(side)
-		check(bool(single_path.call("build_single_area", head_pony, side, "head_side")),
+		check(bool(single_path.call("build_single_area", head_pony, _coat_for(head_pony), side,
+			"head_side")),
 			"the head side area builds one %s node" % side_name)
 		var single: MODEL.Anchor = (single_path.get("anchors") as Array)[0]
 		check(single != null and _anchor_point(single).distance_to(
@@ -465,7 +475,8 @@ func run() -> void:
 	oral_pony.head = fake_head
 	head_root.add_child(oral_pony)
 	var oral_path: Variant = ORAL.new()
-	oral_path.call("setup", oral_pony, null)
+	var oral_ctx := _ctx_for(oral_pony)
+	oral_path.call("setup", oral_pony, oral_ctx)
 	var oral_context := MODEL.CaressContext.new()
 	oral_context.lean = 0.0
 	var oral_left: Array = oral_path.call("candidates", MODEL.Side.LEFT, oral_context)
@@ -558,7 +569,8 @@ func run() -> void:
 	stand_flank.normals = [Vector3.RIGHT, Vector3.LEFT]
 	stand_pony.add_child(stand_flank)
 	var standing_path: Variant = FLANK.new()
-	standing_path.call("setup", stand_pony, null)
+	var stand_path_ctx := _ctx_for(stand_pony)
+	standing_path.call("setup", stand_pony, stand_path_ctx)
 	var left_shoulder: MODEL.ShoulderPoint = standing_path.call("shoulder_point",
 		MODEL.Side.LEFT)
 	var right_shoulder: MODEL.ShoulderPoint = standing_path.call("shoulder_point",
@@ -646,7 +658,8 @@ func run() -> void:
 
 	# The authored spheres are skinned to her body; a torso turn must carry the contacts with it.
 	var anchor_path: Variant = PATH.new()
-	check(bool(anchor_path.call("build_areas", stand_pony, MODEL.Side.LEFT, "standing")),
+	check(bool(anchor_path.call("build_areas", stand_pony, _coat_for(stand_pony),
+		MODEL.Side.LEFT, "standing")),
 		"the authored standing areas build for the skin")
 	var still_world: Array = anchor_path.call("skinned")
 	for name: String in ["pony_spine1", "pony_spine2", "pony_spine3"]:
@@ -670,7 +683,8 @@ func run() -> void:
 	# The background fit fills the cache one area per tick while the act poses, and the warm
 	# build waits for it so the first caress press pays nothing.
 	var prefetched := 0
-	while prefetched < 400 and PATH.prefit_tick(stand_pony):
+	var stand_coat := _coat_for(stand_pony)
+	while prefetched < 400 and PATH.prefit_tick(stand_pony, stand_coat):
 		prefetched += 1
 	check(not PATH.prefit_pending(stand_pony), "the background coat fit drains its queue")
 	check(prefetched >= 20, "the background fit covers every authored area")
@@ -856,16 +870,31 @@ func _check_anchor_remap() -> void:
 	pony.free()
 
 
+## The act context a path needs for its coat view, with one body handle for the fixture pony.
+func _ctx_for(pony_node: Node3D) -> T.Context:
+	var ctx := T.Context.new()
+	ctx.mare = BODY.new(pony_node, "", null)
+	return ctx
+
+
+## A coat view for one fixture pony, with its handle kept alive for the run.
+func _coat_for(pony_node: Node3D) -> Coat:
+	var body := BODY.new(pony_node, "", null)
+	_handles.append(body)
+	return body.coat()
+
+
 ## A remapped point that misses the coat by more than its own allowance, or a patch with no
 ## curvature, is not a sphere the palm can ride: the fit is rejected so the path can fall back.
 func _check_fit_reject() -> void:
 	var made := _path_fixture()
 	var pony: FakePony = made["pony"]
-	var far: Variant = FIT.primitive(pony, "torso", Vector3(0.1, 0.15, 0.1),
-		FIT.REMAPPED_DISTANCE_M)
+	var coat := _coat_for(pony)
+	var far: Variant = coat.primitive("torso", Vector3(0.1, 0.15, 0.1),
+		Coat.REMAPPED_DISTANCE_M)
 	check(far == null, "a remapped point beyond the snap allowance is rejected")
-	var flat: Variant = FIT.primitive(pony, "torso", Vector3(0.1, 0.1, 0.1),
-		FIT.REMAPPED_DISTANCE_M)
+	var flat: Variant = coat.primitive("torso", Vector3(0.1, 0.1, 0.1),
+		Coat.REMAPPED_DISTANCE_M)
 	check(flat == null, "a remapped flat patch with no fitted curvature is rejected")
 	(made["root"] as Node).free()
 	pony.free()

@@ -144,7 +144,7 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 		return path
 	PERF.begin("caress_path")
 	path = PATH.new()
-	var built := path.build(pony, hand_side, _camera_position(), path_id)
+	var built := path.build(pony, _coat(), hand_side, _camera_position(), path_id)
 	PERF.end("caress_path")
 	if not built:
 		return null

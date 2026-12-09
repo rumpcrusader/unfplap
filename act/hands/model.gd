@@ -251,35 +251,6 @@ class SmackTarget extends RefCounted:
 	var reaching := false
 
 
-## The mesh and skeleton the caress reads for one coat region.
-class CoatMesh extends RefCounted:
-	var mesh: MeshInstance3D = null
-	var skeleton: Skeleton3D = null
-	var surface := -1
-
-
-## One bone influence of a fitted coat vertex.
-class CoatInfluence extends RefCounted:
-	var bone_name := ""
-	var bind := Transform3D.IDENTITY
-	var weight := 0.0
-
-	func _init(name := "", bind_pose := Transform3D.IDENTITY, amount := 0.0) -> void:
-		bone_name = name
-		bind = bind_pose
-		weight = amount
-
-
-## One fitted rest-space coat sphere.
-class CoatPrimitive extends RefCounted:
-	var center := Vector3.ZERO
-	var normal := Vector3.UP
-	var radius := 0.0
-	var influences: Array[CoatInfluence] = []
-	var residual_mm := 0.0
-	var snap_mm := 0.0
-
-
 static func side_key(side: SELF.Side) -> String:
 	if side == Side.LEFT:
 		return "left"

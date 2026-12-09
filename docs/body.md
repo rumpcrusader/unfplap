@@ -55,9 +55,10 @@ touch answers are null when the raw game part is absent or stale; a caller guard
 of building one from a raw node.
 
 The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
-nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, and
-the stock jiggle hit, so a hand asks her body for the surface instead of reading a patch node. It
-composes the physical sub-view and follows the same retarget, keeping no node of its own.
+nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, the
+stock jiggle hit, and the sphere fitted to the coat around an authored caress point, so a hand asks
+her body for the surface instead of reading a patch node or a mesh. It composes the physical
+sub-view and follows the same retarget, keeping no node of its own.
 
 ## The body-bound parts
 

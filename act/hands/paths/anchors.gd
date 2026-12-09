@@ -1,7 +1,7 @@
 extends RefCounted
 ## Sphere-anchored caress path: one fitted sphere per authored area, sampled analytically.
 
-const FIT := preload("res://mods/unfplap/act/hands/coat_fit.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/anchors")
@@ -28,8 +28,8 @@ var debug_notes: Array[String] = []
 
 
 ## The authored slot chain in `anchors.json` / `anchors2.json`.
-func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3.INF,
-		path_id := "one") -> bool:
+func build(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
+		_camera_position := Vector3.INF, path_id := "one") -> bool:
 	valid = false
 	anchors.clear()
 	belly_u = BELLY_U
@@ -40,7 +40,7 @@ func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3
 	if not _authored_ready(hand_side, path_id):
 		debug_notes.append("authored path %s missing" % path_id)
 		return false
-	anchors = _build_authored(pony_node, hand_side, path_id)
+	anchors = _build_authored(pony_node, coat, hand_side, path_id)
 	_update_belly_u()
 	if anchors.size() < 3:
 		return false
@@ -52,7 +52,8 @@ func build(pony_node: Node3D, hand_side: MODEL.Side, _camera_position := Vector3
 ## The marked caress areas as a lean-sampled chain, one fitted sphere per area. The area file is
 ## written in her own body sides, so the hand side is taken as it stands; the slot chains are
 ## written from Anon's side instead, which is why the oral single area reads the other one.
-func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) -> bool:
+func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
+		pose_name: String) -> bool:
 	valid = false
 	anchors.clear()
 	belly_u = 0.0
@@ -87,7 +88,7 @@ func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) ->
 			continue
 		var region := str((entry as Dictionary).get("region", "torso"))
 		var roll := float((entry as Dictionary).get("roll", 1.0))
-		var anchor := _anchor(pony_node, region, position)
+		var anchor := _anchor(pony_node, coat, region, position)
 		if anchor == null:
 			debug_notes.append("area %s miss" % slot)
 			continue
@@ -106,7 +107,8 @@ func build_areas(pony_node: Node3D, hand_side: MODEL.Side, pose_name: String) ->
 
 
 ## One fixed area, for paths that hold a single node: no chain, start or lean sampling.
-func build_single_area(pony_node: Node3D, hand_side: MODEL.Side, area_name: String) -> bool:
+func build_single_area(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
+		area_name: String) -> bool:
 	valid = false
 	anchors.clear()
 	single_mode = "palm"
@@ -134,7 +136,7 @@ func build_single_area(pony_node: Node3D, hand_side: MODEL.Side, area_name: Stri
 	var region := str((entry as Dictionary).get("region", "head"))
 	var roll := float((entry as Dictionary).get("roll", 1.0))
 	single_mode = str((entry as Dictionary).get("mode", "palm"))
-	var anchor := _anchor(pony_node, region, position)
+	var anchor := _anchor(pony_node, coat, region, position)
 	if anchor == null:
 		debug_notes.append("area %s miss" % area_name)
 		return false
@@ -251,22 +253,21 @@ func skinned() -> Array[MODEL.AnchorWorld]:
 
 
 ## One fitted anchor: the area's sphere plus the skin that places it on the posed body.
-func _anchor(pony_node: Node3D, region: String, position: Vector3) -> MODEL.Anchor:
-	var found := FIT.find_mesh(pony_node, region)
+func _anchor(pony_node: Node3D, coat: Coat, region: String, position: Vector3) -> MODEL.Anchor:
+	var found := coat.mesh(region) if coat != null else null
 	if found == null:
 		return null
 	var skeleton: Skeleton3D = found.skeleton
 	if not is_instance_valid(skeleton):
 		return null
 	var placed := _body_position(pony_node, region, position)
-	var primitive := FIT.primitive(pony_node, region, placed,
-		_fit_distance(pony_node, region))
+	var primitive := coat.primitive(region, placed, _fit_distance(pony_node, region))
 	if primitive == null:
 		L.debug("caress area miss region=%s rig=%s authored=%s mapped=%s", [
 			region, _rig(pony_node).id, str(position), str(placed)])
 		return null
 	var influences: Array[MODEL.Influence] = []
-	for influence: MODEL.CoatInfluence in primitive.influences:
+	for influence: Coat.CoatInfluence in primitive.influences:
 		var bone := skeleton.find_bone(influence.bone_name)
 		if bone < 0:
 			continue
@@ -310,11 +311,11 @@ static func _body_scale(pony_node: Node3D) -> float:
 ## A remapped point may miss the coat by more than an authored one does, so it may snap farther.
 static func _fit_distance(pony_node: Node3D, region: String) -> float:
 	if region == "head":
-		return FIT.MAX_DISTANCE_M
+		return Coat.MAX_DISTANCE_M
 	var rig := _rig(pony_node)
 	if rig == null or rig.is_ordinary():
-		return FIT.MAX_DISTANCE_M
-	return FIT.REMAPPED_DISTANCE_M
+		return Coat.MAX_DISTANCE_M
+	return Coat.REMAPPED_DISTANCE_M
 
 
 ## The presented body's rig. A body-fit key with no princess profile falls back to the identity.
@@ -339,7 +340,7 @@ static func _rig_note(pony_node: Node3D) -> String:
 
 
 ## Fit one authored area per call while an act poses; true while entries remain for this pony.
-static func prefit_tick(pony_node: Node3D) -> bool:
+static func prefit_tick(pony_node: Node3D, coat: Coat) -> bool:
 	if not is_instance_valid(pony_node):
 		return false
 	var id := int(pony_node.get_instance_id())
@@ -349,10 +350,9 @@ static func prefit_tick(pony_node: Node3D) -> bool:
 	if _prefit.is_empty():
 		return false
 	var entry: MODEL.AnchorPoint = _prefit.pop_front()
-	var found := FIT.find_mesh(pony_node, entry.region)
+	var found := coat.mesh(entry.region) if coat != null else null
 	if found != null:
-		FIT.primitive(pony_node, entry.region,
-			_body_position(pony_node, entry.region, entry.position),
+		coat.primitive(entry.region, _body_position(pony_node, entry.region, entry.position),
 			_fit_distance(pony_node, entry.region))
 	return not _prefit.is_empty()
 
@@ -461,7 +461,7 @@ func _authored_ready(hand_side: MODEL.Side, path_id: String) -> bool:
 
 
 ## Authored path from the Blender vertex groups: each slot is one fitted sphere.
-func _build_authored(pony_node: Node3D, hand_side: MODEL.Side,
+func _build_authored(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		path_id: String) -> Array[MODEL.Anchor]:
 	var data := _authored(path_id)
 	var order: Variant = data.get("order", [])
@@ -485,7 +485,7 @@ func _build_authored(pony_node: Node3D, hand_side: MODEL.Side,
 		var position := _entry_position(entry)
 		if not position.is_finite():
 			return []
-		var anchor := _anchor(pony_node, region, position)
+		var anchor := _anchor(pony_node, coat, region, position)
 		if anchor == null:
 			debug_notes.append("authored %s miss" % slot)
 			return []

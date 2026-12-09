@@ -3,6 +3,7 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 
 
 var pony: Node3D = null
@@ -19,6 +20,12 @@ func _ctx() -> T.Context:
 func setup(pony_node: Node3D, ctx: T.Context = null) -> void:
 	pony = pony_node
 	_ctx_ref = weakref(ctx)
+
+
+## The coat view of the act's presented body, or null outside an act.
+func _coat() -> Coat:
+	var ctx := _ctx()
+	return ctx.mare.coat() if ctx != null and ctx.mare != null else null
 
 
 func candidates(_side: MODEL.Side, _context: MODEL.CaressContext) -> Array[MODEL.Candidate]:

@@ -316,7 +316,7 @@ func _skeleton() -> Skeleton3D:
 func _start_base_kiss() -> bool:
 	var body_node := mare
 	if not is_instance_valid(body_node) or not World.ready() \
-			or _player == null or not is_instance_valid(_player.rig()):
+			or _player == null or not _player.live():
 		L.debug("base refuse reason=no_body pony=%s", [pony_id])
 		return false
 	var affection := body_node.get_node_or_null("Affection")
@@ -374,7 +374,7 @@ func _end_base_kiss() -> void:
 		affection_view.cancel_afterglow(affection)
 	if is_instance_valid(World.world_root()):
 		World.affection().clear_kisser()
-	if _player != null and is_instance_valid(_player.rig()) and reads.live:
+	if _player != null and _player.live() and reads.live:
 		_player.set_kiss_hold(true)
 	_base_kiss_releasing = is_instance_valid(_base_kiss_pose)
 	_stop_kiss_reach()

@@ -1,12 +1,6 @@
 {
   "accesses": [
     {
-      "from": "act/aftercare/beat.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/checks.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -50,12 +44,6 @@
     },
     {
       "from": "act/pose/engine.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/pose/tail_tuck.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"

@@ -17,11 +17,13 @@ the one suspend/resume around a body the act is driving, and the service never r
 answers the current node, form, scale, transform, collision body and identity, and exposes typed
 world views for the game reads the body owns. One body can buck another, and the handle owns the
 carry too: it answers whether the player's reach already holds her and ends her hold interaction,
-and the act only decides when she uses them. The aftercare beat and the cuddle rejoin are attached
-to her body through the handle, which keeps one instance per name. The node is the one escape hatch
-for a game API that structurally needs it; it is guarded by the live answer and is never stored
-across a body change. A consumer does not test the handle itself for validity, does not resolve her
-form from the roster and does not read a provider record. Those are body-service questions.
+and the act only decides when she uses them. It also carries the world-visible flags the act sets
+on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
+itself. The aftercare beat and the cuddle rejoin are attached to her body through the handle, which
+keeps one instance per name. The node is the one escape hatch for a game API that structurally
+needs it; it is guarded by the live answer and is never stored across a body change. A consumer
+does not test the handle itself for validity, does not resolve her form from the roster and does
+not read a provider record. Those are body-service questions.
 
 `BodySession` is the act's one body surface. It carries the stable handles, the current suspended
 and live phase, and the presentation verbs the states and the debug tools call. `BodyActions` is
@@ -61,6 +63,11 @@ nearest point and outward normal for a palm, the posed patch's frame, hull point
 stock jiggle hit, and the sphere fitted to the coat around an authored caress point, so a hand asks
 her body for the surface instead of reading a patch node or a mesh. It composes the physical
 sub-view and follows the same retarget, keeping no node of its own.
+
+The tail view is a third passive view. `Tail` answers where her tail is: the chain she carries — the
+devkit hair tail or a fitted body tail — its root-first bones, the root an integration gave her and
+the direction that root points. It reads her body at use and follows a retarget, so a pose modifier
+asks the body for the chain instead of resolving a skeleton or a node of its own.
 
 Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
 place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and

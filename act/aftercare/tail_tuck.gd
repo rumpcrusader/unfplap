@@ -2,15 +2,14 @@ extends Node
 ## Short post-stop posture: a tucked tail for 20 seconds. It owns no navigator and no
 ## aftercare state, so the pony can stand, walk or talk normally while it fades.
 
-const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("../../body/handle.gd")
+const NODE_NAME := "UnfplapTailTuck"
 const DURATION := 20.0
 const TUCK_LIFT := -0.34
 
 var body: Body = null
-var runtime: Node
 
 var _left := DURATION
 var _fade := 0.0
@@ -20,16 +19,15 @@ var _tail: TAIL
 
 func _ready() -> void:
 	if body == null or not body.live():
-		queue_free()
+		_finish()
 		return
-	var pony := body.node()
-	var found: Dictionary = TAIL_CHAIN.resolve(pony)
-	if found.is_empty():
+	var chain := body.tail().chain()
+	if chain == null:
 		return
-	var skeleton: Skeleton3D = found["skeleton"]
+	var skeleton: Skeleton3D = chain.skeleton
 	_tail = TAIL.new()
 	_tail.name = "UnfplapTuckedTail"
-	_tail.mare = pony
+	_tail.mare = body
 	_tail.aside_angle = 0.0
 	_tail.lift_angle = TUCK_LIFT
 	_tail.flick_amplitude = 0.0

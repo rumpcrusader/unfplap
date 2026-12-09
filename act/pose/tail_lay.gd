@@ -5,10 +5,10 @@ extends SkeletonModifier3D
 ## chain, because the bed profile installs this modifier instead of the standing tail.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 
 const FADE_SECONDS := 0.25
 ## The afterglow's lift off the mattress and its flick, the bed's share of the standing tail's two
@@ -18,7 +18,7 @@ const LIFT_FADE := 0.4
 const FLICK_SECONDS := 0.9
 const FLICK_AMPLITUDE := 0.55
 
-var mare: Node3D
+var mare: Body
 ## The typed act view: the live bed frame. Absent outside a missionary act.
 var _ctx_ref: WeakRef = null
 
@@ -73,21 +73,20 @@ func _ready() -> void:
 func _cache() -> void:
 	_cached = true
 	_bones.clear()
-	_root = TAIL_CHAIN.custom_root(mare)
+	_root = mare.tail().root() if mare != null else null
 	_root_ready = is_instance_valid(_root)
 	if _root_ready:
 		_root_saved = _root.transform
-		_root_direction = TAIL_CHAIN.root_direction(_root)
+		_root_direction = mare.tail().direction(_root)
 	var sk := get_skeleton()
 	if sk == null:
 		return
-	var found: Dictionary = TAIL_CHAIN.chain(sk)
-	var chain_bones: Variant = found.get("bones", [])
-	for value: Variant in chain_bones:
-		var bone := int(value)
-		_bones.append(bone)
-		if not _saved.has(bone):
-			_saved[bone] = sk.get_bone_pose(bone)
+	var chain := mare.tail().chain_of(sk) if mare != null else null
+	if chain != null:
+		for bone: int in chain.bones:
+			_bones.append(bone)
+			if not _saved.has(bone):
+				_saved[bone] = sk.get_bone_pose(bone)
 
 
 ## Hand the tail chain back as the game left it before the act; its own motion resumes next frame.
@@ -126,7 +125,7 @@ func _process_modification_with_delta(delta: float) -> void:
 
 
 func _apply(delta: float) -> void:
-	if not is_instance_valid(mare):
+	if mare == null or not mare.live():
 		return
 	if not _cached:
 		_cache()
@@ -147,7 +146,7 @@ func _apply(delta: float) -> void:
 	if frame is Transform3D:
 		world_back = -(frame as Transform3D).basis.z
 	else:
-		world_back = -mare.global_basis.z
+		world_back = -mare.basis().z
 	world_back.y = 0.0
 	if world_back.length_squared() < 0.000001:
 		return

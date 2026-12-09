@@ -36,14 +36,13 @@ func run() -> void:
 	if body == null or not body.live():
 		_finish()
 		return
-	var pony := body.node()
-	pony.set_meta("sex_aftercare", true)
+	body.set_flag("sex_aftercare", true)
 	if body_language:
 		var hair := body.pony().hair_skeleton()
 		if hair != null:
 			_tail = TAIL.new()
 			_tail.name = "UnfplapAftercareTail"
-			_tail.mare = pony
+			_tail.mare = body
 			_tail.aside_angle = 0.0
 			_tail.lift_angle = TAIL_LIFT
 			_tail.flick_amplitude = TAIL_FLICK_AMPLITUDE
@@ -101,10 +100,9 @@ func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	var pony := body.node() if body != null else null
-	if pony != null:
-		pony.remove_meta("sex_aftercare")
-		if _nav != null and is_instance_valid(_nav):
+	if body != null:
+		body.set_flag("sex_aftercare", false)
+		if body.live() and _nav != null and is_instance_valid(_nav):
 			var lease := body.navigator()
 			if lease != null and lease.owner() == OWNER:
 				lease.set_owner(_nav_owner)

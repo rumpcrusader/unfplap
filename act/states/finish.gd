@@ -211,6 +211,7 @@ func _post_act(ctx: T.Context) -> void:
 	var plan: Variant = aftercare.post_act(stopped, satisfied, ctx.metrics.aftercare_min,
 		known, ctx.verdict != null and ctx.verdict.positive)
 	if bool(plan.tail_tuck):
+		aftercare.start_tuck(ctx.mare)
 		return
 	var tolerance := str(C.char(ctx.mare_id).preferences.get("tolerance", "normal"))
 	if not bool(aftercare.start_aftercare(ctx.mare, plan)):

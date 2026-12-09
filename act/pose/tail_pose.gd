@@ -6,9 +6,9 @@ extends SkeletonModifier3D
 ## The side is chosen per act by `choose_side()` so the tail does not always sweep the same way.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 
 const ASIDE_ANGLE := 0.55
 const LIFT_ANGLE := 0.42
@@ -41,7 +41,7 @@ const JIGGLE_BASE_BOB_DECAY := 3.6
 const JIGGLE_BASE_BOB_DELAY := 0.035
 const JIGGLE_BASE_NORMAL := 0.8
 
-var mare: Node3D
+var mare: Body
 ## The typed act view: the live depth. Absent outside an act.
 var _ctx_ref: WeakRef = null
 
@@ -105,27 +105,26 @@ func _ready() -> void:
 
 func _cache() -> void:
 	_cached = true
-	_root = TAIL_CHAIN.custom_root(mare)
+	_root = mare.tail().root() if mare != null else null
 	_root_ready = is_instance_valid(_root)
 	if _root_ready:
 		_root_saved = _root.transform
-		_root_direction = TAIL_CHAIN.root_direction(_root)
+		_root_direction = mare.tail().direction(_root)
 	var sk := get_skeleton()
 	if sk == null:
 		return
-	var found: Dictionary = TAIL_CHAIN.chain(sk)
+	var chain := mare.tail().chain_of(sk) if mare != null else null
 	_bones.clear()
-	var chain_bones: Variant = found.get("bones", [])
-	for value: Variant in chain_bones:
-		var bone := int(value)
-		_bones.append(bone)
-		if not _saved.has(bone):
-			_saved[bone] = sk.get_bone_pose(bone)
+	if chain != null:
+		for bone: int in chain.bones:
+			_bones.append(bone)
+			if not _saved.has(bone):
+				_saved[bone] = sk.get_bone_pose(bone)
 	# Only the devkit hair tail has the pinned mPelvis and the mane sharing its skeleton. A body
 	# tail rotates from pony_tail_01 and must not translate the hips.
 	_pelvis = -1
 	_mane.clear()
-	if bool(found.get("hair", false)):
+	if chain != null and chain.hair:
 		_pelvis = sk.find_bone("mPelvis")
 		for name: String in ["mChest", "mNeck", "mHead"]:
 			var mane_bone := sk.find_bone(name)
@@ -136,8 +135,8 @@ func _cache() -> void:
 ## Pick a fresh side for this act. With an Anon position, sweep the tail away from him:
 ## he on her left -> tail right, he on her right -> tail left. No clear side falls back to random.
 func choose_side(anchor := Vector3.INF) -> void:
-	if anchor.is_finite() and is_instance_valid(mare):
-		var side := (anchor - mare.global_position).dot(mare.global_basis.x)
+	if anchor.is_finite() and mare != null and mare.live():
+		var side := (anchor - mare.position()).dot(mare.basis().x)
 		if absf(side) > 0.05:
 			aside_sign = 1.0 if side > 0.0 else -1.0
 			return
@@ -185,7 +184,7 @@ func _process_modification_with_delta(delta: float) -> void:
 
 
 func _apply(delta: float) -> void:
-	if not is_instance_valid(mare):
+	if mare == null or not mare.live():
 		return
 	if not _cached:
 		_cache()
@@ -200,11 +199,12 @@ func _apply(delta: float) -> void:
 	if amount <= 0.001:
 		return
 	var weight := smoothstep(0.0, 1.0, amount)
-	var up := mare.global_basis.y.normalized()
-	var right := mare.global_basis.x.normalized()
+	var basis := mare.basis()
+	var up := basis.y.normalized()
+	var right := basis.x.normalized()
 	if sk != null:
-		up = (sk.global_basis.inverse() * mare.global_basis.y).normalized()
-		right = (sk.global_basis.inverse() * mare.global_basis.x).normalized()
+		up = (sk.global_basis.inverse() * basis.y).normalized()
+		right = (sk.global_basis.inverse() * basis.x).normalized()
 	# The body sway already rocks the spine; let the tail carry the same thrust cadence with a
 	# damped spring so it swings back/forth and slightly up/down instead of staying rigid.
 	var depth_value := 0.0
@@ -224,8 +224,8 @@ func _apply(delta: float) -> void:
 		var wave := -exp(-JIGGLE_BASE_DECAY * t) * sin(JIGGLE_BASE_FREQ * t)
 		var bob := exp(-JIGGLE_BASE_BOB_DECAY * t) \
 			* sin(JIGGLE_BASE_BOB_FREQ * maxf(t - JIGGLE_BASE_BOB_DELAY, 0.0))
-		var world_back := mare.global_basis.z.normalized()
-		var world_up := mare.global_basis.y.normalized()
+		var world_back := basis.z.normalized()
+		var world_up := basis.y.normalized()
 		base_offset = (world_back * (wave * JIGGLE_BASE_NORMAL) + world_up * bob) \
 			* (JIGGLE_BASE_M * _thrust_strength * weight)
 	var flicking := absf(flick) > 0.0001
@@ -277,10 +277,11 @@ func _apply_root(weight: float, flick: float, flicking: bool,
 	var parent_basis := Basis.IDENTITY
 	if is_instance_valid(parent):
 		parent_basis = parent.global_transform.basis
-	var local_up := (parent_basis.inverse() * mare.global_basis.y).normalized()
-	var local_right := (parent_basis.inverse() * mare.global_basis.x).normalized()
-	var world_up := mare.global_basis.y.normalized()
-	var world_right := mare.global_basis.x.normalized()
+	var basis := mare.basis()
+	var local_up := (parent_basis.inverse() * basis.y).normalized()
+	var local_right := (parent_basis.inverse() * basis.x).normalized()
+	var world_up := basis.y.normalized()
+	var world_right := basis.x.normalized()
 	var world_direction := (parent_basis * (_root_saved.basis * _root_direction)).normalized()
 	var lift_sign := 1.0 if world_right.cross(world_direction).dot(world_up) >= 0.0 else -1.0
 	var rotation := Basis(local_up, aside_angle * weight * aside_sign)

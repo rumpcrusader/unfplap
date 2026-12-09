@@ -144,7 +144,7 @@ func enter() -> void:
 		ctx.integrations.begin()
 	if ctx.mare != null:
 		ctx.mare.wake()
-		ctx.mare.set_sex_active(true)
+		ctx.mare.set_flag("sex_active", true)
 
 
 ## The release plan for a body change. The old body may already be gone, so every step guards its
@@ -196,7 +196,7 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	if ctx.stool != null and ctx.player != null:
 		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy_core)
 	ctx.mare.wake()
-	ctx.mare.set_sex_active(true)
+	ctx.mare.set_flag("sex_active", true)
 	var family := _family(ctx)
 	_enter_anatomy(family)
 	if ctx.pose != null:
@@ -311,7 +311,7 @@ func release_parts() -> void:
 	if ctx.stool != null:
 		ctx.stool.release()
 	if ctx.mare != null:
-		ctx.mare.clear_sex_active()
+		ctx.mare.set_flag("sex_active", false)
 
 
 ## The body-bound parts that follow the scene give-back: the voice and the provider bindings.

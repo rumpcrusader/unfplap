@@ -1,0 +1,113 @@
+extends RefCounted
+## A passive view of her visible tail: the chain she carries and the root an integration gave her.
+## It holds a weak parent reference, reads the owning handle's body at use and caches nothing, so
+## it follows a retarget without a rebind.
+
+const World := preload("../world/api.gd")
+
+## The devkit hair tail, root first.
+const HAIR_NAMES: Array[String] = ["mTail1", "mTail2", "mTail3", "mTail4", "mTail5", "mTail6"]
+## The native body tail on fitted exports, root first.
+const BODY_NAMES: Array[String] = ["pony_tail_01", "pony_tail_02", "pony_tail_03",
+	"pony_tail_04", "pony_tail_05"]
+
+## One resolved chain: the skeleton that owns it, its root-first bones and which one it is.
+class Chain extends RefCounted:
+	var skeleton: Skeleton3D = null
+	var bones: Array[int] = []
+	var hair := false
+
+var _owner_ref: WeakRef = null
+
+
+## `body` is the owning Body/PlayerBody; stored weakly so the pair can collect.
+func _init(body: RefCounted) -> void:
+	_owner_ref = weakref(body)
+
+
+## The owning handle, or null once it was collected.
+func _owner() -> Variant:
+	return _owner_ref.get_ref() if _owner_ref != null else null
+
+
+## The typed body view for the owning handle, or null outside a scene.
+func _view() -> World.Pony:
+	var owner: Variant = _owner()
+	if owner == null:
+		return null
+	return owner.pony()
+
+
+## The chain the visible tail lives on; null when she has none. The hair tail wins, so a devkit
+## mare never loses its visible tail to the native body bones.
+func chain() -> Chain:
+	var view := _view()
+	if view == null:
+		return null
+	var hair_skeleton := view.hair_skeleton()
+	if hair_skeleton != null:
+		var hair := chain_of(hair_skeleton)
+		if hair != null:
+			return hair
+	var body_skeleton := view.skeleton()
+	return chain_of(body_skeleton) if body_skeleton != null else null
+
+
+## The chain on one skeleton, the one a modifier is parented to; null when it has none. This is
+## the read that stays right while a body change is still re-installing the modifiers.
+func chain_of(skeleton: Skeleton3D) -> Chain:
+	if skeleton == null:
+		return null
+	var hair := _bones(skeleton, HAIR_NAMES)
+	if not hair.is_empty():
+		return _chain(skeleton, hair, true)
+	var body := _bones(skeleton, BODY_NAMES)
+	if not body.is_empty():
+		return _chain(skeleton, body, false)
+	return null
+
+
+## The tail root an integration set on her, or null. The modifiers turn it instead of bones; the
+## metadata is the source and the property the fallback.
+func root() -> Node3D:
+	var owner: Variant = _owner()
+	if owner == null:
+		return null
+	var node: Node3D = owner.node()
+	if not is_instance_valid(node):
+		return null
+	var value: Variant = null
+	if node.has_meta("tail_pose_root"):
+		value = node.get_meta("tail_pose_root")
+	if not value is Node3D:
+		value = node.get("tail_pose_root")
+	return value as Node3D if is_instance_valid(value) else null
+
+
+## The direction a custom tail root points along, from its own bones; the model's rear otherwise.
+func direction(root: Node3D) -> Vector3:
+	var skeleton := root as Skeleton3D
+	if skeleton != null and skeleton.get_bone_count() > 1:
+		var first := skeleton.get_bone_global_pose(0).origin
+		var last := skeleton.get_bone_global_pose(skeleton.get_bone_count() - 1).origin
+		var value: Vector3 = last - first
+		if value.length_squared() > 0.000001:
+			return value.normalized()
+	return Vector3.BACK
+
+
+func _chain(skeleton: Skeleton3D, bones: Array[int], hair: bool) -> Chain:
+	var found := Chain.new()
+	found.skeleton = skeleton
+	found.bones = bones
+	found.hair = hair
+	return found
+
+
+func _bones(skeleton: Skeleton3D, names: Array[String]) -> Array[int]:
+	var result: Array[int] = []
+	for name: String in names:
+		var bone := skeleton.find_bone(name)
+		if bone >= 0:
+			result.append(bone)
+	return result

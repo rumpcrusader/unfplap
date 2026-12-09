@@ -147,11 +147,20 @@ func _check_grade() -> void:
 	check(_wanted(neutral), "a neutral verdict still rejoins")
 
 
-## Her own stop closes it; a bed the request kept is the only place it can happen.
+## Her own stop starts the post-stop tail tuck on her body and no aftercare beat; a good end is
+## the other branch, covered by the post-act face.
 func _check_place_and_consent() -> void:
 	var stopped := _context("cradle")
 	check_not_null(stopped.consent.begin_stop("debug"), "the fixture opens one stop")
 	check(not _wanted(stopped), "her own stop closes the rejoin")
+	var finish := FINISH.new(Types.FinishReason.STOPPED)
+	finish.call("_post_act", stopped)
+	var tuck: Node = _mare.get_node_or_null("UnfplapTailTuck")
+	check_not_null(tuck, "her own stop starts the tail tuck on her body")
+	check_null(_mare.get_node_or_null("UnfplapAftercare"), "her own stop starts no aftercare beat")
+	if tuck != null:
+		check_same(tuck.get("body"), stopped.mare, "the tail tuck holds the body handle")
+		tuck.free()
 
 
 ## Finish's one session exit: begin_exit first, then the release halves around the scene give-back,
@@ -189,6 +198,7 @@ func _check_post_act_face() -> void:
 		"the post-act face lands after the parts released")
 	var beat: Node = _mare.get_node_or_null("UnfplapAftercare")
 	check_not_null(beat, "the aftercare beat starts on her body")
+	check(_mare.has_meta("sex_aftercare"), "the beat marks her in aftercare")
 	if beat != null:
 		check_same(beat.get_parent(), _mare, "the aftercare beat parents under her body")
 		check_same(beat.get("body"), ctx.mare, "the aftercare beat holds the body handle")

@@ -8,6 +8,7 @@ const World := preload("../world/api.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
+const Tail := preload("tail.gd")
 const Self := preload("handle.gd")
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
@@ -17,10 +18,11 @@ var _id := ""
 ## The typed views are re-pointed on every bind and dropped by the clear.
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
-## One passive physical sub-view and one coat view for the pair's whole life; both read the node
-## at use.
+## One passive physical sub-view, one coat view and one tail view for the pair's whole life; all
+## read the node at use.
 var _physical: BodyPhysical = null
 var _coat: Coat = null
+var _tail: Tail = null
 
 
 ## A null form becomes BodyForm.default_form(node); the sub-views are created once here and
@@ -29,6 +31,7 @@ func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null)
 	_id = id
 	_physical = BodyPhysical.new(self)
 	_coat = Coat.new(self)
+	_tail = Tail.new(self)
 	_bind(node, form if form != null else BodyForm.default_form(node))
 
 
@@ -217,6 +220,12 @@ func coat() -> Coat:
 	return _coat
 
 
+## The passive tail view: the chain she carries and the root an integration gave her. It reads
+## the current node at use and follows a retarget; this is how a part asks where her tail is.
+func tail() -> Tail:
+	return _tail
+
+
 ## Her requested posture name; empty when the body keeps no posture.
 func posture() -> String:
 	var view := pony()
@@ -254,15 +263,20 @@ func wake() -> void:
 	_node.sleeping = false
 
 
-## Set or clear the act's sex-active marker.
-func set_sex_active(on: bool) -> void:
-	if is_instance_valid(_node):
-		_node.set_meta("sex_active", on)
+## Set or remove one of the free-form flags the world reads on her body. The world tests the key,
+## so an off flag is removed rather than stored false.
+func set_flag(name: String, on: bool) -> void:
+	if name.is_empty() or not is_instance_valid(_node):
+		return
+	if on:
+		_node.set_meta(name, true)
+	elif _node.has_meta(name):
+		_node.remove_meta(name)
 
 
-func clear_sex_active() -> void:
-	if is_instance_valid(_node) and _node.has_meta("sex_active"):
-		_node.remove_meta("sex_active")
+## True while the named flag is set on her body.
+func has_flag(name: String) -> bool:
+	return is_instance_valid(_node) and _node.has_meta(name)
 
 
 ## The stock Affection attachment node, or null. This is a typed game-attachment read,

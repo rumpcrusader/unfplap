@@ -4,11 +4,12 @@ extends RefCounted
 
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
-const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/act/pose/ear_twitch.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 
 const NO_OWNERS: Array[String] = []
 const MODIFIER_ORDER := ["body_sway", "prone_sway", "ear_twitch", "tail", "tail_lay"]
@@ -150,22 +151,31 @@ func settle() -> void:
 		_tail_lay.lift_target = 0.0
 
 
+## The act's body handle the tail modifiers follow; null outside an act.
+func _body() -> Body:
+	var ctx: T.Context = _session._ctx() if _session != null else null
+	return ctx.mare if ctx != null else null
+
+
 func install_tail() -> void:
-	var pony: Node3D = _session._pony()
-	if is_instance_valid(_tail) or not is_instance_valid(pony):
+	if is_instance_valid(_tail):
 		return
-	var found: Dictionary = TAIL_CHAIN.resolve(pony)
-	var custom := TAIL_CHAIN.custom_root(pony)
-	if found.is_empty() and custom == null:
+	var mare := _body()
+	if mare == null:
 		return
-	var skeleton: Skeleton3D = found.get("skeleton") as Skeleton3D
+	var chain := mare.tail().chain()
+	var tail_root := mare.tail().root()
+	if chain == null and tail_root == null:
+		return
+	var skeleton: Skeleton3D = chain.skeleton if chain != null else null
 	if skeleton == null:
-		skeleton = pony.get("skeleton") as Skeleton3D
+		var view := mare.pony()
+		skeleton = view.skeleton() if view != null else null
 	if skeleton == null:
 		return
 	_tail = TAIL.new()
 	_tail.name = "UnfplapTail"
-	_tail.mare = pony
+	_tail.mare = mare
 	_tail.bind(_session._ctx())
 	_tail.aside_angle = float(_session._pose_config.get("tail_aside", 0.0))
 	_tail.lift_angle = float(_session._pose_config.get("tail_lift", 0.0))
@@ -180,21 +190,22 @@ func install_tail() -> void:
 
 
 func install_tail_lay() -> void:
-	var pony: Node3D = _session._pony()
-	if not is_instance_valid(pony):
+	var mare := _body()
+	if mare == null:
 		return
-	var found: Dictionary = TAIL_CHAIN.resolve(pony)
-	var custom := TAIL_CHAIN.custom_root(pony)
-	if found.is_empty() and custom == null:
+	var chain := mare.tail().chain()
+	var tail_root := mare.tail().root()
+	if chain == null and tail_root == null:
 		return
-	var skeleton: Skeleton3D = found.get("skeleton") as Skeleton3D
+	var skeleton: Skeleton3D = chain.skeleton if chain != null else null
 	if skeleton == null:
-		skeleton = pony.get("skeleton") as Skeleton3D
+		var view := mare.pony()
+		skeleton = view.skeleton() if view != null else null
 	if skeleton == null:
 		return
 	_tail_lay = TAIL_LAY.new()
 	_tail_lay.name = "UnfplapTailLay"
-	_tail_lay.mare = pony
+	_tail_lay.mare = mare
 	_tail_lay.bind(_session._ctx())
 	_tail_lay.process_priority = 20
 	skeleton.add_child(_tail_lay)

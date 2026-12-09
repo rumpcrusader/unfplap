@@ -1,13 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The visible tail chain: devkit hair tails use `mTail1..6`, fitted body exports use
-## `pony_tail_01..05`. The resolver and both standing tail modifiers must work on either.
+## `pony_tail_01..05`. The body's tail view and both standing tail modifiers must work on either.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_tail_chain.gd
 
-const TAIL_CHAIN := preload("res://mods/unfplap/act/pose/tail_chain.gd")
 const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
-const TAIL_TUCK := preload("res://mods/unfplap/act/pose/tail_tuck.gd")
+const TAIL_TUCK := preload("res://mods/unfplap/act/aftercare/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
@@ -44,25 +43,24 @@ func run() -> void:
 	pony.hair_skeleton = hair
 	root.add_child(pony)
 	root.add_child(body)
+	var handle := BODY.new(pony, "tail_chain")
 
-	var both: Dictionary = TAIL_CHAIN.resolve(pony)
-	check(both.get("skeleton") == hair and bool(both.get("hair", false)),
+	var both := handle.tail().chain()
+	check(both != null and both.skeleton == hair and both.hair,
 		"the devkit hair tail wins when both chains exist")
 	pony.hair_skeleton = null
-	var fitted: Dictionary = TAIL_CHAIN.resolve(pony)
-	check(fitted.get("skeleton") == body and not bool(fitted.get("hair", true)),
+	var fitted := handle.tail().chain()
+	check(fitted != null and fitted.skeleton == body and not fitted.hair,
 		"a fitted pony falls back to the body tail chain")
-	check((fitted.get("bones") as Array).size() == 5,
-		"the body chain finds every pony_tail bone")
+	check(fitted.bones.size() == 5, "the body chain finds every pony_tail bone")
 	pony.skeleton = null
-	check(TAIL_CHAIN.resolve(pony).is_empty(),
-		"a pony without a tail chain resolves to nothing")
+	check(handle.tail().chain() == null, "a pony without a tail chain resolves to nothing")
 	pony.skeleton = body
 
 	var tail1 := body.find_bone("pony_tail_01")
 	var before := body.get_bone_pose(tail1)
 	var tail: SkeletonModifier3D = TAIL_POSE.new()
-	tail.mare = pony
+	tail.mare = handle
 	tail.aside_angle = 0.6
 	tail.lift_angle = 0.3
 	tail.amount = 1.0
@@ -86,7 +84,7 @@ func run() -> void:
 	ctx.pose_view = VIEW.new()
 	ctx.pose_view.bed_frame = Transform3D.IDENTITY
 	var lay: SkeletonModifier3D = TAIL_LAY.new()
-	lay.mare = pony
+	lay.mare = handle
 	lay.bind(ctx)
 	lay.amount = 1.0
 	lay.target_amount = 1.0
@@ -134,11 +132,11 @@ func run() -> void:
 		Vector3(0.1, 0.2, 0.3))
 	chain.transform = saved_root
 	pony.set_meta("tail_pose_root", chain)
-	check(TAIL_CHAIN.custom_root(pony) == chain, "the custom tail root resolves from metadata")
-	check(TAIL_CHAIN.root_direction(chain).length_squared() > 0.9,
+	check(handle.tail().root() == chain, "the custom tail root resolves from metadata")
+	check(handle.tail().direction(chain).length_squared() > 0.9,
 		"the custom root has a tail direction")
 	var root_tail: SkeletonModifier3D = TAIL_POSE.new()
-	root_tail.mare = pony
+	root_tail.mare = handle
 	root_tail.aside_angle = 0.6
 	root_tail.lift_angle = 0.3
 	root_tail.amount = 1.0
@@ -157,7 +155,7 @@ func run() -> void:
 	root_tail.free()
 
 	var root_lay: SkeletonModifier3D = TAIL_LAY.new()
-	root_lay.mare = pony
+	root_lay.mare = handle
 	root_lay.bind(ctx)
 	root_lay.amount = 1.0
 	root_lay.target_amount = 1.0
@@ -174,10 +172,10 @@ func run() -> void:
 	body.remove_child(root_lay)
 	root_lay.free()
 	pony.remove_meta("tail_pose_root")
-	check(TAIL_CHAIN.custom_root(pony) == null, "no metadata means no custom root")
+	check(handle.tail().root() == null, "no metadata means no custom root")
 
 	var tuck: Node = TAIL_TUCK.new()
-	tuck.set("body", BODY.new(pony, "tail_tuck"))
+	tuck.set("body", handle)
 	root.add_child(tuck)
 	var tucked: Variant = tuck.get("_tail")
 	check(tucked != null and tucked.get_parent() == body,

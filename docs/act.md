@@ -90,11 +90,11 @@ input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement
 `aftercare`, `handover`,
 `integrations` and `vr` are per-act modules. The body session is the Act's one body surface: it
 holds the stable body handles and the presentation the body owns. The held afterglow presentation
-and the post-act aftercare are separate parts; the aftercare beat node outlives the Act. `hold` is
-the scene lease: it takes the navigator and the player's controls, gives back what it took, and owns
-the pre-act scene token the exit restores. A cradled mare is laid on the mattress by the start's own
-setup, before that capture; the cuddle rejoin a good end hands over is a body child that outlives
-the Act.
+and the post-act aftercare are separate parts; the aftercare beat node and the post-stop tail tuck
+outlive the Act. `hold` is the scene lease: it takes the navigator and the player's controls, gives
+back what it took, and owns the pre-act scene token the exit restores. A cradled mare is laid on
+the mattress by the start's own setup, before that capture; the cuddle rejoin a good end hands over
+is a body child that outlives the Act.
 
 Parts expose explicit entry points; none declares an engine frame callback.
 

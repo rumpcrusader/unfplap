@@ -44,7 +44,7 @@ PART_PROCESS_CALLS = ("set_process(", "set_physics_process(")
 ENGINE_FRAME_ALLOWED = {
     "act/hold.gd": "pauses the game kisser's own process",
     "act/pose/missionary_anon.gd": "parks Anon's avatar process while the authored body drives it",
-    "act/pose/tail_tuck.gd": "the tuck helper owns its short engine-driven fold",
+    "act/aftercare/tail_tuck.gd": "the tuck helper owns its short engine-driven fold",
     "act/body/wings.gd": "parks the game wing node during the afterglow fold",
 }
 # The one teardown order: grade and commit, start the pose exit, release the parts, set done. The

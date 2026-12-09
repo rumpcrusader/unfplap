@@ -4,6 +4,7 @@ extends RefCounted
 
 const AT := preload("aftercare/types.gd")
 const BEAT := preload("aftercare/beat.gd")
+const TUCK := preload("aftercare/tail_tuck.gd")
 const Body := preload("../body/handle.gd")
 
 
@@ -34,4 +35,17 @@ func start_aftercare(body: Body, plan: AT.PostAct) -> bool:
 		node.free()
 		return false
 	node.run()
+	return true
+
+
+## Parent the post-stop tuck to the presented body too, so it outlives the Act. A tuck already
+## on her body is refused by the attach, the same one-per-body rule the beat follows.
+func start_tuck(body: Body) -> bool:
+	if body == null or not body.live():
+		return false
+	var node := TUCK.new()
+	node.body = body
+	if not body.attach_node(node, TUCK.NODE_NAME):
+		node.free()
+		return false
 	return true

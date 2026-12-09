@@ -40,7 +40,10 @@ const Handover := preload("handover.gd")
 const HandoverTypes := preload("handover/types.gd")
 const Vr := preload("vr.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
+const Anatomy := preload("../anatomy/mare/node.gd")
 const AnonAnatomy := preload("../anatomy/anon/node.gd")
+const Heat := preload("../heat/node.gd")
+const CYCLE := preload("../shared/cycle.gd")
 const ActLock := preload("../act_lock/api.gd")
 const Mares := preload("../mares/api.gd")
 const History := preload("../history/api.gd")
@@ -637,7 +640,7 @@ func _open_vr() -> void:
 		return
 	if _ctx.player == null or _ctx.mare == null or _ctx.player.is_pony():
 		return
-	if not is_instance_valid(_ctx.mare.anatomy()) or not is_instance_valid(_ctx.player.anatomy()):
+	if not is_instance_valid(_mare_anatomy()) or not is_instance_valid(_anon_anatomy()):
 		return
 	var part: Vr = Vr.attach(_ctx.player.rig())
 	if part == null:
@@ -773,7 +776,7 @@ func _publish_live() -> void:
 	live.cycle_heat = _ctx.metrics.heat
 	live.max_pony_climaxes = int(C.max_pony_climaxes)
 	live.pose_view = _ctx.pose_view
-	var anon := _ctx.player.anatomy() as AnonAnatomy if _ctx.player != null else null
+	var anon := _anon_anatomy()
 	live.anon = anon.handle() if anon != null else null
 	var anatomy_stage: AnatomyStage = _ctx.anatomy_stage
 	live.hole_ready = anatomy_stage != null and anatomy_stage.hole_ready()
@@ -921,7 +924,7 @@ func _api_note_form() -> void:
 
 ## His visible shaft length, read by the readiness part; zero when the anatomy is off.
 func _shaft_length() -> float:
-	var anon := _ctx.player.anatomy() as AnonAnatomy if _ctx.player != null else null
+	var anon := _anon_anatomy()
 	if anon == null:
 		return 0.0
 	var handle: Variant = anon.handle()
@@ -938,7 +941,38 @@ func _pose_family() -> String:
 
 ## Whether she is in heat right now; the readiness part's stroke boost reads it.
 func _in_heat() -> bool:
-	return _ctx.mare.in_heat() if _ctx.mare != null else false
+	var heat := _mare_heat()
+	return heat != null and heat.phase(_ctx.mare.node()) == CYCLE.HEAT
+
+
+## Her anatomy node, resolved from the presented body; null when the anatomy is off.
+func _mare_anatomy() -> Anatomy:
+	if _ctx == null or _ctx.mare == null:
+		return null
+	var node := _ctx.mare.node()
+	if not is_instance_valid(node):
+		return null
+	return node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
+
+
+## His anatomy node, resolved from the rig; null when the anatomy is off.
+func _anon_anatomy() -> AnonAnatomy:
+	if _ctx == null or _ctx.player == null:
+		return null
+	var rig := _ctx.player.rig()
+	if not is_instance_valid(rig):
+		return null
+	return rig.get_node_or_null(AnonAnatomy.NODE_NAME) as AnonAnatomy
+
+
+## Her per-mare cycle node, resolved from the presented body; null when the roster has none.
+func _mare_heat() -> Heat:
+	if _ctx == null or _ctx.mare == null:
+		return null
+	var node := _ctx.mare.node()
+	if not is_instance_valid(node):
+		return null
+	return node.get_node_or_null(Heat.NODE_NAME) as Heat
 
 
 func _on_caress() -> void:

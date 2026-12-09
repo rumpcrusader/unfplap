@@ -244,7 +244,7 @@ class FakeReactions extends REACTIONS:
 
 	func _init() -> void:
 		pass
-	func bind_body(_body: BODY) -> void:
+	func bind_body(_body: BODY, _anatomy: Variant = null) -> void:
 		log.append("reactions.bind_body")
 	func enter(_family: String, _span: float) -> void:
 		log.append("reactions.enter")
@@ -460,8 +460,6 @@ class FakePlayer extends PLAYER_BODY:
 		return rig_node
 	func camera() -> Camera3D:
 		return camera_node
-	func anatomy() -> Node:
-		return null
 
 
 class FakeReadiness extends READINESS:

@@ -1,12 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The stable player handle: the rig and the visible body, the typed player view, the camera, the
-## absent anatomy, the player predicates, the rig-targeted eye/seat/control/marker writes and the
-## rest-hand and hold-target passthroughs.
+## player predicates, the rig-targeted eye/seat/control/marker writes and the rest-hand and
+## hold-target passthroughs.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/body/test_player_body.gd
 
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 
@@ -146,7 +145,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_bind()
-	_check_camera_anatomy()
+	_check_camera()
 	_check_player_view()
 	_check_controls()
 	_check_eye_line()
@@ -176,16 +175,9 @@ func _check_bind() -> void:
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")
 
 
-func _check_camera_anatomy() -> void:
+func _check_camera() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
 	check_same(player.camera(), _camera, "the player camera is the bound rig's own")
-	check_null(player.anatomy(), "a rig without the anatomy child reads none")
-	var anatomy := ANON_ANATOMY.new(_rig, null)
-	anatomy.name = ANON_ANATOMY.NODE_NAME
-	_rig.add_child(anatomy)
-	check_same(player.anatomy(), anatomy, "the per-player anatomy node is found on the rig")
-	_rig.remove_child(anatomy)
-	anatomy.free()
 
 
 func _check_player_view() -> void:

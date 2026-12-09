@@ -4,8 +4,8 @@ extends RefCounted
 ## `BodyActions` owns; the Act names the moment and never sees this file.
 ##
 ## `BodyActions` binds the stable body handle and re-points it on a body change; the module reads the
-## current node at use and keeps no node of its own. It binds the mare's anatomy node, and reads the
-## camera's size preset so the jiggle follows the body.
+## current node at use and keeps no node of its own. It is handed the mare's anatomy node, and reads
+## the camera's size preset so the jiggle follows the body.
 
 const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
@@ -27,8 +27,8 @@ const RUMP_BLUSH_DECAY := 0.006
 var body: Body = null
 ## The flank contact control on the current body, or an injected one.
 var flank: Node = null
-## The mare's anatomy node, or null when the anatomy is off. It is an optional node on the body,
-## not a part of this act, so the part asks it only for what it needs.
+## The mare's anatomy node, handed in by `BodyActions`; null when the anatomy is off. It is an
+## optional node on the body, not a part of this act, so the part asks it only for what it needs.
 var anatomy: Variant = null
 ## The standing tail handle, null outside a standing act. The pose part owns its type.
 var tail: Variant = null
@@ -54,21 +54,22 @@ var _heart_times: Array[float] = []
 var _heart_counts: Array[int] = []
 
 
-## The part starts empty; `BodyActions` binds the body once the parts it reads exist.
-func _init(body_in: Body = null) -> void:
+## The part starts empty; `BodyActions` binds the body and the anatomy node once the parts it reads
+## exist.
+func _init(body_in: Body = null, anatomy_in: Variant = null) -> void:
 	body = body_in
 	if body_in != null:
-		anatomy = body_in.anatomy()
+		anatomy = anatomy_in
 		flank = body_in.physical().flank_node()
 
 
-## Re-point the part at the presented body and start its per-body state clean. A body change must
-## not leave the old decal, radius override, stock marks or blush behind.
-func bind_body(body_in: Body) -> void:
+## Re-point the part at the presented body and its anatomy node and start its per-body state clean.
+## A body change must not leave the old decal, radius override, stock marks or blush behind.
+func bind_body(body_in: Body, anatomy_in: Variant = null) -> void:
 	if body_in == null:
 		return
 	body = body_in
-	anatomy = body_in.anatomy()
+	anatomy = anatomy_in
 	flank = body_in.physical().flank_node()
 	if is_instance_valid(_rump_decal):
 		_rump_decal.queue_free()

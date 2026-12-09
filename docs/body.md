@@ -83,7 +83,7 @@ error.
 
 The body component and the act body package are the only code that touches the raw presented node.
 Every other consumer asks the handle for the action or typed view it needs; it does not call
-`node()`, `rig()`, `visible_body()`, `anatomy()` or `affection()` itself.
+`node()`, `rig()`, `visible_body()` or `affection()` itself.
 
 The body-access gate reports the raw accesses that remain in the act tree and compares them with
 `architecture/body_access.json`. The ledger is the migration list and may only shrink.

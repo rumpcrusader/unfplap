@@ -7,12 +7,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/anatomy_stage.gd",
-      "access": "player.anatomy",
-      "reason": "The player anatomy node is still read directly; waits for a typed anatomy handle.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/checks.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -38,20 +32,8 @@
     },
     {
       "from": "act/node.gd",
-      "access": "body.anatomy",
-      "reason": "The anatomy node is still read directly; waits for a typed anatomy handle.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/node.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/node.gd",
-      "access": "player.anatomy",
-      "reason": "The player anatomy node is still read directly; waits for a typed anatomy handle.",
       "expires": "next-review"
     },
     {
@@ -76,12 +58,6 @@
       "from": "act/pose/placement.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/pose/placement.gd",
-      "access": "player.anatomy",
-      "reason": "The player anatomy node is still read directly; waits for a typed anatomy handle.",
       "expires": "next-review"
     },
     {

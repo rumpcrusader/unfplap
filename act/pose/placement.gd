@@ -7,7 +7,6 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -558,12 +557,9 @@ func _write_look(plan: Plan) -> void:
 
 ## The old body's Hips handshake must not survive the teleport; the player's anatomy owns it.
 func _reset_pelvis() -> void:
-	if _ctx == null or _ctx.player == null:
+	if _ctx == null or _ctx.anatomy_stage == null:
 		return
-	var anon := _ctx.player.anatomy() as ANON_ANATOMY
-	if not is_instance_valid(anon):
-		return
-	var handle := anon.handle()
+	var handle := _ctx.anatomy_stage.anon()
 	if handle != null:
 		handle.reset_pelvis()
 

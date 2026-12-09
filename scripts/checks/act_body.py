@@ -75,13 +75,12 @@ BODY_RECEIVER_VERBS = {
         "reset_lean_state", "reset_facing", "pose_changed", "suspend_act", "restore_shot",
     ),
     "ctx.hands": ("enter", "exit", "reset", "pose_changed"),
-    "ctx.anatomy_stage": ("pose", "clear_handle", "refresh_body_form", "release"),
+    "ctx.anatomy_stage": ("wire_anon", "pose", "clear_handle", "refresh_body_form", "release"),
     "ctx.hold": ("rebind", "release_body"),
     "ctx.stool": ("rebind", "release"),
     "ctx.integrations": ("begin", "reset"),
     "ctx.placement": ("place", "release"),
 }
-BODY_ANATOMY_CALLS = ("enter_act", "exit_act", "present", "reset_pelvis")
 # The scene-lease calls are body-claim/scene policy owned by the Act and the swap boundary, not a
 # second rebind path.
 HOLD_SCENE_LEASE = ("claim_nav", "pause_face_turn", "release_nav", "restore_face_turn")
@@ -265,11 +264,6 @@ def lifecycle_call_failures(path: str, text: str) -> list[str]:
                 continue
             out.append("%s:%d calls %s.%s(); only act/body/actions.gd may drive a body part" % (
                 path, line_of(code, match.start()), receiver, verb))
-    for match in re.finditer(
-            r"\bctx\.(?:mare|player)\.anatomy\(\)\.(\w+)\s*\(", code):
-        if match.group(1) not in BODY_ANATOMY_CALLS:
-            out.append("%s:%d calls a chained anatomy verb; bind the handle first" % (
-                path, line_of(code, match.start())))
     return out
 
 

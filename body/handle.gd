@@ -6,9 +6,6 @@ extends RefCounted
 const BodyForm := preload("../shared/body_form.gd")
 const World := preload("../world/api.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
-const Anatomy := preload("../anatomy/mare/node.gd")
-const Heat := preload("../heat/node.gd")
-const Cycle := preload("../shared/cycle.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Self := preload("handle.gd")
@@ -212,13 +209,6 @@ func coat() -> Coat:
 	return _coat
 
 
-## The per-body anatomy node (cast to the mare node), or null when off.
-func anatomy() -> Node:
-	if not is_instance_valid(_node):
-		return null
-	return _node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
-
-
 ## Her requested posture name; empty when the body keeps no posture.
 func posture() -> String:
 	var view := pony()
@@ -240,17 +230,6 @@ func is_held() -> bool:
 ## True while the body reports itself grounded.
 func grounded() -> bool:
 	return pony().grounded() if pony() != null else false
-
-
-## True while the optional heat cycle says she is in heat. Resolve the current body's
-## UnfplapHeat child at use; never cache the Heat node across a retarget.
-func in_heat() -> bool:
-	if not is_instance_valid(_node):
-		return false
-	var heat := _node.get_node_or_null(Heat.NODE_NAME) as Heat
-	if heat == null:
-		return false
-	return heat.phase(_node) == Cycle.HEAT
 
 
 ## True while the game marks her asleep.

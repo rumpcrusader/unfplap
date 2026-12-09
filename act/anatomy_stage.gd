@@ -15,6 +15,8 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/anatomy_stage")
 
 var _ctx_ref: WeakRef = null
+## His anatomy node, handed in by `BodyActions` when the act's handles open; null outside an act.
+var _anon_node: ANON_ANATOMY = null
 
 
 ## The act's context, held weakly: the context owns this part, so a strong handle would keep the
@@ -41,6 +43,11 @@ var _row_left := 0.0
 ## Bind the act context. The anatomy handle arrives later, from the start or a resume.
 func bind(ctx: T.Context) -> void:
 	_ctx_ref = weakref(ctx)
+
+
+## Hand in his anatomy node when the act's handles open; the pose parts read his handle through it.
+func wire_anon(node: ANON_ANATOMY) -> void:
+	_anon_node = node
 
 
 ## Pose the anatomy at the act's live view: the start, the resume and every pose fan-out.
@@ -186,6 +193,7 @@ func clear_handle() -> void:
 	_oral_ready = false
 	_opening = Vector3.ZERO
 	_mouth = Vector3.ZERO
+	_anon_node = null
 
 
 ## A revised form re-presented her mesh: pose the live handle again without re-entering the act, so
@@ -206,6 +214,7 @@ func release() -> void:
 		_mouth = Vector3.ZERO
 		_ctx().anatomy_act = null
 	_ctx_ref = null
+	_anon_node = null
 	_climax_fired = false
 
 
@@ -248,10 +257,7 @@ func _fill(view: Variant) -> void:
 
 ## His live anatomy handle, or null outside an act or with the anatomy part off.
 func anon() -> ANATOMY_CORE.AnonBody:
-	if _ctx() == null or _ctx().player == null:
-		return null
-	var node := _ctx().player.anatomy() as ANON_ANATOMY
-	return node.handle() if node != null else null
+	return _anon_node.handle() if is_instance_valid(_anon_node) else null
 
 
 ## Her live opening and mouth in world space, and the two targets the card offers.

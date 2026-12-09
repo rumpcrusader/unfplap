@@ -60,7 +60,7 @@ func _init(ctx: T.Context, host: Node, audio: AudioService.ActAudio,
 	# The kiss first: the face reads its amount and its shown latch.
 	_kiss = BodyKiss.new(ctx.mare, ctx.mare_id, ctx.pose, ctx.hold, ctx.player)
 	_face = BodyFace.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
-	_reactions = BodyReactions.new(ctx.mare)
+	_reactions = BodyReactions.new(ctx.mare, _mare_anatomy())
 	_wings = BodyWings.new(ctx.mare, ctx.host.now, _kiss)
 
 
@@ -82,7 +82,7 @@ func prepare(climax_seconds: float) -> bool:
 	if _kiss != null and ctx.mare != null:
 		_kiss.bind_body(ctx.mare)
 	if _reactions != null and ctx.mare != null:
-		_reactions.bind_body(ctx.mare)
+		_reactions.bind_body(ctx.mare, _mare_anatomy())
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
@@ -190,7 +190,7 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	if _kiss != null:
 		_kiss.bind_body(ctx.mare)
 	if _reactions != null:
-		_reactions.bind_body(ctx.mare)
+		_reactions.bind_body(ctx.mare, _mare_anatomy())
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
@@ -277,7 +277,7 @@ func refresh(form: BodyForm.BodyForm, previous_scale: float) -> void:
 	if ctx.anatomy_stage != null:
 		ctx.anatomy_stage.refresh_body_form()
 	if _reactions != null and ctx.mare != null:
-		_reactions.bind_body(ctx.mare)
+		_reactions.bind_body(ctx.mare, _mare_anatomy())
 	if ctx.camera != null and not is_equal_approx(scale, previous_scale):
 		ctx.camera.reset_visual_for_form()
 	if ctx.placement != null:
@@ -557,10 +557,7 @@ func debug_face_sync_settings(debug: bool) -> void:
 
 ## The roster's anatomy node re-presents the stored form, so a retry never resets a borrowed shape.
 func _present_anatomy() -> void:
-	var ctx := _ctx
-	if ctx == null or ctx.mare == null:
-		return
-	var anatomy := ctx.mare.anatomy() as Anatomy
+	var anatomy := _mare_anatomy()
 	if anatomy != null:
 		anatomy.present()
 
@@ -569,12 +566,15 @@ func _enter_anatomy(family: String) -> void:
 	var ctx := _ctx
 	if ctx == null or ctx.mare == null:
 		return
-	var anatomy := ctx.mare.anatomy() as Anatomy
+	var anatomy := _mare_anatomy()
 	if anatomy != null:
 		ctx.anatomy_act = anatomy.enter_act(ctx.mare.node(), family)
-	var anon := ctx.player.anatomy() as AnonAnatomy if ctx.player != null else null
+	var anon := _anon_anatomy()
 	if anon != null:
 		anon.enter_act()
+	# The pose parts read his live handle through the anatomy part, which holds only the node.
+	if ctx.anatomy_stage != null:
+		ctx.anatomy_stage.wire_anon(anon)
 
 
 ## Close both anatomy act handles. `parts` is the exit route, which also drops the Act's part; the
@@ -583,10 +583,10 @@ func _exit_anatomy(parts: bool) -> void:
 	var ctx := _ctx
 	if ctx == null:
 		return
-	var anatomy := ctx.mare.anatomy() as Anatomy if ctx.mare != null else null
+	var anatomy := _mare_anatomy()
 	if anatomy != null:
 		anatomy.exit_act()
-	var anon := ctx.player.anatomy() as AnonAnatomy if ctx.player != null else null
+	var anon := _anon_anatomy()
 	if anon != null:
 		anon.exit_act()
 	# The node's own handle may not be the one the Act holds; ending it is idempotent.
@@ -597,6 +597,28 @@ func _exit_anatomy(parts: bool) -> void:
 		ctx.anatomy_stage.release()
 	elif ctx.anatomy_stage != null:
 		ctx.anatomy_stage.clear_handle()
+
+
+## Her anatomy node, resolved from the presented body; null when the anatomy is off.
+func _mare_anatomy() -> Anatomy:
+	var ctx := _ctx
+	if ctx == null or ctx.mare == null:
+		return null
+	var node := ctx.mare.node()
+	if not is_instance_valid(node):
+		return null
+	return node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
+
+
+## His anatomy node, resolved from the rig; null when the anatomy is off.
+func _anon_anatomy() -> AnonAnatomy:
+	var ctx := _ctx
+	if ctx == null or ctx.player == null:
+		return null
+	var rig := ctx.player.rig()
+	if not is_instance_valid(rig):
+		return null
+	return rig.get_node_or_null(AnonAnatomy.NODE_NAME) as AnonAnatomy
 
 
 ## The pose family the act is in, from the live pose or the request's row.

@@ -1,14 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The stable presented-body handle: construction without a node, retarget and clear, the stable id
-## and form, the typed world views, the physical part read, the heat child resolved at use, and the
-## body-state reads and writes.
+## and form, the typed world views, the physical part read, and the body-state reads and writes.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/body/test_handle.gd
 
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
-const HEAT := preload("res://mods/unfplap/heat/node.gd")
-const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 
 
@@ -35,15 +32,6 @@ class FakePony extends Node3D:
 	func request_posture(value: String) -> void:
 		posture = value
 		posture_requests.append(value)
-
-
-## The optional cycle child, answered deterministically: the real heat node reads the world's
-## relationship runtime, which this suite does not need.
-class FakeHeat extends HEAT:
-	var value := CYCLE.HEAT
-
-	func phase(_pony_arg: Node) -> String:
-		return value
 
 
 ## The stock attachment node's typed read.
@@ -79,7 +67,6 @@ func run() -> void:
 	_check_form()
 	_check_clear()
 	_check_physical_parts()
-	_check_heat()
 	_check_state()
 	_check_rest_eye()
 	_check_face_point()
@@ -102,9 +89,8 @@ func _check_construction() -> void:
 	check_eq(empty.position(), Vector3.ZERO, "an unbound handle has no position")
 	check_eq(empty.basis(), Basis.IDENTITY, "an unbound handle has no basis")
 	check_not_null(empty.physical(), "every handle constructs its physical sub-view")
-	check(empty.anatomy() == null, "an unbound handle has no anatomy")
 	check(not empty.is_held() and not empty.grounded(), "an unbound handle reports no body state")
-	check(not empty.in_heat() and not empty.sleeping(), "an unbound handle reports no cycle state")
+	check(not empty.sleeping(), "an unbound handle reports no body state")
 
 
 func _check_retarget() -> void:
@@ -177,28 +163,6 @@ func _check_physical_parts() -> void:
 	pony.free()
 	check_null(body.physical().flank(), "a freed body has no flank")
 	check_null(body.physical().touch(), "a freed body has no touch view")
-
-
-func _check_heat() -> void:
-	var first := _make_pony()
-	var body := BODY.new(first, "heat")
-	check(not body.in_heat(), "a body with no heat child is not in heat")
-	var heat := FakeHeat.new(null)
-	heat.name = HEAT.NODE_NAME
-	first.add_child(heat)
-	check(body.in_heat(), "the current body's heat child answers the cycle")
-	var second := _make_pony()
-	body._bind(second, BODY_FORM.default_form(second))
-	check(not body.in_heat(), "a retarget resolves the new body's heat child, not the old one")
-	var second_heat := FakeHeat.new(null)
-	second_heat.name = HEAT.NODE_NAME
-	second_heat.value = HEAT.OFF
-	second.add_child(second_heat)
-	check(not body.in_heat(), "the new body's own phase answers")
-	second_heat.value = CYCLE.HEAT
-	check(body.in_heat(), "the same child is read again at use")
-	first.free()
-	second.free()
 
 
 func _check_state() -> void:

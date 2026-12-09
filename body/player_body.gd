@@ -1,9 +1,7 @@
 extends "handle.gd"
-## A stable player handle: the game's player rig, the visible body it presents, the typed player
-## view and the per-player anatomy node. BodyForm and World are inherited from the presentation
-## handle; the rig-targeted writes live here because the mare never uses them.
-
-const AnonAnatomy := preload("../anatomy/anon/node.gd")
+## A stable player handle: the game's player rig, the visible body it presents and the typed player
+## view. BodyForm and World are inherited from the presentation handle; the rig-targeted writes live
+## here because the mare never uses them.
 
 ## The rig the game moves, seats and controls; null outside a scene or a suite.
 var _rig: Node3D = null
@@ -122,13 +120,6 @@ func return_presentation(lease: PresentationLease) -> void:
 ## The player camera the act uses.
 func camera() -> Camera3D:
 	return World.camera()
-
-
-## The per-player anatomy node (cast to the anon node), or null when off.
-func anatomy() -> Node:
-	if not is_instance_valid(_rig):
-		return null
-	return _rig.get_node_or_null(AnonAnatomy.NODE_NAME) as AnonAnatomy
 
 
 func is_pony() -> bool:

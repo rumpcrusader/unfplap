@@ -724,9 +724,9 @@ BODY_ACCESS_CASES = (
     ("body affection", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.affection()\n",
      ["body.affection"]),
-    ("player anatomy", "act/x.gd",
-     PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.anatomy()\n",
-     ["player.anatomy"]),
+    ("player affection", "act/x.gd",
+     PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.affection()\n",
+     ["player.affection"]),
     ("body rig is not an access", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.rig()\n", []),
 )

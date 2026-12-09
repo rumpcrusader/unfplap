@@ -10,7 +10,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 
 	## Runs the Kissing reaction bridge during an act; a mid-act edit starts or stops the
-	## provider live.
+	## bridge live.
 	out.append(TYPES.flag("kissing_reactions", "features.kissing_reactions",
 		"Use Kissing reactions",
 		"Play the Kissing mod's horn, wing and earth-pony reactions during the act.",

@@ -62,7 +62,7 @@ own local transform back, and the placement gives the eye line and the aim back 
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
 `Finish(reason)`); the stable public names live only at the API boundary.
 Progress owns the readiness part, the input verbs, the running scene check, the scene lease, consent,
-the camera, hands, the line channel and the provider bindings, and calls the body session's
+the camera, hands, the line channel and the integrations bridge, and calls the body session's
 presentation verbs. Its live frames plus the afterglow's are the ones the optional VR part runs in.
 
 `Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel

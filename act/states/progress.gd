@@ -307,8 +307,8 @@ func _camera_frame(ctx: T.Context, dt: float) -> void:
 	ctx.hands.update(dt)
 
 
-## The act's own presentation: her reaction surfaces, the kiss, the wings and the provider
-## bindings.
+## The act's own presentation: her reaction surfaces, the kiss, the wings and the integrations
+## bridge.
 func _presentation(ctx: T.Context, dt: float) -> void:
 	if ctx.body_session != null:
 		ctx.body_session.reactions_update(dt)

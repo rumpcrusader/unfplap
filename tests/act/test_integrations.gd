@@ -1,12 +1,10 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The act's integrations part without a world: begin resolves and saves each provider binding,
-## one policy tick writes through them, a missing provider is skipped, reset restores every saved
-## value, and the bond-stage ceiling read clamps to the context's range.
+## The act's integrations seam with the real Kissing bridge: begin resolves the required nodes and
+## takes the Beat, one tick writes the build-up, a missing node skips the start, reset restores
+## every saved value, and the bond-stage ceiling read clamps to the context's range.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_integrations.gd
 
 const PART := preload("res://mods/unfplap/act/integrations.gd")
-const ACTION := preload("res://mods/unfplap/integrations/action.gd")
-const CONTEXT := preload("res://mods/unfplap/integrations/context.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -14,18 +12,18 @@ const BODY := preload("res://mods/unfplap/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
-## One pony body with the Kissing bridge's nodes, named as the catalog's binding paths expect.
+## One pony body with the Kissing bridge's nodes, named as the bridge looks them up.
 class FakePony extends Node3D:
 	var excitement: Node = null
 	var skeleton: Node = null
 
 
-## The game's excitement cause; its `_until` is the value the provider writes and restores.
+## The game's excitement cause; its `_until` is the value the bridge writes and restores.
 class FakeExcitement extends Node:
 	var _until := 1.25
 
 
-## Kissing's build-up level and the bond-stage ceiling the act reads.
+## Kissing's build-up level and the bond-stage ceiling the bridge reads.
 class FakeFeelings extends Node:
 	var level := 0.4
 	var peak := 0.85
@@ -34,7 +32,7 @@ class FakeFeelings extends Node:
 		return peak
 
 
-## Feelings without the optional `_peak()` read: the provider stays uncapped.
+## Feelings without the optional `_peak()` read: the bridge stays uncapped.
 class QuietFeelings extends Node:
 	var level := 0.4
 
@@ -50,31 +48,10 @@ class FakeView extends RefCounted:
 	var family := "bed"
 
 
-## A provider the part is fed directly: one tick writes one action, for the loop's own contract.
-class StepPolicy extends RefCounted:
-	var started := 0
-	var ticks := 0
-
-	func available(_context: RefCounted) -> bool:
-		return true
-
-	func holds_excitement() -> bool:
-		return false
-
-	func start_actions(_context: RefCounted, _out: Array) -> void:
-		started += 1
-
-	func tick_actions(_context: RefCounted, _delta: float, out: Array) -> void:
-		ticks += 1
-		out.append(ACTION.set_value("excitement", "_until", 0.75))
-
-	func afterglow_actions(_context: RefCounted, _out: Array) -> void:
-		pass
-
-
 var _scene: Dictionary = {}
 var _holders: Array[String] = []
 var _kissing_previous := true
+var _mod_active_value := true
 
 
 func before() -> void:
@@ -90,17 +67,17 @@ func teardown() -> void:
 func run() -> void:
 	_check_begin_reset()
 	_check_policy_tick()
-	_check_missing_provider()
+	_check_missing_required()
 	_check_peak_cap()
-	_check_fake_provider_tick()
+	_check_mod_inactive()
+	_check_feature_off()
 	if failures == 0:
 		print("INTEGRATIONS_SERVICE_PASS")
 	finish()
 
 
-## A pony with the pack's nodes and the act facts that read them.
-## The readiness the policy reads: the values this suite sets, without the scoring that produces
-## them. The real part computes depth and mood from strokes, which a policy tick does not need.
+## The readiness the bridge reads: the values this suite sets, without the scoring that produces
+## them.
 class FakeReadiness extends READINESS:
 	var mood_value := "close"
 	var satisfaction_value := 80.0
@@ -128,10 +105,13 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	excitement.add_child(beat)
 	pony.add_child(excitement)
 	pony.excitement = excitement
-	var skeleton := Node3D.new()
+	var skeleton := Skeleton3D.new()
 	skeleton.name = "Skeleton"
 	pony.add_child(skeleton)
 	pony.skeleton = skeleton
+	var fidgets := FakeFidgets.new()
+	fidgets.name = "KissingFidgets"
+	skeleton.add_child(fidgets)
 	var feelings: Node = FakeFeelings.new() if with_peak else QuietFeelings.new()
 	feelings.name = "KissingFeelings"
 	(pony as FakePony).add_child(feelings)
@@ -154,7 +134,8 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	ctx.host.mod_enabled = Callable(self, "_mod_active")
 	_scene = {
 		"pony": pony, "excitement": excitement, "beat": beat, "skeleton": skeleton,
-		"feelings": feelings, "affection": affection, "ctx": ctx, "readiness": readiness,
+		"fidgets": fidgets, "feelings": feelings, "affection": affection, "ctx": ctx,
+		"readiness": readiness,
 	}
 	return _scene
 
@@ -176,48 +157,43 @@ func _release(owner: String) -> void:
 
 
 func _mod_active(_id: String) -> bool:
-	return false
+	return _mod_active_value
 
 
-## The active provider ids, read from the part's live state instead of a test-only accessor.
-func _active_ids(part: RefCounted) -> Array[String]:
-	var out: Array[String] = []
-	for state: Variant in part.get("_providers"):
-		if bool(state.get("active")):
-			out.append(str(state.get("id")))
-	return out
-
-
-## begin resolves the bindings and saves the originals; reset puts every one back and is
-## idempotent.
+## begin resolves the nodes and saves the originals; reset puts every one back and is idempotent.
 func _check_begin_reset() -> void:
 	var scene := _build()
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
+	var fidgets: FakeFidgets = scene["fidgets"]
 	var part := PART.new(ctx)
 	part.begin()
 	part.begin()
-	check_eq(_active_ids(part), ["kissing"], "the installed provider starts once")
 	check_approx(excitement._until, 0.0, "the start clears the game's excitement cause")
 	check_approx(feelings.level, 0.4, "the start leaves her level to the act")
-	check(_holders.has("kissing"), "the provider takes the started excitement hold")
+	check(_holders.has("kissing"), "the bridge takes the started excitement hold")
+	check_eq(fidgets._root, -1, "the start suppresses the weight shift")
+	check_approx(fidgets._tap_next, 1.0e9, "the start suppresses the hoof taps")
 	part.reset()
-	check_empty(_active_ids(part), "reset stops every provider")
 	check_approx(excitement._until, 1.25, "reset restores the saved cause")
 	check_approx(feelings.level, 0.4, "reset restores the saved level")
+	check_eq(fidgets._root, 7, "reset restores the saved weight shift")
+	check_approx(fidgets._tap_next, 0.25, "reset restores the saved hoof-tap clock")
 	check_empty(_holders, "reset gives the excitement hold back")
 	part.reset()
 	check_approx(excitement._until, 1.25, "reset is idempotent")
 
 
-## One live tick runs the policy and writes its actions through the resolved bindings.
+## One live tick writes through the resolved nodes; the climax restores the fidgets, the afterglow
+## hands the fade back and suppresses them again.
 func _check_policy_tick() -> void:
 	var scene := _build()
 	var ctx: T.Context = scene["ctx"]
 	var readiness: FakeReadiness = scene["readiness"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
+	var fidgets: FakeFidgets = scene["fidgets"]
 	var part := PART.new(ctx)
 	part.begin()
 	readiness.mood_value = "climax"
@@ -225,18 +201,21 @@ func _check_policy_tick() -> void:
 	check_approx(excitement._until, 0.5, "the tick gives Kissing the acted cause")
 	check(feelings.level > 0.0, "the climax tick raises her build-up")
 	check(feelings.level < feelings.peak, "the rise stays under her bond cap")
+	check_eq(fidgets._root, 7, "the climax restores the weight shift")
+	check_approx(fidgets._tap_next, 0.25, "the climax restores the hoof taps")
 	part.afterglow()
 	check_approx(excitement._until, 0.0, "the afterglow clears the acted cause")
+	check_eq(fidgets._root, -1, "the afterglow suppresses the fidgets again")
 	var held := feelings.level
 	part.tick(0.1)
 	check_approx(feelings.level, held, "an afterglow tick leaves the fade to Kissing")
 	part.reset()
 	check_approx(excitement._until, 1.25, "the reset after the tick restores the cause")
+	check_approx(feelings.level, 0.4, "the reset after the tick restores the level")
 
 
-## A provider with a missing required binding is skipped, and the world-only catalog entry never
-## becomes a per-act provider.
-func _check_missing_provider() -> void:
+## A missing required node keeps the bridge off: it writes nothing and takes no hold.
+func _check_missing_required() -> void:
 	var scene := _build()
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
@@ -246,10 +225,10 @@ func _check_missing_provider() -> void:
 	feelings.free()
 	var part := PART.new(ctx)
 	part.begin()
-	check_empty(_active_ids(part), "a missing required binding keeps the provider off")
-	check(not _active_ids(part).has("pantyhose"),
-		"the world-only catalog entry is no per-act provider")
-	check_approx(excitement._until, 1.25, "a skipped provider writes nothing")
+	check_empty(_holders, "a missing required node takes no hold")
+	check_approx(excitement._until, 1.25, "a skipped bridge writes nothing")
+	part.tick(0.1, true)
+	check_approx(excitement._until, 1.25, "a skipped bridge ticks nothing")
 	part.reset()
 	check_approx(excitement._until, 1.25, "a no-op reset changes nothing")
 
@@ -290,34 +269,39 @@ func _check_peak_cap() -> void:
 	part = PART.new(ctx)
 	part.begin()
 	part.tick(10.0, true)
-	check_approx(quiet.level, 1.0, "a provider without a peak read is uncapped", 0.01)
+	check_approx(quiet.level, 1.0, "feelings without a peak read are uncapped", 0.01)
 	part.reset()
 
 
-## The part's own loop: one injected provider state starts, ticks once and writes one action, and
-## reset restores the value it saved. The providers array is the only injection seam; the part
-## offers no public way to feed a provider.
-func _check_fake_provider_tick() -> void:
+## The mod-active gate: an act with Kissing switched off writes nothing until a live settings
+## edit starts it.
+func _check_mod_inactive() -> void:
 	var scene := _build()
 	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
-	var policy := StepPolicy.new()
-	var state := PART.ProviderState.new()
-	state.id = "fake"
-	state.policy = policy
-	state.context = CONTEXT.new()
-	state.binding_specs = {"excitement": [{"property": "excitement"}]}
-	state.required = ["excitement"]
+	_mod_active_value = false
 	var part := PART.new(ctx)
-	part._providers.clear()
-	part._providers.append(state)
 	part.begin()
-	check_eq(_active_ids(part), ["fake"], "the injected provider starts")
-	check_eq(policy.started, 1, "start runs the policy once")
-	check_eq(policy.ticks, 0, "start does not tick the policy")
-	part.tick(0.1)
-	check_eq(policy.ticks, 1, "one tick runs the policy once")
-	check_approx(excitement._until, 0.75, "the tick writes its action through the binding")
+	check_approx(excitement._until, 1.25, "an inactive mod writes nothing")
+	check_empty(_holders, "an inactive mod takes no hold")
+	_mod_active_value = true
+	part.apply_live_settings()
+	check_approx(excitement._until, 0.0, "a live enable starts the bridge")
+	check(_holders.has("kissing"), "a live enable takes the hold")
 	part.reset()
-	check_approx(excitement._until, 1.25, "reset restores what the tick saved")
-	check_empty(_active_ids(part), "reset stops the injected provider")
+	check_empty(_holders, "reset after a live enable gives the hold back")
+
+
+## The feature flag gates the start the same way.
+func _check_feature_off() -> void:
+	var scene := _build()
+	var ctx: T.Context = scene["ctx"]
+	var excitement: FakeExcitement = scene["excitement"]
+	C._set_value("kissing_reactions", false)
+	var part := PART.new(ctx)
+	part.begin()
+	check_approx(excitement._until, 1.25, "the feature flag keeps the bridge off")
+	C._set_value("kissing_reactions", true)
+	part.apply_live_settings()
+	check_approx(excitement._until, 0.0, "a live enable starts the flagged bridge")
+	part.reset()

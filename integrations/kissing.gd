@@ -1,14 +1,14 @@
-extends "res://mods/unfplap/integrations/provider.gd"
+extends RefCounted
 ## Kissing reaction bridge. The act drives Kissing's build-up directly: nothing before close, a
 ## bond-capped ramp while she is close and stroked, and the full cap through climax.
 ##
 ## The weight-shift root and hoof-tap clock stay suppressed until climax, since the act pins
-## her hips.
+## her hips. The bridge owns Kissing's field names, its node lookups and the originals it puts back.
 
-const ACTION := preload("res://mods/unfplap/integrations/action.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-const REQUIRED := ["feelings", "excitement", "beat"]
+const MOD_ID := "kissing"
 
 ## The act's "she is close" cue, matching the shared cue table's `CLOSE_AT`.
 const CLOSE_AT := 65.0
@@ -21,110 +21,257 @@ const FALL_RATE := 0.25
 ## The climax pins her to the cap quickly instead of waiting for the close ramp.
 const CLIMAX_RATE := 1.5
 
-var _start_until := ACTION.set_value("excitement", "_until", 0.0)
-var _bind_root := ACTION.bind_value("fidgets", "_root", -1, true)
-var _bind_tap := ACTION.bind_value("fidgets", "_tap_next", 1.0e9, true)
-var _restore_root := ACTION.restore_value("fidgets", "_root")
-var _restore_tap := ACTION.restore_value("fidgets", "_tap_next")
-var _tick_until := ACTION.set_value("excitement", "_until", 0.5)
-var _tick_level := ACTION.set_value("feelings", "level", 0.0)
-var _afterglow_until := ACTION.set_value("excitement", "_until", 0.0)
+
+## One tick's act facts, reused: the act part fills it, the bridge never reads the act.
+class Frame extends RefCounted:
+	var afterglow := false
+	var climax := false
+	var affection_kind := ""
+	var mood := ""
+	var satisfaction := 0.0
+	var seconds_since_stroke := 0.0
+
+
+var _body: Body = null
+var _feelings: Node = null
+var _excitement: Node = null
+var _beat: Node = null
+var _skeleton: Skeleton3D = null
+var _fidgets: Node = null
 
 ## The level the act is currently asking for, eased toward the target so steps in readiness do not
 ## snap the horn or wings.
 var _level := 0.0
+## Her bond-stage ceiling, read once at begin.
+var _cap := 1.0
 ## Whether the climax currently has the full fidget set restored.
 var _full_fidgets := false
+## Whether the suppression the act wrote is still in place.
+var _fidgets_suppressed := false
+
+var _until_saved := false
+var _saved_until: Variant = null
+var _level_saved := false
+var _saved_level: Variant = null
+var _root_saved := false
+var _saved_root: Variant = null
+var _tap_saved := false
+var _saved_tap: Variant = null
 
 
 func holds_excitement() -> bool:
 	return true
 
 
-func available(context: RefCounted) -> bool:
+## Whether the bridge can run: the feature flag is on and the required Kissing nodes are present.
+func available() -> bool:
 	if not C.kissing_reactions:
 		return false
-	var bindings: Variant = context.get("bindings")
-	if not (bindings is Dictionary):
-		return false
-	var present := bindings as Dictionary
-	for name: String in REQUIRED:
-		if not bool(present.get(name, false)):
-			return false
-	return true
+	return is_instance_valid(_feelings) and is_instance_valid(_excitement) \
+		and is_instance_valid(_beat)
 
 
-func start_actions(_context: RefCounted, out: Array) -> void:
+## Take this act's body, resolve the required nodes, clear the cause and suppress the fidgets.
+func begin(body: Body) -> void:
+	_body = body
 	_level = 0.0
 	_full_fidgets = false
-	out.append(_start_until)
-	out.append(_bind_root)
-	out.append(_bind_tap)
+	_fidgets_suppressed = false
+	_feelings = null
+	_excitement = null
+	_beat = null
+	_skeleton = null
+	_fidgets = null
+	_resolve_required()
+	if not available():
+		return
+	_cap = _read_cap()
+	_write_until(0.0)
+	_refresh_fidgets()
+	_sync_fidgets(false)
 
 
-func tick_actions(context: RefCounted, delta: float, out: Array) -> void:
-	if bool(context.get("afterglow")):
+func tick(delta: float, frame: Frame) -> void:
+	if frame == null:
 		return
-	# An Affection kiss owns the build-up: let Kissing rise at its own kiss/deep rates.
-	if str(context.get("affection_kind")) == "kiss":
+	var appeared := _refresh_fidgets()
+	if frame.afterglow or frame.affection_kind == "kiss":
+		# The old optional-binding watch suppressed a fidget node that appeared late even while
+		# the policy itself stayed out of the way.
+		if appeared:
+			_suppress_fidgets()
 		return
-	var cap := clampf(float(context.get("reaction_cap")), 0.0, 1.0)
-	var target := _target(context, cap)
+	_sync_fidgets(frame.climax)
+	var target := _target(frame)
 	var rate := RISE_RATE if target > _level else FALL_RATE
-	if _climaxing(context):
+	if frame.climax:
 		rate = CLIMAX_RATE
 	_level = move_toward(_level, target, rate * maxf(0.0, delta))
-	_tick_level.value = _level
-	out.append(_tick_level)
-	# The cause keeps Kissing's hold topped up while the act is building, so afterglow starts its
-	# own hold/fade from the level the act left. At rest it releases the cause entirely.
-	_tick_until.value = 0.5 if _level > 0.001 else 0.0
-	out.append(_tick_until)
-	_sync_climax_fidgets(context, out)
+	_write_level(_level)
+	_write_until(0.5 if _level > 0.001 else 0.0)
+
+
+## Let Kissing's own hold and fade run.
+func afterglow() -> void:
+	_write_until(0.0)
+	if _full_fidgets:
+		_suppress_fidgets()
+		_full_fidgets = false
+
+
+## Put back every saved original and drop the body. Idempotent.
+func reset() -> void:
+	_restore_until()
+	_restore_level()
+	_restore_fidgets()
+	_root_saved = false
+	_tap_saved = false
+	_body = null
+	_feelings = null
+	_excitement = null
+	_beat = null
+	_skeleton = null
+	_fidgets = null
+	_full_fidgets = false
+	_fidgets_suppressed = false
 
 
 ## The level the act asks for, capped by her bond. Before close, or once the player has stopped
 ## stroking, the target is zero and the level falls back at FALL_RATE.
-func _target(context: RefCounted, cap: float) -> float:
-	if cap <= 0.0:
+func _target(frame: Frame) -> float:
+	if _cap <= 0.0:
 		return 0.0
-	if _climaxing(context):
-		return cap
-	if str(context.get("mood")) != "close":
+	if frame.climax:
+		return _cap
+	if frame.mood != "close":
 		return 0.0
-	if float(context.get("seconds_since_stroke")) > ACTIVE_GRACE_S:
+	if frame.seconds_since_stroke > ACTIVE_GRACE_S:
 		return 0.0
 	var progress := clampf(
-		(float(context.get("satisfaction")) - CLOSE_AT) / (READINESS_MAX - CLOSE_AT),
+		(frame.satisfaction - CLOSE_AT) / (READINESS_MAX - CLOSE_AT),
 		0.0, 1.0)
 	var eased := progress * progress * (3.0 - 2.0 * progress)
-	return cap * eased
+	return _cap * eased
 
 
-## Restore the weight-shift root and hoof-tap clock while she is climaxing. Every other time the
-## bridge keeps them suppressed.
-func _sync_climax_fidgets(context: RefCounted, out: Array) -> void:
-	var full := _climaxing(context)
-	if full:
-		# Re-emit while the binding is optional: if the fidget node appears mid-climax, the next
-		# tick restores it. A restore with no saved value is a no-op in the facade.
-		out.append(_restore_root)
-		out.append(_restore_tap)
+## Restore the weight-shift root and hoof-tap clock while she is climaxing; every other time the
+## bridge keeps them suppressed. The saved originals stay until reset.
+func _sync_fidgets(restore: bool) -> void:
+	if restore:
+		_restore_fidgets()
 		_full_fidgets = true
-	elif _full_fidgets:
-		out.append(_bind_root)
-		out.append(_bind_tap)
+		_fidgets_suppressed = false
+	elif _full_fidgets or not _fidgets_suppressed:
+		_suppress_fidgets()
 		_full_fidgets = false
 
 
-## True while the act is in Progress's climax phase.
-static func _climaxing(context: RefCounted) -> bool:
-	return str(context.get("state")) == "Progress" and bool(context.get("climax"))
+func _resolve_required() -> void:
+	var node := _body.node() if _body != null else null
+	if node == null:
+		return
+	_feelings = node.get_node_or_null("KissingFeelings")
+	var excitement: Variant = node.get("excitement")
+	if excitement is Node and is_instance_valid(excitement):
+		_excitement = excitement as Node
+	if _excitement != null:
+		_beat = _excitement.get_node_or_null("Beat")
 
 
-func afterglow_actions(_context: RefCounted, out: Array) -> void:
-	out.append(_afterglow_until)
-	if _full_fidgets:
-		out.append(_bind_root)
-		out.append(_bind_tap)
-		_full_fidgets = false
+## The optional fidget node may appear mid-act; the typed skeleton view is re-read until it does.
+## Returns true when this call resolved it.
+func _refresh_fidgets() -> bool:
+	if is_instance_valid(_fidgets):
+		return false
+	_fidgets = null
+	if not is_instance_valid(_skeleton) and _body != null:
+		var view := _body.pony()
+		if view != null:
+			_skeleton = view.skeleton()
+	if _skeleton == null:
+		return false
+	_fidgets = _skeleton.get_node_or_null("KissingFidgets")
+	if _fidgets == null:
+		return false
+	_save_fidgets()
+	return true
+
+
+## The bond-stage ceiling. Kissing exposes it as `Feelings._peak()`; a missing method leaves her
+## uncapped.
+func _read_cap() -> float:
+	if not is_instance_valid(_feelings) or not _feelings.has_method("_peak"):
+		return 1.0
+	var value: Variant = _feelings.call("_peak")
+	if not (value is float or value is int):
+		return 1.0
+	return clampf(float(value), 0.0, 1.0)
+
+
+func _write_until(value: float) -> void:
+	if not is_instance_valid(_excitement) or not _has_property(_excitement, "_until"):
+		return
+	if not _until_saved:
+		_saved_until = _excitement.get("_until")
+		_until_saved = true
+	_excitement.set("_until", value)
+
+
+func _restore_until() -> void:
+	if _until_saved and is_instance_valid(_excitement) \
+			and _has_property(_excitement, "_until"):
+		_excitement.set("_until", _saved_until)
+	_until_saved = false
+
+
+func _write_level(value: float) -> void:
+	if not is_instance_valid(_feelings) or not _has_property(_feelings, "level"):
+		return
+	if not _level_saved:
+		_saved_level = _feelings.get("level")
+		_level_saved = true
+	_feelings.set("level", value)
+
+
+func _restore_level() -> void:
+	if _level_saved and is_instance_valid(_feelings) \
+			and _has_property(_feelings, "level"):
+		_feelings.set("level", _saved_level)
+	_level_saved = false
+
+
+func _save_fidgets() -> void:
+	if _has_property(_fidgets, "_root") and not _root_saved:
+		_saved_root = _fidgets.get("_root")
+		_root_saved = true
+	if _has_property(_fidgets, "_tap_next") and not _tap_saved:
+		_saved_tap = _fidgets.get("_tap_next")
+		_tap_saved = true
+
+
+func _suppress_fidgets() -> void:
+	if not is_instance_valid(_fidgets):
+		return
+	_save_fidgets()
+	if _has_property(_fidgets, "_root"):
+		_fidgets.set("_root", -1)
+	if _has_property(_fidgets, "_tap_next"):
+		_fidgets.set("_tap_next", 1.0e9)
+	_fidgets_suppressed = true
+
+
+func _restore_fidgets() -> void:
+	if is_instance_valid(_fidgets):
+		if _root_saved and _has_property(_fidgets, "_root"):
+			_fidgets.set("_root", _saved_root)
+		if _tap_saved and _has_property(_fidgets, "_tap_next"):
+			_fidgets.set("_tap_next", _saved_tap)
+
+
+static func _has_property(node: Node, property: String) -> bool:
+	if not is_instance_valid(node):
+		return false
+	for row: Dictionary in node.get_property_list():
+		if str(row.get("name", "")) == property:
+			return true
+	return false

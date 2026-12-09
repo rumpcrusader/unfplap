@@ -237,7 +237,7 @@ func _check_form_gate() -> void:
 
 
 ## The catalog-driven tab lists every supported mod, even one that is not installed, with the
-## version this adapter was verified with and every declared flag. Debug-only switches sit in the
+## version this mod was verified with and every declared flag. Debug-only switches sit in the
 ## tab's Debug block.
 func _check_integrations_panel() -> void:
 	var debug_before := C.debug_mode
@@ -249,13 +249,13 @@ func _check_integrations_panel() -> void:
 	check(_find_named(list, "IntegrationsExperimental") == null
 		and not labels.has("Experimental"),
 		"the Integrations tab has no Experimental notice")
-	var providers: Array[Dictionary] = INTEGRATIONS.all()
-	check(not providers.is_empty(), "the Integrations tab has a provider")
-	for provider: Dictionary in providers:
-		var title := "%s by %s" % [str(provider.get("mod_name", "")),
-			str(provider.get("author", ""))]
+	var entries: Array[Dictionary] = INTEGRATIONS.all()
+	check(not entries.is_empty(), "the Integrations tab has an entry")
+	for entry: Dictionary in entries:
+		var title := "%s by %s" % [str(entry.get("mod_name", "")),
+			str(entry.get("author", ""))]
 		check(labels.has(title), "the Integrations tab names %s" % title)
-		var version := "Verified with version: %s" % str(provider.get("verified_version", ""))
+		var version := "Verified with version: %s" % str(entry.get("verified_version", ""))
 		check(labels.has(version), "the Integrations tab shows %s" % version)
 	for setting: TYPES.Declaration in _decls_in(TYPES.INTEGRATIONS):
 		check(labels.has(setting.label),

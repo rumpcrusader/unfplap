@@ -14,15 +14,15 @@ const STYLE := GAME.MenuStyle
 ## There is no installed/mismatch state; only the catalog decides what is listed.
 static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 		ctx: Dictionary, actions_builder := Callable()) -> Control:
-	var providers: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
-	if providers.is_empty():
+	var entries: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
+	if entries.is_empty():
 		list.add_child(STYLE.label("No supported integrations in this build.", "Faint",
 			font_size - 5))
 	var drawn: Dictionary = {}
-	for provider: Dictionary in providers:
-		var mod_id := str(provider.get("mod_id", ""))
-		var title := "%s by %s" % [str(provider.get("mod_name", "")),
-			str(provider.get("author", ""))]
+	for entry: Dictionary in entries:
+		var mod_id := str(entry.get("mod_id", ""))
+		var title := "%s by %s" % [str(entry.get("mod_name", "")),
+			str(entry.get("author", ""))]
 		var section_key := "Mods/" + (mod_id if not mod_id.is_empty() else title)
 		var open := bool(ctx.section_open.call(TYPES.INTEGRATIONS, section_key))
 		if list.get_child_count() > 0:
@@ -37,8 +37,8 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 			ctx.set_section_open.call(TYPES.INTEGRATIONS, section_key, on)
 			body.visible = on)
 		list.add_child(body)
-		integration_version(body, provider, font_size)
-		var features: Variant = provider.get("features", [])
+		integration_version(body, entry, font_size)
+		var features: Variant = entry.get("features", [])
 		if features is Array:
 			for raw: Variant in features as Array:
 				var name := str(raw)
@@ -58,9 +58,9 @@ static func build_integrations(list: VBoxContainer, font_size: int, page: Node,
 	return PAGE.build(list, TYPES.INTEGRATIONS, font_size, page, ctx, actions_builder, true)
 
 
-static func integration_version(parent: VBoxContainer, provider: Dictionary,
+static func integration_version(parent: VBoxContainer, entry: Dictionary,
 		font_size: int) -> void:
-	var hint := STYLE.label("Verified with version: %s" % str(provider.get("verified_version", "")),
+	var hint := STYLE.label("Verified with version: %s" % str(entry.get("verified_version", "")),
 		"Faint", font_size - 5)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(hint)

@@ -2,38 +2,38 @@
 
 The integrations service is the optional bridge to other installed mods. It presents another mod's
 reactions through the act without changing that mod, lists every supported integration in its own
-settings tab whether or not the other mod is installed, and owns the shipped body-change provider
-for the changelings pack.
+settings tab whether or not the other mod is installed, and owns the shipped changelings
+body-change layer.
 
 ## Catalog and tab
 
-The catalog is the single source for both the tab and the adapter: a mod's identity, the version it
-was verified with, its feature names and its binding paths. A verified version says what the
-adapter was tested with, not a compatibility promise; the tab reports neither the installed version
-nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the garment
-field rows and the queen's wing flutter switch.
+The catalog is the single source for the tab: a mod's identity, the version it was verified with
+and its feature names. A verified version says what this mod was tested with, not a compatibility
+promise; the tab reports neither the installed version nor a mismatch. Each section is collapsible,
+and the tab's one Debug block carries the garment field rows and the queen's wing flutter switch.
 
-## Provider model
+## Direct bridge
 
-The per-pony adapter owns the per-act state: it resolves the catalog bindings at act start,
-rechecks a required one each tick, leaves an optional one pending until it appears, saves every
-original value before its first write and restores in reverse on stop, feature-off, a missing
-required binding, a failed start, the act end or a reset. A provider owns only policy: whether it
-applies and which properties it wants set. It never reads a node, a tree, the clock, the filesystem,
-the settings file or another module's private fields.
+The act's integrations part is the one seam. It calls the Kissing bridge at start, on every live
+tick, at the afterglow and on the one reset the act end and a feature-off share, in the act's fixed
+order. The bridge owns the other mod's field names, its node lookups, the values it saves before
+its first write and the restore, so the act end and a feature-off put back exactly what the act
+wrote. It also owns the policy that turns the act's readiness into Kissing's level.
 
-A provider that needs the shared excitement Beat hold asks the adapter for it. The hold is
-refcounted by owner, so the kiss and a provider can hold it together and only the last release
-restores the original pause; no provider writes the Beat itself.
+The Beat hold belongs to the act: the seam takes the shared act-level excitement hold when the
+bridge starts and gives it back on stop or reset, so the kiss and the act can hold it together and
+only the last release restores the original pause. The bridge only says that it wants the hold.
+
+A future per-act integration is another bridge and one call in the same seam, not a catalog row.
 
 ## Kissing
 
-The kiss provider keeps the other mod's build-up under act control and suppresses the game's own
-burst excitement. At start it clears the pending excitement, takes the shared hold and suppresses
-the optional fidgets. Below the close band the target level is zero. Once she is close and a real
-stroke landed inside the grace, the target ramps with readiness toward a cap read from her own
-stage, and the provider eases her level toward it. When the player stops stroking the target falls
-and the level fades. The held cause stays only while the level is above rest, and the afterglow
+The Kissing bridge keeps the other mod's build-up under act control and suppresses the game's own
+burst excitement. At start it clears the pending excitement and suppresses the optional fidgets;
+the seam takes the shared hold. Below the close band the target level is zero. Once she is close
+and a real stroke landed inside the grace, the target ramps with readiness toward a cap read from
+her own stage, and the bridge eases her level toward it. When the player stops stroking the target
+falls and the level fades. The held cause stays only while the level is above rest, and the afterglow
 lets the other mod's own hold and fade run. A climax pins the target at the cap, so the reaction
 stays fully active for her bond even while the player keeps thrusting. An Affection kiss keeps its
 own cause, and act control resumes after it.

@@ -105,7 +105,7 @@ func exit(_ctx: T.Context) -> void:
 
 
 ## The body resumed inside the held afterglow: the session rebuilt the pose and the camera, and the
-## state re-applies its own row, wing fold, provider presentation and close face.
+## state re-applies its own row, wing fold, integration afterglow and close face.
 func resume_body(ctx: T.Context) -> void:
 	if ctx.camera != null:
 		ctx.camera.afterglow()

@@ -117,7 +117,7 @@ func prepare(climax_seconds: float) -> bool:
 
 
 ## The act's body presentation, in the order the scene expects it: the face, the anatomy handle,
-## the hands and camera, the standing placement, the wings, the voice, the provider bindings and the
+## the hands and camera, the standing placement, the wings, the voice, the integrations bridge and the
 ## body's own act state.
 func enter() -> void:
 	var ctx := _ctx
@@ -314,7 +314,7 @@ func release_parts() -> void:
 		ctx.mare.set_flag("sex_active", false)
 
 
-## The body-bound parts that follow the scene give-back: the voice and the provider bindings.
+## The body-bound parts that follow the scene give-back: the voice and the integrations bridge.
 func release_end() -> void:
 	var ctx := _ctx
 	if ctx == null:

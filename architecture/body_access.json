@@ -1,12 +1,6 @@
 {
   "accesses": [
     {
-      "from": "act/aftercare.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/aftercare/beat.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -32,12 +26,6 @@
     },
     {
       "from": "act/hands/controller.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/hold.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"
@@ -112,12 +100,6 @@
       "from": "act/rejoin.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/rejoin.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
       "expires": "next-review"
     },
     {

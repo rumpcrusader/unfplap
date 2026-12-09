@@ -85,6 +85,7 @@ func run() -> void:
 	_check_face_point()
 	_check_buck()
 	_check_velocity()
+	_check_attach_node()
 	if failures == 0:
 		print("ACT_BODY_HANDLE_PASS")
 	finish()
@@ -314,4 +315,24 @@ func _check_velocity() -> void:
 	gone.free()
 	dead.set_velocity(Vector3.ONE)
 	check_null(dead.node(), "a velocity write on a dead body is ignored")
+	pony.free()
+
+
+func _check_attach_node() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "attach")
+	var helper := Node.new()
+	check(body.attach_node(helper, "Helper"), "a helper attaches to the presented body")
+	check_eq(str(helper.name), "Helper", "the helper takes the name the handle is asked for")
+	check_same(helper.get_parent(), pony, "the helper is parented to her body")
+	var second := Node.new()
+	check(not body.attach_node(second, "Helper"),
+		"a second helper under that name is refused")
+	check_null(second.get_parent(), "a refused helper stays unparented")
+	second.free()
+	var empty := BODY.new()
+	var orphan := Node.new()
+	check(not empty.attach_node(orphan, "Orphan"), "an unbound handle attaches nothing")
+	check_null(orphan.get_parent(), "an unbound helper stays unparented")
+	orphan.free()
 	pony.free()

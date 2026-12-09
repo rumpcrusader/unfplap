@@ -27,13 +27,11 @@ func post_act(stopped: bool, satisfied: float, aftercare_min: int,
 func start_aftercare(body: Body, plan: AT.PostAct) -> bool:
 	if body == null or not body.live():
 		return false
-	var pony := body.node()
-	if pony.get_node_or_null(BEAT.NODE_NAME) != null:
-		return false
 	var node := BEAT.new()
-	node.name = BEAT.NODE_NAME
 	node.body = body
 	node.body_language = plan.body_language
-	pony.add_child(node)
+	if not body.attach_node(node, BEAT.NODE_NAME):
+		node.free()
+		return false
 	node.run()
 	return true

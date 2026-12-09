@@ -98,7 +98,7 @@ func capture_scene(bed: Node3D) -> void:
 	scene.saved = false
 	scene.bed_saved = false
 	scene_bed = bed
-	if body == null or body.node() == null or player == null or not player.live():
+	if body == null or not body.live() or player == null or not player.live():
 		return
 	scene.player = player.rig_transform()
 	scene.pony = body.transform()
@@ -113,7 +113,7 @@ func capture_scene(bed: Node3D) -> void:
 func restore_scene() -> void:
 	if not scene.saved:
 		return
-	if body == null or body.node() == null or player == null or not player.live():
+	if body == null or not body.live() or player == null or not player.live():
 		return
 	var delta := Transform3D.IDENTITY
 	var bed_shift := 0.0
@@ -270,12 +270,11 @@ func release_carry() -> bool:
 	if not is_instance_valid(WORLD.world_root()):
 		return false
 	var reach: Node = WORLD.interactor()
-	var pony := body.node() if body != null else null
-	if not is_instance_valid(reach) or pony == null:
+	if body == null or not body.live() or not is_instance_valid(reach):
 		return false
-	if not WORLD.affection().carry_ours(reach, pony):
+	if not body.carried_by(reach):
 		return false
-	WORLD.affection().end_interaction(pony)
+	body.end_interaction()
 	WORLD.affection().clear_carry(reach)
 	WORLD.affection().carry_released(WORLD.affection().carry_actions(reach))
 	return true

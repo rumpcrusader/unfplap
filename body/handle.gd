@@ -11,6 +11,7 @@ const Heat := preload("../heat/node.gd")
 const Cycle := preload("../shared/cycle.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
+const Self := preload("handle.gd")
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
@@ -167,6 +168,18 @@ func transform() -> Transform3D:
 	return _node.global_transform if is_instance_valid(_node) else Transform3D.IDENTITY
 
 
+## Attach a helper to her body under `name`, once: a second one of that name is refused, so each
+## act-scoped helper has one instance per body.
+func attach_node(node: Node, name: String) -> bool:
+	if not is_instance_valid(_node) or not is_instance_valid(node):
+		return false
+	if _node.get_node_or_null(name) != null:
+		return false
+	node.name = name
+	_node.add_child(node)
+	return true
+
+
 ## The one raw-node escape hatch, for APIs that require the current node.
 ## Never cache it across a body change; guard with live().
 func node() -> Node3D:
@@ -283,18 +296,29 @@ func affection_kind() -> String:
 
 
 ## She bucks the given body: the game's own affection buck, refused while she is held, seated or
-## out of the target's reach. The peer is a Body/PlayerBody; a mod script carries no class name,
-## so it is typed RefCounted and read as a handle at use. The game acts on a physics body, and
-## every player form presents one.
-func buck(other: RefCounted) -> bool:
-	var peer: Variant = other
-	if peer == null:
+## out of the target's reach. `PlayerBody` extends this handle, so either form passes. The game acts
+## on a physics body, and every player form presents one.
+func buck(other: Self) -> bool:
+	if other == null:
 		return false
-	var target := peer.node() as CharacterBody3D
+	var target := other.node() as CharacterBody3D
 	var attachment := affection() as PonyAffection
 	if target == null or attachment == null:
 		return false
 	return attachment.buck(target)
+
+
+## True while the reach's arms hold her; a caller asks her body instead of the affection API.
+func carried_by(reach: Node) -> bool:
+	if not is_instance_valid(_node) or not is_instance_valid(reach):
+		return false
+	return World.affection().carry_ours(reach, _node)
+
+
+## End her hold interaction; a body the game is not holding is left alone.
+func end_interaction() -> void:
+	if is_instance_valid(_node):
+		World.affection().end_interaction(_node)
 
 
 ## Reset the body's physics interpolation.

@@ -33,16 +33,14 @@ var _done := false
 static func start(body: Body, player: PlayerBody, bed: Node3D, lock: ACT_LOCK) -> void:
 	if body == null or player == null or not body.live() or not is_instance_valid(bed):
 		return
-	var pony := body.node()
-	if pony.get_node_or_null(NODE_NAME) != null:
-		return
 	var helper: Node = SELF.new()
-	helper.name = NODE_NAME
 	helper.body = body
 	helper.player = player
 	helper.bed_node = bed
 	helper.act_lock = lock
-	pony.add_child(helper)
+	if not body.attach_node(helper, NODE_NAME):
+		helper.free()
+		return
 	helper.run()
 
 
@@ -55,18 +53,12 @@ func run() -> void:
 		_done = true
 		queue_free()
 		return
-	var tree: SceneTree = body.node().get_tree()
+	var tree: SceneTree = get_tree()
 	if tree == null:
 		_done = true
 		queue_free()
 		return
-	var rig: Node3D = player.rig()
-	if not WORLD.ready() or not is_instance_valid(rig):
-		_done = true
-		queue_free()
-		return
-	if not rig.has_method("sit_on") or not rig.has_method("toggle_couch_sleep"):
-		L.debug("cuddle skipped reason=no_player_rest")
+	if not WORLD.ready() or player == null or not player.live():
 		_done = true
 		queue_free()
 		return
@@ -178,8 +170,7 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 		# A support-recovery tilt would fight the collider every tick; keep the facing yaw.
 		pose.basis = Basis(Vector3.UP, euler.y) * Basis.from_scale(pose.basis.get_scale())
 	body.reset_motion(pose)
-	if pony.get("velocity") != null:
-		body.set_velocity(Vector3.ZERO)
+	body.set_velocity(Vector3.ZERO)
 	body.reset_physics_interpolation()
 	L.debug("cuddle floor=%s", [str(at)])
 
@@ -188,14 +179,12 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 func rejoin_note(couch: WORLD.Bed) -> String:
 	var parts := PackedStringArray()
 	if body != null and body.live():
-		var pony := body.node()
-		var status: Dictionary = pony.posture_status() if pony.has_method("posture_status") else {}
-		parts.append("posture=" + str(status.get("requested", "")))
-		parts.append("grounded=" + str(pony.grounded()))
-		var nav: Node = pony.get_node_or_null("Navigator")
-		if nav != null:
-			parts.append("nav=" + str(nav.get("command_owner")))
-		var until: int = couch.couch_cooldown_until(pony)
+		parts.append("posture=" + body.posture())
+		parts.append("grounded=" + str(body.grounded()))
+		var nav := body.navigator()
+		if nav != null and nav.present():
+			parts.append("nav=" + nav.owner())
+		var until: int = couch.couch_cooldown_until(body.node())
 		var left := until - Time.get_ticks_msec()
 		if left > 0:
 			parts.append("cooldown=%dms" % left)

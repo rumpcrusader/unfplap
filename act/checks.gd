@@ -25,15 +25,9 @@ static func can_start(ctx: T.Context) -> bool:
 		return false
 	if not ctx.mares.act_ready(ctx.mare_id):
 		return false
-	return _available(ctx)
-
-
-## Her availability for the request's source. The cradle is the carry Anon already holds her in, so
-## it answers its own rows rather than the roster's held veto.
-static func _available(ctx: T.Context) -> bool:
 	if str(ctx.request.source) != CRADLE:
 		return ctx.mares.available(ctx.mare.node())
-	var carried := World.affection().carry_ours(World.interactor(), ctx.mare.node())
+	var carried := ctx.mare.carried_by(World.interactor())
 	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(),
 		ctx.mare.pony().cradle_drowse() if ctx.mare.pony() != null else 0.0)
 

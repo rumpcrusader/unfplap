@@ -61,9 +61,7 @@ func applies() -> bool:
 		return false
 	if not WORLD.ready():
 		return false
-	var pony := body.node() if body != null else null
-	var rig := player.rig() if player != null else null
-	if not is_instance_valid(pony) or not is_instance_valid(rig):
+	if body == null or not body.live() or player == null or not player.live():
 		return false
 	if player.is_pony():
 		return false
@@ -71,7 +69,7 @@ func applies() -> bool:
 		return false
 	if anatomy == null:
 		return false
-	return anatomy.anon().showing() or anatomy.entrance_point(pony).is_finite()
+	return anatomy.anon().showing() or anatomy.entrance_point(body.node()).is_finite()
 
 
 ## The live vertical gap: her opening above her hooves against his part above his feet.
@@ -79,18 +77,15 @@ func applies() -> bool:
 func gap_m() -> float:
 	if not applies():
 		return NAN
-	var pony := body.node()
-	var rig := player.rig()
-	if not is_instance_valid(pony) or not is_instance_valid(rig):
-		return NAN
 	var anon := anatomy.anon()
 	if not anon.prepare():
 		return NAN
-	var opening := anatomy.entrance_point(pony)
+	var opening := anatomy.entrance_point(body.node())
 	var part := anon.root_now()
 	if not opening.is_finite() or not part.is_finite():
 		return NAN
-	return facade.gap(opening.y, pony.global_position.y, part.y, rig.global_position.y)
+	return facade.gap(opening.y, body.position().y, part.y,
+		player.rig_transform().origin.y)
 
 
 func needed_count() -> int:
@@ -115,12 +110,10 @@ func case_count() -> int:
 
 func state_text() -> String:
 	var store := inventory_store()
-	var pony := body.node() if body != null else null
-	var rig := player.rig() if player != null else null
 	var anatomy_ok := anatomy != null
 	var opening := Vector3.INF
-	if anatomy_ok and is_instance_valid(pony):
-		opening = anatomy.entrance_point(pony)
+	if anatomy_ok and body != null and body.live():
+		opening = anatomy.entrance_point(body.node())
 	var anon := anatomy.anon() if anatomy != null else null
 	var part := Vector3.ZERO
 	var part_ok := false
@@ -129,11 +122,11 @@ func state_text() -> String:
 		if value.is_finite():
 			part = value
 			part_ok = true
-	var hoof_y: float = pony.global_position.y if is_instance_valid(pony) else 0.0
-	var foot_y: float = rig.global_position.y if is_instance_valid(rig) else 0.0
+	var hoof_y := body.position().y if body != null else 0.0
+	var foot_y := player.rig_transform().origin.y if player != null else 0.0
 	var gap := NAN
-	if anatomy_ok and part_ok and facade != null \
-			and is_instance_valid(pony) and is_instance_valid(rig):
+	if anatomy_ok and part_ok and facade != null and body != null and body.live() \
+			and player != null and player.live():
 		gap = facade.gap(opening.y, hoof_y, part.y, foot_y)
 	var threshold := 0.20
 	var height := 0.20
@@ -148,7 +141,7 @@ func state_text() -> String:
 		owned = facade.owned_count(store)
 		free = facade.free_slots(store)
 	return "pony=%s applies=%s anatomy=%s part=%s her_opening=%.3f her_hoof=%.3f her_bits=%.3f his_root=%.3f his_feet=%.3f his_bits=%.3f floor_delta=%.3f gap=%s threshold=%.3f height=%.3f required=%s need=%d active=%s count=%d case=%d owned=%d free=%d" % [
-		str(pony.name) if is_instance_valid(pony) else "?",
+		body.display_name() if body != null and body.live() else "?",
 		str(applies()), str(anatomy_ok), str(part_ok),
 		opening.y, hoof_y, opening.y - hoof_y, part.y, foot_y, part.y - foot_y,
 		hoof_y - foot_y, gap_text, threshold, height, str(required()),

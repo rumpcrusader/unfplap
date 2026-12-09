@@ -19,6 +19,7 @@ const Host := preload("host.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
 const PoseView := preload("../shared/pose_view.gd")
 const PoseSession := preload("pose/session.gd")
+const MOTION := preload("motion.gd")
 const StandingAnon := preload("pose/standing_anon.gd")
 const CameraPart := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
@@ -359,9 +360,10 @@ func _build_parts() -> void:
 	# The authored oral visemes are letters for her mouth rig; an empty letter releases it.
 	_host.set_mouth_viseme = Callable(self, "_set_viseme")
 	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
-	# reads her face point through the camera part.
+	# reads her face point through her body handle.
 	_host.missionary_anon = Callable(_ctx.pose, "act_body")
-	_host.missionary_face_point = Callable(_ctx.camera, "missionary_face_point")
+	_host.missionary_face_point = Callable(_ctx.mare, "face_point").bind(
+		MOTION.FACE_FORWARD_SHARE)
 	_host.set_look = Callable(self, "_set_look")
 	_host.set_forced_glance = Callable(self, "_set_glance")
 	_host.set_camera_basis_ready = Callable(self, "_set_camera_ready")

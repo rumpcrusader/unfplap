@@ -10,6 +10,7 @@ const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -103,7 +104,6 @@ func run() -> void:
 	_check_install_on_request()
 	var made := _bed_body()
 	_check_body(made)
-	_check_head_clearance(made)
 	_check_writers_restored(made)
 	_free_bed_body(made)
 	await _check_bed_framing()
@@ -311,18 +311,6 @@ func _check_writers_restored(made: Dictionary) -> void:
 		"the body's transform is restored")
 
 
-## The camera part publishes the bed head clearance the view keeps the eye out of her head with.
-func _check_head_clearance(made: Dictionary) -> void:
-	var ctx: T.Context = made["ctx"]
-	var camera := CAMERA.new()
-	camera.wire(ctx, null, CAMERA_VIEW.new(ctx))
-	camera.call("_refresh")
-	check(camera.head_clearance > 0.0,
-		"the camera part publishes the bed head clearance")
-	check(near(camera.head_clearance, camera.call("_head_clearance_now")),
-		"the published clearance is the size preset's pad")
-
-
 ## The live bed framing against her real posed body: the placement puts his own body on the bed,
 ## then shapes the rig's own camera to his eye. The game camera is the only camera in the tree, it
 ## sits at the authored eye looking at her face at the authored yaw and pitch, the clamp holds, and
@@ -423,7 +411,7 @@ func _check_bed_framing() -> void:
 		"the game camera sits at his authored eye: %.3f m" % cam.global_position.distance_to(
 			(eye_value as Transform3D).origin))
 	var forward := -cam.global_basis.z
-	var face: Vector3 = ctx.camera.missionary_face_point()
+	var face: Vector3 = ctx.mare.face_point(MOTION.FACE_FORWARD_SHARE)
 	var toward := (face - cam.global_position).normalized()
 	check(forward.dot(toward) > 0.8, "the rig camera faces her face: %.2f" % forward.dot(toward))
 	var authored: Vector3 = placement.call("_authored_look")

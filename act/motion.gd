@@ -5,6 +5,9 @@ extends RefCounted
 
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
+## The share of her body scale the face point is carried forward from the neck.
+const FACE_FORWARD_SHARE := 0.12
+
 const LEAN_RAMP_SECONDS := 0.5
 const LEAN_RETURN_SECONDS := 1.6
 const LEAN_FORWARD_M := 0.24

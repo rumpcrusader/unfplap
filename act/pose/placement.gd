@@ -12,6 +12,7 @@ const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/placement")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -274,7 +275,8 @@ func _place_bed() -> bool:
 	var plan := Plan.new()
 	plan.eye = eye.y - body.global_position.y
 	plan.target = Vector3(eye.x, body.global_position.y, eye.z)
-	plan.neck = _ctx.camera.missionary_face_point() if _ctx.camera != null else Vector3.INF
+	plan.neck = _ctx.mare.face_point(MOTION.FACE_FORWARD_SHARE) if _ctx.mare != null \
+		else Vector3.INF
 	# His authored facing is the shipped look, not the act body node's basis: on the bed that node
 	# carries the bed's axes, and his own facing lives in the posed skeleton.
 	var authored := _authored_look()

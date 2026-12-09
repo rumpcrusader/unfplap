@@ -63,6 +63,21 @@ func set_eye_height(y: float) -> void:
 	GAME.set_eye_height(_player, y)
 
 
+## The rig's standing eye line; NAN when the rig keeps none.
+func stand_eye() -> float:
+	return GAME.stand_eye(_player)
+
+
+## The player's own look sensitivity; NAN when the rig exposes none.
+func look_sensitivity() -> float:
+	return GAME.look_sensitivity(_player)
+
+
+## The player's own inverted-look flag.
+func invert_y() -> bool:
+	return GAME.invert_y(_player)
+
+
 ## The rig's private look pitch; NAN when the rig has no such member.
 func pitch() -> float:
 	return GAME.pitch(_player)

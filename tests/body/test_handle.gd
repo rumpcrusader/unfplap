@@ -18,6 +18,7 @@ class FakePony extends Node3D:
 	var sleeping := true
 	var held := false
 	var on_ground := true
+	var skeleton: Skeleton3D = null
 	var posture := "stand"
 	var posture_requests: Array[String] = []
 	var velocity := Vector3.ZERO
@@ -80,6 +81,8 @@ func run() -> void:
 	_check_physical_parts()
 	_check_heat()
 	_check_state()
+	_check_rest_eye()
+	_check_face_point()
 	_check_buck()
 	_check_velocity()
 	if failures == 0:
@@ -232,6 +235,45 @@ func _check_state() -> void:
 	check(body.position().is_equal_approx(Vector3(3.0, 0.0, 4.0)),
 		"a reset motion puts the body at the full transform")
 	check_same(body.node(), pony, "the node read stays the presented body")
+	pony.free()
+
+
+## The rest eye line is the head rest bone in world space, not the live eye a bow would move.
+func _check_rest_eye() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "eye")
+	check(is_nan(body.rest_eye_height()), "a body with no skeleton has no rest eye line")
+	var skeleton := Skeleton3D.new()
+	pony.add_child(skeleton)
+	pony.skeleton = skeleton
+	var head := skeleton.add_bone("pony_head")
+	skeleton.set_bone_rest(head, Transform3D(Basis.IDENTITY, Vector3(0.0, 1.65, 0.0)))
+	pony.global_position = Vector3(0.0, 0.3, 0.0)
+	check(is_equal_approx(body.rest_eye_height(), 1.95),
+		"the rest eye line is the head rest in world space")
+	pony.free()
+
+
+## The face point is her head carried forward from the neck by a share of her body scale; a
+## headless skeleton falls back to the neck midpoint.
+func _check_face_point() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "face")
+	check(not body.face_point(0.25).is_finite(), "a body with no skeleton has no face point")
+	var skeleton := Skeleton3D.new()
+	pony.add_child(skeleton)
+	pony.skeleton = skeleton
+	var lower := skeleton.add_bone("pony_neck1")
+	var upper := skeleton.add_bone("pony_neck2")
+	skeleton.set_bone_pose_position(lower, Vector3(0.0, 1.0, 0.0))
+	skeleton.set_bone_pose_position(upper, Vector3(0.0, 1.2, 0.0))
+	check(body.face_point(0.25).is_equal_approx(Vector3(0.0, 1.1, 0.0)),
+		"a headless skeleton falls back to the neck midpoint")
+	var head := skeleton.add_bone("pony_head")
+	skeleton.set_bone_pose_position(head, Vector3(0.0, 1.4, 0.0))
+	var carried := Vector3(0.0, 0.2, 0.0).normalized() * 0.25 * body.scale()
+	check(body.face_point(0.25).is_equal_approx(Vector3(0.0, 1.4, 0.0) + carried),
+		"the face point is the head carried forward by the asked share")
 	pony.free()
 
 

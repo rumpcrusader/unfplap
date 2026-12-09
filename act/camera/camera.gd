@@ -9,7 +9,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Hands := preload("res://mods/unfplap/act/hands/hands.gd")
 const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
-const CameraConfig := preload("res://mods/unfplap/act/camera/config.gd")
 const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
@@ -132,7 +131,6 @@ var anon_height_scale := 1.0
 var same_height_scale := 1.0
 var palm_scale_factor := 1.0
 var shot_lean := 0.0
-var head_clearance := 0.0
 ## The standing torso hinge's forward shift and drop, refreshed with the shot.
 var torso_forward := 0.0
 var torso_drop := 0.0
@@ -172,7 +170,9 @@ func wire(ctx: T.Context, hands_ctl: Hands, view_ctl: CameraView = null) -> void
 
 ## Enter the act. `pose` is the requested pose id; its family decides the shot.
 func enter(pose: String) -> void:
-	configure(CameraConfig.Config.from_dict({"surge": C.surge, "bob": C.bob}))
+	# The shot's two amplitudes, read once at the act start.
+	camera_surge = C.surge
+	camera_bob = C.bob
 	_hook_seen = false
 	_hook_family = ""
 	_hook_lean = ""
@@ -183,12 +183,13 @@ func enter(pose: String) -> void:
 	if view != null:
 		view.reset()
 	reset_lean_state()
-	if _ctx() == null:
+	var ctx := _ctx()
+	if ctx == null:
 		return
 	# The placement that follows the entry reads the size, eye and torso values; fill them now so
 	# the opening stance is the configured one, not the part's defaults.
 	_refresh()
-	begin_act(family, bool(_ctx().metrics.player_pony), bool(_ctx().headset_view))
+	begin_act(family, bool(ctx.metrics.player_pony), bool(ctx.headset_view))
 
 
 ## The placement moved the rig after the view saved its standing base. Re-read the base and apply
@@ -222,10 +223,11 @@ func afterglow() -> void:
 ## One fixed step: the free look, the lean and the caress, then her facing, the glance and the
 ## standing view. The lean publishes whether the hands may act; the hands' own update follows.
 func update(dt: float, paused: bool = false) -> void:
-	if _ctx() == null or not camera_owned:
+	var ctx := _ctx()
+	if ctx == null or not camera_owned:
 		return
 	tick_free_look()
-	var auto_open := bool(_ctx().host.call_value(_ctx().host.auto_panel_open, false))
+	var auto_open := bool(ctx.host.call_value(ctx.host.auto_panel_open, false))
 	tick_lean(dt, paused, auto_open)
 	_refresh()
 	# The view and the anatomy read the context, not this part; the live view refreshed them again
@@ -274,6 +276,7 @@ func _climax_progress() -> float:
 ## One snapshot of the values this part computes, taken at the top of each frame it drives. The
 ## view, the hands, the anatomy and the pose read these; none of them recomputes them.
 func _refresh() -> void:
+	var ctx := _ctx()
 	size_name = _size_name_now()
 	size_scale = _size_scale_now()
 	lean_size_scale = _lean_size_scale_now()
@@ -281,9 +284,8 @@ func _refresh() -> void:
 	anon_height_scale = _anon_height_scale_now()
 	same_height_scale = _same_height_scale_now()
 	palm_scale_factor = _palm_scale_factor_now()
-	eye_line = _eye_line_now()
+	eye_line = _eye_line_now(ctx)
 	shot_lean = _shot_lean_now()
-	head_clearance = _head_clearance_now()
 	torso_forward = _torso_forward_now()
 	torso_drop = _torso_drop_now()
 
@@ -305,28 +307,28 @@ func note_forced_glance(side: String) -> void:
 
 
 ## The pose read model. A missing view reads as no family outside an act.
-func _pose_view() -> POSE_VIEW:
-	if _ctx() == null:
+func _pose_view(ctx: T.Context) -> POSE_VIEW:
+	if ctx == null:
 		return null
-	var handle: Variant = _ctx().pose_view
+	var handle: Variant = ctx.pose_view
 	return handle as POSE_VIEW
 
 
 ## The pose family: `bed` for missionary, `standing` for standing, empty outside an act.
 func pose_family() -> String:
-	var pose_view := _pose_view()
+	var pose_view := _pose_view(_ctx())
 	return pose_view.family if pose_view != null else ""
 
 
 ## True while the pose's contact is the mouth. The producer stays in the anatomy until A5.
 func mouth_contact() -> bool:
-	var pose_view := _pose_view()
+	var pose_view := _pose_view(_ctx())
 	return pose_view != null and pose_view.contact_kind == "mouth"
 
 
 ## The presentation lean profile, the value the pure action math maps.
 func lean_profile() -> String:
-	var pose_view := _pose_view()
+	var pose_view := _pose_view(_ctx())
 	return str(pose_view.presentation.get("lean", "")) if pose_view != null else ""
 
 
@@ -350,16 +352,17 @@ func pose_changed(pose_view: POSE_VIEW) -> void:
 ## Aim the pose's look point for this rendered frame, after the pose write but before the shot, so
 ## the head solve follows this frame's lean.
 func write_look_target() -> void:
-	if _ctx() == null or _ctx().player == null or not is_instance_valid(_ctx().player.rig()):
+	var ctx := _ctx()
+	if ctx == null or ctx.player == null or not ctx.player.live():
 		return
-	var eye: Camera3D = _ctx().player.camera()
-	var amount := clampf(_kiss_amount(), 0.0, 1.0)
+	var eye: Camera3D = ctx.player.camera()
+	var amount := clampf(_kiss_amount(ctx), 0.0, 1.0)
 	var point := _look_point
 	if is_instance_valid(eye):
 		if pose_family() == "bed":
 			var gaze := gaze_point()
 			# Fade the mouth in with the kiss; the raw point would snap on the first frame.
-			var mouth := _missionary_mouth()
+			var mouth := _missionary_mouth(ctx)
 			if mouth.is_finite() and gaze.is_finite():
 				point = gaze.lerp(mouth, amount)
 			else:
@@ -367,17 +370,18 @@ func write_look_target() -> void:
 		else:
 			point = eye.global_position
 	_look_point = point
-	if _ctx().host.aim_look.is_valid():
-		_ctx().host.aim_look.call(point, shot == Shot.CLIMAX)
+	if ctx.host.aim_look.is_valid():
+		ctx.host.aim_look.call(point, shot == Shot.CLIMAX)
 
 
 ## Her missionary gaze target: the act body's eye, or ZERO.
 func gaze_point() -> Vector3:
-	if _ctx() == null:
+	var ctx := _ctx()
+	if ctx == null:
 		return Vector3.ZERO
 	# The pose part owns the act body; the camera reads only its live eye transform, so it never
 	# preloads the pose's types.
-	var body: Variant = _ctx().host.missionary_body()
+	var body: Variant = ctx.host.missionary_body()
 	if body != null and body.live():
 		var eye: Variant = body.eye_transform()
 		if eye is Transform3D and (eye as Transform3D).origin.is_finite():
@@ -389,17 +393,11 @@ func gaze_point() -> Vector3:
 
 
 ## His authored mouth on the bed, the kiss's own aim once it blends in.
-func _missionary_mouth() -> Vector3:
-	var body: Variant = _ctx().host.missionary_body() if _ctx() != null else null
+func _missionary_mouth(ctx: T.Context) -> Vector3:
+	var body: Variant = ctx.host.missionary_body() if ctx != null else null
 	if body != null and body.live():
 		return body.mouth_point()
 	return Vector3.INF
-
-
-## Take the act's camera tuning.
-func configure(camera_block: CameraConfig.Config) -> void:
-	camera_surge = camera_block.surge
-	camera_bob = camera_block.bob
 
 
 ## Begin the act's view. Returns true when the standing VR act must start: the act starts it on the
@@ -419,8 +417,8 @@ func begin_act(family: String, player_pony: bool, headset: bool) -> bool:
 		return true
 	if player_pony or headset:
 		return false
-	if not WORLD.ready() or _ctx() == null or _ctx().player == null \
-			or not is_instance_valid(_ctx().player.rig()):
+	var ctx := _ctx()
+	if not WORLD.ready() or ctx == null or ctx.player == null or not ctx.player.live():
 		return false
 	free_camera_active = true
 	camera = main_camera()
@@ -522,16 +520,17 @@ func at_actions_allowed() -> bool:
 ## The lean input: Q/E side, W/S forward/back, with Q/E also firing the pose reaction once the
 ## smoothed side lean crosses MOTION.LEAN_FIRE. `auto_open` freezes the shot in place.
 func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
-	_kiss_ramp(delta)
+	var ctx := _ctx()
+	_kiss_ramp(ctx, delta)
 	if not at_actions_allowed():
 		lean_idle(delta)
 		return
-	if not free_camera_active or bool(_ctx().metrics.player_pony) or bool(_ctx().headset_view) \
+	if not free_camera_active or bool(ctx.metrics.player_pony) or bool(ctx.headset_view) \
 			or paused or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if not lean_block_logged and shot != Shot.AFTERGLOW:
 			lean_block_logged = true
 			L.debug("lean blocked: free=%s pony=%s headset=%s paused=%s mouse=%d", [
-				str(free_camera_active), str(_ctx().metrics.player_pony), str(_ctx().headset_view),
+				str(free_camera_active), str(ctx.metrics.player_pony), str(ctx.headset_view),
 				str(paused), Input.mouse_mode])
 		lean_idle(delta)
 		return
@@ -599,20 +598,20 @@ func oral_lean_tick(delta: float) -> void:
 
 
 ## The act's body session, or null outside an act; the kiss reads go through it.
-func _session() -> RefCounted:
-	return _ctx().body_session if _ctx() != null else null
+func _session(ctx: T.Context) -> RefCounted:
+	return ctx.body_session if ctx != null else null
 
 
 ## The eased kiss lean, or zero when no body session or no kiss is bound.
-func _kiss_amount() -> float:
-	var session := _session()
+func _kiss_amount(ctx: T.Context) -> float:
+	var session := _session(ctx)
 	return session.kiss_amount() if session != null else 0.0
 
 
 ## The kiss's own lean: the camera eases the amount in with the kiss and out after it, and every
 ## other system reads the three values it writes.
-func _kiss_ramp(delta: float) -> void:
-	var session := _session()
+func _kiss_ramp(ctx: T.Context, delta: float) -> void:
+	var session := _session(ctx)
 	if session == null:
 		return
 	var active: bool = session.kiss_shown()
@@ -762,9 +761,11 @@ func reset_lean_state() -> void:
 	end_lean_action()
 	if hands != null:
 		hands.reset()
-	if _ctx() != null:
-		if _session() != null:
-			_session().kiss_set_amount(0.0)
+	var ctx := _ctx()
+	var session := _session(ctx)
+	if session != null:
+		session.kiss_set_amount(0.0)
+	if ctx != null:
 		lean_drop_m = 0.0
 		lean_distance_m = 0.0
 	lean_action_spent = false
@@ -775,57 +776,6 @@ func reset_lean_state() -> void:
 	lean_sway = 0.0
 	side_return_armed = false
 	hold_rock_clock = 0.0
-
-
-## Middle of the neck chain: midpoint of pony_neck1 and pony_neck2 world origins.
-func neck_midpoint() -> Vector3:
-	var view := _pony_view()
-	if view == null:
-		return Vector3.INF
-	var skeleton := view.skeleton()
-	if skeleton == null:
-		return Vector3.INF
-	var first := skeleton.find_bone("pony_neck1")
-	var second := skeleton.find_bone("pony_neck2")
-	if first >= 0 and second >= 0:
-		var a := skeleton.global_transform * skeleton.get_bone_global_pose(first).origin
-		var b := skeleton.global_transform * skeleton.get_bone_global_pose(second).origin
-		return (a + b) * 0.5
-	if second >= 0:
-		return skeleton.global_transform * skeleton.get_bone_global_pose(second).origin
-	return Vector3.INF
-
-
-## Her missionary face point: the head carried forward from the neck, for the kiss lean.
-func missionary_face_point() -> Vector3:
-	var view := _pony_view()
-	if view == null:
-		return Vector3.INF
-	var skeleton := view.skeleton()
-	if skeleton == null:
-		return Vector3.INF
-	var head := skeleton.find_bone("pony_head")
-	if head < 0:
-		return neck_midpoint()
-	var at := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
-	var neck := skeleton.find_bone("pony_neck2")
-	if neck < 0:
-		return at
-	var base := skeleton.global_transform * skeleton.get_bone_global_pose(neck).origin
-	var direction := at - base
-	if direction.length_squared() < 0.000001:
-		return at
-	return at + direction.normalized() * 0.12 * view.body_scale()
-
-
-## The presented body, or null outside an act.
-func _pony_node() -> Node3D:
-	return _ctx().mare.node() if _ctx() != null and _ctx().mare != null else null
-
-
-## Her typed body view, or null outside an act.
-func _pony_view() -> WORLD.Pony:
-	return _ctx().mare.pony() if _ctx() != null and _ctx().mare != null else null
 
 
 ## Dispatch the live view. Both families shape the game camera the rig carries; debug free look
@@ -937,39 +887,30 @@ func _palm_scale_factor_now() -> float:
 	return C.missionary_size().palm_scale
 
 
-func _eye_line_now() -> float:
-	var body := player_body()
-	if is_instance_valid(body) and _ctx() != null and _ctx().player != null:
-		var eye := _ctx().player.eye_height()
-		if not is_nan(eye):
-			return eye
-		if body.get("_stand_eye") != null:
-			return float(body.get("_stand_eye"))
-	return 1.6
+func _eye_line_now(ctx: T.Context) -> float:
+	var player := ctx.player if ctx != null else null
+	if player == null or not player.live():
+		return 1.6
+	var eye := player.eye_height()
+	if not is_nan(eye):
+		return eye
+	var stand := player.anon().stand_eye()
+	return stand if not is_nan(stand) else 1.6
 
 
 ## Her live eye line in Anon's root frame, from the rest head bone: the OpenPony rest sits at eye
 ## height, a bow must not move the camera, and the root may stand on a raised floor.
 func pony_eye_height() -> float:
-	var view := _pony_view()
-	if view == null:
+	var ctx := _ctx()
+	var mare := ctx.mare if ctx != null else null
+	if mare == null:
 		return NAN
-	var skeleton := view.skeleton()
-	if skeleton == null:
+	var line := mare.rest_eye_height()
+	if not is_finite(line):
 		return NAN
-	var head := skeleton.find_bone("pony_head")
-	if head < 0:
-		return NAN
-	var eye: Vector3 = skeleton.global_transform * skeleton.get_bone_global_rest(head).origin
-	var body := player_body()
-	var floor_y := body.global_position.y if is_instance_valid(body) else 0.0
-	return eye.y - floor_y
-
-
-## The player-head clearance for the bed view: the pad over her skull and muzzle radii at the
-## current size preset.
-func _head_clearance_now() -> float:
-	return C.missionary_size().head_clearance_mm / 1000.0
+	var player := ctx.player
+	var floor_y := player.rig_transform().origin.y if player != null and player.live() else 0.0
+	return line - floor_y
 
 
 ## How far the presented form's entrance sits from the mare's every standing offset was tuned on,
@@ -981,29 +922,26 @@ static func entrance_offset_for(form: BODY_FORM.BodyForm) -> Vector2:
 
 
 func mouse_sensitivity() -> float:
-	var body := player_body()
-	var value: Variant = body.get("mouse_sensitivity") if is_instance_valid(body) else null
-	return float(value) if value != null else 0.0022
+	var ctx := _ctx()
+	var player := ctx.player if ctx != null else null
+	if player == null:
+		return 0.0022
+	var value := player.anon().look_sensitivity()
+	return value if not is_nan(value) else 0.0022
 
 
 func invert_y() -> bool:
-	var body := player_body()
-	var value: Variant = body.get("invert_y") if is_instance_valid(body) else null
-	return bool(value) if value != null else false
-
-
-## The live player rig, or null outside a scene.
-func player_body() -> Node3D:
-	if _ctx() == null or _ctx().player == null:
-		return null
-	return _ctx().player.rig()
+	var ctx := _ctx()
+	var player := ctx.player if ctx != null else null
+	return player.anon().invert_y() if player != null else false
 
 
 ## The player's eye camera, or null.
 func main_camera() -> Camera3D:
-	if _ctx() == null or _ctx().player == null:
+	var ctx := _ctx()
+	if ctx == null or ctx.player == null:
 		return null
-	return _ctx().player.camera()
+	return ctx.player.camera()
 
 
 ## The one act view, for the host callbacks and the anatomy gaze.

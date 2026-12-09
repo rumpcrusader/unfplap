@@ -16,7 +16,6 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
-const CAMERA_CONFIG := preload("res://mods/unfplap/act/camera/config.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -309,7 +308,6 @@ func run() -> void:
 	_check_entrance()
 	_check_free_look()
 	_check_motion()
-	_check_neck()
 	_check_standing_cache()
 	_check_look_target()
 	_check_rebase()
@@ -322,12 +320,6 @@ func run() -> void:
 func _check_session() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	camera.configure(CAMERA_CONFIG.Config.from_dict({"surge": 0.5, "bob": 0.25}))
-	check(near(camera.camera_surge, 0.5) and near(camera.camera_bob, 0.25),
-		"the camera_thrust block reaches the part")
-	camera.configure(CAMERA_CONFIG.Config.from_dict({"surge": 1.0, "bob": 0.35}))
-	check(near(camera.camera_surge, 1.0) and near(camera.camera_bob, 0.35),
-		"configure replaces the block")
 	camera.lean = 0.2
 	camera.bob = 0.2
 	camera.back = 0.2
@@ -378,7 +370,7 @@ func _check_kiss_release() -> void:
 	C._set_value("lean_forward", 0.12)
 	camera.lean_forward = 0.8
 	camera.lean_view_forward = 0.8
-	camera.call("_kiss_ramp", 0.05)
+	camera.call("_kiss_ramp", ctx, 0.05)
 	check(session.amount < 1.0 and session.amount > 0.0,
 		"the kiss path fades as soon as the act latch ends")
 	check(is_equal_approx(session.side_value, 0.6), "the latched kiss side survives the fade")
@@ -388,7 +380,7 @@ func _check_kiss_release() -> void:
 		"the fading kiss travel is below its full value")
 	session.amount = 0.0
 	session.live_shown = true
-	camera.call("_kiss_ramp", 0.05)
+	camera.call("_kiss_ramp", ctx, 0.05)
 	check(session.amount > 0.0, "a new kiss eases the path back in")
 	C._set_value("lean_forward", lean_previous)
 	_free_fixture(made)
@@ -502,7 +494,8 @@ func _check_suspend_shot_phase() -> void:
 func _check_shot() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	camera.configure(CAMERA_CONFIG.Config.from_dict({"surge": 1.0, "bob": 1.0}))
+	camera.camera_surge = 1.0
+	camera.camera_bob = 1.0
 	for i in 200:
 		camera.call("tick_shot", 0.02, CAMERA.Shot.ACTIVE, 4.0, 0.0)
 	check(near(camera.lean, CAMERA.CAM_SURGE_M, 0.002),
@@ -1249,28 +1242,6 @@ func _check_standing_cache() -> void:
 	early_pony.free()
 	early_secondary.free()
 	C._set_value("glance_back_speed", glance_previous)
-
-
-func _check_neck() -> void:
-	var made := _fixture()
-	var camera: Variant = made["camera"]
-	var missing: Vector3 = camera.call("neck_midpoint")
-	check(not missing.is_finite(), "a missing pony has no neck point")
-	var pony := FakePony.new()
-	root.add_child(pony)
-	var skeleton := Skeleton3D.new()
-	skeleton.add_bone("pony_neck1")
-	skeleton.add_bone("pony_neck2")
-	pony.add_child(skeleton)
-	skeleton.set_bone_pose_position(0, Vector3(0.0, 1.0, 0.0))
-	skeleton.set_bone_pose_position(1, Vector3(0.0, 1.2, 0.0))
-	pony.skeleton = skeleton
-	(made["ctx"] as T.Context).mare = BODY.new(pony, "", null)
-	var midpoint: Vector3 = camera.call("neck_midpoint")
-	check(near(midpoint.y, 1.1), "the neck point is the midpoint of both neck bones")
-	root.remove_child(pony)
-	pony.free()
-	_free_fixture(made)
 
 
 ## Every accessor the view reads: the live answer, and the typed zero when the member is gone.

@@ -88,6 +88,53 @@ func scale() -> float:
 	return view.body_scale() if view != null else 1.0
 
 
+## Her rest eye line in world space, from the rest head bone; NAN without one. A bow must not move
+## it, which is why the rest pose is read rather than the live eye.
+func rest_eye_height() -> float:
+	var view := pony()
+	var skeleton := view.skeleton() if view != null else null
+	if skeleton == null:
+		return NAN
+	var head := skeleton.find_bone("pony_head")
+	if head < 0:
+		return NAN
+	return (skeleton.global_transform * skeleton.get_bone_global_rest(head).origin).y
+
+
+## The point on her face the act aims at: her head carried forward by `forward_share` of her body
+## scale; INF when the skeleton cannot answer.
+func face_point(forward_share: float) -> Vector3:
+	var view := pony()
+	var skeleton := view.skeleton() if view != null else null
+	if skeleton == null:
+		return Vector3.INF
+	var head := skeleton.find_bone("pony_head")
+	if head < 0:
+		return _neck_point(skeleton)
+	var at := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	var neck := skeleton.find_bone("pony_neck2")
+	if neck < 0:
+		return at
+	var base := skeleton.global_transform * skeleton.get_bone_global_pose(neck).origin
+	var direction := at - base
+	if direction.length_squared() < 0.000001:
+		return at
+	return at + direction.normalized() * forward_share * scale()
+
+
+## The neck chain midpoint, the face point's fallback when her head bone is missing.
+func _neck_point(skeleton: Skeleton3D) -> Vector3:
+	var first := skeleton.find_bone("pony_neck1")
+	var second := skeleton.find_bone("pony_neck2")
+	if first >= 0 and second >= 0:
+		var a := skeleton.global_transform * skeleton.get_bone_global_pose(first).origin
+		var b := skeleton.global_transform * skeleton.get_bone_global_pose(second).origin
+		return (a + b) * 0.5
+	if second >= 0:
+		return skeleton.global_transform * skeleton.get_bone_global_pose(second).origin
+	return Vector3.INF
+
+
 ## The presented body's world position; ZERO when the body is gone.
 func position() -> Vector3:
 	return _node.global_position if is_instance_valid(_node) else Vector3.ZERO

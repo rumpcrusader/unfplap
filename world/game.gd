@@ -1995,6 +1995,27 @@ static func set_stand_eye(body: Node3D, y: float) -> void:
 		body.set("_stand_eye", y)
 
 
+## The rig's standing eye line; NAN when the rig keeps none.
+static func stand_eye(body: Node3D) -> float:
+	if not is_instance_valid(body):
+		return NAN
+	var value: Variant = body.get("_stand_eye")
+	return float(value) if value is float or value is int else NAN
+
+
+## The player's own look sensitivity; NAN when the rig exposes none.
+static func look_sensitivity(player: Node3D) -> float:
+	if not is_instance_valid(player):
+		return NAN
+	var value: Variant = player.get("mouse_sensitivity")
+	return float(value) if value is float or value is int else NAN
+
+
+## The player's own inverted-look flag; a rig without the member reads false.
+static func invert_y(player: Node3D) -> bool:
+	return bool(player.get("invert_y")) if is_instance_valid(player) else false
+
+
 ## Write the rig's own eye height; a rig without the member is left alone.
 static func set_eye_height(body: Node3D, y: float) -> void:
 	if is_instance_valid(body) and body.get("_eye_height") != null:

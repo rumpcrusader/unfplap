@@ -13,7 +13,7 @@ const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
 const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
-const INTEGRATIONS := preload("res://mods/unfplap/shared/integrations.gd")
+const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/config/catalog/integrations.gd")
 
 
 ## A debug target that reports an installed shape source, so the gated form buttons draw.
@@ -249,7 +249,7 @@ func _check_integrations_panel() -> void:
 	check(_find_named(list, "IntegrationsExperimental") == null
 		and not labels.has("Experimental"),
 		"the Integrations tab has no Experimental notice")
-	var entries: Array[Dictionary] = INTEGRATIONS.all()
+	var entries: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
 	check(not entries.is_empty(), "the Integrations tab has an entry")
 	for entry: Dictionary in entries:
 		var title := "%s by %s" % [str(entry.get("mod_name", "")),

@@ -38,7 +38,7 @@ redistribute this subset as a standalone sound pack.
 0.1.1's `hosiery_common.gdshaderinc`, `hosiery_cut.gdshader` and `hosiery_sheer.gdshader`, copied
 as `pantyhose_common.gdshaderinc`, `pantyhose_cut.gdshader` and `pantyhose_sheer.gdshader`. The
 depth-field hull block and its integration are Unfplap's. The pantyhose pack itself is not bundled;
-the copy is pinned to 0.1.1 by `shared/integrations.gd`'s `verified_version`.
+the copy is pinned to 0.1.1 by `config/catalog/integrations.gd`'s `verified_version`.
 
 ## Adding a credit
 

@@ -1,9 +1,30 @@
 extends RefCounted
-## The Integrations tab's declarations, in panel order. A declaration's position here is its
-## position on the page; the catalogue is internal to the config service.
+## The Integrations tab's catalogue: the mods it lists and their settings. A declaration's
+## position here is its position on the page; the catalogue is internal to the config service.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const INTEGRATIONS := TYPES.INTEGRATIONS
+
+const ORDER := ["kissing", "pantyhose"]
+
+const ENTRIES := {
+	"kissing": {
+		"mod_id": "kissing",
+		"mod_name": "Kissing",
+		"author": "modChad",
+		"verified_version": "1.2.9",
+		"features": ["kissing_reactions"],
+	},
+	## The Pantyhose & Panties adapter is a world integration: no per-act bridge, its own
+	## every-frame pass.
+	"pantyhose": {
+		"mod_id": "pantyhose",
+		"mod_name": "Pantyhose & Panties",
+		"author": "mitty",
+		"verified_version": "0.1.1",
+		"features": ["pantyhose_undress", "pantyhose_bulge", "pantyhose_jiggle"],
+	},
+}
 
 
 static func declarations() -> Array[TYPES.Declaration]:
@@ -79,4 +100,12 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.flag("pantyhose_hull_show", "debug.pantyhose_hull_show",
 		"Show hull", "Draw the depth field over the anatomy as a heatmap.",
 		INTEGRATIONS, "Pantyhose").as_debug())
+	return out
+
+
+## Every integration entry in panel order.
+static func all() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in ORDER:
+		out.append(ENTRIES[id])
 	return out

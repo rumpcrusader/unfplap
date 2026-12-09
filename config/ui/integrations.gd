@@ -5,7 +5,7 @@ extends RefCounted
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
 const PAGE := preload("res://mods/unfplap/config/ui/page.gd")
-const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/shared/integrations.gd")
+const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/config/catalog/integrations.gd")
 const GAME := preload("res://mods/unfplap/config/game.gd")
 const STYLE := GAME.MenuStyle
 

@@ -144,8 +144,7 @@ func release(swap_change: BODY_CHANGE) -> bool:
 	if suspended or not reads.live or swap_change == null or body == null \
 			or body.mare() == null:
 		return false
-	var target := body.mare().node()
-	if target == null or swap_change.previous_body != target:
+	if not body.mare().presented_is(swap_change.previous_body):
 		return false
 	if not change_changing(swap_change):
 		return false

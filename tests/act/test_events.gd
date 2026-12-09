@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
@@ -37,6 +38,9 @@ class StubMares extends MARES:
 
 	func available(pony: Node) -> bool:
 		return is_instance_valid(pony)
+
+	func available_body(body: BODY) -> bool:
+		return body != null and body.live()
 
 	func body(_id: String) -> Node3D:
 		return swap_to if is_instance_valid(swap_to) else current

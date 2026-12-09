@@ -26,7 +26,7 @@ static func can_start(ctx: T.Context) -> bool:
 	if not ctx.mares.act_ready(ctx.mare_id):
 		return false
 	if str(ctx.request.source) != CRADLE:
-		return ctx.mares.available(ctx.mare.node())
+		return ctx.mares.available_body(ctx.mare)
 	var carried := ctx.mare.carried_by(World.interactor())
 	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(),
 		ctx.mare.pony().cradle_drowse() if ctx.mare.pony() != null else 0.0)

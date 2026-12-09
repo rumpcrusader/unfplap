@@ -10,6 +10,7 @@ const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"
@@ -166,19 +167,24 @@ func _check_durable_readiness() -> void:
 	filly.free()
 
 
-## The transient half: awake and not held.
+## The transient half: awake and not held, through the node or the Act's handle.
 func _check_available_half() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_mares._physics_process(1.1)
 	check(_mares.available(pony), "an awake unheld mare is available")
+	var body := BODY.new(pony, MARE_ID)
+	check(_mares.available_body(body), "the handle answers the same availability")
 	pony.sleeping = true
 	check(not _mares.available(pony), "a sleeping mare is not available")
+	check(not _mares.available_body(body), "a sleeping mare is not available through the handle")
 	pony.sleeping = false
 	pony.held = true
 	check(not _mares.available(pony), "a held mare is not available")
+	check(not _mares.available_body(body), "a held mare is not available through the handle")
 	pony.held = false
 	check(not _mares.available(null), "a missing body is not available")
+	check(not _mares.available_body(null), "a missing handle is not available")
 	pony.free()
 
 

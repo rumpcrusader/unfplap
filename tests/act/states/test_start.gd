@@ -49,6 +49,9 @@ class StubMares extends MARES:
 	func available(pony: Node) -> bool:
 		return is_instance_valid(pony)
 
+	func available_body(body: BODY) -> bool:
+		return body != null and body.live()
+
 
 ## The HUD calls the start makes, recorded where the ledger needs it.
 class StubHud extends HUD:

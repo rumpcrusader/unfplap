@@ -22,6 +22,7 @@ const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -252,6 +253,14 @@ func available(pony: Node) -> bool:
 	if bool(pony.get("sleeping")):
 		return false
 	return not WORLD.pony(pony).is_held()
+
+
+## The handle form, so the Act never unwraps her node; the initiators keep the node form because
+## they run outside it.
+func available_body(body: Body) -> bool:
+	if body == null or not body.live() or body.sleeping():
+		return false
+	return not body.is_held()
 
 
 ## Every act-ready mare. The same array every call; iterate it, never write it.

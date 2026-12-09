@@ -29,6 +29,9 @@ class StubMares extends MARES:
 	func available(_pony: Node) -> bool:
 		return available_now and is_instance_valid(_pony)
 
+	func available_body(body: BODY) -> bool:
+		return available_now and body != null
+
 
 class FakeWorld extends Node:
 	pass

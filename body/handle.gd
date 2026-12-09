@@ -61,6 +61,12 @@ func live() -> bool:
 	return is_instance_valid(_node) and _node.is_inside_tree()
 
 
+## True while the presented node is exactly this node: the identity compare a swap record or a
+## roster body needs, without either side holding the node.
+func presented_is(node: Node3D) -> bool:
+	return is_instance_valid(node) and node == _node
+
+
 ## The stable identity id, unchanged by a form change.
 func id() -> String:
 	return _id
@@ -253,7 +259,8 @@ func grounded() -> bool:
 func sleeping() -> bool:
 	if not is_instance_valid(_node):
 		return false
-	return bool(_node.get("sleeping"))
+	var value: Variant = _node.get("sleeping")
+	return value if value is bool else false
 
 
 ## Clear the game's sleeping flag.

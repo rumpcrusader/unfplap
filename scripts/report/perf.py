@@ -461,6 +461,9 @@ section{margin-top:18px}
 .legend span.off{opacity:.35;text-decoration:line-through}
 .page-perf .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:1000px){.page-perf .grid{grid-template-columns:1fr}}
+@media(max-width:820px){.page-perf #baseline{overflow-x:auto}
+.chart-scroll,.perf-scroll{overflow-x:auto}
+.chart-scroll canvas{min-width:760px}}
 .page-perf .bar{height:7px;background:#2a233c;border-radius:4px;overflow:hidden}
 .page-perf .bar>i{display:block;height:100%;background:var(--accent)}
 .page-perf .runs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
@@ -478,20 +481,20 @@ BODY = r"""
 
 <section class="cards" id="cards"></section>
 <section><h2>Scenarios</h2><div class="card"><div class="tabs" id="tabs"></div>
-<table><thead><tr><th>scenario</th><th>frames</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>fps</th><th>mod ms/f</th><th>share</th><th>target</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div></section>
+<div class="perf-scroll"><table><thead><tr><th>scenario</th><th>frames</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>fps</th><th>mod ms/f</th><th>share</th><th>target</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div></div></section>
 <section><h2 id="title">Timeline</h2><div class="card">
 <div class="legend" id="lineLegend"><span style="color:#d7dce8">wall mean</span><span style="color:#e06c75">wall peak</span><span style="color:#79b8ff">process</span><span style="color:#61c878">physics</span><span style="color:#e0b060">mod peak</span><span style="color:#b58cff">target</span></div>
 <div class="legend" id="legend"></div>
-<canvas id="frames" width="1400" height="430"></canvas>
+<div class="chart-scroll"><canvas id="frames" width="1400" height="430"></canvas></div>
 <div class="hint" id="frameHint">Hover for a bucket; the spike table below names exact frames.</div>
 </div></section>
 <section class="grid">
-<div class="card"><h3>Profiler windows · mod roots</h3><canvas id="windows" width="700" height="260"></canvas><div class="hint">One bar per closed window, stacked by outer chunk in ms/s.</div></div>
-<div class="card"><h3>Chunk tree</h3><div style="max-height:300px;overflow:auto"><table><thead><tr><th>chunk</th><th>ms/s</th><th>ms/f</th><th>peak</th><th>calls/f</th><th>share</th></tr></thead><tbody id="chunks"></tbody></table></div></div>
+<div class="card"><h3>Profiler windows · mod roots</h3><div class="chart-scroll"><canvas id="windows" width="700" height="260"></canvas></div><div class="hint">One bar per closed window, stacked by outer chunk in ms/s.</div></div>
+<div class="card"><h3>Chunk tree</h3><div class="perf-scroll" style="max-height:300px;overflow:auto"><table><thead><tr><th>chunk</th><th>ms/s</th><th>ms/f</th><th>peak</th><th>calls/f</th><th>share</th></tr></thead><tbody id="chunks"></tbody></table></div></div>
 </section>
 <section class="grid">
-<div class="card"><h3>Frame spikes</h3><table><thead><tr><th>t s</th><th>wall</th><th>process</th><th>physics</th><th>mod</th><th>top root</th></tr></thead><tbody id="spikes"></tbody></table></div>
-<div class="card"><h3>Root stack</h3><table><thead><tr><th>root</th><th>mean ms/f</th><th>p95</th><th>max</th></tr></thead><tbody id="roots"></tbody></table></div>
+<div class="card"><h3>Frame spikes</h3><div class="perf-scroll"><table><thead><tr><th>t s</th><th>wall</th><th>process</th><th>physics</th><th>mod</th><th>top root</th></tr></thead><tbody id="spikes"></tbody></table></div></div>
+<div class="card"><h3>Root stack</h3><div class="perf-scroll"><table><thead><tr><th>root</th><th>mean ms/f</th><th>p95</th><th>max</th></tr></thead><tbody id="roots"></tbody></table></div></div>
 </section>
 <section><h2>Coverage</h2><div class="card"><div id="coverage"></div></div></section>
 <section><h2>Baseline</h2><div class="card" id="baseline"></div></section>

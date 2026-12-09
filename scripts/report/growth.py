@@ -37,25 +37,25 @@ BODY = r"""
 
 <section class="panel">
   <h2>Lines per commit</h2>
-  <figure><div id="chart-main"></div><div class="tip" id="tip-main"></div></figure>
+  <figure><div id="chart-main" class="chart-scroll"></div><div class="tip" id="tip-main"></div></figure>
 </section>
 
 <section class="panel">
   <h2>Shipped .gd per commit
     <span class="sub">comments, declarations, bodies, preloads</span></h2>
-  <figure><div id="chart-gd"></div><div class="tip" id="tip-gd"></div></figure>
+  <figure><div id="chart-gd" class="chart-scroll"></div><div class="tip" id="tip-gd"></div></figure>
 </section>
 
 <section class="panel">
   <h2>Facade and component sizes
     <span class="sub">api.gd / service.gd / node.gd and the component registry, at HEAD</span></h2>
-  <svg id="chart-facades"></svg>
+  <div class="chart-scroll"><svg id="chart-facades"></svg></div>
 </section>
 
 <section class="panel">
   <h2>Shipped lines by directory
     <span class="sub">top two levels at HEAD, a parent includes its subdirectories</span></h2>
-  <svg id="chart-dirs"></svg>
+  <div class="chart-scroll"><svg id="chart-dirs"></svg></div>
 </section>
 
 <section class="panel">

@@ -11,6 +11,7 @@
 <div id="app">
   <header id="toolbar">
     <nav id="deck-nav"><!--DECK_NAV--></nav>
+    <button type="button" id="sidebar-open" class="phone-only" title="Show the package list">packages</button>
     <div class="scope-switch" role="group" aria-label="Scope">
       <button type="button" data-scope="shipped" class="on">shipped</button>
       <button type="button" data-scope="all">all scripts</button>
@@ -39,6 +40,7 @@
       </div>
       <div id="section-list" class="section-list"></div>
     </aside>
+    <div id="sidebar-scrim" hidden></div>
 
     <main id="viewport" tabindex="0" aria-label="Class map canvas">
       <div id="grid"></div>
@@ -70,6 +72,7 @@
     </main>
 
     <aside id="inspector" class="collapsed" aria-label="Class details">
+      <button type="button" id="inspector-close" class="phone-only" title="Close the inspector">×</button>
       <div id="inspector-empty" class="empty-inspector">
         <div class="empty-kicker">class inspector</div>
         <p>Select a class to see its base, members, dependencies and dependents.</p>
@@ -88,7 +91,7 @@
     <hr>
     <label><input type="checkbox" data-layer="static" checked> static imports (<code>C</code>, <code>L</code>)</label>
     <label><input type="checkbox" data-layer="special"> hide edges to <code>log</code>, <code>perf</code>, <code>config/api</code></label>
-    <label><input type="checkbox" data-layer="edgesOnSelection"> hide all edges when nothing is selected</label>
+    <label><input type="checkbox" data-layer="edgesOnSelection" checked> hide all edges when nothing is selected</label>
     <div class="flow-legend">
       <span><i class="swatch read"></i>read</span>
       <span><i class="swatch write"></i>write</span>
@@ -124,8 +127,8 @@
     </div>
     <div class="panel-note">
       Text is real DOM text, not a bitmap: select it, zoom as far as you like. The canvas has no
-      edge; package boxes are only the content's bounds. Click a package title card to focus that
-      package; its container background does nothing. Member rows are drawn when they are legible,
+      edge; package boxes are only the content's bounds. Click a package name to focus that package;
+      its container background does nothing. Member rows are drawn when they are legible,
       and every member of the class is always present.
     </div>
     <div class="panel-note">

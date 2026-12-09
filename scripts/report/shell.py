@@ -79,8 +79,11 @@ table.data tbody tr:first-child td{font-weight:600}
 .cell .d{display:block;font-size:11px;line-height:1.35;font-weight:400;color:var(--muted)}
 @media(max-width:820px){
   .topbar{flex-wrap:wrap;padding:8px 12px}
+  .topbar nav a{display:flex;align-items:center;min-height:32px;padding:4px 11px}
   .topbar .repo{display:none}
   main.page{padding:16px 12px 40px}
+  .chart-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .chart-scroll svg,.chart-scroll canvas{min-width:760px}
 }
 """
 

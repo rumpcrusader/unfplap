@@ -10,6 +10,7 @@ const LAYOUT_PAD = 90;
 const CLASS_Z = 0.28;
 const FULL_Z = 0.78;
 const LABEL_Z = 0.78;
+const PHONE = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 600px)');
 const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
 const SANS = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
@@ -32,6 +33,8 @@ const dom = {
   labels: $('#labels'),
   grid: $('#grid'),
   sidebar: $('#sidebar'),
+  sidebarOpen: $('#sidebar-open'),
+  sidebarScrim: $('#sidebar-scrim'),
   sectionList: $('#section-list'),
   sideTitle: $('#side-title'),
   search: $('#search'),
@@ -41,6 +44,7 @@ const dom = {
   inspectorEmpty: $('#inspector-empty'),
   inspectorContent: $('#inspector-content'),
   inspectorToggle: $('#inspector-toggle'),
+  inspectorClose: $('#inspector-close'),
   zoomLabel: $('#zoom-label'),
   cursorLabel: $('#cursor-label'),
   minimap: $('#minimap'),
@@ -81,7 +85,7 @@ const state = {
   focus: false,
   inspectorOpen: false,
   initialized: false,
-  layers: { extends: true, preload: true, load: true, type: true, static: true, game: true, basegame: true, special: false, edgesOnSelection: false },
+  layers: { extends: true, preload: true, load: true, type: true, static: true, game: true, basegame: true, special: false, edgesOnSelection: true },
   search: [],
   searchSel: -1,
   searchTimer: 0,
@@ -1265,7 +1269,8 @@ function renderPackageLabels(width, height) {
       dom.labels.append(overlay);
     }
     const text = group.label + (isComponentKey(group.key) ? ' · component' : '');
-    const size = Math.max(12, Math.min(64, (sw * 0.75) / Math.max(4, text.length * 0.62), sh * 0.22));
+    const maxSize = PHONE.matches ? 40 : 64;
+    const size = Math.max(12, Math.min(maxSize, (sw * 0.75) / Math.max(4, text.length * 0.62), sh * 0.22));
     // Stay in the middle of the box, but never let a huge box push its name off screen.
     const halfW = (text.length * size * 0.62) / 2;
     const cx = Math.max(halfW + 10, Math.min(width - halfW - 10, sx + sw / 2));
@@ -1523,6 +1528,16 @@ function setInspector(open) {
   if (state.initialized) scheduleRender();
 }
 
+function setSidebarDrawer(open) {
+  const show = Boolean(open && PHONE.matches);
+  dom.sidebar.classList.toggle('open', show);
+  dom.sidebarScrim.hidden = !show;
+}
+
+function closeSidebarDrawer() {
+  if (PHONE.matches) setSidebarDrawer(false);
+}
+
 function syncIdleEdges() {
   document.body.classList.toggle('hide-idle-edges',
     state.layers.edgesOnSelection && !state.selected && !state.selectedPackage);
@@ -1531,6 +1546,7 @@ function syncIdleEdges() {
 function selectFile(id, options = {}) {
   const card = state.cards.get(id);
   if (!card) return;
+  closeSidebarDrawer();
   clearPackageSelection();
   setInspector(true);
   state.selected = id;
@@ -2349,13 +2365,21 @@ function bindUI() {
     if (state.selectedSection) fitSection(state.selectedSection);
   });
   dom.inspectorToggle?.addEventListener('click', () => setInspector(!state.inspectorOpen));
+  dom.inspectorClose?.addEventListener('click', () => setInspector(false));
   dom.inspector.addEventListener('transitionend', (event) => {
     if (event.propertyName === 'width' || event.propertyName === 'flex-basis') scheduleRender();
   });
+  dom.sidebarOpen?.addEventListener('click', () => setSidebarDrawer(!dom.sidebar.classList.contains('open')));
+  dom.sidebarScrim?.addEventListener('click', () => setSidebarDrawer(false));
+  PHONE.addEventListener('change', () => setSidebarDrawer(false));
   $('#relations').addEventListener('click', () => togglePanel(dom.relationsPanel));
   $('#rebuild').addEventListener('click', () => loadGraph(state.scope, { refresh: true, preserve: true }));
   $('#help').addEventListener('click', () => togglePanel(dom.helpPanel));
   $('#sidebar-toggle').addEventListener('click', () => {
+    if (PHONE.matches) {
+      setSidebarDrawer(false);
+      return;
+    }
     dom.sidebar.classList.toggle('collapsed');
     scheduleRender();
   });

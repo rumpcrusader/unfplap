@@ -42,9 +42,14 @@ The interactive class map, unchanged from its own tool:
 - ❗ marks a non-entry class another package reaches into directly; ⚠️ a shared class used by one
   module; 💀 a class with no edges. The relations panel explains all three and hides
   `shared/log.gd`, `shared/perf.gd` and `config/api.gd` if asked;
-- `/` searches classes and members, `R` rescans, `Esc` clears, `?` lists the controls.
+- `/` searches classes and members, `R` rescans, `Esc` clears, `?` lists the controls;
+- edges are hidden while nothing is selected; the relations panel can switch that off.
 
 Deep links: `/map?select=<path>` focuses a class, `/map#section=<package>` fits a package.
+
+On a phone the map gives the canvas the full width: the package list is an off-canvas drawer, the
+inspector is a bottom sheet, the minimap is hidden, and the toolbar wraps into touch-sized rows.
+The growth and perf charts scroll horizontally at a readable width instead of shrinking.
 
 ### `/perf`
 

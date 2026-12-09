@@ -43,8 +43,6 @@ RESERVED_ROOTS = {
 COMPONENT_READ_KINDS = {
     "self",
     "shared",
-    "store",
-    "read model",
     "service",
     "node",
     "component",

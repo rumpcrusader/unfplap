@@ -686,8 +686,6 @@ COMPONENT_EDGE_CASES = (
 COMPONENT_READ_CASES = (
     ("component reads self", "self", True),
     ("component reads shared", "shared", True),
-    ("component reads store", "store", True),
-    ("component reads read model", "read model", True),
     ("component reads service", "service", True),
     ("component reads node", "node", True),
     ("component reads component", "component", True),

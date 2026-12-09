@@ -248,7 +248,7 @@ def _stereotype(rel: str, owner) -> str:
         return "act" if rel == "act/node.gd" else "act part"
     if owner.kind == "node":
         return "node" if is_node_contract(rel) else "node part"
-    if owner.kind in ("shared", "store", "read model"):
+    if owner.kind == "shared":
         return owner.kind
     if owner.kind == "orchestrator":
         return "entry"

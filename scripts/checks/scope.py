@@ -587,7 +587,7 @@ def file_scope(path: str) -> str:
         return "world"
     if owner.kind == "component":
         return component_scope(owner.id)
-    if owner.kind not in ("service", "store"):
+    if owner.kind != "service":
         return ""
     return facade_scope(owner.id)
 

@@ -89,8 +89,8 @@ def edge_kind(src: str, tgt: str) -> tuple[str, Owner | None, Owner | None]:
         if tgt in PUBLIC_SERVICE_FILES:
             return "service", so, to
         return ("service-private" if to.private else "service"), so, to
-    if to.kind in ("shared", "store", "read model"):
-        return to.kind, so, to
+    if to.kind == "shared":
+        return "shared", so, to
     # A node tree or the act tree is public only through its contract; the files below it are its
     # own parts.
     if to.kind == "node":
@@ -143,7 +143,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # shared data and another component's public files; it never reads a domain service, and
     # outside files may preload only its public core or a node contract.
     if so.id == "anatomy":
-        if kind in ("self", "shared", "store", "read model", "component"):
+        if kind in ("self", "shared", "component"):
             return True, kind, so, to
         if kind == "node":
             return True, kind, so, to
@@ -155,7 +155,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # never reads another service's private file or the act's parts.
     if so.kind == "node":
         if kind in ("self", "service", "service-private", "node", "node-private",
-                    "shared", "store", "read model", "component"):
+                    "shared", "component"):
             return True, kind, so, to
         return False, kind, so, to
     # The act tree reads service facades and their typed helpers, node trees, components, shared
@@ -163,31 +163,21 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # the cross-scope rule names that edge.
     if so.kind == "act":
         if kind in ("self", "service", "service-private", "node", "node-private",
-                    "shared", "store", "read model", "component"):
+                    "shared", "component"):
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "shared":
         # A shared module takes its values as arguments: it reads no game accessor and no service,
         # but a component owns its own model, so its public files are readable.
-        if kind in ("shared", "store", "read model", "self", "component"):
-            return True, kind, so, to
-        # A shared store may read settings; a pure/read-model module may not.
-        if so.kind == "store" and to.id == "config" and kind == "service":
-            return True, kind, so, to
-        return False, kind, so, to
-    if so.kind == "store":
-        # A store reads shared data and settings, and takes no game accessor.
-        if kind in ("self", "shared", "store", "read model"):
-            return True, kind, so, to
-        if kind == "service" and to is not None and to.id == "config":
+        if kind in ("shared", "self", "component"):
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "service":
-        # Settings depends on no domain service; its registry read is a store edge, which this
-        # branch never sees.
+        # Settings depends on no domain service; its own file, shared data and game accessor are
+        # other edge kinds.
         if so.id == "config" and to.kind in ("service", "node", "act") and to.id != "config":
             return False, "layer", so, to
-        if kind in ("self", "service", "shared", "store", "read model", "component"):
+        if kind in ("self", "service", "shared", "component"):
             # The two game-layer services are peers: neither reads the other's facade.
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to

@@ -34,8 +34,6 @@ ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources", "_redesig
 # A service facade carries one name, `api.gd`, so an entry point is never ambiguous. The base class
 # under `shared/` is not a facade and keeps its own name.
 FACADE_NAMES = ("api.gd",)
-# A store holds a resolved document another service reads directly, with no scene work of its own.
-STORE_SERVICES = set()
 ORCHESTRATORS = {"main.gd", "api.gd"}
 # The act tree: one Act node per act and its private parts. It is not a service and it has no
 # facade; `act/node.gd` is its contract.
@@ -52,10 +50,6 @@ NODE_CONTRACTS = {
     "anatomy": ("anatomy/mare/node.gd", "anatomy/anon/node.gd"),
 }
 NODE_CONTRACT_NAME = "node.gd"
-SHARED_KINDS = {
-    "act_history.gd": "store",
-    "act_facts.gd": "read model",
-}
 
 # The one World facade that is not a Node: the static scene read surface. The header cannot say
 # so, because staticness is a shape of the module, not a value a facade declares.
@@ -254,13 +248,10 @@ def owner_of(path: str) -> Owner | None:
         if path.startswith(root + "/"):
             return Owner(root, path, False, "node")
     if path.startswith("shared/"):
-        name = path.split("/")[-1]
-        kind = SHARED_KINDS.get(name, "shared")
-        return Owner("shared:" + name, path, False, kind)
+        return Owner("shared:" + path.split("/")[-1], path, False, "shared")
     for sid in SERVICES:
         if path == f"{sid}/{facade_for(sid)}":
-            kind = "store" if sid in STORE_SERVICES else "service"
-            return Owner(sid, path, False, kind)
+            return Owner(sid, path, False, "service")
         if path.startswith(f"{sid}/"):
             return Owner(sid, path, True, "service")
     return None

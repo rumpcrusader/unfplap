@@ -168,7 +168,7 @@ func _check_place_and_consent() -> void:
 func _check_finish_teardown() -> void:
 	var ctx: T.Context = _context("")
 	ctx.request.bed = null
-	ctx.pose = POSES.new(null, null, ctx)
+	ctx.pose = POSES.new(null, ctx)
 	ctx.hud = StubHud.new()
 	var session := RecordingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
 	ctx.body_session = session

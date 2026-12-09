@@ -96,7 +96,7 @@ func _bed_session() -> Dictionary:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, player, ctx, host)
+	var session: POSES = POSES.new(pony, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the missionary session enters its pose")

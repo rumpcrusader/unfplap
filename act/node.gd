@@ -326,7 +326,7 @@ func prompt_note(id: String) -> String:
 ## roster, the serial and the form service); every per-act part is constructed here.
 func _build_parts() -> void:
 	# The body-bound parts take the current node; `BodyActions` re-points them on a body change.
-	_ctx.pose = PoseSession.new(_ctx.mare.node(), _ctx.player.visible_body(), _ctx, self)
+	_ctx.pose = PoseSession.new(_ctx.mare.node(), _ctx, self)
 	_ctx.pose_view = _ctx.pose.view()
 	_ctx.hands = Hands.new(_ctx)
 	_ctx.camera = CameraPart.new(_ctx, _ctx.hands)

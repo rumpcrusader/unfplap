@@ -41,7 +41,6 @@ var _phase_left := 0.0
 var _engine: ENGINE = null
 var _view: POSE_VIEW = null
 var _mare: Node3D = null
-var _player: Node = null
 ## The pose read model. The Act may hand its own record; a standalone session keeps a private one
 ## that carries only the pair, so no act context is required to run the pose.
 var _ctx_ref: WeakRef = null
@@ -62,10 +61,8 @@ var _pose_id := ""
 var _family := ""
 
 
-func _init(mare: Node = null, player: Node = null, ctx: T.Context = null,
-		host: Node = null) -> void:
+func _init(mare: Node = null, ctx: T.Context = null, host: Node = null) -> void:
 	_mare = mare as Node3D if is_instance_valid(mare) else null
-	_player = player if is_instance_valid(player) else null
 	if ctx != null:
 		_ctx_ref = weakref(ctx)
 	else:

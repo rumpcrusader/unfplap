@@ -601,21 +601,23 @@ func _check_player_lock() -> void:
 	affection.name = "Affection"
 	body.add_child(affection)
 	root.add_child(body)
+	var view := Camera3D.new()
+	root.add_child(view)
+	rig.camera = view
 	var kisser := FakeKisser.new()
-	kisser.rig = rig
 	root.add_child(kisser)
 	world.kisser = kisser
 	hold.lock_player()
 	var kiss: RefCounted = KISS.new(BODY.new(body, PONY, null), PONY, null, hold,
 		PLAYER_BODY.new(rig, rig))
-	check(not kiss.start(1.0), "a refused stock kiss reports it did not start")
-	check_eq(kisser.calls, 1, "the stock kiss is asked once")
-	check(kisser.saw_locked == false, "the stock kiss's one call sees his controls free")
-	check(rig.controls_locked, "the stock kiss gives the act's hold back")
+	check(not kiss.start(1.0), "a stock kiss the affection refuses reports it did not start")
+	check_eq(kisser.calls, 0, "the act's stock kiss never uses the walk-up kisser")
+	check_eq(affection.calls, 1, "the stock affection is asked once")
+	check(rig.controls_locked, "the act's hold stays on through the stock kiss")
 	hold.unlock_player()
 
 	WORLD.unbind()
-	for node: Node in [kisser, body, pony, rig, world]:
+	for node: Node in [view, kisser, body, pony, rig, world]:
 		root.remove_child(node)
 		node.free()
 
@@ -890,7 +892,7 @@ func _check_kiss_touch() -> void:
 	ctx.camera = CAMERA.new(ctx)
 	var view := SpyView.new()
 	ctx.camera.view = view
-	ctx.pose = POSES.new(null, null, ctx)
+	ctx.pose = POSES.new(null, ctx)
 	ctx.pose_view = ctx.pose.view()
 	var touches: Array[String] = []
 	var glances: Array[String] = []

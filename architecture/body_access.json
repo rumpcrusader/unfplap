@@ -27,7 +27,7 @@
     {
       "from": "act/body/kiss.gd",
       "access": "player.rig",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
+      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
       "expires": "next-review"
     },
     {
@@ -58,12 +58,6 @@
       "from": "act/node.gd",
       "access": "player.rig",
       "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/node.gd",
-      "access": "player.visible_body",
-      "reason": "The stock affection or pose API takes the visible body node; waits for a typed action.",
       "expires": "next-review"
     },
     {

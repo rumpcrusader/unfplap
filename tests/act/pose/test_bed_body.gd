@@ -225,7 +225,7 @@ func _bed_body(fan_out := true) -> Dictionary:
 		"top_level": avatar.top_level,
 		"transform": avatar.transform,
 	}
-	var session: POSES = POSES.new(pony, player, ctx, host)
+	var session: POSES = POSES.new(pony, ctx, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
 	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the bed pose enters")
@@ -366,7 +366,7 @@ func _check_bed_framing() -> void:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, player, ctx, host)
+	var session: POSES = POSES.new(pony, ctx, host)
 	ctx.pose = session
 	session.set_start(Vector3.ZERO, Vector3.INF)
 	ctx.host.missionary_anon = Callable(session, "act_body")

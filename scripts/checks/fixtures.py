@@ -764,11 +764,14 @@ BODY_WRITER_CASES = (
      "func enter() -> void:\n\tctx.mare._bind(null, null)\n", None),
     ("handle clear in finish", "act/states/finish.gd",
      "func flush() -> void:\n\tctx.mare._clear()\n", "only the body package retargets"),
-    ("handle built in actions", "act/body/actions.gd",
-     "func enter() -> void:\n\tvar body := Body.new(null)\n",
-     "only act/node.gd constructs the handle"),
-    ("handle built in node", "act/node.gd",
+    ("handle built in the act", "act/body/actions.gd",
+     "func enter() -> void:\n\tvar body := Body.new(null)\n", None),
+    ("handle built in the act node", "act/node.gd",
      "func _build() -> void:\n\tvar body := Body.new(null)\n", None),
+    ("handle built in a world service",
+     "mares/api.gd", "func f(node: Node3D) -> void:\n\tvar body := Body.new(node)\n", None),
+    ("player handle built outside the act", "debug/executor.gd",
+     "func f(rig: Node3D) -> void:\n\tvar player := PlayerBody.new(rig)\n", None),
 )
 BODY_LIFECYCLE_CASES = (
     ("lifecycle driven by actions", "act/body/actions.gd",

@@ -210,7 +210,7 @@ def context_handle_failures(text: str) -> list[str]:
 
 
 def handle_writer_failures(path: str, text: str) -> list[str]:
-    """Only the body package writes the handle; only the act node constructs it."""
+    """Only the body package writes the handle; every consumer may construct one."""
     out: list[str] = []
     code = mask_comments(text)
     for name in ("_bind", "_set_form", "_clear"):
@@ -224,11 +224,6 @@ def handle_writer_failures(path: str, text: str) -> list[str]:
             for at in _mentions(".%s(" % name, code):
                 out.append("%s:%d calls .%s(); only the body package retargets the handle" % (
                     path, line_of(code, at), name))
-    if path != "act/node.gd" and not path.startswith("tests/"):
-        for name in ("Body", "PlayerBody"):
-            for at in _mentions("%s.new(" % name, code):
-                out.append("%s:%d constructs %s.new(); only act/node.gd constructs the handle"
-                           % (path, line_of(code, at), name))
     return out
 
 

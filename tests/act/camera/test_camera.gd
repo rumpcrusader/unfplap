@@ -709,7 +709,7 @@ func _check_bed_look_path() -> void:
 				ctx.camera.lean_view_side = 1.0
 			"right":
 				ctx.camera.lean_view_side = -1.0
-		var basis: Basis = view.call("_shot_basis", Vector3.ZERO, Basis.IDENTITY)
+		var basis: Basis = view.call("_shot_basis", ctx, Vector3.ZERO, Basis.IDENTITY)
 		var forward := -basis.z.normalized()
 		check(forward.dot(head_axis) > 0.3,
 			"the %s look carries her head side: %.2f" % [id, forward.dot(head_axis)])
@@ -1168,38 +1168,38 @@ func _check_standing_cache() -> void:
 	ctx.camera = CAMERA.new(ctx)
 	ctx.camera.camera_owned = true
 	var standing: RefCounted = CAMERA_VIEW.new(ctx)
-	standing.call("_sync")
+	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_a), "the standing camera reads the view config")
 	check(not is_same(standing._pose_cfg, stale),
 		"an unrelated config never wins")
 	view.from_config = config_b
 	view.pose_config = config_b
-	standing.call("_sync")
+	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_a),
 		"an unchanged group and pose keep the cached config")
 	view.from_config = config_c
 	view.pose_config = config_c
 	view.id = CATALOG.STANDING_TEST
-	standing.call("_sync")
+	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_c), "a pose change re-reads the view config")
 	view.from_config = config_a
 	view.pose_config = config_a
-	standing.call("_sync")
+	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_c),
 		"a second sync with the new pose keeps the cached config")
 	view.from_config = {}
 	view.pose_config = config_b
 	view.settings_group = "missionary"
-	standing.call("_sync")
+	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_b),
 		"an empty from_config falls back to the view's pose_config, not the alias")
 	check(not is_same(standing._pose_cfg, stale),
 		"the fallback never reads an unrelated config")
 	view.family = "bed"
-	check(standing.call("_pose_family") == "bed",
+	check(standing.call("_pose_family", ctx) == "bed",
 		"a bed view is outside the standing controller")
 	view.family = "standing"
-	check(standing.call("_pose_family") == "standing",
+	check(standing.call("_pose_family", ctx) == "standing",
 		"the standing family still gates the controller")
 	view.facing = Basis(Vector3.UP, 1.0)
 	view.facing_amount = 0.75
@@ -1451,7 +1451,7 @@ func _check_view_writes() -> void:
 	pose_view.pose_config = config
 	ctx.pose_view = pose_view
 	var view: RefCounted = CAMERA_VIEW.new(ctx)
-	view.call("_sync")
+	view.call("_sync", ctx)
 
 	# The standing look owns the pitch: the free-look clamp never rewrites it.
 	player._pitch = 1.2

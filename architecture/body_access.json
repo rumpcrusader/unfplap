@@ -19,12 +19,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/camera/view.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/checks.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",

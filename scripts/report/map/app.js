@@ -2,6 +2,9 @@ const ROW_H = 18;
 const HEADER_H = 52;
 const SECTION_HEAD = 38;
 const SECTION_PAD = 14;
+// Keep a package and its box wide enough for the header and title text.
+const SECTION_MIN_W = 300;
+const PACKAGE_MIN_W = 400;
 const GAP = 18;
 const LAYOUT_PAD = 90;
 const CLASS_Z = 0.28;
@@ -523,7 +526,7 @@ function layoutPackageGroup(group) {
   }
   group.sections = sections;
   group.order = sections[0]?.order ?? group.order;
-  group.w = contentWidth + PACKAGE_PAD * 2;
+  group.w = Math.max(contentWidth + PACKAGE_PAD * 2, PACKAGE_MIN_W);
   group.h = PACKAGE_HEAD + PACKAGE_PAD + y + rowHeight + PACKAGE_PAD;
 }
 
@@ -657,7 +660,7 @@ function measureCard(file, rows, flagCount = 0) {
 
 function layoutSection(section) {
   if (section.cards.length === 0) {
-    section.w = 320;
+    section.w = SECTION_MIN_W;
     section.h = SECTION_HEAD + SECTION_PAD * 2;
     section.columns = [];
     return;
@@ -690,7 +693,7 @@ function layoutSection(section) {
     offset += column.w + GAP;
   }
   section.columns = columns;
-  section.w = offset - GAP + SECTION_PAD * 2;
+  section.w = Math.max(offset - GAP + SECTION_PAD * 2, SECTION_MIN_W);
   section.h = SECTION_HEAD + SECTION_PAD * 2 + tallest;
 }
 
@@ -1257,20 +1260,16 @@ function placeLabel(boxes, baseX, baseY, estimate, width, height) {
   return null;
 }
 
-function renderLabels() {
-  dom.labels.replaceChildren();
-  if (state.cam.z >= LABEL_Z) return;
-  const width = dom.viewport.clientWidth;
-  const height = dom.viewport.clientHeight;
-  const boxes = [];
-
-  if (state.cam.z < CLASS_Z) {
-    for (const group of state.packageGroups) {
-      const sx = state.cam.x + group.x * state.cam.z;
-      const sy = state.cam.y + group.y * state.cam.z;
-      const sw = group.w * state.cam.z;
-      const sh = group.h * state.cam.z;
-      if (sx > width || sy > height || sx + sw < 0 || sy + sh < 0) continue;
+// A package title stays on screen at every zoom: when zoomed in, the section
+// header selects the section, so the group needs its own handle.
+function renderPackageLabels(boxes, width, height) {
+  for (const group of state.packageGroups) {
+    const sx = state.cam.x + group.x * state.cam.z;
+    const sy = state.cam.y + group.y * state.cam.z;
+    const sw = group.w * state.cam.z;
+    const sh = group.h * state.cam.z;
+    if (sx > width || sy > height || sx + sw < 0 || sy + sh < 0) continue;
+    if (state.cam.z < CLASS_Z) {
       const overlay = elem('div', 'package-overlay');
       overlay.style.setProperty('--package-color', group.color);
       overlay.style.left = `${sx}px`;
@@ -1278,28 +1277,37 @@ function renderLabels() {
       overlay.style.width = `${sw}px`;
       overlay.style.height = `${sh}px`;
       dom.labels.append(overlay);
-      const text = `${group.label} · ${group.sections.length} packages`;
-      const estimate = Math.max(120, text.length * 6.8 + 48);
-      const baseX = Math.max(4, Math.min(width - estimate - 6, sx + 8));
-      const baseY = Math.max(4, Math.min(height - 26, sy + 8));
-      const placed = placeLabel(boxes, baseX, baseY, estimate, width, height);
-      if (!placed) continue;
-      boxes.push(placed);
-      const label = elem('button', 'package-label');
-      label.type = 'button';
-      label.style.setProperty('--package-color', group.color);
-      label.style.left = `${placed.x}px`;
-      label.style.top = `${placed.y}px`;
-      const files = group.sections.reduce((sum, section) => sum + section.cards.length, 0);
-      label.append(elem('span', '', text), elem('span', 'lbl-count', String(files)));
-      label.classList.toggle('selected', state.selectedPackage?.kind === 'group' && state.selectedPackage.key === group.key);
-      label.addEventListener('click', (event) => {
-        event.stopPropagation();
-        selectPackage(packageSelectionForGroup(group));
-      });
-      dom.labels.append(label);
     }
+    const text = `${group.label} · ${group.sections.length} packages`;
+    const estimate = Math.max(120, text.length * 6.8 + 48);
+    const baseX = Math.max(4, Math.min(width - estimate - 6, sx + 8));
+    const baseY = Math.max(4, Math.min(height - 26, sy + 8));
+    const placed = placeLabel(boxes, baseX, baseY, estimate, width, height);
+    if (!placed) continue;
+    boxes.push(placed);
+    const label = elem('button', 'package-label');
+    label.type = 'button';
+    label.style.setProperty('--package-color', group.color);
+    label.style.left = `${placed.x}px`;
+    label.style.top = `${placed.y}px`;
+    const files = group.sections.reduce((sum, section) => sum + section.cards.length, 0);
+    label.append(elem('span', '', text), elem('span', 'lbl-count', String(files)));
+    label.classList.toggle('selected', state.selectedPackage?.kind === 'group' && state.selectedPackage.key === group.key);
+    label.addEventListener('click', (event) => {
+      event.stopPropagation();
+      selectPackage(packageSelectionForGroup(group));
+    });
+    dom.labels.append(label);
   }
+}
+
+function renderLabels() {
+  dom.labels.replaceChildren();
+  const width = dom.viewport.clientWidth;
+  const height = dom.viewport.clientHeight;
+  const boxes = [];
+  renderPackageLabels(boxes, width, height);
+  if (state.cam.z >= LABEL_Z) return;
 
   const sections = state.sections.slice().sort((a, b) => a.order - b.order);
   for (const section of sections) {

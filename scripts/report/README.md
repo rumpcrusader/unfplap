@@ -37,7 +37,7 @@ The interactive class map, unchanged from its own tool:
 - edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, coloured
   by read (green), write (red) or mixed;
 - selecting a class keeps its relations, hides the rest and dims unrelated classes; selecting a
-  package header lights its files and the files they connect to; the inspector shows lines at HEAD,
+  package name lights its files and the files they connect to; the inspector shows lines at HEAD,
   members, and copy buttons;
 - ❗ marks a non-entry class another package reaches into directly; ⚠️ a shared class used by one
   module; 💀 a class with no edges. The relations panel explains all three and hides

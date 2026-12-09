@@ -155,24 +155,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
   border-radius: 9px;
   background: color-mix(in srgb, var(--package-color) 4%, rgba(13, 15, 20, .35));
 }
-.package-title {
-  position: absolute;
-  left: 14px;
-  top: 7px;
-  pointer-events: auto;
-  cursor: pointer;
-  text-align: left;
-  padding: 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--package-color) 40%, var(--line));
-  border-left: 3px solid var(--package-color);
-  border-radius: 4px;
-  background: rgba(15, 18, 25, .92);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 12px;
-  white-space: nowrap;
-}
-body[data-lod="section"] .package-title, body[data-lod="class"] .package-title { opacity: 0; pointer-events: none; }
 .package-overlay {
   position: absolute;
   pointer-events: none;
@@ -183,21 +165,22 @@ body[data-lod="section"] .package-title, body[data-lod="class"] .package-title {
 }
 .package-label {
   position: absolute;
+  transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
-  text-align: left;
-  border: 1px solid color-mix(in srgb, var(--package-color) 50%, #2e3545);
-  border-left: 3px solid var(--package-color);
-  border-radius: 4px;
-  background: rgba(13, 16, 22, .95);
-  color: var(--text);
-  padding: 5px 9px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--package-color) 75%, var(--text));
   font-family: var(--mono);
-  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
   white-space: nowrap;
-  box-shadow: 0 3px 12px rgba(0,0,0,.35);
+  opacity: .45;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .95), 0 0 3px rgba(0, 0, 0, .9);
 }
-.package-label .lbl-count { color: var(--faint); font-size: 9px; }
+.package-label:hover { opacity: .95; }
+.package-label.selected { opacity: 1; color: var(--accent); }
 .section {
   position: absolute;
   border: 1px solid color-mix(in srgb, var(--group) 28%, var(--line));
@@ -410,12 +393,11 @@ body.class-map .edge.hot { opacity: .9; }
 .section-label:hover { border-color: var(--group); background: #1a202c; }
 .section-label .lbl-count { color: var(--faint); font-size: 9px; }
 .section-label.dim { opacity: .25; }
-.package-title.selected, .package-label.selected, .section-label.selected {
+.section-label.selected {
   border-color: var(--accent);
   background: #1d2535;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent) inset;
 }
-.package-title:hover, .package-label:hover { border-color: var(--package-color); background: #1a202c; }
 
 /* ---------- minimap, hud ---------- */
 #minimap {

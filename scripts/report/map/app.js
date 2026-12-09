@@ -961,7 +961,6 @@ function clearPackageSelection() {
   state.selectedPackage = null;
   state.selectedPackageCards = new Set();
   state.selectedPackageNeighbors = new Set();
-  for (const group of state.packageGroups) group.titleEl?.classList.remove('selected');
   for (const label of $$('.package-label, .section-label', dom.labels)) label.classList.remove('selected');
 }
 
@@ -995,17 +994,8 @@ function fitPackageSelection() {
 function renderPackages() {
   for (const group of state.packageGroups) {
     if (!group.el) {
-      const node = elem('div', 'package-box');
-      const title = elem('button', 'package-title');
-      title.type = 'button';
-      title.addEventListener('click', (event) => {
-        event.stopPropagation();
-        selectPackage(packageSelectionForGroup(group));
-      });
-      node.append(title);
-      group.el = node;
-      group.titleEl = title;
-      dom.packages.append(node);
+      group.el = elem('div', 'package-box');
+      dom.packages.append(group.el);
     } else if (group.el.parentNode !== dom.packages) {
       dom.packages.append(group.el);
     }
@@ -1014,10 +1004,6 @@ function renderPackages() {
     group.el.style.top = `${group.y}px`;
     group.el.style.width = `${group.w}px`;
     group.el.style.height = `${group.h}px`;
-    const files = group.sections.reduce((sum, section) => sum + section.cards.length, 0);
-    const members = group.sections.reduce((sum, section) => sum + section.cards.reduce((n, card) => n + card.file.member_count, 0), 0);
-    group.titleEl.textContent = `${group.label}${isComponentKey(group.key) ? ' · component' : ''} · ${group.sections.length} packages · ${files} classes · ${members} declarations`;
-    group.titleEl.classList.toggle('selected', state.selectedPackage?.kind === 'group' && state.selectedPackage.key === group.key);
   }
 }
 
@@ -1260,9 +1246,9 @@ function placeLabel(boxes, baseX, baseY, estimate, width, height) {
   return null;
 }
 
-// A package title stays on screen at every zoom: when zoomed in, the section
-// header selects the section, so the group needs its own handle.
-function renderPackageLabels(boxes, width, height) {
+// A package name stays on screen at every zoom: it is centred in its box, sized
+// from that box, and clamped only when a huge box would push it out of view.
+function renderPackageLabels(width, height) {
   for (const group of state.packageGroups) {
     const sx = state.cam.x + group.x * state.cam.z;
     const sy = state.cam.y + group.y * state.cam.z;
@@ -1278,20 +1264,19 @@ function renderPackageLabels(boxes, width, height) {
       overlay.style.height = `${sh}px`;
       dom.labels.append(overlay);
     }
-    const text = `${group.label} · ${group.sections.length} packages`;
-    const estimate = Math.max(120, text.length * 6.8 + 48);
-    const baseX = Math.max(4, Math.min(width - estimate - 6, sx + 8));
-    const baseY = Math.max(4, Math.min(height - 26, sy + 8));
-    const placed = placeLabel(boxes, baseX, baseY, estimate, width, height);
-    if (!placed) continue;
-    boxes.push(placed);
+    const text = group.label + (isComponentKey(group.key) ? ' · component' : '');
+    const size = Math.max(12, Math.min(64, (sw * 0.75) / Math.max(4, text.length * 0.62), sh * 0.22));
+    // Stay in the middle of the box, but never let a huge box push its name off screen.
+    const halfW = (text.length * size * 0.62) / 2;
+    const cx = Math.max(halfW + 10, Math.min(width - halfW - 10, sx + sw / 2));
+    const cy = Math.max(size * 0.7 + 8, Math.min(height - size * 0.7 - 8, sy + sh / 2));
     const label = elem('button', 'package-label');
     label.type = 'button';
+    label.textContent = text;
     label.style.setProperty('--package-color', group.color);
-    label.style.left = `${placed.x}px`;
-    label.style.top = `${placed.y}px`;
-    const files = group.sections.reduce((sum, section) => sum + section.cards.length, 0);
-    label.append(elem('span', '', text), elem('span', 'lbl-count', String(files)));
+    label.style.left = `${cx}px`;
+    label.style.top = `${cy}px`;
+    label.style.fontSize = `${size}px`;
     label.classList.toggle('selected', state.selectedPackage?.kind === 'group' && state.selectedPackage.key === group.key);
     label.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -1306,7 +1291,7 @@ function renderLabels() {
   const width = dom.viewport.clientWidth;
   const height = dom.viewport.clientHeight;
   const boxes = [];
-  renderPackageLabels(boxes, width, height);
+  renderPackageLabels(width, height);
   if (state.cam.z >= LABEL_Z) return;
 
   const sections = state.sections.slice().sort((a, b) => a.order - b.order);

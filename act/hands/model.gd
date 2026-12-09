@@ -164,39 +164,6 @@ class DebugState extends RefCounted:
 	var radius := 0.0
 
 
-## One skinned debug anchor for the path overlay.
-## A resolved coat contact and the source that supplied it.
-class Contact extends RefCounted:
-	var point := Vector3.INF
-	var normal := Vector3.UP
-	var source := "fallback"
-
-
-## One PonyTouchBody entry, parsed at the base-game edge.
-class TouchEntry extends RefCounted:
-	var region := ""
-	var world := Transform3D.IDENTITY
-	var a := Vector3.ZERO
-	var b := Vector3.ZERO
-	var r := 0.0
-
-
-## The nearest touch hull and whether one was found.
-class TouchHit extends RefCounted:
-	var hit := false
-	var entry: TouchEntry = null
-	var distance := 0.0
-	var local := Vector3.ZERO
-	var normal := Vector3.UP
-
-
-## A point on the posed flank patch, in its local frame.
-class FlankContact extends RefCounted:
-	var point := Vector3.ZERO
-	var normal := Vector3.UP
-	var local := Vector3.ZERO
-
-
 ## One sphere on a skin bone, in rest space.
 class Influence extends RefCounted:
 	var bone := -1

@@ -48,11 +48,16 @@ it, while the climax and the post-act face keep their own policies.
 Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
-each time it is asked and keeps no reference of its own, and it is the only surface for flank,
-touch, excitement, secondary and the cuddle markers. `PlayerBody` carries the player-only markers
-that belong to the rig, such as the kiss hold and the couch sleep. Flank and touch answers are null
-when the raw game part is absent or stale; a caller guards the view instead of building one from a
-raw node.
+each time it is asked and keeps no reference of its own, and it is the only surface for the raw
+game parts: flank, touch, excitement, secondary and the cuddle markers. `PlayerBody` carries the
+player-only markers that belong to the rig, such as the kiss hold and the couch sleep. Flank and
+touch answers are null when the raw game part is absent or stale; a caller guards the view instead
+of building one from a raw node.
+
+The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
+nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, and
+the stock jiggle hit, so a hand asks her body for the surface instead of reading a patch node. It
+composes the physical sub-view and follows the same retarget, keeping no node of its own.
 
 ## The body-bound parts
 

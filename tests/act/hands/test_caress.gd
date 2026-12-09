@@ -774,7 +774,9 @@ func run() -> void:
 	flank_root.add_child(flank_pony)
 	flank_pony.add_child(flank)
 	var flank_path: Variant = FLANK.new()
-	flank_path.call("setup", flank_pony, null)
+	var flank_ctx := T.Context.new()
+	flank_ctx.mare = BODY.new(flank_pony, "", null)
+	flank_path.call("setup", flank_pony, flank_ctx)
 	var flank_context := MODEL.CaressContext.new()
 	flank_context.lean = 0.0
 	flank_context.size = 1.0

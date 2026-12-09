@@ -57,6 +57,17 @@ func touch_body() -> Node:
 	return _property("touch_body")
 
 
+## The smack sound the flank patch carries, or null when it has none.
+func flank_sound() -> AudioStreamPlayer3D:
+	var raw := flank_node()
+	if raw == null:
+		return null
+	var value: Variant = raw.get("sound")
+	if not value is AudioStreamPlayer3D:
+		value = raw.get_node_or_null("sound")
+	return value as AudioStreamPlayer3D if value is AudioStreamPlayer3D else null
+
+
 ## The typed touch-body view; null when absent. The hands use this for touch_nearest,
 ## so they never need World.flank on a raw node. Guard touch_body() first.
 func touch() -> World.Flank:

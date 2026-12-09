@@ -10,6 +10,7 @@ const Anatomy := preload("../anatomy/mare/node.gd")
 const Heat := preload("../heat/node.gd")
 const Cycle := preload("../shared/cycle.gd")
 const BodyPhysical := preload("physical.gd")
+const Coat := preload("coat.gd")
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
@@ -18,15 +19,18 @@ var _id := ""
 ## The typed views are re-pointed on every bind and dropped by the clear.
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
-## One passive physical sub-view for the pair's whole life; it reads the node at use.
+## One passive physical sub-view and one coat view for the pair's whole life; both read the node
+## at use.
 var _physical: BodyPhysical = null
+var _coat: Coat = null
 
 
-## A null form becomes BodyForm.default_form(node); the physical sub-view is created once
-## here and retained across every retarget.
+## A null form becomes BodyForm.default_form(node); the sub-views are created once here and
+## retained across every retarget.
 func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null) -> void:
 	_id = id
 	_physical = BodyPhysical.new(self)
+	_coat = Coat.new(self)
 	_bind(node, form if form != null else BodyForm.default_form(node))
 
 
@@ -187,6 +191,12 @@ func navigator() -> World.Navigator:
 ## caches it; only the physical consumers in the plan are allowed to call this.
 func physical() -> BodyPhysical:
 	return _physical
+
+
+## The coat query and the flank patch it reads. It reads the current node at use and follows a
+## retarget; this is how a hand asks her body where the coat is.
+func coat() -> Coat:
+	return _coat
 
 
 ## The per-body anatomy node (cast to the mare node), or null when off.

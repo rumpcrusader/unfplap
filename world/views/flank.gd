@@ -34,6 +34,12 @@ func touch_nearest(point: Vector3) -> Dictionary:
 	return GAME._touch_nearest(_node, point)
 
 
+## The touch body's own hull entry table, for a query that filters by region; empty without one.
+## It is the body's live table: read it while filtering, never write it.
+func touch_entries() -> Array:
+	return GAME._touch_entries(_node)
+
+
 func impact(index: int, at: Vector3, strength: float) -> void:
 	GAME.flank_impact(_node, index, at, strength)
 

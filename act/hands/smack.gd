@@ -4,6 +4,7 @@ extends RefCounted
 const SMACK_AUDIO := preload("res://mods/unfplap/shared/smack_cues.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 
 const SMACK_COOLDOWN_MS := 200
 const SMACK_SWING_SECONDS := 0.20
@@ -283,13 +284,13 @@ func _impact() -> void:
 
 
 func _impact_at(index: int, at: Vector3) -> void:
-	var flank := _flank()
-	if not is_instance_valid(flank):
+	var coat := _coat_view()
+	if coat == null or not coat.impact_ready():
 		return
 	_install_sound()
 	var pony := _host().pony() if _host() != null else null
 	if not is_instance_valid(pony) or not pony.has_signal("physical_reaction"):
-		_host().flank_impact(index, at, SMACK_IMPACT_STRENGTH)
+		coat.impact(index, at, SMACK_IMPACT_STRENGTH)
 		_notify_jiggle()
 		return
 	var sig: Signal = pony.physical_reaction
@@ -299,7 +300,7 @@ func _impact_at(index: int, at: Vector3) -> void:
 		var callable: Variant = entry.get("callable")
 		if callable is Callable and sig.is_connected(callable):
 			sig.disconnect(callable)
-	_host().flank_impact(index, at, SMACK_IMPACT_STRENGTH)
+	coat.impact(index, at, SMACK_IMPACT_STRENGTH)
 	for link: Variant in links:
 		var entry: Dictionary = link
 		var callable: Variant = entry.get("callable")
@@ -313,8 +314,11 @@ func _notify_jiggle() -> void:
 	_host().impact(SMACK_IMPACT_STRENGTH)
 
 
-func _flank() -> Node:
-	return _host().flank() if _host() != null else null
+## The coat view of the presented body, or null outside an act.
+func _coat_view() -> Coat:
+	var host := _host()
+	var body := host.body() if host != null else null
+	return body.coat() if body != null else null
 
 
 func _back_dir() -> Vector3:
@@ -349,13 +353,8 @@ func _return_speed() -> float:
 
 
 func _sound_player() -> AudioStreamPlayer3D:
-	var flank := _flank()
-	if not is_instance_valid(flank):
-		return null
-	var player: Variant = flank.get("sound")
-	if not player is AudioStreamPlayer3D:
-		player = flank.get_node_or_null("sound")
-	return player if player is AudioStreamPlayer3D else null
+	var body := _host().body() if _host() != null else null
+	return body.physical().flank_sound() if body != null else null
 
 
 func _load_streams() -> void:

@@ -26,7 +26,6 @@ func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
 var _pony: Node3D = null
 var _profile: Dictionary = {}
-var _flank: Node = null
 ## The frame last written per hand, so a hold that did not move visibly is not written again.
 var _held: Dictionary[String, Transform3D] = {}
 ## The last pose-change path and contact the hook saw, so a steady tick does nothing.
@@ -57,7 +56,6 @@ func _init(ctx: T.Context = null) -> void:
 func _release() -> void:
 	_ctx_ref = null
 	_pony = null
-	_flank = null
 	_held.clear()
 	_engine = null
 	_selector = null
@@ -136,12 +134,13 @@ func smack() -> void:
 	var now := Time.get_ticks_msec()
 	if not _smack.can_start(now):
 		return
-	if not is_instance_valid(_flank) or not _flank.has_method("impact"):
+	var coat := _ctx().mare.coat() if _ctx().mare != null else null
+	if coat == null or not coat.impact_ready():
 		return
 	var target := _target.target(_caress.active(MODEL.Side.LEFT),
 		_caress.active(MODEL.Side.RIGHT), _reach.owns(MODEL.Side.LEFT),
 		_reach.owns(MODEL.Side.RIGHT), float(_ctx().camera.lean_side), _pose_family() == "standing")
-	if target.valid and _ctx().player != null and is_instance_valid(_ctx().player.rig()):
+	if target.valid and _ctx().player != null and _ctx().player.live():
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
 			_caress.end_side(target.side)
@@ -154,12 +153,11 @@ func smack() -> void:
 	_smack.instant(target.index, target.at)
 
 
-## Idempotent per-act reset; the exit, a fresh act and a body swap call it. The cached flank node
+## Idempotent per-act reset; the exit, a fresh act and a body swap call it. The cached body node
 ## belongs to the old body, so the next sync resolves the new one; both game hold targets are
 ## cleared while the old handles still exist.
 func reset() -> void:
 	release_all()
-	_flank = null
 	_caress.reset()
 	_smack.reset()
 	_reach.reset()
@@ -278,19 +276,6 @@ func _hold_moved(last: Transform3D, frame: Transform3D) -> bool:
 	return before.angle_to(after) > HOLD_DEADBAND_RAD
 
 
-func flank() -> Node:
-	return _flank
-
-
-func flank_impact(index: int, at: Vector3, strength: float) -> void:
-	if not is_instance_valid(_flank):
-		return
-	var mare := _ctx().mare if _ctx() != null else null
-	var view := mare.physical().flank() if mare != null else null
-	if view != null:
-		view.impact(index, at, strength)
-
-
 func touch(kind: String) -> void:
 	if _ctx() != null:
 		_ctx().host.touch(kind)
@@ -311,8 +296,6 @@ func _sync() -> void:
 	_pony = mare.node() if mare != null else null
 	var profile: Variant = _ctx().profile
 	_profile = profile if profile is Dictionary else {}
-	if not is_instance_valid(_flank) and is_instance_valid(_pony) and mare != null:
-		_flank = mare.physical().flank_node()
 
 
 ## The act camera position; the path anchors are chosen on the side it actually sees.

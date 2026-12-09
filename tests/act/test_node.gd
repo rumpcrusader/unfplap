@@ -668,7 +668,7 @@ func _check_prepare_adoption_caches() -> void:
 		"prepare re-points the reactions at the adopted body")
 	check(ctx.hold.body.node() == swap, "prepare re-points the hold at the adopted body")
 	ctx.hands.tick(0.0, false)
-	check(ctx.hands._controller._flank == swap.get_node("FlankTouch"),
+	check(ctx.hands._controller.body().coat().present(),
 		"prepare resolves the adopted body's flank")
 	_drop_act(act)
 	_mares.swap_to = null
@@ -723,8 +723,8 @@ func _check_live_swap() -> void:
 	check(_ops(ctx)._reactions.body.node() == swap, "the reactions follow the new body")
 	check(ctx.hold.body.node() == swap, "the hold follows the new body")
 	ctx.hands.tick(0.0, false)
-	check(ctx.hands._controller._flank == swap.get_node("FlankTouch"),
-		"the hands resolve the new flank")
+	check(ctx.hands._controller.body().coat().present(),
+		"the hands read the new body's coat")
 	check(ctx.stool.body.node() == swap, "the stool follows the new body")
 	check_same(ctx.consent.session, ctx.body_session, "consent keeps the one session")
 	check(ctx.consent.session.mare().node() == swap, "consent reads the new body through it")

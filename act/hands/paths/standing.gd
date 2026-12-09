@@ -2,7 +2,7 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing caress path: the marked-area chain with the procedural flank/rump fallback.
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-const CONTACT := preload("res://mods/unfplap/act/hands/contact.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/standing")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -10,7 +10,6 @@ const CARESS_UP_BIAS_M := 0.05
 ## Backward lean reaches the rump top at this magnitude, not at a full -1 lean.
 const CARESS_RUMP_LEAN := 0.5
 
-var _flank: Node = null
 var _paths: Dictionary = {}
 var _path_failed: Dictionary = {}
 var _path_pony_id := 0
@@ -77,16 +76,15 @@ func _authored_candidates(hand_side: MODEL.Side, context: MODEL.CaressContext,
 
 func _procedural_candidate(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> MODEL.Candidate:
-	if not is_instance_valid(_flank):
-		_flank = pony.get_node_or_null("FlankTouch")
-	if not is_instance_valid(_flank):
+	var coat := _coat_view()
+	if coat == null or not coat.present():
 		return null
-	var centers := CONTACT.flank_centers(_flank)
-	var normals := CONTACT.flank_normals(_flank)
+	var centers := coat.centers()
+	var normals := coat.normals()
 	var index := MODEL.side_index(hand_side)
 	if index < 0 or index >= centers.size() or index >= normals.size():
 		return null
-	var frame: Transform3D = _flank.global_transform
+	var frame: Transform3D = coat.transform()
 	var centre_world: Vector3 = frame * centers[index]
 	var normal: Vector3 = (frame.basis.inverse().transposed() * normals[index]).normalized()
 	if normal.length_squared() < 0.001:
@@ -221,8 +219,13 @@ func debug_world(hand_side: MODEL.Side) -> Array[MODEL.AnchorWorld]:
 	return out
 
 
+## The coat view of the act's presented body, or null outside an act.
+func _coat_view() -> Coat:
+	var ctx := _ctx()
+	return ctx.mare.coat() if ctx != null and ctx.mare != null else null
+
+
 func reset() -> void:
-	_flank = null
 	_paths.clear()
 	_path_failed.clear()
 	_path_pony_id = 0

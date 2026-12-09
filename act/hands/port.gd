@@ -69,14 +69,6 @@ func release_hold(_side: MODEL.Side) -> void:
 	pass
 
 
-func flank() -> Node:
-	return null
-
-
-func flank_impact(_index: int, _at: Vector3, _strength: float) -> void:
-	pass
-
-
 func touch(_kind: String) -> void:
 	pass
 

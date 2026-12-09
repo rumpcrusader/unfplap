@@ -4,7 +4,7 @@ extends RefCounted
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const Body := preload("res://mods/unfplap/body/handle.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
-const COAT := preload("res://mods/unfplap/act/hands/contact.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/placement")
@@ -47,14 +47,18 @@ func frame(pony: Node3D, path: PATH_BASE, side: MODEL.Side,
 func coat_frame(body: Body, side: MODEL.Side, point: Vector3, outward_hint: Vector3,
 		finger: Vector3, clearance: float, context: MODEL.CoatContext) -> Transform3D:
 	var key := context.state_key if not context.state_key.is_empty() else side_key(side)
-	var hit := COAT.contact(body, point, outward_hint, context.ignore, context.regions)
+	var coat: Coat = body.coat() if body != null else null
+	var hit: Coat.Contact = coat.contact(point, outward_hint, context.ignore, context.regions) \
+		if coat != null else Coat.empty(point, outward_hint)
 	var source := hit.source
 	var hit_point := hit.point
 	var hit_normal := hit.normal
 	if hit_normal.length_squared() < 0.5:
 		hit_normal = outward_hint.normalized()
-	hit_normal = COAT.stable_outward(body.node() if body != null else null, hit_point,
-		hit_normal, context.radial)
+	if coat != null:
+		hit_normal = coat.stable_outward(hit_point, hit_normal, context.radial)
+	else:
+		hit_normal = hit_normal.normalized()
 	if context.contact_smooth <= 0.0:
 		return HAND.place(hit_point, hit_normal, finger, side_key(side), "palm", 0.0,
 			clearance + context.extra_hover)

@@ -4,6 +4,7 @@
       "id": "body",
       "scope": "world",
       "public": [
+        "body/coat.gd",
         "body/handle.gd",
         "body/player_body.gd"
       ]

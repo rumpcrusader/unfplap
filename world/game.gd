@@ -2147,6 +2147,14 @@ static func _touch_nearest(body: Object, point: Vector3) -> Dictionary:
 	return near if near is Dictionary else {}
 
 
+## PonyTouchBody's hull entry table, for a query that filters by region. Read it, never write it.
+static func _touch_entries(body: Object) -> Array:
+	if not is_instance_valid(body):
+		return []
+	var entries: Variant = body.get("_entries")
+	return entries if entries is Array else []
+
+
 ## Skin the flank patch to the current pose; a surface without the op keeps its old skin.
 static func flank_surface_update(surface: Object, skeleton: Skeleton3D, frame: Transform3D) -> void:
 	if not is_instance_valid(surface) or not surface.has_method("update_pose"):

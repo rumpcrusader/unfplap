@@ -62,6 +62,13 @@ stock jiggle hit, and the sphere fitted to the coat around an authored caress po
 her body for the surface instead of reading a patch node or a mesh. It composes the physical
 sub-view and follows the same retarget, keeping no node of its own.
 
+Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
+place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and
+draw its own, and the dresser puts the same coat shader on the folded wings and the dock, so a
+named coat surface wins across the drawn meshes before any shader include is trusted. The coat
+query, the anatomy patch and the coat line all take that answer instead of resolving a body of
+their own.
+
 ## The body-bound parts
 
 `Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` and the

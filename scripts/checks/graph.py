@@ -139,11 +139,11 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     if so.kind == "component":
         return component_edge_allowed(kind), kind, so, to
 
-    # Anatomy is a presentation leaf: every file reads the world facade, identity, settings and
-    # shared data; it never reads a domain service, and outside files may preload only its public
-    # core or a node contract.
+    # Anatomy is a presentation leaf: every file reads the world facade, identity, settings,
+    # shared data and another component's public files; it never reads a domain service, and
+    # outside files may preload only its public core or a node contract.
     if so.id == "anatomy":
-        if kind in ("self", "shared", "store", "read model"):
+        if kind in ("self", "shared", "store", "read model", "component"):
             return True, kind, so, to
         if kind == "node":
             return True, kind, so, to

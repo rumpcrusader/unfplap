@@ -4,7 +4,7 @@ extends RefCounted
 ## stretched or fidgeting coat carries the shell instead of leaving it behind.
 
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
+const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -333,11 +333,11 @@ func _rebuild() -> bool:
 		z_min = minf(z_min, vertex.z)
 		z_max = maxf(z_max, vertex.z)
 	var found := BODY_COAT.resolve(pony)
-	if found.is_empty():
+	if found == null:
 		last_error = "no drawn body coat"
 		return false
-	var body := found.get("mesh") as MeshInstance3D
-	var surface := int(found.get("surface", -1))
+	var body := found.mesh
+	var surface := found.surface
 	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
 			or surface >= body.mesh.get_surface_count() or body.skin == null:
 		last_error = "no skinned body coat"

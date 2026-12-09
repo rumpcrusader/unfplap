@@ -6,7 +6,7 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
-const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
+const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
 const STILL_ZONE_DEBUG := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat")
@@ -97,13 +97,13 @@ func apply() -> void:
 		restore()
 		return
 	var found := BODY_COAT.resolve(pony)
-	if found.is_empty():
+	if found == null:
 		if _body_drawn():
 			_log_once("body coat skipped: no drawn coat for %s" % pony.name)
 		restore()
 		return
-	var body := found.get("mesh") as MeshInstance3D
-	var surface := int(found.get("surface", -1))
+	var body := found.mesh
+	var surface := found.surface
 	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
 			or surface >= body.mesh.get_surface_count():
 		_log_once("body coat skipped: invalid body surface")

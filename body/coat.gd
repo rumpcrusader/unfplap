@@ -5,7 +5,7 @@ extends RefCounted
 
 const World := preload("../world/api.gd")
 const BodyPhysical := preload("physical.gd")
-const BODY_COAT := preload("res://mods/unfplap/shared/body_coat.gd")
+const COAT_SURFACE := preload("coat_surface.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The coat neighbourhood the fit reads its radius from, in rest-space metres.
@@ -66,13 +66,6 @@ class TouchHit extends RefCounted:
 	var distance := 0.0
 	var local := Vector3.ZERO
 	var normal := Vector3.UP
-
-
-## The mesh and skeleton a coat region is read from.
-class CoatMesh extends RefCounted:
-	var mesh: MeshInstance3D = null
-	var skeleton: Skeleton3D = null
-	var surface := -1
 
 
 ## One bone influence of a fitted coat vertex.
@@ -232,7 +225,7 @@ func stable_outward(point: Vector3, hint: Vector3, use_radial: bool = true) -> V
 
 ## The mesh and skeleton one coat region is read from: the game's head on the head region, her
 ## drawn coat everywhere else; null when the body carries no such mesh.
-func mesh(region: String) -> CoatMesh:
+func mesh(region: String) -> COAT_SURFACE.CoatMesh:
 	var node := _node()
 	if node == null:
 		return null
@@ -247,12 +240,12 @@ func mesh(region: String) -> CoatMesh:
 		var found := (model as Node).find_child("Head", true, false) as MeshInstance3D
 		if found == null:
 			return null
-		var out := CoatMesh.new()
+		var out := COAT_SURFACE.CoatMesh.new()
 		out.mesh = found
 		out.skeleton = sk
 		out.surface = -1
 		return out
-	return _found_mesh(BODY_COAT.resolve(node))
+	return COAT_SURFACE.resolve(node)
 
 
 ## The sphere a placed palm rides, fitted to the nearest coat vertices; cached per skin and point.
@@ -539,17 +532,6 @@ func _region_allowed(region: String, allowed: Array[String]) -> bool:
 		if wanted == "head" and name.begins_with("head_"):
 			return true
 	return false
-
-
-## The fit's one typed mesh entry, or null for an empty answer.
-func _found_mesh(found: Dictionary) -> CoatMesh:
-	if found.is_empty():
-		return null
-	var out := CoatMesh.new()
-	out.mesh = found["mesh"]
-	out.skeleton = found["skeleton"]
-	out.surface = int(found.get("surface", 0))
-	return out
 
 
 ## Fit one sphere to the coat around `position`; the nearest vertex fixes the normal and skin.

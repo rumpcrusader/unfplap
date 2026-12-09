@@ -5,6 +5,7 @@
       "scope": "world",
       "public": [
         "body/coat.gd",
+        "body/coat_surface.gd",
         "body/handle.gd",
         "body/player_body.gd"
       ]

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## No runtime behavior: the base answers with empty defaults.
 
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 
 ## The short binding name for the service log; empty on the base.

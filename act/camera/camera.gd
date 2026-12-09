@@ -13,7 +13,7 @@ const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/camera/camera")
 

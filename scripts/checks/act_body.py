@@ -143,6 +143,7 @@ BODY_NORMALIZED = (
     "act/body/session.gd",
     "act/body/types.gd",
     "act/body/wings.gd",
+    "body/form.gd",
     "body/handle.gd",
     "body/physical.gd",
     "body/player_body.gd",

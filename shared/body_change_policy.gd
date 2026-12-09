@@ -3,7 +3,7 @@ extends RefCounted
 ## runtime reads the offer calls, dispatches act milestones and executes the resulting effects.
 
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 ## The generic act milestones a provider may act on.
 enum ActEvent { ACTIVE, CLIMAX_END, AFTERGLOW, OFFER_ACCEPTED, REVEALED, FORM_SETTLED }

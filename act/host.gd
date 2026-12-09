@@ -3,6 +3,8 @@ extends RefCounted
 ## over them. A part holds the host and calls the action it needs; an unbound callback is a no-op,
 ## so a suite binds only what it exercises. One instance per act, never allocated per frame.
 
+const Body := preload("../body/handle.gd")
+
 ## The three meter touch verbs; the act decides which one the event was.
 var on_caress := Callable()
 var on_kiss := Callable()
@@ -101,9 +103,9 @@ func mod_active(id: String) -> bool:
 
 
 ## The successful start, once per act. A missing callback announces nothing.
-func announce_started(pony: Node3D) -> void:
+func announce_started(body: Body) -> void:
 	if on_act_started.is_valid():
-		on_act_started.call(pony)
+		on_act_started.call(body)
 
 
 ## A host value that may be missing: `null` outside a scene, so a caller tests it.

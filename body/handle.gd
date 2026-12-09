@@ -3,9 +3,10 @@ extends RefCounted
 ## resolved from that node. The node and the form may change; this object does not. Only the act's
 ## body package retargets it, and a consumer reads the node at use instead of caching it.
 
-const BodyForm := preload("../shared/body_form.gd")
+const BodyForm := preload("form.gd")
 const World := preload("../world/api.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
+const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
@@ -284,6 +285,43 @@ func set_flag(name: String, on: bool) -> void:
 ## True while the named flag is set on her body.
 func has_flag(name: String) -> bool:
 	return is_instance_valid(_node) and _node.has_meta(name)
+
+
+## What the wardrobe would have on her now, the game's own kinds; empty without a wardrobe or a
+## live body.
+func worn() -> Array[String]:
+	var kinds: Array[String] = []
+	var wardrobe := _wardrobe()
+	if wardrobe == null or _id.is_empty():
+		return kinds
+	for kind: Variant in wardrobe.wanted(_id, wardrobe._season()).keys():
+		kinds.append(str(kind))
+	return kinds
+
+
+## Take these garment kinds off her through the game's wardrobe and let it re-dress what is left.
+## False when the wardrobe or the body is missing, or there is nothing to remove.
+func undress(kinds: Array[String]) -> bool:
+	if kinds.is_empty() or not live() or _id.is_empty():
+		return false
+	var wardrobe := _wardrobe()
+	if wardrobe == null:
+		return false
+	for kind: String in kinds:
+		wardrobe.set_worn(_id, kind, false)
+	wardrobe.dress(_node, _id, wardrobe._season())
+	return true
+
+
+## The game's one wardrobe node, or null when it is missing. The group is how every game-side
+## caller finds it.
+func _wardrobe() -> Wardrobe:
+	if not is_instance_valid(_node):
+		return null
+	var tree := _node.get_tree()
+	if tree == null:
+		return null
+	return tree.get_first_node_in_group("pony_wardrobe") as Wardrobe
 
 
 ## The stock Affection attachment node, or null. This is a typed game-attachment read,

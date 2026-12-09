@@ -9,7 +9,7 @@ extends "../../shared/body_binding.gd"
 const Body := preload("../../body/handle.gd")
 const PlayerBody := preload("../../body/player_body.gd")
 const BodyOps := preload("ops.gd")
-const BodyForm := preload("../../shared/body_form.gd")
+const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
 const FaceBeat := preload("../face_beat.gd")
 const BodyChangeService := preload("../../body_change/api.gd")

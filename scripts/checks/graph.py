@@ -167,8 +167,9 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "shared":
-        # A shared module takes its values as arguments: it reads no game accessor.
-        if kind in ("shared", "store", "read model", "self"):
+        # A shared module takes its values as arguments: it reads no game accessor and no service,
+        # but a component owns its own model, so its public files are readable.
+        if kind in ("shared", "store", "read model", "self", "component"):
             return True, kind, so, to
         # A shared store may read settings; a pure/read-model module may not.
         if so.kind == "store" and to.id == "config" and kind == "service":

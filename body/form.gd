@@ -2,10 +2,11 @@ extends RefCounted
 ## The visible body's typed descriptor: identity, form id and name, the anatomy and tail fit, the
 ## rig, the source's mesh-hide marker and tail root, the live scale and the form revision.
 ##
-## Shared read model: it reads a pony's identity and metadata, never a service, runtime or scene.
+## The body component's own model. It reads a pony's identity and metadata, never a service,
+## runtime or scene; other owners read it as one of the component's public files.
 
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const BodyProfile := preload("../shared/body_profile.gd")
+const PonyId := preload("../shared/pony_id.gd")
 
 
 ## One presented body's form. `form_id` is empty for the pony's own body. A form change never
@@ -16,14 +17,14 @@ class BodyForm extends RefCounted:
 	var form_id: String = ""
 	var form_name: String = ""
 	var fit_id: String = ""
-	var rig: BODY_PROFILE.RigProfile = null
+	var rig: BodyProfile.RigProfile = null
 	var owned_mesh_meta: String = ""
 	var tail_root: Node3D = null
 	var body_scale: float = 1.0
 	var revision: int = 0
 
 	func _init() -> void:
-		rig = BODY_PROFILE.ordinary_rig()
+		rig = BodyProfile.ordinary_rig()
 
 	## True for the identity's own body; a borrowed or custom form carries an id.
 	func is_own() -> bool:
@@ -37,14 +38,14 @@ static func default_form(pony: Node3D) -> BodyForm:
 	if not is_instance_valid(pony):
 		return form
 	var identity: Variant = pony.get("identity")
-	form.pony_id = PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
+	form.pony_id = PonyId.from(str(pony.get_meta("relationship_id", "")), identity)
 	form.form_name = form.pony_id
 	if identity != null:
 		var display: Variant = identity.get("display_name")
 		if display != null and not str(display).strip_edges().is_empty():
 			form.form_name = str(display).strip_edges()
-	form.fit_id = BODY_PROFILE.body_fit_id(pony)
-	form.rig = BODY_PROFILE.rig_for_identity(identity)
+	form.fit_id = BodyProfile.body_fit_id(pony)
+	form.rig = BodyProfile.rig_for_identity(identity)
 	var live_scale: Variant = pony.get("body_scale")
 	form.body_scale = maxf(float(live_scale), 0.1) if live_scale != null else 1.0
 	return form

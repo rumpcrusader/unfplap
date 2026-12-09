@@ -3,7 +3,8 @@
 The body component under `body/` is one stable handle over a presented body that may change shape
 or be replaced. The handle keeps the identity id and the current form; the node and its typed views
 are read at use and are never cached by a consumer. A body that leaves the scene leaves the handle
-live but unbound.
+live but unbound. The form the handle carries is part of the component: the act, the body-change
+service and the change records read it from the component's public files, never from shared code.
 
 The act's body package under `act/body/` is the only writer of that handle. The Act states, the
 handover and the body-bound parts ask the body session for the action they need; they never repoint
@@ -19,7 +20,9 @@ world views for the game reads the body owns. One body can buck another, and the
 carry too: it answers whether the player's reach already holds her and ends her hold interaction,
 and the act only decides when she uses them. It also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
-itself. The aftercare beat and the cuddle rejoin are attached to her body through the handle, which
+itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
+finds the wardrobe, reads what it wants on her and has the remainder put back on.
+The aftercare beat and the cuddle rejoin are attached to her body through the handle, which
 keeps one instance per name. The node is the one escape hatch for a game API that structurally
 needs it; it is guarded by the live answer and is never stored across a body change. A consumer
 does not test the handle itself for validity, does not resolve her form from the roster and does

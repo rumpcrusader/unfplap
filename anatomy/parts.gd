@@ -3,7 +3,7 @@ extends RefCounted
 ## The API constructs it; nothing else reaches into it.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")

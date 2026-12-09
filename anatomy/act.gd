@@ -10,7 +10,7 @@ const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/act")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 

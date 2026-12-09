@@ -6,6 +6,7 @@
       "public": [
         "body/coat.gd",
         "body/coat_surface.gd",
+        "body/form.gd",
         "body/handle.gd",
         "body/player_body.gd",
         "body/tail.gd"

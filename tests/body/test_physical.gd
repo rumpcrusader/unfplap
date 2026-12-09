@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PHYSICAL := preload("res://mods/unfplap/body/physical.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 
 ## A body with the optional physical parts, each named as the game exposes it.

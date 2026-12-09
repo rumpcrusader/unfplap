@@ -56,7 +56,7 @@ const Body := preload("../body/handle.gd")
 const PlayerBody := preload("../body/player_body.gd")
 const BodySession := preload("body/session.gd")
 const BodyActions := preload("body/actions.gd")
-const BodyForm := preload("../shared/body_form.gd")
+const BodyForm := preload("../body/form.gd")
 static var L := preload("../shared/log.gd").L("act/node")
 const SELF := preload("res://mods/unfplap/act/node.gd")
 const PERF := preload("../shared/perf.gd")
@@ -73,7 +73,7 @@ const VR_STATES: Array[String] = ["Progress", "Afterglow"]
 signal progress(report: ACT_EVENTS.Progress)
 ## The successful start, once per act. The entry forwards it to the world integrations, whose pack
 ## hooks run their act-start work from it; an aborted start emits none.
-signal started(pony: Node3D)
+signal started(body: Body)
 ## The one committed result; a skipped or aborted act emits none.
 signal result(report: ACT_EVENTS.Result)
 
@@ -850,8 +850,8 @@ func _climaxes() -> int:
 
 ## The one act-start announcement: the start state calls the host after the presentation is in
 ## place, and the entry connects this signal to the world integrations' pack hooks.
-func _announce_started(pony: Node3D) -> void:
-	started.emit(pony)
+func _announce_started(body: Body) -> void:
+	started.emit(body)
 
 
 ## One live snapshot when its change key differs from the last emission. `duration_s` is a

@@ -3,7 +3,7 @@ extends RefCounted
 ## the no-op defaults let a suite build a session without a scene. Consumers use `BodySession` and
 ## never this file, and the lifecycle wrappers use the short names the actions owns.
 
-const BodyForm := preload("../../shared/body_form.gd")
+const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
 const FaceBeat := preload("../face_beat.gd")
 

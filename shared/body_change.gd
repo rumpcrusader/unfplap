@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## The source is a typed `Node`, so this file cannot preload the provider base back.
 
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 enum State { REQUESTED, PREPARING, ADOPTED, SETTLED, FAILED }
 enum Origin { PLAYER, AI, PROVIDER }

@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 
 ## A flank patch with the members the game's patch exposes.

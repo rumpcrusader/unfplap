@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BINDING := preload("res://mods/unfplap/body_change/anatomy_binding.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const IDENTITY := preload("res://mods/unfplap/tests/support/fakes/fake_identity.gd")
 
 

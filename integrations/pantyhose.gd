@@ -3,6 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## anatomy, lets the cloth follow the coat line and the rump wobble, and starts each act undressed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
@@ -488,46 +489,27 @@ static func _variant_of(shader: Shader) -> String:
 
 # --------------------------------------------------------------------------- act undress
 
-## The act start: one `take_off` per worn kind, so dialogue records the undress; a missing
-## director or executor falls back to the wardrobe calls.
-func act_started(pony: Node3D) -> void:
+## The act start: one `take_off` per worn kind, so dialogue records the undress; the body takes the
+## kinds off through the wardrobe when that path cannot run.
+func act_started(body: Body) -> void:
 	if not _undress or not _mod_active_now():
 		return
-	if not is_instance_valid(_game) or not is_instance_valid(pony):
+	if not is_instance_valid(_game) or body == null or not body.live():
 		return
-	var tree := get_tree()
-	if tree == null:
-		return
-	var wardrobe: Node = tree.get_first_node_in_group("pony_wardrobe")
-	if wardrobe == null or not wardrobe.has_method("set_worn") or not wardrobe.has_method("dress") \
-			or not wardrobe.has_method("wanted"):
-		L.debug("undress skipped: no pony wardrobe")
-		return
-	var identity: Variant = pony.get("identity")
-	var id := str(identity.get("id")) if identity != null else ""
-	if id.is_empty():
-		L.debug("undress skipped: no pony id")
-		return
-	var season: String = str(wardrobe.call("_season")) if wardrobe.has_method("_season") else "spring"
-	var kinds := _worn_hosiery(wardrobe.call("wanted", id, season))
+	var kinds := _worn_hosiery(body.worn())
 	if kinds.is_empty():
 		return
-	if _take_off_action(tree, id, kinds, wardrobe, season):
-		L.debug("undress %s (%s) through take_off", [id, ", ".join(kinds)])
+	if _take_off_action(body, kinds):
+		L.debug("undress %s (%s) through take_off", [body.id(), ", ".join(kinds)])
 		return
-	for kind: String in kinds:
-		wardrobe.call("set_worn", id, kind, false)
-	wardrobe.call("dress", pony, id, season)
-	L.debug("undress %s (%s)", [id, ", ".join(kinds)])
+	if body.undress(kinds):
+		L.debug("undress %s (%s)", [body.id(), ", ".join(kinds)])
 
 
-## The worn kinds among `wanted()`'s `{kind: colour}` that are this pack's lower garments.
-static func _worn_hosiery(worn: Variant) -> Array[String]:
+## The worn kinds among `worn()`'s kinds that are this pack's lower garments.
+static func _worn_hosiery(worn: Array[String]) -> Array[String]:
 	var kinds: Array[String] = []
-	if not worn is Dictionary:
-		return kinds
-	for key: Variant in (worn as Dictionary).keys():
-		var kind := str(key)
+	for kind: String in worn:
 		for prefix: String in KIND_PREFIXES:
 			if kind.begins_with(prefix):
 				kinds.append(kind)
@@ -537,8 +519,10 @@ static func _worn_hosiery(worn: Variant) -> Array[String]:
 
 ## The `take_off` action her own reply would use, so its outcome reaches her prompt. False when
 ## it cannot run or the pieces survive, and the caller then takes the direct path.
-func _take_off_action(tree: SceneTree, id: String, kinds: Array[String], wardrobe: Node,
-		season: String) -> bool:
+func _take_off_action(body: Body, kinds: Array[String]) -> bool:
+	var tree := get_tree()
+	if tree == null:
+		return false
 	var director: Node = tree.get_first_node_in_group("conversation_director")
 	if director == null:
 		return false
@@ -547,18 +531,18 @@ func _take_off_action(tree: SceneTree, id: String, kinds: Array[String], wardrob
 			or not (coordinator as Node).has_method("commit"):
 		return false
 	var executors: Variant = coordinator.get("executors")
-	if not executors is Dictionary or not (executors as Dictionary).has(id):
+	if not executors is Dictionary or not (executors as Dictionary).has(body.id()):
 		return false
 	var turn_value: Variant = director.get("_turn_id")
 	var turn: int = int(turn_value) if turn_value is int else 0
 	var actions: Array = []
 	for kind: String in kinds:
 		actions.append({"id": "undress_" + kind, "type": "take_off", "kind": kind})
-	var error := str(coordinator.call("commit", id, actions, {}, turn))
+	var error := str(coordinator.call("commit", body.id(), actions, {}, turn))
 	if not error.is_empty():
 		L.debug("take_off refused: %s", [error])
 		return false
-	return _worn_hosiery(wardrobe.call("wanted", id, season)).is_empty()
+	return _worn_hosiery(body.worn()).is_empty()
 
 
 # --------------------------------------------------------------------------- debug heatmap

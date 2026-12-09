@@ -3,6 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The optional pack integrations: the two pack modules and the act-start undress hook.
 
 const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -54,9 +55,9 @@ func changelings() -> CHANGELINGS:
 
 
 ## The runtime's act start, forwarded to the module that acts on it.
-func act_started(pony: Node3D) -> void:
+func act_started(body: Body) -> void:
 	if is_instance_valid(_pantyhose):
-		_pantyhose.act_started(pony)
+		_pantyhose.act_started(body)
 
 
 func on_world(host: Node) -> void:

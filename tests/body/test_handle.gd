@@ -5,8 +5,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/body/test_handle.gd
 
 const BODY := preload("res://mods/unfplap/body/handle.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
+const PONY_WARDROBE := preload("res://world/characters/accessories/pony_wardrobe.gd")
 
 
 ## A body with the members the game's typed reads ask for.
@@ -37,6 +38,40 @@ class FakePony extends Node3D:
 ## The stock attachment node's typed read.
 class FakeAffection extends Node:
 	var kind := "kiss"
+
+
+## The game's own wardrobe node with its answers scripted, so the handle's reads and calls are
+## observable without the game's scene.
+class FakeWardrobe extends PONY_WARDROBE:
+	var worn: Dictionary = {}
+	var wanted_ids: Array[String] = []
+	var removals: Array[String] = []
+	var dress_id := ""
+	var dress_season := ""
+	var dressed_with: Node3D = null
+	var season_reads := 0
+
+	func _init() -> void:
+		add_to_group("pony_wardrobe")
+
+	func wanted(id: String, _season: String) -> Dictionary:
+		wanted_ids.append(id)
+		return worn
+
+	func set_worn(id: String, kind: String, on: bool) -> String:
+		removals.append("%s %s %s" % [id, kind, str(on)])
+		if not on:
+			worn.erase(kind)
+		return ""
+
+	func dress(pony: Node3D, id: String, season: String) -> void:
+		dressed_with = pony
+		dress_id = id
+		dress_season = season
+
+	func _season() -> String:
+		season_reads += 1
+		return "autumn"
 
 
 ## The game's own affection node with the buck scripted, so the handle's answer is observable. The
@@ -73,6 +108,7 @@ func run() -> void:
 	_check_buck()
 	_check_velocity()
 	_check_attach_node()
+	_check_wardrobe()
 	if failures == 0:
 		print("ACT_BODY_HANDLE_PASS")
 	finish()
@@ -308,4 +344,42 @@ func _check_attach_node() -> void:
 	check(not empty.attach_node(orphan, "Orphan"), "an unbound handle attaches nothing")
 	check_null(orphan.get_parent(), "an unbound helper stays unparented")
 	orphan.free()
+	pony.free()
+
+
+func _check_wardrobe() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "wardrobe_mare")
+	check(body.worn().is_empty(), "a body with no wardrobe reports nothing worn")
+	check(not body.undress(["pantyhose_sheer"]),
+		"a body with no wardrobe has nothing to take off")
+	var empty := BODY.new()
+	check(empty.worn().is_empty(), "an unbound handle reports nothing worn")
+	check(not empty.undress(["pantyhose_sheer"]), "an unbound handle takes nothing off")
+	var wardrobe := FakeWardrobe.new()
+	wardrobe.worn = {"pantyhose_sheer": 2, "socks": 1}
+	root.add_child(wardrobe)
+	var worn := body.worn()
+	check_eq(worn.size(), 2, "the worn kinds are the wardrobe's")
+	check(worn.has("pantyhose_sheer"), "a worn kind is named by the wardrobe")
+	check_eq(str(wardrobe.wanted_ids), str(["wardrobe_mare"]),
+		"the wardrobe is asked for her own id")
+	check(body.undress(["pantyhose_sheer"]), "the wardrobe takes the kind off")
+	check_eq(str(wardrobe.removals), str(["wardrobe_mare pantyhose_sheer false"]),
+		"the kind is set off before the re-dress")
+	check_eq(wardrobe.dress_id, "wardrobe_mare", "the re-dress takes her own id")
+	check_eq(wardrobe.dress_season, "autumn", "the re-dress takes the wardrobe's season")
+	check_same(wardrobe.dressed_with, pony, "the re-dress gets the presented body")
+	var remaining := body.worn()
+	check_eq(remaining.size(), 1, "the worn kinds follow the removal")
+	check(not remaining.has("pantyhose_sheer"), "a removed kind is no longer worn")
+	check_eq(wardrobe.season_reads, 3, "the season is read once per wardrobe read and removal")
+	check(not body.undress([]), "an empty kind list takes nothing off")
+	root.remove_child(wardrobe)
+	wardrobe.free()
+	var gone := _make_pony()
+	var dead := BODY.new(gone, "wardrobe_dead")
+	gone.free()
+	check(dead.worn().is_empty(), "a dead body reports nothing worn")
+	check(not dead.undress(["pantyhose_sheer"]), "a dead body takes nothing off")
 	pony.free()

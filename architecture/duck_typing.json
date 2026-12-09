@@ -22,7 +22,7 @@
     },
     {
       "file": "debug/table.gd",
-      "count": 2
+      "count": 1
     },
     {
       "file": "integrations/changelings.gd",
@@ -30,7 +30,7 @@
     },
     {
       "file": "integrations/pantyhose.gd",
-      "count": 6
+      "count": 1
     }
   ]
 }

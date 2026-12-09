@@ -38,10 +38,11 @@ node tree: no facade and no scene contract. Its shape inside the directory is fr
 The registry names the component's scope and its public files. Only those files may be preloaded
 from outside; every other file is private. A component reads service facades, public node
 contracts, shared data and other components' public files, and never a private file of another
-owner. It ships `docs/<id>.md`.
+owner. A shared module reads shared data and a component's public files, and no service facade, node
+tree or game accessor. A component ships `docs/<id>.md`.
 
-`body/` is the first component: the stable mare and player body handles and the passive physical
-view. Every consumer may construct a handle from a node it holds; only the body package retargets
+`body/` is the first component: the stable mare and player body handles, the form record they carry
+and the passive physical view. Every consumer may construct a handle from a node it holds; only the body package retargets
 one. The Act holds the mare's handle; the body session and the presentation modules remain act
 parts under `act/body/`, and they are the handle's only writers. Raw presented-body reads belong to
 `body/` alone, so the act's presentation package sits on the body-access ledger with every other

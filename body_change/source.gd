@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## Providers extend it by path; the service owns the transition and calls these hooks.
 
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 
 

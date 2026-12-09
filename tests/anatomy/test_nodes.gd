@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
-const BODY_FORM := preload("res://mods/unfplap/shared/body_form.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 

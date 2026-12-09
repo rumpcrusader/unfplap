@@ -103,7 +103,7 @@ TICK_ORDER = (
 )
 
 BODY_RAW_WORLD = (
-    "World.pony(", "World.face(", "World.flank(", "World.wings(",
+    "World.pony(", "World.face(", "World.flank(",
     "World.navigator(", "World.player_rig(", "World.player_body(",
     "World.player_is_pony(",
     "World.anon(", "World.camera(", "World.set_velocity(",

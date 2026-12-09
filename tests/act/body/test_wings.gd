@@ -8,7 +8,9 @@ const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const WING_POSE := preload("res://mods/unfplap/act/pose/wing_pose.gd")
-const WING_TUCK := preload("res://mods/unfplap/shared/wing_tuck.gd")
+const WING_TUCK := preload("../../../body/wing_tuck.gd")
+const EXCITEMENT := preload("res://world/characters/hybrid_mare/excitement.gd")
+const WING := preload("res://world/characters/hybrid_mare/hybrid_open_wings.gd")
 
 const PONY_ID := "wings_mare"
 
@@ -34,7 +36,7 @@ class FakeKiss extends KISS:
 
 
 ## The excitement Beat the wing node hangs off, with the two ops the module calls.
-class FakeBeat extends Node:
+class FakeBeat extends EXCITEMENT:
 	var wing_node: Variant = null
 	var flutters := 0
 	var spreads := 0
@@ -42,25 +44,22 @@ class FakeBeat extends Node:
 	func _wings() -> Node:
 		return wing_node
 
-	func flutter() -> void:
+	func flutter() -> bool:
 		flutters += 1
+		return true
 
-	func spread(_seconds: float) -> void:
+	func spread(_seconds: float = EXCITEMENT.SPREAD_SECONDS) -> bool:
 		spreads += 1
+		return true
 
 
 ## The game's wing node; `hold_at` is the half-open hold and `set_process` the fold's parking switch.
-class FakeWingNode extends Node:
-	var opened := true
-	var tuck := 0.0
-	var half := 1.0
+class FakeWingNode extends WING:
 	var holds: Array[String] = []
 	var hold_value := 0.0
 	var releases: Array[String] = []
-	var meshes: Array = []
-	var folded: Array = []
 
-	func hold_at(owner: String, value: float) -> bool:
+	func hold_at(owner: String, value: float = 1.0) -> bool:
 		holds.append(owner)
 		hold_value = value
 		return true

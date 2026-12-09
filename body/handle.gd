@@ -13,6 +13,7 @@ const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
+const BodyWings := preload("wings.gd")
 const Self := preload("handle.gd")
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
@@ -25,11 +26,12 @@ static var _by_id: Dictionary[String, WeakRef] = {}
 ## The typed views are re-pointed on every bind and dropped by the clear.
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
-## One passive physical sub-view, one coat view and one tail view for the pair's whole life; all
-## read the node at use.
+## One passive physical sub-view, one coat view, one tail view and one wing view for the pair's
+## whole life; all read the node at use.
 var _physical: BodyPhysical = null
 var _coat: Coat = null
 var _tail: Tail = null
+var _wings: BodyWings = null
 
 
 ## A null form becomes BodyForm.default_form(node); the sub-views are created once here and
@@ -39,6 +41,7 @@ func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null)
 	_physical = BodyPhysical.new(self)
 	_coat = Coat.new(self)
 	_tail = Tail.new(self)
+	_wings = BodyWings.new(self)
 	_bind(node, form if form != null else BodyForm.default_form(node))
 	if not id.is_empty():
 		_by_id[id] = weakref(self)
@@ -248,8 +251,8 @@ func node() -> Node3D:
 	return _node if is_instance_valid(_node) else null
 
 
-## The typed physical views the remaining parts read. The face/reactions/kiss/wings
-## views are private to act/body and have no public accessor here.
+## The typed physical views the remaining parts read. The face/reactions/kiss views are private to
+## act/body; the wing view is the body's own typed drive and answers here.
 func pony() -> World.Pony:
 	if _pony == null and is_instance_valid(_node):
 		_pony = World.pony(_node)
@@ -277,6 +280,13 @@ func coat() -> Coat:
 ## the current node at use and follows a retarget; this is how a part asks where her tail is.
 func tail() -> Tail:
 	return _tail
+
+
+## The wing view: the game's open-wing node and the Beat that spreads it, behind one stable handle.
+## It resolves them from whichever body is presented now, and a part keeps driving her wings
+## through it across a change.
+func wings() -> BodyWings:
+	return _wings
 
 
 ## Her requested posture name; empty when the body keeps no posture.

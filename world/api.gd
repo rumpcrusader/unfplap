@@ -6,7 +6,6 @@ const GAME := preload("res://mods/unfplap/world/game.gd")
 const PONY_VIEW := preload("res://mods/unfplap/world/views/pony.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
 const FACE_VIEW := preload("res://mods/unfplap/world/views/face.gd")
-const WINGS_VIEW := preload("res://mods/unfplap/world/views/wings.gd")
 const FLANK_VIEW := preload("res://mods/unfplap/world/views/flank.gd")
 const ANON_VIEW := preload("res://mods/unfplap/world/views/anon.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
@@ -33,11 +32,6 @@ class Navigator extends NAVIGATOR_VIEW:
 
 ## Her expression controller, dialogue face and blush, bound to her node.
 class Face extends FACE_VIEW:
-	func _init(n: Node) -> void:
-		super(n)
-
-## Her wing node and the excitement Beat that owns the stock spread, bound to either one.
-class Wings extends WINGS_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
 
@@ -108,7 +102,6 @@ static var _camera_cache_at := 0.0
 static var _ponies: Dictionary = {}
 static var _navigators: Dictionary = {}
 static var _faces: Dictionary = {}
-static var _wings: Dictionary = {}
 static var _flanks: Dictionary = {}
 static var _beds: Dictionary = {}
 static var _directors: Dictionary = {}
@@ -155,7 +148,6 @@ static func _clear_handles() -> void:
 	_ponies.clear()
 	_navigators.clear()
 	_faces.clear()
-	_wings.clear()
 	_flanks.clear()
 	_beds.clear()
 	_directors.clear()
@@ -615,18 +607,6 @@ static func face(n: Node) -> Face:
 		return found
 	var view := Face.new(n if live else null)
 	_faces[key] = view
-	return view
-
-
-## Her wing node, or the excitement Beat that owns it, cached per bound node.
-static func wings(n: Node) -> Wings:
-	var live := is_instance_valid(n)
-	var key := n.get_instance_id() if live else 0
-	var found: Variant = _wings.get(key)
-	if found is Wings and (not live or found._bound() == n):
-		return found
-	var view := Wings.new(n if live else null)
-	_wings[key] = view
 	return view
 
 

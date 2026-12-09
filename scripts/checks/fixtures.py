@@ -872,7 +872,7 @@ BODY_CALLBACK_CASES = (
      "func _physics_process(dt: float) -> void:\n\tpass\n",
      "body session is not a frame owner"),
     ("wings own the switch", "act/body/wings.gd",
-     "func fold() -> void:\n\twing.set_process(true)\n", None),
+     "func fold() -> void:\n\tbody.wings().set_process(true)\n", None),
 )
 BODY_SURFACE_CASES = (
     ("typed body function",

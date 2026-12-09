@@ -23,9 +23,11 @@ the one suspend/resume around a body the act is driving, and the service never r
 
 `Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
 answers the current node, form, scale, transform, collision body and identity, and exposes typed
-world views for the game reads the body owns. One body can buck another, and the handle owns the
-carry too: it answers whether the player's reach already holds her and ends her hold interaction,
-and the act only decides when she uses them. It also carries the world-visible flags the act sets
+world views for the game reads the body owns. The handle also carries the wing view:
+`Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
+drives both directly. One body can buck another, and the handle owns the carry too: it answers
+whether the player's reach already holds her and ends her hold interaction, and the act only
+decides when she uses them. It also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
 itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
 finds the wardrobe, reads what it wants on her and has the remainder put back on.
@@ -62,11 +64,13 @@ it, while the climax and the post-act face keep their own policies.
 Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
-each time it is asked and keeps no reference of its own, and it is the only surface for the raw
-game parts: flank, touch, excitement, secondary and the cuddle markers. `PlayerBody` carries the
-player-only markers that belong to the rig, such as the kiss hold and the couch sleep. Flank and
-touch answers are null when the raw game part is absent or stale; a caller guards the view instead
-of building one from a raw node.
+each time it is asked and keeps no reference of its own, and it answers the passive raw game parts:
+flank, touch, excitement, secondary and the cuddle markers. The wing view stands beside it: it
+drives her wing node and the excitement Beat that owns the stock spread directly, and a node of
+another script reads as absent. It also returns the authored tuck rows the standing wing pose
+composes. `PlayerBody` carries the player-only markers that belong to the
+rig, such as the kiss hold and the couch sleep. Flank and touch answers are null when the raw game
+part is absent or stale; a caller guards the view instead of building one from a raw node.
 
 The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
 nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, the
@@ -92,8 +96,9 @@ their own.
 hands controller still cache the current body node because their game APIs write it; they are the
 exception to the handle-only rule, re-pointed only by `BodyActions` at the same suspend/resume seam
 that moves the handle. The act body package's presentation modules cache nothing: they read
-`Body.node()` or `BodyPhysical` at use. The cache is never a second body source — it is the same
-presented body the handle resolves, and a part that outlives the act drops it with its own release.
+`Body.node()`, `Body.wings()` or `BodyPhysical` at use. The cache is never a second body source —
+it is the same presented body the handle resolves, and a part that outlives the act drops it with
+its own release.
 
 ## Game access
 

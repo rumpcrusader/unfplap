@@ -9,7 +9,8 @@
         "body/form.gd",
         "body/handle.gd",
         "body/player_body.gd",
-        "body/tail.gd"
+        "body/tail.gd",
+        "body/wing_tuck.gd"
       ]
     }
   ]

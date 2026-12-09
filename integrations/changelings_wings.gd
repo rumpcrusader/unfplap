@@ -49,15 +49,11 @@ var _settle := -1.0
 var _settle_progress := 0.0
 
 
-## Bind to the presented body's single wing mesh. False when this is not her own body, the pack
-## mesh is absent, or the rig lacks the spine the wings are weighted to.
-func attach(pony: Node3D, identity_id: String) -> bool:
-	if identity_id != ID or not is_instance_valid(pony):
+## Bind to the skeleton that carries the presented body's single wing mesh. False when this is not
+## her own body, the pack mesh is absent, or the rig lacks the spine the wings are weighted to.
+func attach(skeleton: Skeleton3D, identity_id: String) -> bool:
+	if identity_id != ID or not is_instance_valid(skeleton):
 		return false
-	var skeleton_value: Variant = pony.get("skeleton")
-	if not skeleton_value is Skeleton3D:
-		return false
-	var skeleton := skeleton_value as Skeleton3D
 	if skeleton.find_bone(SPINE) < 0:
 		return false
 	var original := _find_wing(skeleton)

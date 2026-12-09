@@ -31,12 +31,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/body/wings.gd",
-      "access": "body.node",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/hands/controller.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",

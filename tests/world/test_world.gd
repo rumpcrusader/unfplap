@@ -435,45 +435,6 @@ class FakeWingedIdentity extends Resource:
 		return true
 
 
-## The excitement Beat's wing members: the private node, the stock spread and the flutter.
-class FakeWingedExcitement extends FakeExcitement:
-	var wings: Variant = null
-	var spreads: Array = []
-	var flutters := 0
-
-	func _wings() -> Variant:
-		return wings
-
-	func spread(seconds: float) -> void:
-		spreads.append(seconds)
-
-	func flutter() -> void:
-		flutters += 1
-
-
-## The wing node the act holds: the hold lease, the open switch and the fold blends.
-class FakeWings extends Node:
-	var opened := false
-	var tuck := 0.0
-	var half := 0.0
-	var holds: Array = []
-	var releases: Array = []
-	var opens: Array = []
-	var meshes: Array = []
-	var folded: Array = []
-
-	func hold_at(by: String, value: float) -> bool:
-		holds.append([by, value])
-		return true
-
-	func release_hold(by: String) -> void:
-		releases.append(by)
-
-	func set_open(open: bool) -> void:
-		opens.append(open)
-		opened = open
-
-
 ## The desktop pose driver the Anon body wraps: the torso pose, the rest-hand pair and the holds.
 class FakePoseDriver extends Node3D:
 	var torsos: Array = []
@@ -1737,84 +1698,6 @@ func _check_turn_and_wing_accessors() -> void:
 		"an identity without the op has no wings")
 	check(not GAME.identity_has_wings(null), "no identity has no wings")
 
-	var tuck := GAME.wing_tuck_offsets()
-	check(not tuck.names.is_empty(), "the authored wing tuck offsets load")
-	check(tuck.names.has("pony_WingBase_L") and tuck.names.has("pony_WingBase_R"),
-		"the wing tuck covers both roots")
-
-	var wings := FakeWings.new()
-	root.add_child(wings)
-	var open_l := MeshInstance3D.new()
-	open_l.name = "wing open_L"
-	var open_r := MeshInstance3D.new()
-	open_r.name = "wing open_R"
-	var fold_l := MeshInstance3D.new()
-	fold_l.name = "wing folded_L"
-	fold_l.visible = false
-	var fold_r := MeshInstance3D.new()
-	fold_r.name = "wing folded_R"
-	fold_r.visible = false
-	for mesh: MeshInstance3D in [open_l, open_r, fold_l, fold_r]:
-		wings.add_child(mesh)
-	wings.meshes = [open_l, open_r]
-	wings.folded = [fold_l, fold_r]
-	var excitement := FakeWingedExcitement.new()
-	root.add_child(excitement)
-	excitement.wings = wings
-	check(GAME.wings_of(excitement) == wings, "the Beat's private wing node is read")
-	var plain_excitement := FakeExcitement.new()
-	root.add_child(plain_excitement)
-	check(GAME.wings_of(plain_excitement) == null, "a Beat without the member has no wing node")
-	check(GAME.wings_of(null) == null, "no Beat has no wing node")
-
-	check(GAME.wing_hold_at(wings, "unfplap", 0.4), "the wing node takes the hold")
-	check(wings.holds == [["unfplap", 0.4]], "the hold reaches the wing node at the value")
-	check(not GAME.wing_hold_at(plain, "unfplap", 0.4), "a node without the hold answers false")
-	check(not GAME.wing_hold_at(null, "unfplap", 0.4), "no node takes no hold")
-	GAME.wing_release_hold(wings, "unfplap")
-	check(wings.releases == ["unfplap"], "the hold release reaches the wing node")
-	GAME.wing_release_hold(plain, "unfplap")
-	GAME.wing_release_hold(null, "unfplap")
-	GAME.wing_set_open(wings, false)
-	check(wings.opens == [false], "the open switch reaches the wing node")
-	GAME.wing_set_open(plain, true)
-	GAME.wing_set_open(null, true)
-	GAME.wing_spread(excitement, 4.0)
-	check(excitement.spreads == [4.0], "the stock spread reaches the Beat")
-	GAME.wing_spread(plain_excitement, 4.0)
-	GAME.wing_spread(null, 4.0)
-	GAME.wing_flutter(excitement)
-	check(excitement.flutters == 1, "the flutter reaches the Beat")
-	GAME.wing_flutter(plain_excitement)
-	GAME.wing_flutter(null)
-	check(excitement.flutters == 1, "a Beat without the flutter stays still")
-
-	check(not GAME.wing_opened(wings), "a folded wing node reads closed")
-	GAME.set_wing_opened(wings, true)
-	check(GAME.wing_opened(wings), "the open meshes follow the write")
-	GAME.set_wing_tuck(wings, 0.75)
-	GAME.set_wing_half(wings, 0.25)
-	check(is_equal_approx(wings.tuck, 0.75) and is_equal_approx(wings.half, 0.25),
-		"the fold blends take the writes")
-	GAME.wing_set_side_folded(wings, -1.0, true)
-	check(not open_r.visible and fold_r.visible and open_l.visible and not fold_l.visible,
-		"the near side swaps to its folded mesh alone")
-	GAME.wing_set_side_folded(wings, -1.0, false)
-	check(open_r.visible and not fold_r.visible, "the near side returns to its open mesh")
-	GAME.wing_set_side_folded(wings, 0.0, true)
-	GAME.wing_set_side_folded(null, 1.0, true)
-	check(not GAME.wing_opened(plain), "a node without the flag reads closed")
-	GAME.set_wing_opened(plain, true)
-	GAME.set_wing_tuck(plain, 0.5)
-	GAME.set_wing_half(plain, 0.5)
-	GAME.set_wing_opened(null, true)
-	GAME.set_wing_tuck(null, 0.5)
-	GAME.set_wing_half(null, 0.5)
-	check(not "opened" in plain and not "tuck" in plain and not "half" in plain,
-		"a node without the blends takes no write")
-	wings.queue_free()
-	excitement.queue_free()
-	plain_excitement.queue_free()
 	pony.queue_free()
 	bare.queue_free()
 	nav.queue_free()
@@ -2034,33 +1917,6 @@ func _check_views() -> void:
 	check(is_equal_approx(boop.amount, 0.5), "the blush reaches her sustainer")
 	check(not face_view.celebrate(), "a sustainer without the op answers false")
 
-	var wing_node := FakeWings.new()
-	root.add_child(wing_node)
-	var excitement := FakeWingedExcitement.new()
-	root.add_child(excitement)
-	excitement.wings = wing_node
-	var wing_view := WORLD.wings(excitement)
-	check(wing_view == WORLD.wings(excitement), "a wings view is cached per bound node")
-	check(wing_view.node() == wing_node, "the view reads her wing node off the Beat")
-	wing_view.spread(4.0)
-	check(excitement.spreads == [4.0], "the stock spread reaches the Beat")
-	wing_view.flutter()
-	check(excitement.flutters == 1, "the flutter reaches the Beat")
-	var node_view := WORLD.wings(wing_node)
-	check(node_view != wing_view, "the wing node gets its own view")
-	check(node_view.hold("unfplap", 0.4), "the view takes the wing hold")
-	check(wing_node.holds == [["unfplap", 0.4]], "the hold reaches her wing node")
-	node_view.set_opened(true)
-	check(node_view.opened(), "the open write and read reach her wing node")
-	node_view.set_tuck(0.75)
-	node_view.set_half(0.25)
-	check(is_equal_approx(wing_node.tuck, 0.75) and is_equal_approx(wing_node.half, 0.25),
-		"the fold blends reach her wing node")
-	node_view.release_hold("unfplap")
-	check(wing_node.releases == ["unfplap"], "the hold release reaches her wing node")
-	node_view.set_open(false)
-	check(wing_node.opens.back() == false, "the open switch reaches her wing node")
-
 	var flank := FakeFlankTouch.new()
 	root.add_child(flank)
 	var flank_view := WORLD.flank(flank)
@@ -2092,7 +1948,6 @@ func _check_views() -> void:
 	check(WORLD.navigator(null).owner() == "", "a null pony has no navigator lease")
 	check(is_nan(WORLD.navigator(null).speed_limit()), "a null pony has no speed override")
 	check(WORLD.face(null).dialogue_face() == "", "a null pony has no dialogue face")
-	check(WORLD.wings(null).node() == null, "a null Beat has no wing node")
 	check(is_nan(WORLD.flank(null).jiggle_amount()), "a null flank answers NAN")
 	var gone := FakeBody.new()
 	root.add_child(gone)
@@ -2113,8 +1968,6 @@ func _check_views() -> void:
 	second.queue_free()
 	turning.queue_free()
 	game.queue_free()
-	wing_node.queue_free()
-	excitement.queue_free()
 	flank.queue_free()
 	touch.queue_free()
 

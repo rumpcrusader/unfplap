@@ -172,6 +172,8 @@ func _check_bind() -> void:
 	check_null(unbound.collision(), "a handle with no rig has no collision body")
 	check_null(unbound.visible_body(), "a handle with no rig has no visible body")
 	check(not unbound.live(), "a handle with no rig is not live")
+	check(not unbound.wings().has_wings() and unbound.wings().node() == null,
+		"an unbound player answers a no-op wing view")
 	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
 	player._bind_player(_rig, _avatar)
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")

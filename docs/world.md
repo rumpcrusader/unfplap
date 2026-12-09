@@ -53,8 +53,7 @@ An Anon view is bound to the player handle by the service, so its player members
 presentation and the hand or torso driver it acts on are still passed because a caller may hold a
 different one. A pony view binds her body, or the act body that answers for her, and resolves her
 identity, skeleton, head, mouth, hair, dock and gaze; a member that acts on another object takes
-that object first. A wings view is split by what owns the call, with the wing node and her Beat
-answering different members.
+that object first.
 
 ## The rest family and the navigator
 

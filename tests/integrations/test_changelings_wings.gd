@@ -105,7 +105,7 @@ func _wing_mesh() -> ArrayMesh:
 
 func _check_attach() -> void:
 	_helper = WINGS.new()
-	check(_helper.attach(_rig.pony, OWN_ID), "the queen's own body attaches the wing flutter")
+	check(_helper.attach(_rig.skeleton, OWN_ID), "the queen's own body attaches the wing flutter")
 	check(not _rig.mesh.visible, "the original single mesh is hidden")
 	var negative := _side(_rig, "UnfplapWingFlutterNeg")
 	var positive := _side(_rig, "UnfplapWingFlutterPos")
@@ -183,7 +183,7 @@ func _check_flutter_switch() -> void:
 	check(trembles, "the switch resumes the tremble")
 
 	var helper := WINGS.new()
-	check(helper.attach(_other.pony, OWN_ID), "the afterglow toggle body attaches")
+	check(helper.attach(_other.skeleton, OWN_ID), "the afterglow toggle body attaches")
 	C._set_value("queen_wing_flutter", false)
 	helper.tick(2.0, 0.0)
 	helper.begin_afterglow(1.0)
@@ -223,7 +223,7 @@ func _check_afterglow() -> void:
 
 func _check_release() -> void:
 	var helper := WINGS.new()
-	check(helper.attach(_other.pony, OWN_ID), "the second body attaches too")
+	check(helper.attach(_other.skeleton, OWN_ID), "the second body attaches too")
 	helper.tick(0.2, 0.0)
 	var negative := _side(_other, "UnfplapWingFlutterNeg")
 	check(not _other.mesh.visible, "the second body's mesh hides")
@@ -235,10 +235,10 @@ func _check_release() -> void:
 
 func _check_inert() -> void:
 	var helper := WINGS.new()
-	check(not helper.attach(_rig.pony, OTHER_ID), "another identity does not attach")
+	check(not helper.attach(_rig.skeleton, OTHER_ID), "another identity does not attach")
 	check(_rig.mesh.visible, "a refused identity leaves the mesh alone")
-	check(not helper.attach(_bare, OWN_ID), "a body with no skeleton does not attach")
-	check(not helper.attach(_empty, OWN_ID), "a skeleton with no pack wing does not attach")
+	check(not helper.attach(_bare.skeleton, OWN_ID), "a body with no skeleton does not attach")
+	check(not helper.attach(_empty.skeleton, OWN_ID), "a skeleton with no pack wing does not attach")
 	helper.tick(0.1, 0.0)
 	helper.afterglow_tick(0.1)
 	helper.release()

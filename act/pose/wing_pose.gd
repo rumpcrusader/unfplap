@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## she leans. Runs after the game's WingTuck modifier, which owns the base wing pose.
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const WingTuck := preload("res://mods/unfplap/shared/wing_tuck.gd")
+const WingTuck := preload("../../body/wing_tuck.gd")
 
 var amount := 0.0
 var angle_deg := 10.0

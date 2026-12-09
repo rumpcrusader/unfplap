@@ -79,6 +79,8 @@ const state = {
   selectedPackage: null,
   selectedPackageCards: new Set(),
   selectedPackageNeighbors: new Set(),
+  selectedPackageIncoming: new Set(),
+  selectedPackageOutgoing: new Set(),
   expanded: new Set(),
   components: new Set(),
   selectedSection: null,
@@ -212,6 +214,8 @@ function setGraph(graph) {
   state.selectedPackage = null;
   state.selectedPackageCards = new Set();
   state.selectedPackageNeighbors = new Set();
+  state.selectedPackageIncoming = new Set();
+  state.selectedPackageOutgoing = new Set();
   state.cards.clear();
   state.sections = [];
   state.sectionMap.clear();
@@ -707,67 +711,119 @@ function isBaseCard(card) {
   return card.file.scope === 'game' || card.file.scope === 'other';
 }
 
+function edgePairKey(first, second) {
+  return first < second ? `${first}\u0000${second}` : `${second}\u0000${first}`;
+}
+
+function primaryKind(kinds) {
+  for (const kind of ['extends', 'preload', 'load', 'type']) {
+    if (kinds.has(kind)) return kind;
+  }
+  return 'preload';
+}
+
+function edgeLinks(edge) {
+  return edge.links && edge.links.length ? edge.links : [{ s: edge.s, t: edge.t }];
+}
+
 function buildEdges() {
   state.edges = [];
   state.typeEdges = [];
+  const pairs = new Map();
   const memberPairs = new Map();
-  for (const edge of state.graph.member_edges || []) {
-    if (state.layers.special && SPECIAL_EDGE_TARGETS.has(edge.t)) continue;
-    const key = `${edge.s}|${edge.t}|${edge.k}`;
-    let rows = memberPairs.get(key);
-    if (!rows) {
-      rows = [];
-      memberPairs.set(key, rows);
-    }
-    rows.push(edge);
-  }
-  const pushEdge = (edge, isType) => {
+  const usable = (source, target) => Boolean(source && target && source.id !== target.id
+    && (state.layers.basegame || (!isBaseCard(source) && !isBaseCard(target))));
+
+  const add = (edge, isType) => {
     if (state.layers.special && SPECIAL_EDGE_TARGETS.has(edge.t)) return;
     const source = state.cards.get(edge.s);
     const target = state.cards.get(edge.t);
-    if (!source || !target) return;
-    if (!state.layers.basegame && (isBaseCard(source) || isBaseCard(target))) return;
-    const kind = isType ? 'type' : edge.k;
-    const expanded = state.expanded.has(edge.s) || state.expanded.has(edge.t);
-    if (expanded) {
-      const rows = memberPairs.get(`${edge.s}|${edge.t}|${kind}`);
-      if (rows && rows.length) {
-        for (const member of rows) {
-          const memberSource = state.cards.get(member.s);
-          const memberTarget = state.cards.get(member.t);
-          if (!memberSource || !memberTarget) continue;
-          const row = {
-            ...edge,
-            ...member,
-            k: kind,
-            source: memberSource,
-            target: memberTarget,
-            path: memberPath(memberSource, memberTarget, member.sm, member.tm),
-            el: null,
-            isType,
-            member: true,
-          };
-          row.game = isBaseCard(memberSource) || isBaseCard(memberTarget);
-          (isType ? state.typeEdges : state.edges).push(row);
-        }
-        return;
-      }
+    if (!usable(source, target)) return;
+    const key = edgePairKey(edge.s, edge.t);
+    let row = pairs.get(key);
+    if (!row) {
+      row = {
+        s: edge.s, t: edge.t, links: [], kinds: new Set(), aliases: new Set(),
+        roles: new Set(), count: 0, structural: false, static: false,
+      };
+      pairs.set(key, row);
     }
-    const row = {
-      ...edge,
-      k: kind,
-      source,
-      target,
-      path: classPath(source, target),
-      el: null,
-      isType,
-      member: false,
-    };
-    row.game = isBaseCard(source) || isBaseCard(target);
-    (isType ? state.typeEdges : state.edges).push(row);
+    if (!row.links.some((link) => link.s === edge.s && link.t === edge.t)) {
+      row.links.push({ s: edge.s, t: edge.t });
+    }
+    row.kinds.add(isType ? 'type' : edge.k);
+    if (!isType) row.structural = true;
+    row.count += edge.count || 1;
+    row.static = row.static || Boolean(edge.static);
+    for (const alias of edge.aliases || []) row.aliases.add(alias);
+    for (const role of edge.roles || []) row.roles.add(role);
   };
-  for (const edge of state.graph.edges) pushEdge(edge, false);
-  for (const edge of state.graph.type_edges) pushEdge(edge, true);
+
+  for (const edge of state.graph.edges) add(edge, false);
+  for (const edge of state.graph.type_edges) add(edge, true);
+
+  for (const edge of state.graph.member_edges || []) {
+    if (state.layers.special && SPECIAL_EDGE_TARGETS.has(edge.t)) continue;
+    const source = state.cards.get(edge.s);
+    const target = state.cards.get(edge.t);
+    if (!usable(source, target)) continue;
+    const key = edgePairKey(edge.s, edge.t);
+    let rows = memberPairs.get(key);
+    if (!rows) {
+      rows = new Map();
+      memberPairs.set(key, rows);
+    }
+    const memberKey = `${edge.s}|${edge.sm}|${edge.t}|${edge.tm}`;
+    let row = rows.get(memberKey);
+    if (!row) {
+      row = {
+        s: edge.s, sm: edge.sm, t: edge.t, tm: edge.tm,
+        kinds: new Set(), aliases: new Set(), roles: new Set(),
+        count: 0, structural: false,
+      };
+      rows.set(memberKey, row);
+    }
+    row.kinds.add(edge.k);
+    if (edge.k !== 'type') row.structural = true;
+    row.count += edge.count || 1;
+    for (const alias of edge.aliases || []) row.aliases.add(alias);
+    for (const role of edge.roles || []) row.roles.add(role);
+  }
+
+  for (const [key, row] of pairs) {
+    const source = state.cards.get(row.s);
+    const target = state.cards.get(row.t);
+    if (!source || !target) continue;
+    const members = memberPairs.get(key);
+    const expanded = state.expanded.has(row.s) || state.expanded.has(row.t);
+    const rows = expanded && members && members.size ? [...members.values()] : [row];
+    for (const item of rows) {
+      let out;
+      if (item === row) {
+        out = {
+          s: row.s, t: row.t, links: row.links, k: primaryKind(row.kinds),
+          kinds: [...row.kinds], aliases: [...row.aliases], roles: [...row.roles],
+          count: row.count, static: row.static, source, target,
+          path: classPath(source, target), el: null, member: false,
+          isType: !row.structural, both: row.links.length > 1,
+        };
+      } else {
+        const memberSource = state.cards.get(item.s);
+        const memberTarget = state.cards.get(item.t);
+        if (!memberSource || !memberTarget) continue;
+        out = {
+          s: item.s, sm: item.sm, t: item.t, tm: item.tm,
+          links: [{ s: item.s, t: item.t }], k: primaryKind(item.kinds),
+          kinds: [...item.kinds], aliases: [...item.aliases], roles: [...item.roles],
+          count: item.count, static: false, source: memberSource, target: memberTarget,
+          path: memberPath(memberSource, memberTarget, item.sm, item.tm),
+          el: null, member: true, isType: !item.structural, both: false,
+        };
+      }
+      out.game = isBaseCard(out.source) || isBaseCard(out.target);
+      (out.isType ? state.typeEdges : state.edges).push(out);
+    }
+  }
 }
 
 function memberRowY(card, memberPath) {
@@ -808,15 +864,30 @@ function classPath(source, target) {
   return `M ${sc.x} ${sy} C ${sc.x} ${mid}, ${tc.x} ${mid}, ${tc.x} ${ty}`;
 }
 
+function edgeVisible(edge) {
+  if (edge.static && !state.layers.static) return false;
+  if (edge.game && !state.layers.game) return false;
+  return edge.k === 'type' ? state.layers.type : state.layers[edge.k] !== false;
+}
+
 function buildNeighbors() {
-  for (const card of state.cards.values()) card.neighbors = new Set();
-  for (const edge of state.edges) {
-    edge.source.neighbors.add(edge.target.id);
-    edge.target.neighbors.add(edge.source.id);
+  for (const card of state.cards.values()) {
+    card.neighbors = new Set();
+    card.depIn = new Set();
+    card.depOut = new Set();
   }
-  for (const edge of state.typeEdges) {
-    edge.source.neighbors.add(edge.target.id);
-    edge.target.neighbors.add(edge.source.id);
+  const link = (from, to) => {
+    const source = state.cards.get(from);
+    const target = state.cards.get(to);
+    if (!source || !target || source === target) return;
+    source.neighbors.add(target.id);
+    target.neighbors.add(source.id);
+    source.depOut.add(target.id);
+    target.depIn.add(source.id);
+  };
+  for (const edge of [...state.edges, ...state.typeEdges]) {
+    if (!edgeVisible(edge)) continue;
+    for (const row of edgeLinks(edge)) link(row.s, row.t);
   }
 }
 
@@ -839,7 +910,7 @@ function renderEdges() {
   dom.edgeDefs.replaceChildren();
   dom.edges.style.width = `${state.bounds.w}px`;
   dom.edges.style.height = `${state.bounds.h}px`;
-  for (const [kind, color] of Object.entries({ ...EDGE_COLORS, read: '#61c878', write: '#e06c75' })) {
+  for (const [kind, color] of Object.entries(EDGE_COLORS)) {
     const marker = svgEl('marker', {
       id: `arrow-${kind}`,
       viewBox: '0 0 7 7',
@@ -865,42 +936,33 @@ function renderEdges() {
   dom.edges.setAttribute('height', String(state.bounds.h));
   dom.edges.setAttribute('viewBox', `0 0 ${state.bounds.w} ${state.bounds.h}`);
 
-  for (const edge of state.edges) {
-    const marker = edge.flow === 'read' ? 'arrow-read' : edge.flow === 'write' ? 'arrow-write' : `arrow-${edge.k}`;
-    const path = svgEl('path', {
+  const drawEdge = (edge, isType) => {
+    const marker = `arrow-${edge.k}`;
+    const attrs = {
       d: edge.path,
-      class: `edge ${edge.k} flow-${edge.flow}${edge.static ? ' static' : ''}${edge.game ? ' game' : ''}`,
+      class: `edge ${isType ? 'type-edge ' : ''}${edge.k}${edge.static ? ' static' : ''}${edge.game ? ' game' : ''}`,
       'marker-end': `url(#${marker})`,
       'data-s': edge.s,
       'data-t': edge.t,
-      'data-flow': edge.flow,
-    });
+    };
+    if (edge.both) attrs['marker-start'] = `url(#${marker})`;
+    const path = svgEl('path', attrs);
     const title = svgEl('title');
     const sourceLabel = edge.member && edge.sm ? `${edge.s} :: ${edge.sm}` : edge.s;
     const targetLabel = edge.member && edge.tm ? `${edge.t} :: ${edge.tm}` : edge.t;
-    title.textContent = `${sourceLabel} → ${targetLabel} · ${edge.flow}${edge.aliases && edge.aliases.length ? '  [' + edge.aliases.join(', ') + ']' : ''}`;
+    const relation = edge.kinds && edge.kinds.length > 1 ? edge.kinds.join(' + ') : edge.k;
+    const extras = [];
+    if (edge.aliases && edge.aliases.length) extras.push(edge.aliases.join(', '));
+    if (edge.roles && edge.roles.length) extras.push(edge.roles.join(', '));
+    const suffix = extras.length ? `  [${extras.join('; ')}]` : '';
+    title.textContent = `${sourceLabel} ${edge.both ? '↔' : '→'} ${targetLabel} · ${relation}${suffix}`;
     path.append(title);
     edge.el = path;
-    dom.classEdges.append(path);
-  }
-  for (const edge of state.typeEdges) {
-    const marker = edge.flow === 'read' ? 'arrow-read' : edge.flow === 'write' ? 'arrow-write' : 'arrow-type';
-    const path = svgEl('path', {
-      d: edge.path,
-      class: `edge type-edge flow-${edge.flow || 'read'}${edge.game ? ' game' : ''}`,
-      'marker-end': `url(#${marker})`,
-      'data-s': edge.s,
-      'data-t': edge.t,
-      'data-flow': edge.flow || 'read',
-    });
-    const title = svgEl('title');
-    const sourceLabel = edge.member && edge.sm ? `${edge.s} :: ${edge.sm}` : edge.s;
-    const targetLabel = edge.member && edge.tm ? `${edge.t} :: ${edge.tm}` : edge.t;
-    title.textContent = `${sourceLabel} → ${targetLabel} · ${edge.flow || 'read'}  [${edge.roles.join(', ')}]`;
-    path.append(title);
-    edge.el = path;
-    dom.classTypeEdges.append(path);
-  }
+    (isType ? dom.classTypeEdges : dom.classEdges).append(path);
+  };
+
+  for (const edge of state.edges) drawEdge(edge, false);
+  for (const edge of state.typeEdges) drawEdge(edge, true);
 }
 
 /* ------------------------------------------------------------------ html */
@@ -942,13 +1004,57 @@ function packageSelectionCards(selection) {
   return new Set(selection.sections.flatMap((section) => section.cards.map((card) => card.id)));
 }
 
-function packageSelectionNeighbors(ids) {
-  const out = new Set();
+function packageSelectionDirections(ids) {
+  const incoming = new Set();
+  const outgoing = new Set();
   for (const edge of [...state.edges, ...state.typeEdges]) {
-    if (ids.has(edge.s) && !ids.has(edge.t)) out.add(edge.t);
-    else if (ids.has(edge.t) && !ids.has(edge.s)) out.add(edge.s);
+    if (!edgeVisible(edge)) continue;
+    for (const link of edgeLinks(edge)) {
+      const fromInside = ids.has(link.s);
+      const toInside = ids.has(link.t);
+      if (fromInside && !toInside) outgoing.add(link.t);
+      else if (toInside && !fromInside) incoming.add(link.s);
+    }
   }
-  return out;
+  return { incoming, outgoing };
+}
+
+function setPackageDirections(ids) {
+  const { incoming, outgoing } = packageSelectionDirections(ids);
+  state.selectedPackageIncoming = incoming;
+  state.selectedPackageOutgoing = outgoing;
+  state.selectedPackageNeighbors = new Set([...incoming, ...outgoing]);
+}
+
+function dependencyDirection(cardId, selectedId) {
+  const selected = state.cards.get(selectedId);
+  if (!selected) return '';
+  const incoming = selected.depIn.has(cardId);
+  const outgoing = selected.depOut.has(cardId);
+  if (incoming && outgoing) return 'both';
+  if (incoming) return 'in';
+  if (outgoing) return 'out';
+  return '';
+}
+
+function setCardDirection(node, direction) {
+  if (!node) return;
+  node.classList.toggle('dep-in', direction === 'in');
+  node.classList.toggle('dep-out', direction === 'out');
+  node.classList.toggle('dep-both', direction === 'both');
+}
+
+function cardDirection(card) {
+  if (state.selectedPackage) {
+    const incoming = state.selectedPackageIncoming.has(card.id);
+    const outgoing = state.selectedPackageOutgoing.has(card.id);
+    if (incoming && outgoing) return 'both';
+    if (incoming) return 'in';
+    if (outgoing) return 'out';
+    return '';
+  }
+  if (!state.focus || !state.selected || state.selected === card.id) return '';
+  return dependencyDirection(card.id, state.selected);
 }
 
 function refreshPackageSelection(selection) {
@@ -965,13 +1071,15 @@ function clearPackageSelection() {
   state.selectedPackage = null;
   state.selectedPackageCards = new Set();
   state.selectedPackageNeighbors = new Set();
+  state.selectedPackageIncoming = new Set();
+  state.selectedPackageOutgoing = new Set();
   for (const label of $$('.package-label, .section-label', dom.labels)) label.classList.remove('selected');
 }
 
 function selectPackage(selection) {
   state.selectedPackage = selection;
   state.selectedPackageCards = packageSelectionCards(selection);
-  state.selectedPackageNeighbors = packageSelectionNeighbors(state.selectedPackageCards);
+  setPackageDirections(state.selectedPackageCards);
   state.selected = null;
   state.selectedMember = '';
   state.selectedSection = null;
@@ -1126,7 +1234,7 @@ function updateEdgeVisibility(visibleSet) {
 
 function markEdgesVisible(edges, visibleSet) {
   for (const edge of edges) {
-    const onScreen = visibleSet.has(edge.s) || visibleSet.has(edge.t);
+    const onScreen = edgeLinks(edge).some((link) => visibleSet.has(link.s) || visibleSet.has(link.t));
     if (edge.onScreen === onScreen) continue;
     edge.onScreen = onScreen;
     edge.el?.classList.toggle('offscreen', !onScreen);
@@ -1185,10 +1293,7 @@ function renderVisible() {
     node.classList.toggle('names', mode === 'names');
     node.classList.toggle('expanded', expanded);
     node.classList.toggle('selected', state.selected === card.id);
-    node.classList.toggle('neighbor', packageMode
-      ? state.selectedPackageNeighbors.has(card.id)
-      : Boolean(state.focus && state.selected
-        && state.selected !== card.id && state.cards.get(state.selected)?.neighbors.has(card.id)));
+    setCardDirection(node, cardDirection(card));
     node.classList.toggle('dim', packageMode
       ? !state.selectedPackageCards.has(card.id) && !state.selectedPackageNeighbors.has(card.id)
       : Boolean(state.focus && state.selected
@@ -1555,8 +1660,7 @@ function selectFile(id, options = {}) {
   state.focus = options.focus === undefined ? true : options.focus;
   for (const other of state.cards.values()) {
     other.el?.classList.toggle('selected', other.id === id);
-    other.el?.classList.toggle('neighbor', Boolean(state.focus && id !== other.id
-      && card.neighbors.has(other.id)));
+    setCardDirection(other.el, cardDirection(other));
     other.el?.classList.toggle('dim', Boolean(state.focus && id !== other.id
       && !card.neighbors.has(other.id)));
   }
@@ -1577,7 +1681,7 @@ function clearSelection() {
   state.selectedSection = null;
   state.focus = false;
   for (const card of state.cards.values()) {
-    card.el?.classList.remove('selected', 'neighbor', 'dim');
+    card.el?.classList.remove('selected', 'dep-in', 'dep-out', 'dep-both', 'dim');
   }
   for (const section of state.sections) section.el?.classList.remove('selected');
   for (const edge of [...state.edges, ...state.typeEdges]) {
@@ -1637,7 +1741,7 @@ function highlightEdges(id) {
   if (state.selectedPackage) {
     const ids = state.selectedPackageCards;
     for (const edge of [...state.edges, ...state.typeEdges]) {
-      const touches = ids.has(edge.s) || ids.has(edge.t);
+      const touches = edgeLinks(edge).some((link) => ids.has(link.s) || ids.has(link.t));
       edge.el?.classList.toggle('hot', touches);
       edge.el?.classList.toggle('hidden', !touches);
       edge.el?.classList.remove('dim');
@@ -1646,7 +1750,7 @@ function highlightEdges(id) {
   }
   const focused = Boolean(id && state.focus);
   for (const edge of [...state.edges, ...state.typeEdges]) {
-    const touches = Boolean(id) && (edge.s === id || edge.t === id);
+    const touches = Boolean(id) && edgeLinks(edge).some((link) => link.s === id || link.t === id);
     edge.el?.classList.toggle('hot', touches);
     edge.el?.classList.toggle('hidden', focused && !touches);
     edge.el?.classList.remove('dim');
@@ -1786,7 +1890,7 @@ function connectionText(file) {
     const key = `${edge.k}|${id}`;
     let row = map.get(key);
     if (!row) {
-      row = { kind: edge.k, id, flow: edge.flow || '', aliases: new Set(), roles: new Set(), count: 0 };
+      row = { kind: edge.k, id, aliases: new Set(), roles: new Set(), count: 0 };
       map.set(key, row);
     }
     row.count += edge.count || 1;
@@ -1818,7 +1922,7 @@ function connectionText(file) {
     const rows = [...map.values()].sort((a, b) => a.id.localeCompare(b.id));
     for (const row of rows) {
       const target = state.cards.get(row.id)?.file;
-      const details = [row.kind, row.flow].filter(Boolean).join(', ');
+      const details = row.kind;
       const extras = [];
       if (row.aliases.size) extras.push(`aliases: ${[...row.aliases].sort().join(', ')}`);
       if (row.roles.size) extras.push(`roles: ${[...row.roles].sort().join(', ')}`);
@@ -1877,8 +1981,7 @@ function renderInspector(file) {
   focus.addEventListener('click', () => {
     state.focus = !state.focus;
     for (const card of state.cards.values()) {
-      card.el?.classList.toggle('neighbor', Boolean(state.focus && state.selected
-        && card.id !== state.selected && state.cards.get(state.selected)?.neighbors.has(card.id)));
+      setCardDirection(card.el, cardDirection(card));
       card.el?.classList.toggle('dim', Boolean(state.focus && state.selected
         && card.id !== state.selected && !state.cards.get(state.selected)?.neighbors.has(card.id)));
     }
@@ -1901,11 +2004,12 @@ function renderInspector(file) {
   root.append(actions);
 
   const stats = elem('div', 'insp-stats');
+  const outgoingCount = [...state.edges, ...state.typeEdges].reduce(
+    (count, edge) => count + edgeLinks(edge).filter((link) => link.s === file.id).length, 0);
   for (const [value, label] of [
     [String(file.member_count), 'members'],
     [String(file.lines), 'lines'],
-    [String(state.edges.filter((edge) => edge.s === file.id).length
-      + state.typeEdges.filter((edge) => edge.s === file.id).length), 'out'],
+    [String(outgoingCount), 'out'],
     [String(file.usage || 0), 'used by'],
   ]) {
     const cell = elem('div', 'insp-stat');
@@ -1916,34 +2020,18 @@ function renderInspector(file) {
   if (file.extends) root.append(elem('div', 'insp-path', `raw base: ${file.extends}`));
 
   const outgoing = new Map();
-  for (const edge of state.edges) {
-    if (edge.s !== file.id) continue;
-    const key = `${edge.k}|${edge.t}`;
-    const row = outgoing.get(key) || { kind: edge.k, target: edge.t, count: 0 };
-    row.count += edge.count || 1;
-    outgoing.set(key, row);
-  }
-  for (const edge of state.typeEdges) {
-    if (edge.s !== file.id) continue;
-    const key = `type|${edge.t}`;
-    const row = outgoing.get(key) || { kind: 'type', target: edge.t, count: 0 };
-    row.count += edge.count || 1;
-    outgoing.set(key, row);
-  }
   const incoming = new Map();
-  for (const edge of state.edges) {
-    if (edge.t !== file.id) continue;
-    const key = `${edge.k}|${edge.s}`;
-    const row = incoming.get(key) || { kind: edge.k, target: edge.s, count: 0 };
+  const collect = (map, edge, id) => {
+    const key = `${edge.k}|${id}`;
+    const row = map.get(key) || { kind: edge.k, target: id, count: 0 };
     row.count += edge.count || 1;
-    incoming.set(key, row);
-  }
-  for (const edge of state.typeEdges) {
-    if (edge.t !== file.id) continue;
-    const key = `type|${edge.s}`;
-    const row = incoming.get(key) || { kind: 'type', target: edge.s, count: 0 };
-    row.count += edge.count || 1;
-    incoming.set(key, row);
+    map.set(key, row);
+  };
+  for (const edge of [...state.edges, ...state.typeEdges]) {
+    for (const link of edgeLinks(edge)) {
+      if (link.s === file.id) collect(outgoing, edge, link.t);
+      if (link.t === file.id) collect(incoming, edge, link.s);
+    }
   }
   if (outgoing.size) {
     root.append(elem('div', 'insp-kicker', 'depends on'));
@@ -2185,7 +2273,12 @@ function relayoutMap(options = {}) {
   if (packageSelection) {
     state.selectedPackage = refreshPackageSelection(packageSelection);
     state.selectedPackageCards = state.selectedPackage ? packageSelectionCards(state.selectedPackage) : new Set();
-    state.selectedPackageNeighbors = packageSelectionNeighbors(state.selectedPackageCards);
+    if (state.selectedPackage) setPackageDirections(state.selectedPackageCards);
+    else {
+      state.selectedPackageNeighbors = new Set();
+      state.selectedPackageIncoming = new Set();
+      state.selectedPackageOutgoing = new Set();
+    }
   }
   renderPackages();
   renderSections();
@@ -2278,8 +2371,11 @@ function applyLayers() {
   body.classList.toggle('hide-static', !state.layers.static);
   body.classList.toggle('hide-game', !state.layers.game);
   body.classList.toggle('hide-basegame', !state.layers.basegame);
+  buildNeighbors();
+  if (state.selectedPackage) setPackageDirections(state.selectedPackageCards);
   syncIdleEdges();
   highlightEdges(state.selected);
+  renderVisible();
   renderLabels();
 }
 

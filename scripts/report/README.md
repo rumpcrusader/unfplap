@@ -34,11 +34,13 @@ The interactive class map, unchanged from its own tool:
 
 - packages and classes on an unbounded canvas; wheel zooms, drag or arrows pan, `0`/`F` fits;
 - `shipped`/`all scripts` scope; a card shows its name until its `+` expands its members;
-- edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, coloured
-  by read (green), write (red) or mixed;
-- selecting a class keeps its relations, hides the rest and dims unrelated classes; selecting a
-  package name lights its files and the files they connect to; the inspector shows lines at HEAD,
-  members, and copy buttons;
+- edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, drawn once
+  per class pair and coloured by kind; a pair that runs both ways is one line with arrows at both
+  ends;
+- selecting a class keeps its relations, hides the rest and dims unrelated classes; its neighbours
+  are coloured by dependency direction: incoming green (they depend on the selection), outgoing red
+  (the selection depends on them), both blue. Selecting a package name does the same for its
+  external files; the inspector shows lines at HEAD, members, and copy buttons;
 - ❗ marks a non-entry class another package reaches into directly; ⚠️ a shared class used by one
   module; 💀 a class with no edges. The relations panel explains all three and hides
   `shared/log.gd`, `shared/perf.gd` and `config/api.gd` if asked;

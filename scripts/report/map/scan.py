@@ -32,67 +32,6 @@ from checks.text import mask_comments
 from outline import parse_outline
 
 MEMBER_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-WRITE_VERBS = {
-    "set", "apply", "write", "push", "add", "remove", "clear", "open", "close", "start",
-    "stop", "begin", "finish", "release", "bind", "mount", "unmount", "attach", "detach",
-    "reset", "enable", "disable", "force", "drive", "request", "command", "spawn", "create",
-    "build", "present", "update", "tick", "move", "assign", "store", "save", "load", "enter",
-    "leave", "join", "run", "fire", "trigger", "send", "emit", "play", "show", "hide", "fade",
-    "aim", "turn", "thrust", "settle", "restore", "invalidate", "mark", "notify", "accept",
-    "reject", "cancel", "consume", "register", "unregister", "install", "remove", "delete",
-}
-READ_VERBS = {
-    "get", "is", "has", "can", "read", "find", "count", "at", "current", "value", "id",
-    "name", "status", "info", "view", "state", "snapshot", "list", "keys", "size", "check",
-    "validate", "resolve", "format", "to", "as", "headset", "desktop", "collect", "query",
-    "lookup", "peek", "compute", "evaluate", "measure", "estimate", "detect", "contains",
-    "supports", "accepts", "want", "wants", "ready", "blocked", "available", "visible",
-}
-
-
-def _method_flow(name: str) -> str:
-    token = name.lstrip("_").lower()
-    head = token.split("_", 1)[0]
-    if head in WRITE_VERBS:
-        return "write"
-    if head in READ_VERBS:
-        return "read"
-    return ""
-
-
-def _edge_flow(code: str, aliases: list[str], kind: str) -> str:
-    """Heuristic data direction: reads, writes, or both through the target alias."""
-    if kind == "extends":
-        return "mixed"
-    if kind == "type":
-        return "read"
-    reads = 0
-    writes = 0
-    for alias in aliases:
-        pattern = re.compile(r"\b%s\s*\.\s*([A-Za-z_]\w*)" % re.escape(alias))
-        for match in pattern.finditer(code):
-            member = match.group(1)
-            tail = code[match.end():].lstrip()
-            if member == "new":
-                writes += 1
-                continue
-            if tail.startswith("("):
-                flow = _method_flow(member)
-                if flow == "write":
-                    writes += 1
-                elif flow == "read":
-                    reads += 1
-                else:
-                    reads += 1
-            elif tail.startswith("=") and not tail.startswith("=="):
-                writes += 1
-            else:
-                reads += 1
-    if writes and reads:
-        return "mixed"
-    if writes:
-        return "write"
-    return "read"
 
 
 def _flatten_members(members: list[dict], prefix: str = "") -> list[tuple[int, str, str]]:
@@ -125,18 +64,6 @@ def _member_at(spans: tuple[list[int], list[str]], line: int) -> str:
     return paths[index] if index >= 0 else ""
 
 
-def _usage_flow(code: str, match: re.Match) -> str:
-    member = match.group(1)
-    tail = code[match.end():].lstrip()
-    if member == "new":
-        return "write"
-    if tail.startswith("("):
-        return _method_flow(member) or "read"
-    if tail.startswith("=") and not tail.startswith("=="):
-        return "write"
-    return "read"
-
-
 def _line_starts(code: str) -> list[int]:
     starts = [0]
     starts.extend(index + 1 for index, char in enumerate(code) if char == "\n")
@@ -144,14 +71,13 @@ def _line_starts(code: str) -> list[int]:
 
 
 def _add_member_edge(store: dict, s: str, sm: str, t: str, tm: str, kind: str,
-                     flow: str, alias: str = "", roles: tuple[str, ...] = ()) -> None:
+                     alias: str = "", roles: tuple[str, ...] = ()) -> None:
     key = (s, sm, t, tm, kind)
     row = store.setdefault(key, {
         "s": s, "sm": sm, "t": t, "tm": tm, "k": kind,
-        "count": 0, "flows": set(), "aliases": set(), "roles": set(),
+        "count": 0, "aliases": set(), "roles": set(),
     })
     row["count"] += 1
-    row["flows"].add(flow)
     if alias:
         row["aliases"].add(alias)
     row["roles"].update(roles)
@@ -485,7 +411,7 @@ def _build(scope: str) -> dict:
                     if len(row["examples"]) < 6 and member_path not in row["examples"]:
                         row["examples"].append(member_path)
                     _add_member_edge(member_raw_edges, rel, member_path, target, "", "type",
-                                     "read", roles=(role,))
+                                     roles=(role,))
 
     by_id = {row["id"]: row for row in files}
     for key in [key for key in raw_edges if key[1] not in wanted]:
@@ -544,7 +470,6 @@ def _build(scope: str) -> dict:
         row["aliases"] = aliases
         row["static"] = bool(aliases) and set(aliases) <= {"C", "L"}
         row["count"] = max(1, row["count"])
-        row["flow"] = _edge_flow(code_by_source.get(row["s"], ""), aliases, row["k"])
         code = code_by_source.get(row["s"], "")
         spans = spans_by_source.get(row["s"], ([], []))
         starts = line_starts_by_source.get(row["s"], [0])
@@ -558,9 +483,9 @@ def _build(scope: str) -> dict:
                 sm = _member_at(spans, line)
                 tm = target_lookup.get(match.group(1), "")
                 _add_member_edge(member_raw_edges, row["s"], sm, row["t"], tm,
-                                 row["k"], _usage_flow(code, match), alias)
+                                 row["k"], alias)
         if not matched:
-            _add_member_edge(member_raw_edges, row["s"], "", row["t"], "", row["k"], row["flow"])
+            _add_member_edge(member_raw_edges, row["s"], "", row["t"], "", row["k"])
         edges.append(row)
     edges.sort(key=lambda row: (row["s"], row["t"], row["k"]))
 
@@ -569,17 +494,14 @@ def _build(scope: str) -> dict:
         if row["s"] == row["t"]:
             continue
         row["roles"] = sorted(row["roles"])
-        row["flow"] = "read"
         type_edges.append(row)
     type_edges.sort(key=lambda row: (row["s"], row["t"]))
 
     member_edges = []
     for row in member_raw_edges.values():
-        flows = row["flows"]
-        flow = "mixed" if "read" in flows and "write" in flows else "write" if "write" in flows else "read"
         member_edges.append({
             "s": row["s"], "sm": row["sm"], "t": row["t"], "tm": row["tm"], "k": row["k"],
-            "flow": flow, "count": max(1, row["count"]),
+            "count": max(1, row["count"]),
             "aliases": sorted(row["aliases"]), "roles": sorted(row["roles"]),
         })
     member_edges.sort(key=lambda row: (row["s"], row["sm"], row["t"], row["tm"], row["k"]))

@@ -92,10 +92,10 @@
     <label><input type="checkbox" data-layer="static" checked> static imports (<code>C</code>, <code>L</code>)</label>
     <label><input type="checkbox" data-layer="special"> hide edges to <code>log</code>, <code>perf</code>, <code>config/api</code></label>
     <label><input type="checkbox" data-layer="edgesOnSelection" checked> hide all edges when nothing is selected</label>
-    <div class="flow-legend">
-      <span><i class="swatch read"></i>read</span>
-      <span><i class="swatch write"></i>write</span>
-      <span><i class="swatch mixed"></i>mixed</span>
+    <div class="dep-legend">
+      <span title="this class depends on the selected one"><i class="swatch dep-in"></i>incoming</span>
+      <span title="the selected class depends on this one"><i class="swatch dep-out"></i>outgoing</span>
+      <span title="the dependency goes both ways"><i class="swatch dep-both"></i>both</span>
     </div>
     <label title="Uncheck to hide the base-game package"><input type="checkbox" data-layer="basegame" checked> base-game package</label>
     <label><input type="checkbox" data-layer="game" checked> game boundary edges</label>

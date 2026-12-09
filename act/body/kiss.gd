@@ -4,7 +4,9 @@ extends RefCounted
 ## Act's call site. One per act, owned by `BodyActions`.
 
 const World := preload("../../world/api.gd")
+const BodyRig := preload("../../shared/body_rig.gd")
 const KissLegs := preload("kiss_legs.gd")
+const KissReach := preload("kiss_reach.gd")
 const Motion := preload("../motion.gd")
 const PoseTypes := preload("../pose/types.gd")
 const Hold := preload("../hold.gd")
@@ -54,6 +56,8 @@ var _base_kiss_pose_index := -1
 var _base_kiss_excitement: Node = null
 var _kiss_forelegs_planted := false
 var _kiss_leg_pin: KissLegs = null
+## A royal body's reach past the stock pose's neck limit; null for an ordinary body.
+var _kiss_reach: KissReach = null
 ## The game's own kiss rows, as the player left them, captured by the first zeroing and put back by
 ## `reset()` or `restore_rows()`. Static because the rows outlive the act that lifted them.
 static var _saved_rear := NAN
@@ -267,6 +271,39 @@ func _stop_kiss_leg_pin() -> void:
 	_kiss_leg_pin = null
 
 
+## The act pins her body, so a royal form cannot step the rest of the way to his lips; this is the
+## act's own reach. It runs before the foreleg pin, which keeps the hooves while the front lowers;
+## an ordinary form gets no reach node.
+func _start_kiss_reach() -> void:
+	if is_instance_valid(_kiss_reach) or body == null or not is_instance_valid(mare):
+		return
+	if BodyRig.is_ordinary(body.rig_id()):
+		return
+	var skeleton := _skeleton()
+	if skeleton == null:
+		return
+	_kiss_reach = KissReach.new()
+	_kiss_reach.name = "UnfplapKissReach"
+	_kiss_reach.mare = mare
+	_kiss_reach.pony_view = body.pony()
+	_kiss_reach.affection = _base_kiss_affection
+	skeleton.add_child(_kiss_reach)
+	skeleton.move_child(_kiss_reach, skeleton.get_child_count() - 1)
+	_kiss_reach.want = true
+	L.debug("kiss reach on")
+
+
+func _stop_kiss_reach() -> void:
+	if is_instance_valid(_kiss_reach):
+		_kiss_reach.want = false
+
+
+func _free_kiss_reach() -> void:
+	if is_instance_valid(_kiss_reach):
+		_kiss_reach.queue_free()
+	_kiss_reach = null
+
+
 ## The body's live skeleton, or null when the handle or the rig is absent.
 func _skeleton() -> Skeleton3D:
 	if body == null:
@@ -276,7 +313,6 @@ func _skeleton() -> Skeleton3D:
 
 
 ## Reuse the game's own kiss; the pose modifier is moved last so its IK layers on top.
-## Its eligibility checks read `controls_locked`, so unlock for that one call only.
 func _start_base_kiss() -> bool:
 	var body_node := mare
 	if not is_instance_valid(body_node) or not World.ready() \
@@ -294,16 +330,15 @@ func _start_base_kiss() -> bool:
 		L.debug("base refuse reason=busy pony=%s kind=%s", [
 			pony_id, str(affection.get("kind"))])
 		return false
-	var was_locked := _player.controls_locked()
-	_player.set_controls_locked(false)
-	var begun := affection_view.begin_from_pony(body_node)
-	_player.set_controls_locked(was_locked)
-	if not begun:
-		var view := _player.camera()
-		var gap := body_node.global_position.distance_to(view.global_position) \
-			if is_instance_valid(view) else -1.0
-		L.debug("base refuse reason=stock pony=%s gap=%.2f mouse=%d runtime=%s", [
-			pony_id, gap, Input.mouse_mode, str(body_node.has_meta("relationship_runtime"))])
+	var view := _mouth_view()
+	if not is_instance_valid(view):
+		L.debug("base refuse reason=no_view pony=%s", [pony_id])
+		return false
+	if not affection_view.begin_kiss(kisser, affection, _target(view), view.global_position,
+			view.global_basis.orthonormalized()):
+		L.debug("base refuse reason=stock pony=%s kind=%s gap=%.2f", [
+			pony_id, str(affection.get("kind")),
+			body_node.global_position.distance_to(view.global_position)])
 		return false
 	_apply_kiss_forelegs()
 	_base_kiss_active = true
@@ -319,6 +354,7 @@ func _start_base_kiss() -> bool:
 			_base_kiss_pose_index = index
 			skeleton.move_child(_base_kiss_pose, skeleton.get_child_count() - 1)
 			_pin_base_side()
+	_start_kiss_reach()
 	_start_kiss_leg_pin()
 	L.debug("base start pony=%s", [pony_id])
 	return true
@@ -341,10 +377,12 @@ func _end_base_kiss() -> void:
 	if _player != null and is_instance_valid(_player.rig()) and reads.live:
 		_player.set_kiss_hold(true)
 	_base_kiss_releasing = is_instance_valid(_base_kiss_pose)
+	_stop_kiss_reach()
 	if not _base_kiss_releasing:
 		_base_kiss_affection = null
 		_restore_kiss_forelegs()
 		_stop_kiss_leg_pin()
+		_free_kiss_reach()
 
 
 ## Keep the AffectionPose last while its own 0.6 s release eases out, then restore the child order.
@@ -353,6 +391,7 @@ func _end_base_kiss() -> void:
 func _restore_base_kiss_pose() -> void:
 	_restore_kiss_forelegs()
 	_stop_kiss_leg_pin()
+	_free_kiss_reach()
 	if is_instance_valid(_base_kiss_pose):
 		World.affection().release_side(_base_kiss_pose)
 	_base_kiss_releasing = false

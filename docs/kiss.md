@@ -34,7 +34,10 @@ the side is pinned to the complementary one so the heads interlock instead of co
 side switch is held off. A release ends the game's affection and its stare afterglow.
 
 The stock kiss bends her chest to reach him after the act's own upper-arm pin, so a last modifier
-captures both hoof tips before the bend and solves the real foreleg chains back to them. The stock
+captures both hoof tips before the bend and solves the real foreleg chains back to them. A royal
+presented body can sit taller than the stock pose's neck reach with the act's body pinned: an
+act-owned reach then bows her front and finishes the neck and head reach after the stock pose,
+while the same foreleg pin keeps the hooves. An ordinary body keeps the stock pose alone. The stock
 rear and hoof kiss rows are zeroed for the run and put back after; the act-level Beat is held for
 the whole kiss, so no unicorn sparkle reads as a spell. The game's kisser is inactive for the act's
 length, so the act feeds it his live mouth and face itself. The target is his lips, not his eye:

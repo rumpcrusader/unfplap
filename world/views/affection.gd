@@ -30,6 +30,16 @@ func begin_from_pony(pony: Node3D) -> bool:
 	return GAME.begin_from_pony(_kisser_node(), pony)
 
 
+## Start the stock kiss at the act's placed pair and hand it to the player kisser. The walk-up
+## reach does not apply; the affection's own gates still do.
+func begin_kiss(kisser: Node, affection: Node, target: Vector3, eye: Vector3,
+		face: Basis) -> bool:
+	if not GAME.begin_kiss(affection, target, eye, face):
+		return false
+	GAME.claim_kisser(kisser, affection)
+	return true
+
+
 ## Drop the kisser's own latch so the next kiss starts clean.
 func clear_kisser() -> void:
 	GAME.clear_kisser(_kisser_node())

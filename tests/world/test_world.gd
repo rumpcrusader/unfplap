@@ -304,6 +304,16 @@ class FakeAffection extends Node:
 	var ended := 0
 	var cancelled := 0
 	var mouth := Vector3(1.0, 1.0, 1.0)
+	var begins := 0
+	var accepts := true
+
+	func begin(value: String, point: Vector3, by_her := false) -> bool:
+		begins += 1
+		if not accepts:
+			return false
+		kind = value
+		target = point
+		return true
 
 	func end() -> void:
 		ended += 1
@@ -1634,6 +1644,25 @@ func _check_kiss_and_settings() -> void:
 		"the affection takes Anon's live mouth and eye")
 	check(affection.face.is_equal_approx(Basis.IDENTITY), "the affection takes the face basis")
 	GAME.feed_affection(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY)
+	# The act's own kiss starts at its placed pair, without the player kisser's walk-up reach.
+	affection.kind = ""
+	check(GAME.begin_kiss(affection, Vector3.FORWARD, Vector3.UP, Basis.IDENTITY),
+		"the act's stock kiss starts at its placed pair")
+	check(affection.begins == 1 and affection.kind == "kiss"
+		and affection.target == Vector3.FORWARD,
+		"the stock affection takes the act's mouth")
+	check(affection.eye == Vector3.UP, "the act's kiss sets his live eye")
+	affection.accepts = false
+	check(not GAME.begin_kiss(affection, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
+		"a refusing affection answers false")
+	check(not GAME.begin_kiss(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
+		"no affection starts no kiss")
+	check(not GAME.begin_kiss(plain, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
+		"a node without the op starts no kiss")
+	GAME.claim_kisser(kisser, affection)
+	check(kisser._active == affection and kisser._her_kiss and kisser._used_hold,
+		"the act's kiss claims the player kisser")
+	GAME.claim_kisser(null, affection)
 	GAME.end_affection(affection)
 	GAME.cancel_afterglow(affection)
 	check(affection.ended == 1 and affection.cancelled == 1, "the kiss release reaches the affection")
@@ -2677,6 +2706,18 @@ func _check_relationship_mods_affection() -> void:
 	affection_view.clear_kisser()
 	check(kisser._active == null and not kisser._her_kiss and not kisser._used_hold,
 		"the view clears the kisser's latch")
+	# The act's own kiss starts at its placed pair, so the kisser's walk-up reach does not apply.
+	var act_kiss := FakeAffection.new()
+	root.add_child(act_kiss)
+	act_kiss.kind = ""
+	kisser.accepts = false
+	check(affection_view.begin_kiss(kisser, act_kiss, Vector3.FORWARD, Vector3.UP, Basis.IDENTITY),
+		"the act's kiss bypasses the kisser's walk-up gate")
+	check(kisser._active == act_kiss and act_kiss.target == Vector3.FORWARD,
+		"the act's kiss claims the kisser and takes his mouth")
+	check(not affection_view.begin_kiss(null, null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
+		"no affection starts no act kiss")
+	kisser.accepts = true
 
 	var affection := FakeAffection.new()
 	root.add_child(affection)
@@ -2752,6 +2793,8 @@ func _check_relationship_mods_affection() -> void:
 	var bare_affection := WORLD.affection()
 	check(bare_affection.kisser() == null and not bare_affection.begin_from_pony(pony),
 		"no kisser starts no kiss")
+	check(not bare_affection.begin_kiss(null, null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
+		"no kisser starts no act kiss")
 	bare_affection.clear_kisser()
 	bare_affection.end(null)
 	bare_affection.cancel_afterglow(null)

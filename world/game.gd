@@ -1484,6 +1484,29 @@ static func begin_from_pony(kisser: Node, pony: Node3D) -> bool:
 	return bool(kisser.call("begin_from_pony", pony))
 
 
+## Start the stock kiss at a pair the act has placed. The player kisser's walk-up reach, controls
+## and mouse checks do not apply; the affection still applies its own adult, sleeping, young and
+## bond checks. False when the affection refuses or the node lacks the op.
+static func begin_kiss(affection: Node, target: Vector3, eye: Vector3, face: Basis) -> bool:
+	if not is_instance_valid(affection) or not affection.has_method("begin"):
+		return false
+	affection.set("eye", eye)
+	affection.set("face", face)
+	if not bool(affection.call("begin", "kiss", target, true)):
+		return false
+	return str(affection.get("kind")) == "kiss"
+
+
+## Hand the act's stock kiss to the player kisser, so the game's own "is he kissing" reads see it.
+## The kisser neither owns nor ticks it here; the act feeds and ends it.
+static func claim_kisser(kisser: Node, affection: Node) -> void:
+	if not is_instance_valid(kisser):
+		return
+	kisser.set("_active", affection)
+	kisser.set("_her_kiss", true)
+	kisser.set("_used_hold", true)
+
+
 ## Drop the kisser's own latch so the next kiss starts clean.
 static func clear_kisser(kisser: Node) -> void:
 	if not is_instance_valid(kisser):

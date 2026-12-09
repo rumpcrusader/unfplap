@@ -6,11 +6,17 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const START_SUITE := preload("res://mods/unfplap/tests/act/states/test_start.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_ID := "kiss_mare"
+
+
+## A body with the live skeleton the reach attaches to.
+class ReachPony extends Node3D:
+	var skeleton: Skeleton3D = null
 
 
 func run() -> void:
@@ -21,6 +27,7 @@ func run() -> void:
 	_check_reads()
 	_check_bind()
 	_check_reset()
+	_check_reach()
 	if failures == 0:
 		print("ACT_BODY_KISS_PASS")
 	finish()
@@ -158,5 +165,40 @@ func _check_reset() -> void:
 	kiss.reset()
 	check(not kiss.shown(), "the reset clears the shown latch")
 	check(is_zero_approx(kiss.side()), "the reset clears the latched side")
+	root.remove_child(pony)
+	pony.free()
+
+
+## The act's own reach is added only for a royal presented body.
+func _check_reach() -> void:
+	var pony := ReachPony.new()
+	pony.name = "ReachMare"
+	pony.skeleton = Skeleton3D.new()
+	pony.add_child(pony.skeleton)
+	root.add_child(pony)
+	var affection := Node.new()
+	root.add_child(affection)
+	var royal := BODY_FORM.BodyForm.new()
+	royal.rig_id = "celestia"
+	var body := BODY.new(pony, PONY_ID, royal)
+	var kiss := KISS.new(body, PONY_ID, null, null, null)
+	kiss.set("_base_kiss_affection", affection)
+	kiss.call("_start_kiss_reach")
+	var reach: Variant = kiss.get("_kiss_reach")
+	check(is_instance_valid(reach), "a royal body gets the act's kiss reach")
+	check(is_instance_valid(reach) and reach.get("mare") == pony and reach.get("want") == true,
+		"the royal reach follows her body and starts wanted")
+	kiss.call("_free_kiss_reach")
+	if is_instance_valid(reach):
+		(reach as Node).free()
+	check(kiss.get("_kiss_reach") == null, "the reach frees with the kiss")
+	var ordinary := BODY_FORM.BodyForm.new()
+	var plain_body := BODY.new(pony, PONY_ID, ordinary)
+	var plain_kiss := KISS.new(plain_body, PONY_ID, null, null, null)
+	plain_kiss.call("_start_kiss_reach")
+	check(plain_kiss.get("_kiss_reach") == null,
+		"an ordinary body keeps the stock pose alone")
+	root.remove_child(affection)
+	affection.free()
 	root.remove_child(pony)
 	pony.free()

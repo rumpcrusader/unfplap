@@ -62,6 +62,7 @@ class Driver extends Node:
 ## private hold and the flag its inventory, fly and jump gates read.
 class FakeRig extends Node3D:
 	var seat: Node = null
+	var camera: Camera3D = null
 	var _q_held := false
 	var controls_locked := false
 
@@ -133,21 +134,27 @@ class FakeKissWorld extends Node:
 	var kisser: Node = null
 
 
-## The game's kisser, which records whether his controls were free for its one call and refuses.
+## The game's kisser: the act's placed pair must not go through its walk-up entry.
 class FakeKisser extends Node:
-	var rig: Node3D = null
 	var calls := 0
-	var saw_locked: Variant = null
 
 	func begin_from_pony(_pony: Node) -> bool:
 		calls += 1
-		saw_locked = rig.get("controls_locked")
 		return false
 
 
 ## The stock kiss's state node on her body: the game writes it only through its own side.
 class FakeAffection extends Node:
 	var kind := ""
+	var calls := 0
+	var accepts := false
+
+	func begin(value: String, _point: Vector3, _by_her := false) -> bool:
+		calls += 1
+		if not accepts:
+			return false
+		kind = value
+		return true
 
 
 ## Her body for the interruption rule: the held flag and the stock affection kind, scripted.
@@ -560,7 +567,8 @@ func _check_seated_q() -> void:
 
 
 ## The scene lease owns the game's controls hold: it saves what the game had and gives exactly that
-## value back, so a game hold that was already on stays on. The stock kiss borrows one unlocked call.
+## value back, so a game hold that was already on stays on. The act's stock kiss starts at its placed
+## pair without borrowing an unlocked call.
 func _check_player_lock() -> void:
 	var world := FakeKissWorld.new()
 	var rig := FakeRig.new()

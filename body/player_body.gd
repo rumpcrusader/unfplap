@@ -37,6 +37,13 @@ func visible_body() -> Node3D:
 	return _visible if is_instance_valid(_visible) else rig()
 
 
+## The collision body the game moves for him is the rig, like every other rig-targeted write.
+func collision() -> PhysicsBody3D:
+	if not is_instance_valid(_rig):
+		return null
+	return _rig as PhysicsBody3D
+
+
 ## The rig's world transform, the thing the game moves and a scene restore replays.
 func rig_transform() -> Transform3D:
 	return _rig.global_transform if is_instance_valid(_rig) else Transform3D.IDENTITY
@@ -140,6 +147,15 @@ func set_controls_locked(locked: bool) -> void:
 
 func eye_height() -> float:
 	return _anon().eye_height()
+
+
+## The rig's live eye placement field, the crouch-lerped value a placement restores; NAN when the
+## rig keeps none. The standing line is `eye_height()`'s, not this one.
+func eye_placement() -> float:
+	if not is_instance_valid(_rig):
+		return NAN
+	var value: Variant = _rig.get("_eye_height")
+	return float(value) if value is float or value is int else NAN
 
 
 func set_stand_eye(y: float) -> void:

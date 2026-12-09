@@ -177,6 +177,14 @@ func attach_node(node: Node, name: String) -> bool:
 	return true
 
 
+## The collision body the game moves for her, for the floor and prop queries that exclude a
+## capsule; null when the presented node is not one. `PlayerBody` answers with his rig.
+func collision() -> PhysicsBody3D:
+	if not is_instance_valid(_node):
+		return null
+	return _node as PhysicsBody3D
+
+
 ## The one raw-node escape hatch, for APIs that require the current node.
 ## Never cache it across a body change; guard with live().
 func node() -> Node3D:

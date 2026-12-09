@@ -8,6 +8,7 @@ const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 const SUPPLY := preload("res://mods/unfplap/stool/supply.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const ID := ITEM.ID
@@ -108,16 +109,16 @@ func free_prop(prop: PROP.Stack) -> void:
 	PROP.remove(prop)
 
 
-## The floor under a standing spot. The player is excluded so his own capsule cannot answer.
-func floor_y_at(at: Vector3, body: Node3D) -> float:
-	if not is_instance_valid(body) or not at.is_finite():
+## The floor under a standing spot. The body is excluded so its own capsule cannot answer.
+func floor_y_at(at: Vector3, body: Body) -> float:
+	var collision := body.collision() if body != null else null
+	if collision == null or not at.is_finite():
 		return NAN
-	var world := body.get_world_3d()
+	var world := collision.get_world_3d()
 	if world == null:
 		return NAN
 	var query := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 1.4, 1)
-	if body is CollisionObject3D:
-		query.exclude = [body.get_rid()]
+	query.exclude = [collision.get_rid()]
 	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return NAN

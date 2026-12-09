@@ -68,7 +68,7 @@ class FakeFacade extends "res://mods/unfplap/stool/api.gd":
 		if node is Node:
 			(node as Node).queue_free()
 
-	func floor_y_at(_at: Vector3, _body: Node3D) -> float:
+	func floor_y_at(_at: Vector3, _body: BODY) -> float:
 		return 0.0
 
 

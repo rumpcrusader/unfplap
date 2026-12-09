@@ -223,14 +223,14 @@ func release() -> void:
 		node.queue_free()
 	prop = null
 	node = null
-	var rig := player.rig() if player != null else null
-	if lifted and is_instance_valid(rig):
-		var at: Vector3 = rig.global_position
+	if lifted and player != null:
+		var at := player.rig_transform()
 		var floor := floor_y
-		var candidate := floor_y_at(Vector3(at.x, at.y + 0.2, at.z), rig)
+		var candidate := floor_y_at(Vector3(at.origin.x, at.origin.y + 0.2, at.origin.z), player)
 		if is_finite(candidate) and absf(candidate - floor_y) < 0.5:
 			floor = candidate
-		rig.global_position = Vector3(at.x, floor + 0.002, at.z)
+		at.origin = Vector3(at.origin.x, floor + 0.002, at.origin.z)
+		player.set_rig_transform(at)
 		player.set_velocity(Vector3.ZERO)
 		player.reset_physics_interpolation()
 		L.debug("lowered player floor=%.3f", [floor])
@@ -278,9 +278,9 @@ func reset() -> void:
 
 
 ## The floor under a standing spot. The player is excluded so his own capsule cannot answer.
-func floor_y_at(at: Vector3, rig: Node3D) -> float:
+func floor_y_at(at: Vector3, player: PlayerBody) -> float:
 	if facade != null:
-		return facade.floor_y_at(at, rig)
+		return facade.floor_y_at(at, player)
 	return NAN
 
 

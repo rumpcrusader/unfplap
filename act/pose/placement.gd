@@ -12,6 +12,8 @@ const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/placement")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -51,7 +53,7 @@ var _ctx: T.Context = null
 ## The rig this part wrote and the eye state to give back. Unset until a placement lands.
 var _captured := false
 var _owns_eye := false
-var _body: Node3D = null
+var _body: PlayerBody = null
 var _saved_pitch := 0.0
 var _saved_stand_eye := 0.0
 var _saved_eye_height := 0.0
@@ -83,13 +85,12 @@ func place() -> bool:
 		return false
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return _place_pony_front()
-	var body := _ctx.player.rig()
-	if not is_instance_valid(body) or not _ctx.mare.live():
+	if not _ctx.player.live() or not _ctx.mare.live():
 		return false
-	var plan := _solve(body, _ctx.mare.form())
+	var plan := _solve(_ctx.player, _ctx.mare.form())
 	if not plan.valid:
 		return false
-	_apply(body, plan)
+	_apply(_ctx.player, plan)
 	return true
 
 
@@ -110,13 +111,12 @@ func refit(form: BODY_FORM.BodyForm = null) -> bool:
 		return true
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return false
-	var body := _ctx.player.rig()
-	if not is_instance_valid(body) or _ctx.mare == null or not _ctx.mare.live():
+	if not _ctx.player.live() or _ctx.mare == null or not _ctx.mare.live():
 		return false
-	var plan := _solve(body, form if form != null else _ctx.mare.form())
+	var plan := _solve(_ctx.player, form if form != null else _ctx.mare.form())
 	if not plan.valid:
 		return false
-	_apply(body, plan)
+	_apply(_ctx.player, plan)
 	return true
 
 
@@ -126,7 +126,7 @@ func refit(form: BODY_FORM.BodyForm = null) -> bool:
 func release() -> void:
 	if _captured:
 		_captured = false
-		if is_instance_valid(_body) and _ctx != null and _ctx.player != null:
+		if _body != null and _ctx != null and _ctx.player != null:
 			var anon := _ctx.player.anon()
 			if _owns_eye:
 				anon.set_stand_eye(_saved_stand_eye)
@@ -182,7 +182,7 @@ func reset_stand_eye() -> void:
 
 ## True while this placement captured the rig and owns its eye line, so it can move the stance.
 func _can_own_eye() -> bool:
-	return _captured and _owns_eye and _eye_base > 0.0 and is_instance_valid(_body)
+	return _captured and _owns_eye and _eye_base > 0.0 and _body != null
 
 
 ## The one stance write: the three rig fields the game reads the eye line from, together. The
@@ -198,11 +198,11 @@ func _write_stand_eye(eye: float) -> void:
 
 
 ## Her flat forward, with the rig's own facing as the fallback, exactly as the placement reads it.
-static func forward_for(pony: Node3D, player: Node3D) -> Vector3:
-	var forward := -pony.global_basis.z if is_instance_valid(pony) else Vector3.FORWARD
+static func forward_for(pony: Body, player: PlayerBody) -> Vector3:
+	var forward := -pony.basis().z
 	forward.y = 0.0
-	if forward.length_squared() < 0.0001 and is_instance_valid(player):
-		forward = -player.global_basis.z
+	if forward.length_squared() < 0.0001:
+		forward = -player.rig_transform().basis.z
 		forward.y = 0.0
 	return forward.normalized()
 
@@ -231,17 +231,17 @@ static func aim_pitch_for(neck: Vector3, target: Vector3, eye: float) -> float:
 
 ## One solve: the scene reads, the gap, the eye line and the aim. `form` is the presented body's
 ## descriptor the caller is solving for; it touches nothing.
-func _solve(body: Node3D, form: BODY_FORM.BodyForm = null) -> Plan:
+func _solve(player: PlayerBody, form: BODY_FORM.BodyForm = null) -> Plan:
 	var plan := Plan.new()
-	var forward := forward_for(_ctx.mare.node(), body)
+	var forward := forward_for(_ctx.mare, player)
 	if not forward.is_finite() or forward.length_squared() < 0.0001:
 		return plan
 	var her_at := _ctx.mare.position()
 	plan.gap = _gap(form)
-	plan.eye = _stance_eye(body, form)
+	plan.eye = _stance_eye(form)
 	plan.yaw = yaw_for(forward)
-	plan.target = base_target(her_at, forward, plan.gap, body.global_position.y)
-	plan.neck = _neck_point(her_at, body)
+	plan.target = base_target(her_at, forward, plan.gap, player.rig_transform().origin.y)
+	plan.neck = _neck_point(her_at)
 	var at_eye := plan.eye if plan.eye > 0.0 else _base_eye()
 	plan.aim_pitch = aim_pitch_for(plan.neck, plan.target, at_eye)
 	plan.root_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), plan.target)
@@ -258,8 +258,7 @@ func _solve(body: Node3D, form: BODY_FORM.BodyForm = null) -> Plan:
 func _place_bed() -> bool:
 	if bool(_ctx.metrics.player_pony) or WORLD.headset_view():
 		return false
-	var body := _ctx.player.rig()
-	if not is_instance_valid(body) or not _ctx.mare.live() or _ctx.pose == null:
+	if not _ctx.player.live() or not _ctx.mare.live() or _ctx.pose == null:
 		return false
 	# The start runs before the first render frame, so the body the eye comes from has to be placed
 	# here: the same render write the frame will make, on the live bed frame.
@@ -271,9 +270,10 @@ func _place_bed() -> bool:
 	if not (eye_value is Transform3D) or not (eye_value as Transform3D).origin.is_finite():
 		return false
 	var eye := (eye_value as Transform3D).origin
+	var floor_at := _ctx.player.rig_transform().origin.y
 	var plan := Plan.new()
-	plan.eye = eye.y - body.global_position.y
-	plan.target = Vector3(eye.x, body.global_position.y, eye.z)
+	plan.eye = eye.y - floor_at
+	plan.target = Vector3(eye.x, floor_at, eye.z)
 	plan.neck = _ctx.mare.face_point(MOTION.FACE_FORWARD_SHARE) if _ctx.mare != null \
 		else Vector3.INF
 	# His authored facing is the shipped look, not the act body node's basis: on the bed that node
@@ -302,7 +302,7 @@ func _place_bed() -> bool:
 		and plan.target.is_finite() and plan.root_transform.is_finite()
 	if not plan.valid:
 		return false
-	_apply(body, plan, true)
+	_apply(_ctx.player, plan, true)
 	return true
 
 
@@ -332,10 +332,10 @@ func _authored_look() -> Vector3:
 ## The start placement: his stance, then the floor and the footstool, then the spot itself, the
 ## look the camera reads and the facing lock. The bed family takes the same writes on the solved
 ## plan and leaves the spot to the scene snapshot.
-func _apply(body: Node3D, plan: Plan, bed := false) -> void:
+func _apply(player: PlayerBody, plan: Plan, bed := false) -> void:
 	var first := not _captured
-	_capture(body)
-	body.rotation.y = plan.yaw
+	_capture()
+	player.set_rig_yaw(plan.yaw)
 	var anon := _ctx.player.anon()
 	anon.set_pitch(plan.aim_pitch)
 	if plan.eye > 0.0 and anon.seat() == null:
@@ -344,16 +344,17 @@ func _apply(body: Node3D, plan: Plan, bed := false) -> void:
 			_eye_base = plan.eye
 			_stance_trim = 0.0
 	var target := plan.target
-	var floor_y := _floor_y(body, Vector3(target.x, body.global_position.y + 0.4, target.z))
-	if not is_finite(floor_y) or absf(floor_y - body.global_position.y) > FLOOR_TOLERANCE_M:
-		floor_y = body.global_position.y
-	target.y = body.global_position.y
+	var at := player.rig_transform()
+	var floor_y := _floor_y(Vector3(target.x, at.origin.y + 0.4, target.z))
+	if not is_finite(floor_y) or absf(floor_y - at.origin.y) > FLOOR_TOLERANCE_M:
+		floor_y = at.origin.y
+	target.y = at.origin.y
 	if _stool_active():
 		target = _ctx.stool.place(target, plan.yaw, floor_y)
-	body.global_position = target
-	if body.get("velocity") != null:
-		_ctx.player.set_velocity(Vector3.ZERO)
-	body.reset_physics_interpolation()
+	at.origin = target
+	player.set_rig_transform(at)
+	player.set_velocity(Vector3.ZERO)
+	player.reset_physics_interpolation()
 	_reset_pelvis()
 	_write_look(plan)
 	plan.root_transform.origin = target
@@ -402,22 +403,22 @@ func _aim_dot(plan: Plan) -> float:
 func _place_pony_front() -> bool:
 	if not _ctx.mare.live():
 		return false
-	var player := _ctx.player.rig()
-	if not is_instance_valid(player):
+	if not _ctx.player.live():
 		return false
+	var rig := _ctx.player.rig_transform()
 	var forward := Vector3.FORWARD
 	var view := _ctx.player.camera()
 	if is_instance_valid(view):
 		forward = -view.global_basis.z
 	forward.y = 0.0
 	if forward.length_squared() < 0.0001:
-		forward = -player.global_basis.z
+		forward = -rig.basis.z
 		forward.y = 0.0
 	forward = forward.normalized()
 	if not forward.is_finite() or forward.length_squared() < 0.5:
 		return false
-	var at := player.global_position + forward * _gap()
-	at.y = player.global_position.y
+	var at := rig.origin + forward * _gap()
+	at.y = rig.origin.y
 	if not at.is_finite():
 		return false
 	_ctx.mare.reset_motion(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
@@ -457,10 +458,14 @@ func _gap(form: BODY_FORM.BodyForm = null) -> float:
 
 
 ## The standing eye line from his own base and the presented form, never from a previous override.
-## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for.
-func _stance_eye(body: Node3D, form: BODY_FORM.BodyForm = null) -> float:
-	if body.get("_stand_eye") == null or _ctx.player.anon().seat() != null:
+## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for; a
+## rig that keeps no finite eye line cannot be solved, so the plan stays invalid and nothing moves.
+func _stance_eye(form: BODY_FORM.BodyForm = null) -> float:
+	var anon := _ctx.player.anon()
+	if anon.seat() != null:
 		return 0.0
+	if is_nan(anon.stand_eye()):
+		return NAN
 	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
 	return _base_eye() * _eye_scale(presented)
 
@@ -489,15 +494,15 @@ func _base_eye() -> float:
 	var reported := _ctx.player.eye_height()
 	if not is_nan(reported):
 		return reported
-	var body := _ctx.player.rig()
-	if is_instance_valid(body) and body.get("_stand_eye") != null:
-		return float(body.get("_stand_eye"))
+	var stand := _ctx.player.anon().stand_eye()
+	if not is_nan(stand):
+		return stand
 	return 1.6
 
 
 ## Her authored neck midpoint when the live pose can report it; her live eye line, else the
 ## authored stance height, when it cannot.
-func _neck_point(her_at: Vector3, body: Node3D) -> Vector3:
+func _neck_point(her_at: Vector3) -> Vector3:
 	var point := Vector3.INF
 	if _ctx.pose != null:
 		point = _ctx.pose.stance_neck_point()
@@ -505,7 +510,7 @@ func _neck_point(her_at: Vector3, body: Node3D) -> Vector3:
 		return point
 	var her_eye := _ctx.camera.pony_eye_height()
 	if is_finite(her_eye):
-		return Vector3(her_at.x, body.global_position.y + her_eye, her_at.z)
+		return Vector3(her_at.x, _ctx.player.rig_transform().origin.y + her_eye, her_at.z)
 	var scale := clampf(_ctx.mare.scale(), 0.5, 2.5)
 	return Vector3(her_at.x, her_at.y + STANDING_NECK_HEIGHT_M * scale, her_at.z)
 
@@ -518,10 +523,10 @@ func _body_scale() -> float:
 
 
 ## The floor under the standing spot, with the player excluded so his own capsule cannot answer.
-func _floor_y(body: Node3D, at: Vector3) -> float:
-	if not _stool_active():
+func _floor_y(at: Vector3) -> float:
+	if not _stool_active() or _ctx.player == null:
 		return NAN
-	return _ctx.stool.floor_y_at(at, body)
+	return _ctx.stool.floor_y_at(at, _ctx.player)
 
 
 func _stool_active() -> bool:
@@ -529,19 +534,20 @@ func _stool_active() -> bool:
 
 
 ## The player state the act found, once. A second placement keeps the first token.
-func _capture(body: Node3D) -> void:
-	if _captured or not is_instance_valid(body):
+func _capture() -> void:
+	if _captured or _ctx == null or _ctx.player == null:
 		return
 	_captured = true
-	_body = body
-	var pitch: Variant = body.get("_pitch")
-	if pitch != null:
-		_saved_pitch = float(pitch)
-	var stand: Variant = body.get("_stand_eye")
-	var height: Variant = body.get("_eye_height")
-	if stand != null:
-		_saved_stand_eye = float(stand)
-		_saved_eye_height = float(height) if height != null else _saved_stand_eye
+	_body = _ctx.player
+	var anon := _ctx.player.anon()
+	var pitch := anon.pitch()
+	if not is_nan(pitch):
+		_saved_pitch = pitch
+	var stand := anon.stand_eye()
+	if not is_nan(stand):
+		_saved_stand_eye = stand
+		var height := _ctx.player.eye_placement()
+		_saved_eye_height = height if not is_nan(height) else _saved_stand_eye
 		_owns_eye = true
 
 

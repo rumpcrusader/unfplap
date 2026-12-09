@@ -14,14 +14,14 @@ the one suspend/resume around a body the act is driving, and the service never r
 ## The handle and the session
 
 `Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
-answers the current node, form, scale, transform and identity, and exposes typed world views for
-the game reads the body owns. One body can buck another, and the handle owns the carry too: it
-answers whether the player's reach already holds her and ends her hold interaction, and the act
-only decides when she uses them. The aftercare beat and the cuddle rejoin are attached to her body
-through the handle, which keeps one instance per name. The node is the one escape hatch for a game
-API that structurally needs it; it is guarded by the live answer and is never stored across a body
-change. A consumer does not test the handle itself for validity, does not resolve her form from
-the roster and does not read a provider record. Those are body-service questions.
+answers the current node, form, scale, transform, collision body and identity, and exposes typed
+world views for the game reads the body owns. One body can buck another, and the handle owns the
+carry too: it answers whether the player's reach already holds her and ends her hold interaction,
+and the act only decides when she uses them. The aftercare beat and the cuddle rejoin are attached
+to her body through the handle, which keeps one instance per name. The node is the one escape hatch
+for a game API that structurally needs it; it is guarded by the live answer and is never stored
+across a body change. A consumer does not test the handle itself for validity, does not resolve her
+form from the roster and does not read a provider record. Those are body-service questions.
 
 `BodySession` is the act's one body surface. It carries the stable handles, the current suspended
 and live phase, and the presentation verbs the states and the debug tools call. `BodyActions` is

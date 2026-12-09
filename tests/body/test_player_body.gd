@@ -162,12 +162,14 @@ func run() -> void:
 func _check_bind() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
 	check_same(player.rig(), _rig, "the handle keeps the game's rig")
+	check_same(player.collision(), _rig, "the player collision body is the rig")
 	check_same(player.visible_body(), _avatar, "the handle keeps the visible body")
 	check_same(player.node(), _avatar, "the presented body is the visible body")
 	var bare := PLAYER_BODY.new(_rig)
 	check_same(bare.visible_body(), _rig, "a rig without a shown body presents itself")
 	var unbound := PLAYER_BODY.new()
 	check_null(unbound.rig(), "a handle with no rig reads none")
+	check_null(unbound.collision(), "a handle with no rig has no collision body")
 	check_null(unbound.visible_body(), "a handle with no rig has no visible body")
 	check(not unbound.live(), "a handle with no rig is not live")
 	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
@@ -212,6 +214,7 @@ func _check_controls() -> void:
 func _check_eye_line() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
 	check_approx(player.eye_height(), 1.72, "the eye height is the rig's own report")
+	check_approx(player.eye_placement(), 1.7, "the eye placement is the rig's live field")
 	player.set_stand_eye(1.65)
 	check_approx(_rig._stand_eye, 1.65, "the stand eye writes the rig")
 	player.set_eye_height(1.66)

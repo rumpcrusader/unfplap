@@ -55,18 +55,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/pose/placement.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/pose/placement.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/pose/tail_tuck.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
@@ -88,12 +76,6 @@
       "from": "act/stool.gd",
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/stool.gd",
-      "access": "player.rig",
-      "reason": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
       "expires": "next-review"
     }
   ]

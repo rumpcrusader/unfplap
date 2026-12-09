@@ -138,7 +138,7 @@ class StubStool extends STOOL:
 		count = need
 		return true
 
-	func floor_y_at(_at: Vector3, _body: Node3D) -> float:
+	func floor_y_at(_at: Vector3, _body: PLAYER_BODY) -> float:
 		floor_calls += 1
 		return FLOOR_Y
 

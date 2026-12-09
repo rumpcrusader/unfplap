@@ -592,13 +592,13 @@ func _check_body_form_refresh() -> void:
 	root.add_child(act)
 	var ctx: T.Context = act.context()
 	var session: T.BodySession = ctx.body_session
-	var form := BODY_FORM.default_form(ctx.mare.node())
+	var form := BODY_FORM.default_form(_mares.current)
 	form.form_id = "shape_b"
 	form.revision = 1
-	session._adopt_handle(ctx.mare.node(), form)
+	session._adopt_handle(_mares.current, form)
 	check_eq(ctx.metrics.form_id, "shape_b", "the Act notes the adopted form")
 	check_eq(ctx.metrics.forms.size(), 2, "the adopted form extends the sequence once")
-	session._adopt_handle(ctx.mare.node(), form)
+	session._adopt_handle(_mares.current, form)
 	check_eq(ctx.metrics.forms.size(), 2, "the same form does not repeat the sequence")
 	check_eq(ctx.live.form_hint, "", "the form stays out of the HUD")
 	_drop_act(act)
@@ -655,7 +655,7 @@ func _check_prepare_adoption_caches() -> void:
 	var ctx: T.Context = act.context()
 	_mares.swap_to = swap
 	check(act._watch_body(), "the pre-prepare roster fallback adopts the replacement")
-	check_same(ctx.mare.node(), swap, "the handle retargets before the pose build")
+	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
 	check(_ops(ctx)._kiss.mare == old, "the kiss still caches the old body before prepare")
 	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
 	check(_ops(ctx)._reactions.body.node() == swap,
@@ -714,7 +714,7 @@ func _check_live_swap() -> void:
 	check(ctx.camera.view._has_facing, "the swap fixture sets the facing latch")
 	_mares.swap_to = swap
 	check(act._watch_body(), "the roster fallback adopts the live replacement")
-	check_same(ctx.mare.node(), swap, "the live handle retargets once")
+	check(ctx.mare.presented_is(swap), "the live handle retargets once")
 	check(not ctx.suspended, "the live roster fallback is not left suspended")
 	check(ctx.body_session._is_live(), "the session stays live after the resume")
 	check(ctx.pose._engine._started, "the pose rebuilds on the new body")

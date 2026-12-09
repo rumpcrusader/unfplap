@@ -343,7 +343,7 @@ func _check_suspend_resume() -> void:
 	check(not session.resume_after_swap(null, null), "an invalid body cannot resume")
 	_ops.resume_ok = false
 	check(not session.resume_after_swap(_other_node, null), "a refused rebuild resumes nothing")
-	check_same(session.mare().node(), _other_node,
+	check(session.mare().presented_is(_other_node),
 		"the refused resume still retargeted the handle")
 	_ops.resume_ok = true
 	_emitted.clear()

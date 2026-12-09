@@ -431,7 +431,7 @@ func _check_resume() -> void:
 	check_null(part.change, "the resume drops the change record")
 	check_eq(_policy.events, [BODY_CHANGE_POLICY.ActEvent.FORM_SETTLED],
 		"the resumed form is reported settled once")
-	check_same(_session.mare().node(), _new_pony, "the session retargets the handle once")
+	check(_session.mare().presented_is(_new_pony), "the session retargets the handle once")
 
 
 ## A failed release plan is remembered, and the next watcher tick sends the act to its one exit
@@ -495,7 +495,7 @@ func _check_roster_adoption() -> void:
 	check_eq(_hooks.calls, ["remember_auto", "sync_hud", "resume_auto", "open_vr"],
 		"the roster adoption runs the same hooks after the claims")
 	check_eq(_ops.calls, ["suspend", "resume"], "the roster adoption runs the release and resume")
-	check_same(_session.mare().node(), _new_pony, "the roster adoption retargets the handle")
+	check(_session.mare().presented_is(_new_pony), "the roster adoption retargets the handle")
 
 
 ## A roster adoption whose release plan fails records the failure and runs no resume; the next tick
@@ -511,7 +511,7 @@ func _check_roster_failed_suspend() -> void:
 	check_eq(_ops.calls, ["suspend"], "the failed roster adoption runs no resume")
 	check_eq(_hooks.calls, ["remember_auto", "resume_auto"],
 		"the failed plan gives the auto stroke back")
-	check_same(_session.mare().node(), _pony, "the failed roster adoption keeps the old body")
+	check(_session.mare().presented_is(_pony), "the failed roster adoption keeps the old body")
 	check_eq(part.tick(0.01), HT.Action.FAIL, "the failed roster adoption fails the change")
 	part.abort()
 	check(not part.suspend_failed, "the one exit clears the remembered failure")
@@ -538,7 +538,7 @@ func _check_prepare_adoption() -> void:
 	var part := _fixture()
 	check(not _session._is_live(), "the fixture session has not prepared")
 	check(part.adopt_roster_body(_new_pony), "a pre-prepare replacement is adopted")
-	check_same(_session.mare().node(), _new_pony, "the handle retargets without a pose rebuild")
+	check(_session.mare().presented_is(_new_pony), "the handle retargets without a pose rebuild")
 	check_empty(_ops.calls, "a pre-prepare adoption runs no release plan")
 	check_eq(_hooks.calls, ["sync_hud"], "a pre-prepare adoption still syncs the HUD")
 

@@ -89,24 +89,6 @@
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"
-    },
-    {
-      "from": "tests/act/body/test_session.gd",
-      "access": "body.node",
-      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
-      "expires": "next-review"
-    },
-    {
-      "from": "tests/act/test_handover.gd",
-      "access": "body.node",
-      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
-      "expires": "next-review"
-    },
-    {
-      "from": "tests/act/test_node.gd",
-      "access": "body.node",
-      "reason": "A suite still asserts on the raw node; it moves to the handle's own reads.",
-      "expires": "next-review"
     }
   ]
 }

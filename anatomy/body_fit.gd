@@ -3,7 +3,7 @@ extends RefCounted
 ## The rest map is the anatomy's own; the height is found by rays against both bellies.
 ## Pure: reads only the meshes it is given and the shared mare body scene.
 
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/body_fit")
 const MARE_BODY := "res://world/characters/body_shapes/mare.scn"
 
@@ -23,7 +23,7 @@ static func base_map(profile: Array, who := "") -> Transform3D:
 		return Transform3D.IDENTITY
 	var size := float(profile[2])
 	var anchor := Vector3(0.0, float(profile[0]), float(profile[1]))
-	var mare_anchor := Vector3(0.0, BODY_PROFILE.WINKING_REAR_Y, BODY_PROFILE.WINKING_REAR_Z)
+	var mare_anchor := Vector3(0.0, BODY_RIG.MARE_REAR_Y, BODY_RIG.MARE_REAR_Z)
 	var map := Transform3D(Basis.from_scale(Vector3.ONE * size), anchor - mare_anchor * size)
 	var offset: Variant = PART_OFFSETS.get(who, null)
 	if offset is Vector3:

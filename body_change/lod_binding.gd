@@ -9,9 +9,9 @@ func binding_id() -> String:
 	return "lod"
 
 
-func bind_body(body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+func bind_body(body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	WORLD.refresh_body_lod(body)
 
 
-func refresh_body(body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+func refresh_body(body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	WORLD.refresh_body_lod(body)

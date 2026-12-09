@@ -15,11 +15,11 @@ func binding_id() -> String:
 	return "stock_smack"
 
 
-func bind_body(body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+func bind_body(body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	_ready_pony(body)
 
 
-func refresh_body(body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+func refresh_body(body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	_ready_pony(body)
 
 

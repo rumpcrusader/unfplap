@@ -380,7 +380,7 @@ class FakePlacement extends PLACEMENT:
 	func place() -> bool:
 		log.append("placement.place")
 		return true
-	func refit(_form: BODY_FORM.BodyForm = null) -> bool:
+	func refit() -> bool:
 		log.append("placement.refit")
 		return true
 	func release() -> void:
@@ -783,7 +783,7 @@ func _check_refresh() -> void:
 	_wire_log()
 	var form := _ctx.mare.form()
 	form.body_scale = 1.35
-	actions.refresh(form, 1.0)
+	actions.refresh(1.0)
 	var log := _all_log()
 	check_contains(log, "pose.apply_live_settings", "a refresh re-reads the live pose settings")
 	check_contains(log, "hands.reset", "a form revision resets the hand paths")
@@ -796,7 +796,7 @@ func _check_refresh() -> void:
 	check(not log.has("pose.rebuild"), "a same-body refresh never rebuilds the pose")
 	var same := _fixture()
 	_wire_log()
-	same.refresh(_ctx.mare.form(), _ctx.mare.form().body_scale)
+	same.refresh(_ctx.mare.form().body_scale)
 	var same_log := _all_log()
 	check_contains(same_log, "hands.reset", "a same-scale form revision still resets the hands")
 	check_contains(same_log, "placement.refit", "a same-scale form revision still re-solves")

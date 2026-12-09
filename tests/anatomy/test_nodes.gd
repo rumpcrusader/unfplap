@@ -22,7 +22,7 @@ class StubCore extends CORE:
 	var entrance := Vector3(1.0, 2.0, 3.0)
 	var body: CORE.AnonBody = null
 
-	func present(pony: Node3D, _form: BODY_FORM.BodyForm = null) -> void:
+	func present(pony: Node3D, _handle: Variant = null) -> void:
 		presents.append(pony)
 
 	func withdraw(pony: Node3D) -> void:

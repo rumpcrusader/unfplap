@@ -5,18 +5,15 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 
-const WINKING_REAR_Y := BODY_PROFILE.WINKING_REAR_Y
-const WINKING_REAR_Z := BODY_PROFILE.WINKING_REAR_Z
 const LIFT := 0.03
 
 var pony: Node3D
 var mesh: MeshInstance3D
 var bone_inverse := Transform3D.IDENTITY
-## The presented body's typed rig: the scale and rear anchor a princess (or source) body measures
-## from. The ordinary rig maps exactly to the pre-form array's empty profile.
-var rig: BODY_PROFILE.RigProfile = null
+## The presented body's shape key: empty is the shared mare body, whose placement is the saved row.
+var rig_id := ""
 
 var _pos: Vector3
 var _pitch: float
@@ -41,17 +38,16 @@ func read_settings() -> void:
 	_vulva_pitch_deg = size.pitch_deg
 
 
-func set_mesh(mesh_node: MeshInstance3D, bind: Transform3D,
-		rig_profile: BODY_PROFILE.RigProfile) -> void:
+func set_mesh(mesh_node: MeshInstance3D, bind: Transform3D, rig_key: String) -> void:
 	mesh = mesh_node
 	bone_inverse = bind
-	rig = rig_profile
+	rig_id = rig_key
 
 
 func clear_mesh() -> void:
 	mesh = null
 	bone_inverse = Transform3D.IDENTITY
-	rig = null
+	rig_id = ""
 
 
 ## Read the resolved row. `fit_id` is the presented form's fit; empty falls back to the legacy
@@ -81,10 +77,11 @@ func base_place() -> Transform3D:
 		.scaled(Vector3.ONE * _scale)
 	# Placement never follows the dock. `Dock colour` is a visibility/colour switch.
 	var place := _pos + Vector3(0.0, LIFT, minf(LIFT, 0.0) * 0.2)
-	if rig != null:
-		var size := rig.scale
-		place = Vector3(place.x * size, rig.rear_y + (place.y - WINKING_REAR_Y) * size,
-			rig.rear_z + (place.z - WINKING_REAR_Z) * size)
+	if not BODY_RIG.is_ordinary(rig_id):
+		var size := BODY_RIG.size_of(rig_id)
+		var rear := BODY_RIG.rear_of(rig_id)
+		place = Vector3(place.x * size, rear.y + (place.y - BODY_RIG.MARE_REAR_Y) * size,
+			rear.z + (place.z - BODY_RIG.MARE_REAR_Z) * size)
 		basis = basis.scaled(Vector3.ONE * size)
 	return Transform3D(basis, place)
 

@@ -762,8 +762,8 @@ BODY_CONTEXT_CASES = (
      "var body_session: BodySession\n", "Context.player must be a PlayerBody"),
 )
 BODY_WRITER_CASES = (
-    ("handle retarget in actions", "act/body/actions.gd",
-     "func enter() -> void:\n\tctx.mare._bind(null, null)\n", None),
+    ("handle retarget in the component", "body/handle.gd",
+     "func for_id(id: String) -> Self:\n\t_bind(null, null)\n", None),
     ("handle clear in finish", "act/states/finish.gd",
      "func flush() -> void:\n\tctx.mare._clear()\n", "only the body package retargets"),
     ("handle built in the act", "act/body/actions.gd",

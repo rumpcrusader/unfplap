@@ -6,8 +6,8 @@ extends RefCounted
 ## freezes a bed act's rig, and the scene snapshot, not this part, returns the spot.
 
 const T := preload("res://mods/unfplap/act/types.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -87,7 +87,7 @@ func place() -> bool:
 		return _place_pony_front()
 	if not _ctx.player.live() or not _ctx.mare.live():
 		return false
-	var plan := _solve(_ctx.player, _ctx.mare.form())
+	var plan := _solve(_ctx.player)
 	if not plan.valid:
 		return false
 	_apply(_ctx.player, plan)
@@ -99,7 +99,7 @@ func place() -> bool:
 ## start shaped and only re-locks the facing the suspension dropped. False before a placement has
 ## landed, so a handover inside Start waits for the start's own placement, and for a rig she rides
 ## in front of, which the placement never places.
-func refit(form: BODY_FORM.BodyForm = null) -> bool:
+func refit() -> bool:
 	if _ctx == null or _ctx.player == null or not _placed:
 		return false
 	var view := _ctx.camera.view_controller() if _ctx.camera != null else null
@@ -113,7 +113,7 @@ func refit(form: BODY_FORM.BodyForm = null) -> bool:
 		return false
 	if not _ctx.player.live() or _ctx.mare == null or not _ctx.mare.live():
 		return false
-	var plan := _solve(_ctx.player, form if form != null else _ctx.mare.form())
+	var plan := _solve(_ctx.player)
 	if not plan.valid:
 		return false
 	_apply(_ctx.player, plan)
@@ -229,16 +229,15 @@ static func aim_pitch_for(neck: Vector3, target: Vector3, eye: float) -> float:
 	return clampf(atan2(neck.y - (target.y + eye), flat), -1.0, 1.0)
 
 
-## One solve: the scene reads, the gap, the eye line and the aim. `form` is the presented body's
-## descriptor the caller is solving for; it touches nothing.
-func _solve(player: PlayerBody, form: BODY_FORM.BodyForm = null) -> Plan:
+## One solve: the scene reads, the gap, the eye line and the aim, all read from her handle.
+func _solve(player: PlayerBody) -> Plan:
 	var plan := Plan.new()
 	var forward := forward_for(_ctx.mare, player)
 	if not forward.is_finite() or forward.length_squared() < 0.0001:
 		return plan
 	var her_at := _ctx.mare.position()
-	plan.gap = _gap(form)
-	plan.eye = _stance_eye(form)
+	plan.gap = _gap()
+	plan.eye = _stance_eye()
 	plan.yaw = yaw_for(forward)
 	plan.target = base_target(her_at, forward, plan.gap, player.rig_transform().origin.y)
 	plan.neck = _neck_point(her_at)
@@ -442,17 +441,15 @@ func _gaps() -> Dictionary:
 
 
 ## Her centre to Anon: the tuned gap, his height scale, the presented form's entrance offset and
-## the configured placement offset. The standing gap is a placement view, not the contact
-## distance. `form` is the descriptor being solved for; null reads the handle's current form.
-func _gap(form: BODY_FORM.BodyForm = null) -> float:
+## the configured placement offset. The standing gap is a placement view, not the contact distance.
+func _gap() -> float:
 	var gaps := _gaps()
 	var size := _ctx.camera.size_name
 	if not gaps.has(size):
 		size = "same height"
 	var entrance := Vector2.ZERO
-	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
-	if presented != null:
-		entrance = _ctx.camera.entrance_offset_for(presented)
+	if _ctx.mare != null:
+		entrance = _ctx.camera.entrance_offset_for(_ctx.mare)
 	return float(gaps.get(size, 0.0)) * _ctx.camera.same_height_scale + entrance.y \
 		+ C.gap_offset_m
 
@@ -460,21 +457,20 @@ func _gap(form: BODY_FORM.BodyForm = null) -> float:
 ## The standing eye line from his own base and the presented form, never from a previous override.
 ## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for; a
 ## rig that keeps no finite eye line cannot be solved, so the plan stays invalid and nothing moves.
-func _stance_eye(form: BODY_FORM.BodyForm = null) -> float:
+func _stance_eye() -> float:
 	var anon := _ctx.player.anon()
 	if anon.seat() != null:
 		return 0.0
 	if is_nan(anon.stand_eye()):
 		return NAN
-	var presented := form if form != null else (_ctx.mare.form() if _ctx.mare != null else null)
-	return _base_eye() * _eye_scale(presented)
+	return _base_eye() * _eye_scale()
 
 
 ## Anon's whole standing body scale for the presented body: the pony size's debug value, or the
 ## royal value for a body that draws its own rig. His eye line and the game's avatar scale follow
 ## this one number; her eye and her entrance never move it.
-func _eye_scale(form: BODY_FORM.BodyForm) -> float:
-	if form != null and not form.rig.is_ordinary():
+func _eye_scale() -> float:
+	if _ctx.mare != null and not BODY_RIG.is_ordinary(_ctx.mare.rig_id()):
 		return C.standing_anon_royal
 	match _ctx.camera.size_name:
 		"mounting":

@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The anatomy binding: the form pipeline presents a body only when the roster has given it the
+## The anatomy binding: the body pipeline presents a body only when the roster has given it the
 ## mare anatomy node, and an unbind still withdraws the presentation.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/body_change/test_anatomy_binding.gd
@@ -8,6 +8,7 @@ const API := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BINDING := preload("res://mods/unfplap/body_change/anatomy_binding.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
 const IDENTITY := preload("res://mods/unfplap/tests/support/fakes/fake_identity.gd")
 
 
@@ -33,32 +34,35 @@ func run() -> void:
 	var body := _pony("twilight_sparkle")
 
 	# A body without the roster's mare node is not an anatomy target.
-	binding.bind_body(body, null)
+	binding.bind_body(body, null, null)
 	check(api._parts.controller(body) == null,
 		"a body without the node is not presented")
 
-	# The roster gave her the node; the binding presents her form.
+	# The roster gave her the node; the binding presents her shared handle.
 	var node := ANATOMY.new(body, null, api)
 	node.name = ANATOMY.NODE_NAME
 	body.add_child(node)
 	var form := BODY_FORM.default_form(body)
-	binding.bind_body(body, form)
+	var handle := BODY_HANDLE.for_id("twilight_sparkle", body, form)
+	binding.bind_body(body, handle, null)
 	var controller := api._parts.controller(body)
 	check(is_instance_valid(controller), "a body with the node is presented")
-	check(api._parts.form_for(body) == form, "the form pipeline presents the form")
+	check_same(api._parts.handle_for(body), handle, "the body pipeline presents the handle")
 
 	# A revised form refreshes the same controller.
 	var revised := BODY_FORM.default_form(body)
 	revised.revision = 3
-	binding.refresh_body(body, revised)
+	BODY_HANDLE.for_id("twilight_sparkle", body, revised)
+	binding.refresh_body(body, handle, form)
 	check(api._parts.controller(body) == controller, "a refresh keeps the controller")
-	check(api._parts.form_for(body) == revised, "the refresh stores the revised form")
+	check_same(api._parts.handle_for(body).form(), revised,
+		"the refresh presents the revised form")
 
 	# An unbind withdraws the presentation, and a later bind with no node presents nothing.
 	binding.unbind_body(body)
 	check(api._parts.controller(body) == null, "an unbind withdraws the controller")
 	body.remove_child(node)
-	binding.bind_body(body, form)
+	binding.bind_body(body, handle, null)
 	check(api._parts.controller(body) == null,
 		"a body that lost the node is not presented again")
 
@@ -68,4 +72,3 @@ func run() -> void:
 	api.free()
 	root.remove_child(body)
 	body.free()
-	finish()

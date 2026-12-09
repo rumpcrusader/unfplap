@@ -6,6 +6,7 @@ extends "res://mods/unfplap/shared/service.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
@@ -273,10 +274,10 @@ func _ready() -> void:
 ## Idempotent. A null form means the pony's own default form. It presents whoever it is told to
 ## present: the roster creates the mare node only for an anatomy target, so the node's existence is
 ## the membership and no identity is asked here.
-func present(pony: Node3D, form: BODY_FORM.BodyForm = null) -> void:
+func present(pony: Node3D, handle: Body = null) -> void:
 	if not is_instance_valid(pony) or _parts == null:
 		return
-	_parts.remember(pony, form)
+	_parts.remember(pony, handle)
 	_parts.attach(pony, Callable(self, "_emit_status"))
 
 

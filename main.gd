@@ -127,7 +127,7 @@ func _on_mare_node(node: Node) -> void:
 	if not is_instance_valid(pony) or not is_instance_valid(anatomy_core) \
 			or not is_instance_valid(body_change):
 		return
-	anatomy_core.present(pony, body_change.form_for(pony))
+	anatomy_core.present(pony, body_change.handle_for(pony))
 
 
 func _build() -> void:

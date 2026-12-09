@@ -1,9 +1,10 @@
 extends RefCounted
-## Keeps each presented body's controller and form, plus the shared tail and player pieces.
+## Keeps each presented body's controller and shared handle, plus the shared tail and player pieces.
 ## The API constructs it; nothing else reaches into it.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
@@ -18,8 +19,8 @@ var tail_visibility: TAIL_VISIBILITY
 
 ## pony -> controller
 var controllers: Dictionary[Node, CONTROLLER] = {}
-## Body -> its presented form; a body with none keeps the default own form.
-var forms: Dictionary[Node, BODY_FORM.BodyForm] = {}
+## Body -> its shared handle; a body presented without one gets the component's own handle.
+var handles: Dictionary[Node, Body] = {}
 
 
 func setup(owner_node: Node, rig_node: RIG) -> void:
@@ -42,27 +43,29 @@ func controller(pony: Node) -> CONTROLLER:
 	return value if is_instance_valid(value) else null
 
 
-## Store the presented form; a null form resolves to the body's own.
-func remember(pony: Node, form: BODY_FORM.BodyForm) -> BODY_FORM.BodyForm:
+## Store the presented handle; a null one resolves to the component's handle for the body.
+func remember(pony: Node, handle: Body = null) -> Body:
 	if not is_instance_valid(pony):
 		return null
-	var stored: BODY_FORM.BodyForm = form if form != null else BODY_FORM.default_form(pony)
-	forms[pony] = stored
+	var stored := handle
+	if stored == null:
+		stored = Body.for_id(BODY_FORM.default_form(pony).pony_id, pony)
+	handles[pony] = stored
 	return stored
 
 
 ## Create or reuse the controller and its tail seat from the remembered form. The roster's node
 ## has already answered yes; a revised form on the same body updates both instead of adding one.
 func attach(pony: Node3D, status: Callable) -> CONTROLLER:
-	var stored := form_for(pony)
+	var stored := handle_for(pony)
 	if stored == null:
 		return null
 	var existing := controller(pony)
 	if is_instance_valid(existing):
-		existing.refresh_form(stored)
+		existing.refresh_handle(stored)
 		existing.refresh()
 		if is_instance_valid(tail_seat):
-			tail_seat.refresh_form(pony, stored)
+			tail_seat.refresh_handle(pony, stored)
 		return existing
 	var fresh := CONTROLLER.new()
 	fresh.name = "UnfplapAnatomyController"
@@ -94,7 +97,7 @@ func release(pony: Node3D) -> void:
 ## The body is leaving, or the roster withdrew it: release everything and forget its form.
 func detach(pony: Node3D) -> void:
 	release(pony)
-	forms.erase(pony)
+	handles.erase(pony)
 
 
 ## A mod may finish its hair or dock a frame after the pony is ready. The retry is idempotent and
@@ -102,11 +105,11 @@ func detach(pony: Node3D) -> void:
 func _retry_tail(pony: Node) -> void:
 	if not is_instance_valid(pony) or not is_instance_valid(tail_seat) or not controllers.has(pony):
 		return
-	tail_seat.attach(pony, form_for(pony))
+	tail_seat.attach(pony, handle_for(pony))
 
 
-func form_for(pony: Node) -> BODY_FORM.BodyForm:
-	var stored: BODY_FORM.BodyForm = forms.get(pony)
+func handle_for(pony: Node) -> Body:
+	var stored: Body = handles.get(pony)
 	return stored
 
 
@@ -166,10 +169,10 @@ func clear() -> void:
 	var bodies: Array[Node] = []
 	for pony: Node in controllers.keys():
 		bodies.append(pony)
-	for pony: Node in forms.keys():
+	for pony: Node in handles.keys():
 		if not bodies.has(pony):
 			bodies.append(pony)
 	for pony: Node in bodies:
 		detach(pony)
 	controllers.clear()
-	forms.clear()
+	handles.clear()

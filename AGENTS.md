@@ -214,6 +214,10 @@ it fixes no file name. Its public surface is the reviewed file list in
   a member name, a count, an ordinal or a numeric value the code owns; a rename must never force a
   comment edit. The comment gate checks private names, doc pointers and copied doc prose, in
   `scripts/lint.sh`.
+- **A description says why, not what.** A file or class description states the reason it exists; it
+  never lists its members, restates a function's own comment or repeats the docs. One sentence of
+  what a component does is allowed only when the why cannot stand alone. This binds a file when it
+  is touched; existing descriptions are not swept.
 - A doc names settings and behaviour, not copied numeric defaults; the shipped
   `config/settings.json` is the source for the default and the declaration in
   `config/catalog/` for the bounds.

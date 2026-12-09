@@ -8,6 +8,7 @@ const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const BODY_CHANGE_SOURCE := preload("res://mods/unfplap/body_change/source.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
 const GARMENT_BINDING := preload("res://mods/unfplap/body_change/garment_binding.gd")
 const LOD_BINDING := preload("res://mods/unfplap/body_change/lod_binding.gd")
 const SMACK_BINDING := preload("res://mods/unfplap/body_change/smack_binding.gd")
@@ -238,6 +239,17 @@ func pony_id_for(body: Node3D) -> String:
 	return form.pony_id if form != null else ""
 
 
+## The shared handle for a presented body, carrying its stored form. The body component owns the
+## object; this is the one way the service hands it to a binding.
+func handle_for(body: Node3D) -> BODY_HANDLE:
+	if not is_instance_valid(body):
+		return null
+	var form := form_for(body)
+	if form == null:
+		return null
+	return BODY_HANDLE.for_id(pony_id_for(body), body, form)
+
+
 ## A fresh default own form for the body; `form_for()` owns the cached copy.
 func default_form(body: Node3D) -> BODY_FORM.BodyForm:
 	return BODY_FORM.default_form(body)
@@ -260,16 +272,17 @@ func apply_form(body: Node3D, form: BODY_FORM.BodyForm) -> void:
 	_forms[body] = form
 	_revisions[body] = form.revision
 	WIRE.apply(body, form)
+	var handle := handle_for(body)
 	_log_apply(body, form, previous, action)
 	if action == "bind":
 		_bound[body] = true
 		# The seat's own exiting hook only covers its tree life; an explicit unbind that keeps the
 		# body is the binding's call.
 		body.tree_exiting.connect(_unbind_on_exit.bind(body), CONNECT_ONE_SHOT)
-		_notify_bind(body, form)
+		_notify_bind(body, handle, previous)
 		CHANGE.notify()
 	elif action == "refresh":
-		_notify_refresh(body, form)
+		_notify_refresh(body, handle, previous)
 		CHANGE.notify()
 
 
@@ -293,7 +306,7 @@ func refresh_body(body: Node3D) -> void:
 	if form == null:
 		return
 	WIRE.apply(body, form)
-	_notify_refresh(body, form)
+	_notify_refresh(body, handle_for(body), form)
 
 
 ## Release every binding for a body that is leaving, then drop its form.
@@ -503,21 +516,19 @@ func _same_form(a: BODY_FORM.BodyForm, b: BODY_FORM.BodyForm) -> bool:
 		return false
 	if a.tail_root != b.tail_root or not is_equal_approx(a.body_scale, b.body_scale):
 		return false
-	var a_rig := a.rig.id if a.rig != null else ""
-	var b_rig := b.rig.id if b.rig != null else ""
-	return a_rig == b_rig
+	return a.rig_id == b.rig_id
 
 
-func _notify_bind(body: Node3D, form: BODY_FORM.BodyForm) -> void:
+func _notify_bind(body: Node3D, handle: BODY_HANDLE, previous: BODY_FORM.BodyForm) -> void:
 	for binding: BODY_BINDING in _bindings:
 		if is_instance_valid(binding):
-			binding.bind_body(body, form)
+			binding.bind_body(body, handle, previous)
 
 
-func _notify_refresh(body: Node3D, form: BODY_FORM.BodyForm) -> void:
+func _notify_refresh(body: Node3D, handle: BODY_HANDLE, previous: BODY_FORM.BodyForm) -> void:
 	for binding: BODY_BINDING in _bindings:
 		if is_instance_valid(binding):
-			binding.refresh_body(body, form)
+			binding.refresh_body(body, handle, previous)
 
 
 func _log_apply(body: Node3D, form: BODY_FORM.BodyForm, previous: BODY_FORM.BodyForm,
@@ -529,7 +540,7 @@ func _log_apply(body: Node3D, form: BODY_FORM.BodyForm, previous: BODY_FORM.Body
 		previous_id = previous.form_id if not previous.form_id.is_empty() else "own"
 	var form_id := form.form_id if not form.form_id.is_empty() else "own"
 	var marker := form.owned_mesh_meta if not form.owned_mesh_meta.is_empty() else "-"
-	var rig_id := form.rig.id if form.rig != null else "-"
+	var rig_id := form.rig_id if not form.rig_id.is_empty() else "-"
 	var names := PackedStringArray()
 	for binding: BODY_BINDING in _bindings:
 		if is_instance_valid(binding):

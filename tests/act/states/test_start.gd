@@ -12,10 +12,11 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
@@ -716,11 +717,12 @@ func _check_placement_form() -> void:
 	ctx.handover = null
 	var ordinary: float = placement.call("_gap")
 	var form := ctx.mare.form()
-	form.rig.rear_z += 0.25
+	form.rig_id = "celestia"
 	ctx.mare._set_form(form)
 	var revised: float = placement.call("_gap")
-	check_approx(revised - ordinary, 0.25,
-		"the placement reads the presented form's entrance offset", 0.001)
+	check_approx(revised - ordinary,
+		(BODY_RIG.rear_of("celestia").z - BODY_RIG.MARE_REAR_Z) * form.body_scale,
+		"the placement reads the body's entrance offset", 0.001)
 
 
 ## The camera entry refreshes the configured size before the placement. A start therefore uses
@@ -773,7 +775,7 @@ func _check_eye_scale() -> void:
 		check_approx(_rig._stand_eye, 1.65 * scale,
 			"the %s value scales Anon's own eye" % preset, 0.0001)
 	var form := ctx.mare.form()
-	form.rig = BODY_PROFILE.rig_for_key("celestia")
+	form.rig_id = "celestia"
 	form.body_scale = 1.35
 	ctx.mare._set_form(form)
 	C.pony_size = "canon"
@@ -867,22 +869,21 @@ func _check_refit() -> void:
 	_pose.neck = Vector3(0.0, 2.4, 0.0)
 	var form := ctx.mare.form()
 	form.body_scale = 1.2
-	form.rig.rear_y -= 0.2
-	form.rig.rear_z += 0.3
+	form.rig_id = "celestia"
 	ctx.mare._set_form(form)
-	check(placement.refit(form), "the body change re-solves the presented form")
+	check(placement.refit(), "the body change re-solves the presented form")
 	check_eq(_view.facings, facings + 1, "the body change re-locks the new placed facing")
 	check(_view.facing.origin.is_equal_approx(_rig.global_position),
 		"the facing lock stands on the new spot")
-	check(_rig.global_position.distance_to(spot) > 0.1, "the body change moves his spot")
+	check(_rig.global_position.distance_to(spot) > 0.01, "the body change moves his spot")
 	var old_flat := Vector2(spot.x - _mare.global_position.x,
 		spot.z - _mare.global_position.z).length()
 	var new_flat := Vector2(_rig.global_position.x - _mare.global_position.x,
 		_rig.global_position.z - _mare.global_position.z).length()
-	check_approx(new_flat - old_flat, 0.3 * 1.2,
+	check_approx(new_flat - old_flat,
+		(BODY_RIG.rear_of("celestia").z - BODY_RIG.MARE_REAR_Z) * 1.2,
 		"the new form's entrance offset re-solves the gap", 0.001)
-	check_approx(_rig._stand_eye, eye, "the presented form's entrance never moves his eye line",
-		0.000001)
+	check(_rig._stand_eye > eye, "a royal body raises his eye scale")
 	check(_rig._pitch > first_pitch, "the taller neck raises the aim from the new eye")
 	check(_looks[_looks.size() - 1] == Vector2(_rig.rotation.y, _rig._pitch),
 		"the re-solved look carries the new yaw and aim")
@@ -899,7 +900,7 @@ func _check_refit_before_place() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var placement := _new_placement(ctx)
-	check(not placement.refit(ctx.mare.form()), "a refit before the placement does nothing")
+	check(not placement.refit(), "a refit before the placement does nothing")
 	check_eq(_rig.global_position, RIG_AT, "a pre-placement refit leaves his spot alone")
 	check_eq(_view.facings, 0, "a pre-placement refit locks no facing")
 

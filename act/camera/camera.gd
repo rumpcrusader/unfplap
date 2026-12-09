@@ -13,8 +13,8 @@ const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/camera/camera")
 
 ## The shot the camera is in. `ACTIVE` is the stroke camera, `CLIMAX` its fixed wave and
@@ -913,12 +913,14 @@ func pony_eye_height() -> float:
 	return line - floor_y
 
 
-## How far the presented form's entrance sits from the mare's every standing offset was tuned on,
-## in world metres at that body's scale: `(higher +, further back +)`. Zero for an ordinary rig.
-static func entrance_offset_for(form: BODY_FORM.BodyForm) -> Vector2:
-	if form == null:
+## How far her entrance sits from the mare's every standing offset was tuned on, in world metres at
+## that body's scale: `(higher +, further back +)`. Zero for the shared mare body.
+static func entrance_offset_for(handle: Body) -> Vector2:
+	if handle == null or BODY_RIG.is_ordinary(handle.rig_id()):
 		return Vector2.ZERO
-	return BODY_PROFILE.entrance_offset_for(form.rig, form.body_scale)
+	var rear := BODY_RIG.rear_of(handle.rig_id())
+	var scale := maxf(handle.form().body_scale, 0.1)
+	return Vector2(rear.y - BODY_RIG.MARE_REAR_Y, rear.z - BODY_RIG.MARE_REAR_Z) * scale
 
 
 func mouse_sensitivity() -> float:

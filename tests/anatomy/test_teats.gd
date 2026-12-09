@@ -6,7 +6,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
 const BODY_FIT := preload("res://mods/unfplap/anatomy/body_fit.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 
 
 
@@ -66,7 +67,7 @@ func _check_base_map() -> void:
 		"an ordinary body needs no fit")
 	check(BODY_FIT.base_map([0.0, 0.0]).is_equal_approx(Transform3D.IDENTITY),
 		"a profile without a size needs no fit")
-	var profile: Array = BODY_PROFILE.WINKING_BODIES["celestia"]
+	var profile: Array = BODY_RIG.KNOWN["celestia"]
 	var plain := BODY_FIT.base_map(profile)
 	var placed := BODY_FIT.base_map(profile, "celestia")
 	check(near(placed.basis.get_scale().x, float(profile[2])),
@@ -83,7 +84,7 @@ func _check_base_map() -> void:
 func _check_part_map() -> void:
 	check(BODY_FIT.part_map(null, null, []).is_equal_approx(Transform3D.IDENTITY),
 		"an ordinary body needs no part map")
-	var profile: Array = BODY_PROFILE.WINKING_BODIES["celestia"]
+	var profile: Array = BODY_RIG.KNOWN["celestia"]
 	check(BODY_FIT.part_map(null, null, profile).is_equal_approx(Transform3D.IDENTITY),
 		"a princess profile without a part maps to identity")
 	var part := MeshInstance3D.new()
@@ -93,20 +94,20 @@ func _check_part_map() -> void:
 	part.free()
 
 
-## The profile follows the body a pony is wearing: her body-fit metadata first.
+## The rig follows the body a pony is wearing: her body-fit metadata first.
 func _check_body_profile_for() -> void:
 	var pony := FakePony.new()
 	pony.identity = {"id": "celestia"}
-	check(BODY_PROFILE.body_profile_for(pony).size() == 3,
-		"her own princess body names the profile")
+	check_eq(BODY_FORM.body_fit_id(pony), "celestia",
+		"her own princess body names the shape")
 	pony.set_meta("body_fit_id", "chrysalis")
-	check(BODY_PROFILE.body_profile_for(pony).is_empty(),
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)),
 		"the body-fit metadata wins over the identity")
 	pony.identity = {"id": "chrysalis", "character_id": "celestia"}
 	pony.remove_meta("body_fit_id")
-	check(BODY_PROFILE.body_profile_for(pony).size() == 3,
-		"a copied princess body names the profile")
+	check_eq(BODY_FORM.body_fit_id(pony), "celestia",
+		"a copied princess body names the shape")
 	pony.identity = {"id": "an_ordinary_mare"}
-	check(BODY_PROFILE.body_profile_for(pony).is_empty(),
-		"an ordinary mare has no princess profile")
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)),
+		"an ordinary mare has no princess shape")
 	pony.free()

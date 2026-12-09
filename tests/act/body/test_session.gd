@@ -39,7 +39,7 @@ class FakeOps extends BODY_OPS:
 		calls.append("resume")
 		return resume_ok
 
-	func refresh(_form: BodyForm.BodyForm, previous_scale: float) -> void:
+	func refresh(previous_scale: float) -> void:
 		calls.append("refresh(%.2f)" % previous_scale)
 
 	func release_parts() -> void:
@@ -385,21 +385,23 @@ func _check_bind() -> void:
 	var session := _fixture()
 	var form := BODY_FORM.default_form(_mare_node)
 	form.body_scale = 1.5
-	session.bind_body(_other_node, form)
-	check_approx(session.mare().form().body_scale, 1.0,
-		"a bind for another node is ignored")
-	session.bind_body(_mare_node, form)
+	var handle := BODY.for_id(PONY_ID, _mare_node)
+	session.bind_body(_other_node, handle, null)
+	check(session.mare().presented_is(_mare_node), "a bind for another node is ignored")
+	BODY.for_id(PONY_ID, _mare_node, form)
+	session.bind_body(_mare_node, handle, form)
 	check_approx(session.mare().form().body_scale, 1.5,
-		"a same-node bind adopts the form before the act is live")
+		"the handle's form is the session's")
 	check_empty(_ops.calls, "a pre-live bind runs no refresh")
 	check(session.prepare_act(5.0), "the bind fixture prepares")
 	_ops.calls.clear()
 	var refreshed := BODY_FORM.default_form(_mare_node)
 	refreshed.body_scale = 1.7
-	session.bind_body(_mare_node, refreshed)
+	BODY.for_id(PONY_ID, _mare_node, refreshed)
+	session.bind_body(_mare_node, handle, form)
 	check_eq(_ops.calls, ["refresh(1.50)"], "a live same-node bind runs the one refresh path")
 	_ops.calls.clear()
-	session.refresh_body(_other_node, refreshed)
+	session.refresh_body(_other_node, handle, refreshed)
 	check_empty(_ops.calls, "a refresh for another node is ignored")
 	session.release_graph()
 

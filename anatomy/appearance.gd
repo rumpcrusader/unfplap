@@ -5,7 +5,8 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TEAT_JIGGLE := preload("res://mods/unfplap/anatomy/teat_jiggle.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_FIT := preload("res://mods/unfplap/anatomy/body_fit.gd")
 const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
@@ -35,8 +36,8 @@ var dock_refresh := Callable()
 var mesh: MeshInstance3D
 var skeleton: Skeleton3D
 var shapes: RefCounted
-## The presented body's form. Null keeps the default own form built from her identity.
-var _form: BODY_FORM.BodyForm = null
+## The presented body's shared handle. The form it carries supplies the rig and the fit.
+var _handle: Body = null
 
 var teats_mesh: MeshInstance3D
 var skin_strip: MeshInstance3D
@@ -53,31 +54,28 @@ func setup(pony_node: Node3D, shapes_node: RefCounted, rig_node: RIG,
 	shapes = shapes_node
 	rig = rig_node
 	dock_refresh = dock_refresh_callable
+	_handle = Body.for_id(BODY_FORM.default_form(pony).pony_id, pony)
 
 
-## The presented form supplies the rig and the placement fit the teats and strip are built for.
-func set_form(value: BODY_FORM.BodyForm) -> void:
-	_form = value
-
-
-## The typed rig of the body this appearance is built for.
-func _rig() -> BODY_PROFILE.RigProfile:
-	var current := _form if _form != null else BODY_FORM.default_form(pony)
-	return current.rig
+## The presented handle supplies the rig and the placement fit the teats and strip are built for.
+func set_handle(value: Body) -> void:
+	_handle = value
 
 
 ## The placement fit id the body's teats and strip follow.
 func _fit_id() -> String:
-	var current := _form if _form != null else BODY_FORM.default_form(pony)
-	return current.fit_id
+	return _handle.fit_id() if _handle != null else ""
 
 
-## The placement profile the body fit takes; empty for the ordinary rig.
+## The placement profile of the worn body: `[rear_y, rear_z, size]`, empty for the mare body.
 func _profile() -> Array:
-	var rig := _rig()
-	if rig == null or rig.is_ordinary():
+	if _handle == null:
 		return []
-	return [rig.rear_y, rig.rear_z, rig.scale]
+	var rig_id := _handle.rig_id()
+	if BODY_RIG.is_ordinary(rig_id):
+		return []
+	var rear := BODY_RIG.rear_of(rig_id)
+	return [rear.y, rear.z, BODY_RIG.size_of(rig_id)]
 
 
 func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:

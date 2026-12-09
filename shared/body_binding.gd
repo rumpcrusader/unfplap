@@ -6,6 +6,7 @@ extends RefCounted
 ## No runtime behavior: the base answers with empty defaults.
 
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
 
 
 ## The short binding name for the service log; empty on the base.
@@ -13,13 +14,14 @@ func binding_id() -> String:
 	return ""
 
 
-## The presented body is adopted: attach to it and read its form.
-func bind_body(_body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+## The presented body is adopted: attach to it. `previous` is the form it presented before this
+## call, so a revision compares the two without reading the handle back.
+func bind_body(_body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	pass
 
 
-## The same presented body carries a revised form: re-read the descriptor.
-func refresh_body(_body: Node3D, _form: BODY_FORM.BodyForm) -> void:
+## The same presented body carries a revised form: re-read it from the handle.
+func refresh_body(_body: Node3D, _handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	pass
 
 

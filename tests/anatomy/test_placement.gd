@@ -11,7 +11,8 @@ const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -103,7 +104,7 @@ func run() -> void:
 	meta_place.setup(meta_first)
 	var meta_mesh := MeshInstance3D.new()
 	meta_mesh.mesh = BoxMesh.new()
-	meta_place.set_mesh(meta_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
+	meta_place.set_mesh(meta_mesh, Transform3D.IDENTITY, "")
 	var rel_override := _placement("relationship_id")
 	rel_override["offset_x"] = 0.321
 	PLACEMENT_CHAIN.save(C, "relationship_id", rel_override)
@@ -191,12 +192,12 @@ func run() -> void:
 	var borrowed := BODY_FORM.default_form(rigged)
 	borrowed.form_id = "borrowed_form"
 	borrowed.fit_id = "fluttershy"
-	seat.call("refresh_form", rigged, borrowed)
+	seat.call("refresh_handle", rigged, BODY_HANDLE.for_id("late_form_mare", rigged, borrowed))
 	check(seat.row(rigged) == null, "a late form on an unseated body stays a no-op")
 	var source_form := BODY_FORM.default_form(rigged)
 	source_form.fit_id = "twilight_sparkle"
 	source_form.tail_root = Node3D.new()
-	seat.call("refresh_form", rigged, source_form)
+	seat.call("refresh_handle", rigged, BODY_HANDLE.for_id("late_form_mare", rigged, source_form))
 	check(seat.row(rigged) == null, "a source-owned tail root is not a seat row")
 	source_form.tail_root.free()
 	seat.call("release", rigged)
@@ -212,7 +213,7 @@ func run() -> void:
 	place_mesh.mesh = BoxMesh.new()
 	place.add_child(place_mesh)
 	place.placement.setup(null)
-	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
+	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, "")
 	place.placement.load()
 	var place_pos := Vector3(
 		float(default_place["offset_x"]),
@@ -230,25 +231,26 @@ func run() -> void:
 		"placement uses the calibrated lift")
 
 	# The ordinary typed rig maps exactly to the empty array the pre-form callers passed.
-	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
+	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, "")
 	place.placement.load()
 	place.placement.apply(false, 0.0, null)
 	check(place_mesh.transform.is_equal_approx(dock_on),
 		"the ordinary rig maps to the same placement the empty profile did")
 
-	# A princess rig scales about the shared mare anchor, like the old array did.
-	var princess_rig := BODY_PROFILE.rig_for_key("celestia")
-	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, princess_rig)
+	# A princess body scales about the shared mare anchor, like the old array did.
+	var princess_size := BODY_RIG.size_of("celestia")
+	var princess_rear := BODY_RIG.rear_of("celestia")
+	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, "celestia")
 	place.placement.load()
 	place.placement.apply(false, 0.0, null)
 	var princess_place: Transform3D = place_mesh.transform
 	var lifted := place_pos + Vector3(0.0, float(ANATOMY_PLACEMENT.LIFT), 0.0)
-	check(near(princess_place.origin.x, lifted.x * princess_rig.scale)
-		and near(princess_place.origin.y, princess_rig.rear_y
-			+ (lifted.y - BODY_PROFILE.WINKING_REAR_Y) * princess_rig.scale)
-		and near(princess_place.origin.z, princess_rig.rear_z
-			+ (lifted.z - BODY_PROFILE.WINKING_REAR_Z) * princess_rig.scale),
-		"the princess rig places the anatomy about the shared mare anchor")
+	check(near(princess_place.origin.x, lifted.x * princess_size)
+		and near(princess_place.origin.y, princess_rear.y
+			+ (lifted.y - BODY_RIG.MARE_REAR_Y) * princess_size)
+		and near(princess_place.origin.z, princess_rear.z
+			+ (lifted.z - BODY_RIG.MARE_REAR_Z) * princess_size),
+		"the princess body places the anatomy about the shared mare anchor")
 
 	# The form's fit selects the row the placement reads.
 	var fit_provider := "form_fit_mare"
@@ -259,7 +261,7 @@ func run() -> void:
 	fit_place.setup(meta_first)
 	var fit_mesh := MeshInstance3D.new()
 	fit_mesh.mesh = BoxMesh.new()
-	fit_place.set_mesh(fit_mesh, Transform3D.IDENTITY, BODY_PROFILE.ordinary_rig())
+	fit_place.set_mesh(fit_mesh, Transform3D.IDENTITY, "")
 	fit_place.load(fit_provider)
 	check(near(fit_place.base_place().origin.x, 0.123),
 		"the form fit selects the placement row")

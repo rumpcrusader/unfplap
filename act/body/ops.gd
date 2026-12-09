@@ -16,7 +16,7 @@ func suspend() -> bool:
 	return true
 func resume(_form: BodyForm.BodyForm) -> bool:
 	return true
-func refresh(_form: BodyForm.BodyForm, _previous_scale: float) -> void:
+func refresh(_previous_scale: float) -> void:
 	pass
 func release_parts() -> void:
 	pass

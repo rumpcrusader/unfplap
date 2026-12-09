@@ -9,15 +9,14 @@ const GAME := preload("res://mods/unfplap/world/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const BODY := preload("res://mods/unfplap/body/handle.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 
@@ -1005,43 +1004,43 @@ func _check_eye_line() -> void:
 func _check_entrance() -> void:
 	var mare := FakePony.new()
 	mare.identity = {"id": "an_ordinary_mare"}
-	var ordinary := BODY_FORM.default_form(mare)
+	var ordinary := BODY.for_id("an_ordinary_mare", mare)
 	check(CAMERA.entrance_offset_for(ordinary).is_equal_approx(Vector2.ZERO),
-		"an ordinary form keeps the tuned entrance")
+		"an ordinary body keeps the tuned entrance")
 	check(CAMERA.entrance_offset_for(null).is_equal_approx(Vector2.ZERO),
-		"no form has no entrance offset")
+		"no body has no entrance offset")
 	mare.free()
 
 	var celestia := FakePony.new()
 	celestia.identity = {"id": "celestia"}
-	var celestia_form := BODY_FORM.default_form(celestia)
-	var cel := CAMERA.entrance_offset_for(celestia_form)
+	var cel := CAMERA.entrance_offset_for(BODY.for_id("celestia", celestia))
 	check(near(cel.x, 0.312) and near(cel.y, 0.0368),
 		"Celestia's entrance is higher and further back")
-	celestia.body_scale = 1.5
+	var celestia_form := BODY_FORM.default_form(celestia)
 	celestia_form.body_scale = 1.5
-	check(near(CAMERA.entrance_offset_for(celestia_form).x, 0.312 * 1.5),
+	var scaled := BODY.for_id("celestia", celestia, celestia_form)
+	check(near(CAMERA.entrance_offset_for(scaled).x, 0.312 * 1.5),
 		"the entrance offset follows the form's body scale")
 	celestia.free()
 
 	var luna := FakePony.new()
 	luna.identity = {"id": "luna"}
-	var luna_form := BODY_FORM.default_form(luna)
-	var lun := CAMERA.entrance_offset_for(luna_form)
+	var lun := CAMERA.entrance_offset_for(BODY.for_id("luna", luna))
 	check(near(lun.x, 0.055) and near(lun.y, -0.0696),
 		"Luna's entrance is lower and further forward")
 	luna.free()
 
-	# The offset follows the presented form: a copy on a princess body takes that body's
+	# The offset follows the body she wears: a copy on a princess body takes that body's
 	# entrance, and a princess wearing an ordinary body takes the mare's.
 	var copy := FakePony.new()
 	copy.identity = {"id": "chrysalis", "character_id": "celestia"}
 	var copy_form := BODY_FORM.default_form(copy)
-	copy_form.rig = BODY_PROFILE.ordinary_rig()
-	check(CAMERA.entrance_offset_for(copy_form).is_equal_approx(Vector2.ZERO),
+	copy_form.rig_id = ""
+	check(CAMERA.entrance_offset_for(BODY.for_id("chrysalis", copy, copy_form))
+		.is_equal_approx(Vector2.ZERO),
 		"a princess wearing an ordinary body uses the mare's entrance")
-	copy_form.rig = BODY_PROFILE.rig_for_key("luna")
-	check(near(CAMERA.entrance_offset_for(copy_form).x, 0.055),
+	copy_form.rig_id = "luna"
+	check(near(CAMERA.entrance_offset_for(BODY.for_id("chrysalis", copy, copy_form)).x, 0.055),
 		"a copy on a princess body uses that body's entrance")
 	copy.free()
 

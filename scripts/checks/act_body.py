@@ -219,8 +219,7 @@ def handle_writer_failures(path: str, text: str) -> list[str]:
                 and re.search(r"^func %s\(" % name, code, re.MULTILINE):
             out.append("%s defines %s(); only the body package retargets the handle" % (
                 path, name))
-    if path not in (BODY_HANDLE, BODY_PLAYER, BODY_ACTIONS, BODY_SESSION) \
-            and not path.startswith("tests/"):
+    if path not in (BODY_HANDLE, BODY_PLAYER) and not path.startswith("tests/"):
         for name in ("_bind", "_set_form", "_clear", "_bind_player"):
             for at in _mentions(".%s(" % name, code):
                 out.append("%s:%d calls .%s(); only the body package retargets the handle" % (

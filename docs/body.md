@@ -6,7 +6,14 @@ are read at use and are never cached by a consumer. A body that leaves the scene
 live but unbound. The form the handle carries is part of the component: the act, the body-change
 service and the change records read it from the component's public files, never from shared code.
 
-The act's body package under `act/body/` is the only writer of that handle. The Act states, the
+There is one handle per presented entity. `Body.for_id` answers it from the caller's identity id,
+node and form: the first ask creates the handle bound to that node, a later ask for the same id
+moves it to the body presented now, and a null node revises the form in place. Nothing releases a
+handle: it goes when its last holder does, so a body nobody drives keeps no component state. A
+handle is createable for any entity the caller can name; the component asks nothing about her age,
+her roster row or her relationship, and it never reads the mares service.
+
+The act's body package under `act/body/` reads that handle and never writes it. The Act states, the
 handover and the body-bound parts ask the body session for the action they need; they never repoint
 the handle and never keep a second form store. The body-change service is the world-side form store
 and fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns

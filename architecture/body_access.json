@@ -37,12 +37,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/body/session.gd",
-      "access": "body.node",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/body/wings.gd",
       "access": "body.node",
       "reason": "The act's presentation package holds the node until it folds into the body component.",

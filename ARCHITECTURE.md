@@ -42,11 +42,12 @@ owner. A shared module reads shared data and a component's public files, and no 
 tree or game accessor. A component ships `docs/<id>.md`.
 
 `body/` is the first component: the stable mare and player body handles, the form record they carry
-and the passive physical view. Every consumer may construct a handle from a node it holds; only the body package retargets
-one. The Act holds the mare's handle; the body session and the presentation modules remain act
-parts under `act/body/`, and they are the handle's only writers. Raw presented-body reads belong to
-`body/` alone, so the act's presentation package sits on the body-access ledger with every other
-consumer, and the ledger may only shrink.
+and the passive physical view. One handle per presented entity is shared by everyone that holds a
+body: `Body.for_id` creates it bound on the first ask, rebinds it in place when the body leaves, and
+the component alone retargets it. The Act asks for the mare's handle; the body session and the
+presentation modules remain act parts under `act/body/`, and they read it without writing it. Raw
+presented-body reads belong to `body/` alone, so the act's presentation package sits on the
+body-access ledger with every other consumer, and the ledger may only shrink.
 
 `body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
 and does not route through the world facade; the exception is provisional, and a formal contract for
@@ -57,9 +58,9 @@ names it.
 ## The act
 
 One Act runs one act: `Start -> Progress (ACTIVE/CLIMAX) -> Afterglow -> Finish(reason)`. Finish is
-the one end sequence. `_exit_tree` is the one lock release. The Act holds the mare id and a stable
-body handle and re-reads her body from `mares` through it; a body change rebinds the body session
-and its parts without resetting the state.
+the one end sequence. `_exit_tree` is the one lock release. The Act holds the mare id and asks the
+body component for her shared handle, then re-reads her body through it; a body change rebinds the
+body session and its parts without resetting the state.
 
 The Act owns its parts as typed modules: pose, camera, hands, readiness, input, consent, hold, rest,
 stool, the held afterglow presentation, aftercare, handover, integrations and the optional VR

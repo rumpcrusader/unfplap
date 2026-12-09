@@ -60,7 +60,8 @@ func _adopt_handle(body: Node3D, form: BodyForm.BodyForm) -> void:
 	if _mare == null or not is_instance_valid(body):
 		return
 	var target := form if form != null else BodyForm.default_form(body)
-	_mare._bind(body, target)
+	if not _mare.adopt(body, target):
+		return
 	form_changed.emit(target)
 
 
@@ -83,11 +84,6 @@ func release_graph() -> void:
 func prepare_act(climax_seconds: float) -> bool:
 	if _ops == null or _mare == null or _live:
 		return false
-	var node := _mare.node()
-	if is_instance_valid(_body_change) and is_instance_valid(node):
-		var form := _body_change.form_for(node)
-		if form != null:
-			_mare._set_form(form)
 	if not _ops.prepare(climax_seconds):
 		return false
 	_live = true
@@ -145,7 +141,8 @@ func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:
 	if not _suspended or _ops == null or _mare == null or not is_instance_valid(body):
 		return false
 	var target := form if form != null else BodyForm.default_form(body)
-	_mare._bind(body, target)
+	if not _mare.adopt(body, target):
+		return false
 	if not _ops.resume(target):
 		return false
 	_suspended = false
@@ -155,9 +152,11 @@ func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:
 
 ## The same body carries a revised form; no full suspend/resume.
 func refresh_form(form: BodyForm.BodyForm) -> void:
-	if not _live or _suspended:
+	if not _live or _suspended or form == null or _mare == null:
 		return
-	_apply_refresh(form)
+	var previous := _mare.form()
+	_mare.adopt(null, form)
+	_apply_refresh(previous)
 
 
 ## The body_change binding name, for the service log.
@@ -165,28 +164,26 @@ func binding_id() -> String:
 	return "act_body"
 
 
-## The body_change first-bind hook; adopts the form on the current body without retargeting.
-func bind_body(body: Node3D, form: BodyForm.BodyForm) -> void:
-	if _mare == null or form == null:
+## The body_change first-bind hook; the handle already carries the form it presents.
+func bind_body(body: Node3D, handle: Body, previous: BodyForm.BodyForm) -> void:
+	if _mare == null or handle != _mare:
 		return
-	if not is_instance_valid(body) or body != _mare.node():
+	if not is_instance_valid(body) or not _mare.presented_is(body):
 		return
 	if not _live or _suspended or _ops == null:
-		_mare._set_form(form)
 		return
-	_apply_refresh(form)
+	_apply_refresh(previous)
 
 
 ## The body_change same-body revision hook; forwards to the same refresh path when the body matches.
-func refresh_body(body: Node3D, form: BodyForm.BodyForm) -> void:
-	if _mare == null or form == null:
+func refresh_body(body: Node3D, handle: Body, previous: BodyForm.BodyForm) -> void:
+	if _mare == null or handle != _mare:
 		return
-	if not is_instance_valid(body) or body != _mare.node():
+	if not is_instance_valid(body) or not _mare.presented_is(body):
 		return
 	if not _live or _suspended or _ops == null:
-		_mare._set_form(form)
 		return
-	_apply_refresh(form)
+	_apply_refresh(previous)
 
 
 # Face moments: the Act names the moment, the body owns the beat table and the view.
@@ -375,14 +372,12 @@ func debug_face_sync_settings(debug: bool) -> void:
 
 ## One same-body form revision: capture the previous scale, replace the form, refresh the
 ## non-pose parts, then tell the Act once.
-func _apply_refresh(form: BodyForm.BodyForm) -> void:
-	if form == null or _mare == null or _ops == null:
+func _apply_refresh(previous: BodyForm.BodyForm) -> void:
+	if _mare == null or _ops == null:
 		return
-	var previous := _mare.form()
 	var previous_scale := previous.body_scale if previous != null else 1.0
-	_mare._set_form(form)
-	_ops.refresh(form, previous_scale)
-	form_changed.emit(form)
+	_ops.refresh(previous_scale)
+	form_changed.emit(_mare.form())
 
 
 func _register() -> void:

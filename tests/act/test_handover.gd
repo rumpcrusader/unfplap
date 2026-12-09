@@ -72,7 +72,7 @@ class FakeOps extends BODY_OPS:
 		calls.append("resume")
 		return resume_ok
 
-	func refresh(_form: BodyForm.BodyForm, _previous_scale: float) -> void:
+	func refresh(_previous_scale: float) -> void:
 		calls.append("refresh")
 
 	func release_parts() -> void:

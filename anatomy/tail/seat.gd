@@ -6,7 +6,7 @@ extends Node
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
@@ -32,8 +32,8 @@ class SeatRow:
 	var pony: Node
 	var id := ""
 	var fit_id := ""
-	## The presented form this row was fitted for; null on a legacy row with no form yet.
-	var form: BODY_FORM.BodyForm = null
+	## The presented body's shared handle this row was fitted for; null on a legacy row.
+	var handle: Body = null
 	var body := "mare"
 	var link: Node
 	var dock: MeshInstance3D
@@ -172,15 +172,16 @@ static func _bind_for(mesh: MeshInstance3D, bone_name: String) -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-## Called by the anatomy service when a pony is ready. Idempotent. `form` is the presented body's form, so a
-## borrowed shape seats its own fit and a source-owned tail is left to its provider.
-func attach(pony: Node, form: BODY_FORM.BodyForm = null) -> void:
+## Called by the anatomy service when a pony is ready. Idempotent. `handle` is the presented body's
+## shared handle, so a borrowed shape seats its own fit and a source-owned tail is left to its
+## provider.
+func attach(pony: Node, handle: Body = null) -> void:
 	if not is_instance_valid(pony) or _rows.has(pony) or not _seat_ready(pony):
 		return
-	if _source_tail(form):
+	if _source_tail(handle):
 		return
 	PERF.begin("tail_attach")
-	var row := _prepare(pony, form)
+	var row := _prepare(pony, handle)
 	if row == null:
 		PERF.end("tail_attach")
 		return
@@ -205,19 +206,19 @@ func release(pony: Node) -> void:
 
 
 ## The same body, revised: re-resolve the row and re-seat only when the fit changed.
-func refresh_form(pony: Node, form: BODY_FORM.BodyForm) -> void:
+func refresh_handle(pony: Node, handle: Body) -> void:
 	if not is_instance_valid(pony):
 		return
 	var row: SeatRow = _rows.get(pony) as SeatRow
 	if row == null:
 		return
-	if _source_tail(form):
+	if _source_tail(handle):
 		if _seated(row):
 			_restore(row)
 		_forget(pony)
 		return
-	var fit_id := _fit_id(pony, form)
-	row.form = form
+	var fit_id := _fit_id(pony, handle)
+	row.handle = handle
 	row.fit_id = fit_id
 	if not _seated(row):
 		return
@@ -247,15 +248,15 @@ func refresh_form(pony: Node, form: BODY_FORM.BodyForm) -> void:
 
 
 ## A provider-owned tail root is not a seat row: the source applies its own placement wrapper.
-static func _source_tail(form: BODY_FORM.BodyForm) -> bool:
-	return form != null and is_instance_valid(form.tail_root)
+static func _source_tail(handle: Body) -> bool:
+	return handle != null and is_instance_valid(handle.form().tail_root)
 
 
 ## The fit a row resolves its placement with. A null form is a legacy direct attach and falls
 ## back to the body-fit mirror.
-static func _fit_id(pony: Node, form: BODY_FORM.BodyForm) -> String:
-	if form != null:
-		return form.fit_id
+static func _fit_id(pony: Node, handle: Body) -> String:
+	if handle != null:
+		return handle.fit_id()
 	return IDENTITY.body_fit_id(pony)
 
 
@@ -403,7 +404,7 @@ func can_dock(pony: Node) -> bool:
 
 ## Cache every value the controller needs before its first write. Null when the pony cannot be
 ## measured; the controller then leaves her alone.
-func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
+func _prepare(pony: Node, handle: Body = null) -> SeatRow:
 	var link := rig.hair_link_of(pony)
 	var skeleton := rig.skeleton_of(pony)
 	var dock := pony.find_child(DOCK_NAME, true, false) as MeshInstance3D
@@ -425,7 +426,7 @@ func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
 	var id := str(pony.get_meta("relationship_id", ""))
 	if id.is_empty():
 		id = str(identity.get("id"))
-	var fit_id := _fit_id(pony, form)
+	var fit_id := _fit_id(pony, handle)
 	var placement := C.char(id).placement_for(fit_id)
 	var hair := rig.hair_skeleton_of(pony)
 	var original_skin: Skin = dock.skin
@@ -438,7 +439,7 @@ func _prepare(pony: Node, form: BODY_FORM.BodyForm = null) -> SeatRow:
 	row.pony = pony
 	row.id = id
 	row.fit_id = fit_id
-	row.form = form
+	row.handle = handle
 	row.body = "stallion" if bool(identity.get("stallion")) else "mare"
 	row.link = link
 	row.dock = dock

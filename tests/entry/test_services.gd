@@ -342,8 +342,8 @@ func _check_body_prepare() -> void:
 	node.name = ANATOMY.NODE_NAME
 	pony.add_child(node)
 	entry.call("_on_mare_node", node)
-	var stored: BODY_FORM.BodyForm = core._parts.form_for(pony)
-	check(stored != null and stored.fit_id == "provider_fit",
+	var stored: Variant = core._parts.handle_for(pony)
+	check(stored != null and stored.fit_id() == "provider_fit",
 		"the anatomy node presents the provider form, not the body's default")
 	change.unbind_body(pony)
 	root.remove_child(node)

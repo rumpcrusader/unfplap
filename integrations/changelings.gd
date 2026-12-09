@@ -3,7 +3,6 @@ extends "res://mods/unfplap/body_change/source.gd"
 ## the pack brings.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/changelings")
@@ -511,11 +510,11 @@ func _build_form(body: Node3D, shape: String) -> BODY_FORM.BodyForm:
 	if not shape.is_empty():
 		form.form_name = _shape_name(shape)
 		form.fit_id = shape
-		form.rig = BODY_PROFILE.rig_for_key(shape)
+		form.rig_id = shape
 		return form
 	form.form_name = "Queen Chrysalis"
 	form.fit_id = ID
-	form.rig = BODY_PROFILE.rig_for_key(OWN_RIG)
+	form.rig_id = OWN_RIG
 	var root := _tail_root(body)
 	if is_instance_valid(root):
 		_apply_tail_placement_now(body, root)
@@ -536,7 +535,7 @@ func _live_scale(body: Node3D) -> float:
 
 
 func _form_signature(form: BODY_FORM.BodyForm) -> String:
-	var rig_id := form.rig.id if form.rig != null else "-"
+	var rig_id := form.rig_id if not form.rig_id.is_empty() else "-"
 	var tail := str(form.tail_root.get_instance_id()) if is_instance_valid(form.tail_root) else "-"
 	return "%s|%s|%s|%s|%s|%.4f|%s" % [
 		form.pony_id, form.form_id, form.form_name, form.fit_id, rig_id, form.body_scale, tail]

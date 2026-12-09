@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -39,9 +40,9 @@ func run() -> void:
 	api.present(pony)
 	var controller := api._parts.controller(pony)
 	check(is_instance_valid(controller), "present creates one controller")
-	var stored: BODY_FORM.BodyForm = api._parts.form_for(pony)
-	check(stored != null and stored.is_own() and stored.pony_id == "twilight_sparkle",
-		"a null form presents the body's own default")
+	var stored: Variant = api._parts.handle_for(pony)
+	check(stored != null and stored.form().is_own() and stored.id() == "twilight_sparkle",
+		"a null handle presents the body's own default")
 	check(api.garment(pony) == api.garment(pony), "the garment handle is cached per pony")
 	var line := api.garment(pony).coat_line()
 	check(line != null, "a presented pony publishes a coat line")
@@ -50,9 +51,10 @@ func run() -> void:
 	# The same body with a revised form updates the existing controller instead of adding one.
 	var revised := BODY_FORM.default_form(pony)
 	revised.revision = 2
-	api.present(pony, revised)
+	var handle := BODY_HANDLE.for_id("twilight_sparkle", pony, revised)
+	api.present(pony, handle)
 	check(api._parts.controller(pony) == controller, "a revised form keeps the same controller")
-	check(api._parts.form_for(pony) == revised, "the revised form is stored")
+	check_same(api._parts.handle_for(pony).form(), revised, "the revised form is stored")
 
 	# A settings edit refreshes the presented body in place; it never releases it.
 	api._on_config_changed()
@@ -70,7 +72,7 @@ func run() -> void:
 	api.withdraw(pony)
 	await process_frame
 	check(api._parts.controller(pony) == null, "withdraw releases the controller")
-	check(api._parts.form_for(pony) == null, "withdraw forgets the form")
+	check(api._parts.handle_for(pony) == null, "withdraw forgets the handle")
 	check(api._parts.controllers.is_empty(), "no controller returns after the deferred retry")
 	check(api._parts.tail_seat.row(pony) == null,
 		"no tail row returns after the deferred retry")

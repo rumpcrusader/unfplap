@@ -3,7 +3,8 @@ extends RefCounted
 
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const BODY_PROFILE := preload("res://mods/unfplap/shared/body_profile.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/anchors")
 const ANCHORS_FILES := {
 	"one": "res://mods/unfplap/act/hands/paths/anchors.json",
@@ -264,7 +265,7 @@ func _anchor(pony_node: Node3D, coat: Coat, region: String, position: Vector3) -
 	var primitive := coat.primitive(region, placed, _fit_distance(pony_node, region))
 	if primitive == null:
 		L.debug("caress area miss region=%s rig=%s authored=%s mapped=%s", [
-			region, _rig(pony_node).id, str(position), str(placed)])
+			region, _rig_id(pony_node), str(position), str(placed)])
 		return null
 	var influences: Array[MODEL.Influence] = []
 	for influence: Coat.CoatInfluence in primitive.influences:
@@ -290,13 +291,14 @@ func _anchor(pony_node: Node3D, coat: Coat, region: String, position: Vector3) -
 static func _body_position(pony_node: Node3D, region: String, position: Vector3) -> Vector3:
 	if region == "head":
 		return position
-	var rig := _rig(pony_node)
-	if rig == null or rig.is_ordinary():
+	var rig_id := _rig_id(pony_node)
+	if BODY_RIG.is_ordinary(rig_id):
 		return position
 	var size := maxf(_body_scale(pony_node), 0.1)
+	var rear := BODY_RIG.rear_of(rig_id)
 	return Vector3(position.x * size,
-		rig.rear_y + (position.y - BODY_PROFILE.WINKING_REAR_Y) * size,
-		rig.rear_z + (position.z - BODY_PROFILE.WINKING_REAR_Z) * size)
+		rear.y + (position.y - BODY_RIG.MARE_REAR_Y) * size,
+		rear.z + (position.z - BODY_RIG.MARE_REAR_Z) * size)
 
 
 ## The presented body's live scale, or 1.0 when the body cannot report one.
@@ -312,31 +314,29 @@ static func _body_scale(pony_node: Node3D) -> float:
 static func _fit_distance(pony_node: Node3D, region: String) -> float:
 	if region == "head":
 		return Coat.MAX_DISTANCE_M
-	var rig := _rig(pony_node)
-	if rig == null or rig.is_ordinary():
+	if BODY_RIG.is_ordinary(_rig_id(pony_node)):
 		return Coat.MAX_DISTANCE_M
 	return Coat.REMAPPED_DISTANCE_M
 
 
-## The presented body's rig. A body-fit key with no princess profile falls back to the identity.
-static func _rig(pony_node: Node3D) -> BODY_PROFILE.RigProfile:
-	var rig := BODY_PROFILE.rig_for_pony(pony_node)
-	if rig != null and not rig.is_ordinary():
-		return rig
+## The presented body's shape key. A body-fit key with no known profile falls back to the identity.
+static func _rig_id(pony_node: Node3D) -> String:
+	var key := BODY_FORM.body_fit_id(pony_node)
+	if not BODY_RIG.is_ordinary(key):
+		return key
 	var identity: Variant = pony_node.get("identity") if pony_node != null else null
-	return BODY_PROFILE.rig_for_identity(identity)
+	return BODY_FORM.identity_key(identity)
 
 
 static func _rig_note(pony_node: Node3D) -> String:
-	var rig := _rig(pony_node)
-	var fit := BODY_PROFILE.body_fit_id(pony_node) if pony_node != null else ""
+	var rig_id := _rig_id(pony_node)
+	var fit := BODY_FORM.body_fit_id(pony_node) if pony_node != null else ""
 	var character := ""
 	var identity: Variant = pony_node.get("identity") if pony_node != null else null
 	if identity != null:
 		character = str(identity.get("character_id"))
 	return "rig %s size=%.2f fit=%s character=%s" % [
-		rig.id if rig != null else BODY_PROFILE.ORDINARY_RIG, rig.scale if rig != null else 1.0,
-		fit, character]
+		rig_id, BODY_RIG.size_of(rig_id), fit, character]
 
 
 ## Fit one authored area per call while an act poses; true while entries remain for this pony.

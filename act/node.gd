@@ -162,7 +162,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 		var found := _body_change.form_for(mare_node)
 		if found != null:
 			form = found
-	_ctx.mare = Body.new(mare_node, request.mare_id, form)
+	_ctx.mare = Body.for_id(request.mare_id, mare_node, form)
 	_ctx.player = PlayerBody.new(World.player_rig(), World.player_body())
 	_ctx.metrics = Types.ActMetrics.new()
 	_ctx.metrics.pony_id = request.mare_id

@@ -17,14 +17,14 @@ func binding_id() -> String:
 	return "anatomy"
 
 
-func bind_body(body: Node3D, form: BODY_FORM.BodyForm) -> void:
+func bind_body(body: Node3D, handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	if is_instance_valid(anatomy) and _assigned(body):
-		anatomy.present(body, form)
+		anatomy.present(body, handle)
 
 
-func refresh_body(body: Node3D, form: BODY_FORM.BodyForm) -> void:
+func refresh_body(body: Node3D, handle: BODY_HANDLE, _previous: BODY_FORM.BodyForm) -> void:
 	if is_instance_valid(anatomy) and _assigned(body):
-		anatomy.present(body, form)
+		anatomy.present(body, handle)
 
 
 func unbind_body(body: Node3D) -> void:

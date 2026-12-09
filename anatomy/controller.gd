@@ -3,7 +3,7 @@ extends Node
 ## other mods, persistent across acts. The mesh and textures ship with the mod.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const Body := preload("res://mods/unfplap/body/handle.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
@@ -30,8 +30,8 @@ const STRIP_PATH := ASSET_DIR + "skin_bridge.scn"
 var pony: Node3D
 ## The anatomy's world seam, injected by the anatomy API.
 var rig: RIG
-## The presented body's form. Null keeps the default own form built from her identity.
-var _form: BODY_FORM.BodyForm = null
+## The presented body's shared handle. The form it carries is what the controller measures from.
+var _handle: Body = null
 ## The anatomy facade's dock-colour refresh. Called after attach/detach/tone changes.
 var dock_refresh := Callable()
 ## The status callback the API binds to its one signal. The act carries it.
@@ -89,11 +89,11 @@ var _hull_smoothing := 1
 var _hull_ponut := 0.0
 
 
-func setup(pony_node: Node3D, form_node: BODY_FORM.BodyForm, rig_node: RIG,
+func setup(pony_node: Node3D, handle_node: Body, rig_node: RIG,
 		status_callable := Callable(), dock_refresh_callable := Callable()) -> void:
 	pony = pony_node
 	rig = rig_node
-	_form = form_node
+	_handle = handle_node
 	status = status_callable
 	dock_refresh = dock_refresh_callable
 	attach = ATTACH.new()
@@ -110,42 +110,39 @@ func setup(pony_node: Node3D, form_node: BODY_FORM.BodyForm, rig_node: RIG,
 	heat.setup(shapes)
 	appearance = APPEARANCE.new()
 	appearance.setup(pony, shapes, rig, dock_refresh)
-	appearance.set_form(form())
+	appearance.set_handle(handle())
 	_read_hull_settings()
 	_read_toggles()
 	invalidate_entrance()
 
 
-## The body form the controller measures from: the body-change service's form, or the default own
-## form built from the pony identity when no source has claimed the body.
-func form() -> BODY_FORM.BodyForm:
-	if _form != null:
-		return _form
-	return BODY_FORM.default_form(pony)
+## The presented body's shared handle; the form it carries is what the controller measures from.
+func handle() -> Body:
+	return _handle
 
 
-## Store the presented form. `refresh_form()` is the write that re-applies an attached controller.
-func set_form(value: BODY_FORM.BodyForm) -> void:
-	_form = value
+## Adopt the presented body's handle. `refresh_handle()` is the write that re-applies the parts.
+func set_handle(value: Body) -> void:
+	_handle = value
 	if appearance != null:
-		appearance.set_form(value)
+		appearance.set_handle(value)
 
 
 ## The fit id the aim diagnostic and the placement read; empty only for a body with no identity.
 func form_fit_id() -> String:
-	var current := form()
-	return current.fit_id if current != null else ""
+	var current := handle()
+	return current.fit_id() if current != null else ""
 
 
 ## A revised form on the same body: update the placement rig/fit and rebuild the parts that were
 ## fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
-func refresh_form(value: BODY_FORM.BodyForm) -> void:
-	var previous := form()
-	set_form(value)
+func refresh_handle(value: Body) -> void:
+	var previous := handle()
+	set_handle(value)
 	invalidate_entrance()
 	if not is_attached():
 		return
-	var current := form()
+	var current := handle()
 	attach.mark_owned()
 	if _same_rig_and_fit(previous, current):
 		apply_live()
@@ -153,11 +150,11 @@ func refresh_form(value: BODY_FORM.BodyForm) -> void:
 	var mesh: MeshInstance3D = attach.mesh
 	if not is_instance_valid(mesh):
 		return
-	placement.set_mesh(mesh, attach.bone_inverse, current.rig)
-	placement.load(current.fit_id)
+	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
+	placement.load(current.fit_id())
 	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
 	if appearance != null:
-		appearance.set_form(current)
+		appearance.set_handle(current)
 		appearance.clear()
 		appearance.set_mesh(mesh, attach.skeleton)
 		appearance.attach_parts()
@@ -167,20 +164,12 @@ func refresh_form(value: BODY_FORM.BodyForm) -> void:
 	_apply_body_coat()
 
 
-## True when the two forms measure the same body: the rig and the placement row are unchanged.
-static func _same_rig_and_fit(a: BODY_FORM.BodyForm, b: BODY_FORM.BodyForm) -> bool:
+## True when the two handles present the same body: the shape key and the placement row are
+## unchanged, and every number the anatomy measures from derives from those two.
+static func _same_rig_and_fit(a: Body, b: Body) -> bool:
 	if a == null or b == null:
 		return a == b
-	if a.fit_id != b.fit_id:
-		return false
-	var a_rig := a.rig
-	var b_rig := b.rig
-	if a_rig == null or b_rig == null:
-		return a_rig == b_rig
-	if a_rig.id != b_rig.id or not is_equal_approx(a_rig.scale, b_rig.scale):
-		return false
-	return is_equal_approx(a_rig.rear_y, b_rig.rear_y) \
-		and is_equal_approx(a_rig.rear_z, b_rig.rear_z)
+	return a.fit_id() == b.fit_id() and a.rig_id() == b.rig_id()
 
 
 ## Create the per-act controller, owned here until `end_act()`.
@@ -271,16 +260,16 @@ func _attach() -> void:
 	var refined := GEOMETRY.refined_winking_mesh(mesh.mesh as ArrayMesh)
 	if refined != null:
 		mesh.mesh = refined
-	var current := form()
-	placement.set_mesh(mesh, attach.bone_inverse, current.rig)
-	placement.load(current.fit_id)
+	var current := handle()
+	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
+	placement.load(current.fit_id())
 	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
 	shapes.set_mesh(mesh)
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
 	coat_line.set_mesh(mesh, attach.skeleton)
 	_ensure_line_debug()
-	appearance.set_form(current)
+	appearance.set_handle(current)
 	appearance.set_mesh(mesh, attach.skeleton)
 	appearance.attach_parts()
 	attach.mark_owned()

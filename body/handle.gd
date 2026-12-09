@@ -1,7 +1,10 @@
 extends RefCounted
 ## A stable presented body: the current node, its form, the identity id and the typed world views
-## resolved from that node. The node and the form may change; this object does not. Only the act's
-## body package retargets it, and a consumer reads the node at use instead of caching it.
+## resolved from that node. The node and the form may change; this object does not. The body
+## component is the only writer, and a consumer reads the node at use instead of caching it.
+##
+## One handle per presented entity: `for_id` is how the act, the anatomy and the change service ask
+## for the same object instead of each building one.
 
 const BodyForm := preload("form.gd")
 const World := preload("../world/api.gd")
@@ -16,6 +19,9 @@ const Self := preload("handle.gd")
 var _node: Node3D = null
 var _form: BodyForm.BodyForm = null
 var _id := ""
+## A weak cache only: it never owns a handle, so the lifetime question stays with the consumers and
+## a dead entry is replaced the next time that id is asked for.
+static var _by_id: Dictionary[String, WeakRef] = {}
 ## The typed views are re-pointed on every bind and dropped by the clear.
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
@@ -27,16 +33,47 @@ var _tail: Tail = null
 
 
 ## A null form becomes BodyForm.default_form(node); the sub-views are created once here and
-## retained across every retarget.
+## retained across every retarget. A handle built with an id is the one handle for that entity.
 func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null) -> void:
 	_id = id
 	_physical = BodyPhysical.new(self)
 	_coat = Coat.new(self)
 	_tail = Tail.new(self)
 	_bind(node, form if form != null else BodyForm.default_form(node))
+	if not id.is_empty():
+		_by_id[id] = weakref(self)
 
 
-## Internal: retarget to the presented body and form. Session/actions only.
+## The one handle for this entity: created bound on the first ask, and the body presented last for
+## that id owns it. The id is the caller's identity key, and the mod's own one-live-body-per-identity
+## rule (the mares roster keys by it too) is what makes that unambiguous; a null node revises the
+## form on the body already bound.
+static func for_id(id: String, node: Node3D, form: BodyForm.BodyForm = null) -> Self:
+	var ref: WeakRef = _by_id.get(id)
+	var body: Self = ref.get_ref() as Self if ref != null else null
+	if body == null:
+		return Self.new(node, id, form)
+	if node != null and body.presented_is(node):
+		body.adopt(null, form)
+	else:
+		body.adopt(node, form)
+	return body
+
+
+## This entity now presents `node` with `form`; false when the node is missing. A null node revises
+## the form on the body already bound.
+func adopt(node: Node3D, form: BodyForm.BodyForm = null) -> bool:
+	if node == null:
+		if form != null:
+			_set_form(form)
+		return true
+	if not is_instance_valid(node):
+		return false
+	_bind(node, form if form != null else BodyForm.default_form(node))
+	return true
+
+
+## Internal: retarget to the presented body and form. `for_id` only.
 func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_node = node if is_instance_valid(node) else null
 	_form = form if form != null else BodyForm.default_form(_node)
@@ -44,13 +81,13 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_navigator = World.navigator(_node) if _node != null else null
 
 
-## Internal: replace the form on the same presented body. Session/actions only.
+## Internal: replace the form on the same presented body. `for_id` only.
 func _set_form(form: BodyForm.BodyForm) -> void:
 	if form != null:
 		_form = form
 
 
-## Internal: drop the node and views but keep the id. Session/actions only.
+## Internal: drop the node and views but keep the id. `for_id` only.
 func _clear() -> void:
 	_node = null
 	_pony = null
@@ -92,6 +129,16 @@ func display_name() -> String:
 	if is_instance_valid(_node):
 		return str(_node.name)
 	return _id
+
+
+## The body-fit key the anatomy's placement rows resolve against.
+func fit_id() -> String:
+	return _form.fit_id if _form != null else ""
+
+
+## The body-shape key the pose and the anatomy measure her from; empty is the shared mare body.
+func rig_id() -> String:
+	return _form.rig_id if _form != null else ""
 
 
 ## The presented body's live scale; 1.0 when the body is gone.
@@ -220,7 +267,6 @@ func navigator() -> World.Navigator:
 func physical() -> BodyPhysical:
 	return _physical
 
-
 ## The coat query and the flank patch it reads. It reads the current node at use and follows a
 ## retarget; this is how a hand asks her body where the coat is.
 func coat() -> Coat:
@@ -285,7 +331,6 @@ func set_flag(name: String, on: bool) -> void:
 ## True while the named flag is set on her body.
 func has_flag(name: String) -> bool:
 	return is_instance_valid(_node) and _node.has_meta(name)
-
 
 ## What the wardrobe would have on her now, the game's own kinds; empty without a wardrobe or a
 ## live body.

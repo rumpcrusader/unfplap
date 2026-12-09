@@ -1,11 +1,13 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## Pure anatomy helpers: the princess body profile and the off-roster list. The stable pony id is
-## `shared/pony_id.gd` and the adult capability is the mares service.
+## Pure anatomy helpers: the body-fit key, the body-shape key and the off-roster list. The stable
+## pony id is `shared/pony_id.gd`, the geometry is `shared/body_rig.gd`, and the adult capability is
+## the mares service.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_identity.gd
 
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
-
 
 
 class FakeIdentity extends Resource:
@@ -25,14 +27,14 @@ func _identity(id: String, character_id := "") -> FakeIdentity:
 
 
 func run() -> void:
-	# A modded copy uses the canon body profile through character_id; an ordinary mare does not.
-	var copy: Array[float] = IDENTITY.body_profile(_identity("custom_celestia", "celestia"))
-	check(copy.size() == 3, "a modded Celestia copy uses the princess body profile")
-	check(IDENTITY.body_profile(_identity("luna")).size() == 3,
-		"the canon id selects the body profile")
-	check(IDENTITY.body_profile(_identity("not_a_base_mare")).is_empty(),
-		"an ordinary modded mare uses the normal body profile")
-	check(IDENTITY.body_profile(null).is_empty(), "no identity has no body profile")
+	# A modded copy uses the canon body shape through character_id; an ordinary mare does not.
+	check_eq(BODY_FORM.identity_key(_identity("custom_celestia", "celestia")), "celestia",
+		"a modded Celestia copy uses the princess body shape")
+	check_eq(BODY_FORM.identity_key(_identity("luna")), "luna",
+		"the canon id selects the body shape")
+	check(BODY_RIG.is_ordinary(BODY_FORM.identity_key(_identity("not_a_base_mare"))),
+		"an ordinary modded mare uses the normal body shape")
+	check(BODY_RIG.is_ordinary(BODY_FORM.identity_key(null)), "no identity has no body shape")
 
 	# The body-fit key: an integration's metadata, then character_id, then the identity id.
 	var pony := FakePony.new()
@@ -47,27 +49,27 @@ func run() -> void:
 	check(IDENTITY.body_fit_id(pony).is_empty(), "no identity has no body fit")
 	check(IDENTITY.body_fit_id(null).is_empty(), "no pony has no body fit")
 
-	# The profile follows the body she is wearing now, so a copy on a princess body fits that body
+	# The shape key follows the body she is wearing now, so a copy on a princess body fits that body
 	# and a princess wearing an ordinary body does not.
 	pony.identity = _identity("celestia")
-	check(IDENTITY.body_profile_for(pony).size() == 3,
-		"her own princess body names the profile")
+	check_eq(BODY_FORM.body_fit_id(pony), "celestia",
+		"her own princess body names the shape")
 	pony.set_meta("body_fit_id", "chrysalis")
-	check(IDENTITY.body_profile_for(pony).is_empty(),
-		"a princess wearing an ordinary body drops the princess profile")
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)),
+		"a princess wearing an ordinary body drops the princess shape")
 	pony.remove_meta("body_fit_id")
 	pony.identity = _identity("chrysalis", "celestia")
-	check(IDENTITY.body_profile_for(pony).size() == 3,
-		"a copied princess body names the profile")
-	check(IDENTITY.body_profile(pony.identity).size() == 3,
-		"the identity path keeps the copied body profile")
+	check_eq(BODY_FORM.body_fit_id(pony), "celestia",
+		"a copied princess body names the shape")
+	check_eq(BODY_FORM.identity_key(pony.identity), "celestia",
+		"the identity path keeps the copied body shape")
 	pony.set_meta("body_fit_id", "chrysalis")
-	check(IDENTITY.body_profile_for(pony).is_empty(),
-		"the body-fit metadata wins over the identity profile")
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)),
+		"the body-fit metadata wins over the identity shape")
 	pony.remove_meta("body_fit_id")
 	pony.identity = null
-	check(IDENTITY.body_profile_for(pony).is_empty(), "no identity has no worn body profile")
-	check(IDENTITY.body_profile_for(null).is_empty(), "no pony has no worn body profile")
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)), "no identity has no worn body shape")
+	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(null)), "no pony has no worn body shape")
 	pony.free()
 
 	# Deduplicated off-roster ids, excluding the base roster.

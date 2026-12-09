@@ -59,10 +59,10 @@ func follow_body_coat(pony: Node3D, flank: Node) -> bool:
 	return _core.follow_body_coat(pony, flank) if is_instance_valid(_core) else false
 
 
-## The presentation the roster calls when the body or form changed.
-func present(form: Variant = null) -> void:
+## The presentation the roster calls when the body or its form changed.
+func present(handle: Variant = null) -> void:
 	if is_instance_valid(_core):
-		_core.present(_pony, form)
+		_core.present(_pony, handle)
 
 
 func withdraw() -> void:

@@ -321,7 +321,9 @@ func _process(delta: float) -> void:
 	attach.apply_visibility(_act_visible())
 	PERF.end("anatomy_visibility")
 	# After visibility, so the vulva coat cut opens and closes with the mesh in the same poll.
+	PERF.begin("anatomy_coat_apply")
 	_apply_body_coat()
+	PERF.end("anatomy_coat_apply")
 	PERF.end("anatomy_process")
 
 

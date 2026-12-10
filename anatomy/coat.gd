@@ -43,6 +43,12 @@ var _near_state: Dictionary = {}
 var _near_entries: Dictionary = {}
 var _materials: Array = []
 var _targets: Array = []
+## The material-set identity and the shared uniform values last written. Every material takes one
+## input set, so a poll that changes neither writes no parameter at all.
+var _material_key := PackedInt64Array()
+var _uniform_values: Array = []
+var _last_uniforms: Array = []
+var _uniforms_valid := false
 
 
 func setup(pony_node: Node3D, shapes_node: RefCounted, rig_node: RIG) -> void:
@@ -159,6 +165,7 @@ func apply() -> void:
 	_rebuild_materials()
 	_ensure_zone_debug()
 	_apply_uniforms()
+	tick()
 
 
 ## Put the game shaders back; the per-pony material copies stay.
@@ -172,6 +179,8 @@ func restore() -> void:
 	_restore_near()
 	_materials.clear()
 	_targets.clear()
+	_material_key.clear()
+	_uniforms_valid = false
 	if is_instance_valid(_zone_debug):
 		_zone_debug.visible = false
 	_body_material = null
@@ -369,6 +378,27 @@ func _add_near_material(found: Dictionary, material: ShaderMaterial,
 
 
 func _rebuild_materials() -> void:
+	# The identity key is the whole rebuild trigger: a form, LOD or near rebuild changes it, and a
+	# steady poll must not clear and refill the lists or drop the uniform cache.
+	var key := PackedInt64Array()
+	if _body_patched:
+		if is_instance_valid(_body_material) and is_instance_valid(_body_mesh):
+			key.append(_body_material.get_instance_id())
+			key.append(_body_mesh.get_instance_id())
+			if is_instance_valid(_body_outline):
+				key.append(_body_outline.get_instance_id())
+				key.append(_body_mesh.get_instance_id())
+	for entry_v: Variant in _near_entries.values():
+		var entry := entry_v as Dictionary
+		var material := entry.get("material") as ShaderMaterial
+		var target := entry.get("mesh") as MeshInstance3D
+		if is_instance_valid(material) and is_instance_valid(target):
+			key.append(material.get_instance_id())
+			key.append(target.get_instance_id())
+	if key == _material_key:
+		return
+	_material_key = key
+	_uniforms_valid = false
 	_materials.clear()
 	_targets.clear()
 	if not _body_patched:
@@ -389,6 +419,7 @@ func _rebuild_materials() -> void:
 
 func _apply_uniforms() -> void:
 	if not _body_patched or not is_instance_valid(mesh) or shapes == null:
+		_uniforms_valid = false
 		return
 	var scale := maxf(mesh.transform.basis.get_scale().x, 0.0001)
 	var lip: float = float(shapes.lip_radius())
@@ -403,11 +434,13 @@ func _apply_uniforms() -> void:
 	var hole_vertical: float = lip * hole_height
 	var hole_depth: float = maxf(C.coat_hole_depth_mm, 0.0) / 1000.0 / scale
 	var hole_front: float = 0.01 / scale
-	var hole_open: float = 1.0 if is_instance_valid(mesh) and mesh.is_visible_in_tree() else 0.0
+	var hole_open: float = 1.0 if mesh.is_visible_in_tree() else 0.0
 	var still_centre := GEOMETRY.WINKING_OPENING \
 		+ Vector3.UP * (C.still_height_mm / 1000.0 / scale)
 	var still_radius := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.3,
 		JIGGLE_STILL_MIN_M / scale) * C.jiggle_still
+	var still_oval: float = C.still_oval
+	var still_fade: float = C.still_fade
 	var anal_centre: Vector3 = shapes.anal_mouth()
 	var anal_local: float = float(shapes.anal_local())
 	var anal_extreme := maxf(0.0, (anal_local - GEOMETRY.ANAL_OVER_R)
@@ -419,6 +452,41 @@ func _apply_uniforms() -> void:
 	_zone_fade = C.still_fade
 	# Follow the extrapolated V2 extreme so the visible body mound wraps the same ring.
 	var anal_scale := C.anal_scale * (1.0 + anal_extreme)
+	var anal_depth := C.anal_body_depth_mm / 1000.0 / scale * (1.0 + anal_extreme)
+	# Keep the body under the V2 lip: the indent must not reach past the outer lip. Slightly wider
+	# than the shaft; the extra 3 mm side lip flange covers the wall.
+	var anal_hole := maxf(anal_local, GEOMETRY.ANAL_OPEN_R) + 0.0015 / scale
+	# Every material takes the same values, so the set is compared once. A poll that did not move
+	# the shape, the pose scale or the visibility writes no parameter at all.
+	var values := _uniform_values
+	values.resize(23)
+	values[0] = anal_centre
+	values[1] = anal_scale
+	values[2] = BODY_ANAL_REACH / scale
+	values[3] = Vector3.BACK
+	values[4] = anal_depth
+	values[5] = anal_hole
+	values[6] = GEOMETRY.WINKING_OPENING
+	values[7] = Vector3.BACK
+	values[8] = spread
+	values[9] = reach
+	values[10] = depth
+	values[11] = hole_radius
+	values[12] = hole_vertical
+	values[13] = Vector3.UP
+	values[14] = hole_depth
+	values[15] = hole_front
+	values[16] = hole_open
+	values[17] = still_centre
+	values[18] = still_radius
+	values[19] = Vector3.RIGHT
+	values[20] = Vector3.UP
+	values[21] = still_oval
+	values[22] = still_fade
+	if _uniforms_valid and values == _last_uniforms:
+		return
+	_last_uniforms = values.duplicate()
+	_uniforms_valid = true
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		if not is_instance_valid(material):
@@ -427,12 +495,8 @@ func _apply_uniforms() -> void:
 		material.set_shader_parameter("body_coat_anal_scale", anal_scale)
 		material.set_shader_parameter("body_coat_anal_reach", BODY_ANAL_REACH / scale)
 		material.set_shader_parameter("body_coat_anal_out", Vector3.BACK)
-		material.set_shader_parameter("body_coat_anal_depth",
-			C.anal_body_depth_mm / 1000.0 / scale * (1.0 + anal_extreme))
-		# Keep the body under the V2 lip: the indent must not reach past the outer lip.
-		# Slightly wider than the shaft; the extra 3 mm side lip flange covers the wall.
-		material.set_shader_parameter("body_coat_anal_hole_reach",
-			maxf(anal_local, GEOMETRY.ANAL_OPEN_R) + 0.0015 / scale)
+		material.set_shader_parameter("body_coat_anal_depth", anal_depth)
+		material.set_shader_parameter("body_coat_anal_hole_reach", anal_hole)
 		material.set_shader_parameter("body_coat_vulva_centre", GEOMETRY.WINKING_OPENING)
 		material.set_shader_parameter("body_coat_vulva_out", Vector3.BACK)
 		material.set_shader_parameter("body_coat_vulva_scale", spread)
@@ -448,9 +512,8 @@ func _apply_uniforms() -> void:
 		material.set_shader_parameter("body_coat_still_radius", still_radius)
 		material.set_shader_parameter("body_coat_still_right", Vector3.RIGHT)
 		material.set_shader_parameter("body_coat_still_up", Vector3.UP)
-		material.set_shader_parameter("body_coat_still_oval", C.still_oval)
-		material.set_shader_parameter("body_coat_still_fade", C.still_fade)
-	tick()
+		material.set_shader_parameter("body_coat_still_oval", still_oval)
+		material.set_shader_parameter("body_coat_still_fade", still_fade)
 
 
 func _ensure_zone_debug() -> void:

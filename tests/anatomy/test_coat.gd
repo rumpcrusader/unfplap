@@ -398,6 +398,36 @@ func run() -> void:
 		var mask := near_mask as PackedFloat32Array
 		check(mask[0] > 0.5 and mask[1] < 0.5,
 			"only the MareBody palette entry gets the coat deform")
+	# The poll compares one shared value set for every material: a steady poll writes nothing, and
+	# a changed shape or an added material is rewritten at the next poll.
+	near_mesh.mesh = BoxMesh.new()
+	var coat_shapes := SHAPES.new()
+	coat_shapes.setup(near_pony, near_pony)
+	coat_shapes.set_mesh(near_mesh)
+	near_coat.setup(near_pony, coat_shapes, RIG.new())
+	near_coat.set_mesh(near_mesh, null)
+	near_coat.call("_rebuild_materials")
+	near_coat.call("_apply_uniforms")
+	check(palette.get_shader_parameter("body_coat_vulva_scale") is float,
+		"the poll publishes the vulva scale")
+	palette.set_shader_parameter("body_coat_vulva_scale", 42.0)
+	near_coat.call("_apply_uniforms")
+	check(is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
+		"an unchanged value set is not rewritten")
+	coat_shapes.set_grip(0.03, false)
+	near_coat.call("_apply_uniforms")
+	check(not is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
+		"a changed shape is rewritten on the next poll")
+	var palette2 := ShaderMaterial.new()
+	palette2.shader = near_coat_source
+	near_pony._near = {"groups": [{"mi": near_mesh,
+		"group": {"variants": {"full": {"outputs": [{"entries": entries}, {"entries": entries}]}}},
+		"built": {"full": {"materials": [palette, palette2]}}}]}
+	near_coat.call("_refresh_near")
+	near_coat.call("_rebuild_materials")
+	near_coat.call("_apply_uniforms")
+	check(palette2.get_shader_parameter("body_coat_vulva_scale") is float,
+		"a material added to the set receives the values")
 	near_coat.call("restore")
 	check(palette.shader == near_coat_source and hull.shader == near_coat_source,
 		"the near palette shaders restore exactly")

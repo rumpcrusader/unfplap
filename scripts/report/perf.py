@@ -682,7 +682,10 @@ def main() -> int:
             shutil.move(str(video), str(target_video))
         run.setdefault("run", {})["video"] = target_video.name
     if args.log is not None and args.log.expanduser().is_file():
-        shutil.copy2(args.log.expanduser(), run_dir / "run.log")
+        source = args.log.expanduser()
+        target_log = run_dir / "run.log"
+        if source.resolve() != target_log.resolve():
+            shutil.copy2(source, target_log)
         run.setdefault("run", {})["log"] = "run.log"
     baseline_path = find_baseline(out_dir, stem, args.baseline)
     view = build_view(run, title=args.title, target_mod=args.target_mod_ms,

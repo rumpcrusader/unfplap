@@ -52,7 +52,25 @@ not release the mod and it does not change the mod's version or changelog.
   failure; do not report that as a mod failure.
 - Record the exact commands and their status lines in the final report.
 
-## 3. Fix in the smallest unit
+## 3. Source-run mod set
+
+A source run reads only `user://mods`; the installed game's bundled mods are not on that path. When
+the installed game has just updated, sync its bundled set into the source-run folder before a source
+boot:
+
+- Run `sync_bundled_mods.py --dry-run` in this skill directory first. It reads the install's
+  `mods/bundled/bundled_mods.json`, compares the player packs by id and version, and prints the
+  moves and copies.
+- Apply it with `--install PATH --user-mods PATH` when the defaults do not match the machine. It
+  backs up the duplicate player packs beside the mods folder, copies the bundled `.pck` files and
+  preserves the player's file-name switches in `mods.cfg`; the bundled `default_on: false` and
+  `debug_only` files are disabled unless the player already chose otherwise.
+- Keep the player's own mods; a bundled mod the player switched off stays off. A pack that replaces
+  game files and was made for an older game version is held; switch it on in Settings > Mods only
+  when the user wants it.
+- Verify with a source boot and the installed game's Settings > Mods.
+
+## 4. Fix in the smallest unit
 
 - Change the boundary first; callers should not need to know a game member moved.
 - Fix a non-boundary integration where it lives, with the smallest change that preserves its
@@ -64,7 +82,7 @@ not release the mod and it does not change the mod's version or changelog.
   agent's call.
 - No game-repo edits and no JSON merges into game data.
 
-## 4. Metadata and ownership
+## 5. Metadata and ownership
 
 - `mod.json.game_version` follows the game's base version and the release tooling's equality rule.
   A patch release may not move it; a compatibility bump is a separate commit from release metadata.
@@ -73,7 +91,7 @@ not release the mod and it does not change the mod's version or changelog.
 - The cross-mod API and the frozen shared modules keep their approval rules; a base-game update
   never authorizes a surface change.
 
-## 5. Verify and report
+## 6. Verify and report
 
 - Before the commit: the touched suites, the quick parse gate and lint.
 - Once at the end of the code phase: the full check and the full suite.
@@ -85,7 +103,7 @@ not release the mod and it does not change the mod's version or changelog.
   - what was checked and deliberately left alone;
   - every environment failure and the setup step that clears it.
 
-## 6. Commit
+## 7. Commit
 
 - One scoped, imperative subject line, no body, no push.
 - The code, its tests and the doc sentences the change makes false are one commit.

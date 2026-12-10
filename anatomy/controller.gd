@@ -72,7 +72,11 @@ var _act: ACT
 ## Material, skin tones, teats and the skin strip.
 var appearance: APPEARANCE
 var _rig_logged := false
-## integration: visibility is polled, not rewritten every frame, and act-only can hide it.
+## The creation order that feeds the poll phase.
+static var _poll_phase_seq := 0
+## integration: visibility is polled, not rewritten every frame, and act-only can hide it. The
+## clock starts at a phase spread across the interval; the roster attaches together, so a shared
+## phase would poll every controller in the same frame.
 var _visibility_clock := 0.0
 ## The frame-path toggles, read on setup/refresh/apply_live. A live edit applies there.
 var _coat_line_on := false
@@ -117,6 +121,7 @@ func setup(pony_node: Node3D, handle_node: Body, rig_node: RIG,
 	appearance.set_handle(handle())
 	_read_hull_settings()
 	_read_toggles()
+	_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
 	invalidate_entrance()
 
 
@@ -284,6 +289,13 @@ func _attach() -> void:
 	_apply_body_coat()
 	invalidate_entrance()
 	L.debug("attached lift=%.3f", [PLACEMENT.LIFT])
+
+
+## The golden-ratio step spreads the attached roster's polls across the interval instead of having
+## every controller cross on the same frame.
+static func _next_poll_phase() -> float:
+	_poll_phase_seq += 1
+	return fposmod(float(_poll_phase_seq) * 0.618033988749895, 1.0)
 
 
 func _process(delta: float) -> void:

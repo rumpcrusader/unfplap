@@ -6,6 +6,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
 const API := preload("res://mods/unfplap/anatomy/core.gd")
+const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
+const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
@@ -139,6 +142,23 @@ func run() -> void:
 	C._set_value("anatomy_mode", anatomy_mode)
 	root.remove_child(rigged)
 	rigged.free()
+
+	# The roster attaches together, so the poll clock starts at a spread phase: a shared one would
+	# poll every controller in the same frame.
+	var first := CONTROLLER.new()
+	first.setup(null, null, RIG.new())
+	var second := CONTROLLER.new()
+	second.setup(null, null, RIG.new())
+	var first_clock: float = first.get("_visibility_clock")
+	var second_clock: float = second.get("_visibility_clock")
+	check(first_clock > 0.0 and second_clock > 0.0 \
+		and first_clock <= ATTACH.VISIBILITY_POLL_S \
+		and second_clock <= ATTACH.VISIBILITY_POLL_S,
+		"the poll starts inside its first interval")
+	check(absf(first_clock - second_clock) >= ATTACH.VISIBILITY_POLL_S * 0.1,
+		"consecutive controllers start at different poll phases")
+	first.free()
+	second.free()
 
 	api.shutdown()
 	root.remove_child(api)

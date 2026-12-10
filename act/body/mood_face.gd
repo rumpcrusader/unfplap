@@ -62,16 +62,8 @@ func tick(delta: float) -> void:
 
 func _apply_face() -> void:
 	var face_view := body.face() if body != null else null
-	if face_view == null:
-		return
-	var controller := face_view.controller()
-	if controller == null or not is_instance_valid(controller):
-		return
-	if not controller.has_method("set_dialogue"):
-		return
-	if face_view.dialogue_face().is_empty():
-		face_view.set_dialogue(face)
-		_applied_face = true
+	if face_view != null:
+		_applied_face = face_view.apply_face(face)
 
 
 func _apply_blush() -> void:
@@ -99,14 +91,8 @@ func _clear_face() -> void:
 	if not _applied_face or body == null:
 		return
 	var face_view := body.face()
-	if face_view == null:
-		return
-	var controller := face_view.controller()
-	if controller == null or not is_instance_valid(controller) \
-			or not controller.has_method("clear_dialogue"):
-		return
-	if face_view.dialogue_face() == face:
-		face_view.clear_dialogue()
+	if face_view != null:
+		face_view.clear_face(face)
 
 
 func _finish(reason := "") -> void:

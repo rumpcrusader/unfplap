@@ -57,8 +57,10 @@ revision refreshes without a suspend.
 
 The body owns face, reactions, kiss, wings and the per-act voice. Her expression controller and
 dialogue face are the body's own face view; the act's face part and the held post-act face ask her
-body for it, and the one-shot face serves a caller with no act. The same face view owns the boop
-heart burst, including a burst moved to an authored origin, so the act names only the point. The standing wing controller holds
+body for it, and the one-shot face serves a caller with no act. The view holds a dialogue face only
+when no other owner holds one, and clears only the face it still owns; the callers name the face,
+not the controller. The same face view owns the boop heart burst, including a burst moved to an
+authored origin, so the act names only the point. The standing wing controller holds
 both wings half-open and folds the near wing closed on the leaning side, completing the fold with
 the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;

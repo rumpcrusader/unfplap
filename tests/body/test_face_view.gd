@@ -130,14 +130,18 @@ func _check_body_view() -> void:
 	var view := body.face()
 	check_not_null(view, "a bound body answers a face view")
 	check_same(view, body.face(), "the body keeps one face view instance")
-	check_same(view.controller(), _expressions_of(pony), "the view reads her controller")
+	check(view.apply_face("shy"), "the view holds a free dialogue face")
+	check_eq(_expressions_of(pony).dialogue_face, "shy", "the view reaches her controller")
+	check(view.clear_face("shy"), "the view clears its own dialogue face")
 	check(body.face().line_faces().has("shy"), "the view hands back the game's line-face table")
 
 	var other := _make_pony("FaceOther")
 	body._bind(other, BODY_FORM.default_form(other))
 	check_not_null(body.face(), "a retarget keeps a face view")
-	check_same(body.face().controller(), _expressions_of(other),
-		"the retarget reads the new body's controller")
+	check(body.face().apply_face("shy"), "the retarget reaches the new body's controller")
+	check_eq(_expressions_of(other).dialogue_face, "shy",
+		"the retarget reaches the new body's controller")
+	check(body.face().clear_face("shy"), "the retarget clears its own dialogue face")
 	check_ne(body.face(), view, "the retarget rebuilds the face view")
 
 	body._clear()
@@ -148,11 +152,11 @@ func _check_body_view() -> void:
 	var gone_body := BODY.new(gone, "face_gone", null)
 	var kept := gone_body.face()
 	gone.free()
-	check_null(kept.controller(), "a freed body answers no controller")
+	check(not kept.apply_face("shy"), "a freed body holds no dialogue face")
 	check_eq(kept.dialogue_face(), "", "a freed body answers no dialogue face")
 	check(not kept.celebrate(), "a freed body has no heart burst")
 	kept.sustain_blush(0.5)
-	check_null(kept.controller(), "a freed body's blush write leaves no controller")
+	check(not kept.apply_face("shy"), "a freed body's blush write still holds no face")
 
 
 func _check_methods() -> void:
@@ -162,7 +166,7 @@ func _check_methods() -> void:
 	var mouth := pony.head.mouth as FakeMouth
 	var view := FACE_VIEW.new(pony)
 
-	check_same(view.controller(), expressions, "the view reaches the expression controller")
+	check_eq(view.dialogue_face(), "", "a fresh view holds no dialogue face")
 	view.touch("unfplap", 0.4, 0.1)
 	check_eq(expressions.touches, ["unfplap"], "the touch reaches the controller")
 	view.release_touch("unfplap")
@@ -177,11 +181,12 @@ func _check_methods() -> void:
 	expressions.fluster_amount = 0.6
 	check_approx(view.fluster_amount(), 0.6, "the fluster amount is read")
 
-	view.set_dialogue("smile")
-	check_eq(view.dialogue_face(), "smile", "a dialogue face is set and read")
-	view.finish_dialogue(2.5)
+	check(view.apply_face("smile"), "a dialogue face is set and read")
+	check_eq(view.dialogue_face(), "smile", "the dialogue face reads back")
+	check(not view.apply_face("relaxed"), "a held face refuses another owner")
+	check(view.apply_face("smile", 2.5, "smile"), "the same owner may replace its face")
 	check_eq(expressions.dialogue_end.back(), 2.5, "the dialogue finish reaches the controller")
-	view.clear_dialogue()
+	check(view.clear_face("smile"), "the dialogue clear reaches the controller")
 	check_eq(expressions.clears, 1, "the dialogue clear reaches the controller")
 	check_eq(view.dialogue_face(), "", "the cleared dialogue face reads empty")
 
@@ -194,7 +199,7 @@ func _check_methods() -> void:
 	check(view.line_faces().has("shy"), "the line-face table is the game's own")
 
 	var bare := FACE_VIEW.new(null)
-	check_null(bare.controller(), "an absent body has no controller")
+	check(not bare.apply_face("shy"), "an absent body holds no face")
 	check_eq(bare.dialogue_face(), "", "an absent body has no dialogue face")
 	check_approx(bare.fluster_amount(), 0.0, "an absent body has no fluster")
 	check(not bare.celebrate(), "an absent body has no heart burst")
@@ -202,9 +207,8 @@ func _check_methods() -> void:
 	bare.release_touch("unfplap")
 	bare.stare(true)
 	bare.fluster(1.0)
-	bare.set_dialogue("smile")
-	bare.finish_dialogue(1.0)
-	bare.clear_dialogue()
+	check(not bare.apply_face("smile", 1.0), "an absent body applies no face")
+	check(not bare.clear_face("smile"), "an absent body clears no face")
 	bare.sustain_blush(0.5)
 	bare.set_expression("pout", 0.2)
 	check_eq(bare.dialogue_face(), "", "every absent-body write leaves the typed empty answers")

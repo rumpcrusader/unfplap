@@ -177,7 +177,7 @@ func beat_context() -> Beat:
 ## The act's smile and lids.
 func set_face(smile: float, lids: float) -> void:
 	var face_view := _face()
-	if face_view == null or face_view.controller() == null:
+	if face_view == null:
 		return
 	face_view.touch("unfplap_state", smile, 0.0)
 	face_view.stare(true, lids)
@@ -187,7 +187,7 @@ func set_face(smile: float, lids: float) -> void:
 func clear_face() -> void:
 	_end_glance_face()
 	var face_view := _face()
-	if face_view == null or face_view.controller() == null:
+	if face_view == null:
 		return
 	face_view.stare(false)
 	face_view.release_touch("unfplap_state")
@@ -206,7 +206,7 @@ func eyes_for(phase_value: int, close_rewarded: bool, eyes_active: bool) -> void
 ## face phase (`Phase`), not the Act's state name.
 func eyes_tick(context: Beat) -> void:
 	var face_view := _face()
-	if face_view == null or face_view.controller() == null:
+	if face_view == null:
 		return
 	if context.eyes_active or _now() < stare_release_until or _glance_face_on:
 		if not act_eyes_released:
@@ -231,7 +231,7 @@ func eyes_tick(context: Beat) -> void:
 ## already sums and the two mouth shapes. The camera owns the amount and the aim.
 func kiss_face(amount: float) -> void:
 	var face_view := _face()
-	if face_view == null or face_view.controller() == null:
+	if face_view == null:
 		return
 	if amount <= 0.0001:
 		if not _kiss_face_on:
@@ -297,18 +297,10 @@ func set_act_face(face: String, hold_s: float) -> bool:
 		return false
 	if not ActFace.valid_face(face, face_view.line_faces()):
 		return false
-	var controller := face_view.controller()
-	if controller == null or not is_instance_valid(controller) \
-			or not controller.has_method("set_dialogue"):
-		return false
-	var current := dialogue_face()
-	if not current.is_empty() and current != act_face:
+	if not face_view.apply_face(face, hold_s, act_face):
 		if debug_enabled:
-			L.debug("skip face=%s owner=line current=%s", [face, current])
+			L.debug("skip face=%s owner=line current=%s", [face, dialogue_face()])
 		return false
-	face_view.set_dialogue(face)
-	if hold_s > 0.0:
-		face_view.finish_dialogue(hold_s)
 	act_face = face
 	if debug_enabled:
 		L.debug("set face=%s hold=%.1f", [face, hold_s])
@@ -321,13 +313,8 @@ func end_face() -> void:
 	if act_face.is_empty():
 		return
 	var face_view := _face()
-	if face_view != null:
-		var controller := face_view.controller()
-		if controller != null and controller.has_method("clear_dialogue") \
-				and dialogue_face() == act_face:
-			face_view.clear_dialogue()
-			if debug_enabled:
-				L.debug("clear face=%s", [act_face])
+	if face_view != null and face_view.clear_face(act_face) and debug_enabled:
+		L.debug("clear face=%s", [act_face])
 	act_face = ""
 
 

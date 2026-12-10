@@ -21,7 +21,7 @@ func _init(pony: Node) -> void:
 
 
 ## Her expression controller; null when the body has none or carries another script.
-func controller() -> GameExpressions:
+func _controller() -> GameExpressions:
 	if not is_instance_valid(_pony):
 		return null
 	return _pony.get("expressions") as GameExpressions
@@ -29,20 +29,20 @@ func controller() -> GameExpressions:
 
 ## Add a smile and lid weight under `source`; the game sums the sources itself.
 func touch(source: String, smile: float, lids: float) -> void:
-	var expressions := controller()
+	var expressions := _controller()
 	if expressions != null:
 		expressions.touch(source, smile, lids)
 
 
 func release_touch(source: String) -> void:
-	var expressions := controller()
+	var expressions := _controller()
 	if expressions != null:
 		expressions.release_touch(source)
 
 
 ## Hold or release the stare; a NAN `lids` keeps the game's own default.
 func stare(on: bool, lids: float = NAN) -> void:
-	var expressions := controller()
+	var expressions := _controller()
 	if expressions == null:
 		return
 	if is_nan(lids):
@@ -52,38 +52,46 @@ func stare(on: bool, lids: float = NAN) -> void:
 
 
 func fluster(seconds: float, peeks: bool = true) -> void:
-	var expressions := controller()
+	var expressions := _controller()
 	if expressions != null:
 		expressions.fluster(seconds, peeks)
 
 
 func fluster_amount() -> float:
-	var expressions := controller()
+	var expressions := _controller()
 	return expressions.fluster_amount if expressions != null else 0.0
 
 
 ## The face the controller is speaking through; empty when it holds none.
 func dialogue_face() -> String:
-	var expressions := controller()
+	var expressions := _controller()
 	return expressions.dialogue_face if expressions != null else ""
 
 
-func set_dialogue(face: String) -> void:
-	var expressions := controller()
-	if expressions != null:
-		expressions.set_dialogue(face)
+## Hold a dialogue face unless another owner already holds one. `owner` is the face this caller
+## already holds; empty means only an empty controller is accepted. Returns whether it applied.
+func apply_face(face: String, hold_s: float = 0.0, owner: String = "") -> bool:
+	var expressions := _controller()
+	if expressions == null or face.is_empty():
+		return false
+	var current := expressions.dialogue_face
+	if not current.is_empty() and current != owner:
+		return false
+	expressions.set_dialogue(face)
+	if hold_s > 0.0:
+		expressions.finish_dialogue(hold_s)
+	return true
 
 
-func finish_dialogue(seconds: float) -> void:
-	var expressions := controller()
-	if expressions != null:
-		expressions.finish_dialogue(seconds)
-
-
-func clear_dialogue() -> void:
-	var expressions := controller()
-	if expressions != null:
-		expressions.clear_dialogue()
+## Clear the dialogue face only when it is still `face`; true when it cleared one.
+func clear_face(face: String) -> bool:
+	var expressions := _controller()
+	if expressions == null or face.is_empty():
+		return false
+	if expressions.dialogue_face != face:
+		return false
+	expressions.clear_dialogue()
+	return true
 
 
 func sustain_blush(amount: float) -> void:
@@ -143,16 +151,9 @@ static func line_faces() -> Dictionary:
 ## reads the same line-face table the act's face part does and refuses when a spoken line owns the
 ## face.
 static func react(pony: Node, face: String, seconds: float = 3.0) -> bool:
-	if not is_instance_valid(pony):
+	if not is_instance_valid(pony) or not ActFace.valid_face(face, line_faces()):
 		return false
-	var view := SELF.new(pony)
-	var hold := ActFace.react_hold(pony, face, seconds, line_faces())
-	if hold < 0.0:
-		return false
-	view.set_dialogue(face)
-	if hold > 0.0:
-		view.finish_dialogue(hold)
-	return true
+	return SELF.new(pony).apply_face(face, seconds, face)
 
 
 ## Her blush sustainer; null when the body has none or carries another script.

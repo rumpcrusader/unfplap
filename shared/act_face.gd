@@ -264,22 +264,3 @@ static func prompt_note(moment: String, mood := "") -> String:
 		% ", ".join(tags) \
 		+ "changes how you feel, you may add the game's feeling tag after your spoken words, " \
 		+ "such as [mood: annoyed]."
-
-
-## The hold a one-shot face may take, or `-1.0` when a spoken line owns the face. The caller
-## writes it; this stays a pure verdict so no scene write lives in `shared/`.
-static func react_hold(pony: Variant, face: String, seconds := 3.0,
-		line_faces := {}) -> float:
-	if not valid_face(face, line_faces) or not pony is Object or not is_instance_valid(pony):
-		return -1.0
-	var expressions: Variant = pony.get("expressions")
-	if expressions == null or not is_instance_valid(expressions) \
-			or not expressions.has_method("set_dialogue"):
-		return -1.0
-	var current := ""
-	var value: Variant = expressions.get("dialogue_face")
-	if value is String:
-		current = value
-	if not current.is_empty() and current != face:
-		return -1.0
-	return seconds

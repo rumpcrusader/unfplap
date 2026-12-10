@@ -62,11 +62,13 @@ plays the video under the stat badges and links the run log (opened on click, ne
 default). The view is the same one `./lab-perf.sh` writes into `dist/perf/`: scenario table,
 per-frame stacked timeline, profiler windows, chunk tree, spikes, coverage, baseline diff and the
 soft target. A chunk whose `PERF.begin("key")` lives in one file links to that class in the map.
-Recording is optional: `lab-perf.sh` starts a recorder command (`UNFPLAP_PERF_RECORDER`, by
-default `scripts/report/record_obs.sh`) that records until SIGINT and writes its video to the
-path it is given. The OBS adapter reads its scene names from `dist/perf/recorder.env`
-(gitignored) or the environment; with no recorder or no OBS the report is written without a
-video.
+Recording is optional: once the lab reports the normal world, `lab-perf.sh` starts a recorder
+command (`UNFPLAP_PERF_RECORDER`, by default `scripts/report/record_kmsgrab.sh`) that records
+until SIGINT and writes its video to the path it is given. The kmsgrab adapter samples the
+display's scanout buffer, so it stays correct for a fullscreen game, and needs
+`sudo setcap cap_sys_admin+ep dist/tools/ffmpeg-kmsgrab` once; the OBS adapter is the fallback.
+Both read `dist/perf/recorder.env` (gitignored) or the environment for their overrides. With no
+recorder the report is written without a video.
 Nothing here runs the lab: it needs display `:0`, so `./lab-perf.sh` stays the only way to
 produce a run.
 

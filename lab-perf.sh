@@ -3,7 +3,8 @@
 # On demand only: not part of the test gate or CI; needs display :0.
 # Usage: ./lab-perf.sh [--baseline auto|FILE]
 # Godot 4.5 and python3 must be on PATH. The game window must be visible on the primary display.
-# Recording is optional; scripts/report/record_obs.sh is the default adapter.
+# Recording is optional; scripts/report/record_kmsgrab.sh is the default adapter and starts once
+# the world is up, so the clip is the run and not the loading screen.
 # The lab writes its raw JSON under user://; the report is copied into dist/perf/ (gitignored).
 
 set -euo pipefail
@@ -37,12 +38,14 @@ printf 'Perf log: %s\n' "$ROOT/last-run.log"
 printf 'Perf report: %s\n' "$ROOT/dist/perf/index.html"
 
 # Recording is optional. A recorder is any command that records until SIGINT/SIGTERM and then
-# writes its video to the path it was given; the shipped OBS adapter is the default. With no
-# recorder, or when it finds no OBS, the report is still written without a video.
+# writes its video to the path it was given. With no recorder, or when it cannot start, the
+# report is still written without a video.
 media="$ROOT/dist/perf/media"
 mkdir -p "$media"
 video_tmp="$media/.recording-$$.mp4"
-recorder="${UNFPLAP_PERF_RECORDER:-$ROOT/scripts/report/record_obs.sh}"
+recorder="${UNFPLAP_PERF_RECORDER:-$ROOT/scripts/report/record_kmsgrab.sh}"
+# A recorder killed before its final stop leaves a fragment next to the next run's clip.
+find "$media" -maxdepth 1 -name '.recording-*' -type f -delete 2>/dev/null || true
 rec_pid=""
 cleanup_recorder() {
 	if [[ -n "${rec_pid:-}" ]]; then
@@ -57,12 +60,46 @@ cleanup_recorder() {
 	fi
 }
 trap cleanup_recorder EXIT
-if [[ -x "$recorder" ]]; then
+
+# A recorder that samples the display stops seeing frames when the screen blanks, and the run has
+# no input for minutes, so the idle timer is held back for its length.
+inhibit=()
+if command -v systemd-inhibit >/dev/null 2>&1; then
+	inhibit=(systemd-inhibit --what=idle --who=unfplap-perf --why="perf lab run" --mode=block)
+fi
+
+status=0
+if ! command -v godot >/dev/null 2>&1; then
+	printf 'PERF_LAB_FAIL godot is not on PATH\n' >&2
+	exit 1
+fi
+timeout "${PERF_TIMEOUT:-1200}" "${inhibit[@]}" godot --xr-mode off \
+	--display-driver "$display" \
+	--path "$PROJECT_ROOT" \
+	-- --mod-src unfplap \
+	--skip-title \
+	--world-id unfplap-test-perf-world \
+	--lab res://mods/unfplap/tools/lab_perf.gd \
+	--season=summer \
+	> "$ROOT/last-run.log" 2>&1 &
+game_pid=$!
+printf 'Running the lab (log: %s)\n' "$ROOT/last-run.log"
+
+# The recorder starts with the world, not with the process: the game has taken the display by
+# then, so the framebuffer it samples keeps its size, and the clip is the run, not the load.
+for _ in $(seq 1 360); do
+	grep -q '\[unfplap perf\] normal world' "$ROOT/last-run.log" 2>/dev/null && break
+	kill -0 "$game_pid" 2>/dev/null || break
+	sleep 0.5
+done
+
+# Records only a live run: a failed launch leaves no half-written clip behind.
+if [[ -x "$recorder" ]] && kill -0 "$game_pid" 2>/dev/null; then
 	rm -f "$video_tmp" "$video_tmp.ready"
 	WAYLAND_DISPLAY="$WAYLAND_SAVED" DISPLAY=":0" "$recorder" "$video_tmp" \
 		> "$ROOT/last-record.log" 2>&1 &
 	rec_pid=$!
-	printf 'Recording the run window (log: %s)\n' "$ROOT/last-record.log"
+	printf 'Recording the display (log: %s)\n' "$ROOT/last-record.log"
 	for _ in $(seq 1 80); do
 		if [[ -f "$video_tmp.ready" ]] || ! kill -0 "$rec_pid" 2>/dev/null; then
 			break
@@ -73,17 +110,7 @@ else
 	printf 'No recorder at %s; the report will have no video.\n' "$recorder"
 fi
 
-status=0
-timeout "${PERF_TIMEOUT:-1200}" godot --xr-mode off \
-	--display-driver "$display" \
-	--path "$PROJECT_ROOT" \
-	-- --mod-src unfplap \
-	--skip-title \
-	--world-id unfplap-test-perf-world \
-	--lab res://mods/unfplap/tools/lab_perf.gd \
-	--season=summer \
-	2>&1 | tee "$ROOT/last-run.log" || status=$?
-
+wait "$game_pid" || status=$?
 cleanup_recorder
 
 report="$(sed -n 's/^\[unfplap perf\] PERF_REPORT //p' "$ROOT/last-run.log" | tail -n 1)"

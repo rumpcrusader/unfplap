@@ -949,30 +949,21 @@ func _in_heat() -> bool:
 func _mare_anatomy() -> Anatomy:
 	if _ctx == null or _ctx.mare == null:
 		return null
-	var node := _ctx.mare.node()
-	if not is_instance_valid(node):
-		return null
-	return node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
+	return _ctx.mare.find_attachment(Anatomy.NODE_NAME) as Anatomy
 
 
-## His anatomy node, resolved from the rig; null when the anatomy is off.
+## His anatomy node, resolved from the player's rig; null when the anatomy is off.
 func _anon_anatomy() -> AnonAnatomy:
 	if _ctx == null or _ctx.player == null:
 		return null
-	var rig := _ctx.player.rig()
-	if not is_instance_valid(rig):
-		return null
-	return rig.get_node_or_null(AnonAnatomy.NODE_NAME) as AnonAnatomy
+	return _ctx.player.find_attachment(AnonAnatomy.NODE_NAME) as AnonAnatomy
 
 
 ## Her per-mare cycle node, resolved from the presented body; null when the roster has none.
 func _mare_heat() -> Heat:
 	if _ctx == null or _ctx.mare == null:
 		return null
-	var node := _ctx.mare.node()
-	if not is_instance_valid(node):
-		return null
-	return node.get_node_or_null(Heat.NODE_NAME) as Heat
+	return _ctx.mare.find_attachment(Heat.NODE_NAME) as Heat
 
 
 func _on_caress() -> void:

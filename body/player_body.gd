@@ -32,6 +32,15 @@ func rig() -> Node3D:
 	return _rig if is_instance_valid(_rig) else null
 
 
+## The player is the rig and the body it shows: a named attachment may sit on either. The shown
+## body wins, the rig answers what the avatar does not carry.
+func find_attachment(name: String) -> Node:
+	var found := super.find_attachment(name)
+	if found != null or name.is_empty() or not is_instance_valid(_rig) or _rig == _visible:
+		return found
+	return _rig.get_node_or_null(name)
+
+
 ## The visible player body (AnonPony avatar, the rig's Body, or the rig).
 func visible_body() -> Node3D:
 	return _visible if is_instance_valid(_visible) else rig()

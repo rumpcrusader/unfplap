@@ -604,21 +604,15 @@ func _mare_anatomy() -> Anatomy:
 	var ctx := _ctx
 	if ctx == null or ctx.mare == null:
 		return null
-	var node := ctx.mare.node()
-	if not is_instance_valid(node):
-		return null
-	return node.get_node_or_null(Anatomy.NODE_NAME) as Anatomy
+	return ctx.mare.find_attachment(Anatomy.NODE_NAME) as Anatomy
 
 
-## His anatomy node, resolved from the rig; null when the anatomy is off.
+## His anatomy node, resolved from the player's rig; null when the anatomy is off.
 func _anon_anatomy() -> AnonAnatomy:
 	var ctx := _ctx
 	if ctx == null or ctx.player == null:
 		return null
-	var rig := ctx.player.rig()
-	if not is_instance_valid(rig):
-		return null
-	return rig.get_node_or_null(AnonAnatomy.NODE_NAME) as AnonAnatomy
+	return ctx.player.find_attachment(AnonAnatomy.NODE_NAME) as AnonAnatomy
 
 
 ## The pose family the act is in, from the live pose or the request's row.

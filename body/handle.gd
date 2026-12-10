@@ -237,6 +237,14 @@ func attach_node(node: Node, name: String) -> bool:
 	return true
 
 
+## One named child another part attached to her body, or null. This is the read side of
+## `attach_node`; the caller owns the game or integration name, the body owns the node.
+func find_attachment(name: String) -> Node:
+	if name.is_empty() or not is_instance_valid(_node):
+		return null
+	return _node.get_node_or_null(name)
+
+
 ## The collision body the game moves for her, for the floor and prop queries that exclude a
 ## capsule; null when the presented node is not one. `PlayerBody` answers with his rig.
 func collision() -> PhysicsBody3D:

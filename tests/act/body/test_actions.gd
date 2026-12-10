@@ -458,6 +458,10 @@ class FakePlayer extends PLAYER_BODY:
 		return rig_node
 	func visible_body() -> Node3D:
 		return rig_node
+	func find_attachment(name: String) -> Node:
+		if name.is_empty() or not is_instance_valid(rig_node):
+			return null
+		return rig_node.get_node_or_null(name)
 	func camera() -> Camera3D:
 		return camera_node
 

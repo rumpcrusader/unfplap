@@ -167,13 +167,12 @@ func _sync_fidgets(restore: bool) -> void:
 
 
 func _resolve_required() -> void:
-	var node := _body.node() if _body != null else null
-	if node == null:
+	if _body == null:
 		return
-	_feelings = node.get_node_or_null("KissingFeelings")
-	var excitement: Variant = node.get("excitement")
-	if excitement is Node and is_instance_valid(excitement):
-		_excitement = excitement as Node
+	_feelings = _body.find_attachment("KissingFeelings")
+	var excitement := _body.physical().excitement()
+	if is_instance_valid(excitement):
+		_excitement = excitement
 	if _excitement != null:
 		_beat = _excitement.get_node_or_null("Beat")
 

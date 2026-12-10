@@ -112,8 +112,9 @@ error.
 
 The body component is the only code that touches the raw presented node. Every other consumer asks
 the handle for the action or typed view it needs; it does not call `node()`, `rig()`,
-`visible_body()`, `anatomy()` or `affection()` itself. The act's presentation package writes the
-handle but is held to the same read rule.
+`visible_body()`, `anatomy()` or `affection()` itself. An integration that owns the name of a node
+on her body asks the handle for that named attachment; the body remains the only walker of the
+presented node. The act's presentation package writes the handle but is held to the same read rule.
 
 The body-access gate reports every raw access left in the mod and compares them with
 `architecture/body_access.json`. The ledger is the migration list and may only shrink.

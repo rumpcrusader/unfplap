@@ -145,6 +145,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_bind()
+	_check_attachments()
 	_check_camera()
 	_check_player_view()
 	_check_controls()
@@ -177,6 +178,39 @@ func _check_bind() -> void:
 	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
 	player._bind_player(_rig, _avatar)
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")
+
+
+## The named attachment read looks on the shown body first and falls back to the rig the game
+## moves; the player is the one handle with two nodes.
+func _check_attachments() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	var on_body := Node.new()
+	on_body.name = "PlayerBodyAttachment"
+	_avatar.add_child(on_body)
+	var on_rig := Node.new()
+	on_rig.name = "PlayerRigAttachment"
+	_rig.add_child(on_rig)
+	var on_both := Node.new()
+	on_both.name = "PlayerBothAttachment"
+	_avatar.add_child(on_both)
+	var rig_both := Node.new()
+	rig_both.name = "PlayerBothAttachment"
+	_rig.add_child(rig_both)
+	check_same(player.find_attachment("PlayerBodyAttachment"), on_body,
+		"the shown body's attachment answers first")
+	check_same(player.find_attachment("PlayerRigAttachment"), on_rig,
+		"a rig-only attachment falls back to the rig")
+	check_same(player.find_attachment("PlayerBothAttachment"), on_both,
+		"the shown body wins when both nodes carry the name")
+	check_null(player.find_attachment("PlayerMissingAttachment"),
+		"a missing attachment reads none")
+	check_null(player.find_attachment(""), "an empty attachment name reads none")
+	check_same(PLAYER_BODY.new(_rig).find_attachment("PlayerRigAttachment"), on_rig,
+		"a rig-only handle resolves its own attachment")
+	on_body.free()
+	on_rig.free()
+	on_both.free()
+	rig_both.free()
 
 
 func _check_camera() -> void:

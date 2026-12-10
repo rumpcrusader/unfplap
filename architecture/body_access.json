@@ -7,12 +7,6 @@
       "expires": "next-review"
     },
     {
-      "from": "act/body/actions.gd",
-      "access": "player.rig",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/body/face.gd",
       "access": "body.node",
       "reason": "The act's presentation package holds the node until it folds into the body component.",
@@ -64,12 +58,6 @@
       "from": "debug/executor.gd",
       "access": "body.node",
       "reason": "The debug tools hand the act's mare to the game's own idle API; waits for a typed action.",
-      "expires": "next-review"
-    },
-    {
-      "from": "integrations/kissing.gd",
-      "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"
     }
   ]

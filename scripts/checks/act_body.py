@@ -36,6 +36,7 @@ BODY_PHYSICAL_READERS = (
     "act/hold.gd",
     "act/camera/view.gd",
     "act/vr.gd",
+    "integrations/kissing.gd",
 )
 
 # The session-owned units. Player-bound internals belong to the pose facade/engine graph; their

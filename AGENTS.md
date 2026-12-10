@@ -15,8 +15,8 @@ are named after their subject. There is no index, and a new service or component
 `docs/<id>.md`.
 
 Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shipped defaults is
-`.opencode/skills/sync-settings/SKILL.md`; a boundary or dependency change starts at
-`ARCHITECTURE.md`.
+`.opencode/skills/sync-settings/SKILL.md`; performance analysis is
+`.opencode/skills/perf/SKILL.md`; a boundary or dependency change starts at `ARCHITECTURE.md`.
 
 ## Identity and scope
 

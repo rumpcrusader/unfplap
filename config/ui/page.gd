@@ -643,8 +643,10 @@ static func _native_settings_shown(page: Node) -> void:
 			return
 
 
+## The game's Mods warning card sits in the content column outside the scroll, so it hides with the
+## native pages rather than staying above the injected tab.
 static func _set_native_settings_visible(page: Node, value: bool) -> void:
-	for key: String in ["_scroll", "provider", "prompts", "feedback_notes", "controls_map"]:
+	for key: String in ["_scroll", "provider", "prompts", "feedback_notes", "controls_map", "_mods_warning"]:
 		var native_page: Variant = page.get(key)
 		if native_page is CanvasItem:
 			(native_page as CanvasItem).visible = value

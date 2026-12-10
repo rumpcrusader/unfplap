@@ -22,6 +22,20 @@ class ShapeTarget extends Node:
 		return true
 
 
+## The native pages the injected tab hides. The Mods warning card is the one outside the scroll.
+class FakeNativePage extends Node:
+	var _scroll := Control.new()
+	var provider := Control.new()
+	var prompts := Control.new()
+	var feedback_notes := Control.new()
+	var controls_map := Control.new()
+	var _mods_warning := Control.new()
+
+	func _init() -> void:
+		for control: Control in [_scroll, provider, prompts, feedback_notes, controls_map, _mods_warning]:
+			add_child(control)
+
+
 func run() -> void:
 	_check_act_key()
 	_check_sections()
@@ -33,9 +47,23 @@ func run() -> void:
 	_check_integrations_panel()
 	_check_section_folding()
 	_check_characters_form()
+	_check_native_pages_hidden()
 	if failures == 0:
 		print("CONFIG_UI_PASS")
 	finish()
+
+
+## The Unfplap tab hides every native page, the game's Mods warning card included; showing the
+## native pages brings them all back together.
+func _check_native_pages_hidden() -> void:
+	var page := FakeNativePage.new()
+	SETTINGS_UI._set_native_settings_visible(page, false)
+	check(not page._scroll.visible and not page.provider.visible and not page.prompts.visible \
+		and not page.feedback_notes.visible and not page.controls_map.visible \
+		and not page._mods_warning.visible, "the unfplap tab hides every native page")
+	SETTINGS_UI._set_native_settings_visible(page, true)
+	check(page._scroll.visible and page._mods_warning.visible, "native pages come back together")
+	page.free()
 
 
 ## The page context the service builds for a bound page.

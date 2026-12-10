@@ -40,7 +40,7 @@ timeout "${PERF_TIMEOUT:-1200}" godot --xr-mode off \
 	-- --mod-src unfplap \
 	--skip-title \
 	--world-id unfplap-test-perf-world \
-	--lab res://mods/unfplap/tests/test_lab_perf.gd \
+	--lab res://mods/unfplap/tools/lab_perf.gd \
 	--season=summer \
 	2>&1 | tee "$ROOT/last-run.log" || status=$?
 

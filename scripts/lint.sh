@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lint the shipped GDScript with gdlint 4.5.0. Tests and tools are excluded because gdtoolkit's
-# parser rejects some valid test syntax.
+# parser rejects some valid test syntax; the manual labs are tools but keep a pass of their own.
 # Usage: scripts/lint.sh
 # Godot is not needed; install the pin in scripts/requirements-lint.txt.
 
@@ -34,6 +34,13 @@ if [[ "${#test_files[@]}" -gt 0 ]]; then
 	( cd tests && gdlint "${test_files[@]#tests/}" )
 fi
 
+# The manual labs are tools, outside the shipped tree and the suite gate. They use the tests'
+# configuration and are linted from tests/ for the same reason the suites are.
+mapfile -t lab_files < <(git ls-files 'tools/lab*.gd')
+if [[ "${#lab_files[@]}" -gt 0 ]]; then
+	( cd tests && gdlint "${lab_files[@]/#/../}" )
+fi
+
 # The gate carries its own fixtures; a broken rule must fail here, not silently pass.
 if ! python3 "$ROOT/scripts/comments.py" --self-test >/dev/null; then
 	python3 "$ROOT/scripts/comments.py" --self-test
@@ -41,4 +48,4 @@ if ! python3 "$ROOT/scripts/comments.py" --self-test >/dev/null; then
 fi
 python3 "$ROOT/scripts/comments.py" --check
 
-printf 'LINT_PASS %d files\n' "$(( ${#files[@]} + ${#test_files[@]} ))"
+printf 'LINT_PASS %d files\n' "$(( ${#files[@]} + ${#test_files[@]} + ${#lab_files[@]} ))"

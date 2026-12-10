@@ -29,6 +29,6 @@ godot --xr-mode off \
 	-- --mod-src unfplap \
 	--skip-title \
 	--world-id unfplap-test-world \
-	--lab res://mods/unfplap/tests/test_lab.gd \
+	--lab res://mods/unfplap/tools/lab.gd \
 	--season=summer \
 	2>&1 | tee "$ROOT/last-run.log"

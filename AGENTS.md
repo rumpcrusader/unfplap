@@ -230,7 +230,7 @@ it fixes no file name. Its public surface is the reviewed file list in
 scripts/test.sh [<suite>...]  # no argument runs every suite; also --list, --smoke (failures only)
 scripts/check.sh [--parse]    # no argument parses every script and runs the static gate
 scripts/lint.sh               # gdlint over the shipped scripts
-./lab.sh                      # manual lab; also lab-stress.sh, lab-vr.sh
+./lab.sh                      # manual lab
 ./lab-perf.sh                 # on demand only; never part of the test gate or CI
 scripts/report.sh             # growth, perf and class map on one port; --dump, --self-test
 ```

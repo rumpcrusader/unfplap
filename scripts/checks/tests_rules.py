@@ -52,15 +52,11 @@ TEST_DEFAULT_FALLBACK = {
 }
 
 
-def is_lab(path: Path) -> bool:
-    return path.name.startswith("test_lab") or path.name == "test_stress_lab.gd"
-
-
 def test_suites() -> list[Path]:
-    """The runner's discovery: up to three path components below tests/, no manual labs."""
+    """The runner's discovery: up to three path components below tests/."""
     return sorted(
         path for path in TESTS.rglob("test_*.gd")
-        if len(path.relative_to(TESTS).parts) <= 3 and not is_lab(path)
+        if len(path.relative_to(TESTS).parts) <= 3
     )
 
 
@@ -138,7 +134,7 @@ def check_tests(failure: Failure) -> None:
                 failure.add("%s:%d reads a shipped data document outside its own suite" % (
                     name, line_of(text, match.start())))
         # Reading a file is reading a document; source and doc purity scans are the gate's job.
-        if not is_lab(path) and "get_file_as_string" in text and name not in TEST_FILE_READS:
+        if "get_file_as_string" in text and name not in TEST_FILE_READS:
             failure.add("%s reads a shipped file with FileAccess.get_file_as_string" % name)
         # A declaration default next to a numeric literal is a copied value, not a behaviour.
         for line, call in check_calls(text):

@@ -78,7 +78,7 @@ UNFPLAP_ASSET_CONTRACT=dist/asset_pack.local.json ./build.sh
 ```
 
 `--local` writes `dist/asset_pack.local.json` beside the archive. Both live under the ignored
-`dist/`. The manual labs (`lab.sh`, `lab-vr.sh`, `lab-stress.sh`) use it automatically when it
+`dist/`. The manual lab (`lab.sh`) uses it automatically when it
 exists. Tests and builds use it only when `UNFPLAP_ASSET_CONTRACT` is set: without the variable
 every gate keeps reading `scripts/asset_pack.json`. `fetch` and `--upload` always use the release
 contract, and `check_release.sh` clears the variable, so a local contract cannot reach a release.

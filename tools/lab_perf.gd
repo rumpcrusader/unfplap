@@ -1,4 +1,4 @@
-extends "res://mods/unfplap/tests/test_lab.gd"
+extends "res://mods/unfplap/tools/lab.gd"
 ## Automated perf lab: the world baseline and both offerable poses, sampled every frame.
 ## Run on demand only: it needs the live display, is not a suite, and is never part of the test
 ## gate or CI. The profiler's window rows and per-frame totals are both captured, so the report can
@@ -12,7 +12,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("tests/test_lab_perf")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab_perf")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const OUT_DIR := "user://unfplap-perf"

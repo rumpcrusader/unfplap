@@ -40,7 +40,7 @@ Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shippe
 
 ## How to work
 
-Read `WORKFLOW.md` before any task. Commit in small, testable units; never push.
+Read `WORKFLOW.md` before any task. Commit in small, testable units with a one-line subject and no body; never push.
 
 - **Docs follow the code, same commit.** Land the behavior, its tests and the sentences the change
   makes false in one commit. A standalone `docs:` commit is only for docs no code change touched: a

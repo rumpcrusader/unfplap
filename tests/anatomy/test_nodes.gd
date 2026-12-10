@@ -63,7 +63,7 @@ class StubHeat extends HEAT:
 		beats = 0
 		return value
 
-	func phase(_pony_arg: Node) -> String:
+	func phase() -> String:
 		return wanted
 
 

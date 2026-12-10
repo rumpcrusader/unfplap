@@ -217,7 +217,7 @@ func debug_cycle_phase() -> String:
 	if not aimed.message.is_empty():
 		return ""
 	var heat := _heat_node(aimed.pony)
-	return heat.phase(aimed.pony) if heat != null else ""
+	return heat.phase() if heat != null else ""
 
 
 func _debug_cycle_request(phase_name: String) -> String:
@@ -236,7 +236,7 @@ func _apply_cycle(phase_name: String, toggle: bool) -> String:
 		return aimed.message
 	var phase := phase_name
 	var heat := _heat_node(aimed.pony)
-	if toggle and heat != null and heat.phase(aimed.pony) == phase_name:
+	if toggle and heat != null and heat.phase() == phase_name:
 		phase = CYCLE.NORMAL
 	CYCLE.set_override(DEBUG_PONY.id(aimed.pony), phase)
 	if toggle:
@@ -448,7 +448,7 @@ func _debug_cycle_rows(target: Node) -> Array[String]:
 	var heat := _heat_node(target)
 	if heat == null:
 		return ["no heat node"]
-	var phase := heat.phase(target)
+	var phase := heat.phase()
 	var override := CYCLE.override_for(_debug_pony_id(target))
 	return ["phase=%s override=%s" % [phase, override if not override.is_empty() else "none"],
 		"heat=%s" % str(phase == CYCLE.HEAT)]
@@ -660,7 +660,7 @@ func _debug_prompt_rows(target: Node) -> Array[String]:
 		return rows
 	var heat := _heat_node(target)
 	if heat != null:
-		var cycle_note := CYCLE.prompt_note(heat.phase(target))
+		var cycle_note := CYCLE.prompt_note(heat.phase())
 		rows.append("cycle_note: " + (cycle_note if not cycle_note.is_empty() else "none"))
 	var history_row := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
 		id, ACT_HISTORY.day_now())

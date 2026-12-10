@@ -66,17 +66,17 @@ func _check_off_default() -> void:
 	var day := -CYCLE.offset(ID)
 	check_eq(CYCLE_STATE.phase(_pony, C.estrus_cycle, day), CYCLE.NORMAL,
 		"the shipped setting leaves her out of heat")
-	check_eq(_heat.phase(_pony), CYCLE.NORMAL, "the node reads normal with no override")
+	check_eq(_heat.phase(), CYCLE.NORMAL, "the node reads normal with no override")
 
 
 ## The debug override outranks the switch and the calendar, and clearing it gives them back.
 func _check_override() -> void:
 	CYCLE.set_override(ID, CYCLE.HEAT)
-	check_eq(_heat.phase(_pony), CYCLE.HEAT, "the heat override is the node's phase")
+	check_eq(_heat.phase(), CYCLE.HEAT, "the heat override is the node's phase")
 	CYCLE.set_override(ID, CYCLE.DIESTRUS)
-	check_eq(_heat.phase(_pony), CYCLE.DIESTRUS, "the diestrus override is the node's phase")
+	check_eq(_heat.phase(), CYCLE.DIESTRUS, "the diestrus override is the node's phase")
 	CYCLE.set_override(ID, CYCLE.NORMAL)
-	check_eq(_heat.phase(_pony), CYCLE.NORMAL, "the normal override is the node's phase")
+	check_eq(_heat.phase(), CYCLE.NORMAL, "the normal override is the node's phase")
 	CYCLE.set_override(ID, "bogus")
 	check_eq(CYCLE.override_for(ID), CYCLE.NORMAL, "an unknown override name is ignored")
 	CYCLE.set_override(ID, "")
@@ -113,5 +113,5 @@ func _check_wink() -> void:
 ## A node whose body is gone reads the off phase instead of a crash.
 func _check_no_body() -> void:
 	var orphan := HEAT.new(null)
-	check_eq(orphan.phase(null), HEAT.OFF, "a bodiless heat node is off")
+	check_eq(orphan.phase(), HEAT.OFF, "a bodiless heat node is off")
 	orphan.free()

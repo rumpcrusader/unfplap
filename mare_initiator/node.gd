@@ -258,7 +258,7 @@ func _record_situation(facts: PROMPTS.Ask, id: String) -> void:
 
 
 func _in_heat() -> bool:
-	return is_instance_valid(_heat) and _heat.phase(_mare) == CYCLE.HEAT
+	return is_instance_valid(_heat) and _heat.phase() == CYCLE.HEAT
 
 
 func _reset() -> void:

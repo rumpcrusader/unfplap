@@ -1,6 +1,6 @@
 # Heat
 
-The optional cycle is one node per live adult mare. It answers `phase(pony)` for the anatomy, the
+The optional cycle is one node per live adult mare. It answers `phase()` for the anatomy, the
 initiator and the Act, and it schedules the idle winks and rest the anatomy node presents. Anatomy
 reads Heat; Heat never calls into anatomy.
 

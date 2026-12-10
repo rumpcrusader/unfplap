@@ -543,7 +543,7 @@ func _watch_body() -> bool:
 		return true
 	var body: Node3D = _ctx.mares.body(_mare_id) if _ctx.mares != null else null
 	if is_instance_valid(body):
-		if _ctx.mare != null and body == _ctx.mare.node():
+		if _ctx.mare != null and _ctx.mare.presented_is(body):
 			return false
 		if handover.adopt_roster_body(body):
 			if handover.suspend_failed:
@@ -942,7 +942,7 @@ func _pose_family() -> String:
 ## Whether she is in heat right now; the readiness part's stroke boost reads it.
 func _in_heat() -> bool:
 	var heat := _mare_heat()
-	return heat != null and heat.phase(_ctx.mare.node()) == CYCLE.HEAT
+	return heat != null and heat.phase() == CYCLE.HEAT
 
 
 ## Her anatomy node, resolved from the presented body; null when the anatomy is off.

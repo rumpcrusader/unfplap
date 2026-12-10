@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 		_phase_left -= delta
 		if _phase_left <= 0.0:
 			_phase_left = PHASE_POLL_S
-			var current := phase(_pony)
+			var current := phase()
 			if current != _phase:
 				_phase = current
 				_wink_left = _interval() if current == CYCLE.HEAT else 0.0
@@ -62,9 +62,9 @@ func _process(delta: float) -> void:
 	PERF.end("heat_process")
 
 
-## The cycle phase, for the callers that hold a pony rather than this node. The argument is ignored:
-## the node only answers for the mare it was built for.
-func phase(_pony_arg: Node) -> String:
+## The cycle phase of the mare this node was built for; a caller holding a different pony resolves
+## that pony's own heat node.
+func phase() -> String:
 	if not is_instance_valid(_pony):
 		return OFF
 	var relations := WORLD.relationship()
@@ -73,7 +73,7 @@ func phase(_pony_arg: Node) -> String:
 
 ## The idle rest the anatomy node may present.
 func rest_open() -> float:
-	return REST_OPEN if phase(_pony) == CYCLE.HEAT else 0.0
+	return REST_OPEN if phase() == CYCLE.HEAT else 0.0
 
 
 ## Consume one scheduled wink burst, in beats; zero means no wink this frame.

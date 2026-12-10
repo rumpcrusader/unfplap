@@ -17,8 +17,9 @@ class CoatMesh extends RefCounted:
 	var surface := -1
 
 
-## The drawn body coat for this pony, or null when there is none.
-static func resolve(pony: Variant) -> CoatMesh:
+## The drawn body coat for this pony, or null when there is none. `visible_only` false keeps the
+## near body coat while the far LOD hides it, so the coat line and patch survive the LOD switch.
+static func resolve(pony: Variant, visible_only := true) -> CoatMesh:
 	if pony == null or not is_instance_valid(pony):
 		return null
 	var model: Variant = pony.get("_model")
@@ -28,7 +29,8 @@ static func resolve(pony: Variant) -> CoatMesh:
 	for node: Node in (model as Node).find_children("*", "MeshInstance3D", true, false):
 		var body := node as MeshInstance3D
 		if not is_instance_valid(body) or body.mesh == null \
-				or body.mesh.get_surface_count() == 0 or not body.is_visible_in_tree() \
+				or body.mesh.get_surface_count() == 0 \
+				or (visible_only and not body.is_visible_in_tree()) \
 				or body.layers == 0:
 			continue
 		bodies.append(body)

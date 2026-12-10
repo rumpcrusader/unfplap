@@ -23,6 +23,26 @@ const LINE_OUTER_SLAB_M := 0.004
 const LINE_Z_MARGIN_M := 0.03
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat_line")
 
+
+## The static half of one line: the body-coat midline points, their normalized bone influences and
+## the skeleton bind data. The body-coat scan that builds it is the expensive part; the live pose
+## only skins these points, so the sample survives every pose, walk and far-LOD change.
+class Sample extends RefCounted:
+	var key := ""
+	var rest_body := PackedVector3Array()
+	var bone_slots: Array[PackedInt32Array] = []
+	var weights: Array[PackedFloat32Array] = []
+	var unique_bones := PackedInt32Array()
+	var bone_bind: Array[Transform3D] = []
+	var hips_index := -1
+	var hips_rest := Transform3D.IDENTITY
+	var base := Transform3D.IDENTITY
+	var body_mesh: MeshInstance3D = null
+	var body_mesh_id := 0
+	var anatomy_mesh_id := 0
+	var line_count := 0
+
+
 var pony: Node3D
 var placement: RefCounted
 var mesh: MeshInstance3D
@@ -48,12 +68,14 @@ var _bone_slot := {}
 
 var _hips_index := -1
 var _hips_rest := Transform3D.IDENTITY
-var _built_place := Transform3D.IDENTITY
 var _built_mesh_id := 0
 ## The drawn coat the line was sampled from. A body swap or mesh rebuild invalidates it.
 var _body_mesh: MeshInstance3D
 var _body_mesh_id := 0
 var _built := false
+## The cached static sample. A body, anatomy or rest-placement change replaces it; a pose, walk or
+## far-LOD change never does.
+var _sample: Sample = null
 ## A missing mesh, skeleton or coat is a stable condition; do not scan for it every frame.
 var _retry_at_msec := 0
 
@@ -149,6 +171,7 @@ func clear() -> void:
 	_bone_slot = {}
 	_body_mesh = null
 	_body_mesh_id = 0
+	_sample = null
 	last_error = ""
 
 
@@ -170,7 +193,8 @@ func is_enabled() -> bool:
 	return _enabled
 
 
-## Called every frame; builds the line lazily and lets the pose signal fill it.
+## Called every frame; builds the line lazily and lets the pose signal fill it. A hidden body or
+## far LOD keeps the built line: the near coat mesh still exists, only its drawing is off.
 func tick(visible: bool) -> void:
 	_hidden = not visible or not _enabled
 	if _hidden:
@@ -183,15 +207,14 @@ func tick(visible: bool) -> void:
 		return
 	var base := base_value as Transform3D
 	var body_ok := is_instance_valid(_body_mesh) and _body_mesh.mesh != null \
-		and _body_mesh.is_visible_in_tree() \
 		and _body_mesh.mesh.get_instance_id() == _body_mesh_id
+	var base_ok := _sample == null or _sample.base.is_equal_approx(base)
 	if not _built or _built_mesh_id == 0 or not is_instance_valid(mesh.mesh) \
-			or mesh.mesh.get_instance_id() != _built_mesh_id \
-			or not body_ok or not base.is_equal_approx(_built_place):
+			or mesh.mesh.get_instance_id() != _built_mesh_id or not body_ok or not base_ok:
 		var now := Time.get_ticks_msec()
 		if now < _retry_at_msec:
 			return
-		_rebuild_reason = _trigger_reason(body_ok, base)
+		_rebuild_reason = _trigger_reason(body_ok, base_ok)
 		if not rebuild():
 			_retry_at_msec = now + 2000
 			return
@@ -201,7 +224,7 @@ func tick(visible: bool) -> void:
 
 ## Which condition asked for the rebuild, in the order the tick tests them. The text is for the
 ## debug log only; the retry and rebuild decisions never branch on it.
-func _trigger_reason(body_ok: bool, base: Transform3D) -> String:
+func _trigger_reason(body_ok: bool, base_ok: bool) -> String:
 	if not _built:
 		return "not_built"
 	if _built_mesh_id == 0:
@@ -212,7 +235,7 @@ func _trigger_reason(body_ok: bool, base: Transform3D) -> String:
 		return "anatomy_mesh_changed"
 	if not body_ok:
 		return "body_not_ok"
-	if not base.is_equal_approx(_built_place):
+	if not base_ok:
 		return "base_changed"
 	return "unknown"
 
@@ -236,14 +259,19 @@ func _compute_frames() -> void:
 
 func _compute_frames_body() -> void:
 	if not _enabled or not _built or _line_count < 2 or not is_instance_valid(skeleton) \
-			or not is_instance_valid(material):
+			or not is_instance_valid(material) or not is_instance_valid(placement):
 		return
+	var base_value: Variant = placement.base_place()
+	if not base_value is Transform3D:
+		return
+	var base_inv := (base_value as Transform3D).affine_inverse()
 	_ensure_upload_arrays()
 	var hips_delta := skeleton.get_bone_global_pose(_hips_index) * _hips_rest.affine_inverse()
-	var to_local := _built_place.affine_inverse() * hips_delta.affine_inverse()
+	var to_local := base_inv * hips_delta.affine_inverse()
 	for i in _unique_bones.size():
 		_bone_matrices[i] = skeleton.get_bone_global_pose(_unique_bones[i]) * _bone_bind[i]
 	for i in _rest_body.size():
+		_rest_local[i] = base_inv * _rest_body[i]
 		var skinned := Vector3.ZERO
 		var slots := _sample_bone_slots[i]
 		var weights := _sample_weights[i]
@@ -257,6 +285,7 @@ func _compute_frames_body() -> void:
 	for i in LINE_SAMPLES:
 		_frames.live_y[i] = _live[mini(i, last)].y
 	_frames.active = _enabled and _line_count >= 2
+	_upload_static()
 	_upload_frames()
 
 
@@ -275,8 +304,9 @@ func rebuild() -> bool:
 	return ok
 
 
-## Re-find the drawn body coat, resample the midline and rebuild the frames. Called on attach, a
-## body or mesh swap or a placement change; the retry path calls it through the wrapper.
+## Re-find the drawn body coat, reuse the cached sample or resample the midline, and rebuild the
+## frames. The sample depends on the body coat, the anatomy mesh and the rest placement; the live
+## pose, walking and the far LOD never invalidate it.
 func _rebuild() -> bool:
 	_built = false
 	_built_mesh_id = 0
@@ -315,6 +345,27 @@ func _rebuild() -> bool:
 	if hips_index < 0:
 		last_error = "no pony_hips bone"
 		return false
+	var found := BODY_COAT.resolve(pony, false)
+	if found == null:
+		last_error = "no drawn body coat"
+		return false
+	var body := found.mesh
+	var surface := found.surface
+	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
+			or surface >= body.mesh.get_surface_count() or body.skin == null:
+		last_error = "no skinned body coat"
+		return false
+	var key := "%d|%d|%d|%s" % [body.mesh.get_instance_id(), source.get_instance_id(),
+		skeleton.get_instance_id(), var_to_str(base)]
+	if _sample != null and _sample.key == key and is_instance_valid(_sample.body_mesh) \
+			and _sample.body_mesh.mesh != null:
+		_apply_sample(_sample, base)
+		_built = true
+		_retry_at_msec = 0
+		_reset_frames()
+		_upload_static()
+		_upload_frames()
+		return true
 	var arrays: Array = source.surface_get_arrays(0)
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
 		last_error = "anatomy mesh has no vertices"
@@ -332,16 +383,6 @@ func _rebuild() -> bool:
 		y_max = maxf(y_max, vertex.y)
 		z_min = minf(z_min, vertex.z)
 		z_max = maxf(z_max, vertex.z)
-	var found := BODY_COAT.resolve(pony)
-	if found == null:
-		last_error = "no drawn body coat"
-		return false
-	var body := found.mesh
-	var surface := found.surface
-	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
-			or surface >= body.mesh.get_surface_count() or body.skin == null:
-		last_error = "no skinned body coat"
-		return false
 	var body_arrays: Array = body.mesh.surface_get_arrays(surface)
 	if body_arrays.size() != Mesh.ARRAY_MAX or body_arrays[Mesh.ARRAY_VERTEX] == null \
 			or body_arrays[Mesh.ARRAY_BONES] == null or body_arrays[Mesh.ARRAY_WEIGHTS] == null:
@@ -363,11 +404,19 @@ func _rebuild() -> bool:
 		z_max + LINE_Z_MARGIN_M, LINE_SAMPLES, LINE_X_BAND_M, LINE_OUTER_SLAB_M,
 		LINE_MIN_DUPLICATE_M)
 	var points: PackedVector3Array = samples.get("points", PackedVector3Array())
-	var locs: PackedVector3Array = samples.get("local", PackedVector3Array())
 	var influences: Array = samples.get("influences", [])
-	if points.size() < 2 or locs.size() != points.size() or influences.size() != points.size():
+	if points.size() < 2 or influences.size() != points.size():
 		last_error = "no body coat at the anatomy"
 		return false
+	var sample := Sample.new()
+	sample.key = key
+	sample.rest_body = points
+	sample.hips_index = hips_index
+	sample.hips_rest = skeleton.get_bone_global_rest(hips_index)
+	sample.base = base
+	sample.body_mesh = body
+	sample.body_mesh_id = body.mesh.get_instance_id()
+	sample.anatomy_mesh_id = source.get_instance_id()
 	for i in points.size():
 		var influence: Dictionary = influences[i]
 		var slots := PackedInt32Array()
@@ -382,11 +431,10 @@ func _rebuild() -> bool:
 				continue
 			var slot := int(_bone_slot.get(bone, -1))
 			if slot < 0:
-				slot = _unique_bones.size()
+				slot = sample.unique_bones.size()
 				_bone_slot[bone] = slot
-				_unique_bones.append(bone)
-				_bone_bind.append(_bind_pose(bone_name, names, binds))
-				_bone_matrices.append(Transform3D.IDENTITY)
+				sample.unique_bones.append(bone)
+				sample.bone_bind.append(_bind_pose(bone_name, names, binds))
 			slots.append(slot)
 			weights.append(weight)
 			total += weight
@@ -395,28 +443,47 @@ func _rebuild() -> bool:
 		if total > 0.0:
 			for k in weights.size():
 				weights[k] /= total
-		_rest_body.append(points[i])
-		_rest_local.append(locs[i])
-		_sample_bone_slots.append(slots)
-		_sample_weights.append(weights)
-	_line_count = _rest_body.size()
-	if _line_count < 2:
+		sample.bone_slots.append(slots)
+		sample.weights.append(weights)
+	sample.line_count = sample.rest_body.size()
+	if sample.line_count < 2:
 		last_error = "anatomy bones are missing"
 		return false
-	_live.resize(_line_count)
-	_raw_live.resize(_line_count)
-	_hips_index = hips_index
-	_hips_rest = skeleton.get_bone_global_rest(_hips_index)
-	_built_mesh_id = mesh.mesh.get_instance_id()
-	_body_mesh = body
-	_body_mesh_id = body.mesh.get_instance_id()
-	_built_place = base
+	_sample = sample
+	_apply_sample(sample, base)
 	_built = true
 	_retry_at_msec = 0
 	_reset_frames()
 	_upload_static()
 	_upload_frames()
 	return true
+
+
+## Copy the cached sample onto the live fields and rebuild the anatomy-local rest line for `base`.
+func _apply_sample(sample: Sample, base: Transform3D) -> void:
+	_rest_body = sample.rest_body
+	_sample_bone_slots = sample.bone_slots
+	_sample_weights = sample.weights
+	_unique_bones = sample.unique_bones
+	_bone_bind = sample.bone_bind
+	_bone_slot.clear()
+	for i in _unique_bones.size():
+		_bone_slot[_unique_bones[i]] = i
+	_bone_matrices.resize(_unique_bones.size())
+	for i in _unique_bones.size():
+		_bone_matrices[i] = Transform3D.IDENTITY
+	_hips_index = sample.hips_index
+	_hips_rest = sample.hips_rest
+	_body_mesh = sample.body_mesh
+	_body_mesh_id = sample.body_mesh_id
+	_built_mesh_id = sample.anatomy_mesh_id
+	_line_count = sample.line_count
+	_live.resize(_line_count)
+	_raw_live.resize(_line_count)
+	_rest_local.resize(_line_count)
+	var base_inv := base.affine_inverse()
+	for i in _rest_body.size():
+		_rest_local[i] = base_inv * _rest_body[i]
 
 
 func _pony_id() -> String:

@@ -120,13 +120,19 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 		return {"points": points, "local": local_points, "influences": influences}
 	var span := y_max - y_min
 	var curve_count := maxi(count, 16)
+	# The inverse placement is the same for every vertex: transform once, then bin and slab from
+	# the cached local positions instead of walking the body twice.
+	var local_vertices := PackedVector3Array()
+	local_vertices.resize(vertices.size())
+	for i in vertices.size():
+		local_vertices[i] = inv_base * vertices[i]
 	var ids: Array[PackedInt32Array] = []
 	var top_z := PackedFloat32Array()
 	ids.resize(curve_count)
 	top_z.resize(curve_count)
 	top_z.fill(-INF)
 	for i in vertices.size():
-		var local := inv_base * vertices[i]
+		var local := local_vertices[i]
 		if local.y < y_min or local.y > y_max or absf(local.x) > band \
 				or local.z < z_min or local.z > z_max:
 			continue
@@ -145,7 +151,7 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 		var n := 0
 		var sum_weights := {}
 		for index: int in ids[bin]:
-			var local := inv_base * vertices[index]
+			var local := local_vertices[index]
 			if local.z < floor_z:
 				continue
 			sum += vertices[index]

@@ -96,7 +96,8 @@ func apply() -> void:
 	if not is_instance_valid(pony):
 		restore()
 		return
-	var found := BODY_COAT.resolve(pony)
+	# The near coat exists while the far LOD hides it: keep the patch across the LOD switch.
+	var found := BODY_COAT.resolve(pony, false)
 	if found == null:
 		if _body_drawn():
 			_log_once("body coat skipped: no drawn coat for %s" % pony.name)

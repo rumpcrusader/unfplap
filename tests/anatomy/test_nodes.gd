@@ -167,7 +167,7 @@ func _check_presentation() -> void:
 ## The act handles pass the pose family; a null core presentation still tears down safely.
 func _check_act_delegation() -> void:
 	var node := MARE.new(_mare, _heat, _core)
-	node.enter_act(_mare, "standing")
+	node.enter_act("standing")
 	check_eq(_core.begins.size(), 1, "enter_act reaches the core once")
 	var seen: Dictionary = _core.begins[0]
 	var view: Variant = seen.get("view")
@@ -176,7 +176,7 @@ func _check_act_delegation() -> void:
 	node.exit_act()
 	check_eq(_core.begins.size(), 1, "a presentation the core refused needs no teardown")
 	var bed := MARE.new(_mare, _heat, _core)
-	bed.enter_act(_mare, "")
+	bed.enter_act("")
 	check_eq(str(_core.begins[1].get("view").family), "bed", "any other mode is the bed family")
 	check_eq(node.entrance_point(), _core.entrance, "the entrance point is the core's")
 	node.free()
@@ -203,7 +203,7 @@ func _check_no_core() -> void:
 	var node := MARE.new(_mare, null, null)
 	node.present()
 	node.withdraw()
-	node.enter_act(_mare, "standing")
+	node.enter_act("standing")
 	node.exit_act()
 	node._process(0.016)
 	check(node.entrance_point() == Vector3.INF, "a missing core's entrance is infinite")

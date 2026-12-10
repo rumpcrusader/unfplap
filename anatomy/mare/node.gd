@@ -38,7 +38,7 @@ func _process(_dt: float) -> void:
 
 ## The Act's handles, bound at Start and released at Finish. The returned presentation is the handle
 ## the Act drives; `exit_act` is its one end.
-func enter_act(_mare: Node, mode: String) -> Core.ActPresentation:
+func enter_act(mode: String) -> Core.ActPresentation:
 	if not is_instance_valid(_core):
 		return null
 	var view := Core.PoseView.new()

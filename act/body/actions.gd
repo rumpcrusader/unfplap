@@ -568,7 +568,7 @@ func _enter_anatomy(family: String) -> void:
 		return
 	var anatomy := _mare_anatomy()
 	if anatomy != null:
-		ctx.anatomy_act = anatomy.enter_act(ctx.mare.node(), family)
+		ctx.anatomy_act = anatomy.enter_act(family)
 	var anon := _anon_anatomy()
 	if anon != null:
 		anon.enter_act()

@@ -10,7 +10,7 @@ const BodyForm := preload("form.gd")
 const World := preload("../world/api.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
-const BodyFace := preload("face.gd")
+const Face := preload("face.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
@@ -39,7 +39,7 @@ static var _by_id: Dictionary[String, WeakRef] = {}
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
 ## The face view is rebuilt with the node, so a retarget never writes through the old body.
-var _face: BodyFace = null
+var _face: Face = null
 ## One passive physical sub-view, one coat view, one tail view and one wing view for the pair's
 ## whole life; all read the node at use.
 var _physical: BodyPhysical = null
@@ -96,7 +96,7 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_form = form if form != null else BodyForm.default_form(_node)
 	_pony = World.pony(_node) if _node != null else null
 	_navigator = World.navigator(_node) if _node != null else null
-	_face = BodyFace.new(_node) if _node != null else null
+	_face = Face.new(_node) if _node != null else null
 	if _coat != null:
 		_coat.clear_targets()
 
@@ -374,7 +374,7 @@ func pony() -> World.Pony:
 
 ## Her expression controller and dialogue face. The view follows the presented node through the
 ## handle, so the face parts ask her body for it instead of resolving one from the node.
-func face() -> BodyFace:
+func face() -> Face:
 	return _face
 
 

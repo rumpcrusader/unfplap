@@ -9,7 +9,7 @@ extends RefCounted
 const ActFace := preload("../../shared/act_face.gd")
 const Beat := preload("../face_beat.gd")
 const MoodFace := preload("mood_face.gd")
-const FaceView := preload("../../body/face.gd")
+const Face := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")
@@ -435,7 +435,7 @@ func shutdown() -> void:
 
 
 ## The body's face view, read at use so the handle owns the current node.
-func _face() -> FaceView:
+func _face() -> Face:
 	return body.face() if body != null else null
 
 

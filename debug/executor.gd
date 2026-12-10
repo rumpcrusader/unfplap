@@ -7,7 +7,7 @@ extends Node
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
+const FACE := preload("res://mods/unfplap/body/face.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/executor")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
@@ -537,7 +537,7 @@ func action_force_act_face() -> String:
 	var aimed := _aimed_mare()
 	if not aimed.message.is_empty():
 		return aimed.message
-	var faces: Array = FACE_VIEW.line_faces().keys()
+	var faces: Array = FACE.line_faces().keys()
 	if faces.is_empty():
 		return "No act face table."
 	_debug_face_index = (_debug_face_index + 1) % faces.size()
@@ -549,7 +549,7 @@ func action_force_act_face() -> String:
 		ctx.body_session.debug_face_sync_settings(C.face_debug)
 		shown = ctx.body_session.debug_face_force(face)
 	if not shown:
-		shown = FACE_VIEW.react(aimed.pony, face, 3.0)
+		shown = FACE.react(aimed.pony, face, 3.0)
 	L.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
 	return "Act face %s: %s%s." % [str(aimed.pony.name), face,
 		"" if shown else " (a spoken line owns the face)"]

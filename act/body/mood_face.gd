@@ -4,7 +4,7 @@ extends Node
 ## engine frame of its own.
 
 const Body := preload("../../body/body.gd")
-const FaceView := preload("../../body/face.gd")
+const Face := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const ActFace := preload("../../shared/act_face.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -28,7 +28,7 @@ var _applied_face := false
 
 func _ready() -> void:
 	if body == null or not body.live() or face.is_empty() \
-			or not ActFace.valid_face(face, FaceView.line_faces()):
+			or not ActFace.valid_face(face, Face.line_faces()):
 		queue_free()
 		return
 	body.set_flag("unfplap_mood_face", true)

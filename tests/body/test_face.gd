@@ -1,12 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The body's face view: the controller, mouth and blush reads it reaches, the static one-shot face
-## and the relationship key the held mood face reads from the handle.
+## The body's face: the controller, mouth and blush reads it reaches, the static one-shot face and
+## the relationship key the held mood face reads from the handle.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/body/test_face_view.gd
+##     --script res://mods/unfplap/tests/body/test_face.gd
 
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
+const FACE := preload("res://mods/unfplap/body/face.gd")
 const GameExpressions := preload("res://world/characters/hybrid_mare/hybrid_expressions.gd")
 const GameBoop := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 const GameMouth := preload("res://world/characters/openpony/pony_mouth.gd")
@@ -86,7 +86,7 @@ func run() -> void:
 	_check_react()
 	_check_relationship_id()
 	if failures == 0:
-		print("BODY_FACE_VIEW_PASS")
+		print("BODY_FACE_PASS")
 	finish()
 
 
@@ -164,7 +164,7 @@ func _check_methods() -> void:
 	var expressions := _expressions_of(pony)
 	var boop := _boop_of(pony)
 	var mouth := pony.head.mouth as FakeMouth
-	var view := FACE_VIEW.new(pony)
+	var view := FACE.new(pony)
 
 	check_eq(view.dialogue_face(), "", "a fresh view holds no dialogue face")
 	view.touch("unfplap", 0.4, 0.1)
@@ -198,7 +198,7 @@ func _check_methods() -> void:
 	check_eq(mouth.writes, ["pout=0.20"], "the mouth expression reaches the rig")
 	check(view.line_faces().has("shy"), "the line-face table is the game's own")
 
-	var bare := FACE_VIEW.new(null)
+	var bare := FACE.new(null)
 	check(not bare.apply_face("shy"), "an absent body holds no face")
 	check_eq(bare.dialogue_face(), "", "an absent body has no dialogue face")
 	check_approx(bare.fluster_amount(), 0.0, "an absent body has no fluster")
@@ -217,16 +217,16 @@ func _check_methods() -> void:
 func _check_react() -> void:
 	var pony := _make_pony("FaceReact")
 	var expressions := _expressions_of(pony)
-	check(FACE_VIEW.react(pony, "relaxed", 3.0), "the one-shot face writes")
+	check(FACE.react(pony, "relaxed", 3.0), "the one-shot face writes")
 	check(expressions.dialogue_set.has("relaxed"), "the one-shot face sets the game's line face")
 	check_eq(expressions.dialogue_end.back(), 3.0, "the one-shot face holds its seconds")
 	expressions.dialogue_face = "happy"
-	check(not FACE_VIEW.react(pony, "angry", 3.0), "a line-owned face refuses the one-shot face")
-	check(not FACE_VIEW.react(null, "angry", 3.0), "an absent pony has no one-shot face")
-	check(not FACE_VIEW.react(pony, "not_a_face", 3.0), "an unknown face is refused")
+	check(not FACE.react(pony, "angry", 3.0), "a line-owned face refuses the one-shot face")
+	check(not FACE.react(null, "angry", 3.0), "an absent pony has no one-shot face")
+	check(not FACE.react(pony, "not_a_face", 3.0), "an unknown face is refused")
 	expressions.dialogue_face = ""
 	var holds := expressions.dialogue_end.size()
-	check(FACE_VIEW.react(pony, "relaxed", 0.0), "a zero hold still writes the face")
+	check(FACE.react(pony, "relaxed", 0.0), "a zero hold still writes the face")
 	check_eq(expressions.dialogue_end.size(), holds,
 		"a zero hold asks for no finish")
 

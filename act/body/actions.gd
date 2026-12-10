@@ -7,7 +7,7 @@ extends "ops.gd"
 
 const T := preload("../types.gd")
 const PoseSpecs := preload("../../shared/pose_specs.gd")
-const BodyFace := preload("face.gd")
+const FacePart := preload("face.gd")
 const BodyReactions := preload("reactions.gd")
 const BodyKiss := preload("kiss.gd")
 const BodyWings := preload("wings.gd")
@@ -45,7 +45,7 @@ var _audio: AudioService.ActAudio = null
 ## The world anatomy API the stool rebind and the anatomy handles are read through.
 var _anatomy_core: AnatomyCore = null
 ## The body presentation modules this implementation owns; only this file calls their lifecycle.
-var _face: BodyFace = null
+var _face: FacePart = null
 var _reactions: BodyReactions = null
 var _kiss: BodyKiss = null
 var _wings: BodyWings = null
@@ -59,7 +59,7 @@ func _init(ctx: T.Context, host: Node, audio: AudioService.ActAudio,
 	_anatomy_core = anatomy_core
 	# The kiss first: the face reads its amount and its shown latch.
 	_kiss = BodyKiss.new(ctx.mare, ctx.mare_id, ctx.pose, ctx.hold, ctx.player)
-	_face = BodyFace.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
+	_face = FacePart.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
 	_reactions = BodyReactions.new(ctx.mare)
 	_wings = BodyWings.new(ctx.mare, ctx.host.now, _kiss)
 

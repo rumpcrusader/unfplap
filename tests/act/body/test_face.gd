@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act/body/test_face.gd
 
 const FACE := preload("res://mods/unfplap/act/body/face.gd")
-const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
+const BODY_FACE := preload("res://mods/unfplap/body/face.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
@@ -442,13 +442,13 @@ func _check_post_act_face() -> void:
 func _check_world_react() -> void:
 	_expressions.dialogue_face = ""
 	var ends_before := _expressions.dialogue_end.size()
-	check(FACE_VIEW.react(_pony, "relaxed", 3.0), "the no-act fallback writes a one-shot face")
+	check(BODY_FACE.react(_pony, "relaxed", 3.0), "the no-act fallback writes a one-shot face")
 	check(_expressions.dialogue_set.has("relaxed"), "the fallback sets the game's line face")
 	check_eq(_expressions.dialogue_end.size(), ends_before + 1, "the fallback holds the face once")
 	_expressions.dialogue_face = "happy"
-	check(not FACE_VIEW.react(_pony, "angry", 3.0), "a line-owned face refuses the fallback")
-	check(not FACE_VIEW.react(null, "angry", 3.0), "an absent pony has no fallback")
-	check(not FACE_VIEW.react(_pony, "not_a_face", 3.0), "an unknown face is refused")
+	check(not BODY_FACE.react(_pony, "angry", 3.0), "a line-owned face refuses the fallback")
+	check(not BODY_FACE.react(null, "angry", 3.0), "an absent pony has no fallback")
+	check(not BODY_FACE.react(_pony, "not_a_face", 3.0), "an unknown face is refused")
 	_expressions.dialogue_face = ""
 
 

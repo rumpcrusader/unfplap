@@ -6,7 +6,7 @@ Do your mares.
 
 Copy `.pck` from releases into your mod folder.
 
-Requires Home: Equestria `0.3.2-maredev`.
+Requires Home: Equestria `0.3.3-maredev`.
 
 Desktop-first, VR is untested.
 
@@ -23,7 +23,6 @@ scripts/fetch_assets.sh
 ```sh
 ./build.sh
 # -> dist/unfplap-<version>.pck and .pck.sha256
-./build.sh --out /tmp/unfplap.pck
 ```
 
 Next, explore the `AGENTS.md` and `docs/` to get more context.

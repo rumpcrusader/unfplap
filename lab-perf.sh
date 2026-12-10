@@ -37,8 +37,9 @@ status=0
 timeout "${PERF_TIMEOUT:-1200}" godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
-	-- --mod-src unfplap --skip-title \
-	--world-id unfplap-test-rewrite \
+	-- --mod-src unfplap \
+	--skip-title \
+	--world-id unfplap-test-perf-world \
 	--lab res://mods/unfplap/tests/test_lab_perf.gd \
 	--season=summer \
 	2>&1 | tee "$ROOT/last-run.log" || status=$?

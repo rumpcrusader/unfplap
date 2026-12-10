@@ -23,13 +23,12 @@ if [[ -z "$display" ]]; then
 	if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then display=wayland; else display=x11; fi
 fi
 
-printf 'Lab log: %s\n' "$ROOT/last-run.log"
-
 godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
-	-- --mod-src unfplap --skip-title \
-	--world-id unfplap-test-rewrite \
+	-- --mod-src unfplap \
+	--skip-title \
+	--world-id unfplap-test-world \
 	--lab res://mods/unfplap/tests/test_lab.gd \
 	--season=summer \
 	2>&1 | tee "$ROOT/last-run.log"

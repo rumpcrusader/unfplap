@@ -227,6 +227,49 @@ class Handler(BaseHTTPRequestHandler):
 		self.end_headers()
 		self.wfile.write(body)
 
+	def _file(self, path: Path, content_type: str) -> None:
+		size = path.stat().st_size
+		start, end, status = 0, size - 1, 200
+		header = self.headers.get("Range", "")
+		if header.startswith("bytes="):
+			spec = header[6:].split(",")[0].strip()
+			try:
+				if spec.startswith("-"):
+					length = int(spec[1:])
+					if length > 0:
+						start = max(0, size - length)
+						status = 206
+				elif "-" in spec:
+					left, right = spec.split("-", 1)
+					start = int(left) if left else 0
+					end = int(right) if right else size - 1
+					end = min(end, size - 1)
+					if 0 <= start <= end:
+						status = 206
+			except ValueError:
+				start, end, status = 0, size - 1, 200
+			if status == 206 and (start > end or start < 0):
+				start, end, status = 0, size - 1, 200
+		length = end - start + 1
+		self.send_response(status)
+		self.send_header("Content-Type", content_type)
+		self.send_header("Accept-Ranges", "bytes")
+		self.send_header("Content-Length", str(length))
+		if status == 206:
+			self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+		self.send_header("Cache-Control", "no-store, max-age=0")
+		self.send_header("X-Content-Type-Options", "nosniff")
+		self.end_headers()
+		with path.open("rb") as stream:
+			stream.seek(start)
+			remaining = length
+			while remaining > 0:
+				chunk = stream.read(min(65536, remaining))
+				if not chunk:
+					break
+				self.wfile.write(chunk)
+				remaining -= len(chunk)
+
 	def _html(self, status: int, document: str) -> None:
 		self._send(status, document.encode("utf-8"), "text/html; charset=utf-8", True)
 
@@ -336,7 +379,10 @@ class Handler(BaseHTTPRequestHandler):
 		if not target.is_file():
 			self._error(404, "run file missing")
 			return
-		self._send(200, target.read_bytes(), allowed[name])
+		if name.endswith(".mp4"):
+			self._file(target, allowed[name])
+		else:
+			self._send(200, target.read_bytes(), allowed[name])
 
 	def _media(self, directory: Path, name: str) -> None:
 		if not name or "/" in name or "\\" in name or name.startswith(".") \
@@ -348,7 +394,7 @@ class Handler(BaseHTTPRequestHandler):
 			self._error(404, "media missing")
 			return
 		content_type = "video/mp4" if name.endswith(".mp4") else "video/webm"
-		self._send(200, target.read_bytes(), content_type)
+		self._file(target, content_type)
 
 	def _doc(self, raw: str) -> None:
 		if not raw.startswith("docs/") or not raw.endswith(".md") or ".." in raw:

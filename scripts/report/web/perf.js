@@ -24,8 +24,18 @@ function buckets(s,max=1100){
     const c=rows.length;out.push({t:t/c,wall:wall/c,wmax,process:process/c,physics:physics/c,rcpu:rcpu/c,rgpu:rgpu/c,mod:mod/c,mmax,roots:roots.map(v=>v/c),first:i,count:c});}
   return out;
 }
+function fitCanvas(c){
+  const rect=c.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  const w=Math.max(1,rect.width),h=Math.max(1,rect.height);
+  const bw=Math.max(1,Math.round(w*dpr)),bh=Math.max(1,Math.round(h*dpr));
+  if(c.width!==bw||c.height!==bh){c.width=bw;c.height=bh;}
+  const ctx=c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
 function drawFrames(s){
-  const c=$('frames'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+  const {ctx,w,h}=fitCanvas($('frames'));
   ctx.clearRect(0,0,w,h);const b=buckets(s);if(!b.length)return;
   const topH=Math.round(h*0.40),gap=18,botY=topH+gap,botH=h-botY-22;
   const tMax=Math.max(0.001,b[b.length-1].t);
@@ -70,7 +80,7 @@ function drawFrames(s){
   ctx.fillStyle='#f4f1ff';ctx.fillText('frame ms',w-90,14);ctx.fillText('unfplap ms',w-90,botY+12);
 }
 function drawWindows(s){
-  const c=$('windows'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+  const {ctx,w,h}=fitCanvas($('windows'));
   ctx.clearRect(0,0,w,h);const ws=s.windows;if(!ws.length)return;
   const keys=[];for(const win of ws){for(const k in win.roots){if(!keys.includes(k))keys.push(k);}}
   const colorOf=(k)=>{const i=s.root_keys.indexOf(k);return COLORS[(i>=0?i:keys.indexOf(k)+s.root_keys.length)%COLORS.length];};
@@ -109,13 +119,17 @@ function summary(){
     body.appendChild(tr);});
 }
 function detail(){
-  const s=DATA.scenarios[state.scenario];const st=s.stats;
+  const s=DATA.scenarios[state.scenario];
+  const total=DATA.act_total;
+  const st=total&&total.stats?total.stats:s.stats;
+  const within=total?total.within_target:s.within_target;
   const cards=$('cards');cards.innerHTML='';
   const add=(label,value,cls='')=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<div class="label">${label}</div><div class="metric ${cls}">${value}</div>`;cards.appendChild(d);};
   const target=DATA.targets.mod_ms_per_frame;
-  const measured=s.within_target!==null;
-  const targetClass=measured?(s.within_target?'good':'warn'):'';
+  const measured=within!==null&&within!==undefined;
+  const targetClass=measured?(within?'good':'warn'):'';
   const modValue=measured?`${fmt(st.mod.mean,3)} <span class="sub">/ ${fmt(target,2)} ms/f</span>`:`<span class="sub">n/a / ${fmt(target,2)} ms/f</span>`;
+  if($('cardsTitle'))$('cardsTitle').textContent=total?`${total.label||'All acts'} · total`:'Selected scenario';
   add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('mod share',pct(st.mod_share));add('mod mean / target',modValue,targetClass);
   const legends=$('legend');legends.innerHTML='';
   const legendOrder=s.root_keys.map((k,i)=>i).filter(i=>s.root_keys[i]!=='other')
@@ -153,6 +167,10 @@ function runBar(){
   if(!runs.length){box.hidden=true;return;}
   runs.forEach(r=>{const a=document.createElement('a');a.href=r.href||'#';a.textContent=r.when||r.label||r.stem;if(r.active)a.className='on';box.appendChild(a);});
 }
+function vsyncText(run){
+  const requested=run.vsync_requested,effective=run.vsync||'?';
+  return requested&&requested!==effective?`${requested} → ${effective}`:effective;
+}
 function header(){
   const run=DATA.run;
   const settings=run.settings||{};
@@ -172,11 +190,13 @@ function header(){
     ['Population',`${run.population??0} live · ${run.test_population??run.population??0} test`],
     ['Anatomy',settings.anatomy_mode||'?'],
     ['Estrus',settings.estrus_cycle?'on':'off'],
-    ['Quality / Vsync / max fps',`${run.quality_preset>=0?`preset ${run.quality_preset}`:'?'} · ${run.vsync||'?'} · ${run.max_fps??'?'}`],
+    ['Quality / Vsync / max fps',`${run.quality_preset>=0?`preset ${run.quality_preset}`:'?'} · ${vsyncText(run)}${run.refresh_hz>0?` · ${Math.round(run.refresh_hz)} Hz`:''} · ${run.max_fps??'?'}`],
     ['Disabled in lab',(run.disabled||[]).join(', ')||'nothing'],
   ];
   const column=(title,rows)=>`<div class="spec-col"><h3>${esc(title)}</h3>`+rows.map(([key,value])=>`<div class="spec-row"><span class="spec-k">${esc(key)}</span><span class="spec-v">${esc(value)}</span></div>`).join('')+'</div>';
   $('specs').innerHTML=column('machine',machine)+column('run / lab',lab);
-  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
+  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. The cheapest roots are folded into <span class="mono">other</span> until they reach ${fmt((DATA.targets.other_share??0.05)*100,0)}% of the stack; <span class="mono">--other-share</span> changes it. Frame timing is measured with V-Sync requested off and <span class="mono">max_fps=0</span>. The run header shows the requested and effective mode: when the engine fell back to enabled, the fps column is the display cap, not capacity; with V-Sync off it is capacity.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
 }
 runBar();header();video();summary();detail();draw();
+let resizeTick=0;
+window.addEventListener('resize',()=>{cancelAnimationFrame(resizeTick);resizeTick=requestAnimationFrame(draw);});

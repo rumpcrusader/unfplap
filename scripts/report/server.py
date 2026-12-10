@@ -51,10 +51,12 @@ def git_out(root: Path, *args: str) -> str:
 class Report:
 	"""Everything a request needs: the history, the map scanner and the perf runs."""
 
-	def __init__(self, root: Path, tracker: repo.Growth, perf_dir: Path):
+	def __init__(self, root: Path, tracker: repo.Growth, perf_dir: Path,
+	             other_share: float = perf.OTHER_SHARE):
 		self.root = Path(root)
 		self.tracker = tracker
 		self.perf_dir = Path(perf_dir)
+		self.other_share = max(0.0, min(1.0, float(other_share)))
 		self.lock = threading.Lock()
 		self._scanner = None
 		self._scanner_error = ""
@@ -151,8 +153,9 @@ class Report:
 			                    hrefs=hrefs,
 			                    repo_line=shell.repo_line(self.root, self.repo_info()))
 		chosen_stem = perf.run_stem(chosen)
+		perf.apply_log_notes(run, chosen.parent / "run.log")
 		baseline = perf.find_baseline(self.perf_dir, chosen_stem, "auto")
-		view = perf.build_view(run, baseline_path=baseline,
+		view = perf.build_view(run, baseline_path=baseline, other_share=self.other_share,
 		                       map_href=(prefix + "map") if show_runs else "map/index.html",
 		                       runs=self.run_list(active=chosen_stem, prefix=prefix)
 		                       if show_runs else [])

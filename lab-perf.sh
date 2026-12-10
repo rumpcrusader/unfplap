@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run the automated perf lab (world, missionary, standing, Chrysalis) and build its report.
-# On demand only: not part of the test gate or CI; needs display :0.
+# On demand only: not part of the test gate or CI; needs the live session's display.
 # Usage: ./lab-perf.sh [--baseline auto|FILE]
-# Godot 4.5, python3, ffmpeg and getcap must be on PATH. The game window must be visible on the
-# primary display. The video starts with the world, so the clip is the run and not the load.
+# Godot 4.5, python3, ffmpeg and getcap must be on PATH. The recorder follows the screen the game
+# opens on. The video starts with the world, so the clip is the run and not the load.
 # The lab writes its raw JSON under user://; the report is copied into dist/perf/ (gitignored).
 
 set -euo pipefail
@@ -43,6 +43,7 @@ printf 'Perf report: %s\n' "$ROOT/dist/perf/index.html"
 FFMPEG="$ROOT/dist/tools/ffmpeg-kmsgrab"
 video_tmp="$ROOT/dist/perf/.recording-$$.mp4"
 ffmpeg_pid=""
+capture_note=""
 stop_video() {
 	if [[ -n "${ffmpeg_pid:-}" ]]; then
 		# The mp4 index is written on a clean stop, so the sample is interrupted, not killed.
@@ -102,18 +103,23 @@ fi
 if [[ -n "$video_gap" ]]; then
 	printf 'PERF_VIDEO_SKIP %s\n' "$video_gap"
 else
-	# The game prints the display it opened on, so the sample follows it instead of assuming the
-	# primary: on Wayland the compositor places a fullscreen window itself.
+	# The game prints the display it settled on, so the sample follows it instead of assuming the
+	# primary: on Wayland the compositor places a fullscreen window itself. No line means the lab
+	# never reached its recording point; capturing a guess would produce a wrong clip.
 	screen="$(sed -n 's/^\[unfplap perf\] PERF_SCREEN //p' "$ROOT/last-run.log" | tail -n 1)"
-	crtc_args=()
-	if [[ -n "$screen" ]]; then
+	CRTC=""
+	point=""
+	if [[ -z "$screen" ]]; then
+		printf 'PERF_VIDEO_SKIP no PERF_SCREEN line\n'
+	else
 		read -r screen_x screen_y screen_w screen_h <<< "$screen"
-		crtc_args=(--point "$((screen_x + screen_w / 2)),$((screen_y + screen_h / 2))")
+		point="$((screen_x + screen_w / 2)),$((screen_y + screen_h / 2))"
+		CRTC="$(python3 "$ROOT/scripts/report/kmsgrab_crtc.py" --point "$point" 2>/dev/null || true)"
 	fi
-	CRTC="$(python3 "$ROOT/scripts/report/kmsgrab_crtc.py" "${crtc_args[@]}" 2>/dev/null || true)"
 	if [[ -z "$CRTC" ]]; then
 		printf 'PERF_VIDEO_SKIP no display CRTC resolved\n'
 	else
+		capture_note="[unfplap perf] PERF_CAPTURE crtc=$CRTC point=$point screen=$screen"
 		rm -f "$video_tmp"
 		"$FFMPEG" -hide_banner -nostdin -loglevel warning \
 			-device /dev/dri/card0 -crtc_id "$CRTC" -framerate 30 -f kmsgrab -i - \
@@ -139,6 +145,10 @@ fi
 
 wait "$game_pid" || status=$?
 stop_video
+if [[ -n "$capture_note" ]]; then
+	# The game has stopped writing, so the line stays in the log the report copies.
+	printf '%s\n' "$capture_note" >> "$ROOT/last-run.log"
+fi
 
 report="$(sed -n 's/^\[unfplap perf\] PERF_REPORT //p' "$ROOT/last-run.log" | tail -n 1)"
 if [[ -z "$report" ]]; then
@@ -156,6 +166,7 @@ python3 "$ROOT/scripts/perf_report.py" "$report" \
 	--out-dir "$ROOT/dist/perf" --baseline "$BASELINE" \
 	--log "$ROOT/last-run.log" "${video_args[@]}" \
 	--target-mod-ms "${PERF_TARGET_MOD_MS:-1.0}" \
+	--other-share "${PERF_OTHER_SHARE:-0.05}" \
 	2>&1 | tee -a "$ROOT/last-run.log"
 rm -f "$video_tmp"
 

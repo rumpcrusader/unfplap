@@ -12,6 +12,7 @@ scripts/report.sh                       # http://0.0.0.0:8000/ (opens the browse
 scripts/report.sh --port 9000 --no-open
 scripts/report.sh --repo /path/to/mods/unfplap
 scripts/report.sh --dump dist/report-site
+scripts/report.sh --other-share 0.02
 scripts/report.sh --self-test
 ```
 
@@ -67,8 +68,8 @@ scanout buffer with ffmpeg's kmsgrab and encodes it on the GPU, so the picture s
 a fullscreen game owns the display. It needs a static ffmpeg with libdrm and VAAPI at
 `dist/tools/ffmpeg-kmsgrab` and `sudo setcap cap_sys_admin+ep dist/tools/ffmpeg-kmsgrab` once;
 without either, the run still writes its report and `PERF_VIDEO_SKIP` says why it has no video.
-Nothing here runs the lab: it needs display `:0`, so `./lab-perf.sh` stays the only way to
-produce a run.
+Nothing here runs the lab: it needs the live session's display, so `./lab-perf.sh` stays the only
+way to produce a run.
 
 ### `/growth`
 

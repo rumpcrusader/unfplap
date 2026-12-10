@@ -5,7 +5,8 @@ The view, the standalone page and the Markdown summary live in `scripts/report/p
 with `/perf` on the report server. This wrapper keeps `lab-perf.sh` and old command lines working.
 
 Usage:
-    scripts/perf_report.py RUN.json [--out-dir dist/perf] [--baseline auto|FILE] [--title TEXT]
+    scripts/perf_report.py RUN.json [--out-dir dist/perf] [--baseline auto|FILE]
+        [--other-share FRACTION] [--title TEXT]
 """
 
 import sys

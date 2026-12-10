@@ -1,8 +1,8 @@
 extends Node
 ## Automated perf lab: the world baseline and the act blocks, sampled every frame.
-## Run on demand only: it needs display :0, is not a suite, and is never part of the test gate or
-## CI. The profiler's window rows and per-frame totals are both captured, so the report can show a
-## stacked per-frame chart and the chunk tree that explains each second.
+## Run on demand only: it needs the live display, is not a suite, and is never part of the test
+## gate or CI. The profiler's window rows and per-frame totals are both captured, so the report can
+## show a stacked per-frame chart and the chunk tree that explains each second.
 ##   ./lab-perf.sh
 ##
 ## A plain script on the game's own world, not `lab.sh`'s manual lab: it runs top to bottom with
@@ -92,6 +92,8 @@ var _done := false
 var _reported := false
 var _old_pony_size := ""
 
+# The block the current capture belongs to: `world` or the pose tag of the act.
+var _act_block := "world"
 # One capture: the scenario record, its frames and its profiler windows.
 var _capturing := false
 var _scenario: Dictionary = {}
@@ -123,7 +125,6 @@ func _ready() -> void:
 	process_priority = 200
 	_start_ms = Time.get_ticks_msec()
 	_deadline_ms = _start_ms + ACT_DEADLINE_MS
-	_print_screen()
 	_head = FrameHead.new()
 	_head.name = "PerfLabHead"
 	_head.process_priority = 99
@@ -131,14 +132,35 @@ func _ready() -> void:
 	run.call_deferred()
 
 
-## The display the game opened on. The shell records one scanout CRTC, and on Wayland the
-## compositor decides which monitor a fullscreen window lands on, so the monitor's layout rect is
-## printed rather than assumed to be the primary.
+## The display the game is on. The shell records one scanout CRTC, and on Wayland the compositor
+## decides which monitor a fullscreen window lands on. The query waits for the mapped, focused
+## window: at `_ready` the Wayland surface is not registered yet and the answer can be another
+## monitor.
 func _print_screen() -> void:
 	var screen := DisplayServer.window_get_current_screen()
 	var at := DisplayServer.screen_get_position(screen)
 	var size := DisplayServer.screen_get_size(screen)
+	var win := DisplayServer.window_get_position()
+	var window_size := DisplayServer.window_get_size()
 	print("[unfplap perf] PERF_SCREEN %d %d %d %d" % [at.x, at.y, size.x, size.y])
+	print("[unfplap perf] PERF_WINDOW screen=%d position=%d,%d size=%d,%d focus=%s" % [
+		screen, win.x, win.y, window_size.x, window_size.y, get_window().has_focus()])
+	var areas: Array[String] = []
+	for index in DisplayServer.get_screen_count():
+		var pos := DisplayServer.screen_get_position(index)
+		var dim := DisplayServer.screen_get_size(index)
+		areas.append("%d:%d,%d %dx%d" % [index, pos.x, pos.y, dim.x, dim.y])
+	print("[unfplap perf] PERF_SCREENS %s" % " ".join(areas))
+
+
+## The compositor places and focuses the window asynchronously; a short wait keeps the screen
+## query from reading the surface before its output is known. The bound keeps a focus-less run
+## from stalling the recording.
+func _settle_window() -> void:
+	var deadline := Time.get_ticks_msec() + 3000
+	while not get_window().has_focus() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await _sleep(0.5)
 
 
 func run() -> void:
@@ -150,8 +172,6 @@ func run() -> void:
 	await _skip_arrival_tutorial()
 	if _settings != null:
 		_settings.set_value("world/opening", _old_opening)
-	print("[unfplap perf] normal world: population, life, needs and background AI run")
-	_done = true
 	_entry = get_node_or_null("/root/Mods/unfplap")
 	if _entry == null:
 		_errors.append("mod entry is missing")
@@ -164,6 +184,10 @@ func run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	await _settle_window()
+	_print_screen()
+	print("[unfplap perf] normal world: population, life, needs and background AI run")
+	_done = true
 	await _run_world()
 	await _run_pose(CATALOG.MISSIONARY, "rarity", "rarity_missionary", "rarity · missionary")
 	await _run_pose(CATALOG.STANDING, "fluttershy", "fluttershy_standing", "fluttershy · standing")
@@ -213,6 +237,7 @@ func _process(_dt: float) -> void:
 ## The world baseline twice: with the profiler off (a clean frame trace) and on (the chunk
 ## attribution and the entry's own per-frame cost).
 func _run_world() -> void:
+	_act_block = "world"
 	_perf_off()
 	# The first minute is the settling trace: the zone stream, the first skeleton writes and the
 	# hair/mesh assembly still run. Measure the world only after they are done.
@@ -232,6 +257,7 @@ func _run_world() -> void:
 ## before the request so the pose load and entrance are in it; active runs on the act's own auto
 ## stroke; the climax is forced, then the act key moves the act to the afterglow and ends it.
 func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> void:
+	_act_block = tag
 	var mare := await _act_mare(mare_id)
 	if not is_instance_valid(mare):
 		_errors.append("%s: mare %s is not live" % [tag, mare_id])
@@ -462,6 +488,7 @@ func _begin_capture(id: String, label: String, profiled: bool) -> void:
 	_scenario = {
 		"id": id,
 		"label": label,
+		"act": _act_block,
 		"profiled": profiled,
 		"started_s": float(Time.get_ticks_msec() - _start_ms) / 1000.0,
 		"state_start": _api_state,
@@ -1340,6 +1367,21 @@ func _finish_lab() -> void:
 	get_tree().quit(0 if _errors.is_empty() else 1)
 
 
+## The engine's reported V-Sync mode. The Vulkan swapchain can still fall back to enabled after
+## this answers; the report reads the engine's own warning from the run log for that case.
+static func _vsync_name() -> String:
+	match DisplayServer.window_get_vsync_mode():
+		DisplayServer.VSYNC_DISABLED:
+			return "disabled"
+		DisplayServer.VSYNC_ENABLED:
+			return "enabled"
+		DisplayServer.VSYNC_ADAPTIVE:
+			return "adaptive"
+		DisplayServer.VSYNC_MAILBOX:
+			return "mailbox"
+	return "unknown"
+
+
 func _report() -> Dictionary:
 	var quality: Variant = get_node_or_null("/root/Quality")
 	var memory: Dictionary = OS.get_memory_info()
@@ -1357,8 +1399,11 @@ func _report() -> Dictionary:
 			"os_version": OS.get_version(),
 			"display": DisplayServer.get_name(),
 			"window": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y],
-			"vsync": "disabled",
-			"max_fps": 0,
+			"vsync": _vsync_name(),
+			"vsync_requested": "disabled",
+			"refresh_hz": DisplayServer.screen_get_refresh_rate(
+				DisplayServer.window_get_current_screen()),
+			"max_fps": Engine.max_fps,
 			"mod_version": _mod_version(),
 			"game_version": str(ProjectSettings.get_setting("application/config/version", "")),
 			"quality_preset": int(quality.get("preset")) if quality != null and quality.get("preset") != null else -1,

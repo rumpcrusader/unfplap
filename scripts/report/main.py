@@ -122,6 +122,34 @@ class Inner extends Node:
 	perf_page = report.perf_page()
 	assert "report-data" in perf_page or "No perf runs" in perf_page, "perf page"
 
+	# 3b. The perf view: one fixed act total over the act scenarios, and the other threshold.
+	def frame(seconds: float, wall: float, mod: float, roots: list) -> dict:
+		return {"t": seconds, "wall": wall, "mod": mod, "process": wall, "root_ms": roots}
+	scenarios = [
+		{"id": "world_off", "label": "World · profiler off", "act": "world", "profiled": False,
+		 "root_keys": ["a", "b"], "windows": [], "frames": [frame(0.0, 10.0, 0.0, [0.0, 0.0])]},
+		{"id": "a_active", "label": "a · standing · active", "act": "a_standing", "profiled": True,
+		 "root_keys": ["a", "b"], "windows": [],
+		 "frames": [frame(0.0, 10.0, 1.0, [1.0, 0.0]), frame(0.1, 20.0, 3.0, [2.0, 1.0])]},
+		{"id": "a_finish", "label": "a · standing · finish", "act": "a_standing", "profiled": True,
+		 "root_keys": ["a", "b"], "windows": [], "frames": [frame(0.0, 30.0, 2.0, [1.0, 1.0])]},
+	]
+	fixture = {"schema": 1, "run": {"when": "fixture"}, "scenarios": scenarios, "errors": []}
+	view = perf.build_view(fixture, other_share=0.0)
+	total = view["act_total"]
+	assert total["stats"]["frames"] == 3, total
+	assert abs(total["stats"]["mod_share"] - 10.0) < 1e-9, total
+	assert all("other" not in item["root_keys"] for item in view["scenarios"]), "share 0"
+	view = perf.build_view(fixture, other_share=0.5)
+	assert any("other" in item["root_keys"] for item in view["scenarios"]), "the fold fires"
+	with tempfile.TemporaryDirectory(prefix="unfplap-perf-") as tmp:
+		log = Path(tmp) / "run.log"
+		log.write_text("WARNING: The requested V-Sync mode Disabled is not available.\n",
+		               encoding="utf-8")
+		perf.apply_log_notes(fixture, log)
+	assert fixture["run"]["vsync"] == "enabled (fallback)", fixture["run"]
+	assert fixture["run"]["vsync_requested"] == "disabled", fixture["run"]
+
 	# 4. HTTP smoke: the map, the run list and the assets, on a free loopback port.
 	running = server.start(report, 0, host="127.0.0.1")
 	import urllib.request
@@ -204,6 +232,8 @@ def main() -> int:
 	                    help="compute the growth history on the first request")
 	parser.add_argument("--dump", type=Path, metavar="DIR",
 	                    help="write a static site once and exit")
+	parser.add_argument("--other-share", type=float, default=perf.OTHER_SHARE,
+	                    help="fraction of the root stack folded into `other`; 0 disables")
 	parser.add_argument("--self-test", action="store_true")
 	args = parser.parse_args()
 
@@ -223,7 +253,8 @@ def main() -> int:
 		count = tracker.refresh()
 		print("ready: %s commits in %.1fs" % (format(len(tracker.rows), ","), time.time() - start),
 		      flush=True)
-	report = server.Report(root, tracker, root / "dist" / "perf")
+	report = server.Report(root, tracker, root / "dist" / "perf",
+	                       other_share=max(0.0, min(1.0, args.other_share)))
 
 	if args.dump:
 		tracker.refresh()

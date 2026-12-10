@@ -39,6 +39,40 @@ def load(path: Path) -> dict:
     return data
 
 
+## The engine's own fallback warning: the requested mode was not available, so the frame rate is
+## capped by the display even though the request and the display server still say disabled.
+VSYNC_FALLBACK = "requested V-Sync mode Disabled is not available"
+
+
+def vsync_label(run: dict) -> str:
+    effective = str(run.get("vsync", "?"))
+    requested = str(run.get("vsync_requested", ""))
+    return "%s → %s" % (requested, effective) if requested and requested != effective else effective
+
+
+def refresh_label(run: dict) -> str:
+    hz = run.get("refresh_hz")
+    if isinstance(hz, (int, float)) and hz > 0:
+        return " · %.0f Hz" % hz
+    return ""
+
+
+def apply_log_notes(run: dict, log_path: Path | None) -> None:
+    """Normalize a run with facts only its log carries."""
+    if log_path is None or not log_path.is_file():
+        return
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    if VSYNC_FALLBACK not in text:
+        return
+    header = run.setdefault("run", {})
+    header["vsync_requested"] = header.get("vsync_requested", "disabled")
+    header["vsync"] = "enabled (fallback)"
+    header["vsync_fallback"] = True
+
+
 def numbers(values: list) -> list[float]:
     out: list[float] = []
     for value in values:
@@ -160,7 +194,7 @@ def root_summary(frames: list[dict], keys: list[str]) -> list[dict]:
     return rows
 
 
-def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
+def reduce_roots(scenario: dict, other_share: float = OTHER_SHARE) -> tuple[list[dict], list[str]]:
     """Keep every root that matters and fold only the cheapest tail into one row: the stack stays
     a partition of the frame without hiding real work behind a top-N cut."""
     raw_keys = list(scenario.get("root_keys", []))
@@ -181,7 +215,7 @@ def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
     for index in reversed(order):
         if means[index] <= 0.0:
             continue
-        if folded_mean + means[index] > total * OTHER_SHARE:
+        if folded_mean + means[index] > total * other_share:
             break
         folded.add(index)
         folded_mean += means[index]
@@ -202,8 +236,22 @@ def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
     return frames, keys
 
 
-def scenario_view(scenario: dict) -> dict:
-    frames, root_keys = reduce_roots(scenario)
+def act_of(scenario: dict) -> str:
+    """The act a scenario belongs to: the lab's explicit tag, or the label prefix for old runs."""
+    explicit = scenario.get("act")
+    if isinstance(explicit, str) and explicit:
+        return explicit
+    label = str(scenario.get("label", ""))
+    parts = label.split(" · ")
+    if parts and parts[0] == "World":
+        return "world"
+    if len(parts) >= 2:
+        return " · ".join(parts[:2])
+    return label
+
+
+def scenario_view(scenario: dict, *, other_share: float = OTHER_SHARE) -> dict:
+    frames, root_keys = reduce_roots(scenario, other_share)
     wall = distribution(frame_value(scenario, "wall"))
     mod = distribution(frame_value(scenario, "mod"))
     roots = root_summary(frames, root_keys)
@@ -232,6 +280,7 @@ def scenario_view(scenario: dict) -> dict:
     return {
         "id": str(scenario.get("id", "")),
         "label": str(scenario.get("label", "")),
+        "act": act_of(scenario),
         "profiled": bool(scenario.get("profiled", True)),
         "ok": bool(scenario.get("ok", True)),
         "note": str(scenario.get("note", "")),
@@ -269,6 +318,35 @@ def scenario_view(scenario: dict) -> dict:
             "pairs": distribution(frame_value(scenario, "pairs")),
         },
         "spikes": spikes,
+    }
+
+
+## The fixed scoreboard for the whole run: every act scenario, start through finish. World
+## captures are excluded because they mix profiler-off and profiler-on frames; the act blocks are
+## the only comparable total.
+def act_total(scenarios: list[dict], target_mod: float) -> dict | None:
+    frames = [frame for scenario in scenarios if scenario.get("act") != "world"
+              for frame in scenario.get("frames", [])]
+    if not frames:
+        return None
+    wall = distribution([frame.get("wall", 0.0) for frame in frames])
+    mod = distribution([frame.get("mod", 0.0) for frame in frames])
+    total_wall = sum(float(frame.get("wall", 0.0)) for frame in frames)
+    total_mod = sum(float(frame.get("mod", 0.0)) for frame in frames)
+    value = float(mod["mean"])
+    return {
+        "label": "All acts",
+        "profiled": True,
+        "stats": {
+            "frames": len(frames),
+            "wall": wall,
+            "mod": mod,
+            "fps": 1000.0 / wall["mean"] if wall["mean"] > 0.0 else 0.0,
+            "mod_share": total_mod / total_wall * 100.0 if total_wall > 0.0 else 0.0,
+        },
+        "within_target": value <= target_mod,
+        "target_delta": ((value - target_mod) / target_mod * 100.0
+                         if target_mod > 0.0 else 0.0),
     }
 
 
@@ -381,9 +459,17 @@ def write_markdown(view: dict, path: Path) -> None:
         int(run.get("test_population", run.get("population", 0))),
         " × ".join(str(v) for v in run.get("window", [])) or "?",
         ", ".join(str(v) for v in run.get("disabled", [])) or "nothing"))
+    lines.append("V-Sync %s · max fps %s%s" % (
+        vsync_label(run), run.get("max_fps", "?"), refresh_label(run)))
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines.append("")
     lines.append("Soft target: mod mean ≤ %.2f ms/frame. It is a marker, not a gate." % target)
+    act = view.get("act_total")
+    if act:
+        stats = act["stats"]
+        lines.append("All acts: %d frames · mean wall %.2f ms · p95 %.2f ms · mod %.3f ms/f "
+                     "(%.1f%%)." % (stats["frames"], stats["wall"]["mean"], stats["wall"]["p95"],
+                                    stats["mod"]["mean"], stats["mod_share"]))
     lines.append("")
     lines.append("| scenario | frames | wall p50 | p95 | p99 | max | fps | mod ms/f | share | target | top root |")
     lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|")
@@ -500,6 +586,7 @@ BODY = r"""
 
 <section class="specs" id="specs"></section>
 
+<h2 id="cardsTitle">All acts · total</h2>
 <section class="cards" id="cards"></section>
 
 <section id="videoSection" hidden><h2>Run window</h2><div class="card">
@@ -572,7 +659,16 @@ def text_summary(view: dict) -> str:
                  int(run.get("test_population", run.get("population", 0))),
                  " × ".join(str(v) for v in run.get("window", [])) or "?",
                  ", ".join(str(v) for v in run.get("disabled", [])) or "nothing"),
+             "V-Sync %s · max fps %s%s" % (
+                 vsync_label(run), run.get("max_fps", "?"), refresh_label(run)),
              "soft target: mod mean <= %.2f ms/frame (not a gate)" % target]
+    act = view.get("act_total")
+    if act:
+        stats = act["stats"]
+        lines.append("all acts: %d frames · mean wall %.2f ms · p95 %.2f ms · mod %.3f ms/f "
+                     "(%.1f%%)" % (stats["frames"], stats["wall"]["mean"],
+                                    stats["wall"]["p95"], stats["mod"]["mean"],
+                                    stats["mod_share"]))
     lines.append("%-28s %6s %8s %8s %8s %8s %7s %8s" % (
         "scenario", "frames", "p50 ms", "p95 ms", "p99 ms", "mod ms/f", "share", "target"))
     for scenario in view["scenarios"]:
@@ -611,12 +707,14 @@ def find_baseline(out_dir: Path, current: str, choice: str) -> Path | None:
 
 def build_view(run: dict, *, title: str = "unfplap perf",
                target_mod: float = DEFAULT_TARGET_MOD_MS,
+               other_share: float = OTHER_SHARE,
                baseline_path: Path | None = None,
                map_href: str = "/map",
                runs: list[dict] | None = None) -> dict:
     """One run's view: scenarios, coverage, baseline diff and the map link data."""
     target_mod = max(0.0, float(target_mod))
-    scenarios = [scenario_view(item) for item in run.get("scenarios", [])]
+    other_share = max(0.0, min(1.0, float(other_share)))
+    scenarios = [scenario_view(item, other_share=other_share) for item in run.get("scenarios", [])]
     for scenario in scenarios:
         value = float(scenario["stats"]["mod"]["mean"])
         scenario["target_mod_ms"] = target_mod
@@ -634,10 +732,11 @@ def build_view(run: dict, *, title: str = "unfplap perf",
         "errors": run.get("errors", []),
         "palette": COLORS,
         "baseline": None,
+        "act_total": act_total(scenarios, target_mod),
         "chunk_sources": chunk_sources(),
         "map_href": map_href,
         "runs": runs or [],
-        "targets": {"mod_ms_per_frame": target_mod},
+        "targets": {"mod_ms_per_frame": target_mod, "other_share": other_share},
         "method": {"root_note": "the outer callbacks"},
     }
     if baseline_path is not None:
@@ -666,6 +765,8 @@ def main() -> int:
     parser.add_argument("--title", default="unfplap perf")
     parser.add_argument("--target-mod-ms", type=float, default=DEFAULT_TARGET_MOD_MS,
                         help="soft target for the mod's mean per-frame cost; never fails a run")
+    parser.add_argument("--other-share", type=float, default=OTHER_SHARE,
+                        help="fraction of the root stack folded into `other`; 0 disables")
     args = parser.parse_args()
     run_path = args.run.expanduser()
     if not run_path.is_file():
@@ -690,8 +791,15 @@ def main() -> int:
         if source.resolve() != target_log.resolve():
             shutil.copy2(source, target_log)
         run.setdefault("run", {})["log"] = "run.log"
+    notes = run_dir / "run.log"
+    if not notes.is_file() and args.log is not None:
+        notes = args.log.expanduser()
+    if not notes.is_file() and (run_path.parent / "run.log").is_file():
+        notes = run_path.parent / "run.log"
+    apply_log_notes(run, notes)
     baseline_path = find_baseline(out_dir, stem, args.baseline)
     view = build_view(run, title=args.title, target_mod=args.target_mod_ms,
+                      other_share=max(0.0, min(1.0, args.other_share)),
                       baseline_path=baseline_path)
     view["run_dir"] = stem
     view["media"] = "runs/%s/" % stem

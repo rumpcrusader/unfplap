@@ -113,8 +113,9 @@ its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dis
 `index.html` is the readable page and `summary.md` the same data as text; earlier runs are kept under
 `dist/perf/runs/` for the baseline. `scripts/perf_report.py` is the reading half and accepts any run
 file directly, and the report server below browses the same runs at `/perf`. The report is
-evidence, not a gate; `PERF_TIMEOUT` caps the run and `PERF_TARGET_MOD_MS` moves the soft target
-from its 1 ms/frame default.
+evidence, not a gate; `PERF_TIMEOUT` caps the run, `PERF_TARGET_MOD_MS` moves the soft target from
+its 1 ms/frame default, and `PERF_OTHER_SHARE` sets the share of the root stack folded into
+`other`.
 
 ## Report
 

@@ -8,7 +8,7 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const SELF := preload("res://mods/unfplap/act/rejoin.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/rejoin")
 

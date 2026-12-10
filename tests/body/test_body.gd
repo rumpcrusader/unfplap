@@ -2,9 +2,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The stable presented-body handle: construction without a node, retarget and clear, the stable id
 ## and form, the typed world views, the physical part read, and the body-state reads and writes.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/body/test_handle.gd
+##     --script res://mods/unfplap/tests/body/test_body.gd
 
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 const PONY_WARDROBE := preload("res://world/characters/accessories/pony_wardrobe.gd")

@@ -4,7 +4,7 @@ extends Node
 
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 const NODE_NAME := "UnfplapTailTuck"
 const DURATION := 20.0
 const TUCK_LIFT := -0.34

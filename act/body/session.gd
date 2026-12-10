@@ -6,7 +6,7 @@ extends "../../shared/body_binding.gd"
 ## The session is also a body-change binding: it registers for the act's duration so a same-node
 ## form revision arrives as a refresh instead of a full suspend/resume.
 
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
 const BodyOps := preload("ops.gd")
 const BodyForm := preload("../../body/form.gd")

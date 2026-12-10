@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const INPUT := preload("res://mods/unfplap/act/input.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")

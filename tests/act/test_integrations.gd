@@ -8,7 +8,7 @@ const PART := preload("res://mods/unfplap/act/integrations.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 

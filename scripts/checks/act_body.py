@@ -15,7 +15,7 @@ from .text import enclosing_function, function_body, function_offsets, line_of, 
 from .typing import weak_signature
 
 BODY_ROOT = "act/body/"
-BODY_HANDLE = "body/handle.gd"
+BODY_HANDLE = "body/body.gd"
 BODY_PHYSICAL = "body/physical.gd"
 BODY_PLAYER = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
@@ -145,7 +145,7 @@ BODY_NORMALIZED = (
     "act/body/types.gd",
     "act/body/wings.gd",
     "body/form.gd",
-    "body/handle.gd",
+    "body/body.gd",
     "body/physical.gd",
     "body/player_body.gd",
 )

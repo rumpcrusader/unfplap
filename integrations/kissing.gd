@@ -5,7 +5,7 @@ extends RefCounted
 ## The weight-shift root and hoof-tap clock stay suppressed until climax, since the act pins
 ## her hips. The bridge owns Kissing's field names, its node lookups and the originals it puts back.
 
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MOD_ID := "kissing"

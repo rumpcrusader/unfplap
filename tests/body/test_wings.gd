@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/body/test_wings.gd
 
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const WINGS := preload("res://mods/unfplap/body/wings.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const EXCITEMENT := preload("res://world/characters/hybrid_mare/excitement.gd")

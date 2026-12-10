@@ -9,7 +9,7 @@ extends RefCounted
 
 const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/reactions")
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## teardown serves every route.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("../body/handle.gd")
+const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hold")
 

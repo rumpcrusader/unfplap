@@ -4,11 +4,11 @@
       "id": "body",
       "scope": "world",
       "public": [
+        "body/body.gd",
         "body/coat.gd",
         "body/coat_surface.gd",
         "body/face.gd",
         "body/form.gd",
-        "body/handle.gd",
         "body/player_body.gd",
         "body/tail.gd",
         "body/wing_tuck.gd",

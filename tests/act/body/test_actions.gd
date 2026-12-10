@@ -8,7 +8,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const ACTIONS := preload("res://mods/unfplap/act/body/actions.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const BODY_IMPACT := preload("res://mods/unfplap/act/body/types.gd").BodyImpact
 const T := preload("res://mods/unfplap/act/types.gd")

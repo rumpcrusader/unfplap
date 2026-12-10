@@ -9,7 +9,7 @@ const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/act/pose/ear_twitch.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
 const MODIFIER_ORDER := ["body_sway", "prone_sway", "ear_twitch", "tail", "tail_lay"]

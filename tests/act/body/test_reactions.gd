@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act/body/test_reactions.gd
 
 const REACTIONS := preload("res://mods/unfplap/act/body/reactions.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const FLANK := preload("res://mods/unfplap/body/flank.gd")
 const COAT := preload("res://mods/unfplap/body/coat.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")

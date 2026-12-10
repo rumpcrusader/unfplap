@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act/body/test_wings.gd
 
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const WING_POSE := preload("res://mods/unfplap/act/pose/wing_pose.gd")
 const WING_TUCK := preload("../../../body/wing_tuck.gd")

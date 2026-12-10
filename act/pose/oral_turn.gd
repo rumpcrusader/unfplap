@@ -1,7 +1,7 @@
 extends RefCounted
 ## The standing oral turn: root/facing mirror, opening/mouth anchor, style motion, kiss idle.
 
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const ORAL_ANCHOR_RATE := 0.8
 const ORAL_STYLE_MIN_S := 3.5

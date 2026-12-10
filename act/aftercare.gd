@@ -5,7 +5,7 @@ extends RefCounted
 const AT := preload("aftercare/types.gd")
 const BEAT := preload("aftercare/beat.gd")
 const TUCK := preload("aftercare/tail_tuck.gd")
-const Body := preload("../body/handle.gd")
+const Body := preload("../body/body.gd")
 
 
 ## The after-act decision. A partner stop keeps the tail tucked; otherwise the healthy summary,

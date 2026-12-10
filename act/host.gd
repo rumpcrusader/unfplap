@@ -3,7 +3,7 @@ extends RefCounted
 ## over them. A part holds the host and calls the action it needs; an unbound callback is a no-op,
 ## so a suite binds only what it exercises. One instance per act, never allocated per frame.
 
-const Body := preload("../body/handle.gd")
+const Body := preload("../body/body.gd")
 
 ## The three meter touch verbs; the act decides which one the event was.
 var on_caress := Callable()

@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const COAT := preload("res://mods/unfplap/anatomy/coat.gd")

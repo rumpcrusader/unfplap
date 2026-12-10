@@ -5,7 +5,7 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TEAT_JIGGLE := preload("res://mods/unfplap/anatomy/teat_jiggle.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_FIT := preload("res://mods/unfplap/anatomy/body_fit.gd")

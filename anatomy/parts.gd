@@ -4,7 +4,7 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")

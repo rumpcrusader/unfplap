@@ -2,7 +2,7 @@ extends RefCounted
 ## Pose-free palm placement: oval, sphere snap, smoothing and the single-point palm frame.
 
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")

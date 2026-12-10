@@ -6,7 +6,7 @@ extends SkeletonModifier3D
 ## target. It eases in and out with the kiss and leaves an ordinary body untouched.
 
 const Rig := preload("../pose/pose_rig.gd")
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 const PERF := preload("../../shared/perf.gd")
 const EASE := 0.6
 const BOW_MAX_DEG := 14.0

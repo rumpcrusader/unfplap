@@ -1,4 +1,4 @@
-extends "handle.gd"
+extends "body.gd"
 ## A stable player handle: the game's player rig, the visible body it presents and the typed player
 ## view. BodyForm and World are inherited from the presentation handle; the rig-targeted writes live
 ## here because the mare never uses them.

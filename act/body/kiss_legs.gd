@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 ## back to the captured hoof positions.
 
 const Rig := preload("../pose/pose_rig.gd")
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 const PERF := preload("../../shared/perf.gd")
 const PASSES := 12
 const STEP_DEG := 8.0

@@ -132,10 +132,10 @@ ALLOWED = (
     ("hud/api.gd", "hud/game.gd"),
     ("world/views/pony.gd", "world/game.gd"),
     ("history/api.gd", "shared/act_history.gd"),
-    ("act/node.gd", "body/handle.gd"),
+    ("act/node.gd", "body/body.gd"),
     ("act/body/session.gd", "body/player_body.gd"),
-    ("body/handle.gd", "world/api.gd"),
-    ("body/handle.gd", "anatomy/mare/node.gd"),
+    ("body/body.gd", "world/api.gd"),
+    ("body/body.gd", "anatomy/mare/node.gd"),
     ("body/player_body.gd", "anatomy/anon/node.gd"),
 )
 FORBIDDEN = (
@@ -158,18 +158,18 @@ FORBIDDEN = (
     ("main.gd", "act/types.gd"),
     ("api.gd", "act/pose/session.gd"),
     ("act/body/face.gd", "body/physical.gd"),
-    ("body/handle.gd", "act/types.gd"),
-    ("body/handle.gd", "anatomy/rig.gd"),
+    ("body/body.gd", "act/types.gd"),
+    ("body/body.gd", "anatomy/rig.gd"),
     ("anatomy/coat.gd", "body/physical.gd"),
     ("shared/x.gd", "body/physical.gd"),
-    ("body/handle.gd", "world/views/pony.gd"),
-    ("body/handle.gd", "world/game.gd"),
+    ("body/body.gd", "world/views/pony.gd"),
+    ("body/body.gd", "world/game.gd"),
     ("world/api.gd", "body/physical.gd"),
 )
 GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
     ("debug/game.gd", "res://world/ui/menu_style.gd"),
-    ("body/handle.gd", "res://world/characters/hybrid_mare/pony_flank_touch.gd"),
+    ("body/body.gd", "res://world/characters/hybrid_mare/pony_flank_touch.gd"),
 )
 # Real cross-module preload-const reach-throughs, one per known site.
 REEXPORTS = ()
@@ -695,7 +695,7 @@ COMPONENT_READ_CASES = (
     ("component reads node-private", "node-private", False),
     ("component reads component-private", "component-private", False),
 )
-BODY_ACCESS_ALIAS = 'const Body := preload("res://mods/unfplap/body/handle.gd")\n'
+BODY_ACCESS_ALIAS = 'const Body := preload("res://mods/unfplap/body/body.gd")\n'
 PLAYER_ACCESS_ALIAS = 'const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")\n'
 BODY_ACCESS_CASES = (
     ("typed field body node", "act/x.gd",
@@ -737,8 +737,8 @@ BODY_ACCESS_CASES = (
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.rig()\n", []),
 )
 BODY_ACCESS_PATH_CASES = (
-    ("body component exempt", "body/handle.gd", True),
-    ("body tests exempt", "tests/body/test_handle.gd", True),
+    ("body component exempt", "body/body.gd", True),
+    ("body tests exempt", "tests/body/test_body.gd", True),
     ("act body package reported", "act/body/face.gd", False),
     ("other suites reported", "tests/act/test_node.gd", False),
     ("tools reported", "tools/x.gd", False),
@@ -760,7 +760,7 @@ BODY_CONTEXT_CASES = (
      "var body_session: BodySession\n", "Context.player must be a PlayerBody"),
 )
 BODY_WRITER_CASES = (
-    ("handle retarget in the component", "body/handle.gd",
+    ("handle retarget in the component", "body/body.gd",
      "func for_id(id: String) -> Self:\n\t_bind(null, null)\n", None),
     ("handle clear in finish", "act/states/finish.gd",
      "func flush() -> void:\n\tctx.mare._clear()\n", "only the body package retargets"),
@@ -813,7 +813,7 @@ BODY_RESUME_CASES = (
      "func resume() -> bool:\n\treturn true\n", "act/handover.gd is the one Act resume"),
 )
 BODY_RAW_WORLD_CASES = (
-    ("raw world in body package", "body/handle.gd",
+    ("raw world in body package", "body/body.gd",
      "func pony(node: Node3D) -> void:\n\tvar view := World.pony(node)\n", None),
     ("node construction exception", "act/node.gd",
      "func _build() -> void:\n\t_ctx.player = "
@@ -886,23 +886,23 @@ BODY_SURFACE_CASES = (
      "public body surface has a weak signature"),
 )
 BODY_ALIAS_CASES = (
-    ("Pascal body alias", "body/handle.gd",
+    ("Pascal body alias", "body/body.gd",
      'const BodyForm := preload("../../shared/body_form.gd")\n', None),
-    ("upper snake body alias", "body/handle.gd",
+    ("upper snake body alias", "body/body.gd",
      'const BODY_FORM := preload("../../shared/body_form.gd")\n',
      "body imports are PascalCase"),
 )
 BODY_RELATIVE_CASES = (
-    ("relative body preload", "body/handle.gd",
+    ("relative body preload", "body/body.gd",
      'const BodyForm := preload("../../shared/body_form.gd")\n', None),
-    ("res body preload", "body/handle.gd",
+    ("res body preload", "body/body.gd",
      'const BodyForm := preload("res://mods/unfplap/shared/body_form.gd")\n',
      "touched body modules use relative preloads"),
     ("fixed config preload", "act/body/kiss.gd",
      'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', None),
-    ("game resource full path", "body/handle.gd",
+    ("game resource full path", "body/body.gd",
      'const PonyAffection := preload("res://world/relationships/pony_affection.gd")\n', None),
-    ("game resource relative escape", "body/handle.gd",
+    ("game resource relative escape", "body/body.gd",
      'const PonyAffection := preload("../../../world/relationships/pony_affection.gd")\n',
      "game resources use their full path"),
 )
@@ -951,7 +951,7 @@ BODY_DEBUG_CASES = (
      "func force() -> void:\n\tctx.body_session.debug_face_force(\"happy\")\n", None),
 )
 BODY_PHYSICAL_CONSTRUCTION_CASES = (
-    ("physical built by handle", "body/handle.gd",
+    ("physical built by handle", "body/body.gd",
      'const BodyPhysical := preload("physical.gd")\n'
      "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n", None),
     ("physical built by consumer", "act/hands/controller.gd",
@@ -967,9 +967,9 @@ BODY_PHYSICAL_READER_CASES = (
      "only the physical consumers read BodyPhysical"),
 )
 BODY_PHYSICAL_METHOD_CASES = (
-    ("body has no physical method", "body/handle.gd",
+    ("body has no physical method", "body/body.gd",
      "func node() -> Node3D:\n\treturn null\n", None),
-    ("body defines flank", "body/handle.gd",
+    ("body defines flank", "body/body.gd",
      "func flank() -> World.Flank:\n\treturn null\n",
      "physical parts live on BodyPhysical"),
 )

@@ -8,7 +8,7 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 const FADE_SECONDS := 0.25
 ## The afterglow's lift off the mattress and its flick, the bed's share of the standing tail's two

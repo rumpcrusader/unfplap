@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## anatomy, lets the cloth follow the coat line and the rump wobble, and starts each act undressed.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")

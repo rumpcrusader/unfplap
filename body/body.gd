@@ -15,7 +15,7 @@ const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
 const BodyWings := preload("wings.gd")
-const Self := preload("handle.gd")
+const Self := preload("body.gd")
 const RumpCone := preload("../shared/rump_cone.gd")
 
 ## A face or eye point farther than this from her body is a corrupted pose, not a face; the

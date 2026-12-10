@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const FACE := preload("res://mods/unfplap/act/body/face.gd")
 const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")

@@ -10,7 +10,7 @@ const MARES := preload("res://mods/unfplap/mares/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 

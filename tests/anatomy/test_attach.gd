@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG

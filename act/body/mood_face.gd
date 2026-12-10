@@ -3,7 +3,7 @@ extends Node
 ## does. The body's face starts it and drives `tick` from the act's fixed step; the node has no
 ## engine frame of its own.
 
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 const FaceView := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const ActFace := preload("../../shared/act_face.gd")

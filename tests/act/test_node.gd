@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")

@@ -6,7 +6,7 @@ extends Node
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")

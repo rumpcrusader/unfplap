@@ -3,7 +3,7 @@ extends Node
 ## other mods, persistent across acts. The mesh and textures ship with the mod.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")

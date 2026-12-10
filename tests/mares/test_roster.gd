@@ -10,7 +10,7 @@ const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"

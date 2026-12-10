@@ -20,7 +20,7 @@ const ANON_BODY := preload("res://player/anon_body.tscn")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 const PLAYER_AT := Vector3(5.0, 0.0, 5.0)

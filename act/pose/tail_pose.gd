@@ -8,7 +8,7 @@ extends SkeletonModifier3D
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 const ASIDE_ANGLE := 0.55
 const LIFT_ANGLE := 0.42

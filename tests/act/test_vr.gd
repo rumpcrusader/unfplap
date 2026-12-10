@@ -8,7 +8,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const VR := preload("res://mods/unfplap/act/vr.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")

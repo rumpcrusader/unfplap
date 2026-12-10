@@ -3,7 +3,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The optional pack integrations: the two pack modules and the act-start undress hook.
 
 const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
-const Body := preload("res://mods/unfplap/body/handle.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")

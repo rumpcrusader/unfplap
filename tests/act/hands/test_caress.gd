@@ -19,7 +19,7 @@ const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const BODY := preload("res://mods/unfplap/body/handle.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 ## The handles behind the coat views, kept for the suite's run: a view holds its owner weakly.

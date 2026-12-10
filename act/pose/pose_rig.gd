@@ -2,7 +2,7 @@ extends RefCounted
 ## Bone cache and low-level helpers shared by pose recipes. All writes are in skeleton space.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("../../body/handle.gd")
+const Body := preload("../../body/body.gd")
 
 var mare: Node3D
 ## The typed body view for the raw `mare`, set with the cache; null on a synthetic rig.

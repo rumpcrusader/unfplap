@@ -5,7 +5,7 @@ extends RefCounted
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const Anatomy := preload("../anatomy/mare/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("../body/handle.gd")
+const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/stool")

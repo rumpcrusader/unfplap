@@ -17,7 +17,7 @@ from .imports import preload_aliases, resolve_import
 from .text import line_of, mask_comments
 
 BODY_ACCESS = ARCH / "body_access.json"
-BODY_HANDLE = "body/handle.gd"
+BODY_HANDLE = "body/body.gd"
 PLAYER_BODY = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
 

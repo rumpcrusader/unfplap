@@ -580,6 +580,8 @@ func _finish_lab() -> void:
 
 func _report() -> Dictionary:
 	var quality: Variant = get_node_or_null("/root/Quality")
+	var memory: Dictionary = OS.get_memory_info()
+	var ram_gb := snappedf(float(memory.get("physical", 0)) / 1073741824.0, 0.1)
 	return {
 		"schema": 1,
 		"run": {
@@ -588,6 +590,9 @@ func _report() -> Dictionary:
 			"gpu": RenderingServer.get_video_adapter_name(),
 			"processor": OS.get_processor_name(),
 			"cores": OS.get_processor_count(),
+			"ram_gb": ram_gb,
+			"os": OS.get_name(),
+			"os_version": OS.get_version(),
 			"display": DisplayServer.get_name(),
 			"window": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y],
 			"vsync": "disabled",

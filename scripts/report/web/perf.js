@@ -63,6 +63,10 @@ function drawFrames(s){
   for(let g=0;g<=4;g++){const px=x(Math.round((b.length-1)*g/4));const t=firstT+(lastT-firstT)*g/4;ctx.fillStyle='#a79fbe';ctx.fillText(fmt(t,1)+'s',px-8,h-2);}
   // spike marker
   if(state.spike>=0&&state.spike<s.root_ms.length){const t=s.frames[state.spike].t;const i=Math.min(b.length-1,Math.round(t/tMax*(b.length-1)));const px=x(i);ctx.strokeStyle='#ffa8c7';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,8);ctx.lineTo(px,h-8);ctx.stroke();}
+  const splitY=topH+gap/2;
+  ctx.strokeStyle='#3a4152';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(18,splitY);ctx.lineTo(w-18,splitY);ctx.stroke();
+  ctx.fillStyle='#5b6478';ctx.fillRect(w/2-24,splitY-2,48,4);
   ctx.fillStyle='#f4f1ff';ctx.fillText('frame ms',w-90,14);ctx.fillText('unfplap ms',w-90,botY+12);
 }
 function drawWindows(s){
@@ -80,30 +84,28 @@ function drawWindows(s){
     ctx.fillStyle='#a79fbe';ctx.fillText(fmt(win.at,1)+'s',bx-2,h-4);
   });
 }
-function topRoot(s){const i=s.root_keys.findIndex(k=>k!=='other');return i>=0?s.root_keys[i]:'—';}
 function summary(){
   const body=$('summary');body.innerHTML='';
   DATA.scenarios.forEach((s,i)=>{const st=s.stats;const tr=document.createElement('tr');tr.className='click'+(i===state.scenario?' sel':'');
     tr.onclick=()=>{state.scenario=i;state.spike=-1;summary();detail();draw();};
-    const target=s.within_target===null?'n/a':(s.within_target?'within':'over');
-    const targetClass=s.within_target===null?'sub':(s.within_target?'good':'warn');
-    tr.innerHTML=`<td>${esc(s.label)}${s.ok?'':' <span class="bad">!</span>'}</td><td>${st.frames}</td><td>${fmt(st.wall.p50)}</td><td>${fmt(st.wall.p95)}</td><td>${fmt(st.wall.p99)}</td><td>${fmt(st.wall.max)}</td><td>${fmt(st.fps,0)}</td><td>${fmt(st.mod.mean,3)}</td><td>${pct(st.mod_share)}</td><td class="${targetClass}">${target}</td><td class="sub">${s.state_end}</td>`;
+    const modClass=s.within_target===null?'sub':(s.within_target?'good':'warn');
+    tr.innerHTML=`<td>${esc(s.label)}${s.ok?'':' <span class="bad">!</span>'}</td><td>${st.frames}</td><td>${fmt(st.fps,0)}</td><td>${fmt(st.wall.p50)}</td><td>${fmt(st.wall.p95)}</td><td>${fmt(st.wall.p99)}</td><td>${fmt(st.wall.max)}</td><td class="${modClass}">${fmt(st.mod.mean,3)}</td><td>${pct(st.mod_share)}</td><td class="sub">${esc(s.state_end)}</td>`;
     body.appendChild(tr);});
-}
-function tabs(){
-  const box=$('tabs');box.innerHTML='';
-  DATA.scenarios.forEach((s,i)=>{const b=document.createElement('button');b.className='tab'+(i===state.scenario?' on':'');b.textContent=s.label;
-    b.onclick=()=>{state.scenario=i;state.spike=-1;tabs();summary();detail();draw();};box.appendChild(b);});
 }
 function detail(){
   const s=DATA.scenarios[state.scenario];const st=s.stats;
   const cards=$('cards');cards.innerHTML='';
   const add=(label,value,cls='')=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<div class="label">${label}</div><div class="metric ${cls}">${value}</div>`;cards.appendChild(d);};
-  const targetState=s.within_target===null?'n/a':(s.within_target?'within':'over');
-  const targetClass=s.within_target===null?'':(s.within_target?'good':'warn');
-  add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('capacity fps',fmt(st.fps,0));add('mod mean',fmt(st.mod.mean,3)+' ms/f');add('mod share',pct(st.mod_share));add('mod target',fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');add('vs target',targetState,targetClass);add('top root',topRoot(s));
+  const target=DATA.targets.mod_ms_per_frame;
+  const measured=s.within_target!==null;
+  const targetClass=measured?(s.within_target?'good':'warn'):'';
+  const modValue=measured?`${fmt(st.mod.mean,3)} <span class="sub">/ ${fmt(target,2)} ms/f</span>`:`<span class="sub">n/a / ${fmt(target,2)} ms/f</span>`;
+  add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('mod share',pct(st.mod_share));add('mod mean / target',modValue,targetClass);
   const legends=$('legend');legends.innerHTML='';
-  s.root_keys.forEach((k,i)=>{const sp=document.createElement('span');sp.className=state.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
+  const legendOrder=s.root_keys.map((k,i)=>i).filter(i=>s.root_keys[i]!=='other')
+    .sort((a,b)=>(s.root_mean[b]||0)-(s.root_mean[a]||0));
+  const other=s.root_keys.indexOf('other');if(other>=0)legendOrder.push(other);
+  legendOrder.forEach((i)=>{const k=s.root_keys[i];const sp=document.createElement('span');sp.className=state.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
     sp.onclick=()=>{if(state.hidden.has(k))state.hidden.delete(k);else state.hidden.add(k);detail();draw();};legends.appendChild(sp);});
   const chunks=$('chunks');chunks.innerHTML='';
   const maxMs=Math.max(0.001,...s.chunks.map(x=>x.ms_per_s));
@@ -133,13 +135,41 @@ function runBar(){
   const box=$('runs');box.innerHTML='';
   const runs=DATA.runs||[];
   if(!runs.length){box.hidden=true;return;}
-  runs.forEach(r=>{const a=document.createElement('a');a.href=r.href||'#';a.textContent=r.when||r.stem;if(r.active)a.className='on';box.appendChild(a);});
+  runs.forEach(r=>{const a=document.createElement('a');a.href=r.href||'#';a.textContent=r.when||r.label||r.stem;if(r.active)a.className='on';box.appendChild(a);});
 }
 function header(){
-  const run=DATA.run;$('sub').textContent=`${run.when} · Godot ${(run.engine||{}).string||''} · ${run.gpu||''} · ${run.display||''} · world ${run.world_id||''}`;
-  const chips=$('chips');chips.innerHTML='';
-  const add=(k,v)=>{const c=document.createElement('span');c.className='chip';c.textContent=k+': '+v;chips.appendChild(c);};
-  add('mod',run.mod_version||'?');add('game',run.game_version||'?');add('population',(run.population||0)+' live');add('test mares',run.test_population??run.population);add('anatomy',(run.settings||{}).anatomy_mode||'?');add('estrus',(run.settings||{}).estrus_cycle?'on':'off');add('vsync',run.vsync||'?');add('window',(run.window||[]).join('×'));add('target','mod ≤ '+fmt(DATA.targets.mod_ms_per_frame,2)+' ms/f');
+  const run=DATA.run;
+  const settings=run.settings||{};
+  const test=run.test_mare||{};
+  const mare=test.missionary||test.standing?`missionary ${test.missionary||'?'} · standing ${test.standing||'?'}`:'?';
+  const os=run.os?`${run.os}${run.os_version?' '+run.os_version:''}`:(run.display||'?');
+  const machine=[
+    ['CPU',run.processor||'?'],
+    ['Cores',String(run.cores??'?')],
+    ['RAM',run.ram_gb?`${run.ram_gb} GB`:'— (not captured)'],
+    ['GPU',run.gpu||'?'],
+    ['OS',os],
+    ['Display',run.display||'?'],
+    ['Window',(run.window||[]).join(' × ')||'?'],
+    ['Engine',(run.engine||{}).string||'?'],
+  ];
+  const lab=[
+    ['Run',run.when||'?'],
+    ['Game',run.game_version||'?'],
+    ['Mod',run.mod_version||'?'],
+    ['World',run.world_id||'?'],
+    ['Population',`${run.population??0} live · ${run.test_population??run.population??0} test`],
+    ['Test mares',mare],
+    ['Anatomy',settings.anatomy_mode||'?'],
+    ['Estrus',settings.estrus_cycle?'on':'off'],
+    ['Quality',run.quality_preset>=0?`preset ${run.quality_preset}`:'?'],
+    ['Vsync / max fps',`${run.vsync||'?'} · ${run.max_fps??'?'}`],
+    ['Lab',run.world_setup||'?'],
+    ['Profiler',run.profiler||'?'],
+    ['Target',`mod ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/f`],
+  ];
+  const column=(title,rows)=>`<div class="spec-col"><h3>${esc(title)}</h3>`+rows.map(([key,value])=>`<div class="spec-row"><span class="spec-k">${esc(key)}</span><span class="spec-v">${esc(value)}</span></div>`).join('')+'</div>';
+  $('specs').innerHTML=column('machine',machine)+column('run / lab',lab);
   $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
 }
-runBar();header();tabs();summary();detail();draw();
+runBar();header();summary();detail();draw();

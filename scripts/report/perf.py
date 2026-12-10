@@ -21,7 +21,7 @@ from pathlib import Path
 from statistics import mean
 
 SCHEMA = 1
-MAX_ROOTS = 12
+OTHER_SHARE = 0.05
 ## The soft per-frame target. It marks the report and never fails a run.
 DEFAULT_TARGET_MOD_MS = 1.0
 COLORS = [
@@ -160,8 +160,8 @@ def root_summary(frames: list[dict], keys: list[str]) -> list[dict]:
 
 
 def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
-    """Keep the largest roots per frame and fold the rest into one row: the chart stays readable
-    and the stack stays a partition of the frame."""
+    """Keep every root that matters and fold only the cheapest tail into one row: the stack stays
+    a partition of the frame without hiding real work behind a top-N cut."""
     raw_keys = list(scenario.get("root_keys", []))
     raw_frames = scenario.get("frames", [])
     means = []
@@ -171,12 +171,21 @@ def reduce_roots(scenario: dict) -> tuple[list[dict], list[str]]:
                   if index < len(frame.get("root_ms", []))]
         means.append(mean(values) if values else 0.0)
         maxes.append(max(values) if values else 0.0)
-    # A spike-only row has a low mean and a high peak; rank by both so the rebuild row survives
-    # the chart's top-N cut instead of disappearing into "other".
+    # A spike-only row has a low mean and a high peak; rank by both so the rebuild row survives.
     order = sorted(range(len(raw_keys)), key=lambda index: means[index] + maxes[index] * 0.25,
                    reverse=True)
-    keep = [index for index in order if means[index] > 0.0][:MAX_ROOTS]
-    other = [index for index in order if means[index] > 0.0 and index not in keep]
+    total = sum(value for value in means if value > 0.0)
+    folded: set[int] = set()
+    folded_mean = 0.0
+    for index in reversed(order):
+        if means[index] <= 0.0:
+            continue
+        if folded_mean + means[index] > total * OTHER_SHARE:
+            break
+        folded.add(index)
+        folded_mean += means[index]
+    keep = [index for index in order if means[index] > 0.0 and index not in folded]
+    other = [index for index in order if index in folded]
     keys = [raw_keys[index] for index in keep]
     if other:
         keys.append("other")
@@ -442,7 +451,17 @@ section{margin-top:18px}
 .page-perf .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .page-perf .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .page-perf .metric{font-size:20px;font-weight:650;white-space:nowrap}
+.page-perf .metric .sub{font-size:12px;color:var(--muted);font-weight:400}
 .page-perf .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.page-perf .good{color:var(--up,#7ee08a)}
+.page-perf .warn{color:var(--warn,#ffd166)}
+.page-perf .bad{color:var(--down,#ff6b81)}
+.page-perf .sub{color:var(--muted)}
+.page-perf .specs{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:0 0 18px}
+.page-perf .spec-col h3{margin:0 0 6px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
+.page-perf .spec-row{display:grid;grid-template-columns:112px 1fr;gap:10px;padding:2px 0;font-size:12.5px;line-height:1.45}
+.page-perf .spec-k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.page-perf .spec-v{font-family:var(--mono);word-break:break-word}
 .page-perf table{width:100%;border-collapse:collapse;font-size:13px}
 .page-perf th,.page-perf td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .page-perf th:first-child,.page-perf td:first-child{text-align:left}
@@ -450,23 +469,21 @@ section{margin-top:18px}
 .page-perf tr.click{cursor:pointer}
 .page-perf tr.click:hover{background:#241d36}
 .page-perf tr.sel{background:#2c2344}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.chip{background:#261f36;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);font-size:12px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
-.tab{background:#211a30;border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:6px 10px;cursor:pointer;font-size:12px}
-.tab.on{color:var(--text);border-color:var(--accent);background:#33253d}
 .page-perf canvas{width:100%;height:auto;display:block;background:#100e17;border:1px solid var(--line);border-radius:8px}
-.legend{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:12px;color:var(--muted)}
-.legend span{cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.legend{display:block;margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.9}
+.legend span{cursor:pointer;border:0;background:none;padding:0;border-radius:0}
+.legend span + span::before{content:' · ';color:var(--line2)}
+.legend.static span{cursor:default}
 .legend span.off{opacity:.35;text-decoration:line-through}
 .page-perf .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:1000px){.page-perf .grid{grid-template-columns:1fr}}
 @media(max-width:820px){.page-perf #baseline{overflow-x:auto}
+.page-perf .specs{grid-template-columns:1fr;gap:16px}
 .chart-scroll,.perf-scroll{overflow-x:auto}
 .chart-scroll canvas{min-width:760px}}
 .page-perf .bar{height:7px;background:#2a233c;border-radius:4px;overflow:hidden}
 .page-perf .bar>i{display:block;height:100%;background:var(--accent)}
-.page-perf .runs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.page-perf .runs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
 .page-perf .runs a{color:var(--muted);text-decoration:none;border:1px solid var(--line);
   border-radius:7px;padding:4px 9px;font-size:12px}
 .page-perf .runs a:hover{color:var(--text)}
@@ -475,17 +492,20 @@ section{margin-top:18px}
 
 BODY = r"""
 <div class="page-perf">
-<div class="sub" id="sub"></div>
-<div class="chips" id="chips"></div>
 <div class="runs" id="runs"></div>
 
+<section class="specs" id="specs"></section>
+
 <section class="cards" id="cards"></section>
-<section><h2>Scenarios</h2><div class="card"><div class="tabs" id="tabs"></div>
-<div class="perf-scroll"><table><thead><tr><th>scenario</th><th>frames</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>fps</th><th>mod ms/f</th><th>share</th><th>target</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div></div></section>
-<section><h2 id="title">Timeline</h2><div class="card">
-<div class="legend" id="lineLegend"><span style="color:#d7dce8">wall mean</span><span style="color:#e06c75">wall peak</span><span style="color:#79b8ff">process</span><span style="color:#61c878">physics</span><span style="color:#e0b060">mod peak</span><span style="color:#b58cff">target</span></div>
-<div class="legend" id="legend"></div>
+
+<section><h2>Scenarios</h2><div class="card">
+<div class="perf-scroll"><table><thead><tr><th>scenario</th><th>frames</th><th>fps</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>mod ms/f</th><th>share</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div>
+</div></section>
+
+<section><h2 id="title">Selected scenario</h2><div class="card">
 <div class="chart-scroll"><canvas id="frames" width="1400" height="430"></canvas></div>
+<div class="legend static" id="lineLegend"><span style="color:#d7dce8">wall mean</span><span style="color:#e06c75">wall peak</span><span style="color:#79b8ff">process</span><span style="color:#61c878">physics</span><span style="color:#e0b060">mod peak</span><span style="color:#b58cff">target</span></div>
+<div class="legend" id="legend"></div>
 <div class="hint" id="frameHint">Hover for a bucket; the spike table below names exact frames.</div>
 </div></section>
 <section class="grid">

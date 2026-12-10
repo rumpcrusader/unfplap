@@ -166,6 +166,8 @@ func _check_bind() -> void:
 	check_same(player.collision(), _rig, "the player collision body is the rig")
 	check_same(player.visible_body(), _avatar, "the handle keeps the visible body")
 	check_same(player.node(), _avatar, "the presented body is the visible body")
+	check_same(player.xr().avatar(), _avatar, "the player handle carries its XR rig view")
+	check(not player.xr().live(), "a desktop rig has no live XR view")
 	var bare := PLAYER_BODY.new(_rig)
 	check_same(bare.visible_body(), _rig, "a rig without a shown body presents itself")
 	var unbound := PLAYER_BODY.new()
@@ -175,6 +177,7 @@ func _check_bind() -> void:
 	check(not unbound.live(), "a handle with no rig is not live")
 	check(not unbound.wings().has_wings() and unbound.wings().node() == null,
 		"an unbound player answers a no-op wing view")
+	check_null(unbound.xr().avatar(), "an unbound player has no XR rig view")
 	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
 	player._bind_player(_rig, _avatar)
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")

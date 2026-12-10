@@ -11,7 +11,8 @@
         "body/handle.gd",
         "body/player_body.gd",
         "body/tail.gd",
-        "body/wing_tuck.gd"
+        "body/wing_tuck.gd",
+        "body/xr.gd"
       ]
     }
   ]

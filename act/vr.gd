@@ -6,6 +6,8 @@ extends RefCounted
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
+const XrView := preload("res://mods/unfplap/body/xr.gd")
 const SELF := preload("res://mods/unfplap/act/vr.gd")
 
 const HIP_RANGE_M := 0.16
@@ -19,7 +21,8 @@ var touch := Callable()
 var pony_source := Callable()
 var command := Callable()
 
-var player: Node3D = null
+## The player's XR rig view the part took at attach; null after the release.
+var rig_view: XrView = null
 var hip_target: Node3D = null
 var camera: XRCamera3D = null
 var origin: Node3D = null
@@ -36,27 +39,23 @@ var _oral_held := false
 var y_held := false
 
 
-func _init(player_in: Node3D) -> void:
-	player = player_in
+func _init(view_in: XrView) -> void:
+	rig_view = view_in
 
 
-## Build the optional VR part for the live player rig; null on desktop or without an avatar,
+## Build the optional VR part for the live player; null on desktop or without an avatar,
 ## headset camera and rig origin. The Act owns the call and the release.
-static func attach(rig: Node) -> SELF:
-	if not is_instance_valid(rig):
+static func attach(player: PlayerBody) -> SELF:
+	if player == null:
 		return null
-	var avatar := rig.find_child("AnonBody", true, false) as Node3D
-	if not is_instance_valid(avatar):
+	var view := player.xr()
+	if not view.live():
 		return null
-	var cameras: Array = rig.find_children("*", "XRCamera3D", true, false)
-	var origins: Array = rig.find_children("*", "XROrigin3D", true, false)
-	if cameras.is_empty() or origins.is_empty():
-		return null
-	var part: SELF = SELF.new(rig as Node3D)
-	part.hip_target = avatar.get("_hip_target") as Node3D
-	part.camera = cameras[0] as XRCamera3D
-	part.origin = origins[0] as XROrigin3D
-	part.bind_hands()
+	var part: SELF = SELF.new(view)
+	part.hip_target = view.hip_target()
+	part.camera = view.camera()
+	part.origin = view.origin()
+	part.bind_hands(view.left(), view.right())
 	return part
 
 
@@ -73,18 +72,10 @@ func bind(forward_in: Callable, depth_in: Callable, toggle_hole_in: Callable,
 	command = command_in
 
 
-## Find the two tracked controllers under the player. Desktop has none.
-func bind_hands() -> void:
-	_left = null
-	_right = null
-	if not is_instance_valid(player):
-		return
-	for node: Node in player.find_children("*", "XRController3D", true, false):
-		var hand := node as XRController3D
-		if hand.tracker == &"left_hand":
-			_left = hand
-		elif hand.tracker == &"right_hand":
-			_right = hand
+## Take the two tracked controllers the player's XR view resolved; desktop has none.
+func bind_hands(left_in: XRController3D, right_in: XRController3D) -> void:
+	_left = left_in
+	_right = right_in
 
 
 ## One fixed step: the y hold, the hip depth, the real hands and the two discrete buttons.
@@ -104,7 +95,7 @@ func update(_dt: float) -> void:
 
 ## The act ended: drop the scene handles and the touch wrapper.
 func exit() -> void:
-	player = null
+	rig_view = null
 	hip_target = null
 	camera = null
 	origin = null

@@ -25,9 +25,11 @@ the one suspend/resume around a body the act is driving, and the service never r
 answers the current node, form, scale, transform, collision body and identity, and exposes typed
 world views for the game reads the body owns. The handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
-drives both directly. One body can buck another, and the handle owns the carry too: it answers
-whether the player's reach already holds her and ends her hold interaction, and the act only
-decides when she uses them. It also carries the world-visible flags the act sets
+drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
+avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. One
+body can buck another, and the handle owns the carry too: it answers whether the player's reach
+already holds her and ends her hold interaction, and the act only decides when she uses them. It
+also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
 itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
 finds the wardrobe, reads what it wants on her and has the remainder put back on.

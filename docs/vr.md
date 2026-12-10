@@ -9,10 +9,10 @@ deliberately not imported.
 The VR handle is per act: the Act builds it when a standing act begins in a headset with the anatomy
 live, keeps it through the live act and the afterglow, and releases it when the restore begins or
 the act ends. A desktop launch, a bed act or a missing rig returns no handle. It resolves the
-player, the avatar, the headset camera and rig origin from the live scene. Its controller is a scene
-adapter with typed callables, never the Act node, so the Act binds the forward axis, the depth, the
-caress and the body it reads to it; a callback the Act does not bind is a no-op and VR
-construction does not live in anatomy.
+player, the avatar, the headset camera and rig origin through the player handle's XR rig view, which
+reads the live rig. Its controller is a scene adapter with typed callables, never the Act node, so
+the Act binds the forward axis, the depth, the caress and the body it reads to it; a callback the
+Act does not bind is a no-op and VR construction does not live in anatomy.
 
 The forward axis is her own facing, flattened to the floor. The handle the Act holds for the anatomy
 answers where her entrance is, not which way it faces, so the hip travel follows the body the pose

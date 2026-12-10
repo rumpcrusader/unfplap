@@ -3,12 +3,16 @@ extends "handle.gd"
 ## view. BodyForm and World are inherited from the presentation handle; the rig-targeted writes live
 ## here because the mare never uses them.
 
+const XrView := preload("xr.gd")
+
 ## The rig the game moves, seats and controls; null outside a scene or a suite.
 var _rig: Node3D = null
 ## The avatar/body the game shows for him, else the rig itself.
 var _visible: Node3D = null
 ## One typed view for the bound rig, rebuilt on a retarget.
 var _anon_view: World.Anon = null
+## The player's XR rig view, rebuilt on a retarget like the player view.
+var _xr_view: XrView = null
 
 
 ## Calls `super(body, "", BodyForm.default_form(body))` and keeps the rig.
@@ -16,6 +20,7 @@ func _init(rig: Node3D = null, body: Node3D = null) -> void:
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
 	_anon_view = World.Anon.new(_rig)
+	_xr_view = XrView.new(_rig)
 	super(_visible, "", BodyForm.default_form(_visible))
 
 
@@ -24,6 +29,7 @@ func _bind_player(rig: Node3D, body: Node3D) -> void:
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
 	_anon_view = World.Anon.new(_rig)
+	_xr_view = XrView.new(_rig)
 	_bind(_visible, BodyForm.default_form(_visible))
 
 
@@ -78,6 +84,14 @@ class PresentationLease extends RefCounted:
 ## The typed player view for the bound rig.
 func anon() -> World.Anon:
 	return _anon()
+
+
+## The standing VR act asks the player handle for its XR rig instead of walking the rig itself;
+## the raw read belongs here, and the returned view follows every retarget.
+func xr() -> XrView:
+	if _xr_view == null:
+		_xr_view = XrView.new(_rig)
+	return _xr_view
 
 
 ## Hand the desktop presentation avatar to the act: stop its own process and pose driver, park the

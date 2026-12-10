@@ -642,7 +642,7 @@ func _open_vr() -> void:
 		return
 	if not is_instance_valid(_mare_anatomy()) or not is_instance_valid(_anon_anatomy()):
 		return
-	var part: Vr = Vr.attach(_ctx.player.rig())
+	var part: Vr = Vr.attach(_ctx.player)
 	if part == null:
 		return
 	# The two face buttons and the oral gate need the anatomy act handle and the input part's

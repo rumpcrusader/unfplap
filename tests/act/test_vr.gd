@@ -9,6 +9,7 @@ const ACT := preload("res://mods/unfplap/act/node.gd")
 const VR := preload("res://mods/unfplap/act/vr.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
@@ -213,24 +214,26 @@ func run() -> void:
 	finish()
 
 
-## The part builds only when the rig carries the three scene pieces it drives, and its release
-## drops every one of them.
+## The part builds only when the player's XR view carries the three scene pieces it drives, and
+## its release drops every one of them.
 func _check_attach() -> void:
-	check(VR.attach(null) == null, "no rig builds no VR part")
+	check(VR.attach(null) == null, "no player builds no VR part")
 	var bare := Node3D.new()
 	root.add_child(bare)
-	check(VR.attach(bare) == null, "a rig with no avatar builds no VR part")
+	check(VR.attach(PLAYER_BODY.new(bare)) == null, "a player with no avatar builds no VR part")
 	var avatar_only := Node3D.new()
 	root.add_child(avatar_only)
 	var body := Node3D.new()
 	body.name = "AnonBody"
 	avatar_only.add_child(body)
-	check(VR.attach(avatar_only) == null, "an avatar with no headset camera builds no VR part")
+	check(VR.attach(PLAYER_BODY.new(avatar_only)) == null,
+		"an avatar with no headset camera builds no VR part")
 	var rig := _rig()
-	var part: VR = VR.attach(rig)
-	check(part != null, "a rig with avatar, camera and origin builds the VR part")
+	var player := PLAYER_BODY.new(rig)
+	var part: VR = VR.attach(player)
+	check(part != null, "a player with avatar, camera and origin builds the VR part")
 	if part != null:
-		check_same(part.player, rig, "the part keeps the rig it drives")
+		check_same(part.rig_view, player.xr(), "the part keeps the player's XR rig view")
 		check_not_null(part.camera, "the part resolves the headset camera")
 		check_not_null(part.origin, "the part resolves the rig origin")
 		check_same(part.hip_target, rig.get_node("AnonBody/_hip_target"),
@@ -240,7 +243,7 @@ func _check_attach() -> void:
 		part.update(0.016)
 		check(not part.y_held, "a rig with no controllers holds no button")
 		part.exit()
-		check(part.player == null, "exit drops the rig")
+		check(part.rig_view == null, "exit drops the XR rig view")
 		check(part.camera == null, "exit drops the camera")
 		check(part.origin == null, "exit drops the rig origin")
 		check(part.hip_target == null, "exit drops the hip target")

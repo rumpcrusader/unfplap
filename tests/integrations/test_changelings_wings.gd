@@ -126,10 +126,13 @@ func _check_attach() -> void:
 ## Two seconds at the low tempo end on a whole number of cycles, so the pose is the pure lowered
 ## angle; a quarter cycle more reaches the flutter's peak.
 func _check_lower() -> void:
+	var before := C.queen_wing_flutter
+	C._set_value("queen_wing_flutter", true)
 	_helper.tick(2.0, 0.0)
 	var negative := _side(_rig, "UnfplapWingFlutterNeg")
 	var positive := _side(_rig, "UnfplapWingFlutterPos")
 	if negative == null or positive == null:
+		C._set_value("queen_wing_flutter", before)
 		return
 	var negative_tip := negative.transform * Vector3(-0.4, 1.5, 0.2)
 	var positive_tip := positive.transform * Vector3(0.4, 1.5, 0.2)
@@ -146,6 +149,7 @@ func _check_lower() -> void:
 	negative_angle = atan2(negative.transform.basis.x.y, negative.transform.basis.x.x)
 	check_approx(negative_angle, deg_to_rad(WINGS.LOWER_DEG + WINGS.FLUTTER_DEG),
 		"one quarter cycle reaches the flutter's peak", 0.001)
+	C._set_value("queen_wing_flutter", before)
 
 
 func _check_tempo() -> void:

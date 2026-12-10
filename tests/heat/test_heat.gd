@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The heat node: her phase, the debug override, the idle wink/rest and the shipped off default.
+## The heat node: her phase, the switch gate, the debug override and the idle wink and rest.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/heat/test_heat.gd
 
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
@@ -40,7 +40,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_phase_derivation()
-	_check_off_default()
+	_check_switch()
 	_check_override()
 	_check_rest()
 	_check_wink()
@@ -61,12 +61,12 @@ func _check_phase_derivation() -> void:
 		"a world without a bond clock reads normal")
 
 
-## The shipped switch keeps the whole cycle off, whatever the calendar says.
-func _check_off_default() -> void:
-	var day := -CYCLE.offset(ID)
-	check_eq(CYCLE_STATE.phase(_pony, C.estrus_cycle, day), CYCLE.NORMAL,
-		"the shipped setting leaves her out of heat")
-	check_eq(_heat.phase(), CYCLE.NORMAL, "the node reads normal with no override")
+## The switch gates the node: off leaves her out of heat whatever the calendar says.
+func _check_switch() -> void:
+	var before := C.estrus_cycle
+	C._set_value("estrus_cycle", false)
+	check_eq(_heat.phase(), CYCLE.NORMAL, "the node reads the off switch")
+	C._set_value("estrus_cycle", before)
 
 
 ## The debug override outranks the switch and the calendar, and clearing it gives them back.

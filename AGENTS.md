@@ -25,12 +25,12 @@ Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shippe
 - All eligibility, consent and relationship-level gates are in `docs/mares.md`. Two
   **offerable** poses: `missionary` on a bed/couch and `standing` standing; internal poses are not
   offers.
-- No pregnancy, conception, content warning, new character or body models. Estrus is an optional,
-  off-by-default cycle (`features.estrus_cycle`) that changes timing, willingness and dialogue
-  only. The anatomy is an optional, feature-gated addition that never replaces a pony's body or
-  rig; its meshes, textures and the act audio come from one external resource pack fetched before
-  a build, are not tracked, and the mod does not run without them. The act stays off-camera by
-  framing; modelled accessories are allowed.
+- No pregnancy, conception, content warning, new character or body models. Estrus is an optional
+  cycle (`features.estrus_cycle`), on by default and switchable off, that changes timing,
+  willingness and dialogue only. The anatomy is an optional, feature-gated addition that never
+  replaces a pony's body or rig; its meshes, textures and the act audio come from one external
+  resource pack fetched before a build, are not tracked, and the mod does not run without them. The
+  act stays off-camera by framing; modelled accessories are allowed.
 - Anatomy attaches to every adult identity with `pony_hips`, including mares added by other mods;
   the base-game roster is not an attachment whitelist, and tail seating follows the same rule.
   Acts still need the game's relationship runtime and adult bond.

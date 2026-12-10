@@ -68,16 +68,21 @@ if [[ -n "${OBS_COLLECTION:-}" ]]; then
 import json, sys
 path, shown, hidden, only = sys.argv[1], sys.argv[2], set(sys.argv[3].split()), sys.argv[4]
 data = json.load(open(path))
+# A hidden monitor source still initializes in OBS and can fail its PipeWire buffer, which
+# leaves the recording black. Drop the unused sources entirely for the run; the scene backup
+# puts them back afterwards.
+data["sources"] = [s for s in data.get("sources", []) if s.get("name") not in hidden]
 for source in data.get("sources", []):
 	if source.get("id") != "scene" and source.get("name") != "Scene":
-		if only and source.get("name") != only:
-			continue
-	for item in source.get("settings", {}).get("items", []):
-		name = item.get("name")
-		if name == shown:
+		continue
+	if only and source.get("name") != only:
+		continue
+	items = source.get("settings", {}).get("items", [])
+	items = [i for i in items if i.get("name") not in hidden]
+	for item in items:
+		if item.get("name") == shown:
 			item["visible"] = True
-		elif name in hidden:
-			item["visible"] = False
+	source.setdefault("settings", {})["items"] = items
 json.dump(data, open(path, "w"))
 PY
 		fi

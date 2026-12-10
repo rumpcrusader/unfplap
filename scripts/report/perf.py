@@ -502,7 +502,7 @@ BODY = r"""
 <section class="cards" id="cards"></section>
 
 <section id="videoSection" hidden><h2>Run window</h2><div class="card">
-<video id="runVideo" controls preload="metadata" playsinline></video>
+<video id="runVideo" controls preload="none" playsinline></video>
 <p class="hint"><a id="runLog" target="_blank" rel="noopener">Open run log</a></p></div></section>
 
 <section><h2>Scenarios</h2><div class="card">

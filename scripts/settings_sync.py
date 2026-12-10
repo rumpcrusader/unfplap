@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the player's Unfplap data with the shipped data, and promote values.
+"""Compare the player's Unfplap data with the shipped data, and promote or reset values.
 
 Three shipped documents, two promotion targets:
 
@@ -10,14 +10,17 @@ Three shipped documents, two promotion targets:
 
     scripts/settings_sync.py diff    [--project-root DIR] [--settings PATH] [--json OUT]
     scripts/settings_sync.py promote PATH [PATH ...] [--project-root DIR] [--settings PATH] [--dry-run]
+    scripts/settings_sync.py reset PATH [PATH ...] [--project-root DIR] [--settings PATH] [--dry-run]
     scripts/settings_sync.py diff --characters    [...]
     scripts/settings_sync.py promote --characters PATH [PATH ...] [...]
+    scripts/settings_sync.py reset --characters PATH [PATH ...] [...]
 
 `diff` is read-only. `promote` writes the player's value into the target document; it never edits
-the player's profile, so the player keeps the value they already have. `--settings` names the
-player's `settings.json`; the character mode reads the `characters.json` beside it. This tool is
-pure JSON: it never launches Godot and never runs the migration. Launch the game once and close it
-before diffing, so the player's profile is current.
+the player's profile, so the player keeps the value they already have. `reset` is the other side:
+it removes the player's value, and the ancestor blocks the removal leaves empty, so the default
+applies on the next load. `--settings` names the player's `settings.json`; the character mode reads
+the `characters.json` beside it. This tool is pure JSON: it never launches Godot and never runs the
+migration. Launch the game once and close it before diffing, so the player's profile is current.
 """
 
 from __future__ import annotations
@@ -93,6 +96,28 @@ def set_path(data: dict[str, Any], path: str, value: Any, create: bool = False) 
             node[part] = child
         node = child
     node[parts[-1]] = value
+
+
+def delete_path(data: dict[str, Any], path: str) -> None:
+    """Remove one leaf and the ancestor blocks the removal leaves empty."""
+    parts = path.split(".")
+    node = data
+    ancestors: list[tuple[dict[str, Any], str]] = []
+    for part in parts[:-1]:
+        child = node.get(part)
+        if not isinstance(child, dict):
+            raise SystemExit(f"not a path in the player data: {path}")
+        ancestors.append((node, part))
+        node = child
+    if parts[-1] not in node:
+        raise SystemExit(f"the player has no value at {path}")
+    del node[parts[-1]]
+    for parent, key in reversed(ancestors):
+        child = parent.get(key)
+        if isinstance(child, dict) and not child:
+            del parent[key]
+        else:
+            break
 
 
 def flatten(value: Any, prefix: str = "") -> list[tuple[str, Any]]:
@@ -367,6 +392,47 @@ def command_promote(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_reset(args: argparse.Namespace) -> int:
+    project_root = Path(args.project_root).expanduser().resolve()
+    mod_root = mod_root_for(project_root)
+    shipped_path = mod_root / (CHARACTERS_FILE if args.characters else SETTINGS_FILE)
+    shipped = read_json(shipped_path)
+    profile = resolve_profile(args.settings)
+    if args.characters:
+        profile = profile.with_name("characters.json")
+        if not profile.exists():
+            raise SystemExit(f"the player has no character data: {profile}")
+    player = read_json(profile)
+    never = load_never(mod_root)
+    changed = 0
+    for path in args.paths:
+        if path in never:
+            raise SystemExit(f"refusing to reset a never-sync path: {path}")
+        shipped_value = get_path(shipped, path)
+        if args.characters:
+            if character_target(path) is None:
+                raise SystemExit(f"not a character path: {path}")
+        elif shipped_value is MISSING:
+            raise SystemExit(f"not a shipped default path: {path}")
+        if isinstance(shipped_value, dict):
+            raise SystemExit(f"not a leaf path: {path}")
+        player_value = get_path(player, path)
+        if player_value is MISSING:
+            raise SystemExit(f"the player has no value at {path}")
+        if isinstance(player_value, dict):
+            raise SystemExit(f"the player value at {path} is a block, not a leaf")
+        print(f"reset {path}: {short(player_value)} -> absent")
+        if not args.dry_run:
+            delete_path(player, path)
+        changed += 1
+    if args.dry_run:
+        print(f"dry run: {changed} path(s) would be reset")
+        return 0
+    write_json(profile, player)
+    print(f"reset {changed} path(s) in {profile}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", default=str(project_root_default()))
@@ -390,6 +456,15 @@ def main() -> int:
                          help="write into config/characters.json")
     promote.add_argument("--dry-run", action="store_true")
     promote.set_defaults(func=command_promote)
+
+    reset = sub.add_parser("reset", help="remove player values so the shipped defaults apply")
+    reset.add_argument("paths", nargs="+", metavar="PATH")
+    reset.add_argument("--project-root", default=argparse.SUPPRESS)
+    reset.add_argument("--settings", default=argparse.SUPPRESS)
+    reset.add_argument("--characters", action="store_true",
+                       help="reset an override in the player's characters.json")
+    reset.add_argument("--dry-run", action="store_true")
+    reset.set_defaults(func=command_reset)
 
     args = parser.parse_args()
     return args.func(args)

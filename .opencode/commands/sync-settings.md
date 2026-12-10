@@ -1,5 +1,5 @@
 ---
-description: Compare the local profile with shipped defaults and promote or keep each difference
+description: Compare the local profile with shipped defaults and promote, keep or reset each difference
 subagent: false
 ---
 

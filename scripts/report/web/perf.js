@@ -156,8 +156,6 @@ function runBar(){
 function header(){
   const run=DATA.run;
   const settings=run.settings||{};
-  const test=run.test_mare||{};
-  const mare=Object.entries(test).map(([pony,act])=>`${pony} · ${act}`).join(', ')||'?';
   const os=run.os?`${run.os}${run.os_version?' '+run.os_version:''}`:(run.display||'?');
   const machine=[
     ['CPU',run.processor||'?'],
@@ -170,22 +168,15 @@ function header(){
     ['Engine',(run.engine||{}).string||'?'],
   ];
   const lab=[
-    ['Run',run.when||'?'],
-    ['Game',run.game_version||'?'],
-    ['Mod',run.mod_version||'?'],
-    ['World',run.world_id||'?'],
+    ['Version',`Game ${run.game_version||'?'} · Mod ${run.mod_version||'?'}`],
     ['Population',`${run.population??0} live · ${run.test_population??run.population??0} test`],
-    ['Test mares',mare],
     ['Anatomy',settings.anatomy_mode||'?'],
     ['Estrus',settings.estrus_cycle?'on':'off'],
-    ['Quality',run.quality_preset>=0?`preset ${run.quality_preset}`:'?'],
-    ['Vsync / max fps',`${run.vsync||'?'} · ${run.max_fps??'?'}`],
-    ['Lab',run.world_setup||'?'],
-    ['Profiler',run.profiler||'?'],
-    ['Target',`mod ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/f`],
+    ['Quality / Vsync / max fps',`${run.quality_preset>=0?`preset ${run.quality_preset}`:'?'} · ${run.vsync||'?'} · ${run.max_fps??'?'}`],
+    ['Disabled in lab',(run.disabled||[]).join(', ')||'nothing'],
   ];
   const column=(title,rows)=>`<div class="spec-col"><h3>${esc(title)}</h3>`+rows.map(([key,value])=>`<div class="spec-row"><span class="spec-k">${esc(key)}</span><span class="spec-v">${esc(value)}</span></div>`).join('')+'</div>';
   $('specs').innerHTML=column('machine',machine)+column('run / lab',lab);
-  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
+  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
 }
 runBar();header();video();summary();detail();draw();

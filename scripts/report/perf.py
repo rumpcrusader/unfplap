@@ -376,10 +376,11 @@ def write_markdown(view: dict, path: Path) -> None:
         run.get("gpu", ""), run.get("display", ""), run.get("mod_version", ""),
         run.get("game_version", "")))
     lines.append("")
-    lines.append("World `%s` · %d live (%d test) · profiler panel on · window %s · %s" % (
-        run.get("world_id", ""), int(run.get("population", 0)),
+    lines.append("%d live (%d test) · window %s · disabled in lab: %s" % (
+        int(run.get("population", 0)),
         int(run.get("test_population", run.get("population", 0))),
-        run.get("window", ""), run.get("profiler", "")))
+        " × ".join(str(v) for v in run.get("window", [])) or "?",
+        ", ".join(str(v) for v in run.get("disabled", [])) or "nothing"))
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines.append("")
     lines.append("Soft target: mod mean ≤ %.2f ms/frame. It is a marker, not a gate." % target)
@@ -564,11 +565,13 @@ def text_summary(view: dict) -> str:
     run = view["run"]
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines = ["unfplap perf · %s" % run.get("when", ""),
-             "%s · %s · mod %s · world %s · %d live (%d test) mares" % (
+             "%s · %s · game %s · mod %s · %d live (%d test) · window %s · disabled in lab: %s" % (
                  (run.get("engine", {}) or {}).get("string", ""), run.get("gpu", ""),
-                 run.get("mod_version", ""), run.get("world_id", ""),
+                 run.get("game_version", ""), run.get("mod_version", ""),
                  int(run.get("population", 0)),
-                 int(run.get("test_population", run.get("population", 0)))),
+                 int(run.get("test_population", run.get("population", 0))),
+                 " × ".join(str(v) for v in run.get("window", [])) or "?",
+                 ", ".join(str(v) for v in run.get("disabled", [])) or "nothing"),
              "soft target: mod mean <= %.2f ms/frame (not a gate)" % target]
     lines.append("%-28s %6s %8s %8s %8s %8s %7s %8s" % (
         "scenario", "frames", "p50 ms", "p95 ms", "p99 ms", "mod ms/f", "share", "target"))

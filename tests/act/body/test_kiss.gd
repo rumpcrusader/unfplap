@@ -144,11 +144,11 @@ func _check_bind() -> void:
 	kiss.set_shown(true)
 	kiss.bind_body(BODY.new(old, PONY_ID, null))
 	check(kiss.shown(), "a same-node bind keeps the live kiss latch")
-	check_same(kiss.mare, old, "a same-node bind keeps the kissed body")
+	check(kiss.body.presented_is(old), "a same-node bind keeps the kissed body")
 	kiss.bind_body(BODY.new(fresh, PONY_ID, null))
 	check(not kiss.shown(), "a new-node bind clears the shown latch")
-	check_same(kiss.mare, fresh, "a new-node bind re-points the kiss")
-	check(kiss.body.node() == fresh, "the handle is the one the bind stored")
+	check(kiss.body.presented_is(fresh), "a new-node bind re-points the kiss")
+	check(kiss.body.presented_is(fresh), "the handle is the one the bind stored")
 	for node: Node in [fresh, old]:
 		root.remove_child(node)
 		node.free()
@@ -186,7 +186,7 @@ func _check_reach() -> void:
 	kiss.call("_start_kiss_reach")
 	var reach: Variant = kiss.get("_kiss_reach")
 	check(is_instance_valid(reach), "a royal body gets the act's kiss reach")
-	check(is_instance_valid(reach) and reach.get("mare") == pony and reach.get("want") == true,
+	check(is_instance_valid(reach) and reach.get("body") == body and reach.get("want") == true,
 		"the royal reach follows her body and starts wanted")
 	kiss.call("_free_kiss_reach")
 	if is_instance_valid(reach):

@@ -615,6 +615,14 @@ func _check_player_lock() -> void:
 	check_eq(affection.calls, 1, "the stock affection is asked once")
 	check(rig.controls_locked, "the act's hold stays on through the stock kiss")
 	hold.unlock_player()
+	view.global_position = Vector3(1000.0, 0.0, 0.0)
+	hold.lock_player()
+	var far_kiss: RefCounted = KISS.new(BODY.new(body, PONY, null), PONY, null, hold,
+		PLAYER_BODY.new(rig, rig))
+	check(not far_kiss.start(1.0), "a far camera refuses the stock kiss")
+	check_eq(affection.calls, 1, "the far kiss never asks the stock affection")
+	check_eq(kisser.calls, 0, "the far kiss never claims the stock kisser")
+	hold.unlock_player()
 
 	WORLD.unbind()
 	for node: Node in [view, kisser, body, pony, rig, world]:

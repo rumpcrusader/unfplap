@@ -127,6 +127,11 @@ func _check_rig_pony_view() -> void:
 	rig.pony_view = null
 	rig.call("rotate", sk, bone, Vector3.RIGHT, 0.4)
 	check_eq(spy.bones.size(), 1, "a rig without a body view skips the joint clamp")
+	var scaled_bone := sk.find_bone("pony_spine2")
+	sk.set_bone_pose_scale(scaled_bone, Vector3(2.0, 2.0, 2.0))
+	rig.call("rotate_orthonormal", sk, scaled_bone, Vector3.RIGHT, 0.4)
+	check(sk.get_bone_pose(scaled_bone).basis.get_scale().is_equal_approx(Vector3.ONE),
+		"the orthonormal rotate drops a stock bone scale")
 	root.remove_child(mare)
 	mare.free()
 	_free(sk)

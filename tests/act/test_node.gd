@@ -656,7 +656,9 @@ func _check_prepare_adoption_caches() -> void:
 	_mares.swap_to = swap
 	check(act._watch_body(), "the pre-prepare roster fallback adopts the replacement")
 	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
-	check(_ops(ctx)._kiss.mare == old, "the kiss still caches the old body before prepare")
+	check_same(_ops(ctx)._kiss.body, ctx.mare, "the kiss keeps the stable body handle")
+	check(_ops(ctx)._kiss._bound_pony._bound() == old,
+		"the kiss still holds the old pony view before prepare")
 	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
 	check(_ops(ctx)._reactions.body.node() == swap,
 		"the reaction surfaces read the retargeted handle")
@@ -666,7 +668,7 @@ func _check_prepare_adoption_caches() -> void:
 		"the pose node lands under the adopted skeleton")
 	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
 		"the adopted body has its own bone snapshot")
-	check(_ops(ctx)._kiss.mare == swap, "prepare re-points the kiss at the adopted body")
+	check(_ops(ctx)._kiss.body.presented_is(swap), "prepare re-points the kiss at the adopted body")
 	check(_ops(ctx)._face.body.node() == swap, "prepare re-points the face at the adopted body")
 	check(_ops(ctx)._reactions.body.node() == swap,
 		"prepare re-points the reactions at the adopted body")
@@ -722,7 +724,7 @@ func _check_live_swap() -> void:
 		"the rebuilt pose node lands under the new skeleton")
 	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
 		"the new body's snapshot is taken before the rebuild")
-	check(_ops(ctx)._kiss.mare == swap, "the kiss follows the new body")
+	check(_ops(ctx)._kiss.body.presented_is(swap), "the kiss follows the new body")
 	check(_ops(ctx)._face.body.node() == swap, "the face follows the new body")
 	check(_ops(ctx)._reactions.body.node() == swap, "the reactions follow the new body")
 	check(ctx.hold.body.node() == swap, "the hold follows the new body")

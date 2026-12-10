@@ -21,6 +21,9 @@ const KISS_MOUTH_DROP_M := 0.07
 const KISS_MOUTH_FORWARD_M := 0.02
 ## The stock pose's side hold: effectively forever, so its own side switch cannot fire mid-kiss.
 const KISS_SIDE_HOLD_S := 9999.0
+## A base kiss whose camera/target or stock mouth is farther than this from her body is corrupt;
+## the act refuses or ends it instead of letting the stock kiss run kilometres away.
+const KISS_MAX_DISTANCE_M := 3.0
 
 
 ## The live act values the kiss reads. `BodyActions` fills this once per act and keeps it current;
@@ -35,9 +38,9 @@ class Reads extends RefCounted:
 	var live := false
 
 
-## The stable body the kiss works on; `mare` is its node, re-pointed by `bind_body` on a change.
+## The stable body the kiss works on; the same-node bind test reads its typed pony view.
 var body: Body = null
-var mare: Node3D = null
+var _bound_pony: World.Pony = null
 var pony_id := ""
 var reads := Reads.new()
 var _pose: PoseTypes.Pose = null
@@ -67,7 +70,7 @@ static var _saved_hooves := NAN
 func _init(body_in: Body, pony_id_in: String, pose: PoseTypes.Pose, hold: Hold,
 		player: PlayerBody) -> void:
 	body = body_in
-	mare = body_in.node() if body_in != null else null
+	_bound_pony = body_in.pony() if body_in != null else null
 	pony_id = pony_id_in
 	_pose = pose
 	_hold = hold
@@ -80,21 +83,21 @@ func _pose_family() -> String:
 	return str(pose_view.family) if pose_view != null else ""
 
 
-## A body swap re-points the same kiss at the new body. The cached node is the comparison: the
-## stable handle is unchanged across a retarget. The active kiss, the shown latch and the stock
+## A body swap re-points the same kiss at the new body. The cached pony view is the comparison:
+## the stable handle is unchanged across a retarget. The active kiss, the shown latch and the stock
 ## rows start over, so a stale kiss cannot survive the flame.
 func bind_body(body_in: Body) -> void:
 	if body_in == null:
 		return
-	var node := body_in.node()
-	if node == mare:
+	var presented := body_in.pony()
+	if presented == _bound_pony:
 		body = body_in
 		return
 	# Reset while the old body is still the one the stock kiss/modifier belong to.
 	reset()
 	set_shown(false)
 	body = body_in
-	mare = node
+	_bound_pony = presented
 
 
 ## A kiss the act asked for; `side` is the raw lean side the player asked with. The stock kiss takes
@@ -123,6 +126,8 @@ func tick(delta: float) -> void:
 	if _kiss_diag_clock <= 0.0:
 		_kiss_diag_clock = 1.0
 		_kiss_diag()
+	if not _base_kiss_active:
+		return
 	_update_base_kiss()
 	_pin_base_side()
 
@@ -250,15 +255,14 @@ func _restore_kiss_forelegs() -> void:
 ## The base kiss's chest flex runs after body_sway's upper-arm pin. This extra modifier runs
 ## last and brings the visible hoof tips back to where they were before the kiss.
 func _start_kiss_leg_pin() -> void:
-	if is_instance_valid(_kiss_leg_pin) or not is_instance_valid(mare):
+	if is_instance_valid(_kiss_leg_pin) or body == null or not body.live():
 		return
 	var skeleton := _skeleton()
 	if skeleton == null:
 		return
 	_kiss_leg_pin = KissLegs.new()
 	_kiss_leg_pin.name = "UnfplapKissLegPin"
-	_kiss_leg_pin.mare = mare
-	_kiss_leg_pin.pony_view = body.pony()
+	_kiss_leg_pin.body = body
 	skeleton.add_child(_kiss_leg_pin)
 	skeleton.move_child(_kiss_leg_pin, skeleton.get_child_count() - 1)
 	_kiss_leg_pin.capture()
@@ -275,7 +279,7 @@ func _stop_kiss_leg_pin() -> void:
 ## act's own reach. It runs before the foreleg pin, which keeps the hooves while the front lowers;
 ## an ordinary form gets no reach node.
 func _start_kiss_reach() -> void:
-	if is_instance_valid(_kiss_reach) or body == null or not is_instance_valid(mare):
+	if is_instance_valid(_kiss_reach) or body == null or not body.live():
 		return
 	if BodyRig.is_ordinary(body.rig_id()):
 		return
@@ -284,8 +288,7 @@ func _start_kiss_reach() -> void:
 		return
 	_kiss_reach = KissReach.new()
 	_kiss_reach.name = "UnfplapKissReach"
-	_kiss_reach.mare = mare
-	_kiss_reach.pony_view = body.pony()
+	_kiss_reach.body = body
 	_kiss_reach.affection = _base_kiss_affection
 	skeleton.add_child(_kiss_reach)
 	skeleton.move_child(_kiss_reach, skeleton.get_child_count() - 1)
@@ -314,12 +317,11 @@ func _skeleton() -> Skeleton3D:
 
 ## Reuse the game's own kiss; the pose modifier is moved last so its IK layers on top.
 func _start_base_kiss() -> bool:
-	var body_node := mare
-	if not is_instance_valid(body_node) or not World.ready() \
+	if body == null or not body.live() or not World.ready() \
 			or _player == null or not _player.live():
 		L.debug("base refuse reason=no_body pony=%s", [pony_id])
 		return false
-	var affection := body_node.get_node_or_null("Affection")
+	var affection := body.find_attachment("Affection")
 	var affection_view := World.affection()
 	var kisser := affection_view.kisser()
 	if not is_instance_valid(affection) or not is_instance_valid(kisser):
@@ -334,16 +336,34 @@ func _start_base_kiss() -> bool:
 	if not is_instance_valid(view):
 		L.debug("base refuse reason=no_view pony=%s", [pony_id])
 		return false
-	if not affection_view.begin_kiss(kisser, affection, _target(view), view.global_position,
+	var target := _target(view)
+	var eye := view.global_position
+	if not target.is_finite() or not eye.is_finite() \
+			or body.position().distance_to(eye) > KISS_MAX_DISTANCE_M:
+		L.debug("base refuse reason=far pony=%s eye=%s gap=%.2f", [
+			pony_id, str(eye), body.position().distance_to(eye)])
+		return false
+	if not affection_view.begin_kiss(kisser, affection, target, eye,
 			view.global_basis.orthonormalized()):
 		L.debug("base refuse reason=stock pony=%s kind=%s gap=%.2f", [
 			pony_id, str(affection.get("kind")),
-			body_node.global_position.distance_to(view.global_position)])
+			body.position().distance_to(eye)])
 		return false
 	_apply_kiss_forelegs()
 	_base_kiss_active = true
 	_base_kiss_releasing = false
 	_base_kiss_affection = affection
+	# The stock pose can start from a corrupted target on a custom rig; end it before its own
+	# mouth/target gap turns into a kilometres-wide kiss.
+	var pony_view := body.pony()
+	var stock_mouth: Variant = pony_view.mouth_point(affection) if pony_view != null else null
+	var stock_target: Variant = affection.get("target")
+	if stock_mouth is Vector3 and stock_target is Vector3 \
+			and (stock_mouth as Vector3).distance_to(stock_target as Vector3) \
+				> KISS_MAX_DISTANCE_M:
+		L.debug("base refuse reason=stock_far pony=%s", [pony_id])
+		_end_base_kiss()
+		return false
 	_suppress_base_kiss_excitement()
 	var pose_node: Variant = affection.get("pose")
 	var skeleton := _skeleton()
@@ -395,7 +415,7 @@ func _restore_base_kiss_pose() -> void:
 	if is_instance_valid(_base_kiss_pose):
 		World.affection().release_side(_base_kiss_pose)
 	_base_kiss_releasing = false
-	if is_instance_valid(_base_kiss_pose) and is_instance_valid(mare):
+	if is_instance_valid(_base_kiss_pose) and body != null and body.live():
 		var skeleton := _skeleton()
 		if skeleton != null:
 			var index := clampi(_base_kiss_pose_index, 0, skeleton.get_child_count() - 1)
@@ -482,6 +502,10 @@ func _kiss_diag() -> void:
 		var mouth: Vector3 = pony_view.mouth_point(affection)
 		if mouth.is_finite():
 			mouth_gap = mouth.distance_to(target)
+		if mouth_gap > KISS_MAX_DISTANCE_M:
+			L.debug("base stop reason=far pony=%s gap=%.2f", [pony_id, mouth_gap])
+			_end_base_kiss()
+			return
 		var skull: Vector3 = pony_view.skull_world()
 		if skull.is_finite():
 			skull_lateral = (skull - target).dot(right)

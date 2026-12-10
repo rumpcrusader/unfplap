@@ -5,15 +5,14 @@ extends SkeletonModifier3D
 ## back to the captured hoof positions.
 
 const Rig := preload("../pose/pose_rig.gd")
-const World := preload("../../world/api.gd")
+const Body := preload("../../body/handle.gd")
 const PERF := preload("../../shared/perf.gd")
 const PASSES := 12
 const STEP_DEG := 8.0
 const REACH_EPS_M := 0.003
 
-var mare: Node3D
-## The typed body view for the raw `mare`, so the rig's joint clamp keeps its limits.
-var pony_view: World.Pony = null
+## The stable body the kiss pin holds; the rig reads her view, joint limits and basis from it.
+var body: Body = null
 
 var _rig := Rig.new()
 var _legs: Array[Dictionary] = []
@@ -23,10 +22,10 @@ var _captured := false
 
 func capture() -> void:
 	var sk := get_skeleton()
-	if sk == null or not is_instance_valid(mare):
+	if sk == null or body == null or not body.live():
 		return
 	if not _rig.cached:
-		_rig.cache(mare, sk, pony_view)
+		_rig.cache_body(body, sk)
 	_legs.clear()
 	_targets.clear()
 	for side: String in ["L", "R"]:
@@ -55,7 +54,7 @@ func _apply() -> void:
 	if not _captured:
 		return
 	var sk := get_skeleton()
-	if sk == null or not is_instance_valid(mare):
+	if sk == null or body == null or not body.live():
 		return
 	var to_sk := sk.global_transform.affine_inverse()
 	for k: int in _legs.size():
@@ -77,5 +76,5 @@ func _apply() -> void:
 				var axis := from.cross(to)
 				if axis.length_squared() < 0.0000000001:
 					continue
-				_rig.rotate(sk, bone, axis.normalized(),
+				_rig.rotate_orthonormal(sk, bone, axis.normalized(),
 					minf(from.angle_to(to), deg_to_rad(STEP_DEG)))

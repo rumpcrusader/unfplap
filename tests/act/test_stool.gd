@@ -9,6 +9,7 @@ const PROP := preload("res://mods/unfplap/stool/prop.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -98,6 +99,22 @@ class FakeService extends ANATOMY:
 		return Vector3(0.0, opening_y, 0.0)
 
 
+## The mare's anatomy attachment: the stool reaches its entrance through the body, so the fake
+## core keeps the call count while the node stays inert.
+class FakeAnatomyNode extends ANATOMY_NODE:
+	func _init(pony: Node3D, core: ANATOMY) -> void:
+		super(pony, null, core)
+
+	func _ready() -> void:
+		pass
+
+	func _process(_delta: float) -> void:
+		pass
+
+	func _exit_tree() -> void:
+		pass
+
+
 class FakeGame extends Node:
 	var inventory: Variant = null
 	var headset_view := false
@@ -130,6 +147,9 @@ func _fixture() -> Dictionary:
 	main.game = game
 	WORLD.bind_world(main.game)
 	main.anatomy = FakeService.new()
+	var anatomy_node := FakeAnatomyNode.new(pony, main.anatomy)
+	anatomy_node.name = ANATOMY_NODE.NODE_NAME
+	pony.add_child(anatomy_node)
 	root.add_child(main)
 	root.add_child(pony)
 	root.add_child(player)

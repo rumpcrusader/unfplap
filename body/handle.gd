@@ -17,6 +17,10 @@ const Tail := preload("tail.gd")
 const BodyWings := preload("wings.gd")
 const Self := preload("handle.gd")
 
+## A face or eye point farther than this from her body is a corrupted pose, not a face; the
+## placement and the kiss refuse it rather than move the player to a bad point.
+const MAX_FACE_DISTANCE_M := 5.0
+
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
 var _form: BodyForm.BodyForm = null
@@ -174,7 +178,8 @@ func rest_eye_height() -> float:
 	var head := skeleton.find_bone("pony_head")
 	if head < 0:
 		return NAN
-	return (skeleton.global_transform * skeleton.get_bone_global_rest(head).origin).y
+	var at := (skeleton.global_transform * skeleton.get_bone_global_rest(head).origin)
+	return at.y if _face_ok(at) else NAN
 
 
 ## The point on her face the act aims at: her head carried forward by `forward_share` of her body
@@ -186,16 +191,24 @@ func face_point(forward_share: float) -> Vector3:
 		return Vector3.INF
 	var head := skeleton.find_bone("pony_head")
 	if head < 0:
-		return _neck_point(skeleton)
+		var neck_point := _neck_point(skeleton)
+		return neck_point if _face_ok(neck_point) else Vector3.INF
 	var at := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
 	var neck := skeleton.find_bone("pony_neck2")
 	if neck < 0:
-		return at
+		return at if _face_ok(at) else Vector3.INF
 	var base := skeleton.global_transform * skeleton.get_bone_global_pose(neck).origin
 	var direction := at - base
 	if direction.length_squared() < 0.000001:
-		return at
-	return at + direction.normalized() * forward_share * scale()
+		return at if _face_ok(at) else Vector3.INF
+	var point := at + direction.normalized() * forward_share * scale()
+	return point if _face_ok(point) else Vector3.INF
+
+
+## A corrupted live pose can put a bone origin kilometres away; a face read that far is not a
+## face, and the placement/kiss must not follow it.
+func _face_ok(point: Vector3) -> bool:
+	return point.is_finite() and point.distance_to(position()) <= MAX_FACE_DISTANCE_M
 
 
 ## The neck chain midpoint, the face point's fallback when her head bone is missing.
@@ -219,6 +232,14 @@ func position() -> Vector3:
 ## The presented body's world basis; IDENTITY when the body is gone.
 func basis() -> Basis:
 	return _node.global_basis if is_instance_valid(_node) else Basis.IDENTITY
+
+
+## Her rig's joint-limit table, or null when the presented body carries none. The pose rig clamps
+## through the typed pony view; this is the table itself.
+func joint_limits() -> Object:
+	if not is_instance_valid(_node):
+		return null
+	return _node.get("joint_limits") as Object
 
 
 ## A basis-only write for the camera view; never resets motion. A full transform write

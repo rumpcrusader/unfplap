@@ -3,6 +3,7 @@ extends RefCounted
 ## return. One per act, created from the world stool service and released in Finish.
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("../anatomy/mare/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/handle.gd")
 const PlayerBody := preload("../body/player_body.gd")
@@ -50,6 +51,15 @@ func rebind(body_in: Body, player_in: PlayerBody, anatomy_api: ANATOMY) -> void:
 	anatomy = anatomy_api
 
 
+## Her opening from the presented body's anatomy attachment, the same read the player initiator
+## uses; INF when the attachment is absent.
+func _entrance_point() -> Vector3:
+	if body == null or not body.live():
+		return Vector3.INF
+	var node := body.find_attachment(Anatomy.NODE_NAME) as Anatomy
+	return node.entrance_point() if node != null else Vector3.INF
+
+
 ## Whether the footstool rule can apply at all: standing desktop human Anon, the feature and the
 ## anatomy controller online.
 func applies() -> bool:
@@ -69,7 +79,7 @@ func applies() -> bool:
 		return false
 	if anatomy == null:
 		return false
-	return anatomy.anon().showing() or anatomy.entrance_point(body.node()).is_finite()
+	return anatomy.anon().showing() or _entrance_point().is_finite()
 
 
 ## The live vertical gap: her opening above her hooves against his part above his feet.
@@ -80,7 +90,7 @@ func gap_m() -> float:
 	var anon := anatomy.anon()
 	if not anon.prepare():
 		return NAN
-	var opening := anatomy.entrance_point(body.node())
+	var opening := _entrance_point()
 	var part := anon.root_now()
 	if not opening.is_finite() or not part.is_finite():
 		return NAN
@@ -113,7 +123,7 @@ func state_text() -> String:
 	var anatomy_ok := anatomy != null
 	var opening := Vector3.INF
 	if anatomy_ok and body != null and body.live():
-		opening = anatomy.entrance_point(body.node())
+		opening = _entrance_point()
 	var anon := anatomy.anon() if anatomy != null else null
 	var part := Vector3.ZERO
 	var part_ok := false
@@ -196,9 +206,8 @@ func place(target: Vector3, yaw: float, floor: float) -> Vector3:
 	lifted = false
 	var step := facade.height_m()
 	var ignore: PhysicsBody3D = null
-	var pony := body.node() if body != null else null
-	if pony is PhysicsBody3D:
-		ignore = pony as PhysicsBody3D
+	if body != null:
+		ignore = body.collision()
 	var built := facade.build_prop(facade, Vector3(target.x, floor, target.z), yaw,
 		count, step, ignore)
 	if built != null and is_instance_valid(built.node):

@@ -6,9 +6,8 @@ extends SkeletonModifier3D
 ## target. It eases in and out with the kiss and leaves an ordinary body untouched.
 
 const Rig := preload("../pose/pose_rig.gd")
-const World := preload("../../world/api.gd")
+const Body := preload("../../body/handle.gd")
 const PERF := preload("../../shared/perf.gd")
-
 const EASE := 0.6
 const BOW_MAX_DEG := 14.0
 const BOW_STEP_DEG := 1.0
@@ -17,9 +16,8 @@ const NECK_STEP_DEG := 5.0
 const HEAD_STEP_DEG := 5.0
 const AT_TARGET_M := 0.012
 
-var mare: Node3D
-## The typed body view for the raw `mare`, so the rig's joint clamp keeps its limits.
-var pony_view: World.Pony = null
+## The stable body the reach holds; the rig reads her view, joint limits and basis from it.
+var body: Body = null
 ## The stock affection the pose and target come from.
 var affection: Node = null
 ## True while the act's stock kiss is live.
@@ -35,10 +33,10 @@ var _neck: Array[int] = []
 
 func _ready() -> void:
 	var sk := get_skeleton()
-	if sk == null:
+	if sk == null or body == null or not body.live():
 		return
 	if not _rig.cached:
-		_rig.cache(mare, sk, pony_view)
+		_rig.cache_body(body, sk)
 	_head = sk.find_bone("pony_head")
 	_spine = _rig.spine.duplicate()
 	_neck = _rig.neck.duplicate()
@@ -52,7 +50,8 @@ func _process_modification_with_delta(delta: float) -> void:
 
 func _apply(delta: float) -> void:
 	var sk := get_skeleton()
-	if sk == null or _head < 0 or not is_instance_valid(affection):
+	if sk == null or _head < 0 or body == null or not body.live() \
+			or not is_instance_valid(affection):
 		return
 	var live := want and str(affection.get("kind")) == "kiss"
 	weight = move_toward(weight, 1.0 if live else 0.0, delta / EASE)
@@ -103,7 +102,7 @@ func _lower_front(sk: Skeleton3D, goal: Vector3, mouth_in_head: Vector3) -> void
 		var moved := false
 		for bone: int in _spine:
 			var was := sk.get_bone_pose_rotation(bone)
-			_rig.rotate(sk, bone, side, -step)
+			_rig.rotate_orthonormal(sk, bone, side, -step)
 			if not was.is_equal_approx(sk.get_bone_pose_rotation(bone)):
 				moved = true
 		if not moved:
@@ -124,4 +123,4 @@ func _ccd(sk: Skeleton3D, bone: int, goal: Vector3, mouth_in_head: Vector3) -> v
 	if axis.length_squared() < 0.0000000001:
 		return
 	var step := deg_to_rad(HEAD_STEP_DEG if bone == _head else NECK_STEP_DEG)
-	_rig.rotate(sk, bone, axis.normalized(), minf(from.angle_to(to), step))
+	_rig.rotate_orthonormal(sk, bone, axis.normalized(), minf(from.angle_to(to), step))

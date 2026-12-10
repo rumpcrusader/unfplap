@@ -112,7 +112,7 @@ func run() -> void:
 			return
 		# The stock accept path treats a social-talk lease as routine and its invite drops the
 		# seat argument, so open the bed here and pass the real guest seat.
-		if couch.couch_open() and couch.couch_invite(body.node(), guest_seat):
+		if couch.couch_open() and couch.couch_invite(body.collision(), guest_seat):
 			L.debug("cuddle invited bed=%s", [str(bed_node.name)])
 			_done = true
 			queue_free()
@@ -151,7 +151,9 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 	if body == null or not body.live() or not is_instance_valid(seat) \
 			or not is_instance_valid(rest):
 		return
-	var pony := body.node()
+	var pony := body.collision()
+	if pony == null:
+		return
 	var profile: Variant = pony.get("profile")
 	var clearance := float(profile.get("clearance")) if profile != null else 1.2
 	var radius := float(profile.get("radius")) if profile != null else 0.25
@@ -184,7 +186,7 @@ func rejoin_note(couch: WORLD.Bed) -> String:
 		var nav := body.navigator()
 		if nav != null and nav.present():
 			parts.append("nav=" + nav.owner())
-		var until: int = couch.couch_cooldown_until(body.node())
+		var until: int = couch.couch_cooldown_until(body.collision())
 		var left := until - Time.get_ticks_msec()
 		if left > 0:
 			parts.append("cooldown=%dms" % left)

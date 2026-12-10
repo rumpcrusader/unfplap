@@ -24,6 +24,9 @@ const STANDING_NECK_HEIGHT_M := 1.0
 const AIM_MIN_FLAT_M := 0.001
 ## A floor more than this below his feet is another storey, not the ground under the stool rule.
 const FLOOR_TOLERANCE_M := 1.0
+## A solved spot or neck farther than this from the player's rig/her body is a corrupted pose, not
+## a placement; the solve refuses it and leaves the rig where it was.
+const MAX_PLACE_DISTANCE_M := 8.0
 ## The stance trim's policy: how far and how fast the act's eye line may follow a downward
 ## alignment, never a setting. The stance is the only carrier of that drop, because the game's own
 ## IK lowers the whole body and the camera from the eye line; a bone grade would leave the head
@@ -236,16 +239,20 @@ func _solve(player: PlayerBody) -> Plan:
 	if not forward.is_finite() or forward.length_squared() < 0.0001:
 		return plan
 	var her_at := _ctx.mare.position()
+	var player_at := player.rig_transform().origin
 	plan.gap = _gap()
 	plan.eye = _stance_eye()
 	plan.yaw = yaw_for(forward)
-	plan.target = base_target(her_at, forward, plan.gap, player.rig_transform().origin.y)
+	plan.target = base_target(her_at, forward, plan.gap, player_at.y)
 	plan.neck = _neck_point(her_at)
 	var at_eye := plan.eye if plan.eye > 0.0 else _base_eye()
 	plan.aim_pitch = aim_pitch_for(plan.neck, plan.target, at_eye)
 	plan.root_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), plan.target)
 	plan.valid = is_finite(plan.gap) and is_finite(plan.eye) and is_finite(plan.aim_pitch) \
-		and plan.target.is_finite() and plan.root_transform.is_finite()
+		and plan.target.is_finite() and plan.root_transform.is_finite() \
+		and plan.target.distance_to(player_at) <= MAX_PLACE_DISTANCE_M \
+		and (not plan.neck.is_finite()
+			or plan.neck.distance_to(her_at) <= MAX_PLACE_DISTANCE_M)
 	return plan
 
 
@@ -297,8 +304,12 @@ func _place_bed() -> bool:
 	forward = forward.normalized()
 	plan.yaw = yaw_for(forward)
 	plan.root_transform = Transform3D(Basis.looking_at(forward, Vector3.UP), plan.target)
+	var player_at := _ctx.player.rig_transform().origin
 	plan.valid = is_finite(plan.eye) and is_finite(plan.aim_pitch) and plan.eye > 0.0 \
-		and plan.target.is_finite() and plan.root_transform.is_finite()
+		and plan.target.is_finite() and plan.root_transform.is_finite() \
+		and plan.target.distance_to(player_at) <= MAX_PLACE_DISTANCE_M \
+		and (not plan.neck.is_finite()
+			or plan.neck.distance_to(plan.target) <= MAX_PLACE_DISTANCE_M)
 	if not plan.valid:
 		return false
 	_apply(_ctx.player, plan, true)
@@ -418,7 +429,7 @@ func _place_pony_front() -> bool:
 		return false
 	var at := rig.origin + forward * _gap()
 	at.y = rig.origin.y
-	if not at.is_finite():
+	if not at.is_finite() or at.distance_to(rig.origin) > MAX_PLACE_DISTANCE_M:
 		return false
 	_ctx.mare.reset_motion(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
 	_ctx.mare.reset_physics_interpolation()

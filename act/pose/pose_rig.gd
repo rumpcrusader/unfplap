@@ -2,10 +2,13 @@ extends RefCounted
 ## Bone cache and low-level helpers shared by pose recipes. All writes are in skeleton space.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../../body/handle.gd")
 
 var mare: Node3D
 ## The typed body view for the raw `mare`, set with the cache; null on a synthetic rig.
 var pony_view: WORLD.Pony = null
+## The stable body the kiss modifiers hold; null on the node-cached pose path.
+var body: Body = null
 var root := -1
 var hips := -1
 var spine: Array[int] = []
@@ -21,6 +24,20 @@ func cache(mare_node: Node3D, sk: Skeleton3D, pony_view_in: WORLD.Pony = null) -
 	mare = mare_node
 	pony_view = pony_view_in
 	limits = mare.get("joint_limits")
+	_fill(sk)
+
+
+## Cache from the stable body handle instead of a raw node; the pony view and the joint limits come
+## from the handle, so the kiss modifiers keep no node of their own.
+func cache_body(body_in: Body, sk: Skeleton3D) -> void:
+	cached = true
+	body = body_in
+	pony_view = body_in.pony()
+	limits = body_in.joint_limits()
+	_fill(sk)
+
+
+func _fill(sk: Skeleton3D) -> void:
 	hips = sk.find_bone("pony_hips")
 	root = hips
 	while root >= 0:
@@ -103,8 +120,34 @@ func _limit(sk: Skeleton3D, bone: int) -> void:
 	sk.set_bone_pose_rotation(bone, held.get_rotation_quaternion())
 
 
+## As `rotate()`, with an orthonormal target pose. The kiss modifiers compose rotations on a stock
+## pose whose basis may carry a scale; a bone write from that basis is not a pure rotation and
+## would otherwise be cast to a quaternion unnormalized.
+func rotate_orthonormal(sk: Skeleton3D, bone: int, axis: Vector3, angle: float) -> void:
+	if bone < 0 or absf(angle) < 0.00001:
+		return
+	var pose := sk.get_bone_global_pose(bone)
+	pose.basis = (Basis(axis.normalized(), angle) * pose.basis).orthonormalized()
+	set_global(sk, bone, pose)
+	_limit_orthonormal(sk, bone)
+
+
+## Joint-limit clamp for `rotate_orthonormal()`; the held basis is normalized before the bone
+## write so the clamp cannot reintroduce a scaled basis.
+func _limit_orthonormal(sk: Skeleton3D, bone: int) -> void:
+	if limits == null or pony_view == null:
+		return
+	var held := pony_view.joint_constrain(limits, bone,
+		Basis(sk.get_bone_pose_rotation(bone)))
+	if not held.x.is_finite() or not held.y.is_finite() or not held.z.is_finite():
+		return
+	sk.set_bone_pose_rotation(bone, held.orthonormalized().get_rotation_quaternion())
+
+
 ## A synthetic rig has no mare; the skeleton's own basis is the same frame.
 func _body_basis(sk: Skeleton3D) -> Basis:
+	if body != null:
+		return body.basis()
 	return mare.global_basis if is_instance_valid(mare) else sk.global_basis
 
 

@@ -20,6 +20,7 @@ class FakePony extends Node3D:
 	var posture := "stand"
 	var posture_requests: Array[String] = []
 	var velocity := Vector3.ZERO
+	var joint_limits: Resource = null
 
 	func is_held() -> bool:
 		return held
@@ -124,6 +125,7 @@ func _check_construction() -> void:
 	check_approx(empty.scale(), 1.0, "an unbound handle reads the ordinary scale")
 	check_eq(empty.position(), Vector3.ZERO, "an unbound handle has no position")
 	check_eq(empty.basis(), Basis.IDENTITY, "an unbound handle has no basis")
+	check_null(empty.joint_limits(), "an unbound handle has no joint limits")
 	check_not_null(empty.physical(), "every handle constructs its physical sub-view")
 	check(not empty.is_held() and not empty.grounded(), "an unbound handle reports no body state")
 	check(not empty.sleeping(), "an unbound handle reports no body state")
@@ -212,6 +214,9 @@ func _check_state() -> void:
 	body.request_posture("lie_down")
 	check_eq(body.posture(), "lie_down", "a posture request reaches the body")
 	check_eq(pony.posture_requests, ["lie_down"], "the request is the body's own write")
+	var limits := Resource.new()
+	pony.joint_limits = limits
+	check_same(body.joint_limits(), limits, "the handle reads the joint limits")
 	pony.held = true
 	pony.on_ground = true
 	check(body.is_held(), "the held read follows the body")
@@ -261,6 +266,8 @@ func _check_rest_eye() -> void:
 	pony.global_position = Vector3(0.0, 0.3, 0.0)
 	check(is_equal_approx(body.rest_eye_height(), 1.95),
 		"the rest eye line is the head rest in world space")
+	skeleton.set_bone_rest(head, Transform3D(Basis.IDENTITY, Vector3(0.0, 1000.0, 0.0)))
+	check(is_nan(body.rest_eye_height()), "a corrupted rest head reads no rest eye line")
 	pony.free()
 
 
@@ -284,6 +291,8 @@ func _check_face_point() -> void:
 	var carried := Vector3(0.0, 0.2, 0.0).normalized() * 0.25 * body.scale()
 	check(body.face_point(0.25).is_equal_approx(Vector3(0.0, 1.4, 0.0) + carried),
 		"the face point is the head carried forward by the asked share")
+	skeleton.set_bone_pose_position(head, Vector3(0.0, 1000.0, 0.0))
+	check(not body.face_point(0.25).is_finite(), "a corrupted head pose reads no face point")
 	pony.free()
 
 

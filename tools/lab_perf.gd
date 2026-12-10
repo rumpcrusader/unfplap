@@ -8,9 +8,10 @@ extends Node
 ## A plain script on the game's own world, not `lab.sh`'s manual lab: it runs top to bottom with
 ## population, life, needs and background AI as the game runs them, pins the clock at 09:11 and
 ## the pony size at JRHNBR, and runs three act blocks: rarity · missionary on Twilight's bed,
-## fluttershy · standing outside her door, and chrysalis · standing there after a shape change in
-## and back. Every act runs the lean, caress, kiss and smack stages as their own scenarios. The
-## run writes one JSON under user:// and quits; the shell records the display for its video.
+## fluttershy · standing outside her door, and chrysalis · standing there on her own rig, changing
+## shape inside her act and changing back. Every act runs the caress, both hands, slap, lean,
+## kiss, leaning caress and lean-back stages as their own scenarios. The run writes one JSON
+## under user:// and quits; the shell records the display for its video.
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -43,12 +44,17 @@ const BED_ID := "twilight_sparkle"
 const TRANSFORM_ID := "twilight_sparkle"
 ## The game's pony size preset: JRHNBR (`mounting`, scale 1.35), pinned for the run.
 const PONY_SIZE := "mounting"
-## The four command stages every act runs, as hold(seconds) or tap(seconds).
+## The act's command stages, in the order a player runs them, each its own scenario: the keys held
+## for the span, and `tap` (0 = none) for the slap. The lean keys are filled in by `_stage_plan`,
+## because the two poses gate the kiss on different axes.
 const STAGES := [
-	["lean", KEY_E, 2.0, false],
-	["caress", KEY_A, 2.5, false],
-	["kiss", KEY_F, 2.5, false],
-	["smack", KEY_G, 1.5, true],
+	["caress", [KEY_A], 0, 2.5],
+	["caress both hands", [KEY_A, KEY_D], 0, 2.5],
+	["slap", [KEY_A, KEY_D], KEY_G, 0.5],
+	["lean", [], 0, 2.0],
+	["kiss", [KEY_F], 0, 2.5],
+	["caress while leaning", [KEY_A], 0, 2.5],
+	["lean back", [KEY_S], 0, 1.5],
 ]
 ## The act's callback roots are split one level for the per-frame chart: the act node, its state
 ## step, its presentation callback, and the state's present step. Their direct children become
@@ -117,11 +123,22 @@ func _ready() -> void:
 	process_priority = 200
 	_start_ms = Time.get_ticks_msec()
 	_deadline_ms = _start_ms + ACT_DEADLINE_MS
+	_print_screen()
 	_head = FrameHead.new()
 	_head.name = "PerfLabHead"
 	_head.process_priority = 99
 	add_child(_head)
 	run.call_deferred()
+
+
+## The display the game opened on. The shell records one scanout CRTC, and on Wayland the
+## compositor decides which monitor a fullscreen window lands on, so the monitor's layout rect is
+## printed rather than assumed to be the primary.
+func _print_screen() -> void:
+	var screen := DisplayServer.window_get_current_screen()
+	var at := DisplayServer.screen_get_position(screen)
+	var size := DisplayServer.screen_get_size(screen)
+	print("[unfplap perf] PERF_SCREEN %d %d %d %d" % [at.x, at.y, size.x, size.y])
 
 
 func run() -> void:
@@ -211,7 +228,7 @@ func _run_world() -> void:
 
 
 ## One pose's full arc. The world is the game's own here, so the lab prepares the mare's durable
-## state, teleports the pair into Twilight's library and starts there. The start capture opens
+## state, teleports the pair to the pose's venue and starts there. The start capture opens
 ## before the request so the pose load and entrance are in it; active runs on the act's own auto
 ## stroke; the climax is forced, then the act key moves the act to the afterglow and ends it.
 func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> void:
@@ -219,14 +236,6 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	if not is_instance_valid(mare):
 		_errors.append("%s: mare %s is not live" % [tag, mare_id])
 		return
-	if tag == "chrysalis_standing":
-		_perf_on()
-		await _sleep(WARMUP_S)
-		var changed := await _transform_chrysalis(tag, label, true)
-		if not is_instance_valid(changed):
-			_errors.append("%s: the transform in failed" % tag)
-			return
-		mare = changed
 	_prepare_act_mare(mare)
 	_aside_twilight(mare, pose)
 	var slot := 1 if tag == "chrysalis_standing" else 0
@@ -286,8 +295,24 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	_auto_on()
 	await _sleep(WARMUP_S)
 	await _capture(tag + "_active", label + " · active", ACTIVE_S, true)
-	for stage: Array in STAGES:
-		await _stage(tag, label, str(stage[0]), int(stage[1]), float(stage[2]), bool(stage[3]))
+	# Her act runs on her own rig: the borrowed shape is taken inside the act and given back
+	# before the stages, so the report measures the changeling herself and the change itself.
+	if tag == "chrysalis_standing":
+		var changed := await _transform_chrysalis(tag, label, true)
+		if is_instance_valid(changed):
+			mare = changed
+		else:
+			_errors.append("%s: the transform in failed" % tag)
+		var herself := await _transform_chrysalis(tag, label, false)
+		if is_instance_valid(herself):
+			mare = herself
+		else:
+			_errors.append("%s: the transform out failed" % tag)
+		await _sleep(WARMUP_S)
+	var held: Array[int] = []
+	for stage: Array in _stage_plan(pose):
+		await _stage(tag, label, str(stage[0]), stage[1], int(stage[2]), held, float(stage[3]))
+	_hold_keys([], held)
 	var forced := _force_climax()
 	await _capture(tag + "_climax", label + " · climax", CLIMAX_S, true)
 	for attempt in 3:
@@ -311,27 +336,53 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	await _sleep(FINISH_S)
 	_end_capture(true, "state=%s" % _api_state)
 	_cleanup_act()
-	if tag == "chrysalis_standing":
-		var herself := await _transform_chrysalis(tag, label, false)
-		if is_instance_valid(herself):
-			mare = herself
 	_leave_venue(mare)
 
 
-## One command stage inside a live act: the key is held (or tapped, for the smack) for the span,
-## and the span is its own scenario in the report.
-func _stage(tag: String, label: String, name: String, key: int, seconds: float, tap: bool) -> void:
+## One command stage inside a live act: `keys` are held for the span, `tap` (0 = none) is pressed
+## and released at the start, and the span is its own scenario. `held` is carried between stages,
+## so a lean or a caress survives the boundary instead of being released and re-pressed.
+func _stage(tag: String, label: String, name: String, keys: Array, tap: int,
+		held: Array[int], seconds: float) -> void:
 	_begin_capture(tag + "_" + name, label + " · " + name, true)
-	if tap:
-		_key_event(key, true)
+	_hold_keys(keys, held)
+	if tap > 0:
+		_key_event(tap, true)
 		await _sleep(0.08)
-		_key_event(key, false)
-	else:
-		_key_event(key, true)
+		_key_event(tap, false)
 	await _sleep(seconds)
-	if not tap:
-		_key_event(key, false)
 	_end_capture(true, "state=%s" % _state_now())
+
+
+## Move the act's held keys to `want`, pressing what the stage adds and releasing what it drops.
+func _hold_keys(want: Array, held: Array[int]) -> void:
+	for key: int in held.duplicate():
+		if not want.has(key):
+			_key_event(key, false)
+			held.erase(key)
+	for key: int in want:
+		if not held.has(key):
+			_key_event(key, true)
+			held.append(key)
+
+
+## The stage plan for one pose. The standing shot reads a side lean and keeps it through the
+## kiss; the bed's kiss gate wants the forward axis with the side cleared, so the side lean is
+## dropped at the kiss and the forward one carried into the leaning caress.
+func _stage_plan(pose: String) -> Array:
+	var standing := pose == CATALOG.STANDING
+	var out: Array = []
+	for stage: Array in STAGES:
+		var keys: Array = (stage[1] as Array).duplicate()
+		match str(stage[0]):
+			"lean":
+				keys = [KEY_E] if standing else [KEY_W, KEY_E]
+			"kiss":
+				keys += [KEY_E] if standing else [KEY_W]
+			"caress while leaning":
+				keys += [KEY_E] if standing else [KEY_W]
+		out.append([stage[0], keys, stage[2], stage[3]])
+	return out
 
 
 func _key_event(key: int, pressed: bool) -> void:
@@ -342,8 +393,8 @@ func _key_event(key: int, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
-## The changelings pack's flame change, captured as its own scenario: into a borrowed shape before
-## her act and back to herself after it.
+## The changelings pack's flame change, captured as its own scenario: into a borrowed shape and
+## back to herself, both inside her live act.
 func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 	var mod := _changelings()
 	if mod == null:
@@ -1310,7 +1361,6 @@ func _report() -> Dictionary:
 			"max_fps": 0,
 			"mod_version": _mod_version(),
 			"game_version": str(ProjectSettings.get_setting("application/config/version", "")),
-			"world_id": _arg("--world-id"),
 			"quality_preset": int(quality.get("preset")) if quality != null and quality.get("preset") != null else -1,
 			"settings": {
 				"anatomy_mode": C.anatomy_mode,
@@ -1327,9 +1377,8 @@ func _report() -> Dictionary:
 			},
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
-			"test_mare": ACT_MARES,
-			"world_setup": "normal world: population, life, needs and background AI run; pony size JRHNBR; the missionary act plays on Twilight's bed and the standing acts outside her door",
-			"profiler": "panel on (Show) so the window rows exist without the console print",
+			# What the lab turns off for its own numbers, as opposed to a shipped setting.
+			"disabled": ["time"],
 		},
 		"scenarios": _scenarios,
 		"errors": _errors,

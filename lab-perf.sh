@@ -26,11 +26,10 @@ fi
 
 python3 "$ROOT/scripts/asset_pack.py" verify --root "$ROOT"
 
-# The act start's world gate needs a captured mouse. On Wayland capture needs pointer focus, so
-# the lab pins display :0 and the X11 driver, where the grab succeeds on its own.
-export DISPLAY=":0"
-unset WAYLAND_DISPLAY
-display=x11
+# The act start's world gate wants a captured mouse, and the game takes its pointer lock from the
+# session's own compositor, so the lab runs it on Wayland. Recording does not depend on this: the
+# display's scanout buffer is sampled below, which no display server owns.
+display=wayland
 
 printf 'Perf log: %s\n' "$ROOT/last-run.log"
 printf 'Perf report: %s\n' "$ROOT/dist/perf/index.html"
@@ -103,7 +102,15 @@ fi
 if [[ -n "$video_gap" ]]; then
 	printf 'PERF_VIDEO_SKIP %s\n' "$video_gap"
 else
-	CRTC="$(python3 "$ROOT/scripts/report/kmsgrab_crtc.py" 2>/dev/null || true)"
+	# The game prints the display it opened on, so the sample follows it instead of assuming the
+	# primary: on Wayland the compositor places a fullscreen window itself.
+	screen="$(sed -n 's/^\[unfplap perf\] PERF_SCREEN //p' "$ROOT/last-run.log" | tail -n 1)"
+	crtc_args=()
+	if [[ -n "$screen" ]]; then
+		read -r screen_x screen_y screen_w screen_h <<< "$screen"
+		crtc_args=(--point "$((screen_x + screen_w / 2)),$((screen_y + screen_h / 2))")
+	fi
+	CRTC="$(python3 "$ROOT/scripts/report/kmsgrab_crtc.py" "${crtc_args[@]}" 2>/dev/null || true)"
 	if [[ -z "$CRTC" ]]; then
 		printf 'PERF_VIDEO_SKIP no display CRTC resolved\n'
 	else

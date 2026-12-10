@@ -314,7 +314,11 @@ func _process(delta: float) -> void:
 	if _visibility_clock > 0.0:
 		PERF.end("anatomy_process")
 		return
-	_visibility_clock = ATTACH.VISIBILITY_POLL_S
+	# The modulo keeps each controller's phase across an oversized frame: the load frame every
+	# controller shares would otherwise drive them all past zero and reset them to the same phase.
+	_visibility_clock = fposmod(_visibility_clock, ATTACH.VISIBILITY_POLL_S)
+	if _visibility_clock <= 0.0:
+		_visibility_clock = ATTACH.VISIBILITY_POLL_S
 	_apply_place()
 	shapes.refresh_anal()
 	PERF.begin("anatomy_visibility")

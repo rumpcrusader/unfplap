@@ -157,6 +157,28 @@ func run() -> void:
 		"the poll starts inside its first interval")
 	check(absf(first_clock - second_clock) >= ATTACH.VISIBILITY_POLL_S * 0.1,
 		"consecutive controllers start at different poll phases")
+	# The load frame is seconds long and every controller shares it: the phase has to survive it or
+	# the whole roster crosses together again.
+	first._process(2.9)
+	second._process(2.9)
+	var first_polls: Array[int] = []
+	var second_polls: Array[int] = []
+	for frame: int in 60:
+		var before: float = first.get("_visibility_clock")
+		first._process(1.0 / 60.0)
+		if float(first.get("_visibility_clock")) > before:
+			first_polls.append(frame)
+		before = float(second.get("_visibility_clock"))
+		second._process(1.0 / 60.0)
+		if float(second.get("_visibility_clock")) > before:
+			second_polls.append(frame)
+	var shared := 0
+	for frame: int in first_polls:
+		if second_polls.has(frame):
+			shared += 1
+	check(not first_polls.is_empty() and not second_polls.is_empty(),
+		"the phased controllers poll")
+	check(shared == 0, "a long frame does not synchronise the poll phases")
 	first.free()
 	second.free()
 

@@ -93,16 +93,16 @@ if [[ -z "$report" ]]; then
 	exit 1
 fi
 
-stem="$(basename "$report" .json)"
+video_args=()
 if [[ -s "$video_tmp" ]]; then
-	mv -f "$video_tmp" "$media/$stem.mp4"
-	printf 'PERF_VIDEO %s\n' "$media/$stem.mp4"
+	video_args=(--video "$video_tmp")
 else
 	rm -f "$video_tmp" "$video_tmp.ready"
 fi
 
 python3 "$ROOT/scripts/perf_report.py" "$report" \
 	--out-dir "$ROOT/dist/perf" --baseline "$BASELINE" \
+	--log "$ROOT/last-run.log" "${video_args[@]}" \
 	--target-mod-ms "${PERF_TARGET_MOD_MS:-1.0}" \
 	2>&1 | tee -a "$ROOT/last-run.log"
 

@@ -5,7 +5,8 @@ and a baseline diff against an earlier run. The same view feeds the standalone p
 into `dist/perf/`, the Markdown summary and the `/perf` page of the report server.
 
 Usage:
-    scripts/report/perf.py RUN.json [--out-dir dist/perf] [--baseline auto|FILE] [--title TEXT]
+    scripts/report/perf.py RUN.json [--out-dir dist/perf] [--baseline auto|FILE]
+        [--log FILE] [--video FILE] [--title TEXT]
     scripts/perf_report.py RUN.json ...      (the historical entry point, still supported)
 
 The report is built on demand from a lab run, not by the test gate or CI, and it is not a gate: it
@@ -489,18 +490,20 @@ section{margin-top:18px}
 .page-perf .runs a:hover{color:var(--text)}
 .page-perf .runs a.on{color:var(--text);border-color:var(--accent);background:#33253d}
 .page-perf video{width:100%;height:auto;display:block;border-radius:8px;background:#0b0d12}
+.page-perf video[hidden]{display:none}
 """
 
 BODY = r"""
 <div class="page-perf">
 <div class="runs" id="runs"></div>
 
-<section id="videoSection" hidden><h2>Run window</h2><div class="card">
-<video id="runVideo" controls preload="metadata" playsinline></video></div></section>
-
 <section class="specs" id="specs"></section>
 
 <section class="cards" id="cards"></section>
+
+<section id="videoSection" hidden><h2>Run window</h2><div class="card">
+<video id="runVideo" controls preload="metadata" playsinline></video>
+<p class="hint"><a id="runLog" target="_blank" rel="noopener">Open run log</a></p></div></section>
 
 <section><h2>Scenarios</h2><div class="card">
 <div class="perf-scroll"><table><thead><tr><th>scenario</th><th>frames</th><th>fps</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>mod ms/f</th><th>share</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div>
@@ -580,6 +583,11 @@ def text_summary(view: dict) -> str:
     return "\n".join(lines)
 
 
+def run_stem(path: Path) -> str:
+    """A run's directory name: `runs/<stem>/run.json`, or a flat `runs/<stem>.json`."""
+    return path.parent.name if path.name == "run.json" else path.stem
+
+
 def find_baseline(out_dir: Path, current: str, choice: str) -> Path | None:
     if not choice or choice == "none":
         return None
@@ -589,7 +597,9 @@ def find_baseline(out_dir: Path, current: str, choice: str) -> Path | None:
     runs = out_dir / "runs"
     if not runs.is_dir():
         return None
-    candidates = [path for path in runs.glob("*.json") if path.stem != current]
+    candidates = [path for path in runs.glob("*/run.json") if path.is_file()]
+    candidates += [path for path in runs.glob("*.json") if path.is_file()]
+    candidates = [path for path in candidates if run_stem(path) != current]
     if not candidates:
         return None
     return max(candidates, key=lambda path: path.stat().st_mtime)
@@ -648,6 +658,8 @@ def main() -> int:
     parser.add_argument("run", type=Path)
     parser.add_argument("--out-dir", type=Path, default=Path("dist/perf"))
     parser.add_argument("--baseline", default="auto")
+    parser.add_argument("--log", type=Path, default=None, help="the run log to copy beside the report")
+    parser.add_argument("--video", type=Path, default=None, help="the run recording to move beside the report")
     parser.add_argument("--title", default="unfplap perf")
     parser.add_argument("--target-mod-ms", type=float, default=DEFAULT_TARGET_MOD_MS,
                         help="soft target for the mod's mean per-frame cost; never fails a run")
@@ -660,22 +672,36 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     runs = out_dir / "runs"
     runs.mkdir(parents=True, exist_ok=True)
-    stem = run_path.stem
-    media = out_dir / "media" / (stem + ".mp4")
-    if media.is_file():
-        run.setdefault("run", {})["video"] = media.name
+    stem = run_stem(run_path)
+    run_dir = runs / stem
+    run_dir.mkdir(parents=True, exist_ok=True)
+    video = args.video.expanduser() if args.video is not None else out_dir / "media" / (stem + ".mp4")
+    if video.is_file():
+        target_video = run_dir / "run.mp4"
+        if video.resolve() != target_video.resolve():
+            shutil.move(str(video), str(target_video))
+        run.setdefault("run", {})["video"] = target_video.name
+    if args.log is not None and args.log.expanduser().is_file():
+        shutil.copy2(args.log.expanduser(), run_dir / "run.log")
+        run.setdefault("run", {})["log"] = "run.log"
     baseline_path = find_baseline(out_dir, stem, args.baseline)
     view = build_view(run, title=args.title, target_mod=args.target_mod_ms,
                       baseline_path=baseline_path)
-    view["media"] = "media/"
-    target = runs / (stem + ".json")
-    if run_path.resolve() != target.resolve():
-        target.write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
+    view["run_dir"] = stem
+    view["media"] = "runs/%s/" % stem
+    target = run_dir / "run.json"
+    target.write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
     html_path = out_dir / "index.html"
     write_html(view, html_path)
-    write_html(view, runs / (stem + ".html"))
+    own = dict(view)
+    own["media"] = "./"
+    write_html(own, run_dir / "report.html")
     write_markdown(view, out_dir / "summary.md")
-    write_markdown(view, runs / (stem + ".md"))
+    write_markdown(own, run_dir / "summary.md")
+    if (run_dir / "run.mp4").is_file():
+        print("PERF_VIDEO %s" % (run_dir / "run.mp4").resolve())
+    if (run_dir / "run.log").is_file():
+        print("PERF_LOG %s" % (run_dir / "run.log").resolve())
     print(text_summary(view))
     print("PERF_REPORT_HTML %s" % (html_path.resolve()))
     print("PERF_REPORT_MD %s" % (out_dir / "summary.md").resolve())

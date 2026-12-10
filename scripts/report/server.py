@@ -99,24 +99,26 @@ class Report:
 		runs = self.perf_dir / "runs"
 		if not runs.is_dir():
 			return []
-		return sorted((path for path in runs.glob("*.json") if path.is_file()),
-		              key=lambda path: path.stat().st_mtime, reverse=True)
+		files = [path for path in runs.glob("*/run.json") if path.is_file()]
+		files += [path for path in runs.glob("*.json") if path.is_file()]
+		return sorted(files, key=lambda path: path.stat().st_mtime, reverse=True)
 
 	@staticmethod
 	def _run_label(path: Path) -> str:
 		"""The run's wall-clock label, from the lab's `live-YYYY-MM-DDTHH-MM-SS` stem."""
 		import re
-		match = re.search(r"(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)", path.stem)
+		stem = perf.run_stem(path)
+		match = re.search(r"(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)", stem)
 		if match:
 			return "%s %s:%s" % (match.group(1), match.group(2), match.group(3))
-		return path.stem
+		return stem
 
 	def run_list(self, active: str = "", prefix: str = "/") -> list[dict]:
 		return [{
-			"stem": path.stem,
+			"stem": perf.run_stem(path),
 			"label": self._run_label(path),
-			"href": prefix + "perf/" + urllib.parse.quote(path.stem),
-			"active": path.stem == active,
+			"href": prefix + "perf/" + urllib.parse.quote(perf.run_stem(path)),
+			"active": perf.run_stem(path) == active,
 		} for path in self.run_files()]
 
 	def perf_page(self, stem: str = "", prefix: str = "/", hrefs: dict | None = None,
@@ -130,7 +132,7 @@ class Report:
 			                    script=prefix + "web/perf.js", css=perf.CSS, prefix=prefix,
 			                    hrefs=hrefs,
 			                    repo_line=shell.repo_line(self.root, self.repo_info()))
-		chosen = next((path for path in runs if not stem or path.stem == stem), None)
+		chosen = next((path for path in runs if not stem or perf.run_stem(path) == stem), None)
 		if chosen is None:
 			body = ('<div class="card"><h2>No such run</h2><p class="hint">%s</p>'
 			        '<p class="hint"><a href="%sperf">newest run</a></p></div>'
@@ -148,12 +150,15 @@ class Report:
 			                    script=prefix + "web/perf.js", css=perf.CSS, prefix=prefix,
 			                    hrefs=hrefs,
 			                    repo_line=shell.repo_line(self.root, self.repo_info()))
-		baseline = perf.find_baseline(self.perf_dir, chosen.stem, "auto")
+		chosen_stem = perf.run_stem(chosen)
+		baseline = perf.find_baseline(self.perf_dir, chosen_stem, "auto")
 		view = perf.build_view(run, baseline_path=baseline,
 		                       map_href=(prefix + "map") if show_runs else "map/index.html",
-		                       runs=self.run_list(active=chosen.stem, prefix=prefix)
+		                       runs=self.run_list(active=chosen_stem, prefix=prefix)
 		                       if show_runs else [])
-		view["media"] = prefix + "perf/media/"
+		view["run_dir"] = chosen_stem
+		view["media"] = (prefix + "perf/run/%s/" % urllib.parse.quote(chosen_stem)
+		                 if chosen.name == "run.json" else prefix + "perf/media/")
 		return shell.render(view="perf", title="unfplap / perf",
 		                    body=perf.BODY, data=view, script=prefix + "web/perf.js",
 		                    css=perf.CSS, prefix=prefix, hrefs=hrefs,
@@ -271,6 +276,14 @@ class Handler(BaseHTTPRequestHandler):
 			if path in ("/perf", "/perf/"):
 				self._html(200, report.perf_page("", prefix))
 				return
+			if path.startswith("/perf/run/"):
+				rest = path[len("/perf/run/"):]
+				parts = rest.split("/", 1)
+				if len(parts) != 2:
+					self._error(404, "not found")
+				else:
+					self._run_file(parts[0], parts[1])
+				return
 			if path.startswith("/perf/media/"):
 				self._media(report.perf_dir / "media", path[len("/perf/media/"):])
 				return
@@ -305,6 +318,25 @@ class Handler(BaseHTTPRequestHandler):
 			return
 		except Exception as error:  # noqa: BLE001 - a bad file must not kill the server
 			self._error(500, "%s: %s" % (type(error).__name__, error))
+
+	def _run_file(self, stem: str, name: str) -> None:
+		stem = urllib.parse.unquote(stem)
+		name = urllib.parse.unquote(name)
+		allowed = {
+			"run.mp4": "video/mp4",
+			"run.log": "text/plain; charset=utf-8",
+			"report.html": "text/html; charset=utf-8",
+			"summary.md": "text/markdown; charset=utf-8",
+			"run.json": "application/json",
+		}
+		if (not stem or "/" in stem or ".." in stem or name not in allowed):
+			self._error(404, "not found")
+			return
+		target = self.server.report.perf_dir / "runs" / stem / name
+		if not target.is_file():
+			self._error(404, "run file missing")
+			return
+		self._send(200, target.read_bytes(), allowed[name])
 
 	def _media(self, directory: Path, name: str) -> None:
 		if not name or "/" in name or "\\" in name or name.startswith(".") \

@@ -56,15 +56,17 @@ The growth and perf charts scroll horizontally at a readable width instead of sh
 
 ### `/perf`
 
-The newest run in `dist/perf/runs/`; the run chips switch between runs. It is the same view
-`./lab-perf.sh` writes into `dist/perf/`: scenario table, per-frame stacked timeline, profiler
-windows, chunk tree, spikes, coverage, baseline diff and the soft target. A chunk whose
-`PERF.begin("key")` lives in one file links to that class in the map. The page plays
-`dist/perf/media/<run>.mp4` when a run has one. Recording is optional: `lab-perf.sh` starts a
-recorder command (`UNFPLAP_PERF_RECORDER`, by default `scripts/report/record_obs.sh`) that
-records until SIGINT and writes its video to the path it is given. The OBS adapter reads its
-scene names from `dist/perf/recorder.env` (gitignored) or the environment; with no recorder or
-no OBS the report is written without a video.
+The newest run in `dist/perf/runs/`; the run chips switch between runs. Each run is a directory
+with `run.json`, `report.html`, `summary.md` and, when present, `run.mp4` and `run.log`. The page
+plays the video under the stat badges and links the run log (opened on click, never loaded by
+default). The view is the same one `./lab-perf.sh` writes into `dist/perf/`: scenario table,
+per-frame stacked timeline, profiler windows, chunk tree, spikes, coverage, baseline diff and the
+soft target. A chunk whose `PERF.begin("key")` lives in one file links to that class in the map.
+Recording is optional: `lab-perf.sh` starts a recorder command (`UNFPLAP_PERF_RECORDER`, by
+default `scripts/report/record_obs.sh`) that records until SIGINT and writes its video to the
+path it is given. The OBS adapter reads its scene names from `dist/perf/recorder.env`
+(gitignored) or the environment; with no recorder or no OBS the report is written without a
+video.
 Nothing here runs the lab: it needs display `:0`, so `./lab-perf.sh` stays the only way to
 produce a run.
 

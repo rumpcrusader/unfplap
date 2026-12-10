@@ -85,10 +85,19 @@ function drawWindows(s){
   });
 }
 function video(){
-  const run=DATA.run||{}, box=$('videoSection'), el=$('runVideo');
-  if(!box||!el) return;
-  if(!run.video){box.hidden=true;return;}
-  box.hidden=false;el.src=(DATA.media||'media/')+run.video;
+  const run=DATA.run||{}, box=$('videoSection'), el=$('runVideo'), log=$('runLog');
+  if(!box) return;
+  const base=DATA.media||'media/';
+  const hasVideo=!!run.video, hasLog=!!run.log;
+  box.hidden=!(hasVideo||hasLog);
+  if(el){
+    if(hasVideo){el.hidden=false;el.src=base+run.video;}
+    else {el.hidden=true;el.removeAttribute('src');}
+  }
+  if(log){
+    if(hasLog){log.hidden=false;log.href=base+run.log;}
+    else log.hidden=true;
+  }
 }
 
 function summary(){

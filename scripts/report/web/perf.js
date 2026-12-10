@@ -155,7 +155,6 @@ function header(){
   ];
   const lab=[
     ['Run',run.when||'?'],
-    ['Clock',run.clock?(run.clock+' (pinned)'):'?'],
     ['Game',run.game_version||'?'],
     ['Mod',run.mod_version||'?'],
     ['World',run.world_id||'?'],

@@ -36,6 +36,8 @@ const ACT_MARES := {"missionary": "rarity", "standing": "fluttershy", "chrysalis
 const BED_ID := "twilight_sparkle"
 ## The shape Chrysalis wears for her act; she is herself again after it.
 const TRANSFORM_ID := "twilight_sparkle"
+## The game's pony size preset: JRHNBR (`mounting`, scale 1.35), pinned for the run.
+const PONY_SIZE := "mounting"
 ## The four command stages every act runs, as hold(seconds) or tap(seconds).
 const STAGES := [
 	["lean", KEY_E, 2.0, false],
@@ -72,6 +74,7 @@ var _deadline_ms := 0
 var _scenarios: Array = []
 var _errors: Array[String] = []
 var _reported := false
+var _old_pony_size := ""
 
 # One capture: the scenario record, its frames and its profiler windows.
 var _capturing := false
@@ -108,6 +111,7 @@ func _ready() -> void:
 
 
 func run() -> void:
+	_pin_pony_size()
 	await super.run()
 	if not is_instance_valid(game) or not _done:
 		_errors.append("world setup failed")
@@ -908,15 +912,22 @@ func _perf_off() -> void:
 	PERF.perf_view_enabled(false)
 
 
-## The pinned clock the lab runs at, for the report's lab specs.
-func _clock_text() -> String:
-	var clock: Node = get_node_or_null("/root/TimeOfDay")
-	if clock == null:
-		return "?"
-	var hours := float(clock.get("hours"))
-	var h := int(floor(hours))
-	var m := int(round((hours - float(h)) * 60.0))
-	return "%02d:%02d" % [h % 24, m % 60]
+func _pin_pony_size() -> void:
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	_old_pony_size = str(settings.get_value("ponies/size"))
+	settings.set_value("ponies/size", PONY_SIZE)
+
+
+## Put the player's own size back once the run is written; the spawned bodies keep theirs.
+func _restore_pony_size() -> void:
+	if _old_pony_size.is_empty():
+		return
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.set_value("ponies/size", _old_pony_size)
+	_old_pony_size = ""
 
 
 func _sleep(seconds: float) -> void:
@@ -953,6 +964,7 @@ func _finish_lab() -> void:
 	print("[unfplap perf] PERF_REPORT %s" % absolute)
 	print("[unfplap perf] PERF_%s scenarios=%d errors=%d" % [
 		"PASS" if _errors.is_empty() else "PARTIAL", _scenarios.size(), _errors.size()])
+	_restore_pony_size()
 	await _sleep(0.2)
 	get_tree().quit(0 if _errors.is_empty() else 1)
 
@@ -979,7 +991,6 @@ func _report() -> Dictionary:
 			"mod_version": _mod_version(),
 			"game_version": str(ProjectSettings.get_setting("application/config/version", "")),
 			"world_id": _arg("--world-id"),
-			"clock": _clock_text(),
 			"quality_preset": int(quality.get("preset")) if quality != null and quality.get("preset") != null else -1,
 			"settings": {
 				"anatomy_mode": C.anatomy_mode,
@@ -997,7 +1008,7 @@ func _report() -> Dictionary:
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
 			"test_mare": ACT_MARES,
-			"world_setup": "normal world: population, life, needs and background AI run; the clock is pinned at 09:11; the lab teleports the pair to Twilight's library",
+			"world_setup": "normal world: population, life, needs and background AI run; pony size JRHNBR; the lab teleports the pair to Twilight's library",
 			"profiler": "panel on (Show) so the window rows exist without the console print",
 		},
 		"scenarios": _scenarios,

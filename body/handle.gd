@@ -10,6 +10,7 @@ const BodyForm := preload("form.gd")
 const World := preload("../world/api.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
+const BodyFace := preload("face.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
@@ -26,6 +27,8 @@ static var _by_id: Dictionary[String, WeakRef] = {}
 ## The typed views are re-pointed on every bind and dropped by the clear.
 var _pony: World.Pony = null
 var _navigator: World.Navigator = null
+## The face view is rebuilt with the node, so a retarget never writes through the old body.
+var _face: BodyFace = null
 ## One passive physical sub-view, one coat view, one tail view and one wing view for the pair's
 ## whole life; all read the node at use.
 var _physical: BodyPhysical = null
@@ -82,6 +85,7 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_form = form if form != null else BodyForm.default_form(_node)
 	_pony = World.pony(_node) if _node != null else null
 	_navigator = World.navigator(_node) if _node != null else null
+	_face = BodyFace.new(_node) if _node != null else null
 
 
 ## Internal: replace the form on the same presented body. `for_id` only.
@@ -95,6 +99,7 @@ func _clear() -> void:
 	_node = null
 	_pony = null
 	_navigator = null
+	_face = null
 
 
 ## True while the presented node exists and is inside the tree.
@@ -111,6 +116,15 @@ func presented_is(node: Node3D) -> bool:
 ## The stable identity id, unchanged by a form change.
 func id() -> String:
 	return _id
+
+
+## The relationship key the presented body carries for the held mood's owner, or "" when it has
+## none. This is not the identity id: an empty key is what the mood face reads as still hers.
+func relationship_id() -> String:
+	if not is_instance_valid(_node):
+		return ""
+	var value: Variant = _node.get_meta("relationship_id", "")
+	return value if value is String else ""
 
 
 ## The current form; never null while the handle is constructed.
@@ -265,6 +279,12 @@ func pony() -> World.Pony:
 	if _pony == null and is_instance_valid(_node):
 		_pony = World.pony(_node)
 	return _pony
+
+
+## Her expression controller and dialogue face. The view follows the presented node through the
+## handle, so the face parts ask her body for it instead of resolving one from the node.
+func face() -> BodyFace:
+	return _face
 
 
 func navigator() -> World.Navigator:

@@ -1,10 +1,15 @@
 extends RefCounted
 ## A passive sub-view of the current body's physical parts. It holds a weak parent reference, reads
-## the owning handle's node at use and never caches one, so it follows a retarget without a rebind.
+## the owning handle's node at use and keeps one typed view per raw child; it never caches the body
+## node, so it follows a retarget without a rebind.
 
-const World := preload("../world/api.gd")
+const BodyFlank := preload("flank.gd")
 
 var _owner_ref: WeakRef = null
+## One typed view per raw child, rebuilt when the present body's child changes so a retarget never
+## answers through the old patch or touch body.
+var _flank_view: BodyFlank = null
+var _touch_view: BodyFlank = null
 
 
 ## `body` is the owning Body/PlayerBody; stored weakly so the pair can collect.
@@ -35,13 +40,15 @@ func _property(key: String) -> Node:
 	return value as Node
 
 
-## The body's flank-contact control, or null when absent. Return null when the raw
-## FlankTouch is invalid; World.flank() alone always returns a view.
-func flank() -> World.Flank:
+## The body's flank-contact control, or null when absent. The view is the body's own typed read of
+## the raw patch; a missing patch answers null instead of a view.
+func flank() -> BodyFlank:
 	var raw := flank_node()
 	if raw == null:
 		return null
-	return World.flank(raw)
+	if _flank_view == null or _flank_view.node() != raw:
+		_flank_view = BodyFlank.new(raw)
+	return _flank_view
 
 
 ## The raw FlankTouch node for the hands that write its surface; null when absent.
@@ -69,12 +76,14 @@ func flank_sound() -> AudioStreamPlayer3D:
 
 
 ## The typed touch-body view; null when absent. The hands use this for touch_nearest,
-## so they never need World.flank on a raw node. Guard touch_body() first.
-func touch() -> World.Flank:
+## so they never need a world view on a raw node. Guard touch_body() first.
+func touch() -> BodyFlank:
 	var raw := touch_body()
 	if raw == null:
 		return null
-	return World.flank(raw)
+	if _touch_view == null or _touch_view.node() != raw:
+		_touch_view = BodyFlank.new(raw)
+	return _touch_view
 
 
 ## The body's excitement node for the hold/kiss/wing parts; null when absent.

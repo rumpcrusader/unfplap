@@ -200,7 +200,7 @@ func _check_physical_parts() -> void:
 	pony.add_child(flank)
 	var body := BODY.new(pony, "physical")
 	check_same(body.physical().flank_node(), flank, "the physical view reads the flank child")
-	check_same(body.physical().flank()._bound(), flank, "the flank view binds the raw flank node")
+	check_same(body.physical().flank().node(), flank, "the flank view binds the raw flank node")
 	pony.free()
 	check_null(body.physical().flank(), "a freed body has no flank")
 	check_null(body.physical().touch(), "a freed body has no touch view")

@@ -3,6 +3,8 @@ extends Node
 ## does. The body's face starts it and drives `tick` from the act's fixed step; the node has no
 ## engine frame of its own.
 
+const Body := preload("../../body/handle.gd")
+const FaceView := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const ActFace := preload("../../shared/act_face.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -14,7 +16,7 @@ const MOOD_CHECK_SECONDS := 0.5
 
 signal finished(reason: String)
 
-var pony: Node3D = null
+var body: Body = null
 var mood := ""
 var face := ""
 var blush := 0.0
@@ -26,11 +28,11 @@ var _applied_face := false
 
 
 func _ready() -> void:
-	if not is_instance_valid(pony) or not pony.is_inside_tree() or face.is_empty() \
-			or not ActFace.valid_face(face, World.face(pony).line_faces()):
+	if body == null or not body.live() or face.is_empty() \
+			or not ActFace.valid_face(face, FaceView.line_faces()):
 		queue_free()
 		return
-	pony.set_meta("unfplap_mood_face", true)
+	body.set_flag("unfplap_mood_face", true)
 	_apply_face()
 	_apply_blush()
 	if C.face_debug:
@@ -42,7 +44,7 @@ func _ready() -> void:
 func tick(delta: float) -> void:
 	if _done or not is_inside_tree():
 		return
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if body == null or not body.live():
 		_finish("invalid")
 		return
 	_left -= delta
@@ -60,7 +62,9 @@ func tick(delta: float) -> void:
 
 
 func _apply_face() -> void:
-	var face_view := World.face(pony)
+	var face_view := body.face() if body != null else null
+	if face_view == null:
+		return
 	var controller := face_view.controller()
 	if controller == null or not is_instance_valid(controller):
 		return
@@ -74,14 +78,16 @@ func _apply_face() -> void:
 func _apply_blush() -> void:
 	if blush <= 0.0:
 		return
-	World.face(pony).sustain_blush(blush)
+	var face_view := body.face() if body != null else null
+	if face_view != null:
+		face_view.sustain_blush(blush)
 
 
 ## Her AI can commit a newer mood in a later reply. The face must not outlive the note it shows.
 func _mood_still_ours() -> bool:
 	if mood.is_empty():
 		return true
-	var id := str(pony.get_meta("relationship_id", ""))
+	var id := body.relationship_id() if body != null else ""
 	if id.is_empty():
 		return true
 	var committed := World.director().impression_mood(id)
@@ -91,9 +97,11 @@ func _mood_still_ours() -> bool:
 
 
 func _clear_face() -> void:
-	if not _applied_face or not is_instance_valid(pony):
+	if not _applied_face or body == null:
 		return
-	var face_view := World.face(pony)
+	var face_view := body.face()
+	if face_view == null:
+		return
 	var controller := face_view.controller()
 	if controller == null or not is_instance_valid(controller) \
 			or not controller.has_method("clear_dialogue"):
@@ -107,8 +115,8 @@ func _finish(reason := "") -> void:
 		return
 	_done = true
 	_clear_face()
-	if is_instance_valid(pony):
-		pony.remove_meta("unfplap_mood_face")
+	if body != null:
+		body.set_flag("unfplap_mood_face", false)
 	if C.face_debug:
 		L.debug("end reason=%s mood=%s face=%s", [reason, mood, face])
 	finished.emit(reason)
@@ -120,6 +128,6 @@ func _exit_tree() -> void:
 		return
 	_done = true
 	_clear_face()
-	if is_instance_valid(pony):
-		pony.remove_meta("unfplap_mood_face")
+	if body != null:
+		body.set_flag("unfplap_mood_face", false)
 	finished.emit("exit")

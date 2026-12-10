@@ -1,35 +1,34 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The body's face module: the act's smile and lids, the kiss expression layer, the beat table's
-## line-face rule, the node-change bind, the act clock and the post-act face that still lands after
+## line-face rule, the pony-view bind, the act clock and the post-act face that still lands after
 ## the part released its claims.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/body/test_face.gd
 
 const FACE := preload("res://mods/unfplap/act/body/face.gd")
+const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const GameExpressions := preload("res://world/characters/hybrid_mare/hybrid_expressions.gd")
+const GameMouth := preload("res://world/characters/openpony/pony_mouth.gd")
 
 const MARE_ID := "face_mare"
 
 
 ## The game's expression controller as the face writes it: the touch layer, the stare, the two
 ## mouth shapes and the dialogue face a line owns.
-class FakeExpressions extends Node:
-	var dialogue_face := ""
+class FakeExpressions extends GameExpressions:
 	var touches: Array[String] = []
 	var releases: Array[String] = []
 	var stares: Array[String] = []
-	var mouth: Array[String] = []
 	var dialogue_set: Array[String] = []
 	var dialogue_end: Array[float] = []
 	var clears := 0
 	var flusters := 0
-	var fluster_amount := 0.0
 
 	func touch(source: String, _smile: float, _lids: float) -> void:
 		touches.append(source)
@@ -40,14 +39,11 @@ class FakeExpressions extends Node:
 	func stare(on: bool, lids := NAN) -> void:
 		stares.append("%s:%.2f" % [str(on), lids])
 
-	func set_expression(name: String, amount: float) -> void:
-		mouth.append("%s=%.2f" % [name, amount])
-
 	func set_dialogue(face: String) -> void:
 		dialogue_face = face
 		dialogue_set.append(face)
 
-	func finish_dialogue(seconds: float) -> void:
+	func finish_dialogue(seconds: float = 3.0) -> void:
 		dialogue_end.append(seconds)
 
 	func clear_dialogue() -> void:
@@ -59,10 +55,10 @@ class FakeExpressions extends Node:
 
 
 ## The head's mouth rig the kiss's two shapes are written on.
-class FakeMouth extends Node:
+class FakeMouth extends GameMouth:
 	var writes: Array[String] = []
 
-	func set_expression(name: String, amount: float) -> void:
+	func set_expression(name: String, amount: float, _blend := -1.0) -> void:
 		writes.append("%s=%.2f" % [name, amount])
 
 
@@ -190,7 +186,6 @@ func before() -> void:
 	root.add_child(_pony)
 	_expressions = FakeExpressions.new()
 	_pony.expressions = _expressions
-	root.add_child(_expressions)
 	_mouth = FakeMouth.new()
 	_head = FakeHead.new()
 	_head.mouth = _mouth
@@ -205,7 +200,7 @@ func before() -> void:
 
 
 func teardown() -> void:
-	for node: Node in [_mouth, _head, _expressions, _pony]:
+	for node: Node in [_mouth, _head, _pony]:
 		if is_instance_valid(node):
 			node.free()
 
@@ -401,7 +396,7 @@ func _check_line_face() -> void:
 	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
 
 
-## The node is the comparison: a new body restarts the held face, a refresh keeps it.
+## The cached pony view is the comparison: a new body restarts the held face, a refresh keeps it.
 func _check_bind() -> void:
 	var face := _face()
 	face.start_mood_face("", "relaxed", 0.0, false)
@@ -442,18 +437,18 @@ func _check_post_act_face() -> void:
 	face.end_mood_face()
 
 
-## The no-act fallback is the world's one-shot face: a debug preview or a witness reaction with
+## The no-act fallback is the body's one-shot face: a debug preview or a witness reaction with
 ## no body session to call. It reads the same line-face table the body's face does.
 func _check_world_react() -> void:
 	_expressions.dialogue_face = ""
 	var ends_before := _expressions.dialogue_end.size()
-	check(WORLD.Face.react(_pony, "relaxed", 3.0), "the no-act fallback writes a one-shot face")
+	check(FACE_VIEW.react(_pony, "relaxed", 3.0), "the no-act fallback writes a one-shot face")
 	check(_expressions.dialogue_set.has("relaxed"), "the fallback sets the game's line face")
 	check_eq(_expressions.dialogue_end.size(), ends_before + 1, "the fallback holds the face once")
 	_expressions.dialogue_face = "happy"
-	check(not WORLD.Face.react(_pony, "angry", 3.0), "a line-owned face refuses the fallback")
-	check(not WORLD.Face.react(null, "angry", 3.0), "an absent pony has no fallback")
-	check(not WORLD.Face.react(_pony, "not_a_face", 3.0), "an unknown face is refused")
+	check(not FACE_VIEW.react(_pony, "angry", 3.0), "a line-owned face refuses the fallback")
+	check(not FACE_VIEW.react(null, "angry", 3.0), "an absent pony has no fallback")
+	check(not FACE_VIEW.react(_pony, "not_a_face", 3.0), "an unknown face is refused")
 	_expressions.dialogue_face = ""
 
 

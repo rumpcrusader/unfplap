@@ -7,19 +7,7 @@
       "expires": "next-review"
     },
     {
-      "from": "act/body/face.gd",
-      "access": "body.node",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
-      "expires": "next-review"
-    },
-    {
       "from": "act/body/kiss.gd",
-      "access": "body.node",
-      "reason": "The act's presentation package holds the node until it folds into the body component.",
-      "expires": "next-review"
-    },
-    {
-      "from": "act/body/reactions.gd",
       "access": "body.node",
       "reason": "The act's presentation package holds the node until it folds into the body component.",
       "expires": "next-review"

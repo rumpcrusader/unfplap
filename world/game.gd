@@ -21,8 +21,6 @@ const INTERACTION_SOUNDS := preload("res://world/audio/interaction_sounds.gd")
 const LLM_CLIENT := preload("res://world/ai/llm_client.gd")
 const AWARENESS := preload("res://world/ai/pony_awareness.gd")
 const AFFECTION_POSE := preload("res://world/relationships/affection_pose.gd")
-const PONY_FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
-const FACE_POSES := preload("res://world/characters/hybrid_mare/face_poses.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
@@ -878,91 +876,6 @@ static func clear_viseme(mouth: Node) -> void:
 	mouth.call("clear")
 
 
-## Feed the blush sustainer; a body without one stays silent.
-static func sustain_blush(boop: Node, amount: float) -> void:
-	if not is_instance_valid(boop) or not boop.has_method("sustain_blush"):
-		return
-	boop.call("sustain_blush", amount)
-
-
-## Fire the boop's own heart burst; false when the node has no celebrate op.
-static func celebrate(boop: Node) -> bool:
-	if not is_instance_valid(boop) or not boop.has_method("celebrate"):
-		return false
-	boop.call("celebrate")
-	return true
-
-
-## The pony's expression controller; null when the body has none.
-static func expressions_of(pony: Node) -> Object:
-	if not is_instance_valid(pony):
-		return null
-	var expressions: Variant = pony.get("expressions")
-	return expressions as Object
-
-
-## Feed the expression controller's touch layer; an absent layer is left alone.
-static func touch(expressions: Object, source: String, smile: float, lids: float) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("touch"):
-		expressions.call("touch", source, smile, lids)
-
-
-## Release the expression controller's touch layer.
-static func release_touch(expressions: Object, source: String) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("release_touch"):
-		expressions.call("release_touch", source)
-
-
-## Hold or release the stare; a NAN `lids` leaves the game's own default in place.
-static func stare(expressions: Object, on: bool, lids: float = NAN) -> void:
-	if not is_instance_valid(expressions) or not expressions.has_method("stare"):
-		return
-	if is_nan(lids):
-		expressions.call("stare", on)
-	else:
-		expressions.call("stare", on, lids)
-
-
-## Keep the flustered loop running for `seconds`.
-static func fluster(expressions: Object, seconds: float, peeks := true) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("fluster"):
-		expressions.call("fluster", seconds, peeks)
-
-
-## The live fluster weight; 0.0 when the controller has none.
-static func fluster_amount(expressions: Object) -> float:
-	if not is_instance_valid(expressions):
-		return 0.0
-	var value: Variant = expressions.get("fluster_amount")
-	return float(value) if value is float or value is int else 0.0
-
-
-## The face a spoken line owns right now; empty when the controller has none.
-static func dialogue_face(expressions: Object) -> String:
-	if not is_instance_valid(expressions):
-		return ""
-	var value: Variant = expressions.get("dialogue_face")
-	return value if value is String else ""
-
-
-## Set the spoken line's face on the expression controller.
-static func set_dialogue(expressions: Object, face: String) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("set_dialogue"):
-		expressions.call("set_dialogue", face)
-
-
-## Hold the spoken line's face for `seconds`.
-static func finish_dialogue(expressions: Object, seconds: float) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("finish_dialogue"):
-		expressions.call("finish_dialogue", seconds)
-
-
-## Drop the spoken line's face.
-static func clear_dialogue(expressions: Object) -> void:
-	if is_instance_valid(expressions) and expressions.has_method("clear_dialogue"):
-		expressions.call("clear_dialogue")
-
-
 ## The scene's world-context node; null when the scene has none.
 static func world_context(game: Node) -> Node:
 	if not is_instance_valid(game):
@@ -1580,19 +1493,6 @@ static func settle_excitement(excitement: Node) -> void:
 		excitement.set("_until", 0.0)
 
 
-## One mouth expression write; a rig without the op is left alone.
-static func set_expression(mouth: Node, name: String, amount: float) -> void:
-	if is_instance_valid(mouth) and mouth.has_method("set_expression"):
-		mouth.call("set_expression", name, amount)
-
-
-## The base game's dialogue face table: the names a spoken line may set.
-static func line_faces() -> LineFaces:
-	var out := LineFaces.new()
-	out.rows = FACE_POSES.LINE_FACES
-	return out
-
-
 ## The knockdown handle Anon's body carries; null when it has none.
 static func knockdown_of(body: Node3D) -> Object:
 	if not is_instance_valid(body):
@@ -2154,94 +2054,6 @@ static func couch_partner(couch: Node, seat: Node) -> Node:
 	return null
 
 
-## One PonyTouchBody hull sync for a rig index; a body without the private sync stays stale.
-static func touch_sync(body: Object, rig: int) -> void:
-	if not is_instance_valid(body) or not body.has_method("_unprofiled_sync"):
-		return
-	body.call("_unprofiled_sync", rig, true)
-
-
-## PonyTouchBody's nearest hull; empty when the body has no query.
-static func _touch_nearest(body: Object, point: Vector3) -> Dictionary:
-	if not is_instance_valid(body) or not body.has_method("nearest"):
-		return {}
-	var near: Variant = body.call("nearest", point)
-	return near if near is Dictionary else {}
-
-
-## PonyTouchBody's hull entry table, for a query that filters by region. Read it, never write it.
-static func _touch_entries(body: Object) -> Array:
-	if not is_instance_valid(body):
-		return []
-	var entries: Variant = body.get("_entries")
-	return entries if entries is Array else []
-
-
-## Skin the flank patch to the current pose; a surface without the op keeps its old skin.
-static func flank_surface_update(surface: Object, skeleton: Skeleton3D, frame: Transform3D) -> void:
-	if not is_instance_valid(surface) or not surface.has_method("update_pose"):
-		return
-	surface.call("update_pose", skeleton, frame)
-
-
-## The flank patch's contact query at a local point; empty when it has no query.
-static func _flank_surface_contact(surface: Object, point: Vector3, palm: Vector3,
-		reach: float) -> Dictionary:
-	if not is_instance_valid(surface) or not surface.has_method("contact"):
-		return {}
-	var hit: Variant = surface.call("contact", point, point, palm, reach)
-	return hit if hit is Dictionary else {}
-
-
-## The native flank decal, blush and jiggle impact; a flank without the op stays still.
-static func flank_impact(flank: Node, index: int, at: Vector3, strength: float) -> void:
-	if not is_instance_valid(flank) or not flank.has_method("impact"):
-		return
-	flank.call("impact", index, at, strength)
-
-
-## Wake the flank's own touch tick; a flank without the op is left alone.
-static func flank_wake_tick(flank: Node) -> void:
-	if is_instance_valid(flank) and flank.has_method("wake_tick"):
-		flank.call("wake_tick")
-
-
-## Start the flank's own jiggle; false when the flank has no op.
-static func flank_start_jiggle(flank: Node, index: int, strength: float) -> bool:
-	if not is_instance_valid(flank) or not flank.has_method("_start_jiggle"):
-		return false
-	flank.call("_start_jiggle", index, strength)
-	return true
-
-
-## Run one flank jiggle frame; a flank without the op is left alone.
-static func flank_process(flank: Node, delta: float) -> void:
-	if is_instance_valid(flank) and flank.has_method("_process"):
-		flank.call("_process", delta)
-
-
-## The flank's resolved jiggle amount; NAN when the member is absent.
-static func flank_jiggle_amount(flank: Node) -> float:
-	if not is_instance_valid(flank):
-		return NAN
-	var amount: Variant = flank.get("_jiggle_amount")
-	if amount == null:
-		return NAN
-	return float(amount)
-
-
-## Write the flank's resolved jiggle amount; a flank without the member is left alone.
-static func set_flank_jiggle_amount(flank: Node, amount: float) -> void:
-	if is_instance_valid(flank) and flank.get("_jiggle_amount") != null:
-		flank.set("_jiggle_amount", amount)
-
-
-## The stock rump blush texture the flank patch draws; null until the game builds it.
-static func rump_blush_texture() -> Texture2D:
-	var texture: Variant = PONY_FLANK_TOUCH.texture
-	return texture if texture is Texture2D else null
-
-
 ## Hand the desktop rig one palm target; a rig without the holder is left alone.
 static func set_hold_target(driver: Node, side: String, frame: Transform3D,
 		kind := "hold") -> void:
@@ -2418,11 +2230,6 @@ class ModState:
 
 ## The stock kiss settings document: the game's own Dictionary, read and written in place.
 class KissSettings:
-	var rows: Dictionary = {}
-
-
-## The base game's dialogue face table: one row per face name a line may set.
-class LineFaces:
 	var rows: Dictionary = {}
 
 

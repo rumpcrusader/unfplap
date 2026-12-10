@@ -26,6 +26,7 @@ extends Node
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const FACE_VIEW := preload("res://mods/unfplap/body/face.gd")
 const LAB_POPULATION := preload("res://world/population/pony_population_config.gd")
 const CHARACTERS := preload("res://mods/unfplap/config/profile.gd")
 const TEST_IDS := ["twilight_sparkle", "fluttershy", "rarity", "derpy_hooves", "applejack",
@@ -1026,7 +1027,7 @@ func _set_anger(pony: Node3D, step: int) -> String:
 		"unfplap-lab-mood:%s:%d" % [id, Time.get_ticks_usec()])
 	# Show the same held face the refusal/stop paths use, so the anger keys are a real preview.
 	if next > 0:
-		WORLD.Face.react(pony, mood, 3.0)
+		FACE_VIEW.react(pony, mood, 3.0)
 	var after := str(impressions.call("profile", id).get("mood", "neutral"))
 	var anger := 0.0
 	var rel: Variant = pony.get_meta("relationship_runtime")

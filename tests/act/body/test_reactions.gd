@@ -7,30 +7,26 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const REACTIONS := preload("res://mods/unfplap/act/body/reactions.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
-const GAME := preload("res://mods/unfplap/world/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
+const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 
 
 
-class FakeFlank extends Node:
-	var marks: Array = []
-	var ages: Array = []
-	var _jiggle_targets: Array = []
-	var _jiggle_amount := 0.0
-	var _jiggle_index := 0
+class FakeFlank extends FLANK_TOUCH:
 	var jiggle_calls := 0
 	var processed := 0
+
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
 
 	func _start_jiggle(index: int, _amount: float) -> void:
 		jiggle_calls += 1
 		_jiggle_index = index
 		_jiggle_amount = 1.0
-
-	func wake_tick() -> void:
-		pass
 
 	func _process(_delta: float) -> void:
 		processed += 1
@@ -97,9 +93,7 @@ class FakeAnatomy extends ANATOMY:
 		targets.append([shader, body_node])
 
 
-class FakeBoop extends Node:
-	var _hearts: Array = []
-
+class FakeBoop extends GAME_BOOP:
 	func celebrate() -> void:
 		_hearts.append({"origin": Vector3(0.0, 1.0, 0.0), "sprite": null})
 
@@ -139,7 +133,6 @@ func run() -> void:
 	_check_blush()
 	_check_hearts()
 	_check_bind_body_reset()
-	_check_accessors()
 	_check_rump_point()
 
 	if failures == 0:
@@ -193,6 +186,9 @@ func _check_body_coat_target() -> void:
 	C._set_value("body_coat_deform", true)
 	var reactions := REACTIONS.new(_body(pony))
 	reactions.wire(anatomy)
+	check(not reactions.body.coat().follow(null), "the coat view refuses a missing anatomy")
+	check(reactions.body.coat().follow(anatomy),
+		"the coat view registers the anatomy with the flank")
 	flank._jiggle_targets = []
 	anatomy.refreshes = 0
 	root.add_child(mesh)
@@ -430,40 +426,8 @@ func _check_rump_point() -> void:
 	var reactions := REACTIONS.new(_body(pony))
 	check(reactions.rump_point().is_equal_approx(RUMP_CONE.approx_point(pony)),
 		"the skeleton-less rump point is the shared approximate anchor")
+	check(reactions.rump_point().is_equal_approx(
+		RUMP_CONE.approx_point_at(pony.global_position, pony.global_basis)),
+		"the rump point reads the same position and basis the body handle answers")
 	root.remove_child(pony)
 	pony.free()
-
-
-## The base-game accessors answer the absent flank and boop without a call or a write.
-func _check_accessors() -> void:
-	var absent := Node.new()
-	check(not GAME.celebrate(null), "an absent boop has no celebrate")
-	check(not GAME.celebrate(absent), "a node without celebrate has no celebrate")
-	check(not GAME.flank_start_jiggle(null, 0, 1.0), "an absent flank has no start jiggle")
-	check(not GAME.flank_start_jiggle(absent, 0, 1.0), "a flank without the op has no start jiggle")
-	check(is_nan(GAME.flank_jiggle_amount(null)), "an absent flank has no jiggle amount")
-	check(is_nan(GAME.flank_jiggle_amount(absent)), "a flank without the member has no jiggle amount")
-	GAME.flank_wake_tick(null)
-	GAME.flank_wake_tick(absent)
-	GAME.flank_process(null, 0.0)
-	GAME.flank_process(absent, 0.0)
-	GAME.set_flank_jiggle_amount(null, 1.0)
-	GAME.set_flank_jiggle_amount(absent, 1.0)
-	absent.free()
-
-	var flank := FakeFlank.new()
-	flank._jiggle_amount = 0.25
-	check(near(GAME.flank_jiggle_amount(flank), 0.25), "the flank's jiggle amount is read")
-	GAME.set_flank_jiggle_amount(flank, 0.5)
-	check(near(flank._jiggle_amount, 0.5), "the flank's jiggle amount is written")
-	check(GAME.flank_start_jiggle(flank, 0, 1.0), "a flank with the op starts its jiggle")
-	check(flank.jiggle_calls == 1, "the start jiggle accessor calls the op")
-	GAME.flank_wake_tick(flank)
-	GAME.flank_process(flank, 0.0)
-	check(flank.processed == 1, "the process accessor calls the op")
-	flank.free()
-
-	var boop := FakeBoop.new()
-	check(GAME.celebrate(boop), "a boop with celebrate answers")
-	check(boop._hearts.size() == 1, "the celebrate accessor bursts a heart")
-	boop.free()

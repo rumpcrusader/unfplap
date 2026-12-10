@@ -20,12 +20,17 @@ const APPROX_BACK := 0.12
 
 
 ## The approximate rump anchor: her position, the height offset and the backset on her backward
-## axis. `reactions.rump_point()` falls back to the same point without a skeleton.
+## axis. `reactions.rump_point()` falls back to the same point without a skeleton, reading the
+## position and basis from the body handle rather than a node.
+static func approx_point_at(position: Vector3, basis: Basis) -> Vector3:
+	return position + Vector3.UP * APPROX_HEIGHT + basis.z.normalized() * APPROX_BACK
+
+
+## The approximate rump anchor of a live actor, or INF when the actor is gone.
 static func approx_point(actor: Node3D) -> Vector3:
 	if not is_instance_valid(actor):
 		return Vector3.INF
-	var back: Vector3 = actor.global_basis.z.normalized()
-	return actor.global_position + Vector3.UP * APPROX_HEIGHT + back * APPROX_BACK
+	return approx_point_at(actor.global_position, actor.global_basis)
 
 
 ## `back` is her backward axis (`global_basis.z`), `rump` the anchor and `point` the player.

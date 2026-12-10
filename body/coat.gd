@@ -3,8 +3,10 @@ extends RefCounted
 ## for a hand, and the posed patch's frame, points and triangles. One passive view on the body
 ## handle; it resolves the current node at use and follows a retarget without a rebind.
 
-const World := preload("../world/api.gd")
 const BodyPhysical := preload("physical.gd")
+const BodyFlank := preload("flank.gd")
+const GameFlank := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
+const GameSurface := preload("res://world/characters/hybrid_mare/flank_surface.gd")
 const COAT_SURFACE := preload("coat_surface.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -128,13 +130,13 @@ func _flank() -> Node:
 
 
 ## The typed flank view of the current body, or null when the patch is gone.
-func _flank_view() -> World.Flank:
+func _flank_view() -> BodyFlank:
 	var physical := _physical()
 	return physical.flank() if physical != null else null
 
 
 ## The typed touch-body view, or null when the current body carries none.
-func _touch() -> World.Flank:
+func _touch() -> BodyFlank:
 	var physical := _physical()
 	return physical.touch() if physical != null else null
 
@@ -166,19 +168,19 @@ func contact(point: Vector3, outward_hint: Vector3, ignore: Array[String] = [],
 	var flank := physical.flank_node() if physical != null else null
 	var flank_view := physical.flank() if physical != null else null
 	if flank != null and flank_view != null and regions.is_empty():
-		var surface: Variant = _surface_of(flank)
+		var surface := _surface_of(flank)
 		var at := _frame_of(flank)
 		var sk := _skeleton()
-		if surface != null and surface.has_method("contact") and at.is_finite():
+		if surface != null and at.is_finite():
 			var local_point: Vector3 = at.affine_inverse() * point
 			var reach := _radii_of(flank).z
 			# The flank patch only covers the cheek. Skip its skinning and query when the point is
 			# outside the last posed bounds, so a shoulder caress goes straight to the hulls.
-			var bounds: Variant = surface.get("bounds")
-			var near_flank := not bounds is AABB or not (bounds as AABB).has_volume() \
-				or (bounds as AABB).grow(reach + 0.02).has_point(local_point)
+			var bounds := surface.bounds
+			var near_flank := not bounds.has_volume() \
+				or bounds.grow(reach + 0.02).has_point(local_point)
 			if near_flank:
-				if surface.has_method("update_pose") and sk != null:
+				if sk != null:
 					flank_view.update_surface(surface, sk, at)
 				var local_palm: Vector3 = (at.basis.inverse() * -outward).normalized()
 				var hit := _refine(flank_view, flank, local_point, local_palm)
@@ -333,33 +335,39 @@ func has_surface() -> bool:
 
 ## The posed patch's triangle corners, or empty when it has no surface.
 func faces() -> PackedVector3Array:
-	var surface: Variant = _surface_of(_flank())
-	if surface == null:
-		return PackedVector3Array()
-	var value: Variant = surface.get("faces")
-	return value if value is PackedVector3Array else PackedVector3Array()
+	var surface := _surface_of(_flank())
+	return surface.faces if surface != null else PackedVector3Array()
 
 
 ## The posed patch's triangle normals, or empty when it has no surface.
 func vertex_normals() -> PackedVector3Array:
-	var surface: Variant = _surface_of(_flank())
-	if surface == null:
-		return PackedVector3Array()
-	var value: Variant = surface.get("vertex_normals")
-	return value if value is PackedVector3Array else PackedVector3Array()
+	var surface := _surface_of(_flank())
+	return surface.vertex_normals if surface != null else PackedVector3Array()
 
 
 ## Skin the patch to the posed skeleton before its faces are read.
 func update_pose() -> void:
 	var flank := _flank()
-	var surface: Variant = _surface_of(flank)
+	var surface := _surface_of(flank)
 	var view := _flank_view()
-	if view == null or surface == null or not surface.has_method("update_pose"):
+	if view == null or surface == null:
 		return
 	var sk := _skeleton()
 	if sk == null:
 		return
 	view.update_surface(surface, sk, _frame_of(flank))
+
+
+## Hand the anatomy the body node and its raw flank so it can follow the coat she wears. False
+## without the anatomy, the body or the patch.
+func follow(anatomy: Object) -> bool:
+	var node := _node()
+	var flank := _flank()
+	if node == null or flank == null or not is_instance_valid(anatomy) \
+			or not anatomy.has_method("follow_body_coat"):
+		return false
+	anatomy.call("follow_body_coat", node, flank)
+	return true
 
 
 ## Refine a patch-local point onto its real triangle so the palm normal follows the coat; null
@@ -396,10 +404,10 @@ func _radial_outward(point: Vector3, hint: Vector3) -> Vector3:
 
 
 ## The contact query's shared refinement, given the patch view and node it must read.
-func _refine(view: World.Flank, flank: Node, local_point: Vector3,
+func _refine(view: BodyFlank, flank: Node, local_point: Vector3,
 		local_normal: Vector3) -> FlankContact:
-	var surface: Variant = _surface_of(flank)
-	if view == null or surface == null or not surface.has_method("contact"):
+	var surface := _surface_of(flank)
+	if view == null or surface == null:
 		return null
 	var reach := 0.10
 	var radii := _radii_of(flank)
@@ -418,33 +426,29 @@ func _refine(view: World.Flank, flank: Node, local_point: Vector3,
 	return out
 
 
-## The patch's surface object, or null when it has none.
-func _surface_of(flank: Node) -> Variant:
-	if not is_instance_valid(flank):
-		return null
-	return flank.get("surface")
+## The patch's surface object, or null when it has none or carries another script.
+func _surface_of(flank: Node) -> GameSurface:
+	var typed := flank as GameFlank
+	return typed.surface as GameSurface if typed != null else null
 
 
 ## The patch's three radii, in the patch frame.
 func _radii_of(flank: Node) -> Vector3:
-	if not is_instance_valid(flank):
-		return Vector3.ZERO
-	var value: Variant = flank.get("radii")
-	return value if value is Vector3 else Vector3.ZERO
+	var typed := flank as GameFlank
+	return typed.radii if typed != null else Vector3.ZERO
 
 
 ## The posed patch frame, or its node transform when it carries no finite pose frame.
 func _frame_of(flank: Node) -> Transform3D:
-	if not is_instance_valid(flank):
-		return Transform3D.IDENTITY
-	var value: Variant = flank.get("frame")
-	if value is Transform3D and (value as Transform3D).is_finite():
-		return value
-	return flank.global_transform
+	var typed := flank as GameFlank
+	if typed != null and typed.frame.is_finite():
+		return typed.frame
+	var raw := flank as Node3D
+	return raw.global_transform if raw != null else Transform3D.IDENTITY
 
 
 ## The nearest hull, filtered by the regions the caller ignores and allows.
-func _nearest_touch(touch: World.Flank, point: Vector3, ignore: Array[String],
+func _nearest_touch(touch: BodyFlank, point: Vector3, ignore: Array[String],
 		allowed: Array[String]) -> TouchHit:
 	var out := TouchHit.new()
 	var near: Dictionary = touch.touch_nearest(point)

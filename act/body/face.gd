@@ -9,6 +9,7 @@ extends RefCounted
 const ActFace := preload("../../shared/act_face.gd")
 const Beat := preload("../face_beat.gd")
 const MoodFace := preload("mood_face.gd")
+const FaceView := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const Body := preload("../../body/handle.gd")
 const Kiss := preload("kiss.gd")
@@ -33,12 +34,13 @@ const AFFECTIONATE_FACE := "affectionate"
 const MISSIONARY_FACE := AFFECTIONATE_FACE
 
 ## The stable body the face writes to. It is a handle, so a body swap re-points it and the cached
-## node follows through `bind`.
+## pony view follows through `bind`.
 var body: Body = null
 ## The node the mood face and its hold timer are parented under.
 var host: Node = null
-## The presented node at the last bind, so a retarget of the same handle still reads as a change.
-var _bound_node: Node = null
+## The presented pony view at the last bind, so a retarget of the same handle still reads as a
+## change.
+var _bound_pony: World.Pony = null
 ## The body's kiss, read for the expression layer and the stare release.
 var kiss: Kiss = null
 ## The pose, read for the family the kiss layer belongs to.
@@ -148,25 +150,25 @@ func afterglow(close_rewarded: bool = false) -> void:
 ## the host are kept on purpose, so the post-act face still lands after the parts are released; only
 ## the act's claims stop.
 func exit() -> void:
-	if _pony() != null:
+	if _face() != null:
 		clear_face()
 		end_face()
 		kiss_face(0.0)
 	shutdown()
 
 
-## Bind the presented body and the node the held face is parented under. Idempotent when the node
-## has not changed, so a swap restarts the held face and a refresh keeps it.
+## Bind the presented body and the node the held face is parented under. Idempotent when the pony
+## view has not changed, so a swap restarts the held face and a refresh keeps it.
 func bind(body_in: Body, host_in: Node) -> void:
 	if body_in == null:
 		return
-	var node := body_in.node()
-	if _bound_node != node:
+	var presented := body_in.pony()
+	if _bound_pony != presented:
 		_end_glance_face()
 		end_mood_face()
 	body = body_in
 	host = host_in
-	_bound_node = node
+	_bound_pony = presented
 
 
 ## One context for the consent warning's beat; the caller fills the act values it owns.
@@ -177,11 +179,8 @@ func beat_context() -> Beat:
 ## The act's smile and lids, with an optional hold that clears it again. The timer is created on
 ## the first call and parented to the host, so a facade built without a tree simply skips the hold.
 func set_face(smile: float, lids: float, hold_seconds := 0.0) -> void:
-	var pony := _pony()
-	if pony == null:
-		return
-	var face_view := World.face(pony)
-	if face_view.controller() == null:
+	var face_view := _face()
+	if face_view == null or face_view.controller() == null:
 		return
 	face_view.touch("unfplap_state", smile, 0.0)
 	face_view.stare(true, lids)
@@ -196,11 +195,8 @@ func clear_face() -> void:
 	if is_instance_valid(face_timer):
 		face_timer.stop()
 	_end_glance_face()
-	var pony := _pony()
-	if pony == null:
-		return
-	var face_view := World.face(pony)
-	if face_view.controller() == null:
+	var face_view := _face()
+	if face_view == null or face_view.controller() == null:
 		return
 	face_view.stare(false)
 	face_view.release_touch("unfplap_state")
@@ -218,11 +214,8 @@ func eyes_for(phase_value: int, close_rewarded: bool, eyes_active: bool) -> void
 ## Outside a kiss the act owns the lids, reasserted on every tick. `context.state` carries the
 ## face phase (`Phase`), not the Act's state name.
 func eyes_tick(context: Beat) -> void:
-	var pony := _pony()
-	if pony == null:
-		return
-	var face_view := World.face(pony)
-	if face_view.controller() == null:
+	var face_view := _face()
+	if face_view == null or face_view.controller() == null:
 		return
 	if context.eyes_active or _now() < stare_release_until or _glance_face_on:
 		if not act_eyes_released:
@@ -246,11 +239,8 @@ func eyes_tick(context: Beat) -> void:
 ## The kiss's expression layer, applied and released by its own amount: the smile source the act
 ## already sums and the two mouth shapes. The camera owns the amount and the aim.
 func kiss_face(amount: float) -> void:
-	var pony := _pony()
-	if pony == null:
-		return
-	var face_view := World.face(pony)
-	if face_view.controller() == null:
+	var face_view := _face()
+	if face_view == null or face_view.controller() == null:
 		return
 	if amount <= 0.0001:
 		if not _kiss_face_on:
@@ -295,10 +285,9 @@ func _timer() -> Timer:
 
 ## One act moment; the Act gathers its context.
 func beat(moment: String, context: Beat) -> void:
-	var pony := _pony()
-	if pony == null:
+	var face_view := _face()
+	if face_view == null:
 		return
-	var face_view := World.face(pony)
 	var plan := Beat.Plan.from_dict(
 		ActFace.plan_for(moment, context.plan_data(moment), face_view.line_faces()))
 	if plan.face.is_empty():
@@ -326,10 +315,9 @@ func beat(moment: String, context: Beat) -> void:
 
 ## Set one face, or refuse when a line owns the expression; returns whether it applied.
 func set_act_face(face: String, hold_s: float) -> bool:
-	var pony := _pony()
-	if pony == null:
+	var face_view := _face()
+	if face_view == null:
 		return false
-	var face_view := World.face(pony)
 	if not ActFace.valid_face(face, face_view.line_faces()):
 		return false
 	var controller := face_view.controller()
@@ -355,9 +343,8 @@ func end_face() -> void:
 	stare_release_until = 0.0
 	if act_face.is_empty():
 		return
-	var pony := _pony()
-	if pony != null:
-		var face_view := World.face(pony)
+	var face_view := _face()
+	if face_view != null:
 		var controller := face_view.controller()
 		if controller != null and controller.has_method("clear_dialogue") \
 				and dialogue_face() == act_face:
@@ -369,10 +356,8 @@ func end_face() -> void:
 
 ## The face the director's line holds right now, or empty.
 func dialogue_face() -> String:
-	var pony := _pony()
-	if pony == null:
-		return ""
-	return World.face(pony).dialogue_face()
+	var face_view := _face()
+	return face_view.dialogue_face() if face_view != null else ""
 
 
 ## Apply the live debug flag; act faces play either way, and the post-act face is independent.
@@ -389,13 +374,13 @@ func force_face(face: String) -> bool:
 ## `mode`, `blush_arc`.
 func rows(context: Beat) -> Array[String]:
 	var result: Array[String] = []
-	var pony := _pony()
 	result.append("pony=%s state=%d hud_mood=%s base_mood=%s" % [
-		str(pony.name) if pony != null else "?", context.state,
+		body.display_name() if body != null else "?", context.state,
 		str(context.hud_mood), str(context.base_mood)])
 	result.append("act_face=%s dialogue_face=%s glance=%.2f stare_release=%.2f" % [
 		act_face, dialogue_face(), glance, maxf(0.0, stare_release_until - _now())])
-	var fluster := World.face(pony).fluster_amount() if pony != null else 0.0
+	var face_view := _face()
+	var fluster := face_view.fluster_amount() if face_view != null else 0.0
 	result.append("climax_mode=%s blush_arc=%s fluster=%.2f" % [
 		str(context.mode), str(context.blush_arc), fluster])
 	if is_instance_valid(mood_face):
@@ -410,8 +395,8 @@ func rows(context: Beat) -> Array[String]:
 ## With no summary the only fallback is the relaxed face, and only at her aftercare minimum.
 func start_post_act(context: Beat) -> void:
 	warm_note = false
-	var pony := _pony()
-	if context.stopped or pony == null or not _host_ok():
+	var face_view := _face()
+	if context.stopped or face_view == null or not _host_ok():
 		return
 	var summary := context.summary
 	var face := ""
@@ -436,15 +421,15 @@ func start_post_act(context: Beat) -> void:
 ## Hold one face for the mood's freshness. The node lives in `mood_face.gd`; this facade owns its
 ## lifetime and the warm-note flag.
 func start_mood_face(mood: String, face: String, blush: float, warm_note_value: bool) -> void:
-	var pony := _pony()
-	if not _host_ok() or pony == null or face.is_empty():
+	var face_view := _face()
+	if not _host_ok() or face_view == null or face.is_empty():
 		return
-	if not ActFace.valid_face(face, World.face(pony).line_faces()):
+	if not ActFace.valid_face(face, face_view.line_faces()):
 		return
 	end_mood_face()
 	mood_face = MoodFace.new()
 	mood_face.name = "UnfplapMoodFace"
-	mood_face.pony = pony
+	mood_face.body = body
 	mood_face.mood = mood
 	mood_face.face = face
 	mood_face.blush = blush
@@ -488,9 +473,9 @@ func shutdown() -> void:
 	warm_note = false
 
 
-## The current body node, read at use so a retarget needs no cache.
-func _pony() -> Node3D:
-	return body.node() if body != null else null
+## The body's face view, read at use so the handle owns the current node.
+func _face() -> FaceView:
+	return body.face() if body != null else null
 
 
 func _host_ok() -> bool:

@@ -51,7 +51,9 @@ revision refreshes without a suspend.
 
 ## Presentation
 
-The body owns face, reactions, kiss, wings and the per-act voice. The standing wing controller holds
+The body owns face, reactions, kiss, wings and the per-act voice. Her expression controller and
+dialogue face are the body's own face view; the act's face part and the held post-act face ask her
+body for it, and the one-shot face serves a caller with no act. The standing wing controller holds
 both wings half-open and folds the near wing closed on the leaning side, completing the fold with
 the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
@@ -68,14 +70,17 @@ each time it is asked and keeps no reference of its own, and it answers the pass
 flank, touch, excitement, secondary and the cuddle markers. The wing view stands beside it: it
 drives her wing node and the excitement Beat that owns the stock spread directly, and a node of
 another script reads as absent. It also returns the authored tuck rows the standing wing pose
-composes. `PlayerBody` carries the player-only markers that belong to the
+composes. The flank and touch answers are the body's own typed view of the patch and the touch
+body; the world service owns none. `PlayerBody` carries the player-only markers that belong to the
 rig, such as the kiss hold and the couch sleep. Flank and touch answers are null when the raw game
 part is absent or stale; a caller guards the view instead of building one from a raw node.
 
 The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
 nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, the
 stock jiggle hit, and the sphere fitted to the coat around an authored caress point, so a hand asks
-her body for the surface instead of reading a patch node or a mesh. It composes the physical
+her body for the surface instead of reading a patch node or a mesh. It registers the current and
+future coat and outline materials with the anatomy's flank patch, so the reaction part asks the
+body to follow the coat instead of reaching for her node. It composes the physical
 sub-view and follows the same retarget, keeping no node of its own.
 
 The tail view is a third passive view. `Tail` answers where her tail is: the chain she carries — the

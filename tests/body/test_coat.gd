@@ -7,26 +7,28 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const GameFlank := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
+const GameSurface := preload("res://world/characters/hybrid_mare/flank_surface.gd")
+const GameTouch := preload("res://world/characters/hybrid_mare/pony_touch_body.gd")
 
 
 ## A flank patch with the members the game's patch exposes.
-class FakeFlank extends Node3D:
-	var centers: Array = []
-	var normals: Array = []
-	var radii := Vector3(0.2, 0.3, 0.1)
-	var surface: Object = null
-	var frame := Transform3D.IDENTITY
+class FakeFlank extends GameFlank:
 	var impacts: Array[Vector3] = []
 
-	func impact(_index: int, at: Vector3, _strength: float) -> void:
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+	func impact(_index: int, at: Vector3 = Vector3.INF, _strength: float = 0.8) -> void:
 		impacts.append(at)
 
 
 ## A posed patch surface with the one query the view asks for.
-class FakeSurface extends RefCounted:
-	var faces := PackedVector3Array()
-	var vertex_normals := PackedVector3Array()
-	var bounds := AABB()
+class FakeSurface extends GameSurface:
+	## The stock surface gathers a real skinned mesh in its constructor; the fake only answers queries.
+	func _init() -> void:
+		pass
 
 	func contact(_local: Vector3, _entry: Vector3, _palm: Vector3,
 			_reach: float) -> Dictionary:
@@ -34,12 +36,19 @@ class FakeSurface extends RefCounted:
 
 
 ## A touch body with the nearest answer and the hull table the filtered walk reads.
-class FakeTouch extends Node:
+class FakeTouch extends GameTouch:
 	var answer: Dictionary = {}
-	var _entries: Array = []
+
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
 
 	func nearest(_point: Vector3) -> Dictionary:
 		return answer
+
+	## The stock teardown walks hull entries the fake never creates; drop the fixture table alone.
+	func _exit_tree() -> void:
+		_entries.clear()
 
 
 ## A body with the optional physical parts, each named as the game exposes it.

@@ -178,7 +178,6 @@ class FakeBody extends Node3D:
 	var boop_node: Variant = null
 	var body_scale: Variant = null
 	var head: Variant = null
-	var expressions: Variant = null
 	var eye_y := 0.0
 	var skeleton: Skeleton3D
 	var hair_skeleton: Skeleton3D
@@ -337,14 +336,6 @@ class BareKissPose extends SkeletonModifier3D:
 	pass
 
 
-## A mouth rig that takes the expression writes.
-class FakeExpressionMouth extends Node:
-	var faces: Array[String] = []
-
-	func set_expression(name: String, _amount: float) -> void:
-		faces.append(name)
-
-
 ## The excitement Beat's own hold field.
 class FakeExcitement extends Node:
 	var _until := 3.0
@@ -380,7 +371,7 @@ class FakeMouth extends "res://mods/unfplap/tests/support/fakes/fake_mouth.gd":
 class FakeFullMouth extends "res://mods/unfplap/tests/support/fakes/fake_mouth.gd":
 	var faces: Array[String] = []
 
-	func set_expression(name: String, _amount: float) -> void:
+	func set_expression(name: String, _amount: float, _blend := -1.0) -> void:
 		faces.append(name)
 
 
@@ -531,77 +522,6 @@ class FakeLimits extends RefCounted:
 	func constrain(bone: int, basis: Basis) -> Basis:
 		clamps.append([bone, basis])
 		return Basis(Vector3.UP, 0.5)
-
-
-## Her expression controller: every write the face view makes, and the two live fields it reads.
-class FakeExpressions extends RefCounted:
-	var touches: Array = []
-	var releases: Array = []
-	var stares: Array = []
-	var flusters: Array = []
-	var cleared := 0
-	var finished := 0.0
-	var fluster_amount := 0.0
-	var dialogue_face := ""
-
-	func touch(source: String, smile: float, lids: float) -> void:
-		touches.append([source, smile, lids])
-
-	func release_touch(source: String) -> void:
-		releases.append(source)
-
-	func stare(on: bool, lids: float) -> void:
-		stares.append([on, lids])
-
-	func fluster(seconds: float, peeks: bool) -> void:
-		flusters.append([seconds, peeks])
-
-	func set_dialogue(face: String) -> void:
-		dialogue_face = face
-
-	func finish_dialogue(seconds: float) -> void:
-		finished = seconds
-
-	func clear_dialogue() -> void:
-		cleared += 1
-		dialogue_face = ""
-
-
-## Her touch body: the hull sync the flank view runs.
-class FakeTouchBody extends Node3D:
-	var synced: Array = []
-
-	func _unprofiled_sync(rig: int, _all: bool) -> void:
-		synced.append(rig)
-
-
-## The flank patch the act skins and jiggles.
-class FakeFlankTouch extends Node:
-	var _jiggle_amount := -1.0
-	var impacts: Array = []
-	var wakes := 0
-	var jiggles: Array = []
-	var frames := 0
-
-	func impact(index: int, at: Vector3, strength: float) -> void:
-		impacts.append([index, at, strength])
-
-	func wake_tick() -> void:
-		wakes += 1
-
-	func _start_jiggle(index: int, strength: float) -> void:
-		jiggles.append([index, strength])
-
-	func _process(_delta: float) -> void:
-		frames += 1
-
-
-## The posed patch's own skinning call.
-class FakeSurface extends RefCounted:
-	var skins: Array = []
-
-	func update_pose(skeleton: Skeleton3D, frame: Transform3D) -> void:
-		skins.append([skeleton, frame])
 
 
 ## The director's model config: the game's own AI gate reads its usage mode.
@@ -1067,10 +987,6 @@ func _check_accessors() -> void:
 	pony.boop_node = boop
 	check(GAME.boop_of(pony) == boop, "the blush sustainer is read")
 	check(GAME.boop_of(plain) == null, "a body without a sustainer reads null")
-	GAME.sustain_blush(boop, 0.5)
-	check(boop.amount == 0.5, "the sustainer takes the amount")
-	GAME.sustain_blush(plain, 0.7)
-	check(boop.amount == 0.5, "a node without the method stays silent")
 	var head_skeleton := Skeleton3D.new()
 	boop.add_child(head_skeleton)
 	boop.head_skeleton = head_skeleton
@@ -1655,13 +1571,6 @@ func _check_kiss_and_settings() -> void:
 	check(is_equal_approx(excitement._until, 0.0), "the excitement hold is settled")
 	GAME.settle_excitement(null)
 
-	var mouth := FakeExpressionMouth.new()
-	root.add_child(mouth)
-	GAME.set_expression(mouth, "pout", 0.2)
-	check(mouth.faces == ["pout"], "the mouth expression reaches the rig")
-	GAME.set_expression(plain, "pout", 0.2)
-	GAME.set_expression(null, "pout", 0.2)
-
 
 ## The turn and wing accessors the standing invitation and the wing controller read.
 func _check_turn_and_wing_accessors() -> void:
@@ -1814,8 +1723,6 @@ func _check_views() -> void:
 	pony.add_child(eye)
 	pony.eye_motion = eye
 	pony.body_scale = 1.25
-	var expressions := FakeExpressions.new()
-	pony.expressions = expressions
 
 	var view := WORLD.pony(pony)
 	check(view == WORLD.pony(pony), "a pony view is cached per bound node")
@@ -1891,55 +1798,6 @@ func _check_views() -> void:
 	WORLD.navigator(turning).set_facing(Vector3.RIGHT)
 	check(turning.facings == [Vector3.RIGHT], "her own turn takes the facing through the view")
 
-	var face_view := WORLD.face(pony)
-	check(face_view == WORLD.face(pony), "a face view is cached per bound node")
-	check(face_view.controller() == expressions, "the view reads her expression controller")
-	check(face_view.line_faces().has("shy"), "the view hands back the game's line-face table")
-	face_view.touch("unfplap", 0.4, 0.1)
-	check(expressions.touches == [["unfplap", 0.4, 0.1]], "the touch reaches her controller")
-	face_view.release_touch("unfplap")
-	check(expressions.releases == ["unfplap"], "the touch release reaches her controller")
-	face_view.stare(true, 0.2)
-	check(expressions.stares == [[true, 0.2]], "the stare reaches her controller")
-	face_view.fluster(1.5, false)
-	check(expressions.flusters == [[1.5, false]], "the fluster reaches her controller")
-	expressions.fluster_amount = 0.6
-	check(is_equal_approx(face_view.fluster_amount(), 0.6), "the fluster amount is read")
-	face_view.set_dialogue("smile")
-	check(face_view.dialogue_face() == "smile", "a dialogue face is set and read")
-	face_view.finish_dialogue(2.5)
-	check(is_equal_approx(expressions.finished, 2.5), "the dialogue finish reaches her controller")
-	face_view.clear_dialogue()
-	check(expressions.cleared == 1, "the dialogue clear reaches her controller")
-	face_view.set_expression("pout", 0.2)
-	check(mouth.faces == ["pout"], "the mouth expression reaches her rig")
-	face_view.sustain_blush(0.5)
-	check(is_equal_approx(boop.amount, 0.5), "the blush reaches her sustainer")
-	check(not face_view.celebrate(), "a sustainer without the op answers false")
-
-	var flank := FakeFlankTouch.new()
-	root.add_child(flank)
-	var flank_view := WORLD.flank(flank)
-	check(flank_view == WORLD.flank(flank), "a flank view is cached per bound node")
-	flank_view.impact(1, Vector3.ONE, 0.5)
-	check(flank.impacts == [[1, Vector3.ONE, 0.5]], "the impact reaches her flank")
-	flank_view.wake_tick()
-	check(flank.wakes == 1, "the wake tick reaches her flank")
-	check(flank_view.start_jiggle(0, 0.8), "the jiggle starts on her flank")
-	check(flank.jiggles == [[0, 0.8]], "the jiggle reaches her flank")
-	flank_view.process(0.016)
-	check(flank.frames >= 1, "the jiggle frame reaches her flank")
-	flank_view.set_jiggle_amount(0.3)
-	check(is_equal_approx(flank_view.jiggle_amount(), 0.3), "the jiggle amount is written and read")
-	var surface := FakeSurface.new()
-	flank_view.update_surface(surface, skeleton, Transform3D.IDENTITY)
-	check(surface.skins.size() == 1 and surface.skins[0][0] == skeleton,
-		"the patch is skinned through the view")
-	var touch := FakeTouchBody.new()
-	root.add_child(touch)
-	WORLD.flank(touch).sync(2)
-	check(touch.synced == [2], "the hull sync reaches her touch body")
-
 	var second := FakeBody.new()
 	root.add_child(second)
 	check(WORLD.pony(second) != view, "a second body gets its own view")
@@ -1947,8 +1805,6 @@ func _check_views() -> void:
 	check(not WORLD.pony(null).has_wings(), "a null pony has no wings")
 	check(WORLD.navigator(null).owner() == "", "a null pony has no navigator lease")
 	check(is_nan(WORLD.navigator(null).speed_limit()), "a null pony has no speed override")
-	check(WORLD.face(null).dialogue_face() == "", "a null pony has no dialogue face")
-	check(is_nan(WORLD.flank(null).jiggle_amount()), "a null flank answers NAN")
 	var gone := FakeBody.new()
 	root.add_child(gone)
 	gone.free()
@@ -1968,8 +1824,6 @@ func _check_views() -> void:
 	second.queue_free()
 	turning.queue_free()
 	game.queue_free()
-	flank.queue_free()
-	touch.queue_free()
 
 
 ## Anon's bound view: the facade's player handle behind every player member, the cached handle, the

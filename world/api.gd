@@ -5,8 +5,6 @@ extends RefCounted
 const GAME := preload("res://mods/unfplap/world/game.gd")
 const PONY_VIEW := preload("res://mods/unfplap/world/views/pony.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
-const FACE_VIEW := preload("res://mods/unfplap/world/views/face.gd")
-const FLANK_VIEW := preload("res://mods/unfplap/world/views/flank.gd")
 const ANON_VIEW := preload("res://mods/unfplap/world/views/anon.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
 const DIRECTOR_VIEW := preload("res://mods/unfplap/world/views/director.gd")
@@ -27,16 +25,6 @@ class Pony extends PONY_VIEW:
 
 ## One pony's navigator leases, travel and facing, bound to her node.
 class Navigator extends NAVIGATOR_VIEW:
-	func _init(n: Node) -> void:
-		super(n)
-
-## Her expression controller, dialogue face and blush, bound to her node.
-class Face extends FACE_VIEW:
-	func _init(n: Node) -> void:
-		super(n)
-
-## Her flank patch and touch body: the hull sync, the jiggle surface and its fold.
-class Flank extends FLANK_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
 
@@ -101,8 +89,6 @@ static var _camera_cache_at := 0.0
 ## One view per bound node, dropped by every bind so no old body survives.
 static var _ponies: Dictionary = {}
 static var _navigators: Dictionary = {}
-static var _faces: Dictionary = {}
-static var _flanks: Dictionary = {}
 static var _beds: Dictionary = {}
 static var _directors: Dictionary = {}
 static var _stories: Dictionary = {}
@@ -147,8 +133,6 @@ static func _clear_handles() -> void:
 	_camera_cache_at = 0.0
 	_ponies.clear()
 	_navigators.clear()
-	_faces.clear()
-	_flanks.clear()
 	_beds.clear()
 	_directors.clear()
 	_stories.clear()
@@ -595,30 +579,6 @@ static func navigator(n: Node) -> Navigator:
 		return found
 	var view := Navigator.new(n if live else null)
 	_navigators[key] = view
-	return view
-
-
-## Her face and blush, cached per bound node.
-static func face(n: Node) -> Face:
-	var live := is_instance_valid(n)
-	var key := n.get_instance_id() if live else 0
-	var found: Variant = _faces.get(key)
-	if found is Face and (not live or found._bound() == n):
-		return found
-	var view := Face.new(n if live else null)
-	_faces[key] = view
-	return view
-
-
-## Her flank patch or touch body, cached per bound node.
-static func flank(n: Node) -> Flank:
-	var live := is_instance_valid(n)
-	var key := n.get_instance_id() if live else 0
-	var found: Variant = _flanks.get(key)
-	if found is Flank and (not live or found._bound() == n):
-		return found
-	var view := Flank.new(n if live else null)
-	_flanks[key] = view
 	return view
 
 

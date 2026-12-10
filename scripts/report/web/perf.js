@@ -141,7 +141,7 @@ function header(){
   const run=DATA.run;
   const settings=run.settings||{};
   const test=run.test_mare||{};
-  const mare=test.missionary||test.standing?`missionary ${test.missionary||'?'} · standing ${test.standing||'?'}`:'?';
+  const mare=Object.entries(test).map(([key,id])=>`${key.replace('_standing','')} ${id}`).join(' · ')||'?';
   const os=run.os?`${run.os}${run.os_version?' '+run.os_version:''}`:(run.display||'?');
   const machine=[
     ['CPU',run.processor||'?'],

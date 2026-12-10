@@ -1,11 +1,14 @@
 extends "res://mods/unfplap/tools/lab.gd"
-## Automated perf lab: the world baseline and both offerable poses, sampled every frame.
-## Run on demand only: it needs the live display, is not a suite, and is never part of the test
-## gate or CI. The profiler's window rows and per-frame totals are both captured, so the report can
-## show a stacked per-frame chart and the chunk tree that explains each second.
+## Automated perf lab: the world baseline and the act blocks, sampled every frame.
+## Run on demand only: it needs display :0, is not a suite, and is never part of the test gate or
+## CI. The profiler's window rows and per-frame totals are both captured, so the report can show a
+## stacked per-frame chart and the chunk tree that explains each second.
 ##   ./lab-perf.sh
 ##
-## It is a lab, not a suite: it needs the live world, the real rigs and the profiler's panel.
+## The world is the game's own: population, life, needs, time and background AI all run. The lab
+## only prepares the act mares' durable state, teleports the pair into Twilight's library and
+## starts the acts there - missionary on her bed, standing in the room, and a separate standing
+## check for Chrysalis.
 ## Everything is scripted; the run writes one JSON under user:// and quits.
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -25,9 +28,11 @@ const AFTERGLOW_S := 3.5
 const FINISH_S := 2.0
 const STATE_WAIT_S := 12.0
 const ACT_DEADLINE_MS := 13 * 60 * 1000
-## The two poses, each with the test mare that starts it. A separate mare keeps the second act
-## clear of the first act's mood and aftercare.
-const ACT_MARES := {"missionary": "rarity", "standing": "fluttershy"}
+## The three act blocks, each with its own mare so one act's mood and aftercare never colour the
+## next. `chrysalis_standing` reuses the standing pose for the changeling check.
+const ACT_MARES := {"missionary": "rarity", "standing": "fluttershy", "chrysalis_standing": "chrysalis"}
+## Twilight's bed is the missionary venue; both acts play inside her library.
+const BED_ID := "twilight_sparkle"
 ## The act's callback roots are split one level for the per-frame chart: the act node, its state
 ## step, its presentation callback, and the state's present step. Their direct children become
 ## stack rows, so a frame shows the act's functional parts instead of one opaque block.
@@ -81,6 +86,7 @@ var _drop_first_window := false
 
 
 func _ready() -> void:
+	normal_world = true
 	super._ready()
 	process_priority = 200
 	_start_ms = Time.get_ticks_msec()
@@ -104,14 +110,14 @@ func run() -> void:
 		return
 	_api = _entry.get("api")
 	_connect_api()
-	_bed = _treebrary_bed()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await _run_world()
-	await _run_pose(CATALOG.MISSIONARY)
-	await _run_pose(CATALOG.STANDING)
+	await _run_pose(CATALOG.MISSIONARY, "rarity", "missionary", "Missionary")
+	await _run_pose(CATALOG.STANDING, "fluttershy", "standing", "Standing")
+	await _run_pose(CATALOG.STANDING, "chrysalis", "chrysalis_standing", "Chrysalis standing")
 	_finish_lab()
 
 
@@ -171,20 +177,27 @@ func _run_world() -> void:
 	await _capture("world_off_settled", "World · profiler off (after)", WORLD_S, false)
 
 
-## One pose's full arc. The start capture opens before the request so the pose load and entrance
-## are in it; active runs on the act's own auto stroke; the climax is forced, then the act key
-## moves the act to the afterglow and ends it.
-func _run_pose(pose: String) -> void:
-	var mare_id := str(ACT_MARES.get(pose, ""))
-	var mare := _pony(mare_id)
+## One pose's full arc. The world is the game's own here, so the lab prepares the mare's durable
+## state, teleports the pair into Twilight's library and starts there. The start capture opens
+## before the request so the pose load and entrance are in it; active runs on the act's own auto
+## stroke; the climax is forced, then the act key moves the act to the afterglow and ends it.
+func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> void:
+	var mare := await _act_mare(mare_id)
 	if not is_instance_valid(mare):
-		_errors.append("%s: mare %s is not live" % [pose, mare_id])
+		_errors.append("%s: mare %s is not live" % [tag, mare_id])
 		return
-	if pose == CATALOG.MISSIONARY and not is_instance_valid(_bed):
-		_errors.append("%s: the treebrary guest bed is missing" % pose)
-		return
-	if pose == CATALOG.MISSIONARY and not _entry_act_ready(mare_id):
-		_errors.append("%s: %s is not act-ready" % [pose, mare_id])
+	_prepare_act_mare(mare)
+	var slot := 1 if tag == "chrysalis_standing" else 0
+	var bed: Node3D = null
+	if pose == CATALOG.MISSIONARY:
+		bed = _teleport_to_bed(mare)
+		if not is_instance_valid(bed):
+			_errors.append("%s: Twilight's bed is missing" % tag)
+			return
+	else:
+		_teleport_to_room(mare, slot)
+	if not await _wait_act_ready(mare_id, 4.0):
+		_errors.append("%s: %s is not act-ready" % [tag, mare_id])
 		return
 	var request := Types.ActStartRequest.new()
 	request.initiator = Types.Initiator.PLAYER
@@ -192,40 +205,47 @@ func _run_pose(pose: String) -> void:
 	request.mare_id = mare_id
 	request.pose = pose
 	request.source = "bed_side" if pose == CATALOG.MISSIONARY else ""
-	request.bed = _bed if pose == CATALOG.MISSIONARY else null
+	request.bed = bed
 	request.is_private = WORLD.is_private(mare)
 	_perf_on()
 	await _sleep(WARMUP_S)
 	_api_state = ""
 	_last_result = {}
-	_begin_capture(pose + "_start", pose.capitalize() + " · start", true)
+	_begin_capture(tag + "_start", label + " · start", true)
 	var lock: Variant = _entry.get("act_lock")
 	if lock == null:
 		_end_capture(false, "the act lock is missing")
-		_errors.append("%s: the act lock is missing" % pose)
+		_errors.append("%s: the act lock is missing" % tag)
 		return
-	var started: Variant = lock.call("acquire", request)
+	var started: Variant = null
+	for attempt in 3:
+		_make_idle(mare, true)
+		started = lock.call("acquire", request)
+		if started is Node:
+			break
+		await _sleep(0.5)
+		_teleport_for(pose, mare, bed, slot)
 	if not started is Node:
 		_end_capture(false, "the start was refused")
-		_errors.append("%s: the act start was refused" % pose)
+		_errors.append("%s: the act start was refused" % tag)
 		return
 	_act = started as Node
 	if not await _wait_state(["POSING_IN", "ACTIVE"], STATE_WAIT_S):
 		_end_capture(false, "the start never reached the live state")
-		_errors.append("%s: the start never reached the live state" % pose)
+		_errors.append("%s: the start never reached the live state" % tag)
 		_cleanup_act()
 		return
 	await _sleep(START_S)
 	_end_capture(true, "state=%s" % _state_now())
 	if not is_instance_valid(_act) or not await _wait_state(["ACTIVE"], STATE_WAIT_S):
-		_errors.append("%s: the act left the active state before the active capture" % pose)
+		_errors.append("%s: the act left the active state before the active capture" % tag)
 		_cleanup_act()
 		return
 	_auto_on()
 	await _sleep(WARMUP_S)
-	await _capture(pose + "_active", pose.capitalize() + " · active", ACTIVE_S, true)
+	await _capture(tag + "_active", label + " · active", ACTIVE_S, true)
 	var forced := _force_climax()
-	await _capture(pose + "_climax", pose.capitalize() + " · climax", CLIMAX_S, true)
+	await _capture(tag + "_climax", label + " · climax", CLIMAX_S, true)
 	for attempt in 3:
 		if _state_now() == "AFTERGLOW":
 			break
@@ -234,10 +254,10 @@ func _run_pose(pose: String) -> void:
 			await _hold_act_key(0.7)
 		await _wait_state(["AFTERGLOW"], 2.0)
 	if is_instance_valid(_act) and _state_now() == "AFTERGLOW":
-		await _capture(pose + "_afterglow", pose.capitalize() + " · afterglow", AFTERGLOW_S, true)
+		await _capture(tag + "_afterglow", label + " · afterglow", AFTERGLOW_S, true)
 	else:
-		_errors.append("%s: the act did not reach the afterglow (forced=%s)" % [pose, str(forced)])
-	_begin_capture(pose + "_finish", pose.capitalize() + " · finish", true)
+		_errors.append("%s: the act did not reach the afterglow (forced=%s)" % [tag, str(forced)])
+	_begin_capture(tag + "_finish", label + " · finish", true)
 	if is_instance_valid(_act):
 		if _state_now() != "AFTERGLOW":
 			await _hold_act_key(0.7)
@@ -247,6 +267,7 @@ func _run_pose(pose: String) -> void:
 	await _sleep(FINISH_S)
 	_end_capture(true, "state=%s" % _api_state)
 	_cleanup_act()
+	_leave_venue(mare)
 
 
 func _capture(id: String, label: String, seconds: float, profiled: bool) -> void:
@@ -485,10 +506,257 @@ func _cleanup_act() -> void:
 
 
 func _pony(id: String) -> Node3D:
-	for node: Variant in _test_ponies():
+	for node: Variant in _live_ponies():
 		if _pony_id(node) == id:
 			return node as Node3D
 	return null
+
+
+## The live body for the act, or a spawn when the normal population has not loaded her. Chrysalis
+## comes through the changelings mod's own test hook; the ponies through the population streamer.
+func _act_mare(id: String) -> Node3D:
+	if id == "chrysalis":
+		for attempt in 6:
+			var herself := await _chrysalis_for_act()
+			if is_instance_valid(herself):
+				return herself
+			await _sleep(0.5)
+		return null
+	var pony := _pony(id)
+	if is_instance_valid(pony):
+		return pony
+	var spawned: Variant = await _spawn_lab_mare(id)
+	return spawned as Node3D
+
+
+## Her own body for the standing check. A scheduled visit can have her out in a borrowed shape,
+## so the disguise is dropped first: the act is measured on her own rig. The pack's test hook
+## brings her out when she is not live at all.
+func _chrysalis_for_act() -> Node3D:
+	var mod := _changelings()
+	if mod == null:
+		return null
+	var pony := _pony("chrysalis")
+	if not is_instance_valid(pony):
+		var caught: Variant = await mod.call("bring_out_at", _room_point(), Vector3.FORWARD)
+		return caught as Node3D
+	if str(mod.get("disguised_as")) != "":
+		mod.call("reveal")
+		for attempt in 40:
+			await _sleep(0.2)
+			if str(mod.get("disguised_as")) == "":
+				break
+		pony = _pony("chrysalis")
+		if is_instance_valid(pony):
+			return pony
+		return null
+	return pony
+
+
+func _changelings() -> Node:
+	for node: Node in get_tree().get_nodes_in_group("changelings_mod"):
+		if node.has_method("bring_out_at"):
+			return node
+	return null
+
+
+## The durable act state only: friendship, a top romance row, the dating record and a clean act
+## history. Mood, AI and position are the act start's own business.
+func _prepare_act_mare(pony: Node3D) -> void:
+	var id := _pony_id(pony)
+	if id.is_empty():
+		return
+	var impressions := _impressions()
+	if is_instance_valid(impressions):
+		var stored: Variant = impressions.get("xp")
+		var xp: Dictionary = stored if stored is Dictionary else {}
+		if not stored is Dictionary:
+			impressions.set("xp", xp)
+		var row: Dictionary = xp.get(id, impressions.call("xp_for", id))
+		row["friendship"] = maxi(int(row.get("friendship", 0)), 500)
+		if not _is_young(pony):
+			row["romance"] = 900
+		xp[id] = row
+		impressions.set("xp", xp)
+	if not _is_young(pony):
+		_set_dating_record(pony)
+	var history: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
+	if ACT_HISTORY.reset(history, id):
+		WORLD.mods().save()
+	var context: Variant = game.get("world_context")
+	if is_instance_valid(context):
+		context.call("_changed")
+
+
+## The roster rescans once a second, so a freshly spawned or newly cleared mare becomes ready a
+## beat after her state is written.
+func _wait_act_ready(id: String, timeout_s: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		_make_idle(_pony(id), true)
+		if _entry_act_ready(id):
+			return true
+		await _sleep(0.25)
+	return _entry_act_ready(id)
+
+
+func _teleport_for(pose: String, mare: Node3D, bed: Node3D, slot: int) -> void:
+	if pose == CATALOG.MISSIONARY and is_instance_valid(bed):
+		_teleport_to_bed(mare)
+	else:
+		_teleport_to_room(mare, slot)
+
+
+## Twilight's bed in her library. `bed_side` is the floor spot beside it; the player stands there
+## and she stands a step into the room, so the authored pose takes them onto the mattress.
+func _teleport_to_bed(mare: Node3D) -> Node3D:
+	var bed := _library_bed()
+	if not is_instance_valid(bed):
+		return null
+	var home := _library_home()
+	var side := _side_of(home, bed)
+	var inward := _toward_room(home, side)
+	var mare_at := side + inward * 0.9
+	_place_player(side, bed.global_position - side)
+	_place_pony(mare, mare_at, _yaw_toward(mare_at, bed.global_position))
+	return bed
+
+
+## Standing on the library's ground floor, where the floor is solid: the doorway point moved a
+## couple of metres into the room, with the two slots apart so the second act never lands on the
+## first mare's spot.
+func _teleport_to_room(mare: Node3D, slot: int) -> void:
+	var home := _library_home()
+	var spot := _room_spot(home, slot, mare)
+	var inward := _toward_room(home, spot)
+	var player_at := spot + inward * 1.3
+	_place_pony(mare, spot, _yaw_toward(spot, player_at))
+	_place_player(player_at, spot - player_at)
+
+
+## The ground-floor room point for one act slot, dropped onto the floor by a ray.
+func _room_spot(home: Node3D, slot: int, mare: Node3D) -> Vector3:
+	var at := Vector3.ZERO
+	var found := false
+	if is_instance_valid(home) and home.has_method("inside"):
+		var inside_value: Variant = home.call("inside")
+		if inside_value is Vector3 and (inside_value as Vector3).is_finite():
+			var inside := inside_value as Vector3
+			var inward := _toward_room(home, inside)
+			var right := inward.cross(Vector3.UP).normalized()
+			at = inside + inward * 2.4 + right * (float(slot) * 1.8 - 0.9)
+			found = true
+	if not found:
+		var body := game.get("player") as Node3D
+		at = body.global_position if is_instance_valid(body) else Vector3.ZERO
+	return _on_floor(at, _exclude_for(mare))
+
+
+## The floor point under `at`: a short ray, so a loft or a doorway never pulls the point through a
+## storey. The player and the mare are excluded so their own capsules cannot be the hit.
+func _on_floor(at: Vector3, exclude: Array[RID]) -> Vector3:
+	var body := game.get("player") as Node3D
+	var world: World3D = body.get_world_3d() if is_instance_valid(body) else null
+	if world == null:
+		return at
+	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.2, at - Vector3.UP * 1.2, 1)
+	query.exclude = exclude
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return at
+	return hit.get("position") as Vector3
+
+
+func _exclude_for(pony: Node3D) -> Array[RID]:
+	var out: Array[RID] = []
+	var body := game.get("player") as Node3D
+	if body is CollisionObject3D:
+		out.append((body as CollisionObject3D).get_rid())
+	if pony is CollisionObject3D:
+		out.append((pony as CollisionObject3D).get_rid())
+	return out
+
+
+## Clear the venue for the next block: the mare who just finished walks back out to the library
+## path, so a later teleport cannot stack two bodies on one spot.
+func _leave_venue(mare: Node3D) -> void:
+	if not is_instance_valid(mare):
+		return
+	var home := _library_home()
+	var at := Vector3.ZERO
+	if is_instance_valid(home) and home.has_method("outside"):
+		var outside_value: Variant = home.call("outside")
+		if outside_value is Vector3 and (outside_value as Vector3).is_finite():
+			at = outside_value as Vector3
+	if at == Vector3.ZERO:
+		var body := game.get("player") as Node3D
+		if not is_instance_valid(body):
+			return
+		at = body.global_position + Vector3(0, 0, 2.0)
+	_place_pony(mare, _on_floor(at, _exclude_for(mare)), 0.0)
+	_make_idle(mare, true)
+
+
+func _library_bed() -> Node3D:
+	var home := _library_home()
+	if not is_instance_valid(home) or not home.has_method("ensure_bed"):
+		return null
+	var bed: Variant = home.call("ensure_bed", BED_ID)
+	return bed as Node3D
+
+
+func _side_of(home: Node3D, bed: Node3D) -> Vector3:
+	if is_instance_valid(home) and home.has_method("bed_side"):
+		var side: Variant = home.call("bed_side", BED_ID)
+		if side is Vector3 and (side as Vector3).is_finite():
+			return side as Vector3
+	return bed.global_position + Vector3(0, 0, 1.6)
+
+
+func _toward_room(home: Node3D, from: Vector3) -> Vector3:
+	var dir := Vector3(0, 0, 1)
+	if is_instance_valid(home) and home.has_method("center"):
+		var value: Variant = home.call("center")
+		if value is Vector3 and (value as Vector3).is_finite():
+			dir = (value as Vector3) - from
+	dir.y = 0.0
+	return dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, 1)
+
+
+func _room_point() -> Vector3:
+	var home := _library_home()
+	if is_instance_valid(home) and home.has_method("inside"):
+		var at: Variant = home.call("inside")
+		if at is Vector3 and (at as Vector3).is_finite():
+			return at as Vector3
+	var body := game.get("player") as Node3D
+	return body.global_position if is_instance_valid(body) else Vector3.ZERO
+
+
+func _yaw_toward(from: Vector3, to: Vector3) -> float:
+	var delta := to - from
+	return atan2(-delta.x, -delta.z)
+
+
+func _place_player(at: Vector3, facing: Vector3) -> void:
+	var body := game.get("player") as Node3D
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return
+	body.global_position = at + Vector3.UP * 0.15
+	if facing.length() > 0.01:
+		body.rotation.y = atan2(-facing.x, -facing.z)
+	if body.get("velocity") != null:
+		body.set("velocity", Vector3.ZERO)
+	body.reset_physics_interpolation()
+
+
+func _place_pony(pony: Node3D, at: Vector3, yaw: float) -> void:
+	var scale := pony.global_basis.get_scale()
+	pony.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), at)
+	if pony.get("velocity") != null:
+		pony.set("velocity", Vector3.ZERO)
+	_upright(pony)
+	pony.reset_physics_interpolation()
 
 
 ## Every live mare the game spawned, not only the lab's test set. The changelings visit can add
@@ -617,7 +885,7 @@ func _report() -> Dictionary:
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
 			"test_mare": ACT_MARES,
-			"world_setup": "normal lab: population, life, needs and time paused; background AI off",
+			"world_setup": "normal world: population, life, needs, time and background AI run; the lab teleports the pair to Twilight's library",
 			"profiler": "panel on (Show) so the window rows exist without the console print",
 		},
 		"scenarios": _scenarios,

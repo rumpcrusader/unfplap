@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run the automated perf lab (world, missionary, standing) and build its HTML/Markdown report.
-# On demand only: not part of the test gate or CI; needs the live display.
+# Run the automated perf lab (world, missionary, standing, Chrysalis) and build its report.
+# On demand only: not part of the test gate or CI; needs display :0.
 # Usage: ./lab-perf.sh [--baseline auto|FILE]
-# Godot 4.5 and python3 must be on PATH. The game window must be visible.
+# Godot 4.5 and python3 must be on PATH. The game window must be visible on the primary display.
 # The lab writes its raw JSON under user://; the report is copied into dist/perf/ (gitignored).
 
 set -euo pipefail
@@ -25,10 +25,11 @@ fi
 
 python3 "$ROOT/scripts/asset_pack.py" verify --root "$ROOT"
 
-display="${DISPLAY_DRIVER:-}"
-if [[ -z "$display" ]]; then
-	if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then display=wayland; else display=x11; fi
-fi
+# The act start's world gate needs a captured mouse. On Wayland capture needs pointer focus, so
+# the lab pins display :0 and the X11 driver, where the grab succeeds on its own.
+export DISPLAY=":0"
+unset WAYLAND_DISPLAY
+display=x11
 
 printf 'Perf log: %s\n' "$ROOT/last-run.log"
 printf 'Perf report: %s\n' "$ROOT/dist/perf/index.html"

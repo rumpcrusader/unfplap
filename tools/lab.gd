@@ -92,6 +92,11 @@ const SETUP_ACTIONS := [
 	"spawn no bed; use the Golden Oak guest bed",
 ]
 
+## The perf lab runs the game's own world: population, life, needs, time and background AI stay
+## as the game runs them, and none of this lab's test setup or placement happens. The manual lab
+## leaves it false.
+var normal_world := false
+
 var game: Node
 var _done := false
 var _old_opening := ""
@@ -129,16 +134,21 @@ func _ready() -> void:
 
 func run() -> void:
 	print("[unfplap test] lab start game=%s" % str(game))
-	_log_action("lab setup actions", PackedStringArray(SETUP_ACTIONS))
+	if not normal_world:
+		_log_action("lab setup actions", PackedStringArray(SETUP_ACTIONS))
 	if not await _wait_for_world():
 		return
 	await _skip_arrival_tutorial()
+	if _settings != null:
+		_settings.set_value("world/opening", _old_opening)
+	if normal_world:
+		_done = true
+		print("[unfplap test] normal world: population, life, needs, time and AI stay the game's own")
+		return
 	_restrict_population()
 	_stop_standard_systems()
 	_restore_nearby_cap()
 	_prune_population()
-	if _settings != null:
-		_settings.set_value("world/opening", _old_opening)
 	var ponies := _test_ponies()
 	if ponies.is_empty():
 		print("[unfplap test] no test ponies loaded")
@@ -164,8 +174,9 @@ func _wait_for_world() -> bool:
 			if scene != null and scene.get("world_context") != null:
 				game = scene
 		if is_instance_valid(game):
-			_trim_generated_furnishing()
-			_restrict_population()
+			if not normal_world:
+				_trim_generated_furnishing()
+				_restrict_population()
 			var loading: bool = game.get("title_active") == true \
 				or game.get_node_or_null("LoadingCover") != null
 			if loading and not waiting_logged:
@@ -173,7 +184,7 @@ func _wait_for_world() -> bool:
 				print("[unfplap test] waiting for the world loading screen to finish")
 			if not loading and is_instance_valid(game.get("player")) \
 					and is_instance_valid(game.get("world_context")) \
-					and not _test_ponies().is_empty():
+					and (normal_world or not _test_ponies().is_empty()):
 				return true
 		await get_tree().process_frame
 	print("[unfplap test] world did not become ready game=%s player=%s ctx=%s" % [

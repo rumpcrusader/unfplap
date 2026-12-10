@@ -5,10 +5,11 @@ extends "res://mods/unfplap/tools/lab.gd"
 ## stacked per-frame chart and the chunk tree that explains each second.
 ##   ./lab-perf.sh
 ##
-## The world is the game's own: population, life, needs, time and background AI all run. The lab
-## only prepares the act mares' durable state, teleports the pair into Twilight's library and
-## starts the acts there - missionary on her bed, standing in the room, and a separate standing
-## check for Chrysalis.
+## The world is the game's own: population, life, needs and background AI all run; the clock is
+## pinned at 09:11. The lab only prepares the act mares' durable state, teleports the pair into
+## Twilight's library and starts the acts there - rarity/missionary on her bed, fluttershy/standing
+## in the room, and chrysalis/standing after a shape change in and back. Every act runs the lean,
+## caress, kiss and smack stages as their own reported scenarios.
 ## Everything is scripted; the run writes one JSON under user:// and quits.
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -33,6 +34,15 @@ const ACT_DEADLINE_MS := 13 * 60 * 1000
 const ACT_MARES := {"missionary": "rarity", "standing": "fluttershy", "chrysalis_standing": "chrysalis"}
 ## Twilight's bed is the missionary venue; both acts play inside her library.
 const BED_ID := "twilight_sparkle"
+## The shape Chrysalis wears for her act; she is herself again after it.
+const TRANSFORM_ID := "twilight_sparkle"
+## The four command stages every act runs, as hold(seconds) or tap(seconds).
+const STAGES := [
+	["lean", KEY_E, 2.0, false],
+	["caress", KEY_A, 2.5, false],
+	["kiss", KEY_F, 2.5, false],
+	["smack", KEY_G, 1.5, true],
+]
 ## The act's callback roots are split one level for the per-frame chart: the act node, its state
 ## step, its presentation callback, and the state's present step. Their direct children become
 ## stack rows, so a frame shows the act's functional parts instead of one opaque block.
@@ -111,13 +121,14 @@ func run() -> void:
 	_api = _entry.get("api")
 	_connect_api()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_pin_clock()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await _run_world()
-	await _run_pose(CATALOG.MISSIONARY, "rarity", "missionary", "Missionary")
-	await _run_pose(CATALOG.STANDING, "fluttershy", "standing", "Standing")
-	await _run_pose(CATALOG.STANDING, "chrysalis", "chrysalis_standing", "Chrysalis standing")
+	await _run_pose(CATALOG.MISSIONARY, "rarity", "rarity_missionary", "rarity/missionary")
+	await _run_pose(CATALOG.STANDING, "fluttershy", "fluttershy_standing", "fluttershy/standing")
+	await _run_pose(CATALOG.STANDING, "chrysalis", "chrysalis_standing", "chrysalis/standing")
 	_finish_lab()
 
 
@@ -186,7 +197,16 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	if not is_instance_valid(mare):
 		_errors.append("%s: mare %s is not live" % [tag, mare_id])
 		return
+	if tag == "chrysalis_standing":
+		_perf_on()
+		await _sleep(WARMUP_S)
+		var changed := await _transform_chrysalis(tag, label, true)
+		if not is_instance_valid(changed):
+			_errors.append("%s: the transform in failed" % tag)
+			return
+		mare = changed
 	_prepare_act_mare(mare)
+	_aside_twilight(mare)
 	var slot := 1 if tag == "chrysalis_standing" else 0
 	var bed: Node3D = null
 	if pose == CATALOG.MISSIONARY:
@@ -244,6 +264,8 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	_auto_on()
 	await _sleep(WARMUP_S)
 	await _capture(tag + "_active", label + " · active", ACTIVE_S, true)
+	for stage: Array in STAGES:
+		await _stage(tag, label, str(stage[0]), int(stage[1]), float(stage[2]), bool(stage[3]))
 	var forced := _force_climax()
 	await _capture(tag + "_climax", label + " · climax", CLIMAX_S, true)
 	for attempt in 3:
@@ -267,7 +289,85 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	await _sleep(FINISH_S)
 	_end_capture(true, "state=%s" % _api_state)
 	_cleanup_act()
+	if tag == "chrysalis_standing":
+		var herself := await _transform_chrysalis(tag, label, false)
+		if is_instance_valid(herself):
+			mare = herself
 	_leave_venue(mare)
+
+
+## One command stage inside a live act: the key is held (or tapped, for the smack) for the span,
+## and the span is its own scenario in the report.
+func _stage(tag: String, label: String, name: String, key: int, seconds: float, tap: bool) -> void:
+	_begin_capture(tag + "_" + name, label + " · " + name, true)
+	if tap:
+		_key_event(key, true)
+		await _sleep(0.08)
+		_key_event(key, false)
+	else:
+		_key_event(key, true)
+	await _sleep(seconds)
+	if not tap:
+		_key_event(key, false)
+	_end_capture(true, "state=%s" % _state_now())
+
+
+func _key_event(key: int, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+## The changelings pack's flame change, captured as its own scenario: into a borrowed shape before
+## her act and back to herself after it.
+func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
+	var mod := _changelings()
+	if mod == null:
+		return null
+	var want := TRANSFORM_ID if into else ""
+	_begin_capture(tag + ("_transform_in" if into else "_transform_out"),
+		label + (" · transform in" if into else " · transform out"), true)
+	if into:
+		if str(mod.get("disguised_as")) != want:
+			mod.call("disguise", want)
+	else:
+		if str(mod.get("disguised_as")) != "":
+			mod.call("reveal")
+	var deadline := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < deadline:
+		await _sleep(0.1)
+		if str(mod.get("disguised_as")) == want and not bool(mod.get("busy")):
+			break
+	_end_capture(true, "form=%s" % str(mod.get("disguised_as")))
+	return _pony("chrysalis")
+
+
+## Twilight lives in the library and the acts need the room; she waits on the path outside.
+func _aside_twilight(mare: Node3D) -> void:
+	var twilight := _pony("twilight_sparkle")
+	if not is_instance_valid(twilight) or twilight == mare:
+		return
+	var home := _library_home()
+	if not is_instance_valid(home) or not home.has_method("outside"):
+		return
+	var outside_value: Variant = home.call("outside")
+	if not outside_value is Vector3 or not (outside_value as Vector3).is_finite():
+		return
+	var at := (outside_value as Vector3) + home.global_basis.x.normalized() * 2.0
+	_place_pony(twilight, _on_floor(at, _exclude_for(twilight)), 0.0)
+	_make_idle(twilight, true)
+
+
+## The lab pins the day: 09:11, clock stopped. A passing day changes lighting and the game's own
+## life rhythms between the acts, which would drift the frame cost the report compares.
+func _pin_clock() -> void:
+	var clock: Node = get_node_or_null("/root/TimeOfDay")
+	if clock == null:
+		return
+	clock.set("hours", 9.0 + 11.0 / 60.0)
+	clock.set("paused", true)
 
 
 func _capture(id: String, label: String, seconds: float, profiled: bool) -> void:
@@ -808,6 +908,17 @@ func _perf_off() -> void:
 	PERF.perf_view_enabled(false)
 
 
+## The pinned clock the lab runs at, for the report's lab specs.
+func _clock_text() -> String:
+	var clock: Node = get_node_or_null("/root/TimeOfDay")
+	if clock == null:
+		return "?"
+	var hours := float(clock.get("hours"))
+	var h := int(floor(hours))
+	var m := int(round((hours - float(h)) * 60.0))
+	return "%02d:%02d" % [h % 24, m % 60]
+
+
 func _sleep(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
@@ -868,6 +979,7 @@ func _report() -> Dictionary:
 			"mod_version": _mod_version(),
 			"game_version": str(ProjectSettings.get_setting("application/config/version", "")),
 			"world_id": _arg("--world-id"),
+			"clock": _clock_text(),
 			"quality_preset": int(quality.get("preset")) if quality != null and quality.get("preset") != null else -1,
 			"settings": {
 				"anatomy_mode": C.anatomy_mode,
@@ -885,7 +997,7 @@ func _report() -> Dictionary:
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
 			"test_mare": ACT_MARES,
-			"world_setup": "normal world: population, life, needs, time and background AI run; the lab teleports the pair to Twilight's library",
+			"world_setup": "normal world: population, life, needs and background AI run; the clock is pinned at 09:11; the lab teleports the pair to Twilight's library",
 			"profiler": "panel on (Show) so the window rows exist without the console print",
 		},
 		"scenarios": _scenarios,

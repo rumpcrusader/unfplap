@@ -7,11 +7,10 @@ extends Node
 ##
 ## A plain script on the game's own world, not `lab.sh`'s manual lab: it runs top to bottom with
 ## population, life, needs and background AI as the game runs them, pins the clock at 09:11 and
-## the pony size at JRHNBR, teleports the pair into Twilight's library and runs three act blocks:
-## rarity · missionary on her bed, fluttershy · standing in the room, and chrysalis · standing
-## after a shape change in and back. Every act runs the lean, caress, kiss and smack stages as
-## their own scenarios. The run writes one JSON under user:// and quits; the shell may record the
-## run window for the report's video (optional, recorder-dependent).
+## the pony size at JRHNBR, and runs three act blocks: rarity · missionary on Twilight's bed,
+## fluttershy · standing outside her door, and chrysalis · standing there after a shape change in
+## and back. Every act runs the lean, caress, kiss and smack stages as their own scenarios. The
+## run writes one JSON under user:// and quits; the shell records the display for its video.
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -38,7 +37,7 @@ const ACT_DEADLINE_MS := 13 * 60 * 1000
 ## The three act blocks, each with its own mare so one act's mood and aftercare never colour the
 ## next. `chrysalis_standing` reuses the standing pose for the changeling check.
 const ACT_MARES := {"rarity": "missionary", "fluttershy": "standing", "chrysalis": "standing"}
-## Twilight's bed is the missionary venue; both acts play inside her library.
+## Twilight's bed is the missionary venue; the standing acts play on the path outside her door.
 const BED_ID := "twilight_sparkle"
 ## The shape Chrysalis wears for her act; she is herself again after it.
 const TRANSFORM_ID := "twilight_sparkle"
@@ -229,7 +228,7 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 			return
 		mare = changed
 	_prepare_act_mare(mare)
-	_aside_twilight(mare)
+	_aside_twilight(mare, pose)
 	var slot := 1 if tag == "chrysalis_standing" else 0
 	var bed: Node3D = null
 	if pose == CATALOG.MISSIONARY:
@@ -238,7 +237,7 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 			_errors.append("%s: Twilight's bed is missing" % tag)
 			return
 	else:
-		_teleport_to_room(mare, slot)
+		_teleport_outside(mare, slot)
 	if not await _wait_act_ready(mare_id, 4.0):
 		_errors.append("%s: %s is not act-ready" % [tag, mare_id])
 		return
@@ -367,18 +366,27 @@ func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 	return _pony("chrysalis")
 
 
-## Twilight lives in the library and the acts need the room; she waits on the path outside.
-func _aside_twilight(mare: Node3D) -> void:
+## Twilight lives in the library, so the act's venue decides where she waits: on the path for the
+## bed act, indoors while the pair stands outside her door, so she never walks through the shot.
+func _aside_twilight(mare: Node3D, pose: String) -> void:
 	var twilight := _pony("twilight_sparkle")
 	if not is_instance_valid(twilight) or twilight == mare:
 		return
 	var home := _library_home()
-	if not is_instance_valid(home) or not home.has_method("outside"):
+	if not is_instance_valid(home):
 		return
-	var outside_value: Variant = home.call("outside")
-	if not outside_value is Vector3 or not (outside_value as Vector3).is_finite():
+	var at := Vector3.ZERO
+	if pose == CATALOG.MISSIONARY:
+		if home.has_method("outside"):
+			var outside_value: Variant = home.call("outside")
+			if outside_value is Vector3 and (outside_value as Vector3).is_finite():
+				at = (outside_value as Vector3) + home.global_basis.x.normalized() * 2.0
+	elif home.has_method("inside"):
+		var inside_value: Variant = home.call("inside")
+		if inside_value is Vector3 and (inside_value as Vector3).is_finite():
+			at = inside_value as Vector3
+	if at == Vector3.ZERO:
 		return
-	var at := (outside_value as Vector3) + home.global_basis.x.normalized() * 2.0
 	_place_pony(twilight, _on_floor(at, _exclude_for(twilight)), 0.0)
 	_make_idle(twilight, true)
 
@@ -727,7 +735,7 @@ func _teleport_for(pose: String, mare: Node3D, bed: Node3D, slot: int) -> void:
 	if pose == CATALOG.MISSIONARY and is_instance_valid(bed):
 		_teleport_to_bed(mare)
 	else:
-		_teleport_to_room(mare, slot)
+		_teleport_outside(mare, slot)
 
 
 ## Twilight's bed in her library. `bed_side` is the floor spot beside it; the player stands there
@@ -745,34 +753,36 @@ func _teleport_to_bed(mare: Node3D) -> Node3D:
 	return bed
 
 
-## Standing on the library's ground floor, where the floor is solid: the doorway point moved a
-## couple of metres into the room, with the two slots apart so the second act never lands on the
-## first mare's spot.
-func _teleport_to_room(mare: Node3D, slot: int) -> void:
+## Standing happens on the path outside Twilight's door, not in her room: the pair steps out and
+## faces the house, so the shot keeps the library behind her. The second slot stands further out,
+## so the two standing acts never share a spot.
+func _teleport_outside(mare: Node3D, slot: int) -> void:
 	var home := _library_home()
-	var spot := _room_spot(home, slot, mare)
-	var inward := _toward_room(home, spot)
-	var player_at := spot + inward * 1.3
+	var spot := _outside_spot(home, slot, mare)
+	var away := _away_from(home, spot)
+	var player_at := spot + away * 1.3
 	_place_pony(mare, spot, _yaw_toward(spot, player_at))
 	_place_player(player_at, spot - player_at)
 
 
-## The ground-floor room point for one act slot, dropped onto the floor by a ray.
-func _room_spot(home: Node3D, slot: int, mare: Node3D) -> Vector3:
+## The outdoor point for one act slot: the door approach carried outward from the house and
+## dropped onto the ground, so a step, a root or a roof cannot pull it off the floor.
+func _outside_spot(home: Node3D, slot: int, mare: Node3D) -> Vector3:
 	var at := Vector3.ZERO
-	var found := false
-	if is_instance_valid(home) and home.has_method("inside"):
-		var inside_value: Variant = home.call("inside")
-		if inside_value is Vector3 and (inside_value as Vector3).is_finite():
-			var inside := inside_value as Vector3
-			var inward := _toward_room(home, inside)
-			var right := inward.cross(Vector3.UP).normalized()
-			at = inside + inward * 2.4 + right * (float(slot) * 1.8 - 0.9)
-			found = true
-	if not found:
+	if is_instance_valid(home) and home.has_method("outside"):
+		var outside_value: Variant = home.call("outside")
+		if outside_value is Vector3 and (outside_value as Vector3).is_finite():
+			var outside := outside_value as Vector3
+			at = outside + _away_from(home, outside) * (2.5 + 2.5 * float(slot))
+	if at == Vector3.ZERO:
 		var body := game.get("player") as Node3D
 		at = body.global_position if is_instance_valid(body) else Vector3.ZERO
 	return _on_floor(at, _exclude_for(mare))
+
+
+## The horizontal direction away from the house at `from`; `_toward_room` points at its centre.
+func _away_from(home: Node3D, from: Vector3) -> Vector3:
+	return -_toward_room(home, from)
 
 
 ## The floor point under `at`: a short ray, so a loft or a doorway never pulls the point through a
@@ -800,8 +810,8 @@ func _exclude_for(pony: Node3D) -> Array[RID]:
 	return out
 
 
-## Clear the venue for the next block: the mare who just finished walks back out to the library
-## path, so a later teleport cannot stack two bodies on one spot.
+## Clear the venue for the next block: the mare who just finished walks out past the standing
+## spot, so a later teleport cannot stack two bodies on one place.
 func _leave_venue(mare: Node3D) -> void:
 	if not is_instance_valid(mare):
 		return
@@ -810,7 +820,8 @@ func _leave_venue(mare: Node3D) -> void:
 	if is_instance_valid(home) and home.has_method("outside"):
 		var outside_value: Variant = home.call("outside")
 		if outside_value is Vector3 and (outside_value as Vector3).is_finite():
-			at = outside_value as Vector3
+			var outside := outside_value as Vector3
+			at = outside + _away_from(home, outside) * 9.0
 	if at == Vector3.ZERO:
 		var body := game.get("player") as Node3D
 		if not is_instance_valid(body):
@@ -1317,7 +1328,7 @@ func _report() -> Dictionary:
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
 			"test_mare": ACT_MARES,
-			"world_setup": "normal world: population, life, needs and background AI run; pony size JRHNBR; the lab teleports the pair to Twilight's library",
+			"world_setup": "normal world: population, life, needs and background AI run; pony size JRHNBR; the missionary act plays on Twilight's bed and the standing acts outside her door",
 			"profiler": "panel on (Show) so the window rows exist without the console print",
 		},
 		"scenarios": _scenarios,

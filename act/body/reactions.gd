@@ -4,19 +4,14 @@ extends RefCounted
 ## `BodyActions` owns; the Act names the moment and never sees this file.
 ##
 ## `BodyActions` binds the stable body handle and re-points it on a body change; the module reads
-## the current body through that handle at use and keeps only the stock flank node its marks and
-## jiggle targets live on. It is handed the mare's anatomy node, and reads the camera's size preset
-## so the jiggle follows the body.
+## the current body through that handle at use and reads the camera's size preset so the jiggle
+## follows the body.
 
 const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
-const RumpCone := preload("../../shared/rump_cone.gd")
 const Body := preload("../../body/handle.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/reactions")
-
-## The stock jiggle clamps its own impulse to 0.3..1.0; this scales the resolved amount.
-const JIGGLE_RUMP_SCALE := 2.8
 
 const RUMP_BLUSH_MIN_STRENGTH := 0.55
 const RUMP_BLUSH_STEP := 0.0525
@@ -25,11 +20,6 @@ const RUMP_BLUSH_DECAY := 0.006
 
 ## The stable body this part presents; a retarget re-points it through `bind_body`.
 var body: Body = null
-## The flank contact control on the current body, or an injected one.
-var flank: Node = null
-## The mare's anatomy node, handed in by `BodyActions`; null when the anatomy is off. It is an
-## optional node on the body, not a part of this act, so the part asks it only for what it needs.
-var anatomy: Variant = null
 ## The standing tail handle, null outside a standing act. The pose part owns its type.
 var tail: Variant = null
 
@@ -46,41 +36,36 @@ var climax_seconds: float
 ## Live reaction state.
 var rump_blush := 0.0
 var _rump_decal: Decal
-var _jiggle_logged := false
-var _radius_materials: Array = []
 var _heart_elapsed := 0.0
 var _heart_index := 0
 var _heart_times: Array[float] = []
 var _heart_counts: Array[int] = []
 
 
-## The part starts empty; `BodyActions` binds the body and the anatomy node once the parts it reads
-## exist.
-func _init(body_in: Body = null, anatomy_in: Variant = null) -> void:
+## The part starts empty; `BodyActions` binds the body once the parts it reads exist.
+func _init(body_in: Body = null) -> void:
 	body = body_in
-	if body_in != null:
-		anatomy = anatomy_in
-		flank = body_in.physical().flank_node()
 
 
-## Re-point the part at the presented body and its anatomy node and start its per-body state clean.
-## A body change must not leave the old decal, radius override, stock marks or blush behind.
-func bind_body(body_in: Body, anatomy_in: Variant = null) -> void:
+## Re-point the part at the presented body and start its per-body state clean. A body change must
+## not leave the old decal, radius override, stock marks or blush behind.
+func bind_body(body_in: Body) -> void:
 	if body_in == null:
 		return
+	var old_view := body.physical().flank() if body != null else null
+	if old_view != null:
+		old_view.clear_jiggle_radius()
 	body = body_in
-	anatomy = anatomy_in
-	flank = body_in.physical().flank_node()
+	var new_view := body.physical().flank()
+	if new_view != null and new_view != old_view:
+		new_view.clear_jiggle_radius()
 	if is_instance_valid(_rump_decal):
 		_rump_decal.queue_free()
 	_rump_decal = null
-	restore_radius()
-	_radius_materials.clear()
 	clear_stock_marks()
-	_follow_coat()
+	body_coat_target()
 	apply_radius()
 	rump_blush = 0.0
-	_jiggle_logged = false
 
 
 ## Enter the act: take the reaction tuning from the settings and the size preset, apply the
@@ -112,18 +97,6 @@ func exit() -> void:
 	end_act()
 
 
-## The act's anatomy node, when the Act has one. A test may inject its fake.
-func wire(anatomy_api: Variant) -> void:
-	anatomy = anatomy_api
-
-
-## Ask the anatomy node to register its current and future coat/outline materials with the flank.
-func _follow_coat() -> void:
-	if body == null:
-		return
-	body.coat().follow(anatomy as Object)
-
-
 ## The standing tail handle changes with the pose, so `BodyActions` binds it when the pose builds.
 func bind_tail(tail_ctl: Variant) -> void:
 	tail = tail_ctl
@@ -144,7 +117,6 @@ func configure(context: Context) -> void:
 ## Start a fresh act. Clears the per-act visual state; the configuration survives.
 func begin_act() -> void:
 	rump_blush = 0.0
-	_jiggle_logged = false
 	_heart_elapsed = 0.0
 	_heart_index = 0
 	_heart_times.clear()
@@ -171,7 +143,8 @@ func end_act() -> void:
 func body_coat_target() -> void:
 	if not C.body_coat_deform:
 		return
-	_follow_coat()
+	if body != null:
+		body.coat().refresh_targets()
 
 
 ## The thrust's rump wobble. `FlankTouch` holds one jiggle at a time, so both flanks share the
@@ -179,63 +152,18 @@ func body_coat_target() -> void:
 func thrust(weight: float) -> void:
 	if body == null or not body.live():
 		return
-	if not is_instance_valid(flank):
-		flank = body.physical().flank_node()
-	if not is_instance_valid(flank) or not flank.has_method("_start_jiggle"):
-		return
 	var view := body.physical().flank()
 	if view == null:
 		return
 	view.wake_tick()
-	var marks: Variant = flank.get("marks")
-	if not marks is Array or (marks as Array).size() < 2:
+	var at := body.rump_point(jiggle_center_height_m, jiggle_center_back_m)
+	if not view.jiggle_at(at, weight, jiggle_intensity, size_scale):
 		return
-	var mark: Variant = (marks as Array)[0]
-	if not mark is Decal:
-		return
-	var back: Vector3 = body.basis().z.normalized()
-	var normal := back
-	if normal.length_squared() < 0.001:
-		return
-	var at: Vector3 = RumpCone.approx_point_at(body.position(), body.basis())
-	var pony := body.pony()
-	var skeleton := pony.skeleton() if pony != null else null
-	if skeleton != null:
-		var left := skeleton.find_bone("pony_femur_L")
-		var right := skeleton.find_bone("pony_femur_R")
-		if left >= 0 and right >= 0:
-			var a := skeleton.global_transform * skeleton.get_bone_global_pose(left).origin
-			var b := skeleton.global_transform * skeleton.get_bone_global_pose(right).origin
-			at = (a + b) * 0.5 + Vector3.UP * jiggle_center_height_m \
-				+ back * jiggle_center_back_m
-	var across := Vector3.UP.cross(normal).normalized()
-	if across.length_squared() < 0.5:
-		across = Vector3.RIGHT
-	var decal := mark as Decal
-	decal.global_transform = Transform3D(Basis(across, normal, across.cross(normal)).orthonormalized(), at + normal * 0.015)
-	decal.visible = false
-	# The stock jiggle clamps its own impulse to 0.3..1. Pass a full stroke and scale the
-	# resolved amount here, so a soft stroke can wobble almost not at all.
-	var wobble := clampf(weight, 0.0, 1.0)
-	view.start_jiggle(0, 1.0)
 	body_coat_target()
-	# One shader center now covers both flanks, so scale the resolved amount up. Smaller ponies
-	# get less shader travel from the same thrust impulse.
-	var amount := view.jiggle_amount()
-	if not is_nan(amount):
-		view.set_jiggle_amount(amount * wobble * JIGGLE_RUMP_SCALE
-			* size_scale * jiggle_intensity)
-		# The stock jiggle already ran a frame at the full amount; refresh it so a soft thrust does
-		# not pop.
-		view.process(0.0)
+	# The stock jiggle already ran a frame at the full amount; refresh it so a soft thrust does
+	# not pop.
+	view.process(0.0)
 	apply_radius()
-	if not _jiggle_logged:
-		_jiggle_logged = true
-		var targets: Variant = flank.get("_jiggle_targets")
-		L.debug("jiggle rump at=%s root=%s normal=%s targets=%d index=%d mark=%s", [
-			str(at), str(body.position()), str(normal),
-			(targets as Array).size() if targets is Array else -1,
-			int(flank.get("_jiggle_index")), str(decal.global_position)])
 
 
 ## The tail impulse that rides the same thrust wave. Standing only.
@@ -247,16 +175,15 @@ func tail_thrust(weight: float) -> void:
 
 ## A smack has already started the native cheek jiggle. Carry it into the same tail-base
 ## propagation as a thrust.
-func smack(_strength: float) -> void:
+func smack() -> void:
 	if body == null or not body.live():
 		return
-	if is_instance_valid(flank):
-		var view := body.physical().flank()
-		if view != null:
-			body_coat_target()
-			var amount := view.jiggle_amount()
-			if not is_nan(amount):
-				view.set_jiggle_amount(amount * jiggle_smack_intensity)
+	var view := body.physical().flank()
+	if view != null:
+		body_coat_target()
+		var amount := view.jiggle_amount()
+		if not is_nan(amount):
+			view.set_jiggle_amount(amount * jiggle_smack_intensity)
 	apply_radius()
 	if pose_family == "standing" and tail != null:
 		tail.thrust(size_scale * jiggle_smack_intensity)
@@ -264,30 +191,20 @@ func smack(_strength: float) -> void:
 
 ## Set the shared rump wobble radius on every active jiggle target material.
 func apply_radius() -> void:
-	if not is_instance_valid(flank):
+	if body == null:
 		return
-	var targets: Variant = flank.get("_jiggle_targets")
-	if not targets is Array:
-		return
-	var radius := jiggle_radius_m
-	for target_v: Variant in targets:
-		if not target_v is Array or (target_v as Array).is_empty():
-			continue
-		var mat_v: Variant = (target_v as Array)[0]
-		if not mat_v is ShaderMaterial:
-			continue
-		var mat := mat_v as ShaderMaterial
-		mat.set_shader_parameter("jiggle_radius", radius)
-		if not _radius_materials.has(mat):
-			_radius_materials.append(mat)
+	var view := body.physical().flank()
+	if view != null:
+		view.set_jiggle_radius(jiggle_radius_m)
 
 
 ## Remove the radius override so stock/base-game jiggles use the shader default again.
 func restore_radius() -> void:
-	for mat_v: Variant in _radius_materials:
-		if mat_v is ShaderMaterial and is_instance_valid(mat_v):
-			(mat_v as ShaderMaterial).set_shader_parameter("jiggle_radius", null)
-	_radius_materials.clear()
+	if body == null:
+		return
+	var view := body.physical().flank()
+	if view != null:
+		view.clear_jiggle_radius()
 
 
 ## The act has its own rump blush and smack mark, so the stock redness mark is cleared at act
@@ -295,20 +212,9 @@ func restore_radius() -> void:
 func clear_stock_marks() -> void:
 	if body == null:
 		return
-	flank = body.physical().flank_node()
-	if not is_instance_valid(flank):
-		return
-	var marks: Variant = flank.get("marks")
-	if not marks is Array:
-		return
-	var ages: Variant = flank.get("ages")
-	for i: int in (marks as Array).size():
-		var mark: Variant = (marks as Array)[i]
-		if mark is Decal:
-			(mark as Decal).visible = false
-		if ages is Array and i < (ages as Array).size():
-			ages[i] = 1000.0
-	L.debug("stock flank marks cleared count=%d", [(marks as Array).size()])
+	var view := body.physical().flank()
+	if view != null:
+		view.clear_marks()
 
 
 ## A strong thrust builds the standing rump blush. The decal is created on the first step.
@@ -332,9 +238,9 @@ func blush_tick(delta: float) -> void:
 	if rump_blush <= 0.001:
 		_rump_decal.visible = false
 		return
-	var point := rump_point()
 	if body == null:
 		return
+	var point := body.rump_point()
 	var back: Vector3 = body.basis().z.normalized()
 	var across := Vector3.UP.cross(back).normalized()
 	if not point.is_finite() or across.length_squared() < 0.5:
@@ -350,8 +256,6 @@ func _ensure_rump_decal() -> void:
 		return
 	if body == null:
 		return
-	if not is_instance_valid(flank):
-		flank = body.physical().flank_node()
 	var view := body.physical().flank()
 	var texture: Variant = view.rump_blush_texture() if view != null else null
 	if not texture is Texture2D:
@@ -370,25 +274,6 @@ func _ensure_rump_decal() -> void:
 		decal.free()
 		return
 	_rump_decal = decal
-
-
-## The rump center: the hind-femur midpoint plus the tuned height and backset, with the
-## body-position fallback when the skeleton is unavailable.
-func rump_point() -> Vector3:
-	if body == null or not body.live():
-		return Vector3.INF
-	var back: Vector3 = body.basis().z.normalized()
-	var point: Vector3 = RumpCone.approx_point_at(body.position(), body.basis())
-	var pony := body.pony()
-	var skeleton := pony.skeleton() if pony != null else null
-	if skeleton != null:
-		var left := skeleton.find_bone("pony_femur_L")
-		var right := skeleton.find_bone("pony_femur_R")
-		if left >= 0 and right >= 0:
-			var a := skeleton.global_transform * skeleton.get_bone_global_pose(left).origin
-			var b := skeleton.global_transform * skeleton.get_bone_global_pose(right).origin
-			point = (a + b) * 0.5 + Vector3.UP * 0.08 + back * 0.10
-	return point
 
 
 ## Three pulses: four bursts at the start, two after at least one second, one after at least
@@ -434,50 +319,8 @@ func hearts_burst() -> void:
 
 ## A boop-heart burst moved to `origin` while keeping its random spread and drift.
 func hearts_burst_at(origin: Vector3) -> void:
-	if body == null or not body.live() or not origin.is_finite():
-		return
-	var pony := body.pony()
-	var boop := pony.boop() if pony != null else null
-	if boop == null:
-		return
-	var stored: Variant = boop.get("_hearts")
-	if not stored is Array:
-		return
-	var hearts: Array = stored
-	var before := hearts.size()
-	var face_view := body.face()
-	if face_view == null or not face_view.celebrate():
-		return
-	if hearts.size() <= before:
-		return
-	var first: Dictionary = hearts[before]
-	var first_origin: Vector3 = first.get("origin", origin)
-	var shift: Vector3 = origin - first_origin
-	for i: int in range(before, hearts.size()):
-		var heart: Dictionary = hearts[i]
-		var old: Vector3 = heart.get("origin", origin)
-		var moved := old + shift
-		heart["origin"] = moved
-		var sprite: Variant = heart.get("sprite")
-		if sprite is Node3D:
-			(sprite as Node3D).global_position = moved
-	L.debug("climax dock hearts=%d", [(hearts.size() - before)])
-
-
-## Her dock is the tail base on the hair skeleton; fall back to the hips if it is unavailable.
-func dock_point() -> Vector3:
 	if body == null or not body.live():
-		return Vector3.INF
-	var pony := body.pony()
-	var hair := pony.hair_skeleton() if pony != null else null
-	if hair != null:
-		var tail_bone := hair.find_bone("mTail1")
-		if tail_bone >= 0:
-			return hair.global_transform * hair.get_bone_global_pose(tail_bone).origin
-	var skeleton := pony.skeleton() if pony != null else null
-	if skeleton != null:
-		var hips := skeleton.find_bone("pony_hips")
-		if hips >= 0:
-			return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin \
-				+ body.basis().z.normalized() * 0.18 + Vector3.UP * 0.05
-	return body.position() + Vector3.UP * 0.7
+		return
+	var face_view := body.face()
+	if face_view != null:
+		face_view.celebrate_at(origin)

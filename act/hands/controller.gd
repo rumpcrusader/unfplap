@@ -281,9 +281,9 @@ func touch(kind: String) -> void:
 		_ctx().host.touch(kind)
 
 
-func impact(strength: float) -> void:
+func impact() -> void:
 	if _ctx() != null and _ctx().body_session != null:
-		_ctx().body_session.smack(strength)
+		_ctx().body_session.smack()
 
 
 ## Read the live scene handles and configs from the typed act view.

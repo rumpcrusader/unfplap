@@ -719,9 +719,9 @@ BODY_ACCESS_CASES = (
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n"
      "\tbody.pony()\n\tbody.navigator()\n\tbody.physical()\n"
      "\tbody.coat()\n\tbody.tail()\n", []),
-    ("typed body anatomy", "act/x.gd",
-     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.anatomy()\n",
-     ["body.anatomy"]),
+    ("typed body affection", "act/x.gd",
+     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.affection()\n",
+     ["body.affection"]),
     ("comment ignored", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\t# body.node()\n", []),
     ("player visible body", "act/x.gd",

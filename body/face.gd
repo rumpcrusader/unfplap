@@ -101,6 +101,32 @@ func celebrate() -> bool:
 	return true
 
 
+## Fire her heart burst and move its new entries to `origin`; false without the op or a burst.
+func celebrate_at(origin: Vector3) -> bool:
+	var boop := _boop()
+	if boop == null or not origin.is_finite():
+		return false
+	var stored: Variant = boop.get("_hearts")
+	if not stored is Array:
+		return false
+	var hearts: Array = stored
+	var before := hearts.size()
+	if not celebrate() or hearts.size() <= before:
+		return false
+	var first: Dictionary = hearts[before]
+	var first_origin: Vector3 = first.get("origin", origin)
+	var shift := origin - first_origin
+	for i: int in range(before, hearts.size()):
+		var heart: Dictionary = hearts[i]
+		var old: Vector3 = heart.get("origin", origin)
+		var moved := old + shift
+		heart["origin"] = moved
+		var sprite: Variant = heart.get("sprite")
+		if sprite is Node3D:
+			(sprite as Node3D).global_position = moved
+	return true
+
+
 ## One mouth expression write; the mouth is hers, so the caller names only the shape.
 func set_expression(name: String, amount: float) -> void:
 	var mouth := _mouth()

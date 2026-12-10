@@ -73,10 +73,11 @@ mare it finds, so the layer reaches a mare added by another mod and a mare seen 
 off joins when it is turned on. A restore puts back exactly the stream, level and pitch the player
 had, whether the switch went off, the world closed or an act took her.
 
-An act takes the same player for its own per-impact variants and gives it back when it ends, so an
-act pony never carries both layers at once and a body swap mid-act moves the exclusion with her.
-The layer owns no per-frame work: it acts on the roster's handoff, the switch and the act's start
-and end.
+An act takes the same player for its own per-impact variants through the body's flank view and
+gives it back when it ends, so an act pony never carries both layers at once and a body swap
+mid-act moves the exclusion with her. The audio service still chooses the cue; the body view only
+installs and restores the player. The layer owns no per-frame work: it acts on the roster's handoff,
+the switch and the act's start and end.
 
 ## Settings and packs
 

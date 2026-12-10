@@ -12,7 +12,6 @@ const BODY_HANDLE := preload("res://mods/unfplap/body/handle.gd")
 const GARMENT_BINDING := preload("res://mods/unfplap/body_change/garment_binding.gd")
 const LOD_BINDING := preload("res://mods/unfplap/body_change/lod_binding.gd")
 const SMACK_BINDING := preload("res://mods/unfplap/body_change/smack_binding.gd")
-const WIRE := preload("res://mods/unfplap/body_change/wire.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("body_change/api")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -271,8 +270,8 @@ func apply_form(body: Node3D, form: BODY_FORM.BodyForm) -> void:
 			else "apply"
 	_forms[body] = form
 	_revisions[body] = form.revision
-	WIRE.apply(body, form)
 	var handle := handle_for(body)
+	handle.apply_form(form)
 	_log_apply(body, form, previous, action)
 	if action == "bind":
 		_bound[body] = true
@@ -305,8 +304,9 @@ func refresh_body(body: Node3D) -> void:
 	var form := form_for(body)
 	if form == null:
 		return
-	WIRE.apply(body, form)
-	_notify_refresh(body, handle_for(body), form)
+	var handle := handle_for(body)
+	handle.apply_form(form)
+	_notify_refresh(body, handle, form)
 
 
 ## Release every binding for a body that is leaving, then drop its form.

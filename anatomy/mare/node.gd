@@ -54,11 +54,6 @@ func exit_act() -> void:
 		_act = null
 
 
-## Register the body's coat materials with the flank; the Act's reactions part reads it.
-func follow_body_coat(pony: Node3D, flank: Node) -> bool:
-	return _core.follow_body_coat(pony, flank) if is_instance_valid(_core) else false
-
-
 ## The presentation the roster calls when the body or its form changed.
 func present(handle: Variant = null) -> void:
 	if is_instance_valid(_core):

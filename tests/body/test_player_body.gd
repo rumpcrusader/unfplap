@@ -145,6 +145,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_bind()
+	_check_avatar_views()
 	_check_attachments()
 	_check_camera()
 	_check_player_view()
@@ -185,6 +186,29 @@ func _check_bind() -> void:
 
 ## The named attachment read looks on the shown body first and falls back to the rig the game
 ## moves; the player is the one handle with two nodes.
+func _check_avatar_views() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check_null(player.avatar_skeleton(), "an avatar without a skeleton reads null")
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	skeleton.add_bone("Head")
+	_avatar.add_child(skeleton)
+	check_same(player.avatar_skeleton(), skeleton, "the avatar skeleton is the visible body's")
+	var left := player.avatar_hand_offset("left")
+	check(left.origin.is_equal_approx(Vector3(0.0, 0.0, 0.07)),
+		"the palm offset falls back to 7 cm")
+	var eye := player.avatar_eye_offset()
+	check(eye.origin.is_finite(), "the eye offset is finite with the avatar defaults")
+	player.set_avatar_presenting(false)
+	check(not _avatar.visible, "parking the avatar hides it")
+	check_eq(_avatar.process_mode, Node.PROCESS_MODE_DISABLED, "parking stops its process")
+	player.set_avatar_presenting(true)
+	check(_avatar.visible, "presenting shows the avatar")
+	check_eq(_avatar.process_mode, Node.PROCESS_MODE_INHERIT, "presenting restores its process")
+	_avatar.remove_child(skeleton)
+	skeleton.free()
+
+
 func _check_attachments() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
 	var on_body := Node.new()

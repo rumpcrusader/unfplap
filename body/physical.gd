@@ -64,15 +64,10 @@ func touch_body() -> Node:
 	return _property("touch_body")
 
 
-## The smack sound the flank patch carries, or null when it has none.
-func flank_sound() -> AudioStreamPlayer3D:
-	var raw := flank_node()
-	if raw == null:
-		return null
-	var value: Variant = raw.get("sound")
-	if not value is AudioStreamPlayer3D:
-		value = raw.get_node_or_null("sound")
-	return value as AudioStreamPlayer3D if value is AudioStreamPlayer3D else null
+## True while the game's touch body reports a real hand petting her.
+func petting() -> bool:
+	var body := touch_body()
+	return body != null and bool(body.get("petting"))
 
 
 ## The typed touch-body view; null when absent. The hands use this for touch_nearest,
@@ -86,9 +81,17 @@ func touch() -> BodyFlank:
 	return _touch_view
 
 
-## The body's excitement node for the hold/kiss/wing parts; null when absent.
+## The body's excitement node, or null when absent.
 func excitement() -> Node:
 	return _property("excitement")
+
+
+## The excitement Beat timer on the current body, or null when it has none.
+func excitement_beat() -> Timer:
+	var excitement_node := excitement()
+	if excitement_node == null:
+		return null
+	return excitement_node.get_node_or_null("Beat") as Timer
 
 
 ## The body's secondary gaze object for the camera; null when absent.

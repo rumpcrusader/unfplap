@@ -99,7 +99,7 @@ func install(context: T.Context) -> bool:
 	avatar = player.anon().body()
 	if not is_instance_valid(avatar):
 		return false
-	skeleton = avatar.find_child("Skeleton3D", true, false) as Skeleton3D
+	skeleton = player.avatar_skeleton()
 	if not is_instance_valid(skeleton):
 		return false
 	# His own drivers are parked with the avatar lease; the pose we write is the only pose.
@@ -108,16 +108,7 @@ func install(context: T.Context) -> bool:
 		return false
 	_hand_offsets.clear()
 	for side: String in ["left", "right"]:
-		var offset_key := "left_hand_offset" if side == "left" else "right_hand_offset"
-		var offset_value: Variant = avatar.get(offset_key)
-		if offset_value is Transform3D and (offset_value as Transform3D).is_finite():
-			_hand_offsets[side] = offset_value
-		else:
-			# The game's measured default: the controller/palm frame is 7 cm ahead of the wrist.
-			var side_sign := -1.0 if side == "left" else 1.0
-			_hand_offsets[side] = Transform3D(
-				Basis(Vector3(0, 0, side_sign), Vector3(side_sign, 0, 0), Vector3(0, 1, 0)),
-				Vector3(0.0, 0.0, 0.07))
+		_hand_offsets[side] = player.avatar_hand_offset(side)
 	_saved_bones.clear()
 	for i in skeleton.get_bone_count():
 		_saved_bones.append(skeleton.get_bone_pose(i))
@@ -126,26 +117,14 @@ func install(context: T.Context) -> bool:
 	# The rig's own physics holds the capsule and the eye-height write; the act's placement owns both
 	# values now, so it is parked for the act and given back in `remove()`.
 	_rig_physics = player.park_physics()
-	# The desktop eye relative to the head bone, from the body's own values. `REST_FACING` is a
-	# 180° yaw, so its inverse is itself.
-	var offset: Variant = avatar.get("head_offset")
-	var head_offset: Vector3 = offset if offset is Vector3 else Vector3(0, -0.089, 0.083)
-	var forward: Variant = avatar.get("desktop_body_forward")
-	if forward is float or forward is int:
-		head_offset.z -= float(forward)
-	var scale_value: Variant = avatar.get("model_scale")
-	var model_scale := float(scale_value) if scale_value is float or scale_value is int else 1.0
-	var head := skeleton.find_bone("Head")
-	var rest := skeleton.get_bone_global_rest(head).basis.orthonormalized() if head >= 0 \
-		else Basis.IDENTITY
-	var facing := rest.inverse() * Basis(Vector3.UP, PI)
-	_eye_rel = Transform3D(facing, -(facing * head_offset * model_scale))
+	# The desktop eye relative to the head bone, from the body's own values.
+	_eye_rel = player.avatar_eye_offset()
 	_eye_saved = true
 	_eye_cached = false
 	# Nothing here hides the head mesh: `head_smd` also holds the hands, so hiding it removes the
 	# palms. The game collapses only the head bone, dropping the head vertices and leaving the
 	# hands; the eye is cached before that happens each frame.
-	avatar.visible = true
+	player.set_avatar_presenting(true)
 	active = true
 	return true
 

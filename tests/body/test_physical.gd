@@ -16,6 +16,11 @@ class FakePony extends Node3D:
 	var secondary: Object = null
 
 
+## The game touch body's petting flag.
+class FakeTouch extends Node:
+	var petting := false
+
+
 func _make_pony() -> FakePony:
 	var pony := FakePony.new()
 	root.add_child(pony)
@@ -35,6 +40,7 @@ func run() -> void:
 	_check_retarget()
 	_check_nulls()
 	_check_cuddle()
+	_check_petting_beat()
 	_check_no_direct_methods()
 	if failures == 0:
 		print("ACT_BODY_PHYSICAL_PASS")
@@ -126,6 +132,31 @@ func _check_cuddle() -> void:
 	view.clear_cuddle()
 	check(not pony.has_meta("cuddle_active"), "the clear drops the marker")
 	check(not view.cuddle_active(), "the cleared body reads no cuddle")
+	pony.free()
+
+
+func _check_petting_beat() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "petting")
+	var view := body.physical()
+	check(not view.petting(), "no touch body reads no petting")
+	check_null(view.excitement_beat(), "no excitement reads no beat")
+	var touch := FakeTouch.new()
+	touch.name = "TouchBody"
+	pony.add_child(touch)
+	pony.touch_body = touch
+	check(not view.petting(), "a resting touch body does not pet")
+	touch.petting = true
+	check(view.petting(), "the petting flag reads off the touch body")
+	var excitement := Node.new()
+	excitement.name = "Excitement"
+	pony.add_child(excitement)
+	pony.excitement = excitement
+	check_null(view.excitement_beat(), "an excitement without a Beat reads null")
+	var beat := Timer.new()
+	beat.name = "Beat"
+	excitement.add_child(beat)
+	check_same(view.excitement_beat(), beat, "the excitement Beat follows the current body")
 	pony.free()
 
 

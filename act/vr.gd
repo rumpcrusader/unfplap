@@ -154,8 +154,7 @@ func _read_hands() -> void:
 	if source == null:
 		return
 	var physical: Variant = source.physical()
-	var body: Variant = physical.touch_body() if physical != null else null
-	if body != null and bool(body.get("petting")) and touch.is_valid():
+	if physical != null and physical.petting() and touch.is_valid():
 		if touch != _touch_source:
 			_touch_source = touch
 			_touch_bridge = TOUCH_BRIDGE.new()

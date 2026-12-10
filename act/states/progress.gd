@@ -188,7 +188,7 @@ func _take_input(ctx: T.Context) -> void:
 	if ctx.input.take_smack():
 		_readiness.touch("smack")
 		if ctx.body_session != null:
-			ctx.body_session.smack(1.0)
+			ctx.body_session.smack()
 		ctx.hands.smack()
 
 

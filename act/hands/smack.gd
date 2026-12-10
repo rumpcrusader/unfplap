@@ -4,7 +4,6 @@ extends RefCounted
 const SMACK_AUDIO := preload("res://mods/unfplap/shared/smack_cues.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PORT := preload("res://mods/unfplap/act/hands/port.gd")
-const Coat := preload("res://mods/unfplap/body/coat.gd")
 
 const SMACK_COOLDOWN_MS := 200
 const SMACK_SWING_SECONDS := 0.20
@@ -24,13 +23,6 @@ const SMACK_PHASE_RAISE := 1
 const SMACK_PHASE_STRIKE := 2
 const SMACK_PHASE_CONTACT := 3
 const SMACK_PHASE_RECOVER := 4
-
-
-## The stock player state restored when the act ends.
-class SoundState extends RefCounted:
-	var stream: AudioStream = null
-	var volume_db := 0.0
-	var pitch_scale := 1.0
 
 
 ## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
@@ -56,7 +48,6 @@ var _standing := false
 var _last_ms := -10000
 var _streams: Array[AudioStream] = []
 var _stream_last := -1
-var _sound_restore: SoundState = null
 var _sound_installed := false
 
 
@@ -284,41 +275,24 @@ func _impact() -> void:
 
 
 func _impact_at(index: int, at: Vector3) -> void:
-	var coat := _coat_view()
-	if coat == null or not coat.impact_ready():
+	var view: Variant = _flank_view()
+	if view == null or not view.impact_ready():
 		return
 	_install_sound()
-	var pony := _host().pony() if _host() != null else null
-	if not is_instance_valid(pony) or not pony.has_signal("physical_reaction"):
-		coat.impact(index, at, SMACK_IMPACT_STRENGTH)
-		_notify_jiggle()
-		return
-	var sig: Signal = pony.physical_reaction
-	var links: Array = sig.get_connections()
-	for link: Variant in links:
-		var entry: Dictionary = link
-		var callable: Variant = entry.get("callable")
-		if callable is Callable and sig.is_connected(callable):
-			sig.disconnect(callable)
-	coat.impact(index, at, SMACK_IMPACT_STRENGTH)
-	for link: Variant in links:
-		var entry: Dictionary = link
-		var callable: Variant = entry.get("callable")
-		if callable is Callable and not sig.is_connected(callable):
-			sig.connect(callable)
+	view.impact_quiet(index, at, SMACK_IMPACT_STRENGTH)
 	_notify_jiggle()
 	_host().touch("smack")
 
 
 func _notify_jiggle() -> void:
-	_host().impact(SMACK_IMPACT_STRENGTH)
+	_host().impact()
 
 
-## The coat view of the presented body, or null outside an act.
-func _coat_view() -> Coat:
+## The stock flank view of the presented body, or null outside an act.
+func _flank_view() -> Variant:
 	var host := _host()
 	var body := host.body() if host != null else null
-	return body.coat() if body != null else null
+	return body.physical().flank() if body != null else null
 
 
 func _back_dir() -> Vector3:
@@ -352,11 +326,6 @@ func _return_speed() -> float:
 	return maxf(0.05, _presentation().return_speed)
 
 
-func _sound_player() -> AudioStreamPlayer3D:
-	var body := _host().body() if _host() != null else null
-	return body.physical().flank_sound() if body != null else null
-
-
 func _load_streams() -> void:
 	if not _streams.is_empty():
 		return
@@ -377,32 +346,22 @@ func _next_stream(count: int) -> int:
 
 
 func _install_sound() -> void:
-	var player := _sound_player()
-	if player == null:
+	var view: Variant = _flank_view()
+	if view == null:
 		return
 	_load_streams()
 	if _streams.is_empty():
 		_restore_sound()
 		return
-	if not _sound_installed:
-		_sound_restore = SoundState.new()
-		_sound_restore.stream = player.stream
-		_sound_restore.volume_db = player.volume_db
-		_sound_restore.pitch_scale = player.pitch_scale
-		_sound_installed = true
 	var index := _next_stream(_streams.size())
-	player.stream = _streams[index]
-	player.volume_db = SMACK_AUDIO.VOLUME_DB
-	player.pitch_scale = randf_range(SMACK_AUDIO.PITCH_MIN, SMACK_AUDIO.PITCH_MAX)
+	_sound_installed = view.install_sound(_streams[index], SMACK_AUDIO.VOLUME_DB,
+		randf_range(SMACK_AUDIO.PITCH_MIN, SMACK_AUDIO.PITCH_MAX))
 
 
 func _restore_sound() -> void:
 	if not _sound_installed:
 		return
 	_sound_installed = false
-	var player := _sound_player()
-	if player != null and _sound_restore != null:
-		player.stream = _sound_restore.stream
-		player.volume_db = _sound_restore.volume_db
-		player.pitch_scale = _sound_restore.pitch_scale
-	_sound_restore = null
+	var view: Variant = _flank_view()
+	if view != null:
+		view.restore_sound()

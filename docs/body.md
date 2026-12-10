@@ -26,7 +26,9 @@ answers the current node, form, scale, transform, collision body and identity, a
 world views for the game reads the body owns. The handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
-avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. One
+avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It
+also answers the desktop avatar's skeleton, palm and eye offsets and its presenting state, so the
+Anon pose parts ask the body instead of walking the avatar. One
 body can buck another, and the handle owns the carry too: it answers whether the player's reach
 already holds her and ends her hold interaction, and the act only decides when she uses them. It
 also carries the world-visible flags the act sets
@@ -55,7 +57,8 @@ revision refreshes without a suspend.
 
 The body owns face, reactions, kiss, wings and the per-act voice. Her expression controller and
 dialogue face are the body's own face view; the act's face part and the held post-act face ask her
-body for it, and the one-shot face serves a caller with no act. The standing wing controller holds
+body for it, and the one-shot face serves a caller with no act. The same face view owns the boop
+heart burst, including a burst moved to an authored origin, so the act names only the point. The standing wing controller holds
 both wings half-open and folds the near wing closed on the leaning side, completing the fold with
 the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
@@ -73,22 +76,27 @@ flank, touch, excitement, secondary and the cuddle markers. The wing view stands
 drives her wing node and the excitement Beat that owns the stock spread directly, and a node of
 another script reads as absent. It also returns the authored tuck rows the standing wing pose
 composes. The flank and touch answers are the body's own typed view of the patch and the touch
-body; the world service owns none. `PlayerBody` carries the player-only markers that belong to the
-rig, such as the kiss hold and the couch sleep. Flank and touch answers are null when the raw game
-part is absent or stale; a caller guards the view instead of building one from a raw node.
+body; the world service owns none. The flank view drives the stock jiggle, its radius and marks,
+the quiet impact and the stock flank player, and the handle answers the rump anchor so the reaction
+and audio parts read her body instead of the patch node. The same physical view answers whether a
+real hand is petting her and which excitement Beat the act may hold; the handle answers the game
+collision profile's floor clearance and capsule radius. `PlayerBody` carries the player-only
+markers that belong to the rig, such as the kiss hold and the couch sleep. Flank and touch answers
+are null when the raw game part is absent or stale; a caller guards the view instead of building
+one from a raw node.
 
 The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
 nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, the
 stock jiggle hit, and the sphere fitted to the coat around an authored caress point, so a hand asks
-her body for the surface instead of reading a patch node or a mesh. It registers the current and
-future coat and outline materials with the anatomy's flank patch, so the reaction part asks the
-body to follow the coat instead of reaching for her node. It composes the physical
-sub-view and follows the same retarget, keeping no node of its own.
+her body for the surface instead of reading a patch node or a mesh. The anatomy registers its
+current and future coat and outline material pairs with this view, and the reaction part asks the
+body to re-add them after the stock patch rebuilds its targets; the body never names the anatomy.
+It composes the physical sub-view and follows the same retarget, keeping no node of its own.
 
 The tail view is a third passive view. `Tail` answers where her tail is: the chain she carries — the
-devkit hair tail or a fitted body tail — its root-first bones, the root an integration gave her and
-the direction that root points. It reads her body at use and follows a retarget, so a pose modifier
-asks the body for the chain instead of resolving a skeleton or a node of its own.
+devkit hair tail or a fitted body tail — its root-first bones, the root an integration gave her,
+the direction that root points and her dock. It reads her body at use and follows a retarget, so a
+pose modifier asks the body for the chain instead of resolving a skeleton or a node of its own.
 
 Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
 place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and

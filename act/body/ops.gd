@@ -1,107 +1,63 @@
+@abstract
 extends RefCounted
-## The typed implementation contract behind `BodySession`. `BodyActions` is the one implementation;
-## the no-op defaults let a suite build a session without a scene. Consumers use `BodySession` and
-## never this file, and the lifecycle wrappers use the short names the actions owns.
+## The typed implementation contract behind `BodySession`. `BodyActions` is the one shipped
+## implementation; a suite supplies its own fake. Consumers use `BodySession` and never this file,
+## and the lifecycle wrappers use the short names the actions owns.
 
 const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
 const FaceBeat := preload("../face_beat.gd")
 
 
-func prepare(_climax_seconds: float) -> bool:
-	return true
-func enter() -> void:
-	pass
-func suspend() -> bool:
-	return true
-func resume(_form: BodyForm.BodyForm) -> bool:
-	return true
-func refresh(_previous_scale: float) -> void:
-	pass
-func release_parts() -> void:
-	pass
-func release_end() -> void:
-	pass
-func release_graph() -> void:
-	pass
+@abstract func prepare(climax_seconds: float) -> bool
+@abstract func enter() -> void
+@abstract func suspend() -> bool
+@abstract func resume(form: BodyForm.BodyForm) -> bool
+@abstract func refresh(previous_scale: float) -> void
+@abstract func release_parts() -> void
+@abstract func release_end() -> void
+@abstract func release_graph() -> void
 
-func face_enter() -> void:
-	pass
-func face_update(_dt: float) -> void:
-	pass
-func face_form(_smile: float) -> void:
-	pass
-func face_climax() -> void:
-	pass
-func face_afterglow(_close_rewarded: bool) -> void:
-	pass
-func face_beat(_moment: String, _context: FaceBeat, _debug: bool) -> void:
-	pass
-func face_beat_context() -> FaceBeat:
-	return FaceBeat.new()
-func face_upset(_mood: String) -> void:
-	pass
-func face_post_act(_context: FaceBeat) -> void:
-	pass
+@abstract func face_enter() -> void
+@abstract func face_update(dt: float) -> void
+@abstract func face_form(smile: float) -> void
+@abstract func face_climax() -> void
+@abstract func face_afterglow(close_rewarded: bool) -> void
+@abstract func face_beat(moment: String, context: FaceBeat, debug: bool) -> void
+@abstract func face_beat_context() -> FaceBeat
+@abstract func face_upset(mood: String) -> void
+@abstract func face_post_act(context: FaceBeat) -> void
 
-func impact(_event: BodyImpact) -> void:
-	pass
-func smack(_strength: float) -> void:
-	pass
-func reactions_climax() -> void:
-	pass
-func reactions_update(_dt: float) -> void:
-	pass
-func reactions_blush_tick(_dt: float) -> void:
-	pass
-func reactions_hearts_burst() -> void:
-	pass
+@abstract func impact(event: BodyImpact) -> void
+@abstract func smack() -> void
+@abstract func reactions_climax() -> void
+@abstract func reactions_update(dt: float) -> void
+@abstract func reactions_blush_tick(dt: float) -> void
+@abstract func reactions_hearts_burst() -> void
 
-func kiss_begin(_side: float) -> bool:
-	return false
-func kiss_end() -> void:
-	pass
-func kiss_tick(_dt: float) -> void:
-	pass
-func kiss_shown() -> bool:
-	return false
-func kiss_set_shown(_shown: bool) -> void:
-	pass
-func kiss_active() -> bool:
-	return false
-func kiss_amount() -> float:
-	return 0.0
-func kiss_set_amount(_value: float) -> void:
-	pass
-func kiss_side() -> float:
-	return 0.0
-func kiss_set_side(_value: float) -> void:
-	pass
-func kiss_reads(_live: bool, _camera: Camera3D, _lean_side: float, _height_scale: float,
-		_lean_scale: float) -> void:
-	pass
+@abstract func kiss_begin(side: float) -> bool
+@abstract func kiss_end() -> void
+@abstract func kiss_tick(dt: float) -> void
+@abstract func kiss_shown() -> bool
+@abstract func kiss_set_shown(shown: bool) -> void
+@abstract func kiss_active() -> bool
+@abstract func kiss_amount() -> float
+@abstract func kiss_set_amount(value: float) -> void
+@abstract func kiss_side() -> float
+@abstract func kiss_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: float,
+		lean_scale: float) -> void
 
-func wings_tick(_dt: float, _family: String, _satisfaction: float, _seconds: float,
-		_lean_side: float) -> void:
-	pass
-func wings_afterglow_tick(_dt: float) -> void:
-	pass
-func wings_begin_afterglow() -> void:
-	pass
+@abstract func wings_tick(dt: float, family: String, satisfaction: float, seconds: float,
+		lean_side: float) -> void
+@abstract func wings_afterglow_tick(dt: float) -> void
+@abstract func wings_begin_afterglow() -> void
 
-func voice_tick(_dt: float, _state: String, _rate: float, _climax: bool) -> void:
-	pass
-func mouth_kiss() -> void:
-	pass
-func voice_climax() -> void:
-	pass
+@abstract func voice_tick(dt: float, state: String, rate: float, climax: bool) -> void
+@abstract func mouth_kiss() -> void
+@abstract func voice_climax() -> void
 
-func anatomy_react() -> void:
-	pass
+@abstract func anatomy_react() -> void
 
-func debug_face_rows(_context: FaceBeat) -> Array[String]:
-	return []
-func debug_face_force(_face: String) -> bool:
-	return false
-func debug_face_sync_settings(_debug: bool) -> void:
-	pass
+@abstract func debug_face_rows(context: FaceBeat) -> Array[String]
+@abstract func debug_face_force(face: String) -> bool
+@abstract func debug_face_sync_settings(debug: bool) -> void

@@ -27,7 +27,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
+const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

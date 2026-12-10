@@ -36,6 +36,18 @@ static var _cache: Dictionary = {}
 static var _order: Array = []
 
 var _owner_ref: WeakRef = null
+## The coat and outline material/mesh pairs another owner follows, re-added on demand.
+var _targets: Array[Target] = []
+
+
+## One coat or outline material and the mesh it draws, registered by another owner.
+class Target extends RefCounted:
+	var material: ShaderMaterial
+	var mesh: MeshInstance3D
+
+	func _init(material_in: ShaderMaterial, mesh_in: MeshInstance3D) -> void:
+		material = material_in
+		mesh = mesh_in
 
 
 ## One coat query answer: the point, its outward normal, and which surface answered it.
@@ -358,16 +370,40 @@ func update_pose() -> void:
 	view.update_surface(surface, sk, _frame_of(flank))
 
 
-## Hand the anatomy the body node and its raw flank so it can follow the coat she wears. False
-## without the anatomy, the body or the patch.
-func follow(anatomy: Object) -> bool:
-	var node := _node()
+## Register the coat and outline targets another owner follows. The body re-adds them whenever the
+## stock patch rebuilds its jiggle targets; false without a patch or a valid target.
+func add_targets(pairs: Array[Target]) -> bool:
+	_targets.clear()
+	for target: Target in pairs:
+		if target != null and target.material != null and target.mesh != null:
+			_targets.append(target)
+	return refresh_targets()
+
+
+## Re-add the registered targets to the stock patch's target list; false when nothing is
+## registered or the patch is absent.
+func refresh_targets() -> bool:
 	var flank := _flank()
-	if node == null or flank == null or not is_instance_valid(anatomy) \
-			or not anatomy.has_method("follow_body_coat"):
+	if flank == null:
 		return false
-	anatomy.call("follow_body_coat", node, flank)
-	return true
+	var targets: Variant = flank.get("_jiggle_targets")
+	if not targets is Array:
+		return false
+	for target: Target in _targets:
+		var found := false
+		for live: Variant in targets as Array:
+			if live is Array and not (live as Array).is_empty() \
+					and (live as Array)[0] == target.material:
+				found = true
+				break
+		if not found:
+			(targets as Array).append([target.material, target.mesh])
+	return not _targets.is_empty()
+
+
+## Drop the registered pairs; the next owner registers its own.
+func clear_targets() -> void:
+	_targets.clear()
 
 
 ## Refine a patch-local point onto its real triangle so the palm normal follows the coat; null

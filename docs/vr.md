@@ -22,7 +22,7 @@ turns; that fallback is the axis, not a stand-in for a frame the anatomy does no
 
 The right hand's primary click is the act key. Its face button toggles the anatomy hole, and the
 left hand's face button emits the oral command while the anatomy gate is open. A real hand petting
-her is the act's own caress event.
+her, read through the body's physical view, is the act's own caress event.
 
 Depth is movement of the hips along the act's forward axis from the reference the tracker gave when
 it first reported, not a button. The controller prefers a body tracker's hip joint and otherwise

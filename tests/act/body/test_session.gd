@@ -82,7 +82,7 @@ class FakeOps extends BODY_OPS:
 	func impact(_event: BodyImpact) -> void:
 		calls.append("impact")
 
-	func smack(_strength: float) -> void:
+	func smack() -> void:
 		calls.append("smack")
 
 	func reactions_climax() -> void:
@@ -128,9 +128,6 @@ class FakeOps extends BODY_OPS:
 	func kiss_side() -> float:
 		calls.append("kiss_side")
 		return 0.2
-
-	func kiss_set_side(_value: float) -> void:
-		calls.append("kiss_set_side")
 
 	func kiss_reads(_live: bool, _camera: Camera3D, _lean_side: float, _height_scale: float,
 			_lean_scale: float) -> void:
@@ -280,7 +277,7 @@ func _check_presentation_verbs() -> void:
 	session.face_upset("annoyed")
 	session.face_post_act(BEAT.new())
 	session.impact(BODY_IMPACT.new())
-	session.smack(1.0)
+	session.smack()
 	session.reactions_climax()
 	session.reactions_update(0.016)
 	session.reactions_blush_tick(0.016)
@@ -292,7 +289,6 @@ func _check_presentation_verbs() -> void:
 	check(session.kiss_shown(), "the kiss shown read answers the implementation")
 	session.kiss_set_shown(true)
 	session.kiss_set_amount(0.4)
-	session.kiss_set_side(0.1)
 	session.kiss_tick(0.016)
 	session.kiss_end()
 	session.kiss_reads(true, null, 0.2, 1.0, 0.8)
@@ -311,7 +307,7 @@ func _check_presentation_verbs() -> void:
 		"face_afterglow", "face_beat", "face_upset", "face_post_act", "impact", "smack",
 		"reactions_climax", "reactions_update", "reactions_blush_tick", "reactions_hearts_burst",
 		"kiss_begin", "kiss_active", "kiss_amount", "kiss_side", "kiss_shown", "kiss_set_shown",
-		"kiss_set_amount", "kiss_set_side", "kiss_tick", "kiss_end", "kiss_reads", "wings_tick",
+		"kiss_set_amount", "kiss_tick", "kiss_end", "kiss_reads", "wings_tick",
 		"wings_afterglow_tick", "wings_begin_afterglow", "voice_tick", "voice_climax", "mouth_kiss",
 		"anatomy_react", "debug_face_rows", "debug_face_force", "debug_face_sync_settings"]
 	check_eq(_ops.calls, expected, "the session delegates every presentation verb once")
@@ -367,7 +363,9 @@ func _check_refresh() -> void:
 	form.body_scale = 1.2
 	_emitted.clear()
 	session.form_changed.connect(func(_value: BODY_FORM.BodyForm) -> void: _emitted.append(1))
-	session.refresh_form(form)
+	var previous := session.mare().form()
+	BODY.for_id(PONY_ID, _other_node, form)
+	session.refresh_body(_other_node, session.mare(), previous)
 	check_eq(_ops.calls, ["prepare", "refresh(1.00)"], "the refresh passes the previous scale")
 	check_eq(_emitted.size(), 1, "a refresh emits the form once")
 	check_approx(session.mare().form().body_scale, 1.2, "the handle carries the new form")
@@ -375,9 +373,11 @@ func _check_refresh() -> void:
 	_ops.calls.clear()
 	var later := BODY_FORM.default_form(_other_node)
 	later.body_scale = 1.4
-	session.refresh_form(later)
+	BODY.for_id(PONY_ID, _other_node, later)
+	session.refresh_body(_other_node, session.mare(), form)
 	check_empty(_ops.calls, "a suspended session takes no refresh")
-	check_approx(session.mare().form().body_scale, 1.2, "a suspended refresh keeps the form")
+	check_approx(session.mare().form().body_scale, 1.4,
+		"the form store adopts while the session is suspended")
 	session.release_graph()
 
 
@@ -440,7 +440,7 @@ func _check_freed_service() -> void:
 	check(session.prepare_act(5.0), "the freed-service fixture prepares")
 	_service.free()
 	session.begin_exit()
-	session.refresh_form(BODY_FORM.default_form(_mare_node))
+	session.refresh_body(_mare_node, session.mare(), BODY_FORM.default_form(_mare_node))
 	check(not session._is_live(), "a freed body-change service leaves the session not live")
 	session.release_graph()
 	_service = null

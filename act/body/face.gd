@@ -36,7 +36,7 @@ const MISSIONARY_FACE := AFFECTIONATE_FACE
 ## The stable body the face writes to. It is a handle, so a body swap re-points it and the cached
 ## pony view follows through `bind`.
 var body: Body = null
-## The node the mood face and its hold timer are parented under.
+## The node the held mood face is parented under.
 var host: Node = null
 ## The presented pony view at the last bind, so a retarget of the same handle still reads as a
 ## change.
@@ -56,8 +56,6 @@ var stare_release_until := 0.0
 var act_eyes_released := false
 ## The held post-act face node, or null.
 var mood_face: MoodFace = null
-## The hold timer behind `set_face()`, parented to the host and freed by `shutdown()`.
-var face_timer: Timer = null
 ## The warm prompt note that goes with a positive post-act face.
 var warm_note := false
 ## Mirrors `features.face_debug` for the part's own logs.
@@ -176,24 +174,17 @@ func beat_context() -> Beat:
 	return Beat.new()
 
 
-## The act's smile and lids, with an optional hold that clears it again. The timer is created on
-## the first call and parented to the host, so a facade built without a tree simply skips the hold.
-func set_face(smile: float, lids: float, hold_seconds := 0.0) -> void:
+## The act's smile and lids.
+func set_face(smile: float, lids: float) -> void:
 	var face_view := _face()
 	if face_view == null or face_view.controller() == null:
 		return
 	face_view.touch("unfplap_state", smile, 0.0)
 	face_view.stare(true, lids)
-	if hold_seconds > 0.0:
-		var timer := _timer()
-		if is_instance_valid(timer):
-			timer.start(hold_seconds)
 
 
-## Clear the act's smile and lids. A held timer is stopped first.
+## Clear the act's smile and lids.
 func clear_face() -> void:
-	if is_instance_valid(face_timer):
-		face_timer.stop()
 	_end_glance_face()
 	var face_view := _face()
 	if face_view == null or face_view.controller() == null:
@@ -267,20 +258,6 @@ func act_beat(moment: String, context: Beat, debug: bool) -> void:
 ## re-assert the lids after it.
 func release_stare() -> void:
 	stare_release_until = 0.0
-
-
-## The hold timer, created on first use under the host.
-func _timer() -> Timer:
-	if is_instance_valid(face_timer):
-		return face_timer
-	if not _host_ok():
-		return null
-	face_timer = Timer.new()
-	face_timer.name = "UnfplapFaceTimer"
-	face_timer.one_shot = true
-	face_timer.timeout.connect(clear_face)
-	host.add_child(face_timer)
-	return face_timer
 
 
 ## One act moment; the Act gathers its context.
@@ -466,9 +443,6 @@ func shutdown() -> void:
 	if is_instance_valid(mood_face):
 		mood_face.queue_free()
 	mood_face = null
-	if is_instance_valid(face_timer):
-		face_timer.queue_free()
-	face_timer = null
 	act_eyes_released = false
 	warm_note = false
 

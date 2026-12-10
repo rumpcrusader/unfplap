@@ -125,7 +125,7 @@ BODY_FORBIDDEN_ACT = (
 BODY_IMPL_NAMES = ("prepare", "suspend", "resume", "refresh", "release_parts", "release_end")
 BODY_LIFECYCLE_NAMES = (
     "prepare_act", "enter_act", "begin_exit", "suspend_for_swap", "resume_after_swap",
-    "refresh_form", "exit_parts", "exit_end",
+    "exit_parts", "exit_end",
 )
 BODY_REMOVED_NAMES = ("_rebind", "_adopt_swap_body", "release_contacts")
 BODY_PHYSICAL_METHODS = (

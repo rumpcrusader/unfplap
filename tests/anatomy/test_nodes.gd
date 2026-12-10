@@ -18,7 +18,6 @@ class StubCore extends CORE:
 	var begins: Array = []
 	var rests: Array = []
 	var winks: Array = []
-	var coats := 0
 	var entrance := Vector3(1.0, 2.0, 3.0)
 	var body: CORE.AnonBody = null
 
@@ -43,10 +42,6 @@ class StubCore extends CORE:
 
 	func rest(pony: Node3D, open: float) -> void:
 		rests.append({"pony": pony, "open": open})
-
-	func follow_body_coat(_pony: Node3D, _flank: Node) -> bool:
-		coats += 1
-		return true
 
 
 ## The heat node's three reads, without a cycle.
@@ -141,16 +136,11 @@ func _check_names() -> void:
 ## Present, withdraw and the coat hook each reach the one shared core.
 func _check_presentation() -> void:
 	var presents := _core.presents.size()
-	var coats := _core.coats
 	var withdraws := _core.withdraws.size()
 	var node := MARE.new(_mare, _heat, _core)
 	node.present()
 	check_eq(_core.presents.size(), presents + 1, "present reaches the core once")
 	check_same(_core.presents[presents], _mare, "the core presents the node's own body")
-	var flank := Node.new()
-	check(node.follow_body_coat(_mare, flank), "the coat hook answers the core's own answer")
-	check_eq(_core.coats, coats + 1, "the coat hook reaches the core once")
-	flank.free()
 	node.withdraw()
 	check_eq(_core.withdraws.size(), withdraws + 1, "withdraw reaches the core once")
 	check_same(_core.withdraws[withdraws], _mare, "the core withdraws the node's own body")

@@ -21,11 +21,12 @@ and kept; an invalid body has none.
 
 ## The apply path
 
-One write applies a form to a body, and everything that must follow a form change hangs off it. An
-impossible or non-finite scale is clamped to what the body can carry before any binding sees it. The
-form is stored with a revision and only what actually changed is touched: a body taking its first
-form binds, the same body with a new revision or changed values refreshes, and the same form applied
-again does nothing.
+One write applies a form to a body, and everything that must follow a form change hangs off it. The
+body handle writes the form's mirror keys and live scale onto the presented body; the service keeps
+the store, the revision and the fan-out. An impossible or non-finite scale is clamped to what the
+body can carry before any binding sees it. The form is stored with a revision and only what
+actually changed is touched: a body taking its first form binds, the same body with a new revision
+or changed values refreshes, and the same form applied again does nothing.
 
 A provider can learn a detail after the body is up: a prepared form may gain its tail root a few
 frames later, the next prepare bumps the revision, and the refresh path re-seats the tail without a

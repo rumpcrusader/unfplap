@@ -11,7 +11,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/mood_face")
 
 const DURATION := 300.0
-const MOOD_FACES := ActFace.MOOD_FACES
 const MOOD_CHECK_SECONDS := 0.5
 
 signal finished(reason: String)

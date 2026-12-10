@@ -21,7 +21,7 @@ const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
+const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const BODY_ACTIONS := preload("res://mods/unfplap/act/body/actions.gd")
 const STOOL_SERVICE := preload("res://mods/unfplap/stool/api.gd")
 

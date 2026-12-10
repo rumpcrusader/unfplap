@@ -21,6 +21,7 @@ class FakePony extends Node3D:
 	var posture_requests: Array[String] = []
 	var velocity := Vector3.ZERO
 	var joint_limits: Resource = null
+	var profile: Variant = null
 
 	func is_held() -> bool:
 		return held
@@ -106,6 +107,7 @@ func run() -> void:
 	_check_state()
 	_check_rest_eye()
 	_check_face_point()
+	_check_capsule()
 	_check_buck()
 	_check_velocity()
 	_check_attach_node()
@@ -298,6 +300,19 @@ func _check_face_point() -> void:
 
 ## The body-to-body buck: no attachment and a dead target never reach the game, and a live one
 ## hands the game the target's presented physics body.
+func _check_capsule() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "capsule")
+	check_approx(body.capsule_clearance(), 1.2,
+		"a body without a profile uses the clearance fallback")
+	check_approx(body.capsule_radius(), 0.25,
+		"a body without a profile uses the radius fallback")
+	pony.profile = {"clearance": 1.5, "radius": 0.3}
+	check_approx(body.capsule_clearance(), 1.5, "the clearance reads off the collision profile")
+	check_approx(body.capsule_radius(), 0.3, "the radius reads off the collision profile")
+	pony.free()
+
+
 func _check_buck() -> void:
 	var pony := _make_pony()
 	var body := BODY.new(pony, "buck")

@@ -322,13 +322,10 @@ func release_beat(owner: String) -> void:
 func _resolve_beat() -> void:
 	if body == null or not body.live():
 		return
-	var excitement := body.physical().excitement()
-	if excitement == null:
+	var beat := body.physical().excitement_beat()
+	if beat == null:
 		return
-	var beat: Variant = excitement.get_node_or_null("Beat")
-	if not beat is Timer:
-		return
-	_beat = beat as Timer
+	_beat = beat
 	_beat_paused = _beat.paused
 	_beat_saved = true
 

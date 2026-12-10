@@ -23,7 +23,6 @@ var affection: Node = null
 ## True while the act's stock kiss is live.
 var want := false
 var weight := 0.0
-var debug := ""
 
 var _rig := Rig.new()
 var _head := -1
@@ -108,7 +107,6 @@ func _lower_front(sk: Skeleton3D, goal: Vector3, mouth_in_head: Vector3) -> void
 		if not moved:
 			return
 		bowed += step * float(_spine.size())
-	debug = "bow=%.1f" % rad_to_deg(bowed)
 
 
 ## One CCD step: turn `bone` so her lips move toward the goal, at most its step.

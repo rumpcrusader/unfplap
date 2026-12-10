@@ -11,6 +11,11 @@ const HAIR_NAMES: Array[String] = ["mTail1", "mTail2", "mTail3", "mTail4", "mTai
 const BODY_NAMES: Array[String] = ["pony_tail_01", "pony_tail_02", "pony_tail_03",
 	"pony_tail_04", "pony_tail_05"]
 
+## The fallback dock offsets from the hips, and the last-resort height over her origin.
+const DOCK_BACK_M := 0.18
+const DOCK_UP_M := 0.05
+const DOCK_FALLBACK_UP_M := 0.7
+
 ## One resolved chain: the skeleton that owns it, its root-first bones and which one it is.
 class Chain extends RefCounted:
 	var skeleton: Skeleton3D = null
@@ -82,6 +87,28 @@ func root() -> Node3D:
 	if not value is Node3D:
 		value = node.get("tail_pose_root")
 	return value as Node3D if is_instance_valid(value) else null
+
+
+## Her dock: the tail base on the hair skeleton, the hips fallback, then her origin. INF when the
+## handle has no live body.
+func dock_point() -> Vector3:
+	var owner: Variant = _owner()
+	if owner == null or not owner.live():
+		return Vector3.INF
+	var view := _view()
+	if view != null:
+		var hair := view.hair_skeleton()
+		if hair != null:
+			var tail_bone := hair.find_bone("mTail1")
+			if tail_bone >= 0:
+				return hair.global_transform * hair.get_bone_global_pose(tail_bone).origin
+		var skeleton := view.skeleton()
+		if skeleton != null:
+			var hips := skeleton.find_bone("pony_hips")
+			if hips >= 0:
+				return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin \
+					+ owner.basis().z.normalized() * DOCK_BACK_M + Vector3.UP * DOCK_UP_M
+	return owner.position() + Vector3.UP * DOCK_FALLBACK_UP_M
 
 
 ## The direction a custom tail root points along, from its own bones; the model's rear otherwise.

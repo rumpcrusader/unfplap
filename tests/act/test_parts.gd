@@ -7,7 +7,7 @@ const INPUT := preload("res://mods/unfplap/act/input.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
+const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -253,7 +253,7 @@ class StubSession extends SESSION:
 	func _init() -> void:
 		pass
 
-	func smack(_strength: float) -> void:
+	func smack() -> void:
 		smacks += 1
 
 

@@ -21,7 +21,7 @@ BODY_HANDLE = "body/handle.gd"
 PLAYER_BODY = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
 
-BODY_METHODS = ("node", "anatomy", "affection")
+BODY_METHODS = ("node", "affection")
 PLAYER_METHODS = ("node", "rig", "visible_body", "affection")
 
 # The act context fields and the body-session reads that always mean a body handle.
@@ -38,7 +38,6 @@ PLAYER_RECEIVERS = {
 
 REASONS = {
     "body.node": "The body node is still handed to a stock scene API; waits for a typed body action.",
-    "body.anatomy": "The anatomy view is still read directly; waits for a typed body action.",
     "player.node": "The player node is still read directly; waits for a typed player action.",
     "player.rig": "The game rig is still the direct target of a player-side API; waits for a typed player action.",
     "player.visible_body": "The stock affection or pose API takes the visible body node; waits for a typed action.",

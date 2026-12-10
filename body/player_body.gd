@@ -86,6 +86,58 @@ func anon() -> World.Anon:
 	return _anon()
 
 
+## The visible avatar's skeleton; null when the player has no desktop body.
+func avatar_skeleton() -> Skeleton3D:
+	var avatar := _anon().body()
+	if not is_instance_valid(avatar):
+		return null
+	return avatar.find_child("Skeleton3D", true, false) as Skeleton3D
+
+
+## The game's palm-to-wrist offset for one side, with the measured 7 cm default.
+func avatar_hand_offset(side: String) -> Transform3D:
+	var avatar := _anon().body()
+	if is_instance_valid(avatar):
+		var key := "left_hand_offset" if side == "left" else "right_hand_offset"
+		var value: Variant = avatar.get(key)
+		if value is Transform3D and (value as Transform3D).is_finite():
+			return value
+	var side_sign := -1.0 if side == "left" else 1.0
+	return Transform3D(
+		Basis(Vector3(0, 0, side_sign), Vector3(side_sign, 0, 0), Vector3(0, 1, 0)),
+		Vector3(0.0, 0.0, 0.07))
+
+
+## The desktop eye relative to the avatar's head bone, from the body's own exports.
+func avatar_eye_offset() -> Transform3D:
+	var avatar := _anon().body()
+	var skeleton := avatar_skeleton()
+	if not is_instance_valid(avatar) or skeleton == null:
+		return Transform3D.IDENTITY
+	var offset: Variant = avatar.get("head_offset")
+	var head_offset: Vector3 = offset if offset is Vector3 else Vector3(0, -0.089, 0.083)
+	var forward: Variant = avatar.get("desktop_body_forward")
+	if forward is float or forward is int:
+		head_offset.z -= float(forward)
+	var scale_value: Variant = avatar.get("model_scale")
+	var model_scale := float(scale_value) if scale_value is float or scale_value is int else 1.0
+	var head := skeleton.find_bone("Head")
+	var rest := skeleton.get_bone_global_rest(head).basis.orthonormalized() \
+		if head >= 0 else Basis.IDENTITY
+	var facing := rest.inverse() * Basis(Vector3.UP, PI)
+	return Transform3D(facing, -(facing * head_offset * model_scale))
+
+
+## Show or park the visible avatar; the caller owns the presentation.
+func set_avatar_presenting(presenting: bool) -> void:
+	var avatar := _anon().body()
+	if not is_instance_valid(avatar):
+		return
+	avatar.visible = presenting
+	avatar.process_mode = Node.PROCESS_MODE_INHERIT if presenting \
+		else Node.PROCESS_MODE_DISABLED
+
+
 ## The standing VR act asks the player handle for its XR rig instead of walking the rig itself;
 ## the raw read belongs here, and the returned view follows every retarget.
 func xr() -> XrView:

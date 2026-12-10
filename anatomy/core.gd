@@ -7,6 +7,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const Body := preload("res://mods/unfplap/body/handle.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
@@ -279,11 +280,15 @@ func present(pony: Node3D, handle: Body = null) -> void:
 		return
 	_parts.remember(pony, handle)
 	_parts.attach(pony, Callable(self, "_emit_status"))
+	_follow_body_coat(pony)
 
 
 ## Idempotent. Releases the controller, tail row and form.
 func withdraw(pony: Node3D) -> void:
 	if is_instance_valid(pony) and _parts != null:
+		var handle := _parts.handle_for(pony)
+		if handle != null:
+			handle.coat().clear_targets()
 		_parts.detach(pony)
 		_garments.erase(pony)
 
@@ -375,28 +380,39 @@ func rebuild_garment() -> void:
 
 # --------------------------------------------------------------------------- body coat
 
-## Idempotent and cheap: register the current and future coat/outline materials with the flank.
-func follow_body_coat(pony: Node3D, flank: Node) -> bool:
-	if _parts == null or not is_instance_valid(flank):
+## Her body owns the stock target list, so this hook runs on every present and a rebuilt patch
+## gets the anatomy pairs back.
+func _follow_body_coat(pony: Node3D) -> bool:
+	if _parts == null:
 		return false
 	var controller := _parts.controller(pony)
 	if not is_instance_valid(controller) or not controller.is_attached():
 		return false
-	var targets: Variant = flank.get("_jiggle_targets")
-	if not targets is Array:
+	var pairs := _coat_pairs(controller)
+	if pairs.is_empty():
 		return false
+	var handle := _parts.handle_for(pony)
+	if handle == null:
+		return false
+	return handle.coat().add_targets(pairs)
+
+
+## The anatomy's own coat and outline targets, refreshed once when the controller has none.
+func _coat_pairs(controller: CONTROLLER) -> Array[Coat.Target]:
 	var pairs: Variant = controller.body_coat_targets()
 	if pairs is Array and (pairs as Array).is_empty():
 		controller.body_coat_refresh()
 		pairs = controller.body_coat_targets()
-	if pairs is Array and not (pairs as Array).is_empty():
+	var out: Array[Coat.Target] = []
+	if pairs is Array:
 		for pair: Variant in pairs as Array:
 			if pair is Array and (pair as Array).size() >= 2 \
 					and (pair as Array)[0] is ShaderMaterial \
 					and (pair as Array)[1] is MeshInstance3D:
-				_add_coat_target(targets as Array, (pair as Array)[0] as ShaderMaterial,
-					(pair as Array)[1] as MeshInstance3D)
-		return true
+				out.append(Coat.Target.new(pair[0] as ShaderMaterial,
+					pair[1] as MeshInstance3D))
+	if not out.is_empty():
+		return out
 	var body: Variant = controller.body_coat_mesh()
 	var material: Variant = controller.body_coat_material()
 	if not body is MeshInstance3D or not material is ShaderMaterial:
@@ -404,20 +420,12 @@ func follow_body_coat(pony: Node3D, flank: Node) -> bool:
 		body = controller.body_coat_mesh()
 		material = controller.body_coat_material()
 	if not body is MeshInstance3D or not material is ShaderMaterial:
-		return false
-	_add_coat_target(targets as Array, material as ShaderMaterial, body as MeshInstance3D)
+		return out
+	out.append(Coat.Target.new(material as ShaderMaterial, body as MeshInstance3D))
 	var outline: Variant = controller.body_outline_material()
 	if outline is ShaderMaterial:
-		_add_coat_target(targets as Array, outline as ShaderMaterial, body as MeshInstance3D)
-	return true
-
-
-func _add_coat_target(targets: Array, material: ShaderMaterial, body: MeshInstance3D) -> void:
-	for target: Variant in targets:
-		if target is Array and not (target as Array).is_empty() \
-				and (target as Array)[0] == material:
-			return
-	targets.append([material, body])
+		out.append(Coat.Target.new(outline as ShaderMaterial, body as MeshInstance3D))
+	return out
 
 
 # --------------------------------------------------------------------------- debug

@@ -154,9 +154,8 @@ func stand_beside_bed(rest: Node3D, seat: Node3D) -> void:
 	var pony := body.collision()
 	if pony == null:
 		return
-	var profile: Variant = pony.get("profile")
-	var clearance := float(profile.get("clearance")) if profile != null else 1.2
-	var radius := float(profile.get("radius")) if profile != null else 0.25
+	var clearance := body.capsule_clearance()
+	var radius := body.capsule_radius()
 	var front := WORLD.bed(rest).couch_approach(seat)
 	var fallback: Vector3 = seat.global_position
 	if front.is_finite():

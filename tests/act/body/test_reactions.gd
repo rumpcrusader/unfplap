@@ -6,10 +6,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const REACTIONS := preload("res://mods/unfplap/act/body/reactions.gd")
 const BODY := preload("res://mods/unfplap/body/handle.gd")
+const FLANK := preload("res://mods/unfplap/body/flank.gd")
+const COAT := preload("res://mods/unfplap/body/coat.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
 const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 
@@ -38,59 +39,6 @@ class FakeTailHost extends RefCounted:
 
 	func thrust(weight: float) -> void:
 		last_strength = weight
-
-
-class FakeAnatomy extends ANATOMY:
-	var mesh: MeshInstance3D
-	var material: ShaderMaterial
-	var outline: ShaderMaterial
-	var target_pairs: Array = []
-	var refreshes := 0
-
-	func is_attached() -> bool:
-		return true
-
-	func body_coat_mesh() -> MeshInstance3D:
-		return mesh
-
-	func body_coat_material() -> ShaderMaterial:
-		return material
-
-	func body_outline_material() -> ShaderMaterial:
-		return outline
-
-	func body_coat_targets() -> Array:
-		return target_pairs
-
-	func body_coat_refresh() -> void:
-		refreshes += 1
-
-	func follow_body_coat(_pony: Node3D, flank: Node) -> bool:
-		if not is_instance_valid(flank):
-			return false
-		var targets: Variant = flank.get("_jiggle_targets")
-		if not targets is Array:
-			return false
-		if target_pairs.is_empty():
-			body_coat_refresh()
-		for pair: Variant in target_pairs:
-			if pair is Array and (pair as Array).size() >= 2:
-				var material_pair: Variant = (pair as Array)[0]
-				var body_node: Variant = (pair as Array)[1]
-				if material_pair is ShaderMaterial and body_node is MeshInstance3D:
-					_add(targets, material_pair, body_node)
-		if target_pairs.is_empty() and material != null and mesh != null:
-			_add(targets, material, mesh)
-			if outline != null:
-				_add(targets, outline, mesh)
-		return true
-
-	func _add(targets: Array, shader: ShaderMaterial, body_node: MeshInstance3D) -> void:
-		for target: Variant in targets:
-			if target is Array and not (target as Array).is_empty() \
-					and (target as Array)[0] == shader:
-				return
-		targets.append([shader, body_node])
 
 
 class FakeBoop extends GAME_BOOP:
@@ -177,45 +125,44 @@ func _check_body_coat_target() -> void:
 	var pony := FakePony.new()
 	var flank := _flank_on(pony)
 	var mesh := MeshInstance3D.new()
-	var anatomy := FakeAnatomy.new()
-	anatomy.mesh = mesh
-	anatomy.material = ShaderMaterial.new()
-	anatomy.outline = ShaderMaterial.new()
+	var body_material := ShaderMaterial.new()
+	var outline := ShaderMaterial.new()
+	root.add_child(mesh)
 	flank._jiggle_targets = []
 	var was_on := C.body_coat_deform
 	C._set_value("body_coat_deform", true)
 	var reactions := REACTIONS.new(_body(pony))
-	reactions.wire(anatomy)
-	check(not reactions.body.coat().follow(null), "the coat view refuses a missing anatomy")
-	check(reactions.body.coat().follow(anatomy),
-		"the coat view registers the anatomy with the flank")
-	flank._jiggle_targets = []
-	anatomy.refreshes = 0
-	root.add_child(mesh)
-	root.add_child(anatomy)
-	reactions.body_coat_target()
+	check(not reactions.body.coat().refresh_targets(),
+		"the coat view refreshes no targets before registration")
+	var targets: Array[COAT.Target] = [COAT.Target.new(body_material, mesh),
+		COAT.Target.new(outline, mesh)]
+	check(reactions.body.coat().add_targets(targets),
+		"the coat view registers the material pairs with the flank")
 	check(flank._jiggle_targets.size() == 2, "body and outline join the jiggle targets")
-	check(anatomy.refreshes == 1, "an empty target list refreshes the anatomy coat")
+	flank._jiggle_targets = []
+	reactions.body_coat_target()
+	check(flank._jiggle_targets.size() == 2, "the reaction re-adds the registered targets")
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 2, "the body target is not duplicated")
 	var near_mesh := MeshInstance3D.new()
 	var near_material := ShaderMaterial.new()
 	root.add_child(near_mesh)
-	anatomy.target_pairs = [[anatomy.material, mesh], [anatomy.outline, mesh],
-		[near_material, near_mesh]]
+	targets = [COAT.Target.new(body_material, mesh), COAT.Target.new(outline, mesh),
+		COAT.Target.new(near_material, near_mesh)]
+	check(reactions.body.coat().add_targets(targets),
+		"a later registration replaces the pairs")
 	flank._jiggle_targets = []
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 3, "the near coat target joins the jiggle targets")
 	reactions.body_coat_target()
 	check(flank._jiggle_targets.size() == 3, "the near coat target is not duplicated")
 	C._set_value("body_coat_deform", false)
+	flank._jiggle_targets = []
 	reactions.body_coat_target()
-	check(flank._jiggle_targets.size() == 3, "the coat target is skipped when the flag is off")
+	check(flank._jiggle_targets.is_empty(), "the coat target is skipped when the flag is off")
 	C._set_value("body_coat_deform", was_on)
 	root.remove_child(near_mesh)
 	near_mesh.free()
-	root.remove_child(anatomy)
-	anatomy.free()
 	root.remove_child(mesh)
 	mesh.free()
 	root.remove_child(pony)
@@ -260,7 +207,7 @@ func _check_thrust() -> void:
 	reactions.configure(tune({"intensity": 0.2, "radius": 0.26}, "standing", 0.66))
 	reactions.thrust(0.8)
 	check(flank.jiggle_calls == 1, "a thrust starts one jiggle")
-	check(near(flank._jiggle_amount, 0.8 * REACTIONS.JIGGLE_RUMP_SCALE * 0.66 * 0.2),
+	check(near(flank._jiggle_amount, 0.8 * FLANK.JIGGLE_RUMP_SCALE * 0.66 * 0.2),
 		"the resolved jiggle amount scales with the stroke, size and intensity")
 	check(flank.processed == 1, "the first jiggle frame is refreshed after scaling")
 	check(not first_mark.visible, "the rump mark stays hidden as the jiggle center")
@@ -280,12 +227,12 @@ func _check_smack() -> void:
 	var reactions := REACTIONS.new(_body(pony))
 	reactions.bind_tail(tail)
 	reactions.configure(tune({"smack_intensity": 0.5}, "standing", 1.0))
-	reactions.smack(0.8)
+	reactions.smack()
 	check(near(flank._jiggle_amount, 0.04), "the act smack scales the resolved jiggle")
 	check(near(tail_host.last_strength, 0.5), "the standing smack carries the tail jiggle")
 	reactions.configure(tune({"smack_intensity": 0.5}, "bed", 0.66))
 	tail_host.last_strength = 0.0
-	reactions.smack(0.8)
+	reactions.smack()
 	check(near(tail_host.last_strength, 0.0), "the missionary smack does not move the tail")
 	reactions.configure(tune({"intensity": 0.2}, "standing", 0.66))
 	reactions.tail_thrust(0.4)
@@ -341,9 +288,10 @@ func _check_hearts() -> void:
 	root.add_child(hair)
 	var reactions := REACTIONS.new(_body(pony))
 	reactions.configure(tune({}, "", 1.0, 5.0))
-	check(reactions.dock_point().is_equal_approx(Vector3.ZERO), "the dock follows the tail base")
+	check(reactions.body.tail().dock_point().is_equal_approx(Vector3.ZERO),
+		"the dock follows the tail base")
 	hair.position = Vector3(1.0, 2.0, 3.0)
-	check(reactions.dock_point().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
+	check(reactions.body.tail().dock_point().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
 		"the dock follows a moved hair skeleton")
 	reactions.schedule_hearts()
 	reactions.hearts_tick(0.01)
@@ -398,11 +346,13 @@ func _check_bind_body_reset() -> void:
 	reactions.bind_body(_body(new_pony))
 	check(reactions.body != null and reactions.body.node() == new_pony,
 		"the part follows the new body")
-	check_same(reactions.flank, new_flank, "the flank re-resolves on the new body")
+	check_same(reactions.body.physical().flank().node(), new_flank,
+		"the flank re-resolves on the new body")
 	check(material.get_shader_parameter("jiggle_radius") == null,
 		"the old body's radius override is restored")
 	check(near(reactions.rump_blush, 0.0), "the blush starts over")
-	check(not bool(reactions.get("_jiggle_logged")), "the jiggle log flag starts over")
+	check(not bool(reactions.body.physical().flank().get("_jiggle_logged")),
+		"the jiggle log flag starts over")
 	check(not old_mark.visible and near(float(new_flank.ages[0]), 1000.0),
 		"the new body's stock marks are cleared")
 	var old_decal: Variant = old_pony.get_node_or_null("UnfplapRumpBlush")
@@ -423,10 +373,10 @@ func _check_rump_point() -> void:
 	root.add_child(pony)
 	pony.global_position = Vector3(1.0, 0.0, 2.0)
 	pony.rotation_degrees = Vector3(0.0, 35.0, 0.0)
-	var reactions := REACTIONS.new(_body(pony))
-	check(reactions.rump_point().is_equal_approx(RUMP_CONE.approx_point(pony)),
+	var body := _body(pony)
+	check(body.rump_point().is_equal_approx(RUMP_CONE.approx_point(pony)),
 		"the skeleton-less rump point is the shared approximate anchor")
-	check(reactions.rump_point().is_equal_approx(
+	check(body.rump_point().is_equal_approx(
 		RUMP_CONE.approx_point_at(pony.global_position, pony.global_basis)),
 		"the rump point reads the same position and basis the body handle answers")
 	root.remove_child(pony)

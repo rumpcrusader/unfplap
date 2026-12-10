@@ -173,7 +173,7 @@ func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
 	avatar.add_child(driver)
 	player.anon().set_pose_driver(driver)
 	_anon_thrust_driver = driver
-	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton := player.avatar_skeleton()
 	if is_instance_valid(skeleton):
 		_hip_thrust = HIP_THRUST.new()
 		_hip_thrust.name = "UnfplapHipThrust"
@@ -184,17 +184,15 @@ func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
 		_chest_back.player = player
 		_chest_back.process_priority = 30
 		skeleton.add_child(_chest_back)
-	_install_palm_scale(ctx, avatar)
+	_install_palm_scale(ctx)
 
 
-func _install_palm_scale(ctx: T.Context, avatar: Node3D) -> void:
+func _install_palm_scale(ctx: T.Context) -> void:
 	_remove_palm_scale()
-	if not is_instance_valid(avatar):
-		return
 	var factor: float = float(ctx.camera.palm_scale_factor)
 	if is_equal_approx(factor, 1.0):
 		return
-	var skeleton := avatar.find_child("Skeleton3D", true, false) as Skeleton3D
+	var skeleton := ctx.player.avatar_skeleton() if ctx.player != null else null
 	if not is_instance_valid(skeleton):
 		L.debug("standing palm scale skipped: no skeleton")
 		return
@@ -218,9 +216,8 @@ func _refresh_palm_scale(ctx: T.Context) -> void:
 		if not is_equal_approx(_palm_scale.factor, factor):
 			_palm_scale.factor = factor
 		return
-	var player := ctx.player
-	if player != null:
-		_install_palm_scale(ctx, player.anon().body())
+	if ctx.player != null:
+		_install_palm_scale(ctx)
 
 
 func _remove_palm_scale() -> void:

@@ -60,7 +60,7 @@ func _init(ctx: T.Context, host: Node, audio: AudioService.ActAudio,
 	# The kiss first: the face reads its amount and its shown latch.
 	_kiss = BodyKiss.new(ctx.mare, ctx.mare_id, ctx.pose, ctx.hold, ctx.player)
 	_face = BodyFace.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
-	_reactions = BodyReactions.new(ctx.mare, _mare_anatomy())
+	_reactions = BodyReactions.new(ctx.mare)
 	_wings = BodyWings.new(ctx.mare, ctx.host.now, _kiss)
 
 
@@ -82,7 +82,7 @@ func prepare(climax_seconds: float) -> bool:
 	if _kiss != null and ctx.mare != null:
 		_kiss.bind_body(ctx.mare)
 	if _reactions != null and ctx.mare != null:
-		_reactions.bind_body(ctx.mare, _mare_anatomy())
+		_reactions.bind_body(ctx.mare)
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
@@ -190,7 +190,7 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	if _kiss != null:
 		_kiss.bind_body(ctx.mare)
 	if _reactions != null:
-		_reactions.bind_body(ctx.mare, _mare_anatomy())
+		_reactions.bind_body(ctx.mare)
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
@@ -277,7 +277,7 @@ func refresh(previous_scale: float) -> void:
 	if ctx.anatomy_stage != null:
 		ctx.anatomy_stage.refresh_body_form()
 	if _reactions != null and ctx.mare != null:
-		_reactions.bind_body(ctx.mare, _mare_anatomy())
+		_reactions.bind_body(ctx.mare)
 	if ctx.camera != null and not is_equal_approx(scale, previous_scale):
 		ctx.camera.reset_visual_for_form()
 	if ctx.placement != null:
@@ -400,21 +400,24 @@ func impact(event: BodyImpact) -> void:
 	if _wings != null:
 		_wings.on_thrust(event.visual)
 	if _audio != null:
-		var rump := _reactions.rump_point() if _reactions != null else Vector3.ZERO
+		var rump := Vector3.ZERO
+		if ctx.mare != null:
+			rump = ctx.mare.rump_point()
 		_audio.impact(event.tier, event.strength, rump, event.gap, not quiet)
 		_audio.vocal()
 
 
-func smack(strength: float) -> void:
+func smack() -> void:
 	if _reactions != null:
-		_reactions.smack(strength)
+		_reactions.smack()
 
 
 func reactions_climax() -> void:
 	if _reactions == null:
 		return
+	var mare := _ctx.mare if _ctx != null else null
 	_reactions.schedule_hearts()
-	_reactions.hearts_burst_at(_reactions.dock_point())
+	_reactions.hearts_burst_at(mare.tail().dock_point() if mare != null else Vector3.ZERO)
 
 
 func reactions_update(dt: float) -> void:
@@ -485,11 +488,6 @@ func kiss_set_amount(value: float) -> void:
 
 func kiss_side() -> float:
 	return _kiss.side() if _kiss != null else 0.0
-
-
-func kiss_set_side(value: float) -> void:
-	if _kiss != null:
-		_kiss.set_side(value)
 
 
 func kiss_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: float,

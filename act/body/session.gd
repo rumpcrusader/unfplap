@@ -150,15 +150,6 @@ func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:
 	return true
 
 
-## The same body carries a revised form; no full suspend/resume.
-func refresh_form(form: BodyForm.BodyForm) -> void:
-	if not _live or _suspended or form == null or _mare == null:
-		return
-	var previous := _mare.form()
-	_mare.adopt(null, form)
-	_apply_refresh(previous)
-
-
 ## The body_change binding name, for the service log.
 func binding_id() -> String:
 	return "act_body"
@@ -240,9 +231,9 @@ func impact(event: BodyImpact) -> void:
 		_ops.impact(event)
 
 
-func smack(strength: float) -> void:
+func smack() -> void:
 	if _ops != null:
-		_ops.smack(strength)
+		_ops.smack()
 
 
 func reactions_climax() -> void:
@@ -304,11 +295,6 @@ func kiss_set_amount(value: float) -> void:
 
 func kiss_side() -> float:
 	return _ops.kiss_side() if _ops != null else 0.0
-
-
-func kiss_set_side(value: float) -> void:
-	if _ops != null:
-		_ops.kiss_set_side(value)
 
 
 func kiss_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: float,

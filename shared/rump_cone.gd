@@ -20,8 +20,8 @@ const APPROX_BACK := 0.12
 
 
 ## The approximate rump anchor: her position, the height offset and the backset on her backward
-## axis. `reactions.rump_point()` falls back to the same point without a skeleton, reading the
-## position and basis from the body handle rather than a node.
+## axis. `Body.rump_point()` falls back to the same point without a skeleton, reading the position
+## and basis from the body handle rather than a node.
 static func approx_point_at(position: Vector3, basis: Basis) -> Vector3:
 	return position + Vector3.UP * APPROX_HEIGHT + basis.z.normalized() * APPROX_BACK
 

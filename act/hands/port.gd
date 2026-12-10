@@ -73,5 +73,5 @@ func touch(_kind: String) -> void:
 	pass
 
 
-func impact(_strength: float) -> void:
+func impact() -> void:
 	pass

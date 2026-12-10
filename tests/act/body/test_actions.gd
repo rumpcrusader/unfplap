@@ -223,7 +223,7 @@ class FakeFace extends FACE:
 		log.append("face.exit")
 	func update(_dt: float) -> void:
 		log.append("face.update")
-	func set_face(_smile: float, _lids: float, _hold := 0.0) -> void:
+	func set_face(_smile: float, _lids: float) -> void:
 		log.append("face.set_face")
 	func clear_face() -> void:
 		log.append("face.clear_face")
@@ -244,7 +244,7 @@ class FakeReactions extends REACTIONS:
 
 	func _init() -> void:
 		pass
-	func bind_body(_body: BODY, _anatomy: Variant = null) -> void:
+	func bind_body(_body: BODY) -> void:
 		log.append("reactions.bind_body")
 	func enter(_family: String, _span: float) -> void:
 		log.append("reactions.enter")
@@ -262,7 +262,7 @@ class FakeReactions extends REACTIONS:
 		log.append("reactions.tail_thrust")
 	func add_blush(_impact: float) -> void:
 		log.append("reactions.add_blush")
-	func smack(_strength: float) -> void:
+	func smack() -> void:
 		log.append("reactions.smack")
 	func schedule_hearts() -> void:
 		log.append("reactions.schedule_hearts")
@@ -875,7 +875,7 @@ func _check_smack_react() -> void:
 	_wire_log()
 	var reacts := [0]
 	_ctx.host.on_anatomy_react = func() -> void: reacts[0] += 1
-	actions.smack(1.0)
+	actions.smack()
 	check_contains(_all_log(), "reactions.smack", "the body's smack reaches the reactions")
 	check_eq(reacts[0], 0, "the body's smack does not fire the anatomy react")
 	_ctx.host.touch("smack")

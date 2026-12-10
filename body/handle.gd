@@ -16,10 +16,17 @@ const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
 const BodyWings := preload("wings.gd")
 const Self := preload("handle.gd")
+const RumpCone := preload("../shared/rump_cone.gd")
 
 ## A face or eye point farther than this from her body is a corrupted pose, not a face; the
 ## placement and the kiss refuse it rather than move the player to a bad point.
 const MAX_FACE_DISTANCE_M := 5.0
+## The default rump anchor offsets over the hind-femur midpoint.
+const RUMP_CENTER_HEIGHT_M := 0.08
+const RUMP_CENTER_BACK_M := 0.10
+## The game collision profile's fallbacks when the presented body carries none.
+const DEFAULT_CAPSULE_CLEARANCE_M := 1.2
+const DEFAULT_CAPSULE_RADIUS_M := 0.25
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
@@ -90,6 +97,8 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_pony = World.pony(_node) if _node != null else null
 	_navigator = World.navigator(_node) if _node != null else null
 	_face = BodyFace.new(_node) if _node != null else null
+	if _coat != null:
+		_coat.clear_targets()
 
 
 ## Internal: replace the form on the same presented body. `for_id` only.
@@ -104,6 +113,8 @@ func _clear() -> void:
 	_pony = null
 	_navigator = null
 	_face = null
+	if _coat != null:
+		_coat.clear_targets()
 
 
 ## True while the presented node exists and is inside the tree.
@@ -134,6 +145,27 @@ func relationship_id() -> String:
 ## The current form; never null while the handle is constructed.
 func form() -> BodyForm.BodyForm:
 	return _form
+
+
+## Apply the form to the presented body: the legacy mirror keys and the live body scale.
+func apply_form(form: BodyForm.BodyForm) -> void:
+	if form == null:
+		return
+	_form = form
+	if not is_instance_valid(_node):
+		return
+	_node.set_meta("body_fit_id", form.fit_id)
+	if form.owned_mesh_meta.is_empty():
+		if _node.has_meta("anatomy_owned_meta"):
+			_node.remove_meta("anatomy_owned_meta")
+	else:
+		_node.set_meta("anatomy_owned_meta", form.owned_mesh_meta)
+	if is_instance_valid(form.tail_root):
+		_node.set_meta("tail_pose_root", form.tail_root)
+	elif _node.has_meta("tail_pose_root"):
+		_node.remove_meta("tail_pose_root")
+	if _pony != null:
+		_pony.set_body_scale(form.body_scale)
 
 
 ## The current form id, or the identity id for the own form.
@@ -203,6 +235,25 @@ func face_point(forward_share: float) -> Vector3:
 		return at if _face_ok(at) else Vector3.INF
 	var point := at + direction.normalized() * forward_share * scale()
 	return point if _face_ok(point) else Vector3.INF
+
+
+## The rump center: the hind-femur midpoint plus the caller's tuned height and backset, with the
+## shared approximate anchor when the skeleton is unavailable.
+func rump_point(center_height: float = RUMP_CENTER_HEIGHT_M,
+		center_back: float = RUMP_CENTER_BACK_M) -> Vector3:
+	if not live():
+		return Vector3.INF
+	var back: Vector3 = _node.global_basis.z.normalized()
+	var point := RumpCone.approx_point_at(_node.global_position, _node.global_basis)
+	var skeleton := _pony.skeleton() if _pony != null else null
+	if skeleton != null:
+		var left := skeleton.find_bone("pony_femur_L")
+		var right := skeleton.find_bone("pony_femur_R")
+		if left >= 0 and right >= 0:
+			var a := skeleton.global_transform * skeleton.get_bone_global_pose(left).origin
+			var b := skeleton.global_transform * skeleton.get_bone_global_pose(right).origin
+			point = (a + b) * 0.5 + Vector3.UP * center_height + back * center_back
+	return point
 
 
 ## A corrupted live pose can put a bone origin kilometres away; a face read that far is not a
@@ -286,6 +337,25 @@ func collision() -> PhysicsBody3D:
 	if not is_instance_valid(_node):
 		return null
 	return _node as PhysicsBody3D
+
+
+## The collision profile's clearance, or the default when she carries no profile.
+func capsule_clearance() -> float:
+	var profile: Variant = _collision_profile()
+	return float(profile.get("clearance")) if profile != null else DEFAULT_CAPSULE_CLEARANCE_M
+
+
+## The collision profile's radius, or the default when she carries no profile.
+func capsule_radius() -> float:
+	var profile: Variant = _collision_profile()
+	return float(profile.get("radius")) if profile != null else DEFAULT_CAPSULE_RADIUS_M
+
+
+## The raw game collision profile on the presented body, or null when it carries none.
+func _collision_profile() -> Variant:
+	if not is_instance_valid(_node):
+		return null
+	return _node.get("profile")
 
 
 ## The one raw-node escape hatch, for APIs that require the current node.

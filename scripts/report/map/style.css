@@ -253,8 +253,9 @@ body[data-lod="section"] .section { background: transparent; border-color: trans
 }
 .card-expand {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 50%;
+  left: 6px;
+  transform: translateY(-50%);
   display: none;
   width: 18px;
   height: 18px;
@@ -271,15 +272,14 @@ body[data-lod="section"] .section { background: transparent; border-color: trans
 }
 .card-expand:hover { color: var(--text); border-color: var(--accent); background: #1b2230; }
 .class-box.names .card-expand, .class-box.expanded .card-expand { display: block; }
-.class-box.names .class-head { padding-right: 28px; }
-.class-box.expanded .class-head { padding-right: 32px; }
+.class-box.expanded .class-head { padding-left: 34px; }
 .class-name { display: flex; align-items: baseline; gap: 7px; font-family: var(--mono); font-size: 14px; font-weight: 600; color: #eef2fb; white-space: nowrap; }
 .class-name .name-wrap { overflow: hidden; text-overflow: ellipsis; }
 .stereo { font-family: var(--sans); font-size: 9px; font-weight: 500; letter-spacing: .03em; color: color-mix(in srgb, var(--group) 75%, white); border: 1px solid color-mix(in srgb, var(--group) 40%, transparent); border-radius: 3px; padding: 1px 4px; text-transform: lowercase; white-space: nowrap; }
 .class-meta { margin-top: 3px; color: var(--faint); font-family: var(--mono); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .class-body { position: relative; padding-bottom: 8px; }
 .class-box.names { border-radius: 14px; border-left-width: 3px; background: color-mix(in srgb, var(--group) 22%, #12161e); }
-.class-box.names .class-head { height: 100%; padding: 0 28px 0 9px; display: flex; align-items: center; background: transparent; border-bottom: 0; }
+.class-box.names .class-head { height: 100%; padding: 0 14px 0 30px; display: flex; align-items: center; background: transparent; border-bottom: 0; }
 .class-box.names .class-name { font-size: 12px; font-weight: 550; gap: 0; }
 .class-box.names .class-flags { margin-left: 4px; }
 .class-box.names .class-name .stereo, .class-box.names .class-meta { display: none; }

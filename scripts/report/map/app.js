@@ -639,7 +639,7 @@ function memberText(member) {
 
 function measureName(label, flagCount = 0) {
   measureCtx.font = `650 12px ${MONO}`;
-  return Math.max(88, Math.ceil(measureCtx.measureText(label).width + 26 + flagCount * 20));
+  return Math.max(96, Math.ceil(measureCtx.measureText(label).width + 48 + flagCount * 20));
 }
 
 function measureCard(file, rows, flagCount = 0) {
@@ -834,6 +834,12 @@ function memberRowY(card, memberPath) {
   return card.y + HEADER_H + index * ROW_H + ROW_H / 2;
 }
 
+/* A card is a pill at the names level and a header plus rows when expanded, so the anchor is the
+   middle of the box the reader sees, never the expanded header's height. */
+function anchorY(card) {
+  return card.y + (state.expanded.has(card.id) ? HEADER_H : card.h) / 2;
+}
+
 function memberPath(source, target, sm, tm) {
   const sy = memberRowY(source, sm);
   const ty = memberRowY(target, tm);
@@ -841,15 +847,15 @@ function memberPath(source, target, sm, tm) {
   const right = target.x + target.w / 2 >= source.x + source.w / 2;
   const sx = right ? source.x + source.w : source.x;
   const tx = right ? target.x : target.x + target.w;
-  const sY = sy === null ? source.y + HEADER_H / 2 : sy;
-  const tY = ty === null ? target.y + HEADER_H / 2 : ty;
+  const sY = sy === null ? anchorY(source) : sy;
+  const tY = ty === null ? anchorY(target) : ty;
   const mid = (sx + tx) / 2;
   return `M ${sx} ${sY} C ${mid} ${sY}, ${mid} ${tY}, ${tx} ${tY}`;
 }
 
 function classPath(source, target) {
-  const sc = { x: source.x + source.w / 2, y: source.y + HEADER_H / 2 };
-  const tc = { x: target.x + target.w / 2, y: target.y + HEADER_H / 2 };
+  const sc = { x: source.x + source.w / 2, y: anchorY(source) };
+  const tc = { x: target.x + target.w / 2, y: anchorY(target) };
   const dx = tc.x - sc.x;
   const dy = tc.y - sc.y;
   if (Math.abs(dx) >= Math.abs(dy)) {

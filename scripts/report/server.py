@@ -153,6 +153,7 @@ class Report:
 		                       map_href=(prefix + "map") if show_runs else "map/index.html",
 		                       runs=self.run_list(active=chosen.stem, prefix=prefix)
 		                       if show_runs else [])
+		view["media"] = prefix + "perf/media/"
 		return shell.render(view="perf", title="unfplap / perf",
 		                    body=perf.BODY, data=view, script=prefix + "web/perf.js",
 		                    css=perf.CSS, prefix=prefix, hrefs=hrefs,
@@ -270,6 +271,9 @@ class Handler(BaseHTTPRequestHandler):
 			if path in ("/perf", "/perf/"):
 				self._html(200, report.perf_page("", prefix))
 				return
+			if path.startswith("/perf/media/"):
+				self._media(report.perf_dir / "media", path[len("/perf/media/"):])
+				return
 			if path.startswith("/perf/"):
 				self._html(200, report.perf_page(path[len("/perf/"):], prefix))
 				return
@@ -301,6 +305,18 @@ class Handler(BaseHTTPRequestHandler):
 			return
 		except Exception as error:  # noqa: BLE001 - a bad file must not kill the server
 			self._error(500, "%s: %s" % (type(error).__name__, error))
+
+	def _media(self, directory: Path, name: str) -> None:
+		if not name or "/" in name or "\\" in name or name.startswith(".") \
+				or not name.endswith((".mp4", ".webm")):
+			self._error(404, "not found")
+			return
+		target = directory / name
+		if not target.is_file():
+			self._error(404, "media missing")
+			return
+		content_type = "video/mp4" if name.endswith(".mp4") else "video/webm"
+		self._send(200, target.read_bytes(), content_type)
 
 	def _doc(self, raw: str) -> None:
 		if not raw.startswith("docs/") or not raw.endswith(".md") or ".." in raw:

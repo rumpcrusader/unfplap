@@ -84,6 +84,13 @@ function drawWindows(s){
     ctx.fillStyle='#a79fbe';ctx.fillText(fmt(win.at,1)+'s',bx-2,h-4);
   });
 }
+function video(){
+  const run=DATA.run||{}, box=$('videoSection'), el=$('runVideo');
+  if(!box||!el) return;
+  if(!run.video){box.hidden=true;return;}
+  box.hidden=false;el.src=(DATA.media||'media/')+run.video;
+}
+
 function summary(){
   const body=$('summary');body.innerHTML='';
   DATA.scenarios.forEach((s,i)=>{const st=s.stats;const tr=document.createElement('tr');tr.className='click'+(i===state.scenario?' sel':'');
@@ -141,7 +148,7 @@ function header(){
   const run=DATA.run;
   const settings=run.settings||{};
   const test=run.test_mare||{};
-  const mare=Object.entries(test).map(([key,id])=>`${key.replace('_standing','')} ${id}`).join(' · ')||'?';
+  const mare=Object.entries(test).map(([pony,act])=>`${pony} · ${act}`).join(', ')||'?';
   const os=run.os?`${run.os}${run.os_version?' '+run.os_version:''}`:(run.display||'?');
   const machine=[
     ['CPU',run.processor||'?'],
@@ -172,4 +179,4 @@ function header(){
   $('specs').innerHTML=column('machine',machine)+column('run / lab',lab);
   $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. Frame timing is measured with vsync disabled and <span class="mono">max_fps=0</span>: the fps column is capacity, not the player's capped rate.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p><p>World setup: ${run.world_setup||''}. Profiler: ${run.profiler||''}.</p>`;
 }
-runBar();header();summary();detail();draw();
+runBar();header();video();summary();detail();draw();

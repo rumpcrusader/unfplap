@@ -488,11 +488,15 @@ section{margin-top:18px}
   border-radius:7px;padding:4px 9px;font-size:12px}
 .page-perf .runs a:hover{color:var(--text)}
 .page-perf .runs a.on{color:var(--text);border-color:var(--accent);background:#33253d}
+.page-perf video{width:100%;height:auto;display:block;border-radius:8px;background:#0b0d12}
 """
 
 BODY = r"""
 <div class="page-perf">
 <div class="runs" id="runs"></div>
+
+<section id="videoSection" hidden><h2>Run window</h2><div class="card">
+<video id="runVideo" controls preload="metadata" playsinline></video></div></section>
 
 <section class="specs" id="specs"></section>
 
@@ -657,12 +661,16 @@ def main() -> int:
     runs = out_dir / "runs"
     runs.mkdir(parents=True, exist_ok=True)
     stem = run_path.stem
+    media = out_dir / "media" / (stem + ".mp4")
+    if media.is_file():
+        run.setdefault("run", {})["video"] = media.name
     baseline_path = find_baseline(out_dir, stem, args.baseline)
     view = build_view(run, title=args.title, target_mod=args.target_mod_ms,
                       baseline_path=baseline_path)
+    view["media"] = "media/"
     target = runs / (stem + ".json")
     if run_path.resolve() != target.resolve():
-        shutil.copy2(run_path, target)
+        target.write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
     html_path = out_dir / "index.html"
     write_html(view, html_path)
     write_html(view, runs / (stem + ".html"))

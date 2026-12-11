@@ -9,6 +9,7 @@ const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const INTEGRATION := preload("res://mods/unfplap/integrations/pantyhose.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")
 
@@ -119,12 +120,19 @@ func run() -> void:
 			"one pony's inactive line leaves the other's on")
 
 	_free_world(scene)
+
+	scene = _make_world()
+	_check_scan_slicing(scene)
+	_check_pass_drop(scene)
+	_check_roster_retire(scene)
+	_free_world(scene)
 	finish()
 
 
 func _make_world() -> Dictionary:
 	var game := FakeGame.new()
 	root.add_child(game)
+	WORLD.bind_world(game)
 	var anatomy := FakeAnatomy.new()
 	var integration := INTEGRATION.new()
 	integration.name = "TestPantyhose"
@@ -138,6 +146,7 @@ func _make_world() -> Dictionary:
 
 
 func _free_world(scene: Dictionary) -> void:
+	WORLD.unbind()
 	var integration: Node = scene.get("integration")
 	if is_instance_valid(integration):
 		integration.call("on_world_closed")
@@ -160,6 +169,68 @@ func _pony(pony_name: String) -> Node3D:
 	root.add_child(pony)
 	_ponies.append(pony)
 	return pony
+
+
+## A pass walks one pony per frame; the whole roster never lands in one frame.
+func _check_scan_slicing(scene: Dictionary) -> void:
+	var game: FakeGame = scene["game"]
+	var integration: INTEGRATION = scene["integration"]
+	var material := _material(CUT_SHADER)
+	var ponies: Array[Node3D] = []
+	for i in 6:
+		var pony := _pony("slice_%d" % i)
+		_garment(pony, "panties-slice", material)
+		ponies.append(pony)
+	game.mares = ponies
+	integration._process(1.0 / 60.0)
+	check(bool(integration.get("_scanning")), "a six-pony pass needs more than one frame")
+	check_size(integration.get("_scan_seen") as Dictionary, 1, "one frame walks one pony")
+	check_size(integration.get("_tracked") as Dictionary, 1, "the walked pony is tracked")
+	_run_pass(scene)
+	check_size(integration.get("_tracked") as Dictionary, 6, "the finished pass tracks every worn node")
+	integration._process(1.0 / 60.0)
+	integration.call("_cancel_pass")
+
+
+## A garment that leaves the tree is restored when its pony is re-walked and the pass completes.
+func _check_pass_drop(scene: Dictionary) -> void:
+	var game: FakeGame = scene["game"]
+	var integration: INTEGRATION = scene["integration"]
+	var ponies: Array = game.mares
+	var first := ponies[0] as Node3D
+	var node: MeshInstance3D = first.find_children("Wear_panties-*", "", true, false)[0]
+	first.remove_child(node)
+	_run_pass(scene)
+	check(not (integration.get("_tracked") as Dictionary).has(node),
+		"a garment the pass no longer finds leaves the tracked set")
+	check_null(node.get_surface_override_material(0),
+		"its original material comes back when the pass finishes")
+	node.free()
+
+
+## A pony the roster no longer lists loses her tracked garment at pass end.
+func _check_roster_retire(scene: Dictionary) -> void:
+	var game: FakeGame = scene["game"]
+	var integration: INTEGRATION = scene["integration"]
+	var ponies: Array = game.mares
+	var last := ponies[ponies.size() - 1] as Node3D
+	var node: MeshInstance3D = last.find_children("Wear_panties-*", "", true, false)[0]
+	game.mares = ponies.slice(0, ponies.size() - 1)
+	_run_pass(scene)
+	check(not (integration.get("_tracked") as Dictionary).has(node),
+		"a pony dropped from the roster loses her tracked garment")
+	check_null(node.get_surface_override_material(0),
+		"her garment gets its original material back")
+
+
+## Drive frames until the active discovery pass completes.
+func _run_pass(scene: Dictionary) -> void:
+	var integration: INTEGRATION = scene["integration"]
+	for _tick: int in 64:
+		integration._process(1.0 / 60.0)
+		if not bool(integration.get("_scanning")):
+			return
+	fail("the discovery pass did not finish")
 
 
 func _source(hull: HULL.Hull, line: COAT_FRAMES) -> Source:

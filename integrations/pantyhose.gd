@@ -20,9 +20,10 @@ const MOD_ID := "pantyhose"
 const PREFIXES := ["Wear_panties-", "Wear_pantyhose-"]
 ## The same two families as item kinds, so `wanted()` names the pieces to take off.
 const KIND_PREFIXES := ["panties-", "pantyhose-"]
-## How often the adapter re-discovers the worn nodes. The hull transform and instance uniforms
-## update every frame; this only catches a new/removed garment.
-const DISCOVER_S := 0.5
+## Every walked pony counts against this, so a steady pass never lands the whole roster in one
+## frame. The hull transform and instance uniforms update every frame; the pass only catches a
+## new or removed garment.
+const DISCOVER_PONIES_PER_FRAME := 1
 ## A precision edit waits for the drag to settle before the one-time rebuild.
 const REBUILD_DELAY_S := 0.3
 ## Runs after the coat's own `FlankTouch` pass, so the cloth reads this frame's wobble. A game
@@ -49,7 +50,6 @@ var mod_active := Callable()
 var _anatomy_service: ANATOMY = null
 
 var _game: Node
-var _discover_clock := 0.0
 var _undress: bool
 var _bulge: bool
 ## The per-node cloth follower every worn node reads; it caches one pony's coat sample per pass.
@@ -63,6 +63,13 @@ var _hull_min_margin_mm: float
 var _show_hull: bool
 var _rebuild_at := -1.0
 var _mismatch_logged := false
+
+## The active discovery pass. Its roster snapshot is the index the cursor walks; the nodes it
+## found are tracked as it goes, and a node the pass did not see is restored when it finishes.
+var _scan_ponies: Array[Node3D] = []
+var _scan_cursor := 0
+var _scan_seen: Dictionary = {}
+var _scanning := false
 
 ## garment node -> the pony it belongs to
 var _tracked: Dictionary = {}
@@ -99,12 +106,13 @@ func wire(anatomy: ANATOMY) -> void:
 ## Called by the entry when the world is ready.
 func on_world(host: Node) -> void:
 	_game = host
-	_discover_clock = 0.0
+	_cancel_pass()
 	_rebuild_at = -1.0
 	_mismatch_logged = false
 	_overlay_reason = ""
 	set_process(true)
 	apply_live_settings()
+	scan()
 
 
 ## The host's world close. Restore every override before the game and its ponies go away.
@@ -114,7 +122,7 @@ func on_world_closed() -> void:
 	_free_overlay()
 	_materials.clear()
 	_game = null
-	_discover_clock = 0.0
+	_cancel_pass()
 	_rebuild_at = -1.0
 	set_process(false)
 
@@ -153,11 +161,11 @@ func apply_live_settings() -> void:
 		_hide_overlay()
 	_overlay_reason = ""
 	if is_instance_valid(_game):
-		scan()
+		_update_garments()
 
 
 ## The hull transform and every per-instance uniform update every frame. The worn nodes are
-## re-discovered on a fixed fallback, not by a user setting.
+## re-discovered by a spread pass, not by a user setting.
 func _process(delta: float) -> void:
 	PERF.begin("pantyhose_process")
 	if is_instance_valid(_game):
@@ -167,11 +175,12 @@ func _process(delta: float) -> void:
 				rebuild_hull()
 		_update_overlay_transform()
 		_update_garments()
-		_discover_clock -= delta
-		if _discover_clock <= 0.0:
-			_discover_clock = DISCOVER_S
-			_discover()
 		var anatomy := _anatomy()
+		if _scanning:
+			_discover_slice()
+		elif _mod_active_now() and (anatomy != null or _jiggle_enabled):
+			_start_pass()
+			_discover_slice()
 		var mares: Variant = _game.get("mares")
 		if _show_hull and anatomy != null and mares is Array:
 			_scan_overlay(mares, anatomy)
@@ -187,9 +196,12 @@ func scan() -> void:
 		_restore_all()
 		_hide_overlay()
 		return
-	_discover()
-	_update_garments()
 	var anatomy := _anatomy()
+	if anatomy != null or _jiggle_enabled:
+		_start_pass()
+		while _scanning:
+			_discover_slice()
+	_update_garments()
 	var mares: Variant = _game.get("mares")
 	if _show_hull and anatomy != null and mares is Array:
 		_scan_overlay(mares, anatomy)
@@ -220,21 +232,52 @@ func overlay_active() -> bool:
 
 # --------------------------------------------------------------------------- garment surfaces
 
-## Worn nodes are tracked whenever the lift or the jiggle can use them, so a hidden anatomy, or one
-## the player never shows, still gets the cloth wobble.
-func _discover() -> void:
-	if not is_instance_valid(_game) or not _mod_active_now():
-		_restore_all()
+## Begin one discovery pass: pin the list the cursor walks, not a fresh copy each frame. Worn nodes
+## are tracked whenever the lift or the jiggle can use them, so a hidden anatomy, or one the player
+## never shows, still gets the cloth wobble.
+func _start_pass() -> void:
+	_scan_ponies = WORLD.mares()
+	_scan_cursor = 0
+	_scan_seen.clear()
+	_scanning = true
+
+
+## Walk a bounded slice of the roster. Every walked pony counts, so the whole roster never lands
+## in one frame. The pass always starts at index zero; reaching it again is the whole roster seen.
+func _discover_slice() -> void:
+	if _scan_ponies.is_empty():
+		_finish_pass()
 		return
-	var anatomy := _anatomy()
-	var mares: Variant = _game.get("mares")
-	var seen: Dictionary = {}
-	if (anatomy != null or _jiggle_enabled) and mares is Array:
-		for pony: Variant in mares:
-			if not is_instance_valid(pony) or not (pony is Node3D):
-				continue
-			_discover_pony(pony as Node3D, seen)
-	_drop_missing(seen)
+	var walked := 0
+	var complete := false
+	while true:
+		var pony := _scan_ponies[_scan_cursor]
+		_scan_cursor = (_scan_cursor + 1) % _scan_ponies.size()
+		walked += 1
+		if is_instance_valid(pony):
+			_discover_pony(pony, _scan_seen)
+		if _scan_cursor == 0:
+			complete = true
+			break
+		if walked == DISCOVER_PONIES_PER_FRAME:
+			break
+	if complete:
+		_finish_pass()
+
+
+## Close the pass: a garment the roster no longer carries gets its original material back.
+func _finish_pass() -> void:
+	_drop_missing(_scan_seen)
+	_scan_seen.clear()
+	_scanning = false
+
+
+## Drop an unfinished pass; a world close and a fresh world both start from no pass.
+func _cancel_pass() -> void:
+	_scan_ponies.clear()
+	_scan_cursor = 0
+	_scan_seen.clear()
+	_scanning = false
 
 
 func _discover_pony(pony: Node3D, seen: Dictionary) -> void:

@@ -76,13 +76,12 @@ call is forwarded, but the caller that decides to save owns that call.
 
 ## Base-game access and failure
 
-A service or component reads the base game where it uses it, and keeps the quiet answer: a member
-that is gone or was renamed yields a typed zero instead of an error — a handle reads null, a flag
-false, a measurement `NAN`, a point zero or infinite, a list empty; a clamp hands back its input. A
-freed or mismatched argument takes the same answer. The legacy `game.gd` accessors are frozen
-while their members drain; the game-private quirk members they still mirror move to the callers that
-use them. A typed copy or a typed view is the only allocating answer; the per-frame reads copy
-nothing, and the few calls that rebuild or sense go through the game's own allocation.
+The world facade and its views read the base game where they use it, and keep the quiet answer: a
+member that is gone or was renamed yields a typed zero instead of an error — a handle reads null, a
+flag false, a measurement `NAN`, a point zero or infinite, a list empty; a clamp hands back its
+input. A freed or mismatched argument takes the same answer. A typed copy or a typed view is the
+only allocating answer; the per-frame reads copy nothing, and the few calls that rebuild or sense go
+through the game's own allocation.
 
 ## Data and boundary
 

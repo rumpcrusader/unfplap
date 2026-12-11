@@ -1,8 +1,11 @@
 extends RefCounted
 ## Scope: world
-## The one live-scene reader; it answers where and what, not whether.
+## The bound world and player, the shared scene rules and the typed views around them.
 
-const GAME := preload("res://mods/unfplap/world/game.gd")
+const HOUSE := preload("res://world/buildings/house_interior.gd")
+const AWARENESS := preload("res://world/ai/pony_awareness.gd")
+const MATTRESS := preload("res://world/life/couch/mattress.gd")
+const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
 const DIRECTOR_VIEW := preload("res://mods/unfplap/world/views/director.gd")
@@ -62,6 +65,11 @@ class ModRegistry extends MODS_VIEW:
 class Affection extends AFFECTION_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
+
+## One cached world-context bond row: whether the cache holds her, and its love level.
+class BondLevel:
+	var found := false
+	var love := -1
 
 
 ## The live world root; null outside a world. Only the binds write it.
@@ -141,13 +149,13 @@ static func _root_viewport() -> Viewport:
 static func camera() -> Camera3D:
 	if not is_instance_valid(_player):
 		return null
-	var direct := GAME.player_camera(_player)
+	var direct := _player_camera()
 	if direct != null:
 		return direct
 	var now := Time.get_ticks_msec() * 0.001
 	if is_instance_valid(_camera_cache) and now - _camera_cache_at < 1.0:
 		return _camera_cache
-	var found := GAME.find_camera(_game, _player) if is_instance_valid(_game) else null
+	var found := _find_camera() if is_instance_valid(_game) else null
 	if found != null:
 		_camera_cache = found
 		_camera_cache_at = now
@@ -185,10 +193,10 @@ static func desktop() -> Node:
 static func player_body() -> Node3D:
 	if not is_instance_valid(_player):
 		return null
-	var avatar := GAME.player_avatar(_player)
+	var avatar := _player_avatar()
 	if avatar != null:
 		return avatar
-	var body := GAME.player_body_node(_player)
+	var body := _player_body_node()
 	if body != null:
 		return body
 	return _player
@@ -198,7 +206,7 @@ static func player_body() -> Node3D:
 static func presentation() -> Node:
 	if not is_instance_valid(_game):
 		return null
-	return GAME.desktop_presentation(_game)
+	return _desktop_presentation()
 
 
 ## The game's player property, read defensively so a rename returns null.
@@ -206,7 +214,7 @@ static func presentation() -> Node:
 static func game_player() -> Node3D:
 	if not is_instance_valid(_game):
 		return null
-	return GAME.game_player(_game)
+	return _game_player()
 
 
 ## The bound rig itself, not the body the game shows for him.
@@ -245,22 +253,22 @@ static func is_private(target: Node, cuddle := false) -> bool:
 static func mares() -> Array[Node3D]:
 	if not is_instance_valid(_game):
 		return []
-	return GAME.mares(_game)
+	return _mares()
 
 
-## One world point's house, resolved through GAME.
+## One world point's house, resolved through the house group.
 static func house_at(at: Vector3) -> Node3D:
-	return GAME.house_at(_tree(), at)
+	return _house_at(at)
 
 
 ## The region id the witness rows record for a point; empty outside every region.
 static func place_at(at: Vector3) -> String:
-	return GAME.place_at(at)
+	return _place_at(at)
 
 
 ## The house interior a node belongs to; null for any other node.
 static func house_of(n: Node) -> Node3D:
-	return GAME.house_of(n)
+	return _house_of(n)
 
 
 ## True when an idle scan may run: a live tree that is not paused, and a captured desktop cursor or
@@ -296,7 +304,7 @@ static func bed_under(point: Vector3, exclude: RID = RID()) -> Node3D:
 		var hit: Dictionary = space.intersect_ray(query)
 		if hit.is_empty():
 			continue
-		var bed := GAME.bed_of(hit.get("collider"))
+		var bed := _bed_of(hit.get("collider"))
 		if bed != null:
 			var real := real_bed(bed)
 			if real != null:
@@ -344,7 +352,7 @@ static func bed_for_cradle(pony: Node3D) -> Node3D:
 	var hit: Dictionary = space.intersect_ray(query)
 	if hit.is_empty():
 		return null
-	return real_bed(GAME.bed_of(hit.get("collider")))
+	return real_bed(_bed_of(hit.get("collider")))
 
 
 ## Whether another mare (not the target) already lies on the mattress.
@@ -373,7 +381,7 @@ static func bed_occupied(bed: Node3D, target: Node) -> bool:
 static func player_beside_bed(bed: Node3D) -> bool:
 	if not is_instance_valid(_player):
 		return false
-	var seat := GAME.seat_of(_player)
+	var seat := _seat_of()
 	if seat == null:
 		return true
 	if not is_instance_valid(bed):
@@ -393,7 +401,7 @@ static func player_beside_bed(bed: Node3D) -> bool:
 
 ## A bed the house creates on demand, not one a probe found.
 static func ensure_bed(house: Node, kind: String = "") -> Node3D:
-	return GAME.ensure_bed(house as Node3D, kind)
+	return _ensure_bed(house as Node3D, kind)
 
 
 ## Release a managed bed or couch rest without standing her. Her seating entry goes first, then the
@@ -406,22 +414,22 @@ static func release_rest(pony: Node3D) -> bool:
 	var tree: SceneTree = pony.get_tree()
 	if tree == null:
 		return true
-	if GAME.in_sleep_rest(pony):
+	if _in_sleep_rest(pony):
 		return false
 	var id := pony.get_instance_id()
 	var seating: Node = tree.get_first_node_in_group("pony_seating")
-	if GAME.seating_has_entry(seating, id):
-		var phase := GAME.seating_phase(seating, id)
+	if _seating_has_entry(seating, id):
+		var phase := _seating_phase(seating, id)
 		if phase == "climbing" or phase == "approach":
 			return false
-		GAME.seating_release_entry(seating, id)
-	for node: Node in GAME.couches(tree):
-		if GAME.couch_guest_is(node, pony):
-			GAME.couch_finish_guest(node)
+		_seating_release_entry(seating, id)
+	for node: Node in _couches(tree):
+		if _couch_guest_is(node, pony):
+			_couch_finish_guest(node)
 			return true
-	for node: Node in GAME.couches(tree):
-		if GAME.couch_has_pony(node, id):
-			GAME.couch_release_pony(node, id)
+	for node: Node in _couches(tree):
+		if _couch_has_pony(node, id):
+			_couch_release_pony(node, id)
 			return true
 	return true
 
@@ -436,14 +444,14 @@ static func shop_item(id: String) -> PackedScene:
 static func shape_ids() -> Array[String]:
 	if not is_instance_valid(_game):
 		return []
-	return GAME.shape_ids(_game)
+	return _shape_ids()
 
 
 ## Loads the catalogue's scene for one shape id; null when it has no entry.
 static func shape_scene(id: String) -> PackedScene:
 	if not is_instance_valid(_game):
 		return null
-	return GAME.shape_scene(_game, id)
+	return _shape_scene(id)
 
 
 ## True while a menu or panel owns the mouse: the tree paused or a known panel open.
@@ -458,16 +466,16 @@ static func menu_panel_open() -> bool:
 		var panel := menu().panel(key)
 		if is_instance_valid(panel) and bool(panel.get("opened")):
 			return true
-	var inventory := GAME.inventory(_game)
+	var inventory := _inventory_node()
 	if inventory == null:
 		return false
-	if GAME.map_open(inventory):
+	if _map_open(inventory):
 		return true
-	if GAME.case_visible(inventory):
+	if _case_visible(inventory):
 		return true
-	if GAME.customizer_opened(inventory):
+	if _customizer_opened(inventory):
 		return true
-	return GAME.inspector_active(inventory)
+	return _inspector_active(inventory)
 
 
 ## True when the player should not interact with the world right now. Adds the mouse state to
@@ -491,32 +499,32 @@ static func paused() -> bool:
 static func headset_view() -> bool:
 	if not is_instance_valid(_game):
 		return false
-	return GAME.headset_view(_game)
+	return _headset_view()
 
 
 ## The game's per-pony love level from the world context, with the cache's own -1 kept distinct
 ## from a row the cache does not hold.
-static func bond_level(id: String) -> GAME.BondLevel:
+static func bond_level(id: String) -> BondLevel:
 	if not is_instance_valid(_game):
-		return GAME.BondLevel.new()
-	return GAME.bond_level(_game, id)
+		return BondLevel.new()
+	return _bond_level(id)
 
 
 ## The dock rump height for one body name and vertex height; NAN for an unknown body name.
 static func dock_rump_z(body_name: String, y: float) -> float:
-	return GAME.dock_rump_z(body_name, y)
+	return _dock_rump_z(body_name, y)
 
 
 ## A body's velocity; anything that is not a live Node3D is left alone.
 static func set_velocity(body: Node, value: Vector3) -> void:
-	GAME.set_velocity(body as Node3D, value)
+	_set_velocity(body as Node3D, value)
 
 
 ## The chat box refuses while the act holds the controls; open it past that lock.
 static func open_chat() -> bool:
 	if not is_instance_valid(_game) or not is_instance_valid(_player):
 		return false
-	return GAME.open_chat(_game, _player)
+	return _open_chat()
 
 
 ## Her navigator lease surface, cached per bound node.
@@ -559,7 +567,7 @@ static func director() -> Director:
 
 ## The world context's story journal, cached per bound context node.
 static func story() -> Story:
-	var context: Node = GAME.world_context(_game) if is_instance_valid(_game) else null
+	var context: Node = _world_context() if is_instance_valid(_game) else null
 	var live := is_instance_valid(context)
 	var key := context.get_instance_id() if live else 0
 	var found: Variant = _stories.get(key)
@@ -572,7 +580,7 @@ static func story() -> Story:
 
 ## The inventory node's briefcase and quick-slot HUD, resolved from the bound world and cached.
 static func inventory() -> Inventory:
-	var node: Node = GAME.inventory(_game) if is_instance_valid(_game) else null
+	var node: Node = _inventory_node() if is_instance_valid(_game) else null
 	var live := is_instance_valid(node)
 	if _inventory_view is Inventory and (not live or _inventory_view._bound() == node):
 		return _inventory_view
@@ -591,7 +599,7 @@ static func menu() -> Menu:
 
 ## The scene's relationship runtime, resolved from the bound world and cached for it.
 static func relationship() -> Relationship:
-	var node: Node = GAME.relationship_runtime(_game) if is_instance_valid(_game) else null
+	var node: Node = _relationship_runtime() if is_instance_valid(_game) else null
 	var live := is_instance_valid(node)
 	if _relationship_view is Relationship and (not live or _relationship_view._bound() == node):
 		return _relationship_view
@@ -611,12 +619,392 @@ static func mods() -> ModRegistry:
 
 ## The scene's stock kisser, resolved from the bound world and cached for it.
 static func affection() -> Affection:
-	var node: Node = GAME.kisser_of(_game) if is_instance_valid(_game) else null
+	var node: Node = _kisser_of() if is_instance_valid(_game) else null
 	var live := is_instance_valid(node)
 	if _affection_view is Affection and (not live or _affection_view._bound() == node):
 		return _affection_view
 	_affection_view = Affection.new(node if live else null)
 	return _affection_view
+
+
+## The rig's own camera; null without one.
+static func _player_camera() -> Camera3D:
+	if not is_instance_valid(_player):
+		return null
+	var view: Variant = _player.get("camera")
+	if view is Camera3D and is_instance_valid(view):
+		return view
+	return null
+
+
+## The scene's own camera search, read only while the scene still exposes it.
+static func _find_camera() -> Camera3D:
+	if not is_instance_valid(_game) or not is_instance_valid(_player):
+		return null
+	if not _game.has_method("_find_camera"):
+		return null
+	var found: Variant = _game.call("_find_camera", _player)
+	if found is Camera3D and is_instance_valid(found):
+		return found
+	return null
+
+
+## The AnonPony avatar the form driver shows; null for a rig without one.
+static func _player_avatar() -> Node3D:
+	if not is_instance_valid(_player):
+		return null
+	var form: Variant = _player.get("form_driver")
+	if form == null or not is_instance_valid(form):
+		return null
+	var avatar: Variant = form.get("avatar")
+	if avatar is Node3D and is_instance_valid(avatar):
+		return avatar
+	return null
+
+
+## The rig's Body child, wherever it sits; null without one.
+static func _player_body_node() -> Node3D:
+	if not is_instance_valid(_player):
+		return null
+	var body: Variant = _player.find_child("Body", true, false)
+	if body is Node3D and is_instance_valid(body):
+		return body
+	return null
+
+
+## The game's desktop presentation node; null when absent.
+static func _desktop_presentation() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var node: Variant = _game.get("desktop_presentation")
+	if node is Node and is_instance_valid(node):
+		return node
+	return null
+
+
+## The game's player property; null when absent or not a body.
+static func _game_player() -> Node3D:
+	if not is_instance_valid(_game):
+		return null
+	var body: Variant = _game.get("player")
+	if body is Node3D and is_instance_valid(body):
+		return body
+	return null
+
+
+## A typed copy of the live mare list; rebuilds on every call, so scan only.
+static func _mares() -> Array[Node3D]:
+	var copy: Array[Node3D] = []
+	if not is_instance_valid(_game):
+		return copy
+	var list: Variant = _game.get("mares")
+	if not list is Array:
+		return copy
+	for node: Variant in list:
+		if node is Node3D and is_instance_valid(node):
+			copy.append(node)
+	return copy
+
+
+## The house group's own point lookup; a missing tree or an outdoor point is null.
+static func _house_at(at: Vector3) -> Node3D:
+	var tree := _tree()
+	if tree == null:
+		return null
+	return HOUSE.at(tree, at)
+
+
+## The place directory's own region id for a point; empty outside every region.
+static func _place_at(at: Vector3) -> String:
+	return str(AWARENESS.place_at(at).get("id", ""))
+
+
+## A house interior the way the game groups it; null for any other node.
+static func _house_of(node: Node) -> Node3D:
+	if not is_instance_valid(node):
+		return null
+	return node as HOUSE
+
+
+## The bed a physics hit belongs to; off a bed it answers null.
+static func _bed_of(collider: Object) -> Node3D:
+	var bed: Variant = MATTRESS.bed_of(collider)
+	if bed is Node3D and is_instance_valid(bed):
+		return bed
+	return null
+
+
+## The seat Anon's rig is held on; null when he stands.
+static func _seat_of() -> Node:
+	if not is_instance_valid(_player):
+		return null
+	var seat: Variant = _player.get("seat")
+	if seat is Node and is_instance_valid(seat):
+		return seat
+	return null
+
+
+## A house's guest or unnamed bed through its own builder; null when it cannot answer.
+static func _ensure_bed(house: Node3D, kind: String) -> Node3D:
+	if not is_instance_valid(house) or not house.has_method("ensure_bed"):
+		return null
+	var bed: Variant = house.call("ensure_bed", kind)
+	return bed as Node3D if bed is Node3D and is_instance_valid(bed) else null
+
+
+## Whether she is asleep somewhere a rest release must not disturb.
+static func _in_sleep_rest(pony: Node) -> bool:
+	if not is_instance_valid(pony):
+		return true
+	if pony.get("sleeping") == true:
+		return true
+	var rest: Node = pony.get_node_or_null("CradleRest")
+	return rest != null and rest.get("asleep") == true
+
+
+## Whether the seating system holds a seating entry for this pony id.
+static func _seating_has_entry(seating: Node, id: int) -> bool:
+	if not is_instance_valid(seating):
+		return false
+	var users: Variant = seating.get("_users")
+	return users is Dictionary and (users as Dictionary).has(id)
+
+
+## The seating system's phase for this pony; empty when it has no entry.
+static func _seating_phase(seating: Node, id: int) -> String:
+	if not is_instance_valid(seating):
+		return ""
+	var users: Variant = seating.get("_users")
+	if not users is Dictionary:
+		return ""
+	var entry: Variant = (users as Dictionary).get(id)
+	if not entry is Dictionary:
+		return ""
+	return str((entry as Dictionary).get("phase", ""))
+
+
+## Release this pony's seating entry; nothing happens without one.
+static func _seating_release_entry(seating: Node, id: int) -> void:
+	if not is_instance_valid(seating) or not seating.has_method("_release"):
+		return
+	var users: Variant = seating.get("_users")
+	if not users is Dictionary:
+		return
+	var entry: Variant = (users as Dictionary).get(id)
+	if entry is Dictionary:
+		seating.call("_release", entry)
+
+
+## The couch rest nodes a live tree holds, as a typed copy.
+static func _couches(tree: SceneTree) -> Array[Node]:
+	var out: Array[Node] = []
+	if tree == null:
+		return out
+	for node: Node in tree.get_nodes_in_group("couches"):
+		if is_instance_valid(node):
+			out.append(node)
+	return out
+
+
+## Whether this couch's guest row is this pony, by the row's own actor.
+static func _couch_guest_is(couch: Node, pony: Node3D) -> bool:
+	if not is_instance_valid(couch) or not is_instance_valid(pony):
+		return false
+	var guest: Variant = couch.get("_guest")
+	if not guest is Dictionary or (guest as Dictionary).is_empty():
+		return false
+	return (guest as Dictionary).get("actor") == pony
+
+
+## Whether this couch's occupant list holds this pony id.
+static func _couch_has_pony(couch: Node, id: int) -> bool:
+	if not is_instance_valid(couch):
+		return false
+	var ponies: Variant = couch.get("_ponies")
+	return ponies is Dictionary and (ponies as Dictionary).has(id)
+
+
+## End a couch's guest stay; a rest without the private op is left alone.
+static func _couch_finish_guest(node: Node3D) -> void:
+	if is_instance_valid(node) and node.has_method("_finish_guest"):
+		node.call("_finish_guest")
+
+
+## Release a pony from a couch's occupant list.
+static func _couch_release_pony(node: Node3D, id: int) -> void:
+	if is_instance_valid(node) and node.has_method("_release_pony"):
+		node.call("_release_pony", id, false)
+
+
+## Only catalogue entries with a non-empty scene path are kept.
+static func _shape_ids() -> Array[String]:
+	var ids: Array[String] = []
+	if not is_instance_valid(_game):
+		return ids
+	var population: Variant = _game.get("population")
+	if not population is Node or not is_instance_valid(population):
+		return ids
+	var available: Variant = (population as Node).get("available")
+	if not available is Dictionary:
+		return ids
+	for raw: Variant in (available as Dictionary).keys():
+		var id := str(raw).strip_edges()
+		if not id.is_empty() and not str((available as Dictionary).get(raw, "")).is_empty():
+			ids.append(id)
+	return ids
+
+
+## Loads the catalogue entry's scene; null when there is no entry.
+static func _shape_scene(id: String) -> PackedScene:
+	if not is_instance_valid(_game) or id.is_empty():
+		return null
+	var population: Variant = _game.get("population")
+	if not population is Node or not is_instance_valid(population):
+		return null
+	var available: Variant = (population as Node).get("available")
+	if not available is Dictionary:
+		return null
+	var path := str((available as Dictionary).get(id, ""))
+	return load(path) as PackedScene if not path.is_empty() else null
+
+
+## The game's inventory node; null when the scene has none.
+static func _inventory_node() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var node: Variant = _game.get("inventory")
+	if node is Node and is_instance_valid(node):
+		return node
+	return null
+
+
+## Whether the inventory has its map open; its own private test when it has one.
+static func _map_open(inventory: Node) -> bool:
+	if not is_instance_valid(inventory) or not inventory.has_method("_map_open"):
+		return false
+	return bool(inventory.call("_map_open"))
+
+
+## Whether the inventory's briefcase is on screen.
+static func _case_visible(inventory: Node) -> bool:
+	if not is_instance_valid(inventory):
+		return false
+	var briefcase: Variant = inventory.get("case")
+	if not briefcase is Node or not is_instance_valid(briefcase):
+		return false
+	return briefcase.get("visible") == true
+
+
+## Whether the inventory's customizer panel is open.
+static func _customizer_opened(inventory: Node) -> bool:
+	if not is_instance_valid(inventory):
+		return false
+	var customizer: Variant = inventory.get("customizer")
+	if not customizer is Node or not is_instance_valid(customizer):
+		return false
+	return customizer.get("opened") == true
+
+
+## Whether the inventory's inspector panel is active.
+static func _inspector_active(inventory: Node) -> bool:
+	if not is_instance_valid(inventory):
+		return false
+	var inspector: Variant = inventory.get("inspector")
+	if not inspector is Node or not is_instance_valid(inspector):
+		return false
+	return inspector.get("active") == true
+
+
+## The eye is in a headset; absent reads as false.
+static func _headset_view() -> bool:
+	if not is_instance_valid(_game):
+		return false
+	return _game.get("headset_view") == true
+
+
+## Her cached bond row in the world context; an absent row reads unfound.
+static func _bond_level(id: String) -> BondLevel:
+	var out := BondLevel.new()
+	var context := _world_context()
+	if not is_instance_valid(context) or id.is_empty():
+		return out
+	var state: Variant = context.get("state")
+	if not state is Dictionary:
+		return out
+	var levels: Variant = (state as Dictionary).get("bond_levels")
+	if not levels is Dictionary:
+		return out
+	var cached: Variant = (levels as Dictionary).get(id)
+	if cached is Dictionary:
+		out.found = true
+		out.love = int((cached as Dictionary).get("love", -1))
+	return out
+
+
+## The game's rump surface height for a body name; NAN for a name the table does not know.
+static func _dock_rump_z(body_name: String, y: float) -> float:
+	if not HYBRID_DOCK.RUMP_Z.has(body_name):
+		return NAN
+	return HYBRID_DOCK.rump_z(body_name, y)
+
+
+## Set a body's velocity; a body without the member is left alone.
+static func _set_velocity(body: Node3D, velocity: Vector3) -> void:
+	if is_instance_valid(body):
+		body.set("velocity", velocity)
+
+
+## The world's chat box; null when the scene has none.
+static func _chat_box() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	return _game.get_node_or_null("ChatBox") as Node
+
+
+## Open the chat box with a held control released, then hand the held value back.
+static func _open_chat() -> bool:
+	var chat := _chat_box()
+	if not is_instance_valid(chat) or not is_instance_valid(_player):
+		return false
+	if not chat.has_method("_open"):
+		return false
+	var held: Variant = _player.get("controls_locked")
+	_player.set("controls_locked", false)
+	var opened := bool(chat.call("_open"))
+	_player.set("controls_locked", held)
+	if opened:
+		chat.set("_lock_owned", false)
+	return opened
+
+
+## The scene's world-context node; null when the scene has none.
+static func _world_context() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var context: Variant = _game.get("world_context")
+	if context is Node and is_instance_valid(context):
+		return context
+	return null
+
+
+## The scene's relationship runtime; null when the scene has none.
+static func _relationship_runtime() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var runtime: Variant = _game.get("relationship_runtime")
+	if runtime is Node and is_instance_valid(runtime):
+		return runtime
+	return null
+
+
+## The game's pony kisser; null when the scene has none.
+static func _kisser_of() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var kisser: Variant = _game.get("kisser")
+	if kisser is Node and is_instance_valid(kisser):
+		return kisser
+	return null
 
 
 ## The mods autoload is the registry the game installs at the root, so the facade resolves it.

@@ -1,10 +1,36 @@
 extends RefCounted
 ## The scene's relationship runtime and its bond store, with the runtime already bound.
 
-const GAME := preload("res://mods/unfplap/world/game.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 
 var _runtime: Node
+
+
+## One pony's friendship and love ladder as typed names and levels.
+class Ladder:
+	var friendship_name := ""
+	var friendship_level := -1
+	var love_name := ""
+	var love_level := -1
+	## True when the game answered with a row rather than an absent value.
+	var found := false
+	var friendship_found := false
+	var love_found := false
+
+	static func from_dict(row: Dictionary) -> Ladder:
+		var out := Ladder.new()
+		out.found = not row.is_empty()
+		var friend: Variant = row.get("friendship", {})
+		if friend is Dictionary:
+			out.friendship_found = true
+			out.friendship_name = str((friend as Dictionary).get("name", ""))
+			out.friendship_level = int((friend as Dictionary).get("level", -1))
+		var love: Variant = row.get("love", {})
+		if love is Dictionary:
+			out.love_found = true
+			out.love_name = str((love as Dictionary).get("name", ""))
+			out.love_level = int((love as Dictionary).get("level", -1))
+		return out
 
 
 func _init(runtime: Node) -> void:
@@ -15,7 +41,7 @@ func _bound() -> Node:
 	return _runtime
 
 
-## The runtime as the accessor may take it: a freed runtime is the same as no runtime.
+## The runtime as the reader takes it: a freed runtime is the same as no runtime.
 func _runtime_node() -> Node:
 	return _runtime if is_instance_valid(_runtime) else null
 
@@ -27,54 +53,98 @@ func runtime() -> Node:
 
 ## The runtime's bond store; null when it keeps none.
 func bonds() -> Object:
-	return GAME.relationship_bonds(_runtime_node())
+	var runtime := _runtime_node()
+	if not is_instance_valid(runtime):
+		return null
+	var bonds: Variant = runtime.get("bonds")
+	return bonds as Object if is_instance_valid(bonds) else null
 
 
 ## Her friendship and love ladder as a typed view; an empty view without a reader.
-func ladder(id: String) -> GAME.Ladder:
-	return GAME.relationship_ladder(_runtime_node(), id)
+func ladder(id: String) -> Ladder:
+	var runtime := _runtime_node()
+	if not is_instance_valid(runtime) or not runtime.has_method("ladder"):
+		return Ladder.new()
+	var row: Variant = runtime.call("ladder", id)
+	return Ladder.from_dict(row if row is Dictionary else {})
 
 
 ## Her love stage name, or `?` while no ladder answers.
 func love_name(pony: Node, id: String) -> String:
-	return GAME.relationship_love_name(pony, id)
+	if not is_instance_valid(pony) or not pony.has_meta("relationship_runtime"):
+		return "?"
+	var rel: Variant = pony.get_meta("relationship_runtime")
+	if not is_instance_valid(rel) or not rel.has_method("ladder"):
+		return "?"
+	var ladder: Variant = rel.call("ladder", id)
+	if not ladder is Dictionary:
+		return "?"
+	var love: Variant = (ladder as Dictionary).get("love", {})
+	return str((love as Dictionary).get("name", "?")) if love is Dictionary else "?"
 
 
 ## The bond store a pony carries; null without a runtime or a store.
 func bonds_of(pony: Node) -> Object:
-	return GAME.bonds_of(pony)
+	if not is_instance_valid(pony) or not pony.has_meta("relationship_runtime"):
+		return null
+	var rel: Variant = pony.get_meta("relationship_runtime")
+	if not is_instance_valid(rel):
+		return null
+	var bonds: Variant = rel.get("bonds")
+	return bonds as Object if is_instance_valid(bonds) else null
 
 
 ## One bond record through the store's reader, as a typed record.
 func record(store: Object, id: String) -> BOND_RECORD:
-	return GAME.bond_record_for(store, id)
+	var out: BOND_RECORD = BOND_RECORD.new()
+	if not is_instance_valid(store) or not store.has_method("record_for"):
+		return out
+	var row: Variant = store.call("record_for", id)
+	if row is Dictionary:
+		out.read(row)
+	return out
 
 
 ## Whether the store calls one pony romance-eligible; false without its op.
 func eligible_for_romance(store: Object, id: String) -> bool:
-	return GAME.bond_eligible_for_romance(store, id)
+	if not is_instance_valid(store) or not store.has_method("eligible_for_romance"):
+		return false
+	return bool(store.call("eligible_for_romance", id))
 
 
 ## Whether the store accepts one kind of advance from her; false without its op.
 func welcomes(store: Object, id: String, kind: String) -> bool:
-	return GAME.bond_welcomes(store, id, kind)
+	if not is_instance_valid(store) or not store.has_method("welcomes"):
+		return false
+	return bool(store.call("welcomes", id, kind))
 
 
 ## The store's world day; NAN when it keeps no clock.
 func day(store: Object) -> float:
-	return GAME.bond_day(store)
+	if not is_instance_valid(store) or not store.has_method("day"):
+		return NAN
+	var value: Variant = store.call("day")
+	return float(value) if value is int or value is float else NAN
 
 
 ## Mark her as met through the store's writer; false without its op.
 func mark_met(store: Object, id: String) -> bool:
-	return GAME.bond_mark_met(store, id)
+	if not is_instance_valid(store) or not store.has_method("mark_met"):
+		return false
+	store.call("mark_met", id)
+	return true
 
 
 ## Withdraw the bond's standing invitation for one identity; nothing happens without the store's op.
 func request_space(id: String) -> void:
-	GAME.request_space(bonds(), id)
+	var store := bonds()
+	if is_instance_valid(store) and store.has_method("request_space"):
+		store.call("request_space", id)
 
 
 ## Write a bond record back through the store's own save; false without the store's op.
 func save_record(store: Object, id: String, record: BOND_RECORD) -> bool:
-	return GAME.bond_record_save(store, id, record)
+	if not is_instance_valid(store) or not store.has_method("_save"):
+		return false
+	store.call("_save", id, record.to_row())
+	return true

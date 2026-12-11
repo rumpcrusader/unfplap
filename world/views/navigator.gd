@@ -3,8 +3,6 @@ extends RefCounted
 ## A travel lease belongs to the caller that claimed it: this view carries that owner's reads and
 ## writes and never claims, reassigns or releases a lease on its own.
 
-const GAME := preload("res://mods/unfplap/world/game.gd")
-
 var _pony: Node
 
 
@@ -20,7 +18,7 @@ func _bound() -> Node:
 func _nav() -> Node:
 	if not is_instance_valid(_pony):
 		return null
-	var found := GAME.navigator_of(_pony)
+	var found: Node = _pony.get_node_or_null("Navigator")
 	if found != null:
 		return found
 	return _pony if _is_navigator(_pony) else null
@@ -43,91 +41,143 @@ func present() -> bool:
 
 ## The lease holder's name; empty when the navigator is free.
 func owner() -> String:
-	return GAME.navigator_owner(_nav())
+	var nav := _nav()
+	if not is_instance_valid(nav):
+		return ""
+	return str(nav.get("command_owner"))
 
 
 func reserved() -> String:
-	return GAME.navigator_reserved(_nav())
+	var nav := _nav()
+	if not is_instance_valid(nav):
+		return ""
+	return str(nav.get("reserved_by"))
 
 
 func wander() -> bool:
-	return GAME.navigator_wander(_nav())
+	var nav := _nav()
+	if not is_instance_valid(nav):
+		return false
+	return nav.get("wander_enabled") == true
 
 
 ## True while she is walking to a target.
 func has_target() -> bool:
-	return GAME.navigator_has_target(_nav())
+	var nav := _nav()
+	return is_instance_valid(nav) and nav.get("_has_target") == true
 
 
 func stay() -> void:
-	GAME.navigator_stay(_nav())
+	var nav := _nav()
+	if is_instance_valid(nav) and nav.has_method("stay"):
+		nav.call("stay")
 
 
 func set_owner(value: String) -> void:
-	GAME.set_navigator_owner(_nav(), value)
+	var nav := _nav()
+	if is_instance_valid(nav):
+		nav.set("command_owner", value)
 
 
 func set_reserved(value: String) -> void:
-	GAME.set_navigator_reserved(_nav(), value)
+	var nav := _nav()
+	if is_instance_valid(nav):
+		nav.set("reserved_by", value)
 
 
 func set_wander(enabled: bool) -> void:
-	GAME.set_navigator_wander(_nav(), enabled)
+	var nav := _nav()
+	if is_instance_valid(nav):
+		nav.set("wander_enabled", enabled)
 
 
 ## The speed override; NAN when the navigator has none.
 func speed_limit() -> float:
-	return GAME.navigator_speed_limit(_nav())
+	var nav := _nav()
+	if not is_instance_valid(nav):
+		return NAN
+	var value: Variant = nav.get("command_speed_limit")
+	return float(value) if value != null else NAN
 
 
 ## The pace override; NAN when the navigator has none.
 func pace_target() -> float:
-	return GAME.navigator_pace_target(_nav())
+	var nav := _nav()
+	if not is_instance_valid(nav):
+		return NAN
+	var value: Variant = nav.get("command_pace_target")
+	return float(value) if value != null else NAN
 
 
 func set_speed_limit(value: float) -> void:
-	GAME.set_navigator_speed_limit(_nav(), value)
+	var nav := _nav()
+	if is_instance_valid(nav):
+		nav.set("command_speed_limit", value)
 
 
 func set_pace_target(value: float) -> void:
-	GAME.set_navigator_pace_target(_nav(), value)
+	var nav := _nav()
+	if is_instance_valid(nav):
+		nav.set("command_pace_target", value)
 
 
 ## The navigator's own reachable point near `point`; `Vector3.INF` when it cannot answer.
 func support(point: Vector3) -> Vector3:
-	return GAME.navigator_support(_nav(), point)
+	var nav := _nav()
+	if not is_instance_valid(nav) or not nav.has_method("command_support"):
+		return Vector3.INF
+	var goal: Variant = nav.call("command_support", point)
+	if goal is Vector3:
+		return goal
+	return Vector3.INF
 
 
 ## Walk her to `point`; false when she has no navigator or it refuses the goal.
 func walk_to(point: Vector3, gait: String) -> bool:
-	return GAME.navigator_destination(_nav(), point, gait)
+	var nav := _nav()
+	if not is_instance_valid(nav) or not nav.has_method("command_destination"):
+		return false
+	return bool(nav.call("command_destination", point, gait))
 
 
 ## Clear a travel lease's carried body.
 func clear_travel(travel: Node) -> void:
-	GAME.travel_clear(travel, _pony)
+	if is_instance_valid(travel) and travel.has_method("clear"):
+		travel.call("clear", _pony)
 
 
 ## Keep `target` as her conversation aim; the hold keeps it across ticks.
 func set_conversation_target(target: Node3D, hold: bool) -> void:
-	GAME.set_conversation_target(_pony, target, hold)
+	if is_instance_valid(_pony) and _pony.has_method("set_conversation_target"):
+		_pony.call("set_conversation_target", target, hold)
 
 
 ## Drop the navigator's conversation facing.
 func clear_conversation_target() -> void:
-	GAME.clear_conversation_target(_nav())
+	var nav := _nav()
+	if is_instance_valid(nav) and nav.has_method("set_conversation_target"):
+		nav.call("set_conversation_target", null, false)
 
 
 ## Turn her through the navigator's own face point.
 func set_face_point(point: Vector3) -> void:
-	GAME.set_face_point(_nav(), point)
+	var nav := _nav()
+	if is_instance_valid(nav) and "face_point" in nav:
+		nav.set("face_point", point)
 
 
 ## Turn her own locomotion facing; a body without the turn is left alone.
 func set_facing(direction: Vector3) -> void:
-	GAME.face_direction(_pony, direction)
+	if is_instance_valid(_pony) and _pony.has_method("face_direction"):
+		_pony.call("face_direction", direction)
 
 
 ## Drop both stale navigator writes that would face her away.
 func clear_facing() -> void:
-	GAME.clear_facing(_pony)
+	var nav := _nav()
+	if nav == null:
+		return
+	if "face_point" in nav:
+		nav.set("face_point", Vector3.INF)
+	if nav.has_method("set_conversation_target"):
+		nav.call("set_conversation_target", null, false)

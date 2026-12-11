@@ -4,7 +4,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/world/test_world.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const GAME := preload("res://mods/unfplap/world/game.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 
 
@@ -348,7 +347,7 @@ class FakeHairLink extends Node:
 		updates += 1
 
 
-## A body that never grew the eye-line setter: the accessor must leave its field alone.
+## A body that never grew the eye-line setter: the direct read must leave its field alone.
 class FakePlainBody extends Node3D:
 	var eye_y := 0.0
 
@@ -690,7 +689,6 @@ func run() -> void:
 	_check_unbound()
 	_check_binding()
 	_check_game_player()
-	_check_accessors()
 	_check_camera()
 	_check_player_body()
 	_check_real_bed()
@@ -700,7 +698,7 @@ func run() -> void:
 	_check_open_chat()
 	_check_place_and_ops()
 	_check_kiss_and_settings()
-	_check_turn_and_wing_accessors()
+	_check_turn_and_wing_reads()
 	_check_views()
 	_check_bed_view()
 	_check_release_rest()
@@ -793,129 +791,6 @@ func _check_binding() -> void:
 	player.free()
 	game.queue_free()
 	WORLD.unbind()
-
-
-## Every base-game accessor: the live answer and the absent one.
-func _check_accessors() -> void:
-	var player := FakePlayer.new()
-	root.add_child(player)
-	var camera := Camera3D.new()
-	player.add_child(camera)
-	player.camera = camera
-	check(GAME.player_camera(player) == camera, "the rig's own camera is read")
-	check(GAME.player_camera(null) == null, "no rig reads no camera")
-	var plain := Node3D.new()
-	root.add_child(plain)
-	check(GAME.player_camera(plain) == null, "a rig without a camera reads null")
-
-	var game := FakeGame.new()
-	root.add_child(game)
-	var found := Camera3D.new()
-	root.add_child(found)
-	game.found_camera = found
-	check(GAME.find_camera(game, player) == found, "the scene's camera search is read")
-	check(GAME.find_camera(plain, player) == null, "a scene without the search finds no camera")
-	check(GAME.find_camera(game, null) == null, "no player finds no camera")
-
-	var mare := FakeMare.new()
-	var stray := Node.new()
-	root.add_child(mare)
-	root.add_child(stray)
-	game.mares = [mare, stray, null]
-	var copy := GAME.mares(game)
-	check(copy.size() == 1 and copy[0] == mare, "the mare copy keeps only live bodies")
-	check(GAME.mares(null).is_empty(), "no world copies no mares")
-
-	var avatar := Node3D.new()
-	player.add_child(avatar)
-	var form := FakeForm.new()
-	form.avatar = avatar
-	player.form_driver = form
-	check(GAME.player_avatar(player) == avatar, "the form driver's avatar is read")
-	check(GAME.player_avatar(plain) == null, "a rig without a form has no avatar")
-	var body := Node3D.new()
-	body.name = "Body"
-	plain.add_child(body)
-	check(GAME.player_body_node(plain) == body, "the rig's Body child is found")
-	check(GAME.player_body_node(null) == null, "no rig has no body child")
-
-	var seat := FakeSeat.new()
-	player.seat = seat
-	check(GAME.seat_of(player) == seat, "the rig's seat is read")
-	check(GAME.seat_of(plain) == null, "a standing rig has no seat")
-
-	check(GAME.menu_panel(game, "settings_menu") == null, "an absent panel reads null")
-	var save_menu := FakePanel.new()
-	game.save_menu = save_menu
-	check(GAME.menu_panel(game, "save_menu") == save_menu, "a named panel is read")
-	check(GAME.menu_panel(null, "save_menu") == null, "no world reads no panel")
-
-	var inventory := FakeInventory.new()
-	game.inventory = inventory
-	check(GAME.inventory(game) == inventory, "the inventory is read")
-	check(GAME.inventory(null) == null, "no world has no inventory")
-	check(not GAME.map_open(inventory), "an inventory without a map test is closed")
-	var map_inventory := FakeMapInventory.new()
-	root.add_child(map_inventory)
-	check(GAME.map_open(map_inventory), "the inventory's own map test answers")
-	var briefcase := FakeCase.new()
-	briefcase.visible = true
-	inventory.case = briefcase
-	check(GAME.case_visible(inventory), "a visible briefcase reads open")
-	briefcase.visible = false
-	check(not GAME.case_visible(inventory), "a hidden briefcase reads closed")
-	var customizer := FakePanel.new()
-	customizer.opened = true
-	inventory.customizer = customizer
-	check(GAME.customizer_opened(inventory), "an opened customizer reads open")
-	var inspector := FakePanel.new()
-	inspector.active = true
-	inventory.inspector = inspector
-	check(GAME.inspector_active(inventory), "an active inspector reads active")
-	check(not GAME.inspector_active(null), "no inventory has no inspector")
-
-	var chat := FakeChat.new()
-	chat.name = "ChatBox"
-	chat.watcher = player
-	game.add_child(chat)
-	player.controls_locked = true
-	check(GAME.chat_box(game) == chat, "the chat box is read by name")
-	check(GAME.open_chat(game, player), "the chat opens past the hold")
-	check(chat.saw_unlocked, "the hold is released while the chat opens")
-	check(player.controls_locked, "the hold is restored after the chat opens")
-	check(not GAME.open_chat(null, player), "no world opens no chat")
-
-	check(GAME.headset_view(null) == false, "no world is no headset")
-	check(GAME.game_player(null) == null, "no world has no game player")
-	check(GAME.chat_box(null) == null, "no world has no chat box")
-	var bare := FakePlainBody.new()
-	root.add_child(bare)
-
-	var bed := Node3D.new()
-	bed.set_meta("mattress_top", 0.6)
-	root.add_child(bed)
-	var support := Node3D.new()
-	bed.add_child(support)
-	check(GAME.bed_of(support) == bed, "a mattress ancestor is the bed")
-	check(GAME.bed_of(bare) == null, "a plain collider is no bed")
-	check(GAME.bed_of(null) == null, "no collider is no bed")
-
-	chat.queue_free()
-	bare.queue_free()
-	bed.queue_free()
-	seat.free()
-	save_menu.queue_free()
-	inventory.queue_free()
-	map_inventory.queue_free()
-	customizer.queue_free()
-	inspector.queue_free()
-	briefcase.queue_free()
-	stray.queue_free()
-	mare.queue_free()
-	plain.queue_free()
-	player.queue_free()
-	game.queue_free()
-	found.queue_free()
 
 
 ## The game's own player read stays defensive: a missing or renamed property is null, not a crash.
@@ -1144,7 +1019,7 @@ func _check_open_chat() -> void:
 	WORLD.unbind()
 
 
-## The place reads and the ops that compose the accessor layer: a house's bed, the shop's item and
+## The place reads and the ops the facade composes: a house's bed, the shop's item and
 ## a body's velocity.
 func _check_place_and_ops() -> void:
 	var game := FakeGame.new()
@@ -1245,106 +1120,112 @@ func _check_kiss_and_settings() -> void:
 
 	var game := FakeGame.new()
 	root.add_child(game)
-	check(GAME.kisser_of(game) == null, "a scene without a kisser answers null")
+	WORLD.bind_world(game)
+	check(WORLD.affection().kisser() == null, "a scene without a kisser answers null")
 	var kisser := FakeKisser.new()
 	root.add_child(kisser)
 	game.kisser = kisser
-	check(GAME.kisser_of(game) == kisser, "the scene's kisser is read")
+	check(WORLD.affection().kisser() == kisser, "the scene's kisser is read")
 	var pony := FakeMare.new()
 	root.add_child(pony)
-	check(GAME.begin_from_pony(kisser, pony), "the kisser starts the stock kiss")
+	check(WORLD.affection().begin_from_pony(pony), "the kisser starts the stock kiss")
 	check(kisser.begins == 1, "the kiss call reaches the kisser")
-	check(not GAME.begin_from_pony(null, pony), "no kisser starts no kiss")
-	check(not GAME.begin_from_pony(plain, pony), "a node without the op starts no kiss")
+	game.kisser = null
+	WORLD.bind_world(game)
+	check(not WORLD.affection().begin_from_pony(pony), "no kisser starts no kiss")
+	game.kisser = plain
+	WORLD.bind_world(game)
+	check(not WORLD.affection().begin_from_pony(pony), "a node without the op starts no kiss")
+	game.kisser = kisser
 	kisser.accepts = false
-	check(not GAME.begin_from_pony(kisser, pony), "a refusing kisser answers false")
-	GAME.clear_kisser(kisser)
+	check(not WORLD.affection().begin_from_pony(pony), "a refusing kisser answers false")
+	WORLD.affection().clear_kisser()
 	check(kisser._active == null and not kisser._her_kiss and not kisser._used_hold,
 		"the kisser latch is cleared")
-	GAME.clear_kisser(null)
+	game.kisser = null
+	WORLD.affection().clear_kisser()
 
 	var affection := FakeAffection.new()
 	root.add_child(affection)
-	GAME.feed_affection(affection, Vector3.ONE, Vector3.UP, Basis.IDENTITY)
+	WORLD.affection().feed(affection, Vector3.ONE, Vector3.UP, Basis.IDENTITY)
 	check(affection.target == Vector3.ONE and affection.eye == Vector3.UP,
 		"the affection takes Anon's live mouth and eye")
 	check(affection.face.is_equal_approx(Basis.IDENTITY), "the affection takes the face basis")
-	GAME.feed_affection(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY)
+	WORLD.affection().feed(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY)
 	# The act's own kiss starts at its placed pair, without the player kisser's walk-up reach.
 	affection.kind = ""
-	check(GAME.begin_kiss(affection, Vector3.FORWARD, Vector3.UP, Basis.IDENTITY),
-		"the act's stock kiss starts at its placed pair")
+	check(WORLD.affection().begin_kiss(kisser, affection, Vector3.FORWARD, Vector3.UP,
+			Basis.IDENTITY), "the act's stock kiss starts at its placed pair")
 	check(affection.begins == 1 and affection.kind == "kiss"
 		and affection.target == Vector3.FORWARD,
 		"the stock affection takes the act's mouth")
 	check(affection.eye == Vector3.UP, "the act's kiss sets his live eye")
-	affection.accepts = false
-	check(not GAME.begin_kiss(affection, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
-		"a refusing affection answers false")
-	check(not GAME.begin_kiss(null, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
-		"no affection starts no kiss")
-	check(not GAME.begin_kiss(plain, Vector3.ZERO, Vector3.ZERO, Basis.IDENTITY),
-		"a node without the op starts no kiss")
-	GAME.claim_kisser(kisser, affection)
 	check(kisser._active == affection and kisser._her_kiss and kisser._used_hold,
 		"the act's kiss claims the player kisser")
-	GAME.claim_kisser(null, affection)
-	GAME.end_affection(affection)
-	GAME.cancel_afterglow(affection)
+	affection.accepts = false
+	check(not WORLD.affection().begin_kiss(kisser, affection, Vector3.ZERO, Vector3.ZERO,
+			Basis.IDENTITY), "a refusing affection answers false")
+	check(not WORLD.affection().begin_kiss(kisser, null, Vector3.ZERO, Vector3.ZERO,
+			Basis.IDENTITY), "no affection starts no kiss")
+	check(not WORLD.affection().begin_kiss(kisser, plain, Vector3.ZERO, Vector3.ZERO,
+			Basis.IDENTITY), "a node without the op starts no kiss")
+	WORLD.affection().end(affection)
+	WORLD.affection().cancel_afterglow(affection)
 	check(affection.ended == 1 and affection.cancelled == 1, "the kiss release reaches the affection")
-	GAME.end_affection(null)
-	GAME.cancel_afterglow(plain)
+	WORLD.affection().end(null)
+	WORLD.affection().cancel_afterglow(plain)
 
 	var pose := FakeKissPose.new()
 	root.add_child(pose)
-	check(not GAME.kiss_side_known(pose), "an unpinned kiss pose has no side")
-	GAME.pin_kiss_side(pose, 1.0, 9999.0)
-	check(GAME.kiss_side_known(pose) and is_equal_approx(pose._side_now, 1.0) and is_equal_approx(pose._side_wait, 9999.0),
+	check(not WORLD.affection().side_known(pose), "an unpinned kiss pose has no side")
+	WORLD.affection().pin_side(pose, 1.0, 9999.0)
+	check(WORLD.affection().side_known(pose) and is_equal_approx(pose._side_now, 1.0) and is_equal_approx(pose._side_wait, 9999.0),
 		"the kiss pose side is pinned and held")
-	GAME.release_kiss_side(pose)
+	WORLD.affection().release_side(pose)
 	check(is_equal_approx(pose._side_wait, 0.0), "the kiss pose side hold is released")
-	GAME.pin_kiss_side(null, 1.0, 1.0)
-	GAME.release_kiss_side(null)
+	WORLD.affection().pin_side(null, 1.0, 1.0)
+	WORLD.affection().release_side(null)
 	var bare_pose := BareKissPose.new()
 	root.add_child(bare_pose)
-	check(not GAME.kiss_side_known(bare_pose), "a pose without the member has no side")
-	GAME.pin_kiss_side(bare_pose, 1.0, 9999.0)
-	GAME.release_kiss_side(bare_pose)
+	check(not WORLD.affection().side_known(bare_pose), "a pose without the member has no side")
+	WORLD.affection().pin_side(bare_pose, 1.0, 9999.0)
+	WORLD.affection().release_side(bare_pose)
 
 	var excitement := FakeExcitement.new()
 	root.add_child(excitement)
-	GAME.settle_excitement(excitement)
+	WORLD.affection().settle_excitement(excitement)
 	check(is_equal_approx(excitement._until, 0.0), "the excitement hold is settled")
-	GAME.settle_excitement(null)
+	WORLD.affection().settle_excitement(null)
+	WORLD.unbind()
 
 
-## The turn and wing accessors the standing invitation and the wing controller read.
-func _check_turn_and_wing_accessors() -> void:
+## The turn and wing reads the standing invitation and the wing controller use.
+func _check_turn_and_wing_reads() -> void:
 	var plain := Node.new()
 	root.add_child(plain)
 	var nav := FakeNavigator.new()
 	root.add_child(nav)
-	GAME.set_face_point(nav, Vector3.ONE)
+	WORLD.navigator(nav).set_face_point(Vector3.ONE)
 	check(nav.face_point == Vector3.ONE, "the navigator's face point takes the write")
-	GAME.set_face_point(plain, Vector3.ONE)
+	WORLD.navigator(plain).set_face_point(Vector3.ONE)
 	check(not "face_point" in plain, "a node without the face point takes no write")
-	GAME.set_face_point(null, Vector3.ONE)
+	WORLD.navigator(null).set_face_point(Vector3.ONE)
 	nav.conversation_target = nav
 	nav.conversation_hold = true
-	GAME.clear_conversation_target(nav)
+	WORLD.navigator(nav).clear_conversation_target()
 	check(nav.conversation_target == null and not nav.conversation_hold,
 		"the navigator's conversation facing is cleared without the hold")
-	GAME.clear_conversation_target(plain)
-	GAME.clear_conversation_target(null)
+	WORLD.navigator(plain).clear_conversation_target()
+	WORLD.navigator(null).clear_conversation_target()
 
 	var pony := FakeTurnPony.new()
 	root.add_child(pony)
-	GAME.face_direction(pony, Vector3.RIGHT)
+	WORLD.navigator(pony).set_facing(Vector3.RIGHT)
 	check(pony.facings == [Vector3.RIGHT], "her own locomotion turn takes the direction")
 	var bare := FakeMare.new()
 	root.add_child(bare)
-	GAME.face_direction(bare, Vector3.RIGHT)
-	GAME.face_direction(null, Vector3.RIGHT)
+	WORLD.navigator(bare).set_facing(Vector3.RIGHT)
+	WORLD.navigator(null).set_facing(Vector3.RIGHT)
 	check(pony.facings.size() == 1, "a body without the turn takes no direction")
 
 	pony.queue_free()
@@ -1353,7 +1234,7 @@ func _check_turn_and_wing_accessors() -> void:
 	plain.queue_free()
 
 
-## The bound views: one cached handle per node, the accessor answer on the live node, the typed
+## The bound views: one cached handle per node, the direct answer on the live node, the typed
 ## zero on an absent one, and the cache dropped by every bind.
 func _check_views() -> void:
 	WORLD.unbind()

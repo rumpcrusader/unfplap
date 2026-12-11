@@ -1,8 +1,7 @@
 {
   "allowed": [
     "body/player_body.gd",
-    "config/game.gd",
-    "world/game.gd"
+    "config/game.gd"
   ],
   "baseline": [
     {
@@ -32,6 +31,46 @@
     {
       "file": "integrations/pantyhose.gd",
       "count": 1
+    },
+    {
+      "file": "world/api.gd",
+      "count": 11
+    },
+    {
+      "file": "world/views/affection.gd",
+      "count": 32
+    },
+    {
+      "file": "world/views/bed.gd",
+      "count": 12
+    },
+    {
+      "file": "world/views/director.gd",
+      "count": 19
+    },
+    {
+      "file": "world/views/inventory.gd",
+      "count": 9
+    },
+    {
+      "file": "world/views/menu.gd",
+      "count": 1
+    },
+    {
+      "file": "world/views/mods.gd",
+      "count": 4
+    },
+    {
+      "file": "world/views/navigator.gd",
+      "count": 15
+    },
+    {
+      "file": "world/views/relationship.gd",
+      "count": 9
+    },
+    {
+      "file": "world/views/story.gd",
+      "count": 6
     }
   ]
 }

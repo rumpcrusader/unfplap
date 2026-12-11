@@ -5,7 +5,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act/camera/test_camera.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const GAME := preload("res://mods/unfplap/world/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -294,7 +293,7 @@ func run() -> void:
 	_check_bed_rig()
 	_check_bed_eye()
 	_check_bed_look_path()
-	_check_accessors()
+	_check_facing_clear()
 	_check_lean()
 	_check_lean_hold()
 	_check_blocked_lean_look()
@@ -1244,13 +1243,13 @@ func _check_standing_cache() -> void:
 
 
 ## The facing clear the view writes: the live answer and the typed zero when the member is gone.
-func _check_accessors() -> void:
+func _check_facing_clear() -> void:
 	var pony := FakePony.new()
 	root.add_child(pony)
 	var nav := FakeNavigator.new()
 	nav.name = "Navigator"
 	pony.add_child(nav)
-	GAME.clear_facing(pony)
+	WORLD.navigator(pony).clear_facing()
 	var face: Vector3 = nav.face_point
 	check(not face.is_finite(), "the facing clear drops her stale face point")
 	check(nav.conversation_clears == 1, "one facing clear drops her conversation aim too")
@@ -1260,11 +1259,11 @@ func _check_accessors() -> void:
 	var bare_nav := Node.new()
 	bare_nav.name = "Navigator"
 	bare.add_child(bare_nav)
-	GAME.clear_facing(bare)
+	WORLD.navigator(bare).clear_facing()
 	check(bare_nav.get("face_point") == null, "a navigator without the member takes no write")
 	var no_nav := FakePony.new()
 	root.add_child(no_nav)
-	GAME.clear_facing(no_nav)
+	WORLD.navigator(no_nav).clear_facing()
 	check(no_nav.get_child_count() == 0, "a body without a navigator takes both clears")
 
 	for node: Node in [pony, bare, no_nav]:
@@ -1318,7 +1317,7 @@ func _check_lean_exit() -> void:
 
 
 ## The standing view's writes: the look cone, the facing clear, the glance weights and the camera
-## aim all reach the game through the accessors.
+## aim all reach the game through the world facade.
 func _check_view_writes() -> void:
 	var main := FakeMain.new()
 	var player := FakePlayer.new()

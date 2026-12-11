@@ -1,5 +1,5 @@
 extends RefCounted
-## One host callable for the VR touch bridge; the typed wrapper keeps the accessor strong.
-## `world/game.gd` fires it, so the event name stays in the accessor module.
+## One host callable for the VR touch bridge; the typed wrapper keeps the callback strong.
+## The affection view fires it, so the event name stays with that read.
 
 var run := Callable()

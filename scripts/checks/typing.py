@@ -20,7 +20,7 @@ from .context import (
 from .failure import Failure, rel
 
 # A legacy accessor module outside a facade joins the weak-signature scan.
-TYPING_EXTRA = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
+TYPING_EXTRA = ("config/game.gd", "debug/game.gd", "hud/game.gd")
 
 # The config facade's documented weak members: the page's builder callable and the JSON provider
 # descriptor are the cross-mod and entry contracts, not a typing concession elsewhere.

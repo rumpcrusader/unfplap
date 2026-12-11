@@ -12,7 +12,6 @@ const BODY_FIT := preload("res://mods/unfplap/anatomy/body_fit.gd")
 const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/appearance")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
@@ -31,7 +30,6 @@ const TEAT_STRIP_END_Z := Vector2(0.18, 0.175)
 const STRIP_END_FADE := 0.03
 
 var pony: Node3D
-var rig: RIG
 var dock_refresh := Callable()
 var mesh: MeshInstance3D
 var skeleton: Skeleton3D
@@ -48,11 +46,10 @@ var _strip_span := Vector2(0.0, 1.0)
 var _strip_gap := Vector2(2.0, 2.0)
 
 
-func setup(pony_node: Node3D, shapes_node: RefCounted, rig_node: RIG,
+func setup(pony_node: Node3D, shapes_node: RefCounted,
 		dock_refresh_callable := Callable()) -> void:
 	pony = pony_node
 	shapes = shapes_node
-	rig = rig_node
 	dock_refresh = dock_refresh_callable
 	_handle = Body.for_id(BODY_FORM.default_form(pony).pony_id, pony)
 
@@ -60,6 +57,23 @@ func setup(pony_node: Node3D, shapes_node: RefCounted, rig_node: RIG,
 ## The presented handle supplies the rig and the placement fit the teats and strip are built for.
 func set_handle(value: Body) -> void:
 	_handle = value
+
+
+func _identity() -> Resource:
+	return _handle.identity() if _handle != null else null
+
+
+func _body_mesh() -> MeshInstance3D:
+	return _handle.body_mesh() if _handle != null else null
+
+
+func _dock() -> MeshInstance3D:
+	return _handle.dock() if _handle != null else null
+
+
+func _exclude_from_outline(mesh: MeshInstance3D) -> void:
+	if _handle != null:
+		_handle.exclude_from_outline(mesh)
 
 
 ## The placement fit id the body's teats and strip follow.
@@ -118,7 +132,7 @@ func apply_material(missionary: bool) -> void:
 	material.set_shader_parameter("lip_vertical",
 		clampf(C.lip_vertical, 0.0, 1.0))
 	material.set_shader_parameter("vulva_height", C.vulva_height)
-	var identity := rig.identity_of(pony)
+	var identity := _identity()
 	var coat_fill: Variant = identity.get("coat_fill") if identity != null else null
 	var coat_shade: Variant = identity.get("coat_shade") if identity != null else null
 	material.set_shader_parameter("coat_color",
@@ -128,7 +142,7 @@ func apply_material(missionary: bool) -> void:
 	material.set_shader_parameter("hole_target", shapes.wide() / world_scale)
 	mesh.set_surface_override_material(0, material)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rig.exclude_from_outline(pony, mesh)
+	_exclude_from_outline(mesh)
 	shapes.refresh_winking()
 	apply_teats_material(material)
 	if dock_refresh.is_valid():
@@ -158,7 +172,7 @@ func apply_teats_material(base: ShaderMaterial) -> void:
 	if not is_instance_valid(teats_mesh) and not is_instance_valid(skin_strip):
 		return
 	var material := base.duplicate() as ShaderMaterial
-	var identity := rig.identity_of(pony)
+	var identity := _identity()
 	var fill: Variant = identity.get("coat_fill") if identity != null else null
 	var shade: Variant = identity.get("coat_shade") if identity != null else null
 	material.set_shader_parameter("coat_color", fill if fill is Color else Color(0.8, 0.8, 0.8))
@@ -198,7 +212,7 @@ func clear() -> void:
 
 
 func _skin_tones() -> Array:
-	var identity := rig.identity_of(pony)
+	var identity := _identity()
 	var fill: Variant = identity.get("coat_fill") if identity != null else null
 	var shade: Variant = identity.get("coat_shade") if identity != null else null
 	var base: Color = fill if fill is Color else Color(0.8, 0.8, 0.8)
@@ -222,7 +236,7 @@ func _attach_teats() -> void:
 	var who := _fit_id()
 	var size := _teat_size()
 	generated_teats = false
-	var body := rig.body_of(pony)
+	var body := _body_mesh()
 	if is_instance_valid(skeleton) and body != null and body.skin != null:
 		var body_size := float(profile[2]) if profile.size() >= 3 else 1.0
 		var centre := BODY_FIT.base_map(profile, who) * UDDER.MARE_CENTRE
@@ -235,7 +249,7 @@ func _attach_teats() -> void:
 			teats_mesh.skin = body.skin
 			teats_mesh.skeleton = teats_mesh.get_path_to(skeleton)
 			teats_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rig.exclude_from_outline(pony, teats_mesh)
+			_exclude_from_outline(teats_mesh)
 			generated_teats = true
 	if not generated_teats:
 		teats_mesh = _skinned_part(TEATS_PATH, "UnfplapAnatomyTeats")
@@ -283,7 +297,7 @@ func _attach_skin_strip() -> void:
 				best = distance
 				along = uvs[i].x
 		return along
-	var dock := rig.dock_of(pony)
+	var dock := _dock()
 	if is_instance_valid(dock) and dock.mesh != null:
 		var box := dock.mesh.get_aabb()
 		_strip_span.x = strip_at.call(Vector3(0.0, box.position.y, box.position.z + box.size.z * 0.5))
@@ -298,7 +312,7 @@ func _attach_skin_strip() -> void:
 
 
 func _teat_size() -> float:
-	var identity := rig.identity_of(pony)
+	var identity := _identity()
 	# Her Characters-tab preset (Teat size) wins over the automatic size.
 	var id := PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
 	var chosen := str(C.char(id).preferences.get("teat_size", "auto")) \
@@ -315,7 +329,7 @@ func _teat_size() -> float:
 
 ## A mesh modelled on the shared mare body and skinned with her own weights.
 func _skinned_part(path: String, part_name: String) -> MeshInstance3D:
-	var body := rig.body_of(pony)
+	var body := _body_mesh()
 	if not is_instance_valid(skeleton) or body == null:
 		return null
 	if body.skin == null:
@@ -350,5 +364,5 @@ func _skinned_part(path: String, part_name: String) -> MeshInstance3D:
 	mesh_node.skin = skin
 	mesh_node.skeleton = mesh_node.get_path_to(skeleton)
 	mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rig.exclude_from_outline(pony, mesh_node)
+	_exclude_from_outline(mesh_node)
 	return mesh_node

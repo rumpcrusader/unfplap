@@ -431,7 +431,7 @@ class FakeAudio extends AUDIO.ActAudio:
 
 	func _init() -> void:
 		pass
-	func begin_act(_body: Node, _id: String, _bed: Node3D) -> void:
+	func begin_act(_pony: Node, _body: BODY, _id: String, _bed: Node3D) -> void:
 		log.append("audio.begin_act")
 	func end_act() -> void:
 		log.append("audio.end_act")

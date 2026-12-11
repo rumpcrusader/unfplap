@@ -1,6 +1,6 @@
 extends Node
 ## ANATOMY -- node, attached to the player body. The player's part; it never replaces the player
-## body or the rig. The core owns the shared rig state.
+## body or the rig. The core owns the shared body-handle state.
 
 const Core := preload("../core.gd")
 

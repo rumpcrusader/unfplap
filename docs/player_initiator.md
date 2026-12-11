@@ -12,7 +12,8 @@ reach, privacy and the pose profile in the decision. Being held vetoes a candida
 except the cradle, whose hold is the carry itself; there the carry's own sleep and doze rows decide
 whether she may be laid on the bed.
 
-The hint is the HUD corner card, with the blocked footstool note as its own reason. The press reads
+The act-ready row's initiator node carries the body handle the place read asks for. The hint is the
+HUD corner card, with the blocked footstool note as its own reason. The press reads
 the target fresh, builds the same request and clears the hint on success.
 
 The node also owns the player's conversation offer. A new line he says to the mare the game's

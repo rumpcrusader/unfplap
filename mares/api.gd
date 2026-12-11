@@ -326,16 +326,6 @@ func act_ready(id: String) -> bool:
 	return _relationship_ok(pony, id)
 
 
-## The transient half: awake and not held. The world gate is world's; "an act is live" is
-## act_lock's.
-func available(pony: Node) -> bool:
-	if not is_instance_valid(pony):
-		return false
-	if bool(pony.get("sleeping")):
-		return false
-	return not Body.of(pony).is_held()
-
-
 ## The handle form, so the Act never unwraps her node; the initiators keep the node form because
 ## they run outside it.
 func available_body(body: Body) -> bool:

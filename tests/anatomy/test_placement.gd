@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
@@ -169,7 +168,6 @@ func run() -> void:
 	# Tail seat: an eligible pony with no measurable body gets no seat row, but still reports as
 	# seatable.
 	var seat := TAIL_SEAT.new()
-	seat.setup(RIG.new())
 	root.add_child(seat)
 	var rigged := _rigged_pony("twilight_sparkle")
 	root.add_child(rigged)
@@ -208,7 +206,7 @@ func run() -> void:
 	# Dock colour is visibility/colour only. The old placement pinned the mesh top to the dock's
 	# buried base ring, which dropped a low-docked mare's anatomy by up to 9 cm.
 	var place := ANATOMY.new()
-	place.setup(null, null, RIG.new())
+	place.setup(null, null)
 	var place_mesh := MeshInstance3D.new()
 	place_mesh.mesh = BoxMesh.new()
 	place.add_child(place_mesh)

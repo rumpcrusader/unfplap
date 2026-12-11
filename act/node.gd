@@ -767,6 +767,7 @@ func _sync_frame() -> void:
 func _publish_live() -> void:
 	var live := _live
 	live.pony = _ctx.mare.node()
+	live.body = _ctx.mare
 	live.pony_id = _mare_id
 	live.display_name = _ctx.display_name()
 	live.event_id = _ctx.request.event_id

@@ -8,7 +8,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -176,7 +175,7 @@ func _check_face_contact() -> void:
 	anatomy.part_node = part
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
-	act.setup(pony, anatomy, RIG.new(), Callable())
+	act.setup(pony, anatomy, Callable())
 	check(not _last_call(anatomy.calls, "clear_shaft").is_empty(),
 		"an act starts from a cleared shaft")
 	var view := ANATOMY_API.PoseView.new()
@@ -320,7 +319,7 @@ func _check_normal_source() -> void:
 	pony.skeleton = sk
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
-	act.setup(pony, anatomy, RIG.new(), Callable())
+	act.setup(pony, anatomy, Callable())
 	var normal: Variant = act.call("_compute_normal", null)
 	check(normal is Vector3 and (normal as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)),
 		"the anatomy rear stays outward even with the opening in front of the hips")

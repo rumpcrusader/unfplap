@@ -8,6 +8,7 @@ extends RefCounted
 ## One instance per act, rewritten in place, so publishing never allocates.
 
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 # Identity and time.
 ## The Act's current state name: `Start`, `Progress`, `Afterglow` or `Finish(reason)`.
@@ -18,6 +19,8 @@ var event_id := ""
 var pony_id := ""
 var display_name := ""
 var pony: Variant = null
+## The act's stable body handle, the presentation reads a consumer may hold across the snapshot.
+var body: Body = null
 var act_seconds := 0.0
 ## The preference rows the line prompts read.
 var preferences: Dictionary = {}

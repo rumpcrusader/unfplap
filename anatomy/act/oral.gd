@@ -4,7 +4,7 @@ extends RefCounted
 ## turn drives the frame and the contact anchor.
 
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 const ORAL_MOUTH := "D"
 const ORAL_BELOW_NOSE_M := 0.03
@@ -12,17 +12,15 @@ const ORAL_BELOW_NOSE_M := 0.03
 
 var pony: Node3D = null
 var anatomy: CONTROLLER = null
-var rig: RIG = null
 ## The player's size scale, written by the act each tick from its typed facts.
 var size_scale := 1.0
 
 var _viseme := ""
 
 
-func setup(pony_node: Node3D, anatomy_node: CONTROLLER, rig_node: RIG) -> void:
+func setup(pony_node: Node3D, anatomy_node: CONTROLLER) -> void:
 	pony = pony_node
 	anatomy = anatomy_node
-	rig = rig_node
 	reset()
 
 
@@ -37,6 +35,10 @@ func teardown() -> void:
 
 func set_scale(value: float) -> void:
 	size_scale = value
+
+
+func _body() -> Body:
+	return anatomy.handle() if is_instance_valid(anatomy) else null
 
 
 ## The mouth anchor the pose turn aims the player part at once the turn has settled: just below
@@ -60,32 +62,39 @@ func opening() -> Vector3:
 
 func set_viseme(letter: String) -> void:
 	_viseme = letter
-	if rig != null:
-		rig.set_viseme(pony, letter)
+	var body := _body()
+	if body != null:
+		body.set_viseme(letter)
 
 
 ## Re-apply the current mouth shape after a speech stop. The base game restores its rest viseme
 ## and the oral segment owns the open mouth only while the edge holds it.
 func hold_viseme() -> void:
-	if _viseme.is_empty() or rig == null:
+	if _viseme.is_empty():
 		return
-	rig.set_viseme(pony, _viseme)
+	var body := _body()
+	if body != null:
+		body.set_viseme(_viseme)
 
 
 func clear() -> void:
 	_viseme = ""
-	if rig != null:
-		rig.clear_viseme(pony)
+	var body := _body()
+	if body != null:
+		body.clear_viseme()
 
 
 func _head_ends() -> Array:
-	if not is_instance_valid(pony) or rig == null:
+	if not is_instance_valid(pony):
 		return []
-	var skeleton := rig.head_skeleton_of(pony)
+	var body := _body()
+	if body == null:
+		return []
+	var skeleton := body.head_skeleton()
 	if skeleton == null:
 		return []
 	var bone := skeleton.find_bone("mHead")
 	if bone < 0:
 		return []
 	return [skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin,
-		rig.nose_world(pony)]
+		body.nose_world()]

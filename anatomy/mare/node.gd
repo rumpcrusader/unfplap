@@ -1,6 +1,6 @@
 extends Node
 ## ANATOMY -- node, attached to the mare. The optional mare anatomy; it never replaces the body or
-## the rig. The core owns the shared rig, garment and tail state; this node owns one mare's
+## the rig. The core owns the shared body reads, garment and tail state; this node owns one mare's
 ## presentation and act handles.
 
 const Core := preload("../core.gd")

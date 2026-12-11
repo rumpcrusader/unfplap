@@ -8,7 +8,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
@@ -146,9 +145,9 @@ func run() -> void:
 	# The roster attaches together, so the poll clock starts at a spread phase: a shared one would
 	# poll every controller in the same frame.
 	var first := CONTROLLER.new()
-	first.setup(null, null, RIG.new())
+	first.setup(null, null)
 	var second := CONTROLLER.new()
-	second.setup(null, null, RIG.new())
+	second.setup(null, null)
 	var first_clock: float = first.get("_visibility_clock")
 	var second_clock: float = second.get("_visibility_clock")
 	check(first_clock > 0.0 and second_clock > 0.0 \

@@ -29,16 +29,17 @@ static var _rig_missing: Array[String] = []
 
 
 ## True when every hard row passes for this option.
-static func ok(pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
+static func ok(body: Body, pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
 	if option == null or not is_instance_valid(pony) or not WORLD.ready():
 		return false
-	if not awake(pony) or not conversation_ok(pony) or not free_of_affection(pony):
+	if body == null or not awake(body, pony) or not conversation_ok(pony) \
+			or not free_of_affection(pony):
 		return false
-	if not pose_ok(option.pose, option.source) or not assets_ok(option.pose, pony):
+	if not pose_ok(option.pose, option.source) or not assets_ok(option.pose, body):
 		return false
-	if not navigator_ok(pony, option.pose, option.source):
+	if not navigator_ok(body, pony, option.pose, option.source):
 		return false
-	if not posture_ok(pony, option.pose):
+	if not posture_ok(body, pony, option.pose):
 		return false
 	if is_bed_pose(option.pose):
 		var bed := WORLD.real_bed(option.bed) if is_instance_valid(option.bed) else null
@@ -48,12 +49,12 @@ static func ok(pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
 
 
 ## Awake and not in another act or held by an affection.
-static func awake(pony: Node3D) -> bool:
+static func awake(body: Body, pony: Node3D) -> bool:
 	if bool(pony.get("sleeping")):
 		return false
 	if bool(pony.get_meta("sex_active", false)):
 		return false
-	return not Body.of(pony).is_held()
+	return not body.is_held()
 
 
 static func pose_ok(pose: String, source: String) -> bool:
@@ -68,7 +69,7 @@ static func pose_ok(pose: String, source: String) -> bool:
 	return POSE_SPECS.supports(pose, form, view)
 
 
-static func assets_ok(pose: String, pony: Node3D) -> bool:
+static func assets_ok(pose: String, body: Body) -> bool:
 	var frame := str(POSE_SPECS.scene(pose).get("frame", ""))
 	if not (_is_bed(pose) or frame == "ground"):
 		return true
@@ -78,7 +79,7 @@ static func assets_ok(pose: String, pony: Node3D) -> bool:
 	var asset: Variant = AUTHORED.shared(path)
 	if asset == null or not bool(asset.available) or not bool(asset.usable(frame)):
 		return false
-	var skeleton := Body.of(pony).skeleton()
+	var skeleton := body.skeleton()
 	if not skeleton is Skeleton3D:
 		return false
 	var instance := skeleton.get_instance_id()
@@ -90,14 +91,14 @@ static func assets_ok(pose: String, pony: Node3D) -> bool:
 	return _rig_missing.is_empty()
 
 
-static func navigator_ok(pony: Node3D, pose: String, source: String) -> bool:
+static func navigator_ok(body: Body, pony: Node3D, pose: String, source: String) -> bool:
 	var nav := WORLD.navigator(pony)
 	if not nav.present() or not nav.reserved().is_empty():
 		return false
-	return owner_ok(pony, pose, source)
+	return owner_ok(body, pony, pose, source)
 
 
-static func owner_ok(pony: Node3D, pose: String, source: String) -> bool:
+static func owner_ok(body: Body, pony: Node3D, pose: String, source: String) -> bool:
 	var nav := WORLD.navigator(pony)
 	if not nav.present():
 		return false
@@ -107,7 +108,7 @@ static func owner_ok(pony: Node3D, pose: String, source: String) -> bool:
 	if owner.begins_with(REQUEST_OWNER):
 		return true
 	if owner.begins_with("sleep:"):
-		return _sleep_allows_bed(pony, pose, source)
+		return _sleep_allows_bed(body, pony, pose, source)
 	if owner.begins_with("unfplap:"):
 		return false
 	if owner.begins_with("weather:") or owner.begins_with("show:"):
@@ -124,10 +125,9 @@ static func owner_ok(pony: Node3D, pose: String, source: String) -> bool:
 	return false
 
 
-static func posture_ok(pony: Node3D, pose: String) -> bool:
+static func posture_ok(body: Body, pony: Node3D, pose: String) -> bool:
 	if not _is_standing(pose):
 		return true
-	var body := Body.of(pony)
 	if body.is_held() or not body.grounded():
 		return false
 	if bool(pony.get("motion_paused")):
@@ -221,9 +221,9 @@ static func _is_standing(pose: String) -> bool:
 	return bool(POSE_SPECS.scene(pose).get("standing_free", false))
 
 
-static func _sleep_allows_bed(pony: Node3D, pose: String, source: String) -> bool:
+static func _sleep_allows_bed(body: Body, pony: Node3D, pose: String, source: String) -> bool:
 	if not _is_bed(pose) or not source_allowed(pose, source):
 		return false
 	if bool(pony.get("sleeping")):
 		return false
-	return Body.of(pony).posture() == "lie_down"
+	return body.posture() == "lie_down"

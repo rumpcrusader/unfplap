@@ -9,8 +9,8 @@ or spawned without a hook is still found. A provider id with no live body keeps 
 
 `act_ready(id)` is the durable predicate: the identity gate (adult, participant, provider assertion)
 and the relationship row (romance eligible and the love level meeting the Promiscuity floor).
-`available(pony)` is the transient half for the world-side initiators: awake and not held.
-`available_body(body)` is the same half for the Act's stable handle. The world gate is `world`'s;
+`available_body(body)` is the transient half for the world-side initiators and the Act's stable
+handle: awake and not held. The world gate is `world`'s;
 "an act is live" is `act_lock`'s.
 
 `all_act_ready()` returns the reused, read-only row array. `body(id)` resolves the live body for the

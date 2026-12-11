@@ -179,23 +179,19 @@ func _check_durable_readiness() -> void:
 	filly.free()
 
 
-## The transient half: awake and not held, through the node or the Act's handle.
+## The transient half: awake and not held, through the Act's handle.
 func _check_available_half() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster()
-	check(_mares.available(pony), "an awake unheld mare is available")
 	var body := BODY.new(pony, MARE_ID)
-	check(_mares.available_body(body), "the handle answers the same availability")
+	check(_mares.available_body(body), "an awake unheld mare is available")
 	pony.sleeping = true
-	check(not _mares.available(pony), "a sleeping mare is not available")
 	check(not _mares.available_body(body), "a sleeping mare is not available through the handle")
 	pony.sleeping = false
 	pony.held = true
-	check(not _mares.available(pony), "a held mare is not available")
 	check(not _mares.available_body(body), "a held mare is not available through the handle")
 	pony.held = false
-	check(not _mares.available(null), "a missing body is not available")
 	check(not _mares.available_body(null), "a missing handle is not available")
 	pony.free()
 

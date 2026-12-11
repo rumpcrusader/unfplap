@@ -3,6 +3,7 @@ extends RefCounted
 ## formation rows. The order is the live one: cuddle, bed, then standing.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const VENUE := preload("venue.gd")
 const PLACE := preload("place.gd")
@@ -16,7 +17,7 @@ func _init(venue: VENUE) -> void:
 
 ## Every option she may ask for now. A cuddle that already produced its ask offers nothing more
 ## until the cuddle ends, matching the one-ask-per-session rule.
-func build(pony: Node3D, cuddle_asked: bool) -> Array[POSE_OPTIONS.Option]:
+func build(body: Body, pony: Node3D, cuddle_asked: bool) -> Array[POSE_OPTIONS.Option]:
 	var out: Array[POSE_OPTIONS.Option] = []
 	var placement := _venue.placement_for(pony)
 	if placement.cuddle and cuddle_asked:
@@ -24,7 +25,7 @@ func build(pony: Node3D, cuddle_asked: bool) -> Array[POSE_OPTIONS.Option]:
 	var form := "pony" if WORLD.player_is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
 	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
-		if not PLACE.ok(pony, option):
+		if not PLACE.ok(body, pony, option):
 			continue
 		out.append(option)
 	return out

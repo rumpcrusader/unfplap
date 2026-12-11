@@ -13,6 +13,7 @@ const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 const VENUE := preload("venue.gd")
+const Body := preload("../body/body.gd")
 const PLACE := preload("place.gd")
 const POLICY := preload("policy.gd")
 
@@ -39,6 +40,7 @@ class Outcome extends RefCounted:
 
 
 var _pony: Node3D
+var _body: Body
 var _lock: ActLock
 var _dialogue: Dialogue
 var _venue: VENUE
@@ -66,8 +68,9 @@ var _decision_next := 0.0
 var _now := 0.0
 
 
-func _init(pony: Node3D, lock: ActLock, dialogue: Dialogue, venue: VENUE) -> void:
+func _init(pony: Node3D, body: Body, lock: ActLock, dialogue: Dialogue, venue: VENUE) -> void:
 	_pony = pony
+	_body = body
 	_lock = lock
 	_dialogue = dialogue
 	_venue = venue
@@ -150,7 +153,7 @@ func _walk_to_player(player: Node3D) -> String:
 	var reason := _claim("approach nav claim")
 	if not reason.is_empty():
 		return reason
-	_venue.ensure_stand(_pony)
+	_venue.ensure_stand(_body)
 	if player.global_position.distance_to(_pony.global_position) <= POLICY.ARRIVE_RANGE_M:
 		_arrive()
 		return ""
@@ -228,7 +231,7 @@ func _lead_to_bed() -> String:
 	var reason := _claim("bed approach nav claim")
 	if not reason.is_empty():
 		return reason
-	_venue.ensure_stand(_pony)
+	_venue.ensure_stand(_body)
 	if _pony.global_position.distance_to(_bed_front) <= BED_ARRIVE_M:
 		_venue.stay(_pony)
 		_phase = Phase.ASK
@@ -268,10 +271,10 @@ func _ask(out: Outcome) -> void:
 			_fail_into(out, reason)
 			return
 		if _option.pose == CATALOG.STANDING:
-			_venue.ensure_stand(_pony)
+			_venue.ensure_stand(_body)
 	# The place can have changed on the walk; only a hard row closes the ask. The player's
 	# position and the bed's live condition are the Act's, not the formation's.
-	if not PLACE.ok(_pony, _option):
+	if not PLACE.ok(_body, _pony, _option):
 		_fail_into(out, "ask scene")
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():
@@ -333,7 +336,7 @@ func _handoff(out: Outcome) -> void:
 		_fail_into(out, "ask lost")
 		return
 	# The place can have changed while they talked; only a hard row closes the handoff.
-	if not PLACE.ok(_pony, _option):
+	if not PLACE.ok(_body, _pony, _option):
 		_fail_into(out, "ask scene")
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():

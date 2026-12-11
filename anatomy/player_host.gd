@@ -4,10 +4,9 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 var api: Node
-var rig: RIG
 var player: Node = null
 var _part: PLAYER
 ## The part whose hidden mesh is already built, and whether a deferred warm is queued.
@@ -15,9 +14,8 @@ var _warm_part: PLAYER = null
 var _warm_queued := false
 
 
-func setup(api_node: Node, rig_node: RIG) -> void:
+func setup(api_node: Node) -> void:
 	api = api_node
-	rig = rig_node
 
 
 ## The player rig arrived. A new body drops the old warm result.
@@ -76,11 +74,11 @@ func _warm_now() -> void:
 		_warm_part = _part
 
 
-## The Anon body the player part binds to. The rig resolves the game body.
+## The Anon body the player part binds to. The world read resolves the game body.
 func _player_body() -> Node3D:
 	if not is_instance_valid(player):
 		return null
-	var anon := rig.anon_body()
+	var anon := WORLD.anon().body()
 	if anon != null:
 		return anon
 	return player as Node3D if player is Node3D else null

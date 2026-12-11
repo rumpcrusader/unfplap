@@ -50,13 +50,18 @@ var _player_pony := false
 
 func _init(mare: Node3D, lock: ActLock, mares: Mares, dialogue: Dialogue, heat: Heat) -> void:
 	_mare = mare
-	_body = Body.of(mare)
+	_body = Body.for_id(_venue.pony_id(mare), mare)
 	_lock = lock
 	_mares = mares
 	_dialogue = dialogue
 	_heat = heat
 	_options = OPTIONS.new(_venue)
-	_route = ROUTE.new(_mare, _lock, _dialogue, _venue)
+	_route = ROUTE.new(_mare, _body, _lock, _dialogue, _venue)
+
+
+## The presented body this mare's initiator owns; the route and the place rows read it.
+func body() -> Body:
+	return _body
 
 
 func _physics_process(dt: float) -> void:
@@ -97,7 +102,7 @@ func start_now(pose := "") -> bool:
 	if id.is_empty():
 		return false
 	var chosen: Array = []
-	for option: Variant in _options.build(_mare, _cuddle_asked):
+	for option: Variant in _options.build(_body, _mare, _cuddle_asked):
 		if pose.is_empty() or str(option.pose) == pose:
 			chosen.append(option)
 	if chosen.is_empty():
@@ -123,7 +128,7 @@ func _consider() -> void:
 			L.debug("request scan quiet id=%s reason=%s", [id, quiet])
 		return
 	_quiet_reason = ""
-	var options := _options.build(_mare, _cuddle_asked)
+	var options := _options.build(_body, _mare, _cuddle_asked)
 	if options.is_empty():
 		return
 	var epoch := _serial

@@ -130,11 +130,11 @@ class ActAudio extends RefCounted:
 		_world = world
 
 	## Open the act's sound on this body and bed. The pool and the breath players already exist.
-	func begin_act(body: Node, id: String, bed: Node3D) -> void:
+	func begin_act(pony: Node, body: Body, id: String, bed: Node3D) -> void:
 		if _world == null or not is_instance_valid(_world._pool) \
 				or not is_instance_valid(_world._sound):
 			return
-		_bind(body, id, bed)
+		_bind(pony, body, id, bed)
 		# The hands' first impact saves whatever stream the player holds; the pack layer must be
 		# off it by then, or the act would record the outside-act stream as the stock one.
 		_world.act_start(_pony)
@@ -152,7 +152,7 @@ class ActAudio extends RefCounted:
 		var pony := _pony
 		_open = false
 		_vocal_cooldown = 0.0
-		_bind(null, "", null)
+		_bind(null, null, "", null)
 		if _world == null:
 			return
 		_world._handles.erase(self)
@@ -164,10 +164,10 @@ class ActAudio extends RefCounted:
 
 	## The presented body changed: the snout, the bed point and the vocal id follow it, and the
 	## Ponese mute applies to the new body's own voice player.
-	func rebind_body(body: Node, id: String, bed: Node3D) -> void:
+	func rebind_body(pony: Node, body: Body, id: String, bed: Node3D) -> void:
 		if _world == null:
 			return
-		_bind(body, id, bed)
+		_bind(pony, body, id, bed)
 		# A swap presents a new body mid-act; the exclusion follows it before the next impact.
 		_world.act_start(_pony)
 		_apply_voice()
@@ -249,9 +249,9 @@ class ActAudio extends RefCounted:
 		if _open:
 			_apply_voice()
 
-	func _bind(body: Node, id: String, bed: Node3D) -> void:
-		_pony = body as Node3D
-		_body = Body.of(_pony) if is_instance_valid(_pony) else null
+	func _bind(pony: Node, body: Body, id: String, bed: Node3D) -> void:
+		_pony = pony as Node3D
+		_body = body
 		_id = id
 		_bed = bed if is_instance_valid(bed) else null
 		_bed_soft = is_instance_valid(_bed) and CATALOGUE.soft_surface(str(_bed.name).to_lower())

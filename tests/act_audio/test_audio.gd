@@ -12,6 +12,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 
 
 
@@ -100,10 +101,11 @@ func run() -> void:
 	pony.boop_node = boop
 	pony.add_child(boop)
 	root.add_child(pony)
+	var body := BODY.new(pony, "rarity")
 	var couch := Node3D.new()
 	couch.name = "Couch"
 	root.add_child(couch)
-	audio.begin_act(pony, "rarity", couch)
+	audio.begin_act(pony, body, "rarity", couch)
 	## The act handle's bed profile is a private cache; this pins it on purpose.
 	check(audio.get("_bed_soft"), "a couch is a soft bed")
 	check(audio.get("_impact_profile") == "missionary", "a bound bed selects the bed layer")
@@ -124,12 +126,12 @@ func run() -> void:
 	ready[CATALOGUE.Cue.FABRIC] = 0.0
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
 	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) > 0.0, "the bound soft bed plays the fabric layer")
-	audio.rebind_body(pony, "rarity", null)
+	audio.rebind_body(pony, body, "rarity", null)
 	check(audio.get("_impact_profile") == "", "a bed-less act has no bed profile")
 	ready[CATALOGUE.Cue.FABRIC] = 0.0
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
 	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) == 0.0, "a standing act plays no bed fabric")
-	audio.rebind_body(pony, "rarity", couch)
+	audio.rebind_body(pony, body, "rarity", couch)
 
 	# The body slap needs his skin to reach her coat; the slide is never gated.
 	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
@@ -188,7 +190,7 @@ func run() -> void:
 	director.add_child(vocal)
 	director.add_to_group("conversation_director")
 	root.add_child(director)
-	audio.rebind_body(pony, "rarity", null)
+	audio.rebind_body(pony, body, "rarity", null)
 	audio.vocal()
 	check(vocal.plays == 1, "a stroke plays her own vocal")
 	audio.vocal()
@@ -263,7 +265,7 @@ func run() -> void:
 	audio.end_act()
 	check(not (pool.get("_pools") as Dictionary).is_empty(),
 		"the cue pool survives the act")
-	audio.begin_act(pony, "rarity", couch)
+	audio.begin_act(pony, body, "rarity", couch)
 	check((pool.get("_pools") as Dictionary)[CATALOGUE.Cue.PLAP_FIRM][0] == first_plap,
 		"a new act reuses the process pool")
 	check(sound.find_child("UnfplapBreath", true, false) == breath,

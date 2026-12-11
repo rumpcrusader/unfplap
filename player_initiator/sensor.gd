@@ -46,7 +46,8 @@ func fan(mares: Mares, eye: Vector3) -> Array[Types.ActReady]:
 	var distances: PackedFloat64Array = PackedFloat64Array()
 	for row: Types.ActReady in mares.all_act_ready():
 		var body: Node3D = row.body
-		if not is_instance_valid(body) or _posture(body) != "stand":
+		var handle := handle(row)
+		if not is_instance_valid(body) or handle == null or _posture(handle) != "stand":
 			continue
 		var rump := RUMP_CONE.approx_point(body)
 		if not RUMP_CONE.contains(body.global_basis.z, rump, eye):
@@ -67,7 +68,8 @@ func lying(mares: Mares, view: View) -> Types.ActReady:
 	var best_sq := LYING_REACH_SQ
 	for row: Types.ActReady in mares.all_act_ready():
 		var body: Node3D = row.body
-		if not is_instance_valid(body) or _posture(body) != "lie_down":
+		var handle := handle(row)
+		if not is_instance_valid(body) or handle == null or _posture(handle) != "lie_down":
 			continue
 		var at := body.global_position + Vector3.UP * 0.5
 		var to := at - view.eye
@@ -100,9 +102,18 @@ static func carried() -> Node3D:
 	return WORLD.affection().carried(WORLD.interactor())
 
 
+## The body handle an act-ready row's initiator node holds, or null.
+static func handle(row: Types.ActReady) -> Body:
+	if row == null or not is_instance_valid(row.initiator):
+		return null
+	if not row.initiator.has_method("body"):
+		return null
+	return row.initiator.body() as Body
+
+
 ## Her requested posture; a body that keeps none answers "".
-static func _posture(body: Node3D) -> String:
-	return Body.of(body).posture()
+static func _posture(handle: Body) -> String:
+	return handle.posture()
 
 
 ## Insert one row in distance order. The fan is small, so a shift beats a sort.

@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -86,7 +85,7 @@ func _afterglow_tick(pose_id: String) -> Array:
 	anatomy.part_node = part
 	var act: Node = ACT.new()
 	root.add_child(act)
-	act.call("setup", pony, anatomy, RIG.new(), Callable())
+	act.call("setup", pony, anatomy, Callable())
 	var view := ANATOMY.PoseView.new()
 	view.family = "bed" if pose_id == CATALOG.MISSIONARY else "standing"
 	view.frame = "bed" if pose_id == CATALOG.MISSIONARY else "ground"

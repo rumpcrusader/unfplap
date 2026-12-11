@@ -628,7 +628,7 @@ func _apply_tail_placement_now(pony: Node, root: Node3D) -> bool:
 func _schedule_late_tail(pony: Node) -> void:
 	if not is_instance_valid(pony) or not pony.is_inside_tree() or _late_tail.has(pony):
 		return
-	_late_tail[pony] = 0
+	_late_tail[pony] = {"tries": 0, "body": _body_change_service.handle_for(pony) if _body_change_service != null else null}
 	if not is_instance_valid(_late_tail_timer):
 		_late_tail_timer = Timer.new()
 		_late_tail_timer.name = "UnfplapLateTail"
@@ -667,14 +667,19 @@ func _late_tail_one(pony: Variant) -> void:
 	var root := _tail_root(node)
 	if is_instance_valid(root):
 		_notify_body_ready(node)
-		Body.of(pony).refresh_lod()
+		var record: Variant = _late_tail.get(pony)
+		var body: Body = record.get("body") if record is Dictionary else null
+		if body != null:
+			body.refresh_lod()
 		_late_tail.erase(pony)
 		return
-	var tries := int(_late_tail.get(pony, 0)) + 1
+	var record: Variant = _late_tail.get(pony)
+	var tries := int(record.get("tries", 0)) + 1 if record is Dictionary else 1
 	if tries >= LATE_TAIL_TRIES:
 		_late_tail.erase(pony)
 		return
-	_late_tail[pony] = tries
+	if record is Dictionary:
+		record["tries"] = tries
 
 
 func _clear_late_tail() -> void:
@@ -949,8 +954,9 @@ func _notify_body_ready(pony: Node) -> void:
 func _prepare_change_body(pony: Node) -> void:
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(pony):
 		return
-	Body.of(pony).refresh_lod()
-	Body.of(pony).refresh_lod()
+	var body := _body_change_service.handle_for(pony as Node3D) if _body_change_service != null else null
+	if body != null:
+		body.refresh_lod()
 
 
 ## The pack's world node. The pack registers this group in its own `_ready`.

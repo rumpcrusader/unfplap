@@ -9,7 +9,6 @@ const ORAL := preload("res://mods/unfplap/anatomy/act/oral.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/act")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
@@ -44,7 +43,6 @@ const PHASE_RESTORE := 4
 
 var pony: Node3D
 var anatomy: CONTROLLER
-var rig: RIG
 var status := Callable()
 ## The API's act stage and pose view for this tick. The API owns the objects.
 var _stage: Variant = null
@@ -79,18 +77,17 @@ var _aim_debug_left := 0.0
 var _debug: DEBUG
 
 
-func setup(pony_node: Node3D, anatomy_node: CONTROLLER, rig_node: RIG,
+func setup(pony_node: Node3D, anatomy_node: CONTROLLER,
 		status_callable := Callable()) -> void:
 	pony = pony_node
 	anatomy = anatomy_node
-	rig = rig_node
 	status = status_callable
 	_part_inset_m = C.part_inset_m
 	_part_handle = null
 	if is_instance_valid(anatomy):
 		_part_handle = anatomy.part()
 	_oral = ORAL.new()
-	_oral.setup(pony, anatomy, rig)
+	_oral.setup(pony, anatomy)
 	reset()
 	_debug_aim = C.debug_mode
 	_debug = DEBUG.new()
@@ -454,7 +451,7 @@ func _aim_debug_tick(delta: float, part: PLAYER) -> void:
 	if is_instance_valid(part):
 		root = part.root_now()
 		hip = part.hip_offset_wanted()
-	var scale := rig.body_scale_of(pony) if rig != null else 1.0
+	var scale := anatomy.handle().scale() if anatomy != null and anatomy.handle() != null else 1.0
 	var fit := BODY_FORM.default_form(pony).fit_id
 	if is_instance_valid(anatomy):
 		fit = anatomy.form_fit_id()
@@ -465,9 +462,9 @@ func _aim_debug_tick(delta: float, part: PLAYER) -> void:
 
 ## Her pelvis bone in world space.
 func _hips_point() -> Vector3:
-	if not is_instance_valid(pony) or rig == null:
+	if not is_instance_valid(pony) or anatomy == null or anatomy.handle() == null:
 		return Vector3.ZERO
-	var skeleton := rig.skeleton_of(pony)
+	var skeleton := anatomy.handle().skeleton()
 	if not is_instance_valid(skeleton):
 		return Vector3.ZERO
 	var hips := skeleton.find_bone("pony_hips")

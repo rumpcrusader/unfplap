@@ -7,7 +7,8 @@ idle scan. The act state, its pacing and the act face belong to their own system
 
 It is process-scoped. It binds the live director when a world opens and clears the binding when the
 world closes, so nothing of the old world survives; the model transport and its client live for the
-whole process. The act binds its line channel for one act at a time.
+whole process. The act binds its line channel for one act at a time and publishes its stable body handle in the
+live snapshot; the channel reads speech and presentation through that handle.
 
 A **line** here is one spoken or generated dialogue line, not a source-code line.
 

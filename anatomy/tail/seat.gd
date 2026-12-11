@@ -5,14 +5,12 @@ extends Node
 ## Originals are cached up front, so a restore returns the game tail and dock.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
 const DOCK_ATTACH := preload("res://mods/unfplap/anatomy/tail/dock_attach.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -66,9 +64,6 @@ class SeatRow:
 		return reference_anchor + Vector3(0.0, tail_y, tail_z)
 
 
-## The anatomy's world seam, injected by the anatomy API.
-var rig: RIG
-
 ## pony -> cached original values, target and live state.
 var _rows: Dictionary[Node, SeatRow] = {}
 ## Last applied Dock colour.
@@ -79,10 +74,6 @@ var _perf_window := 0.0
 ## Rows whose dock mesh is stale after a placement edit; rebuilt when the settle timer fires.
 var _dirty: Array[SeatRow] = []
 var _settle: Timer
-
-
-func setup(rig_node: RIG) -> void:
-	rig = rig_node
 
 
 func _ready() -> void:
@@ -107,7 +98,7 @@ func _process(delta: float) -> void:
 
 
 ## The game's exact reference anchor, in body mesh space. Falls back to the body tail root.
-func reference(pony: Node = null) -> Vector3:
+func reference(body: Body = null) -> Vector3:
 	if not _reference_loaded:
 		_reference_loaded = true
 		if FileAccess.file_exists(REFERENCE_PATH):
@@ -121,7 +112,7 @@ func reference(pony: Node = null) -> Vector3:
 						_reference = point
 	if _reference.is_finite():
 		return _reference
-	var skeleton := rig.skeleton_of(pony)
+	var skeleton := body.skeleton() if body != null else null
 	if skeleton != null:
 		var bone := skeleton.find_bone("pony_tail_01")
 		if bone >= 0:
@@ -131,20 +122,20 @@ func reference(pony: Node = null) -> Vector3:
 
 ## Vertical centre of the pinned hair tail cap in body bind space, or NAN when unmeasurable.
 ## The dock's cuff sits here, which puts the visible band under the tail base.
-func _tail_cap_centre(pony: Node) -> float:
-	if not is_instance_valid(pony):
+func _tail_cap_centre(body: Body) -> float:
+	if body == null:
 		return NAN
-	var identity := rig.identity_of(pony)
-	var hair_node := rig.hair_of(pony)
+	var identity := body.identity()
+	var hair_node := body.hair()
 	if identity == null or not is_instance_valid(hair_node):
 		return NAN
-	var body := rig.body_of(pony)
+	var body_mesh := body.body_mesh()
 	var tail := hair_node.find_child(
 		str(identity.get("hair_prefix")) + "DevkitTail", true, false) as MeshInstance3D
-	if not is_instance_valid(body) or not is_instance_valid(tail):
+	if not is_instance_valid(body_mesh) or not is_instance_valid(tail):
 		return NAN
-	var transform: Transform3D = _bind_for(body, "pony_hips").affine_inverse() \
-		* rig.hair_link_pelvis(pony) * _bind_for(tail, "mPelvis")
+	var transform: Transform3D = _bind_for(body_mesh, "pony_hips").affine_inverse() \
+		* body.hair_link_pelvis() * _bind_for(tail, "mPelvis")
 	var low := INF
 	var high := -INF
 	var count := 0
@@ -176,7 +167,7 @@ static func _bind_for(mesh: MeshInstance3D, bone_name: String) -> Transform3D:
 ## shared handle, so a borrowed shape seats its own fit and a source-owned tail is left to its
 ## provider.
 func attach(pony: Node, handle: Body = null) -> void:
-	if not is_instance_valid(pony) or _rows.has(pony) or not _seat_ready(pony):
+	if not is_instance_valid(pony) or _rows.has(pony) or not _seat_ready(pony, handle):
 		return
 	if _source_tail(handle):
 		return
@@ -273,7 +264,7 @@ func refresh_all() -> void:
 			_forget(pony)
 			continue
 		var row: SeatRow = _rows[pony]
-		if not _seat_ready(pony):
+		if not _seat_ready(pony, row.handle):
 			if _seated(row):
 				_restore(row)
 			_forget(pony)
@@ -330,7 +321,7 @@ func report_all() -> String:
 			continue
 		var source := _source(row)
 		var placement := C.char(row.id).placement_for(row.fit_id)
-		var target := row.target(reference(pony))
+		var target := row.target(reference(row.handle))
 		lines.append("%s anchor=(%.3f,%.3f,%.3f) target=(%.3f,%.3f,%.3f) %s applied=(%.3f,%.3f,%.3f) source=%s" % [
 			row.id, row.anchor.x, row.anchor.y, row.anchor.z, target.x, target.y, target.z,
 			ANATOMY_PLACEMENT.text(placement), row.applied.x, row.applied.y, row.applied.z,
@@ -376,25 +367,20 @@ func _forget(pony: Node) -> void:
 			_dirty.remove_at(index)
 
 
-func _seat_ready(pony: Node) -> bool:
-	if rig == null:
+func _seat_ready(pony: Node, body: Body) -> bool:
+	if body == null:
 		return false
-	if rig.hair_skeleton_of(pony) == null or rig.skeleton_of(pony) == null:
+	if body.hair_skeleton() == null or body.skeleton() == null:
 		return false
-	if not rig.hair_link_ready(pony):
+	if not body.hair_link_ready():
 		return false
 	var dock: Variant = pony.find_child(DOCK_NAME, true, false)
 	return dock is MeshInstance3D and (dock as MeshInstance3D).mesh != null
 
 
-## The mod's stable id for a pony: relationship metadata first, then the identity.
-func _id_for(pony: Node) -> String:
-	return PONY_ID.from(str(pony.get_meta("relationship_id", "")), rig.identity_of(pony))
-
-
 ## True when the tail/dock placement can ever move this pony.
 func can_seat(pony: Node) -> bool:
-	return is_instance_valid(pony) and _seat_ready(pony)
+	return is_instance_valid(pony) and _seat_ready(pony, Body.of(pony))
 
 
 ## True when the pony has a dock the dock controls can move.
@@ -405,30 +391,33 @@ func can_dock(pony: Node) -> bool:
 ## Cache every value the controller needs before its first write. Null when the pony cannot be
 ## measured; the controller then leaves her alone.
 func _prepare(pony: Node, handle: Body = null) -> SeatRow:
-	var link := rig.hair_link_of(pony)
-	var skeleton := rig.skeleton_of(pony)
+	if handle == null:
+		return null
+	var body := handle
+	var link := body.hair_link()
+	var skeleton := body.skeleton()
 	var dock := pony.find_child(DOCK_NAME, true, false) as MeshInstance3D
 	if link == null or skeleton == null or dock == null:
 		L.debug("no body anchor for %s", [pony.name])
 		return null
 	var hips := skeleton.find_bone("pony_hips")
-	var anchor := rig.dock_anchor(pony)
+	var anchor := body.dock_anchor()
 	if hips < 0 or not anchor.is_finite():
 		L.debug("no anchor for %s", [pony.name])
 		return null
 	# `effective_fit()` adds the game's seat shift for a seated tail; the seat delta below cancels
 	# it, so the dock keeps the player's fit.
-	var fit: DOCK_FIT = rig.dock_fit(pony)
+	var fit: DOCK_FIT = body.dock_fit()
 	if fit == null:
 		L.debug("no dock fit for %s", [pony.name])
 		return null
-	var identity := rig.identity_of(pony)
+	var identity := body.identity()
 	var id := str(pony.get_meta("relationship_id", ""))
 	if id.is_empty():
 		id = str(identity.get("id"))
 	var fit_id := _fit_id(pony, handle)
 	var placement := C.char(id).placement_for(fit_id)
-	var hair := rig.hair_skeleton_of(pony)
+	var hair := body.hair_skeleton()
 	var original_skin: Skin = dock.skin
 	# Far ponies' docks may be parked with an empty skeleton path and the real one in
 	# `parked_skeleton`; cache the resolved path so the restore always puts it back.
@@ -445,7 +434,7 @@ func _prepare(pony: Node, handle: Body = null) -> SeatRow:
 	row.dock = dock
 	row.body_sk = skeleton
 	row.hair_sk = hair
-	row.original_pelvis = rig.hair_link_pelvis(pony)
+	row.original_pelvis = body.hair_link_pelvis()
 	row.original_dock = dock.mesh
 	row.original_skin = original_skin
 	row.original_material = dock.get_surface_override_material(0)
@@ -454,7 +443,7 @@ func _prepare(pony: Node, handle: Body = null) -> SeatRow:
 	row.original_skeleton = original_skeleton
 	row.hips_rest = skeleton.get_bone_global_rest(hips)
 	row.anchor = anchor
-	row.cap_centre = _tail_cap_centre(pony)
+	row.cap_centre = _tail_cap_centre(body)
 	row.fit = fit
 	row.tail_y = float(placement.get("tail_y", 0.0))
 	row.tail_z = float(placement.get("tail_z", 0.0))
@@ -508,14 +497,14 @@ func _apply(row: SeatRow) -> void:
 ## Write the seat to the hair link; the skinned dock follows without a rebuild.
 func _apply_tail(row: SeatRow) -> bool:
 	var pony := row.pony
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if not is_instance_valid(pony) or not pony.is_inside_tree() or row.handle == null:
 		return false
-	var reference_anchor := reference(pony)
+	var reference_anchor := reference(row.handle)
 	if not reference_anchor.is_finite():
 		return false
 	var target := row.target(reference_anchor)
 	var delta := target - row.anchor
-	var link := rig.hair_link_of(pony)
+	var link := row.handle.hair_link()
 	if link == null or not link.is_inside_tree():
 		return false
 	var next := row.original_pelvis
@@ -523,10 +512,10 @@ func _apply_tail(row: SeatRow) -> bool:
 	var tilt := deg_to_rad(row.tail_tilt_deg)
 	if absf(tilt) > 0.000001:
 		next.basis = Basis(Vector3.BACK, tilt) * next.basis
-	rig.set_hair_link_pelvis(pony, next)
-	rig.notify_hair_link(pony)
+	row.handle.set_hair_link_pelvis(next)
+	row.handle.notify_hair_link()
 	row.applied = delta
-	_invalidate_far(pony)
+	_invalidate_far(row)
 	return true
 
 
@@ -581,10 +570,10 @@ func _restore(row: SeatRow) -> void:
 	var pony := row.pony
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return
-	var link := rig.hair_link_of(pony)
+	var link := row.handle.hair_link() if row.handle != null else null
 	if link != null and link.is_inside_tree():
-		rig.set_hair_link_pelvis(pony, row.original_pelvis)
-		rig.notify_hair_link(pony)
+		row.handle.set_hair_link_pelvis(row.original_pelvis)
+		row.handle.notify_hair_link()
 	_clear_skin(row)
 	var dock := row.dock
 	if is_instance_valid(dock):
@@ -605,13 +594,13 @@ func _restore(row: SeatRow) -> void:
 		dock.skeleton = row.original_skeleton
 		dock.transform = row.original_transform
 		# Back under the body model; re-hide if the pony is far, so the far-end restore takes it too.
-		if rig.far_mesh_shown(pony) and dock.visible:
+		if row.handle != null and row.handle.far_mesh_shown() and dock.visible:
 			dock.set_meta(&"far_hidden", true)
 			dock.visible = false
 		dock.set_surface_override_material(0, row.original_material)
 	row.applied = Vector3.ZERO
 	row.drop = 0.0
-	_invalidate_far(pony)
+	_invalidate_far(row)
 
 
 ## Place the dock in its fitted position and install the hair-bound two-bone skin.
@@ -634,8 +623,8 @@ func _move_dock(row: SeatRow, delta: Vector3) -> void:
 	]
 	var nudged := DOCK_FIT.new()
 	nudged.data = fit
-	var fitted: ArrayMesh = rig.dock_fitted_mesh(row.pony, nudged)
-	var mesh: ArrayMesh = rig.dock_reach(row.pony, fitted)
+	var fitted: ArrayMesh = row.handle.dock_fitted_mesh(nudged)
+	var mesh: ArrayMesh = row.handle.dock_reach(fitted)
 	if mesh == null:
 		return
 	mesh = DOCK_SEAT.snap_base(mesh, row.body)
@@ -697,8 +686,8 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh, delta: Vector3) -> void:
 func _dock_material(row: SeatRow) -> Material:
 	if C.dock_style == "genitals":
 		var pony := row.pony
-		if is_instance_valid(pony):
-			var skeleton := rig.skeleton_of(pony)
+		if is_instance_valid(pony) and row.handle != null:
+			var skeleton := row.handle.skeleton()
 			if skeleton != null:
 				var anatomy := skeleton.find_child(
 					"UnfplapAnatomy", true, false) as MeshInstance3D
@@ -745,12 +734,12 @@ func _clear_skin(row: SeatRow) -> void:
 	row.attached = false
 
 
-func _invalidate_far(pony: Node) -> void:
-	if not is_instance_valid(pony):
+func _invalidate_far(row: SeatRow) -> void:
+	if row == null or row.handle == null or not is_instance_valid(row.pony):
 		return
-	rig.forget_far_mesh(pony)
-	if rig.far_mesh_shown(pony) and pony.is_inside_tree():
-		rig.set_near_mesh(pony, true)
+	row.handle.forget_far_mesh()
+	if row.handle.far_mesh_shown() and row.pony.is_inside_tree():
+		row.handle.set_near_mesh(true)
 
 
 func _log_perf() -> void:

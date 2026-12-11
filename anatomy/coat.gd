@@ -8,7 +8,7 @@ const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
 const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
 const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
 const STILL_ZONE_DEBUG := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat")
 
 const BODY_ANAL_REACH := 0.09
@@ -17,7 +17,7 @@ const JIGGLE_STILL_MIN_M := 0.05
 const PALETTE_ENTRIES := 32
 
 var pony: Node3D
-var rig: RIG
+var _handle: Body = null
 var mesh: MeshInstance3D
 var skeleton: Skeleton3D
 var shapes: RefCounted
@@ -51,10 +51,15 @@ var _last_uniforms: Array = []
 var _uniforms_valid := false
 
 
-func setup(pony_node: Node3D, shapes_node: RefCounted, rig_node: RIG) -> void:
+func setup(pony_node: Node3D, shapes_node: RefCounted, handle_node: Body = null) -> void:
 	pony = pony_node
 	shapes = shapes_node
-	rig = rig_node
+	_handle = handle_node
+
+
+## The presented handle the coat reads; a later retarget keeps the same object.
+func set_handle(value: Body) -> void:
+	_handle = value
 
 
 func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
@@ -121,7 +126,8 @@ func apply() -> void:
 		restore()
 		# The body material is shared across an identity, so the per-pony copy lives on FlankTouch
 		# along with the outline.
-		rig.own_body_materials(pony)
+		if _handle != null:
+			_handle.claim_body_materials()
 		var source := body.get_active_material(surface) as ShaderMaterial
 		if source == null:
 			var active := body.get_active_material(surface)
@@ -194,11 +200,11 @@ func restore() -> void:
 ## True when the pony is drawn at rig detail: her model shows and the far LOD is not on.
 ## A culled model and the far/impostor LOD are not a missing coat.
 func _body_drawn() -> bool:
-	if not is_instance_valid(pony) or rig == null:
+	if not is_instance_valid(pony) or _handle == null:
 		return false
-	if rig.far_mesh_shown(pony):
+	if _handle.far_mesh_shown():
 		return false
-	var model := rig.model_of(pony)
+	var model := _handle.model()
 	if not model is Node3D:
 		return false
 	return (model as Node3D).is_visible_in_tree()

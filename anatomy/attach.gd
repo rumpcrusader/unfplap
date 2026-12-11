@@ -6,7 +6,6 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/attach")
 
 const ANATOMY_NAME := "UnfplapAnatomy"
@@ -27,7 +26,6 @@ const FLUID_Y_SPEED := -0.03
 
 var controller: CONTROLLER
 var pony: Node3D
-var rig: RIG
 
 var mesh: MeshInstance3D
 var skeleton: Skeleton3D
@@ -48,10 +46,9 @@ var _dock_style := ""
 var _owned_marked := false
 
 
-func setup(controller_node: CONTROLLER, pony_node: Node3D, rig_node: RIG) -> void:
+func setup(controller_node: CONTROLLER, pony_node: Node3D) -> void:
 	controller = controller_node
 	pony = pony_node
-	rig = rig_node
 
 
 ## Load the mare bits mesh and install it under `pony_hips`. The controller refines the mesh and
@@ -63,7 +60,7 @@ func attach(mesh_path: String) -> bool:
 	if not is_instance_valid(pony):
 		last_error = "no pony"
 		return false
-	var skeleton_value := rig.skeleton_of(pony)
+	var skeleton_value := controller.handle().skeleton() if controller.handle() != null else null
 	if skeleton_value == null:
 		last_error = "no skeleton"
 		return false
@@ -100,7 +97,7 @@ func attach(mesh_path: String) -> bool:
 	anchor.add_child(found)
 	mesh = found
 	bone_inverse = skeleton.get_bone_global_rest(bone).affine_inverse()
-	dock = rig.dock_of(pony)
+	dock = controller.handle().dock() if controller.handle() != null else null
 	if is_instance_valid(dock):
 		dock_was_visible = dock.visible
 	attached = true
@@ -163,7 +160,7 @@ func apply_visibility(act_visible: bool) -> void:
 		return
 	if not _owned_marked:
 		mark_owned()
-	var far := rig.far_mesh_shown(pony)
+	var far := controller.handle().far_mesh_shown() if controller.handle() != null else false
 	var teats_on := C.teats
 	var strip_on := C.skin_strip
 	var show := not far and act_visible
@@ -194,8 +191,8 @@ func fluid() -> CLIMAX_FLUID:
 		fluid_node = CLIMAX_FLUID.new()
 		fluid_node.name = FLUID_NAME
 		pony.add_child(fluid_node)
-	fluid_node.skeleton = rig.skeleton_of(pony)
-	fluid_node.body_scale = rig.body_scale_of(pony)
+	fluid_node.skeleton = controller.handle().skeleton() if controller.handle() != null else null
+	fluid_node.body_scale = controller.handle().scale() if controller.handle() != null else 1.0
 	return fluid_node
 
 

@@ -10,7 +10,6 @@ const Body := preload("res://mods/unfplap/body/body.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const PARTS := preload("res://mods/unfplap/anatomy/parts.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
@@ -256,7 +255,6 @@ class Garment extends RefCounted:
 			return false
 		return _controller.garment_visible()
 
-var _rig: RIG
 var _parts: PARTS
 var _anon: AnonBody = null
 ## pony -> its cached handle; a retained handle keeps its pony.
@@ -264,9 +262,8 @@ var _garments: Dictionary = {}
 
 
 func _ready() -> void:
-	_rig = RIG.new()
 	_parts = PARTS.new()
-	_parts.setup(self, _rig)
+	_parts.setup(self)
 	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
@@ -486,7 +483,6 @@ func shutdown() -> void:
 		_parts.clear()
 		_parts.player_host.on_world_closed()
 	_parts = null
-	_rig = null
 	_garments.clear()
 	_anon = null
 

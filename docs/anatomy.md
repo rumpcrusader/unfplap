@@ -8,8 +8,8 @@ by other mods. It presents the mare's part, owns the per-act handle and the tail
 Heat node for the idle wink and rest. `anatomy/anon/node.gd` is attached to the player body and
 presents the player's part.
 
-The shared `anatomy/` modules own the rig, parts, placement, coat, garment hull and tail seat. They
-are internal modules, not a service. The roster decides who receives the mare node, and the
+The shared `anatomy/` modules own the parts, placement, coat, garment hull and tail seat, and read
+the shared body handle directly. They are internal modules, not a service. The roster decides who receives the mare node, and the
 node's presence is the only answer; body change and the act's handover decide the presented form.
 The anatomy holds the shared body handle, so the form it fits against is the one the act and the
 change service read.

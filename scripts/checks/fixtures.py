@@ -114,7 +114,6 @@ ALLOWED = (
     ("act/states/finish.gd", "history/api.gd"),
     ("player_initiator/place.gd", "stool/measure.gd"),
     ("mares/api.gd", "anatomy/mare/node.gd"),
-    ("mares/api.gd", "anatomy/core.gd"),
     ("mares/api.gd", "heat/node.gd"),
     ("player_initiator/node.gd", "act_lock/api.gd"),
     ("player_initiator/node.gd", "hud/api.gd"),
@@ -139,7 +138,7 @@ ALLOWED = (
     ("body/player_body.gd", "anatomy/anon/node.gd"),
 )
 FORBIDDEN = (
-    ("mares/api.gd", "anatomy/rig.gd"),
+    ("mares/api.gd", "body/physical.gd"),
     ("anatomy/core.gd", "mares/api.gd"),
     ("anatomy/core.gd", "history/api.gd"),
     ("anatomy/core.gd", "res://world/life/player_form.gd"),
@@ -159,10 +158,10 @@ FORBIDDEN = (
     ("api.gd", "act/pose/session.gd"),
     ("act/body/face.gd", "body/physical.gd"),
     ("body/body.gd", "act/types.gd"),
-    ("body/body.gd", "anatomy/rig.gd"),
     ("anatomy/coat.gd", "body/physical.gd"),
     ("shared/x.gd", "body/physical.gd"),
     ("body/body.gd", "world/views/navigator.gd"),
+    ("body/body.gd", "world/views/bed.gd"),
     ("body/body.gd", "world/game.gd"),
     ("world/api.gd", "body/physical.gd"),
 )

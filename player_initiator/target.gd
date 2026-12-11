@@ -73,15 +73,16 @@ static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 	var row := row_for(mares, body)
 	if row == null:
 		return null
+	var handle := SENSOR.handle(row)
 	if pose == CATALOG.MISSIONARY:
 		var source := _missionary_source(body)
 		var bed := WORLD.bed_for_cradle(body) if source == CRADLE else PLACE.resolve_bed(body)
-		if bed == null:
+		if bed == null or handle == null:
 			return null
-		if not PLACE.read(mares, body, pose, source, bed).ok:
+		if not PLACE.read(mares, body, handle, pose, source, bed).ok:
 			return null
 		return _proposal(row, pose, source, bed)
-	var read := PLACE.read(mares, body, pose, "", null)
+	var read := PLACE.read(mares, body, handle, pose, "", null)
 	if read.ok:
 		return _proposal(row, pose, "", null)
 	if read.need > 0:
@@ -112,9 +113,10 @@ static func _cradle(mares: Mares) -> Proposal:
 	if row == null:
 		return null
 	var bed := WORLD.bed_for_cradle(body)
-	if bed == null:
+	var handle := SENSOR.handle(row)
+	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, body, CATALOG.MISSIONARY, CRADLE, bed)
+	var read := PLACE.read(mares, body, handle, CATALOG.MISSIONARY, CRADLE, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, CRADLE, bed)
@@ -129,9 +131,10 @@ static func _bed_side(mares: Mares) -> Proposal:
 	if row == null:
 		return null
 	var bed := PLACE.resolve_bed(partner)
-	if bed == null:
+	var handle := SENSOR.handle(row)
+	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, partner, CATALOG.MISSIONARY, BED_SIDE, bed)
+	var read := PLACE.read(mares, partner, handle, CATALOG.MISSIONARY, BED_SIDE, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, BED_SIDE, bed)
@@ -145,9 +148,10 @@ static func _lying(mares: Mares) -> Proposal:
 	if row == null:
 		return null
 	var bed := PLACE.resolve_bed(row.body)
-	if bed == null:
+	var handle := SENSOR.handle(row)
+	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, row.body, CATALOG.MISSIONARY, ALREADY_LYING, bed)
+	var read := PLACE.read(mares, row.body, handle, CATALOG.MISSIONARY, ALREADY_LYING, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, ALREADY_LYING, bed)
@@ -159,7 +163,10 @@ static func _standing(mares: Mares) -> Proposal:
 	var view := SENSOR.view()
 	var sensor := SENSOR.new()
 	for row: Types.ActReady in sensor.fan(mares, view.eye):
-		var read := PLACE.read(mares, row.body, CATALOG.STANDING, "", null)
+		var handle := SENSOR.handle(row)
+		if handle == null:
+			continue
+		var read := PLACE.read(mares, row.body, handle, CATALOG.STANDING, "", null)
 		if read.ok:
 			return _proposal(row, CATALOG.STANDING, "", null)
 		if read.need > 0:

@@ -9,7 +9,6 @@ const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const COAT := preload("res://mods/unfplap/anatomy/coat.gd")
 const COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
@@ -34,17 +33,7 @@ class FakeCoatLine extends "res://mods/unfplap/anatomy/coat_line.gd":
 
 class FakeCoatPony extends Node3D:
 	var _model: Node3D
-
-
-class FakeCoatRig extends "res://mods/unfplap/anatomy/rig.gd":
-	var far := false
-
-	func model_of(pony: Node) -> Node:
-		var value: Variant = pony.get("_model")
-		return value as Node if value is Node else null
-
-	func far_mesh_shown(_pony: Node) -> bool:
-		return far
+	var _far_mesh_shown := false
 
 
 class FakeAppearanceIdentity extends Resource:
@@ -145,7 +134,7 @@ func run() -> void:
 	get_root().add_child(v2_mi)
 	v2_mi.transform = Transform3D.IDENTITY
 	var v2_anatomy: Node = ANATOMY.new()
-	v2_anatomy.setup(null, null, RIG.new())
+	v2_anatomy.setup(null, null)
 	v2_anatomy.shapes.set_mesh(v2_mi)
 	v2_anatomy.shapes.apply_anal_local(0.030)
 	var open_i := v2_mi.find_blend_shape_by_name("anal_open")
@@ -259,16 +248,16 @@ func run() -> void:
 	var view_model := Node3D.new()
 	get_root().add_child(view_model)
 	view_pony._model = view_model
-	var view_rig := FakeCoatRig.new()
+	var view_body := BODY_HANDLE.new(view_pony, "coat_view")
 	var view_coat := COAT.new()
-	view_coat.setup(view_pony, null, view_rig)
+	view_coat.setup(view_pony, null, view_body)
 	check(bool(view_coat.call("_body_drawn")), "a visible model is drawn")
 	view_model.hide()
 	check(not bool(view_coat.call("_body_drawn")), "a culled model is not drawn")
 	view_model.show()
-	view_rig.far = true
+	view_pony._far_mesh_shown = true
 	check(not bool(view_coat.call("_body_drawn")), "the far LOD is not the rig coat")
-	view_rig.far = false
+	view_pony._far_mesh_shown = false
 	var saved_deform := C.body_coat_deform
 	C._set_value("body_coat_deform", true)
 	view_model.hide()
@@ -385,7 +374,7 @@ func run() -> void:
 		"group": {"variants": {"full": {"outputs": [{"entries": entries}]}}},
 		"built": {"full": {"materials": [palette]}}}]}
 	var near_coat := COAT.new()
-	near_coat.setup(near_pony, null, RIG.new())
+	near_coat.setup(near_pony, null)
 	near_coat.set("_body_mesh", near_body)
 	near_coat.set("_body_patched", true)
 	near_coat.call("_refresh_near")
@@ -404,7 +393,7 @@ func run() -> void:
 	var coat_shapes := SHAPES.new()
 	coat_shapes.setup(near_pony, near_pony)
 	coat_shapes.set_mesh(near_mesh)
-	near_coat.setup(near_pony, coat_shapes, RIG.new())
+	near_coat.setup(near_pony, coat_shapes)
 	near_coat.set_mesh(near_mesh, null)
 	near_coat.call("_rebuild_materials")
 	near_coat.call("_apply_uniforms")
@@ -442,7 +431,7 @@ func run() -> void:
 	shapes.setup(appearance_pony, appearance_pony)
 	shapes.set_mesh(appearance_mesh)
 	var appearance := APPEARANCE.new()
-	appearance.setup(appearance_pony, shapes, RIG.new())
+	appearance.setup(appearance_pony, shapes)
 	appearance.set_mesh(appearance_mesh, null)
 	appearance.apply_material(false)
 	var initial_material := appearance_mesh.get_surface_override_material(0) as ShaderMaterial

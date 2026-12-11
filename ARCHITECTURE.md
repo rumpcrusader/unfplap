@@ -45,7 +45,7 @@ tree or game accessor. A component ships `docs/<id>.md`.
 the presented-body game reads they answer directly and the passive physical, coat, tail, wing and
 face views. One handle per presented entity is shared by everyone that holds a
 body: `Body.for_id` creates it bound on the first ask, rebinds it in place when the body leaves, and
-`Body.of` resolves that handle from a node without retargeting it; the
+`Body.of` is the reader's fallback when only a node is at hand and it never retargets the handle; the
 component alone retargets it. The Act asks for the mare's handle; the body session and the
 presentation modules remain act parts under `act/body/`, and they read it without writing it. Raw
 presented-body reads belong to `body/` alone, so the act's presentation package sits on the

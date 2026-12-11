@@ -51,10 +51,9 @@ func can_approach(pony: Node3D) -> bool:
 
 
 ## Ask her to stand only when she is not already heading there.
-func ensure_stand(pony: Node3D) -> void:
-	if not is_instance_valid(pony):
+func ensure_stand(body: Body) -> void:
+	if body == null:
 		return
-	var body := Body.of(pony)
 	if body.posture() == "stand":
 		return
 	body.request_posture("stand")

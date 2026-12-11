@@ -56,24 +56,24 @@ static func warm() -> void:
 
 
 ## The full read for one candidate.
-static func read(mares: Mares, body: Node3D, pose: String, source: String,
+static func read(mares: Mares, body: Node3D, handle: Body, pose: String, source: String,
 		bed: Node3D) -> Read:
 	var out := Read.new()
-	if not is_instance_valid(body) or not WORLD.ready():
+	if not is_instance_valid(body) or handle == null or not WORLD.ready():
 		return out
-	if not target_ok(mares, body, source) or not available(body):
+	if not target_ok(mares, body, handle, source) or not available(body):
 		return out
-	if not pose_ok(pose, source) or not assets_ok(pose, body):
+	if not pose_ok(pose, source) or not assets_ok(pose, handle):
 		return out
 	# The carry owns and parks her navigator, and the start releases it before the act claims it.
-	if source != CRADLE and not navigator_ok(body, pose, source):
+	if source != CRADLE and not navigator_ok(body, handle, pose, source):
 		return out
-	if not posture_ok(body, pose):
+	if not posture_ok(body, handle, pose):
 		return out
 	if is_bed_pose(pose):
 		if not is_instance_valid(bed) or not bed_ok(bed, body):
 			return out
-	if not player_ok(body, pose, source, bed):
+	if not player_ok(body, handle, pose, source, bed):
 		return out
 	if bool(POSE_SPECS.scene(pose).get("stool", false)):
 		var pair := stool_pair(body)
@@ -87,15 +87,14 @@ static func read(mares: Mares, body: Node3D, pose: String, source: String,
 
 ## Her availability for this source: the roster's awake-and-unheld row, except for the cradle, where
 ## Anon's own carry is the source and its sleep rows stand in.
-static func target_ok(mares: Mares, body: Node3D, source: String) -> bool:
+static func target_ok(mares: Mares, body: Node3D, handle: Body, source: String) -> bool:
 	if source != CRADLE:
-		return mares.available_body(Body.of(body))
-	return carried_ok(body)
+		return mares.available_body(handle)
+	return carried_ok(body, handle)
 
 
 ## Whether she is the pony in Anon's own bridal carry and awake enough to be laid on a bed.
-static func carried_ok(body: Node3D) -> bool:
-	var handle := Body.of(body)
+static func carried_ok(body: Node3D, handle: Body) -> bool:
 	var carried := handle.carried_by(WORLD.interactor())
 	return CRADLE_RULES.ready(carried, bool(body.get("sleeping")), handle.cradle_drowse())
 
@@ -127,7 +126,7 @@ static func pose_ok(pose: String, source: String) -> bool:
 
 ## The authored document and the bones the live rig must carry. A bed or ground pose needs both;
 ## a pose without a live rig is refused, since the act would pose half a body.
-static func assets_ok(pose: String, body: Node3D) -> bool:
+static func assets_ok(pose: String, handle: Body) -> bool:
 	var scene := POSE_SPECS.scene(pose)
 	var frame := str(scene.get("frame", ""))
 	if not (_is_bed(pose) or frame == "ground"):
@@ -138,7 +137,7 @@ static func assets_ok(pose: String, body: Node3D) -> bool:
 	var asset: Variant = AUTHORED.shared(path)
 	if asset == null or not bool(asset.available) or not bool(asset.usable(frame)):
 		return false
-	var skeleton := Body.of(body).skeleton()
+	var skeleton := handle.skeleton()
 	if not skeleton is Skeleton3D:
 		return false
 	var instance := skeleton.get_instance_id()
@@ -151,16 +150,16 @@ static func assets_ok(pose: String, body: Node3D) -> bool:
 
 
 ## Her navigator exists, is unreserved and its owner allows this pose.
-static func navigator_ok(body: Node3D, pose: String, source: String) -> bool:
+static func navigator_ok(body: Node3D, handle: Body, pose: String, source: String) -> bool:
 	var nav := WORLD.navigator(body)
 	if not nav.present() or not nav.reserved().is_empty():
 		return false
-	return owner_ok(body, pose, source)
+	return owner_ok(body, handle, pose, source)
 
 
 ## The owner lease's live rows: a request walk is free while no act owns the frame, a bed rest is
 ## free for a bed pose, and an active route of the game's own is not.
-static func owner_ok(body: Node3D, pose: String, source: String) -> bool:
+static func owner_ok(body: Node3D, handle: Body, pose: String, source: String) -> bool:
 	var nav := WORLD.navigator(body)
 	if not nav.present():
 		return false
@@ -171,7 +170,7 @@ static func owner_ok(body: Node3D, pose: String, source: String) -> bool:
 		# The mare's own request walk presents her; the press is the next step of that route.
 		return true
 	if owner.begins_with("sleep:"):
-		return _sleep_allows_bed(body, pose, source)
+		return _sleep_allows_bed(body, handle, pose, source)
 	if owner.begins_with("unfplap:"):
 		return false
 	if owner.begins_with("weather:") or owner.begins_with("show:"):
@@ -189,19 +188,18 @@ static func owner_ok(body: Node3D, pose: String, source: String) -> bool:
 
 
 ## A standing pose needs her planted and still; a bed pose is placed by the act.
-static func posture_ok(body: Node3D, pose: String) -> bool:
+static func posture_ok(body: Node3D, handle: Body, pose: String) -> bool:
 	if not _is_standing(pose):
 		return true
-	var pony := Body.of(body)
-	if pony.is_held() or not pony.grounded():
+	if handle.is_held() or not handle.grounded():
 		return false
 	if bool(body.get("motion_paused")):
 		return false
 	if body.has_meta("seated"):
 		return false
-	if not pony.interruption_reason().is_empty():
+	if not handle.interruption_reason().is_empty():
 		return false
-	if pony.posture() != "stand" or not pony.posture_settled():
+	if handle.posture() != "stand" or not handle.posture_settled():
 		return false
 	var speed: Variant = body.get("actual_speed")
 	return speed == null or float(speed) <= STILL_SPEED
@@ -210,7 +208,7 @@ static func posture_ok(body: Node3D, pose: String) -> bool:
 ## Anon's side: free to act, and for a bed pose, beside the same bed with the source's own seat
 ## condition. The cradle's condition is his carry. A visible cursor reads as a menu owning the input,
 ## exactly as the rest of the mod.
-static func player_ok(body: Node3D, pose: String, source: String, bed: Node3D) -> bool:
+static func player_ok(body: Node3D, handle: Body, pose: String, source: String, bed: Node3D) -> bool:
 	if not WORLD.ready():
 		return false
 	var rig := WORLD.player_rig()
@@ -243,7 +241,7 @@ static func player_ok(body: Node3D, pose: String, source: String, bed: Node3D) -
 		return seat == null
 	if source == CRADLE:
 		# He stands with her in his arms; the start lays her on the bed and frees the carry.
-		return not WORLD.player_is_pony() and carried_ok(body)
+		return not WORLD.player_is_pony() and carried_ok(body, handle)
 	if source == "bed_side":
 		if seat == null:
 			return false
@@ -366,9 +364,9 @@ static func _is_standing(pose: String) -> bool:
 
 ## NightRest's sleep lease also covers an awake bed rest: only a pony already lying in a bed may
 ## accept a bed-side act through it.
-static func _sleep_allows_bed(body: Node3D, pose: String, source: String) -> bool:
+static func _sleep_allows_bed(body: Node3D, handle: Body, pose: String, source: String) -> bool:
 	if not _is_bed(pose) or not source_allowed(pose, source):
 		return false
 	if bool(body.get("sleeping")):
 		return false
-	return Body.of(body).posture() == "lie_down"
+	return handle.posture() == "lie_down"

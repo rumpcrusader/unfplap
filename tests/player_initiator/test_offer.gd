@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/player_initiator/test_offer.gd
 
 const PLAYER := preload("res://mods/unfplap/player_initiator/node.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const TARGET := preload("res://mods/unfplap/player_initiator/target.gd")
 const OFFER := preload("res://mods/unfplap/player_initiator/offer.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
@@ -83,6 +84,14 @@ class FakeWorld extends Node:
 
 class FakeContext extends Node:
 	var state: Dictionary = {}
+
+
+## The per-mare node an act-ready row carries; the player read asks it for her body handle.
+class FakeInitiator extends Node:
+	var handle: BODY = null
+
+	func body() -> BODY:
+		return handle
 
 
 ## The roster's one read: the row list the target pipeline walks.
@@ -189,6 +198,8 @@ var _world: FakeWorld
 var _context: FakeContext
 var _player: FakePlayer
 var _mare: FakeMare
+var _body: BODY
+var _initiator_node: FakeInitiator
 var _form: FakeForm
 var _mares: StubMares
 var _hud: StubHud
@@ -213,6 +224,10 @@ func before() -> void:
 	_mare = FakeMare.new()
 	_mare.set_meta("relationship_id", MARE_ID)
 	root.add_child(_mare)
+	_body = BODY.new(_mare, MARE_ID)
+	_initiator_node = FakeInitiator.new()
+	_initiator_node.handle = _body
+	root.add_child(_initiator_node)
 	_world.mares = [_mare]
 	_form = FakeForm.new()
 	_form.add_to_group(FORM_GROUP)
@@ -230,7 +245,7 @@ func teardown() -> void:
 	WORLD.unbind()
 	_initiator.free()
 	_dialogue.free()
-	for node: Node in [_form, _mare, _player, _world, _mares, _hud]:
+	for node: Node in [_form, _mare, _initiator_node, _player, _world, _mares, _hud]:
 		if is_instance_valid(node):
 			if node.is_inside_tree():
 				root.remove_child(node)
@@ -447,6 +462,7 @@ func _stand() -> void:
 	var row := Types.ActReady.new()
 	row.id = MARE_ID
 	row.body = _mare
+	row.initiator = _initiator_node
 	_mares.rows.append(row)
 
 

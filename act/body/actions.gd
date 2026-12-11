@@ -139,7 +139,7 @@ func enter() -> void:
 	if _wings != null:
 		_wings.reset()
 	if _audio != null:
-		_audio.begin_act(ctx.mare.node(), ctx.mare_id, ctx.request.bed as Node3D)
+		_audio.begin_act(ctx.mare.node(), ctx.mare, ctx.mare_id, ctx.request.bed as Node3D)
 	if ctx.integrations != null:
 		ctx.integrations.begin()
 	if ctx.mare != null:
@@ -202,7 +202,7 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	if ctx.pose != null:
 		ctx.pose.apply_live_settings()
 	if _audio != null:
-		_audio.begin_act(node, ctx.mare_id, ctx.request.bed as Node3D)
+		_audio.begin_act(node, ctx.mare, ctx.mare_id, ctx.request.bed as Node3D)
 	var look := Vector3.ZERO
 	var camera_at := Vector3.INF
 	if ctx.mare.live():

@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/act_audio/test_stock_smack.gd
 
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const CUES := preload("res://mods/unfplap/shared/smack_cues.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -70,7 +71,7 @@ func run() -> void:
 
 	# The act takes the native player for its per-impact swap and gets the pack layer back.
 	var handle := AUDIO.ActAudio.new(service)
-	handle.begin_act(pony, "rarity", null)
+	handle.begin_act(pony, BODY.new(pony, "rarity"), "rarity", null)
 	check(player.stream == stock_stream, "an act pony gives its player back to the stock act path")
 	handle.end_act()
 	check(player.stream is AudioStreamRandomizer, "the pack stream returns after the act")

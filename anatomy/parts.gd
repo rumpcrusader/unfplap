@@ -7,12 +7,10 @@ const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
 const TAIL_VISIBILITY := preload("res://mods/unfplap/anatomy/tail/visibility.gd")
 
 var owner: Node
-var rig: RIG
 var player_host: PLAYER_HOST
 var tail_seat: TAIL_SEAT
 var tail_visibility: TAIL_VISIBILITY
@@ -23,18 +21,15 @@ var controllers: Dictionary[Node, CONTROLLER] = {}
 var handles: Dictionary[Node, Body] = {}
 
 
-func setup(owner_node: Node, rig_node: RIG) -> void:
+func setup(owner_node: Node) -> void:
 	owner = owner_node
-	rig = rig_node
 	player_host = PLAYER_HOST.new()
-	player_host.setup(owner, rig)
+	player_host.setup(owner)
 	tail_visibility = TAIL_VISIBILITY.new()
 	tail_visibility.name = "UnfplapTailVisibility"
-	tail_visibility.setup(rig)
 	owner.add_child(tail_visibility)
 	tail_seat = TAIL_SEAT.new()
 	tail_seat.name = "UnfplapTailSeat"
-	tail_seat.setup(rig)
 	owner.add_child(tail_seat)
 
 
@@ -70,7 +65,7 @@ func attach(pony: Node3D, status: Callable) -> CONTROLLER:
 	var fresh := CONTROLLER.new()
 	fresh.name = "UnfplapAnatomyController"
 	owner.add_child(fresh)
-	fresh.setup(pony, stored, rig, status, Callable(owner, "_refresh_dock_color"))
+	fresh.setup(pony, stored, status, Callable(owner, "_refresh_dock_color"))
 	controllers[pony] = fresh
 	fresh.refresh()
 	fresh.set_part(player_host.part())

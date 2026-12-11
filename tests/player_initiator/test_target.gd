@@ -7,6 +7,7 @@ const PLAYER := preload("res://mods/unfplap/player_initiator/node.gd")
 const TARGET := preload("res://mods/unfplap/player_initiator/target.gd")
 const SENSOR := preload("res://mods/unfplap/player_initiator/sensor.gd")
 const PLACE := preload("res://mods/unfplap/player_initiator/place.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
@@ -165,10 +166,20 @@ class FakeCradleRest extends Node:
 	var drowse := 0.0
 
 
+## The per-mare node the row carries; the player read asks it for her body handle.
+class FakeInitiator extends Node:
+	var handle: BODY = null
+
+	func body() -> BODY:
+		return handle
+
+
 var _world: FakeWorld
 var _context: FakeContext
 var _player: FakePlayer
 var _mare: FakeMare
+var _body: BODY
+var _initiator_node: FakeInitiator
 var _bed: Node3D
 var _seat: Node
 var _couch: FakeCouch
@@ -199,6 +210,10 @@ func before() -> void:
 	_bed.add_child(_seat)
 	_mare = FakeMare.new()
 	root.add_child(_mare)
+	_body = BODY.new(_mare, MARE_ID)
+	_initiator_node = FakeInitiator.new()
+	_initiator_node.handle = _body
+	root.add_child(_initiator_node)
 	_mare.set_meta("relationship_id", MARE_ID)
 	_couch.partner_node = _mare
 	var camera := Camera3D.new()
@@ -273,6 +288,7 @@ func _rows() -> void:
 	var row := Types.ActReady.new()
 	row.id = MARE_ID
 	row.body = _mare
+	row.initiator = _initiator_node
 	_mares.rows.append(row)
 
 
@@ -369,13 +385,13 @@ func _check_cradle() -> void:
 	reach.set_physics_process(false)
 	_player.add_child(reach)
 	check(SENSOR.carried() == null, "an empty reach carries nobody")
-	check(not PLACE.carried_ok(_mare), "a pony he does not carry is no cradle")
+	check(not PLACE.carried_ok(_mare, _body), "a pony he does not carry is no cradle")
 	var plain := TARGET.find(_mares)
 	check(plain == null or plain.source != TARGET.CRADLE, "no carry offers no cradle")
 	reach.set("held", _mare)
 	reach.set("cradled", true)
 	check(SENSOR.carried() == _mare, "the carried pony is the sensor's own")
-	check(PLACE.carried_ok(_mare), "his carry is the cradle's own hold")
+	check(PLACE.carried_ok(_mare, _body), "his carry is the cradle's own hold")
 	var proposal := TARGET.find(_mares)
 	check_not_null(proposal, "the cradle case finds her")
 	if proposal != null:
@@ -399,7 +415,7 @@ func _check_cradle() -> void:
 		check_same(offered.bed, _bed, "the offer's cradle bed is the one under her")
 	# Her own sleep rows close it: the carry's asleep state and the doze before it.
 	_mare.sleeping = true
-	check(not PLACE.carried_ok(_mare), "a pony asleep in his arms is no cradle")
+	check(not PLACE.carried_ok(_mare, _body), "a pony asleep in his arms is no cradle")
 	var asleep := TARGET.find(_mares)
 	check(asleep == null or asleep.source != TARGET.CRADLE, "a sleeping pony gets no cradle offer")
 	_mare.sleeping = false
@@ -407,16 +423,16 @@ func _check_cradle() -> void:
 	rest.name = "CradleRest"
 	rest.drowse = CRADLE_RULES.DROWSE_MAX
 	_mare.add_child(rest)
-	check(not PLACE.carried_ok(_mare), "a dozing pony is no cradle")
+	check(not PLACE.carried_ok(_mare, _body), "a dozing pony is no cradle")
 	var dozing := TARGET.find(_mares)
 	check(dozing == null or dozing.source != TARGET.CRADLE, "a dozing pony gets no cradle offer")
 	rest.drowse = CRADLE_RULES.DROWSE_MAX - 0.1
-	check(PLACE.carried_ok(_mare), "a barely dozing pony is still a cradle")
+	check(PLACE.carried_ok(_mare, _body), "a barely dozing pony is still a cradle")
 	_mare.remove_child(rest)
 	rest.free()
 	reach.set("held", null)
 	reach.set("cradled", false)
-	check(not PLACE.carried_ok(_mare), "empty arms close the cradle again")
+	check(not PLACE.carried_ok(_mare, _body), "empty arms close the cradle again")
 	_player.remove_child(reach)
 	reach.free()
 

@@ -18,7 +18,6 @@ const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
-const RIG := preload("res://mods/unfplap/anatomy/rig.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/controller")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -28,8 +27,6 @@ const TEATS_PATH := ASSET_DIR + "teats.scn"
 const STRIP_PATH := ASSET_DIR + "skin_bridge.scn"
 
 var pony: Node3D
-## The anatomy's world seam, injected by the anatomy API.
-var rig: RIG
 ## The presented body's shared handle. The form it carries is what the controller measures from.
 var _handle: Body = null
 ## The rig and fit the placement and the parts were built for. The shared handle revises its form
@@ -97,19 +94,18 @@ var _hull_smoothing := 1
 var _hull_ponut := 0.0
 
 
-func setup(pony_node: Node3D, handle_node: Body, rig_node: RIG,
+func setup(pony_node: Node3D, handle_node: Body,
 		status_callable := Callable(), dock_refresh_callable := Callable()) -> void:
 	pony = pony_node
-	rig = rig_node
 	_handle = handle_node
 	status = status_callable
 	dock_refresh = dock_refresh_callable
 	attach = ATTACH.new()
-	attach.setup(self, pony, rig)
+	attach.setup(self, pony)
 	shapes = SHAPES.new()
 	shapes.setup(pony, self)
 	coat = COAT.new()
-	coat.setup(pony, shapes, rig)
+	coat.setup(pony, shapes, handle())
 	placement = PLACEMENT.new()
 	placement.setup(pony)
 	coat_line = COAT_LINE.new()
@@ -117,7 +113,7 @@ func setup(pony_node: Node3D, handle_node: Body, rig_node: RIG,
 	heat = HEAT.new()
 	heat.setup(shapes)
 	appearance = APPEARANCE.new()
-	appearance.setup(pony, shapes, rig, dock_refresh)
+	appearance.setup(pony, shapes, dock_refresh)
 	appearance.set_handle(handle())
 	_read_hull_settings()
 	_read_toggles()
@@ -147,6 +143,8 @@ func form_fit_id() -> String:
 ## fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
 func refresh_handle(value: Body) -> void:
 	set_handle(value)
+	if coat != null:
+		coat.set_handle(value)
 	invalidate_entrance()
 	if not is_attached():
 		return
@@ -182,7 +180,7 @@ func begin_act(view: Variant, bed_frame: Variant) -> ACT:
 	_act = ACT.new()
 	_act.name = "UnfplapAnatomyAct"
 	add_child(_act)
-	_act.setup(pony, self, rig, status)
+	_act.setup(pony, self, status)
 	act_presented = true
 	set_act_view(view, null, bed_frame)
 	return _act
@@ -541,7 +539,7 @@ func garment_transform() -> Transform3D:
 	if not is_instance_valid(_garment_body):
 		_garment_body = null
 		if is_instance_valid(pony):
-			_garment_body = rig.body_of(pony)
+			_garment_body = _handle.body_mesh() if _handle != null else null
 			if _garment_body == null:
 				_garment_body = pony
 	return garment_transform_for(_garment_body, attach.mesh)

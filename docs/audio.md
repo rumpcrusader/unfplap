@@ -8,7 +8,8 @@ flank smack is an audio cue too, folded in as a private module rather than a sec
 ## The pool and the handle
 
 The pools and the base-game sound players exist for the process, so an act pays no player build and
-no stream load. The handle binds the body, the stable id and the bed when the act opens, and every
+no stream load. The handle binds the body node, the stable body handle, the stable id and the bed
+when the act opens, and every
 call without it is a quiet no-op, which is how a suite constructs one. Ending the act restores her
 voice and silences the cues and the breath but leaves the players for the next act. A world close
 silences the same players; shutting the service down is the only path that unsubscribes and frees

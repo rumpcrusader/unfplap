@@ -18,6 +18,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 
 const MARE_ID := "route_mare"
 
@@ -94,8 +95,8 @@ class StubMares extends MARES:
 	func _init() -> void:
 		pass
 
-	func available(pony: Node) -> bool:
-		return can_ask and is_instance_valid(pony)
+	func available_body(body: BODY) -> bool:
+		return can_ask and body != null
 
 
 ## The dialogue service's surfaces the route and the node use, scripted per case.
@@ -174,6 +175,7 @@ var _world: FakeWorld
 var _context: FakeContext
 var _player: FakePlayer
 var _mare: FakeMare
+var _body: BODY
 var _mares: StubMares
 var _dialogue: StubDialogue
 var _harness: Harness
@@ -194,6 +196,7 @@ func before() -> void:
 	_mare = FakeMare.new()
 	root.add_child(_mare)
 	_mare.set_meta("relationship_id", MARE_ID)
+	_body = BODY.new(_mare, MARE_ID)
 	_mares = StubMares.new()
 	_dialogue = StubDialogue.new()
 	_harness = Harness.new()
@@ -284,7 +287,7 @@ func _check_walk() -> void:
 	_pose_skeleton()
 	_mare.position = Vector3(0.0, 0.0, 8.0)
 	var venue := VENUE.new()
-	var route := ROUTE.new(_mare, _lock, _dialogue, venue)
+	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
 	var reason := route.begin(_option(), MARE_ID, "come here")
 	check_empty(reason, "a clear standing route begins")
 	check(route.active(), "the route is live")
@@ -317,7 +320,7 @@ func _check_ask_yes() -> void:
 	_dialogue.proposes = true
 	_dialogue.reply_pose = CATALOG.STANDING
 	var venue := VENUE.new()
-	var route := ROUTE.new(_mare, _lock, _dialogue, venue)
+	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
 	check_empty(route.begin(_option(), MARE_ID, "come here"), "a close standing route begins")
 	var outcome := route.step()
 	check(outcome.asked, "the close route asks without walking")
@@ -354,7 +357,7 @@ func _check_refused_start() -> void:
 	_dialogue.answer_text = "yes"
 	_harness.fail = true
 	var venue := VENUE.new()
-	var route := ROUTE.new(_mare, _lock, _dialogue, venue)
+	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
 	check_empty(route.begin(_option(), MARE_ID, "come here"), "the refusal route begins")
 	route.step()
 	route.step()

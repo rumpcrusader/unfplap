@@ -110,8 +110,14 @@ class StubDialogue extends DIALOGUE:
 	var reply_index := 0
 	var reply_failed := false
 	var reply_line := ""
+	## The one call's lane: a busy case forms no question.
+	var reason_free := true
+	var reasons := 0
 	## Called inside `reason()`, so a case can move the node's epoch mid-question.
 	var on_reason := Callable()
+
+	func reason_open(_scope: String) -> bool:
+		return reason_free
 
 	func _init() -> void:
 		pass
@@ -130,6 +136,7 @@ class StubDialogue extends DIALOGUE:
 		return answer_text
 
 	func reason(_request: ReasonRequest) -> Reply:
+		reasons += 1
 		if on_reason.is_valid():
 			on_reason.call()
 		var reply := Reply.new()
@@ -227,6 +234,7 @@ func run() -> void:
 	await _check_ask_yes()
 	_check_refused_start()
 	_check_late_reasoning()
+	_check_reason_gate()
 	if failures == 0:
 		print("MARE_ROUTE_PASS")
 	finish()
@@ -435,4 +443,31 @@ func _check_late_reasoning() -> void:
 	check_eq(_dialogue.asked, 0, "a late reply asks nothing")
 	check_empty(_mare.command_owner, "a late reply claims no navigator")
 	_dialogue.on_reason = Callable()
+	node.free()
+
+
+## A busy reasoning call is asked before the option list is formed; the same scan asks once the
+## lane opens.
+func _check_reason_gate() -> void:
+	_pose_skeleton()
+	_mare.position = Vector3(0.0, 0.0, 1.0)
+	_dialogue.quiet_now = ""
+	_dialogue.asked = 0
+	_dialogue.reasons = 0
+	_dialogue.reason_free = false
+	_dialogue.proposes = true
+	_dialogue.reply_pose = CATALOG.STANDING
+	_dialogue.reply_index = 0
+	var pace := PACE.new()
+	pace.clear(MARE_ID)
+	var node := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	node._consider()
+	check_eq(_dialogue.reasons, 0, "a busy call forms no question")
+	check(not node._route.active(), "a busy call begins no route")
+	_dialogue.reason_free = true
+	node._consider()
+	check_eq(_dialogue.reasons, 1, "an open call asks once")
+	check(node._route.active(), "an open call forms the route")
+	node._route.close()
+	_dialogue.reason_free = true
 	node.free()

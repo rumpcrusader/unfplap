@@ -405,6 +405,12 @@ func answer() -> String:
 	return text
 
 
+## True when `reason` can take this scope now: its finished decision is waiting, or no call is in
+## flight. A caller checks this before forming the option list, so a busy call costs no build.
+func reason_open(scope: String) -> bool:
+	return not scope.is_empty() and (_reason_results.has(scope) or not _reason_pending)
+
+
 ## The bounded reasoning call. The payload is the initiator's; the reply is the decision.
 ## `payload.id` and `payload.mode` are required. `options` is the initiator's option list and
 ## `ask` its ask facts. While a call is in flight this returns null; the caller asks again and the

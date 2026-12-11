@@ -111,7 +111,8 @@ option list it formed; the service supplies the instruction, the payload shape, 
 transport. The decision comes back typed as a proposal: whether she offers, the chosen pose, the
 privacy and the line she says. While a call is in flight another call returns nothing, and the
 finished decision is collected by the next call for that mode and id, so a late reply never starts a
-route twice.
+route twice. A caller can ask `reason_open` for its scope first: a finished decision or a free call
+opens it, and a call in flight closes it, so a scan that cannot be served forms no option list.
 
 The ask line is worded here from the initiator's plain facts, in the shipped ask prompt: the place
 opening, the free or indirect mode, the heat sentence and the history note. `line` speaks an

@@ -82,30 +82,37 @@ func _physics_process(dt: float) -> void:
 	PERF.begin("mare_initiator_physics")
 	if not WORLD.ready() or not is_instance_valid(_mare):
 		_reset()
+	elif _route.active():
+		var out := _route.step()
+		if out.done:
+			_finish(out)
 	else:
-		if _lock.locked() != _was_locked:
-			_was_locked = _lock.locked()
-			_serial += 1
-		var pony_form := WORLD.player_is_pony()
-		if pony_form != _player_pony:
-			_player_pony = pony_form
-			_serial += 1
-		if _route.active():
-			var out := _route.step()
-			if out.done:
-				_finish(out)
-		else:
-			_tick_cuddle()
-			_scan_left -= dt
+		_tick_cuddle()
+		_scan_left -= dt
+		if _scan_left <= 0.0:
+			# The modulo keeps each initiator's phase across an oversized frame: the load frame
+			# the roster shares would otherwise drive them all past zero and reset them to the
+			# same phase.
+			_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
 			if _scan_left <= 0.0:
-				# The modulo keeps each initiator's phase across an oversized frame: the load frame
-				# the roster shares would otherwise drive them all past zero and reset them to the
-				# same phase.
-				_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
-				if _scan_left <= 0.0:
-					_scan_left = POLICY.SCAN_INTERVAL_S
-				_consider()
+				_scan_left = POLICY.SCAN_INTERVAL_S
+			PERF.begin("mare_initiator_scan")
+			_scan()
+			PERF.end("mare_initiator_scan")
 	PERF.end("mare_initiator_physics")
+
+
+## The outside edges that change the option list are read at the scan, before the reply it may
+## consume; they only advance the serial, which nothing else reads before the scan.
+func _scan() -> void:
+	if _lock.locked() != _was_locked:
+		_was_locked = _lock.locked()
+		_serial += 1
+	var pony_form := WORLD.player_is_pony()
+	if pony_form != _player_pony:
+		_player_pony = pony_form
+		_serial += 1
+	_consider()
 
 
 func _exit_tree() -> void:
@@ -147,12 +154,18 @@ func _consider() -> void:
 			L.debug("request scan quiet id=%s reason=%s", [id, quiet])
 		return
 	_quiet_reason = ""
+	var scope := _scope(id)
+	if not _dialogue.reason_open(scope):
+		# The one call cannot take her question now; the option list would be thrown away.
+		return
 	var options := _options.build(_body, _mare, _cuddle_asked)
 	if options.is_empty():
 		return
+	var private_now := WORLD.is_private(_mare)
 	var epoch := _serial
 	var reply := _dialogue.reason(Dialogue.ReasonRequest.of(
-		REASONING.payload(id, _scope(id), options, _privacies(options), _context(id))))
+		REASONING.payload(id, scope, options, _privacies(options, private_now),
+			_context(id, private_now))))
 	if epoch != _serial:
 		# A route or a close advanced the epoch while the reply was in flight.
 		return
@@ -198,14 +211,14 @@ func _scope(id: String) -> String:
 	return "reason:%s:%d" % [id, _serial]
 
 
-## The reasoning context: heat, privacy, aftercare and the relationship and history notes the
-## instruction reasons from. The old act-gate willingness facts are gone with that service; the
-## cue facts and the notes are the live reads that survive it.
-func _context(id: String) -> Dictionary:
+## The reasoning context: heat, the privacy read once for this scan, aftercare and the relationship
+## and history notes the instruction reasons from. The old act-gate willingness facts are gone with
+## that service; the cue facts and the notes are the live reads that survive it.
+func _context(id: String, private_now: bool) -> Dictionary:
 	var cue := _dialogue.cue_facts(id, "")
 	return {
 		"heat": _in_heat(),
-		"private": WORLD.is_private(_mare),
+		"private": private_now,
 		"aftercare": _mare.has_meta("sex_aftercare"),
 		"relationship": cue.to_dict(),
 		"mood": cue.mood,
@@ -215,11 +228,19 @@ func _context(id: String) -> Dictionary:
 
 
 ## Each option's privacy at the moment the question is formed, so the wording mode is the real
-## one and the reply carries it back.
-func _privacies(options: Array) -> Array[bool]:
+## one and the reply carries it back. The public read is shared; a cuddle read happens once.
+func _privacies(options: Array, private_now: bool) -> Array[bool]:
 	var out: Array[bool] = []
+	var cuddle_private := private_now
+	var cuddle_read := false
 	for option: Variant in options:
-		out.append(WORLD.is_private(_mare, bool(option.cuddle)))
+		if not bool(option.cuddle):
+			out.append(private_now)
+			continue
+		if not cuddle_read:
+			cuddle_private = WORLD.is_private(_mare, true)
+			cuddle_read = true
+		out.append(cuddle_private)
 	return out
 
 
@@ -249,19 +270,17 @@ func _finish(out: ROUTE.Outcome) -> void:
 
 ## The cuddle edge and its one-ask rule: a session clears her wait once, and the ask is spent once.
 func _tick_cuddle() -> void:
+	var active := _venue.cuddle_active(_mare)
+	if active == _cuddle:
+		return
 	var id := _venue.pony_id(_mare)
 	if id.is_empty():
 		return
-	var active := _venue.cuddle_active(_mare)
-	if active and not _cuddle:
-		_cuddle = true
-		_cuddle_asked = false
-		_serial += 1
+	_cuddle = active
+	_cuddle_asked = false
+	_serial += 1
+	if active:
 		_pace.clear(id)
-	elif not active and _cuddle:
-		_cuddle = false
-		_cuddle_asked = false
-		_serial += 1
 
 
 ## The wording facts for one option. The ask line and the recorded situation read the same pass.

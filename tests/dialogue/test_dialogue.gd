@@ -80,9 +80,25 @@ func run() -> void:
 	_check_stale()
 	_check_act_reset()
 	_check_target_lost()
+	_check_reason_open()
 	if failures == 0:
 		print("DIALOGUE_PASS")
 	finish()
+
+
+## The one call answers whether it can take a scope before a caller forms the payload: free or a
+## waiting decision opens it, a call in flight leaves only that decision open.
+func _check_reason_open() -> void:
+	var scope := "reason:near_mare:1"
+	check(_dialogue.reason_open(scope), "a free call opens the scope")
+	check(not _dialogue.reason_open(""), "an empty scope is never open")
+	_dialogue._reason_pending = true
+	check(not _dialogue.reason_open(scope), "a call in flight closes another scope")
+	var reply := DIALOGUE.Reply.new()
+	_dialogue._reason_results[scope] = reply
+	check(_dialogue.reason_open(scope), "a finished decision opens its own scope")
+	_dialogue._reason_results.clear()
+	_dialogue._reason_pending = false
 
 
 ## The game's own target decides which mare he is talking to, nearest first.

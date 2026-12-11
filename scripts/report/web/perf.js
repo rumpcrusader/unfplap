@@ -171,10 +171,21 @@ function vsyncText(run){
   const requested=run.vsync_requested,effective=run.vsync||'?';
   return requested&&requested!==effective?`${requested} → ${effective}`:effective;
 }
+function pantiesLabel(run){
+  const n=(run.panties||[]).length;
+  if(!n)return 'off';
+  const kind=(run.panty_kind||'').replace(/^panties-/,'');
+  return `${n} test mares${kind?` · ${kind}`:''}`;
+}
 function header(){
   const run=DATA.run;
   const settings=run.settings||{};
-  const os=run.os?`${run.os}${run.os_version?' '+run.os_version:''}`:(run.display||'?');
+  const osBase=run.os||run.display||'?';
+  const osParts=[osBase];
+  if(run.os_version&&!osBase.includes(run.os_version))osParts.push(run.os_version);
+  if(run.os_alias&&run.os_alias!==run.os_version&&!osBase.includes(run.os_alias))osParts.push(`(${run.os_alias})`);
+  if(run.os_session)osParts.push(`· ${run.os_session}`);
+  const os=osParts.join(' ');
   const machine=[
     ['CPU',run.processor||'?'],
     ['Cores',String(run.cores??'?')],
@@ -188,6 +199,7 @@ function header(){
   const lab=[
     ['Version',`Game ${run.game_version||'?'} · Mod ${run.mod_version||'?'}`],
     ['Population',`${run.population??0} live · ${run.test_population??run.population??0} test`],
+    ['Panties',pantiesLabel(run)],
     ['Anatomy',settings.anatomy_mode||'?'],
     ['Estrus',settings.estrus_cycle?'on':'off'],
     ['Quality / Vsync / max fps',`${run.quality_preset>=0?`preset ${run.quality_preset}`:'?'} · ${vsyncText(run)}${run.refresh_hz>0?` · ${Math.round(run.refresh_hz)} Hz`:''} · ${run.max_fps??'?'}`],

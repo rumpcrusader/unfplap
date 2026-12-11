@@ -18,6 +18,10 @@ how to reason about them.
   scenario or profiler key is absent, or the run failed.
 - One run at a time. Never edit `lab-perf.sh`, `tools/lab_perf.gd` or the report scripts while a run
   is in flight; bash reads the script as it executes.
+- The game window must have focus. An unfocused window aborts every act at `POSING_IN`; the lab
+  waits for focus and now fails the run instead of writing a partial act-start run. There is no lab
+  state to reset: focus the game and rerun. `PERF_WINDOW ... focus=false` and a run with only
+  act starts are that defect, not a stuck world.
 - Numbers come from `run.json`, named with their scenario and metric. A claim with no baseline row
   is unmeasured. A scenario over the soft target is marked, never failed.
 - `shared/perf.gd` is frozen. It is the only profiler: no second clock, no ad-hoc prints, no timing
@@ -82,13 +86,17 @@ Caveats: capacity against capped fps; profiler-off rows; the profiler boundary s
   numbers.
 - `other` is the folded cheapest roots under `targets.other_share`; it is not one module. The method
   text names the active threshold, and `--other-share` moves it.
+- The lab puts one pair of panties on five non-act test mares before the world rows; the **Panties**
+  row says how many took it. The **OS** row names the distribution and desktop session, not just
+  `Linux`.
 - `summary.md` and the text summary carry the same act total and effective V-Sync.
 
 ## Measure with the lab
 
 Preconditions: the mod source checkout beside the game project, fetched assets, `godot` and
-`python3` on `PATH` (the session tools live in `~/.local/bin`), a live display, no other game
-instance, and a clean tree. The run takes several minutes and owns the display.
+`python3` on `PATH` (the session tools live in `~/.local/bin`), a live display, the game window
+focused, no other game instance, and a clean tree. The run takes several minutes and owns the
+display.
 
 ```bash
 ./lab-perf.sh                    # compare with the newest earlier run

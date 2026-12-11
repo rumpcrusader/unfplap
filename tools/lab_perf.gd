@@ -44,6 +44,13 @@ const BED_ID := "twilight_sparkle"
 const TRANSFORM_ID := "twilight_sparkle"
 ## The game's pony size preset: JRHNBR (`mounting`, scale 1.35), pinned for the run.
 const PONY_SIZE := "mounting"
+## The five non-act test mares that wear a pair of panties for the world rows. The act mares
+## undress at their act start, so they stay out of this set; the hosiery path is measured on a
+## known five every run.
+const PANTY_IDS := ["twilight_sparkle", "derpy_hooves", "applejack", "tempest_shadow",
+	"lily_valley"]
+const PANTY_KIND := "panties-satin"
+const PANTY_ITEM := "wear:panties-satin:0"
 ## The act's command stages, in the order a player runs them, each its own scenario: the keys held
 ## for the span, and `tap` (0 = none) for the slap. The lean keys are filled in by `_stage_plan`,
 ## because the two poses gate the kiss on different axes.
@@ -94,6 +101,8 @@ var _old_pony_size := ""
 
 # The block the current capture belongs to: `world` or the pose tag of the act.
 var _act_block := "world"
+# The test mares that actually took the panties this run.
+var _panties: Array[String] = []
 # One capture: the scenario record, its frames and its profiler windows.
 var _capturing := false
 var _scenario: Dictionary = {}
@@ -154,13 +163,20 @@ func _print_screen() -> void:
 
 
 ## The compositor places and focuses the window asynchronously; a short wait keeps the screen
-## query from reading the surface before its output is known. The bound keeps a focus-less run
-## from stalling the recording.
-func _settle_window() -> void:
-	var deadline := Time.get_ticks_msec() + 3000
+## query from reading the surface before its output is known. An unfocused window also aborts
+## every act at POSING_IN, so the caller must not start a run from here. The bound keeps a
+## focus-less run from stalling the recording.
+func _settle_window() -> bool:
+	get_window().grab_focus()
+	get_window().move_to_foreground()
+	DisplayServer.window_move_to_foreground()
+	var deadline := Time.get_ticks_msec() + 10000
 	while not get_window().has_focus() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
+	if not get_window().has_focus():
+		return false
 	await _sleep(0.5)
+	return true
 
 
 func run() -> void:
@@ -179,13 +195,18 @@ func run() -> void:
 		return
 	_api = _entry.get("api")
 	_connect_api()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_pin_clock()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	await _settle_window()
+	var focused := await _settle_window()
 	_print_screen()
+	if not focused:
+		_errors.append("the game window did not take focus; acts need the live window")
+		_finish_lab()
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_dress_for_profile()
 	print("[unfplap perf] normal world: population, life, needs and background AI run")
 	_done = true
 	await _run_world()
@@ -234,6 +255,36 @@ func _process(_dt: float) -> void:
 	_poll_window(now, t, false)
 
 
+## Put one pair of panties on the fixed test mares before the world rows. The wardrobe's gift is
+## the path a player's gift takes, so the hosiery adapter sees the real worn nodes. The act mares
+## stay out of the set and undress at their own act start.
+func _dress_for_profile() -> void:
+	_panties.clear()
+	var mods := get_node_or_null("/root/Mods")
+	if mods == null or not bool(mods.call("is_active", "pantyhose")):
+		print("[unfplap perf] PERF_PANTIES skip=pantyhose off")
+		return
+	var wardrobe := get_tree().get_first_node_in_group("pony_wardrobe")
+	if wardrobe == null:
+		print("[unfplap perf] PERF_PANTIES skip=no wardrobe")
+		return
+	var season := str(wardrobe.call("_season"))
+	var refused: Array[String] = []
+	for id: String in PANTY_IDS:
+		var pony := _pony(id)
+		if not is_instance_valid(pony):
+			continue
+		var gifts: Dictionary = wardrobe.call("gifts")
+		var list: Array = gifts.get(id, [])
+		if not list.has(PANTY_ITEM) and not bool(wardrobe.call("give", id, PANTY_ITEM, pony)):
+			refused.append(id)
+			continue
+		wardrobe.call("dress", pony, id, season)
+		_panties.append(id)
+	print("[unfplap perf] PERF_PANTIES ids=%s worn=%d refused=%s" % [
+		",".join(_panties), _panties.size(), ",".join(refused)])
+
+
 ## The world baseline twice: with the profiler off (a clean frame trace) and on (the chunk
 ## attribution and the entry's own per-frame cost).
 func _run_world() -> void:
@@ -258,6 +309,9 @@ func _run_world() -> void:
 ## stroke; the climax is forced, then the act key moves the act to the afterglow and ends it.
 func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> void:
 	_act_block = tag
+	if not get_window().has_focus():
+		_errors.append("%s: the game window lost focus" % tag)
+		return
 	var mare := await _act_mare(mare_id)
 	if not is_instance_valid(mare):
 		_errors.append("%s: mare %s is not live" % [tag, mare_id])
@@ -1382,10 +1436,20 @@ static func _vsync_name() -> String:
 	return "unknown"
 
 
+## The distribution, not the kernel family: `OS.get_name()` answers "Linux", which hides Debian.
+static func _os_name() -> String:
+	var distro := OS.get_distribution_name()
+	return distro if not distro.is_empty() else OS.get_name()
+
+
 func _report() -> Dictionary:
 	var quality: Variant = get_node_or_null("/root/Quality")
 	var memory: Dictionary = OS.get_memory_info()
 	var ram_gb := snappedf(float(memory.get("physical", 0)) / 1073741824.0, 0.1)
+	# On Linux the engine's version alias is the version id, not the codename.
+	var os_alias := OS.get_version_alias()
+	if os_alias == OS.get_version():
+		os_alias = ""
 	return {
 		"schema": 1,
 		"run": {
@@ -1395,8 +1459,10 @@ func _report() -> Dictionary:
 			"processor": OS.get_processor_name(),
 			"cores": OS.get_processor_count(),
 			"ram_gb": ram_gb,
-			"os": OS.get_name(),
+			"os": _os_name(),
 			"os_version": OS.get_version(),
+			"os_alias": os_alias,
+			"os_session": OS.get_environment("XDG_CURRENT_DESKTOP"),
 			"display": DisplayServer.get_name(),
 			"window": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y],
 			"vsync": _vsync_name(),
@@ -1422,6 +1488,8 @@ func _report() -> Dictionary:
 			},
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
+			"panties": _panties,
+			"panty_kind": PANTY_KIND,
 			# What the lab turns off for its own numbers, as opposed to a shipped setting.
 			"disabled": ["time"],
 		},

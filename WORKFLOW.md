@@ -107,9 +107,11 @@ live display and the fetched assets, takes several minutes, and its numbers depe
 the world state and the installed mods. Run it when a performance question needs evidence, not after
 every change.
 
-It needs the live display, the test world and the fetched assets. The run is unattended: it starts
-and ends each act itself, samples the profiler's window rows and per-frame chunk totals, and writes
-its raw JSON under `user://unfplap-perf/`. The wrapper builds the report in `dist/perf/`:
+It needs the live display, the game window focused, the test world and the fetched assets. An
+unfocused window aborts every act at `POSING_IN`, so the lab waits for focus and fails before the
+acts. The run is unattended: it starts and ends each act itself, samples the profiler's window rows
+and per-frame chunk totals, and writes its raw JSON under `user://unfplap-perf/`. The five non-act
+test mares wear panties for the world rows so the hosiery path is measured every run. The wrapper builds the report in `dist/perf/`:
 `index.html` is the readable page and `summary.md` the same data as text; earlier runs are kept under
 `dist/perf/runs/` for the baseline. `scripts/perf_report.py` is the reading half and accepts any run
 file directly, and the report server below browses the same runs at `/perf`. The report is

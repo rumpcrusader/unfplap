@@ -57,6 +57,21 @@ def refresh_label(run: dict) -> str:
     return ""
 
 
+def os_label(run: dict) -> str:
+    name = str(run.get("os", "")) or str(run.get("display", ""))
+    version = str(run.get("os_version", ""))
+    alias = str(run.get("os_alias", ""))
+    session = str(run.get("os_session", ""))
+    text = name
+    if version and version not in text:
+        text += " " + version
+    if alias and alias != version and alias not in text:
+        text += " (%s)" % alias
+    if session:
+        text += " · " + session
+    return text
+
+
 def apply_log_notes(run: dict, log_path: Path | None) -> None:
     """Normalize a run with facts only its log carries."""
     if log_path is None or not log_path.is_file():
@@ -449,9 +464,9 @@ def _delta(value: float, old: float) -> float:
 def write_markdown(view: dict, path: Path) -> None:
     run = view["run"]
     lines = ["# unfplap perf", ""]
-    lines.append("`%s` · Godot %s · %s · %s · mod %s · game %s" % (
+    lines.append("`%s` · Godot %s · %s · %s · %s · mod %s · game %s" % (
         run.get("when", ""), run.get("engine", {}).get("string", ""),
-        run.get("gpu", ""), run.get("display", ""), run.get("mod_version", ""),
+        run.get("gpu", ""), os_label(run), run.get("display", ""), run.get("mod_version", ""),
         run.get("game_version", "")))
     lines.append("")
     lines.append("%d live (%d test) · window %s · disabled in lab: %s" % (
@@ -652,9 +667,9 @@ def text_summary(view: dict) -> str:
     run = view["run"]
     target = float(view.get("targets", {}).get("mod_ms_per_frame", DEFAULT_TARGET_MOD_MS))
     lines = ["unfplap perf · %s" % run.get("when", ""),
-             "%s · %s · game %s · mod %s · %d live (%d test) · window %s · disabled in lab: %s" % (
+             "%s · %s · %s · game %s · mod %s · %d live (%d test) · window %s · disabled in lab: %s" % (
                  (run.get("engine", {}) or {}).get("string", ""), run.get("gpu", ""),
-                 run.get("game_version", ""), run.get("mod_version", ""),
+                 os_label(run), run.get("game_version", ""), run.get("mod_version", ""),
                  int(run.get("population", 0)),
                  int(run.get("test_population", run.get("population", 0))),
                  " × ".join(str(v) for v in run.get("window", [])) or "?",

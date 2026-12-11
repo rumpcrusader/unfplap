@@ -159,6 +159,8 @@ class Inner extends Node:
 		entries = perf.run_entries(Path(tmp), "", "runs/")
 		assert [entry["stem"] for entry in entries] == [
 			"live-2026-12-11T02-00-00", "live-2026-12-10T23-00-00"], entries
+		entries = perf.run_entries(Path(tmp), "live-2026-12-11T04-00-00", "runs/")
+		assert entries[0]["stem"] == "live-2026-12-11T04-00-00" and entries[0]["active"], entries
 	view = perf.build_view(fixture, other_share=0.5)
 	assert any("other" in item["root_keys"] for item in view["scenarios"]), "the fold fires"
 	with tempfile.TemporaryDirectory(prefix="unfplap-perf-") as tmp:

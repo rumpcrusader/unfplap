@@ -798,6 +798,13 @@ def run_entries(out_dir: Path, current: str, base: str) -> list[dict]:
             base, stem)
         entries.append({"stem": stem, "label": run_label(path), "href": href,
                         "active": stem == current})
+    if current and not any(entry["stem"] == current for entry in entries):
+        # The index is built before the run's own `run.json` lands in `runs/`; the current
+        # report must still appear in its own chip row.
+        href = "report.html" if base == "../" else "%s%s/report.html" % (base, current)
+        entries.append({"stem": current, "label": run_label(Path(current)), "href": href,
+                        "active": True})
+        entries.sort(key=lambda entry: (entry["label"], entry["stem"]), reverse=True)
     return entries
 
 

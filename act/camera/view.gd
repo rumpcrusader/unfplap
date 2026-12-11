@@ -647,11 +647,16 @@ func _aim_eyes_at_player(ctx: T.Context) -> void:
 	body.focus_eyes(target)
 
 
-## The render-time eye write for a glance: the pony's own eye update can replace the modifier's
-## target after the act's fixed step, so re-aim once after every game writer for the frame.
-func focus_glance_eyes() -> void:
-	if _glance_head_back > 0.001 or absf(_glance_turn) > 0.001 or _glance_face > 0.001:
-		_aim_eyes_at_player(_ctx())
+## The render-time eye write for the act's live gaze: a bed pose holds Anon, and a glance holds
+## him too. The pony's own eye update can replace the modifier's target after the act's fixed step,
+## so re-aim once after every game writer for the frame.
+func focus_act_eyes() -> void:
+	var ctx := _ctx()
+	if ctx == null:
+		return
+	if (_pose_family(ctx) == "bed" and _pose_live(ctx)) \
+			or _glance_head_back > 0.001 or absf(_glance_turn) > 0.001 or _glance_face > 0.001:
+		_aim_eyes_at_player(ctx)
 
 
 func _glance_angles(ctx: T.Context) -> Vector3:

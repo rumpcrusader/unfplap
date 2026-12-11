@@ -67,6 +67,8 @@ var _close_rewarded := false
 var glance := 0.0
 ## True while the glance's affectionate face is applied, so its release runs once.
 var _glance_face_on := false
+## The exact face the glance put, so its release never clears the pose's same-named resting face.
+var _glance_face := ""
 ## The resting face this part put on the live pose, so a pose change drops only its own face.
 var _pose_face := ""
 ## The per-frame lid context, filled in place so the tick allocates nothing.
@@ -509,19 +511,24 @@ func _glance_face_tick() -> void:
 		return
 	var current := dialogue_face()
 	if not current.is_empty() and current != AFFECTIONATE_FACE:
-		_glance_face_on = false
-		if act_face == AFFECTIONATE_FACE:
-			act_face = ""
+		if _glance_face_on:
+			end_face()
+			_glance_face_on = false
+		_glance_face = ""
 		return
-	if _glance_face_on and act_face == AFFECTIONATE_FACE:
+	if _glance_face_on and act_face == _glance_face:
 		return
 	if set_act_face(AFFECTIONATE_FACE, 0.0):
 		_glance_face_on = true
+		_glance_face = AFFECTIONATE_FACE
 
 
 func _end_glance_face() -> void:
 	if not _glance_face_on:
+		_glance_face = ""
 		return
-	if act_face == AFFECTIONATE_FACE:
+	# The pose may wear the same face as its resting face. Only clear the claim the glance owns.
+	if act_face == _glance_face and _pose_face != _glance_face:
 		end_face()
 	_glance_face_on = false
+	_glance_face = ""

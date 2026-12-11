@@ -355,6 +355,15 @@ func _check_pose_face() -> void:
 	check_eq(_expressions.dialogue_set.back(), "affectionate", "the active act restores the heart eyes")
 	face.reset_act_face()
 	check_eq(face.act_face, "affectionate", "a retarget keeps the resting face")
+	# The glance and the resting face share a name; the glance release must not clear the resting
+	# claim or the face would depend on a later re-hold.
+	_pose.handle.glance_face = 1.0
+	face.update(0.016)
+	_pose.handle.glance_face = 0.0
+	face.update(0.016)
+	check_eq(face.act_face, "affectionate", "the glance release keeps the resting face")
+	check_eq(_expressions.dialogue_face, "affectionate",
+		"the resting face stays on the controller after the glance")
 	_pose.pose = "bed_facesit"
 	face.update(0.016)
 	check_eq(face.act_face, "", "the internal face-sit drops the heart eyes")

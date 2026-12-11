@@ -129,6 +129,8 @@ func handle() -> Body:
 ## Adopt the presented body's handle. `refresh_handle()` is the write that re-applies the parts.
 func set_handle(value: Body) -> void:
 	_handle = value
+	# The drawn body can change under a revised form, so the garment's cached model is stale.
+	_garment_body = null
 	if appearance != null:
 		appearance.set_handle(value)
 
@@ -145,9 +147,12 @@ func refresh_handle(value: Body) -> void:
 	set_handle(value)
 	if coat != null:
 		coat.set_handle(value)
+	_garment_body = null
 	invalidate_entrance()
 	if not is_attached():
 		return
+	if attach != null:
+		attach.refresh_dock()
 	var current := handle()
 	if current == null:
 		return

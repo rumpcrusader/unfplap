@@ -100,6 +100,12 @@ var _progress_form := ""
 ## summary is written, not at the end of the pose exit.
 var _finished := false
 var _result_sent := false
+## The heat and player-anatomy attachments resolved for the presented body. Both follow a retarget
+## by token; neither changes within one fixed step.
+var _heat_token := -1
+var _heat_node: Heat = null
+var _anon_token := -1
+var _anon_node: AnonAnatomy = null
 
 
 ## The Act's side of the handover: the six hooks the body-change part asks for. The node owns the
@@ -458,11 +464,11 @@ func _take_handover(dt: float) -> bool:
 	var handover: Handover = _ctx.handover
 	if handover == null:
 		return _watch_body()
-	_fill_handover(handover)
+	var roster_body := _fill_handover(handover)
 	match handover.tick(dt):
 		HandoverTypes.Action.SUSPEND:
 			if not handover.release(handover.candidate):
-				return _watch_body()
+				return _watch_body(roster_body)
 			if handover.suspend_failed:
 				# The release plan did not finish; the act must end instead of running half-released.
 				L.debug("body swap suspend failed pony=%s state=%s", [_mare_id, _state_name()])
@@ -497,18 +503,22 @@ func _take_handover(dt: float) -> bool:
 		handover.player_line_tick(_director())
 		handover.offer_tick()
 		handover.hint_tick()
-	return _watch_body()
+	return _watch_body(roster_body)
 
 
 ## Fill the handover's reused read record from the live act: the roster's body, the live pose id,
-## the phase flags, the meter and the line channel. Every field is a read.
-func _fill_handover(handover: Handover) -> void:
+## the phase flags, the meter and the line channel. Every field is a read. The valid roster body
+## is returned so the roster watch in the same step does not read the roster a second time; a null
+## answer means the roster did not list her and the watch keeps its own fallback.
+func _fill_handover(handover: Handover) -> Node3D:
 	var read := handover.reads
 	var body: Node3D = _ctx.mare.node() if _ctx.mare != null else null
+	var listed_body: Node3D = null
 	if _ctx.mares != null:
 		var listed := _ctx.mares.body(_mare_id)
 		if is_instance_valid(listed):
 			body = listed
+			listed_body = listed
 	read.pony = body
 	read.mare_id = _mare_id
 	read.event_id = _ctx.request.event_id
@@ -528,20 +538,24 @@ func _fill_handover(handover: Handover) -> void:
 	read.now = _ctx.clock
 	read.dialogue = _ctx.dialogue
 	handover.set_form_hint_debug(C.debug_mode)
+	return listed_body
 
 
 ## The roster read, with the Act's own handle as the fallback: a scan that has not listed her yet
 ## must not read as a lost body, so only a really gone body ends the act. A really different body
 ## goes through the handover's roster adoption, which keeps the state and the form policy in one
 ## place; the state re-asserts its own presentation after a successful resume.
-func _watch_body() -> bool:
+func _watch_body(body: Node3D = null) -> bool:
 	var handover: Handover = _ctx.handover
 	if handover == null:
 		if _ctx.mare != null and _ctx.mare.live():
 			return false
 		_lost_body()
 		return true
-	var body: Node3D = _ctx.mares.body(_mare_id) if _ctx.mares != null else null
+	# The step already read the roster; a direct call or the no-valid-body path still reads it here
+	# so the watcher stays usable on its own.
+	if body == null and _ctx.mares != null:
+		body = _ctx.mares.body(_mare_id)
 	if is_instance_valid(body):
 		if _ctx.mare != null and _ctx.mare.presented_is(body):
 			return false
@@ -953,18 +967,27 @@ func _mare_anatomy() -> Anatomy:
 	return _ctx.mare.find_attachment(Anatomy.NODE_NAME) as Anatomy
 
 
-## His anatomy node, resolved from the player's rig; null when the anatomy is off.
+## His anatomy node, resolved from the player's rig; null when the anatomy is off. The act does not
+## watch a mid-act player body change, so the node is cached by the presented token.
 func _anon_anatomy() -> AnonAnatomy:
 	if _ctx == null or _ctx.player == null:
 		return null
-	return _ctx.player.find_attachment(AnonAnatomy.NODE_NAME) as AnonAnatomy
+	var token := _ctx.player.presented_id()
+	if token != _anon_token or not is_instance_valid(_anon_node):
+		_anon_token = token
+		_anon_node = _ctx.player.find_attachment(AnonAnatomy.NODE_NAME) as AnonAnatomy
+	return _anon_node
 
 
 ## Her per-mare cycle node, resolved from the presented body; null when the roster has none.
 func _mare_heat() -> Heat:
 	if _ctx == null or _ctx.mare == null:
 		return null
-	return _ctx.mare.find_attachment(Heat.NODE_NAME) as Heat
+	var token := _ctx.mare.presented_id()
+	if token != _heat_token or not is_instance_valid(_heat_node):
+		_heat_token = token
+		_heat_node = _ctx.mare.find_attachment(Heat.NODE_NAME) as Heat
+	return _heat_node
 
 
 func _on_caress() -> void:

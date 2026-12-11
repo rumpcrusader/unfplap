@@ -10,6 +10,7 @@ const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 const PONY_WARDROBE := preload("res://world/characters/accessories/pony_wardrobe.gd")
 const HYBRID_NEAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
 const HYBRID_FAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
+const MIND_YOUR_HEAD := preload("res://world/ai/awareness_events/mind_your_head.gd")
 
 
 ## A body with the members the game's typed reads ask for.
@@ -232,6 +233,7 @@ func run() -> void:
 	_check_lod()
 	_check_physical_parts()
 	_check_state()
+	_check_awareness_query()
 	_check_rest_eye()
 	_check_face_point()
 	_check_capsule()
@@ -524,7 +526,42 @@ func _check_state() -> void:
 	check(body.position().is_equal_approx(Vector3(3.0, 0.0, 4.0)),
 		"a reset motion puts the body at the full transform")
 	check_same(body.node(), pony, "the node read stays the presented body")
+	# A retarget drops the cached table; the new body's limits answer the next write.
+	var second := _make_pony(2.0)
+	var second_limits := LimitSpy.new()
+	second.joint_limits = second_limits
+	BODY.for_id("state", second)
+	body.joint_constrain(3, Basis.IDENTITY)
+	check_eq(second_limits.bones, [3], "a retarget caches the new body's limits")
+	check_eq(limits.bones, [2], "the old body's limits are not asked again")
 	pony.free()
+	second.free()
+
+
+## Perception shares one query object: constructing one resets the game's town-wide
+## mind-your-head cache, so a can-hear or can-see call must leave it alone.
+func _check_awareness_query() -> void:
+	var observer := _make_pony()
+	var source := Node3D.new()
+	root.add_child(source)
+	source.global_position = observer.global_position
+	var body := BODY.new(observer, "awareness")
+	# The first query is allowed to construct the shared object; the probe is set after it so the
+	# two calls below prove the steady-state path never constructs another.
+	BODY._awareness_query()
+	var previous_ms: int = MIND_YOUR_HEAD._checked_ms
+	MIND_YOUR_HEAD._told["unfplap_probe"] = 12.0
+	MIND_YOUR_HEAD._checked_ms = 345
+	check(body.can_hear(source), "a co-located body is heard")
+	check(body.can_see(source), "a co-located body is seen")
+	check_eq(float(MIND_YOUR_HEAD._told.get("unfplap_probe", 0.0)), 12.0,
+		"a hearing query keeps the game's told table")
+	check_eq(int(MIND_YOUR_HEAD._checked_ms), 345,
+		"a sight query keeps the game's check clock")
+	MIND_YOUR_HEAD._told.erase("unfplap_probe")
+	MIND_YOUR_HEAD._checked_ms = previous_ms
+	observer.free()
+	source.free()
 
 
 ## The rest eye line is the head rest bone in world space, not the live eye a bow would move.

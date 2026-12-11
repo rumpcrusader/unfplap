@@ -1339,6 +1339,8 @@ func _check_view_writes() -> void:
 	pony.add_child(nav)
 	var eyes := FakeEyes.new()
 	pony.eye_motion = eyes
+	var attention := FakeAttention.new()
+	pony.attention = attention
 	var secondary := FakeSecondary.new()
 	pony.secondary = secondary
 	var form := FakeForm.new()
@@ -1401,6 +1403,29 @@ func _check_view_writes() -> void:
 	check(pony.global_basis.is_equal_approx(Basis(Vector3.UP, 0.5)),
 		"the facing lock holds the act's facing")
 
+	# The bed pose holds her pupils on Anon between glances; the standing pose only does it for a
+	# glance.
+	pose_view.family = "bed"
+	pose_view.pose_state = VIEW.STEADY
+	eyes.target_world = Vector3.ZERO
+	eyes.target_weight = 0.0
+	attention.eye_target = Vector3.ZERO
+	attention.interest = 0.0
+	view.call("focus_act_eyes")
+	check(eyes.target_world.is_equal_approx(main.view.global_position),
+		"the bed pose aims her pupils at Anon's camera")
+	check(near(eyes.target_weight, 1.0), "the bed pose holds the pupil weight")
+	check(attention.eye_target.is_equal_approx(main.view.global_position),
+		"the bed pose aims the game attention at Anon")
+	check(near(attention.interest, 1.0), "the bed pose holds the attention interest")
+	pose_view.family = "standing"
+	eyes.target_world = Vector3.ONE
+	attention.eye_target = Vector3.ONE
+	view.call("focus_act_eyes")
+	check(eyes.target_world.is_equal_approx(Vector3.ONE),
+		"a standing pose without a glance leaves the pupils alone")
+	check(attention.eye_target.is_equal_approx(Vector3.ONE),
+		"a standing pose without a glance leaves the attention alone")
 	# The glance: the forced look and the lean-up look carry their own weights, and the pupils
 	# follow Anon's camera.
 	ctx.camera.forced_glance = "L"

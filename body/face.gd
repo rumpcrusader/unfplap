@@ -119,7 +119,8 @@ func celebrate_at(origin: Vector3) -> bool:
 		return false
 	var hearts: Array = stored
 	var before := hearts.size()
-	if not celebrate() or hearts.size() <= before:
+	boop.celebrate()
+	if hearts.size() <= before:
 		return false
 	var first: Dictionary = hearts[before]
 	var first_origin: Vector3 = first.get("origin", origin)

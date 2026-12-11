@@ -71,9 +71,11 @@ func run() -> void:
 	var revised := BODY_FORM.default_form(pony)
 	revised.revision = 2
 	var handle := BODY_HANDLE.for_id("twilight_sparkle", pony, revised)
+	controller._garment_body = pony
 	api.present(pony, handle)
 	check(api._parts.controller(pony) == controller, "a revised form keeps the same controller")
 	check_same(api._parts.handle_for(pony).form(), revised, "the revised form is stored")
+	check(controller._garment_body == null, "a revised form drops the cached garment body")
 
 	# A settings edit refreshes the presented body in place; it never releases it.
 	api._on_config_changed()

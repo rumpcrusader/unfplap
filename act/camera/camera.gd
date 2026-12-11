@@ -251,7 +251,7 @@ func present(dt: float) -> void:
 		return
 	_refresh()
 	view.clamp_look()
-	view.focus_glance_eyes()
+	view.focus_act_eyes()
 	write_look_target()
 	if shot == Shot.CLIMAX:
 		_climax_elapsed += dt

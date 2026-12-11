@@ -60,9 +60,18 @@ func _adopt_handle(body: Node3D, form: BodyForm.BodyForm) -> void:
 	if _mare == null or not is_instance_valid(body):
 		return
 	var target := form if form != null else BodyForm.default_form(body)
-	if not _mare.adopt(body, target):
+	if not _retarget(body, target):
 		return
 	form_changed.emit(target)
+
+
+## Retarget this act's one handle through the component's documented path. `for_id` returns the
+## handle for the identity; it must be this session's handle or the act would resume on a body it
+## does not own.
+func _retarget(body: Node3D, form: BodyForm.BodyForm) -> bool:
+	if _mare == null or _mare.id().is_empty():
+		return false
+	return Body.for_id(_mare.id(), body, form) == _mare
 
 
 ## Internal: unregister, call the actions' graph break, null the ops and handles, and break the
@@ -141,7 +150,7 @@ func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:
 	if not _suspended or _ops == null or _mare == null or not is_instance_valid(body):
 		return false
 	var target := form if form != null else BodyForm.default_form(body)
-	if not _mare.adopt(body, target):
+	if not _retarget(body, target):
 		return false
 	if not _ops.resume(target):
 		return false

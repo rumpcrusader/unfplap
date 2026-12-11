@@ -246,6 +246,8 @@ class FakeReactions extends REACTIONS:
 		pass
 	func bind_body(_body: BODY) -> void:
 		log.append("reactions.bind_body")
+	func end_act() -> void:
+		log.append("reactions.end_act")
 	func enter(_family: String, _span: float) -> void:
 		log.append("reactions.enter")
 	func exit() -> void:
@@ -685,9 +687,9 @@ func _check_suspend() -> void:
 	_wire_log()
 	check(actions.suspend(), "the release plan runs")
 	check_eq(_all_log(), ["consent.set_live(false)", "kiss.reset", "hands.reset",
-		"wings.release", "stage.clear_handle", "hold.release_body", "hold.release_nav",
-		"hold.restore_face_turn", "pose.unmount_body", "camera.suspend_act", "audio.end_act"],
-		"suspend runs the release plan's order")
+		"wings.release", "reactions.end_act", "stage.clear_handle", "hold.release_body",
+		"hold.release_nav", "hold.restore_face_turn", "pose.unmount_body", "camera.suspend_act",
+		"audio.end_act"], "suspend runs the release plan's order")
 
 
 ## The old body is already freed: the release plan still runs every guarded step.

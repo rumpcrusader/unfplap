@@ -38,6 +38,9 @@ static var _order: Array = []
 var _owner_ref: WeakRef = null
 ## The coat and outline material/mesh pairs another owner follows, re-added on demand.
 var _targets: Array[Target] = []
+## The resolved coat mesh per region. The model walk is cold but the caress fit is hot, so the
+## resolution is kept until a retarget or a same-body form revision drops it.
+var _surfaces: Dictionary[String, COAT_SURFACE.CoatMesh] = {}
 
 
 ## One coat or outline material and the mesh it draws, registered by another owner.
@@ -241,7 +244,21 @@ func stable_outward(point: Vector3, hint: Vector3, use_radial: bool = true) -> V
 func mesh(region: String) -> COAT_SURFACE.CoatMesh:
 	var node := _node()
 	if node == null:
+		_surfaces.clear()
 		return null
+	var cached: COAT_SURFACE.CoatMesh = _surfaces.get(region)
+	if _surface_live(cached, region):
+		return cached
+	var found := _resolve_mesh(node, region)
+	if found == null:
+		_surfaces.erase(region)
+		return null
+	_surfaces[region] = found
+	return found
+
+
+## Resolve one region without consulting the memo.
+func _resolve_mesh(node: Node3D, region: String) -> COAT_SURFACE.CoatMesh:
 	if region == "head":
 		var head: Variant = node.get("head")
 		if head == null:
@@ -259,6 +276,20 @@ func mesh(region: String) -> COAT_SURFACE.CoatMesh:
 		out.surface = -1
 		return out
 	return COAT_SURFACE.resolve(node)
+
+
+## True while a memoized region still answers for the presented body. The body coat is visible-only
+## in `resolve`, so a mesh the LOD hid must be resolved again; the head region is not LOD-gated.
+func _surface_live(found: COAT_SURFACE.CoatMesh, region: String) -> bool:
+	if found == null or not is_instance_valid(found.mesh) \
+			or not is_instance_valid(found.skeleton) or found.mesh.mesh == null:
+		return false
+	return region == "head" or found.mesh.is_visible_in_tree()
+
+
+## Drop the region memo; a retarget or a same-body form revision calls this.
+func _clear_surfaces() -> void:
+	_surfaces.clear()
 
 
 ## The sphere a placed palm rides, fitted to the nearest coat vertices; cached per skin and point.
@@ -400,9 +431,11 @@ func refresh_targets() -> bool:
 	return not _targets.is_empty()
 
 
-## Drop the registered pairs; the next owner registers its own.
+## Drop the registered pairs; the next owner registers its own. The region memo is dropped with
+## them because a different presented body may draw another coat.
 func clear_targets() -> void:
 	_targets.clear()
+	_clear_surfaces()
 
 
 ## Refine a patch-local point onto its real triangle so the palm normal follows the coat; null

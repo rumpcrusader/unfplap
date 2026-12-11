@@ -16,7 +16,8 @@ and passes it down. `Body.of` is for a reader that has only a node and no owner 
 that identity handle and never retargets one, so a reader that meets a replaced node cannot reset
 the presented body's form.
 
-The act's body package under `act/body/` reads that handle and never writes it. The Act states, the
+The act's body package under `act/body/` reads that handle; the body session is the one act writer
+and repoints it through `Body.for_id` at the single suspend/resume seam. The Act states, the
 handover and the body-bound parts ask the body session for the action they need; they never repoint
 the handle and never keep a second form store. The body-change service is the world-side form store
 and fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns

@@ -56,6 +56,7 @@ class FakePony extends Node3D:
 	var body_scale := 1.0
 	var touch_body: Node = null
 	var skeleton: Skeleton3D = null
+	var _model: Node3D = null
 
 
 func _make_pony() -> FakePony:
@@ -79,6 +80,31 @@ func _add_touch(pony: FakePony) -> FakeTouch:
 	return touch
 
 
+## A drawn coat under the model root, with the one triangle surface the resolver needs.
+func _add_body_mesh(pony: FakePony) -> MeshInstance3D:
+	var model := Node3D.new()
+	model.name = "Model"
+	pony.add_child(model)
+	pony._model = model
+	var mesh := ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([
+		Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var body_mesh := MeshInstance3D.new()
+	body_mesh.name = "MareBody"
+	body_mesh.mesh = mesh
+	model.add_child(body_mesh)
+	var skeleton := Skeleton3D.new()
+	pony.add_child(skeleton)
+	pony.skeleton = skeleton
+	return body_mesh
+
+
 func _entry(region: String, radius: float) -> Dictionary:
 	return {"region": region, "world": Transform3D.IDENTITY, "a": Vector3.ZERO,
 		"b": Vector3.ZERO, "r": radius}
@@ -89,6 +115,7 @@ func run() -> void:
 	_check_weak_owner()
 	_check_patch()
 	_check_retarget()
+	_check_mesh_memo()
 	_check_flank_contact()
 	_check_hull_contact()
 	_check_filtered_hull()
@@ -162,6 +189,27 @@ func _check_retarget() -> void:
 	check_eq(view.centers().size(), 2, "a retarget reads the new body's patch")
 	first.free()
 	second.free()
+
+
+## The resolved region mesh is memoized for the hot caress path and dropped when the LOD hides it,
+## the handle retargets, or the same body revises its form.
+func _check_mesh_memo() -> void:
+	var pony := _make_pony()
+	var body_mesh := _add_body_mesh(pony)
+	var body := BODY.new(pony, "coat_memo")
+	var view := body.coat()
+	var first := view.mesh("torso")
+	check_not_null(first, "the drawn coat resolves for a region")
+	check_same(view.mesh("torso"), first, "the resolved region mesh is memoized")
+	body_mesh.visible = false
+	check_null(view.mesh("torso"), "the hidden LOD drops the memo and resolves nothing")
+	body_mesh.visible = true
+	var second := view.mesh("torso")
+	check_not_null(second, "the visible coat resolves again")
+	check(second != first, "the memo is rebuilt after the LOD switch")
+	body.apply_form(BODY_FORM.default_form(pony))
+	check(view.mesh("torso") != second, "a form revision drops the region memo")
+	pony.free()
 
 
 func _check_flank_contact() -> void:

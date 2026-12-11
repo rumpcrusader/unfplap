@@ -45,10 +45,21 @@ func _property(key: String) -> Node:
 func flank() -> BodyFlank:
 	var raw := flank_node()
 	if raw == null:
+		_drop_flank()
 		return null
 	if _flank_view == null or _flank_view.node() != raw:
+		_drop_flank()
 		_flank_view = BodyFlank.new(raw)
 	return _flank_view
+
+
+## Give a replaced view's radius override back before dropping it. The old body may still be alive
+## after a retarget, and its materials are the only place the override exists.
+func _drop_flank() -> void:
+	if _flank_view == null:
+		return
+	_flank_view.clear_jiggle_radius()
+	_flank_view = null
 
 
 ## The raw FlankTouch node for the hands that write its surface; null when absent.
@@ -75,6 +86,7 @@ func petting() -> bool:
 func touch() -> BodyFlank:
 	var raw := touch_body()
 	if raw == null:
+		_touch_view = null
 		return null
 	if _touch_view == null or _touch_view.node() != raw:
 		_touch_view = BodyFlank.new(raw)

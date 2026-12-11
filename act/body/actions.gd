@@ -161,6 +161,9 @@ func suspend() -> bool:
 		ctx.hands.reset()
 	if _wings != null:
 		_wings.release()
+	# The reaction surfaces belong to the old body: release them before the handle moves.
+	if _reactions != null:
+		_reactions.end_act()
 	_exit_anatomy(false)
 	if ctx.hold != null:
 		ctx.hold.release_body()

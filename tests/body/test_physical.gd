@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PHYSICAL := preload("res://mods/unfplap/body/physical.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const GameFlank := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
 
 
 ## A body with the optional physical parts, each named as the game exposes it.
@@ -19,6 +20,13 @@ class FakePony extends Node3D:
 ## The game touch body's petting flag.
 class FakeTouch extends Node:
 	var petting := false
+
+
+## A stock flank patch that only holds the target table the radius write follows.
+class FakeFlank extends GameFlank:
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
 
 
 func _make_pony() -> FakePony:
@@ -34,10 +42,18 @@ func _add_part(pony: FakePony, node_name: String) -> Node3D:
 	return part
 
 
+func _add_flank(pony: FakePony) -> FakeFlank:
+	var flank := FakeFlank.new()
+	flank.name = "FlankTouch"
+	pony.add_child(flank)
+	return flank
+
+
 func run() -> void:
 	_check_stable_view()
 	_check_weak_parent()
 	_check_retarget()
+	_check_retarget_releases_radius()
 	_check_nulls()
 	_check_cuddle()
 	_check_petting_beat()
@@ -105,6 +121,37 @@ func _check_retarget() -> void:
 	check_null(view.excitement(), "a part the new body lacks reads null")
 	check_null(view.secondary(), "a gaze object the new body lacks reads null")
 	check_same(view, body.physical(), "the retarget does not replace the sub-view")
+	first.free()
+	second.free()
+
+
+## A same-handle retarget still drops the old flank view and gives its radius override back; the
+## old body can outlive the retarget, so the material is the only place the override exists.
+func _check_retarget_releases_radius() -> void:
+	var first := _make_pony()
+	var first_flank := _add_flank(first)
+	var material := ShaderMaterial.new()
+	var mesh := MeshInstance3D.new()
+	root.add_child(mesh)
+	first_flank._jiggle_targets = [[material, mesh]]
+	var body := BODY.new(first, "physical_radius")
+	var view := body.physical()
+	var old_view := view.flank()
+	check_not_null(old_view, "the first body answers a flank view")
+	old_view.set_jiggle_radius(0.3)
+	check_approx(float(material.get_shader_parameter("jiggle_radius")), 0.3,
+		"the first body carries the caller's radius")
+	var second := _make_pony()
+	var second_flank := _add_flank(second)
+	body._bind(second, BODY_FORM.default_form(second))
+	var new_view := view.flank()
+	check_not_null(new_view, "the retarget answers the new body's flank view")
+	check(new_view != old_view, "the retarget replaces the stale flank view")
+	check_same(new_view.node(), second_flank, "the new view binds the new patch")
+	check_null(material.get_shader_parameter("jiggle_radius"),
+		"the old body's radius override is given back")
+	root.remove_child(mesh)
+	mesh.free()
 	first.free()
 	second.free()
 

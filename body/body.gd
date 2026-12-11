@@ -43,8 +43,13 @@ var _id := ""
 ## A weak cache only: it never owns a handle, so the lifetime question stays with the consumers and
 ## a dead entry is replaced the next time that id is asked for.
 static var _by_id: Dictionary[String, WeakRef] = {}
+## One query object for every handle: constructing a second one resets the game's global sight and
+## hearing cooldowns, so perception must never allocate per call.
+static var _awareness: Awareness = null
 ## The navigator view is re-pointed on every bind and dropped by the clear.
 var _navigator: World.Navigator = null
+## The game's joint-limit table on the current body, resolved once per presented body.
+var _limits: Object = null
 ## The face view is rebuilt with the node, so a retarget never writes through the old body.
 var _face: Face = null
 ## One passive physical sub-view, one coat view, one tail view and one wing view for the pair's
@@ -119,6 +124,7 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_node = node if is_instance_valid(node) else null
 	_form = form if form != null else BodyForm.default_form(_node)
 	_navigator = World.navigator(_node) if _node != null else null
+	_limits = null
 	_face = Face.new(_node) if _node != null else null
 	if _coat != null:
 		_coat.clear_targets()
@@ -134,6 +140,7 @@ func _set_form(form: BodyForm.BodyForm) -> void:
 func _clear() -> void:
 	_node = null
 	_navigator = null
+	_limits = null
 	_face = null
 	if _coat != null:
 		_coat.clear_targets()
@@ -183,6 +190,8 @@ func apply_form(form: BodyForm.BodyForm) -> void:
 	_form = form
 	if not is_instance_valid(_node):
 		return
+	if _coat != null:
+		_coat._clear_surfaces()
 	_node.set_meta("body_fit_id", form.fit_id)
 	if form.owned_mesh_meta.is_empty():
 		if _node.has_meta("anatomy_owned_meta"):
@@ -336,11 +345,16 @@ func joint_constrain(bone: int, basis: Basis) -> Basis:
 	return held if held is Basis else basis
 
 
-## The game's joint-limit table on the presented body, or null.
+## The game's joint-limit table on the presented body, or null. Positive-only cache: the game
+## binds the table after the body exists, so a missing one is retried; a found one lives until the
+## next retarget.
 func _joint_limits() -> Object:
+	if _limits != null and is_instance_valid(_limits):
+		return _limits
 	if not is_instance_valid(_node):
 		return null
-	return _node.get("joint_limits") as Object
+	_limits = _node.get("joint_limits") as Object
+	return _limits
 
 
 ## A basis-only write for the camera view; never resets motion. A full transform write
@@ -777,13 +791,22 @@ func awareness() -> Vector3:
 	return value if value is Vector3 else Vector3.ZERO
 
 
+## The one awareness query object. Constructing an `Awareness` resets the game's global
+## mind-your-head cache, so a shared instance is the difference between a query and a town-wide
+## cooldown reset.
+static func _awareness_query() -> Awareness:
+	if _awareness == null or not is_instance_valid(_awareness):
+		_awareness = Awareness.new()
+	return _awareness
+
+
 ## Whether she hears `other` within the stock hearing range; a non-body is out of earshot.
 func can_hear(other: Node) -> bool:
 	var observer := _node as Node3D
 	var source := other as Node3D
 	if not is_instance_valid(observer) or not is_instance_valid(source):
 		return false
-	return Awareness.new().can_hear(observer, source, Awareness.HEARING_RANGE)
+	return _awareness_query().can_hear(observer, source, Awareness.HEARING_RANGE)
 
 
 ## Whether she sees `other` under the stock sight, facing and clear-path rules.
@@ -792,7 +815,7 @@ func can_see(other: Node) -> bool:
 	var target := other as Node3D
 	if not is_instance_valid(observer) or not is_instance_valid(target):
 		return false
-	return Awareness.new().visible(observer, target)
+	return _awareness_query().visible(observer, target)
 
 
 ## Whether her requested posture has finished settling; false when the body keeps no posture.
@@ -961,11 +984,12 @@ func affection_kind() -> String:
 
 ## She bucks the given body: the game's own affection buck, refused while she is held, seated or
 ## out of the target's reach. `PlayerBody` extends this handle, so either form passes. The game acts
-## on a physics body, and every player form presents one.
+## on a physics body, and the target handle answers its collision body rather than the avatar it
+## presents.
 func buck(other: Self) -> bool:
 	if other == null:
 		return false
-	var target := other.node() as CharacterBody3D
+	var target := other.collision() as CharacterBody3D
 	var attachment := affection() as PonyAffection
 	if target == null or attachment == null:
 		return false

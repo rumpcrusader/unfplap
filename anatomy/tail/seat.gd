@@ -14,7 +14,6 @@ const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
-const DOCK_NAME := "OpenPonyDock"
 const REFERENCE_PATH := "res://world/characters/hybrid_mare/dock_tail_mounts.json"
 ## The reference's cap sits just below and in front of the body's own tail root. This fallback is
 ## the current game relation; the JSON reference wins whenever it is available.
@@ -198,7 +197,7 @@ func release(pony: Node) -> void:
 
 ## The same body, revised: re-resolve the row and re-seat only when the fit changed.
 func refresh_handle(pony: Node, handle: Body) -> void:
-	if not is_instance_valid(pony):
+	if not _bound_to(pony, handle):
 		return
 	var row: SeatRow = _rows.get(pony) as SeatRow
 	if row == null:
@@ -207,6 +206,14 @@ func refresh_handle(pony: Node, handle: Body) -> void:
 		if _seated(row):
 			_restore(row)
 		_forget(pony)
+		return
+	# A same-body form revision can swap the drawn body, and with it the game dock. Rebuild the
+	# row from the new dock instead of writing the old mesh through a retargeted handle.
+	var dock := handle.dock()
+	if not is_same(row.dock, dock):
+		_restore(row)
+		_forget(pony)
+		attach(pony, handle)
 		return
 	var fit_id := _fit_id(pony, handle)
 	row.handle = handle
@@ -317,7 +324,7 @@ func report_all() -> String:
 			_forget(pony)
 			continue
 		var row: SeatRow = _rows[pony]
-		if not _seated(row):
+		if not _seated(row) or not _bound_to(pony, row.handle):
 			continue
 		var source := _source(row)
 		var placement := C.char(row.id).placement_for(row.fit_id)
@@ -368,14 +375,23 @@ func _forget(pony: Node) -> void:
 
 
 func _seat_ready(pony: Node, body: Body) -> bool:
-	if body == null:
+	if not _bound_to(pony, body):
 		return false
 	if body.hair_skeleton() == null or body.skeleton() == null:
 		return false
 	if not body.hair_link_ready():
 		return false
-	var dock: Variant = pony.find_child(DOCK_NAME, true, false)
-	return dock is MeshInstance3D and (dock as MeshInstance3D).mesh != null
+	var dock := body.dock()
+	return dock != null and dock.mesh != null
+
+
+## True when this handle is the body the row's pony presents. A retargeted handle must never let
+## an old row write its cached pelvis, dock or far state through the new body.
+static func _bound_to(pony: Node, body: Body) -> bool:
+	if body == null or not is_instance_valid(pony):
+		return false
+	var node := pony as Node3D
+	return node != null and body.presented_is(node)
 
 
 ## True when the tail/dock placement can ever move this pony.
@@ -391,12 +407,12 @@ func can_dock(pony: Node) -> bool:
 ## Cache every value the controller needs before its first write. Null when the pony cannot be
 ## measured; the controller then leaves her alone.
 func _prepare(pony: Node, handle: Body = null) -> SeatRow:
-	if handle == null:
+	if not _bound_to(pony, handle):
 		return null
 	var body := handle
 	var link := body.hair_link()
 	var skeleton := body.skeleton()
-	var dock := pony.find_child(DOCK_NAME, true, false) as MeshInstance3D
+	var dock := body.dock()
 	if link == null or skeleton == null or dock == null:
 		L.debug("no body anchor for %s", [pony.name])
 		return null
@@ -497,7 +513,7 @@ func _apply(row: SeatRow) -> void:
 ## Write the seat to the hair link; the skinned dock follows without a rebuild.
 func _apply_tail(row: SeatRow) -> bool:
 	var pony := row.pony
-	if not is_instance_valid(pony) or not pony.is_inside_tree() or row.handle == null:
+	if not _bound_to(pony, row.handle) or not pony.is_inside_tree():
 		return false
 	var reference_anchor := reference(row.handle)
 	if not reference_anchor.is_finite():
@@ -523,7 +539,7 @@ func _apply_tail(row: SeatRow) -> bool:
 ## settled placement edit only.
 func _apply_dock(row: SeatRow) -> void:
 	var pony := row.pony
-	if not is_instance_valid(pony) or not pony.is_inside_tree():
+	if not _bound_to(pony, row.handle) or not pony.is_inside_tree():
 		return
 	_move_dock(row, row.applied)
 
@@ -570,7 +586,8 @@ func _restore(row: SeatRow) -> void:
 	var pony := row.pony
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return
-	var link := row.handle.hair_link() if row.handle != null else null
+	var bound := _bound_to(pony, row.handle)
+	var link := row.handle.hair_link() if bound else null
 	if link != null and link.is_inside_tree():
 		row.handle.set_hair_link_pelvis(row.original_pelvis)
 		row.handle.notify_hair_link()
@@ -594,7 +611,7 @@ func _restore(row: SeatRow) -> void:
 		dock.skeleton = row.original_skeleton
 		dock.transform = row.original_transform
 		# Back under the body model; re-hide if the pony is far, so the far-end restore takes it too.
-		if row.handle != null and row.handle.far_mesh_shown() and dock.visible:
+		if bound and row.handle.far_mesh_shown() and dock.visible:
 			dock.set_meta(&"far_hidden", true)
 			dock.visible = false
 		dock.set_surface_override_material(0, row.original_material)
@@ -606,6 +623,8 @@ func _restore(row: SeatRow) -> void:
 ## Place the dock in its fitted position and install the hair-bound two-bone skin.
 ## The fit is captured before the first write, so repeated nudges rebuild from the original.
 func _move_dock(row: SeatRow, delta: Vector3) -> void:
+	if not _bound_to(row.pony, row.handle):
+		return
 	var dock := row.dock
 	if not is_instance_valid(dock):
 		return
@@ -686,7 +705,7 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh, delta: Vector3) -> void:
 func _dock_material(row: SeatRow) -> Material:
 	if C.dock_style == "genitals":
 		var pony := row.pony
-		if is_instance_valid(pony) and row.handle != null:
+		if _bound_to(pony, row.handle):
 			var skeleton := row.handle.skeleton()
 			if skeleton != null:
 				var anatomy := skeleton.find_child(
@@ -718,7 +737,7 @@ func refresh_dock_color(pony: Node) -> void:
 	if not is_instance_valid(pony) or not _rows.has(pony):
 		return
 	var row: SeatRow = _rows[pony]
-	if not _seated(row):
+	if not _seated(row) or not _bound_to(pony, row.handle):
 		return
 	var dock := row.dock
 	if not is_instance_valid(dock) or dock.is_queued_for_deletion():
@@ -735,7 +754,7 @@ func _clear_skin(row: SeatRow) -> void:
 
 
 func _invalidate_far(row: SeatRow) -> void:
-	if row == null or row.handle == null or not is_instance_valid(row.pony):
+	if row == null or not _bound_to(row.pony, row.handle):
 		return
 	row.handle.forget_far_mesh()
 	if row.handle.far_mesh_shown() and row.pony.is_inside_tree():

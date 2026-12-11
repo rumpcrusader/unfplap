@@ -174,6 +174,18 @@ func run() -> void:
 	seat.call("attach", rigged)
 	check(seat.row(rigged) == null, "an unmeasurable body gets no seat row")
 	check(bool(seat.call("can_seat", rigged)), "the seat still reports the pony as seatable")
+	# A retargeted handle reads the new body; an old row must not use it for its old pony.
+	var transformed := _rigged_pony("seat_binding_mare")
+	root.add_child(transformed)
+	var binding_handle := BODY_HANDLE.for_id("seat_binding_mare", rigged)
+	check(bool(seat.call("_seat_ready", rigged, binding_handle)),
+		"the row's own body is seat-ready")
+	BODY_HANDLE.for_id("seat_binding_mare", transformed)
+	check(not bool(seat.call("_seat_ready", rigged, binding_handle)),
+		"a retargeted handle is not seat-ready for the old body")
+	check(bool(seat.call("_seat_ready", transformed, binding_handle)),
+		"the new body answers its own seat-ready read")
+	transformed.free()
 	seat.call("refresh_all")
 	check(seat.pending_rebuilds() == 0, "a settings tick queues no dock rebuild")
 	var seat_row := TAIL_SEAT.SeatRow.new()

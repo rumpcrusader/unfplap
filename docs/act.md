@@ -40,8 +40,8 @@ spine and into the neck; the chest takes only a small share, and her head's own 
 look past it. Every glance throws her head back toward Anon and lifts her chin, split across the
 neck and head so no joint takes it all; a look-back takes the full lift and turns the chain much
 farther, while a side glance takes its share. Her eyes and the game's attention focus on Anon for
-the glance, and she wears the game's affectionate face while a spoken line still owns the
-expression. The glance first eases the neck and head back from the
+the glance, and the bed pose holds that focus for the whole act. She wears the game's affectionate
+face while a spoken line still owns the expression. The glance first eases the neck and head back from the
 standing curve, so the fresh throw-back and chin have room instead of clamping against the standing
 pose's used range. The standing oral contact holds the layer still, so the oral anchor is not
 dragged with it.

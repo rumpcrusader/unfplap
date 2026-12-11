@@ -7,7 +7,7 @@ extends Node
 ##
 ## A plain script on the game's own world, not `lab.sh`'s manual lab: it runs top to bottom with
 ## population, life, needs and background AI as the game runs them, pins the clock at 09:11 and
-## the pony size at JRHNBR, and runs three act blocks: rarity · missionary on Twilight's bed,
+## the pony size at JRHNBR, and runs three act blocks: twilight · missionary on her bed,
 ## fluttershy · standing outside her door, and chrysalis · standing there on her own rig, changing
 ## shape inside her act and changing back. Every act runs the caress, both hands, slap, lean,
 ## kiss, leaning caress and lean-back stages as their own scenarios. The run writes one JSON
@@ -20,7 +20,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-const TEST_IDS := ["twilight_sparkle", "fluttershy", "rarity", "derpy_hooves", "applejack",
+const TEST_IDS := ["twilight_sparkle", "fluttershy", "derpy_hooves", "applejack",
 	"tempest_shadow", "lily_valley", "minuette"]
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab_perf")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -37,7 +37,7 @@ const STATE_WAIT_S := 12.0
 const ACT_DEADLINE_MS := 13 * 60 * 1000
 ## The three act blocks, each with its own mare so one act's mood and aftercare never colour the
 ## next. `chrysalis_standing` reuses the standing pose for the changeling check.
-const ACT_MARES := {"rarity": "missionary", "fluttershy": "standing", "chrysalis": "standing"}
+const ACT_MARES := {"twilight_sparkle": "missionary", "fluttershy": "standing", "chrysalis": "standing"}
 ## Twilight's bed is the missionary venue; the standing acts play on the path outside her door.
 const BED_ID := "twilight_sparkle"
 ## The shape Chrysalis wears for her act; she is herself again after it.
@@ -211,7 +211,8 @@ func run() -> void:
 	print("[unfplap perf] normal world: population, life, needs and background AI run")
 	_done = true
 	await _run_world()
-	await _run_pose(CATALOG.MISSIONARY, "rarity", "rarity_missionary", "rarity · missionary")
+	await _run_pose(CATALOG.MISSIONARY, "twilight_sparkle", "twilight_missionary",
+		"twilight · missionary")
 	await _run_pose(CATALOG.STANDING, "fluttershy", "fluttershy_standing", "fluttershy · standing")
 	await _run_pose(CATALOG.STANDING, "chrysalis", "chrysalis_standing", "chrysalis · standing")
 	_finish_lab()

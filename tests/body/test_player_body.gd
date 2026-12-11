@@ -6,7 +6,23 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/body/test_player_body.gd
 
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
+const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+
+## The game's affection attachment, recording the physics body it is asked to buck.
+class BuckingAffection extends PONY_AFFECTION:
+	var bucks := 0
+	var last_target: CharacterBody3D = null
+
+	func _ready() -> void:
+		pass
+
+	func buck(player: CharacterBody3D) -> bool:
+		bucks += 1
+		last_target = player
+		return true
 
 
 class FakeGame extends Node:
@@ -151,6 +167,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_bind()
+	_check_buck_target()
 	_check_avatar_views()
 	_check_attachments()
 	_check_camera()
@@ -189,6 +206,22 @@ func _check_bind() -> void:
 	check_eq(unbound.rig_transform(), Transform3D.IDENTITY, "a handle with no rig has no transform")
 	player._bind_player(_rig, _avatar)
 	check_same(player.visible_body(), _avatar, "a player retarget keeps the pair")
+
+
+## The game bucks a physics body. The player handle presents the avatar but collides as the rig,
+## so the mare must hand the game the rig, never the Node3D avatar.
+func _check_buck_target() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var attachment := BuckingAffection.new()
+	attachment.name = "Affection"
+	pony.add_child(attachment)
+	var mare := BODY.new(pony, "buck_mare")
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	check(mare.buck(player), "the mare bucks the player through the affection attachment")
+	check_same(attachment.last_target, _rig, "the buck receives the rig, not the avatar")
+	check_eq(attachment.bucks, 1, "the game's buck is asked once")
+	pony.free()
 
 
 ## The named attachment read looks on the shown body first and falls back to the rig the game

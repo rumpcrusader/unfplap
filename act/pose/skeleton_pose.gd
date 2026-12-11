@@ -95,6 +95,9 @@ var _pre: Array[Transform3D] = []
 var _from_pose: Array[Transform3D] = []
 var _to_pose: Array[Transform3D] = []
 var _debug_dumped := false
+## One post-link read after the first full-weight missionary write: the pre-link row above is the
+## body pose, not the head the game's neck link places later.
+var _live_dump_scheduled := false
 var _clock := 0.0
 # Act diagnostics: frames run, last weight and base, and hips drift since the last write. A near
 # zero readback means our writes survive the next modification pass. Anything else means another
@@ -513,7 +516,7 @@ func _dump_if_needed(sk: Skeleton3D, weight: float) -> void:
 			if level.length_squared() > 0.0001:
 				roll = rad_to_deg(head_world.basis.y.normalized().signed_angle_to(
 					level.normalized(), facing))
-			rows.append("head aim=%.1f° roll=%.1f° look=%s" % [aim, roll, str(look_point)])
+			rows.append("head aim(pre-link)=%.1f° roll=%.1f° look=%s" % [aim, roll, str(look_point)])
 		else:
 			rows.append("head mHead missing")
 	else:
@@ -524,3 +527,53 @@ func _dump_if_needed(sk: Skeleton3D, weight: float) -> void:
 	for row: String in rows:
 		text += "\n\t" + row
 	L.debug(text)
+	if not _live_dump_scheduled:
+		_live_dump_scheduled = true
+		_dump_live_head.call_deferred(sk, look_point)
+
+
+## The same read after the game's neck link has run. The row above measures the body skeleton's
+## head bone inside the modifier; this one measures the OpenPony head the renderer actually draws,
+## and the eye/attention targets the game will use.
+func _dump_live_head(sk: Skeleton3D, point: Vector3) -> void:
+	if not is_instance_valid(sk) or not is_instance_valid(mare):
+		return
+	var link: Variant = mare.get("neck_link")
+	var neck_enabled := link != null and bool(link.get("enabled"))
+	var boop: Variant = mare.get("boop_node")
+	var head_skeleton: Variant = boop.get("head_skeleton") if boop != null else null
+	var head_origin := Vector3.INF
+	var forward := Vector3.ZERO
+	var aim := NAN
+	if head_skeleton is Skeleton3D:
+		var hs := head_skeleton as Skeleton3D
+		var head_bone := hs.find_bone("mHead")
+		if head_bone >= 0:
+			var head_world := hs.global_transform * hs.get_bone_global_pose(head_bone)
+			head_origin = head_world.origin
+			forward = head_world.basis.z.normalized()
+			var to_look := point - head_origin
+			if point.is_finite() and to_look.length_squared() > 0.0001:
+				aim = rad_to_deg(forward.angle_to(to_look.normalized()))
+	var eye_target := Vector3.INF
+	var eye_weight := 0.0
+	var eye: Variant = mare.get("eye_motion")
+	if eye != null:
+		var eye_value: Variant = eye.get("target_world")
+		if eye_value is Vector3:
+			eye_target = eye_value
+		eye_weight = float(eye.get("target_weight", 0.0))
+	var attention_target := Vector3.INF
+	var interest := 0.0
+	var attention: Variant = mare.get("attention")
+	if attention != null:
+		var attention_value: Variant = attention.get("eye_target")
+		if attention_value is Vector3:
+			attention_target = attention_value
+		interest = float(attention.get("interest", 0.0))
+	var head: Variant = mare.get("head")
+	var head_visible: bool = head is Node and (head as Node).is_visible_in_tree()
+	L.debug("MISSIONARY live head aim=%.1f° forward=%s origin=%s look=%s neck=%s head_visible=%s far=%s eye_target=%s eye_weight=%.2f attention=%s interest=%.2f", [
+		aim, str(forward), str(head_origin), str(point), str(neck_enabled), str(head_visible),
+		str(mare.get("_far_mesh_shown") == true), str(eye_target), eye_weight,
+		str(attention_target), interest])

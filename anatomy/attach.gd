@@ -146,6 +146,19 @@ func is_attached() -> bool:
 	return attached
 
 
+## Re-cache the presented body's dock after a same-body form revision. A form that swaps the drawn
+## body can swap the game dock too; the old mesh must not stay the visibility target.
+func refresh_dock() -> void:
+	if not attached:
+		return
+	var next := controller.handle().dock() if controller.handle() != null else null
+	if is_same(next, dock):
+		return
+	dock = next
+	if is_instance_valid(dock):
+		dock_was_visible = dock.visible
+
+
 ## True when the current poll has the mesh visible. Far meshes and act-only hiding both skip the
 ## idle heat display.
 func visible() -> bool:

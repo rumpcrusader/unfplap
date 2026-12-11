@@ -28,6 +28,9 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const SCAN_SECONDS := 1.0
+## Every walked mare counts against this, so a steady pass never lands the whole roster in one
+## physics tick.
+const SCAN_MARES_PER_TICK := 2
 ## The act-ready mare's initiator node, created through the entry's factory.
 const INITIATOR_NAME := "UnfplapMareInitiator"
 ## The Promiscuity setting, pickiest first. `any` skips the love-level check entirely.
@@ -54,6 +57,16 @@ const _TARGET_KEYS := {
 
 var _rows: Array[Types.ActReady] = []
 var _bodies: Dictionary[String, Node3D] = {}
+## The active pass. Its roster snapshot is the index the cursor walks; the rows it builds wait
+## here until the whole roster is done, so the published snapshot never turns partial mid-second.
+var _scan_ponies: Array[Node3D] = []
+var _scan_cursor := 0
+var _scan_rows: Array[Types.ActReady] = []
+var _scan_seen: Dictionary[String, bool] = {}
+var _scanning := false
+## Nodes the pass decided to remove. They stay valid until the new snapshot publishes, because a
+## still-published row may carry one of them.
+var _stale_nodes: Array[Node] = []
 ## The entry's initiator factory: called with (pony, mares, heat), returns the node.
 var _initiator_factory: Callable
 var _anatomy_core: AnatomyCore
@@ -87,30 +100,97 @@ func _physics_process(dt: float) -> void:
 	PERF.begin("mares_physics")
 	if not WORLD.ready():
 		_clear()
+	elif _scanning:
+		_slice()
 	else:
 		_scan_left -= dt
 		if _scan_left <= 0.0:
-			_scan_left = SCAN_SECONDS
-			_clear()
-			for pony: Node3D in WORLD.mares():
-				if not is_instance_valid(pony):
-					continue
-				var id := PONY_ID.of(pony)
-				if id.is_empty():
-					continue
-				_bodies[id] = pony
-			for id: String in _bodies:
-				var pony: Node3D = _bodies[id]
-				var ready := act_ready(id)
-				_sync_nodes(pony, ready)
-				if ready:
-					_rows.append(_row(pony, id))
+			_start_pass()
+			_slice()
 	PERF.end("mares_physics")
+
+
+## Begin one roster pass: pin the list the cursor walks, not a fresh copy each tick.
+func _start_pass() -> void:
+	PERF.begin("mares_scan_bodies")
+	_scan_ponies = WORLD.mares()
+	PERF.end("mares_scan_bodies")
+	_scan_cursor = 0
+	_scan_rows.clear()
+	_scan_seen.clear()
+	_scanning = true
+
+
+## Walk a bounded slice of the roster. Every walked mare counts, so the whole roster never lands
+## in one tick. The pass always starts at index zero; reaching it again is the whole roster seen.
+func _slice() -> void:
+	if _scan_ponies.is_empty():
+		_finish_pass()
+		return
+	var walked := 0
+	var complete := false
+	while true:
+		var pony := _scan_ponies[_scan_cursor]
+		_scan_cursor = (_scan_cursor + 1) % _scan_ponies.size()
+		walked += 1
+		if is_instance_valid(pony):
+			var id := PONY_ID.of(pony)
+			# Two live bodies can share a stable id during a body swap; the first one seen is the
+			# pass's answer, so the published rows never list the same mare twice.
+			if not id.is_empty() and not _scan_seen.has(id):
+				_scan_seen[id] = true
+				_bodies[id] = pony
+				PERF.begin("mares_scan_ready")
+				var ready := act_ready(id)
+				PERF.end("mares_scan_ready")
+				PERF.begin("mares_scan_sync")
+				_sync_nodes(pony, ready)
+				PERF.end("mares_scan_sync")
+				if ready:
+					_scan_rows.append(_row(pony, id))
+		if _scan_cursor == 0:
+			complete = true
+			break
+		if walked == SCAN_MARES_PER_TICK:
+			break
+	if complete:
+		_finish_pass()
+
+
+## Publish the pass in one go, drop the mares it lost, and only then free the nodes it removed.
+func _finish_pass() -> void:
+	_rows.assign(_scan_rows)
+	_scan_rows.clear()
+	for id: String in _bodies.keys():
+		if not _scan_seen.has(id):
+			_bodies.erase(id)
+	_free_stale()
+	_scan_left = SCAN_SECONDS
+	_scanning = false
+
+
+## A node the pass removed stays pending until a pass publishes: a still-published row may carry
+## it, and a cancelled pass may re-want it.
+func _free_stale() -> void:
+	for node: Node in _stale_nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			node.queue_free()
+	_stale_nodes.clear()
+
+
+## Drop an unfinished pass; the published snapshot stays until the next one completes.
+func _cancel_pass() -> void:
+	_scan_ponies.clear()
+	_scan_cursor = 0
+	_scan_rows.clear()
+	_scan_seen.clear()
+	_scanning = false
 
 
 ## A settings or provider edit: the next scan re-asks the gate, so a veto takes effect on the next
 ## frame instead of the next second.
 func _on_config_changed() -> void:
+	_cancel_pass()
 	_scan_left = 0.0
 
 
@@ -119,6 +199,7 @@ func on_world(_host: Node) -> void:
 	_live = true
 	_identity_records.clear()
 	_scene.clear()
+	_clear()
 
 
 ## The world closed: the records belonged to the bodies that are gone, but the gate still answers.
@@ -277,7 +358,7 @@ func body(id: String) -> Node3D:
 
 
 ## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
-## initiator for an act-ready mare. A node that should not exist is queued for freeing.
+## initiator for an act-ready mare. A node that should not exist is collected for the publish.
 func _sync_nodes(pony: Node3D, ready: bool) -> void:
 	var adult := eligible(pony, Target.CHARACTER)
 	var anatomy_ok := eligible(pony, Target.ANATOMY)
@@ -308,10 +389,11 @@ func _make_initiator(pony: Node3D, heat: Heat) -> Node:
 func _sync(pony: Node3D, node_name: String, wanted: bool, maker: Callable) -> Node:
 	var existing := pony.get_node_or_null(node_name)
 	if not wanted:
-		if existing != null:
-			existing.queue_free()
+		if existing != null and not _stale_nodes.has(existing):
+			_stale_nodes.append(existing)
 		return null
 	if existing != null:
+		_stale_nodes.erase(existing)
 		return existing
 	var made: Variant = maker.call()
 	if not made is Node:
@@ -335,6 +417,8 @@ func _row(pony: Node3D, id: String) -> Types.ActReady:
 func _clear() -> void:
 	_rows.clear()
 	_bodies.clear()
+	_cancel_pass()
+	_free_stale()
 
 
 ## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,

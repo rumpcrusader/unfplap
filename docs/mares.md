@@ -1,9 +1,9 @@
 # Mares
 
 `mares` is the one roster over live mares and their act readiness, the lifecycle of the per-mare
-nodes, and the permanent identity gate. It scans the world's live mare list once per second; a mare
-added by another mod or spawned without a hook is still found. A provider id with no live body keeps
-no row.
+nodes, and the permanent identity gate. It walks the world's live mare list once a second, spread
+over physics ticks, so a full roster is never reconciled in one frame; a mare added by another mod
+or spawned without a hook is still found. A provider id with no live body keeps no row.
 
 ## Readiness
 

@@ -619,7 +619,7 @@ BODY = r"""
 <div class="hint" id="frameHint">Hover for a bucket; the spike table below names exact frames.</div>
 </div></section>
 <section class="grid">
-<div class="card"><h3>Profiler windows · mod roots</h3><div class="chart-scroll"><canvas id="windows" width="700" height="260"></canvas></div><div class="hint">One bar per closed window, stacked by outer chunk in ms/s.</div></div>
+<div class="card"><h3>Profiler windows · mod roots</h3><div class="chart-scroll"><canvas id="windows" width="700" height="260"></canvas></div><div class="legend" id="windowLegend"></div><div class="hint">One bar per closed window, stacked by outer chunk in ms/s. Click a chunk to hide it.</div></div>
 <div class="card"><h3>Chunk tree</h3><div class="perf-scroll" style="max-height:300px;overflow:auto"><table><thead><tr><th>chunk</th><th>ms/s</th><th>ms/f</th><th>peak</th><th>calls/f</th><th>share</th></tr></thead><tbody id="chunks"></tbody></table></div></div>
 </section>
 <section class="grid">

@@ -2,7 +2,7 @@ const DATA=JSON.parse(document.getElementById('report-data').textContent);
 const ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const esc=s=>String(s).replace(/[&<>\"']/g,c=>ESC[c]);
 const initialScenario=Math.max(0,DATA.scenarios.findIndex(s=>/_active$/.test(s.id)));
-const state={scenario:initialScenario,bucket:0,hidden:new Set(),spike:-1};
+const state={scenario:initialScenario,bucket:0,hidden:new Set(),windowHidden:new Set(),spike:-1};
 const COLORS=DATA.palette;
 const $=(id)=>document.getElementById(id);
 function fmt(n,d=2){return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toFixed(d)}
@@ -79,20 +79,46 @@ function drawFrames(s){
   ctx.fillStyle='#5b6478';ctx.fillRect(w/2-24,splitY-2,48,4);
   ctx.fillStyle='#f4f1ff';ctx.fillText('frame ms',w-90,14);ctx.fillText('unfplap ms',w-90,botY+12);
 }
+function windowKeys(s){
+  const keys=[];
+  for(const win of s.windows){for(const k in win.roots){if(!keys.includes(k))keys.push(k);}}
+  return keys;
+}
+function windowColor(s,keys,k){
+  const i=s.root_keys.indexOf(k);
+  return COLORS[(i>=0?i:keys.indexOf(k)+s.root_keys.length)%COLORS.length];
+}
+function windowLegend(s,keys){
+  const box=$('windowLegend');if(!box)return;
+  box.innerHTML='';
+  const totals=keys.map(k=>[k,s.windows.reduce((sum,win)=>sum+(win.roots[k]||0),0)]);
+  totals.sort((a,b)=>b[1]-a[1]);
+  for(const [k] of totals){
+    const span=document.createElement('span');
+    span.style.color=windowColor(s,keys,k);
+    span.className=state.windowHidden.has(k)?'off':'';
+    span.textContent=k;
+    span.onclick=()=>{if(state.windowHidden.has(k))state.windowHidden.delete(k);else state.windowHidden.add(k);draw();};
+    box.appendChild(span);
+  }
+}
 function drawWindows(s){
   const {ctx,w,h}=fitCanvas($('windows'));
-  ctx.clearRect(0,0,w,h);const ws=s.windows;if(!ws.length)return;
-  const keys=[];for(const win of ws){for(const k in win.roots){if(!keys.includes(k))keys.push(k);}}
-  const colorOf=(k)=>{const i=s.root_keys.indexOf(k);return COLORS[(i>=0?i:keys.indexOf(k)+s.root_keys.length)%COLORS.length];};
+  ctx.clearRect(0,0,w,h);const ws=s.windows;
+  const legend=$('windowLegend');if(legend)legend.innerHTML='';
+  if(!ws.length)return;
+  const keys=windowKeys(s);
+  const colorOf=(k)=>windowColor(s,keys,k);
   let max=0.001;
-  for(const win of ws){let total=0;for(const k of keys){if(state.hidden.has(k))continue;total+=win.roots[k]||0;}max=Math.max(max,total);}
+  for(const win of ws){let total=0;for(const k of keys){if(state.windowHidden.has(k))continue;total+=win.roots[k]||0;}max=Math.max(max,total);}
   const pad=28,bar=(w-pad-12)/Math.max(1,ws.length);
   ctx.font='11px ui-monospace,monospace';ctx.fillStyle='#a79fbe';
   for(let g=0;g<=4;g++){const y=h-20-(h-36)*g/4;ctx.strokeStyle='#2d2740';ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-8,y);ctx.stroke();ctx.fillText(fmt(max*g/4,2),2,y-2);}
   ws.forEach((win,i)=>{let y=h-20;const bx=pad+i*bar+bar*0.12;const bw=bar*0.76;
-    for(const k of keys){if(state.hidden.has(k))continue;const v=win.roots[k]||0;if(v<=0)continue;const bh=(h-36)*(v/max);y-=bh;ctx.fillStyle=colorOf(k);ctx.fillRect(bx,y,bw,bh);}
+    for(const k of keys){if(state.windowHidden.has(k))continue;const v=win.roots[k]||0;if(v<=0)continue;const bh=(h-36)*(v/max);y-=bh;ctx.fillStyle=colorOf(k);ctx.fillRect(bx,y,bw,bh);}
     ctx.fillStyle='#a79fbe';ctx.fillText(fmt(win.at,1)+'s',bx-2,h-4);
   });
+  windowLegend(s,keys);
 }
 function video(){
   const run=DATA.run||{}, box=$('videoSection'), el=$('runVideo'), log=$('runLog');

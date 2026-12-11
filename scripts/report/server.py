@@ -98,12 +98,7 @@ class Report:
 
 	# -- perf --------------------------------------------------------------------------------
 	def run_files(self) -> list[Path]:
-		runs = self.perf_dir / "runs"
-		if not runs.is_dir():
-			return []
-		files = [path for path in runs.glob("*/run.json") if path.is_file()]
-		files += [path for path in runs.glob("*.json") if path.is_file()]
-		return sorted(files, key=lambda path: path.stat().st_mtime, reverse=True)
+		return perf.run_files(self.perf_dir)
 
 	@staticmethod
 	def _run_label(path: Path) -> str:

@@ -770,14 +770,29 @@ def run_label(path: Path) -> str:
     return stem
 
 
-def run_entries(out_dir: Path, current: str, base: str) -> list[dict]:
-    """The standalone page's run chips: index hrefs, or sibling hrefs from a run page."""
+def run_stamp(path: Path) -> str:
+    """The run's own start timestamp from its stem, independent of when a report was rebuilt."""
+    match = re.search(r"(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)", run_stem(path))
+    return match.group(0) if match else ""
+
+
+def run_files(out_dir: Path) -> list[Path]:
+    """Every run, newest start first; a rebuilt report must not reorder the list."""
     runs = out_dir / "runs"
     if not runs.is_dir():
         return []
+    files = [path for path in runs.glob("*/run.json") if path.is_file()]
+    files += [path for path in runs.glob("*.json") if path.is_file()]
+    return sorted(files, key=lambda path: (run_stamp(path), path.stat().st_mtime),
+                  reverse=True)
+
+
+def run_entries(out_dir: Path, current: str, base: str) -> list[dict]:
+    """The standalone page's run chips: index hrefs, or sibling hrefs from a run page."""
     entries = []
-    for path in sorted(runs.glob("*/run.json"), key=lambda item: item.stat().st_mtime,
-                       reverse=True):
+    for path in run_files(out_dir):
+        if path.name != "run.json":
+            continue
         stem = run_stem(path)
         href = "report.html" if base == "../" and stem == current else "%s%s/report.html" % (
             base, stem)
@@ -792,15 +807,10 @@ def find_baseline(out_dir: Path, current: str, choice: str) -> Path | None:
     if choice != "auto":
         path = Path(choice).expanduser()
         return path if path.is_file() else None
-    runs = out_dir / "runs"
-    if not runs.is_dir():
-        return None
-    candidates = [path for path in runs.glob("*/run.json") if path.is_file()]
-    candidates += [path for path in runs.glob("*.json") if path.is_file()]
-    candidates = [path for path in candidates if run_stem(path) != current]
+    candidates = [path for path in run_files(out_dir) if run_stem(path) != current]
     if not candidates:
         return None
-    return max(candidates, key=lambda path: path.stat().st_mtime)
+    return candidates[0]
 
 
 

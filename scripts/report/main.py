@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -146,6 +147,18 @@ class Inner extends Node:
 	rollup = view["scenarios"][1]["root_rollup"]
 	assert rollup["keys"] == ["a"] and rollup["of"] == [0, 0], rollup
 	assert abs(rollup["mean"][0] - 2.0) < 1e-9, rollup
+
+	# 3c. Run chips follow the run's timestamp, not the mtime a rebuilt report leaves behind.
+	with tempfile.TemporaryDirectory(prefix="unfplap-runs-") as tmp:
+		runs = Path(tmp) / "runs"
+		for stem in ("live-2026-12-10T23-00-00", "live-2026-12-11T02-00-00"):
+			(runs / stem).mkdir(parents=True)
+			(runs / stem / "run.json").write_text("{}", encoding="utf-8")
+		old_file = runs / "live-2026-12-10T23-00-00" / "run.json"
+		os.utime(old_file, (time.time() + 60, time.time() + 60))
+		entries = perf.run_entries(Path(tmp), "", "runs/")
+		assert [entry["stem"] for entry in entries] == [
+			"live-2026-12-11T02-00-00", "live-2026-12-10T23-00-00"], entries
 	view = perf.build_view(fixture, other_share=0.5)
 	assert any("other" in item["root_keys"] for item in view["scenarios"]), "the fold fires"
 	with tempfile.TemporaryDirectory(prefix="unfplap-perf-") as tmp:

@@ -237,7 +237,10 @@ function baselineTable(base){
 }
 function runBar(){
   const box=$('runs');box.innerHTML='';
-  const runs=DATA.runs||[];
+  const runs=(DATA.runs||[]).slice().sort((a,b)=>{
+    const ka=String(a.label||a.stem), kb=String(b.label||b.stem);
+    return ka<kb?1:(ka>kb?-1:0);
+  });
   if(!runs.length){box.hidden=true;return;}
   runs.forEach(r=>{const a=document.createElement('a');a.href=r.href||'#';a.textContent=r.when||r.label||r.stem;if(r.active)a.className='on';box.appendChild(a);});
 }

@@ -222,6 +222,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_pace()
+	_check_scan_phase()
 	await _check_walk()
 	await _check_ask_yes()
 	_check_refused_start()
@@ -280,6 +281,47 @@ func _check_pace() -> void:
 	check(pace.retry_left(MARE_ID) > 0.0, "the retry has time left")
 	pace.clear_retry(MARE_ID)
 	check(pace.retry_ready(MARE_ID), "a cleared retry is ready")
+
+
+## The roster is created together, so the scan clock starts at a spread phase and a shared long
+## frame must not drive every initiator back onto the same frame.
+func _check_scan_phase() -> void:
+	_dialogue.quiet_now = "test"
+	var first := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var second := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var first_clock: float = first.get("_scan_left")
+	var second_clock: float = second.get("_scan_left")
+	check(first_clock > 0.0 and second_clock > 0.0 \
+		and first_clock <= POLICY.SCAN_INTERVAL_S \
+		and second_clock <= POLICY.SCAN_INTERVAL_S,
+		"the scan starts inside its first interval")
+	check(absf(first_clock - second_clock) >= POLICY.SCAN_INTERVAL_S * 0.1,
+		"consecutive initiators start at different scan phases")
+	# The load frame is seconds long and every initiator shares it: the phase has to survive it or
+	# the whole roster crosses together again.
+	first._physics_process(2.9)
+	second._physics_process(2.9)
+	var first_scans: Array[int] = []
+	var second_scans: Array[int] = []
+	for frame: int in 60:
+		var before: float = first.get("_scan_left")
+		first._physics_process(1.0 / 60.0)
+		if float(first.get("_scan_left")) > before:
+			first_scans.append(frame)
+		before = float(second.get("_scan_left"))
+		second._physics_process(1.0 / 60.0)
+		if float(second.get("_scan_left")) > before:
+			second_scans.append(frame)
+	var shared := 0
+	for frame: int in first_scans:
+		if second_scans.has(frame):
+			shared += 1
+	check(not first_scans.is_empty() and not second_scans.is_empty(),
+		"the phased initiators scan")
+	check(shared == 0, "a long frame does not synchronise the scan phases")
+	first.free()
+	second.free()
+	_dialogue.quiet_now = ""
 
 
 ## The walk claims her navigator, sets a goal, and arrives when she reaches Anon.

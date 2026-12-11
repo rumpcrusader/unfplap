@@ -34,6 +34,11 @@ var _pace: PACE = PACE.new()
 var _venue: VENUE = VENUE.new()
 var _options: OPTIONS
 var _route: ROUTE
+## The creation order that feeds the scan phase.
+static var _scan_phase_seq := 0
+## The scan clock starts at a phase spread across the interval; the roster is created together, so
+## a shared phase would scan every initiator in the same frame.
+var _scan_phase := 0.0
 var _scan_left := 0.0
 ## The route epoch: every close or begin advances it, so a reply that arrives for an old scan can
 ## never form an offer.
@@ -57,11 +62,20 @@ func _init(mare: Node3D, lock: ActLock, mares: Mares, dialogue: Dialogue, heat: 
 	_heat = heat
 	_options = OPTIONS.new(_venue)
 	_route = ROUTE.new(_mare, _body, _lock, _dialogue, _venue)
+	_scan_phase = POLICY.SCAN_INTERVAL_S * _next_scan_phase()
+	_scan_left = _scan_phase
 
 
 ## The presented body this mare's initiator owns; the route and the place rows read it.
 func body() -> Body:
 	return _body
+
+
+## The golden-ratio step spreads the roster's scans across the interval instead of having every
+## initiator cross on the same frame.
+static func _next_scan_phase() -> float:
+	_scan_phase_seq += 1
+	return fposmod(float(_scan_phase_seq) * 0.618033988749895, 1.0)
 
 
 func _physics_process(dt: float) -> void:
@@ -84,7 +98,12 @@ func _physics_process(dt: float) -> void:
 			_tick_cuddle()
 			_scan_left -= dt
 			if _scan_left <= 0.0:
-				_scan_left = POLICY.SCAN_INTERVAL_S
+				# The modulo keeps each initiator's phase across an oversized frame: the load frame
+				# the roster shares would otherwise drive them all past zero and reset them to the
+				# same phase.
+				_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
+				if _scan_left <= 0.0:
+					_scan_left = POLICY.SCAN_INTERVAL_S
 				_consider()
 	PERF.end("mare_initiator_physics")
 
@@ -272,7 +291,7 @@ func _in_heat() -> bool:
 func _reset() -> void:
 	_route.close()
 	_serial += 1
-	_scan_left = 0.0
+	_scan_left = _scan_phase
 	_quiet_reason = ""
 	_cuddle = false
 	_cuddle_asked = false

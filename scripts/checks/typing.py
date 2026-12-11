@@ -19,7 +19,7 @@ from .context import (
 )
 from .failure import Failure, rel
 
-# A public accessor module outside a facade joins the weak-signature scan.
+# A legacy accessor module outside a facade joins the weak-signature scan.
 TYPING_EXTRA = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
 
 # The config facade's documented weak members: the page's builder callable and the JSON provider
@@ -133,7 +133,7 @@ def duck_config() -> dict:
 
 
 def duck_typing() -> list[dict[str, object]]:
-    """The current string-dispatch count per shipped file, with the accessors left out."""
+    """The current string-dispatch count per shipped file, with the legacy accessors left out."""
     allowed = {str(name) for name in duck_config().get("allowed", [])}
     rows: list[dict[str, object]] = []
     for path in shipped_sources():
@@ -148,10 +148,10 @@ def duck_typing() -> list[dict[str, object]]:
 
 
 def check_duck_typing(failure: Failure) -> None:
-    """String dispatch may only shrink outside the allowlisted accessor modules.
+    """String dispatch may only shrink outside the legacy accessors and the reviewed baseline.
 
     A new file, a grown file and a stale baseline row all fail, so a reflection site is either
-    removed, moved into an accessor, or added on purpose with a fresh baseline.
+    removed, written as a typed read, or added on purpose with a fresh baseline.
     """
     config = duck_config()
     allowed = {str(name) for name in config.get("allowed", [])}
@@ -162,7 +162,7 @@ def check_duck_typing(failure: Failure) -> None:
     current = {str(row["file"]): int(row["count"]) for row in duck_typing()}
     for name in sorted(current):
         if name not in baseline:
-            failure.add("%s has new string dispatch (%d sites): use a typed accessor or add a "
+            failure.add("%s has new string dispatch (%d sites): use a typed member read or add a "
                         "baseline row" % (name, current[name]))
         elif current[name] > baseline[name]:
             failure.add("%s grew its string dispatch (%d sites, baseline %d)" % (

@@ -1,12 +1,10 @@
-"""The top preload block, the base-game accessor and the autoload literals."""
+"""The top preload block, the dependency manifest every script declares."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from .context import ROOT, all_sources, read_text, shipped_sources
+from .context import all_sources, read_text
 from .failure import Failure, rel
-from .graph import GAME_LAYER
 from .text import GD_CONST, GD_LITERAL, LOAD_CALL, PRELOAD_CALL, _bracket_delta, _code_part
 
 
@@ -129,32 +127,3 @@ def check_preloads(failure: Failure) -> None:
     for path in all_sources():
         for number, message in preload_block_problems(read_text(str(path))):
             failure.add("%s:%d %s" % (rel(path), number, message))
-
-
-def check_game_layer(failure: Failure, sources: list[Path] | None = None) -> None:
-    """An accessor file lives only in a game-layer service directory."""
-    for path in shipped_sources() if sources is None else sources:
-        if path.name != "game.gd":
-            continue
-        service = path.parent.name
-        if service not in GAME_LAYER:
-            failure.add("%s: game.gd belongs to a game-layer service (%s)"
-                        % (rel(path), ", ".join(sorted(GAME_LAYER))))
-
-
-# The base-game autoload paths obey the import rule: only the entry and a game-layer accessor may
-# name one; every other file asks the owning service.
-BASE_GAME_AUTOLOADS = ('"/root/Settings"', '"/root/Mods"')
-
-
-def check_autoloads(failure: Failure) -> None:
-    """A base-game autoload path is reached only through the owning game-layer accessor."""
-    for path in shipped_sources():
-        name = rel(path)
-        if name == "main.gd" or (path.name == "game.gd" and path.parent.name in GAME_LAYER):
-            continue
-        text = read_text(str(path))
-        for literal in BASE_GAME_AUTOLOADS:
-            if literal in text:
-                failure.add("%s names the base-game autoload %s: read it through the owning "
-                            "service's game.gd or a facade" % (name, literal))

@@ -28,12 +28,12 @@ not release the mod and it does not change the mod's version or changelog.
 
 - Identify the game build commits that bracket the change: the build the mod records and the new
   checkout. Read the diff between them with generated data, assets and build output filtered out.
-- The code delta is the compatibility surface. Map it through the mod's game boundary first: that
-  layer exists so a game change is a change there and never in a caller. Anything the mod reaches
-  through it is covered by design; look there for renamed, removed or re-signed members.
-- Then find the integration points that deliberately sit outside the boundary by searching the mod
-  for direct game references. Do not work from a maintained checklist: the mod's own references are
-  the current truth.
+- The code delta is the compatibility surface. Search the mod for every direct game reference: a
+  base-game preload, the `/root/Settings` and `/root/Mods` autoloads, and the game members read or
+  written. Do not work from a maintained checklist: the mod's own references are the current truth.
+- The legacy `game.gd` accessors are frozen; a renamed, removed or re-signed member is fixed
+  where the mod reads it, not in a boundary layer. A change in an accessor is a drain candidate,
+  not a new home for the read.
 - Classify every finding:
   - **Breaking** — a member, signature, preload path, page internal or loader contract the mod
     depends on changed or vanished.
@@ -72,9 +72,8 @@ boot:
 
 ## 4. Fix in the smallest unit
 
-- Change the boundary first; callers should not need to know a game member moved.
-- Fix a non-boundary integration where it lives, with the smallest change that preserves its
-  contract.
+- Fix a direct game integration where it lives, with the smallest change that preserves its
+  contract. A legacy accessor member touched by the change is a drain candidate, not a new home.
 - Add or retarget the suite with the fix; never leave a suite reading an old private path.
 - Update a doc only for a claim the change makes false. A claim that is still true is never
   reworded.

@@ -426,7 +426,7 @@ def _build(scope: str) -> dict:
                 "owner": "",
                 "kind": "game",
                 "private": False,
-                "stereotype": "game boundary",
+                "stereotype": "game reference",
                 "facade": False,
                 "base": "",
                 "extends": "",

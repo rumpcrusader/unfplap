@@ -27,6 +27,7 @@ from checks.docs import (
     type_note_failures,
 )
 from checks.failure import Failure, rel
+from checks.game_access import check_autoloads, check_game_accessors
 from checks.graph import (
     is_allowed,
     scan_edges,
@@ -34,7 +35,7 @@ from checks.graph import (
     scan_violations,
     write_exceptions,
 )
-from checks.preloads import preload_block_problems, check_game_layer
+from checks.preloads import preload_block_problems
 from checks.tests_rules import suite_result_failures, test_suites
 from checks.typing import typing_debt
 
@@ -47,9 +48,10 @@ __all__ = [
     "audit_surface",
     "check",
     "check_api_docs",
+    "check_autoloads",
     "check_docs",
     "check_facade_notes",
-    "check_game_layer",
+    "check_game_accessors",
     "facade_for",
     "is_allowed",
     "main",

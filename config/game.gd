@@ -1,5 +1,6 @@
 extends RefCounted
-## Base-game boundary for the settings autoload, its page, the menu chrome and the base cast.
+## Base-game readers for the settings autoload, its page, the menu chrome and the base cast.
+## Legacy accessor: frozen while its members drain; new reads live where they are used.
 
 const MENU_STYLE := preload("res://world/ui/menu_style.gd")
 const MENU_PICKER := preload("res://world/ui/menu_picker.gd")

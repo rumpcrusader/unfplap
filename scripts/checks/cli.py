@@ -26,8 +26,9 @@ from .entry import (
     report_large_files,
 )
 from .failure import Failure, rel
+from .game_access import check_autoloads, check_game_accessors
 from .graph import check_exceptions, graph, scan_violations, write_exceptions
-from .preloads import check_autoloads, check_game_layer, check_preloads
+from .preloads import check_preloads
 from .scope import (
     check_scope_act_lock,
     check_scope_attachment,
@@ -84,7 +85,7 @@ def _entry_group(failure: Failure) -> None:
 
 def _preloads_group(failure: Failure) -> None:
     check_preloads(failure)
-    check_game_layer(failure)
+    check_game_accessors(failure)
     check_autoloads(failure)
 
 

@@ -69,9 +69,10 @@ from .docs import (
 )
 from .entry import entry_shape_failures, lifecycle_failures, logger_name_failures
 from .failure import Failure
+from .game_access import accessor_ledger_problems, autoload_problems
 from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
-from .preloads import check_game_layer, preload_block_problems
+from .preloads import preload_block_problems
 from .scope import (
     act_factory_failures,
     act_lock_failures,
@@ -142,6 +143,9 @@ FORBIDDEN = (
     ("anatomy/core.gd", "history/api.gd"),
     ("anatomy/core.gd", "res://world/life/player_form.gd"),
     ("anatomy/core.gd", "world/game.gd"),
+    ("main.gd", "res://world/life/player_form.gd"),
+    ("player_initiator/node.gd", "res://world/life/player_form.gd"),
+    ("shared/x.gd", "res://world/life/player_form.gd"),
     ("shared/x.gd", "world/game.gd"),
     ("shared/x.gd", "world/api.gd"),
     ("shared/mods.gd", "world/api.gd"),
@@ -167,6 +171,9 @@ GAME_ALLOWED = (
     ("world/game.gd", "res://world/life/player_form.gd"),
     ("debug/game.gd", "res://world/ui/menu_style.gd"),
     ("body/body.gd", "res://world/characters/hybrid_mare/pony_flank_touch.gd"),
+    ("audio/api.gd", "res://world/audio/interaction_sounds.gd"),
+    ("config/api.gd", "res://world/ui/menu_style.gd"),
+    ("hud/api.gd", "res://world/ui/control_card.gd"),
 )
 # Real cross-module preload-const reach-throughs, one per known site.
 REEXPORTS = ()
@@ -1162,7 +1169,6 @@ PRELOAD_CASES = (
     ("asset preload in a function", "extends RefCounted\n## Header.\n\nfunc make():\n"
      "\treturn preload(\"res://a.wav\")\n", 1),
 )
-# The doc naming rule's inline cases are the DOC_CASES count; the game layer accessor has two.
 INLINE_CASE_COUNT = len(DOC_CASES) + 2
 
 
@@ -1671,16 +1677,35 @@ def config_cases() -> int:
     return failures
 
 
-def game_layer_cases() -> int:
-    """A game.gd lives only in a whitelisted service directory."""
+def game_access_cases() -> int:
+    """The frozen accessor ledger and the direct-autoload rule, in both directions."""
     failures = 0
-    failure = Failure()
-    check_game_layer(failure, [ROOT / "hud" / "game.gd", ROOT / "world" / "game.gd"])
-    failures += expect("game layer accessors", failure.messages, None)
-    failure = Failure()
-    check_game_layer(failure, [ROOT / "act" / "game.gd"])
-    failures += expect("game layer stray accessor", failure.messages,
-                       "game.gd belongs to a game-layer service")
+    base = {"world/game.gd": {"members": ["read"], "game_imports": ["res://world/a.gd"]}}
+    failures += expect("frozen accessor", accessor_ledger_problems(base, base), None)
+    grown = {"world/game.gd": {"members": ["read", "new_read"],
+                               "game_imports": ["res://world/a.gd"]}}
+    failures += expect("new accessor member", accessor_ledger_problems(grown, base),
+                       "new member new_read")
+    drained = {"world/game.gd": {"members": [], "game_imports": ["res://world/a.gd"]}}
+    failures += expect("stale accessor member", accessor_ledger_problems(drained, base),
+                       "stale frozen member read")
+    imported = {"world/game.gd": {"members": ["read"],
+                                  "game_imports": ["res://world/a.gd", "res://world/b.gd"]}}
+    failures += expect("new accessor import", accessor_ledger_problems(imported, base),
+                       "new base-game import")
+    extra = dict(base)
+    extra["act/game.gd"] = {"members": ["read"], "game_imports": []}
+    failures += expect("new accessor file", accessor_ledger_problems(extra, base),
+                       "new game.gd accessor")
+    failures += expect("stale accessor row", accessor_ledger_problems({}, base),
+                       "stale game_accessors ledger row")
+    failures += expect("service autoload", autoload_problems("audio/api.gd", '"/root/Settings"'),
+                       None)
+    failures += expect("entry autoload", autoload_problems("main.gd", '"/root/Mods"'), None)
+    failures += expect("shared autoload", autoload_problems("shared/x.gd", '"/root/Settings"'),
+                       "base-game autoload")
+    failures += expect("act autoload", autoload_problems("act/node.gd", '"/root/Mods"'),
+                       "base-game autoload")
     return failures
 
 
@@ -1714,7 +1739,7 @@ def main() -> int:
     failures += import_cases()
     failures += reexport_cases()
     failures += preload_cases()
-    failures += game_layer_cases()
+    failures += game_access_cases()
     failures += scope_cases()
     failures += wiring_cases()
     failures += act_cases()

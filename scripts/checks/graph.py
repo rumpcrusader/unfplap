@@ -35,16 +35,10 @@ from .text import _code_lines
 # roster, the nodes and the Act.
 PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
 PUBLIC_NODE_FILES = {"anatomy/core.gd"}
-# The game layer: the only services allowed to touch the base game. Membership is by approval only.
-# Each member owns exactly one `<service>/game.gd`, its only base-game boundary and the only home of
-# a base-game import or autoload literal; only that service's files import it.
-GAME_LAYER = {"world", "config", "debug", "hud"}
-# The accessor files the base-game import rule allows, one per game-layer member.
-GAME_SOURCES = ("world/game.gd", "config/game.gd", "debug/game.gd", "hud/game.gd")
-# The body component reads the base game directly, with no `<service>/game.gd` accessor and no
-# world facade. A provisional exception to the one-game-boundary rule, pending a formal contract;
-# see ARCHITECTURE.md ("Components").
-DIRECT_GAME_COMPONENTS = {"body"}
+# Base-game imports are direct in a service or component. Shared code takes values, and the act and
+# the node trees read through service facades and node contracts; the legacy accessors are
+# frozen by `game_access.py`, not by the import rule.
+BASE_GAME_OWNERS = ("service", "component")
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.
 ACT_NODE = ACT_ROOT + "/node.gd"
@@ -104,14 +98,6 @@ def edge_kind(src: str, tgt: str) -> tuple[str, Owner | None, Owner | None]:
     return "external", so, to
 
 
-def owns_game_accessor(src: str, tgt: str) -> bool:
-    """A `*/game.gd` import belongs to the accessor's own game-layer service."""
-    owner = tgt.split("/")[0]
-    if owner not in GAME_LAYER:
-        return False
-    return src.split("/")[0] == owner
-
-
 def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | None]:
     kind, so, to = edge_kind(src, tgt)
     # The act tree is public only through its contract: no orchestrator, service or node may
@@ -121,18 +107,14 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # A component is public only through its reviewed files; every other file is private.
     if kind == "component-private":
         return False, kind, so, to
-    # One game boundary: only a game-layer accessor preloads a base-game module; every other
-    # module reads the game through a facade, except the body component's direct reads.
-    if kind == "game" and src not in GAME_SOURCES \
-            and (so is None or so.id not in DIRECT_GAME_COMPONENTS):
+    # A service or component reads the base game where it uses it. Shared code and the act/node
+    # trees read through facades and contracts.
+    if kind == "game" and (so is None or so.kind not in BASE_GAME_OWNERS):
         return False, kind, so, to
     if so is None or to is None:
         return True, kind, so, to
     if so.kind == "orchestrator":
         return True, kind, so, to
-    # One accessor per service: shared code takes values, and no service reads another's game.gd.
-    if tgt.endswith("/game.gd") and not owns_game_accessor(src, tgt):
-        return False, kind, so, to
 
     # A component reads service facades, node contracts, shared data and other public
     # components; it never reads a private file of another owner.
@@ -167,18 +149,18 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "shared":
-        # A shared module takes its values as arguments: it reads no game accessor and no service,
-        # but a component owns its own model, so its public files are readable.
+        # A shared module takes its values as arguments: it reads no base-game script and no
+        # service, but a component owns its own model, so its public files are readable.
         if kind in ("shared", "self", "component"):
             return True, kind, so, to
         return False, kind, so, to
     if so.kind == "service":
-        # Settings depends on no domain service; its own file, shared data and game accessor are
-        # other edge kinds.
+        # Settings depends on no domain service; its own file, shared data and base-game import
+        # are other edge kinds.
         if so.id == "config" and to.kind in ("service", "node", "act") and to.id != "config":
             return False, "layer", so, to
         if kind in ("self", "service", "shared", "component"):
-            # The two game-layer services are peers: neither reads the other's facade.
+            # The two process statics do not read each other's facade.
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to
             return True, kind, so, to
@@ -248,9 +230,9 @@ def scan_violations() -> list[dict[str, str]]:
             "expires": "next-review",
         }
         if row_kind == "game-import":
-            row["reason"] = "base-game import; drain through the GAME accessor in Task B"
+            row["reason"] = ("base-game import outside a service or component; shared, the act "
+                             "and the node trees keep their facades")
             row.pop("expires", None)
-            row["task"] = "B"
         found[(src, tgt, row_kind)] = row
     for row in scan_reexports():
         found[exception_key(row)] = row

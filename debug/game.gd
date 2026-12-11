@@ -1,5 +1,6 @@
 extends RefCounted
 ## The game's menu chrome, reduced to the members the Debug block draws.
+## Legacy accessor: frozen while its members drain; new reads live where they are used.
 
 const MENU_STYLE := preload("res://world/ui/menu_style.gd")
 

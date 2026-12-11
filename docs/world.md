@@ -1,9 +1,10 @@
 # World
 
-The world service is the one place a service reads the live scene. The entry binds it when the
-world and the player arrive and clears it when the world closes. It answers where and what —
-the world root, Anon's body, the reads derived from them and the typed views of the base-game
-objects around them — and never whether: every gate, offer and act rule stays with its caller.
+The world service owns the bound world and player and the scene rules the mod shares. The entry
+binds it when the world and the player arrive and clears it when the world closes. It answers where
+and what — the world root, Anon's body, the reads derived from them and the typed views of the
+base-game objects around them — and never whether: every gate, offer and act rule stays with its
+caller.
 
 ## The bound pair
 
@@ -21,9 +22,9 @@ real bed behind a mattress hit, the bed a cradle looks at, occupancy and Anon's 
 the pony Anon holds in his bridal carry and how far she has dozed off there; a house's bed
 through its own builder; the shop's item scene and the population's shape catalogue;
 the menu and panel gates and the headset test; her cached bond level with a found flag that keeps a
-missing row distinct from a real one. A handful of scene writes belong here because a service
-cannot do them itself: opening the chat past the act's controls lock, a body's velocity, and the
-managed bed or couch rest release that ends a rest without standing her. It never answers an
+missing row distinct from a real one. A handful of scene writes belong here because they are shared
+scene rules: opening the chat past the act's controls lock, a body's velocity, and the managed bed
+or couch rest release that ends a rest without standing her. It never answers an
 offer, a pose, an act start or a gate verdict, and it preloads no other service.
 
 ## Scene privacy
@@ -46,8 +47,8 @@ A view is a base-game object with its receiver already bound. The factory caches
 bound node and clears the cache on every bind and unbind, so a swapped body never answers through
 the old one. A view built on null still answers with typed empty values, so one held past her
 removal cannot crash the caller. A view holds no service and no act state, writes nothing on
-construction, and is the surface every consumer outside the world service uses for the scene reads
-it owns.
+construction, and is a convenience surface for the scene reads it owns; a consumer may also read the
+base game directly.
 
 ## The rest family and the navigator
 
@@ -75,14 +76,13 @@ call is forwarded, but the caller that decides to save owns that call.
 
 ## Base-game access and failure
 
-The accessor layer is stateless: every read takes the scene handle it needs, and a member that is
-gone or was renamed yields a typed zero instead of an error — a handle reads null, a flag false, a
-measurement `NAN`, a point zero or infinite, a list empty; a clamp hands back its input. A freed or
-mismatched argument takes the same quiet answer. The game-private quirk members are mirrored here,
-so a game version change is a change in this layer and never in a caller, except the body component,
-which reads the game directly. A typed copy or a typed view is the only allocating answer; the
-per-frame accessors copy nothing, and the few calls that rebuild or sense go through the game's own
-allocation.
+A service or component reads the base game where it uses it, and keeps the quiet answer: a member
+that is gone or was renamed yields a typed zero instead of an error — a handle reads null, a flag
+false, a measurement `NAN`, a point zero or infinite, a list empty; a clamp hands back its input. A
+freed or mismatched argument takes the same answer. The legacy `game.gd` accessors are frozen
+while their members drain; the game-private quirk members they still mirror move to the callers that
+use them. A typed copy or a typed view is the only allocating answer; the per-frame reads copy
+nothing, and the few calls that rebuild or sense go through the game's own allocation.
 
 ## Data and boundary
 

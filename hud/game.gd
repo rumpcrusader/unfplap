@@ -1,6 +1,7 @@
 extends RefCounted
 ## The game's speech caption node, reduced to the fields the caption move reads and writes, and the
 ## corner control card the offer hint's row goes on.
+## Legacy accessor: frozen while its members drain; new reads live where they are used.
 
 const CONTROL_CARD := preload("res://world/ui/control_card.gd")
 

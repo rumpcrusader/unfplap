@@ -113,8 +113,8 @@ it fixes no file name. Its public surface is the reviewed file list in
   Adding, removing or renaming a public file is a public-surface change and follows the same
   approval rule as a service member.
 - **A component reads outward, not inward.** It may read service facades, public node contracts,
-  shared data and other components' public files. It never reads a service-private, node-private or
-  act-private file.
+  shared data, other components' public files and the base game. It never reads a service-private,
+  node-private or act-private file.
 
 ## Non-negotiables
 
@@ -137,16 +137,17 @@ it fixes no file name. Its public surface is the reviewed file list in
   those; another part reads them through the owner's typed reads, and a consumer outside the act
   reads the published `shared/act_live.gd` snapshot.
 - **The entry is not a locator.** A service that needs another service preloads its facade; a
-  service that needs the scene reads `WORLD`; nothing but `main.gd` names `main`
+  service that needs the bound world or player reads `WORLD`; nothing but `main.gd` names `main`
   (the static gate fails on any other shipped file, `tests/` excepted). A new
   long-running service joins the lifecycle with `on_world(host)`, `on_world_closed()`,
   `on_player(body)` and `shutdown()`, and one line in the entry's service list.
-- **One game boundary.** A base-game import lives only in `<service>/game.gd`; a `game.gd` exists
-  only in a game-layer service directory; only that service's own files import it. Every other file
-  reads the game through a facade, and the `/root/Settings` and `/root/Mods` literals obey the same
-  rule. The static gate fails a new base-game import outside one. The body component is the one
-  exception: it reads the base game directly, with no accessor file and no world facade
-  (provisional; see `ARCHITECTURE.md`).
+- **Base-game access.** A service or a component reads the base game where it uses it: a base-game
+  script dependency sits in its top preload block, and it may name a base-game autoload directly.
+  The act and the per-body node trees read it through service facades and node contracts; `shared/`
+  stays game-free and takes values as arguments. `game.gd` is deprecated: no new file of that name
+  and no new member in an existing one, and the legacy accessors are frozen and removed as their
+  last members drain. Direct access does not bypass a service's own contract, and no file reaches
+  into another service's internals.
 - **No preload re-exports.** A file uses only the preload consts it declares. Reaching another
   module's `const … := preload(...)` fails the gate; enums, nested classes and plain constants stay
   reachable, and `GAME.X` is the one allowed re-export.

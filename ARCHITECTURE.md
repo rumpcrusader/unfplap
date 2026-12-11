@@ -13,7 +13,8 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 
 ## Services
 
-- `config`, `world` — process statics. `world` is the one live-scene read facade and the world gate.
+- `config`, `world` — process statics. `world` owns the bound world and player and the shared scene
+  rules; it never answers whether.
 - `hud`, `dialogue`, `audio` — process services. `dialogue` holds the conversation bridge and the
   model transport; `audio` holds the cue pool and the outside-act smack.
 - `mares` — the live rosters, act readiness and the durable identity gate; it creates the
@@ -37,9 +38,9 @@ node tree: no facade and no scene contract. Its shape inside the directory is fr
 
 The registry names the component's scope and its public files. Only those files may be preloaded
 from outside; every other file is private. A component reads service facades, public node
-contracts, shared data and other components' public files, and never a private file of another
-owner. A shared module reads shared data and a component's public files, and no service facade, node
-tree or game accessor. A component ships `docs/<id>.md`.
+contracts, shared data, other components' public files and the base game, and never a private file
+of another owner. A shared module reads shared data and a component's public files, and no service
+facade, node tree or base-game script. A component ships `docs/<id>.md`.
 
 `body/` is the first component: the stable mare and player body handles, the form record they carry,
 the presented-body game reads they answer directly and the passive physical, coat, tail, wing and
@@ -51,12 +52,11 @@ presentation modules remain act parts under `act/body/`, and they read it withou
 presented-body reads belong to `body/` alone, so the act's presentation package sits on the
 body-access ledger with every other consumer, and the ledger may only shrink.
 
-`body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
-and its presented-body reads do not route through the world facade; the exception is provisional,
-and a formal contract for direct component game access is pending. The navigator view, the scene
-rest release, the bound player resolution and the camera read still use the world service. A
-base-game resource is preloaded by its full `res://world/…` or `res://player/…` path; a
-mod-to-mod preload stays relative to the file that names it.
+A service or component reads the base game directly where it uses it. `body/`'s presented-body
+reads do not route through the world facade. The navigator view, the scene rest release, the bound
+player resolution and the camera read still use the world service. A base-game resource is preloaded
+by its full `res://world/…` or `res://player/…` path; a mod-to-mod preload stays relative to the
+file that names it.
 
 ## The act
 

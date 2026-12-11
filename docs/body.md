@@ -128,11 +128,10 @@ its own release.
 
 ## Game access
 
-`body/` is the one component allowed to read the base game directly: it carries no `game.gd`
-accessor and its presented-body reads do not route through the world facade. The exception is
-provisional and awaits a formal contract. The navigator view, the scene rest release, the bound
-player resolution and the camera read still go through the world service. A direct read keeps the
-accessor layer's quiet answer — a missing member is a typed zero, never an error.
+`body/` reads the base game directly where it uses it; its presented-body reads do not route
+through the world facade. The navigator view, the scene rest release, the bound player resolution
+and the camera read still go through the world service. A direct read keeps the quiet answer — a
+missing member is a typed zero, never an error.
 
 ## Raw access
 

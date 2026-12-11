@@ -233,7 +233,7 @@ func hand_frame(side: MODEL.Side) -> Transform3D:
 	var hand := _hand_driver()
 	if not is_instance_valid(hand) or not hand.has_method("hand_frame"):
 		return Transform3D(Basis(), Vector3.INF)
-	return _ctx().player.anon().hand_frame(hand, MODEL.side_key(side))
+	return _ctx().player.hand_frame(hand, MODEL.side_key(side))
 
 
 func hold(side: MODEL.Side, frame: Transform3D) -> void:
@@ -247,7 +247,7 @@ func hold(side: MODEL.Side, frame: Transform3D) -> void:
 	if frame.is_finite():
 		_held[key] = frame
 	if _ctx() != null and _ctx().player != null:
-		_ctx().player.anon().set_hold_target(hand, key, frame, "rub")
+		_ctx().player.set_hold_target(hand, key, frame, "rub")
 
 
 func release_hold(side: MODEL.Side) -> void:
@@ -256,7 +256,7 @@ func release_hold(side: MODEL.Side) -> void:
 	if not is_instance_valid(hand) or not hand.has_method("clear_hold_target"):
 		return
 	if _ctx() != null and _ctx().player != null:
-		_ctx().player.anon().clear_hold_target(hand, MODEL.side_key(side))
+		_ctx().player.clear_hold_target(hand, MODEL.side_key(side))
 
 
 ## Clear both game holds while the body handle still answers. Without this the last palm target

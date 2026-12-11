@@ -22,6 +22,7 @@ const Hud := preload("res://mods/unfplap/hud/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
@@ -188,7 +189,7 @@ func _form_offer(mare: Node3D, line: String) -> void:
 	var id := PONY_ID.of(mare)
 	if id.is_empty():
 		return
-	var form := "pony" if WORLD.player_is_pony() else "human"
+	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
 	var rows := OFFER.rows(form, view)
 	if rows.is_empty():
@@ -271,7 +272,7 @@ func _take_idle_q() -> void:
 	if not is_instance_valid(body) or body.get("seat") == null:
 		return
 	_q_idle_owned = true
-	_q_idle = WORLD.anon().q_held()
+	_q_idle = PlayerBody.bound().q_held()
 
 
 ## Give the idle value back on the first free frame after the act, and only then: while the lock is
@@ -287,7 +288,7 @@ func _pay_idle_q() -> void:
 		return
 	_q_idle_owned = false
 	if is_instance_valid(WORLD.player_rig()):
-		WORLD.anon().set_q_held(_q_idle)
+		PlayerBody.bound().set_q_held(_q_idle)
 
 
 func _hint_text_for(proposal: TARGET.Proposal) -> String:

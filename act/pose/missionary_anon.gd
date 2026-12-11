@@ -96,7 +96,7 @@ func install(context: T.Context) -> bool:
 	if context.player == null or not WORLD.ready() or not context.player.live():
 		return false
 	var player := context.player
-	avatar = player.anon().body()
+	avatar = player.avatar()
 	if not is_instance_valid(avatar):
 		return false
 	skeleton = player.avatar_skeleton()

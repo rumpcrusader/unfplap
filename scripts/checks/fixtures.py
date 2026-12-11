@@ -138,7 +138,6 @@ ALLOWED = (
     ("body/player_body.gd", "anatomy/anon/node.gd"),
 )
 FORBIDDEN = (
-    ("mares/api.gd", "body/physical.gd"),
     ("anatomy/core.gd", "mares/api.gd"),
     ("anatomy/core.gd", "history/api.gd"),
     ("anatomy/core.gd", "res://world/life/player_form.gd"),
@@ -161,7 +160,6 @@ FORBIDDEN = (
     ("anatomy/coat.gd", "body/physical.gd"),
     ("shared/x.gd", "body/physical.gd"),
     ("body/body.gd", "world/views/navigator.gd"),
-    ("body/body.gd", "world/views/bed.gd"),
     ("body/body.gd", "world/game.gd"),
     ("world/api.gd", "body/physical.gd"),
 )

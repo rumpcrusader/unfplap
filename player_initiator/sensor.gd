@@ -8,6 +8,7 @@ extends RefCounted
 ## standing case offers the first candidate whose rows pass.
 
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
@@ -85,7 +86,7 @@ func lying(mares: Mares, view: View) -> Types.ActReady:
 
 ## The pony lying in the seat beside a seated human Anon, or null without an occupied couch.
 static func beside() -> Node3D:
-	var seat: Node = WORLD.anon().seat()
+	var seat: Node = PlayerBody.bound().seat()
 	if not is_instance_valid(seat) or not seat.has_meta("couch"):
 		return null
 	var couch: Variant = seat.get_meta("couch")

@@ -130,7 +130,7 @@ func release() -> void:
 	if _captured:
 		_captured = false
 		if _body != null and _ctx != null and _ctx.player != null:
-			var anon := _ctx.player.anon()
+			var anon := _ctx.player
 			if _owns_eye:
 				anon.set_stand_eye(_saved_stand_eye)
 				anon.set_eye_height(_saved_eye_height)
@@ -194,7 +194,7 @@ func _can_own_eye() -> bool:
 func _write_stand_eye(eye: float) -> void:
 	if _ctx == null or _ctx.player == null:
 		return
-	var anon := _ctx.player.anon()
+	var anon := _ctx.player
 	anon.set_stand_eye(eye)
 	anon.set_eye_height(eye)
 	anon.set_eye_y(eye)
@@ -346,7 +346,7 @@ func _apply(player: PlayerBody, plan: Plan, bed := false) -> void:
 	var first := not _captured
 	_capture()
 	player.set_rig_yaw(plan.yaw)
-	var anon := _ctx.player.anon()
+	var anon := _ctx.player
 	anon.set_pitch(plan.aim_pitch)
 	if plan.eye > 0.0 and anon.seat() == null:
 		_write_stand_eye(plan.eye)
@@ -375,7 +375,7 @@ func _apply(player: PlayerBody, plan: Plan, bed := false) -> void:
 		# The game owns the camera's pitch write only through its own look; the frozen rig writes none
 		# else applies it, so the act writes the authored pitch on the camera the placement chose.
 		var eye_view := _ctx.player.camera()
-		if anon.form() == null and is_instance_valid(eye_view):
+		if anon.form_driver() == null and is_instance_valid(eye_view):
 			eye_view.rotation.x = plan.aim_pitch
 		var view_ctl := _ctx.camera.view_controller() if _ctx.camera != null else null
 		if view_ctl != null:
@@ -469,7 +469,7 @@ func _gap() -> float:
 ## Zero is the part's "leave his eye alone", which is what a seated rig and a pony rig ask for; a
 ## rig that keeps no finite eye line cannot be solved, so the plan stays invalid and nothing moves.
 func _stance_eye() -> float:
-	var anon := _ctx.player.anon()
+	var anon := _ctx.player
 	if anon.seat() != null:
 		return 0.0
 	if is_nan(anon.stand_eye()):
@@ -501,7 +501,7 @@ func _base_eye() -> float:
 	var reported := _ctx.player.eye_height()
 	if not is_nan(reported):
 		return reported
-	var stand := _ctx.player.anon().stand_eye()
+	var stand := _ctx.player.stand_eye()
 	if not is_nan(stand):
 		return stand
 	return 1.6
@@ -546,7 +546,7 @@ func _capture() -> void:
 		return
 	_captured = true
 	_body = _ctx.player
-	var anon := _ctx.player.anon()
+	var anon := _ctx.player
 	var pitch := anon.pitch()
 	if not is_nan(pitch):
 		_saved_pitch = pitch

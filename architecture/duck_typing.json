@@ -1,7 +1,8 @@
 {
   "allowed": [
-    "world/game.gd",
-    "config/game.gd"
+    "body/player_body.gd",
+    "config/game.gd",
+    "world/game.gd"
   ],
   "baseline": [
     {

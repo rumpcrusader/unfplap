@@ -1,7 +1,7 @@
 extends Node
 ## The player part: the human player's mesh on his Hips, its placement, shaping and throb.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PlayerBody := preload("../body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/player")
 
@@ -101,7 +101,8 @@ var aim_opening := Vector3.ZERO
 
 
 func _ensure() -> bool:
-	if WORLD.anon().form_is_young() or WORLD.anon().form_is_pony():
+	var player := PlayerBody.bound()
+	if player.is_young() or player.is_pony():
 		return false
 	if is_instance_valid(_mesh) and not _mesh.is_inside_tree():
 		_drop_mesh()
@@ -189,7 +190,7 @@ func _apply_material() -> void:
 	mat.set_shader_parameter("normal_texture", load(NRM_PATH))
 	_mesh.set_surface_override_material(0, mat)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	WORLD.anon().exclude_from_outline(_mesh)
+	PlayerBody.bound().exclude_from_outline(_mesh)
 
 
 func _apply_ready() -> void:

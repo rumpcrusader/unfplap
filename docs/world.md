@@ -49,10 +49,6 @@ removal cannot crash the caller. A view holds no service and no act state, write
 construction, and is the surface every consumer outside the world service uses for the scene reads
 it owns.
 
-An Anon view is bound to the player handle by the service, so its player members take no node; the
-presentation and the hand or torso driver it acts on are still passed because a caller may hold a
-different one. The presented body's own reads are the body component's; `docs/body.md` owns them.
-
 ## The rest family and the navigator
 
 A bed view binds whichever rest-family node holds the row a member reads: the bed itself for the

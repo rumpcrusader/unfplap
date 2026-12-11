@@ -894,7 +894,7 @@ func _eye_line_now(ctx: T.Context) -> float:
 	var eye := player.eye_height()
 	if not is_nan(eye):
 		return eye
-	var stand := player.anon().stand_eye()
+	var stand := player.stand_eye()
 	return stand if not is_nan(stand) else 1.6
 
 
@@ -928,14 +928,14 @@ func mouse_sensitivity() -> float:
 	var player := ctx.player if ctx != null else null
 	if player == null:
 		return 0.0022
-	var value := player.anon().look_sensitivity()
+	var value := player.look_sensitivity()
 	return value if not is_nan(value) else 0.0022
 
 
 func invert_y() -> bool:
 	var ctx := _ctx()
 	var player := ctx.player if ctx != null else null
-	return player.anon().invert_y() if player != null else false
+	return player.invert_y() if player != null else false
 
 
 ## The player's eye camera, or null.

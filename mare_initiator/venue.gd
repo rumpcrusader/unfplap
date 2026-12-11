@@ -3,6 +3,7 @@ extends RefCounted
 ## returns plain values. The node owns the reasons, the pacing and the wording.
 
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
@@ -173,7 +174,7 @@ func find_bed_for(pony: Node3D) -> Dictionary:
 
 ## The bed the player is already on, through his couch's rest view.
 func player_bed_node() -> Node3D:
-	var seat := WORLD.anon().seat()
+	var seat := PlayerBody.bound().seat()
 	if not is_instance_valid(seat) or not seat.has_meta("couch"):
 		return null
 	var couch: Variant = seat.get_meta("couch")

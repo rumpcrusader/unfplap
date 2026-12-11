@@ -424,87 +424,6 @@ class FakeWingedIdentity extends Resource:
 		return true
 
 
-## The desktop pose driver the Anon body wraps: the torso pose, the rest-hand pair and the holds.
-class FakePoseDriver extends Node3D:
-	var torsos: Array = []
-	var rest: Array = []
-	var clears: Array = []
-	var holds: Array = []
-	var releases: Array = []
-	var palm := Transform3D.IDENTITY
-
-	func apply_torso_pose(hip: Node3D, facing: Basis) -> void:
-		torsos.append([hip, facing])
-
-	func set_rest_hand_targets(left: Node3D, right: Node3D) -> void:
-		rest.append([left, right])
-
-	func clear_rest_hand_targets(left: Node3D, right: Node3D) -> void:
-		clears.append([left, right])
-
-	func set_hold_target(side: String, frame: Transform3D, kind := "hold") -> void:
-		holds.append([side, frame, kind])
-
-	func clear_hold_target(side: String) -> void:
-		releases.append(side)
-
-	func hand_frame(side: String) -> Transform3D:
-		palm.origin = Vector3.ZERO
-		return palm if side == "right" else Transform3D.IDENTITY
-
-
-## A desktop Anon body with only the one nullable member the act parks and restores.
-class FakeAvatar extends Node3D:
-	var desktop_pose_driver: Variant = null
-
-
-## The player rig the Anon view binds: the private members it writes and the body it resolves.
-class FakeAnonPlayer extends FakePlayer:
-	var _pitch := 0.0
-	var _stand_eye := 1.5
-	var _eye_height := 1.5
-	var _q_held := false
-	var _space_hold := 0.0
-	var _rest_held := false
-	var knockdown: Variant = null
-	var stand_ups := 0
-	var sits: Array = []
-	var sleeps := 0
-	var eye_y := 0.0
-
-	func _set_eye_y(value: float) -> void:
-		eye_y = value
-
-	func force_stand_up() -> void:
-		stand_ups += 1
-
-	func sit_on(seat: Node3D) -> bool:
-		sits.append(seat)
-		return true
-
-	func toggle_couch_sleep() -> bool:
-		sleeps += 1
-		return true
-
-
-## The form driver the view clamps and whose kind the form readers report.
-class FakeFormDriver extends Node:
-	var form := {}
-	var clamps := 0
-
-	func clamp_view() -> void:
-		clamps += 1
-
-
-## The knockdown handle his body carries.
-class FakeKnockdown extends RefCounted:
-	var starts: Array = []
-
-	func start(body: Node3D, direction: Vector3) -> void:
-		starts.append([body, direction])
-
-
-
 ## Her own awareness facing, which the gaze fallback reads off the body.
 class FakeAwarePony extends Node3D:
 	var forward := Vector3.FORWARD
@@ -782,9 +701,7 @@ func run() -> void:
 	_check_place_and_ops()
 	_check_kiss_and_settings()
 	_check_turn_and_wing_accessors()
-	_check_pose_accessors()
 	_check_views()
-	_check_anon_view()
 	_check_bed_view()
 	_check_release_rest()
 	_check_director_and_story()
@@ -927,13 +844,6 @@ func _check_accessors() -> void:
 	check(GAME.seat_of(player) == seat, "the rig's seat is read")
 	check(GAME.seat_of(plain) == null, "a standing rig has no seat")
 
-	player.controls_locked = true
-	check(GAME.controls_locked(player), "a held rig reads locked")
-	GAME.set_controls_locked(player, false)
-	check(not player.controls_locked, "the hold is released")
-	check(not GAME.controls_locked(plain), "an absent hold flag reads unlocked")
-	GAME.set_controls_locked(null, true)
-
 	check(GAME.menu_panel(game, "settings_menu") == null, "an absent panel reads null")
 	var save_menu := FakePanel.new()
 	game.save_menu = save_menu
@@ -975,28 +885,11 @@ func _check_accessors() -> void:
 	check(player.controls_locked, "the hold is restored after the chat opens")
 	check(not GAME.open_chat(null, player), "no world opens no chat")
 
-	var pony := FakeBody.new()
-	root.add_child(pony)
-	var anon := Node3D.new()
-	anon.name = "AnonBody"
-	player.add_child(anon)
-	check(GAME.anon_body_of(player) == anon, "Anon's body is found under the rig")
-	check(GAME.anon_body_of(plain) == null, "a rig without Anon's body answers null")
-	anon.queue_free()
-
 	check(GAME.headset_view(null) == false, "no world is no headset")
 	check(GAME.game_player(null) == null, "no world has no game player")
 	check(GAME.chat_box(null) == null, "no world has no chat box")
-	check(is_nan(GAME.eye_height(null)), "no rig answers NAN")
-
-	check(GAME.eye_height(player) == player.eye_line, "the rig's eye line is read")
-	check(is_nan(GAME.eye_height(plain)), "a rig without the read answers NAN")
-	GAME.set_eye_y(pony, 1.4)
-	check(pony.eye_y == 1.4, "the eye setter writes the line")
 	var bare := FakePlainBody.new()
 	root.add_child(bare)
-	GAME.set_eye_y(bare, 1.4)
-	check(bare.eye_y == 0.0, "a rig without the setter is left alone")
 
 	var bed := Node3D.new()
 	bed.set_meta("mattress_top", 0.6)
@@ -1008,7 +901,6 @@ func _check_accessors() -> void:
 	check(GAME.bed_of(null) == null, "no collider is no bed")
 
 	chat.queue_free()
-	pony.queue_free()
 	bare.queue_free()
 	bed.queue_free()
 	seat.free()
@@ -1461,76 +1353,6 @@ func _check_turn_and_wing_accessors() -> void:
 	plain.queue_free()
 
 
-## The pose accessors the Anon body, the pose recipes and the pose rig read: the desktop driver and
-## its ops, her awareness facing and the joint-limit clamp.
-func _check_pose_accessors() -> void:
-	var plain := Node.new()
-	root.add_child(plain)
-	var driver := FakePoseDriver.new()
-	root.add_child(driver)
-	var left := Node3D.new()
-	var right := Node3D.new()
-	root.add_child(left)
-	root.add_child(right)
-
-	GAME.apply_torso_pose(driver, left, Basis.IDENTITY)
-	check(driver.torsos.size() == 1 and driver.torsos[0][0] == left,
-		"the torso pose reaches the body's own driver")
-	GAME.apply_torso_pose(plain, left, Basis.IDENTITY)
-	GAME.apply_torso_pose(null, left, Basis.IDENTITY)
-	check(driver.torsos.size() == 1, "a driver without the torso pose takes no call")
-	GAME.set_rest_hand_targets(driver, left, right)
-	check(driver.rest.size() == 1 and driver.rest[0] == [left, right],
-		"the rest-hand pair reaches the body's own driver")
-	GAME.set_rest_hand_targets(plain, left, right)
-	GAME.set_rest_hand_targets(null, left, right)
-	check(driver.rest.size() == 1, "a driver without the rest-hand pair takes no call")
-	GAME.clear_rest_hand_targets(driver, left, right)
-	check(driver.clears.size() == 1 and driver.clears[0] == [left, right],
-		"the rest-hand release reaches the body's own driver")
-	GAME.clear_rest_hand_targets(plain, left, right)
-	GAME.clear_rest_hand_targets(null, left, right)
-	check(driver.clears.size() == 1, "a driver without the release takes no call")
-
-	var frame := Transform3D(Basis.IDENTITY, Vector3.ONE)
-	GAME.set_hold_target(driver, "left", frame, "rub")
-	check(driver.holds.size() == 1 and driver.holds[0] == ["left", frame, "rub"],
-		"the palm hold reaches the body's own driver")
-	GAME.set_hold_target(plain, "left", frame, "rub")
-	GAME.set_hold_target(null, "left", frame, "rub")
-	check(driver.holds.size() == 1, "a driver without the palm hold takes no call")
-	GAME.clear_hold_target(driver, "left")
-	check(driver.releases == ["left"], "the palm release reaches the body's own driver")
-	GAME.clear_hold_target(plain, "left")
-	GAME.clear_hold_target(null, "left")
-	check(driver.releases.size() == 1, "a driver without the palm release takes no call")
-	check(GAME.hand_frame(driver, "right").origin.is_finite(), "the rig's live palm frame is read")
-	check(not GAME.hand_frame(plain, "right").origin.is_finite(),
-		"a driver without the palm frame answers an infinite origin")
-	check(not GAME.hand_frame(null, "right").origin.is_finite(),
-		"no driver answers no palm frame")
-
-	var avatar := FakeAvatar.new()
-	root.add_child(avatar)
-	check(GAME.desktop_pose_driver(avatar) == null, "a body with no driver answers null")
-	avatar.desktop_pose_driver = driver
-	check(GAME.desktop_pose_driver(avatar) == driver, "the body's own pose driver is read")
-	check(GAME.desktop_pose_driver(null) == null, "no body has no pose driver")
-	GAME.set_desktop_pose_driver(avatar, null)
-	check(GAME.desktop_pose_driver(avatar) == null, "the parked driver write lands on the body")
-	GAME.set_desktop_pose_driver(avatar, driver)
-	check(GAME.desktop_pose_driver(avatar) == driver, "the restore write lands on the body")
-	GAME.set_desktop_pose_driver(plain, driver)
-	GAME.set_desktop_pose_driver(null, driver)
-	check(not "desktop_pose_driver" in plain, "a body without the member takes no write")
-
-	avatar.queue_free()
-	driver.queue_free()
-	left.queue_free()
-	right.queue_free()
-	plain.queue_free()
-
-
 ## The bound views: one cached handle per node, the accessor answer on the live node, the typed
 ## zero on an absent one, and the cache dropped by every bind.
 func _check_views() -> void:
@@ -1582,129 +1404,6 @@ func _check_views() -> void:
 	pony.queue_free()
 	turning.queue_free()
 	game.queue_free()
-
-
-## Anon's bound view: the facade's player handle behind every player member, the cached handle, the
-## typed zero once unbound, and the form readers the facade and the act gates delegate to.
-func _check_anon_view() -> void:
-	WORLD.unbind()
-	var game := FakeGame.new()
-	root.add_child(game)
-	var player := FakeAnonPlayer.new()
-	root.add_child(player)
-	var avatar := FakeAvatar.new()
-	avatar.name = "AnonBody"
-	player.add_child(avatar)
-	var seat := FakeSeat.new()
-	root.add_child(seat)
-	player.seat = seat
-	var form := FakeFormDriver.new()
-	form.form = {"kind": "pony", "age": "young"}
-	root.add_child(form)
-	form.add_to_group("player_pony_form")
-	player.form_driver = form
-	var knockdown := FakeKnockdown.new()
-	player.knockdown = knockdown
-	WORLD.bind_world(game)
-	WORLD.bind_player(player)
-
-	var view := WORLD.anon()
-	check(view == WORLD.anon(), "an Anon view is cached for the bound rig")
-	check(view.seat() == seat, "the view reads his seat")
-	check(not view.controls_locked(), "a released rig reads unlocked")
-	view.set_controls_locked(true)
-	check(player.controls_locked, "the controls lock reaches his rig")
-	view.force_stand_up()
-	check(player.stand_ups == 1, "the stand-up reaches his rig")
-	check(is_equal_approx(view.eye_height(), player.eye_line), "the view reads his eye line")
-	view.set_eye_y(1.3)
-	view.set_stand_eye(1.4)
-	view.set_eye_height(1.45)
-	check(is_equal_approx(player.eye_y, 1.3) and is_equal_approx(player._stand_eye, 1.4)
-		and is_equal_approx(player._eye_height, 1.45), "the eye writes reach his rig")
-	view.set_pitch(0.4)
-	check(is_equal_approx(view.pitch(), 0.4), "the look pitch is written and read")
-	check(view.form() == form, "the view reads his form driver")
-	check(view.form_is_pony() and view.form_is_young(), "the live form is a pony and young")
-	check(WORLD.player_is_pony(), "the facade reads the same form through the view")
-	form.form = {"kind": "pony", "age": "adult"}
-	check(view.form_is_pony() and not view.form_is_young(), "an adult pony is not young")
-	form.form = {"kind": "human"}
-	check(not view.form_is_pony() and not WORLD.player_is_pony(), "a human form is not a pony")
-	view.clamp_view()
-	check(form.clamps == 1, "the form's own view limit takes the call")
-	check(view.body() == avatar, "the view reads his body under the rig")
-	check(not view.q_held(), "a rig with no Q hold reads false")
-	view.set_q_held(true)
-	check(view.q_held(), "the Q hold is written and read")
-	view.set_space_hold(0.25)
-	view.set_rest_held(true)
-	check(is_equal_approx(player._space_hold, 0.25) and player._rest_held,
-		"the seated holds reach his rig")
-
-	var rest := FakeSeat.new()
-	root.add_child(rest)
-	check(view.sit_on(rest) and player.sits == [rest], "the seat call reaches his rig")
-	check(view.toggle_couch_sleep() and player.sleeps == 1, "the recline reaches his rig")
-
-	var driver := FakePoseDriver.new()
-	root.add_child(driver)
-	var left := Node3D.new()
-	var right := Node3D.new()
-	root.add_child(left)
-	root.add_child(right)
-	check(view.hand_frame(driver, "right").origin.is_finite(), "the view reads a live palm frame")
-	view.set_hold_target(driver, "left", Transform3D(Basis.IDENTITY, Vector3.ONE), "rub")
-	check(driver.holds.size() == 1 and driver.holds[0][0] == "left",
-		"the palm hold reaches the driver")
-	view.clear_hold_target(driver, "left")
-	check(driver.releases == ["left"], "the palm release reaches the driver")
-	view.apply_torso_pose(driver, left, Basis.IDENTITY)
-	check(driver.torsos.size() == 1 and driver.torsos[0][0] == left,
-		"the torso pose reaches the driver")
-	view.set_rest_hand_targets(driver, left, right)
-	view.clear_rest_hand_targets(driver, left, right)
-	check(driver.rest.size() == 1 and driver.clears.size() == 1,
-		"the rest-hand pair and its release reach the driver")
-	check(view.pose_driver() == null, "a body with no driver answers null")
-	avatar.desktop_pose_driver = driver
-	check(view.pose_driver() == driver, "the view reads his body's pose driver")
-	view.set_pose_driver(null)
-	check(avatar.desktop_pose_driver == null, "the parked driver write lands on his body")
-	view.set_pose_driver(driver)
-	check(avatar.desktop_pose_driver == driver, "the restore write lands on his body")
-
-	check(view.knockdown() == knockdown, "the view reads his knockdown handle")
-	check(view.start_knockdown(Vector3.FORWARD), "the knockdown starts through the view")
-	check(knockdown.starts.size() == 1 and knockdown.starts[0][0] == player,
-		"the knockdown takes his body")
-
-	WORLD.bind_player(player)
-	check(WORLD.anon() != view, "a player bind drops the Anon view")
-	check(WORLD.anon() == WORLD.anon(), "the new bind caches its own Anon view")
-	WORLD.unbind()
-	var gone := WORLD.anon()
-	check(gone.seat() == null and gone.body() == null, "an unbound view answers no handle")
-	check(not gone.controls_locked() and not gone.q_held(), "an unbound view reads false")
-	check(gone.form() == null and gone.pose_driver() == null, "an unbound view has no form")
-	check(is_nan(gone.pitch()) and is_nan(gone.eye_height()), "an unbound view answers NAN")
-	check(not gone.sit_on(null) and not gone.toggle_couch_sleep(),
-		"an unbound view takes no seat or recline")
-	check(gone.knockdown() == null and not gone.start_knockdown(Vector3.UP),
-		"an unbound view takes no knockdown")
-	check(not gone.hand_frame(null, "right").origin.is_finite(),
-		"an unbound view answers an infinite palm frame")
-
-	form.remove_from_group("player_pony_form")
-	game.queue_free()
-	player.queue_free()
-	avatar.queue_free()
-	seat.queue_free()
-	rest.queue_free()
-	form.queue_free()
-	driver.queue_free()
-	left.queue_free()
-	right.queue_free()
 
 
 ## The bed view: the couch, rest and seating members behind the facade's cached handle, the typed

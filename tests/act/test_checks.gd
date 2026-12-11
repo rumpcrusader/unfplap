@@ -137,10 +137,10 @@ func _check_young_player_gate() -> void:
 	driver.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "young", "eyes": "blue"}
 	driver.add_to_group("player_pony_form")
 	root.add_child(driver)
-	check(WORLD.anon().form_is_young(), "the young player form is live")
+	check(PLAYER_BODY.bound().is_young(), "the young player form is live")
 	check(not CHECKS.can_start(_ctx), "a young player cannot start an act")
 	driver.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "adult", "eyes": "blue"}
-	check(not WORLD.anon().form_is_young(), "the adult player form is not young")
+	check(not PLAYER_BODY.bound().is_young(), "the adult player form is not young")
 	check(CHECKS.can_start(_ctx), "the same ready setup starts for an adult player")
 	root.remove_child(driver)
 	driver.free()

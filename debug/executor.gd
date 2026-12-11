@@ -6,6 +6,7 @@ extends Node
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FACE := preload("res://mods/unfplap/body/face.gd")
@@ -959,7 +960,7 @@ func _aimed_mare() -> AimedMare:
 func _aimed_pony(view: Camera3D) -> Node:
 	if not is_instance_valid(WORLD.player_rig()) or not WORLD.ready():
 		return null
-	if not WORLD.anon().form_is_pony():
+	if not PlayerBody.bound().is_pony():
 		var reach: Node = WORLD.interactor()
 		if is_instance_valid(reach) and reach.get("cradled") == true:
 			var held: Variant = reach.get("held")

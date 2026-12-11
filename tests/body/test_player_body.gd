@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The stable player handle: the rig and the visible body, the typed player view, the camera, the
-## player predicates, the rig-targeted eye/seat/control/marker writes and the rest-hand and
+## The stable player handle: the rig and the visible body, the desktop avatar, the bound resolver,
+## the player predicates, the rig-targeted eye/seat/control/marker writes and the rest-hand and
 ## hold-target passthroughs.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/body/test_player_body.gd
@@ -23,6 +23,8 @@ class FakeRig extends CharacterBody3D:
 	var camera: Camera3D = null
 	var seat: Node = null
 	var form_driver: Node = null
+	var mouse_sensitivity := 0.0025
+	var invert_y := true
 	var controls_locked := false
 	var _stand_eye := 1.7
 	var _eye_height := 1.7
@@ -98,6 +100,10 @@ class FakeKnockdown extends Node:
 ## The live player form the game's own reader sees; the group is the game's.
 class FakeForm extends Node:
 	var form: Dictionary = {}
+	var clamps := 0
+
+	func clamp_view() -> void:
+		clamps += 1
 
 
 var _game: FakeGame
@@ -156,6 +162,7 @@ func run() -> void:
 	_check_seat_and_markers()
 	_check_rig_writes()
 	_check_presentation_lease()
+	_check_bound()
 	if failures == 0:
 		print("ACT_BODY_PLAYER_PASS")
 	finish()
@@ -193,7 +200,7 @@ func _check_avatar_views() -> void:
 	skeleton.name = "Skeleton3D"
 	skeleton.add_bone("Head")
 	_avatar.add_child(skeleton)
-	check_same(player.avatar_skeleton(), skeleton, "the avatar skeleton is the visible body's")
+	check_same(player.avatar_skeleton(), skeleton, "the avatar skeleton is the desktop avatar's")
 	var left := player.avatar_hand_offset("left")
 	check(left.origin.is_equal_approx(Vector3(0.0, 0.0, 0.07)),
 		"the palm offset falls back to 7 cm")
@@ -247,8 +254,8 @@ func _check_camera() -> void:
 
 func _check_player_view() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
-	check_same(player.anon()._bound(), _rig, "the typed player view is bound to the rig")
-	check_same(player.anon(), player.anon(), "the typed player view is stable")
+	check_same(player.avatar(), _avatar, "the desktop avatar is the AnonBody under the rig")
+	check_null(player.form_driver(), "a plain rig has no form driver")
 	check(not player.is_pony(), "a plain human rig is not a pony")
 	check(not player.is_young(), "a plain human rig is not young")
 	_form.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "young", "eyes": "blue"}
@@ -259,7 +266,12 @@ func _check_player_view() -> void:
 	check(not player.is_young(), "the adult form is not young")
 	var form := Node.new()
 	_rig.form_driver = form
-	check_same(player.anon().form(), form, "the player form read is the typed view's")
+	check_same(player.form_driver(), form, "the form driver is the rig's own")
+	player.clamp_view()
+	check_eq(_form.clamps, 0, "a form without the view limit takes no call")
+	_rig.form_driver = _form
+	player.clamp_view()
+	check_eq(_form.clamps, 1, "the form's own view limit takes the call")
 	_rig.form_driver = null
 	form.free()
 	_form.remove_from_group("player_pony_form")
@@ -278,6 +290,9 @@ func _check_eye_line() -> void:
 	var player := PLAYER_BODY.new(_rig, _avatar)
 	check_approx(player.eye_height(), 1.72, "the eye height is the rig's own report")
 	check_approx(player.eye_placement(), 1.7, "the eye placement is the rig's live field")
+	check_approx(player.stand_eye(), 1.7, "the standing eye line is the rig's own field")
+	check_approx(player.look_sensitivity(), 0.0025, "the look sensitivity is the rig's own")
+	check(player.invert_y(), "the inverted-look flag is the rig's own")
 	player.set_stand_eye(1.65)
 	check_approx(_rig._stand_eye, 1.65, "the stand eye writes the rig")
 	player.set_eye_height(1.66)
@@ -289,6 +304,15 @@ func _check_eye_line() -> void:
 	check_approx(_rig._pitch, 0.4, "the pitch write reaches the rig")
 	player.force_stand_up()
 	check_eq(_rig.stood_up, 1, "the stand-up is the rig's own verb")
+	var plain := Node3D.new()
+	root.add_child(plain)
+	var bare := PLAYER_BODY.new(plain)
+	check(is_nan(bare.stand_eye()), "a rig without a standing line answers NAN")
+	check(is_nan(bare.look_sensitivity()), "a rig without a look sensitivity answers NAN")
+	check(not bare.invert_y(), "a rig without the inverted flag reads false")
+	check(not bare.controls_locked(), "a rig without the controls flag reads unlocked")
+	check(not bare.q_held(), "a rig without the Q flag reads false")
+	plain.free()
 
 
 func _check_knockdown() -> void:
@@ -383,7 +407,6 @@ func _check_rig_writes() -> void:
 	check_eq(_rig.motions, 1, "the motion reset is the rig's own verb")
 	check(_rig.global_position.is_equal_approx(Vector3(4.0, 0.0, 5.0)),
 		"the motion reset puts the rig at the transform")
-	check(not player.has_method("form_driver"), "the handle exposes no form driver")
 
 
 ## The desktop avatar lease: the game's own drivers, modifiers and frame are parked and given back.
@@ -419,3 +442,35 @@ func _check_presentation_lease() -> void:
 	_avatar.remove_child(leg)
 	ik.free()
 	leg.free()
+
+
+## The world-side fallback: one handle per bound pair, re-pointed when the shown body or the rig
+## changes, and the typed zeroes while unbound.
+func _check_bound() -> void:
+	WORLD.bind_player(_rig)
+	var player := PLAYER_BODY.bound()
+	check_same(player.rig(), _rig, "the bound handle answers the world's rig")
+	check_same(PLAYER_BODY.bound(), player, "the bound handle is stable")
+	check_same(player.visible_body(), _rig, "a rig without a Body child is its own shown body")
+	var shown := Node3D.new()
+	shown.name = "Body"
+	_rig.add_child(shown)
+	check_same(PLAYER_BODY.bound(), player, "a changed shown body keeps the same handle")
+	check_same(player.visible_body(), shown, "the handle follows the newly shown body")
+	_rig.remove_child(shown)
+	shown.free()
+	check_same(PLAYER_BODY.bound(), player, "the handle stays after the shown body leaves")
+	check_same(player.visible_body(), _rig, "the shown body falls back to the rig")
+	check_same(player.node(), _rig, "the presented body is rebuilt on the fallback")
+	var other := CharacterBody3D.new()
+	root.add_child(other)
+	WORLD.bind_player(other)
+	var next := PLAYER_BODY.bound()
+	check(next != player, "a new bound rig gets a new handle")
+	check_same(next.rig(), other, "the new handle answers the new rig")
+	WORLD.bind_player(null)
+	var gone := PLAYER_BODY.bound()
+	check_null(gone.rig(), "an unbound world answers a handle with no rig")
+	check_null(gone.avatar(), "an unbound handle has no avatar")
+	check(is_nan(gone.stand_eye()), "an unbound handle answers the typed zeroes")
+	other.free()

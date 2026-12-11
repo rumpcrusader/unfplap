@@ -1243,29 +1243,8 @@ func _check_standing_cache() -> void:
 	C._set_value("glance_back_speed", glance_previous)
 
 
-## Every accessor the view reads: the live answer, and the typed zero when the member is gone.
+## The facing clear the view writes: the live answer and the typed zero when the member is gone.
 func _check_accessors() -> void:
-	var body := FakePlayer.new()
-	root.add_child(body)
-	check(near(GAME.pitch(body), 0.0), "the rig's pitch reads")
-	GAME.set_pitch(body, 0.4)
-	check(near(GAME.pitch(body), 0.4), "the pitch write lands")
-	body._pitch = null
-	check(not is_finite(GAME.pitch(body)), "a rig without a pitch answers NAN")
-	GAME.set_pitch(body, 1.0)
-	check(body._pitch == null, "a rig without a pitch takes no write")
-	check(not is_finite(GAME.pitch(null)), "no rig has no pitch")
-
-	var form := FakeForm.new()
-	root.add_child(form)
-	check(GAME.form_of(null) == null, "no rig has no form")
-	check(GAME.form_of(body) == null, "a plain rig has no form driver")
-	body.form_driver = form
-	check(GAME.form_of(body) == form, "the rig's form driver reads")
-	GAME.clamp_view(form)
-	check(form.clamps == 1, "the form applies its own view limit")
-	GAME.clamp_view(null)
-
 	var pony := FakePony.new()
 	root.add_child(pony)
 	var nav := FakeNavigator.new()
@@ -1288,7 +1267,7 @@ func _check_accessors() -> void:
 	GAME.clear_facing(no_nav)
 	check(no_nav.get_child_count() == 0, "a body without a navigator takes both clears")
 
-	for node: Node in [body, form, pony, bare, no_nav]:
+	for node: Node in [pony, bare, no_nav]:
 		node.free()
 
 

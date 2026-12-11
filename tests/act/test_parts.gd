@@ -940,7 +940,7 @@ func _check_standing_driver() -> void:
 	ctx.player = PLAYER_BODY.new(rig, avatar)
 	var part := ProbeStanding.new(ctx)
 	part.install()
-	var wrapper := WORLD.anon().pose_driver()
+	var wrapper := ctx.player.pose_driver()
 	check(wrapper is ANON_THRUST, "the standing part installs its pose wrapper")
 	check(wrapper != null and wrapper.get("session") == part,
 		"the wrapper answers the standing part")
@@ -958,7 +958,7 @@ func _check_standing_driver() -> void:
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(original.torso, 2, "the wrapper's player handle is the one it writes through")
 	part.remove()
-	check(WORLD.anon().pose_driver() == original, "the part gives the player's driver back")
+	check(ctx.player.pose_driver() == original, "the part gives the player's driver back")
 	# The wrapper is queue-freed by the part; the frame lets its deletion land before the rig goes.
 	await process_frame
 	WORLD.unbind()

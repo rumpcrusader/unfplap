@@ -4,7 +4,6 @@ extends RefCounted
 
 const GAME := preload("res://mods/unfplap/world/game.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
-const ANON_VIEW := preload("res://mods/unfplap/world/views/anon.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
 const DIRECTOR_VIEW := preload("res://mods/unfplap/world/views/director.gd")
 const STORY_VIEW := preload("res://mods/unfplap/world/views/story.gd")
@@ -19,11 +18,6 @@ const INTERACTOR_PATH := "res://player/interactor.gd"
 ## One pony's navigator leases, travel and facing, bound to her node.
 class Navigator extends NAVIGATOR_VIEW:
 	func _init(n: Node) -> void:
-		super(n)
-
-## Anon's rig, form driver, controls, eye line and seated state, bound to the facade's player.
-class Anon extends ANON_VIEW:
-	func _init(n: Node3D) -> void:
 		super(n)
 
 ## A bed, its couch/rest, one of its seats or the seating system: the rest family's rows, bound.
@@ -84,7 +78,6 @@ static var _navigators: Dictionary = {}
 static var _beds: Dictionary = {}
 static var _directors: Dictionary = {}
 static var _stories: Dictionary = {}
-static var _anon: Anon = null
 static var _inventory_view: Inventory = null
 static var _menu_view: Menu = null
 static var _relationship_view: Relationship = null
@@ -127,7 +120,6 @@ static func _clear_handles() -> void:
 	_beds.clear()
 	_directors.clear()
 	_stories.clear()
-	_anon = null
 	_inventory_view = null
 	_menu_view = null
 	_relationship_view = null
@@ -281,11 +273,6 @@ static func can_interact() -> bool:
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return false
 	return true
-
-
-## True when Anon currently presents as a pony; a scan reads it once.
-static func player_is_pony() -> bool:
-	return anon().form_is_pony()
 
 
 ## The bed or couch under a point, from the world's own support collision.
@@ -530,15 +517,6 @@ static func open_chat() -> bool:
 	if not is_instance_valid(_game) or not is_instance_valid(_player):
 		return false
 	return GAME.open_chat(_game, _player)
-
-
-## Anon's rig view, cached for the bound player; an unbound facade answers the typed zeroes.
-static func anon() -> Anon:
-	var live := is_instance_valid(_player)
-	if _anon is Anon and (not live or _anon._bound() == _player):
-		return _anon
-	_anon = Anon.new(_player if live else null)
-	return _anon
 
 
 ## Her navigator lease surface, cached per bound node.

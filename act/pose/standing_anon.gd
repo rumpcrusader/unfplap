@@ -159,8 +159,8 @@ func _lower_body_of(hip: Node3D) -> Node:
 
 
 func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
-	var avatar := player.anon().body()
-	var original := player.anon().pose_driver()
+	var avatar := player.avatar()
+	var original := player.pose_driver()
 	if not is_instance_valid(avatar) or not is_instance_valid(original):
 		return
 	var driver := ANON_THRUST.new()
@@ -171,7 +171,7 @@ func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
 	driver.session = self
 	driver.player = player
 	avatar.add_child(driver)
-	player.anon().set_pose_driver(driver)
+	player.set_pose_driver(driver)
 	_anon_thrust_driver = driver
 	var skeleton := player.avatar_skeleton()
 	if is_instance_valid(skeleton):
@@ -239,8 +239,8 @@ func _remove_anon_thrust(player: PlayerBody) -> void:
 		_chest_back.queue_free()
 	_chest_back = null
 	if player != null and is_instance_valid(_anon_thrust_driver) \
-			and player.anon().pose_driver() == _anon_thrust_driver:
-		player.anon().set_pose_driver(_anon_thrust_driver.original)
+			and player.pose_driver() == _anon_thrust_driver:
+		player.set_pose_driver(_anon_thrust_driver.original)
 	if is_instance_valid(_anon_thrust_driver):
 		_anon_thrust_driver.session = null
 		_anon_thrust_driver.queue_free()
@@ -252,7 +252,7 @@ func _remove_anon_thrust(player: PlayerBody) -> void:
 func _desktop_pose_driver(player: PlayerBody) -> Node:
 	if is_instance_valid(_anon_thrust_driver):
 		return _anon_thrust_driver
-	return player.anon().pose_driver() if player != null else null
+	return player.pose_driver() if player != null else null
 
 
 ## The body session's kiss reads; zero and inactive outside an act.

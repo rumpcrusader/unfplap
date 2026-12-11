@@ -4,7 +4,7 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PlayerBody := preload("../body/player_body.gd")
 
 var api: Node
 var player: Node = null
@@ -74,11 +74,11 @@ func _warm_now() -> void:
 		_warm_part = _part
 
 
-## The Anon body the player part binds to. The world read resolves the game body.
+## The Anon body the player part binds to. The player handle resolves the desktop avatar.
 func _player_body() -> Node3D:
 	if not is_instance_valid(player):
 		return null
-	var anon := WORLD.anon().body()
+	var anon := PlayerBody.bound().avatar()
 	if anon != null:
 		return anon
 	return player as Node3D if player is Node3D else null

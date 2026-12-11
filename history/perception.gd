@@ -3,6 +3,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const FACTS := preload("res://mods/unfplap/history/facts.gd")
@@ -17,7 +18,7 @@ static func observers(game: Node, service: MARES, partner: Node3D) -> Array:
 		return out
 	if not partner.is_inside_tree():
 		return out
-	if WORLD.anon().form_is_young():
+	if PlayerBody.bound().is_young():
 		return out
 	var list: Variant = game.get("mares")
 	if not list is Array:
@@ -58,7 +59,7 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 		return out
 	if not partner.is_inside_tree():
 		return out
-	if WORLD.anon().form_is_young():
+	if PlayerBody.bound().is_young():
 		return out
 	var list: Variant = game.get("mares")
 	if not list is Array:

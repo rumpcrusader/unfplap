@@ -54,10 +54,9 @@ body-access ledger with every other consumer, and the ledger may only shrink.
 `body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
 and its presented-body reads do not route through the world facade; the exception is provisional,
 and a formal contract for direct component game access is pending. The navigator view, the scene
-rest release and the player's Anon and camera reads still use the world service. A base-game
-resource is preloaded by its full
-`res://world/…` or `res://player/…` path; a mod-to-mod preload stays relative to the file that
-names it.
+rest release, the bound player resolution and the camera read still use the world service. A
+base-game resource is preloaded by its full `res://world/…` or `res://player/…` path; a
+mod-to-mod preload stays relative to the file that names it.
 
 ## The act
 

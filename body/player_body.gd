@@ -1,34 +1,50 @@
 extends "body.gd"
-## A stable player handle: the game's player rig, the visible body it presents and the typed player
-## view. BodyForm and World are inherited from the presentation handle; the rig-targeted writes live
-## here because the mare never uses them.
+## The player's stable handle, so every player-side read has one owner instead of a typed view over
+## the rig. The act makes its own pair when it starts; world-side readers without a handle ask
+## `bound()`, which is re-pointed when the world binds another rig or shows another body.
 
 const XrView := preload("xr.gd")
+const PlayerForm := preload("res://world/life/player_form.gd")
+const PlayerHandle := preload("player_body.gd")
 
 ## The rig the game moves, seats and controls; null outside a scene or a suite.
 var _rig: Node3D = null
 ## The avatar/body the game shows for him, else the rig itself.
 var _visible: Node3D = null
-## One typed view for the bound rig, rebuilt on a retarget.
-var _anon_view: World.Anon = null
 ## The player's XR rig view, rebuilt on a retarget like the player view.
 var _xr_view: XrView = null
+## The world-side handle `bound()` hands out, re-pointed when the bound pair changes.
+static var _bound: PlayerHandle = null
 
 
 ## Calls `super(body, "", BodyForm.default_form(body))` and keeps the rig.
 func _init(rig: Node3D = null, body: Node3D = null) -> void:
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
-	_anon_view = World.Anon.new(_rig)
 	_xr_view = XrView.new(_rig)
 	super(_visible, "", BodyForm.default_form(_visible))
+
+
+## The player handle for the world's bound rig. It is re-pointed when the world binds another rig
+## or shows another body, and answers the typed zeroes while unbound; the act does not ask for it.
+static func bound() -> PlayerHandle:
+	var rig := World.player_rig()
+	if not is_instance_valid(rig):
+		rig = null
+	var shown := World.player_body()
+	if not is_instance_valid(shown):
+		shown = null
+	if _bound == null or _bound.rig() != rig:
+		_bound = PlayerHandle.new(rig, shown)
+	elif _bound._visible != shown:
+		_bound._bind_player(rig, shown)
+	return _bound
 
 
 ## Internal: retarget the player rig and visible body. Session/actions only.
 func _bind_player(rig: Node3D, body: Node3D) -> void:
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
-	_anon_view = World.Anon.new(_rig)
 	_xr_view = XrView.new(_rig)
 	_bind(_visible, BodyForm.default_form(_visible))
 
@@ -50,6 +66,15 @@ func find_attachment(name: String) -> Node:
 ## The visible player body (AnonPony avatar, the rig's Body, or the rig).
 func visible_body() -> Node3D:
 	return _visible if is_instance_valid(_visible) else rig()
+
+
+## The desktop avatar under the rig: the AnonBody mesh the pose parts and the presentation lease
+## drive. It is not the handle's presented body, which `visible_body()` answers.
+func avatar() -> Node3D:
+	if not is_instance_valid(_rig):
+		return null
+	var found: Variant = _rig.find_child("AnonBody", true, false)
+	return found if found is Node3D and is_instance_valid(found) else null
 
 
 ## The collision body the game moves for him is the rig, like every other rig-targeted write.
@@ -81,25 +106,20 @@ class PresentationLease extends RefCounted:
 	var leg_influence := 0.0
 
 
-## The typed player view for the bound rig.
-func anon() -> World.Anon:
-	return _anon()
-
-
 ## The visible avatar's skeleton; null when the player has no desktop body.
 func avatar_skeleton() -> Skeleton3D:
-	var avatar := _anon().body()
-	if not is_instance_valid(avatar):
+	var shown := avatar()
+	if not is_instance_valid(shown):
 		return null
-	return avatar.find_child("Skeleton3D", true, false) as Skeleton3D
+	return shown.find_child("Skeleton3D", true, false) as Skeleton3D
 
 
 ## The game's palm-to-wrist offset for one side, with the measured 7 cm default.
 func avatar_hand_offset(side: String) -> Transform3D:
-	var avatar := _anon().body()
-	if is_instance_valid(avatar):
+	var shown := avatar()
+	if is_instance_valid(shown):
 		var key := "left_hand_offset" if side == "left" else "right_hand_offset"
-		var value: Variant = avatar.get(key)
+		var value: Variant = shown.get(key)
 		if value is Transform3D and (value as Transform3D).is_finite():
 			return value
 	var side_sign := -1.0 if side == "left" else 1.0
@@ -110,16 +130,16 @@ func avatar_hand_offset(side: String) -> Transform3D:
 
 ## The desktop eye relative to the avatar's head bone, from the body's own exports.
 func avatar_eye_offset() -> Transform3D:
-	var avatar := _anon().body()
+	var shown := avatar()
 	var skeleton := avatar_skeleton()
-	if not is_instance_valid(avatar) or skeleton == null:
+	if not is_instance_valid(shown) or skeleton == null:
 		return Transform3D.IDENTITY
-	var offset: Variant = avatar.get("head_offset")
+	var offset: Variant = shown.get("head_offset")
 	var head_offset: Vector3 = offset if offset is Vector3 else Vector3(0, -0.089, 0.083)
-	var forward: Variant = avatar.get("desktop_body_forward")
+	var forward: Variant = shown.get("desktop_body_forward")
 	if forward is float or forward is int:
 		head_offset.z -= float(forward)
-	var scale_value: Variant = avatar.get("model_scale")
+	var scale_value: Variant = shown.get("model_scale")
 	var model_scale := float(scale_value) if scale_value is float or scale_value is int else 1.0
 	var head := skeleton.find_bone("Head")
 	var rest := skeleton.get_bone_global_rest(head).basis.orthonormalized() \
@@ -130,11 +150,11 @@ func avatar_eye_offset() -> Transform3D:
 
 ## Show or park the visible avatar; the caller owns the presentation.
 func set_avatar_presenting(presenting: bool) -> void:
-	var avatar := _anon().body()
-	if not is_instance_valid(avatar):
+	var shown := avatar()
+	if not is_instance_valid(shown):
 		return
-	avatar.visible = presenting
-	avatar.process_mode = Node.PROCESS_MODE_INHERIT if presenting \
+	shown.visible = presenting
+	shown.process_mode = Node.PROCESS_MODE_INHERIT if presenting \
 		else Node.PROCESS_MODE_DISABLED
 
 
@@ -151,34 +171,34 @@ func xr() -> XrView:
 ## The body IK is the standing pose driver and the leg hide would collapse the authored legs, so
 ## both are parked; every other hider stays on.
 func take_presentation() -> PresentationLease:
-	var avatar := _anon().body()
-	if not is_instance_valid(avatar):
+	var shown := avatar()
+	if not is_instance_valid(shown):
 		return null
 	var lease := PresentationLease.new()
-	lease.processing = avatar.is_processing()
-	lease.transform = avatar.transform
-	lease.top_level = avatar.top_level
+	lease.processing = shown.is_processing()
+	lease.transform = shown.transform
+	lease.top_level = shown.top_level
 	lease.driver = pose_driver()
 	set_pose_driver(null)
-	var ik: Variant = avatar.get("_body_ik")
+	var ik: Variant = shown.get("_body_ik")
 	if not is_instance_valid(ik):
-		ik = avatar.find_child("BodyIK", true, false)
+		ik = shown.find_child("BodyIK", true, false)
 	if ik is SkeletonModifier3D:
 		lease.ik = ik as SkeletonModifier3D
 		lease.ik_active = lease.ik.active
 		lease.ik.active = false
-	var leg: Variant = avatar.find_child("LegHide", true, false)
+	var leg: Variant = shown.find_child("LegHide", true, false)
 	if leg is SkeletonModifier3D:
 		lease.leg_hide = leg as SkeletonModifier3D
 		lease.leg_influence = lease.leg_hide.influence
 		lease.leg_hide.influence = 0.0
 	# His placement is the act's world placement. The presentation follows the rig, so the body must
 	# not ride it: top-level for the act, with the global pose kept on the way in.
-	if not avatar.top_level:
-		var placed := avatar.global_transform
-		avatar.top_level = true
-		avatar.global_transform = placed
-	avatar.set_process(false)
+	if not shown.top_level:
+		var placed := shown.global_transform
+		shown.top_level = true
+		shown.global_transform = placed
+	shown.set_process(false)
 	return lease
 
 
@@ -192,11 +212,11 @@ func return_presentation(lease: PresentationLease) -> void:
 		lease.leg_hide.influence = lease.leg_influence
 	if is_instance_valid(lease.ik):
 		lease.ik.active = lease.ik_active
-	var avatar := _anon().body()
-	if is_instance_valid(avatar):
-		avatar.top_level = lease.top_level
-		avatar.transform = lease.transform
-		avatar.set_process(lease.processing)
+	var shown := avatar()
+	if is_instance_valid(shown):
+		shown.top_level = lease.top_level
+		shown.transform = lease.transform
+		shown.set_process(lease.processing)
 
 
 ## The player camera the act uses.
@@ -205,27 +225,46 @@ func camera() -> Camera3D:
 
 
 func is_pony() -> bool:
-	return _anon().form_is_pony()
+	return PlayerForm.is_pony(PlayerForm.active(_tree()))
 
 
 func is_young() -> bool:
-	return _anon().form_is_young()
+	return PlayerForm.is_young(PlayerForm.active(_tree()))
 
 
 func controls_locked() -> bool:
-	return _anon().controls_locked()
+	return is_instance_valid(_rig) and _rig.get("controls_locked") == true
 
 
 func set_controls_locked(locked: bool) -> void:
-	_anon().set_controls_locked(locked)
+	if is_instance_valid(_rig):
+		_rig.set("controls_locked", locked)
+
+
+## The form driver the rig shows; null for a plain body. This is the driver, not the `BodyForm`
+## record `form()` answers.
+func form_driver() -> Node:
+	if not is_instance_valid(_rig):
+		return null
+	var value: Variant = _rig.get("form_driver")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## Let the live form driver apply its own view limit; a plain body keeps the camera as it is.
+func clamp_view() -> void:
+	var driver := form_driver()
+	if driver != null and driver.has_method("clamp_view"):
+		driver.call("clamp_view")
 
 
 func eye_height() -> float:
-	return _anon().eye_height()
+	if not is_instance_valid(_rig) or not _rig.has_method("eye_height"):
+		return NAN
+	return float(_rig.call("eye_height"))
 
 
 ## The rig's live eye placement field, the crouch-lerped value a placement restores; NAN when the
-## rig keeps none. The standing line is `eye_height()`'s, not this one.
+## rig keeps none. The standing line is `stand_eye()`'s, not this one.
 func eye_placement() -> float:
 	if not is_instance_valid(_rig):
 		return NAN
@@ -233,80 +272,144 @@ func eye_placement() -> float:
 	return float(value) if value is float or value is int else NAN
 
 
+## The rig's standing eye line; NAN when the rig keeps none.
+func stand_eye() -> float:
+	if not is_instance_valid(_rig):
+		return NAN
+	var value: Variant = _rig.get("_stand_eye")
+	return float(value) if value is float or value is int else NAN
+
+
+## The player's own look sensitivity; NAN when the rig exposes none.
+func look_sensitivity() -> float:
+	if not is_instance_valid(_rig):
+		return NAN
+	var value: Variant = _rig.get("mouse_sensitivity")
+	return float(value) if value is float or value is int else NAN
+
+
+## The player's own inverted-look flag; false without the member.
+func invert_y() -> bool:
+	return is_instance_valid(_rig) and _rig.get("invert_y") == true
+
+
 func set_stand_eye(y: float) -> void:
-	_anon().set_stand_eye(y)
+	if is_instance_valid(_rig) and _rig.get("_stand_eye") != null:
+		_rig.set("_stand_eye", y)
 
 
 func set_eye_height(y: float) -> void:
-	_anon().set_eye_height(y)
+	if is_instance_valid(_rig) and _rig.get("_eye_height") != null:
+		_rig.set("_eye_height", y)
 
 
 func set_eye_y(y: float) -> void:
-	_anon().set_eye_y(y)
+	if is_instance_valid(_rig) and _rig.has_method("_set_eye_y"):
+		_rig.call("_set_eye_y", y)
 
 
 func pitch() -> float:
-	return _anon().pitch()
+	if not is_instance_valid(_rig):
+		return NAN
+	var value: Variant = _rig.get("_pitch")
+	if value == null:
+		return NAN
+	return float(value)
 
 
 func set_pitch(value: float) -> void:
-	_anon().set_pitch(value)
+	if not is_instance_valid(_rig) or _rig.get("_pitch") == null:
+		return
+	_rig.set("_pitch", value)
 
 
 func force_stand_up() -> void:
-	_anon().force_stand_up()
+	if is_instance_valid(_rig) and _rig.has_method("force_stand_up"):
+		_rig.call("force_stand_up")
 
 
 func knockdown() -> Object:
-	return _anon().knockdown()
+	if not is_instance_valid(_rig):
+		return null
+	return _rig.get("knockdown") as Object
 
 
 func start_knockdown(direction: Vector3) -> bool:
-	return _anon().start_knockdown(direction)
+	var node := knockdown()
+	if not is_instance_valid(node) or not node.has_method("start"):
+		return false
+	node.call("start", _rig, direction)
+	return true
 
 
 func apply_torso_pose(driver: Node, hip: Node3D, facing: Basis) -> void:
-	_anon().apply_torso_pose(driver, hip, facing)
+	if is_instance_valid(driver) and driver.has_method("apply_torso_pose"):
+		driver.call("apply_torso_pose", hip, facing)
 
 
 func set_rest_hand_targets(driver: Node, left: Node3D, right: Node3D) -> void:
-	_anon().set_rest_hand_targets(driver, left, right)
+	if is_instance_valid(driver) and driver.has_method("set_rest_hand_targets"):
+		driver.call("set_rest_hand_targets", left, right)
 
 
 func clear_rest_hand_targets(driver: Node, left: Node3D, right: Node3D) -> void:
-	_anon().clear_rest_hand_targets(driver, left, right)
+	if is_instance_valid(driver) and driver.has_method("clear_rest_hand_targets"):
+		driver.call("clear_rest_hand_targets", left, right)
 
 
 func hand_frame(driver: Node, side: String) -> Transform3D:
-	return _anon().hand_frame(driver, side)
+	if not is_instance_valid(driver) or not driver.has_method("hand_frame"):
+		return Transform3D(Basis.IDENTITY, Vector3.INF)
+	var frame: Variant = driver.call("hand_frame", side)
+	if frame is Transform3D:
+		return frame
+	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
 func set_hold_target(driver: Node, side: String, frame: Transform3D, kind: String = "hold") -> void:
-	_anon().set_hold_target(driver, side, frame, kind)
+	if not is_instance_valid(driver) or not driver.has_method("set_hold_target"):
+		return
+	driver.call("set_hold_target", side, frame, kind)
 
 
 func clear_hold_target(driver: Node, side: String) -> void:
-	_anon().clear_hold_target(driver, side)
+	if not is_instance_valid(driver) or not driver.has_method("clear_hold_target"):
+		return
+	driver.call("clear_hold_target", side)
 
 
+## His body's desktop pose driver; null when the body has none.
 func pose_driver() -> Node:
-	return _anon().pose_driver()
+	var shown := avatar()
+	if not is_instance_valid(shown):
+		return null
+	return shown.get("desktop_pose_driver") as Node
 
 
+## Replace his body's desktop pose driver; a body without the member is left alone.
 func set_pose_driver(driver: Node) -> void:
-	_anon().set_pose_driver(driver)
+	var shown := avatar()
+	if is_instance_valid(shown):
+		shown.set("desktop_pose_driver", driver)
 
 
 func seat() -> Node:
-	return _anon().seat()
+	if not is_instance_valid(_rig):
+		return null
+	var value: Variant = _rig.get("seat")
+	return value if value is Node and is_instance_valid(value) else null
 
 
 func sit_on(seat_node: Node3D) -> bool:
-	return _anon().sit_on(seat_node)
+	if not is_instance_valid(_rig) or not _rig.has_method("sit_on"):
+		return false
+	return bool(_rig.call("sit_on", seat_node))
 
 
 func toggle_couch_sleep() -> bool:
-	return _anon().toggle_couch_sleep()
+	if not is_instance_valid(_rig) or not _rig.has_method("toggle_couch_sleep"):
+		return false
+	return bool(_rig.call("toggle_couch_sleep"))
 
 
 func couch_sleeping() -> bool:
@@ -337,19 +440,22 @@ func set_kiss_hold(value: bool) -> void:
 
 
 func q_held() -> bool:
-	return _anon().q_held()
+	return is_instance_valid(_rig) and _rig.get("_q_held") == true
 
 
 func set_q_held(held: bool) -> void:
-	_anon().set_q_held(held)
+	if is_instance_valid(_rig):
+		_rig.set("_q_held", held)
 
 
 func set_space_hold(seconds: float) -> void:
-	_anon().set_space_hold(seconds)
+	if is_instance_valid(_rig) and "_space_hold" in _rig:
+		_rig.set("_space_hold", seconds)
 
 
 func set_rest_held(held: bool) -> void:
-	_anon().set_rest_held(held)
+	if is_instance_valid(_rig) and "_rest_held" in _rig:
+		_rig.set("_rest_held", held)
 
 
 ## Put the rig at a transform for a scene restore; never resets its motion.
@@ -402,8 +508,6 @@ func reset_motion(at: Transform3D) -> void:
 	_rig.global_transform = at
 
 
-## The one typed view for the bound rig; an unbound handle answers the view's typed zeroes.
-func _anon() -> World.Anon:
-	if _anon_view == null:
-		_anon_view = World.Anon.new(_rig)
-	return _anon_view
+## The live player form is scene state, so it reads whatever tree the process is running.
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree

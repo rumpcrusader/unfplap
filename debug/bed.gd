@@ -2,6 +2,7 @@ extends RefCounted
 ## Debug-only: the bed helper behind the wheel action and Show data's rows.
 
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY := preload("res://mods/unfplap/debug/pony.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/bed")
@@ -148,11 +149,11 @@ static func _ensure_player_lying(rest: Node3D) -> String:
 	if body.get("seat") != seat:
 		if not body.has_method("sit_on"):
 			return "player cannot sit"
-		if not WORLD.anon().sit_on(seat as Node3D):
+		if not PlayerBody.bound().sit_on(seat as Node3D):
 			return "sit failed: move within 3 m of the bed"
 	if not body.has_method("toggle_couch_sleep"):
 		return "player cannot lie down"
-	if not WORLD.anon().toggle_couch_sleep():
+	if not PlayerBody.bound().toggle_couch_sleep():
 		return "lie-down failed"
 	return "Anon sat and lay down"
 

@@ -424,11 +424,11 @@ func apply_lean_look() -> void:
 		* _kiss_side(ctx)
 	var pitch := _standing_pitch(ctx, lean_scale)
 	ctx.player.set_rig_yaw(yaw)
-	var anon := ctx.player.anon()
+	var anon := ctx.player
 	anon.set_pitch(pitch)
 	# A form driver applies its own view limit and pitch to its camera; a plain human camera is
 	# the one the act writes.
-	if anon.form() == null:
+	if anon.form_driver() == null:
 		var view: Camera3D = ctx.player.camera()
 		if is_instance_valid(view):
 			view.rotation.z = (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * float(ctx.camera.lean_view_side) \
@@ -479,7 +479,7 @@ func _set_camera_offsets(ctx: T.Context, vertical: float, forward: float,
 		side: float = 0.0) -> void:
 	if not is_instance_valid(camera):
 		return
-	var seated := ctx.player != null and ctx.player.anon().seat() != null
+	var seated := ctx.player != null and ctx.player.seat() != null
 	var eye_height := _standing_eye_height(ctx)
 	if _base_saved and not camera.top_level and not seated:
 		camera.position = Vector3(
@@ -692,7 +692,7 @@ func clamp_look() -> void:
 		return
 	if not WORLD.ready() or ctx == null or ctx.player == null or not ctx.player.live():
 		return
-	var anon := ctx.player.anon()
+	var anon := ctx.player
 	# AnonPony lying/sitting has her own body-yaw limit; never widen it.
 	anon.clamp_view()
 	var yaw_delta := angle_difference(float(ctx.camera.look_yaw), ctx.player.rig_yaw())

@@ -11,8 +11,6 @@ const SHOP_ITEMS := preload("res://world/shop/shop_items.gd")
 const HOUSE := preload("res://world/buildings/house_interior.gd")
 const AI_CONFIG := preload("res://world/ai/ai_config.gd")
 const CHATTER := preload("res://world/ai/chatter_voice.gd")
-const PLAYER_FORM := preload("res://world/life/player_form.gd")
-const OUTLINE_EXCLUSION := preload("res://world/post_outline_exclusion.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const INTERACTION_SOUNDS := preload("res://world/audio/interaction_sounds.gd")
 const LLM_CLIENT := preload("res://world/ai/llm_client.gd")
@@ -154,31 +152,6 @@ static func seat_of(player: Node3D) -> Node:
 	if seat is Node and is_instance_valid(seat):
 		return seat
 	return null
-
-
-## Whether the game holds Anon's controls; an absent flag reads as unlocked.
-static func controls_locked(player: Node3D) -> bool:
-	if not is_instance_valid(player):
-		return false
-	return player.get("controls_locked") == true
-
-
-## Release or hold Anon's controls; nothing happens without a rig.
-static func set_controls_locked(player: Node3D, locked: bool) -> void:
-	if is_instance_valid(player):
-		player.set("controls_locked", locked)
-
-
-## The desktop presentation's own show switch; a node without the op is left alone.
-static func set_presentation_enabled(presentation: Node, on: bool) -> void:
-	if is_instance_valid(presentation) and presentation.has_method("set_enabled"):
-		presentation.call("set_enabled", on)
-
-
-## Make a reclined Anon stand up; nothing happens without the body's own op.
-static func force_stand_up(player: Node) -> void:
-	if is_instance_valid(player) and player.has_method("force_stand_up"):
-		player.call("force_stand_up")
 
 
 ## One mod's live state section, as the registry keeps the reference; empty without the reader.
@@ -423,8 +396,6 @@ static func open_chat(game: Node, player: Node3D) -> bool:
 	return opened
 
 
-
-
 ## One pony's relationship love stage name, or `?` without a live ladder.
 static func relationship_love_name(pony: Node, id: String) -> String:
 	if not is_instance_valid(pony) or not pony.has_meta("relationship_runtime"):
@@ -603,75 +574,11 @@ static func play_kiss(boop: Node, db: float, loop: bool) -> bool:
 	return true
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## The game's rump surface height for a body name; NAN for a name the table does not know.
 static func dock_rump_z(body_name: String, y: float) -> float:
 	if not HYBRID_DOCK.RUMP_Z.has(body_name):
 		return NAN
 	return HYBRID_DOCK.rump_z(body_name, y)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## Anon's body under the player rig; null when the rig has none.
-static func anon_body_of(player: Node) -> Node3D:
-	if not is_instance_valid(player):
-		return null
-	var body: Variant = player.find_child("AnonBody", true, false)
-	if body is Node3D and is_instance_valid(body):
-		return body
-	return null
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 ## The scene's world-context node; null when the scene has none.
@@ -840,58 +747,6 @@ static func impression_standing_line(impressions: Node, id: String) -> String:
 	return str(impressions.call("standing_line", id))
 
 
-## The rig's private look pitch; NAN when the rig has no such member.
-static func pitch(body: Node) -> float:
-	if not is_instance_valid(body):
-		return NAN
-	var value: Variant = body.get("_pitch")
-	if value == null:
-		return NAN
-	return float(value)
-
-
-## Write the rig's look pitch; the same presence test the read uses, so an absent member stays
-## untouched.
-static func set_pitch(body: Node, pitch: float) -> void:
-	if not is_instance_valid(body) or body.get("_pitch") == null:
-		return
-	body.set("_pitch", pitch)
-
-
-## The form driver the rig shows; null for a plain body.
-static func form_of(player: Node3D) -> Node:
-	if not is_instance_valid(player):
-		return null
-	var form: Variant = player.get("form_driver")
-	if form is Node and is_instance_valid(form):
-		return form
-	return null
-
-
-## The live player form's age; the human default when no form driver is live.
-static func player_form_is_young(tree: SceneTree) -> bool:
-	return PLAYER_FORM.is_young(PLAYER_FORM.active(tree))
-
-
-## The live player form's kind; false for the human default.
-static func player_form_is_pony(tree: SceneTree) -> bool:
-	return PLAYER_FORM.is_pony(PLAYER_FORM.active(tree))
-
-
-## The post-outline exclusion the anatomy mesh and teats install; an absent mesh is a no-op.
-static func exclude_from_outline(mesh: MeshInstance3D) -> void:
-	if not is_instance_valid(mesh):
-		return
-	OUTLINE_EXCLUSION.apply_to(mesh)
-
-
-## Let a form driver apply its own view limit; a body without one keeps the camera as it is.
-static func clamp_view(form: Node) -> void:
-	if not is_instance_valid(form) or not form.has_method("clamp_view"):
-		return
-	form.call("clamp_view")
-
-
 ## Drop both stale navigator writes that would face her away from the act, with one child lookup.
 static func clear_facing(pony: Node) -> void:
 	var nav := navigator_of(pony)
@@ -1017,22 +872,6 @@ static func set_conversation_target(pony: Node, target: Node3D, hold: bool) -> v
 		pony.call("set_conversation_target", target, hold)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## The conversation director's own interrupt, when the loop still exposes it.
 static func interrupt_director(director: Node) -> void:
 	if not is_instance_valid(director) or not director.has_method("interrupt"):
@@ -1045,8 +884,6 @@ static func director_speaking(director: Node) -> bool:
 	if not is_instance_valid(director):
 		return false
 	return str(director.get("state")) != "idle"
-
-
 
 
 ## The director's own clock, in seconds; NAN when it has no clock.
@@ -1200,8 +1037,6 @@ static func feed_affection(affection: Node, target: Vector3, eye: Vector3, face:
 	affection.set("face", face)
 
 
-
-
 ## The stock kiss settings document, as the game keeps it: the caller mutates the same rows.
 static func kiss_settings() -> KissSettings:
 	var out := KissSettings.new()
@@ -1235,21 +1070,6 @@ static func settle_excitement(excitement: Node) -> void:
 		excitement.set("_until", 0.0)
 
 
-## The knockdown handle Anon's body carries; null when it has none.
-static func knockdown_of(body: Node3D) -> Object:
-	if not is_instance_valid(body):
-		return null
-	return body.get("knockdown") as Object
-
-
-## Push Anon down along `direction`; false without a live knockdown handle.
-static func start_knockdown(node: Object, body: Node3D, direction: Vector3) -> bool:
-	if not is_instance_valid(node) or not node.has_method("start"):
-		return false
-	node.call("start", body, direction)
-	return true
-
-
 ## End a cuddle session at once; a session without the op is left alone.
 static func cuddle_end(session: Node) -> void:
 	if is_instance_valid(session) and session.has_method("end"):
@@ -1261,20 +1081,6 @@ static func hoof_active(hoof: Object) -> bool:
 	if not is_instance_valid(hoof) or not hoof.has_method("active"):
 		return false
 	return bool(hoof.call("active"))
-
-
-## Seat Anon on a rest seat; false when the rig refuses or has no seat op.
-static func player_sit_on(player: Node3D, seat: Node3D) -> bool:
-	if not is_instance_valid(player) or not player.has_method("sit_on"):
-		return false
-	return bool(player.call("sit_on", seat))
-
-
-## Recline Anon on his couch seat; false without the op.
-static func player_toggle_couch_sleep(player: Node3D) -> bool:
-	if not is_instance_valid(player) or not player.has_method("toggle_couch_sleep"):
-		return false
-	return bool(player.call("toggle_couch_sleep"))
 
 
 ## The guest-seat transform a couch rest lays a pony at; an infinite origin when it cannot.
@@ -1409,8 +1215,6 @@ static func carried_pony(reach: Node) -> Node3D:
 	return held as Node3D if held is Node3D and is_instance_valid(held) else null
 
 
-
-
 ## The reach's desktop action node; null when it has none.
 static func carry_actions(reach: Node) -> Node:
 	if not is_instance_valid(reach):
@@ -1448,8 +1252,6 @@ static func end_interaction(pony: Node) -> void:
 static func set_velocity(body: Node3D, velocity: Vector3) -> void:
 	if is_instance_valid(body):
 		body.set("velocity", velocity)
-
-
 
 
 ## Whether a rest seat is free for this pony; false without the seat's op.
@@ -1496,14 +1298,6 @@ static func bed_rest_eligible(rest: Node, pony: Node3D) -> bool:
 	return bool(rest.call("eligible", pony))
 
 
-
-
-## Hold the seated player's Q action; a rig without the member is left alone.
-static func set_q_held(body: Node3D, held: bool) -> void:
-	if is_instance_valid(body):
-		body.set("_q_held", held)
-
-
 ## The seating system's phase for this pony; empty when it has no entry.
 static func seating_phase(seating: Node, id: int) -> String:
 	if not is_instance_valid(seating):
@@ -1539,73 +1333,6 @@ static func couch_finish_guest(node: Node3D) -> void:
 static func couch_release_pony(node: Node3D, id: int) -> void:
 	if is_instance_valid(node) and node.has_method("_release_pony"):
 		node.call("_release_pony", id, false)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## The eye line the rig reports; NAN when the rig cannot answer.
-static func eye_height(player: Node3D) -> float:
-	if not is_instance_valid(player) or not player.has_method("eye_height"):
-		return NAN
-	return float(player.call("eye_height"))
-
-
-## The rig's private eye placement; a rig without it keeps the property write only.
-static func set_eye_y(body: Node3D, y: float) -> void:
-	if not is_instance_valid(body) or not body.has_method("_set_eye_y"):
-		return
-	body.call("_set_eye_y", y)
-
-
-## Write the rig's standing eye line; a rig without the member is left alone.
-static func set_stand_eye(body: Node3D, y: float) -> void:
-	if is_instance_valid(body) and body.get("_stand_eye") != null:
-		body.set("_stand_eye", y)
-
-
-## The rig's standing eye line; NAN when the rig keeps none.
-static func stand_eye(body: Node3D) -> float:
-	if not is_instance_valid(body):
-		return NAN
-	var value: Variant = body.get("_stand_eye")
-	return float(value) if value is float or value is int else NAN
-
-
-## The player's own look sensitivity; NAN when the rig exposes none.
-static func look_sensitivity(player: Node3D) -> float:
-	if not is_instance_valid(player):
-		return NAN
-	var value: Variant = player.get("mouse_sensitivity")
-	return float(value) if value is float or value is int else NAN
-
-
-## The player's own inverted-look flag; a rig without the member reads false.
-static func invert_y(player: Node3D) -> bool:
-	return bool(player.get("invert_y")) if is_instance_valid(player) else false
-
-
-## Write the rig's own eye height; a rig without the member is left alone.
-static func set_eye_height(body: Node3D, y: float) -> void:
-	if is_instance_valid(body) and body.get("_eye_height") != null:
-		body.set("_eye_height", y)
-
-
-
-
 
 
 ## The bed a physics hit belongs to; off a bed it answers null.
@@ -1689,31 +1416,6 @@ static func couch_partner(couch: Node, seat: Node) -> Node:
 	return null
 
 
-## Hand the desktop rig one palm target; a rig without the holder is left alone.
-static func set_hold_target(driver: Node, side: String, frame: Transform3D,
-		kind := "hold") -> void:
-	if not is_instance_valid(driver) or not driver.has_method("set_hold_target"):
-		return
-	driver.call("set_hold_target", side, frame, kind)
-
-
-## Release one palm target; a rig without the holder is left alone.
-static func clear_hold_target(driver: Node, side: String) -> void:
-	if not is_instance_valid(driver) or not driver.has_method("clear_hold_target"):
-		return
-	driver.call("clear_hold_target", side)
-
-
-## The rig's live palm frame; an infinite transform when the rig cannot answer.
-static func hand_frame(driver: Node, side: String) -> Transform3D:
-	if not is_instance_valid(driver) or not driver.has_method("hand_frame"):
-		return Transform3D(Basis.IDENTITY, Vector3.INF)
-	var frame: Variant = driver.call("hand_frame", side)
-	if frame is Transform3D:
-		return frame
-	return Transform3D(Basis.IDENTITY, Vector3.INF)
-
-
 ## Show one short line in the HUD's toast corner; a node without the sink is left alone.
 static func show_toast(instance: Node, text: String, seconds: float) -> void:
 	if not is_instance_valid(instance) or not instance.has_method("_show_toast"):
@@ -1777,25 +1479,6 @@ static func set_hotbar_hud_visible(bar: Node, visible: bool) -> void:
 static func inventory_place_hotbar(inventory: Object) -> void:
 	if is_instance_valid(inventory) and inventory.has_method("_place_hotbar"):
 		inventory.call("_place_hotbar")
-
-
-## The seated player's Q hold; false when the rig has no such member.
-static func q_held(body: Node3D) -> bool:
-	if not is_instance_valid(body):
-		return false
-	return body.get("_q_held") == true
-
-
-## Clear the seated player's own space hold; a body without the member is left alone.
-static func set_space_hold(body: Node3D, seconds: float) -> void:
-	if is_instance_valid(body) and "_space_hold" in body:
-		body.set("_space_hold", seconds)
-
-
-## Set the seated player's rest hold; a body without the member is left alone.
-static func set_rest_held(body: Node3D, held: bool) -> void:
-	if is_instance_valid(body) and "_rest_held" in body:
-		body.set("_rest_held", held)
 
 
 ## Whether the anatomy bridge's oral gate is open; false without a bridge or its op.
@@ -1926,43 +1609,6 @@ static func clear_conversation_target(nav: Node) -> void:
 static func face_direction(pony: Node, direction: Vector3) -> void:
 	if is_instance_valid(pony) and pony.has_method("face_direction"):
 		pony.call("face_direction", direction)
-
-
-
-
-## Forward one desktop torso pose to the body's own driver; a driver without the op is left alone.
-static func apply_torso_pose(driver: Node, hip: Node3D, facing: Basis) -> void:
-	if is_instance_valid(driver) and driver.has_method("apply_torso_pose"):
-		driver.call("apply_torso_pose", hip, facing)
-
-
-## Hand both rest-hand targets to the body's own driver; without the op they keep their own.
-static func set_rest_hand_targets(driver: Node, left: Node3D, right: Node3D) -> void:
-	if is_instance_valid(driver) and driver.has_method("set_rest_hand_targets"):
-		driver.call("set_rest_hand_targets", left, right)
-
-
-## Release both rest-hand targets; a driver without the op is left alone.
-static func clear_rest_hand_targets(driver: Node, left: Node3D, right: Node3D) -> void:
-	if is_instance_valid(driver) and driver.has_method("clear_rest_hand_targets"):
-		driver.call("clear_rest_hand_targets", left, right)
-
-
-## The desktop rig's own pose driver; null when the body has none.
-static func desktop_pose_driver(avatar: Node) -> Node:
-	if not is_instance_valid(avatar):
-		return null
-	return avatar.get("desktop_pose_driver") as Node
-
-
-## Replace the desktop rig's pose driver; a body without the member is left alone.
-static func set_desktop_pose_driver(avatar: Node, driver: Node) -> void:
-	if is_instance_valid(avatar):
-		avatar.set("desktop_pose_driver", driver)
-
-
-
-
 
 
 ## The place directory's own region id for a point; empty outside every region.

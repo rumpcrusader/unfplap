@@ -8,6 +8,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -64,7 +65,7 @@ static func pose_ok(pose: String, source: String) -> bool:
 		return false
 	if not source_allowed(pose, source):
 		return false
-	var form := "pony" if WORLD.player_is_pony() else "human"
+	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
 	return POSE_SPECS.supports(pose, form, view)
 
@@ -153,7 +154,7 @@ static func stool_ok(pose: String, pony: Node3D) -> bool:
 static func stool_pair(pony: Node3D) -> Vector2i:
 	if not C.standing_stool or C.anatomy_mode == "never":
 		return Vector2i.ZERO
-	if WORLD.player_is_pony() or WORLD.headset_view():
+	if PlayerBody.bound().is_pony() or WORLD.headset_view():
 		return Vector2i.ZERO
 	var mare_anatomy: Variant = pony.get_node_or_null(MARE_ANATOMY.NODE_NAME)
 	if mare_anatomy == null or not mare_anatomy.has_method("entrance_point"):

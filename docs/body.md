@@ -31,7 +31,11 @@ presented-body game reads directly. The handle also carries the wing view:
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
 avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It
 also answers the desktop avatar's skeleton, palm and eye offsets and its presenting state, so the
-Anon pose parts ask the body instead of walking the avatar. One
+Anon pose parts ask the body instead of walking the avatar. It keeps two body notions apart: the
+rig the game moves, and the body the world shows, which the handle presents. The desktop avatar is
+neither: it is the AnonBody mesh the pose parts drive, and the handle answers it as its own read.
+The world-side reader resolves the bound player with `PlayerBody.bound()`; the act builds its own
+pair at start, because a mid-act player body change is not watched. One
 body can buck another, and the handle owns the carry too: it answers whether the player's reach
 already holds her and ends her hold interaction, and the act only decides when she uses them. It
 also carries the world-visible flags the act sets
@@ -126,9 +130,9 @@ its own release.
 
 `body/` is the one component allowed to read the base game directly: it carries no `game.gd`
 accessor and its presented-body reads do not route through the world facade. The exception is
-provisional and awaits a formal contract. The navigator view, the scene rest release and the
-player's Anon and camera reads still go through the world service. A direct read keeps the accessor
-layer's quiet answer — a missing member is a typed zero, never an error.
+provisional and awaits a formal contract. The navigator view, the scene rest release, the bound
+player resolution and the camera read still go through the world service. A direct read keeps the
+accessor layer's quiet answer — a missing member is a typed zero, never an error.
 
 ## Raw access
 
@@ -153,10 +157,10 @@ manifest: a new one is a deliberate addition, not an inferred public surface.
 The body session is what the anatomy act, the per-act audio and the body-change binding are
 rebound through; `docs/anatomy.md`, `docs/audio.md` and `docs/body_change.md` own their own policy.
 The world service still owns the scene views around her, including the navigator lease, the rest
-release and the player's Anon and camera reads; the body component owns her presented-body reads.
+release and the camera read; the body component owns her presented-body reads and the player's.
 Kiss has its own document because its scoring and its camera and expression owners span the act,
 the body and the camera.
 
 A mid-act change of the player's body is not watched. `PlayerBody` can retarget its rig and its
-visible body through its internal bind, but no watcher calls it: the act assumes the player's body
-it started with. The mare's body is the one the handover may replace.
+visible body through its internal bind, but only `bound()` re-points the world-side handle: the act
+assumes the player's body it started with. The mare's body is the one the handover may replace.

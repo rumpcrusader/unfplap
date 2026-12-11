@@ -12,6 +12,7 @@ extends RefCounted
 ## read for that one pose; the source and the bed stay this file's, not the offer's.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const Mares := preload("res://mods/unfplap/mares/api.gd")
@@ -41,7 +42,7 @@ class Proposal extends RefCounted:
 
 ## The cases in order. Null when no candidate passes.
 static func find(mares: Mares) -> Proposal:
-	if WORLD.player_is_pony():
+	if PlayerBody.bound().is_pony():
 		var lying := _lying(mares)
 		if lying != null:
 			return lying
@@ -96,7 +97,7 @@ static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 ## The missionary source one body would start with. A carried pony fails the seated-bed branch, so
 ## the carry names the source instead; otherwise the form does, as the press reads it.
 static func _missionary_source(body: Node3D) -> String:
-	if WORLD.player_is_pony():
+	if PlayerBody.bound().is_pony():
 		return ALREADY_LYING
 	if SENSOR.carried() == body:
 		return CRADLE

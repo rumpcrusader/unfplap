@@ -4,6 +4,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const VENUE := preload("venue.gd")
 const PLACE := preload("place.gd")
@@ -22,7 +23,7 @@ func build(body: Body, pony: Node3D, cuddle_asked: bool) -> Array[POSE_OPTIONS.O
 	var placement := _venue.placement_for(pony)
 	if placement.cuddle and cuddle_asked:
 		return out
-	var form := "pony" if WORLD.player_is_pony() else "human"
+	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
 	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
 		if not PLACE.ok(body, pony, option):

@@ -9,6 +9,7 @@ extends Node
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("mare_initiator/node")
@@ -108,7 +109,7 @@ func _scan() -> void:
 	if _lock.locked() != _was_locked:
 		_was_locked = _lock.locked()
 		_serial += 1
-	var pony_form := WORLD.player_is_pony()
+	var pony_form := PlayerBody.bound().is_pony()
 	if pony_form != _player_pony:
 		_player_pony = pony_form
 		_serial += 1

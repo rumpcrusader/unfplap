@@ -4,7 +4,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_character_preferences.gd
 
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
@@ -36,7 +35,7 @@ func run() -> void:
 
 	var unnamed: PackedStringArray = []
 	for id: Variant in PROFILE.TEMPLATES:
-		if GAME.pony_display_name(str(id)).strip_edges().is_empty():
+		if PROFILE.pony_display_name(str(id)).strip_edges().is_empty():
 			unnamed.append(str(id))
 	check(unnamed.is_empty(), "every template has a display name: " + ", ".join(unnamed))
 
@@ -70,7 +69,7 @@ func _row_problem(id: String) -> String:
 		return "a young or mislabelled pony is not romanceable"
 	if id in STALLIONS:
 		return "a stallion is not an adult mare"
-	if str(GAME.pony_display_name(id)).strip_edges().is_empty():
+	if str(PROFILE.pony_display_name(id)).strip_edges().is_empty():
 		return "no display name"
 	var template: Variant = PROFILE.TEMPLATES.get(id, null)
 	if not template is Dictionary or (template as Dictionary).is_empty():

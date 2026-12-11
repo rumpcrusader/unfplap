@@ -3,8 +3,7 @@ extends RefCounted
 ## dropdown, a colour swatch and a multi-select. Every row writes through the page context.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
-const STYLE := GAME.MenuStyle
+const STYLE := preload("res://world/ui/menu_style.gd")
 
 ## Choices at most in a pill track, and the longest label one may hold: past either, the row keeps
 ## a dropdown, which cannot overflow the card.
@@ -86,7 +85,7 @@ static func row_box(page: Node, hover: bool) -> StyleBox:
 	if stored is StyleBox:
 		return stored as StyleBox
 	if hover:
-		return STYLE.rounded(STYLE.box(Color(1, 1, 1, 0.085), Color(STYLE.pink(), 0.45), 1, 16, 16, 9))
+		return STYLE.rounded(STYLE.box(Color(1, 1, 1, 0.085), Color(STYLE.PINK, 0.45), 1, 16, 16, 9))
 	return STYLE.rounded(STYLE.box(Color(1, 1, 1, 0.045), Color(1, 1, 1, 0.07), 1, 16, 16, 9))
 
 
@@ -221,7 +220,7 @@ static func pills_fit(texts: Array[String], font_size: int, page: Node) -> bool:
 		return true
 	var width := 10.0 + 4.0 * (texts.size() - 1)
 	for text: String in texts:
-		width += STYLE.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		width += STYLE.BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			font_size - 4).x + 30.0
 	return width <= room
 
@@ -292,4 +291,10 @@ static func store(ctx: Dictionary, setting: TYPES.Declaration, value: Variant,
 ## Canvas hosts (the title screen, the pause menu) draw on demand, so an edit asks for a repaint.
 static func redraw(page: Node) -> void:
 	if is_instance_valid(page) and page.has_method("redraw"):
-		GAME.settings_page_redraw(page)
+		_settings_page_redraw(page)
+
+
+## Ask the game's settings page to repaint; nothing happens without its own redraw.
+static func _settings_page_redraw(page: Node) -> void:
+	if is_instance_valid(page) and page.has_method("_redraw"):
+		page.call("_redraw")

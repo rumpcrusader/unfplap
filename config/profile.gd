@@ -11,7 +11,7 @@ const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
+const PONY_CONFIG := preload("res://world/population/pony_population_config.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
 ## The shipped per-mare templates, read once from `config/characters.json`. Read-only: callers
@@ -30,9 +30,70 @@ static var _consent_generation := -1
 static var _consent_revision := -1
 
 
+## The base catalogue, read once: the scene path of every pony the game can spawn.
+static var _catalogue: Dictionary = {}
+static var _catalogue_loaded := false
+## The scene identity per id, read once from the scene state and never instanced.
+static var _identities: Dictionary = {}
+
+
+# ---------------------------------------------------------------- the base cast
+## Every id the base game's catalogue can spawn, in catalogue order.
+static func catalogue_ids() -> Array[String]:
+	var out: Array[String] = []
+	for key: Variant in _game_catalogue().keys():
+		out.append(str(key))
+	return out
+
+
+## The display name the base game gives a pony: her scene identity's own name, or the game's
+## fallback. The mod never renames a base mare.
+static func pony_display_name(id: String) -> String:
+	var identity := _scene_identity(id)
+	if identity != null:
+		var name := str(identity.get("display_name")).strip_edges()
+		if not name.is_empty():
+			return name
+	return PONY_CONFIG.pony_name(id)
+
+
+## Whether the base game marks the id as an adult mare: an identity is present, she is not a filly
+## and not a stallion. A provider id outside the catalogue is never a base mare.
+static func pony_is_adult_mare(id: String) -> bool:
+	var identity := _scene_identity(id)
+	if identity == null or identity.get("race") == null:
+		return false
+	return not bool(identity.get("filly")) and not bool(identity.get("stallion"))
+
+
+## The identity resource a pony's scene carries, read from the scene state so the scene is never
+## instanced. Null for an id the catalogue does not know or a scene without one.
+static func _scene_identity(id: String) -> Resource:
+	if _identities.has(id):
+		return _identities[id]
+	var found: Resource = null
+	var path := str(_game_catalogue().get(id, ""))
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var scene := load(path) as PackedScene
+		if scene != null:
+			var state := scene.get_state()
+			for index: int in state.get_node_property_count(0):
+				if state.get_node_property_name(0, index) == &"identity":
+					found = state.get_node_property_value(0, index) as Resource
+	_identities[id] = found
+	return found
+
+
+static func _game_catalogue() -> Dictionary:
+	if not _catalogue_loaded:
+		_catalogue_loaded = true
+		_catalogue = PONY_CONFIG.catalogue()
+	return _catalogue
+
+
 ## Whether the mod knows the id: a base adult mare, a shipped template or a provider mare.
 static func is_known(id: String) -> bool:
-	return GAME.pony_is_adult_mare(id) or TEMPLATES.has(id) or PROVIDERS.has(id)
+	return pony_is_adult_mare(id) or TEMPLATES.has(id) or PROVIDERS.has(id)
 
 
 ## The base cast: every adult mare in the game's catalogue with a shipped profile, in alphabetical
@@ -41,8 +102,8 @@ static func is_known(id: String) -> bool:
 ## mares are added by the facade and never filtered here.
 static func character_order() -> Array[String]:
 	var out: Array[String] = []
-	for id: String in GAME.catalogue_ids():
-		if TEMPLATES.has(id) and GAME.pony_is_adult_mare(id):
+	for id: String in catalogue_ids():
+		if TEMPLATES.has(id) and pony_is_adult_mare(id):
 			out.append(id)
 	out.sort()
 	return out
@@ -306,12 +367,12 @@ static func reset_participation(id: String, data: Dictionary) -> Dictionary:
 
 ## A provider name is a layer only where the base game has no mare: it never renames one.
 static func character_name(id: String) -> String:
-	if GAME.pony_is_adult_mare(id) or TEMPLATES.has(id):
-		return GAME.pony_display_name(id)
+	if pony_is_adult_mare(id) or TEMPLATES.has(id):
+		return pony_display_name(id)
 	var provided := PROVIDERS.name_for(id)
 	if not provided.is_empty():
 		return provided
-	return GAME.pony_display_name(id)
+	return pony_display_name(id)
 
 
 ## Save only the preference block; poses are preserved. Only keys that differ from her

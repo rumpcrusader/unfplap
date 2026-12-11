@@ -13,14 +13,10 @@ from .context import (
     TYPING_DEBT,
     facade_for,
     load_json,
-    owner_of,
     read_text,
     shipped_sources,
 )
 from .failure import Failure, rel
-
-# A legacy accessor module outside a facade joins the weak-signature scan.
-TYPING_EXTRA = ("config/game.gd", "debug/game.gd", "hud/game.gd")
 
 # The config facade's documented weak members: the page's builder callable and the JSON provider
 # descriptor are the cross-mod and entry contracts, not a typing concession elsewhere.
@@ -92,12 +88,6 @@ def typing_debt() -> list[dict[str, str]]:
                 continue
             if weak_signature(row["signature"]):
                 debt.append(row)
-    for name in TYPING_EXTRA:
-        owner = owner_of(name)
-        label = owner.id if owner is not None else name
-        for row in file_public_functions(label, ROOT / name):
-            if weak_signature(row["signature"]):
-                debt.append(row)
     return sorted(debt, key=lambda r: (r["service"], r["func"]))
 
 
@@ -133,7 +123,7 @@ def duck_config() -> dict:
 
 
 def duck_typing() -> list[dict[str, object]]:
-    """The current string-dispatch count per shipped file, with the legacy accessors left out."""
+    """The current string-dispatch count per shipped file, with the allowlisted direct readers left out."""
     allowed = {str(name) for name in duck_config().get("allowed", [])}
     rows: list[dict[str, object]] = []
     for path in shipped_sources():
@@ -148,7 +138,7 @@ def duck_typing() -> list[dict[str, object]]:
 
 
 def check_duck_typing(failure: Failure) -> None:
-    """String dispatch may only shrink outside the legacy accessors and the reviewed baseline.
+    """String dispatch may only shrink outside the allowlisted direct readers and the reviewed baseline.
 
     A new file, a grown file and a stale baseline row all fail, so a reflection site is either
     removed, written as a typed read, or added on purpose with a fresh baseline.
@@ -169,7 +159,7 @@ def check_duck_typing(failure: Failure) -> None:
                 name, current[name], baseline[name]))
     for name in sorted(baseline):
         if name in allowed:
-            failure.add("duck-typing baseline row for an allowlisted accessor: %s" % name)
+            failure.add("duck-typing baseline row for an allowlisted direct reader: %s" % name)
         elif name not in current:
             failure.add("stale duck-typing baseline row (remove it): %s" % name)
 

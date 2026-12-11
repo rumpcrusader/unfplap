@@ -36,8 +36,8 @@ from .text import _code_lines
 PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
 PUBLIC_NODE_FILES = {"anatomy/core.gd"}
 # Base-game imports are direct in a service or component. Shared code takes values, and the act and
-# the node trees read through service facades and node contracts; the legacy accessors are
-# frozen by `game_access.py`, not by the import rule.
+# the node trees read through service facades and node contracts; a `game.gd` accessor is refused by
+# `game_access.py`, not by the import rule.
 BASE_GAME_OWNERS = ("service", "component")
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.

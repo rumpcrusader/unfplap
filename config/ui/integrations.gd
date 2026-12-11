@@ -6,8 +6,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
 const PAGE := preload("res://mods/unfplap/config/ui/page.gd")
 const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/config/catalog/integrations.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
-const STYLE := GAME.MenuStyle
+const STYLE := preload("res://world/ui/menu_style.gd")
 
 
 ## The catalog-driven Integrations tab: one collapsible section per supported mod, open by default.

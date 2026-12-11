@@ -144,10 +144,9 @@ it fixes no file name. Its public surface is the reviewed file list in
 - **Base-game access.** A service or a component reads the base game where it uses it: a base-game
   script dependency sits in its top preload block, and it may name a base-game autoload directly.
   The act and the per-body node trees read it through service facades and node contracts; `shared/`
-  stays game-free and takes values as arguments. `game.gd` is deprecated: no new file of that name
-  and no new member in an existing one, and the legacy accessors are frozen and removed as their
-  last members drain. Direct access does not bypass a service's own contract, and no file reaches
-  into another service's internals.
+  stays game-free and takes values as arguments. A `game.gd` accessor does not exist: a base-game
+  read lives where it is used. Direct access does not bypass a service's own contract, and no file
+  reaches into another service's internals.
 - **No preload re-exports.** A file uses only the preload consts it declares. Reaching another
   module's `const … := preload(...)` fails the gate; enums, nested classes and plain constants stay
   reachable, and `GAME.X` is the one allowed re-export.

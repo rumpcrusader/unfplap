@@ -5,9 +5,8 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
-const GAME := preload("res://mods/unfplap/debug/game.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/ui")
-const STYLE := GAME.MenuStyle
+const MENU_STYLE := preload("res://world/ui/menu_style.gd")
 
 
 ## Fill a Debug block with its action buttons and the last result; shared rows draw on one line.
@@ -16,17 +15,17 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 6)
 	box.add_child(HSeparator.new())
-	var heading := STYLE.label("ACTIONS", "Faint", maxi(12, font_size - 7))
+	var heading := MENU_STYLE.label("ACTIONS", "Faint", maxi(12, font_size - 7))
 	heading.add_theme_constant_override("line_spacing", 0)
 	box.add_child(heading)
 	if tab == "general":
-		var hint := STYLE.label("Hold middle in play: mare and act actions", "Faint",
+		var hint := MENU_STYLE.label("Hold middle in play: mare and act actions", "Faint",
 			maxi(11, font_size - 8))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(hint)
 	if tab == "anatomy":
 		box.add_child(_placement_target_row(font_size))
-	var status := STYLE.label("", "Faint", font_size - 6)
+	var status := MENU_STYLE.label("", "Faint", font_size - 6)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row_name := ""
 	var row_box: HBoxContainer = null
@@ -49,7 +48,7 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 			row_box = HBoxContainer.new()
 			row_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row_box.add_theme_constant_override("separation", 6)
-			var caption := STYLE.label(row, "Faint", maxi(12, font_size - 8))
+			var caption := MENU_STYLE.label(row, "Faint", maxi(12, font_size - 8))
 			caption.custom_minimum_size = Vector2(112, 0)
 			caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row_box.add_child(caption)
@@ -65,13 +64,13 @@ static func _placement_target_row(font_size: int) -> Control:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
-	var caption := STYLE.label("Placement target", "Faint", maxi(12, font_size - 8))
+	var caption := MENU_STYLE.label("Placement target", "Faint", maxi(12, font_size - 8))
 	caption.custom_minimum_size = Vector2(112, 0)
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(caption)
 	var track := PanelContainer.new()
 	track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	track.add_theme_stylebox_override("panel", STYLE.rounded(STYLE.box(
+	track.add_theme_stylebox_override("panel", MENU_STYLE.rounded(MENU_STYLE.box(
 		Color(0.05, 0.02, 0.09, 0.4), Color(1, 1, 1, 0.1), 1, 99, 4, 4)))
 	row.add_child(track)
 	var pills := HBoxContainer.new()

@@ -12,12 +12,14 @@ const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
-const STYLE := GAME.MenuStyle
+const STYLE := preload("res://world/ui/menu_style.gd")
 
 ## General's last player row: Enable debug governs the Debug blocks and is drawn after the tab's
 ## sections.
 const GENERAL_TAIL := ["debug_mode"]
+
+## The page's builder requires a live callback; the caller connects the handler it switches with.
+static var _unbound := func() -> void: pass
 
 ## Injected pages, the Debug block of each tab, and the guard that keeps the game's own sidebar
 ## buttons from fighting the injected tab.
@@ -460,7 +462,7 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 		font_size = 20
 	# The Unfplap row goes at the foot of the sidebar, under the game's own More group, with no
 	# caption of its own.
-	var button: Button = GAME.settings_page_button(page, side, "Unfplap")
+	var button: Button = _settings_page_button(page, side, "Unfplap")
 	button.pressed.connect(func() -> void: _show_settings_tab(page))
 	button.theme_type_variation = "Tab"
 	button.toggle_mode = true
@@ -469,7 +471,7 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 	button.add_theme_font_size_override("font_size", font_size - 2)
 	button.expand_icon = false
 	if page.has_method("_icon_texture"):
-		button.icon = GAME.settings_page_icon(page, "heart")
+		button.icon = _settings_page_icon(page, "heart")
 	var ui := VBoxContainer.new()
 	ui.name = "UnfplapSettings"
 	ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -576,20 +578,20 @@ static func _style_tabs(tabs: TabContainer, font_size: int) -> void:
 	bar.add_theme_stylebox_override("tab_unselected", quiet)
 	bar.add_theme_stylebox_override("tab_disabled", quiet)
 	bar.add_theme_stylebox_override("tab_hovered", STYLE.rounded(STYLE.box(
-		Color(1, 1, 1, 0.1), Color(STYLE.pink(), 0.5), 1, 99, 14, 5)))
-	var lit := STYLE.box(STYLE.rose(), Color(1, 1, 1, 0.55), 1, 99, 14, 5)
-	lit.shadow_color = Color(STYLE.rose(), 0.35)
+		Color(1, 1, 1, 0.1), Color(STYLE.PINK, 0.5), 1, 99, 14, 5)))
+	var lit := STYLE.box(STYLE.ROSE, Color(1, 1, 1, 0.55), 1, 99, 14, 5)
+	lit.shadow_color = Color(STYLE.ROSE, 0.35)
 	lit.shadow_size = 10
 	lit.shadow_offset = Vector2(0, 2)
 	bar.add_theme_stylebox_override("tab_selected", STYLE.rounded(lit))
-	var ring := STYLE.box(Color.TRANSPARENT, Color(STYLE.pink(), 0.8), 2, 101)
+	var ring := STYLE.box(Color.TRANSPARENT, Color(STYLE.PINK, 0.8), 2, 101)
 	ring.set_expand_margin_all(2)
 	bar.add_theme_stylebox_override("tab_focus", STYLE.rounded(ring))
-	bar.add_theme_font_override("font", STYLE.bold())
+	bar.add_theme_font_override("font", STYLE.BOLD)
 	bar.add_theme_font_size_override("font_size", font_size - 3)
 	bar.add_theme_color_override("font_selected_color", Color.WHITE)
-	bar.add_theme_color_override("font_unselected_color", STYLE.muted())
-	bar.add_theme_color_override("font_hovered_color", STYLE.cream())
+	bar.add_theme_color_override("font_unselected_color", STYLE.MUTED)
+	bar.add_theme_color_override("font_hovered_color", STYLE.CREAM)
 	bar.add_theme_constant_override("tab_separation", 4)
 
 
@@ -608,14 +610,14 @@ static func _show_settings_tab(page: Node) -> void:
 		(title as Label).text = "Unfplap"
 	var icon: Variant = page.get("_tab_icon")
 	if icon is Control:
-		GAME.set_menu_icon_kind(icon as Control, "heart")
+		_set_menu_icon_kind(icon as Control, "heart")
 	var tabs: Variant = page.get("_tabs")
 	if tabs is Array:
 		for tab: Variant in tabs:
 			if tab is Button:
 				(tab as Button).set_pressed_no_signal(false)
 	(button as Button).set_pressed_no_signal(true)
-	GAME.settings_page_redraw(page)
+	_settings_page_redraw(page)
 	_switch_guard = false
 
 
@@ -690,6 +692,40 @@ static func _settings_in(settings: Array[TYPES.Declaration],
 		if setting != null and setting.group == group:
 			out.append(setting)
 	return out
+
+
 static func _debug(ctx: Dictionary, text: String) -> void:
 	if ctx != null and ctx.debug.is_valid():
 		ctx.debug.call(text)
+
+
+## The game's own tab button, unconnected; the caller connects the handler it switches with.
+static func _settings_page_button(page: Node, parent: Node, text: String) -> Button:
+	if not is_instance_valid(page) or not page.has_method("_button"):
+		return null
+	var button: Variant = page.call("_button", parent, text, _unbound)
+	if button is Button and is_instance_valid(button):
+		return button
+	return null
+
+
+## One icon texture from the game's settings page; null when the page has no texture op.
+static func _settings_page_icon(page: Node, kind: String) -> Texture2D:
+	if not is_instance_valid(page) or not page.has_method("_icon_texture"):
+		return null
+	var icon: Variant = page.call("_icon_texture", kind)
+	if icon is Texture2D:
+		return icon
+	return null
+
+
+## Ask the game's settings page to repaint; nothing happens without its own redraw.
+static func _settings_page_redraw(page: Node) -> void:
+	if is_instance_valid(page) and page.has_method("_redraw"):
+		page.call("_redraw")
+
+
+## Set the picture on one of the game's menu icons; a control without the field is left alone.
+static func _set_menu_icon_kind(icon: Control, kind: String) -> void:
+	if is_instance_valid(icon):
+		icon.set("kind", kind)

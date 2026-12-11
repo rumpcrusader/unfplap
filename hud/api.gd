@@ -10,7 +10,7 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("hud/api")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
-const GAME := preload("res://mods/unfplap/hud/game.gd")
+const CONTROL_CARD := preload("res://world/ui/control_card.gd")
 
 const ICON_PATH := "res://world/ui/prompts/%s.png"
 ## The game's own speech caption; the entry forwards every one to `caption_node()`.
@@ -57,7 +57,7 @@ var _control_rows := {}
 var _layer_rows := {}
 var _layer_labels := {}
 ## The game's corner card and the line the mod puts on it: the words last applied and their cap.
-var _card: GAME.Card
+var _card: _Card
 var _card_text := ""
 var _card_key := ""
 var _card_rows: Array = []
@@ -78,6 +78,20 @@ var _inventory_hidden := false
 var _inventory_hud_saved := false
 var _inventory_hotbar_visible := true
 var _inventory_hud_layer_visible := true
+
+
+## The game's corner card, held as the script's own type so every call into it is typed.
+class _Card:
+	var card: CONTROL_CARD
+
+	## Whether the game still holds the card.
+	func valid() -> bool:
+		return is_instance_valid(card)
+
+	## Show, update or fade one named section; a row is [keys, mode, words].
+	func section(key: String, on: bool, rows: Array, delta: float) -> void:
+		if valid():
+			card.section(key, on, "", rows, delta)
 
 
 func _ready() -> void:
@@ -443,7 +457,7 @@ func offer_hint(text: String, key_label: String, delta: float) -> void:
 	if text.is_empty() and _card_text.is_empty() and not _has_card():
 		return
 	if not _has_card():
-		_card = GAME.control_card(self)
+		_card = _control_card(self)
 		if not _has_card():
 			return
 	if text != _card_text or key_label != _card_key:
@@ -542,6 +556,49 @@ func _caption_top_enabled() -> bool:
 	return C.caption_mode == "caption"
 
 
+## True only for the settings page's preview copy, which the move leaves alone.
+func _caption_preview(node: Node) -> bool:
+	return is_instance_valid(node) and node.get("preview") == true
+
+
+## The caption's card, the control the move places; null without one.
+func _caption_card(node: Node) -> Control:
+	if not is_instance_valid(node):
+		return null
+	var card: Variant = node.get("_card")
+	if card is Control and is_instance_valid(card):
+		return card
+	return null
+
+
+## The caption's own UI scale, which the move multiplies the margin by; 1.0 without the field.
+func _caption_scale(node: Node) -> float:
+	if not is_instance_valid(node):
+		return 1.0
+	var value: Variant = node.get("_scale")
+	return float(value) if value != null else 1.0
+
+
+## Place the card at the top margin, rounded, at the caption's own scale.
+func _place_caption(card: Control, top_margin: float, scale: float) -> void:
+	if not is_instance_valid(card):
+		return
+	card.position.y = roundf(top_margin * maxf(scale, 0.01))
+
+
+## The game's one corner control card, made under `from` when the world has none yet; null when
+## `from` is out of the tree or this build has no card script.
+func _control_card(from: Node) -> _Card:
+	if not is_instance_valid(from) or not from.is_inside_tree():
+		return null
+	var found: Variant = CONTROL_CARD.shared(from)
+	if not found is CanvasLayer or not is_instance_valid(found):
+		return null
+	var out := _Card.new()
+	out.card = found as CONTROL_CARD
+	return out
+
+
 ## Move the game's caption card after its own layout pass. The stock caption keeps its text,
 ## wrapping, roll and fade; only its y position changes. The settings-page preview is skipped.
 func _caption_top_tick() -> void:
@@ -553,12 +610,12 @@ func _caption_top_tick() -> void:
 		if not is_instance_valid(node):
 			_captions.erase(id)
 			continue
-		if GAME.caption_preview(node):
+		if _caption_preview(node):
 			continue
-		var card := GAME.caption_card(node)
+		var card := _caption_card(node)
 		if card == null:
 			continue
-		GAME.place_caption(card, CAPTION_TOP_MARGIN, GAME.caption_scale(node))
+		_place_caption(card, CAPTION_TOP_MARGIN, _caption_scale(node))
 
 
 ## Re-read the mode the player chose, then place the captions it allows.

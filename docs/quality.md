@@ -57,7 +57,7 @@ zero on failure. Use a parser-based ratchet if complexity gating is wanted.
 The static gate scans the preload graph and enforces the ownership model: every shipped path has an
 owner, the entry is the one composition root for the process and world scopes, game access is direct
 in services and components while the act and node trees keep their facades and `shared/` stays
-game-free, no new `game.gd` accessor appears, the top preload block is the dependency manifest, a
+game-free, no `game.gd` accessor exists, the top preload block is the dependency manifest, a
 service owns its state behind one typed facade and no file reaches through it, a per-body node is a
 tree's `node.gd` contract plus private modules, a pure table two systems share lives in `shared/`,
 and the act keeps its one state, its one transition per physics step, its finish order and its one

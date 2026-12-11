@@ -69,7 +69,7 @@ from .docs import (
 )
 from .entry import entry_shape_failures, lifecycle_failures, logger_name_failures
 from .failure import Failure
-from .game_access import accessor_ledger_problems, autoload_problems
+from .game_access import autoload_problems, check_game_accessors
 from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
 from .preloads import preload_block_problems
@@ -125,11 +125,6 @@ ALLOWED = (
     ("anatomy/coat.gd", "body/coat_surface.gd"),
     ("shared/body_change.gd", "body/form.gd"),
     ("mares/scene.gd", "world/api.gd"),
-    ("config/api.gd", "config/game.gd"),
-    ("config/ui/page.gd", "config/game.gd"),
-    ("config/game.gd", "res://world/ui/menu_style.gd"),
-    ("debug/ui.gd", "debug/game.gd"),
-    ("hud/api.gd", "hud/game.gd"),
     ("world/api.gd", "world/privacy_rules.gd"),
     ("history/api.gd", "shared/act_history.gd"),
     ("act/node.gd", "body/body.gd"),
@@ -168,10 +163,12 @@ FORBIDDEN = (
     ("world/api.gd", "body/physical.gd"),
 )
 GAME_ALLOWED = (
-    ("debug/game.gd", "res://world/ui/menu_style.gd"),
+    ("debug/ui.gd", "res://world/ui/menu_style.gd"),
     ("body/body.gd", "res://world/characters/hybrid_mare/pony_flank_touch.gd"),
     ("audio/api.gd", "res://world/audio/interaction_sounds.gd"),
-    ("config/api.gd", "res://world/ui/menu_style.gd"),
+    ("config/profile.gd", "res://world/population/pony_population_config.gd"),
+    ("config/ui/page.gd", "res://world/ui/menu_style.gd"),
+    ("config/ui/characters.gd", "res://world/ui/menu_picker.gd"),
     ("hud/api.gd", "res://world/ui/control_card.gd"),
 )
 # Real cross-module preload-const reach-throughs, one per known site.
@@ -1677,27 +1674,14 @@ def config_cases() -> int:
 
 
 def game_access_cases() -> int:
-    """The frozen accessor ledger and the direct-autoload rule, in both directions."""
+    """No game.gd accessor, and the direct-autoload rule in both directions."""
     failures = 0
-    base = {"world/game.gd": {"members": ["read"], "game_imports": ["res://world/a.gd"]}}
-    failures += expect("frozen accessor", accessor_ledger_problems(base, base), None)
-    grown = {"world/game.gd": {"members": ["read", "new_read"],
-                               "game_imports": ["res://world/a.gd"]}}
-    failures += expect("new accessor member", accessor_ledger_problems(grown, base),
-                       "new member new_read")
-    drained = {"world/game.gd": {"members": [], "game_imports": ["res://world/a.gd"]}}
-    failures += expect("stale accessor member", accessor_ledger_problems(drained, base),
-                       "stale frozen member read")
-    imported = {"world/game.gd": {"members": ["read"],
-                                  "game_imports": ["res://world/a.gd", "res://world/b.gd"]}}
-    failures += expect("new accessor import", accessor_ledger_problems(imported, base),
-                       "new base-game import")
-    extra = dict(base)
-    extra["act/game.gd"] = {"members": ["read"], "game_imports": []}
-    failures += expect("new accessor file", accessor_ledger_problems(extra, base),
-                       "new game.gd accessor")
-    failures += expect("stale accessor row", accessor_ledger_problems({}, base),
-                       "stale game_accessors ledger row")
+    failure = Failure()
+    check_game_accessors(failure, [ROOT / "world" / "api.gd"])
+    failures += expect("no accessor", failure.messages, None)
+    failure = Failure()
+    check_game_accessors(failure, [ROOT / "act" / "game.gd"])
+    failures += expect("game accessor refused", failure.messages, "game.gd accessor")
     failures += expect("service autoload", autoload_problems("audio/api.gd", '"/root/Settings"'),
                        None)
     failures += expect("entry autoload", autoload_problems("main.gd", '"/root/Mods"'), None)

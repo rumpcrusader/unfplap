@@ -2,7 +2,6 @@ extends RefCounted
 ## The player files: their two paths beside the game's mods folder, the pair read and written
 ## together, and the raw read, preserve, write and remove. No schema or document rule lives here.
 
-const GAME := preload("res://mods/unfplap/config/game.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/file")
 
 const ID := "unfplap"
@@ -16,10 +15,11 @@ const CHARACTERS_FILE := "characters.json"
 static func settings_path() -> String:
 	var loop := Engine.get_main_loop() as SceneTree
 	if loop != null and loop.root != null:
-		var mods := GAME.mods_node(loop.root)
-		var folder := GAME.mods_data_folder(mods, ID)
-		if not folder.is_empty():
-			return folder.path_join(FILE)
+		var mods := loop.root.get_node_or_null("Mods")
+		if is_instance_valid(mods) and mods.has_method("data_folder"):
+			var folder := str(mods.call("data_folder", ID))
+			if not folder.is_empty():
+				return folder.path_join(FILE)
 	return "user://mods/data/%s/%s" % [ID, FILE]
 
 

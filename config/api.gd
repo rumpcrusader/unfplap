@@ -11,7 +11,6 @@ const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/api")
-const GAME := preload("res://mods/unfplap/config/game.gd")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
 const UI_PLACEMENT := preload("res://mods/unfplap/config/ui/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/config/placement.gd")
@@ -469,7 +468,7 @@ func _hook_game() -> void:
 	var loop := Engine.get_main_loop() as SceneTree
 	if loop == null or loop.root == null:
 		return
-	var settings := GAME.settings_node(loop.root)
+	var settings := _settings_node(loop.root)
 	if not is_instance_valid(settings):
 		return
 	_game_settings = settings
@@ -494,6 +493,34 @@ func _unhook_game() -> void:
 	_game_settings = null
 
 
+## The game's settings autoload under the given root; null when the tree is not ready.
+static func _settings_node(root: Node) -> Node:
+	if not is_instance_valid(root):
+		return null
+	return root.get_node_or_null("Settings")
+
+
+## One game setting by its dotted key; empty when the settings node has no reader.
+static func _setting_string(settings: Node, key: String) -> String:
+	if not is_instance_valid(settings) or not settings.has_method("get_value"):
+		return ""
+	return str(settings.call("get_value", key))
+
+
+## The game's Anon height scale; the ordinary 1.0 when the settings node has no such op.
+static func _anon_height_scale(settings: Node) -> float:
+	if not is_instance_valid(settings) or not settings.has_method("anon_height_scale"):
+		return 1.0
+	return float(settings.call("anon_height_scale"))
+
+
+## The game's Ponese TTS switch; false when the settings node has no such op.
+static func _tts_enabled(settings: Node) -> bool:
+	if not is_instance_valid(settings) or not settings.has_method("tts_enabled"):
+		return false
+	return bool(settings.call("tts_enabled"))
+
+
 ## Re-read the four game values and emit the same `updated` a settings edit emits.
 func _refresh_game() -> void:
 	if not is_instance_valid(_game_settings):
@@ -503,10 +530,10 @@ func _refresh_game() -> void:
 		tts_enabled = false
 		CHANGE.notify()
 		return
-	pony_size = GAME.setting_string(_game_settings, "ponies/size")
-	caption_mode = GAME.setting_string(_game_settings, "access/speech_text")
-	anon_height_scale = GAME.anon_height_scale(_game_settings)
-	tts_enabled = GAME.tts_enabled(_game_settings)
+	pony_size = _setting_string(_game_settings, "ponies/size")
+	caption_mode = _setting_string(_game_settings, "access/speech_text")
+	anon_height_scale = _anon_height_scale(_game_settings)
+	tts_enabled = _tts_enabled(_game_settings)
 	CHANGE.notify()
 
 

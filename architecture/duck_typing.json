@@ -1,11 +1,26 @@
 {
   "allowed": [
-    "body/player_body.gd",
-    "config/game.gd"
+    "body/player_body.gd"
   ],
   "baseline": [
     {
       "file": "anatomy/player_host.gd",
+      "count": 1
+    },
+    {
+      "file": "config/api.gd",
+      "count": 3
+    },
+    {
+      "file": "config/file.gd",
+      "count": 1
+    },
+    {
+      "file": "config/ui/page.gd",
+      "count": 4
+    },
+    {
+      "file": "config/ui/widgets.gd",
       "count": 1
     },
     {

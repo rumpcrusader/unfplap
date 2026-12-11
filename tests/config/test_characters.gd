@@ -6,7 +6,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -32,10 +31,10 @@ func _check_base_cast() -> void:
 	var sorted := order.duplicate()
 	sorted.sort()
 	check(order == sorted, "the base cast is alphabetical")
-	check(GAME.pony_is_adult_mare("fluttershy"), "a base adult mare is in the base cast")
-	check(not GAME.pony_is_adult_mare("big_mcintosh"), "a stallion is not a base mare")
-	check(not GAME.pony_is_adult_mare("apple_bloom"), "a filly is not a base mare")
-	check(not GAME.pony_is_adult_mare("not_a_real_mare"), "an id outside the catalogue is no mare")
+	check(PROFILE.pony_is_adult_mare("fluttershy"), "a base adult mare is in the base cast")
+	check(not PROFILE.pony_is_adult_mare("big_mcintosh"), "a stallion is not a base mare")
+	check(not PROFILE.pony_is_adult_mare("apple_bloom"), "a filly is not a base mare")
+	check(not PROFILE.pony_is_adult_mare("not_a_real_mare"), "an id outside the catalogue is no mare")
 	check(not "twist" in order and not "fiddly_twang" in order,
 		"a mislabelled schoolfilly with no shipped profile stays out of the cast")
 	check(C.char("trixie").name == "Trixie Lulamoon", "a base mare takes the game's display name")
@@ -99,7 +98,7 @@ func _check_provider_mare() -> void:
 	check(C.char("chrysalis").name == "Queen Chrysalis", "a provider mare keeps her provider name")
 	check(C.char("chrysalis").has_assertion and C.char("chrysalis").eligible,
 		"a provider mare keeps her eligible assertion")
-	check(not GAME.pony_is_adult_mare("chrysalis"),
+	check(not PROFILE.pony_is_adult_mare("chrysalis"),
 		"the provider mare is not a base catalogue adult")
 	var before := C.chars.size()
 	C.track("chrysalis")

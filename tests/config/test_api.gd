@@ -1,12 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The config facade contract: the boot load, the one write funnel and its coercion, the two live
-## controls and the base-game accessors.
+## controls and the game mirrors.
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_api.gd
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
 
 var original := {}
 ## The debug switch change signal's listener: the values it was handed, in order.
@@ -26,39 +25,6 @@ func _on_perf_enabled(enabled: bool) -> void:
 
 func _on_perf_view_enabled(enabled: bool) -> void:
 	perf_view_values.append(enabled)
-
-
-## A settings page stand-in: the three private calls the settings tab makes and its redraw count.
-class FakeSettingsPage extends Node:
-	var redraws := 0
-	var last_callback := Callable()
-
-	func _button(parent: Node, text: String, callback: Callable) -> Button:
-		last_callback = callback
-		var button := Button.new()
-		button.text = text
-		if parent != null:
-			parent.add_child(button)
-		return button
-
-	func _icon_texture(_kind: String) -> Texture2D:
-		var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-		image.fill(Color.WHITE)
-		return ImageTexture.create_from_image(image)
-
-	func _redraw() -> void:
-		redraws += 1
-
-
-## A menu icon stand-in with the one field the settings tab writes.
-class FakeIcon extends Control:
-	var kind := ""
-
-
-## A mods host stand-in with the one folder call the settings file path makes.
-class FakeMods extends Node:
-	func data_folder(id: String) -> String:
-		return "user://mods/data/%s" % id
 
 
 ## A settings autoload stand-in with the values the accessors read.
@@ -85,7 +51,7 @@ func run() -> void:
 	_check_debug_signal()
 	_check_perf_signals()
 	_check_api_names()
-	_check_base_game_access()
+	_check_game_mirrors()
 	if failures == 0:
 		print("CONFIG_API_PASS")
 	finish()
@@ -223,64 +189,22 @@ func _check_api_names() -> void:
 	check(clashes.is_empty(), "no settings API name shadows a Script built-in: %s" % str(clashes))
 
 
-## The base-game accessors answer the settings page and the mods host without a raw call.
-func _check_base_game_access() -> void:
-	var page := FakeSettingsPage.new()
-	var parent := VBoxContainer.new()
-	var button := GAME.settings_page_button(page, parent, "Unfplap")
-	check(button != null and button.text == "Unfplap",
-		"the settings page builds its tab button")
-	check(page.last_callback.is_valid(), "the page's builder gets a live handler")
-	var icon := GAME.settings_page_icon(page, "heart")
-	check(icon != null, "the settings page answers its icon texture")
-	GAME.settings_page_redraw(page)
-	check(page.redraws == 1, "the settings page redraws once")
-	var menu_icon := FakeIcon.new()
-	GAME.set_menu_icon_kind(menu_icon, "heart")
-	check(menu_icon.kind == "heart", "the menu icon takes its kind")
-	var picker := GAME.menu_picker()
-	check(picker is Control, "the menu's in-page dropdown is built for a page")
-	if picker is Control:
-		(picker as Control).free()
-	check(GAME.settings_page_button(null, parent, "Unfplap") == null,
-		"an absent settings page has no button")
-	check(GAME.settings_page_icon(null, "heart") == null,
-		"an absent settings page has no icon")
-	GAME.settings_page_redraw(null)
-	var plain := Node.new()
-	check(GAME.settings_page_button(plain, parent, "Unfplap") == null,
-		"a page without the builder has no button")
-	check(GAME.settings_page_icon(plain, "heart") == null,
-		"a page without the texture op has no icon")
-	GAME.settings_page_redraw(plain)
-	GAME.set_menu_icon_kind(null, "heart")
-	var mods := FakeMods.new()
-	check(GAME.mods_data_folder(mods, "unfplap") == "user://mods/data/unfplap",
-		"the mods host answers its data folder")
-	check(GAME.mods_data_folder(null, "unfplap") == "",
-		"an absent mods host has no folder")
-	check(GAME.mods_data_folder(plain, "unfplap") == "",
-		"a host without the folder op has no folder")
+## The game's own four values: the live settings mirror and the absent-settings fallbacks.
+func _check_game_mirrors() -> void:
 	var settings := FakeSettings.new()
 	var saved := C._game_settings
 	C._game_settings = settings
 	C._refresh_game()
-	check(C.pony_size == "mounting",
-		"the size preset reads the game setting through the accessor")
-	check(C.caption_mode == "caption",
-		"the caption mode reads the game setting through the accessor")
-	check(is_equal_approx(C.anon_height_scale, 1.3),
-		"the Anon height scale reads the game setting through the accessor")
-	check(C.tts_enabled, "the TTS switch reads the game setting through the accessor")
+	check(C.pony_size == "mounting", "the size preset reads the game setting")
+	check(C.caption_mode == "caption", "the caption mode reads the game setting")
+	check(is_equal_approx(C.anon_height_scale, 1.3), "the Anon height scale reads the game setting")
+	check(C.tts_enabled, "the TTS switch reads the game setting")
+	var plain := Node.new()
 	C._game_settings = plain
 	C._refresh_game()
 	check(is_equal_approx(C.anon_height_scale, 1.0),
 		"a settings node without the height answers the ordinary 1.0")
 	check(not C.tts_enabled, "a settings node without the switch answers TTS off")
 	C._game_settings = saved
-	page.free()
-	parent.free()
-	menu_icon.free()
 	plain.free()
-	mods.free()
 	settings.free()

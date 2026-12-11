@@ -31,9 +31,8 @@ not release the mod and it does not change the mod's version or changelog.
 - The code delta is the compatibility surface. Search the mod for every direct game reference: a
   base-game preload, the `/root/Settings` and `/root/Mods` autoloads, and the game members read or
   written. Do not work from a maintained checklist: the mod's own references are the current truth.
-- The legacy `game.gd` accessors are frozen; a renamed, removed or re-signed member is fixed
-  where the mod reads it, not in a boundary layer. A change in an accessor is a drain candidate,
-  not a new home for the read.
+- A `game.gd` accessor is not a home for a game read: a renamed, removed or re-signed member is
+  fixed where the mod reads it.
 - Classify every finding:
   - **Breaking** — a member, signature, preload path, page internal or loader contract the mod
     depends on changed or vanished.
@@ -73,7 +72,7 @@ boot:
 ## 4. Fix in the smallest unit
 
 - Fix a direct game integration where it lives, with the smallest change that preserves its
-  contract. A legacy accessor member touched by the change is a drain candidate, not a new home.
+  contract.
 - Add or retarget the suite with the fix; never leave a suite reading an old private path.
 - Update a doc only for a claim the change makes false. A claim that is still true is never
   reworded.

@@ -7,7 +7,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
-const GAME := preload("res://mods/unfplap/config/game.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
@@ -237,16 +236,14 @@ func run() -> void:
 	C._set_value("mute_ponese_audio", false)
 	C._apply_live()
 
-	# The game's TTS switch arrives through the accessor: the shipped autoload answering true
-	# leaves the generated voice alone, and an absent autoload reads as TTS off.
+	# The game's TTS switch arrives through the config mirror: an absent autoload reads as TTS
+	# off, so the mute reaches the generated voice.
 	var game_settings: Node = root.get_node_or_null("Settings")
-	check(GAME.tts_enabled(game_settings), "the shipped switch leaves the generated voice alone")
 	var saved_settings: Node = C._game_settings
 	C._game_settings = null
 	C._refresh_game()
 	if game_settings != null:
 		root.remove_child(game_settings)
-	check(not GAME.tts_enabled(null), "an absent settings autoload reads as TTS off")
 	C._set_value("mute_ponese_audio", true)
 	C._apply_live()
 	check(is_equal_approx(voice.volume_db, -80.0),

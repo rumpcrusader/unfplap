@@ -42,6 +42,8 @@ const ACT_MARES := {"rarity": "missionary", "fluttershy": "standing", "chrysalis
 const BED_ID := "twilight_sparkle"
 ## The shape Chrysalis wears for her act; she is herself again after it.
 const TRANSFORM_ID := "twilight_sparkle"
+## How long the borrowed shape is held and captured before the change back.
+const TRANSFORM_S := 4.0
 ## The game's pony size preset: JRHNBR (`mounting`, scale 1.35), pinned for the run.
 const PONY_SIZE := "mounting"
 ## The five non-act test mares that wear a pair of panties for the world rows. The act mares
@@ -380,6 +382,10 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 		var changed := await _transform_chrysalis(tag, label, true)
 		if is_instance_valid(changed):
 			mare = changed
+			await _sleep(0.5)
+			_begin_capture(tag + "_transformed", label + " · transformed", true)
+			await _sleep(TRANSFORM_S)
+			_end_capture(true, "form=%s" % TRANSFORM_ID)
 		else:
 			_errors.append("%s: the transform in failed" % tag)
 		var herself := await _transform_chrysalis(tag, label, false)
@@ -473,7 +479,8 @@ func _key_event(key: int, pressed: bool) -> void:
 
 
 ## The changelings pack's flame change, captured as its own scenario: into a borrowed shape and
-## back to herself, both inside her live act.
+## back to herself, both inside her live act. The caller holds and captures the shape in between,
+## so the changed body gets its own steady row instead of only the flame boundary.
 func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 	var mod := _changelings()
 	if mod == null:

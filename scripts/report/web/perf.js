@@ -2,9 +2,21 @@ const DATA=JSON.parse(document.getElementById('report-data').textContent);
 const ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const esc=s=>String(s).replace(/[&<>\"']/g,c=>ESC[c]);
 const initialScenario=Math.max(0,DATA.scenarios.findIndex(s=>/_active$/.test(s.id)));
-const state={scenario:initialScenario,bucket:0,hidden:new Set(),windowHidden:new Set(),spike:-1};
+const state={scenario:initialScenario,bucket:0,mode:location.hash==='#by-root'?'root':'detail',hidden:new Set(),hiddenRoot:new Set(),windowHidden:new Set(),spike:-1};
 const COLORS=DATA.palette;
 const $=(id)=>document.getElementById(id);
+function activeRoots(s){
+  const ro=s.root_rollup;
+  if(state.mode==='root'&&ro&&ro.keys&&ro.keys.length)
+    return {keys:ro.keys,of:ro.of,mean:ro.mean,p95:ro.p95,max:ro.max,hidden:state.hiddenRoot};
+  return {keys:s.root_keys,of:s.root_keys.map((_,i)=>i),mean:s.root_mean,p95:s.root_p95,max:s.root_max,hidden:state.hidden};
+}
+function foldRoots(roots,active){
+  if(active.of.length===active.keys.length&&active.of.every((value,index)=>value===index))return roots;
+  const out=new Array(active.keys.length).fill(0);
+  active.of.forEach((group,index)=>{out[group]+=(roots[index]||0)});
+  return out;
+}
 function fmt(n,d=2){return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toFixed(d)}
 function pct(n){return n.toFixed(1)+'%'}
 function heat(el,text,bad){el.textContent=text;el.className=bad?'bad':''}
@@ -43,6 +55,8 @@ function fitCanvas(c){
 function drawFrames(s){
   const {ctx,w,h}=fitCanvas($('frames'));
   ctx.clearRect(0,0,w,h);const b=buckets(s);if(!b.length)return;
+  const active=activeRoots(s);
+  for(const row of b)row.roots=foldRoots(row.roots,active);
   const topH=Math.round(h*0.40),gap=18,botY=topH+gap,botH=h-botY-22;
   const tMax=Math.max(0.001,b[b.length-1].t);
   const target=DATA.targets.mod_ms_per_frame;
@@ -63,7 +77,7 @@ function drawFrames(s){
   ctx.fillStyle='rgba(199,146,234,0.09)';ctx.fillRect(18,ty,w-36,(h-14)-ty);
   // stacked roots
   for(let i=0;i<b.length;i++){const bx=x(i);const bw=Math.max(1,(w-36)/b.length-0.4);
-    let y=h-14;const vis=s.root_keys.map((k,idx)=>idx).filter(idx=>!state.hidden.has(s.root_keys[idx]));
+    let y=h-14;const vis=active.keys.map((k,idx)=>idx).filter(idx=>!active.hidden.has(active.keys[idx]));
     for(const idx of vis){const v=b[i].roots[idx];if(v<=0)continue;const bh=(botH-6)*(v/modMax);y-=bh;ctx.fillStyle=COLORS[idx%COLORS.length];ctx.fillRect(bx-bw/2,y,bw,bh);}
   }
   line(b.map(x=>x.mmax),yBot,'#ffd166',1.2);
@@ -167,6 +181,7 @@ function runFacts(){
 function clearScenario(){
   const cards=$('cards');if(cards){cards.innerHTML='';cards.style.display='none';}
   const title=$('cardsTitle');if(title)title.hidden=true;
+  const toggle=$('metricMode');if(toggle)toggle.hidden=true;
   for(const id of ['legend','windowLegend','chunks','roots','spikes']){const el=$(id);if(el)el.innerHTML='';}
 }
 function detail(){
@@ -180,6 +195,8 @@ function detail(){
   }
   const cards=$('cards');if(cards){cards.style.display='';cards.innerHTML='';}
   const cardsTitle=$('cardsTitle');if(cardsTitle)cardsTitle.hidden=false;
+  const toggle=$('metricMode');if(toggle)toggle.hidden=false;
+  const active=activeRoots(s);
   const total=DATA.act_total;
   const st=total&&total.stats?total.stats:s.stats;
   const within=total?total.within_target:s.within_target;
@@ -191,24 +208,25 @@ function detail(){
   if($('cardsTitle'))$('cardsTitle').textContent=total?`${total.label||'All acts'} · total`:'Selected scenario';
   add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('mod share',pct(st.mod_share));add('mod mean / target',modValue,targetClass);
   const legends=$('legend');legends.innerHTML='';
-  const legendOrder=s.root_keys.map((k,i)=>i).filter(i=>s.root_keys[i]!=='other')
-    .sort((a,b)=>(s.root_mean[b]||0)-(s.root_mean[a]||0));
-  const other=s.root_keys.indexOf('other');if(other>=0)legendOrder.push(other);
-  legendOrder.forEach((i)=>{const k=s.root_keys[i];const sp=document.createElement('span');sp.className=state.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
-    sp.onclick=()=>{if(state.hidden.has(k))state.hidden.delete(k);else state.hidden.add(k);detail();draw();};legends.appendChild(sp);});
+  const legendOrder=active.keys.map((k,i)=>i).filter(i=>active.keys[i]!=='other')
+    .sort((a,b)=>(active.mean[b]||0)-(active.mean[a]||0));
+  const other=active.keys.indexOf('other');if(other>=0)legendOrder.push(other);
+  legendOrder.forEach((i)=>{const k=active.keys[i];const sp=document.createElement('span');sp.className=active.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
+    sp.onclick=()=>{if(active.hidden.has(k))active.hidden.delete(k);else active.hidden.add(k);detail();draw();};legends.appendChild(sp);});
   const chunks=$('chunks');chunks.innerHTML='';
-  const maxMs=Math.max(0.001,...s.chunks.map(x=>x.ms_per_s));
-  s.chunks.slice(0,60).forEach((row,idx)=>{const tr=document.createElement('tr');
+  const rows=state.mode==='root'?s.chunks.filter(row=>row.depth===0):s.chunks.slice(0,60);
+  const maxMs=Math.max(0.001,...rows.map(x=>x.ms_per_s));
+  rows.forEach((row,idx)=>{const tr=document.createElement('tr');
     const src=(DATA.chunk_sources||{})[row.key];
     const label=esc(row.ident||((row.prefix||'')+row.key));
     const name=src?`<a href="${DATA.map_href||'/map'}?select=${encodeURIComponent(src)}" title="open ${esc(src)} in the class map">${label}</a>`:label;
     tr.innerHTML=`<td>${name}</td><td>${fmt(row.ms_per_s,3)}</td><td>${fmt(row.ms_per_frame,3)}</td><td>${fmt(row.peak_ms,2)}</td><td>${fmt(row.calls_per_frame,2)}</td><td>${pct(row.share)}</td>`;chunks.appendChild(tr);});
   const roots=$('roots');roots.innerHTML='';
-  s.root_keys.forEach((k,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${k}</td><td>${fmt(s.root_mean[i],3)}</td><td>${fmt(s.root_p95[i],3)}</td><td>${fmt(s.root_max[i],3)}</td>`;roots.appendChild(tr);});
+  active.keys.forEach((k,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${k}</td><td>${fmt(active.mean[i],3)}</td><td>${fmt(active.p95[i],3)}</td><td>${fmt(active.max[i],3)}</td>`;roots.appendChild(tr);});
   const spikes=$('spikes');spikes.innerHTML='';
-  s.spikes.forEach((sp)=>{const top=(sp.roots||[]).map((v,i)=>[v,i]).filter(([v,i])=>s.root_keys[i]!=='other').sort((a,b)=>b[0]-a[0])[0];const tr=document.createElement('tr');tr.className='click';
+  s.spikes.forEach((sp)=>{const folded=foldRoots(sp.roots||[],active);const top=folded.map((v,i)=>[v,i]).filter(([v,i])=>active.keys[i]!=='other').sort((a,b)=>b[0]-a[0])[0];const tr=document.createElement('tr');tr.className='click';
     tr.onclick=()=>{state.spike=sp.index;draw();};
-    tr.innerHTML=`<td>${fmt(sp.t,2)}</td><td>${fmt(sp.wall,2)}</td><td>${fmt(sp.process,2)}</td><td>${fmt(sp.physics,2)}</td><td>${fmt(sp.mod,3)}</td><td>${top&&top[0]>0?s.root_keys[top[1]]:'—'}</td>`;spikes.appendChild(tr);});
+    tr.innerHTML=`<td>${fmt(sp.t,2)}</td><td>${fmt(sp.wall,2)}</td><td>${fmt(sp.process,2)}</td><td>${fmt(sp.physics,2)}</td><td>${fmt(sp.mod,3)}</td><td>${top&&top[0]>0?active.keys[top[1]]:'—'}</td>`;spikes.appendChild(tr);});
 }
 function baselineTable(base){
   let html='<div class="sub">'+base.when+'</div><table><thead><tr><th>scenario</th><th>p95</th><th>old</th><th>delta</th><th>mod ms/f</th><th>old</th><th>delta</th></tr></thead><tbody>';
@@ -262,8 +280,32 @@ function header(){
   ];
   const column=(title,rows)=>`<div class="spec-col"><h3>${esc(title)}</h3>`+rows.map(([key,value])=>`<div class="spec-row"><span class="spec-k">${esc(key)}</span><span class="spec-v">${esc(value)}</span></div>`).join('')+'</div>';
   $('specs').innerHTML=column('machine',machine)+column('lab',lab);
-  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. The cheapest roots are folded into <span class="mono">other</span> until they reach ${fmt((DATA.targets.other_share??0.05)*100,0)}% of the stack; <span class="mono">--other-share</span> changes it. Frame timing is measured with V-Sync requested off and <span class="mono">max_fps=0</span>. The run header shows the requested and effective mode: when the engine fell back to enabled, the fps column is the display cap, not capacity; with V-Sync off it is capacity.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
+  $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. <strong>as-is / by root</strong> shows either every printed chunk and split root, or those metrics folded into their outermost callback; the profiler-windows chart is always outer-root stacked. The cheapest roots are folded into <span class="mono">other</span> until they reach ${fmt((DATA.targets.other_share??0.05)*100,0)}% of the stack; <span class="mono">--other-share</span> changes it. Frame timing is measured with V-Sync requested off and <span class="mono">max_fps=0</span>. The run header shows the requested and effective mode: when the engine fell back to enabled, the fps column is the display cap, not capacity; with V-Sync off it is capacity.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
 }
-runBar();header();video();summary();detail();draw();
+function syncModeButtons(){
+  const toggle=$('metricMode');if(!toggle)return;
+  for(const button of toggle.querySelectorAll('button')){
+    const on=button.dataset.mode===state.mode;
+    button.classList.toggle('on',on);
+    button.setAttribute('aria-pressed',on?'true':'false');
+  }
+}
+function setMode(mode,updateHash=true){
+  state.mode=mode==='root'?'root':'detail';
+  syncModeButtons();
+  if(updateHash){
+    const hash=state.mode==='root'?'#by-root':'';
+    if((location.hash||'')!==hash){
+      try{history.replaceState(null,'',hash||location.pathname+location.search);}catch(error){}
+    }
+  }
+  if(DATA.scenarios.length){detail();draw();}
+}
+function bindMode(){
+  const toggle=$('metricMode');if(!toggle)return;
+  for(const button of toggle.querySelectorAll('button'))button.onclick=()=>setMode(button.dataset.mode);
+  window.addEventListener('hashchange',()=>{const mode=location.hash==='#by-root'?'root':'detail';if(mode!==state.mode)setMode(mode,false);});
+}
+runBar();header();video();summary();syncModeButtons();bindMode();detail();draw();
 let resizeTick=0;
 window.addEventListener('resize',()=>{cancelAnimationFrame(resizeTick);resizeTick=requestAnimationFrame(draw);});

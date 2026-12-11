@@ -129,7 +129,10 @@ class Inner extends Node:
 		{"id": "world_off", "label": "World · profiler off", "act": "world", "profiled": False,
 		 "root_keys": ["a", "b"], "windows": [], "frames": [frame(0.0, 10.0, 0.0, [0.0, 0.0])]},
 		{"id": "a_active", "label": "a · standing · active", "act": "a_standing", "profiled": True,
-		 "root_keys": ["a", "b"], "windows": [],
+		 "root_keys": ["a", "b"],
+		 "windows": [{"at": 0.05, "frames": 2,
+		              "rows": [{"key": "a", "depth": 0, "total": 4.0},
+		                       {"key": "b", "depth": 1, "total": 2.0}]}],
 		 "frames": [frame(0.0, 10.0, 1.0, [1.0, 0.0]), frame(0.1, 20.0, 3.0, [2.0, 1.0])]},
 		{"id": "a_finish", "label": "a · standing · finish", "act": "a_standing", "profiled": True,
 		 "root_keys": ["a", "b"], "windows": [], "frames": [frame(0.0, 30.0, 2.0, [1.0, 1.0])]},
@@ -140,6 +143,9 @@ class Inner extends Node:
 	assert total["stats"]["frames"] == 3, total
 	assert abs(total["stats"]["mod_share"] - 10.0) < 1e-9, total
 	assert all("other" not in item["root_keys"] for item in view["scenarios"]), "share 0"
+	rollup = view["scenarios"][1]["root_rollup"]
+	assert rollup["keys"] == ["a"] and rollup["of"] == [0, 0], rollup
+	assert abs(rollup["mean"][0] - 2.0) < 1e-9, rollup
 	view = perf.build_view(fixture, other_share=0.5)
 	assert any("other" in item["root_keys"] for item in view["scenarios"]), "the fold fires"
 	with tempfile.TemporaryDirectory(prefix="unfplap-perf-") as tmp:

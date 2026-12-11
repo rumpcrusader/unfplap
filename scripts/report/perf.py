@@ -192,6 +192,55 @@ def aggregate_chunks(scenario: dict) -> dict:
     }
 
 
+## The profiler prints each outer callback as its direct children plus a self residual, so the
+## frame roots are a partition, not a tree. The chunk tree supplies the parent chain that names
+## the outer callback; a key with no own row falls back to its base name and then to itself.
+def root_ident(key: str, rows: dict[str, dict]) -> str:
+    if key == "other":
+        return key
+    row = rows.get(key)
+    if row is None and key.endswith(" · self"):
+        row = rows.get(key[:-7])
+    if row is None:
+        return key
+    seen = {row["ident"]}
+    while row.get("parent"):
+        parent = rows.get(row["parent"])
+        if parent is None or parent["ident"] in seen:
+            break
+        row = parent
+        seen.add(row["ident"])
+    return str(row["ident"])
+
+
+def root_rollup(frames: list[dict], keys: list[str], chunks: list[dict]) -> dict:
+    rows = {str(row["ident"]): row for row in chunks}
+    members: dict[str, list[int]] = {}
+    for index, key in enumerate(keys):
+        members.setdefault(root_ident(key, rows), []).append(index)
+    values: dict[str, list[float]] = {}
+    for key, indexes in members.items():
+        series = []
+        for frame in frames:
+            frame_roots = frame.get("root_ms", [])
+            series.append(sum(float(frame_roots[index]) for index in indexes
+                              if index < len(frame_roots)))
+        values[key] = series
+    # A spike-only root keeps its place; `other` stays the last row, as in the split stack.
+    order = sorted(members, key=lambda key: (
+        key == "other",
+        -(mean(values[key]) + 0.25 * max(values[key])) if values[key] else 0.0,
+    ))
+    group = {key: index for index, key in enumerate(order)}
+    return {
+        "keys": order,
+        "of": [group[root_ident(key, rows)] for key in keys],
+        "mean": [mean(values[key]) if values[key] else 0.0 for key in order],
+        "p95": [percentile(values[key], 0.95) for key in order],
+        "max": [max(values[key]) if values[key] else 0.0 for key in order],
+    }
+
+
 def root_summary(frames: list[dict], keys: list[str]) -> list[dict]:
     rows: list[dict] = []
     for index, key in enumerate(keys):
@@ -307,6 +356,7 @@ def scenario_view(scenario: dict, *, other_share: float = OTHER_SHARE) -> dict:
         "root_mean": [row["mean"] for row in roots],
         "root_p95": [row["p95"] for row in roots],
         "root_max": [row["max"] for row in roots],
+        "root_rollup": root_rollup(frames, root_keys, chunks["rows"]),
         "frames": frames,
         "root_ms": [frame.get("root_ms", []) for frame in frames],
         "windows": windows,
@@ -579,6 +629,13 @@ section{margin-top:18px}
 .legend span + span::before{content:' · ';color:var(--line2)}
 .legend.static span{cursor:default}
 .legend span.off{opacity:.35;text-decoration:line-through}
+.page-perf .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.page-perf .section-head h2{margin:0}
+.page-perf .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.page-perf .seg button{border:0;background:var(--panel);color:var(--muted);font:inherit;font-size:12px;padding:5px 11px;cursor:pointer}
+.page-perf .seg button + button{border-left:1px solid var(--line)}
+.page-perf .seg button:hover{color:var(--text)}
+.page-perf .seg button.on{background:#33253d;color:var(--text)}
 .page-perf .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:1000px){.page-perf .grid{grid-template-columns:1fr}}
 @media(max-width:820px){.page-perf #baseline{overflow-x:auto}
@@ -613,14 +670,15 @@ BODY = r"""
 <div class="perf-scroll"><table><thead><tr><th>scenario</th><th>frames</th><th>fps</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>max ms</th><th>mod ms/f</th><th>share</th><th>state</th></tr></thead><tbody id="summary"></tbody></table></div>
 </div></section>
 
-<section><h2 id="title">Selected scenario</h2><div class="card">
+<section><div class="section-head"><h2 id="title">Selected scenario</h2>
+<div class="seg" id="metricMode" role="group" aria-label="metric grouping"><button type="button" data-mode="detail" class="on">as-is</button><button type="button" data-mode="root">by root</button></div></div><div class="card">
 <div class="chart-scroll"><canvas id="frames" width="1400" height="430"></canvas></div>
 <div class="legend static" id="lineLegend"><span style="color:#d7dce8">wall mean</span><span style="color:#e06c75">wall peak</span><span style="color:#79b8ff">process</span><span style="color:#61c878">physics</span><span style="color:#e0b060">mod peak</span><span style="color:#b58cff">target</span></div>
 <div class="legend" id="legend"></div>
 <div class="hint" id="frameHint">Hover for a bucket; the spike table below names exact frames.</div>
 </div></section>
 <section class="grid">
-<div class="card"><h3>Profiler windows · mod roots</h3><div class="chart-scroll"><canvas id="windows" width="700" height="260"></canvas></div><div class="legend" id="windowLegend"></div><div class="hint">One bar per closed window, stacked by outer chunk in ms/s. Click a chunk to hide it.</div></div>
+<div class="card"><h3>Profiler windows · mod roots</h3><div class="chart-scroll"><canvas id="windows" width="700" height="260"></canvas></div><div class="legend" id="windowLegend"></div><div class="hint">One bar per closed window, stacked by outer chunk in ms/s; this chart is always at root level. Click a chunk to hide it.</div></div>
 <div class="card"><h3>Chunk tree</h3><div class="perf-scroll" style="max-height:300px;overflow:auto"><table><thead><tr><th>chunk</th><th>ms/s</th><th>ms/f</th><th>peak</th><th>calls/f</th><th>share</th></tr></thead><tbody id="chunks"></tbody></table></div></div>
 </section>
 <section class="grid">

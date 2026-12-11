@@ -63,6 +63,8 @@ plays the video under the stat badges and links the run log (opened on click, ne
 default). The view is the same one `./lab-perf.sh` writes into `dist/perf/`: scenario table,
 per-frame stacked timeline, profiler windows, chunk tree, spikes, coverage, baseline diff and the
 soft target. A chunk whose `PERF.begin("key")` lives in one file links to that class in the map.
+Chunk-derived metrics switch between the printed chunks and the same metrics folded into their
+outermost callback; the profiler-windows chart is always outer-root stacked.
 The video is optional: once the lab reports the normal world, `lab-perf.sh` samples the display's
 scanout buffer with ffmpeg's kmsgrab and encodes it on the GPU, so the picture stays correct while
 a fullscreen game owns the display. It needs a static ffmpeg with libdrm and VAAPI at

@@ -164,11 +164,10 @@ func _print_screen() -> void:
 
 ## The compositor places and focuses the window asynchronously; a short wait keeps the screen
 ## query from reading the surface before its output is known. An unfocused window also aborts
-## every act at POSING_IN, so the caller must not start a run from here. The bound keeps a
-## focus-less run from stalling the recording.
+## every act at POSING_IN, so the start and each act wait here. The bound keeps a focus-less run
+## from stalling the recording.
 func _settle_window() -> bool:
 	get_window().grab_focus()
-	get_window().move_to_foreground()
 	DisplayServer.window_move_to_foreground()
 	var deadline := Time.get_ticks_msec() + 10000
 	while not get_window().has_focus() and Time.get_ticks_msec() < deadline:
@@ -309,8 +308,8 @@ func _run_world() -> void:
 ## stroke; the climax is forced, then the act key moves the act to the afterglow and ends it.
 func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> void:
 	_act_block = tag
-	if not get_window().has_focus():
-		_errors.append("%s: the game window lost focus" % tag)
+	if not await _settle_window():
+		_errors.append("%s: the game window did not regain focus" % tag)
 		return
 	var mare := await _act_mare(mare_id)
 	if not is_instance_valid(mare):

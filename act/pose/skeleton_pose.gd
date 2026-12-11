@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const DRIVER := preload("res://mods/unfplap/act/pose/pose_driver.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../../body/body.gd")
 const MISSIONARY := preload("res://mods/unfplap/act/pose/missionary_recipe.gd")
 const FACESIT := preload("res://mods/unfplap/act/pose/facesit_recipe.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
@@ -36,8 +36,8 @@ const DRIVERS := {
 }
 
 var mare: Node3D
-## The typed body view for the raw `mare`; null on a synthetic rig.
-var pony_view: WORLD.Pony = null
+## The stable body the evaluator poses; null on a synthetic rig.
+var body: Body = null
 ## The live effective mode: typed, with no "afterglow" value.
 var mode := MODE_SINGLE
 ## The resolved pair. Paths are the service's effective driver/delta paths, configs are by
@@ -205,7 +205,10 @@ func _cache() -> void:
 	if sk == null or not is_instance_valid(mare):
 		return
 	if not _rig.cached:
-		_rig.cache(mare, sk, pony_view)
+		if body != null:
+			_rig.cache_body(body, sk)
+		else:
+			_rig.cache(mare, sk)
 
 
 func _process_modification_with_delta(delta: float) -> void:

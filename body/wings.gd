@@ -50,13 +50,10 @@ func _wing_now() -> GameWing:
 	return _wing
 
 
-## True when her identity carries wings; the owner's pony view answers, not her raw node.
+## True when her identity carries wings; the owning handle's identity answers, not her raw node.
 func has_wings() -> bool:
 	var owner: Variant = _owner()
-	if owner == null:
-		return false
-	var view: Variant = owner.pony()
-	return view != null and view.has_wings()
+	return owner != null and bool(owner.has_wings())
 
 
 ## Her wing node; null when absent or another script's.

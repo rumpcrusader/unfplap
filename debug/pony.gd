@@ -6,6 +6,7 @@ extends RefCounted
 ## record the sex-ready path writes.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/pony")
@@ -45,12 +46,13 @@ static func context(pony: Node, known_id: String, act: Dictionary,
 		var committed := WORLD.director().impression_mood(pony_id, "?")
 		if not committed.is_empty():
 			mood = committed
-	var posture := WORLD.pony(pony).posture_requested()
+	var body := Body.of(pony)
+	var posture := body.posture()
 	var lease := WORLD.navigator(pony)
 	var owner := lease.owner()
 	var target := lease.has_target()
 	var reserved := lease.reserved()
-	var body: Variant = WORLD.player_rig() if is_instance_valid(WORLD.world_root()) else null
+	var player_rig: Variant = WORLD.player_rig() if is_instance_valid(WORLD.world_root()) else null
 	var out := act.duplicate()
 	out.merge({
 		"id": pony_id, "display": display, "stage": relations.stage,
@@ -58,17 +60,17 @@ static func context(pony: Node, known_id: String, act: Dictionary,
 		"welcomes": relations.willing,
 		"mood": mood,
 		"sleeping": bool(pony.get("sleeping")) if is_instance_valid(pony) else false,
-		"held": WORLD.pony(pony).is_held(),
-		"grounded": WORLD.pony(pony).grounded(),
+		"held": body.is_held(),
+		"grounded": body.grounded(),
 		"seated": pony.has_meta("seated") if is_instance_valid(pony) else false,
 		"motion": bool(pony.get("motion_paused")) if is_instance_valid(pony) else false,
 		"speed": float(pony.get("actual_speed")) if is_instance_valid(pony) else 0.0,
 		"posture": posture,
-		"interrupt": WORLD.pony(pony).interruption_reason(),
+		"interrupt": body.interruption_reason(),
 		"owner": owner, "target": target, "reserved": reserved,
-		"body_controls_locked": str(body.get("controls_locked")) if body != null else "?",
-		"body_flying": str(body.get("flying")) if body != null else "?",
-		"body_seat": str(body.get("seat")) if body != null else "?",
+		"body_controls_locked": str(player_rig.get("controls_locked")) if player_rig != null else "?",
+		"body_flying": str(player_rig.get("flying")) if player_rig != null else "?",
+		"body_seat": str(player_rig.get("seat")) if player_rig != null else "?",
 		"mouse": str(Input.mouse_mode), "paused": _paused(pony),
 	}, true)
 	return out
@@ -111,10 +113,11 @@ static func idle(pony: Node3D) -> String:
 		lease.set_reserved("")
 	if pony.has_meta("active_follow"):
 		pony.remove_meta("active_follow")
+	var body := Body.of(pony)
 	if pony.get("motion_paused") == true:
-		WORLD.pony(pony).set_motion_paused(false)
-	if WORLD.pony(pony).posture_requested() != "stand" and pony.has_method("request_posture"):
-		WORLD.pony(pony).request_posture("stand")
+		body.set_motion_paused(false)
+	if body.posture() != "stand" and pony.has_method("request_posture"):
+		body.request_posture("stand")
 		notes.append("stand requested")
 	upright(pony)
 	return "none" if notes.is_empty() else ", ".join(notes)

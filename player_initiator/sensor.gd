@@ -7,6 +7,7 @@ extends RefCounted
 ## act; the target pipeline applies the filters. The fan is ordered nearest first because the
 ## standing case offers the first candidate whose rows pass.
 
+const Body := preload("../body/body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const RUMP_CONE := preload("res://mods/unfplap/shared/rump_cone.gd")
@@ -101,7 +102,7 @@ static func carried() -> Node3D:
 
 ## Her requested posture; a body that keeps none answers "".
 static func _posture(body: Node3D) -> String:
-	return WORLD.pony(body).posture_requested()
+	return Body.of(body).posture()
 
 
 ## Insert one row in distance order. The fan is small, so a shift beats a sort.

@@ -5,6 +5,7 @@ extends Node
 ## as its private child and forwards the public surface here.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const Body := preload("../body/body.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FACE := preload("res://mods/unfplap/body/face.gd")
@@ -475,7 +476,7 @@ func _debug_gate_rows(target: Node) -> Array[String]:
 			dot = (-view.global_basis.z).dot(delta.normalized())
 	var requested := ""
 	if target is Node3D:
-		requested = WORLD.pony(target).posture_requested()
+		requested = Body.of(target).posture()
 	var pose := CATALOG.STANDING
 	var source := "standing"
 	var bed: Variant = null

@@ -10,7 +10,7 @@ const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 const ORAL := preload("res://mods/unfplap/act/pose/standing_oral_recipe.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
 const STANDING_PATH := "res://mods/unfplap/act/pose/standing_pose.json"
@@ -38,7 +38,7 @@ func run() -> void:
 	_check_capture()
 	_check_compare()
 	_check_writer()
-	_check_rig_pony_view()
+	_check_rig_body()
 	await _check_shipped_standing()
 	await _check_missionary()
 	if failures == 0:
@@ -108,25 +108,25 @@ func _check_writer() -> void:
 	_free(sk)
 
 
-## The joint-limit clamp reads the body view the rig was cached with: no fresh world lookup, and a
-## rig without a view skips the clamp instead of crashing on a synthetic body.
-func _check_rig_pony_view() -> void:
+## The joint-limit clamp reads the stable body the rig was cached with: no fresh body lookup, and
+## a rig without a body skips the clamp instead of crashing on a synthetic body.
+func _check_rig_body() -> void:
 	var sk := _skeleton()
 	var mare := FakeMare.new()
 	mare.name = "FakeMare"
 	mare.joint_limits = LimitSpy.new()
 	root.add_child(mare)
-	var view := WORLD.Pony.new(mare)
+	var body := HANDLE.new(mare, "pose_bake")
 	var rig: Variant = RIG.new()
-	rig.call("cache", mare, sk, view)
-	check_same(rig.pony_view, view, "the rig caches the body view it is given")
+	rig.call("cache_body", body, sk)
+	check_same(rig.body, body, "the rig caches the body it is given")
 	var spy: LimitSpy = mare.joint_limits
 	var bone := sk.find_bone("pony_spine1")
 	rig.call("rotate", sk, bone, Vector3.RIGHT, 0.4)
-	check_eq(spy.bones, [bone], "the clamp runs through the passed body view")
-	rig.pony_view = null
+	check_eq(spy.bones, [bone], "the clamp runs through the cached body")
+	rig.body = null
 	rig.call("rotate", sk, bone, Vector3.RIGHT, 0.4)
-	check_eq(spy.bones.size(), 1, "a rig without a body view skips the joint clamp")
+	check_eq(spy.bones.size(), 1, "a rig without a body skips the joint clamp")
 	var scaled_bone := sk.find_bone("pony_spine2")
 	sk.set_bone_pose_scale(scaled_bone, Vector3(2.0, 2.0, 2.0))
 	rig.call("rotate_orthonormal", sk, scaled_bone, Vector3.RIGHT, 0.4)

@@ -3,6 +3,7 @@ extends "res://mods/unfplap/body_change/source.gd"
 ## the pack brings.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const CHANGELINGS_POLICY := preload("res://mods/unfplap/integrations/changelings_policy.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/changelings")
@@ -666,7 +667,7 @@ func _late_tail_one(pony: Variant) -> void:
 	var root := _tail_root(node)
 	if is_instance_valid(root):
 		_notify_body_ready(node)
-		WORLD.refresh_body_lod(pony)
+		Body.of(pony).refresh_lod()
 		_late_tail.erase(pony)
 		return
 	var tries := int(_late_tail.get(pony, 0)) + 1
@@ -948,8 +949,8 @@ func _notify_body_ready(pony: Node) -> void:
 func _prepare_change_body(pony: Node) -> void:
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(pony):
 		return
-	WORLD.refresh_body_lod(pony)
-	WORLD.refresh_body_lod(pony)
+	Body.of(pony).refresh_lod()
+	Body.of(pony).refresh_lod()
 
 
 ## The pack's world node. The pack registers this group in its own `_ready`.

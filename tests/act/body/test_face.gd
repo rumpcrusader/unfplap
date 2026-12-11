@@ -396,7 +396,7 @@ func _check_line_face() -> void:
 	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
 
 
-## The cached pony view is the comparison: a new body restarts the held face, a refresh keeps it.
+## The presented token is the comparison: a new body restarts the held face, a refresh keeps it.
 func _check_bind() -> void:
 	var face := _face()
 	face.start_mood_face("", "relaxed", 0.0, false)

@@ -1,12 +1,9 @@
 extends RefCounted
 ## Bone cache and low-level helpers shared by pose recipes. All writes are in skeleton space.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../../body/body.gd")
 
 var mare: Node3D
-## The typed body view for the raw `mare`, set with the cache; null on a synthetic rig.
-var pony_view: WORLD.Pony = null
 ## The stable body the kiss modifiers hold; null on the node-cached pose path.
 var body: Body = null
 var root := -1
@@ -15,25 +12,21 @@ var spine: Array[int] = []
 var neck: Array[int] = []
 var fore: Array[Dictionary] = []
 var hind: Array[Dictionary] = []
-var limits: Variant = null
 var cached := false
 
 
-func cache(mare_node: Node3D, sk: Skeleton3D, pony_view_in: WORLD.Pony = null) -> void:
+func cache(mare_node: Node3D, sk: Skeleton3D) -> void:
 	cached = true
 	mare = mare_node
-	pony_view = pony_view_in
-	limits = mare.get("joint_limits")
+	body = null
 	_fill(sk)
 
 
-## Cache from the stable body handle instead of a raw node; the pony view and the joint limits come
-## from the handle, so the kiss modifiers keep no node of their own.
+## Cache from the stable body handle instead of a raw node; the joint limits come from the handle,
+## so the kiss modifiers keep no node of their own.
 func cache_body(body_in: Body, sk: Skeleton3D) -> void:
 	cached = true
 	body = body_in
-	pony_view = body_in.pony()
-	limits = body_in.joint_limits()
 	_fill(sk)
 
 
@@ -113,10 +106,9 @@ func rotate_free(sk: Skeleton3D, bone: int, axis: Vector3, angle: float) -> void
 
 ## Joint-limit clamp for `rotate()`; skipped for direct global-pose corrections.
 func _limit(sk: Skeleton3D, bone: int) -> void:
-	if limits == null or pony_view == null:
+	if body == null:
 		return
-	var held := pony_view.joint_constrain(limits, bone,
-		Basis(sk.get_bone_pose_rotation(bone)))
+	var held := body.joint_constrain(bone, Basis(sk.get_bone_pose_rotation(bone)))
 	sk.set_bone_pose_rotation(bone, held.get_rotation_quaternion())
 
 
@@ -135,10 +127,9 @@ func rotate_orthonormal(sk: Skeleton3D, bone: int, axis: Vector3, angle: float) 
 ## Joint-limit clamp for `rotate_orthonormal()`; the held basis is normalized before the bone
 ## write so the clamp cannot reintroduce a scaled basis.
 func _limit_orthonormal(sk: Skeleton3D, bone: int) -> void:
-	if limits == null or pony_view == null:
+	if body == null:
 		return
-	var held := pony_view.joint_constrain(limits, bone,
-		Basis(sk.get_bone_pose_rotation(bone)))
+	var held := body.joint_constrain(bone, Basis(sk.get_bone_pose_rotation(bone)))
 	if not held.x.is_finite() or not held.y.is_finite() or not held.z.is_finite():
 		return
 	sk.set_bone_pose_rotation(bone, held.orthonormalized().get_rotation_quaternion())

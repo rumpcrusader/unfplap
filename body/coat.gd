@@ -158,8 +158,7 @@ func _skeleton() -> Skeleton3D:
 	var body: Variant = _owner()
 	if body == null:
 		return null
-	var view: Variant = body.pony()
-	return view.skeleton() as Skeleton3D if view != null else null
+	return body.skeleton() as Skeleton3D
 
 
 ## Her coat's nearest point and normal for a palm: the flank patch first, then the body hulls.

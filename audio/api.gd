@@ -5,6 +5,7 @@ extends "res://mods/unfplap/shared/service.gd"
 
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const POOL := preload("res://mods/unfplap/audio/pool.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
@@ -111,6 +112,7 @@ func _director() -> Node:
 class ActAudio extends RefCounted:
 	var _world: SELF = null
 	var _pony: Node3D = null
+	var _body: Body = null
 	var _id := ""
 	var _bed: Node3D = null
 	var _bed_soft := false
@@ -224,9 +226,9 @@ class ActAudio extends RefCounted:
 
 	## The base game's soft kiss at her snout, for the oral turn's idle timer.
 	func oral_kiss() -> void:
-		if not _open or not is_instance_valid(_pony):
+		if not _open or not is_instance_valid(_pony) or _body == null:
 			return
-		WORLD.director().play_kiss(WORLD.pony(_pony).boop(), CATALOGUE.ORAL_KISS_DB, true)
+		WORLD.director().play_kiss(_body.boop(), CATALOGUE.ORAL_KISS_DB, true)
 
 	func mouth_kiss() -> void:
 		if not _open or _world == null:
@@ -249,6 +251,7 @@ class ActAudio extends RefCounted:
 
 	func _bind(body: Node, id: String, bed: Node3D) -> void:
 		_pony = body as Node3D
+		_body = Body.of(_pony) if is_instance_valid(_pony) else null
 		_id = id
 		_bed = bed if is_instance_valid(bed) else null
 		_bed_soft = is_instance_valid(_bed) and CATALOGUE.soft_surface(str(_bed.name).to_lower())
@@ -257,10 +260,8 @@ class ActAudio extends RefCounted:
 	func _snout() -> Vector3:
 		if not is_instance_valid(_pony):
 			return Vector3.ZERO
-		var view := WORLD.pony(_pony)
-		var boop := view.boop()
-		if boop != null:
-			var point := view.nose_world()
+		if _body != null:
+			var point := _body.nose_world()
 			if point.is_finite():
 				return point
 		return _pony.global_position + Vector3.UP * 1.0

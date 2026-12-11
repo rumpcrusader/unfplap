@@ -527,9 +527,8 @@ func drive_glance(delta: float) -> void:
 	if not _has_facing or _pose_family(ctx) != "standing":
 		return
 	var body := _body(ctx)
-	if body == null or not body.live() or body.pony() == null:
+	if body == null or not body.live():
 		return
-	var body_view := body.pony()
 	# The base kiss owns the head and gaze while it runs or releases. Clear the shoulder reach's
 	# forced over-the-shoulder look so the two head poses do not fight and clip.
 	if _kiss_active(ctx):
@@ -569,7 +568,7 @@ func drive_glance(delta: float) -> void:
 		_glance_sign_set = true
 		_glance_sign = 1.0 if forced == "L" else -1.0
 		_glance_back = true
-		body_view.look_toward(secondary, _glance_angles(ctx), 0.4)
+		body.look_toward(secondary, _glance_angles(ctx), 0.4)
 		_aim_eyes_at_player(ctx)
 		_ease_glance_turn(ctx, delta, 0.0 if turn_locked else _glance_sign)
 		return
@@ -578,7 +577,7 @@ func drive_glance(delta: float) -> void:
 			_glance_sign = 1.0
 			_glance_sign_set = true
 		_glance_back = true
-		body_view.look_toward(secondary, _glance_angles(ctx), 0.3)
+		body.look_toward(secondary, _glance_angles(ctx), 0.3)
 		_aim_eyes_at_player(ctx)
 		_ease_glance_turn(ctx, delta, 0.0)
 		return
@@ -589,7 +588,7 @@ func drive_glance(delta: float) -> void:
 		_glance_wait = randf_range(float(_pose_cfg["glance_min"]), float(_pose_cfg["glance_max"]))
 	if _glance_left > 0.0:
 		_glance_left -= delta
-		body_view.look_toward(secondary, _glance_angles(ctx), 0.4)
+		body.look_toward(secondary, _glance_angles(ctx), 0.4)
 		_aim_eyes_at_player(ctx)
 		# The gaze call latches the shoulder sign, so the torso target is read after it. A side
 		# glance still carries most of the shoulder turn; a look-back takes the full share.
@@ -603,7 +602,7 @@ func drive_glance(delta: float) -> void:
 		_glance_left = float(_pose_cfg["glance_hold"])
 		_glance_back = randf() < float(_pose_cfg["glance_back_chance"])
 		_glance_sign_set = false
-	body_view.look_toward(secondary, Vector3.ZERO, 0.4)
+	body.look_toward(secondary, Vector3.ZERO, 0.4)
 	_ease_glance_turn(ctx, delta, 0.0)
 
 
@@ -641,11 +640,11 @@ func _mouth_contact(ctx: T.Context) -> bool:
 ## `target_weight`; runtime physics priority runs after the pony, so this wins for the frame.
 func _aim_eyes_at_player(ctx: T.Context) -> void:
 	var body := _body(ctx)
-	if body == null or not body.live() or body.pony() == null:
+	if body == null or not body.live():
 		return
 	var view: Camera3D = ctx.player.camera() if ctx != null and ctx.player != null else null
 	var target: Vector3 = view.global_position if is_instance_valid(view) else body.position()
-	body.pony().focus_eyes(target)
+	body.focus_eyes(target)
 
 
 ## The render-time eye write for a glance: the pony's own eye update can replace the modifier's
@@ -657,9 +656,9 @@ func focus_glance_eyes() -> void:
 
 func _glance_angles(ctx: T.Context) -> Vector3:
 	var body := _body(ctx)
-	if body == null or not body.live() or body.pony() == null:
+	if body == null or not body.live():
 		return Vector3.ZERO
-	var head := body.pony().listen_point()
+	var head := body.listen_point()
 	var target: Vector3 = head
 	var player := ctx.player if ctx != null else null
 	if player != null and player.live():
@@ -771,7 +770,7 @@ func _missionary_head_transform(ctx: T.Context) -> Transform3D:
 	var body := _body(ctx)
 	if body == null or not body.live():
 		return Transform3D.IDENTITY
-	var skeleton := body.pony().skeleton()
+	var skeleton := body.skeleton()
 	if skeleton == null:
 		return Transform3D.IDENTITY
 	var head := skeleton.find_bone("pony_head")

@@ -41,17 +41,21 @@ contracts, shared data and other components' public files, and never a private f
 owner. A shared module reads shared data and a component's public files, and no service facade, node
 tree or game accessor. A component ships `docs/<id>.md`.
 
-`body/` is the first component: the stable mare and player body handles, the form record they carry
-and the passive physical view. One handle per presented entity is shared by everyone that holds a
+`body/` is the first component: the stable mare and player body handles, the form record they carry,
+the presented-body game reads they answer directly and the passive physical, coat, tail, wing and
+face views. One handle per presented entity is shared by everyone that holds a
 body: `Body.for_id` creates it bound on the first ask, rebinds it in place when the body leaves, and
-the component alone retargets it. The Act asks for the mare's handle; the body session and the
+`Body.of` resolves that handle from a node without retargeting it; the
+component alone retargets it. The Act asks for the mare's handle; the body session and the
 presentation modules remain act parts under `act/body/`, and they read it without writing it. Raw
 presented-body reads belong to `body/` alone, so the act's presentation package sits on the
 body-access ledger with every other consumer, and the ledger may only shrink.
 
 `body/` is the one component that may read the base game directly. It carries no `game.gd` accessor
-and does not route through the world facade; the exception is provisional, and a formal contract for
-direct component game access is pending. A base-game resource is preloaded by its full
+and its presented-body reads do not route through the world facade; the exception is provisional,
+and a formal contract for direct component game access is pending. The navigator view, the scene
+rest release and the player's Anon and camera reads still use the world service. A base-game
+resource is preloaded by its full
 `res://world/…` or `res://player/…` path; a mod-to-mod preload stays relative to the file that
 names it.
 

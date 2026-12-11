@@ -7,6 +7,7 @@ extends RefCounted
 ## player who is not yet in position do not refuse the offer.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -52,7 +53,7 @@ static func awake(pony: Node3D) -> bool:
 		return false
 	if bool(pony.get_meta("sex_active", false)):
 		return false
-	return not WORLD.pony(pony).is_held()
+	return not Body.of(pony).is_held()
 
 
 static func pose_ok(pose: String, source: String) -> bool:
@@ -77,7 +78,7 @@ static func assets_ok(pose: String, pony: Node3D) -> bool:
 	var asset: Variant = AUTHORED.shared(path)
 	if asset == null or not bool(asset.available) or not bool(asset.usable(frame)):
 		return false
-	var skeleton := WORLD.pony(pony).skeleton()
+	var skeleton := Body.of(pony).skeleton()
 	if not skeleton is Skeleton3D:
 		return false
 	var instance := skeleton.get_instance_id()
@@ -126,16 +127,16 @@ static func owner_ok(pony: Node3D, pose: String, source: String) -> bool:
 static func posture_ok(pony: Node3D, pose: String) -> bool:
 	if not _is_standing(pose):
 		return true
-	if WORLD.pony(pony).is_held() or not WORLD.pony(pony).grounded():
+	var body := Body.of(pony)
+	if body.is_held() or not body.grounded():
 		return false
 	if bool(pony.get("motion_paused")):
 		return false
 	if pony.has_meta("seated"):
 		return false
-	if not WORLD.pony(pony).interruption_reason().is_empty():
+	if not body.interruption_reason().is_empty():
 		return false
-	if WORLD.pony(pony).posture_requested() != "stand" \
-			or not WORLD.pony(pony).posture_settled():
+	if body.posture() != "stand" or not body.posture_settled():
 		return false
 	var speed: Variant = pony.get("actual_speed")
 	return speed == null or float(speed) <= STILL_SPEED
@@ -225,4 +226,4 @@ static func _sleep_allows_bed(pony: Node3D, pose: String, source: String) -> boo
 		return false
 	if bool(pony.get("sleeping")):
 		return false
-	return WORLD.pony(pony).posture_requested() == "lie_down"
+	return Body.of(pony).posture() == "lie_down"

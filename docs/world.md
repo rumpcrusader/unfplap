@@ -22,10 +22,9 @@ the pony Anon holds in his bridal carry and how far she has dozed off there; a h
 through its own builder; the shop's item scene and the population's shape catalogue;
 the menu and panel gates and the headset test; her cached bond level with a found flag that keeps a
 missing row distinct from a real one. A handful of scene writes belong here because a service
-cannot do them itself: the merged LOD rebuild after a shape change, opening the chat past the act's
-controls lock, a body's velocity, and the managed bed or couch rest release that ends a rest
-without standing her. It never answers an offer, a pose, an act start or a gate
-verdict, and it preloads no other service.
+cannot do them itself: opening the chat past the act's controls lock, a body's velocity, and the
+managed bed or couch rest release that ends a rest without standing her. It never answers an
+offer, a pose, an act start or a gate verdict, and it preloads no other service.
 
 ## Scene privacy
 
@@ -47,13 +46,12 @@ A view is a base-game object with its receiver already bound. The factory caches
 bound node and clears the cache on every bind and unbind, so a swapped body never answers through
 the old one. A view built on null still answers with typed empty values, so one held past her
 removal cannot crash the caller. A view holds no service and no act state, writes nothing on
-construction, and is the surface every consumer outside the world service uses.
+construction, and is the surface every consumer outside the world service uses for the scene reads
+it owns.
 
 An Anon view is bound to the player handle by the service, so its player members take no node; the
 presentation and the hand or torso driver it acts on are still passed because a caller may hold a
-different one. A pony view binds her body, or the act body that answers for her, and resolves her
-identity, skeleton, head, mouth, hair, dock and gaze; a member that acts on another object takes
-that object first.
+different one. The presented body's own reads are the body component's; `docs/body.md` owns them.
 
 ## The rest family and the navigator
 

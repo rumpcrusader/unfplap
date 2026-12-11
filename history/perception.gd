@@ -2,6 +2,7 @@ extends RefCounted
 ## Scene adapter for the witness perception: the mares' senses, sleep, place and the age rule.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const FACTS := preload("res://mods/unfplap/history/facts.gd")
@@ -34,8 +35,9 @@ static func observers(game: Node, service: MARES, partner: Node3D) -> Array:
 		var observer_id := _pony_id(observer)
 		if observer_id.is_empty():
 			continue
-		var seen := WORLD.pony(observer).can_see(partner)
-		var heard := false if seen else WORLD.pony(observer).can_hear(partner)
+		var body := Body.of(observer)
+		var seen := body.can_see(partner)
+		var heard := false if seen else body.can_hear(partner)
 		if not seen and not heard:
 			continue
 		var row := FACTS.Observer.new()
@@ -79,10 +81,11 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 		if kind == MARES.Age.NONE:
 			continue
 		var young := kind == MARES.Age.YOUNG
-		var seen := WORLD.pony(observer).can_see(partner)
+		var body := Body.of(observer)
+		var seen := body.can_see(partner)
 		var heard := false
 		if not seen:
-			heard = WORLD.pony(observer).can_hear(partner)
+			heard = body.can_hear(partner)
 		if not seen and not heard:
 			continue
 		var indoors := WORLD.house_at(observer.global_position) != null

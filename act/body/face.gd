@@ -10,7 +10,6 @@ const ActFace := preload("../../shared/act_face.gd")
 const Beat := preload("../face_beat.gd")
 const MoodFace := preload("mood_face.gd")
 const Face := preload("../../body/face.gd")
-const World := preload("../../world/api.gd")
 const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")
 const PoseTypes := preload("../pose/types.gd")
@@ -33,14 +32,14 @@ const AFTERGLOW_CLOSE_LIDS := 0.95
 const AFFECTIONATE_FACE := "affectionate"
 const MISSIONARY_FACE := AFFECTIONATE_FACE
 
-## The stable body the face writes to. It is a handle, so a body swap re-points it and the cached
-## pony view follows through `bind`.
+## The stable body the face writes to. It is a handle, so a body swap re-points it and the presented
+## body token follows through `bind`.
 var body: Body = null
 ## The node the held mood face is parented under.
 var host: Node = null
-## The presented pony view at the last bind, so a retarget of the same handle still reads as a
+## The presented body token at the last bind, so a retarget of the same handle still reads as a
 ## change.
-var _bound_pony: World.Pony = null
+var _bound_presented := 0
 ## The body's kiss, read for the expression layer and the stare release.
 var kiss: Kiss = null
 ## The pose, read for the family the kiss layer belongs to.
@@ -155,18 +154,18 @@ func exit() -> void:
 	shutdown()
 
 
-## Bind the presented body and the node the held face is parented under. Idempotent when the pony
-## view has not changed, so a swap restarts the held face and a refresh keeps it.
+## Bind the presented body and the node the held face is parented under. Idempotent when the
+## presented body has not changed, so a swap restarts the held face and a refresh keeps it.
 func bind(body_in: Body, host_in: Node) -> void:
 	if body_in == null:
 		return
-	var presented := body_in.pony()
-	if _bound_pony != presented:
+	var presented := body_in.presented_id()
+	if _bound_presented != presented:
 		_end_glance_face()
 		end_mood_face()
 	body = body_in
 	host = host_in
-	_bound_pony = presented
+	_bound_presented = presented
 
 
 ## One context for the consent warning's beat; the caller fills the act values it owns.

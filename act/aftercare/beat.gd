@@ -38,7 +38,7 @@ func run() -> void:
 		return
 	body.set_flag("sex_aftercare", true)
 	if body_language:
-		var hair := body.pony().hair_skeleton()
+		var hair := body.hair_skeleton()
 		if hair != null:
 			_tail = TAIL.new()
 			_tail.name = "UnfplapAftercareTail"

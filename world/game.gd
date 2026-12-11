@@ -7,15 +7,12 @@ extends RefCounted
 const MATTRESS := preload("res://world/life/couch/mattress.gd")
 const COUCH_EXIT := preload("res://world/life/couch/exit_space.gd")
 const SHARED_BED := preload("res://world/relationships/shared_bed.gd")
-const HYBRID_NEAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
-const HYBRID_FAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
 const SHOP_ITEMS := preload("res://world/shop/shop_items.gd")
 const HOUSE := preload("res://world/buildings/house_interior.gd")
 const AI_CONFIG := preload("res://world/ai/ai_config.gd")
 const CHATTER := preload("res://world/ai/chatter_voice.gd")
 const PLAYER_FORM := preload("res://world/life/player_form.gd")
 const OUTLINE_EXCLUSION := preload("res://world/post_outline_exclusion.gd")
-const DOCK_TAIL_MOUNT := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const INTERACTION_SOUNDS := preload("res://world/audio/interaction_sounds.gd")
 const LLM_CLIENT := preload("res://world/ai/llm_client.gd")
@@ -23,7 +20,6 @@ const AWARENESS := preload("res://world/ai/pony_awareness.gd")
 const AFFECTION_POSE := preload("res://world/relationships/affection_pose.gd")
 const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
-const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 
 
 ## One cached world-context bond row: whether the cache holds her, and its love level.
@@ -427,14 +423,6 @@ static func open_chat(game: Node, player: Node3D) -> bool:
 	return opened
 
 
-## A pony's identity resource; null for a node that has none.
-static func identity_of(pony: Node) -> Resource:
-	if not is_instance_valid(pony):
-		return null
-	var identity: Variant = pony.get("identity")
-	if identity is Resource:
-		return identity
-	return null
 
 
 ## One pony's relationship love stage name, or `?` without a live ladder.
@@ -615,121 +603,28 @@ static func play_kiss(boop: Node, db: float, loop: bool) -> bool:
 	return true
 
 
-## The pony's body scale; an absent member answers the ordinary 1.0.
-static func body_scale_of(pony: Node) -> float:
-	if not is_instance_valid(pony):
-		return 1.0
-	var value: Variant = pony.get("body_scale")
-	return float(value) if value != null else 1.0
 
 
-## Write a body's live scale through the game's setter when it has one, else the bare field.
-static func set_body_scale(pony: Node, scale: float) -> void:
-	if not is_instance_valid(pony):
-		return
-	var live: Variant = pony.get("body_scale")
-	if pony.has_method("set_body_scale"):
-		# The game setter moves the capsule and the pose calibration with the field.
-		if live == null or not is_equal_approx(float(live), scale):
-			pony.call("set_body_scale", scale)
-	elif live != null:
-		pony.set("body_scale", scale)
 
 
-## The pony's body skeleton; null when the body has none.
-static func skeleton_of(pony: Node) -> Skeleton3D:
-	if not is_instance_valid(pony):
-		return null
-	var skeleton: Variant = pony.get("skeleton")
-	if skeleton is Skeleton3D and is_instance_valid(skeleton):
-		return skeleton
-	return null
 
 
-## The pony's hair skeleton; null when the body has none.
-static func hair_skeleton_of(pony: Node) -> Skeleton3D:
-	if not is_instance_valid(pony):
-		return null
-	var skeleton: Variant = pony.get("hair_skeleton")
-	if skeleton is Skeleton3D and is_instance_valid(skeleton):
-		return skeleton
-	return null
 
 
-## The pony's hair node; null when the body has none.
-static func hair_of(pony: Node) -> Node3D:
-	if not is_instance_valid(pony):
-		return null
-	var hair: Variant = pony.get("hair")
-	if hair is Node3D and is_instance_valid(hair):
-		return hair
-	return null
 
 
-## The pony's model root; null when the body has none.
-static func model_of(pony: Node) -> Node:
-	if not is_instance_valid(pony):
-		return null
-	var model: Variant = pony.get("_model")
-	if model is Node and is_instance_valid(model):
-		return model
-	return null
 
 
-## The drawn MareBody mesh under the model; null when the body has none.
-static func body_of(pony: Node) -> MeshInstance3D:
-	var model := model_of(pony)
-	if model == null:
-		return null
-	var body: Variant = model.find_child("MareBody", true, false)
-	if body is MeshInstance3D and is_instance_valid(body):
-		return body
-	return null
 
 
-## The game's dock mesh under the pony; null when the body has none.
-static func dock_of(pony: Node) -> MeshInstance3D:
-	if not is_instance_valid(pony):
-		return null
-	var dock: Variant = pony.find_child("OpenPonyDock", true, false)
-	if dock is MeshInstance3D and is_instance_valid(dock):
-		return dock
-	return null
 
 
-## The reference dock's anchor for a pony; `Vector3.INF` when the body cannot be measured.
-static func dock_tail_anchor(pony: Node) -> Vector3:
-	if not is_instance_valid(pony):
-		return Vector3.INF
-	var measured: Dictionary = DOCK_TAIL_MOUNT.measure(pony)
-	var raw: Variant = measured.get("anchor")
-	if not raw is Array or (raw as Array).size() != 3:
-		return Vector3.INF
-	var anchor := Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return anchor if anchor.is_finite() else Vector3.INF
 
 
-## The game's dock fit, including the seat shift; null when the pony is gone.
-static func dock_fit(pony: Node) -> DOCK_FIT:
-	if not is_instance_valid(pony):
-		return null
-	var fit := DOCK_FIT.new()
-	fit.data = HYBRID_DOCK.effective_fit(pony, HYBRID_DOCK.read_fit())
-	return null if fit.data.is_empty() else fit
 
 
-## The fitted dock mesh from one fit document; null when the fit is absent.
-static func dock_fitted_mesh(fit: DOCK_FIT) -> ArrayMesh:
-	if fit == null:
-		return null
-	return HYBRID_DOCK.fitted_mesh(fit.data, false)
 
 
-## The dock mesh pushed into the rump; the input mesh when the pony cannot answer.
-static func dock_reach_rump(mesh: ArrayMesh, pony: Node) -> ArrayMesh:
-	if mesh == null or not is_instance_valid(pony) or identity_of(pony) == null:
-		return mesh
-	return HYBRID_DOCK.reach_rump(mesh, pony, false)
 
 
 ## The game's rump surface height for a body name; NAN for a name the table does not know.
@@ -739,77 +634,22 @@ static func dock_rump_z(body_name: String, y: float) -> float:
 	return HYBRID_DOCK.rump_z(body_name, y)
 
 
-## Let the pony's FlankTouch copy its body materials before the anatomy patches them.
-static func own_body_materials(pony: Node) -> void:
-	if not is_instance_valid(pony):
-		return
-	var flank := pony.get_node_or_null("FlankTouch")
-	if flank == null or not flank.has_method("_own_body_materials"):
-		return
-	flank.call("_own_body_materials")
 
 
-## The pony's hair link; null when the body has none.
-static func hair_link_of(pony: Node) -> Node:
-	if not is_instance_valid(pony):
-		return null
-	var link: Variant = pony.get("hair_link")
-	if link is Node and is_instance_valid(link):
-		return link
-	return null
 
 
-## True when the pony has the hair link and its pelvis offset; false otherwise.
-static func hair_link_ready(pony: Node) -> bool:
-	var link := hair_link_of(pony)
-	return link != null and link.get("pelvis_offset") is Transform3D
 
 
-## The hair link's pelvis offset; identity when the link is absent.
-static func hair_link_pelvis(pony: Node) -> Transform3D:
-	var link := hair_link_of(pony)
-	if link == null:
-		return Transform3D.IDENTITY
-	var value: Variant = link.get("pelvis_offset")
-	return value if value is Transform3D else Transform3D.IDENTITY
 
 
-## Write the hair link's pelvis offset; nothing happens without a link.
-static func set_hair_link_pelvis(pony: Node, value: Transform3D) -> void:
-	var link := hair_link_of(pony)
-	if link != null:
-		link.set("pelvis_offset", value)
 
 
-## Let the hair link re-read its body after a pelvis write.
-static func notify_hair_link(pony: Node) -> void:
-	var link := hair_link_of(pony)
-	if link != null and link.has_method("_body_updated"):
-		link.call("_body_updated")
 
 
-## True while the far LOD mesh is shown; an absent flag reads false.
-static func far_mesh_shown(pony: Node) -> bool:
-	if not is_instance_valid(pony):
-		return false
-	return pony.get("_far_mesh_shown") == true
 
 
-## Switch the near/far LOD; a body without the switch is left alone.
-static func set_near_mesh(pony: Node, on: bool) -> void:
-	if not is_instance_valid(pony) or not pony.has_method("set_near_mesh"):
-		return
-	pony.call("set_near_mesh", on)
 
 
-## The pony's native eye modifier; null when the body has none.
-static func eye_motion_of(pony: Node) -> Node:
-	if not is_instance_valid(pony):
-		return null
-	var eye: Variant = pony.get("eye_motion")
-	if eye is Node and is_instance_valid(eye):
-		return eye
-	return null
 
 
 ## Anon's body under the player rig; null when the rig has none.
@@ -822,58 +662,16 @@ static func anon_body_of(player: Node) -> Node3D:
 	return null
 
 
-## The pony's blush sustainer node; null when the body has none.
-static func boop_of(pony: Node) -> Node:
-	if not is_instance_valid(pony):
-		return null
-	var boop: Variant = pony.get("boop_node")
-	if boop is Node and is_instance_valid(boop):
-		return boop
-	return null
 
 
-## The pony's head node; null when the body has none.
-static func head_of(pony: Node) -> Node:
-	if not is_instance_valid(pony):
-		return null
-	var head: Variant = pony.get("head")
-	if head is Node and is_instance_valid(head):
-		return head
-	return null
 
 
-## The head node's mouth rig; null when the head has none.
-static func mouth_of(head: Node) -> Node:
-	if not is_instance_valid(head):
-		return null
-	var mouth: Variant = head.get("mouth")
-	if mouth is Node and is_instance_valid(mouth):
-		return mouth
-	return null
 
 
-## The head skeleton the blush sustainer holds; null when the body has none.
-static func head_skeleton_of(boop: Node) -> Skeleton3D:
-	if not is_instance_valid(boop):
-		return null
-	var head: Variant = boop.get("head_skeleton")
-	if head is Skeleton3D and is_instance_valid(head):
-		return head
-	return null
 
 
-## Set the mouth rig's viseme; a rig without the method stays silent.
-static func set_viseme(mouth: Node, letter: String) -> void:
-	if not is_instance_valid(mouth) or not mouth.has_method("set_viseme"):
-		return
-	mouth.call("set_viseme", letter)
 
 
-## Clear the mouth rig's viseme; a rig without the method stays silent.
-static func clear_viseme(mouth: Node) -> void:
-	if not is_instance_valid(mouth) or not mouth.has_method("clear"):
-		return
-	mouth.call("clear")
 
 
 ## The scene's world-context node; null when the scene has none.
@@ -1219,63 +1017,20 @@ static func set_conversation_target(pony: Node, target: Node3D, hold: bool) -> v
 		pony.call("set_conversation_target", target, hold)
 
 
-## Her current face-turn rate; NAN when the body has none.
-static func face_turn_rate(pony: Node) -> float:
-	if not is_instance_valid(pony):
-		return NAN
-	var rate: Variant = pony.get("face_turn_rate")
-	return float(rate) if rate != null else NAN
 
 
-## Write her face-turn rate; a body without it keeps its own.
-static func set_face_turn_rate(pony: Node, value: float) -> void:
-	if is_instance_valid(pony) and pony.get("face_turn_rate") != null:
-		pony.set("face_turn_rate", value)
 
 
-## Whether she is held; a body without the op reads as not held.
-static func is_held(pony: Node) -> bool:
-	if not is_instance_valid(pony) or not pony.has_method("is_held"):
-		return false
-	return bool(pony.call("is_held"))
 
 
-## Whether her feet are grounded; a body without the op reads as not grounded.
-static func grounded(pony: Node) -> bool:
-	if not is_instance_valid(pony) or not pony.has_method("grounded"):
-		return false
-	return bool(pony.call("grounded"))
 
 
-## Her posture's requested name; empty when the body has no posture.
-static func posture_requested(pony: Node) -> String:
-	if not is_instance_valid(pony) or not pony.has_method("posture_status"):
-		return ""
-	var status: Variant = pony.call("posture_status")
-	if not status is Dictionary:
-		return ""
-	return str((status as Dictionary).get("requested", ""))
 
 
-## Whether her posture has settled; false when the body has no posture.
-static func posture_settled(pony: Node) -> bool:
-	if not is_instance_valid(pony) or not pony.has_method("posture_status"):
-		return false
-	var status: Variant = pony.call("posture_status")
-	return status is Dictionary and bool((status as Dictionary).get("settled", false))
 
 
-## Ask her to take a posture; a body without the request keeps its own.
-static func request_posture(pony: Node, posture: String) -> void:
-	if is_instance_valid(pony) and pony.has_method("request_posture"):
-		pony.call("request_posture", posture)
 
 
-## The reason her current action is interrupted; empty when nothing interrupts.
-static func interruption_reason(pony: Node) -> String:
-	if not is_instance_valid(pony) or not pony.has_method("action_interruption_reason"):
-		return ""
-	return str(pony.call("action_interruption_reason"))
 
 
 ## The conversation director's own interrupt, when the loop still exposes it.
@@ -1292,11 +1047,6 @@ static func director_speaking(director: Node) -> bool:
 	return str(director.get("state")) != "idle"
 
 
-## True while the pony's own speech loop reports speaking.
-static func pony_speaking(pony: Node) -> bool:
-	if not is_instance_valid(pony) or not pony.has_method("is_speaking"):
-		return false
-	return bool(pony.call("is_speaking"))
 
 
 ## The director's own clock, in seconds; NAN when it has no clock.
@@ -1450,14 +1200,6 @@ static func feed_affection(affection: Node, target: Vector3, eye: Vector3, face:
 	affection.set("face", face)
 
 
-## A body's mouth point; INF when the body cannot answer.
-static func mouth_point(node: Node) -> Vector3:
-	if not is_instance_valid(node) or not node.has_method("mouth_point"):
-		return Vector3.INF
-	var point: Variant = node.call("mouth_point")
-	if point is Vector3:
-		return point
-	return Vector3.INF
 
 
 ## The stock kiss settings document, as the game keeps it: the caller mutates the same rows.
@@ -1667,15 +1409,6 @@ static func carried_pony(reach: Node) -> Node3D:
 	return held as Node3D if held is Node3D and is_instance_valid(held) else null
 
 
-## The doze the game tracks on her carry rest while Anon holds her; 0 when she has no carry rest.
-static func cradle_drowse(pony: Node) -> float:
-	if not is_instance_valid(pony):
-		return 0.0
-	var rest: Node = pony.get_node_or_null("CradleRest")
-	if rest == null:
-		return 0.0
-	var value: Variant = rest.get("drowse")
-	return float(value) if value is float or value is int else 0.0
 
 
 ## The reach's desktop action node; null when it has none.
@@ -1717,10 +1450,6 @@ static func set_velocity(body: Node3D, velocity: Vector3) -> void:
 		body.set("velocity", velocity)
 
 
-## Pause or resume a pony's motion; a body without the member is left alone.
-static func set_motion_paused(pony: Node, paused: bool) -> void:
-	if is_instance_valid(pony) and pony.get("motion_paused") != null:
-		pony.set("motion_paused", paused)
 
 
 ## Whether a rest seat is free for this pony; false without the seat's op.
@@ -1767,10 +1496,6 @@ static func bed_rest_eligible(rest: Node, pony: Node3D) -> bool:
 	return bool(rest.call("eligible", pony))
 
 
-## End a pony's own speech loop; a body without the op keeps speaking.
-static func stop_speaking(pony: Node) -> void:
-	if is_instance_valid(pony) and pony.has_method("stop_speaking"):
-		pony.call("stop_speaking")
 
 
 ## Hold the seated player's Q action; a rig without the member is left alone.
@@ -1816,85 +1541,20 @@ static func couch_release_pony(node: Node3D, id: int) -> void:
 		node.call("_release_pony", id, false)
 
 
-## Turn her secondary gaze toward `angles`; false when the body has no gaze controller.
-static func look_toward(secondary: Object, angles: Vector3, weight: float) -> bool:
-	if not is_instance_valid(secondary) or not secondary.has_method("look_toward"):
-		return false
-	secondary.call("look_toward", angles, weight)
-	return true
 
 
-## Aim the native eye modifier's pupils at a world point for the frame.
-static func aim_eyes(eye_motion: Node, target: Vector3) -> void:
-	if not is_instance_valid(eye_motion):
-		return
-	eye_motion.set("target_world", target)
-	eye_motion.set("target_weight", 1.0)
 
 
-## Point both the native eyes and the game's own attention at a world point. A glance needs the
-## attention target too: the pony's eye update writes the modifier from it after the act's read.
-static func focus_eyes(pony: Node, target: Vector3) -> void:
-	if not is_instance_valid(pony):
-		return
-	aim_eyes(eye_motion_of(pony), target)
-	var attention: Variant = pony.get("attention")
-	if attention != null and is_instance_valid(attention):
-		attention.set("eye_target", target)
-		attention.set("interest", 1.0)
 
 
-## Where she listens from: her own point, or her root plus `UP` when the body answers none.
-static func listen_point(pony: Node) -> Vector3:
-	if not is_instance_valid(pony):
-		return Vector3.INF
-	if pony.has_method("listen_point"):
-		var point: Variant = pony.call("listen_point")
-		if point is Vector3:
-			return point
-	if pony is Node3D:
-		return (pony as Node3D).global_position + Vector3.UP
-	return Vector3.INF
 
 
-## The act body's posed eye; a transform with an infinite origin when it has none.
-static func eye_transform(body: Node) -> Transform3D:
-	if not is_instance_valid(body) or not body.has_method("eye_transform"):
-		return Transform3D(Basis.IDENTITY, Vector3.INF)
-	var eye: Variant = body.call("eye_transform")
-	if eye is Transform3D:
-		return eye
-	return Transform3D(Basis.IDENTITY, Vector3.INF)
 
 
-## Her skull centre in world space; INF when the body has no head surfaces.
-static func skull_world(boop: Node) -> Vector3:
-	if not is_instance_valid(boop) or not boop.has_method("skull_world"):
-		return Vector3.INF
-	var point: Variant = boop.call("skull_world")
-	if point is Vector3:
-		return point
-	return Vector3.INF
 
 
-## Her nose tip in world space; INF when the body has no head surfaces.
-static func nose_world(boop: Node) -> Vector3:
-	if not is_instance_valid(boop) or not boop.has_method("nose_world"):
-		return Vector3.INF
-	var point: Variant = boop.call("nose_world")
-	if point is Vector3:
-		return point
-	return Vector3.INF
 
 
-## Her muzzle root in world space; INF when the body has no head surfaces.
-static func muzzle_world(boop: Node) -> Vector3:
-	if not is_instance_valid(boop) or not boop.has_method("muzzle_world"):
-		return Vector3.INF
-	var point: Variant = boop.call("muzzle_world")
-	if point is Vector3:
-		return point
-	return Vector3.INF
 
 
 ## The eye line the rig reports; NAN when the rig cannot answer.
@@ -1944,33 +1604,8 @@ static func set_eye_height(body: Node3D, y: float) -> void:
 		body.set("_eye_height", y)
 
 
-## Drop the far-mesh caches for one body; a valid node with no identity uses the "default" key.
-static func forget_far_mesh(pony: Node) -> void:
-	if not is_instance_valid(pony):
-		return
-	var key: String = HYBRID_FAR_MESH._id(pony)
-	HYBRID_FAR_MESH.cache.erase(key)
-	HYBRID_FAR_MESH.shadow_cache.erase(key)
-	HYBRID_FAR_MESH.eyes_cache.erase(key)
 
 
-## Drop the merged LOD caches for a body whose shape changed and re-arm its near mesh, so the
-## visible body is rebuilt from the new rig instead of the old shape's gather.
-static func refresh_body_lod(pony: Node) -> void:
-	if not is_instance_valid(pony):
-		return
-	# Only a hybrid body has merged LOD caches; a plain or half-built node has nothing to drop.
-	if identity_of(pony) == null:
-		return
-	HYBRID_NEAR_MESH.cache.erase(HYBRID_NEAR_MESH.key(pony))
-	forget_far_mesh(pony)
-	if not pony.has_method("set_near_mesh"):
-		return
-	var enabled: Variant = pony.get("near_mesh_enabled")
-	if enabled != null and not bool(enabled):
-		return
-	set_near_mesh(pony, false)
-	set_near_mesh(pony, true)
 
 
 ## The bed a physics hit belongs to; off a bed it answers null.
@@ -2293,11 +1928,6 @@ static func face_direction(pony: Node, direction: Vector3) -> void:
 		pony.call("face_direction", direction)
 
 
-## Whether an identity resource has wings; an absent op reads as no wings.
-static func identity_has_wings(identity: Object) -> bool:
-	if not is_instance_valid(identity) or not identity.has_method("has_wings"):
-		return false
-	return bool(identity.call("has_wings"))
 
 
 ## Forward one desktop torso pose to the body's own driver; a driver without the op is left alone.
@@ -2331,38 +1961,10 @@ static func set_desktop_pose_driver(avatar: Node, driver: Node) -> void:
 		avatar.set("desktop_pose_driver", driver)
 
 
-## Whether the observer hears the partner within the stock hearing range.
-static func can_hear(observer: Node3D, partner: Node3D) -> bool:
-	if not is_instance_valid(observer) or not is_instance_valid(partner):
-		return false
-	var awareness := AWARENESS.new()
-	return awareness.can_hear(observer, partner, AWARENESS.HEARING_RANGE)
 
 
-## Whether the observer sees the target under the stock sight, facing and clear-path rules.
-static func can_see(observer: Node3D, target: Node3D) -> bool:
-	if not is_instance_valid(observer) or not is_instance_valid(target):
-		return false
-	var awareness := AWARENESS.new()
-	return awareness.visible(observer, target)
 
 
 ## The place directory's own region id for a point; empty outside every region.
 static func place_at(point: Vector3) -> String:
 	return str(AWARENESS.place_at(point).get("id", ""))
-
-
-## Her awareness facing from the body's own op; a zero vector when the body cannot answer.
-static func awareness_forward(pony: Node) -> Vector3:
-	if not is_instance_valid(pony) or not pony.has_method("awareness_forward"):
-		return Vector3.ZERO
-	var forward: Variant = pony.call("awareness_forward")
-	return forward if forward is Vector3 else Vector3.ZERO
-
-
-## Clamp one local bone basis with the pony's joint limits; the input when they cannot answer.
-static func joint_constrain(limits: Object, bone: int, basis: Basis) -> Basis:
-	if not is_instance_valid(limits) or not limits.has_method("constrain"):
-		return basis
-	var held: Variant = limits.call("constrain", bone, basis)
-	return held if held is Basis else basis

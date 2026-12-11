@@ -1,6 +1,7 @@
 extends RefCounted
 ## Debug-only: the bed helper behind the wheel action and Show data's rows.
 
+const Body := preload("../body/body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY := preload("res://mods/unfplap/debug/pony.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/bed")
@@ -176,7 +177,7 @@ static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
 	if pony.get("velocity") != null:
 		WORLD.set_velocity(pony, Vector3.ZERO)
 	if pony.get("motion_paused") != null:
-		WORLD.pony(pony).set_motion_paused(false)
+		Body.of(pony).set_motion_paused(false)
 	PONY.upright(pony)
 	pony.reset_physics_interpolation()
 	var lease := WORLD.navigator(pony)
@@ -226,7 +227,7 @@ static func state_text(pony: Node3D, rest: Node3D) -> String:
 			reasons.append("meta:" + meta)
 	if pony.get_meta("affection_active", false):
 		reasons.append("affection")
-	if not WORLD.pony(pony).interruption_reason().is_empty():
+	if not Body.of(pony).interruption_reason().is_empty():
 		reasons.append("interrupt")
 	if pony.get("flight") != null and bool(pony.get("flight").active()):
 		reasons.append("flight")

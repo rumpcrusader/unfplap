@@ -3,8 +3,6 @@ extends RefCounted
 ## It holds a weak parent reference, reads the owning handle's body at use and caches nothing, so
 ## it follows a retarget without a rebind.
 
-const World := preload("../world/api.gd")
-
 ## The devkit hair tail, root first.
 const HAIR_NAMES: Array[String] = ["mTail1", "mTail2", "mTail3", "mTail4", "mTail5", "mTail6"]
 ## The native body tail on fitted exports, root first.
@@ -35,26 +33,18 @@ func _owner() -> Variant:
 	return _owner_ref.get_ref() if _owner_ref != null else null
 
 
-## The typed body view for the owning handle, or null outside a scene.
-func _view() -> World.Pony:
-	var owner: Variant = _owner()
-	if owner == null:
-		return null
-	return owner.pony()
-
-
 ## The chain the visible tail lives on; null when she has none. The hair tail wins, so a devkit
 ## mare never loses its visible tail to the native body bones.
 func chain() -> Chain:
-	var view := _view()
-	if view == null:
+	var owner: Variant = _owner()
+	if owner == null:
 		return null
-	var hair_skeleton := view.hair_skeleton()
+	var hair_skeleton := owner.hair_skeleton() as Skeleton3D
 	if hair_skeleton != null:
 		var hair := chain_of(hair_skeleton)
 		if hair != null:
 			return hair
-	var body_skeleton := view.skeleton()
+	var body_skeleton := owner.skeleton() as Skeleton3D
 	return chain_of(body_skeleton) if body_skeleton != null else null
 
 
@@ -95,19 +85,17 @@ func dock_point() -> Vector3:
 	var owner: Variant = _owner()
 	if owner == null or not owner.live():
 		return Vector3.INF
-	var view := _view()
-	if view != null:
-		var hair := view.hair_skeleton()
-		if hair != null:
-			var tail_bone := hair.find_bone("mTail1")
-			if tail_bone >= 0:
-				return hair.global_transform * hair.get_bone_global_pose(tail_bone).origin
-		var skeleton := view.skeleton()
-		if skeleton != null:
-			var hips := skeleton.find_bone("pony_hips")
-			if hips >= 0:
-				return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin \
-					+ owner.basis().z.normalized() * DOCK_BACK_M + Vector3.UP * DOCK_UP_M
+	var hair := owner.hair_skeleton() as Skeleton3D
+	if hair != null:
+		var tail_bone := hair.find_bone("mTail1")
+		if tail_bone >= 0:
+			return hair.global_transform * hair.get_bone_global_pose(tail_bone).origin
+	var skeleton := owner.skeleton() as Skeleton3D
+	if skeleton != null:
+		var hips := skeleton.find_bone("pony_hips")
+		if hips >= 0:
+			return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin \
+				+ owner.basis().z.normalized() * DOCK_BACK_M + Vector3.UP * DOCK_UP_M
 	return owner.position() + Vector3.UP * DOCK_FALLBACK_UP_M
 
 

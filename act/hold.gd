@@ -188,27 +188,22 @@ func release_nav() -> void:
 func pause_face_turn(force: bool = false) -> void:
 	if (not force and pose_family != "standing") or body == null or not body.live():
 		return
-	var view := body.pony()
-	if view == null:
-		return
 	if face_turn_rate_owned:
-		if absf(view.face_turn_rate()) > 0.0001:
-			view.set_face_turn_rate(0.0)
+		if absf(body.face_turn_rate()) > 0.0001:
+			body.set_face_turn_rate(0.0)
 		return
-	var rate := view.face_turn_rate()
+	var rate := body.face_turn_rate()
 	if is_nan(rate):
 		return
 	face_turn_rate_saved = rate
 	if absf(face_turn_rate_saved) > 0.0001:
-		view.set_face_turn_rate(0.0)
+		body.set_face_turn_rate(0.0)
 		face_turn_rate_owned = true
 
 
 func restore_face_turn() -> void:
 	if face_turn_rate_owned and body != null and body.live():
-		var view := body.pony()
-		if view != null:
-			view.set_face_turn_rate(face_turn_rate_saved)
+		body.set_face_turn_rate(face_turn_rate_saved)
 	face_turn_rate_owned = false
 	face_turn_rate_saved = -1.0
 

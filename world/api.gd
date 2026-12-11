@@ -3,7 +3,6 @@ extends RefCounted
 ## The one live-scene reader; it answers where and what, not whether.
 
 const GAME := preload("res://mods/unfplap/world/game.gd")
-const PONY_VIEW := preload("res://mods/unfplap/world/views/pony.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
 const ANON_VIEW := preload("res://mods/unfplap/world/views/anon.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
@@ -16,12 +15,6 @@ const MODS_VIEW := preload("res://mods/unfplap/world/views/mods.gd")
 const AFFECTION_VIEW := preload("res://mods/unfplap/world/views/affection.gd")
 const PRIVACY_RULES := preload("res://mods/unfplap/world/privacy_rules.gd")
 const INTERACTOR_PATH := "res://player/interactor.gd"
-
-## One pony's body reads and writes, bound to her node; every member answers typed zeroes when the
-## node is gone, so a caller that keeps a view across a despawn never crashes.
-class Pony extends PONY_VIEW:
-	func _init(n: Node) -> void:
-		super(n)
 
 ## One pony's navigator leases, travel and facing, bound to her node.
 class Navigator extends NAVIGATOR_VIEW:
@@ -87,7 +80,6 @@ static var _desktop: Node = null
 static var _camera_cache: Camera3D = null
 static var _camera_cache_at := 0.0
 ## One view per bound node, dropped by every bind so no old body survives.
-static var _ponies: Dictionary = {}
 static var _navigators: Dictionary = {}
 static var _beds: Dictionary = {}
 static var _directors: Dictionary = {}
@@ -131,7 +123,6 @@ static func _clear_handles() -> void:
 	_desktop = null
 	_camera_cache = null
 	_camera_cache_at = 0.0
-	_ponies.clear()
 	_navigators.clear()
 	_beds.clear()
 	_directors.clear()
@@ -524,13 +515,6 @@ static func bond_level(id: String) -> GAME.BondLevel:
 	return GAME.bond_level(_game, id)
 
 
-## Drop the merged LOD caches for a body whose shape changed and re-arm its near mesh, so the
-## visible body is rebuilt from the new rig instead of the old shape's gather.
-static func refresh_body_lod(pony: Node) -> void:
-	if is_instance_valid(pony):
-		GAME.refresh_body_lod(pony)
-
-
 ## The dock rump height for one body name and vertex height; NAN for an unknown body name.
 static func dock_rump_z(body_name: String, y: float) -> float:
 	return GAME.dock_rump_z(body_name, y)
@@ -555,19 +539,6 @@ static func anon() -> Anon:
 		return _anon
 	_anon = Anon.new(_player if live else null)
 	return _anon
-
-
-## One pony's body, cached per bound node; an invalid node answers the accessors' typed zeroes, so
-## a view a caller keeps across a despawn reads those zeroes instead of crashing.
-static func pony(n: Node) -> Pony:
-	var live := is_instance_valid(n)
-	var key := n.get_instance_id() if live else 0
-	var found: Variant = _ponies.get(key)
-	if found is Pony and (not live or found._bound() == n):
-		return found
-	var view := Pony.new(n if live else null)
-	_ponies[key] = view
-	return view
 
 
 ## Her navigator lease surface, cached per bound node.

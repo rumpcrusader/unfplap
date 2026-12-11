@@ -263,7 +263,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	_pose_node = POSE.new()
 	_pose_node.name = "UnfplapPose"
 	_pose_node.mare = pony
-	_pose_node.pony_view = _ctx().mare.pony() if _ctx() != null and _ctx().mare != null else null
+	_pose_node.body = _ctx().mare if _ctx() != null else null
 	# Fill the view first: the active settings group, not the act's start id, drives the live config.
 	# The sync merges in place, so the modifier, the view and the runtime share one object.
 	var start_spec: Variant = _registry.spec(start_id)

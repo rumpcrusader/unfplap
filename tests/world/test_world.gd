@@ -6,8 +6,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const GAME := preload("res://mods/unfplap/world/game.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
-const HYBRID_NEAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
-const HYBRID_FAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
 
 
 
@@ -792,7 +790,6 @@ func run() -> void:
 	_check_director_and_story()
 	_check_inventory_and_menu()
 	_check_relationship_mods_affection()
-	_check_body_lod()
 	_check_desktop()
 	await _check_bed_under()
 	_check_freed_handles()
@@ -842,7 +839,6 @@ func _check_unbound() -> void:
 	check(WORLD.shape_ids().is_empty(), "an unbound facade has no shape catalogue")
 	check(not WORLD.bond_level("rarity").found, "an unbound facade has no bond level")
 	check(not WORLD.paused(), "an unbound facade is not paused")
-	WORLD.refresh_body_lod(null)
 
 
 func _check_binding() -> void:
@@ -981,130 +977,16 @@ func _check_accessors() -> void:
 
 	var pony := FakeBody.new()
 	root.add_child(pony)
-	check(GAME.identity_of(pony) == pony.identity, "a hybrid identity is read")
-	check(GAME.identity_of(plain) == null, "a plain node has no identity")
-	var boop := FakeBoop.new()
-	pony.boop_node = boop
-	check(GAME.boop_of(pony) == boop, "the blush sustainer is read")
-	check(GAME.boop_of(plain) == null, "a body without a sustainer reads null")
-	var head_skeleton := Skeleton3D.new()
-	boop.add_child(head_skeleton)
-	boop.head_skeleton = head_skeleton
-	check(GAME.head_skeleton_of(boop) == head_skeleton, "the sustainer's head skeleton is read")
-	check(GAME.head_skeleton_of(plain) == null, "a plain node has no head skeleton")
-	var head := FakeHead.new()
-	root.add_child(head)
-	var mouth := FakeMouth.new()
-	head.add_child(mouth)
-	head.mouth = mouth
-	pony.head = head
-	check(GAME.head_of(pony) == head, "the head node is read")
-	check(GAME.head_of(plain) == null, "a plain node has no head")
-	check(GAME.mouth_of(head) == mouth, "the head's mouth rig is read")
-	check(GAME.mouth_of(plain) == null, "a plain head has no mouth")
-	GAME.set_viseme(mouth, "D")
-	check(mouth.visemes == ["D"], "the viseme is written to the mouth rig")
-	GAME.set_viseme(plain, "D")
-	check(mouth.visemes == ["D"], "a node without the viseme method stays silent")
-	GAME.clear_viseme(mouth)
-	check(mouth.clears == 1, "the viseme clear reaches the mouth rig")
-	GAME.clear_viseme(plain)
-	check(mouth.clears == 1, "a node without the clear method stays silent")
-	head.queue_free()
-
-	# The body members the anatomy reads: skeleton, hair, model, dock link, LOD and the eye rig.
-	var rig := FakeBody.new()
-	root.add_child(rig)
-	var body_skeleton := Skeleton3D.new()
-	rig.add_child(body_skeleton)
-	rig.skeleton = body_skeleton
-	var hair_skeleton := Skeleton3D.new()
-	rig.add_child(hair_skeleton)
-	rig.hair_skeleton = hair_skeleton
-	var hair := Node3D.new()
-	rig.add_child(hair)
-	rig.hair = hair
-	var model := Node3D.new()
-	rig.add_child(model)
-	rig._model = model
-	var drawn_body := MeshInstance3D.new()
-	drawn_body.name = "MareBody"
-	model.add_child(drawn_body)
-	var link := FakeHairLink.new()
-	rig.add_child(link)
-	rig.hair_link = link
-	var eye := SkeletonModifier3D.new()
-	rig.add_child(eye)
-	rig.eye_motion = eye
-	rig.body_scale = 1.25
-	var dock := MeshInstance3D.new()
-	dock.name = "OpenPonyDock"
-	rig.add_child(dock)
-	check(GAME.skeleton_of(rig) == body_skeleton, "the body skeleton is read")
-	check(GAME.skeleton_of(plain) == null, "a plain node has no body skeleton")
-	check(GAME.hair_skeleton_of(rig) == hair_skeleton, "the hair skeleton is read")
-	check(GAME.hair_skeleton_of(plain) == null, "a plain node has no hair skeleton")
-	check(GAME.hair_of(rig) == hair, "the hair node is read")
-	check(GAME.hair_of(plain) == null, "a plain node has no hair")
-	check(GAME.dock_of(rig) == dock, "the game dock is found under the pony")
-	check(GAME.dock_of(plain) == null, "a plain node has no dock")
-	check(is_equal_approx(GAME.body_scale_of(rig), 1.25), "the body scale is read")
-	check(is_equal_approx(GAME.body_scale_of(plain), 1.0), "an absent body scale answers 1.0")
-	var flank := FakeFlank.new()
-	flank.name = "FlankTouch"
-	rig.add_child(flank)
-	GAME.own_body_materials(rig)
-	check(flank.calls == 1, "the per-pony body materials are copied")
-	GAME.own_body_materials(plain)
-	check(flank.calls == 1, "a pony without FlankTouch stays silent")
-	check(GAME.model_of(rig) == model, "the model root is read")
-	check(GAME.model_of(plain) == null, "a plain node has no model")
-	check(GAME.body_of(rig) == drawn_body, "the drawn MareBody is found under the model")
-	check(GAME.body_of(plain) == null, "a plain node has no drawn body")
-	check(GAME.hair_link_of(rig) == link, "the hair link is read")
-	check(GAME.hair_link_of(plain) == null, "a plain node has no hair link")
-	check(GAME.hair_link_ready(rig), "a link with a pelvis offset is ready")
-	check(GAME.hair_link_pelvis(rig) == link.pelvis_offset, "the pelvis offset is read")
-	check(not GAME.hair_link_ready(plain), "a node without a link is not ready")
-	check(GAME.hair_link_pelvis(plain) == Transform3D.IDENTITY,
-		"an absent link answers the identity")
-	GAME.set_hair_link_pelvis(rig, Transform3D.IDENTITY)
-	check(rig.hair_link.pelvis_offset == Transform3D.IDENTITY, "the pelvis offset is written")
-	GAME.notify_hair_link(rig)
-	check(link.updates == 1, "the link's body update is forwarded")
-	GAME.set_hair_link_pelvis(plain, Transform3D.IDENTITY)
-	GAME.notify_hair_link(plain)
-	check(not GAME.far_mesh_shown(rig), "the near mesh reads as the shown one")
-	rig._far_mesh_shown = true
-	check(GAME.far_mesh_shown(rig), "the far mesh flag is read")
-	check(not GAME.far_mesh_shown(plain), "a plain node is never far")
-	GAME.set_near_mesh(rig, false)
-	check(rig.near_calls == [false], "the near-mesh switch is forwarded")
-	GAME.set_near_mesh(plain, true)
-	check(GAME.eye_motion_of(rig) == eye, "the eye modifier is read")
-	check(GAME.eye_motion_of(plain) == null, "a plain node has no eye modifier")
 	var anon := Node3D.new()
 	anon.name = "AnonBody"
 	player.add_child(anon)
 	check(GAME.anon_body_of(player) == anon, "Anon's body is found under the rig")
 	check(GAME.anon_body_of(plain) == null, "a rig without Anon's body answers null")
 	anon.queue_free()
-	eye.queue_free()
-	flank.queue_free()
-	dock.queue_free()
-	link.queue_free()
-	drawn_body.queue_free()
-	model.queue_free()
-	hair.queue_free()
-	hair_skeleton.queue_free()
-	body_skeleton.queue_free()
-	rig.queue_free()
 
 	check(GAME.headset_view(null) == false, "no world is no headset")
 	check(GAME.game_player(null) == null, "no world has no game player")
 	check(GAME.chat_box(null) == null, "no world has no chat box")
-	check(GAME.identity_of(null) == null, "no pony has no identity")
-	check(GAME.boop_of(null) == null, "no pony has no sustainer")
 	check(is_nan(GAME.eye_height(null)), "no rig answers NAN")
 
 	check(GAME.eye_height(player) == player.eye_line, "the rig's eye line is read")
@@ -1125,16 +1007,11 @@ func _check_accessors() -> void:
 	check(GAME.bed_of(bare) == null, "a plain collider is no bed")
 	check(GAME.bed_of(null) == null, "no collider is no bed")
 
-	var cached := HYBRID_NEAR_MESH.cache.size()
-	GAME.refresh_body_lod(plain)
-	check(HYBRID_NEAR_MESH.cache.size() == cached, "a plain node has no LOD cache to drop")
-
 	chat.queue_free()
 	pony.queue_free()
 	bare.queue_free()
 	bed.queue_free()
 	seat.free()
-	boop.free()
 	save_menu.queue_free()
 	inventory.queue_free()
 	map_inventory.queue_free()
@@ -1408,26 +1285,6 @@ func _check_place_and_ops() -> void:
 	WORLD.unbind()
 
 
-func _check_body_lod() -> void:
-	var pony := FakeBody.new()
-	root.add_child(pony)
-	var near_key: String = HYBRID_NEAR_MESH.key(pony)
-	var far_key: String = HYBRID_FAR_MESH._id(pony)
-	HYBRID_NEAR_MESH.cache[near_key] = true
-	HYBRID_FAR_MESH.cache[far_key] = true
-	HYBRID_FAR_MESH.shadow_cache[far_key] = true
-	HYBRID_FAR_MESH.eyes_cache[far_key] = true
-	WORLD.refresh_body_lod(pony)
-	check(not HYBRID_NEAR_MESH.cache.has(near_key), "the near LOD cache entry is dropped")
-	check(not HYBRID_FAR_MESH.cache.has(far_key), "the far LOD cache entry is dropped")
-	check(not HYBRID_FAR_MESH.shadow_cache.has(far_key), "the shadow cache entry is dropped")
-	check(not HYBRID_FAR_MESH.eyes_cache.has(far_key), "the eyes cache entry is dropped")
-	check(pony.near_calls == [false, true], "the near mesh is re-armed off then on")
-	pony.near_calls.clear()
-	pony.near_mesh_enabled = false
-	WORLD.refresh_body_lod(pony)
-	check(pony.near_calls.is_empty(), "a body with the near mesh disabled is not re-armed")
-	pony.queue_free()
 
 
 func _check_desktop() -> void:
@@ -1545,9 +1402,6 @@ func _check_kiss_and_settings() -> void:
 	check(affection.ended == 1 and affection.cancelled == 1, "the kiss release reaches the affection")
 	GAME.end_affection(null)
 	GAME.cancel_afterglow(plain)
-	check(GAME.mouth_point(affection) == Vector3.ONE, "her mouth point is read")
-	check(not GAME.mouth_point(plain).is_finite(), "a body without the op has no mouth point")
-	check(not GAME.mouth_point(null).is_finite(), "no body has no mouth point")
 
 	var pose := FakeKissPose.new()
 	root.add_child(pose)
@@ -1600,12 +1454,6 @@ func _check_turn_and_wing_accessors() -> void:
 	GAME.face_direction(bare, Vector3.RIGHT)
 	GAME.face_direction(null, Vector3.RIGHT)
 	check(pony.facings.size() == 1, "a body without the turn takes no direction")
-
-	var winged := FakeWingedIdentity.new()
-	check(GAME.identity_has_wings(winged), "a winged identity answers its own op")
-	check(not GAME.identity_has_wings(FakeIdentity.new()),
-		"an identity without the op has no wings")
-	check(not GAME.identity_has_wings(null), "no identity has no wings")
 
 	pony.queue_free()
 	bare.queue_free()
@@ -1676,25 +1524,7 @@ func _check_pose_accessors() -> void:
 	GAME.set_desktop_pose_driver(null, driver)
 	check(not "desktop_pose_driver" in plain, "a body without the member takes no write")
 
-	var aware := FakeAwarePony.new()
-	root.add_child(aware)
-	check(GAME.awareness_forward(aware) == Vector3.FORWARD, "her awareness facing is read")
-	check(GAME.awareness_forward(plain) == Vector3.ZERO,
-		"a body without the op has no awareness facing")
-	check(GAME.awareness_forward(null) == Vector3.ZERO, "no body has no awareness facing")
-
-	var limits := FakeLimits.new()
-	var held := GAME.joint_constrain(limits, 2, Basis.IDENTITY)
-	check(held.is_equal_approx(Basis(Vector3.UP, 0.5)), "the pony's own limit clamps the basis")
-	check(limits.clamps.size() == 1 and int(limits.clamps[0][0]) == 2,
-		"the clamp reaches the limits with the bone")
-	check(GAME.joint_constrain(plain, 2, Basis.IDENTITY) == Basis.IDENTITY,
-		"limits without the op answer the input basis")
-	check(GAME.joint_constrain(null, 2, Basis.IDENTITY) == Basis.IDENTITY,
-		"no limits answer the input basis")
-
 	avatar.queue_free()
-	aware.queue_free()
 	driver.queue_free()
 	left.queue_free()
 	right.queue_free()
@@ -1707,63 +1537,6 @@ func _check_views() -> void:
 	WORLD.unbind()
 	var pony := FakeBody.new()
 	root.add_child(pony)
-	var mouth := FakeFullMouth.new()
-	var head := FakeHead.new()
-	root.add_child(head)
-	head.add_child(mouth)
-	head.mouth = mouth
-	pony.head = head
-	var skeleton := Skeleton3D.new()
-	pony.add_child(skeleton)
-	pony.skeleton = skeleton
-	var boop := FakeBoop.new()
-	pony.add_child(boop)
-	pony.boop_node = boop
-	var eye := SkeletonModifier3D.new()
-	pony.add_child(eye)
-	pony.eye_motion = eye
-	pony.body_scale = 1.25
-
-	var view := WORLD.pony(pony)
-	check(view == WORLD.pony(pony), "a pony view is cached per bound node")
-	check(view.identity() == pony.identity, "the view reads her identity")
-	check(not view.has_wings(), "a plain identity has no wings")
-	check(view.skeleton() == skeleton, "the view reads her skeleton")
-	check(view.head() == head, "the view reads her head")
-	check(view.mouth() == mouth, "the view finds her mouth through the head")
-	check(view.boop() == boop, "the view reads her blush sustainer")
-	check(view.eye_motion() == eye, "the view reads her gaze controller")
-	check(is_equal_approx(view.body_scale(), 1.25), "the view reads her body scale")
-	check(not view.hair_link_ready(), "a body without a hair link is not ready")
-	check(not view.can_hear(null) and not view.can_see(null),
-		"a partner that is not a node is out of earshot and sight")
-	var plain_partner := Node.new()
-	root.add_child(plain_partner)
-	check(not view.can_hear(plain_partner) and not view.can_see(plain_partner),
-		"a partner that is not a body is out of earshot and sight")
-	plain_partner.free()
-	check(not view.is_held() and not view.grounded(), "a still body is neither held nor grounded")
-	check(is_zero_approx(view.cradle_drowse()), "a body with no carry rest has no cradle doze")
-	var cradle := FakeCradleRest.new()
-	cradle.name = "CradleRest"
-	cradle.drowse = 0.75
-	pony.add_child(cradle)
-	check(is_equal_approx(view.cradle_drowse(), 0.75), "the view reads her cradle doze")
-	pony.remove_child(cradle)
-	cradle.free()
-	check(is_zero_approx(view.cradle_drowse()), "a freed carry rest leaves no doze")
-	check(view.posture_requested() == "" and view.interruption_reason() == "",
-		"a body without a posture answers empty")
-	check(not view.eye_transform().origin.is_finite(), "a body without the eye read answers INF")
-	view.set_viseme("D")
-	check(mouth.visemes == ["D"], "the viseme reaches her mouth through the view")
-	view.clear_viseme()
-	check(mouth.clears == 1, "the viseme clear reaches her mouth through the view")
-	view.set_near_mesh(false)
-	check(pony.near_calls == [false], "the near-mesh switch reaches her body through the view")
-	view.request_posture("stand")
-	view.stop_speaking()
-	view.set_motion_paused(true)
 
 	var nav := FakeNavigator.new()
 	nav.name = "Navigator"
@@ -1798,30 +1571,15 @@ func _check_views() -> void:
 	WORLD.navigator(turning).set_facing(Vector3.RIGHT)
 	check(turning.facings == [Vector3.RIGHT], "her own turn takes the facing through the view")
 
-	var second := FakeBody.new()
-	root.add_child(second)
-	check(WORLD.pony(second) != view, "a second body gets its own view")
-	check(WORLD.pony(null).identity() == null, "a null pony answers no identity")
-	check(not WORLD.pony(null).has_wings(), "a null pony has no wings")
 	check(WORLD.navigator(null).owner() == "", "a null pony has no navigator lease")
 	check(is_nan(WORLD.navigator(null).speed_limit()), "a null pony has no speed override")
-	var gone := FakeBody.new()
-	root.add_child(gone)
-	gone.free()
-	check(WORLD.pony(null).identity() == null, "no pony answers no identity through the view")
 	var game := FakeGame.new()
 	root.add_child(game)
 	WORLD.bind_world(game)
-	check(WORLD.pony(pony) != view, "a bind drops the cached views")
 	check(WORLD.navigator(pony) != nav_view, "a bind drops the cached navigator views")
-	check(WORLD.pony(pony) == WORLD.pony(pony), "the new bind caches its own view")
 	WORLD.unbind()
 
 	pony.queue_free()
-	head.queue_free()
-	boop.queue_free()
-	eye.queue_free()
-	second.queue_free()
 	turning.queue_free()
 	game.queue_free()
 

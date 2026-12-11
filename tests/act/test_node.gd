@@ -657,8 +657,8 @@ func _check_prepare_adoption_caches() -> void:
 	check(act._watch_body(), "the pre-prepare roster fallback adopts the replacement")
 	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
 	check_same(_ops(ctx)._kiss.body, ctx.mare, "the kiss keeps the stable body handle")
-	check(_ops(ctx)._kiss._bound_pony._bound() == old,
-		"the kiss still holds the old pony view before prepare")
+	check(_ops(ctx)._kiss._bound_presented == old.get_instance_id(),
+		"the kiss still holds the old presented body before prepare")
 	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
 	check(_ops(ctx)._reactions.body.node() == swap,
 		"the reaction surfaces read the retargeted handle")

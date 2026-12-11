@@ -333,7 +333,7 @@ func available(pony: Node) -> bool:
 		return false
 	if bool(pony.get("sleeping")):
 		return false
-	return not WORLD.pony(pony).is_held()
+	return not Body.of(pony).is_held()
 
 
 ## The handle form, so the Act never unwraps her node; the initiators keep the node form because

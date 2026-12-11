@@ -2,6 +2,7 @@ extends RefCounted
 ## The scene adapter behind her proposal: it alone reads navigators, posture and beds, and it
 ## returns plain values. The node owns the reasons, the pacing and the wording.
 
+const Body := preload("../body/body.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
@@ -53,9 +54,10 @@ func can_approach(pony: Node3D) -> bool:
 func ensure_stand(pony: Node3D) -> void:
 	if not is_instance_valid(pony):
 		return
-	if WORLD.pony(pony).posture_requested() == "stand":
+	var body := Body.of(pony)
+	if body.posture() == "stand":
 		return
-	WORLD.pony(pony).request_posture("stand")
+	body.request_posture("stand")
 
 
 ## Claim the navigator for a request route and return its previous state:

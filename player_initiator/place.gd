@@ -11,6 +11,7 @@ extends RefCounted
 ## and the carry's own sleep rows stand in.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
@@ -88,15 +89,15 @@ static func read(mares: Mares, body: Node3D, pose: String, source: String,
 ## Anon's own carry is the source and its sleep rows stand in.
 static func target_ok(mares: Mares, body: Node3D, source: String) -> bool:
 	if source != CRADLE:
-		return mares.available(body)
+		return mares.available_body(Body.of(body))
 	return carried_ok(body)
 
 
 ## Whether she is the pony in Anon's own bridal carry and awake enough to be laid on a bed.
 static func carried_ok(body: Node3D) -> bool:
-	var carried := WORLD.affection().carry_ours(WORLD.interactor(), body)
-	return CRADLE_RULES.ready(carried, bool(body.get("sleeping")),
-		WORLD.pony(body).cradle_drowse())
+	var handle := Body.of(body)
+	var carried := handle.carried_by(WORLD.interactor())
+	return CRADLE_RULES.ready(carried, bool(body.get("sleeping")), handle.cradle_drowse())
 
 
 ## Not mid-act and not held by another affection. The roster answers sleep and the held veto; the
@@ -137,7 +138,7 @@ static func assets_ok(pose: String, body: Node3D) -> bool:
 	var asset: Variant = AUTHORED.shared(path)
 	if asset == null or not bool(asset.available) or not bool(asset.usable(frame)):
 		return false
-	var skeleton := WORLD.pony(body).skeleton()
+	var skeleton := Body.of(body).skeleton()
 	if not skeleton is Skeleton3D:
 		return false
 	var instance := skeleton.get_instance_id()
@@ -191,7 +192,7 @@ static func owner_ok(body: Node3D, pose: String, source: String) -> bool:
 static func posture_ok(body: Node3D, pose: String) -> bool:
 	if not _is_standing(pose):
 		return true
-	var pony := WORLD.pony(body)
+	var pony := Body.of(body)
 	if pony.is_held() or not pony.grounded():
 		return false
 	if bool(body.get("motion_paused")):
@@ -200,7 +201,7 @@ static func posture_ok(body: Node3D, pose: String) -> bool:
 		return false
 	if not pony.interruption_reason().is_empty():
 		return false
-	if pony.posture_requested() != "stand" or not pony.posture_settled():
+	if pony.posture() != "stand" or not pony.posture_settled():
 		return false
 	var speed: Variant = body.get("actual_speed")
 	return speed == null or float(speed) <= STILL_SPEED
@@ -370,4 +371,4 @@ static func _sleep_allows_bed(body: Node3D, pose: String, source: String) -> boo
 		return false
 	if bool(body.get("sleeping")):
 		return false
-	return WORLD.pony(body).posture_requested() == "lie_down"
+	return Body.of(body).posture() == "lie_down"

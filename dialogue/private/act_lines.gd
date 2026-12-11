@@ -4,6 +4,7 @@ extends RefCounted
 ## forwards the act's calls.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../../body/body.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
@@ -624,7 +625,7 @@ func _director_node() -> Node:
 func _speech_busy() -> bool:
 	if WORLD.director().speaking():
 		return true
-	if _live != null and WORLD.pony(_live.pony).speaking():
+	if _live != null and Body.of(_live.pony).speaking():
 		return true
 	return false
 

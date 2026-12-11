@@ -1,15 +1,23 @@
 extends RefCounted
-## A stable presented body: the current node, its form, the identity id and the typed world views
-## resolved from that node. The node and the form may change; this object does not. The body
-## component is the only writer, and a consumer reads the node at use instead of caching it.
+## One mare or player as a stable object: which node presents her, the form she carries, her id and
+## the game reads taken from that node. The node and form can change under it. The component alone
+## writes it; a consumer reads through it at use.
 ##
-## One handle per presented entity: `for_id` is how the act, the anatomy and the change service ask
-## for the same object instead of each building one.
+## `for_id` hands back the same object for an identity; `of` finds that object from a node without
+## moving it to a different body.
 
 const BodyForm := preload("form.gd")
 const World := preload("../world/api.gd")
+const PonyId := preload("../shared/pony_id.gd")
+const DockFit := preload("../shared/dock_fit.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
+const HybridDock := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
+const DockTailMount := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
+const HybridNearMesh := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
+const HybridFarMesh := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
+const OutlineExclusion := preload("res://world/post_outline_exclusion.gd")
+const Awareness := preload("res://world/ai/pony_awareness.gd")
 const Face := preload("face.gd")
 const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
@@ -35,8 +43,7 @@ var _id := ""
 ## A weak cache only: it never owns a handle, so the lifetime question stays with the consumers and
 ## a dead entry is replaced the next time that id is asked for.
 static var _by_id: Dictionary[String, WeakRef] = {}
-## The typed views are re-pointed on every bind and dropped by the clear.
-var _pony: World.Pony = null
+## The navigator view is re-pointed on every bind and dropped by the clear.
 var _navigator: World.Navigator = null
 ## The face view is rebuilt with the node, so a retarget never writes through the old body.
 var _face: Face = null
@@ -77,6 +84,23 @@ static func for_id(id: String, node: Node3D, form: BodyForm.BodyForm = null) -> 
 	return body
 
 
+## Resolve the object already known for this node's identity, creating one bound to it on the first
+## ask. An object owned by another node is returned unchanged: `for_id` is the only retarget path,
+## so a read cannot replace a provider's form. An invalid node answers an unbound object, and a
+## node without an identity is not remembered.
+static func of(node: Node) -> Self:
+	var presented := node as Node3D
+	if not is_instance_valid(presented):
+		return Self.new()
+	var id := PonyId.of(presented)
+	if not id.is_empty():
+		var ref: WeakRef = _by_id.get(id)
+		var found: Self = ref.get_ref() as Self if ref != null else null
+		if found != null:
+			return found
+	return Self.new(presented, id, BodyForm.default_form(presented))
+
+
 ## This entity now presents `node` with `form`; false when the node is missing. A null node revises
 ## the form on the body already bound.
 func adopt(node: Node3D, form: BodyForm.BodyForm = null) -> bool:
@@ -94,7 +118,6 @@ func adopt(node: Node3D, form: BodyForm.BodyForm = null) -> bool:
 func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_node = node if is_instance_valid(node) else null
 	_form = form if form != null else BodyForm.default_form(_node)
-	_pony = World.pony(_node) if _node != null else null
 	_navigator = World.navigator(_node) if _node != null else null
 	_face = Face.new(_node) if _node != null else null
 	if _coat != null:
@@ -110,7 +133,6 @@ func _set_form(form: BodyForm.BodyForm) -> void:
 ## Internal: drop the node and views but keep the id. `for_id` only.
 func _clear() -> void:
 	_node = null
-	_pony = null
 	_navigator = null
 	_face = null
 	if _coat != null:
@@ -131,6 +153,13 @@ func presented_is(node: Node3D) -> bool:
 ## The stable identity id, unchanged by a form change.
 func id() -> String:
 	return _id
+
+
+## The body presented right now, as an opaque token two handles can compare. It is the same value
+## for two handles on one node, changes on a retarget, and is zero while unbound; compare it, never
+## interpret it.
+func presented_id() -> int:
+	return _node.get_instance_id() if is_instance_valid(_node) else 0
 
 
 ## The relationship key the presented body carries for the held mood's owner, or "" when it has
@@ -164,8 +193,7 @@ func apply_form(form: BodyForm.BodyForm) -> void:
 		_node.set_meta("tail_pose_root", form.tail_root)
 	elif _node.has_meta("tail_pose_root"):
 		_node.remove_meta("tail_pose_root")
-	if _pony != null:
-		_pony.set_body_scale(form.body_scale)
+	_set_body_scale(form.body_scale)
 
 
 ## The current form id, or the identity id for the own form.
@@ -196,36 +224,49 @@ func rig_id() -> String:
 
 ## The presented body's live scale; 1.0 when the body is gone.
 func scale() -> float:
-	var view := pony()
-	return view.body_scale() if view != null else 1.0
+	if not is_instance_valid(_node):
+		return 1.0
+	var value: Variant = _node.get("body_scale")
+	return float(value) if value is float or value is int else 1.0
+
+
+## Write her live scale through the game's setter when it has one, else the bare field. Only
+## `apply_form` writes it, so the form remains the one source of the prescribed scale.
+func _set_body_scale(value: float) -> void:
+	if not is_instance_valid(_node):
+		return
+	var live: Variant = _node.get("body_scale")
+	if _node.has_method("set_body_scale"):
+		if live == null or not is_equal_approx(float(live), value):
+			_node.set_body_scale(value)
+	elif live != null:
+		_node.body_scale = value
 
 
 ## Her rest eye line in world space, from the rest head bone; NAN without one. A bow must not move
 ## it, which is why the rest pose is read rather than the live eye.
 func rest_eye_height() -> float:
-	var view := pony()
-	var skeleton := view.skeleton() if view != null else null
+	var skeleton := skeleton()
 	if skeleton == null:
 		return NAN
-	var head := skeleton.find_bone("pony_head")
-	if head < 0:
+	var head_bone := skeleton.find_bone("pony_head")
+	if head_bone < 0:
 		return NAN
-	var at := (skeleton.global_transform * skeleton.get_bone_global_rest(head).origin)
+	var at := (skeleton.global_transform * skeleton.get_bone_global_rest(head_bone).origin)
 	return at.y if _face_ok(at) else NAN
 
 
 ## The point on her face the act aims at: her head carried forward by `forward_share` of her body
 ## scale; INF when the skeleton cannot answer.
 func face_point(forward_share: float) -> Vector3:
-	var view := pony()
-	var skeleton := view.skeleton() if view != null else null
+	var skeleton := skeleton()
 	if skeleton == null:
 		return Vector3.INF
-	var head := skeleton.find_bone("pony_head")
-	if head < 0:
+	var head_bone := skeleton.find_bone("pony_head")
+	if head_bone < 0:
 		var neck_point := _neck_point(skeleton)
 		return neck_point if _face_ok(neck_point) else Vector3.INF
-	var at := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	var at := skeleton.global_transform * skeleton.get_bone_global_pose(head_bone).origin
 	var neck := skeleton.find_bone("pony_neck2")
 	if neck < 0:
 		return at if _face_ok(at) else Vector3.INF
@@ -245,7 +286,7 @@ func rump_point(center_height: float = RUMP_CENTER_HEIGHT_M,
 		return Vector3.INF
 	var back: Vector3 = _node.global_basis.z.normalized()
 	var point := RumpCone.approx_point_at(_node.global_position, _node.global_basis)
-	var skeleton := _pony.skeleton() if _pony != null else null
+	var skeleton := skeleton()
 	if skeleton != null:
 		var left := skeleton.find_bone("pony_femur_L")
 		var right := skeleton.find_bone("pony_femur_R")
@@ -285,9 +326,18 @@ func basis() -> Basis:
 	return _node.global_basis if is_instance_valid(_node) else Basis.IDENTITY
 
 
-## Her rig's joint-limit table, or null when the presented body carries none. The pose rig clamps
-## through the typed pony view; this is the table itself.
-func joint_limits() -> Object:
+## Clamp a bone basis through her joint limits; the input basis when they cannot answer. The pose
+## rig asks the body to clamp, so the raw table stays private.
+func joint_constrain(bone: int, basis: Basis) -> Basis:
+	var limits: Variant = _joint_limits()
+	if limits == null or not limits.has_method("constrain"):
+		return basis
+	var held: Variant = limits.constrain(bone, basis)
+	return held if held is Basis else basis
+
+
+## The game's joint-limit table on the presented body, or null.
+func _joint_limits() -> Object:
 	if not is_instance_valid(_node):
 		return null
 	return _node.get("joint_limits") as Object
@@ -364,14 +414,6 @@ func node() -> Node3D:
 	return _node if is_instance_valid(_node) else null
 
 
-## The typed physical views the remaining parts read. The face/reactions/kiss views are private to
-## act/body; the wing view is the body's own typed drive and answers here.
-func pony() -> World.Pony:
-	if _pony == null and is_instance_valid(_node):
-		_pony = World.pony(_node)
-	return _pony
-
-
 ## Her expression controller and dialogue face. The view follows the presented node through the
 ## handle, so the face parts ask her body for it instead of resolving one from the node.
 func face() -> Face:
@@ -408,27 +450,429 @@ func wings() -> BodyWings:
 	return _wings
 
 
+## Her identity resource; null when the body has none.
+func identity() -> Resource:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("identity")
+	return value if value is Resource else null
+
+
+## True when her identity carries wings; an identity without the op has none.
+func has_wings() -> bool:
+	var value: Variant = identity()
+	if value == null or not value.has_method("has_wings"):
+		return false
+	return value.has_wings() == true
+
+
+## Her body skeleton; null when the body has none.
+func skeleton() -> Skeleton3D:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("skeleton")
+	return value if value is Skeleton3D else null
+
+
+## Her head node; null when the body has none.
+func head() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("head")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## Her head's mouth rig, which takes the viseme and expression writes.
+func mouth() -> Node:
+	var found := head()
+	if found == null:
+		return null
+	var value: Variant = found.get("mouth")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## Her devkit hair node; null when the body has none.
+func hair() -> Node3D:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("hair")
+	return value if value is Node3D and is_instance_valid(value) else null
+
+
+## Her hair skeleton; null when the body has none.
+func hair_skeleton() -> Skeleton3D:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("hair_skeleton")
+	return value if value is Skeleton3D and is_instance_valid(value) else null
+
+
+## Her model root; null when the body has none.
+func model() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("_model")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## The drawn body mesh under her model; null when the body has none.
+func body_mesh() -> MeshInstance3D:
+	var root := model()
+	if root == null:
+		return null
+	var value: Variant = root.find_child("MareBody", true, false)
+	return value if value is MeshInstance3D and is_instance_valid(value) else null
+
+
+## The game dock mesh; null when she has none.
+func dock() -> MeshInstance3D:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.find_child("OpenPonyDock", true, false)
+	return value if value is MeshInstance3D and is_instance_valid(value) else null
+
+
+## Where the tail mount sits on the dock; INF when she has no measurable mount.
+func dock_anchor() -> Vector3:
+	if not is_instance_valid(_node):
+		return Vector3.INF
+	var measured: Dictionary = DockTailMount.measure(_node)
+	var raw: Variant = measured.get("anchor")
+	if not raw is Array or (raw as Array).size() != 3:
+		return Vector3.INF
+	var anchor := Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
+	return anchor if anchor.is_finite() else Vector3.INF
+
+
+## The live dock fit; null when the body is gone or the fit is empty.
+func dock_fit() -> DockFit:
+	if not is_instance_valid(_node):
+		return null
+	var fit := DockFit.new()
+	fit.data = HybridDock.effective_fit(_node, HybridDock.read_fit())
+	return null if fit.data.is_empty() else fit
+
+
+## The mesh a dock fit renders; null for a missing fit.
+func dock_fitted_mesh(fit: DockFit) -> ArrayMesh:
+	if fit == null:
+		return null
+	return HybridDock.fitted_mesh(fit.data, false)
+
+
+## A dock mesh reached onto her rump; the input mesh when she cannot answer.
+func dock_reach(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh == null or not is_instance_valid(_node) or identity() == null:
+		return mesh
+	return HybridDock.reach_rump(mesh, _node, false)
+
+
+## Let the stock flank patch copy her body materials before the anatomy patches them.
+func claim_body_materials() -> void:
+	if not is_instance_valid(_node):
+		return
+	var flank: Variant = _node.get_node_or_null("FlankTouch")
+	if flank == null or not flank.has_method("_own_body_materials"):
+		return
+	flank._own_body_materials()
+
+
+## Her hair link; null when the body has none.
+func hair_link() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("hair_link")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## True when the hair link carries its pelvis offset.
+func hair_link_ready() -> bool:
+	var link := hair_link()
+	return link != null and link.get("pelvis_offset") is Transform3D
+
+
+## The hair link's pelvis offset; identity when the link is absent.
+func hair_link_pelvis() -> Transform3D:
+	var link := hair_link()
+	if link == null:
+		return Transform3D.IDENTITY
+	var value: Variant = link.get("pelvis_offset")
+	return value if value is Transform3D else Transform3D.IDENTITY
+
+
+## Write the hair link's pelvis offset; nothing happens without a link.
+func set_hair_link_pelvis(value: Transform3D) -> void:
+	var link: Variant = hair_link()
+	if link != null:
+		link.pelvis_offset = value
+
+
+## Let the hair link re-read her body after a pelvis write.
+func notify_hair_link() -> void:
+	var link: Variant = hair_link()
+	if link != null and link.has_method("_body_updated"):
+		link._body_updated()
+
+
+## True while the far LOD mesh is shown.
+func far_mesh_shown() -> bool:
+	return is_instance_valid(_node) and _node.get("_far_mesh_shown") == true
+
+
+## Switch the near/far LOD; a body without the switch is left alone.
+func set_near_mesh(on: bool) -> void:
+	if not is_instance_valid(_node) or not _node.has_method("set_near_mesh"):
+		return
+	_node.set_near_mesh(on)
+
+
+## Drop her merged far-mesh caches so the next gather rebuilds from the current rig.
+func forget_far_mesh() -> void:
+	if not is_instance_valid(_node):
+		return
+	var key := HybridFarMesh._id(_node)
+	HybridFarMesh.cache.erase(key)
+	HybridFarMesh.shadow_cache.erase(key)
+	HybridFarMesh.eyes_cache.erase(key)
+
+
+## Drop the merged LOD caches for a body whose shape changed and re-arm its near mesh, so the
+## visible body is rebuilt from the new rig instead of the old shape's gather.
+func refresh_lod() -> void:
+	if not live() or identity() == null:
+		return
+	HybridNearMesh.cache.erase(HybridNearMesh.key(_node))
+	forget_far_mesh()
+	if not _node.has_method("set_near_mesh"):
+		return
+	var enabled: Variant = _node.get("near_mesh_enabled")
+	if enabled != null and not bool(enabled):
+		return
+	set_near_mesh(false)
+	set_near_mesh(true)
+
+
+## Her native eye modifier; null when the body has none.
+func eye_motion() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("eye_motion")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## Her blush sustainer; null when the body has none.
+func boop() -> Node:
+	if not is_instance_valid(_node):
+		return null
+	var value: Variant = _node.get("boop_node")
+	return value if value is Node and is_instance_valid(value) else null
+
+
+## The head skeleton the blush sustainer holds; null when the body has none.
+func head_skeleton() -> Skeleton3D:
+	var sustainer := boop()
+	if sustainer == null:
+		return null
+	var value: Variant = sustainer.get("head_skeleton")
+	return value if value is Skeleton3D and is_instance_valid(value) else null
+
+
+## Write one viseme letter on her mouth; a body without a mouth rig ignores it.
+func set_viseme(letter: String) -> void:
+	var rig := mouth()
+	if rig != null and rig.has_method("set_viseme"):
+		rig.set_viseme(letter)
+
+
+## Clear the mouth rig's viseme; a body without one ignores it.
+func clear_viseme() -> void:
+	var rig := mouth()
+	if rig != null and rig.has_method("clear"):
+		rig.clear()
+
+
+## The point on her stock affection that answers for her mouth; INF while it cannot answer.
+func mouth_point() -> Vector3:
+	var node := affection()
+	if node == null or not node.has_method("mouth_point"):
+		return Vector3.INF
+	var value: Variant = node.mouth_point()
+	return value if value is Vector3 else Vector3.INF
+
+
+## Her skull centre in world space; INF when the body has no head surfaces.
+func skull_world() -> Vector3:
+	var sustainer := boop()
+	if sustainer == null or not sustainer.has_method("skull_world"):
+		return Vector3.INF
+	var value: Variant = sustainer.skull_world()
+	return value if value is Vector3 else Vector3.INF
+
+
+## Her nose tip in world space; INF when the body has no head surfaces.
+func nose_world() -> Vector3:
+	var sustainer := boop()
+	if sustainer == null or not sustainer.has_method("nose_world"):
+		return Vector3.INF
+	var value: Variant = sustainer.nose_world()
+	return value if value is Vector3 else Vector3.INF
+
+
+## Where she listens from: her own point, or her root plus UP when the body answers none.
+func listen_point() -> Vector3:
+	if not is_instance_valid(_node):
+		return Vector3.INF
+	if _node.has_method("listen_point"):
+		var point: Variant = _node.listen_point()
+		if point is Vector3:
+			return point
+	return _node.global_position + Vector3.UP
+
+
+## Turn her secondary gaze toward `angles`; false when the gaze cannot take the turn.
+func look_toward(secondary: Object, angles: Vector3, weight: float) -> bool:
+	if not is_instance_valid(secondary) or not secondary.has_method("look_toward"):
+		return false
+	var gaze: Variant = secondary
+	gaze.look_toward(angles, weight)
+	return true
+
+
+## Aim the eyes and the game's attention together, so the eye update cannot replace the glance's
+## target with a stray attention point.
+func focus_eyes(target: Vector3) -> void:
+	if not is_instance_valid(_node):
+		return
+	var eye: Variant = eye_motion()
+	if eye != null:
+		eye.target_world = target
+		eye.target_weight = 1.0
+	var attention: Variant = _node.get("attention")
+	if attention != null and is_instance_valid(attention):
+		attention.eye_target = target
+		attention.interest = 1.0
+
+
+## Keep one of her meshes out of the game's outline pass.
+func exclude_from_outline(mesh: MeshInstance3D) -> void:
+	OutlineExclusion.apply_to(mesh)
+
+
+## Her cradle doze while Anon carries her; 0 when the body has no carry rest.
+func cradle_drowse() -> float:
+	if not is_instance_valid(_node):
+		return 0.0
+	var rest: Node = _node.get_node_or_null("CradleRest")
+	if rest == null:
+		return 0.0
+	var value: Variant = rest.get("drowse")
+	return float(value) if value is float or value is int else 0.0
+
+
+## Her awareness facing from the body's own op; a zero vector when the body cannot answer.
+func awareness() -> Vector3:
+	if not is_instance_valid(_node) or not _node.has_method("awareness_forward"):
+		return Vector3.ZERO
+	var value: Variant = _node.awareness_forward()
+	return value if value is Vector3 else Vector3.ZERO
+
+
+## Whether she hears `other` within the stock hearing range; a non-body is out of earshot.
+func can_hear(other: Node) -> bool:
+	var observer := _node as Node3D
+	var source := other as Node3D
+	if not is_instance_valid(observer) or not is_instance_valid(source):
+		return false
+	return Awareness.new().can_hear(observer, source, Awareness.HEARING_RANGE)
+
+
+## Whether she sees `other` under the stock sight, facing and clear-path rules.
+func can_see(other: Node) -> bool:
+	var observer := _node as Node3D
+	var target := other as Node3D
+	if not is_instance_valid(observer) or not is_instance_valid(target):
+		return false
+	return Awareness.new().visible(observer, target)
+
+
+## Whether her requested posture has finished settling; false when the body keeps no posture.
+func posture_settled() -> bool:
+	if not is_instance_valid(_node) or not _node.has_method("posture_status"):
+		return false
+	var status: Variant = _node.posture_status()
+	return status is Dictionary and bool((status as Dictionary).get("settled", false))
+
+
+## The reason her current action is interrupted; empty when nothing interrupts.
+func interruption_reason() -> String:
+	if not is_instance_valid(_node) or not _node.has_method("action_interruption_reason"):
+		return ""
+	return str(_node.action_interruption_reason())
+
+
+## Her current face-turn rate; NAN when the body has none.
+func face_turn_rate() -> float:
+	if not is_instance_valid(_node):
+		return NAN
+	var value: Variant = _node.get("face_turn_rate")
+	return float(value) if value is float or value is int else NAN
+
+
+## Write her face-turn rate; a body without it keeps its own.
+func set_face_turn_rate(value: float) -> void:
+	if not is_instance_valid(_node) or _node.get("face_turn_rate") == null:
+		return
+	_node.face_turn_rate = value
+
+
+## Stop her current spoken line; a body without the op is left alone.
+func stop_speaking() -> void:
+	if is_instance_valid(_node) and _node.has_method("stop_speaking"):
+		_node.stop_speaking()
+
+
+## True while the body reports a spoken line.
+func speaking() -> bool:
+	if not is_instance_valid(_node) or not _node.has_method("is_speaking"):
+		return false
+	return bool(_node.is_speaking())
+
+
+## Pause or resume her motion; a body without the member is left alone.
+func set_motion_paused(paused: bool) -> void:
+	if not is_instance_valid(_node) or _node.get("motion_paused") == null:
+		return
+	_node.motion_paused = paused
+
+
 ## Her requested posture name; empty when the body keeps no posture.
 func posture() -> String:
-	var view := pony()
-	return view.posture_requested() if view != null else ""
+	if not is_instance_valid(_node) or not _node.has_method("posture_status"):
+		return ""
+	var status: Variant = _node.posture_status()
+	if not status is Dictionary:
+		return ""
+	return str((status as Dictionary).get("requested", ""))
 
 
 ## Request a posture; a body with no posture ignores it.
 func request_posture(value: String) -> void:
-	var view := pony()
-	if view != null:
-		view.request_posture(value)
+	if is_instance_valid(_node) and _node.has_method("request_posture"):
+		_node.request_posture(value)
 
 
 ## True while the game holds her.
 func is_held() -> bool:
-	return pony().is_held() if pony() != null else false
+	if not is_instance_valid(_node) or not _node.has_method("is_held"):
+		return false
+	return bool(_node.is_held())
 
 
 ## True while the body reports itself grounded.
 func grounded() -> bool:
-	return pony().grounded() if pony() != null else false
+	if not is_instance_valid(_node) or not _node.has_method("grounded"):
+		return false
+	return bool(_node.grounded())
 
 
 ## True while the game marks her asleep.
@@ -532,13 +976,13 @@ func buck(other: Self) -> bool:
 func carried_by(reach: Node) -> bool:
 	if not is_instance_valid(_node) or not is_instance_valid(reach):
 		return false
-	return World.affection().carry_ours(reach, _node)
+	return reach.get("held") == _node and reach.get("cradled") == true
 
 
 ## End her hold interaction; a body the game is not holding is left alone.
 func end_interaction() -> void:
-	if is_instance_valid(_node):
-		World.affection().end_interaction(_node)
+	if is_instance_valid(_node) and _node.has_method("end_interaction"):
+		_node.end_interaction()
 
 
 ## Reset the body's physics interpolation.
@@ -560,8 +1004,9 @@ func reset_motion(at: Transform3D) -> void:
 
 ## Set the presented body's velocity; the player handle has its own rig-targeted overload.
 func set_velocity(value: Vector3) -> void:
-	if live():
-		World.set_velocity(_node, value)
+	if not live() or _node.get("velocity") == null:
+		return
+	_node.velocity = value
 
 
 ## Release a game rest/couch lease on this body.

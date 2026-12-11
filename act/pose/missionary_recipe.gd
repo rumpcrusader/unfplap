@@ -100,7 +100,7 @@ func _head_gaze_frame(rig, sk: Skeleton3D) -> Dictionary:
 					"up": world.basis.y.normalized()}
 		# A headless/test rig may not have the link. Fall back to the head skeleton's own gaze
 		# from the last update, then to the body bone.
-		var view: Variant = rig.pony_view
+		var view: Variant = rig.body
 		if view != null:
 			var forward: Vector3 = view.awareness()
 			var origin: Vector3 = view.skull_world()

@@ -8,6 +8,7 @@ extends Node
 ## ever its own.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const Body := preload("../body/body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("mare_initiator/node")
@@ -24,6 +25,7 @@ const PROMPTS := preload("prompts.gd")
 const ROUTE := preload("route.gd")
 
 var _mare: Node3D
+var _body: Body
 var _lock: ActLock
 var _mares: Mares
 var _dialogue: Dialogue
@@ -48,6 +50,7 @@ var _player_pony := false
 
 func _init(mare: Node3D, lock: ActLock, mares: Mares, dialogue: Dialogue, heat: Heat) -> void:
 	_mare = mare
+	_body = Body.of(mare)
 	_lock = lock
 	_mares = mares
 	_dialogue = dialogue
@@ -109,7 +112,7 @@ func start_now(pose := "") -> bool:
 
 func _consider() -> void:
 	var id := _venue.pony_id(_mare)
-	if id.is_empty() or not _mares.available(_mare):
+	if id.is_empty() or not _mares.available_body(_body):
 		return
 	if not _pace.ready(id, _in_heat()) or not _pace.retry_ready(id):
 		return

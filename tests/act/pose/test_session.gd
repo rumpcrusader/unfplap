@@ -144,8 +144,8 @@ func _check_anon_pair() -> void:
 		"a steady fan-out keeps the adapter instead of installing another")
 	var ctx: T.Context = made["ctx"]
 	var pose: Variant = session._engine._pose_node
-	check_same(pose.pony_view, ctx.mare.pony(), "the evaluator carries her typed body view")
-	check_same(pose._rig.pony_view, pose.pony_view, "the rig caches the evaluator's body view")
+	check_same(pose.body, ctx.mare, "the evaluator carries her body handle")
+	check_same(pose._rig.body, pose.body, "the rig caches the evaluator's body handle")
 	_free_bed_session(made)
 
 

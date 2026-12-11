@@ -1003,10 +1003,9 @@ func _speech_stop() -> void:
 		_ctx.dialogue.stop_oral_turn(_ctx.mare_id)
 	if _ctx.mare == null or not _ctx.mare.live():
 		return
-	var view := _ctx.mare.pony()
-	if view == null or not view.speaking():
+	if not _ctx.mare.speaking():
 		return
-	view.stop_speaking()
+	_ctx.mare.stop_speaking()
 	if _ctx.anatomy_act != null:
 		_ctx.anatomy_act.hold_mouth()
 

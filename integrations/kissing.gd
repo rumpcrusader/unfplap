@@ -184,9 +184,7 @@ func _refresh_fidgets() -> bool:
 		return false
 	_fidgets = null
 	if not is_instance_valid(_skeleton) and _body != null:
-		var view := _body.pony()
-		if view != null:
-			_skeleton = view.skeleton()
+		_skeleton = _body.skeleton()
 	if _skeleton == null:
 		return false
 	_fidgets = _skeleton.get_node_or_null("KissingFidgets")

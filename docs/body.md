@@ -1,7 +1,7 @@
 # Body
 
 The body component under `body/` is one stable handle over a presented body that may change shape
-or be replaced. The handle keeps the identity id and the current form; the node and its typed views
+or be replaced. The handle keeps the identity id and the current form; the node and its sub-views
 are read at use and are never cached by a consumer. A body that leaves the scene leaves the handle
 live but unbound. The form the handle carries is part of the component: the act, the body-change
 service and the change records read it from the component's public files, never from shared code.
@@ -11,7 +11,9 @@ node and form: the first ask creates the handle bound to that node, a later ask 
 moves it to the body presented now, and a null node revises the form in place. Nothing releases a
 handle: it goes when its last holder does, so a body nobody drives keeps no component state. A
 handle is createable for any entity the caller can name; the component asks nothing about her age,
-her roster row or her relationship, and it never reads the mares service.
+her roster row or her relationship, and it never reads the mares service. `Body.of` resolves the
+same identity handle from a node for a caller that has no id or form; it never retargets a handle,
+so a reader that meets a replaced node cannot reset the presented body's form.
 
 The act's body package under `act/body/` reads that handle and never writes it. The Act states, the
 handover and the body-bound parts ask the body session for the action they need; they never repoint
@@ -22,8 +24,8 @@ the one suspend/resume around a body the act is driving, and the service never r
 ## The handle and the session
 
 `Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
-answers the current node, form, scale, transform, collision body and identity, and exposes typed
-world views for the game reads the body owns. The handle also carries the wing view:
+answers the current node, form, scale, transform, collision body and identity, and answers her
+presented-body game reads directly. The handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
 avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It
@@ -34,7 +36,9 @@ already holds her and ends her hold interaction, and the act only decides when s
 also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
 itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
-finds the wardrobe, reads what it wants on her and has the remainder put back on.
+finds the wardrobe, reads what it wants on her and has the remainder put back on. It writes her
+velocity and re-arms the merged LOD after a shape change. A part that must tell a retarget from a
+refresh of the same presented body compares the handle's presented token.
 The aftercare beat and the cuddle rejoin are attached to her body through the handle, which
 keeps one instance per name. The node is the one escape hatch for a game API that structurally
 needs it; it is guarded by the live answer and is never stored across a body change. A consumer
@@ -120,10 +124,10 @@ its own release.
 ## Game access
 
 `body/` is the one component allowed to read the base game directly: it carries no `game.gd`
-accessor and does not route through the world facade. The exception is provisional and awaits a
-formal contract. Its typed world views remain the current surface while that migration is open, and
-a direct read keeps the accessor layer's quiet answer — a missing member is a typed zero, never an
-error.
+accessor and its presented-body reads do not route through the world facade. The exception is
+provisional and awaits a formal contract. The navigator view, the scene rest release and the
+player's Anon and camera reads still go through the world service. A direct read keeps the accessor
+layer's quiet answer — a missing member is a typed zero, never an error.
 
 ## Raw access
 
@@ -147,7 +151,8 @@ manifest: a new one is a deliberate addition, not an inferred public surface.
 
 The body session is what the anatomy act, the per-act audio and the body-change binding are
 rebound through; `docs/anatomy.md`, `docs/audio.md` and `docs/body_change.md` own their own policy.
-The world service still resolves the live body and its typed views; `docs/world.md` owns that read.
+The world service still owns the scene views around her, including the navigator lease, the rest
+release and the player's Anon and camera reads; the body component owns her presented-body reads.
 Kiss has its own document because its scoring and its camera and expression owners span the act,
 the body and the camera.
 

@@ -384,8 +384,8 @@ func resume_physics(was: bool) -> void:
 ## Rig-targeted physical writes; never the visible body. These intentionally override the
 ## inherited hovering-body methods, so a PlayerBody passed as a Body writes the rig by design.
 func set_velocity(velocity: Vector3) -> void:
-	if is_instance_valid(_rig):
-		World.set_velocity(_rig, velocity)
+	if is_instance_valid(_rig) and _rig.get("velocity") != null:
+		_rig.velocity = velocity
 
 
 func reset_physics_interpolation() -> void:

@@ -130,7 +130,7 @@ ALLOWED = (
     ("config/game.gd", "res://world/ui/menu_style.gd"),
     ("debug/ui.gd", "debug/game.gd"),
     ("hud/api.gd", "hud/game.gd"),
-    ("world/views/pony.gd", "world/game.gd"),
+    ("world/views/navigator.gd", "world/game.gd"),
     ("history/api.gd", "shared/act_history.gd"),
     ("act/node.gd", "body/body.gd"),
     ("act/body/session.gd", "body/player_body.gd"),
@@ -162,7 +162,7 @@ FORBIDDEN = (
     ("body/body.gd", "anatomy/rig.gd"),
     ("anatomy/coat.gd", "body/physical.gd"),
     ("shared/x.gd", "body/physical.gd"),
-    ("body/body.gd", "world/views/pony.gd"),
+    ("body/body.gd", "world/views/navigator.gd"),
     ("body/body.gd", "world/game.gd"),
     ("world/api.gd", "body/physical.gd"),
 )
@@ -717,7 +717,7 @@ BODY_ACCESS_CASES = (
      "func f(session: BodySession) -> void:\n\tsession.mare().node()\n", ["body.node"]),
     ("typed views allowed", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n"
-     "\tbody.pony()\n\tbody.navigator()\n\tbody.physical()\n"
+     "\tbody.navigator()\n\tbody.physical()\n"
      "\tbody.coat()\n\tbody.tail()\n", []),
     ("typed body affection", "act/x.gd",
      BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.affection()\n",

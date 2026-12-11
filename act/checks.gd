@@ -28,8 +28,7 @@ static func can_start(ctx: T.Context) -> bool:
 	if str(ctx.request.source) != CRADLE:
 		return ctx.mares.available_body(ctx.mare)
 	var carried := ctx.mare.carried_by(World.interactor())
-	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(),
-		ctx.mare.pony().cradle_drowse() if ctx.mare.pony() != null else 0.0)
+	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(), ctx.mare.cradle_drowse())
 
 
 ## The request's pose and place: a pose the part can enter, and the bed the scene row requires.

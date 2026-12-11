@@ -169,8 +169,7 @@ func install_tail() -> void:
 		return
 	var skeleton: Skeleton3D = chain.skeleton if chain != null else null
 	if skeleton == null:
-		var view := mare.pony()
-		skeleton = view.skeleton() if view != null else null
+		skeleton = mare.skeleton()
 	if skeleton == null:
 		return
 	_tail = TAIL.new()
@@ -199,8 +198,7 @@ func install_tail_lay() -> void:
 		return
 	var skeleton: Skeleton3D = chain.skeleton if chain != null else null
 	if skeleton == null:
-		var view := mare.pony()
-		skeleton = view.skeleton() if view != null else null
+		skeleton = mare.skeleton()
 	if skeleton == null:
 		return
 	_tail_lay = TAIL_LAY.new()

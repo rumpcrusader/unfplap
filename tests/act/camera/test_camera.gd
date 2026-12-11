@@ -1288,64 +1288,7 @@ func _check_accessors() -> void:
 	GAME.clear_facing(no_nav)
 	check(no_nav.get_child_count() == 0, "a body without a navigator takes both clears")
 
-	var secondary := FakeSecondary.new()
-	root.add_child(secondary)
-	check(not GAME.look_toward(null, Vector3.ZERO, 0.4), "no gaze controller answers false")
-	check(not GAME.look_toward(bare, Vector3.ZERO, 0.4), "a body without a gaze answers false")
-	check(GAME.look_toward(secondary, Vector3(0.1, 0.2, 0.0), 0.4),
-		"a gaze controller takes the turn")
-	check(secondary.looks.size() == 1 and near(secondary.weight, 0.4),
-		"the glance carries its angles and weight")
-
-	var eyes := FakeEyes.new()
-	root.add_child(eyes)
-	GAME.aim_eyes(eyes, Vector3(1.0, 2.0, 3.0))
-	check(eyes.target_world.is_equal_approx(Vector3(1.0, 2.0, 3.0))
-		and near(eyes.target_weight, 1.0),
-		"the eye aim writes the world target at full weight")
-	var attention := FakeAttention.new()
-	pony.eye_motion = eyes
-	pony.attention = attention
-	GAME.focus_eyes(pony, Vector3(3.0, 2.0, 1.0))
-	check(eyes.target_world.is_equal_approx(Vector3(3.0, 2.0, 1.0))
-		and near(eyes.target_weight, 1.0),
-		"the glance focus writes the native eye target")
-	check(attention.eye_target.is_equal_approx(Vector3(3.0, 2.0, 1.0))
-		and near(attention.interest, 1.0),
-		"the glance focus also feeds the game's attention")
-	GAME.aim_eyes(null, Vector3.ZERO)
-	GAME.focus_eyes(null, Vector3.ZERO)
-	pony.attention = null
-	pony.eye_motion = null
-
-	pony.global_position = Vector3(1.0, 2.0, 3.0)
-	check(GAME.listen_point(pony).is_equal_approx(Vector3(1.0, 3.0, 3.0)),
-		"a body without a listen point answers above its root")
-	check(not GAME.listen_point(null).is_finite(), "no body has no listen point")
-	var listener := FakeListener.new()
-	root.add_child(listener)
-	check(GAME.listen_point(listener).is_equal_approx(Vector3(0.5, 1.5, 0.5)),
-		"a body with an ear point answers it")
-
-	var posed := FakeActBody.new()
-	root.add_child(posed)
-	var eye := Transform3D(Basis(Vector3.UP, 0.2), Vector3(1.0, 2.0, 3.0))
-	posed.eye = eye
-	check(GAME.eye_transform(posed).is_equal_approx(eye), "the act body's eye reads")
-	posed.eye = null
-	check(not GAME.eye_transform(posed).is_finite(), "an unposed act body answers a non-finite eye")
-	check(not GAME.eye_transform(bare).is_finite(), "a body without an eye answers a non-finite eye")
-
-	var boop := FakeBoop.new()
-	root.add_child(boop)
-	boop.skull = Vector3(1.0, 2.0, 3.0)
-	boop.nose = Vector3(1.0, 2.0, 4.0)
-	check(GAME.skull_world(boop).is_equal_approx(Vector3(1.0, 2.0, 3.0)), "her skull reads")
-	check(GAME.nose_world(boop).is_equal_approx(Vector3(1.0, 2.0, 4.0)), "her nose reads")
-	check(not GAME.nose_world(bare).is_finite(), "a body without head surfaces answers INF")
-	check(not GAME.muzzle_world(null).is_finite(), "no body has no muzzle")
-
-	for node: Node in [body, form, pony, bare, no_nav, secondary, eyes, listener, posed, boop]:
+	for node: Node in [body, form, pony, bare, no_nav]:
 		node.free()
 
 

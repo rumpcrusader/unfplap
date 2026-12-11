@@ -298,7 +298,7 @@ func _ensure_wing_pose(family: String) -> void:
 	if family != "standing" or not _wing_hold or body == null:
 		_clear_wing_pose()
 		return
-	var skeleton := body.pony().skeleton()
+	var skeleton := body.skeleton()
 	if skeleton == null:
 		return
 	if not is_instance_valid(_wing_pose):
@@ -357,8 +357,7 @@ func _ensure_custom() -> bool:
 	if _custom_tried or body == null:
 		return false
 	_custom_tried = true
-	var pony := body.pony()
-	var skeleton := pony.skeleton() if pony != null else null
+	var skeleton := body.skeleton()
 	if skeleton == null:
 		return false
 	var helper := CustomWings.new()

@@ -9,7 +9,13 @@ function fmt(n,d=2){return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toFixed
 function pct(n){return n.toFixed(1)+'%'}
 function heat(el,text,bad){el.textContent=text;el.className=bad?'bad':''}
 function draw(){
-  const s=DATA.scenarios[state.scenario]; if(!s)return;
+  const s=DATA.scenarios[state.scenario];
+  if(!s){
+    for(const id of ['frames','windows']){const {ctx,w,h}=fitCanvas($(id));ctx.clearRect(0,0,w,h);}
+    $('title').textContent='No scenarios';
+    $('frameHint').textContent=(DATA.errors&&DATA.errors.length)?DATA.errors[0]:'This run has no scenarios.';
+    return;
+  }
   $('title').textContent=(s.label||'')+' · timeline';
   $('frameHint').textContent=(s.note||'')+' · '+(s.state_start||'')+' → '+(s.state_end||'');
   drawFrames(s);drawWindows(s);
@@ -138,18 +144,45 @@ function video(){
 
 function summary(){
   const body=$('summary');body.innerHTML='';
+  if(!DATA.scenarios.length){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td colspan="10" class="sub">No scenarios in this run.${DATA.errors&&DATA.errors.length?' '+esc(DATA.errors[0]):''}</td>`;
+    body.appendChild(tr);return;
+  }
   DATA.scenarios.forEach((s,i)=>{const st=s.stats;const tr=document.createElement('tr');tr.className='click'+(i===state.scenario?' sel':'');
     tr.onclick=()=>{state.scenario=i;state.spike=-1;summary();detail();draw();};
     const modClass=s.within_target===null?'sub':(s.within_target?'good':'warn');
     tr.innerHTML=`<td>${esc(s.label)}${s.ok?'':' <span class="bad">!</span>'}</td><td>${st.frames}</td><td>${fmt(st.fps,0)}</td><td>${fmt(st.wall.p50)}</td><td>${fmt(st.wall.p95)}</td><td>${fmt(st.wall.p99)}</td><td>${fmt(st.wall.max)}</td><td class="${modClass}">${fmt(st.mod.mean,3)}</td><td>${pct(st.mod_share)}</td><td class="sub">${esc(s.state_end)}</td>`;
     body.appendChild(tr);});
 }
+function runFacts(){
+  const errors=$('errors');
+  if(errors)errors.innerHTML=(DATA.errors||[]).length?DATA.errors.map(e=>`<div>${esc(e)}</div>`).join(''):'<span class="good">none</span>';
+  const covData=DATA.coverage||{seen:0,expected:0,missing:[]};
+  const cov=$('coverage');
+  if(cov)cov.innerHTML=`<div>${covData.seen} of ${covData.expected} profiler keys seen.</div>`+(covData.missing.length?`<div class="warn">missing: ${covData.missing.join(', ')}</div>`:'<div class="good">every shipped key was seen.</div>');
+  const base=$('baseline');
+  if(base)base.innerHTML=DATA.baseline?baselineTable(DATA.baseline):'<span class="sub">No earlier run in this directory; the first run is its own baseline.</span>';
+}
+function clearScenario(){
+  const cards=$('cards');if(cards){cards.innerHTML='';cards.style.display='none';}
+  const title=$('cardsTitle');if(title)title.hidden=true;
+  for(const id of ['legend','windowLegend','chunks','roots','spikes']){const el=$(id);if(el)el.innerHTML='';}
+}
 function detail(){
   const s=DATA.scenarios[state.scenario];
+  runFacts();
+  if(!s){
+    clearScenario();
+    $('title').textContent='No scenarios';
+    $('frameHint').textContent=(DATA.errors&&DATA.errors.length)?DATA.errors[0]:'This run has no scenarios.';
+    return;
+  }
+  const cards=$('cards');if(cards){cards.style.display='';cards.innerHTML='';}
+  const cardsTitle=$('cardsTitle');if(cardsTitle)cardsTitle.hidden=false;
   const total=DATA.act_total;
   const st=total&&total.stats?total.stats:s.stats;
   const within=total?total.within_target:s.within_target;
-  const cards=$('cards');cards.innerHTML='';
   const add=(label,value,cls='')=>{const d=document.createElement('div');d.className='card';d.innerHTML=`<div class="label">${label}</div><div class="metric ${cls}">${value}</div>`;cards.appendChild(d);};
   const target=DATA.targets.mod_ms_per_frame;
   const measured=within!==null&&within!==undefined;
@@ -176,9 +209,6 @@ function detail(){
   s.spikes.forEach((sp)=>{const top=(sp.roots||[]).map((v,i)=>[v,i]).filter(([v,i])=>s.root_keys[i]!=='other').sort((a,b)=>b[0]-a[0])[0];const tr=document.createElement('tr');tr.className='click';
     tr.onclick=()=>{state.spike=sp.index;draw();};
     tr.innerHTML=`<td>${fmt(sp.t,2)}</td><td>${fmt(sp.wall,2)}</td><td>${fmt(sp.process,2)}</td><td>${fmt(sp.physics,2)}</td><td>${fmt(sp.mod,3)}</td><td>${top&&top[0]>0?s.root_keys[top[1]]:'—'}</td>`;spikes.appendChild(tr);});
-  const errors=$('errors');errors.innerHTML=DATA.errors.length?DATA.errors.map(e=>`<div>${esc(e)}</div>`).join(''):'<span class="good">none</span>';
-  const cov=$('coverage');cov.innerHTML=`<div>${DATA.coverage.seen} of ${DATA.coverage.expected} profiler keys seen.</div>`+(DATA.coverage.missing.length?`<div class="warn">missing: ${DATA.coverage.missing.join(', ')}</div>`:'<div class="good">every shipped key was seen.</div>');
-  const base=$('baseline');base.innerHTML=DATA.baseline?baselineTable(DATA.baseline):'<span class="sub">No earlier run in this directory; the first run is its own baseline.</span>';
 }
 function baselineTable(base){
   let html='<div class="sub">'+base.when+'</div><table><thead><tr><th>scenario</th><th>p95</th><th>old</th><th>delta</th><th>mod ms/f</th><th>old</th><th>delta</th></tr></thead><tbody>';
@@ -213,8 +243,7 @@ function header(){
   if(run.os_session)osParts.push(`· ${run.os_session}`);
   const os=osParts.join(' ');
   const machine=[
-    ['CPU',run.processor||'?'],
-    ['Cores',String(run.cores??'?')],
+    ['CPU',`${run.processor||'?'}${run.cores?` (${run.cores} threads)`:''}`],
     ['RAM',run.ram_gb?`${run.ram_gb} GB`:'— (not captured)'],
     ['GPU',run.gpu||'?'],
     ['OS',os],
@@ -232,7 +261,7 @@ function header(){
     ['Disabled in lab',(run.disabled||[]).join(', ')||'nothing'],
   ];
   const column=(title,rows)=>`<div class="spec-col"><h3>${esc(title)}</h3>`+rows.map(([key,value])=>`<div class="spec-row"><span class="spec-k">${esc(key)}</span><span class="spec-v">${esc(value)}</span></div>`).join('')+'</div>';
-  $('specs').innerHTML=column('machine',machine)+column('run / lab',lab);
+  $('specs').innerHTML=column('machine',machine)+column('lab',lab);
   $('method').innerHTML=`<p>Per-frame wall, process, physics, viewport render CPU/GPU and object counters are read once per rendered frame. The profiler's panel is on (Show) so its window rows exist without the console print; its window boundary adds a small spike about once a second.</p><p>The stacked chart is a partition of the mod's per-frame cost. Each row is one outer callback the mod owns; the act's callback roots are split one level into their direct children and a self residual, so the stack shows the act's functional parts. Nested parts below that level are in the chunk tree, summed over the capture's profiler windows. The cheapest roots are folded into <span class="mono">other</span> until they reach ${fmt((DATA.targets.other_share??0.05)*100,0)}% of the stack; <span class="mono">--other-share</span> changes it. Frame timing is measured with V-Sync requested off and <span class="mono">max_fps=0</span>. The run header shows the requested and effective mode: when the engine fell back to enabled, the fps column is the display cap, not capacity; with V-Sync off it is capacity.</p><p><strong>Soft target:</strong> mod mean ≤ ${fmt(DATA.targets.mod_ms_per_frame,2)} ms/frame. It is a marker only; a scenario over it is coloured, never failed. <span class="mono">--target-mod-ms</span> changes it.</p><p>Runs and this page are on demand: no test gate or CI job builds it.</p>`;
 }
 runBar();header();video();summary();detail();draw();

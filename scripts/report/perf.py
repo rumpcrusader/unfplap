@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 from statistics import mean
@@ -702,6 +703,31 @@ def run_stem(path: Path) -> str:
     return path.parent.name if path.name == "run.json" else path.stem
 
 
+def run_label(path: Path) -> str:
+    """The run's wall-clock label, from the lab's `live-YYYY-MM-DDTHH-MM-SS` stem."""
+    stem = run_stem(path)
+    match = re.search(r"(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)", stem)
+    if match:
+        return "%s %s:%s" % (match.group(1), match.group(2), match.group(3))
+    return stem
+
+
+def run_entries(out_dir: Path, current: str, base: str) -> list[dict]:
+    """The standalone page's run chips: index hrefs, or sibling hrefs from a run page."""
+    runs = out_dir / "runs"
+    if not runs.is_dir():
+        return []
+    entries = []
+    for path in sorted(runs.glob("*/run.json"), key=lambda item: item.stat().st_mtime,
+                       reverse=True):
+        stem = run_stem(path)
+        href = "report.html" if base == "../" and stem == current else "%s%s/report.html" % (
+            base, stem)
+        entries.append({"stem": stem, "label": run_label(path), "href": href,
+                        "active": stem == current})
+    return entries
+
+
 def find_baseline(out_dir: Path, current: str, choice: str) -> Path | None:
     if not choice or choice == "none":
         return None
@@ -815,7 +841,8 @@ def main() -> int:
     baseline_path = find_baseline(out_dir, stem, args.baseline)
     view = build_view(run, title=args.title, target_mod=args.target_mod_ms,
                       other_share=max(0.0, min(1.0, args.other_share)),
-                      baseline_path=baseline_path)
+                      baseline_path=baseline_path,
+                      runs=run_entries(out_dir, stem, "runs/"))
     view["run_dir"] = stem
     view["media"] = "runs/%s/" % stem
     target = run_dir / "run.json"
@@ -824,6 +851,7 @@ def main() -> int:
     write_html(view, html_path)
     own = dict(view)
     own["media"] = "./"
+    own["runs"] = run_entries(out_dir, stem, "../")
     write_html(own, run_dir / "report.html")
     write_markdown(view, out_dir / "summary.md")
     write_markdown(own, run_dir / "summary.md")

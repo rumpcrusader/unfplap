@@ -79,8 +79,9 @@ Every edit ends in one pass, and that pass is the only way a change reaches a se
 signal carries it, in connection order; a callable registered twice keeps one place, a released
 listener is dropped, and a listener removed during the emission is still called in it and gone from
 the next. The game's own four values are read-only mirrors refreshed from the game's `Settings`
-autoload, and that refresh emits the same signal; the game key stays internal. A provider layer and
-a settled body change notify the same signal. The entry never relays a change itself.
+autoload, and that refresh emits the same signal; the game key stays internal. A provider layer
+reads the same signal for its settings; a body transition is the body component's own event, not a
+config edit. The entry never relays a change itself.
 
 The debug switch has one extra signal of its own, and Perf output has one per output half: the
 console and the panel. Each is emitted from that pass only when its own value changes, so a write

@@ -1,4 +1,4 @@
-"""The body-change fan-out, the one resume and the provider policy."""
+"""The Body transition, the provider policy and the one form apply path."""
 from __future__ import annotations
 
 import re
@@ -7,69 +7,55 @@ from .context import ROOT, read_text, shipped_sources
 from .failure import Failure, rel
 from .text import function_body
 
-# The four body-bound systems `body_change.wire()` builds and registers. The entry names none of
-# them: a new binding adds a preload to the service, not to the composition root.
-BODY_BINDINGS = (
-    "body_change/anatomy_binding.gd",
-    "body_change/lod_binding.gd",
-    "body_change/garment_binding.gd",
-    "body_change/smack_binding.gd",
-)
+# The Body transition verbs. The service is the only shipped caller: a provider reports, the
+# service drives the one transition, and every consumer reads the handle.
+BODY_TRANSITION = ("begin_transform", "commit_transform", "abort_transform")
 
 
 def check_body(failure: Failure) -> None:
-    session_text = read_text(str(ROOT / "act" / "states" / "progress.gd"))
-
-    # One body-change fan-out: only the service dispatches to registered body bindings, through
-    # its one bind/refresh/unbind loop each. A second dispatcher would bypass the form store.
-    for needle in ("binding.bind_body(", "binding.refresh_body(", "binding.unbind_body("):
-        callers = [rel(path) for path in shipped_sources()
-                   if needle in read_text(str(path))]
-        if callers != ["body_change/api.gd"]:
-            failure.add("%s must only be dispatched from body_change/api.gd (found %s)" % (
-                needle, ", ".join(callers) or "none"))
+    body_path = ROOT / "body" / "body.gd"
+    body = read_text(str(body_path))
     service = read_text(str(ROOT / "body_change" / "api.gd"))
-    for name in ("_notify_bind", "_notify_refresh"):
-        if service.count("func %s(" % name) != 1:
-            failure.add("body_change/api.gd must define one %s()" % name)
+    node = read_text(str(ROOT / "act" / "node.gd"))
+    shape_talk = read_text(str(ROOT / "act" / "shape_talk.gd"))
 
-    # One resume: the Act's handover part owns it; the body service never resumes an act itself.
-    handover_path = ROOT / "act" / "handover.gd"
-    if not handover_path.is_file():
-        failure.add("missing act/handover.gd: it owns the body-swap resume")
-        handover = ""
-    else:
-        handover = read_text(str(handover_path))
-        if len(re.findall(r"^func resume\(", handover, re.MULTILINE)) != 1:
-            failure.add("act/handover.gd must define exactly one resume()")
-    if ".resume(" in service:
-        failure.add("body_change/api.gd must not resume an act; act/handover.gd owns the one resume")
+    # One form apply path, in the component. The service may ask for a transition; it may not
+    # keep a second form store or dispatch body-bound bindings.
+    for needle in ("func apply_form(", "func _apply_form_now(", "func begin_transform(",
+                   "func commit_transform(", "func abort_transform("):
+        if body.count(needle) != 1:
+            failure.add("body/body.gd must define one %s" % needle)
+    for needle in ("_forms", "_revisions", "_bound", "_bindings", "register_binding",
+                   "bind_body(", "refresh_body(", "unbind_body(", "form_for("):
+        if needle in service:
+            failure.add("body_change/api.gd must not own the form store or bindings (%s)" %
+                        needle)
 
-    # The provider policy owns the offer prompt and the reveal magnitudes. The act handover only
-    # asks the typed policy and executes its generic effects.
-    for name in ("FORM_OFFER_PROMPT", "FORM_REVEAL_HEAT", "FORM_REVEAL_PEAK_SCORE"):
-        if name in handover:
-            failure.add("the act handover must not own the provider policy value %s" % name)
-    offer = function_body(handover, "offer_tick")
+    # Only the service drives a transition. A second writer would bypass the component's events.
+    for name in BODY_TRANSITION:
+        callers = [rel(path) for path in shipped_sources()
+                   if (".%s(" % name) in read_text(str(path))]
+        if callers != ["body_change/api.gd"]:
+            failure.add(".%s( must only be called by body_change/api.gd (found %s)" % (
+                name, ", ".join(callers) or "none"))
+
+    # The shape offer/reveal policy belongs to the act's shape conversation; the service only
+    # supplies the policy.
     for needle in (".should_offer(", ".offer_prompt()"):
-        if needle not in offer:
-            failure.add("act/handover.gd offer_tick() must ask the typed policy for %s" % needle)
-    if ".on_reveal(" not in function_body(handover, "_commit_form_reveal"):
+        if needle not in function_body(shape_talk, "offer_tick"):
+            failure.add("act/shape_talk.gd offer_tick() must ask the typed policy for %s" % needle)
+    if ".on_reveal(" not in function_body(shape_talk, "_commit_form_reveal"):
         failure.add("_commit_form_reveal() must execute the typed policy's on_reveal()")
-    if ".on_offer_accepted(" not in function_body(handover, "_apply_offer_accepted"):
+    if ".on_offer_accepted(" not in function_body(shape_talk, "_apply_offer_accepted"):
         failure.add("_apply_offer_accepted() must execute the typed policy's on_offer_accepted()")
 
-    # The service builds every binding from the facades the entry hands it, so a new body-bound
-    # system adds a preload and a register call to the service and no line to the entry.
-    if "func wire(" not in service:
-        failure.add("body_change/api.gd must build its bindings in wire()")
-    for needle in BODY_BINDINGS:
-        if service.count(needle) != 1:
-            failure.add("body_change/api.gd must name the body binding %s once" % needle)
-    main_source = read_text(str(ROOT / "main.gd"))
-    for number, line in enumerate(main_source.splitlines(), start=1):
-        if "_binding.gd" in line or "register_binding" in line:
-            failure.add(
-                "main.gd:%d builds a body binding; body_change.wire() owns the chain" % number)
-    if "ctx.done" in session_text:
-        failure.add("act/states/progress.gd must not end the act; Finish owns the teardown")
+    # The body step is the act's, not the service's.
+    if "_take_body_change" not in node:
+        failure.add("act/node.gd must run the body step through _take_body_change()")
+    if ".resume(" in service:
+        failure.add("body_change/api.gd must not resume an act; the act applies its own events")
+
+    # A provider policy value never lives in the act itself.
+    for name in ("FORM_OFFER_PROMPT", "FORM_REVEAL_HEAT", "FORM_REVEAL_PEAK_SCORE"):
+        if re.search(r"\b%s\b" % name, shape_talk):
+            failure.add("the act shape talk must not own the provider policy value %s" % name)

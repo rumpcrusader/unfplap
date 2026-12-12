@@ -405,13 +405,13 @@ func _check_line_face() -> void:
 	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
 
 
-## The presented token is the comparison: a new body restarts the held face, a refresh keeps it.
+## The bind is the retarget seam: it restarts the held face; a same-body refresh never reaches it.
 func _check_bind() -> void:
 	var face := _face()
 	face.start_mood_face("", "relaxed", 0.0, false)
 	check_not_null(face.mood_face, "the post-act face starts on the bound body")
 	face.bind(BODY.new(_pony, MARE_ID, null), root)
-	check_not_null(face.mood_face, "a same-node bind keeps the held face")
+	check_null(face.mood_face, "a bind drops the held face at the retarget seam")
 	var other := FakePony.new()
 	other.name = "FaceOther"
 	root.add_child(other)

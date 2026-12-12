@@ -10,12 +10,11 @@ presents the player's part.
 
 The shared `anatomy/` modules own the parts, placement, coat, garment hull and tail seat, and read
 the shared body handle directly. They are internal modules, not a service. The roster decides who receives the mare node, and the
-node's presence is the only answer; body change and the act's handover decide the presented form.
-The anatomy holds the shared body handle, so the form it fits against is the one the act and the
-change service read.
+node's presence is the only answer; the body handle's transition decides the presented form.
+The anatomy holds the shared body handle, so the form it fits against is the one the act reads.
 
 A provider's form can be ready before the roster gives her the node. The node is presented with that
-stored handle when it arrives, and again after a participation change recreates it, so a provider's
+identity handle when it arrives, and again after a participation change recreates it, so a provider's
 fit and tail are in place on her first appearance; a body with no provider form keeps its own
 default.
 

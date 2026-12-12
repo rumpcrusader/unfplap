@@ -232,9 +232,8 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 		ctx.camera.begin_act(family, bool(ctx.metrics.player_pony), bool(ctx.headset_view))
 		ctx.camera.restore_shot()
 		ctx.camera.restore_lean()
-	# The handle and the pose are already retargeted here; re-solving from the live form is what
-	# keeps the new body's gap and eye from being left on the old body's spot. A handover inside
-	# Start has nothing placed yet, so `refit` leaves that to the start.
+	# The retarget is already done. The view keeps the spot the start picked; only the eye, aim and
+	# camera follow the new form, so a shape change cannot walk him forward.
 	if ctx.placement != null:
 		ctx.placement.refit()
 	elif ctx.camera != null:
@@ -263,8 +262,9 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 
 
 ## A same-body form revision: the pose's live config, the hands' targets, the anatomy's live pose,
-## the reaction surfaces, and the placement for the presented form. No rebuild and no camera or
-## audio reopen; the shot's smoothed state starts over only when the presented size changed.
+## the reaction surfaces, and the view-only placement for the presented form. No rebuild and no
+## camera or audio reopen; the shot's smoothed state starts over only when the presented size
+## changed.
 func refresh(previous_scale: float) -> void:
 	var ctx := _ctx
 	if ctx == null:
@@ -573,6 +573,10 @@ func _enter_anatomy(family: String) -> void:
 	var anon := _anon_anatomy()
 	if anon != null:
 		anon.enter_act()
+		# A new act handle starts with no pelvis handshake from the body before it.
+		var part := anon.handle()
+		if part != null:
+			part.reset_pelvis()
 	# The pose parts read his live handle through the anatomy part, which holds only the node.
 	if ctx.anatomy_stage != null:
 		ctx.anatomy_stage.wire_anon(anon)

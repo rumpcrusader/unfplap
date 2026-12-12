@@ -5,6 +5,7 @@ extends Node
 
 const Core := preload("../core.gd")
 const Heat := preload("../../heat/node.gd")
+const Body := preload("../../body/body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The name the roster parents it under and the Act finds it by.
@@ -14,6 +15,7 @@ var _pony: Node3D
 var _heat: Heat
 var _core: Core
 var _act: Core.ActPresentation
+var _handle: Body = null
 
 
 func _init(pony: Node3D, heat: Heat, core: Core) -> void:
@@ -23,7 +25,26 @@ func _init(pony: Node3D, heat: Heat, core: Core) -> void:
 
 
 func _ready() -> void:
-	present()
+	_handle = Body.of(_pony)
+	if _handle == null:
+		present()
+		return
+	_handle.form_revised.connect(_on_form_revised)
+	_handle.transformed.connect(_on_transformed)
+	if _handle.presented_is(_pony):
+		present(_handle)
+
+
+func _on_form_revised() -> void:
+	if _handle == null or not _handle.presented_is(_pony):
+		return
+	present(_handle)
+
+
+func _on_transformed() -> void:
+	if _handle == null or not _handle.presented_is(_pony):
+		return
+	present(_handle)
 
 
 func _process(_dt: float) -> void:

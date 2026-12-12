@@ -36,8 +36,7 @@ const AnatomyCore := preload("../anatomy/core.gd")
 const Readiness := preload("readiness/part.gd")
 const Start := preload("states/start.gd")
 const Finish := preload("states/finish.gd")
-const Handover := preload("handover.gd")
-const HandoverTypes := preload("handover/types.gd")
+const ShapeTalk := preload("shape_talk.gd")
 const Vr := preload("vr.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
 const Anatomy := preload("../anatomy/mare/node.gd")
@@ -50,7 +49,6 @@ const History := preload("../history/api.gd")
 const Hud := preload("../hud/api.gd")
 const Dialogue := preload("../dialogue/api.gd")
 const AudioService := preload("../audio/api.gd")
-const BodyChangeService := preload("../body_change/api.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
@@ -84,7 +82,6 @@ var _live: Live
 var _host: Host
 var _stool_service: StoolService
 var _anatomy_core: AnatomyCore
-var _body_change: BodyChangeService
 var _mare_id := ""
 var _lock_released := false
 ## The last emitted progress change key, so an unchanged frame emits nothing.
@@ -108,54 +105,44 @@ var _anon_token := -1
 var _anon_node: AnonAnatomy = null
 
 
-## The Act's side of the handover: the six hooks the body-change part asks for. The node owns the
-## frame order and the flags; this class only reaches the parts, through callables bound once at
-## construction so the per-step fill allocates nothing.
-class ActHooks extends HandoverTypes.Hooks:
-	var _release_carry := Callable()
-	var _remember_auto := Callable()
-	var _resume_auto := Callable()
-	var _sync_hud := Callable()
-	var _adopt_pending_body := Callable()
-	var _open_vr := Callable()
+## The body events the session queued, applied at the next fixed step so the presentation order
+## never runs from a provider's frame.
+var _swap_began := false
+var _swap_finished := false
+var _form_refreshed := false
+var _swap_aborted := false
+var _body_lost := false
+## A live swap is waiting for the roster's per-body scene nodes before the resume.
+var _resume_pending := false
+var _resume_wait := 0.0
+## True when the act entered the swap with a mare anatomy attachment; the resume waits for the
+## replacement body's node so the anatomy act can enter with it.
+var _wait_anatomy := false
+## The auto stroke's state across a suspended change.
+var _auto_was_on := false
+## Body-change trace countdown and the last rig origin it saw.
+var _trace_left := 0
+var _trace_frame := 0
+var _trace_last_rig := Vector3.INF
 
-	func release_carry() -> bool:
-		return bool(_release_carry.call()) if _release_carry.is_valid() else false
-
-	func remember_auto() -> void:
-		if _remember_auto.is_valid():
-			_remember_auto.call()
-
-	func resume_auto() -> void:
-		if _resume_auto.is_valid():
-			_resume_auto.call()
-
-	func sync_hud() -> void:
-		if _sync_hud.is_valid():
-			_sync_hud.call()
-
-	## The Act checks the roster and asks the handover to own the pending body.
-	func adopt_pending_body(body: Node) -> bool:
-		return bool(_adopt_pending_body.call(body)) if _adopt_pending_body.is_valid() else false
-
-	func open_vr() -> void:
-		if _open_vr.is_valid():
-			_open_vr.call()
-
-
+## The roster is allowed one scan to place the new body's anatomy and heat nodes before the act
+## resumes; a body that never reaches the roster is resumed on anyway.
+const RESUME_ROSTER_GRACE_S := 1.5
+## Body-change diagnostics: sample the live pair for this many fixed steps after a swap or form
+## refresh, so a visible drift can be attributed to the rig, the avatar Hips, the camera or the
+## anatomy handshake without another run.
+const BODY_TRACE_FRAMES := 30
 
 
 ## The act's start request comes from `act_lock`; the collaborator handles are bound by main's
-## factory. `audio` is the per-act handle from the audio service, or null when audio is off;
-## `body_change` is the world form service the handover reads, and null in a suite.
+## factory. `audio` is the per-act handle from the audio service, or null when audio is off.
 func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, history: History,
 		hud: Hud, dialogue: Dialogue, audio: AudioService.ActAudio, stool_service: StoolService,
-		anatomy_core: AnatomyCore, body_change: BodyChangeService = null) -> void:
+		anatomy_core: AnatomyCore) -> void:
 	process_priority = PRESENT_PRIORITY
 	_act_lock = act_lock
 	_stool_service = stool_service
 	_anatomy_core = anatomy_core
-	_body_change = body_change
 	_mare_id = request.mare_id
 	_live = Live.new()
 	_host = Host.new()
@@ -163,12 +150,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.request = request
 	_ctx.mare_id = request.mare_id
 	var mare_node := request.mare as Node3D
-	var form := BodyForm.default_form(mare_node)
-	if is_instance_valid(_body_change):
-		var found := _body_change.form_for(mare_node)
-		if found != null:
-			form = found
-	_ctx.mare = Body.for_id(request.mare_id, mare_node, form)
+	_ctx.mare = Body.for_id(request.mare_id, mare_node)
 	_ctx.player = PlayerBody.new(World.player_rig(), World.player_body())
 	_ctx.metrics = Types.ActMetrics.new()
 	_ctx.metrics.pony_id = request.mare_id
@@ -184,7 +166,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.host = _host
 	_build_parts()
 	_build_body(audio)
-	_build_handover()
+	_build_shape_talk()
 	_sync_frame()
 
 
@@ -226,9 +208,10 @@ func _physics_process(dt: float) -> void:
 	_ctx.input.set_suspended(_ctx.suspended)
 	# A body change is its own step: the act is suspended for it and no state work runs on a
 	# handle that still points at the old body.
-	PERF.begin("act_handover")
-	var spent := _take_handover(dt)
-	PERF.end("act_handover")
+	PERF.begin("act_body")
+	var spent := _take_body_change(dt)
+	PERF.end("act_body")
+	_trace_tick()
 	var stepping := not spent and not _ctx.suspended and World.ready()
 	if stepping:
 		PERF.begin("act_poll")
@@ -387,12 +370,17 @@ func _build_parts() -> void:
 
 
 ## The body part and the parts that take it: the actions implementation, the session the states and
-## the handover call, the consent policy and the afterglow presentation. The session exists before
-## the handover and before the first frame sync.
+## the body events call, the consent policy and the afterglow presentation. The session exists
+## before the shape talk and before the first frame sync.
 func _build_body(audio: AudioService.ActAudio) -> void:
 	var ops := BodyActions.new(_ctx, self, audio, _anatomy_core)
-	_ctx.body_session = BodySession.new(_ctx.mare, _ctx.player, ops, _body_change)
+	_ctx.body_session = BodySession.new(_ctx.mare, _ctx.player, ops)
 	_ctx.body_session.form_changed.connect(_on_body_form_changed)
+	_ctx.mare.will_transform.connect(_on_swap_began)
+	_ctx.mare.transformed.connect(_on_swap_finished)
+	_ctx.mare.form_revised.connect(_on_form_refreshed)
+	_ctx.mare.transform_failed.connect(_on_swap_aborted)
+	_ctx.mare.lost.connect(_on_body_lost)
 	_ctx.consent = ConsentPart.new(_ctx.body_session, self, _ctx.mare_id, _ctx.request.event_id,
 		_ctx.dialogue, _ctx.history)
 	_ctx.afterglow = AfterglowPresentation.new()
@@ -406,23 +394,33 @@ func _build_body(audio: AudioService.ActAudio) -> void:
 	_host.play_mouth_kiss = Callable(_ctx.body_session, "mouth_kiss")
 
 
-## The body-change part: one read record, the six Act hooks the part asks for and the world form
-## service. The presentation writes are bound once, so the per-step fill allocates nothing.
-func _build_handover() -> void:
-	var read := HandoverTypes.Reads.new()
+## The shape conversation: one read record the Act fills each step. The body change itself and
+## its record stay in the service and the body component.
+func _build_shape_talk() -> void:
+	var read := ShapeTalk.Reads.new()
 	read.set_face = Callable(self, "_form_face")
 	read.add_heat = Callable(self, "_form_heat")
 	read.set_cue = Callable(self, "_form_cue")
 	read.set_status = Callable(self, "_form_status")
 	read.score_talk = Callable(_ctx.readiness, "talk")
-	var hooks := ActHooks.new()
-	hooks._release_carry = Callable(self, "_release_carry")
-	hooks._remember_auto = Callable(self, "_remember_auto")
-	hooks._resume_auto = Callable(self, "_resume_auto")
-	hooks._sync_hud = Callable(self, "_sync_hud")
-	hooks._adopt_pending_body = Callable(self, "_adopt_pending_body")
-	hooks._open_vr = Callable(self, "_open_vr")
-	_ctx.handover = Handover.new(read, _ctx.body_session, hooks, _ctx.history, _body_change)
+	read.dialogue = _ctx.dialogue
+	read.history = _ctx.history
+	_ctx.shape_talk = ShapeTalk.new(_ctx.mare, read)
+
+
+## The shape talk's read side: the same values the meter and the line channel read.
+func _fill_shape_talk() -> void:
+	if _ctx.shape_talk == null:
+		return
+	var read := _ctx.shape_talk.reads
+	read.mare_id = _mare_id
+	read.event_id = _ctx.request.event_id
+	read.active = _state_name() == "Progress" and not _ctx.climax
+	read.climaxes = _ctx.readiness.climaxes() if _ctx.readiness != null else 0
+	read.max_climaxes = int(C.max_pony_climaxes)
+	read.satisfaction = _ctx.readiness.satisfaction() if _ctx.readiness != null else 0.0
+	read.cue = _ctx.readiness.cue_text() if _ctx.readiness != null else ""
+	read.now = _ctx.clock
 
 
 ## The form sequence and the published form id follow every retarget and refresh once.
@@ -457,124 +455,162 @@ func _finish_if_done() -> void:
 	queue_free()
 
 
-## The body-change step before the act's own work: the handover decides, the Act applies one
-## action, and the roster watch stays the fallback for a body that changed without a record.
-## True means this frame is spent (suspended, rebound or ended).
-func _take_handover(dt: float) -> bool:
-	var handover: Handover = _ctx.handover
-	if handover == null:
-		return _watch_body()
-	var roster_body := _fill_handover(handover)
-	match handover.tick(dt):
-		HandoverTypes.Action.SUSPEND:
-			if not handover.release(handover.candidate):
-				return _watch_body(roster_body)
-			if handover.suspend_failed:
-				# The release plan did not finish; the act must end instead of running half-released.
-				L.debug("body swap suspend failed pony=%s state=%s", [_mare_id, _state_name()])
-				_lost_body()
-				return true
-			_ctx.suspended = true
-			_ctx.input.set_suspended(true)
-			L.debug("suspend body pony=%s state=%s", [_mare_id, _state_name()])
-			return true
-		HandoverTypes.Action.RESUME:
-			if not handover.resume():
-				_lost_body()
-				return true
+## The body events queued by the session, applied at this fixed step. One change is one suspend,
+## then one resume; a same-body revision refreshes without a suspend. The state work runs only
+## after the release/rebuild has settled.
+func _take_body_change(dt: float) -> bool:
+	if _body_lost:
+		_body_lost = false
+		_lost_body()
+		return true
+	if _swap_aborted:
+		_swap_aborted = false
+		if _ctx.shape_talk != null:
+			_ctx.shape_talk.abort_change()
+		if _ctx.suspended and _ctx.body_session.resume_after_swap():
+			# The failed change left the old body standing; the act resumes on it.
+			_wait_anatomy = false
 			_ctx.suspended = false
 			_ctx.input.set_suspended(false)
+			_resume_auto()
+			_sync_hud()
 			if _state != null:
 				_state.resume_body(_ctx)
-			L.debug("resume body pony=%s state=%s", [_mare_id, _state_name()])
 			return true
-		HandoverTypes.Action.FAIL:
-			L.debug("body swap failed pony=%s reason=%s", [_mare_id, handover.fail_reason])
-			_lost_body()
-			return true
-		HandoverTypes.Action.END_RESTORE:
+		_lost_body()
+		return true
+	if _swap_began:
+		_swap_began = false
+		_resume_pending = false
+		_resume_wait = 0.0
+		if _state_name().begins_with("Finish"):
 			_restore_interrupted()
 			return true
-	# A suspended act rebinds only through its one resume; nothing else may move under it.
+		if not _ctx.suspended and _ctx.body_session._is_live():
+			_suspend_for_body_change()
+			if _ctx.done:
+				return true
+	if _swap_finished:
+		_swap_finished = false
+		if _ctx.suspended:
+			return _try_resume_body(dt)
+		# A body that changed before the session was live is already the handle's body; the
+		# act only has to note the form it now presents. The frame is spent like any transition.
+		_api_note_form()
+		_sync_frame()
+		if _ctx.shape_talk != null:
+			_ctx.shape_talk.complete_change()
+		_trace_body("adopt")
+		_start_trace()
+		return true
+	if _resume_pending:
+		return _try_resume_body(dt)
+	if _form_refreshed:
+		_form_refreshed = false
+		if not _ctx.suspended:
+			_ctx.body_session.refresh_after_form()
+			if _ctx.shape_talk != null:
+				_ctx.shape_talk.complete_change()
+			_trace_body("refresh")
+			_start_trace()
+		return false
 	if _ctx.suspended:
 		return false
-	# Her live form beats: the same talk turn the meter reads, and the once-per-act offer.
 	if _state_name() == "Progress" and not _ctx.climax:
-		handover.player_line_tick(_director())
-		handover.offer_tick()
-		handover.hint_tick()
-	return _watch_body(roster_body)
+		_fill_shape_talk()
+		_ctx.shape_talk.player_line_tick(_director())
+		_ctx.shape_talk.offer_tick()
+		_ctx.shape_talk.hint_tick()
+	return false
 
 
-## Fill the handover's reused read record from the live act: the roster's body, the live pose id,
-## the phase flags, the meter and the line channel. Every field is a read. The valid roster body
-## is returned so the roster watch in the same step does not read the roster a second time; a null
-## answer means the roster did not list her and the watch keeps its own fallback.
-func _fill_handover(handover: Handover) -> Node3D:
-	var read := handover.reads
-	var body: Node3D = _ctx.mare.node() if _ctx.mare != null else null
-	var listed_body: Node3D = null
-	if _ctx.mares != null:
-		var listed := _ctx.mares.body(_mare_id)
-		if is_instance_valid(listed):
-			body = listed
-			listed_body = listed
-	read.pony = body
-	read.mare_id = _mare_id
-	read.event_id = _ctx.request.event_id
-	var pose_id := _ctx.pose.pose_id() if _ctx.pose != null else ""
-	read.pose_id = pose_id if not pose_id.is_empty() else str(_ctx.request.pose)
-	read.live = not _ctx.done and not _ctx.suspended \
-		and _ctx.body_session != null and _ctx.body_session._is_live() \
-		and not _state_name().begins_with("Finish")
-	read.restoring = _state_name().begins_with("Finish")
-	read.active = _state_name() == "Progress" and not _ctx.climax
-	var readiness: Readiness = _ctx.readiness
-	read.depth = readiness.depth() if readiness != null else 0.0
-	read.climaxes = readiness.climaxes() if readiness != null else 0
-	read.max_climaxes = int(C.max_pony_climaxes)
-	read.satisfaction = readiness.satisfaction() if readiness != null else 0.0
-	read.cue = readiness.cue_text() if readiness != null else ""
-	read.now = _ctx.clock
-	read.dialogue = _ctx.dialogue
-	handover.set_form_hint_debug(C.debug_mode)
-	return listed_body
-
-
-## The roster read, with the Act's own handle as the fallback: a scan that has not listed her yet
-## must not read as a lost body, so only a really gone body ends the act. A really different body
-## goes through the handover's roster adoption, which keeps the state and the form policy in one
-## place; the state re-asserts its own presentation after a successful resume.
-func _watch_body(body: Node3D = null) -> bool:
-	var handover: Handover = _ctx.handover
-	if handover == null:
-		if _ctx.mare != null and _ctx.mare.live():
-			return false
-		_lost_body()
-		return true
-	# The step already read the roster; a direct call or the no-valid-body path still reads it here
-	# so the watcher stays usable on its own.
-	if body == null and _ctx.mares != null:
-		body = _ctx.mares.body(_mare_id)
-	if is_instance_valid(body):
-		if _ctx.mare != null and _ctx.mare.presented_is(body):
-			return false
-		if handover.adopt_roster_body(body):
-			if handover.suspend_failed:
-				_lost_body()
-				return true
-			if _state != null:
-				_state.resume_body(_ctx)
-			return true
-		_lost_body()
-		return true
-	if _ctx.mare != null and _ctx.mare.live():
+## The new body is presented; wait for the roster to place its per-body scene nodes, then
+## rebuild. A body that never reaches the roster is resumed on after the grace.
+func _try_resume_body(dt: float) -> bool:
+	if not _ctx.suspended:
+		_resume_pending = false
 		return false
-	_lost_body()
+	var anatomy_ready := not _wait_anatomy or _mare_anatomy() != null
+	if (not _roster_has_new_body() or not anatomy_ready) \
+			and _resume_wait < RESUME_ROSTER_GRACE_S:
+		_resume_wait += dt
+		_resume_pending = true
+		return true
+	if not _ctx.body_session.resume_after_swap():
+		_resume_pending = false
+		_wait_anatomy = false
+		_lost_body()
+		return true
+	_resume_pending = false
+	_resume_wait = 0.0
+	_wait_anatomy = false
+	_ctx.suspended = false
+	_ctx.input.set_suspended(false)
+	_resume_auto()
+	_sync_hud()
+	if _state != null:
+		_state.resume_body(_ctx)
+	if _ctx.shape_talk != null:
+		_ctx.shape_talk.complete_change()
+	_open_vr()
+	L.debug("resume body pony=%s state=%s", [_mare_id, _state_name()])
+	_trace_body("resume")
+	_start_trace()
 	return true
 
 
+## True when the roster's current body for her is the one the handle presents, or when there is
+## no roster answer to wait for.
+func _roster_has_new_body() -> bool:
+	if _ctx == null or _ctx.mares == null or _ctx.mare == null:
+		return true
+	var listed := _ctx.mares.body(_mare_id)
+	if not is_instance_valid(listed):
+		return true
+	return _ctx.mare.presented_is(listed)
+
+
+## Release the old body for a change. The act keeps its state; a failed plan routes the act to its
+## one exit instead of letting it run half-released.
+func _suspend_for_body_change() -> void:
+	_trace_body("before")
+	_wait_anatomy = _ctx.anatomy_act != null or _mare_anatomy() != null
+	if _ctx.mare != null and _ctx.mare.is_held() and not _release_carry():
+		L.debug("body swap: could not release the held body")
+	L.debug("body swap suspend pony=%s state=%s", [_mare_id, _state_name()])
+	_remember_auto()
+	if not _ctx.body_session.suspend_for_swap():
+		L.debug("body swap suspend failed pony=%s state=%s", [_mare_id, _state_name()])
+		_lost_body()
+		return
+	_ctx.suspended = true
+	_ctx.input.set_suspended(true)
+	L.debug("suspend body pony=%s state=%s", [_mare_id, _state_name()])
+
+
+## The session's opaque events. They only queue; the fixed step applies them in order.
+func _on_swap_began() -> void:
+	_swap_began = true
+
+
+func _on_swap_finished() -> void:
+	_swap_finished = true
+
+
+func _on_form_refreshed() -> void:
+	_form_refreshed = true
+
+
+func _on_swap_aborted() -> void:
+	_swap_aborted = true
+
+
+func _on_body_lost() -> void:
+	_body_lost = true
+
+
 func _lost_body() -> void:
+	_wait_anatomy = false
 	L.debug("lost body pony=%s state=%s", [_mare_id, _state_name()])
 	# A start that never reached Progress writes no history; a live act ends as an early end.
 	var reason := Types.FinishReason.EARLY
@@ -597,33 +633,25 @@ func _restore_interrupted() -> void:
 	_lost_body()
 
 
-## The handover's carry release: the act was holding her and the change must take the body.
+## The carry release: the act was holding her and the change must take the body.
 func _release_carry() -> bool:
 	return _ctx.hold != null and bool(_ctx.hold.release_carry())
 
 
 ## The auto stroke is hers across the swap: the generator stops so no move lands on the body that
-## is being released, and the resume switches it back on from the record the handover kept.
+## is being released, and the resume switches it back on.
 func _remember_auto() -> void:
 	if _ctx.input == null:
 		return
-	var on := bool(_ctx.input.auto_readout().on)
-	if _ctx.handover != null:
-		_ctx.handover.remember_auto(on)
-	if on:
+	_auto_was_on = bool(_ctx.input.auto_readout().on)
+	if _auto_was_on:
 		_ctx.input.toggle_auto()
 
 
-## The record the release kept; the meter is a fresh part after a swap, so the resume restarts the
-## stroke from the hand's current depth.
 func _resume_auto() -> void:
-	var handover: Handover = _ctx.handover
-	if handover == null:
-		return
-	var live := str(_ctx.live.state) == "Progress"
-	if handover.auto_on and live and _ctx.input != null:
+	if _auto_was_on and _ctx.input != null and _state_name() == "Progress":
 		_ctx.input.toggle_auto()
-	handover.clear_auto()
+	_auto_was_on = false
 
 
 func _sync_hud() -> void:
@@ -631,17 +659,80 @@ func _sync_hud() -> void:
 		_ctx.hud.card(_ctx.live)
 
 
-## The source reports a body the roster already lists: adopt it, so the watcher's next tick finds a
-## body to resume on instead of waiting for the watchdog.
-func _adopt_pending_body(body: Node) -> bool:
-	if _ctx.mares == null or not is_instance_valid(body) or not body is Node3D:
-		return false
-	var listed := _ctx.mares.body(_mare_id)
-	if listed != body:
-		return false
-	if _ctx.handover != null:
-		_ctx.handover.adopt(body)
-	return true
+## Start a short body-change trace; the frame loop samples the live pair and reports rig motion.
+func _start_trace() -> void:
+	if not L.enabled:
+		return
+	_trace_left = BODY_TRACE_FRAMES
+	_trace_frame = 0
+	_trace_last_rig = _ctx.player.rig_transform().origin if _ctx.player != null else Vector3.INF
+
+
+func _trace_tick() -> void:
+	if _trace_left <= 0 or _ctx == null or _ctx.done:
+		return
+	_trace_left -= 1
+	_trace_frame += 1
+	if _trace_frame <= 5 or _trace_frame % 5 == 0:
+		_trace_body("settle%d" % _trace_frame)
+	if _ctx.player == null:
+		return
+	var rig := _ctx.player.rig_transform().origin
+	if _trace_last_rig.is_finite() and rig.distance_to(_trace_last_rig) > 0.001:
+		L.debug("body trace rig moved frame=%d from=%s to=%s delta=%.4f", [
+			_trace_frame, str(_trace_last_rig), str(rig), _trace_last_rig.distance_to(rig)])
+	_trace_last_rig = rig
+
+
+## One diagnostic row: the player rig, the visible Anon Hips, her root, the camera, the placed
+## spot and the anatomy pelvis handshake. `spot` and `rig` diverging is a rig move; `avatar_hips`
+## moving while `rig` is fixed is the Anon body/handshake.
+func _trace_body(label: String) -> void:
+	if not L.enabled or _ctx == null:
+		return
+	var rig := Vector3.INF
+	var camera := Vector3.INF
+	var camera_local := Vector3.INF
+	var hips := Vector3.INF
+	var avatar := Vector3.INF
+	if _ctx.player != null:
+		rig = _ctx.player.rig_transform().origin
+		var eye := _ctx.player.camera()
+		if is_instance_valid(eye):
+			camera = eye.global_position
+			camera_local = eye.position
+		hips = _avatar_hips()
+		var body := _ctx.player.avatar()
+		if is_instance_valid(body):
+			avatar = body.global_position
+	var mare := _ctx.mare.position() if _ctx.mare != null else Vector3.INF
+	var spot := Vector3.INF
+	if _ctx.placement != null:
+		spot = _ctx.placement.debug_spot()
+	var hip := "none"
+	var part := _ctx.anatomy_stage.anon() if _ctx.anatomy_stage != null else null
+	if part != null:
+		var state: Dictionary = part.debug_state()
+		if not state.is_empty():
+			hip = "applied=%s wanted=%s root=%s natural=%s showing=%s" % [
+				str(state.get("applied")), str(state.get("wanted")), str(state.get("root")),
+				str(state.get("natural")), str(state.get("showing"))]
+	L.debug("body trace %s rig=%s avatar=%s avatar_hips=%s mare=%s camera=%s camera_local=%s spot=%s anatomy_act=%s mare_anatomy=%s hip=%s", [
+		label, str(rig), str(avatar), str(hips), str(mare), str(camera),
+		str(camera_local), str(spot), str(_ctx.anatomy_act != null),
+		str(_mare_anatomy() != null), hip])
+
+
+func _avatar_hips() -> Vector3:
+	if _ctx == null or _ctx.player == null:
+		return Vector3.INF
+	var skeleton := _ctx.player.avatar_skeleton()
+	if skeleton == null:
+		return Vector3.INF
+	var bone := skeleton.find_bone("Hips")
+	if bone < 0:
+		return Vector3.INF
+	return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
 
 
 ## The optional room-scale part: a headset in the standing act, with the anatomy it drives both
@@ -808,7 +899,7 @@ func _publish_live() -> void:
 	live.close_hint = afterglow.hint() if afterglow != null else ""
 	live.close_earned = afterglow != null and afterglow.close_caress_earned
 	live.hud_readouts = bool(C.hud_readouts)
-	live.form_hint = _ctx.handover.form_hint() if _ctx.handover != null else ""
+	live.form_hint = _ctx.shape_talk.form_hint() if _ctx.shape_talk != null else ""
 	var readiness: Readiness = _ctx.readiness
 	if readiness == null:
 		return
@@ -924,12 +1015,12 @@ func _emit_result() -> void:
 	result.emit(report)
 
 
-## One form per presented body: the start's bind and a handover rebind, never a frame. A repeat of
-## the previous entry is dropped so a rebind onto the same form does not double the sequence.
+## One form per presented body: the start's bind and a body transition, never a frame. A repeat
+## of the previous entry is dropped so a rebind onto the same form does not double the sequence.
 func _api_note_form() -> void:
-	if _ctx == null or _ctx.handover == null:
+	if _ctx == null or _ctx.shape_talk == null:
 		return
-	_fill_handover(_ctx.handover)
+	_fill_shape_talk()
 	var form_id := _form_id()
 	_ctx.metrics.form_id = form_id
 	var forms := _ctx.metrics.forms

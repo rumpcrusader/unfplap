@@ -214,6 +214,10 @@ class AnonBody extends RefCounted:
 		if _host != null:
 			_host.reset_pelvis()
 
+	## Debug: the live pelvis handshake and part roots for a body-change trace.
+	func debug_state() -> Dictionary:
+		return _host.debug_state() if _host != null else {}
+
 	func encounter(on: bool) -> void:
 		if _host != null:
 			_host.encounter(on)
@@ -284,7 +288,7 @@ func present(pony: Node3D, handle: Body = null) -> void:
 func withdraw(pony: Node3D) -> void:
 	if is_instance_valid(pony) and _parts != null:
 		var handle := _parts.handle_for(pony)
-		if handle != null:
+		if handle != null and handle.presented_is(pony):
 			handle.coat().clear_targets()
 		_parts.detach(pony)
 		_garments.erase(pony)

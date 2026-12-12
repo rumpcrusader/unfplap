@@ -1,9 +1,8 @@
 extends RefCounted
-## The act's one player placement: the standing solve of Anon's spot in front of her, or the bed
-## solve that shapes his rig to the body the bed pose just placed. Both write the same values on
-## the rig — his yaw, the eye line, the aim and the facing lock — and `release()` gives them back.
-## A body change or a revised form re-solves the standing path for the new body; the pose service
-## freezes a bed act's rig, and the scene snapshot, not this part, returns the spot.
+## The act's one player placement: the standing solve of Anon's spot, or the bed solve that shapes
+## his rig to the pose. Both write his yaw, eye line, aim and facing lock; `release()` gives them
+## back. A form change moves only the view, never the spot; a bed act's rig comes back from the
+## scene snapshot.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
@@ -97,11 +96,10 @@ func place() -> bool:
 	return true
 
 
-## Re-solve the placement for the presented body after a body change or a form revision. A live
-## standing act takes the new form's gap, eye line, root, yaw and aim; a bed act keeps the rig the
-## start shaped and only re-locks the facing the suspension dropped. False before a placement has
-## landed, so a handover inside Start waits for the start's own placement, and for a rig she rides
-## in front of, which the placement never places.
+## Follow the new form with the eye and the camera, anchored to the spot the start picked. The
+## standing rig does not move. A bed act only restores the facing its suspension dropped. False
+## before a placement has landed, so a handover inside Start waits for the start's own placement,
+## and for a rig she rides in front of, which the placement never places.
 func refit() -> bool:
 	if _ctx == null or _ctx.player == null or not _placed:
 		return false
@@ -119,8 +117,47 @@ func refit() -> bool:
 	var plan := _solve(_ctx.player)
 	if not plan.valid:
 		return false
-	_apply(_ctx.player, plan)
+	_apply_view(plan)
 	return true
+
+
+## The view-only refit: the new form's eye line and aim reach the camera, while the rig stays on
+## the start's spot and yaw. No rig transform or velocity write happens here; the old body's pelvis
+## handshake is cleared before the new aim.
+func _apply_view(plan: Plan) -> void:
+	var anon := _ctx.player
+	if anon == null:
+		return
+	var placed := _placed_transform if _placed_transform.is_finite() else anon.rig_transform()
+	var at := anon.rig_transform().origin
+	# A shape change is a body handshake boundary: the old body's applied pelvis offset belongs to
+	# another Hips pose. Reset it before the new aim measures, or every change leaves a small extra
+	# offset on the visible Anon body.
+	_reset_pelvis()
+	# The aim comes from the spot he actually stands on, not from the solve's would-be target.
+	var eye := plan.eye if plan.eye > 0.0 else _base_eye()
+	plan.target = at
+	plan.aim_pitch = aim_pitch_for(plan.neck, at, eye)
+	plan.yaw = _placed_yaw
+	anon.set_pitch(plan.aim_pitch)
+	if plan.eye > 0.0 and anon.seat() == null:
+		_write_stand_eye(plan.eye)
+		_eye_base = plan.eye
+		_stance_trim = 0.0
+	_write_look(plan)
+	var view := _ctx.camera.view_controller() if _ctx.camera != null else null
+	if view != null:
+		view.begin_facing(placed)
+	if _ctx.camera != null:
+		_ctx.camera.rebase_view()
+	L.debug("frame refits Anon view eye=%.3f pitch=%.4f spot=(%.4f, %.4f, %.4f)", [
+		plan.eye, plan.aim_pitch, placed.origin.x, placed.origin.y, placed.origin.z])
+
+
+## Debug: the rig spot the start picked, which a view refit keeps.
+func debug_spot() -> Vector3:
+	return _placed_transform.origin if _placed and _placed_transform.is_finite() \
+		else Vector3.INF
 
 
 ## Give back what the placement took. A standing act leaves him facing where it ended, so the yaw

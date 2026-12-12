@@ -309,6 +309,7 @@ func run() -> void:
 	_check_standing_cache()
 	_check_look_target()
 	_check_rebase()
+	_check_base_once()
 
 	if failures == 0:
 		print("ACT_CAMERA_PASS")
@@ -1598,4 +1599,25 @@ func _check_rebase() -> void:
 	view.calls.clear()
 	camera.rebase_view()
 	check_empty(view.calls, "a part that does not own the view rebases nothing")
+	_free_fixture(made)
+
+
+## A swap re-enters the view on the same camera. The start's local base is the one restore puts
+## back, not the already-offset position a previous refit left on the camera.
+func _check_base_once() -> void:
+	var made := _fixture()
+	var ctx: T.Context = made["ctx"]
+	var game_view: Camera3D = (made["main"] as FakeMain).view
+	ctx.camera.camera = game_view
+	ctx.camera.camera_owned = true
+	ctx.camera.free_camera_active = false
+	ctx.camera.eye_line = 1.7
+	game_view.position = Vector3(0.2, 1.6, -0.4)
+	var view: RefCounted = CAMERA_VIEW.new(ctx)
+	view.call("capture_base")
+	game_view.position = Vector3(0.9, 1.6, 0.8)
+	view.call("prepare")
+	view.call("restore")
+	check(game_view.position.is_equal_approx(Vector3(0.2, 1.7, -0.4)),
+		"a swap resume keeps the start's camera base")
 	_free_fixture(made)

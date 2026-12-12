@@ -212,6 +212,22 @@ func run() -> void:
 	source_form.tail_root.free()
 	seat.call("release", rigged)
 	check(seat.row(rigged) == null, "release keeps an unseated body rowless")
+	# A body whose dock arrives after the anatomy present keeps a short retry until it is ready.
+	var late := _rigged_pony("late_seat_mare")
+	root.add_child(late)
+	var late_handle := BODY_HANDLE.for_id("late_seat_mare", late)
+	var late_dock := late.get_node("OpenPonyDock") as MeshInstance3D
+	var late_mesh := late_dock.mesh
+	late_dock.mesh = null
+	seat.set_process(false)
+	seat.call("attach", late, late_handle)
+	var pending: Dictionary = seat.get("_pending")
+	check(pending.has(late), "a late dock queues a seat retry")
+	late_dock.mesh = late_mesh
+	seat.call("_retry_pending", 0.5)
+	check(not pending.has(late), "the retry drains once the dock arrives")
+	late.free()
+	seat.set_process(true)
 	rigged.free()
 	seat.free()
 

@@ -135,9 +135,13 @@ func _slice() -> void:
 		walked += 1
 		if is_instance_valid(pony):
 			var id := PONY_ID.of(pony)
-			# Two live bodies can share a stable id during a body swap; the first one seen is the
-			# pass's answer, so the published rows never list the same mare twice.
-			if not id.is_empty() and not _scan_seen.has(id):
+			# A swap can leave a staging body beside the real one for the same id. The identity
+			# handle is the authority; skip any body it does not present so a prop cannot replace
+			# her row. The presented body is taken when the pass reaches it; if it is absent, the
+			# id is dropped for this pass rather than answered with the prop.
+			var handle := Body.of(pony)
+			var presented := handle == null or not handle.live() or handle.presented_is(pony)
+			if not id.is_empty() and presented and not _scan_seen.has(id):
 				_scan_seen[id] = true
 				_bodies[id] = pony
 				PERF.begin("mares_scan_ready")
@@ -342,7 +346,7 @@ func all_act_ready() -> Array[Types.ActReady]:
 ## The live body for an id, or null.
 func body(id: String) -> Node3D:
 	var value: Variant = _bodies.get(id)
-	if not value is Node3D or not is_instance_valid(value):
+	if not is_instance_valid(value) or not value is Node3D:
 		return null
 	return value as Node3D
 

@@ -23,9 +23,22 @@ const BodyPhysical := preload("physical.gd")
 const Coat := preload("coat.gd")
 const Tail := preload("tail.gd")
 const BodyWings := preload("wings.gd")
+const Shape := preload("shape.gd")
 const Self := preload("body.gd")
 const RumpCone := preload("../shared/rump_cone.gd")
 
+## The four callbacks around a body replacement. A subscriber connects to the one it needs and
+## reads the handle at use for everything else.
+signal will_transform
+signal transformed
+signal form_revised
+signal transform_failed
+signal lost
+
+## The game's `set_body_scale()` clamps the capsule to this range; a form carries the clamped
+## value so the descriptor, the mesh scale and the capsule never disagree.
+const BODY_SCALE_MIN := 0.25
+const BODY_SCALE_MAX := 4.0
 ## A face or eye point farther than this from her body is a corrupted pose, not a face; the
 ## placement and the kiss refuse it rather than move the player to a bad point.
 const MAX_FACE_DISTANCE_M := 5.0
@@ -40,12 +53,20 @@ const DEFAULT_CAPSULE_RADIUS_M := 0.25
 var _node: Node3D = null
 var _form: BodyForm.BodyForm = null
 var _id := ""
+## True between the pre-change event and the commit/abort. The component alone writes it.
+var _transforming := false
+## The node whose exit hook is already armed; a retarget does not arm the same node twice.
+var _exit_node: Node3D = null
 ## A weak cache only: it never owns a handle, so the lifetime question stays with the consumers and
 ## a dead entry is replaced the next time that id is asked for.
 static var _by_id: Dictionary[String, WeakRef] = {}
 ## One query object for every handle: constructing a second one resets the game's global sight and
 ## hearing cooldowns, so perception must never allocate per call.
 static var _awareness: Awareness = null
+## The shape gateway factory body_change installs once; every handle gets the same live view.
+static var _shape_factory: Callable = Callable()
+## The shape gateway for this identity, or null when no provider service is installed.
+var _shape: Shape = null
 ## The navigator view is re-pointed on every bind and dropped by the clear.
 var _navigator: World.Navigator = null
 ## The game's joint-limit table on the current body, resolved once per presented body.
@@ -68,31 +89,42 @@ func _init(node: Node3D = null, id: String = "", form: BodyForm.BodyForm = null)
 	_coat = Coat.new(self)
 	_tail = Tail.new(self)
 	_wings = BodyWings.new(self)
+	if _shape_factory.is_valid():
+		_shape = _shape_factory.call(self) as Shape
 	_bind(node, form if form != null else BodyForm.default_form(node))
 	if not id.is_empty():
 		_by_id[id] = weakref(self)
 
 
+## Install the one shape gateway factory; body_change calls this at boot.
+static func set_shape_factory(factory: Callable) -> void:
+	_shape_factory = factory
+
+
 ## The one handle for this entity: created bound on the first ask, and the body presented last for
 ## that id owns it. The id is the caller's identity key, and the mod's own one-live-body-per-identity
 ## rule (the mares roster keys by it too) is what makes that unambiguous; a null node revises the
-## form on the body already bound.
+## form on the body already bound. A replacement while a change is in progress is the change's own
+## commit, so a consumer ask never retargets underneath it.
 static func for_id(id: String, node: Node3D, form: BodyForm.BodyForm = null) -> Self:
 	var ref: WeakRef = _by_id.get(id)
 	var body: Self = ref.get_ref() as Self if ref != null else null
 	if body == null:
 		return Self.new(node, id, form)
 	if node != null and body.presented_is(node):
-		body.adopt(null, form)
-	else:
-		body.adopt(node, form)
+		if form != null:
+			body.apply_form(form)
+		return body
+	if body._transforming:
+		return body
+	body.adopt(node, form)
 	return body
 
 
 ## Resolve the object already known for this node's identity, creating one bound to it on the first
-## ask. An object owned by another node is returned unchanged: `for_id` is the only retarget path,
-## so a read cannot replace a provider's form. An invalid node answers an unbound object, and a
-## node without an identity is not remembered.
+## ask. An object owned by another node is returned unchanged: a read cannot replace a provider's
+## form. An invalid node answers an unbound object, and a node without an identity is not
+## remembered.
 static func of(node: Node) -> Self:
 	var presented := node as Node3D
 	if not is_instance_valid(presented):
@@ -107,43 +139,105 @@ static func of(node: Node) -> Self:
 
 
 ## This entity now presents `node` with `form`; false when the node is missing. A null node revises
-## the form on the body already bound.
+## the form on the body already bound. The change path is `begin_transform`/`commit_transform`; a
+## direct adopt is the first ask or a roster fallback.
 func adopt(node: Node3D, form: BodyForm.BodyForm = null) -> bool:
 	if node == null:
 		if form != null:
-			_set_form(form)
+			apply_form(form)
 		return true
 	if not is_instance_valid(node):
 		return false
-	_bind(node, form if form != null else BodyForm.default_form(node))
+	if presented_is(node):
+		if form != null:
+			apply_form(form)
+		return true
+	_bind(node, form)
 	return true
 
 
-## Internal: retarget to the presented body and form. `for_id` only.
+## Internal: retarget to the presented body and form without announcing it. The commit path emits
+## the one `transformed`; a first ask has nobody to tell yet.
 func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_node = node if is_instance_valid(node) else null
 	_form = form if form != null else BodyForm.default_form(_node)
 	_navigator = World.navigator(_node) if _node != null else null
 	_limits = null
 	_face = Face.new(_node) if _node != null else null
+	if _shape != null:
+		_shape.bind_body(_node)
 	if _coat != null:
 		_coat.clear_targets()
+	_arm_exit()
 
 
-## Internal: replace the form on the same presented body. `for_id` only.
+## Internal: replace the form on the same presented body without announcing it.
 func _set_form(form: BodyForm.BodyForm) -> void:
 	if form != null:
-		_form = form
+		_apply_form_now(form)
 
 
-## Internal: drop the node and views but keep the id. `for_id` only.
+## Internal: drop the node and views but keep the id and form.
 func _clear() -> void:
 	_node = null
 	_navigator = null
 	_limits = null
 	_face = null
+	if _shape != null:
+		_shape.bind_body(null)
 	if _coat != null:
 		_coat.clear_targets()
+
+
+## One exit hook per presented node: a body that leaves without a change gives its bindings back.
+func _arm_exit() -> void:
+	if _node == null or _node == _exit_node:
+		return
+	_exit_node = _node
+	_node.tree_exiting.connect(_on_body_exit.bind(_node), CONNECT_ONE_SHOT)
+
+
+func _on_body_exit(node: Node3D) -> void:
+	if not presented_is(node):
+		return
+	_clear()
+	if not _transforming:
+		lost.emit()
+
+
+## Start one change while the old body is still bound. The provider/service owns the timing; this
+## only announces it once.
+func begin_transform() -> void:
+	if _transforming:
+		return
+	_transforming = true
+	will_transform.emit()
+
+
+## Commit the change: the handle now presents `node` with `form`, and every subscriber reads the
+## new body through the same object.
+func commit_transform(node: Node3D, form: BodyForm.BodyForm) -> void:
+	if not is_instance_valid(node):
+		abort_transform()
+		return
+	_bind(node, form)
+	_apply_form_now(_form)
+	_transforming = false
+	transformed.emit()
+
+
+## The change ended without a new body. The old body may survive; the handle keeps it.
+func abort_transform() -> void:
+	if not _transforming:
+		return
+	_transforming = false
+	transform_failed.emit()
+
+
+## True while a provider change is between its pre and post events.
+func transforming() -> bool:
+	return _transforming
+
 
 
 ## True while the presented node exists and is inside the tree.
@@ -183,13 +277,24 @@ func form() -> BodyForm.BodyForm:
 	return _form
 
 
-## Apply the form to the presented body: the legacy mirror keys and the live body scale.
+## Apply the form to the presented body: the legacy mirror keys, the live body scale and the LOD
+## rebuild. A same-body revision is the only path that announces `form_revised`; the retarget path
+## is `commit_transform`.
 func apply_form(form: BodyForm.BodyForm) -> void:
 	if form == null:
 		return
+	var changed := _apply_form_now(form)
+	if changed and live():
+		form_revised.emit()
+
+
+## Internal: write the form and its mirror keys; true when anything actually changed.
+func _apply_form_now(form: BodyForm.BodyForm) -> bool:
+	form.body_scale = _valid_scale(form.body_scale)
+	var changed := not _same_form(_form, form)
 	_form = form
 	if not is_instance_valid(_node):
-		return
+		return changed
 	if _coat != null:
 		_coat._clear_surfaces()
 	_node.set_meta("body_fit_id", form.fit_id)
@@ -203,6 +308,30 @@ func apply_form(form: BodyForm.BodyForm) -> void:
 	elif _node.has_meta("tail_pose_root"):
 		_node.remove_meta("tail_pose_root")
 	_set_body_scale(form.body_scale)
+	refresh_lod()
+	return changed
+
+
+## The same typed values, so a provider form that arrives after the default still refreshes when a
+## source's own form has the same empty form id and revision as the default own form.
+static func _same_form(a: BodyForm.BodyForm, b: BodyForm.BodyForm) -> bool:
+	if a == null or b == null:
+		return a == b
+	if a.pony_id != b.pony_id or a.form_id != b.form_id or a.form_name != b.form_name:
+		return false
+	if a.fit_id != b.fit_id or a.owned_mesh_meta != b.owned_mesh_meta:
+		return false
+	if a.tail_root != b.tail_root or not is_equal_approx(a.body_scale, b.body_scale):
+		return false
+	return a.rig_id == b.rig_id and a.revision == b.revision
+
+
+## A provider scale that is not finite falls back to the body's ordinary scale; anything outside
+## the game's clamp is the nearest value the capsule can take.
+static func _valid_scale(value: float) -> float:
+	if not is_finite(value):
+		return 1.0
+	return clampf(value, BODY_SCALE_MIN, BODY_SCALE_MAX)
 
 
 ## The current form id, or the identity id for the own form.
@@ -464,6 +593,11 @@ func wings() -> BodyWings:
 	return _wings
 
 
+## The shape gateway body_change installed on this handle, or null outside a world.
+func shape() -> Shape:
+	return _shape
+
+
 ## Her identity resource; null when the body has none.
 func identity() -> Resource:
 	if not is_instance_valid(_node):
@@ -651,14 +785,13 @@ func forget_far_mesh() -> void:
 
 
 ## Drop the merged LOD caches for a body whose shape changed and re-arm its near mesh, so the
-## visible body is rebuilt from the new rig instead of the old shape's gather.
+## visible body is rebuilt from the new rig instead of the old shape's gather. A body without the
+## game's near-mesh switch is left alone; a synthetic or test body has no LOD to rebuild.
 func refresh_lod() -> void:
-	if not live() or identity() == null:
+	if not live() or not _node.has_method("set_near_mesh"):
 		return
 	HybridNearMesh.cache.erase(HybridNearMesh.key(_node))
 	forget_far_mesh()
-	if not _node.has_method("set_near_mesh"):
-		return
 	var enabled: Variant = _node.get("near_mesh_enabled")
 	if enabled != null and not bool(enabled):
 		return

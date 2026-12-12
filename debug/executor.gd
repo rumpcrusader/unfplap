@@ -17,7 +17,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
-const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
@@ -144,9 +144,24 @@ func _live_act() -> ACT:
 	return act_lock.active() as ACT if is_instance_valid(act_lock) else null
 
 
-## The live mare bodies the aim, the idle form request and Show data's roster row walk.
+## The live mare bodies the aim, the idle form request and Show data's roster row walk. A swap
+## can briefly leave a staging or departing body beside the real one with the same identity id;
+## the identity handle's presented body is the one the roster means.
 func _live_bodies() -> Array:
-	return WORLD.mares()
+	var out: Array = []
+	var seen: Dictionary = {}
+	for pony: Variant in WORLD.mares():
+		if not is_instance_valid(pony) or not pony is Node3D:
+			continue
+		var handle := BODY.of(pony as Node3D)
+		var id := handle.id()
+		if id.is_empty() or seen.has(id):
+			continue
+		if handle.live() and not handle.presented_is(pony as Node3D):
+			continue
+		seen[id] = true
+		out.append(pony)
+	return out
 
 
 ## The installed Idle Life entry node, when that mod is on; the deep-stretch action uses it.
@@ -278,10 +293,10 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 	var act := _act()
 	if is_instance_valid(act):
 		var ctx := _context(act)
-		var handover: RefCounted = ctx.handover if ctx != null else null
-		if handover == null or not handover.has_method("request"):
-			return "Form: the act holds no form handover."
-		var answer: Variant = handover.call("request", true_form, shape_id, true)
+		var shape_talk: RefCounted = ctx.shape_talk if ctx != null else null
+		if shape_talk == null or not shape_talk.has_method("request"):
+			return "Form: the act holds no shape conversation."
+		var answer: Variant = shape_talk.call("request", true_form, shape_id, true)
 		if answer == null:
 			return "Form change refused."
 		L.debug("form change %s: %s", [label, str(answer.reason)])
@@ -290,11 +305,14 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 	var body := _form_body()
 	if body == null or not is_instance_valid(body_change):
 		return "No shape-changing mare."
+	var shape := BODY.of(body).shape()
+	if shape == null:
+		return "No shape-changing mare."
 	var started := false
 	if true_form:
-		started = body_change.request_own_form(body, BODY_CHANGE.Origin.PROVIDER)
+		started = shape.request_own_form(false)
 	else:
-		started = body_change.request_form(body, shape_id, BODY_CHANGE.Origin.PROVIDER)
+		started = shape.request_form(shape_id, false)
 	L.debug("form change idle %s started=%s", [label, str(started)])
 	if started:
 		return "Changing to %s." % label

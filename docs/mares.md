@@ -14,7 +14,9 @@ handle: awake and not held. The world gate is `world`'s;
 "an act is live" is `act_lock`'s.
 
 `all_act_ready()` returns the reused, read-only row array. `body(id)` resolves the live body for the
-Act and for a body swap.
+Act and for a body swap. Two live bodies can share a stable id while a provider stages a shape: the
+identity handle the body component holds is the authority, and the roster does not answer with a
+body the handle does not present.
 
 The roster creates and removes `MareInitiator` for every act-ready mare, `Heat` for every live adult
 mare and `Anatomy` for an anatomy target. The nodes are parented to the body and recreated after a

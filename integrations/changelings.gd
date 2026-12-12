@@ -628,7 +628,7 @@ func _apply_tail_placement_now(pony: Node, root: Node3D) -> bool:
 func _schedule_late_tail(pony: Node) -> void:
 	if not is_instance_valid(pony) or not pony.is_inside_tree() or _late_tail.has(pony):
 		return
-	_late_tail[pony] = {"tries": 0, "body": _body_change_service.handle_for(pony) if _body_change_service != null else null}
+	_late_tail[pony] = {"tries": 0, "body": Body.of(pony)}
 	if not is_instance_valid(_late_tail_timer):
 		_late_tail_timer = Timer.new()
 		_late_tail_timer.name = "UnfplapLateTail"
@@ -954,7 +954,7 @@ func _notify_body_ready(pony: Node) -> void:
 func _prepare_change_body(pony: Node) -> void:
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(pony):
 		return
-	var body := _body_change_service.handle_for(pony as Node3D) if _body_change_service != null else null
+	var body := Body.of(pony as Node3D)
 	if body != null:
 		body.refresh_lod()
 

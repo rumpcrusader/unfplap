@@ -84,6 +84,8 @@ func on_player(body: Node) -> void:
 ## The entry's teardown: the modules go in the reverse of their attach order.
 func shutdown() -> void:
 	if is_instance_valid(_changelings):
+		if is_instance_valid(_body_change):
+			_body_change.unregister_source(_changelings)
 		_changelings.shutdown()
 	if is_instance_valid(_pantyhose):
 		_pantyhose.shutdown()

@@ -287,26 +287,30 @@ func restore() -> void:
 
 ## Record the player camera's local transform before the act's first write. `begin_act()` calls it
 ## as soon as the camera is taken; a standing placement re-reads the position later, but the
-## rotation stays the one the act found.
+## rotation stays the one the act found. A body change re-enters the act with the same camera, so
+## the base is saved once and never recaptured from an already-offset camera.
 func capture_base() -> void:
 	_sync(_ctx())
 	if not is_instance_valid(camera):
 		return
-	_base_local = camera.position
-	_base_saved = true
+	if not _base_saved:
+		_base_local = camera.position
+		_base_saved = true
 	if not _base_rotation_saved:
 		_base_rotation = camera.rotation
 		_base_rotation_saved = true
 
 
-## The standing camera's own base state for a fresh act. The frame writes the base aim.
+## The standing camera's own base state for a fresh act. The frame writes the base aim. A resume
+## re-enters without the camera having left the act, so the first base survives every body change.
 func prepare() -> void:
 	var ctx := _ctx()
 	_sync(ctx)
 	if ctx == null or not is_instance_valid(camera):
 		return
-	_base_local = camera.position
-	_base_saved = true
+	if not _base_saved:
+		_base_local = camera.position
+		_base_saved = true
 	# The placement rebases the view more than once; only the first save is the pre-act rotation.
 	if not _base_rotation_saved:
 		_base_rotation = camera.rotation

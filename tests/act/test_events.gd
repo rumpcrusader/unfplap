@@ -10,10 +10,6 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
-const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
-const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
-const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
-const BODY_CHANGE_SOURCE := preload("res://mods/unfplap/body_change/source.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
@@ -123,38 +119,16 @@ class Counter extends T.State:
 		pass
 
 
-## The entry's factory stand-in: it builds the Act with the body-change service a case supplies.
+## The entry's factory stand-in: it builds the Act with the two signals the suite records.
 class Harness extends RefCounted:
 	var lock: LOCK
 	var mares: MARES
 	var history: HISTORY
 	var hud: HUD
 	var dialogue: DIALOGUE
-	var body_change: BODY_CHANGE_SERVICE = null
 
 	func build(request: Types.ActStartRequest) -> Node:
-		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null, body_change)
-
-
-## The form store: one presented form per body, so a rebind can present a new one.
-class FakeBodyChange extends BODY_CHANGE_SERVICE:
-	var forms: Dictionary = {}
-
-	func _init() -> void:
-		pass
-
-	func form_for(body: Node3D) -> BODY_FORM.BodyForm:
-		var found: Variant = forms.get(body)
-		return found if found is BODY_FORM.BodyForm else null
-
-	func active_change_for(_body: Node3D) -> BODY_CHANGE:
-		return null
-
-	func source_for(_body: Node3D) -> BODY_CHANGE_SOURCE:
-		return null
-
-	func policy_for(_body: Node3D) -> BODY_CHANGE_POLICY:
-		return null
+		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null)
 
 
 class FakeWorld extends Node:
@@ -172,7 +146,6 @@ var _hud: StubHud
 var _dialogue: StubDialogue
 var _history: StubHistory
 var _lock: LOCK
-var _fake_change: FakeBodyChange
 var _progress: Array = []
 var _results: Array = []
 var _detached: Array[Node3D] = []
@@ -191,7 +164,6 @@ func before() -> void:
 	_hud = StubHud.new()
 	_dialogue = StubDialogue.new()
 	_history = StubHistory.new()
-	_fake_change = FakeBodyChange.new()
 	_harness = Harness.new()
 	_harness.mares = _mares
 	_harness.history = _history
@@ -217,7 +189,7 @@ func teardown() -> void:
 		if is_instance_valid(node):
 			node.free()
 	_detached.clear()
-	var candidates: Array = [_mares, _hud, _dialogue, _history, _fake_change, _new_mare,
+	var candidates: Array = [_mares, _hud, _dialogue, _history, _new_mare,
 		_third_mare, _mare, _player, _world]
 	var all: Array = []
 	for value: Variant in candidates:
@@ -348,31 +320,29 @@ func _check_skipped_result() -> void:
 
 
 ## One committed verdict: the result carries the grade, the outcome and the forms the act
-## presented, in order and without a repeat for a rebind onto the same form.
+## presented, in order and without a repeat for a retarget onto the same form.
 func _check_committed_result() -> void:
 	_mares.current = _mare
-	_fake_change.forms = {
-		_mare: _form("shape_a"),
-		_new_mare: _form("shape_b"),
-		_third_mare: _form("shape_b"),
-	}
-	_harness.body_change = _fake_change
+	var handle := BODY.for_id(MARE_ID, _mare, _form("shape_a"))
 	var act := _acquire()
 	if act == null:
-		_harness.body_change = null
 		return
 	var ctx: T.Context = act.context()
 	act._state = Counter.new()
 	act._physics_process(0.016)
 	check_eq(ctx.metrics.forms, ["shape_a"], "the start notes the presented form")
 	_mares.swap_to = _new_mare
+	handle.begin_transform()
+	handle.commit_transform(_new_mare, _form("shape_b"))
 	act._physics_process(0.016)
 	check_eq(ctx.metrics.forms, ["shape_a", "shape_b"],
-		"a rebind onto a new form extends the sequence")
+		"a retarget onto a new form extends the sequence")
 	_mares.swap_to = _third_mare
+	handle.begin_transform()
+	handle.commit_transform(_third_mare, _form("shape_b"))
 	act._physics_process(0.016)
 	check_eq(ctx.metrics.forms, ["shape_a", "shape_b"],
-		"a rebind onto the same form does not repeat it")
+		"a retarget onto the same form does not repeat it")
 	ctx.clock = 400.0
 	ctx.metrics.meter.thrusts = 60
 	_detach(_third_mare)
@@ -392,7 +362,6 @@ func _check_committed_result() -> void:
 	check_eq(_states()[-1], "IDLE", "the committed act closes with IDLE")
 	check_eq(_progress[-1].pose, "", "the committed close carries no pose")
 	check_eq(_history.commits, 1, "the committed verdict is written once")
-	_harness.body_change = null
 	_mares.swap_to = null
 	_mare = _make_mare("EventsMare")
 	_mares.current = _mare

@@ -330,20 +330,10 @@ func _rig() -> Node3D:
 	return rig
 
 
-## Release this fixture's act through its own exit. The shipped teardown leaves the body-change
-## handover pair holding itself, so the fixture breaks the pair and the harness can still see a
-## real leak.
+## Release this fixture's act through its own exit.
 func _drop_act(act: Node) -> void:
 	if not is_instance_valid(act):
 		return
-	var ctx: T.Context = act.context()
 	if act.is_inside_tree():
 		root.remove_child(act)
 	act.free()
-	if ctx == null or ctx.handover == null:
-		return
-	var handover: Variant = ctx.handover
-	if handover.swap != null:
-		handover.swap.part = null
-		handover.swap = null
-	ctx.handover = null

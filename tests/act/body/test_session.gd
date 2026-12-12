@@ -9,7 +9,6 @@ const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const BODY_IMPACT := preload("res://mods/unfplap/act/body/types.gd").BodyImpact
 
@@ -167,26 +166,8 @@ class FakeOps extends BODY_OPS:
 		calls.append("debug_face_sync_settings")
 
 
-## The world body-change service: the form store the session reads, and the binding registry.
-class FakeService extends BODY_CHANGE_SERVICE:
-	var registered: Array = []
-	var form: BODY_FORM.BodyForm = null
-	var unregistered := 0
-
-	func _init() -> void:
-		pass
-
-	func register_binding(binding: RefCounted) -> bool:
-		registered.append(binding)
-		return true
-
-	func unregister_binding(binding: RefCounted) -> void:
-		registered.erase(binding)
-		unregistered += 1
-
-	func form_for(_body: Node3D) -> BODY_FORM.BodyForm:
-		return form
-
+## The world body-change service is no longer part of the session; the body handle carries the
+## form and the opaque events.
 
 var _root: Node3D
 var _mare_node: Node3D
@@ -194,7 +175,6 @@ var _other_node: Node3D
 var _mare: BODY
 var _player: PLAYER_BODY
 var _ops: FakeOps
-var _service: FakeService
 var _session: SESSION
 var _emitted: Array[int] = []
 
@@ -214,9 +194,6 @@ func teardown() -> void:
 	if _session != null:
 		_session.release_graph()
 		_session = null
-	if is_instance_valid(_service):
-		_service.free()
-		_service = null
 	for node: Node in [_other_node, _mare_node, _root]:
 		if is_instance_valid(node):
 			if node.get_parent() != null:
@@ -230,29 +207,23 @@ func run() -> void:
 	_check_prepare()
 	_check_suspend_resume()
 	_check_refresh()
-	_check_bind()
-	_check_registration()
+	_check_form_store()
 	_check_release_graph()
-	_check_freed_service()
 	if failures == 0:
 		print("ACT_BODY_SESSION_PASS")
 	finish()
 
 
-func _fixture(with_service := false) -> SESSION:
+func _fixture() -> SESSION:
 	_ops = FakeOps.new()
 	_mare = BODY.new(_mare_node, PONY_ID, null)
 	_player = PLAYER_BODY.new()
-	if is_instance_valid(_service):
-		_service.free()
-	_service = FakeService.new() if with_service else null
-	_session = SESSION.new(_mare, _player, _ops, _service)
+	_session = SESSION.new(_mare, _player, _ops)
 	return _session
 
 
 func _check_delegation() -> void:
 	var session := _fixture()
-	check_eq(session.binding_id(), "act_body", "the binding names the act session")
 	check(not session._is_live(), "a fresh session is not live")
 	check_same(session.mare(), _mare, "the mare handle is the one constructed")
 	check_same(session.player(), _player, "the player handle is the one constructed")
@@ -333,23 +304,25 @@ func _check_prepare() -> void:
 
 func _check_suspend_resume() -> void:
 	var session := _fixture()
+	check(not session.resume_after_swap(), "an unprepared session cannot resume")
 	check(session.prepare_act(5.0), "the session prepares")
+	check(not session.resume_after_swap(), "an unsuspended session cannot resume")
+	_mare.begin_transform()
 	check(session.suspend_for_swap(), "a live body suspends")
 	check_eq(_ops.calls, ["prepare", "suspend"], "the suspend delegates once")
-	check(not session.resume_after_swap(null, null), "an invalid body cannot resume")
+	var form := BODY_FORM.default_form(_other_node)
+	_mare.commit_transform(_other_node, form)
+	check(_mare.presented_is(_other_node), "the committed body is the handle's body")
 	_ops.resume_ok = false
-	check(not session.resume_after_swap(_other_node, null), "a refused rebuild resumes nothing")
-	check(session.mare().presented_is(_other_node),
-		"the refused resume still retargeted the handle")
+	check(not session.resume_after_swap(), "a refused rebuild resumes nothing")
 	_ops.resume_ok = true
 	_emitted.clear()
-	session.form_changed.connect(func(_form: BODY_FORM.BodyForm) -> void: _emitted.append(1))
-	check(session.resume_after_swap(_other_node, null), "the new body resumes")
+	session.form_changed.connect(func(_value: BODY_FORM.BodyForm) -> void: _emitted.append(1))
+	check(session.resume_after_swap(), "the new body resumes")
 	check_eq(_emitted.size(), 1, "a resume emits the form once")
 	check_eq(_ops.calls, ["prepare", "suspend", "resume", "resume"],
 		"the session runs the release and resume plans")
-	check(not session.resume_after_swap(_other_node, null),
-		"a resumed session is not suspended")
+	check(not session.resume_after_swap(), "a resumed session is not suspended")
 	session.begin_exit()
 	check(not session._is_live(), "the exit marks the session not live")
 	check(session.suspend_for_swap(), "the release plan still runs after the exit")
@@ -363,9 +336,8 @@ func _check_refresh() -> void:
 	form.body_scale = 1.2
 	_emitted.clear()
 	session.form_changed.connect(func(_value: BODY_FORM.BodyForm) -> void: _emitted.append(1))
-	var previous := session.mare().form()
-	BODY.for_id(PONY_ID, _other_node, form)
-	session.refresh_body(_other_node, session.mare(), previous)
+	_mare.apply_form(form)
+	session.refresh_after_form()
 	check_eq(_ops.calls, ["prepare", "refresh(1.00)"], "the refresh passes the previous scale")
 	check_eq(_emitted.size(), 1, "a refresh emits the form once")
 	check_approx(session.mare().form().body_scale, 1.2, "the handle carries the new form")
@@ -373,50 +345,30 @@ func _check_refresh() -> void:
 	_ops.calls.clear()
 	var later := BODY_FORM.default_form(_other_node)
 	later.body_scale = 1.4
-	BODY.for_id(PONY_ID, _other_node, later)
-	session.refresh_body(_other_node, session.mare(), form)
+	_mare.apply_form(later)
+	session.refresh_after_form()
 	check_empty(_ops.calls, "a suspended session takes no refresh")
 	check_approx(session.mare().form().body_scale, 1.4,
 		"the form store adopts while the session is suspended")
 	session.release_graph()
 
 
-func _check_bind() -> void:
+func _check_form_store() -> void:
 	var session := _fixture()
 	var form := BODY_FORM.default_form(_mare_node)
 	form.body_scale = 1.5
-	var handle := BODY.for_id(PONY_ID, _mare_node)
-	session.bind_body(_other_node, handle, null)
-	check(session.mare().presented_is(_mare_node), "a bind for another node is ignored")
-	BODY.for_id(PONY_ID, _mare_node, form)
-	session.bind_body(_mare_node, handle, form)
-	check_approx(session.mare().form().body_scale, 1.5,
-		"the handle's form is the session's")
-	check_empty(_ops.calls, "a pre-live bind runs no refresh")
-	check(session.prepare_act(5.0), "the bind fixture prepares")
-	_ops.calls.clear()
+	_mare.apply_form(form)
+	check_approx(session.mare().form().body_scale, 1.5, "the handle owns the form")
+	check(session.prepare_act(5.0), "the form fixture prepares")
+	_emitted.clear()
+	session.form_changed.connect(func(_value: BODY_FORM.BodyForm) -> void: _emitted.append(1))
 	var refreshed := BODY_FORM.default_form(_mare_node)
 	refreshed.body_scale = 1.7
-	BODY.for_id(PONY_ID, _mare_node, refreshed)
-	session.bind_body(_mare_node, handle, form)
-	check_eq(_ops.calls, ["refresh(1.50)"], "a live same-node bind runs the one refresh path")
-	_ops.calls.clear()
-	session.refresh_body(_other_node, handle, refreshed)
-	check_empty(_ops.calls, "a refresh for another node is ignored")
+	_mare.apply_form(refreshed)
+	session.refresh_after_form()
+	check_eq(_emitted.size(), 1, "a same-body apply emits the form once")
+	check_eq(_ops.calls, ["prepare", "refresh(1.50)"], "the refresh reads the form the handle owns")
 	session.release_graph()
-
-
-func _check_registration() -> void:
-	var session := _fixture(true)
-	check_eq(_service.registered.size(), 1, "the session registers itself at construction")
-	check_same(_service.registered[0], session, "the registered binding is the session")
-	session.prepare_act(5.0)
-	session.begin_exit()
-	check_empty(_service.registered, "the exit unregisters the binding")
-	session.exit_parts()
-	check_eq(_service.unregistered, 2, "the exit unregisters idempotently")
-	session.release_graph()
-
 
 func _check_release_graph() -> void:
 	var session := _fixture()
@@ -433,14 +385,3 @@ func _check_release_graph() -> void:
 	var before := _ops.calls.size()
 	session.exit_parts()
 	check_eq(_ops.calls.size(), before, "a released session's exit is inert")
-
-
-func _check_freed_service() -> void:
-	var session := _fixture(true)
-	check(session.prepare_act(5.0), "the freed-service fixture prepares")
-	_service.free()
-	session.begin_exit()
-	session.refresh_body(_mare_node, session.mare(), BODY_FORM.default_form(_mare_node))
-	check(not session._is_live(), "a freed body-change service leaves the session not live")
-	session.release_graph()
-	_service = null

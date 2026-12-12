@@ -216,13 +216,6 @@ class FakeNavigator extends Node:
 
 
 ## The session whose release plan fails; the Act must route it to the one exit, not a resume.
-class FailingSession extends SESSION:
-	func _is_live() -> bool:
-		return true
-
-	func suspend_for_swap() -> bool:
-		return false
-
 
 ## The wing controller's act verbs, recorded without a scene, so the swap smoke can count the
 ## release and the resume's re-arm.
@@ -382,7 +375,6 @@ func run() -> void:
 	_check_body_form_refresh()
 	_check_prepare_adoption_caches()
 	_check_live_swap()
-	_check_watch_failed_suspend()
 	_check_pose_driver()
 	_check_presentation_bindings()
 	_check_host_bindings()
@@ -547,6 +539,8 @@ func _check_body_swap() -> void:
 	var handle := before.mare
 	var swap := _new_mare()
 	_mares.swap_to = swap
+	handle.begin_transform()
+	handle.commit_transform(swap, BODY_FORM.default_form(swap))
 	act._physics_process(0.016)
 	check_same(act.context(), before, "the act keeps its one context")
 	check_same(act.context().mare, handle, "the body handle is stable across the retarget")
@@ -557,7 +551,7 @@ func _check_body_swap() -> void:
 	check_same(act.context().body_session.mare(), handle,
 		"the session keeps the one stable handle")
 	check_eq(act.context().metrics.forms, [MARE_ID],
-		"a roster retarget onto the same own form does not repeat the sequence")
+		"a retarget onto the same own form does not repeat the sequence")
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "the pending start still ends the act")
 	_drop_act(act)
@@ -566,7 +560,7 @@ func _check_body_swap() -> void:
 
 
 ## The Act's body composition: the session owns the claims, consent and the afterglow read it, and
-## the handover is wired to it. The Host's anatomy react is the session's verb.
+## the shape conversation reads the same handle. The Host's anatomy react is the session's verb.
 func _check_body_composition() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
@@ -574,8 +568,8 @@ func _check_body_composition() -> void:
 	check_not_null(ctx.body_session, "the Act builds its one body session")
 	check_same(ctx.consent.session, ctx.body_session, "consent holds the act's session")
 	check_same(ctx.afterglow.session, ctx.body_session, "the afterglow holds the act's session")
-	check_same(ctx.handover.body, ctx.body_session, "the handover owns the act's session")
-	check_eq(ctx.body_session.binding_id(), "act_body", "the session names its binding")
+	check_not_null(ctx.shape_talk, "the Act builds its shape conversation")
+	check_same(ctx.shape_talk.body, ctx.mare, "the shape conversation reads the act's handle")
 	check(ctx.host.play_mouth_kiss.is_valid(), "the kiss sound reaches the session")
 	var anatomy := FakeAct.new()
 	ctx.anatomy_act = anatomy
@@ -595,10 +589,12 @@ func _check_body_form_refresh() -> void:
 	var form := BODY_FORM.default_form(_mares.current)
 	form.form_id = "shape_b"
 	form.revision = 1
-	session._adopt_handle(_mares.current, form)
+	ctx.mare.apply_form(form)
+	session.refresh_after_form()
 	check_eq(ctx.metrics.form_id, "shape_b", "the Act notes the adopted form")
 	check_eq(ctx.metrics.forms.size(), 2, "the adopted form extends the sequence once")
-	session._adopt_handle(_mares.current, form)
+	ctx.mare.apply_form(form)
+	session.refresh_after_form()
 	check_eq(ctx.metrics.forms.size(), 2, "the same form does not repeat the sequence")
 	check_eq(ctx.live.form_hint, "", "the form stays out of the HUD")
 	_drop_act(act)
@@ -654,11 +650,13 @@ func _check_prepare_adoption_caches() -> void:
 	root.add_child(act)
 	var ctx: T.Context = act.context()
 	_mares.swap_to = swap
-	check(act._watch_body(), "the pre-prepare roster fallback adopts the replacement")
+	ctx.mare.begin_transform()
+	ctx.mare.commit_transform(swap, BODY_FORM.default_form(swap))
+	act._take_body_change(0.016)
 	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
 	check_same(_ops(ctx)._kiss.body, ctx.mare, "the kiss keeps the stable body handle")
-	check(_ops(ctx)._kiss._bound_presented == old.get_instance_id(),
-		"the kiss still holds the old presented body before prepare")
+	check(_ops(ctx)._kiss.body == ctx.mare,
+		"the kiss keeps the stable body handle before prepare")
 	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
 	check(_ops(ctx)._reactions.body.node() == swap,
 		"the reaction surfaces read the retargeted handle")
@@ -715,7 +713,9 @@ func _check_live_swap() -> void:
 	ctx.camera.view.begin_facing(Transform3D.IDENTITY)
 	check(ctx.camera.view._has_facing, "the swap fixture sets the facing latch")
 	_mares.swap_to = swap
-	check(act._watch_body(), "the roster fallback adopts the live replacement")
+	ctx.mare.begin_transform()
+	ctx.mare.commit_transform(swap, BODY_FORM.default_form(swap))
+	act._take_body_change(0.016)
 	check(ctx.mare.presented_is(swap), "the live handle retargets once")
 	check(not ctx.suspended, "the live roster fallback is not left suspended")
 	check(ctx.body_session._is_live(), "the session stays live after the resume")
@@ -756,28 +756,6 @@ func _check_live_swap() -> void:
 	old.free()
 	root.remove_child(bed)
 	bed.free()
-
-
-## A failed suspend inside the Act's own roster watch ends the act; it never resumes the state.
-func _check_watch_failed_suspend() -> void:
-	var act: Node = _lock.acquire(_request())
-	root.add_child(act)
-	var ctx: T.Context = act.context()
-	var state := ResumeState.new("Progress")
-	act._state = state
-	ctx.handover.body = FailingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
-	var swap := _new_mare()
-	_mares.swap_to = swap
-	check(act._watch_body(), "a failed roster suspend is spent by the watch")
-	check(ctx.done, "the failed roster suspend ends the act")
-	check_eq(state.resumes, 0, "the failed suspend never resumes the state")
-	check_eq(str(act._state.name()), "Finish(EARLY)", "a failed live swap ends as early")
-	check_eq(ctx.metrics.ending, Types.FinishReason.EARLY,
-		"the metrics carry the failed swap's early end")
-	_drop_act(act)
-	_mares.swap_to = null
-	swap.free()
-
 
 
 ## A despawned body leaves the tree before it is freed: the roster no longer lists it and the Act

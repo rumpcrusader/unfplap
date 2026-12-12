@@ -17,6 +17,7 @@ const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const BODY_CHANGE_RECORD := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
@@ -296,16 +297,6 @@ func _check_build() -> void:
 		"the roster builds initiators through the entry's factory")
 	check(entry.mares.get("_audio") == entry.audio,
 		"the roster is wired to the audio service that owns the outside-act smack")
-	# The body-change chain's stock smack binding is the act and body-swap handoff for the same
-	# audio service; without it a bind can only reach the roster's once-a-second scan.
-	var smack: Variant = null
-	for binding: Variant in entry.body_change.get("_bindings"):
-		if binding is Object and binding.has_method("binding_id") \
-				and binding.binding_id() == "stock_smack":
-			smack = binding
-	check(smack != null, "the body-change chain registers the stock smack binding")
-	check(smack != null and smack.get("adapter") == entry.audio,
-		"the stock smack binding hands bodies to the audio service")
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
 	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")
@@ -335,17 +326,15 @@ func _check_body_prepare() -> void:
 	change.register_source(source)
 	var pony := _pony("provider_mare")
 	entry.call("_on_pony", pony)
-	var prepared: BODY_FORM.BodyForm = change.form_for(pony)
+	var prepared: BODY_FORM.BodyForm = BODY_HANDLE.of(pony).form()
 	check(prepared != null and prepared.fit_id == "provider_fit",
 		"a spawned body stores its provider form")
 	var node := ANATOMY.new(pony, null, core)
 	node.name = ANATOMY.NODE_NAME
 	pony.add_child(node)
-	entry.call("_on_mare_node", node)
 	var stored: Variant = core._parts.handle_for(pony)
 	check(stored != null and stored.fit_id() == "provider_fit",
 		"the anatomy node presents the provider form, not the body's default")
-	change.unbind_body(pony)
 	root.remove_child(node)
 	node.free()
 	root.remove_child(pony)

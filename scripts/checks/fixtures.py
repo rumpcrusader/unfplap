@@ -807,10 +807,11 @@ BODY_SWAP_CASES = (
      "func resume_body(ctx: Context) -> void:\n\tpass\n", None),
 )
 BODY_RESUME_CASES = (
-    ("one act resume", "act/handover.gd",
-     "func resume() -> bool:\n\treturn true\n", None),
+    ("one act resume", "act/body/session.gd",
+     "func resume_after_swap() -> void:\n\tpass\n", None),
     ("second act resume", "act/node.gd",
-     "func resume() -> bool:\n\treturn true\n", "act/handover.gd is the one Act resume"),
+     "func resume() -> bool:\n\treturn true\n",
+     "act/body/session.gd owns the one resume_after_swap()"),
 )
 BODY_RAW_WORLD_CASES = (
     ("raw world in body package", "body/body.gd",
@@ -991,14 +992,14 @@ BODY_TICK_CASES = (
      "\t_ctx.input.set_phase(_state_name())\n"
      "\t_ctx.input.set_climaxes(0)\n"
      "\t_ctx.input.set_suspended(_ctx.suspended)\n"
-     "\tvar spent := _take_handover(dt)\n"
+     "\tvar spent := _take_body_change(dt)\n"
      "\t_vr_step(dt)\n"
      "\t_ctx.input.poll(dt)\n"
      "\t_ctx.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
      "\tvar next := _state.update(dt, _ctx)\n"
      "\t_anatomy_step(dt)\n", None),
-    ("handover after vr", "act/node.gd",
+    ("body step after vr", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n"
      "\t_sync_frame()\n"
      "\t_emit_progress(_state_name(), _pose_id())\n"
@@ -1006,7 +1007,7 @@ BODY_TICK_CASES = (
      "\t_ctx.input.set_climaxes(0)\n"
      "\t_ctx.input.set_suspended(_ctx.suspended)\n"
      "\t_vr_step(dt)\n"
-     "\tvar spent := _take_handover(dt)\n"
+     "\tvar spent := _take_body_change(dt)\n"
      "\t_ctx.input.poll(dt)\n"
      "\t_ctx.camera.look_input(look)\n"
      "\t_anatomy_command()\n"

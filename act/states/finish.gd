@@ -29,7 +29,7 @@ func name() -> String:
 
 func enter(ctx: T.Context) -> void:
 	_done = false
-	# The one restore's first signal: the body session stops taking form refreshes and unregisters
+	# The one restore's first signal: the body session stops taking form refreshes and unwatches
 	# before any part is released, so a world refresh cannot land under the teardown.
 	if ctx.body_session != null:
 		ctx.body_session.begin_exit()
@@ -38,11 +38,9 @@ func enter(ctx: T.Context) -> void:
 		ctx.input.set_suspended(false)
 	ctx.climax = false
 	ctx.set_pose_presentation(false, false)
-	# A suspended body change never outlives the act; this is the same exit, not a second one.
-	var handover: RefCounted = ctx.handover
-	if handover != null:
-		handover.abort()
-		handover.end_act()
+	# The shape conversation ends with the act; the body change itself belongs to the service.
+	if ctx.shape_talk != null:
+		ctx.shape_talk.end_act()
 	var afterglow: RefCounted = ctx.afterglow
 	if afterglow != null:
 		afterglow.cancel_close()
@@ -149,13 +147,11 @@ func _release(ctx: T.Context) -> void:
 		ctx.consent.end_act()
 	_stop_presentation(ctx)
 	# The session breaks the Context/Actions cycle after the post-act face has been presented; the
-	# handover's graph goes last because it holds the session.
+	# shape talk's graph goes last because it holds the body handle.
 	if ctx.body_session != null:
 		ctx.body_session.release_graph()
 		ctx.body_session = null
-	if ctx.handover != null:
-		ctx.handover.release_graph()
-		ctx.handover = null
+	ctx.shape_talk = null
 
 
 ## The bed and the navigator go back before the pose is freed, then the rejoin for a good bed end

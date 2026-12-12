@@ -1,10 +1,10 @@
 # Body
 
 The body component under `body/` is one stable handle over a presented body that may change shape
-or be replaced. The handle keeps the identity id and the current form; the node and its sub-views
-are read at use and are never cached by a consumer. A body that leaves the scene leaves the handle
-live but unbound. The form the handle carries is part of the component: the act, the body-change
-service and the change records read it from the component's public files, never from shared code.
+or be replaced. The handle keeps the identity id, the current form and the one transition; the node
+and its sub-views are read at use and are never cached by a consumer. A body that leaves the scene
+leaves the handle live but unbound. The form the handle carries is part of the component: the act
+and the body-change service read it from the component's public files, never from shared code.
 
 There is one handle per presented entity. `Body.for_id` answers it from the caller's identity id,
 node and form: the first ask creates the handle bound to that node, a later ask for the same id
@@ -17,11 +17,13 @@ that identity handle and never retargets one, so a reader that meets a replaced 
 the presented body's form.
 
 The act's body package under `act/body/` reads that handle; the body session is the one act writer
-and repoints it through `Body.for_id` at the single suspend/resume seam. The Act states, the
-handover and the body-bound parts ask the body session for the action they need; they never repoint
-the handle and never keep a second form store. The body-change service is the world-side form store
-and fan-out, not the act's owner: the act's session registers as one per-act refresh binding, owns
-the one suspend/resume around a body the act is driving, and the service never resumes an act.
+and drives the release/rebuild verbs the handle's events name. The Act states, the shape
+conversation and the body-bound parts ask the body session for the action they need; they never
+retarget the handle and never keep a second form store. The body-change service is the world-side
+provider registry and change driver: it turns a provider's observation into `begin_transform`,
+`commit_transform` or `abort_transform` on the identity handle, and it never resumes an act. The
+component owns the apply path and the one event fan-out; a subscriber never sees a provider record
+or the old node.
 
 ## The handle and the session
 
@@ -43,8 +45,13 @@ also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
 itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
 finds the wardrobe, reads what it wants on her and has the remainder put back on. It writes her
-velocity and re-arms the merged LOD after a shape change. A part that must tell a retarget from a
-refresh of the same presented body compares the handle's presented token.
+velocity and re-arms the merged LOD after a shape change. The handle also carries the shape
+gateway: the act's shape conversation asks it for the provider policy, the player line and the
+request, and the body-change service installs the live implementation. The gateway exposes no
+provider object and no change record. The handle announces the transition:
+`will_transform` while the old node is still bound, `transformed` after the new one is presented,
+`form_revised` for the same body's new form, and `transform_failed`/`lost` for the failure paths. A
+subscriber reads `form()`/`node()` at use and never interprets a presented token.
 The aftercare beat and the cuddle rejoin are attached to her body through the handle, which
 keeps one instance per name. The node is the one escape hatch for a game API that structurally
 needs it; it is guarded by the live answer and is never stored across a body change. A consumer
@@ -52,10 +59,12 @@ does not test the handle itself for validity, does not resolve her form from the
 not read a provider record. Those are body-service questions.
 
 `BodySession` is the act's one body surface. It carries the stable handles, the current suspended
-and live phase, and the presentation verbs the states and the debug tools call. `BodyActions` is
-the ordered implementation beneath the session: it drives each body-bound part's setup and release,
-and keeps the presentation modules out of the state code. A new body-bound system joins that package
-and its manifest; it does not grow a second session or a second retarget path.
+and live phase, and the presentation verbs the states and the debug tools call. The act node
+connects the handle's opaque events and queues them for its own fixed step; the session applies
+the one suspend, the one resume and the same-body refresh there. `BodyActions` is the ordered
+implementation beneath the session: it drives each body-bound part's setup and release, and keeps
+the presentation modules out of the state code. A new body-bound system joins that package and its
+manifest; it does not grow a second session or a second retarget path.
 
 The Act still owns the per-frame order. The session adds one indirection per body verb, not a
 frame: the states keep calling pose present, camera present, hands present and their own updates in
@@ -154,13 +163,13 @@ manifest: a new one is a deliberate addition, not an inferred public surface.
 
 ## Relationships and the deferral
 
-The body session is what the anatomy act, the per-act audio and the body-change binding are
-rebound through; `docs/anatomy.md`, `docs/audio.md` and `docs/body_change.md` own their own policy.
-The world service still owns the scene views around her, including the navigator lease, the rest
-release and the camera read; the body component owns her presented-body reads and the player's.
-Kiss has its own document because its scoring and its camera and expression owners span the act,
-the body and the camera.
+The body session is what the anatomy act and the per-act audio are rebound through; the
+body-change service drives the handle's transition and `docs/anatomy.md`, `docs/audio.md` and
+`docs/body_change.md` own their own policy. The world service still owns the scene views around
+her, including the navigator lease, the rest release and the camera read; the body component owns
+her presented-body reads and the player's. Kiss has its own document because its scoring and its
+camera and expression owners span the act, the body and the camera.
 
 A mid-act change of the player's body is not watched. `PlayerBody` can retarget its rig and its
 visible body through its internal bind, but only `bound()` re-points the world-side handle: the act
-assumes the player's body it started with. The mare's body is the one the handover may replace.
+assumes the player's body it started with. The mare's body is the one the service may replace.

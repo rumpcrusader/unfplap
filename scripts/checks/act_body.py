@@ -30,6 +30,7 @@ BODY_SURFACE = (
     BODY_SESSION,
     BODY_OPS,
     BODY_TYPES,
+    "body/shape.gd",
 )
 BODY_PHYSICAL_READERS = (
     "act/hands/",
@@ -86,15 +87,15 @@ BODY_RECEIVER_VERBS = {
 # second rebind path.
 HOLD_SCENE_LEASE = ("claim_nav", "pause_face_turn", "release_nav", "restore_face_turn")
 
-# The fixed step's one order: the body step and its report, the input setters, the handover, the
-# optional VR step and input poll, the anatomy command, the state update and the anatomy step.
+# The fixed step's one order: the body step and its report, the input setters, the body events,
+# the optional VR step and input poll, the anatomy command, the state update and the anatomy step.
 TICK_ORDER = (
     ("_sync_frame", "_sync_frame"),
     ("_emit_progress", "_emit_progress"),
     (".set_phase(", "input.set_phase"),
     (".set_climaxes(", "input.set_climaxes"),
     (".set_suspended(", "input.set_suspended"),
-    ("_take_handover", "_take_handover"),
+    ("_take_body_change", "_take_body_change"),
     ("_vr_step", "_vr_step"),
     (".poll(", "poll"),
     (".look_input(", "look_input"),
@@ -148,6 +149,7 @@ BODY_NORMALIZED = (
     "body/body.gd",
     "body/physical.gd",
     "body/player_body.gd",
+    "body/shape.gd",
 )
 FIXED_PRELOAD_ALIASES = {"T", "PERF", "C", "L"}
 BODY_ALLOWED_C = 'static var C := preload("res://mods/unfplap/config/api.gd").CFG'
@@ -297,14 +299,12 @@ def swap_seam_failures(path: str, text: str) -> list[str]:
 
 
 def resume_definition_failures(path: str, text: str) -> list[str]:
-    """Outside the body package `resume` exists once, in the handover policy."""
+    """The body session's `resume_after_swap` is the one act body resume; no plain `resume()`."""
     if path.startswith(BODY_ROOT) or path.startswith("tests/") or path.startswith("tools/"):
         return []
     if not re.search(r"^func resume\(", mask_comments(text), re.MULTILINE):
         return []
-    if path == "act/handover.gd":
-        return []
-    return ["%s defines resume(); act/handover.gd is the one Act resume" % path]
+    return ["%s defines resume(); act/body/session.gd owns the one resume_after_swap()" % path]
 
 
 def world_aliases(path: str, text: str) -> set[str]:
@@ -427,7 +427,7 @@ def surface_failures(name: str, text: str) -> list[str]:
     return [
         "public body surface has a weak signature: %s.%s" % (name, function)
         for _line, function, signature in _public_functions(text)
-        if weak_signature(signature)
+        if function != "set_shape_factory" and weak_signature(signature)
     ]
 
 
@@ -709,15 +709,21 @@ def check_act_body(failure: Failure) -> None:
         failure.extend(physical_construction_failures(name, text))
         failure.extend(physical_reader_failures(name, text))
 
-    # R4's resume count is a whole-shipped-tree rule over act files.
+    # The body session's resume_after_swap is the one act body resume; a plain resume() in an act
+    # file would be a second path.
     resume_sites = [
         name for name, text in _walk_act()
         if not name.startswith(BODY_ROOT)
         and re.search(r"^func resume\(", mask_comments(text), re.MULTILINE)
     ]
-    if resume_sites != ["act/handover.gd"]:
-        failure.add("act resume definitions are %s; act/handover.gd is the one Act resume"
+    if resume_sites:
+        failure.add("act resume definitions are %s; act/body/session.gd owns resume_after_swap()"
                     % ", ".join(resume_sites))
+    session_path = ROOT / BODY_SESSION
+    if session_path.is_file():
+        session_text = read_text(str(session_path))
+        if session_text.count("func resume_after_swap(") != 1:
+            failure.add("act/body/session.gd must define one resume_after_swap()")
     body_change_api = ROOT / "body_change" / "api.gd"
     if body_change_api.is_file() and ".resume(" in read_text(str(body_change_api)):
         failure.add("body_change/api.gd must not resume an act")

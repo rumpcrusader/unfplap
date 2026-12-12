@@ -20,6 +20,10 @@ const REFERENCE_PATH := "res://world/characters/hybrid_mare/dock_tail_mounts.jso
 const FALLBACK_TAIL_OFFSET := Vector3(0.0, -0.0044, -0.0235)
 ## Settle delay before the one dock rebuild a placement edit needs: only the base-ring snap does.
 const DOCK_SETTLE_S := 0.12
+## A freshly presented body's hair link and dock can arrive a few frames after the body. The seat
+## retries for this window instead of waiting for the next settings or roster pass.
+const SEAT_RETRY_STEP_S := 0.2
+const SEAT_RETRY_TRIES := 15
 ## The per-mare placement keys and their defaults, compared in `refresh_all()`.
 const PLACEMENT_KEYS := [["tail_y", 0.0], ["tail_z", 0.0], ["dock_y", 0.0],
 	["dock_scale", 1.0], ["tail_tilt_deg", 0.0]]
@@ -72,6 +76,8 @@ static var _reference_loaded := false
 var _perf_window := 0.0
 ## Rows whose dock mesh is stale after a placement edit; rebuilt when the settle timer fires.
 var _dirty: Array[SeatRow] = []
+## Pending seat retries: pony -> {handle, tries, clock}.
+var _pending: Dictionary[Node, Dictionary] = {}
 var _settle: Timer
 
 
@@ -86,6 +92,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	PERF.begin("tail_seat_process")
+	_retry_pending(delta)
 	if PERF.logging:
 		_perf_window += delta
 		if _perf_window >= 1.0:
@@ -164,12 +171,17 @@ static func _bind_for(mesh: MeshInstance3D, bone_name: String) -> Transform3D:
 
 ## Called by the anatomy service when a pony is ready. Idempotent. `handle` is the presented body's
 ## shared handle, so a borrowed shape seats its own fit and a source-owned tail is left to its
-## provider.
+## provider. A late hair link or dock queues a short retry instead of waiting for a settings pass.
 func attach(pony: Node, handle: Body = null) -> void:
-	if not is_instance_valid(pony) or _rows.has(pony) or not _seat_ready(pony, handle):
+	if not is_instance_valid(pony) or _rows.has(pony):
 		return
 	if _source_tail(handle):
+		_pending.erase(pony)
 		return
+	if not _seat_ready(pony, handle):
+		_queue_retry(pony, handle)
+		return
+	_pending.erase(pony)
 	PERF.begin("tail_attach")
 	var row := _prepare(pony, handle)
 	if row == null:
@@ -186,6 +198,7 @@ func attach(pony: Node, handle: Body = null) -> void:
 
 ## Release one body's seat now, for a body whose fit was dropped while it stayed put.
 func release(pony: Node) -> void:
+	_pending.erase(pony)
 	if not is_instance_valid(pony):
 		return
 	var row: SeatRow = _rows.get(pony) as SeatRow
@@ -201,6 +214,9 @@ func refresh_handle(pony: Node, handle: Body) -> void:
 		return
 	var row: SeatRow = _rows.get(pony) as SeatRow
 	if row == null:
+		# A form that drops a source tail can become a seat on the same body; a body whose dock
+		# was late gets its retry here too.
+		attach(pony, handle)
 		return
 	if _source_tail(handle):
 		if _seated(row):
@@ -368,10 +384,48 @@ func _seated(row: SeatRow) -> bool:
 ## Drop a pony from the row set and from the pending settle pass.
 func _forget(pony: Node) -> void:
 	_rows.erase(pony)
+	_pending.erase(pony)
 	for index in range(_dirty.size() - 1, -1, -1):
 		var row := _dirty[index]
 		if row != null and row.pony == pony:
 			_dirty.remove_at(index)
+
+
+## A presented body whose hair link or dock is not built yet: retry a few times from this Node's
+## own process, so a pack that finishes the body after the anatomy present still seats the dock.
+func _queue_retry(pony: Node, handle: Body) -> void:
+	if handle == null or not _bound_to(pony, handle) or not pony.is_inside_tree():
+		return
+	if _pending.has(pony):
+		return
+	_pending[pony] = {"handle": handle, "tries": 0, "clock": 0.0}
+
+
+func _retry_pending(delta: float) -> void:
+	if _pending.is_empty():
+		return
+	for pony: Variant in _pending.keys():
+		var record: Dictionary = _pending[pony]
+		var node := pony as Node
+		var handle: Body = record.get("handle") as Body
+		if not is_instance_valid(node) or handle == null or not _bound_to(node, handle):
+			_pending.erase(pony)
+			continue
+		if _rows.has(node) or _source_tail(handle):
+			_pending.erase(pony)
+			continue
+		record["clock"] = float(record.get("clock", 0.0)) + delta
+		if float(record["clock"]) < SEAT_RETRY_STEP_S:
+			continue
+		record["clock"] = 0.0
+		var tries := int(record.get("tries", 0)) + 1
+		record["tries"] = tries
+		if _seat_ready(node, handle):
+			_pending.erase(pony)
+			attach(node, handle)
+			continue
+		if tries >= SEAT_RETRY_TRIES:
+			_pending.erase(pony)
 
 
 func _seat_ready(pony: Node, body: Body) -> bool:

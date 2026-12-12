@@ -2,7 +2,7 @@
 
 One Act node runs one act. It is constructed by `act_lock` from a start request, lives under the
 entry, and owns exactly one mare and the player. It holds her id and a stable body handle, so a body
-change rebinds its handles without restarting the act.
+change lets the body session release and rebuild its parts without restarting the act.
 
 ## States
 
@@ -25,10 +25,10 @@ torso, so the game's own stance takes the whole body and the camera down with it
 the aim return in `Finish`; he keeps the facing the act ended on. An AnonPony or a headset act has
 her placed in front of that rig instead, because she rides it. A placement that cannot solve leaves
 the rig untouched: it never ends an act. A body change and a same-body form revision re-solve the
-standing placement for the presented body — its gap, eye line, spot, yaw and aim — so the new form
-drives the shot instead of the form the act started on. A form revision also clears the hands'
+presented body's eye line, aim and view, but keep the start's rig spot and yaw, so the new form
+drives the eye and camera instead of walking him forward. A form revision also clears the hands'
 cached paths and game holds, so a same-scale mesh swap cannot keep the previous body's anchors under
-a palm. A handover before the start has placed him
+a palm. A body transition before the start has placed him
 leaves the start's own placement to run. Nothing gates a start on the game's idle presentation any
 more; the act's own face entry already drops it.
 
@@ -87,9 +87,10 @@ The Act owns its parts; they are not services. `pose` holds the authored pose se
 render-time write. `camera` and `hands` are presentation. `readiness` is
 Progress's meter. The summary is a plain grader Finish calls; it is not a part. `input` turns raw
 input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`,
-`aftercare`, `handover`,
+`aftercare`, `shape_talk`,
 `integrations` and `vr` are per-act modules. The body session is the Act's one body surface: it
-holds the stable body handles and the presentation the body owns. The held afterglow presentation
+holds the stable body handles and the presentation the body owns, and the Act node turns the
+handle's opaque events into the one suspend, resume or refresh. The held afterglow presentation
 and the post-act aftercare are separate parts; the aftercare beat node and the post-stop tail tuck
 outlive the Act. `hold` is the scene lease: it takes the navigator and the player's controls, gives
 back what it took, and owns the pre-act scene token the exit restores. A cradled mare is laid on
@@ -120,8 +121,11 @@ Each part owns the values it measures and writes only those; another part reads 
 owner's typed reads, never through a shared record. Consumers outside the act read
 `shared/act_live.gd`, the act's published snapshot for the session frame.
 
-The `handover` part is
-live: it runs before the state update and suspends or resumes the act around a body the body-change
-service swaps. A vanished body ends the act; a new body from the roster rebinds the body session
-and the parts it points at and keeps the state. The Act never allocates a serial, never decides
-whether an act may start and never sees an offer record.
+The body step runs before the state update. The Act node queues the handle's
+`will_transform`, `transformed`, `form_revised`, `transform_failed` and `lost` events and applies
+them at that step: `will_transform` releases the old body, `transformed` rebuilds on the new one,
+`form_revised` refreshes the same body, and a failure or loss ends the act through its one exit. A
+vanished body ends the act; a new body from the roster keeps the state. The act's shape conversation
+asks the body's shape gateway for the provider policy, the player line and the offer. The Act never
+allocates a serial, never decides whether an act may start, never sees an offer record and never
+names the body-change service.

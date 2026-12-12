@@ -29,7 +29,6 @@ const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_PATH := "res://world/characters/locomotion/pony_locomotion.gd"
-const MARE_NODE_PATH := "res://mods/unfplap/anatomy/mare/node.gd"
 const SETTINGS_PAGE_PATH := "res://world/ui/settings_page.gd"
 const HOOKS: Array[String] = ["on_world", "on_world_closed", "on_player", "shutdown"]
 const WORLD_GROUP := "unfplap_world"
@@ -101,7 +100,6 @@ func _ready() -> void:
 	mods.world_closed.connect(_on_world_closed)
 	mods.player_ready.connect(_on_player)
 	mods.on_node(PONY_PATH, _on_pony)
-	mods.on_node(MARE_NODE_PATH, _on_mare_node)
 	mods.on_node(SETTINGS_PAGE_PATH, _on_settings_page)
 	mods.on_node(HUD.CAPTION_PATH, Callable(hud, "caption_node"))
 	mods.on_node(DEBUG_STRETCH.ENTRY_PATH, Callable(debug, "on_idle_life"))
@@ -112,22 +110,13 @@ func _ready() -> void:
 			_on_player(existing)
 
 
-## The provider form must be stored before the roster's scan creates the anatomy node; the
-## mare-node hook below presents it. The game's player body is named PlayerPony and is never a mare.
+## The provider form must be stored before the roster's scan creates the anatomy node. The anatomy
+## node presents the identity handle itself when it is ready. The game's player body is named
+## PlayerPony and is never a mare.
 func _on_pony(pony: Node) -> void:
 	if not is_instance_valid(pony) or pony.name == "PlayerPony":
 		return
 	body_change.notify_body_ready(pony as Node3D)
-
-
-## The form may already be stored when this node arrives. Present it so the anatomy never keeps
-## the body's default fit while the roster's scan catches up.
-func _on_mare_node(node: Node) -> void:
-	var pony := node.get_parent() as Node3D
-	if not is_instance_valid(pony) or not is_instance_valid(anatomy_core) \
-			or not is_instance_valid(body_change):
-		return
-	anatomy_core.present(pony, body_change.handle_for(pony))
 
 
 func _build() -> void:
@@ -145,7 +134,6 @@ func _build() -> void:
 	mares = MARES.new(_make_initiator, anatomy_core)
 	mares.wire(audio)
 	integrations.wire(anatomy_core, body_change, mares, api)
-	body_change.wire(anatomy_core, integrations.pantyhose(), audio)
 	stool.wire(act_lock)
 	history.wire(mares)
 	dialogue.wire(history)
@@ -231,7 +219,7 @@ func _remove_player_nodes() -> void:
 
 func _make_act(request: Types.ActStartRequest) -> Node:
 	var audio_act := AUDIO.ActAudio.new(audio)
-	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy_core, body_change)
+	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy_core)
 	# The successful start runs the world integrations' pack hooks (the worn-garment undress).
 	act.started.connect(Callable(integrations, "act_started"))
 	act.progress.connect(api._on_progress)

@@ -38,9 +38,8 @@ class Reads extends RefCounted:
 	var live := false
 
 
-## The stable body the kiss works on; the same-node bind test reads its presented token.
+## The stable body the kiss works on; the session re-points it at the retarget seam.
 var body: Body = null
-var _bound_presented := 0
 var pony_id := ""
 var reads := Reads.new()
 var _pose: PoseTypes.Pose = null
@@ -70,7 +69,6 @@ static var _saved_hooves := NAN
 func _init(body_in: Body, pony_id_in: String, pose: PoseTypes.Pose, hold: Hold,
 		player: PlayerBody) -> void:
 	body = body_in
-	_bound_presented = body_in.presented_id() if body_in != null else 0
 	pony_id = pony_id_in
 	_pose = pose
 	_hold = hold
@@ -83,21 +81,15 @@ func _pose_family() -> String:
 	return str(pose_view.family) if pose_view != null else ""
 
 
-## A body swap re-points the same kiss at the new body. The presented token is the comparison:
-## the stable handle is unchanged across a retarget. The active kiss, the shown latch and the stock
-## rows start over, so a stale kiss cannot survive the flame.
+## The session calls this at the retarget seam. The active kiss, the shown latch and the stock rows
+## start over, so a stale kiss cannot survive the flame.
 func bind_body(body_in: Body) -> void:
 	if body_in == null:
-		return
-	var presented := body_in.presented_id()
-	if presented == _bound_presented:
-		body = body_in
 		return
 	# Reset while the old body is still the one the stock kiss/modifier belong to.
 	reset()
 	set_shown(false)
 	body = body_in
-	_bound_presented = presented
 
 
 ## A kiss the act asked for; `side` is the raw lean side the player asked with. The stock kiss takes

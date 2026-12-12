@@ -43,10 +43,13 @@ static func bound() -> PlayerHandle:
 
 ## Internal: retarget the player rig and visible body. Session/actions only.
 func _bind_player(rig: Node3D, body: Node3D) -> void:
+	var was_live := live()
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
 	_xr_view = XrView.new(_rig)
 	_bind(_visible, BodyForm.default_form(_visible))
+	if was_live:
+		transformed.emit()
 
 
 ## The player rig the game moves, seats and controls.

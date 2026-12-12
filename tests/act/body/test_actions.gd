@@ -26,6 +26,8 @@ const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/act/integrations.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
@@ -389,6 +391,32 @@ class FakePlacement extends PLACEMENT:
 		log.append("placement.release")
 
 
+class StubAnonBody extends ANATOMY_CORE.AnonBody:
+	var resets := 0
+
+	func _init() -> void:
+		pass
+
+	func reset_pelvis() -> void:
+		resets += 1
+
+
+class FakeAnonAnatomy extends ANON:
+	var body := StubAnonBody.new()
+
+	func _init() -> void:
+		pass
+
+	func enter_act() -> void:
+		pass
+
+	func exit_act() -> void:
+		pass
+
+	func handle() -> ANATOMY_CORE.AnonBody:
+		return body
+
+
 class FakeStage extends STAGE:
 	var log: Array[String] = []
 
@@ -531,6 +559,7 @@ var _wings: FakeWings
 var _hold: FakeHold
 var _stool: FakeStool
 var _placement: FakePlacement
+var _anon: FakeAnonAnatomy
 var _stage: FakeStage
 var _consent: FakeConsent
 var _integrations: FakeIntegrations
@@ -569,6 +598,7 @@ func run() -> void:
 	_check_suspend()
 	_check_suspend_freed_body()
 	_check_resume()
+	_check_anatomy_reset()
 	_check_resume_camera_fallback()
 	_check_refused_rebuild()
 	_check_resume_contact()
@@ -592,6 +622,11 @@ func _fixture(with_stool := false, with_audio := true) -> ACTIONS:
 	if _session != null:
 		_session.release_graph()
 		_session = null
+	if is_instance_valid(_anon):
+		_anon.free()
+	_anon = FakeAnonAnatomy.new()
+	_anon.name = ANON.NODE_NAME
+	_root_rig.add_child(_anon)
 	_log.clear()
 	_pose = FakePose.new()
 	_camera = FakeCamera.new()
@@ -733,6 +768,15 @@ func _check_resume() -> void:
 	check_eq(log[log.size() - 1], "consent.set_live(true)",
 		"the resume reopens consent last")
 	check(_index(log, "consent.set_live(false)") < 0, "the resume reopens consent last")
+
+
+## A new anatomy handle starts with the old body's pelvis handshake cleared.
+func _check_anatomy_reset() -> void:
+	var actions := _fixture()
+	_anon.body.resets = 0
+	actions.call("_enter_anatomy", "standing")
+	check_eq(_anon.body.resets, 1,
+		"entering the anatomy clears the old body's pelvis handshake")
 
 
 ## A missing camera cannot answer a shot point: the measured look is used for both values.

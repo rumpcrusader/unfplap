@@ -27,7 +27,7 @@ const PlayerBody := preload("../body/player_body.gd")
 const BodySession := preload("body/session.gd")
 const Readiness := preload("readiness/part.gd")
 const Dialogue := preload("../dialogue/api.gd")
-const Handover := preload("handover.gd")
+const ShapeTalk := preload("shape_talk.gd")
 const Vr := preload("vr.gd")
 
 
@@ -106,8 +106,8 @@ class Context extends RefCounted:
 	## The held afterglow's presentation and close window.
 	var afterglow: AfterglowPresentation
 	var integrations: Integrations
-	## The body-change part: the swap record and the watcher the Act applies one action from.
-	var handover: Handover
+	## The body-change part: the shape offer/reveal conversation. The body itself is the handle.
+	var shape_talk: ShapeTalk
 	## The optional room-scale module; null on desktop, in a bed act and without the anatomy.
 	var vr: Vr
 	## The published snapshot the services outside the act read.

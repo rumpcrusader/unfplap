@@ -302,17 +302,29 @@ func _check_scan_slicing() -> void:
 	old.free()
 
 
-## Two live bodies can share a stable id while a body swaps; the pass lists her once.
+## Two live bodies can share a stable id while a body swaps; the pass lists her once. An unbound
+## identity accepts the first body it meets; once the identity handle presents one of them, that
+## body is the roster's answer even when the other comes first in the game array.
 func _check_duplicate_id() -> void:
 	var first := _pony(MARE_ID)
 	var second := _pony(MARE_ID)
 	_world.mares = [first, second]
 	_scan_roster()
 	check_size(_mares.all_act_ready(), 1, "one stable id is one published row")
-	check_same(_mares.all_act_ready()[0].body, first, "the first body seen answers for the id")
+	check_same(_mares.all_act_ready()[0].body, first, "the first body answers an unbound identity")
 	check_same(_mares.body(MARE_ID), first, "the body lookup keeps the first body seen")
+	var third := _pony(MARE_ID)
+	var fourth := _pony(MARE_ID)
+	BODY.for_id(MARE_ID, fourth)
+	_world.mares = [third, fourth]
+	_scan_roster()
+	check_size(_mares.all_act_ready(), 1, "the presented identity still publishes one row")
+	check_same(_mares.body(MARE_ID), fourth,
+		"the identity handle's presented body outranks array order")
 	first.free()
 	second.free()
+	third.free()
+	fourth.free()
 
 
 ## The roster hands every live adult mare to the audio service and nobody else; a pony found on a

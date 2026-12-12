@@ -131,8 +131,7 @@ func _check_reads() -> void:
 	camera.free()
 
 
-## The kiss compares the presented node, not the stable handle: the same body keeps the live latch,
-## and a replacement node starts the kiss over.
+## The bind is the retarget seam: it restarts the kiss and re-points the stable handle.
 func _check_bind() -> void:
 	var old := Node3D.new()
 	old.name = "OldKissBody"
@@ -143,11 +142,11 @@ func _check_bind() -> void:
 	var kiss := KISS.new(BODY.new(old, PONY_ID, null), PONY_ID, null, null, null)
 	kiss.set_shown(true)
 	kiss.bind_body(BODY.new(old, PONY_ID, null))
-	check(kiss.shown(), "a same-node bind keeps the live kiss latch")
-	check(kiss.body.presented_is(old), "a same-node bind keeps the kissed body")
+	check(not kiss.shown(), "a bind clears the shown latch at the retarget seam")
+	check(kiss.body.presented_is(old), "a bind keeps the kissed body")
 	kiss.bind_body(BODY.new(fresh, PONY_ID, null))
-	check(not kiss.shown(), "a new-node bind clears the shown latch")
-	check(kiss.body.presented_is(fresh), "a new-node bind re-points the kiss")
+	check(not kiss.shown(), "a new-body bind clears the shown latch")
+	check(kiss.body.presented_is(fresh), "a new-body bind re-points the kiss")
 	check(kiss.body.presented_is(fresh), "the handle is the one the bind stored")
 	for node: Node in [fresh, old]:
 		root.remove_child(node)

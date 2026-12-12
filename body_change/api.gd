@@ -1,49 +1,65 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## Scope: world
-## Per-body form store, provider and binding registries, binding fan-out.
+## What a provider observes becomes one Body transition. The service owns the registry and the
+## live-change index; the component owns the form and the subscriber events.
 
-const ANATOMY_BINDING := preload("res://mods/unfplap/body_change/anatomy_binding.gd")
-const BODY_BINDING := preload("res://mods/unfplap/shared/body_binding.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/shared/body_change.gd")
 const BODY_CHANGE_POLICY := preload("res://mods/unfplap/shared/body_change_policy.gd")
 const BODY_CHANGE_SOURCE := preload("res://mods/unfplap/body_change/source.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
-const GARMENT_BINDING := preload("res://mods/unfplap/body_change/garment_binding.gd")
-const LOD_BINDING := preload("res://mods/unfplap/body_change/lod_binding.gd")
-const SMACK_BINDING := preload("res://mods/unfplap/body_change/smack_binding.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const SHAPE := preload("res://mods/unfplap/body_change/shape.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("body_change/api")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
-## The game's `set_body_scale()` clamps the capsule to this range; a form carries the clamped
-## value so the descriptor, the mesh scale and the capsule never disagree.
-const BODY_SCALE_MIN := 0.25
-const BODY_SCALE_MAX := 4.0
+## A provider change that has not reported a new body by this age is given up on; the old body
+## stays the presented one and the service tells the Body the change failed.
+const BODY_SWAP_WATCHDOG_S := 8.0
+## How often the service looks for a replacement the provider did not report.
+const BODY_SWAP_POLL_S := 0.1
 
 var _sources: Array[BODY_CHANGE_SOURCE] = []
-var _bindings: Array[BODY_BINDING] = []
-## Presented body -> its form. The default form is cached here too, so a read never rebuilds it.
-var _forms: Dictionary = {}
-## Presented body -> the revision last applied. Kept beside the form so an in-place provider
-## mutation still refreshes; comparing the stored form's own field would compare the new value.
-var _revisions: Dictionary = {}
-var _bound: Dictionary = {}
 var _active_by_source: Dictionary = {}
 var _active_by_body: Dictionary = {}
-## The roster the settings pass walks; a missing one applies no tail placement.
+## The identity handle a source's live change is running on. Captured before the old body leaves.
+var _handles_by_source: Dictionary = {}
+## The source whose change already emitted `begin_transform`, so one change announces once.
+var _begun_by_source: Dictionary = {}
+## The watchdog pass, never the act clock.
+var _poll := 0.0
 
 
 func _ready() -> void:
 	setup()
+	set_process(true)
 
 
 func setup() -> void:
+	BODY_HANDLE.set_shape_factory(Callable(self, "_make_shape"))
 	CHANGE.on_changed(Callable(self, "apply_settings"))
 
 
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
+	BODY_HANDLE.set_shape_factory(Callable())
+	set_process(false)
+
+
+## Every identity handle gets this service's live shape view, so an act never names the service.
+func _make_shape(_handle: BODY_HANDLE) -> SHAPE:
+	var gateway: SHAPE = SHAPE.new()
+	gateway.setup(self)
+	return gateway
+
+
+func _process(delta: float) -> void:
+	_poll += delta
+	if _poll < BODY_SWAP_POLL_S:
+		return
+	_poll = 0.0
+	_watch_changes()
 
 
 ## A settings edit can change the re-seat toggle or a saved tail: the handling source applies its
@@ -55,24 +71,6 @@ func apply_settings() -> void:
 	var player := WORLD.player_body()
 	if is_instance_valid(player):
 		apply_tail_placement(player)
-
-
-## Takes the facades the chain binds and the roster the settings pass walks; the composition root
-## is the only caller. A missing facade registers none.
-func wire(anatomy: Node, pantyhose: Node, stock_smack: Node) -> void:
-	if is_instance_valid(anatomy):
-		var anatomy_binding: ANATOMY_BINDING = ANATOMY_BINDING.new()
-		anatomy_binding.setup(anatomy)
-		register_binding(anatomy_binding)
-	register_binding(LOD_BINDING.new())
-	if is_instance_valid(pantyhose):
-		var garment_binding: GARMENT_BINDING = GARMENT_BINDING.new()
-		garment_binding.setup(pantyhose)
-		register_binding(garment_binding)
-	if is_instance_valid(stock_smack):
-		var smack_binding: SMACK_BINDING = SMACK_BINDING.new()
-		smack_binding.setup(stock_smack)
-		register_binding(smack_binding)
 
 
 ## Register one provider. The shared `BodyChange.source` handle is a narrow `Node`; this is the
@@ -91,26 +89,8 @@ func unregister_source(source: Node) -> void:
 	if not is_instance_valid(source) or not source is BODY_CHANGE_SOURCE:
 		return
 	var typed: BODY_CHANGE_SOURCE = source
-	_untrack_source(typed)
+	_end_source(typed)
 	_sources.erase(typed)
-
-
-## Register one body-bound system. The binding base is RefCounted, so the argument is checked
-## against the preloaded script before it reaches the typed registry.
-func register_binding(binding: RefCounted) -> bool:
-	if binding == null or not binding is BODY_BINDING:
-		return false
-	var typed: BODY_BINDING = binding
-	if _bindings.has(typed):
-		return true
-	_bindings.append(typed)
-	return true
-
-
-func unregister_binding(binding: RefCounted) -> void:
-	if binding == null or not binding is BODY_BINDING:
-		return
-	_bindings.erase(binding)
 
 
 ## Active providers in registration order.
@@ -135,6 +115,13 @@ func on_world(_host: Node) -> void:
 	for source: BODY_CHANGE_SOURCE in _sources:
 		if is_instance_valid(source):
 			source.refresh()
+
+
+## A world closed: no provider change outlives its body.
+func on_world_closed() -> void:
+	for source: BODY_CHANGE_SOURCE in _sources:
+		if is_instance_valid(source):
+			_end_source(source)
 
 
 ## Every installed character id, deduplicated, in registration order.
@@ -196,130 +183,26 @@ func policy_for(body: Node3D) -> BODY_CHANGE_POLICY:
 
 
 ## The active change for one presented body, or null. The provider observes its pack and pushes;
-## the runtime's act watcher reads this value at its own cadence.
+## the service is the only reader of the index.
 func active_change_for(body: Node3D) -> BODY_CHANGE:
 	if not is_instance_valid(body):
 		return null
 	var stored: Variant = _active_by_body.get(body)
 	if stored is BODY_CHANGE and _is_live_change(stored):
 		return stored
-	# A typed field can fill without a notification; a miss here is not per frame.
 	for change: BODY_CHANGE in _active_by_source.values():
 		if _is_live_change(change) and (change.previous_body == body or change.next_body == body):
 			return change
 	return null
 
 
-## Compatibility read for diagnostics and tests; the runtime uses `active_change_for()`.
+## Compatibility read for diagnostics and tests; the runtime owns the per-body index.
 func active_change() -> BODY_CHANGE:
 	for source: BODY_CHANGE_SOURCE in _sources:
 		var stored: Variant = _active_by_source.get(source)
 		if stored is BODY_CHANGE and _is_live_change(stored):
 			return stored
 	return null
-
-
-## The form the body presents now. A body without a stored form gets the cached default own form;
-## an invalid body has none.
-func form_for(body: Node3D) -> BODY_FORM.BodyForm:
-	if not is_instance_valid(body):
-		return null
-	var stored: Variant = _forms.get(body)
-	if stored is BODY_FORM.BodyForm:
-		return stored
-	var form := BODY_FORM.default_form(body)
-	_forms[body] = form
-	return form
-
-
-## The stable pony identity, not the presented body's form id.
-func pony_id_for(body: Node3D) -> String:
-	var form := form_for(body)
-	return form.pony_id if form != null else ""
-
-
-## The shared handle for a presented body, carrying its stored form. The body component owns the
-## object; this is the one way the service hands it to a binding.
-func handle_for(body: Node3D) -> BODY_HANDLE:
-	if not is_instance_valid(body):
-		return null
-	var form := form_for(body)
-	if form == null:
-		return null
-	return BODY_HANDLE.for_id(pony_id_for(body), body, form)
-
-
-## A fresh default own form for the body; `form_for()` owns the cached copy.
-func default_form(body: Node3D) -> BODY_FORM.BodyForm:
-	return BODY_FORM.default_form(body)
-
-
-## Apply one presented body's form: store it, mirror the legacy keys, log one line, then bind a new
-## body or refresh the same body when its revision changed.
-func apply_form(body: Node3D, form: BODY_FORM.BodyForm) -> void:
-	if not is_instance_valid(body) or form == null:
-		return
-	form.body_scale = _valid_scale(form.body_scale)
-	var stored: Variant = _forms.get(body)
-	var previous: BODY_FORM.BodyForm = stored if stored is BODY_FORM.BodyForm else null
-	var was_bound := _bound.has(body)
-	var last_revision: int = int(_revisions.get(body, -1))
-	var action := "bind"
-	if was_bound:
-		action = "refresh" if form.revision != last_revision or not _same_form(previous, form) \
-			else "apply"
-	_forms[body] = form
-	_revisions[body] = form.revision
-	var handle := handle_for(body)
-	handle.apply_form(form)
-	_log_apply(body, form, previous, action)
-	if action == "bind":
-		_bound[body] = true
-		# The seat's own exiting hook only covers its tree life; an explicit unbind that keeps the
-		# body is the binding's call.
-		body.tree_exiting.connect(_unbind_on_exit.bind(body), CONNECT_ONE_SHOT)
-		_notify_bind(body, handle, previous)
-		CHANGE.notify()
-	elif action == "refresh":
-		_notify_refresh(body, handle, previous)
-		CHANGE.notify()
-
-
-func bind_body(body: Node3D) -> void:
-	if not is_instance_valid(body) or _bound.has(body):
-		return
-	var form := form_for(body)
-	if form == null:
-		return
-	apply_form(body, form)
-
-
-## Re-read the same body's stored form and refresh every binding. An unbound body binds instead.
-func refresh_body(body: Node3D) -> void:
-	if not is_instance_valid(body):
-		return
-	if not _bound.has(body):
-		bind_body(body)
-		return
-	var form := form_for(body)
-	if form == null:
-		return
-	var handle := handle_for(body)
-	handle.apply_form(form)
-	_notify_refresh(body, handle, form)
-
-
-## Release every binding for a body that is leaving, then drop its form.
-func unbind_body(body: Node3D) -> void:
-	if not is_instance_valid(body):
-		return
-	if _bound.erase(body):
-		for binding: BODY_BINDING in _bindings:
-			if is_instance_valid(binding):
-				binding.unbind_body(body)
-	_forms.erase(body)
-	_revisions.erase(body)
-	_prune_body_change(body)
 
 
 ## The provider reports that its own observed state changed. Only a registered source may move the
@@ -336,7 +219,8 @@ func notify_source_changed(source: Node) -> void:
 
 
 ## The provider reports a spawned or revised body. The service asks the claiming source for the new
-## form, stores it and fans it out; a provider that has no form yet leaves the default in place.
+## form, commits the Body transition and indexes the change; a provider that has no form yet leaves
+## the presented body alone.
 func notify_body_ready(body: Node3D) -> void:
 	if not is_instance_valid(body):
 		return
@@ -358,13 +242,10 @@ func notify_body_ready(body: Node3D) -> void:
 		owns = true
 	elif live and change.next_body == null and body == change.previous_body \
 			and change.state == BODY_CHANGE.State.ADOPTED:
-		# Same-node in-place revision: the presented body is both the old and the new one.
 		owns = true
 	elif change != null and change.next_body == body:
-		# The provider finished before the spawn hook: keep the late body's form on the change.
 		owns = true
 	elif change != null and not live:
-		# A completed change stays a read-only record; an unrelated body never rewrites it.
 		change = null
 	if change != null and owns and change.state == BODY_CHANGE.State.REQUESTED:
 		change.state = BODY_CHANGE.State.PREPARING
@@ -376,9 +257,20 @@ func notify_body_ready(body: Node3D) -> void:
 		change.form = form
 		if live:
 			change.state = BODY_CHANGE.State.ADOPTED
-	apply_form(body, form)
 	if live and owns:
-		_track_change(source, change)
+		_remember_change(source, change)
+	var handle: BODY_HANDLE = null
+	if change != null and owns:
+		var begun: Variant = _handles_by_source.get(source)
+		if begun is BODY_HANDLE and is_instance_valid(begun):
+			handle = begun
+	if handle != null and handle.transforming():
+		handle.commit_transform(body, form)
+	else:
+		var target := _handle_for_node(body)
+		if target == null:
+			return
+		target.apply_form(form)
 
 
 ## Forward a borrowed/custom form request to the handling provider, then adopt the change it starts.
@@ -420,29 +312,57 @@ func _adopt_change(source: BODY_CHANGE_SOURCE) -> void:
 ## clears the provider's entry instead; a change that claims another source is refused.
 func _track_change(source: BODY_CHANGE_SOURCE, change: BODY_CHANGE) -> void:
 	if change == null or not _is_live_change(change):
-		_untrack_source(source)
+		_end_source(source)
 		return
 	if change.source == null:
 		change.source = source
 	elif change.source != source:
 		return
-	_untrack_source(source)
+	var already: Variant = _active_by_source.get(source)
+	if already is BODY_CHANGE and already == change:
+		_index_change(change)
+		return
+	_end_source(source)
+	_remember_change(source, change)
+
+
+## Store the live change and make sure its identity handle is the one the transition runs on.
+## A provider that reports its ready body before its own state change still begins here.
+func _remember_change(source: BODY_CHANGE_SOURCE, change: BODY_CHANGE) -> void:
+	var existing: Variant = _active_by_source.get(source)
+	if existing is BODY_CHANGE and existing != change:
+		_drop_body_index(existing)
 	_active_by_source[source] = change
 	_index_change(change)
+	var stored: Variant = _handles_by_source.get(source)
+	if stored is BODY_HANDLE and is_instance_valid(stored):
+		_begun_by_source[source] = true
+		return
+	_handles_by_source.erase(source)
+	_begun_by_source.erase(source)
+	if not is_instance_valid(change.previous_body):
+		return
+	var handle := _handle_for_node(change.previous_body)
+	if handle == null:
+		return
+	_handles_by_source[source] = handle
+	_begun_by_source[source] = true
+	handle.begin_transform()
+	L.debug("body change begin source=%s target=%s origin=%d body=%s", [
+		source.source_id(), change.target_form_id, int(change.origin),
+		str(change.previous_body.name)])
 
 
-func _untrack_source(source: BODY_CHANGE_SOURCE) -> void:
+func _end_source(source: BODY_CHANGE_SOURCE) -> void:
 	var stored: Variant = _active_by_source.get(source)
 	if stored is BODY_CHANGE:
 		_drop_body_index(stored)
 	_active_by_source.erase(source)
-
-
-func _untrack_change(change: BODY_CHANGE) -> void:
-	for source: Variant in _active_by_source.keys():
-		if _active_by_source[source] == change:
-			_active_by_source.erase(source)
-	_drop_body_index(change)
+	_begun_by_source.erase(source)
+	var handle: Variant = _handles_by_source.get(source)
+	_handles_by_source.erase(source)
+	if handle is BODY_HANDLE and is_instance_valid(handle) and (handle as BODY_HANDLE).transforming():
+		(handle as BODY_HANDLE).abort_transform()
 
 
 func _index_change(change: BODY_CHANGE) -> void:
@@ -465,88 +385,93 @@ func _index_body(body: Node3D, change: BODY_CHANGE) -> void:
 	_active_by_body[body] = change
 
 
-func _drop_body_index(change: BODY_CHANGE) -> void:
-	for body: Variant in _active_by_body.keys():
-		if _active_by_body[body] == change:
-			_active_by_body.erase(body)
-
-
-## A leaving body gives up only the index entry that names it. The old body's key goes while its
-## successor is still alive, so the live change stays readable through the new body; the successor's
-## own exit clears the change for its provider, and so does an old body whose successor is already
-## gone.
-func _prune_body_change(body: Node3D) -> void:
-	var stored: Variant = _active_by_body.get(body)
-	if not stored is BODY_CHANGE:
-		return
-	var change: BODY_CHANGE = stored
-	_active_by_body.erase(body)
-	if change.next_body == body:
-		_untrack_change(change)
-	elif change.previous_body == body and not is_instance_valid(change.next_body):
-		_untrack_change(change)
-
-
 static func _is_live_change(change: BODY_CHANGE) -> bool:
 	return change != null and (change.state == BODY_CHANGE.State.REQUESTED
 		or change.state == BODY_CHANGE.State.PREPARING
 		or change.state == BODY_CHANGE.State.ADOPTED)
 
 
-func _unbind_on_exit(body: Node3D) -> void:
-	unbind_body(body)
+func _drop_body_index(change: BODY_CHANGE) -> void:
+	for body: Variant in _active_by_body.keys():
+		if _active_by_body[body] == change:
+			_active_by_body.erase(body)
 
 
-## A provider scale that is not finite falls back to the body's ordinary scale; anything outside
-## the game's clamp is the nearest value the capsule can take.
-static func _valid_scale(value: float) -> float:
-	if not is_finite(value):
-		return 1.0
-	return clampf(value, BODY_SCALE_MIN, BODY_SCALE_MAX)
+## The identity handle for a presented node; `Body.of` resolves an existing handle without moving
+## it, and a node with no handle gets one bound to it.
+func _handle_for_node(body: Node3D) -> BODY_HANDLE:
+	if not is_instance_valid(body):
+		return null
+	return BODY_HANDLE.for_id(PONY_ID.of(body), body)
 
 
-## The same typed values, so a provider form that arrives after the default still refreshes when a
-## source's own form has the same empty form id and revision as the default own form.
-func _same_form(a: BODY_FORM.BodyForm, b: BODY_FORM.BodyForm) -> bool:
-	if a == null or b == null:
-		return a == b
-	if a.pony_id != b.pony_id or a.form_id != b.form_id or a.form_name != b.form_name:
-		return false
-	if a.fit_id != b.fit_id or a.owned_mesh_meta != b.owned_mesh_meta:
-		return false
-	if a.tail_root != b.tail_root or not is_equal_approx(a.body_scale, b.body_scale):
-		return false
-	return a.rig_id == b.rig_id
+## A provider that never reports a new body does not leave the old body mid-change forever: the
+## service looks for the identity's current body, commits it when it can, and gives up otherwise.
+func _watch_changes() -> void:
+	for source: Variant in _active_by_source.keys():
+		var change: BODY_CHANGE = _active_by_source[source]
+		if not is_instance_valid(source) or not source is BODY_CHANGE_SOURCE:
+			var dead: Variant = _handles_by_source.get(source)
+			_active_by_source.erase(source)
+			_begun_by_source.erase(source)
+			_handles_by_source.erase(source)
+			_drop_body_index(change)
+			if dead is BODY_HANDLE and is_instance_valid(dead) \
+					and (dead as BODY_HANDLE).transforming():
+				(dead as BODY_HANDLE).abort_transform()
+			continue
+		var typed := source as BODY_CHANGE_SOURCE
+		if not _is_live_change(change):
+			_end_source(typed)
+			continue
+		if change.started_s <= 0.0:
+			continue
+		var age := Time.get_ticks_msec() / 1000.0 - change.started_s
+		if age < BODY_SWAP_WATCHDOG_S:
+			continue
+		_commit_survivor(typed, change)
 
 
-func _notify_bind(body: Node3D, handle: BODY_HANDLE, previous: BODY_FORM.BodyForm) -> void:
-	for binding: BODY_BINDING in _bindings:
-		if is_instance_valid(binding):
-			binding.bind_body(body, handle, previous)
-
-
-func _notify_refresh(body: Node3D, handle: BODY_HANDLE, previous: BODY_FORM.BodyForm) -> void:
-	for binding: BODY_BINDING in _bindings:
-		if is_instance_valid(binding):
-			binding.refresh_body(body, handle, previous)
-
-
-func _log_apply(body: Node3D, form: BODY_FORM.BodyForm, previous: BODY_FORM.BodyForm,
-		action: String) -> void:
-	if not L.enabled:
+## The watchdog's one attempt: the old body still standing is a cancelled change; a different
+## current body with the same identity is the replacement. No body at all is a failure.
+func _commit_survivor(source: BODY_CHANGE_SOURCE, change: BODY_CHANGE) -> void:
+	var id: String = PONY_ID.of(change.previous_body) \
+		if is_instance_valid(change.previous_body) else ""
+	if id.is_empty():
+		_end_source(source)
 		return
-	var previous_id := "none"
-	if previous != null:
-		previous_id = previous.form_id if not previous.form_id.is_empty() else "own"
-	var form_id := form.form_id if not form.form_id.is_empty() else "own"
-	var marker := form.owned_mesh_meta if not form.owned_mesh_meta.is_empty() else "-"
-	var rig_id := form.rig_id if not form.rig_id.is_empty() else "-"
-	var names := PackedStringArray()
-	for binding: BODY_BINDING in _bindings:
-		if is_instance_valid(binding):
-			var binding_name := binding.binding_id().strip_edges()
-			names.append(binding_name if not binding_name.is_empty() else "?")
-	var bindings := ",".join(names) if not names.is_empty() else "-"
-	L.debug("body=%s pony=%s form=%s fit=%s rig=%s marker=%s scale=%.3f revision=%d prev=%s action=%s bindings=%s", [
-		str(body.name), form.pony_id, form_id, form.fit_id, rig_id, marker, form.body_scale,
-		form.revision, previous_id, action, bindings])
+	var survivor := _identity_body(id, change.previous_body)
+	if survivor == null:
+		if is_instance_valid(change.previous_body):
+			var old: Variant = _handles_by_source.get(source)
+			if old is BODY_HANDLE and is_instance_valid(old) and (old as BODY_HANDLE).transforming():
+				(old as BODY_HANDLE).abort_transform()
+		_end_source(source)
+		return
+	var form := source.prepare_body(survivor, change)
+	if form == null:
+		form = BODY_FORM.default_form(survivor)
+	change.next_body = survivor
+	change.form = form
+	change.state = BODY_CHANGE.State.ADOPTED
+	var handle: Variant = _handles_by_source.get(source)
+	if handle is BODY_HANDLE and is_instance_valid(handle) and (handle as BODY_HANDLE).transforming():
+		(handle as BODY_HANDLE).commit_transform(survivor, form)
+	else:
+		var target := _handle_for_node(survivor)
+		if target != null:
+			target.apply_form(form)
+	_end_source(source)
+
+
+## The identity's current presented body in the world roster, or null.
+func _identity_body(id: String, fallback: Node3D) -> Node3D:
+	if is_instance_valid(fallback) and PONY_ID.of(fallback) == id:
+		return fallback
+	for pony: Variant in WORLD.mares():
+		if is_instance_valid(pony) and PONY_ID.of(pony as Node) == id:
+			return pony as Node3D
+	var player := WORLD.player_body()
+	if is_instance_valid(player) and PONY_ID.of(player) == id:
+		return player
+	return null

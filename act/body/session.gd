@@ -1,10 +1,10 @@
-extends "../../shared/body_binding.gd"
+extends RefCounted
 ## The act's body part: the stable mare and player handles, the injected `BodyOps` implementation
-## and the one claim lifecycle. States and the handover call this file and never a body-bound part;
+## and the one claim lifecycle. States and the act node call this file and never a body-bound part;
 ## the per-frame presentation order stays in the states.
 ##
-## The session is also a body-change binding: it registers for the act's duration so a same-node
-## form revision arrives as a refresh instead of a full suspend/resume.
+## The session watches the mare's opaque body events and keeps the act's release/rebuild verbs. It
+## never sees a provider, a change record or the old body's node.
 
 const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
@@ -12,31 +12,27 @@ const BodyOps := preload("ops.gd")
 const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
 const FaceBeat := preload("../face_beat.gd")
-const BodyChangeService := preload("../../body_change/api.gd")
 
-## The presented form changed on a retarget or a same-body refresh; the Act notes the sequence and
-## refreshes its published form id from it.
+## One form note for the Act's sequence.
 signal form_changed(form: BodyForm.BodyForm)
 
 var _mare: Body = null
 var _player: PlayerBody = null
 var _ops: BodyOps = null
-var _body_change: BodyChangeService = null
 ## True between a successful prepare and begin_exit.
 var _live := false
-## True while the handover holds the act released for a body change.
+## True while the act holds itself released for a body change.
 var _suspended := false
+## The last body scale the act presented; the same-body refresh resets the camera from it.
+var _last_scale := 1.0
 
 
-## `ops` is the injected BodyActions; `body_change` is optional in a suite. The session registers
-## itself here and unregisters in begin_exit/exit_parts.
-func _init(mare: Body, player: PlayerBody, ops: BodyOps,
-		body_change: BodyChangeService = null) -> void:
+## `ops` is the injected BodyActions. The act node observes the mare's opaque events; the session
+## keeps only the release/rebuild verbs.
+func _init(mare: Body, player: PlayerBody, ops: BodyOps) -> void:
 	_mare = mare
 	_player = player
 	_ops = ops
-	_body_change = body_change
-	_register()
 
 
 ## The mare's stable presented body.
@@ -49,39 +45,17 @@ func player() -> PlayerBody:
 	return _player
 
 
-## Internal: true after prepare succeeded and before begin_exit. Handover only.
+## Internal: true after prepare succeeded and before begin_exit. The act node only.
 func _is_live() -> bool:
 	return _live
 
 
-## Internal: bind a roster replacement before prepare. Handover only. The handle retargets once and
-## the form sequence records the adopted form.
-func _adopt_handle(body: Node3D, form: BodyForm.BodyForm) -> void:
-	if _mare == null or not is_instance_valid(body):
-		return
-	var target := form if form != null else BodyForm.default_form(body)
-	if not _retarget(body, target):
-		return
-	form_changed.emit(target)
 
-
-## Retarget this act's one handle through the component's documented path. `for_id` returns the
-## handle for the identity; it must be this session's handle or the act would resume on a body it
-## does not own.
-func _retarget(body: Node3D, form: BodyForm.BodyForm) -> bool:
-	if _mare == null or _mare.id().is_empty():
-		return false
-	return Body.for_id(_mare.id(), body, form) == _mare
-
-
-## Internal: unregister, call the actions' graph break, null the ops and handles, and break the
-## session/actions/context cycle at the end of Finish.
+## Internal: break the actions' graph and drop the handles at the end of Finish.
 func release_graph() -> void:
-	_unregister()
 	if _ops != null:
 		_ops.release_graph()
 	_ops = null
-	_body_change = null
 	_mare = null
 	_player = null
 	_live = false
@@ -97,6 +71,7 @@ func prepare_act(climax_seconds: float) -> bool:
 		return false
 	_live = true
 	_suspended = false
+	_last_scale = _mare.form().body_scale if _mare.form() != null else 1.0
 	return true
 
 
@@ -112,7 +87,6 @@ func enter_act() -> void:
 func exit_parts() -> void:
 	_live = false
 	_suspended = false
-	_unregister()
 	if _ops != null:
 		_ops.release_parts()
 
@@ -123,16 +97,14 @@ func exit_end() -> void:
 		_ops.release_end()
 
 
-## The act has begun its one restore: the session stops taking form refreshes and unregisters its
-## body-change binding. The last-resort unregister when the node is freed without Finish.
+## The act has begun its one restore: the session stops taking form refreshes.
 func begin_exit() -> void:
 	_live = false
 	_suspended = false
-	_unregister()
 
 
 ## Run the release plan. The old body may already be gone; this is cleanup, not a live-body
-## operation. A failed plan is remembered so the handover can route the act to its one exit.
+## operation. A failed plan is remembered so the act node can route the act to its one exit.
 func suspend_for_swap() -> bool:
 	if _ops == null:
 		return false
@@ -143,47 +115,39 @@ func suspend_for_swap() -> bool:
 	return true
 
 
-## Retarget to the new body and attach every body-bound part. False when the body is invalid, the
-## session is not suspended, or the pose rebuild is refused; the session then stays suspended for
-## the one exit to release.
-func resume_after_swap(body: Node3D, form: BodyForm.BodyForm) -> bool:
-	if not _suspended or _ops == null or _mare == null or not is_instance_valid(body):
+## Attach every body-bound part to the body the handle now presents. False when the session is not
+## suspended or the pose rebuild is refused; the session then stays suspended for the one exit to
+## release.
+func resume_after_swap() -> bool:
+	if not _suspended or _ops == null or _mare == null or not _mare.live():
 		return false
-	var target := form if form != null else BodyForm.default_form(body)
-	if not _retarget(body, target):
+	var form := _mare.form()
+	if form == null:
 		return false
-	if not _ops.resume(target):
+	if not _ops.resume(form):
 		return false
 	_suspended = false
-	form_changed.emit(target)
+	_last_scale = form.body_scale
+	form_changed.emit(form)
 	return true
 
 
-## The body_change binding name, for the service log.
-func binding_id() -> String:
-	return "act_body"
+## One same-body form revision: refresh the non-pose parts and tell the Act once. A revision
+## before the act prepared has no parts to refresh, but the act still notes the presented form.
+func refresh_after_form() -> void:
+	if _mare == null or _suspended:
+		return
+	var form := _mare.form()
+	if form == null:
+		return
+	if not _live or _ops == null:
+		_last_scale = form.body_scale
+		form_changed.emit(form)
+		return
+	_ops.refresh(_last_scale)
+	_last_scale = form.body_scale
+	form_changed.emit(form)
 
-
-## The body_change first-bind hook; the handle already carries the form it presents.
-func bind_body(body: Node3D, handle: Body, previous: BodyForm.BodyForm) -> void:
-	if _mare == null or handle != _mare:
-		return
-	if not is_instance_valid(body) or not _mare.presented_is(body):
-		return
-	if not _live or _suspended or _ops == null:
-		return
-	_apply_refresh(previous)
-
-
-## The body_change same-body revision hook; forwards to the same refresh path when the body matches.
-func refresh_body(body: Node3D, handle: Body, previous: BodyForm.BodyForm) -> void:
-	if _mare == null or handle != _mare:
-		return
-	if not is_instance_valid(body) or not _mare.presented_is(body):
-		return
-	if not _live or _suspended or _ops == null:
-		return
-	_apply_refresh(previous)
 
 
 # Face moments: the Act names the moment, the body owns the beat table and the view.
@@ -367,22 +331,3 @@ func debug_face_sync_settings(debug: bool) -> void:
 
 ## One same-body form revision: capture the previous scale, replace the form, refresh the
 ## non-pose parts, then tell the Act once.
-func _apply_refresh(previous: BodyForm.BodyForm) -> void:
-	if _mare == null or _ops == null:
-		return
-	var previous_scale := previous.body_scale if previous != null else 1.0
-	_ops.refresh(previous_scale)
-	form_changed.emit(_mare.form())
-
-
-func _register() -> void:
-	if _mare == null or not is_instance_valid(_body_change):
-		return
-	_body_change.register_binding(self)
-
-
-## The service holds bindings strongly, so a freed service is the one case that must not be
-## called; every unregister path stays safe to repeat.
-func _unregister() -> void:
-	if is_instance_valid(_body_change):
-		_body_change.unregister_binding(self)

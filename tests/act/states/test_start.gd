@@ -27,6 +27,8 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -182,6 +184,27 @@ class StubOps extends BODY_OPS:
 			ctx.camera.enter(ctx.request.pose)
 		if ctx.placement != null:
 			ctx.placement.place()
+
+
+## The anatomy stage's one player handle, recording the pelvis reset a body change must issue.
+class StubAnonBody extends ANATOMY_CORE.AnonBody:
+	var resets := 0
+
+	func _init() -> void:
+		pass
+
+	func reset_pelvis() -> void:
+		resets += 1
+
+
+class StubStage extends STAGE:
+	var anon_body := StubAnonBody.new()
+
+	func _init() -> void:
+		pass
+
+	func anon() -> ANATOMY_CORE.AnonBody:
+		return anon_body
 
 
 ## Her authored neck line and the pose config the placement reads, without a pose engine.
@@ -410,6 +433,7 @@ var _hud: StubHud
 var _dialogue: StubDialogue
 ## The one real placement a case drives; released at the next case and at teardown.
 var _placement: PLACEMENT = null
+var _stage: StubStage = null
 ## The shared ledger order the fakes and the probe append to; one array, cleared per case.
 var _log: Array[String] = []
 var _looks: Array[Vector2] = []
@@ -483,6 +507,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
 	var placement := StubPlacement.new()
 	placement.log = _log
+	_stage = StubStage.new()
 	_rig.log = _log
 	var request := Types.ActStartRequest.new()
 	request.initiator = Types.Initiator.PLAYER
@@ -509,6 +534,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.placement = placement
 	ctx.hands = HANDS.new(ctx)
 	ctx.camera = CAMERA.new(ctx, ctx.hands, _view)
+	ctx.anatomy_stage = _stage
 	ctx.hud = _hud
 	ctx.dialogue = _dialogue
 	var ops := StubOps.new()
@@ -714,7 +740,6 @@ func _check_placement_form() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var placement := _new_placement(ctx)
-	ctx.handover = null
 	var ordinary: float = placement.call("_gap")
 	var form := ctx.mare.form()
 	form.rig_id = "celestia"
@@ -851,9 +876,9 @@ func _check_placement_writes() -> void:
 	check_approx(flat, gap, "his spot carries the configured gap offset", 0.001)
 
 
-## A body change re-solves the presented form's gap, eye line, root, yaw and aim and re-locks the
-## view from that spot. The start's placement is not kept: the new form's entrance offset reaches
-## his spot, never his eye line, and the taller neck raises the aim from that eye.
+## A body change re-solves the presented form's eye line, aim and view but keeps the start's rig
+## spot and yaw. The new form's entrance offset must never walk him forward; the taller neck still
+## raises the aim from the new eye.
 func _check_refit() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
@@ -862,6 +887,7 @@ func _check_refit() -> void:
 	check(placement.place(), "the placement writes before the body change")
 	var eye := _rig._stand_eye
 	var spot := _rig.global_position
+	var yaw := _rig.rotation.y
 	var first_pitch := _rig._pitch
 	var facings := _view.facings
 	_view.reset_facing()
@@ -871,22 +897,19 @@ func _check_refit() -> void:
 	form.body_scale = 1.2
 	form.rig_id = "celestia"
 	ctx.mare._set_form(form)
+	_stage.anon_body.resets = 0
 	check(placement.refit(), "the body change re-solves the presented form")
+	check_eq(_stage.anon_body.resets, 1,
+		"the view-only refit clears the old body's pelvis handshake")
 	check_eq(_view.facings, facings + 1, "the body change re-locks the new placed facing")
-	check(_view.facing.origin.is_equal_approx(_rig.global_position),
-		"the facing lock stands on the new spot")
-	check(_rig.global_position.distance_to(spot) > 0.01, "the body change moves his spot")
-	var old_flat := Vector2(spot.x - _mare.global_position.x,
-		spot.z - _mare.global_position.z).length()
-	var new_flat := Vector2(_rig.global_position.x - _mare.global_position.x,
-		_rig.global_position.z - _mare.global_position.z).length()
-	check_approx(new_flat - old_flat,
-		(BODY_RIG.rear_of("celestia").z - BODY_RIG.MARE_REAR_Z) * 1.2,
-		"the new form's entrance offset re-solves the gap", 0.001)
+	check(_view.facing.origin.is_equal_approx(spot),
+		"the facing lock stands on the kept spot")
+	check(_rig.global_position.is_equal_approx(spot), "the body change keeps his spot")
+	check(_rig.rotation.y == yaw, "the body change keeps his yaw")
 	check(_rig._stand_eye > eye, "a royal body raises his eye scale")
 	check(_rig._pitch > first_pitch, "the taller neck raises the aim from the new eye")
 	check(_looks[_looks.size() - 1] == Vector2(_rig.rotation.y, _rig._pitch),
-		"the re-solved look carries the new yaw and aim")
+		"the refit writes the new aim on the kept yaw")
 	var last := _view.order.size() - 1
 	check_eq(_view.order[last - 2], "facing", "the refit re-locks before it re-reads its base")
 	check_eq(_view.order[last - 1], "prepare", "the refit re-reads its base")

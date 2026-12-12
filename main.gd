@@ -234,8 +234,8 @@ func _on_act_exited(act: Node) -> void:
 		_live_act = null
 
 
-func _make_initiator(pony: Node3D, mares_service: MARES, heat: HEAT) -> Node:
-	return MARE_INITIATOR.new(pony, act_lock, mares_service, dialogue, heat)
+func _make_initiator(pony: Node3D, heat: HEAT) -> Node:
+	return MARE_INITIATOR.new(pony, act_lock, dialogue, heat)
 
 
 func _on_settings_page(page: Node) -> void:

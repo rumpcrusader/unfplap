@@ -9,18 +9,18 @@ or spawned without a hook is still found. A provider id with no live body keeps 
 
 `act_ready(id)` is the durable predicate: the identity gate (adult, participant, provider assertion)
 and the relationship row (romance eligible and the love level meeting the Promiscuity floor).
-`available_body(body)` is the transient half for the world-side initiators and the Act's stable
-handle: awake and not held. The world gate is `world`'s;
-"an act is live" is `act_lock`'s.
+`Body.available()` is the transient half for the world-side initiators and the Act's stable handle:
+awake and not held. The world gate is `world`'s; "an act is live" is `act_lock`'s.
 
-`all_act_ready()` returns the reused, read-only row array. `body(id)` resolves the live body for the
-Act and for a body swap. Two live bodies can share a stable id while a provider stages a shape: the
-identity handle the body component holds is the authority, and the roster does not answer with a
-body the handle does not present.
+`all_act_ready()` returns the reused, read-only row array. The roster holds the shared body handle
+for every live id and asks `reconciled(handle)` whether a presented body has been through a pass;
+the Act waits on that after a body swap instead of resolving a node. Two live bodies can share a
+stable id while a provider stages a shape: the identity handle the body component holds is the
+authority, and the roster does not answer with a body the handle does not present.
 
 The roster creates and removes `MareInitiator` for every act-ready mare, `Heat` for every live adult
-mare and `Anatomy` for an anatomy target. The nodes are parented to the body and recreated after a
-body swap. The mare anatomy node is the membership: the form pipeline presents a body only when the
+mare and `Anatomy` for an anatomy target. It attaches them through the body handle and recreates
+them after a body swap. The mare anatomy node is the membership: the form pipeline presents a body only when the
 roster has given it that node, and freeing the node withdraws her presentation. The same scan hands
 every live adult mare to the audio service, which owns her outside-act pack smack; a young pony is
 never handed over, and a vetoed act or anatomy target still is, because the smack itself belongs to
@@ -35,7 +35,7 @@ belongs to it, and the character target takes none, so the Characters selector c
 a mare who opted out of acts or anatomy. A young player form blocks every act; the Act runs that
 read in its own start checks.
 
-The identity predicate decides adulthood and sex once and is private to this service. The id-only
+The identity predicate decides adulthood and sex in one place and is private to this service. The id-only
 form answers for a body that is not spawned yet, using the named shape's population identity. The
 witness age is the only age-shaped answer the mod gives, and it exists for witness wording alone.
 
@@ -68,14 +68,13 @@ The stored consent block is resolved by `config`, from the consent defaults, a p
 the player's differences. The gate does not read it: the live consent question and what each key means
 belong to the Act consent part, which reads the block through `config`.
 
-## Records
+## Reads and caching
 
-Nothing here is stored or saved. A live body's identity record is built on its first capability read
-and is rebuilt only when its era moves: a new identity, a settings generation or a provider
-revision. A capability read is therefore a lookup and a predicate, cheap enough for the discovery
-loops that call it every frame. The shape identities used for a body that is not spawned belong to
-one world and are cleared with it. A settings or provider edit asks the next scan to re-ask the
-gate, so a veto or a new allowance takes effect on the next frame.
+Nothing here is stored or saved. A live body's identity facts are read from its handle at use, and
+the provider assertion and participation block are read from `config` at use, so a new identity or
+a settings edit is seen by the next read. The shape identities used for a body that is not spawned
+are cached for one world and cleared with it. A settings or provider edit asks the next scan to
+re-ask the gate, so a veto or a new allowance takes effect on the next frame.
 
 ## Boundary
 

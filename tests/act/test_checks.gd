@@ -15,22 +15,15 @@ const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 
 
-## The roster's two durable/transient predicates, scripted per case.
+## The roster's durable predicate, scripted per case.
 class StubMares extends MARES:
 	var durable := true
-	var available_now := true
 
 	func _init() -> void:
 		pass
 
 	func act_ready(_id: String) -> bool:
 		return durable
-
-	func available(_pony: Node) -> bool:
-		return available_now and is_instance_valid(_pony)
-
-	func available_body(body: BODY) -> bool:
-		return available_now and body != null
 
 
 class FakeWorld extends Node:
@@ -111,14 +104,18 @@ func _check_world_gate() -> void:
 	check(CHECKS.can_start(_ctx), "a ready world with a ready mare can start")
 
 
-## Her body and the roster's two predicates close the start.
+## Her body and the roster's durable predicate close the start.
 func _check_roster_gate() -> void:
 	_mares.durable = false
 	check(not CHECKS.can_start(_ctx), "a mare who is not durably ready cannot start")
 	_mares.durable = true
-	_mares.available_now = false
-	check(not CHECKS.can_start(_ctx), "a mare who is not available cannot start")
-	_mares.available_now = true
+	var sleeper := FakeCradleMare.new()
+	sleeper.sleeping = true
+	root.add_child(sleeper)
+	_ctx.mare = BODY.new(sleeper, "sleeping", null)
+	check(not CHECKS.can_start(_ctx), "a sleeping mare is not available")
+	sleeper.free()
+	_ctx.mare = BODY.new(_mare, "check_mare", null)
 	var parked := Node3D.new()
 	_ctx.mare = BODY.new(parked, "parked", null)
 	check(not CHECKS.can_start(_ctx), "a body outside the tree cannot start")
@@ -167,19 +164,18 @@ func _check_pose_place() -> void:
 	check(CHECKS.can_place(_ctx), "the standing pose needs no bed")
 
 
-## The cradle's own hold: the roster reports her held by design, so the carry's rows stand in — and
-## her sleep and doze still refuse the act.
+## The cradle's own hold: the source's carry is the hold, so its rows stand in — and her sleep and
+## doze still refuse the act.
 func _check_cradle_gate() -> void:
 	var mare := FakeCradleMare.new()
 	root.add_child(mare)
 	_ctx.mare = BODY.new(mare, "check_cradle", null)
 	_ctx.request.mare = mare
 	_ctx.request.source = CHECKS.CRADLE
-	_mares.available_now = false
 	check(not CHECKS.can_start(_ctx), "a cradle without his carry cannot start")
 	_reach.set("held", mare)
 	_reach.set("cradled", true)
-	check(CHECKS.can_start(_ctx), "his own carry starts while the roster reports her held")
+	check(CHECKS.can_start(_ctx), "his own carry starts the cradle source")
 	mare.sleeping = true
 	check(not CHECKS.can_start(_ctx), "a pony asleep in his arms cannot start")
 	mare.sleeping = false
@@ -194,7 +190,6 @@ func _check_cradle_gate() -> void:
 	_reach.set("cradled", false)
 	check(not CHECKS.can_start(_ctx), "empty arms close the cradle")
 	_ctx.request.source = ""
-	_mares.available_now = true
 	check(CHECKS.can_start(_ctx), "the other sources keep the roster's row")
 	_ctx.mare = BODY.new(_mare, "check_mare", null)
 	_ctx.request.mare = _mare

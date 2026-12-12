@@ -36,10 +36,10 @@ with it.
 
 ## The pony record
 
-The Act resolves the live body through `mares.body(id)` and holds a stable body handle on its own
-context. There is no pony runtime: the roster still resolves the body, the handle re-points through
-the act's body session when a body change lands, and the context carries the per-frame values. It is
-a value the Act fills, not a locator.
+The Act builds a stable body handle with `Body.for_id` and holds it on its own context. There is no
+pony runtime: after a body change the Act asks the roster's `reconciled(handle)` before rebuilding,
+the handle re-points through the act's body session when the change lands, and the context carries
+the per-frame values. It is a value the Act fills, not a locator.
 
 ## Views
 

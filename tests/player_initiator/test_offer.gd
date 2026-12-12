@@ -104,14 +104,6 @@ class StubMares extends MARES:
 	func all_act_ready() -> Array[Types.ActReady]:
 		return rows
 
-	func available(pony: Node) -> bool:
-		return is_instance_valid(pony)
-
-	func body(id: String) -> Node3D:
-		for row: Types.ActReady in rows:
-			if row.id == id:
-				return row.body
-		return null
 
 
 ## The HUD's one idle-hint writer and its toast line.

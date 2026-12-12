@@ -5,7 +5,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const FACTS := preload("res://mods/unfplap/history/facts.gd")
 const TEXT := preload("res://mods/unfplap/history/text.gd")
 
@@ -29,14 +28,14 @@ static func observers(game: Node, service: MARES, partner: Node3D) -> Array:
 		var observer: Node3D = node as Node3D
 		if observer == null or observer == partner or not observer.is_inside_tree():
 			continue
-		if bool(observer.get("sleeping")):
+		var body := Body.of(observer)
+		if body.sleeping():
 			continue
 		if service.witness_age(observer) != MARES.Age.ADULT:
 			continue
-		var observer_id := _pony_id(observer)
+		var observer_id := body.id()
 		if observer_id.is_empty():
 			continue
-		var body := Body.of(observer)
 		var seen := body.can_see(partner)
 		var heard := false if seen else body.can_hear(partner)
 		if not seen and not heard:
@@ -70,19 +69,16 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 		var observer: Node3D = node as Node3D
 		if observer == null or observer == partner or not observer.is_inside_tree():
 			continue
-		if bool(observer.get("sleeping")):
+		var body := Body.of(observer)
+		if body.sleeping() or body.identity() == null:
 			continue
-		var identity: Variant = observer.get("identity")
-		if identity == null:
-			continue
-		var observer_id := _pony_id(observer)
+		var observer_id := body.id()
 		if observer_id.is_empty():
 			continue
 		var kind := service.witness_age(observer)
 		if kind == MARES.Age.NONE:
 			continue
 		var young := kind == MARES.Age.YOUNG
-		var body := Body.of(observer)
 		var seen := body.can_see(partner)
 		var heard := false
 		if not seen:
@@ -113,7 +109,3 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 		row.text = text
 		out.append(row)
 	return out
-
-
-static func _pony_id(observer: Node3D) -> String:
-	return PONY_ID.from(str(observer.get_meta("relationship_id", "")), observer.get("identity"))

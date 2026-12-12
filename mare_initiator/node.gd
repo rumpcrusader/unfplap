@@ -13,7 +13,6 @@ const PlayerBody := preload("../body/player_body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
-const Mares := preload("res://mods/unfplap/mares/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
 const POLICY := preload("policy.gd")
@@ -27,7 +26,6 @@ const ROUTE := preload("route.gd")
 var _mare: Node3D
 var _body: Body
 var _lock: ActLock
-var _mares: Mares
 var _dialogue: Dialogue
 var _heat: Heat
 var _pace: PACE = PACE.new()
@@ -52,11 +50,10 @@ var _was_locked := false
 var _player_pony := false
 
 
-func _init(mare: Node3D, lock: ActLock, mares: Mares, dialogue: Dialogue, heat: Heat) -> void:
+func _init(mare: Node3D, lock: ActLock, dialogue: Dialogue, heat: Heat) -> void:
 	_mare = mare
 	_body = Body.for_id(_venue.pony_id(mare), mare)
 	_lock = lock
-	_mares = mares
 	_dialogue = dialogue
 	_heat = heat
 	_options = OPTIONS.new(_venue)
@@ -140,7 +137,7 @@ func start_now(pose := "") -> bool:
 
 func _consider() -> void:
 	var id := _venue.pony_id(_mare)
-	if id.is_empty() or not _mares.available_body(_body):
+	if id.is_empty() or not _body.available():
 		return
 	if not _pace.ready(id, _in_heat()) or not _pace.retry_ready(id):
 		return

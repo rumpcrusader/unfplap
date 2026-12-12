@@ -352,5 +352,5 @@ func _no_act(_request: Types.ActStartRequest) -> Node:
 	return null
 
 
-func _no_initiator(_pony: Node3D, _mares: MARES, _heat: Node) -> Node:
+func _no_initiator(_pony: Node3D, _heat: Node) -> Node:
 	return null

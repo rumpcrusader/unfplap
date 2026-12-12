@@ -80,10 +80,10 @@ static func for_pose(mares: Mares, body: Node3D, pose: String) -> Proposal:
 		var bed := WORLD.bed_for_cradle(body) if source == CRADLE else PLACE.resolve_bed(body)
 		if bed == null or handle == null:
 			return null
-		if not PLACE.read(mares, body, handle, pose, source, bed).ok:
+		if not PLACE.read(body, handle, pose, source, bed).ok:
 			return null
 		return _proposal(row, pose, source, bed)
-	var read := PLACE.read(mares, body, handle, pose, "", null)
+	var read := PLACE.read(body, handle, pose, "", null)
 	if read.ok:
 		return _proposal(row, pose, "", null)
 	if read.need > 0:
@@ -117,7 +117,7 @@ static func _cradle(mares: Mares) -> Proposal:
 	var handle := SENSOR.handle(row)
 	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, body, handle, CATALOG.MISSIONARY, CRADLE, bed)
+	var read := PLACE.read(body, handle, CATALOG.MISSIONARY, CRADLE, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, CRADLE, bed)
@@ -135,7 +135,7 @@ static func _bed_side(mares: Mares) -> Proposal:
 	var handle := SENSOR.handle(row)
 	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, partner, handle, CATALOG.MISSIONARY, BED_SIDE, bed)
+	var read := PLACE.read(partner, handle, CATALOG.MISSIONARY, BED_SIDE, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, BED_SIDE, bed)
@@ -152,7 +152,7 @@ static func _lying(mares: Mares) -> Proposal:
 	var handle := SENSOR.handle(row)
 	if bed == null or handle == null:
 		return null
-	var read := PLACE.read(mares, row.body, handle, CATALOG.MISSIONARY, ALREADY_LYING, bed)
+	var read := PLACE.read(row.body, handle, CATALOG.MISSIONARY, ALREADY_LYING, bed)
 	if not read.ok:
 		return null
 	return _proposal(row, CATALOG.MISSIONARY, ALREADY_LYING, bed)
@@ -167,7 +167,7 @@ static func _standing(mares: Mares) -> Proposal:
 		var handle := SENSOR.handle(row)
 		if handle == null:
 			continue
-		var read := PLACE.read(mares, row.body, handle, CATALOG.STANDING, "", null)
+		var read := PLACE.read(row.body, handle, CATALOG.STANDING, "", null)
 		if read.ok:
 			return _proposal(row, CATALOG.STANDING, "", null)
 		if read.need > 0:

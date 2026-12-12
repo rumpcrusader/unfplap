@@ -1,23 +1,16 @@
 extends "res://mods/unfplap/shared/service.gd"
-## MARES -- world service. The one read view over live mares and how close each is to an act, plus
-## the per-mare nodes: MareInitiator where she is act-ready, Heat wherever she is a live adult and
-## Anatomy where the anatomy targets her.
+## MARES -- world service. The one roster over live mares: the scan and its published act-ready
+## rows, the durable readiness predicate, the per-mare nodes MareInitiator, Heat and Anatomy, and
+## the identity gate they share.
 ##
 ## Readiness splits in two. The durable half is her identity and the relationship row, safe to ask
-## again at any time; the transient half is whether she is awake and unheld this frame, so the row
-## array is reused and read-only.
-##
-## It also owns the permanent identity gate: one cached record per body, the provider's `eligible`
-## assertion, the participation veto, a shape's identity for a body with no live node, and the
-## witness age. The rules stay private; a caller asks for a capability and reads no age or sex.
+## again at any time; the transient half is whether she is awake and unheld, which the body handle
+## answers. The gate reads the body's identity facts at use and the provider overlay from config.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const SCENE := preload("res://mods/unfplap/mares/scene.gd")
-const POLICY := preload("res://mods/unfplap/mares/policy.gd")
-const FACTS := preload("res://mods/unfplap/mares/facts.gd")
-const IDENTITY_RECORD := preload("res://mods/unfplap/mares/identity_record.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
+const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
@@ -56,7 +49,11 @@ const _TARGET_KEYS := {
 }
 
 var _rows: Array[Types.ActReady] = []
+## The live body and its shared identity handle, by stable id.
 var _bodies: Dictionary[String, Node3D] = {}
+var _handles: Dictionary[String, Body] = {}
+## Id -> the presented body the pass last reconciled, as the body handle's opaque token.
+var _synced: Dictionary[String, int] = {}
 ## The active pass. Its roster snapshot is the index the cursor walks; the rows it builds wait
 ## here until the whole roster is done, so the published snapshot never turns partial mid-second.
 var _scan_ponies: Array[Node3D] = []
@@ -67,18 +64,16 @@ var _scanning := false
 ## Nodes the pass decided to remove. They stay valid until the new snapshot publishes, because a
 ## still-published row may carry one of them.
 var _stale_nodes: Array[Node] = []
-## The entry's initiator factory: called with (pony, mares, heat), returns the node.
+## The entry's initiator factory: called with (pony, heat), returns the node.
 var _initiator_factory: Callable
 var _anatomy_core: AnatomyCore
 ## The audio service that owns the outside-act pack smack; null until `wire()`.
 var _audio: AUDIO = null
 var _scan_left := 0.0
-## False once the entry shuts the service down: every capability read answers no.
+## False once the entry shuts the service down: every roster read answers no.
 var _live := true
-## Pony instance -> its typed identity record. Cleared with the world.
-var _identity_records: Dictionary = {}
-## The one scene boundary, and the shape identities it caches for this world.
-var _scene := SCENE.new()
+## Shape id -> its population identity, for one world. A null entry is a shape with none.
+var _shape_identities: Dictionary[String, Resource] = {}
 
 
 func _init(initiator_factory: Callable, anatomy_core: AnatomyCore) -> void:
@@ -132,20 +127,26 @@ func _slice() -> void:
 		_scan_cursor = (_scan_cursor + 1) % _scan_ponies.size()
 		walked += 1
 		if is_instance_valid(pony):
-			var id := PONY_ID.of(pony)
 			# A swap can leave a staging body beside the real one for the same id. The identity
 			# handle is the authority; skip any body it does not present so a prop cannot replace
-			# her row. The presented body is taken when the pass reaches it; if it is absent, the
-			# id is dropped for this pass rather than answered with the prop.
+			# her row. A handle that lost its body is claimed by the live one; a handle in a
+			# change is left alone until the change commits.
 			var handle := Body.of(pony)
-			var presented := handle == null or not handle.live() or handle.presented_is(pony)
+			var id := handle.id()
+			if not id.is_empty() and not handle.live():
+				handle = Body.for_id(id, pony)
+			var presented := handle.live() and handle.presented_is(pony)
 			if not id.is_empty() and presented and not _scan_seen.has(id):
 				_scan_seen[id] = true
 				_bodies[id] = pony
-				var ready := act_ready(id)
-				_sync_nodes(pony, ready)
+				_handles[id] = handle
+				var profile := _profile(id)
+				var ready := _participates(handle, profile, "acts") \
+						and _relationship_ok(pony, id)
+				_sync_nodes(handle, pony, profile, ready)
+				_synced[id] = handle.presented_id()
 				if ready:
-					_scan_rows.append(_row(pony, id))
+					_scan_rows.append(_row(handle, pony, id))
 		if _scan_cursor == 0:
 			complete = true
 			break
@@ -162,6 +163,8 @@ func _finish_pass() -> void:
 	for id: String in _bodies.keys():
 		if not _scan_seen.has(id):
 			_bodies.erase(id)
+			_handles.erase(id)
+			_synced.erase(id)
 	_free_stale()
 	_scan_left = SCAN_SECONDS
 	_scanning = false
@@ -192,42 +195,33 @@ func _on_config_changed() -> void:
 	_scan_left = 0.0
 
 
-## A world enter: every capability read answers again and the last world's records are gone.
+## A world enter: every roster read answers again and the last world's bodies are gone.
 func on_world(_host: Node) -> void:
 	_live = true
-	_identity_records.clear()
-	_scene.clear()
 	_clear()
 
 
-## The world closed: the records belonged to the bodies that are gone, but the gate still answers.
+## The world closed: the bodies belonged to it, so the roster is empty.
 func on_world_closed() -> void:
 	_clear()
-	_identity_records.clear()
-	_scene.clear()
 
 
-## The process exit: every capability read answers no.
+## The process exit: every roster read answers no.
 func shutdown() -> void:
 	set_physics_process(false)
 	CHANGE.off_changed(Callable(self, "_on_config_changed"))
 	_live = false
 	_clear()
-	_identity_records.clear()
-	_scene.clear()
 
 
 ## One capability answer for a consumer, called in per-frame discovery loops.
-## Cheap: the cached identity record, provider assertion, stable id and the veto.
 func eligible(pony: Node, target: Target) -> bool:
 	if not _live or not is_instance_valid(pony):
 		return false
 	if not _TARGET_KEYS.has(target):
 		return false
-	var record := _identity_record(pony)
-	if record.id.is_empty():
-		return false
-	return POLICY.participates_identity(record, str(_TARGET_KEYS[target]))
+	var handle := Body.of(pony)
+	return _participates(handle, _profile(handle.id()), str(_TARGET_KEYS[target]))
 
 
 ## The character answer for a body that is not live, from a named shape's scene identity.
@@ -235,101 +229,47 @@ func eligible_id(id: String) -> bool:
 	var mare_id := id.strip_edges()
 	if mare_id.is_empty() or not _live:
 		return false
-	var pony := _scene.live_pony(mare_id)
-	if is_instance_valid(pony):
-		return eligible(pony, Target.CHARACTER)
-	var identity := _scene.shape_identity(mare_id)
+	var identity := _shape_identity(mare_id)
 	if identity == null:
 		return false
-	var profile: Dictionary = C.char(mare_id).identity
-	var facts := FACTS.empty()
-	facts["id"] = mare_id
-	facts["has_identity"] = true
+	var profile := _profile(mare_id)
 	var filly: Variant = identity.get("filly")
 	var stallion: Variant = identity.get("stallion")
-	facts["is_filly"] = filly is bool and filly
-	facts["is_stallion"] = stallion is bool and stallion
-	facts["eligible"] = profile.get("eligible", null)
-	facts["participation"] = profile.get("participation", {})
-	return POLICY.participates(facts, "")
+	return _adult_mare(true, false, filly is bool and filly, stallion is bool and stallion,
+		profile.get("eligible", null))
 
 
-## The witness age category. This is the only place a consumer needs the age instead of a
-## capability.
+## A witness needs the category rather than a capability, so this is the one age-shaped read.
 func witness_age(pony: Node) -> Age:
 	if not _live or not is_instance_valid(pony):
 		return Age.NONE
-	var record := _identity_record(pony)
-	match FACTS.age_kind(record.has_identity, record.is_player_pony, record.is_filly,
-			record.eligible_assertion()):
-		FACTS.AgeKind.ADULT:
-			return Age.ADULT
-		FACTS.AgeKind.YOUNG:
-			return Age.YOUNG
-		_:
-			return Age.NONE
-
-
-## One pony's cached identity record; a moved era rebuilds it.
-func _identity_record(pony: Node) -> IDENTITY_RECORD.IdentityRecord:
-	var key := int(pony.get_instance_id())
-	var identity: Variant = pony.get("identity")
-	var era := _identity_era(pony, identity)
-	var cached: Variant = _identity_records.get(key)
-	if cached is IDENTITY_RECORD.IdentityRecord:
-		var known := cached as IDENTITY_RECORD.IdentityRecord
-		if known.era == era:
-			return known
-	var record := IDENTITY_RECORD.IdentityRecord.new()
-	record.era = era
-	record.has_identity = identity != null
-	record.is_player_pony = _is_player_pony(pony)
-	record.is_filly = identity != null and identity.get("filly") == true
-	record.is_stallion = identity != null and identity.get("stallion") == true
-	record.id = PONY_ID.from(str(pony.get_meta("relationship_id", "")), identity)
-	var profile: Dictionary = C.char(record.id).identity
-	var assertion: Variant = profile.get("eligible", null)
-	record.has_eligible_assertion = assertion is bool
-	record.eligible = assertion is bool and bool(assertion)
-	var participation: Variant = profile.get("participation", {})
-	record.participation = participation if participation is Dictionary else {}
-	_identity_records[key] = record
-	return record
-
-
-## The era of one record: four integers mixed without an allocation.
-func _identity_era(pony: Node, identity: Variant) -> int:
-	var identity_id := 0
-	if identity is Object and is_instance_valid(identity):
-		identity_id = int((identity as Object).get_instance_id())
-	var era := C.generation
-	era = era * 31 + C.provider_revision
-	era = era * 31 + identity_id
-	return era * 31 + hash(str(pony.get_meta("relationship_id", "")))
-
-
-func _is_player_pony(pony: Node) -> bool:
-	if not is_instance_valid(pony):
-		return false
-	return pony.name == "PlayerPony" or is_instance_valid(pony.get("rig"))
+	var handle := Body.of(pony)
+	var profile := _profile(handle.id())
+	return _age_kind(handle.has_identity(), _is_player(handle), handle.is_filly(),
+		profile.get("eligible", null))
 
 
 ## The durable predicate only: identity through the gate, the relationship row read here.
 func act_ready(id: String) -> bool:
-	var pony := body(id)
-	if not is_instance_valid(pony):
+	if not _live:
 		return false
-	if not eligible(pony, Target.ACT):
+	var pony := _body(id)
+	var handle := _handle(id)
+	if handle == null or not is_instance_valid(pony):
 		return false
-	return _relationship_ok(pony, id)
+	return _participates(handle, _profile(id), "acts") and _relationship_ok(pony, id)
 
 
-## The handle form, so the Act never unwraps her node; the initiators keep the node form because
-## they run outside it.
-func available_body(body: Body) -> bool:
-	if body == null or not body.live() or body.sleeping():
-		return false
-	return not body.is_held()
+## True when the roster has reconciled the body this handle presents, or when it knows no body for
+## her id. The Act waits on this after a body change instead of resolving her node.
+func reconciled(handle: Body) -> bool:
+	if handle == null or not _live:
+		return true
+	var id := handle.id()
+	if id.is_empty() or not _synced.has(id):
+		return true
+	var token: Variant = _synced.get(id)
+	return token is int and int(token) == handle.presented_id()
 
 
 ## Every act-ready mare. The same array every call; iterate it, never write it.
@@ -337,22 +277,28 @@ func all_act_ready() -> Array[Types.ActReady]:
 	return _rows
 
 
-## The live body for an id, or null.
-func body(id: String) -> Node3D:
+func _body(id: String) -> Node3D:
 	var value: Variant = _bodies.get(id)
-	if not is_instance_valid(value) or not value is Node3D:
-		return null
-	return value as Node3D
+	if value is Node3D and is_instance_valid(value):
+		return value as Node3D
+	return null
+
+
+func _handle(id: String) -> Body:
+	var value: Variant = _handles.get(id)
+	if value is Body and is_instance_valid(value):
+		return value as Body
+	return null
 
 
 ## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
 ## initiator for an act-ready mare. A node that should not exist is collected for the publish.
-func _sync_nodes(pony: Node3D, ready: bool) -> void:
-	var adult := eligible(pony, Target.CHARACTER)
-	var anatomy_ok := eligible(pony, Target.ANATOMY)
-	var heat := _sync(pony, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
-	_sync(pony, Anatomy.NODE_NAME, anatomy_ok, _make_anatomy.bind(pony, heat))
-	_sync(pony, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
+func _sync_nodes(handle: Body, pony: Node3D, profile: Dictionary, ready: bool) -> void:
+	var adult := _participates(handle, profile, "")
+	var anatomy_ok := _participates(handle, profile, "anatomy")
+	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
+	_sync(handle, Anatomy.NODE_NAME, anatomy_ok, _make_anatomy.bind(pony, heat))
+	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
 	# The outside-act pack smack is an adult-mare layer; `pony_ready()` is idempotent, so the
 	# scan repeats it safely and a mare who arrives after the layer enabled still joins.
 	if adult and is_instance_valid(_audio):
@@ -370,12 +316,12 @@ func _make_anatomy(pony: Node3D, heat: Heat) -> Node:
 func _make_initiator(pony: Node3D, heat: Heat) -> Node:
 	if not _initiator_factory.is_valid():
 		return null
-	var made: Variant = _initiator_factory.call(pony, self, heat)
+	var made: Variant = _initiator_factory.call(pony, heat)
 	return made as Node
 
 
-func _sync(pony: Node3D, node_name: String, wanted: bool, maker: Callable) -> Node:
-	var existing := pony.get_node_or_null(node_name)
+func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable) -> Node:
+	var existing := handle.find_attachment(node_name)
 	if not wanted:
 		if existing != null and not _stale_nodes.has(existing):
 			_stale_nodes.append(existing)
@@ -387,36 +333,116 @@ func _sync(pony: Node3D, node_name: String, wanted: bool, maker: Callable) -> No
 	if not made is Node:
 		return null
 	var node := made as Node
-	node.name = node_name
-	pony.add_child(node)
+	if not handle.attach_node(node, node_name):
+		node.free()
+		return null
 	return node
 
 
-func _row(pony: Node3D, id: String) -> Types.ActReady:
+func _row(handle: Body, pony: Node3D, id: String) -> Types.ActReady:
 	var row := Types.ActReady.new()
 	row.id = id
 	row.body = pony
-	row.initiator = pony.get_node_or_null(INITIATOR_NAME)
-	row.anatomy = pony.get_node_or_null(Anatomy.NODE_NAME)
-	row.heat = pony.get_node_or_null(Heat.NODE_NAME)
+	row.initiator = handle.find_attachment(INITIATOR_NAME)
+	row.anatomy = handle.find_attachment(Anatomy.NODE_NAME)
+	row.heat = handle.find_attachment(Heat.NODE_NAME)
 	return row
 
 
 func _clear() -> void:
 	_rows.clear()
 	_bodies.clear()
+	_handles.clear()
+	_synced.clear()
+	_shape_identities.clear()
 	_cancel_pass()
 	_free_stale()
+
+
+## Her resolved identity block; an empty id has none.
+func _profile(id: String) -> Dictionary:
+	if id.is_empty():
+		return {}
+	return C.char(id).identity
+
+
+## The capability read over a live handle and her resolved block. A body with no stable id is
+## never a target, however adult its identity.
+func _participates(handle: Body, profile: Dictionary, key: String) -> bool:
+	if handle.id().is_empty():
+		return false
+	return _adult_mare(handle.has_identity(), _is_player(handle), handle.is_filly(),
+		handle.is_stallion(), profile.get("eligible", null)) and _allows(profile, key)
+
+
+func _allows(profile: Dictionary, key: String) -> bool:
+	if key.is_empty():
+		return true
+	var block: Variant = profile.get("participation", {})
+	if not block is Dictionary:
+		return true
+	return PARTICIPATION.allows(block, key)
+
+
+## The player's own body is never a target, whatever identity her form carries. The two handles
+## compare opaque presented tokens, so neither side needs the node.
+func _is_player(handle: Body) -> bool:
+	return PlayerBody.is_presented(handle.presented_id())
+
+
+## An adult: an identified body that is no filly or colt, and not the player's own. A provider's
+## assertion overrides the age flag; stallions still count as adults.
+func _adult_pony(has_identity: bool, is_player: bool, is_filly: bool,
+		assertion: Variant) -> bool:
+	if not has_identity or is_player:
+		return false
+	if assertion is bool:
+		return bool(assertion)
+	return not is_filly
+
+
+## An adult mare is an adult pony that is not a stallion. The `eligible` override changes age,
+## not sex.
+func _adult_mare(has_identity: bool, is_player: bool, is_filly: bool, is_stallion: bool,
+		assertion: Variant) -> bool:
+	return _adult_pony(has_identity, is_player, is_filly, assertion) and not is_stallion
+
+
+## None when she is neither a witness adult nor a young one. A stallion is an adult for this
+## answer alone: he may witness, while every capability target asks for a mare.
+func _age_kind(has_identity: bool, is_player: bool, is_filly: bool, assertion: Variant) -> Age:
+	if not has_identity or is_player:
+		return Age.NONE
+	if assertion is bool and bool(assertion):
+		return Age.ADULT
+	if is_filly:
+		return Age.YOUNG
+	if assertion is bool:
+		return Age.NONE
+	return Age.ADULT
+
+
+## The population scene's identity resource, cached for one world because the character form asks
+## for the same ids many times.
+func _shape_identity(id: String) -> Resource:
+	if _shape_identities.has(id):
+		return _shape_identities[id] as Resource
+	var identity: Resource = null
+	var scene := WORLD.shape_scene(id)
+	if scene != null:
+		var state := scene.get_state()
+		if state.get_node_count() > 0:
+			for index: int in state.get_node_property_count(0):
+				if state.get_node_property_name(0, index) == &"identity":
+					identity = state.get_node_property_value(0, index) as Resource
+					break
+	_shape_identities[id] = identity
+	return identity
 
 
 ## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,
 ## history, cycle, player form and consent are the Act's rows, not readiness's.
 func _relationship_ok(pony: Node3D, id: String) -> bool:
-	if not pony.has_meta("relationship_runtime"):
-		return false
-	var runtime: Variant = pony.get_meta("relationship_runtime")
-	if not runtime is Node or not is_instance_valid(runtime):
-		return false
 	var relations := WORLD.relationship()
 	var bonds: Object = relations.bonds_of(pony)
 	if bonds == null:

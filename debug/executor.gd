@@ -53,8 +53,6 @@ class Host extends RefCounted:
 	var bodies := Callable()
 	## (String id) -> bool, the roster's durable act readiness.
 	var act_ready := Callable()
-	## (Node pony) -> bool, the roster's transient half: awake and not held.
-	var available := Callable()
 	## -> String, the authored pose re-read behind Reload posed base; "" on success.
 	var reload_posed_base := Callable()
 
@@ -134,7 +132,6 @@ func _host() -> Host:
 	built.bodies = Callable(self, "_live_bodies")
 	if is_instance_valid(mares):
 		built.act_ready = Callable(mares, "act_ready")
-		built.available = Callable(mares, "available")
 	built.reload_posed_base = Callable(POSES, "reload_authored_base")
 	return built
 
@@ -472,7 +469,7 @@ func _debug_gate_rows(target: Node) -> Array[String]:
 		return ["no roster"]
 	var id := _debug_pony_id(target)
 	var ready := bool(host.act_ready.call(id))
-	var available := bool(host.available.call(target)) if host.available.is_valid() else false
+	var available := is_instance_valid(target) and BODY.of(target).available()
 	var rows: Array[String] = ["act_ready=%s available=%s locked=%s" % [
 		str(ready), str(available), str(is_instance_valid(_act()))]]
 	var view := WORLD.camera()

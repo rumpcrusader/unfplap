@@ -10,11 +10,11 @@ There is one handle per presented entity. `Body.for_id` answers it from the call
 node and form: the first ask creates the handle bound to that node, a later ask for the same id
 moves it to the body presented now, and a null node revises the form in place. Nothing releases a
 handle: it goes when its last holder does, so a body nobody drives keeps no component state. A
-handle is createable for any entity the caller can name; the component asks nothing about her age,
-her roster row or her relationship, and it never reads the mares service. An owner keeps the handle
-and passes it down. `Body.of` is for a reader that has only a node and no owner handle; it resolves
-that identity handle and never retargets one, so a reader that meets a replaced node cannot reset
-the presented body's form.
+handle is createable for any entity the caller can name; it answers the flags her identity resource
+carries but asks nothing about her roster row or her relationship, and it never reads the mares
+service. An owner keeps the handle and passes it down. `Body.of` is for a reader that has only a
+node and no owner handle; it resolves that identity handle and never retargets one, so a reader
+that meets a replaced node cannot reset the presented body's form.
 
 The act's body package under `act/body/` reads that handle; the body session is the one act writer
 and drives the release/rebuild verbs the handle's events name. The Act states, the shape
@@ -29,7 +29,10 @@ or the old node.
 
 `Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
 answers the current node, form, scale, transform, collision body and identity, and answers her
-presented-body game reads directly. The handle also carries the wing view:
+presented-body game reads directly. The mare handle also answers her identity flags, her identity
+id and whether she is available — awake and not held — for an offer gate or an initiator. The
+player handle answers whether an opaque presented token is his own body, so a mare-side gate can
+exclude him without a node. The handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
 avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It

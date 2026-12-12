@@ -245,6 +245,11 @@ func live() -> bool:
 	return is_instance_valid(_node) and _node.is_inside_tree()
 
 
+## True while she is awake and nobody is holding her: the transient half an offer reads.
+func available() -> bool:
+	return live() and not sleeping() and not is_held()
+
+
 ## True while the presented node is exactly this node: the identity compare a swap record or a
 ## roster body needs, without either side holding the node.
 func presented_is(node: Node3D) -> bool:
@@ -604,6 +609,23 @@ func identity() -> Resource:
 		return null
 	var value: Variant = _node.get("identity")
 	return value if value is Resource else null
+
+
+## True when the presented body carries an identity resource.
+func has_identity() -> bool:
+	return identity() != null
+
+
+## True when her identity marks her as a filly. A body with no identity is not one.
+func is_filly() -> bool:
+	var value := identity()
+	return value != null and value.get("filly") == true
+
+
+## True when her identity marks her as a stallion. A body with no identity is not one.
+func is_stallion() -> bool:
+	var value := identity()
+	return value != null and value.get("stallion") == true
 
 
 ## True when her identity carries wings; an identity without the op has none.

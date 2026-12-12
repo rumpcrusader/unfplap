@@ -495,7 +495,7 @@ func _try_resume_body(dt: float) -> bool:
 		_resume_pending = false
 		return false
 	var anatomy_ready := not _wait_anatomy or _mare_anatomy() != null
-	if (not _roster_has_new_body() or not anatomy_ready) \
+	if (not _roster_reconciled() or not anatomy_ready) \
 			and _resume_wait < RESUME_ROSTER_GRACE_S:
 		_resume_wait += dt
 		_resume_pending = true
@@ -521,15 +521,12 @@ func _try_resume_body(dt: float) -> bool:
 	return true
 
 
-## True when the roster's current body for her is the one the handle presents, or when there is
-## no roster answer to wait for.
-func _roster_has_new_body() -> bool:
+## True when the roster has reconciled the body this handle presents, or when there is no roster
+## answer to wait for.
+func _roster_reconciled() -> bool:
 	if _ctx == null or _ctx.mares == null or _ctx.mare == null:
 		return true
-	var listed := _ctx.mares.body(_mare_id)
-	if not is_instance_valid(listed):
-		return true
-	return _ctx.mare.presented_is(listed)
+	return _ctx.mares.reconciled(_ctx.mare)
 
 
 ## Release the old body for a change. The act keeps its state; a failed plan routes the act to its

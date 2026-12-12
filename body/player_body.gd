@@ -41,6 +41,12 @@ static func bound() -> PlayerHandle:
 	return _bound
 
 
+## True when an opaque presented token is the player's own body. Zero is unbound, so a missing
+## body never matches.
+static func is_presented(token: int) -> bool:
+	return token != 0 and token == bound().presented_id()
+
+
 ## Internal: retarget the player rig and visible body. Session/actions only.
 func _bind_player(rig: Node3D, body: Node3D) -> void:
 	var was_live := live()

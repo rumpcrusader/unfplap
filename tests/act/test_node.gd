@@ -28,7 +28,7 @@ const STOOL_SERVICE := preload("res://mods/unfplap/stool/api.gd")
 const MARE_ID := "node_mare"
 
 
-## The roster's two predicates and the live body, scripted for the swap and the loss.
+## The roster's durable predicate and reconciled body, scripted for the swap and the loss.
 class StubMares extends MARES:
 	var current: Node3D = null
 	var swap_to: Node3D = null
@@ -39,14 +39,8 @@ class StubMares extends MARES:
 	func act_ready(_id: String) -> bool:
 		return true
 
-	func available(pony: Node) -> bool:
-		return is_instance_valid(pony)
-
-	func available_body(body: BODY) -> bool:
-		return body != null and body.live()
-
-	func body(_id: String) -> Node3D:
-		return swap_to if is_instance_valid(swap_to) else current
+	func reconciled(handle: BODY) -> bool:
+		return swap_to == null or handle.presented_is(swap_to)
 
 
 ## The HUD calls the states make, recorded and harmless outside a canvas.

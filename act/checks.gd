@@ -14,7 +14,7 @@ const World := preload("res://mods/unfplap/world/api.gd")
 const CRADLE := "cradle"
 
 
-## The world gate, the roster's durable readiness and her availability right now.
+## The world gate, the roster's durable readiness and her body's availability right now.
 static func can_start(ctx: T.Context) -> bool:
 	if not World.ready() or not World.can_interact():
 		return false
@@ -26,7 +26,7 @@ static func can_start(ctx: T.Context) -> bool:
 	if not ctx.mares.act_ready(ctx.mare_id):
 		return false
 	if str(ctx.request.source) != CRADLE:
-		return ctx.mares.available_body(ctx.mare)
+		return ctx.mare.available()
 	var carried := ctx.mare.carried_by(World.interactor())
 	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(), ctx.mare.cradle_drowse())
 

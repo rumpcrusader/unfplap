@@ -484,8 +484,13 @@ func _check_state() -> void:
 	check(pony.motion_paused, "the motion pause reaches the body")
 	pony.sleeping = true
 	check(body.sleeping(), "the sleeping read follows the body")
+	check(not body.available(), "a sleeping body is not available")
 	body.wake()
 	check(not pony.sleeping, "the wake clears the game's sleeping flag")
+	check(not body.available(), "a held body is not available")
+	pony.held = false
+	check(body.available(), "an awake unheld body is available")
+	check(not BODY.new().available(), "an unbound handle is not available")
 	body.set_flag("sex_active", true)
 	check(pony.has_meta("sex_active"), "the flag is set on the body")
 	body.set_flag("sex_active", false)

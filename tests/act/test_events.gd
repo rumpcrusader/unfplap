@@ -32,14 +32,8 @@ class StubMares extends MARES:
 	func act_ready(_id: String) -> bool:
 		return true
 
-	func available(pony: Node) -> bool:
-		return is_instance_valid(pony)
-
-	func available_body(body: BODY) -> bool:
-		return body != null and body.live()
-
-	func body(_id: String) -> Node3D:
-		return swap_to if is_instance_valid(swap_to) else current
+	func reconciled(handle: BODY) -> bool:
+		return swap_to == null or handle.presented_is(swap_to)
 
 
 ## The HUD calls the states make, harmless outside a canvas.

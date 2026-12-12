@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The roster: durable act readiness, transient availability, body lookup, the reused row array and
-## the per-mare nodes it creates and removes. A fake world and a scripted roster subclass stand
-## in for the scene.
+## The roster: durable act readiness, the reconciled body, the reused row array and the per-mare
+## nodes it creates and removes. A fake world stands in for the scene; the identity gate reads the
+## real config defaults.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mares/test_roster.gd
 
 const MARES := preload("res://mods/unfplap/mares/api.gd")
@@ -11,20 +11,11 @@ const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"
-
-
-## The identity answer the roster asks, scripted per body instead of read from the config.
-class StubMares extends MARES:
-	func eligible(pony: Node, target: MARES.Target) -> bool:
-		if not is_instance_valid(pony):
-			return false
-		var allowed: Variant = pony.get("allowed")
-		if allowed is Dictionary:
-			return bool((allowed as Dictionary).get(target, false))
-		return true
 
 
 ## The audio facade the roster hands adult mares to; it records the handoff instead of playing.
@@ -60,12 +51,15 @@ class FakeWorld extends Node:
 	var mares: Array = []
 
 
+class FakeIdentity extends Resource:
+	var id := ""
+	var filly := false
+
+
 class FakePony extends Node3D:
-	var identity: Dictionary = {}
+	var identity: Resource = null
 	var sleeping := false
 	var held := false
-	## The capability targets this body answers: a keyless body answers every target.
-	var allowed: Dictionary = {}
 
 	func is_held() -> bool:
 		return held
@@ -95,12 +89,13 @@ func before() -> void:
 	WORLD.bind_world(_world)
 	WORLD.bind_player(_player)
 	_core = CORE.new()
-	_mares = StubMares.new(_make_initiator, _core)
+	_mares = MARES.new(_make_initiator, _core)
 	_audio = StubAudio.new()
 	_mares.wire(_audio)
 
 
 func teardown() -> void:
+	WRITE.reset_participation(MARE_ID)
 	WORLD.unbind()
 	var mods: Node = root.get_node_or_null("Mods")
 	if mods != null:
@@ -115,8 +110,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_durable_readiness()
-	_check_available_half()
-	_check_scan_and_body()
+	_check_reconciled()
 	_check_row_array_reused()
 	_check_nodes_created()
 	_check_nodes_removed()
@@ -129,25 +123,23 @@ func run() -> void:
 	finish()
 
 
-func _make_initiator(_pony: Node, _mares: MARES, _heat: Node) -> Node:
+func _make_initiator(_pony: Node, _heat: Node) -> Node:
 	_made += 1
 	return Node.new()
 
 
-## One adult act-ready mare with her runtime metadata; the filly is not a participant.
-func _pony(id: String, ready := true) -> FakePony:
+## One adult act-ready mare with her runtime metadata; a young pony carries no runtime.
+func _pony(id: String, young := false) -> FakePony:
 	var pony := FakePony.new()
-	pony.identity = {"id": id, "filly": false}
+	var identity := FakeIdentity.new()
+	identity.id = id
+	identity.filly = young
+	pony.identity = identity
 	pony.set_meta("relationship_id", id)
-	if ready:
+	if not young:
 		var runtime := FakeRuntime.new()
 		pony.add_child(runtime)
 		pony.set_meta("relationship_runtime", runtime)
-	pony.allowed = {
-		MARES.Target.ACT: ready,
-		MARES.Target.ANATOMY: ready,
-		MARES.Target.CHARACTER: ready,
-	}
 	root.add_child(pony)
 	return pony
 
@@ -172,40 +164,32 @@ func _check_durable_readiness() -> void:
 	pony.sleeping = true
 	check(_mares.act_ready(MARE_ID), "a sleeping mare is still durably act-ready")
 	pony.sleeping = false
-	var filly := _pony(YOUNG_ID, false)
+	var filly := _pony(YOUNG_ID, true)
 	_world.mares = [pony, filly]
 	_scan_roster()
-	check(not _mares.act_ready(YOUNG_ID), "a non-participant is never act-ready")
+	check(not _mares.act_ready(YOUNG_ID), "a young pony is never act-ready")
 	filly.free()
-
-
-## The transient half: awake and not held, through the Act's handle.
-func _check_available_half() -> void:
-	var pony := _pony(MARE_ID)
-	_world.mares = [pony]
-	_scan_roster()
-	var body := BODY.new(pony, MARE_ID)
-	check(_mares.available_body(body), "an awake unheld mare is available")
-	pony.sleeping = true
-	check(not _mares.available_body(body), "a sleeping mare is not available through the handle")
-	pony.sleeping = false
-	pony.held = true
-	check(not _mares.available_body(body), "a held mare is not available through the handle")
-	pony.held = false
-	check(not _mares.available_body(null), "a missing handle is not available")
 	pony.free()
 
 
-## body(id) answers the live body only while the scan lists it.
-func _check_scan_and_body() -> void:
+## The reconciled read: a new presented body is not the roster's answer until a pass reaches it.
+func _check_reconciled() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster()
-	check_same(_mares.body(MARE_ID), pony, "body(id) is the scanned body")
+	var handle := BODY.of(pony)
+	check(_mares.reconciled(handle), "a scanned body is reconciled")
+	var swap := _pony(MARE_ID)
+	handle.commit_transform(swap, BODY_FORM.default_form(swap))
+	check(not _mares.reconciled(handle), "a presented body the pass has not reached is not reconciled")
+	_world.mares = [swap]
+	_scan_roster()
+	check(_mares.reconciled(handle), "the pass reconciles the presented body")
 	_world.mares = []
 	_scan_roster()
-	check_null(_mares.body(MARE_ID), "a rescan that lost her has no body")
+	check(_mares.reconciled(handle), "a lost body has no roster answer")
 	pony.free()
+	swap.free()
 
 
 ## One row array per roster, emptied in place when the world closes.
@@ -248,19 +232,20 @@ func _check_nodes_removed() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster()
-	pony.allowed[MARES.Target.ACT] = false
+	WRITE.save_participation(MARE_ID, {"acts": false})
 	_scan_roster()
 	var initiator := pony.get_node_or_null(MARES.INITIATOR_NAME)
 	check(initiator != null and initiator.is_queued_for_deletion(),
 		"a body that stops being act-ready loses its initiator")
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "her heat node stays while she is an adult")
+	WRITE.reset_participation(MARE_ID)
 	pony.free()
 
 
 ## A target answer that is false creates no anatomy node, even for an adult act-ready mare.
 func _check_non_target() -> void:
 	var pony := _pony(MARE_ID)
-	pony.allowed[MARES.Target.ANATOMY] = false
+	WRITE.save_participation(MARE_ID, {"anatomy": false})
 	_world.mares = [pony]
 	_scan_roster()
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "an adult always gets a heat node")
@@ -268,6 +253,7 @@ func _check_non_target() -> void:
 	check_not_null(pony.get_node_or_null(MARES.INITIATOR_NAME), "she can still be act-ready")
 	check(_audio.handed.has(pony),
 		"a vetoed anatomy target is still an adult mare the smack layer may take")
+	WRITE.reset_participation(MARE_ID)
 	pony.free()
 
 
@@ -290,13 +276,15 @@ func _check_scan_slicing() -> void:
 	check_size(_mares.get("_scan_seen") as Dictionary, 2, "one tick walks two mares")
 	check_size(_mares.all_act_ready(), 1, "the previous rows stay published mid-pass")
 	check_eq(str(_mares.all_act_ready()[0].id), MARE_ID, "the old row is still the published one")
-	check_same(_mares.body(MARE_ID), old, "the old body stays resolvable mid-pass")
-	check_same(_mares.body("slice_0"), fresh[0], "the first sliced mare joins the live map")
-	check_null(_mares.body("slice_2"), "a mare the pass has not reached yet is not in the map")
+	var handles: Dictionary = _mares.get("_handles")
+	check(handles.has(MARE_ID), "the old body stays in the live map mid-pass")
+	check(handles.has("slice_0"), "the first sliced mare joins the live map")
+	check(not handles.has("slice_2"), "a mare the pass has not reached yet is not in the map")
 	_scan_roster()
 	check_size(_mares.all_act_ready(), 6, "the finished pass publishes every ready mare")
-	check_null(_mares.body(MARE_ID), "a mare the new pass lost is gone after the publish")
-	check_same(_mares.body("slice_5"), fresh[5], "the last sliced mare is published")
+	check(not (_mares.get("_handles") as Dictionary).has(MARE_ID),
+		"a mare the new pass lost is gone after the publish")
+	check((_mares.get("_handles") as Dictionary).has("slice_5"), "the last sliced mare is published")
 	for pony: FakePony in fresh:
 		pony.free()
 	old.free()
@@ -312,14 +300,15 @@ func _check_duplicate_id() -> void:
 	_scan_roster()
 	check_size(_mares.all_act_ready(), 1, "one stable id is one published row")
 	check_same(_mares.all_act_ready()[0].body, first, "the first body answers an unbound identity")
-	check_same(_mares.body(MARE_ID), first, "the body lookup keeps the first body seen")
+	check_same((_mares.get("_bodies") as Dictionary).get(MARE_ID), first,
+		"the live map keeps the first body seen")
 	var third := _pony(MARE_ID)
 	var fourth := _pony(MARE_ID)
 	BODY.for_id(MARE_ID, fourth)
 	_world.mares = [third, fourth]
 	_scan_roster()
 	check_size(_mares.all_act_ready(), 1, "the presented identity still publishes one row")
-	check_same(_mares.body(MARE_ID), fourth,
+	check_same((_mares.get("_bodies") as Dictionary).get(MARE_ID), fourth,
 		"the identity handle's presented body outranks array order")
 	first.free()
 	second.free()
@@ -332,7 +321,7 @@ func _check_duplicate_id() -> void:
 func _check_smack_feed() -> void:
 	_audio.handed.clear()
 	var pony := _pony(MARE_ID)
-	var filly := _pony(YOUNG_ID, false)
+	var filly := _pony(YOUNG_ID, true)
 	_world.mares = [pony, filly]
 	_scan_roster()
 	check(_audio.handed.has(pony), "the roster hands an adult mare to the outside-act smack layer")
@@ -345,4 +334,3 @@ func _check_smack_feed() -> void:
 	pony.free()
 	filly.free()
 	late.free()
-

@@ -13,7 +13,6 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
-const MARES := preload("res://mods/unfplap/mares/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
@@ -86,17 +85,6 @@ class FakeWorld extends Node:
 
 class FakeContext extends Node:
 	var state: Dictionary = {}
-
-
-## The roster read the node asks before it considers her.
-class StubMares extends MARES:
-	var can_ask := true
-
-	func _init() -> void:
-		pass
-
-	func available_body(body: BODY) -> bool:
-		return can_ask and body != null
 
 
 ## The dialogue service's surfaces the route and the node use, scripted per case.
@@ -183,7 +171,6 @@ var _context: FakeContext
 var _player: FakePlayer
 var _mare: FakeMare
 var _body: BODY
-var _mares: StubMares
 var _dialogue: StubDialogue
 var _harness: Harness
 var _lock: LOCK
@@ -204,7 +191,6 @@ func before() -> void:
 	root.add_child(_mare)
 	_mare.set_meta("relationship_id", MARE_ID)
 	_body = BODY.new(_mare, MARE_ID)
-	_mares = StubMares.new()
 	_dialogue = StubDialogue.new()
 	_harness = Harness.new()
 	_lock = LOCK.new(_harness.make)
@@ -220,7 +206,7 @@ func teardown() -> void:
 	var mods: Node = root.get_node_or_null("Mods")
 	if mods != null:
 		mods.set("game", null)
-	for node: Node in [_mare, _player, _world, _mares, _dialogue]:
+	for node: Node in [_mare, _player, _world, _dialogue]:
 		if is_instance_valid(node):
 			if node.is_inside_tree():
 				root.remove_child(node)
@@ -295,8 +281,8 @@ func _check_pace() -> void:
 ## frame must not drive every initiator back onto the same frame.
 func _check_scan_phase() -> void:
 	_dialogue.quiet_now = "test"
-	var first := NODE.new(_mare, _lock, _mares, _dialogue, null)
-	var second := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var first := NODE.new(_mare, _lock, _dialogue, null)
+	var second := NODE.new(_mare, _lock, _dialogue, null)
 	var first_clock: float = first.get("_scan_left")
 	var second_clock: float = second.get("_scan_left")
 	check(first_clock > 0.0 and second_clock > 0.0 \
@@ -417,7 +403,7 @@ func _check_refused_start() -> void:
 	check_eq(outcome.reason, "start refused", "the route names the refused start")
 	_harness.fail = false
 
-	var node := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var node := NODE.new(_mare, _lock, _dialogue, null)
 	node._finish(outcome)
 	check(not node._pace.retry_ready(MARE_ID), "a refused start schedules the short retry")
 	node.free()
@@ -434,7 +420,7 @@ func _check_late_reasoning() -> void:
 	_dialogue.reply_index = 0
 	var pace := PACE.new()
 	pace.clear(MARE_ID)
-	var node := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var node := NODE.new(_mare, _lock, _dialogue, null)
 	# The scan asks, and the epoch moves while the question is in flight; the returned yes belongs
 	# to a scope the node no longer reads.
 	_dialogue.on_reason = func() -> void: node._serial += 1
@@ -460,7 +446,7 @@ func _check_reason_gate() -> void:
 	_dialogue.reply_index = 0
 	var pace := PACE.new()
 	pace.clear(MARE_ID)
-	var node := NODE.new(_mare, _lock, _mares, _dialogue, null)
+	var node := NODE.new(_mare, _lock, _dialogue, null)
 	node._consider()
 	check_eq(_dialogue.reasons, 0, "a busy call forms no question")
 	check(not node._route.active(), "a busy call begins no route")

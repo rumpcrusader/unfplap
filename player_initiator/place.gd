@@ -21,7 +21,6 @@ const MEASURE := preload("res://mods/unfplap/stool/measure.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const MARE_ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const Mares := preload("res://mods/unfplap/mares/api.gd")
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -57,12 +56,12 @@ static func warm() -> void:
 
 
 ## The full read for one candidate.
-static func read(mares: Mares, body: Node3D, handle: Body, pose: String, source: String,
+static func read(body: Node3D, handle: Body, pose: String, source: String,
 		bed: Node3D) -> Read:
 	var out := Read.new()
 	if not is_instance_valid(body) or handle == null or not WORLD.ready():
 		return out
-	if not target_ok(mares, body, handle, source) or not available(body):
+	if not target_ok(body, handle, source) or not available(body):
 		return out
 	if not pose_ok(pose, source) or not assets_ok(pose, handle):
 		return out
@@ -86,11 +85,11 @@ static func read(mares: Mares, body: Node3D, handle: Body, pose: String, source:
 	return out
 
 
-## Her availability for this source: the roster's awake-and-unheld row, except for the cradle, where
-## Anon's own carry is the source and its sleep rows stand in.
-static func target_ok(mares: Mares, body: Node3D, handle: Body, source: String) -> bool:
+## Her availability for this source: the body handle's awake-and-unheld answer, except for the
+## cradle, where Anon's own carry is the source and its sleep rows stand in.
+static func target_ok(body: Node3D, handle: Body, source: String) -> bool:
 	if source != CRADLE:
-		return mares.available_body(handle)
+		return handle.available()
 	return carried_ok(body, handle)
 
 
@@ -100,8 +99,8 @@ static func carried_ok(body: Node3D, handle: Body) -> bool:
 	return CRADLE_RULES.ready(carried, bool(body.get("sleeping")), handle.cradle_drowse())
 
 
-## Not mid-act and not held by another affection. The roster answers sleep and the held veto; the
-## rest belongs to the scene, and a source whose hold is its own answers through `target_ok` first.
+## Not mid-act and not held by another affection. The body handle answers sleep and the held veto;
+## the rest belongs to the scene, and a source whose hold is its own answers through `target_ok` first.
 static func available(body: Node3D) -> bool:
 	if bool(body.get_meta("sex_active", false)):
 		return false

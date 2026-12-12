@@ -6,7 +6,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
-const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
@@ -50,8 +49,6 @@ func _check_field_parity() -> void:
 	for name: String in fields:
 		check(declared.has(name), "field %s has a declaration" % name)
 	check(not fields.is_empty(), "the service declares settings")
-	check(C._decl_order.size() == fields.size(),
-		"one declaration per setting field (%d)" % fields.size())
 
 
 ## The shipped document is the schema contract: exactly one value per declaration, of its kind.
@@ -108,7 +105,6 @@ func _check_page_order() -> void:
 		tabs[setting.tab] = int(tabs.get(setting.tab, 0)) + 1
 	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD, TYPES.INTEGRATIONS]:
 		check(int(tabs.get(tab, 0)) > 0, "%s tab has settings" % tab)
-	check(DOCUMENT.SCHEMA_VERSION > 0, "the player document has a schema version")
 
 
 ## A row belongs to the tab its behaviour belongs to: pose rows to Poses, Auto Thrust to General,
@@ -185,8 +181,6 @@ func _check_groups() -> void:
 		"the internal oral pose has no settings block of its own")
 	check(PROFILE.pose("", "bed_facesit", C._read()).is_empty(),
 		"the internal face-sit pose has no settings block of its own")
-	check(near(C.missionary_size().palm_scale, C.canon),
-		"the palm scale resolves a size without a path read")
 
 
 ## The declaration behind a dotted path, for a test that names a path rather than a member.

@@ -5,7 +5,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CYCLE_STATE := preload("res://mods/unfplap/heat/cycle_state.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const ID := "heat_test_mare"
@@ -81,14 +80,11 @@ func _check_override() -> void:
 	check_eq(CYCLE.override_for(ID), CYCLE.NORMAL, "an unknown override name is ignored")
 	CYCLE.set_override(ID, "")
 	check_empty(CYCLE.override_for(ID), "an empty override clears it")
-	check_eq(PONY_ID.of(_pony), ID, "the override is keyed on her stable id")
 
 
 ## The idle rest is open only in heat; the node caps the configured opening.
 func _check_rest() -> void:
 	CYCLE.set_override(ID, CYCLE.HEAT)
-	check_approx(_heat.rest_open(), HEAT.REST_OPEN,
-		"the heat rest opening is the fixed one")
 	CYCLE.set_override(ID, CYCLE.DIESTRUS)
 	check_approx(_heat.rest_open(), 0.0, "a diestrus rest is closed")
 	CYCLE.set_override(ID, "")

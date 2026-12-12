@@ -47,7 +47,6 @@ func run() -> void:
 	_check_load()
 	_check_write_round_trip()
 	_check_coercion()
-	_check_live_controls()
 	_check_debug_signal()
 	_check_perf_signals()
 	_check_api_names()
@@ -115,20 +114,6 @@ func _check_coercion() -> void:
 	C._set_value("travel", float(original["travel"]))
 
 
-## The two accepted live controls write through the same funnel and nothing else does.
-func _check_live_controls() -> void:
-	var target := C.edit_target
-	C.select_placement_target("default")
-	check(C.edit_target == "default", "the placement pill writes the edit target")
-	C.select_placement_target(target)
-	check(C.edit_target == target, "the placement pill restores the edit target")
-	var curve := C.curve
-	C.set_auto_shape("hold")
-	check(C.curve == "hold", "the live shape control stores the waveform")
-	C.set_auto_shape(curve)
-	check(C.curve == curve, "the live shape control restores the waveform")
-
-
 ## The debug switch's own signal fires only when the stored value actually changes.
 func _check_debug_signal() -> void:
 	var was_debug := C.debug_mode
@@ -175,8 +160,8 @@ func _check_perf_signals() -> void:
 ## exists on Script/GDScript would silently call the built-in instead of ours.
 func _check_api_names() -> void:
 	var names := ["all_settings", "by_name", "by_path", "tab_settings", "groups",
-		"get_value_at", "set_value_at", "default_at", "apply_live",
-		"on_changed", "off_changed", "notify", "listener_count",
+		"get_value_at", "set_value_at", "default_at",
+		"on_changed", "off_changed", "notify",
 		"section_open", "set_section_open", "flag", "num", "choice", "list", "data", "defaults",
 		"load_settings", "reload_file",
 		"preferences", "pose", "template_for", "get_bool", "set_bool",

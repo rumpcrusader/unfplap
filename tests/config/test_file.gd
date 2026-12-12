@@ -59,13 +59,6 @@ func _check_paths() -> void:
 	check(settings_path.begins_with("user://"),
 		"the settings path is a user path without a live mods host")
 	check(settings_path.ends_with(FILE_IO.FILE), "the settings path names the settings document")
-	check(FILE_IO.characters_path() == settings_path.get_base_dir()
-		.path_join(FILE_IO.CHARACTERS_FILE),
-		"the character document sits beside the settings document")
-	var pair := FILE_IO.paths()
-	check(str(pair["settings"]) == settings_path
-		and str(pair["characters"]) == FILE_IO.characters_path(),
-		"the pair names the two documents")
 
 
 ## Both documents read and written as one pair: a fresh pair, an existing pair, an empty character

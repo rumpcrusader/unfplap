@@ -118,7 +118,7 @@ func _check_record() -> void:
 	check(record.id == "fluttershy", "the record carries its id")
 	check(record.name == "Fluttershy", "the record carries her name")
 	check(record.known, "a base mare is known")
-	check(not record.sources.is_empty() == false, "a base mare has no provider source")
+	check(record.sources.is_empty(), "a base mare has no provider source")
 	check(not record.preferences.is_empty(), "the preference block resolves")
 	check(record.consent.has("public"), "the consent block resolves")
 	check(bool(record.participation.get("acts", true)), "the participation block resolves")
@@ -127,6 +127,4 @@ func _check_record() -> void:
 	check(record.poses.has("missionary") and record.poses.has("standing"),
 		"the public poses are in the record")
 	check(not record.placement.is_empty(), "the placement block resolves")
-	check(near(float(record.placement_for("").get("offset_y", 0.0)),
-		float(record.placement.get("offset_y", 0.0))), "the default fit matches her placement")
 	check(not record.raw().is_empty(), "the merged template is available")

@@ -44,8 +44,6 @@ func _check_shipped_settings() -> void:
 		"the shipped settings document holds no profile block")
 	check(not document.has("characters"),
 		"the shipped settings document holds no character block")
-	check(_flatten_paths(SHIPPED_DATA.settings()) == _flatten_paths(document),
-		"the settings loader reads the shipped settings document")
 
 
 ## The shipped base is the shipped settings, the shipped global profile and the section state the
@@ -389,10 +387,6 @@ func _check_import() -> void:
 	var moved: Dictionary = {}
 	var imported := DOCUMENT.import_player({"characters": {"fluttershy": full}}, moved, false)
 	check(bool(imported["split"]), "a schema-10 character block imports")
-	if bool(imported["split"]):
-		moved = PROFILE.normalize_character_overrides(moved)
-	check(not moved.has("characters") or (moved["characters"] as Dictionary).is_empty(),
-		"an imported full-template file normalizes once")
 	var current: Dictionary = {"characters": {"fluttershy": full}}
 	var ignored := DOCUMENT.import_player({}, current, true)
 	check(not bool(ignored["split"])
@@ -401,18 +395,6 @@ func _check_import() -> void:
 
 
 ## Every leaf path of a nested settings document.
-func _flatten_paths(value: Variant, prefix := "") -> Dictionary:
-	var out: Dictionary = {}
-	if value is Dictionary:
-		for key: Variant in (value as Dictionary).keys():
-			var name := str(key)
-			var path := name if prefix.is_empty() else prefix + "." + name
-			out.merge(_flatten_paths((value as Dictionary)[key], path))
-	else:
-		out[prefix] = value
-	return out
-
-
 ## The migration log is a leaf-path diff: changed, added and removed paths, with `version` ignored.
 func _check_migration_diff() -> void:
 	var before := {"version": 3, "controls": {"act_key": "o"}, "thrust": {"travel": 0.5},

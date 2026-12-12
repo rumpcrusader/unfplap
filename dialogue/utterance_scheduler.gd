@@ -28,7 +28,6 @@ var _last_utterance_at := -1000.0
 var _last_demand_text := ""
 var _last_demand_at := -1000.0
 var _pending_key := ""
-var _pending_kind := ""
 var _pending_cue := ""
 var _pending_until := 0.0
 var _pending_at := 0.0
@@ -121,7 +120,7 @@ func note_cue_queued(now: float, key: String, cue: String, demand: bool, is_over
 	if demand:
 		_last_demand_text = cue
 		_last_demand_at = now
-	_begin_slot(key, "cue", cue, now + CUE_MAX_AGE_S)
+	_begin_slot(key, cue, now + CUE_MAX_AGE_S)
 	_pending_override = is_override
 	_pending_at = now
 
@@ -130,17 +129,13 @@ func note_cue_queued(now: float, key: String, cue: String, demand: bool, is_over
 ## a cue does not follow immediately.
 func note_reaction_queued(now: float, key: String, cue: String, until: float) -> void:
 	_last_utterance_at = now
-	_begin_slot(key, "reaction", cue, until)
+	_begin_slot(key, cue, until)
 	_pending_override = false
 	_pending_at = now
 
 
 func pending_key() -> String:
 	return _pending_key
-
-
-func pending_kind() -> String:
-	return _pending_kind
 
 
 func pending_until() -> float:
@@ -178,21 +173,12 @@ func release() -> void:
 	_clear_slot()
 
 
-## The key whose age has run out, or "" while it is still fresh. The runtime decides whether the
-## row is safe to drop (queued or generating) or must be left alone (already speaking).
-func expired_key(now: float) -> String:
-	if _pending_key.is_empty() or now <= _pending_until:
-		return ""
-	return _pending_key
-
-
 func drop_pending() -> void:
 	_clear_slot()
 
 
-func _begin_slot(key: String, kind: String, cue: String, until: float) -> void:
+func _begin_slot(key: String, cue: String, until: float) -> void:
 	_pending_key = key
-	_pending_kind = kind
 	_pending_cue = cue
 	_pending_until = until
 	_done_key = ""
@@ -201,7 +187,6 @@ func _begin_slot(key: String, kind: String, cue: String, until: float) -> void:
 
 func _clear_slot() -> void:
 	_pending_key = ""
-	_pending_kind = ""
 	_pending_cue = ""
 	_pending_until = 0.0
 	_pending_at = 0.0

@@ -59,10 +59,6 @@ var _tap_saved := false
 var _saved_tap: Variant = null
 
 
-func holds_excitement() -> bool:
-	return true
-
-
 ## Whether the bridge can run: the feature flag is on and the required Kissing nodes are present.
 func available() -> bool:
 	if not C.kissing_reactions:

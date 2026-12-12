@@ -21,7 +21,6 @@ func run() -> void:
 	base.note_cue_queued(2.0, "cue:1", cue, false)
 	check(not base.channel_free(), "queued line owns the slot")
 	check(base.pending_key() == "cue:1", "pending key is stored")
-	check(base.pending_kind() == "cue", "pending kind is stored")
 	check(not base.admit_cue(3.0, "She is close.", false), "a second line cannot take the slot")
 	base.note_finished(10.0, "cue:1")
 	check(not base.release_ready(10.9), "release waits 1 s after speech stops")
@@ -37,8 +36,6 @@ func run() -> void:
 	check(base.admit_cue(20.0, "She is close.", false), "cue admits when both gaps clear")
 	base.note_cue_queued(20.0, "cue:2", "She is close.", false)
 	check(base.pending_until() == 40.0, "cue stores its 20 s max age")
-	check(base.expired_key(40.0) == "", "not expired at the boundary")
-	check(base.expired_key(40.1) == "cue:2", "expiry reports the pending key")
 
 	var override: RefCounted = fresh()
 	override.observe_cue(0.0, "She likes that.")
@@ -79,7 +76,6 @@ func run() -> void:
 	check(reaction.admit_cue(2.0, "A", false), "cue admits before the reaction")
 	reaction.note_reaction_queued(2.0, "reaction:1", "", 32.0)
 	check(not reaction.channel_free(), "reaction takes the slot")
-	check(reaction.pending_kind() == "reaction", "reaction kind is stored")
 	check(not reaction.admit_cue(30.0, "B", false), "a cue cannot follow a pending reaction")
 	reaction.note_finished(3.0, "reaction:1")
 	check(not reaction.release_ready(3.9), "reaction release waits 1 s")
@@ -91,7 +87,7 @@ func run() -> void:
 	reset_test.note_reaction_queued(1.0, "orphan", "", 10.0)
 	reset_test.reset(2.0, 12.0)
 	check(reset_test.channel_free(), "reset clears the slot")
-	check(reset_test.expired_key(100.0) == "", "reset clears the age")
+	check(is_zero_approx(reset_test.pending_until()), "reset clears the age")
 
 	check(SCHED.mood_for(0.0, 0.0) == "warming", "mood warming")
 	check(SCHED.mood_for(40.0, 0.0) == "wanting", "mood wanting")

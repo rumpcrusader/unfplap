@@ -115,7 +115,6 @@ func _check_available() -> void:
 	check(not bridge.available(), "the bridge is unavailable before a body is bound")
 	bridge.begin(scene["body"])
 	check(bridge.available(), "Kissing runs when its required nodes exist")
-	check(bridge.holds_excitement(), "Kissing requests the shared excitement Beat hold")
 
 	C._set_value("kissing_reactions", false)
 	scene = _build()

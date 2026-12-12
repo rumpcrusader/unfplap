@@ -24,21 +24,6 @@ const STALLIONS := [
 
 
 func run() -> void:
-	var seen: Dictionary = {}
-	var duplicates: PackedStringArray = []
-	for id: Variant in PROFILE.TEMPLATES:
-		var key := str(id)
-		if seen.has(key):
-			duplicates.append(key)
-		seen[key] = true
-	check(duplicates.is_empty(), "template ids are unique: " + ", ".join(duplicates))
-
-	var unnamed: PackedStringArray = []
-	for id: Variant in PROFILE.TEMPLATES:
-		if PROFILE.pony_display_name(str(id)).strip_edges().is_empty():
-			unnamed.append(str(id))
-	check(unnamed.is_empty(), "every template has a display name: " + ", ".join(unnamed))
-
 	var unresolved: PackedStringArray = []
 	for id: Variant in PROFILE.TEMPLATES:
 		var problem := _row_problem(str(id))

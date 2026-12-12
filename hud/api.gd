@@ -226,12 +226,6 @@ func caption_node(node: Node) -> void:
 	_caption_top_tick()
 
 
-## The caption move's live act state name.
-func captions(state: String) -> void:
-	_act_state = state
-	_caption_top_tick()
-
-
 ## The entry's per-frame caption call: the act's own state name.
 func caption_tick(act_state: String) -> void:
 	_act_state = act_state

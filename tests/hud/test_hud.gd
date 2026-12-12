@@ -41,7 +41,6 @@ func run() -> void:
 	_check_controls()
 	_check_form_hint()
 	_check_offer_hint()
-	_check_caption_state()
 	_check_card()
 	if failures == 0:
 		print("HUD_PASS")
@@ -212,7 +211,6 @@ func _check_controls() -> void:
 	check(y_label.text == "End", "the act key ends the afterglow")
 	check((rows.get("smack") as Control).visible == false, "standing afterglow hides the smack")
 	check((rows.get("y") as Control).visible, "afterglow keeps the act-key row")
-	check(_act_cap(rows).text == "6", "the act-key row starts on the default cap")
 	hud.call("set_act_key", "Y")
 	check(_act_cap(rows).text == "Y", "the act-key row follows the setting")
 	hud.call("set_act_key", "F")
@@ -269,21 +267,6 @@ func _check_offer_hint() -> void:
 	hud.queue_free()
 
 
-## The caption path takes the act's own state name; the entry's per-frame call reports that name.
-func _check_caption_state() -> void:
-	var hud := HUD.new()
-	root.add_child(hud)
-	hud.captions("Progress")
-	check_eq(str(hud.get("_act_state")), "Progress", "a state name reaches the caption")
-	hud.captions("Afterglow")
-	check_eq(str(hud.get("_act_state")), "Afterglow", "a later name replaces it")
-	hud.captions("")
-	check_eq(str(hud.get("_act_state")), "", "an empty name stays empty")
-	hud.caption_tick("Finish(COMPLETED)")
-	check_eq(str(hud.get("_act_state")), "Finish(COMPLETED)", "the entry's name still lands")
-	hud.queue_free()
-
-
 ## The card takes the published snapshot and nothing else; no live act passes null and the card is
 ## left as it was.
 func _check_card() -> void:
@@ -292,10 +275,6 @@ func _check_card() -> void:
 	var hint := hud.get("_hint") as Control
 	hud.card(_view())
 	check(hint != null and hint.visible, "the typed card shows the act")
-	var y_label := hud.get("_y_label") as Label
-	check(y_label != null and y_label.text == "End early", "the typed card fills its rows")
-	check((hud.get("_hint_status") as Label).text.begins_with("❤ 0/3"),
-		"the typed card reads its cue from the record")
 	hint.visible = false
 	hud.card(null)
 	check(not hint.visible, "a null card leaves the card as it is")

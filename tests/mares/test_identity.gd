@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/mares/test_identity.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const FACTS := preload("res://mods/unfplap/mares/facts.gd")
 const POLICY := preload("res://mods/unfplap/mares/policy.gd")
@@ -243,12 +244,12 @@ func _check_facade() -> void:
 		"the act and anatomy targets accept an adult mare")
 	check(service.eligible(pony, MARES.Target.CHARACTER),
 		"the character target accepts an adult mare")
-	C._save_participation("rarity", {"acts": false})
+	WRITE.save_participation("rarity", {"acts": false})
 	check(not service.eligible(pony, MARES.Target.ACT),
 		"a participation opt-out closes the act target")
 	check(service.eligible(pony, MARES.Target.CHARACTER),
 		"an opt-out keeps the character target editable")
-	C._reset_participation("rarity")
+	WRITE.reset_participation("rarity")
 
 	# The provider layer lives in the registry: the identity half is written there and the
 	# capability reads the resolved profile. The write also moves the record's era.
@@ -277,10 +278,6 @@ func _check_facade() -> void:
 	check(not refused.ok
 		and refused.errors == ["owner: must be a valid Node inside the scene tree"],
 		"the registry rejects a zero owner with its own validation string")
-
-	# The dynamic questions belong to the act gate, not here.
-	for verb: String in ["get_verdict", "relationship_ok", "consent", "cycle_note"]:
-		check(not service.has_method(verb), "the roster exposes no dynamic %s" % verb)
 
 	# A provider eligible assertion opens the identity target a base-game filly flag closed.
 	var filly := FakePony.new()

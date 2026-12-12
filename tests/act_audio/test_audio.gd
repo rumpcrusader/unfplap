@@ -1,12 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The world audio facade and its per-act handle: the process-lifetime cue pool, the base-game
 ## breath and squee, the Ponese mute, her own generated vocal and the act identity it binds.
-## The pure cue table is covered by `test_act_audio.gd`.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act_audio/test_audio.gd
 
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
@@ -217,13 +217,13 @@ func run() -> void:
 	# The Ponese mute is audio's own: a settings edit reaches the open act without an act call.
 	voice.volume_db = -6.0
 	C._set_value("mute_ponese_audio", true)
-	C._apply_live()
+	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"muting Ponese silences the live voice player")
 	check(VOICE.status_line(WORLD.director().voice_facts("rarity", C.tts_enabled)).begins_with("voice "),
 		"the debug line names the live voice routing")
 	C._set_value("mute_ponese_audio", false)
-	C._apply_live()
+	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -6.0),
 		"unmuting Ponese restores the voice player")
 
@@ -231,10 +231,10 @@ func run() -> void:
 	director.characters = {"rarity": {"profile": {
 		"voice_status": "character voice", "tts_speaker_id": 5}}}
 	C._set_value("mute_ponese_audio", true)
-	C._apply_live()
+	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -6.0), "a generated-voice pony is not muted")
 	C._set_value("mute_ponese_audio", false)
-	C._apply_live()
+	CHANGE.notify()
 
 	# The game's TTS switch arrives through the config mirror: an absent autoload reads as TTS
 	# off, so the mute reaches the generated voice.
@@ -245,11 +245,11 @@ func run() -> void:
 	if game_settings != null:
 		root.remove_child(game_settings)
 	C._set_value("mute_ponese_audio", true)
-	C._apply_live()
+	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"a missing TTS switch reads as TTS off, so the mute reaches the generated voice")
 	C._set_value("mute_ponese_audio", false)
-	C._apply_live()
+	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -6.0), "the mute off gives the volume back")
 	if game_settings != null:
 		root.add_child(game_settings)
@@ -270,7 +270,7 @@ func run() -> void:
 	audio.end_act()
 
 	C._set_value("mute_ponese_audio", before)
-	C._apply_live()
+	CHANGE.notify()
 	service.shutdown()
 	root.remove_child(director)
 	director.free()

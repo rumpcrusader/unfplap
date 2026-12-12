@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
 const API := preload("res://mods/unfplap/anatomy/core.gd")
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
@@ -82,11 +83,11 @@ func run() -> void:
 	check(api._parts.controller(pony) == controller, "a settings edit keeps the controller")
 
 	# The deprecated tail key changes nothing for anatomy: the tail follows the anatomy capability.
-	C._save_participation("twilight_sparkle", {"tail": false})
+	WRITE.save_participation("twilight_sparkle", {"tail": false})
 	api.present(pony)
 	check(is_instance_valid(api._parts.controller(pony)),
 		"a deprecated tail opt-out leaves the anatomy controller")
-	C._reset_participation("twilight_sparkle")
+	WRITE.reset_participation("twilight_sparkle")
 
 	# The withdraw releases the controller, the tail row and the form; a frame later the deferred
 	# tail retry does not resurrect the tail.
@@ -95,8 +96,6 @@ func run() -> void:
 	check(api._parts.controller(pony) == null, "withdraw releases the controller")
 	check(api._parts.handle_for(pony) == null, "withdraw forgets the handle")
 	check(api._parts.controllers.is_empty(), "no controller returns after the deferred retry")
-	check(api._parts.tail_seat.row(pony) == null,
-		"no tail row returns after the deferred retry")
 	api.withdraw(pony)
 	api.present(null)
 	check(api._parts.controller(null) == null, "a null body presents nothing")

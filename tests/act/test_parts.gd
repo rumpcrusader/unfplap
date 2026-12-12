@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_parts.gd
 
 const INPUT := preload("res://mods/unfplap/act/input.gd")
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
@@ -1050,10 +1051,10 @@ func _check_consent_live() -> void:
 ## next command. An empty id consents to nothing.
 func _check_consent_keys() -> void:
 	var consent := CONSENT.new(null, null, PONY, "event", null, null)
-	C._save_consent(PONY, {"oral": true, "anal": false})
+	WRITE.save_consent(PONY, {"oral": true, "anal": false})
 	check(consent.allows("oral"), "a stored oral consent reads true")
 	check(not consent.allows("anal"), "a stored anal refusal reads false")
-	C._save_consent(PONY, {"oral": false, "anal": true})
+	WRITE.save_consent(PONY, {"oral": false, "anal": true})
 	check(not consent.allows("oral"), "a stored oral refusal reads false")
 	check(consent.allows("anal"), "a stored anal consent reads true")
 	var empty := CONSENT.new(null, null, "", "event", null, null)

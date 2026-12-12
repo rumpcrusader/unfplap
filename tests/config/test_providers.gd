@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_providers.gd
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
@@ -129,7 +130,7 @@ func _check_player_precedence() -> void:
 		"the provider placement beats the global default")
 
 	# The player's edit wins for the field it changed, and only that field.
-	C._save_preferences(id, {"intensity": "soft", "warmth": "slow"})
+	WRITE.save_preferences(id, {"intensity": "soft", "warmth": "slow"})
 	var live_characters: Dictionary = C._read().get("characters", {})
 	var characters := live_characters
 	var player := PROFILE.profile_for(base, characters, id, _placement_for(id))
@@ -162,5 +163,5 @@ func _check_player_precedence() -> void:
 	check(near(float(restored_standing.get("bow", 0.0)), float(base_standing.get("bow", 0.0))),
 		"the provider pose falls back to the catalog")
 
-	C._reset_preferences(id)
+	WRITE.reset_preferences(id)
 	PROVIDERS.reset()

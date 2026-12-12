@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_profile.gd
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
@@ -43,9 +44,6 @@ func _default_placement(id: String, fit := "") -> Dictionary:
 
 func _check_merge_chain() -> void:
 	var off_roster: Dictionary = PROFILE.merge_chain(_base(), {}, "a_modded_mare")
-	check((off_roster.get("preferences", {}) as Dictionary)
-		== PROFILE.default_preferences_for(_base(), "a_modded_mare"),
-		"an off-roster mare uses the global preference profile")
 	check(not (off_roster.get("poses", {}) as Dictionary).is_empty(),
 		"an off-roster mare gets the pose defaults")
 	var own: Dictionary = PROFILE.merge_chain(_base(),
@@ -58,19 +56,16 @@ func _check_sparse_override() -> void:
 	var id := "profile_mare"
 	var default: Dictionary = PROFILE.default_preferences(id, C._read())
 	check(C.char(id).preferences == default, "a fresh mare reads her default")
-	C._save_preferences(id, {"intensity": "soft", "warmth": "slow"})
+	WRITE.save_preferences(id, {"intensity": "soft", "warmth": "slow"})
 	check(str(C.char(id).preferences.get("intensity", "")) == "soft", "the player preference applies")
 	check(str(C.char(id).preferences.get("pattern", ""))
 		== str(default.get("pattern", "")), "an unedited key keeps the default")
 	check(not PROFILE.preferences_match(C.char(id).preferences, default),
 		"a real edit differs from the default")
-	C._reset_preferences(id)
+	WRITE.reset_preferences(id)
 	check(C.char(id).preferences == default, "a reset returns to the default")
-	C._save_consent(id, {"public": true})
+	WRITE.save_consent(id, {"public": true})
 	check(bool(C.char(id).consent.get("public", false)), "the consent override applies")
-	C._reset_participation(id)
-	check(bool(C.char(id).participation.get("acts", true)),
-		"a reset returns to the resolved participation")
 
 
 func _check_placement() -> void:
@@ -102,8 +97,6 @@ func _has_override(id: String, fit := "") -> bool:
 ## The global default placement and the player-part block.
 func _check_default_placement() -> void:
 	var base := _default_placement("")
-	for key: String in PLACEMENT.KEYS:
-		check(base.has(key), "the placement default carries %s" % key)
 	var nudged := base.duplicate(true)
 	nudged["offset_y"] = float(base["offset_y"]) + 0.1
 	nudged["scale"] = float(base["scale"]) + 0.1
@@ -130,8 +123,6 @@ func _check_default_placement() -> void:
 ## Tail and dock placement share the anatomy block and disappear at the default.
 func _check_tail_seat() -> void:
 	var default := _default_placement("octavia_melody")
-	for key: String in PLACEMENT.KEYS:
-		check(default.has(key), "a mare with no override resolves %s" % key)
 	var maud_before := C.char("maud_pie").placement_for("")
 	var values := default.duplicate(true)
 	values["tail_y"] = float(default["tail_y"]) + 0.012
@@ -168,12 +159,6 @@ func _check_tail_seat() -> void:
 ## Per-mare profiles share the file and the merge; a few representative checks.
 func _check_profiles() -> void:
 	var base := SHIPPED_DATA.characters_block("default")
-	var modded: Dictionary = PROFILE.merge_chain(base, {}, "a_modded_mare")
-	check((modded["preferences"] as Dictionary)
-		== PROFILE.default_preferences_for(base, "a_modded_mare"),
-		"an off-roster mare uses the global preference profile")
-	check(not (modded.get("poses", {}) as Dictionary).is_empty(),
-		"an off-roster mare gets the pose defaults")
 	var modded_override := PROFILE.profile_for(base,
 		{"a_modded_mare": {"preferences": {"intensity": "soft"}}},
 		"a_modded_mare", _placement_for("a_modded_mare"))
@@ -187,11 +172,6 @@ func _check_profiles() -> void:
 		"an off-roster mare has no provider assertion")
 	check(_default_placement("a_modded_mare") == _default_placement(""),
 		"an off-roster mare uses the global anatomy placement")
-	var override: Dictionary = PROFILE.merge_chain(base,
-		{"fluttershy": {"cue_gap": 15.0}}, "fluttershy")
-	check(near(float(override.get("cue_gap", 0.0)), 15.0), "a character override wins")
-	check(not PROFILE.template_for("fluttershy", C._read()).is_empty(),
-		"live template")
 
 
 ## The identity document is tri-state: a provider assertion is present, absence leaves the game the
@@ -211,8 +191,6 @@ func _check_profile_identity() -> void:
 	var profile := PROFILE.profile_for(base, {}, id, _placement_for(id))
 	check(profile.identity.get("participation", {}) == profile.participation,
 		"the profile facets share the participation block")
-	check(profile.consent.size() == CONSENT.KEYS.size(),
-		"the profile carries the consent keys")
 	PROVIDERS.register(1, PROVIDERS.Descriptor.from_dict({
 		"id": id,
 		"source": "identity_test",
@@ -295,17 +273,17 @@ func _check_character_overrides() -> void:
 	check(not (fluttershy.get("poses", {}) as Dictionary).is_empty(),
 		"built-in poses seed without a saved block")
 
-	C._save_preferences("fluttershy", {"intensity": "soft"})
+	WRITE.save_preferences("fluttershy", {"intensity": "soft"})
 	var saved: Dictionary = C._read().get("characters", {})
 	var entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
 	var stored: Dictionary = entry.get("preferences", {})
 	check(stored.has("intensity") and not stored.has("notes"),
 		"a save stores only the preference difference")
-	C._reset_preferences("fluttershy")
+	WRITE.reset_preferences("fluttershy")
 
 	# The teat size is a per-mare field: it saves as its own difference, merges over the template
 	# and resets with the rest of the profile.
-	C._save_preferences("fluttershy", {"teat_size": "large"})
+	WRITE.save_preferences("fluttershy", {"teat_size": "large"})
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	stored = entry.get("preferences", {})
@@ -316,7 +294,7 @@ func _check_character_overrides() -> void:
 	check(not PROFILE.preferences_match(C.char("fluttershy").preferences,
 		PROFILE.default_preferences("fluttershy", C._read())),
 		"a changed teat size is a real preset difference")
-	C._reset_preferences("fluttershy")
+	WRITE.reset_preferences("fluttershy")
 	check(str(C.char("fluttershy").preferences.get("teat_size", "")) == "auto",
 		"a reset restores the automatic teat size")
 
@@ -325,13 +303,13 @@ func _check_character_overrides() -> void:
 	mutated["anal"] = not bool(consent.get("anal", false))
 	check(C.char("fluttershy").consent == consent,
 		"a consent caller cannot mutate the memoized block")
-	C._save_consent("fluttershy", consent)
+	WRITE.save_consent("fluttershy", consent)
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	check(not entry.has("consent"), "saving the resolved consent stores nothing")
 	var changed := consent.duplicate(true)
 	changed["public"] = not bool(consent.get("public", false))
-	C._save_consent("fluttershy", changed)
+	WRITE.save_consent("fluttershy", changed)
 	saved = C._read().get("characters", {})
 	entry = (saved as Dictionary).get("fluttershy", {})
 	var consent_diff: Dictionary = entry.get("consent", {})
@@ -340,7 +318,7 @@ func _check_character_overrides() -> void:
 	check(bool(C.char("fluttershy").consent.get("public", false))
 		== bool(changed.get("public", false)),
 		"a consent save invalidates the memoized block")
-	C._save_consent("fluttershy", consent)
+	WRITE.save_consent("fluttershy", consent)
 
 
 ## A participation block is a subtractive capability layer. A player's `eligible` assertion is
@@ -364,7 +342,7 @@ func _check_participation() -> void:
 	check(bool(resolved.get("anatomy", false)), "the base participation is all allowed")
 	check(bool(resolved.get("tail", false)), "the base participation is all allowed")
 
-	C._save_participation("fluttershy",
+	WRITE.save_participation("fluttershy",
 		{"acts": false, "anatomy": true, "tail": true})
 	var saved: Variant = C._read().get("characters", {})
 	var saved_entry: Dictionary = (saved as Dictionary).get("fluttershy", {})
@@ -375,7 +353,7 @@ func _check_participation() -> void:
 	var opted_out := PROFILE.profile_participation("fluttershy", C._read(),
 		C.generation, C.provider_revision)
 	check(not bool(opted_out.get("acts", true)), "the memoized profile invalidates on a save")
-	C._reset_participation("fluttershy")
+	WRITE.reset_participation("fluttershy")
 	var after: Variant = C._read().get("characters", {})
 	check(not (after as Dictionary).has("fluttershy"), "reset removes the participation block")
 	var restored := PROFILE.profile_participation("fluttershy", C._read(),

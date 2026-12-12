@@ -307,7 +307,7 @@ func _store(d: TYPES.Declaration, value: Variant) -> void:
 	_commit(data)
 
 
-## The test-only write by name; a name with no declaration is ignored.
+## The write by name the debug controls and suites use; a name with no declaration is ignored.
 func _set_value(name: String, value: Variant) -> void:
 	var d: TYPES.Declaration = _decls.get(name)
 	if d != null:
@@ -332,7 +332,7 @@ func set_auto_shape(value: String) -> void:
 	_set_value("curve", value)
 
 
-## The declaration behind a name; the tests read its bounds and shipped value from here.
+## The declaration behind a name; placement resolution reads its shipped default from here.
 func _decl(name: String) -> TYPES.Declaration:
 	return _decls.get(name) as TYPES.Declaration
 
@@ -729,27 +729,6 @@ func _on_providers_changed() -> void:
 	CHANGE.notify()
 
 
-# ---------------------------------------------------------------- per-character writes
-func _save_preferences(id: String, preferences: Dictionary) -> void:
-	_commit(PROFILE.save_preferences(id, preferences, _draft()))
-
-
-func _reset_preferences(id: String) -> void:
-	_commit(PROFILE.reset_preferences(id, _draft()))
-
-
-func _save_consent(id: String, values: Dictionary) -> void:
-	_commit(PROFILE.save_consent(id, values, _draft()))
-
-
-func _save_participation(id: String, values: Dictionary) -> void:
-	_commit(PROFILE.save_participation(id, values, _draft()))
-
-
-func _reset_participation(id: String) -> void:
-	_commit(PROFILE.reset_participation(id, _draft()))
-
-
 # ---------------------------------------------------------------- the placement handle
 ## One empty anatomy port. The debug executor fills the five callables it can provide, then hands
 ## the port to `placement_editor`.
@@ -765,11 +744,6 @@ func placement_editor(port: TYPES.PlacementPort) -> TYPES.PlacementEditor:
 
 
 # ---------------------------------------------------------------- change notification
-## The notify alias the suites drive one change pass with; every real write notifies itself.
-func _apply_live() -> void:
-	CHANGE.notify()
-
-
 # ---------------------------------------------------------------- the page context
 func _ui_context(debug_builder: Callable) -> Dictionary:
 	return {

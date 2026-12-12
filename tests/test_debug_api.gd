@@ -104,13 +104,13 @@ func _check_bare() -> void:
 
 ## The executor registers its settings listener in `_ready` and drops it on leaving the tree.
 func _check_teardown() -> void:
-	var baseline := CHANGE.listener_count()
+	var baseline := CHANGE.updated.get_connections().size()
 	var node := EXECUTOR.new()
 	root.add_child(node)
-	check_eq(CHANGE.listener_count(), baseline + 1,
+	check_eq(CHANGE.updated.get_connections().size(), baseline + 1,
 		"the executor joins the settings listeners")
 	root.remove_child(node)
-	check_eq(CHANGE.listener_count(), baseline,
+	check_eq(CHANGE.updated.get_connections().size(), baseline,
 		"removing the executor drops its listener")
 	node.free()
 

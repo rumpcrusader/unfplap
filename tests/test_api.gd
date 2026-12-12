@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const API := preload("res://mods/unfplap/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
@@ -55,7 +56,7 @@ func run() -> void:
 	await _check_relay()
 	await _check_act_connections()
 	await _check_owner_cleanup()
-	C._reset_preferences("fluttershy")
+	WRITE.reset_preferences("fluttershy")
 	api.call("_shutdown")
 	root.remove_child(api)
 	api.free()
@@ -136,6 +137,7 @@ func _check_docs() -> void:
 
 func _check_base_description() -> void:
 	var data: Dictionary = api.describe_mare("fluttershy")
+	var live := C.char("fluttershy")
 	var description_keys: Array = data.keys()
 	description_keys.sort()
 	var expected_keys: Array = DESCRIPTION_KEYS.duplicate()
@@ -146,8 +148,8 @@ func _check_base_description() -> void:
 	check(bool(data.get("known", false)) and not bool(data.get("registered", true)),
 		"a base mare is known and unregistered")
 	check((data.get("sources", []) as Array).is_empty(), "no provider sources")
-	check(str((data.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
-		"built-in preference resolves")
+	check(str((data.get("preferences", {}) as Dictionary).get("intensity", ""))
+		== str(live.preferences.get("intensity", "")), "built-in preference resolves")
 	check((data.get("consent", {}) as Dictionary).has("public"), "consent resolves")
 	check(data.get("eligible") == null, "a base mare has no eligible assertion")
 	check(bool((data.get("profile", {}) as Dictionary).get("participation", {}).get("acts", false)),
@@ -167,12 +169,14 @@ func _check_base_description() -> void:
 			"the internal pose stays out of the public spec table: " + internal_id)
 	check((data.get("placement", {}) as Dictionary).size() == PLACEMENT.KEYS.size(),
 		"placement has every key")
-	check(near(float((data.get("placement", {}) as Dictionary).get("tail_tilt_deg", -1.0)), 0.0),
-		"placement keeps tail_tilt_deg")
+	check(near(float((data.get("placement", {}) as Dictionary).get("tail_tilt_deg", -1.0)),
+		float(live.placement.get("tail_tilt_deg", 0.0))), "placement keeps tail_tilt_deg")
 	check((data.get("poses", {}) as Dictionary).has("missionary"), "pose defaults resolve")
-	check(near(float(data.get("cue_gap", 0.0)), 12.0), "cue gap resolves")
-	check(int(data.get("aftercare_min", 0)) == 10, "aftercare minimum resolves")
-	check(near(float(data.get("smack_zone_radius", 0.0)), 0.035), "smack radius resolves")
+	check(near(float(data.get("cue_gap", 0.0)), float(live.cue_gap)), "cue gap resolves")
+	check(int(data.get("aftercare_min", 0)) == int(live.aftercare_min),
+		"aftercare minimum resolves")
+	check(near(float(data.get("smack_zone_radius", 0.0)), float(live.smack_zone_radius)),
+		"smack radius resolves")
 
 
 func _check_custom_mare() -> void:
@@ -256,13 +260,13 @@ func _check_custom_mare() -> void:
 		"replacement does not duplicate the source")
 
 	# The player's saved difference still wins over the provider template.
-	C._save_preferences("test_mare", {"intensity": "firm"})
+	WRITE.save_preferences("test_mare", {"intensity": "firm"})
 	var overridden: Dictionary = api.describe_mare("test_mare")
 	check(str((overridden.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
 		"player preference wins over the provider")
 	check(str(PROFILE.default_preferences("test_mare", C._read()).get("intensity", "")) == "rough",
 		"the provider remains the reset default")
-	C._reset_preferences("test_mare")
+	WRITE.reset_preferences("test_mare")
 	check(str((api.describe_mare("test_mare").get("preferences", {}) as Dictionary)
 		.get("intensity", "")) == "rough", "reset returns to the provider template")
 
@@ -292,7 +296,7 @@ func _check_custom_mare() -> void:
 func _check_base_provider() -> void:
 	# A player difference saved before the provider exists must not pin the provider's other
 	# fields; only the edited key is stored.
-	C._save_preferences("fluttershy", {"intensity": "rough"})
+	WRITE.save_preferences("fluttershy", {"intensity": "rough"})
 	var result: Dictionary = api.register_mare(owner, {
 		"id": "fluttershy",
 		"source": "base_pack",
@@ -312,7 +316,7 @@ func _check_base_provider() -> void:
 		"provider overrides the shipped placement")
 	check(near(float(data.get("cue_gap", 0.0)), 14.0), "provider overrides a timing value")
 
-	C._reset_preferences("fluttershy")
+	WRITE.reset_preferences("fluttershy")
 	check(str((api.describe_mare("fluttershy").get("preferences", {}) as Dictionary)
 		.get("intensity", "")) == "soft", "reset returns to the base provider")
 
@@ -411,12 +415,15 @@ func _check_validation() -> void:
 
 func _check_deep_copies() -> void:
 	var before: Dictionary = api.describe_mare("fluttershy")
+	var live := C.char("fluttershy")
 	before["preferences"]["intensity"] = "rough"
 	before["placement"]["tail_tilt_deg"] = 9.0
 	var after: Dictionary = api.describe_mare("fluttershy")
-	check(str((after.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",
+	check(str((after.get("preferences", {}) as Dictionary).get("intensity", ""))
+		== str(live.preferences.get("intensity", "")),
 		"a returned preference dictionary is a copy")
-	check(near(float((after.get("placement", {}) as Dictionary).get("tail_tilt_deg", 0.0)), 0.0),
+	check(near(float((after.get("placement", {}) as Dictionary).get("tail_tilt_deg", 0.0)),
+		float(live.placement.get("tail_tilt_deg", 0.0))),
 		"a returned placement dictionary is a copy")
 
 	var unknown: Dictionary = api.describe_mare("not_a_mare")

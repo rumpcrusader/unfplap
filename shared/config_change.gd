@@ -31,6 +31,4 @@ static func notify() -> void:
 	_signals.updated.emit()
 
 
-## How many listeners are connected.
-static func listener_count() -> int:
-	return updated.get_connections().size()
+

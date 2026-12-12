@@ -38,7 +38,7 @@ class ChangeSpy extends RefCounted:
 
 
 func run() -> void:
-	var base := CHANGE.listener_count()
+	var base := _listener_count()
 	_check_order(base)
 	_check_repeat(base)
 	_check_release(base)
@@ -46,7 +46,7 @@ func run() -> void:
 	_check_one_shot(base)
 	_check_await(base)
 	_check_notification(base)
-	check(CHANGE.listener_count() == base, "every listener of this suite left the list")
+	check(_listener_count() == base, "every listener of this suite left the list")
 	if failures == 0:
 		print("CONFIG_CHANGE_PASS")
 	finish()
@@ -61,12 +61,12 @@ func _check_order(base: int) -> void:
 	var third := Listener.new(order, "third")
 	for listener: Listener in [first, second, third]:
 		CHANGE.on_changed(Callable(listener, "changed"))
-	check(CHANGE.listener_count() == base + 3, "three listeners registered")
+	check(_listener_count() == base + 3, "three listeners registered")
 	CHANGE.notify()
 	check(order == ["first", "second", "third"], "notify() emits in registration order")
 	order.clear()
 	CHANGE.off_changed(Callable(second, "changed"))
-	check(CHANGE.listener_count() == base + 2, "leaving drops the place")
+	check(_listener_count() == base + 2, "leaving drops the place")
 	CHANGE.notify()
 	check(order == ["first", "third"], "a listener that left is not called")
 	for listener: Listener in [first, third]:
@@ -81,14 +81,14 @@ func _check_repeat(base: int) -> void:
 	var call := Callable(listener, "changed")
 	CHANGE.on_changed(call)
 	CHANGE.on_changed(call)
-	check(CHANGE.listener_count() == base + 1, "the same callable registers once")
+	check(_listener_count() == base + 1, "the same callable registers once")
 	CHANGE.notify()
 	check(order == ["once"], "a twice-registered listener is called once")
 	CHANGE.on_changed(Callable())
 	CHANGE.off_changed(Callable())
-	check(CHANGE.listener_count() == base + 1, "an empty callable is ignored")
+	check(_listener_count() == base + 1, "an empty callable is ignored")
 	CHANGE.off_changed(call)
-	check(CHANGE.listener_count() == base, "off_changed removes the place")
+	check(_listener_count() == base, "off_changed removes the place")
 
 
 ## A service that is freed without leaving is skipped and dropped by the signal itself: the freed
@@ -104,7 +104,7 @@ func _check_release(base: int) -> void:
 	check(not gone_call.is_valid(), "the freed listener's callable is no longer valid")
 	CHANGE.notify()
 	check(order == ["live"], "a released listener is skipped")
-	check(CHANGE.listener_count() == base + 1, "a released listener is dropped")
+	check(_listener_count() == base + 1, "a released listener is dropped")
 	CHANGE.off_changed(Callable(live, "changed"))
 
 
@@ -125,7 +125,7 @@ func _check_leave_during_pass(base: int) -> void:
 	CHANGE.notify()
 	check(order == ["first", "second", "late"],
 		"a listener that leaves during the pass is still called in that emission")
-	check(CHANGE.listener_count() == base + 2, "the mid-pass leave is kept")
+	check(_listener_count() == base + 2, "the mid-pass leave is kept")
 	order.clear()
 	CHANGE.notify()
 	check(order == ["first", "second"], "the listener that left is gone from the next emission")
@@ -139,11 +139,11 @@ func _check_one_shot(base: int) -> void:
 	var seen := [0]
 	var cb := func() -> void: seen[0] += 1
 	C.updated.connect(cb, CONNECT_ONE_SHOT)
-	check(CHANGE.listener_count() == base + 1, "a raw connection joins the shared signal")
+	check(_listener_count() == base + 1, "a raw connection joins the shared signal")
 	CHANGE.notify()
 	CHANGE.notify()
 	check(seen[0] == 1, "a one-shot listener runs once")
-	check(CHANGE.listener_count() == base, "a one-shot connection leaves after its call")
+	check(_listener_count() == base, "a one-shot connection leaves after its call")
 
 
 ## `await C.updated` resumes on the next emission, which the manual pass never did.
@@ -157,10 +157,14 @@ func _check_await(base: int) -> void:
 	CHANGE.notify()
 	await process_frame
 	check(seen[0], "an awaiting listener resumes on the emission")
-	check(CHANGE.listener_count() == base, "the awaited connection is released")
+	check(_listener_count() == base, "the awaited connection is released")
 
 
 ## The service's own edit path reaches every subscriber once; the order itself is above.
+func _listener_count() -> int:
+	return CHANGE.updated.get_connections().size()
+
+
 func _check_notification(base: int) -> void:
 	var first := ChangeSpy.new()
 	var second := ChangeSpy.new()
@@ -168,16 +172,16 @@ func _check_notification(base: int) -> void:
 	CHANGE.on_changed(first_call)
 	CHANGE.on_changed(first_call)
 	CHANGE.on_changed(Callable(second, "changed"))
-	check(CHANGE.listener_count() == base + 2, "a settings listener keeps one place")
-	C._apply_live()
+	check(_listener_count() == base + 2, "a settings listener keeps one place")
+	CHANGE.notify()
 	check(first.calls == 1 and second.calls == 1, "a change notifies every subscriber once")
 	CHANGE.off_changed(first_call)
 	CHANGE.off_changed(Callable(second, "changed"))
-	check(CHANGE.listener_count() == base, "off_changed() releases the place")
+	check(_listener_count() == base, "off_changed() releases the place")
 	var released := ChangeSpy.new()
 	var released_call := Callable(released, "changed")
 	released = null
 	CHANGE.on_changed(released_call)
-	check(CHANGE.listener_count() == base, "a freed callable is never registered")
-	C._apply_live()
-	check(CHANGE.listener_count() == base, "a settings pass leaves the list as it found it")
+	check(_listener_count() == base, "a freed callable is never registered")
+	CHANGE.notify()
+	check(_listener_count() == base, "a settings pass leaves the list as it found it")

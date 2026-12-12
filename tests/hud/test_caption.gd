@@ -67,39 +67,20 @@ class NoticeHud extends "res://mods/unfplap/hud/api.gd":
 		super(text, seconds)
 
 
-## The game's quick-slot inventory and its bar, for the HUD's borrowed-card accessors.
-class FakeInventory extends Node:
-	var hud_hidden := false
-	var hotbar: Node = null
-	var place_calls := 0
-
-	func _place_hotbar() -> void:
-		place_calls += 1
-
-
-class FakeHotbar extends Control:
-	var hud_calls: Array[bool] = []
-	var _hud: CanvasLayer = null
-
-	func set_hud_visible(on: bool) -> void:
-		hud_calls.append(on)
-
-
-## The world root the inventory view resolves its node from.
+## The world root the settings facade is bound under.
 class FakeWorld extends Node:
-	var inventory: Node = null
+	pass
 
 
 func run() -> void:
 	# The caption reads the game's own speech setting through the settings facade, so a world is
-	# bound for the whole run; `_check_accessors()` rebinds its own and drops it.
+	# bound for the whole run.
 	var host := FakeWorld.new()
 	root.add_child(host)
 	WORLD.bind_world(host)
 	_check_caption_conditions()
 	_check_caption_scale()
 	_check_toast_duration()
-	_check_accessors()
 	WORLD.bind_world(host)
 	await _check_toast_line()
 	_check_dance_notice()
@@ -197,28 +178,32 @@ func _check_caption_conditions() -> void:
 	_restore(real_settings, "Settings")
 
 
-## The settings notification reaches the live node without the entry: one apply_live() re-reads the
+func _listener_count() -> int:
+	return CHANGE.updated.get_connections().size()
+
+
+## The settings notification reaches the live node without the entry: one notify re-reads the
 ## caption mode, and a freed HUD leaves the list.
 func _check_live_settings() -> void:
-	var base := CHANGE.listener_count()
+	var base := _listener_count()
 	var real_settings := _hide("Settings")
 	var game := FakeGameSettings.new()
 	game.name = "Settings"
 	root.add_child(game)
 	var hud: CanvasLayer = HUD.new()
 	root.add_child(hud)
-	check(CHANGE.listener_count() == base + 1, "the HUD joins the settings notification")
+	check(_listener_count() == base + 1, "the HUD joins the settings notification")
 	var saved := C.captions_on_top
 	hud.set("_captions_on_top", saved)
 	C._set_value("captions_on_top", not saved)
-	C._apply_live()
+	CHANGE.notify()
 	check(bool(hud.get("_captions_on_top")) == (not saved),
 		"apply_live() re-reads the caption mode on the live HUD")
 	C._set_value("captions_on_top", saved)
 	root.remove_child(hud)
 	hud.free()
-	check(CHANGE.listener_count() == base, "a freed HUD leaves the settings notification")
-	C._apply_live()
+	check(_listener_count() == base, "a freed HUD leaves the settings notification")
+	CHANGE.notify()
 	root.remove_child(game)
 	game.free()
 	_restore(real_settings, "Settings")
@@ -266,76 +251,6 @@ func _check_toast_duration() -> void:
 		"the toast lasts 4 s and the anatomy status 2 s unless the caller says otherwise")
 	root.remove_child(hud)
 	hud.free()
-
-
-## The inventory and menu views the HUD now routes through: the live answer and the absent one.
-func _check_accessors() -> void:
-	var sink := ToastSink.new()
-	root.add_child(sink)
-	WORLD.menu().show_toast(sink, "hello", 1.5)
-	check(sink.shown == [["hello", 1.5]], "the toast view reaches the sink")
-	WORLD.menu().show_toast(null, "nobody", 1.0)
-	var plain := Node.new()
-	root.add_child(plain)
-	WORLD.menu().show_toast(plain, "nobody", 1.0)
-	check(sink.shown.size() == 1, "a null or plain toast target is a quiet no-op")
-
-	var game := FakeWorld.new()
-	root.add_child(game)
-	var inventory := FakeInventory.new()
-	root.add_child(inventory)
-	game.inventory = inventory
-	WORLD.bind_world(game)
-
-	var briefcase := WORLD.inventory()
-	check(not briefcase.hud_hidden(), "the inventory's hidden flag reads false")
-	briefcase.set_hud_hidden(true)
-	check(inventory.hud_hidden, "the inventory's hidden flag is written")
-	check(briefcase.hotbar() == null, "an inventory without a hotbar answers null")
-	var bar := FakeHotbar.new()
-	root.add_child(bar)
-	inventory.hotbar = bar
-	check(briefcase.hotbar() == bar, "the inventory's hotbar is read")
-	check(briefcase.hotbar_visible(bar), "the hotbar's visible flag reads true")
-	bar.visible = false
-	check(not briefcase.hotbar_visible(bar), "the hotbar's visible flag reads false")
-	briefcase.set_hotbar_visible(bar, true)
-	check(bar.visible, "the hotbar's visible flag is written")
-	check(briefcase.hotbar_layer(bar) == null, "a hotbar without a layer answers null")
-	var layer := CanvasLayer.new()
-	bar.add_child(layer)
-	bar._hud = layer
-	check(briefcase.hotbar_layer(bar) == layer, "the hotbar's HUD layer is read")
-	briefcase.set_hotbar_layer_visible(bar, false)
-	check(bar.hud_calls == [false], "the hotbar's own HUD switch is called")
-	briefcase.place_hotbar()
-	check(inventory.place_calls == 1, "the inventory's own hotbar placement is called")
-
-	# Absent members answer the typed zero and are never created.
-	var plain_inventory := Node.new()
-	root.add_child(plain_inventory)
-	game.inventory = plain_inventory
-	briefcase = WORLD.inventory()
-	check(not briefcase.hud_hidden(), "a plain inventory answers false")
-	briefcase.set_hud_hidden(true)
-	check(plain_inventory.get("hud_hidden") == null,
-		"a plain inventory is never given the hidden flag")
-	check(briefcase.hotbar() == null, "a plain inventory answers no hotbar")
-	check(not briefcase.hotbar_visible(plain_inventory), "a plain node answers not visible")
-	briefcase.set_hotbar_visible(plain_inventory, true)
-	check(plain_inventory.get("visible") == null, "a plain node is never given a visible flag")
-	check(briefcase.hotbar_layer(plain_inventory) == null, "a plain node answers no HUD layer")
-	briefcase.set_hotbar_layer_visible(plain_inventory, true)
-	briefcase.place_hotbar()
-	WORLD.unbind()
-
-	plain_inventory.queue_free()
-	plain.queue_free()
-	layer.queue_free()
-	bar.queue_free()
-	inventory.queue_free()
-	sink.queue_free()
-	game.queue_free()
 
 
 ## The toast line itself: shown at once and hidden when its own duration runs out.

@@ -133,12 +133,6 @@ func set_handle(value: Body) -> void:
 		appearance.set_handle(value)
 
 
-## The fit id the aim diagnostic and the placement read; empty only for a body with no identity.
-func form_fit_id() -> String:
-	var current := handle()
-	return current.fit_id() if current != null else ""
-
-
 ## A revised form on the same body: update the placement rig/fit and rebuild the parts that were
 ## fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
 func refresh_handle(value: Body) -> void:

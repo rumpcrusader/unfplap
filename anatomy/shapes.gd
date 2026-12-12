@@ -130,11 +130,6 @@ func refresh_anal() -> void:
 	_apply_anal_shape(_anal_local)
 
 
-## Apply a local penetration radius directly. Used by the V2 shape tests and the debug path.
-func apply_anal_local(local: float) -> void:
-	_apply_anal_shape(local)
-
-
 ## Test/debug snapshot of the shape state.
 func state() -> Dictionary:
 	return {

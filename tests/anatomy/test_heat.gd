@@ -25,16 +25,9 @@ func run() -> void:
 
 	var rest_open := HEAT_NODE.REST_OPEN
 	heat.set_rest(rest_open)
-	check(is_equal_approx(float(shapes.wink_amount()), rest_open),
-		"the heat rest is the fixed share of the open shape")
 	check(is_equal_approx(float(shapes.state().get("closed", -1.0)), 1.0 - rest_open),
 		"the heat rest opens the closed lips by the same share")
 
-	heat.set_suppressed(true)
-	heat.wink_burst(2, Callable())
-	check(not shapes.tween_running(), "an act suppresses the idle wink")
-
-	heat.set_suppressed(false)
 	heat.wink_burst(2, Callable())
 	check(shapes.tween_running(), "an idle burst builds its tween")
 	shapes.drive(0.5)

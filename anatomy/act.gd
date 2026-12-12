@@ -122,38 +122,6 @@ func set_climaxed(value: bool) -> void:
 	_climaxed = value
 
 
-## True while the hole mix is turned to the anal opening.
-func anal_turned() -> bool:
-	return _anal
-
-
-## The selected opening's mix, for the presentation's frame point.
-func hole_mix() -> float:
-	return _hole_mix
-
-
-## The face contact's parked state and the live wink countdown, for the act debug rows.
-func face_parted() -> bool:
-	return _face_parted
-
-
-func wink_left() -> float:
-	return _wink_left
-
-
-func wink_beats() -> float:
-	return _wink_beats
-
-
-## The part target and contact normal this tick, for the debug readouts.
-func contact_point() -> Vector3:
-	return _contact_point
-
-
-func contact_normal() -> Vector3:
-	return _contact_normal
-
-
 func _phase() -> int:
 	return int(_stage.phase) if _stage != null else PHASE_POSING_IN
 

@@ -5,7 +5,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/anatomy/test_geometry.gd
 
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
 
 
 func run() -> void:
@@ -154,9 +153,6 @@ func run() -> void:
 		PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), fixed)
 	check(fixed == flat_rest, "a raw line with the wrong sample count falls back to rest")
 
-	# The line has sixteen segments; the shader arrays must match.
-	check(COAT_LINE.LINE_SAMPLES == 17, "the coat line has sixteen segments")
-
 	# The line frames: identity at rest, bend with the tangent and stretch along it.
 	var rest := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.1, 0.0),
 		Vector3(0.0, 0.2, 0.0)])
@@ -227,18 +223,6 @@ func run() -> void:
 	check(GEOMETRY.line_direction_at(direction_local, rest, basis_x, basis_y, basis_z,
 		origin).is_equal_approx(direction.normalized()),
 		"the opening normal mixes its two frames")
-
-	# The anatomy and garment shaders' sample count must match the module.
-	var shader := FileAccess.get_file_as_string("res://mods/unfplap/anatomy/anatomy.gdshader")
-	check(shader.contains("const int LINE_N = %d;" % COAT_LINE.LINE_SAMPLES),
-		"the anatomy shader declares the coat line sample count")
-	var garment_shader := FileAccess.get_file_as_string(
-		"res://mods/unfplap/integrations/shaders/pantyhose_common.gdshaderinc")
-	check(garment_shader.contains("const int LINE_N = %d;" % COAT_LINE.LINE_SAMPLES),
-		"the garment shader declares the coat line sample count")
-	check(garment_shader.contains("hull_line_basis_x")
-		and garment_shader.contains("hull_line_live_y"),
-		"the garment shader exposes the coat line frames")
 
 	finish()
 

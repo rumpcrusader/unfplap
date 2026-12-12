@@ -343,16 +343,6 @@ func _exit_tree() -> void:
 	_dirty.clear()
 
 
-## The live seat row for a pony, or null. The placement suite reads it.
-func row(pony: Node) -> SeatRow:
-	return _rows.get(pony) as SeatRow
-
-
-## Docks waiting for the settle rebuild.
-func pending_rebuilds() -> int:
-	return _dirty.size()
-
-
 ## True for a measured row.
 func _seated(row: SeatRow) -> bool:
 	return row != null and row.seated

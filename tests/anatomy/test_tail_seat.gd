@@ -1,0 +1,120 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The tail seat: the dock's measurable rows, the retargeted handle, the late dock retry and the
+## source-owned tail root. The placement layers are `test_placement.gd`.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/anatomy/test_tail_seat.gd
+
+const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+
+class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
+	pass
+
+class FakePony extends Node3D:
+	var identity: Resource
+	var rig: Node
+	var skeleton: Skeleton3D
+	var hair: Node
+	var hair_skeleton: Skeleton3D
+	var hair_link: Node
+	var head_width := 1.0
+	var head_width_factor := 1.0
+	var _far_mesh_shown := false
+
+
+class FakeHairLink extends Node:
+	var pelvis_offset := Transform3D.IDENTITY
+
+
+func _pony(id: String) -> FakePony:
+	var pony := FakePony.new()
+	var identity := FakeIdentity.new()
+	identity.id = id
+	pony.identity = identity
+	pony.set_meta("relationship_id", id)
+	return pony
+
+
+## A pony rigged enough for the tail seat's capability check: both skeletons, a hair link and a
+## dock. It has no body model, so the seat cannot measure it.
+func _rigged_pony(id: String) -> FakePony:
+	var pony := _pony(id)
+	pony.skeleton = Skeleton3D.new()
+	pony.add_child(pony.skeleton)
+	pony.hair_skeleton = Skeleton3D.new()
+	pony.add_child(pony.hair_skeleton)
+	pony.hair_link = FakeHairLink.new()
+	pony.add_child(pony.hair_link)
+	var dock := MeshInstance3D.new()
+	dock.name = "OpenPonyDock"
+	dock.mesh = BoxMesh.new()
+	pony.add_child(dock)
+	return pony
+
+
+func run() -> void:
+	_check_seat()
+	if failures == 0:
+		print("ANATOMY_TAIL_SEAT_PASS")
+	finish()
+
+
+func _check_seat() -> void:
+	# An eligible pony with no measurable body gets no seat row, but still reports as seatable.
+	var seat := TAIL_SEAT.new()
+	root.add_child(seat)
+	var rigged := _rigged_pony("twilight_sparkle")
+	root.add_child(rigged)
+	seat.call("attach", rigged)
+	check(bool(seat.call("can_seat", rigged)), "the seat still reports the pony as seatable")
+	# A retargeted handle reads the new body; an old row must not use it for its old pony.
+	var transformed := _rigged_pony("seat_binding_mare")
+	root.add_child(transformed)
+	var binding_handle := BODY_HANDLE.for_id("seat_binding_mare", rigged)
+	check(bool(seat.call("_seat_ready", rigged, binding_handle)),
+		"the row's own body is seat-ready")
+	BODY_HANDLE.for_id("seat_binding_mare", transformed)
+	check(not bool(seat.call("_seat_ready", rigged, binding_handle)),
+		"a retargeted handle is not seat-ready for the old body")
+	check(bool(seat.call("_seat_ready", transformed, binding_handle)),
+		"the new body answers its own seat-ready read")
+	transformed.free()
+	seat.call("refresh_all")
+	var seat_row := TAIL_SEAT.SeatRow.new()
+	seat_row.tail_y = 0.01
+	seat_row.tail_z = -0.02
+	check(seat_row.target(Vector3(0.1, 0.2, 0.3)).is_equal_approx(Vector3(0.1, 0.21, 0.28)),
+		"the row target adds its tail trims to the reference")
+
+	# A late form on a body with no row is a no-op; a source-owned tail root is never a row.
+	var borrowed := BODY_FORM.default_form(rigged)
+	borrowed.form_id = "borrowed_form"
+	borrowed.fit_id = "fluttershy"
+	seat.call("refresh_handle", rigged, BODY_HANDLE.for_id("late_form_mare", rigged, borrowed))
+	var source_form := BODY_FORM.default_form(rigged)
+	source_form.fit_id = "twilight_sparkle"
+	source_form.tail_root = Node3D.new()
+	seat.call("refresh_handle", rigged, BODY_HANDLE.for_id("late_form_mare", rigged, source_form))
+	source_form.tail_root.free()
+	seat.call("release", rigged)
+	# A body whose dock arrives after the anatomy present keeps a short retry until it is ready.
+	var late := _rigged_pony("late_seat_mare")
+	root.add_child(late)
+	var late_handle := BODY_HANDLE.for_id("late_seat_mare", late)
+	var late_dock := late.get_node("OpenPonyDock") as MeshInstance3D
+	var late_mesh := late_dock.mesh
+	late_dock.mesh = null
+	seat.set_process(false)
+	seat.call("attach", late, late_handle)
+	var pending: Dictionary = seat.get("_pending")
+	check(pending.has(late), "a late dock queues a seat retry")
+	late_dock.mesh = late_mesh
+	seat.call("_retry_pending", 0.5)
+	check(not pending.has(late), "the retry drains once the dock arrives")
+	late.free()
+	seat.set_process(true)
+	rigged.free()
+	seat.free()

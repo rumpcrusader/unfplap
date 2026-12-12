@@ -88,11 +88,6 @@ func run() -> void:
 	check(mouth.visemes.is_empty(), "the provider reset drops the held viseme")
 	oral.call("teardown")
 
-	for method: String in ["toggle", "mix", "anchor", "facing", "write_facing",
-			"write_pose_delta", "active"]:
-		check(not oral.has_method(method), "the provider has no %s" % method)
-	check(not oral.has_method("pose_delta"), "the provider carries no pose keys")
-
 	pony.free()
 	mouth.free()
 	anatomy.free()

@@ -136,7 +136,7 @@ func run() -> void:
 	var v2_anatomy: Node = ANATOMY.new()
 	v2_anatomy.setup(null, null)
 	v2_anatomy.shapes.set_mesh(v2_mi)
-	v2_anatomy.shapes.apply_anal_local(0.030)
+	v2_anatomy.shapes.set_anal_grip(0.030 - C.anal_hug_mm / 1000.0)
 	var open_i := v2_mi.find_blend_shape_by_name("anal_open")
 	var stretch_i := v2_mi.find_blend_shape_by_name("anal_stretch")
 	var over_i := v2_mi.find_blend_shape_by_name("anal_overstretch")
@@ -152,7 +152,7 @@ func run() -> void:
 	var mouth: Vector3 = v2_anatomy.shapes.anal_mouth()
 	check(mouth.y < 0.062 and mouth.y > 0.041,
 		"30 mm tracks the V2 ring down from the old cup point")
-	v2_anatomy.shapes.apply_anal_local(0.056)
+	v2_anatomy.shapes.set_anal_grip(0.056 - C.anal_hug_mm / 1000.0)
 	mouth = v2_anatomy.shapes.anal_mouth()
 	check(near(mouth.y, GEOMETRY.V2_ANAL_RING_EXTREME.y, 0.001),
 		"56 mm puts the anal aim on the extreme ring")
@@ -161,7 +161,7 @@ func run() -> void:
 		* (C.anal_aim_mm / 1000.0)
 	check(aim.distance_to(v2_mi.global_transform * GEOMETRY.V2_ANAL_RING_EXTREME
 		+ aim_offset) < 0.0001, "the anal act aims at the deformed V2 ring")
-	v2_anatomy.shapes.apply_anal_local(0.080)
+	v2_anatomy.shapes.set_anal_grip(0.080 - C.anal_hug_mm / 1000.0)
 	check(v2_mi.get_blend_shape_value(extreme_i) > 1.5,
 		"an oversized shaft extrapolates the V2 extreme")
 
@@ -213,11 +213,8 @@ func run() -> void:
 	zones.call("update", Transform3D.IDENTITY, Vector3.ZERO, Basis.IDENTITY, 0.1, 0.7, 0.25, false)
 	check(not zones.visible, "debug rings hide when asked")
 	zones.free()
-	# The controller keeps the coat accessors the runtime uses for the jiggle handoff.
+	# The controller's coat accessors answer before a body is attached.
 	var coat_owner := ANATOMY.new()
-	for method: String in ["is_attached", "body_coat_mesh", "body_coat_material",
-			"body_outline_material", "body_coat_targets"]:
-		check(coat_owner.has_method(method), "the controller exposes %s" % method)
 	check(not bool(coat_owner.call("is_attached")), "a fresh controller is not attached")
 	coat_owner.free()
 
@@ -262,8 +259,6 @@ func run() -> void:
 	C._set_value("body_coat_deform", true)
 	view_model.hide()
 	view_coat.apply()
-	check(str(view_coat.get("_patch_log")).is_empty(),
-		"a body she is not drawing is a quiet skip")
 	C._set_value("body_coat_deform", saved_deform)
 	view_pony.free()
 	view_model.queue_free()

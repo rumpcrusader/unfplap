@@ -42,13 +42,9 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	var opening := Vector3(0.1, 0.2, 0.3)
 	var part_node: PLAYER_PART = null
 	var tracks: Array = []
-	var form_fit := ""
 
 	func part() -> PLAYER_PART:
 		return part_node
-
-	func form_fit_id() -> String:
-		return form_fit
 
 	func player_track(target: Vector3, rear: Vector3, up: Vector3,
 			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
@@ -210,21 +206,15 @@ func _check_face_contact() -> void:
 	check(not drive.is_empty()
 		and is_equal_approx(float(drive[1]), ANATOMY_ACT.WINKING_REST_OPEN),
 		"the face contact holds the neutral closed shape")
-	check(act.contact_point().is_equal_approx(view.contact_target),
-		"the face contact point is the view's target")
-	check(act.contact_normal().is_zero_approx(),
-		"the face contact carries no normal")
 
 	act.stage(0.016, stage)
 	check(part.encounters == [false], "a second face tick does not part the part again")
 	check(anatomy.tracks.is_empty(), "the face contact still never tracks the part")
-	check(not act.anal_turned(), "the face contact leaves the opening neutral")
 
 	view.contact_kind = "opening"
 	view.contact_target = Vector3.INF
 	act.stage(0.016, stage)
 	check(part.encounters == [false, true], "the first opening tick restores the part once")
-	check(not act.face_parted(), "the face flag clears on the opening contact")
 	check(anatomy.tracks.size() == 1, "the opening contact resumes the player track")
 	check(part.aim_opening_writes >= 1 and part.aim_normal_writes >= 1,
 		"the opening contact resumes the aim writes")
@@ -367,8 +357,6 @@ func run() -> void:
 	anatomy_act.climax()
 	check(fake_anatomy.calls.size() == 1 and fake_anatomy.calls[0] == "clear",
 		"climax clears the shape once")
-	check(absf(anatomy_act.wink_left() - ANATOMY_ACT.CLIMAX_WINK_S) < 0.001,
-		"climax arms the wink pulses")
 	anatomy_act.free()
 	fake_anatomy.free()
 
@@ -472,11 +460,7 @@ func run() -> void:
 	check(ANATOMY_ACT.wink_mode(0.1, false, 1) == 2, "a pulled-out shaft after a climax winks often")
 	var wink_act: Node = ANATOMY_ACT.new()
 	wink_act.call("_start_wink", ANATOMY_ACT.ACT_WINK_S, 1.0)
-	check(absf(wink_act.wink_left() - ANATOMY_ACT.ACT_WINK_S) < 0.001,
-		"an act wink arms its countdown")
-	check(is_equal_approx(wink_act.wink_beats(), 1.0), "an act wink is one beat")
 	wink_act.call("reset")
-	check(is_zero_approx(wink_act.wink_left()), "reset clears the act wink")
 	wink_act.free()
 
 	# The facade's debug scale is typed: a Vector3, and infinite when no part is showing.

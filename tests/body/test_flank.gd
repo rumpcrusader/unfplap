@@ -98,8 +98,6 @@ func _check_patch() -> void:
 	check_eq(patch.impacts, [[1, Vector3.ONE, 0.5]], "the impact reaches the patch")
 	view.wake_tick()
 	check_eq(patch.wakes, 1, "the wake tick reaches the patch")
-	check(view.start_jiggle(0, 0.8), "a patch with the jiggle op answers true")
-	check_eq(patch.jiggles, [[0, 0.8]], "the jiggle start reaches the patch")
 	view.process(0.016)
 	check_eq(patch.frames, 1, "the jiggle frame reaches the patch")
 	patch._jiggle_amount = 0.25
@@ -188,7 +186,6 @@ func _check_missing() -> void:
 	var view := BODY_FLANK.new(null)
 	check_null(view.node(), "a null view has no raw node")
 	check(is_nan(view.jiggle_amount()), "a null view answers NAN for the jiggle")
-	check(not view.start_jiggle(0, 1.0), "a null view refuses the jiggle")
 	check_eq(view.touch_entries(), [], "a null view has no hull table")
 	check_eq(view.touch_nearest(Vector3.ZERO), {}, "a null view has no nearest hull")
 	check_eq(view.surface_contact(null, Vector3.ZERO, Vector3.UP, 0.1), {},
@@ -204,7 +201,6 @@ func _check_missing() -> void:
 	var plain := Node.new()
 	root.add_child(plain)
 	var bare := BODY_FLANK.new(plain)
-	check(not bare.start_jiggle(0, 1.0), "a plain node refuses the jiggle")
 	check(is_nan(bare.jiggle_amount()), "a plain node has no jiggle amount")
 	check_eq(bare.touch_entries(), [], "a plain node has no hull table")
 	plain.free()

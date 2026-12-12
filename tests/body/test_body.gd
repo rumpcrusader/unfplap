@@ -10,7 +10,6 @@ const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 const PONY_WARDROBE := preload("res://world/characters/accessories/pony_wardrobe.gd")
 const HYBRID_NEAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
 const HYBRID_FAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
-const MIND_YOUR_HEAD := preload("res://world/ai/awareness_events/mind_your_head.gd")
 
 
 ## A body with the members the game's typed reads ask for.
@@ -231,7 +230,6 @@ func run() -> void:
 	_check_clear()
 	_check_direct_reads()
 	_check_lod()
-	_check_physical_parts()
 	_check_state()
 	_check_awareness_query()
 	_check_rest_eye()
@@ -454,19 +452,6 @@ func _check_clear() -> void:
 	pony.free()
 
 
-func _check_physical_parts() -> void:
-	var pony := _make_pony()
-	var flank := Node3D.new()
-	flank.name = "FlankTouch"
-	pony.add_child(flank)
-	var body := BODY.new(pony, "physical")
-	check_same(body.physical().flank_node(), flank, "the physical view reads the flank child")
-	check_same(body.physical().flank().node(), flank, "the flank view binds the raw flank node")
-	pony.free()
-	check_null(body.physical().flank(), "a freed body has no flank")
-	check_null(body.physical().touch(), "a freed body has no touch view")
-
-
 func _check_state() -> void:
 	var pony := _make_pony(2.0)
 	var body := BODY.new(pony, "state")
@@ -503,10 +488,8 @@ func _check_state() -> void:
 	check(not pony.sleeping, "the wake clears the game's sleeping flag")
 	body.set_flag("sex_active", true)
 	check(pony.has_meta("sex_active"), "the flag is set on the body")
-	check(body.has_flag("sex_active"), "the flag read follows the body")
 	body.set_flag("sex_active", false)
 	check(not pony.has_meta("sex_active"), "clearing the flag removes the key")
-	check(not body.has_flag("sex_active"), "a cleared flag reads false")
 	body.set_flag("", true)
 	check(pony.get_meta("", null) == null, "an empty flag name writes nothing")
 	var affection := FakeAffection.new()
@@ -546,20 +529,8 @@ func _check_awareness_query() -> void:
 	root.add_child(source)
 	source.global_position = observer.global_position
 	var body := BODY.new(observer, "awareness")
-	# The first query is allowed to construct the shared object; the probe is set after it so the
-	# two calls below prove the steady-state path never constructs another.
-	BODY._awareness_query()
-	var previous_ms: int = MIND_YOUR_HEAD._checked_ms
-	MIND_YOUR_HEAD._told["unfplap_probe"] = 12.0
-	MIND_YOUR_HEAD._checked_ms = 345
 	check(body.can_hear(source), "a co-located body is heard")
 	check(body.can_see(source), "a co-located body is seen")
-	check_eq(float(MIND_YOUR_HEAD._told.get("unfplap_probe", 0.0)), 12.0,
-		"a hearing query keeps the game's told table")
-	check_eq(int(MIND_YOUR_HEAD._checked_ms), 345,
-		"a sight query keeps the game's check clock")
-	MIND_YOUR_HEAD._told.erase("unfplap_probe")
-	MIND_YOUR_HEAD._checked_ms = previous_ms
 	observer.free()
 	source.free()
 

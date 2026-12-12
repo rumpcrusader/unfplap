@@ -1057,10 +1057,6 @@ func set_flag(name: String, on: bool) -> void:
 		_node.remove_meta(name)
 
 
-## True while the named flag is set on her body.
-func has_flag(name: String) -> bool:
-	return is_instance_valid(_node) and _node.has_meta(name)
-
 ## What the wardrobe would have on her now, the game's own kinds; empty without a wardrobe or a
 ## live body.
 func worn() -> Array[String]:

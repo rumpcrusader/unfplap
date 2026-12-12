@@ -106,14 +106,6 @@ func wake_tick() -> void:
 		flank.wake_tick()
 
 
-func start_jiggle(index: int, strength: float) -> bool:
-	var flank := _flank()
-	if flank == null:
-		return false
-	flank._start_jiggle(index, strength)
-	return true
-
-
 func process(delta: float) -> void:
 	var flank := _flank()
 	if flank != null:

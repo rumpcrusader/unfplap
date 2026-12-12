@@ -152,26 +152,6 @@ func set_conversation_target(target: Node3D, hold: bool) -> void:
 		_pony.call("set_conversation_target", target, hold)
 
 
-## Drop the navigator's conversation facing.
-func clear_conversation_target() -> void:
-	var nav := _nav()
-	if is_instance_valid(nav) and nav.has_method("set_conversation_target"):
-		nav.call("set_conversation_target", null, false)
-
-
-## Turn her through the navigator's own face point.
-func set_face_point(point: Vector3) -> void:
-	var nav := _nav()
-	if is_instance_valid(nav) and "face_point" in nav:
-		nav.set("face_point", point)
-
-
-## Turn her own locomotion facing; a body without the turn is left alone.
-func set_facing(direction: Vector3) -> void:
-	if is_instance_valid(_pony) and _pony.has_method("face_direction"):
-		_pony.call("face_direction", direction)
-
-
 ## Drop both stale navigator writes that would face her away.
 func clear_facing() -> void:
 	var nav := _nav()

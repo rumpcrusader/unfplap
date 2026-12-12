@@ -122,13 +122,6 @@ func hoof_active(hoof: Object) -> bool:
 	return bool(hoof.call("active"))
 
 
-## Whether this reach holds and cradles this pony.
-func carry_ours(reach: Node, pony: Node3D) -> bool:
-	if not is_instance_valid(reach) or not is_instance_valid(pony):
-		return false
-	return reach.get("held") == pony and reach.get("cradled") == true
-
-
 ## The pony this reach holds in the bridal carry; null when its arms are empty.
 func carried(reach: Node) -> Node3D:
 	if not is_instance_valid(reach) or reach.get("cradled") != true:

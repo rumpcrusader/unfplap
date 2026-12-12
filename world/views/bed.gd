@@ -63,21 +63,6 @@ func couch_approach(seat: Node3D) -> Vector3:
 	return value if value is Vector3 else Vector3.INF
 
 
-## Whether the couch rest measured that this mare fits.
-func couch_mare_fits() -> bool:
-	return is_instance_valid(_bed) and _bed.get("_mare_fits") == true
-
-
-## When this pony's guest cooldown ends, in engine milliseconds; 0 when there is none.
-func couch_cooldown_until(pony: Node3D) -> int:
-	if not is_instance_valid(_bed) or not is_instance_valid(pony):
-		return 0
-	var cooldowns: Variant = _bed.get("_cooldowns")
-	if not cooldowns is Dictionary:
-		return 0
-	return int((cooldowns as Dictionary).get(pony.get_instance_id(), 0))
-
-
 ## The pony lying beside Anon on one couch seat; null without a partner or a live one.
 func couch_partner(seat: Node) -> Node:
 	if not is_instance_valid(_bed) or not _bed.has_method("partner"):

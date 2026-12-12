@@ -1,7 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The config page: the hand-built rows, the Debug block, the section state and the characters
-## form. The catalogue's own rules are `test_catalog.gd`. The old "Clear offer cooldown" debug
-## action was removed with the initiation service; `MareInitiator` owns pacing now.
+## The config page: the hand-built rows, the section state, the gated panels and the native page
+## switch. The catalogue's own rules are `test_catalog.gd`; the other panels have their own suites.
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_ui.gd
 
@@ -9,11 +8,8 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const SETTINGS_UI := preload("res://mods/unfplap/config/ui/page.gd")
 const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
-const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
-const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
-const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/config/catalog/integrations.gd")
 
 
 ## A debug target that reports an installed shape source, so the gated form buttons draw.
@@ -38,15 +34,12 @@ class FakeNativePage extends Node:
 
 func run() -> void:
 	_check_act_key()
-	_check_sections()
 	_check_general_tail()
 	_check_panels()
 	_check_pose_tab_visibility()
 	_check_anatomy_gate()
 	_check_form_gate()
-	_check_integrations_panel()
 	_check_section_folding()
-	_check_characters_form()
 	_check_native_pages_hidden()
 	if failures == 0:
 		print("CONFIG_UI_PASS")
@@ -119,15 +112,6 @@ func _find_capture(node: Node) -> Button:
 		if child is KEY_CAPTURE.KeyCaptureButton:
 			return child as Button
 	return null
-
-
-## A section's open state is remembered in the file, per tab.
-func _check_sections() -> void:
-	var before := C._section_open(TYPES.GENERAL, "Controls")
-	C._set_section_open(TYPES.GENERAL, "Controls", false)
-	check(not C._section_open(TYPES.GENERAL, "Controls"), "a collapsed section stays closed")
-	C._set_section_open(TYPES.GENERAL, "Controls", before)
-	check(C._section_open(TYPES.GENERAL, "Controls") == before, "section state restores")
 
 
 ## Enable debug is the last player row of General: it governs the Debug block every section ends
@@ -264,51 +248,6 @@ func _check_form_gate() -> void:
 	list.free()
 
 
-## The catalog-driven tab lists every supported mod, even one that is not installed, with the
-## version this mod was verified with and every declared flag. Debug-only switches sit in the
-## tab's Debug block.
-func _check_integrations_panel() -> void:
-	var debug_before := C.debug_mode
-	C._set_value("debug_mode", false)
-	var list := VBoxContainer.new()
-	var debug_section: Control = INTEGRATIONS_UI.build_integrations(list, 16, null, _context())
-	var labels: Array = []
-	_collect_labels(list, labels)
-	check(_find_named(list, "IntegrationsExperimental") == null
-		and not labels.has("Experimental"),
-		"the Integrations tab has no Experimental notice")
-	var entries: Array[Dictionary] = INTEGRATIONS_CATALOG.all()
-	check(not entries.is_empty(), "the Integrations tab has an entry")
-	for entry: Dictionary in entries:
-		var title := "%s by %s" % [str(entry.get("mod_name", "")),
-			str(entry.get("author", ""))]
-		check(labels.has(title), "the Integrations tab names %s" % title)
-		var version := "Verified with version: %s" % str(entry.get("verified_version", ""))
-		check(labels.has(version), "the Integrations tab shows %s" % version)
-	for setting: TYPES.Declaration in _decls_in(TYPES.INTEGRATIONS):
-		check(labels.has(setting.label),
-			"the Integrations tab draws %s" % setting.name)
-	check(debug_section is Control,
-		"the Integrations tab builds its Debug block when it has debug settings")
-	check(not (debug_section as Control).visible,
-		"the Integrations Debug block is hidden without Enable debug")
-	check(labels.has("Debug"), "the Integrations tab has one Debug heading")
-	list.free()
-	C._set_value("debug_mode", true)
-	var debug_list := VBoxContainer.new()
-	var shown: Control = INTEGRATIONS_UI.build_integrations(debug_list, 16, null, _context())
-	check(shown is Control and (shown as Control).visible,
-		"Enable debug shows the Integrations Debug block")
-	var debug_labels: Array = []
-	_collect_labels(debug_list, debug_labels)
-	check(debug_labels.has("Hull width"), "the Debug block draws the hull width row")
-	check(debug_labels.has("Hull height"), "the Debug block draws the hull height row")
-	check(debug_labels.has("Min hull margin"), "the Debug block draws the min hull margin row")
-	check(debug_labels.has("Show hull"), "the Debug block draws the Show hull row")
-	debug_list.free()
-	C._set_value("debug_mode", debug_before)
-
-
 func _check_panel_tab(tab: String, debug_on: bool) -> void:
 	var list := VBoxContainer.new()
 	var owner := Node.new()
@@ -386,26 +325,6 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 	list.free()
 	if is_instance_valid(owner):
 		owner.free()
-
-
-## The Characters form draws the teat-size row in its approved place: after Neglect tolerance,
-## before the touch rows, with Auto first and the four named sizes.
-func _check_characters_form() -> void:
-	var list := VBoxContainer.new()
-	CHARACTERS_UI.build(list, 16, _context())
-	var labels: Array = []
-	_collect_labels(list, labels)
-	check(labels.has("Teat size"), "the Characters form has a Teat size row")
-	for option: String in ["Auto", "Small", "Medium", "Large", "Huge"]:
-		check(labels.has(option), "the Teat size row offers %s" % option)
-	var tolerance_index := labels.find("Neglect tolerance")
-	var teat_index := labels.find("Teat size")
-	var touch_index := labels.find("Smack")
-	check(tolerance_index >= 0 and teat_index > tolerance_index,
-		"Teat size follows Neglect tolerance")
-	check(touch_index >= 0 and teat_index < touch_index,
-		"Teat size comes before the touch rows")
-	list.free()
 
 
 func _collect_labels(node: Node, out: Array) -> void:

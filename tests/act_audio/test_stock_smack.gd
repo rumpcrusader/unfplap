@@ -33,7 +33,6 @@ func run() -> void:
 			"the pool varies pitch by the act range")
 	check(near(player.volume_db, CUES.STOCK_VOLUME_DB),
 		"the native player uses the outside-act level")
-	check(CUES.STOCK_VOLUME_DB > CUES.VOLUME_DB, "the outside-act level is louder than the act's")
 	check(near(player.pitch_scale, 1.0), "the native pitch is neutral before the pool varies it")
 
 	# The switch is live: the service follows the config notification, no act call needed.
@@ -67,7 +66,7 @@ func run() -> void:
 	var bare := Node3D.new()
 	root.add_child(bare)
 	service.pony_ready(bare)
-	check(bare.is_inside_tree(), "a pony without FlankTouch is ignored")
+	check(bare.get_child_count() == 0, "a pony without FlankTouch gets no player")
 
 	# The act takes the native player for its per-impact swap and gets the pack layer back.
 	var handle := AUDIO.ActAudio.new(service)

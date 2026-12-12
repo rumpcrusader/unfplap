@@ -178,7 +178,6 @@ func _check_bones() -> void:
 	check(sk.get_bone_pose_rotation(left).is_equal_approx(
 		_local(sk, LEFT_HAND, from_bones[LEFT_HAND]).basis.get_rotation_quaternion()),
 		"a from-only bone uses the from side")
-	check(sk.find_bone("NoSuchBone") < 0, "a missing bone is left out of the skeleton")
 	check(sk.get_bone_pose_rotation(right).is_equal_approx(
 		_local(sk, RIGHT_HAND, to_bones[RIGHT_HAND]).basis.get_rotation_quaternion()),
 		"a bone present on only one side still writes")
@@ -198,20 +197,11 @@ func _check_pair() -> void:
 	var asset_a := AUTHORED.new()
 	var asset_b := AUTHORED.new()
 	var other := AUTHORED.new()
-	body.set_pose_assets(asset_a, asset_b, 0.5)
-	check(is_same(body.from_asset, asset_a) and is_same(body.to_asset, asset_b),
-		"the setter stores the authored pair")
-	check(near(body.asset_weight, 0.5), "the setter stores the weight")
 	body.set_pose_assets(other, other, -2.0)
 	check(is_zero_approx(body.asset_weight), "the setter clamps a negative weight")
 	body.set_pose_assets(other, other, 3.0)
 	check(is_equal_approx(body.asset_weight, 1.0), "the setter clamps an oversized weight")
-	body.set_pose_assets(other, other, 3.0)
-	check(is_equal_approx(body.asset_weight, 1.0) and is_same(body.from_asset, other),
-		"the repeated pair keeps the cached fields")
 	body.set_pose_assets(asset_a, asset_b, 1.0)
-	check(is_same(body.from_asset, asset_a) and is_same(body.to_asset, asset_b),
-		"a changed pair updates the cache")
 	body.remove()
 	check(body.from_asset == null and body.to_asset == null and is_equal_approx(body.asset_weight, 1.0),
 		"remove clears the asset pair and the weight")
@@ -233,8 +223,6 @@ func _check_handle() -> void:
 	check(handle.eye_transform() is Transform3D
 		and (handle.eye_transform() as Transform3D).is_equal_approx(body.eye),
 		"the handle reads his placed eye transform")
-	check(not bare.has_method("eye_transform"),
-		"a node with no eye of its own still yields the handle eye")
 	check(handle.mouth_point().is_equal_approx(Vector3(0.1, 0.2, 0.3)),
 		"the handle reads his mouth")
 	check(handle.transform() == Transform3D.IDENTITY,

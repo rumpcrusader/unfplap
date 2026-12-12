@@ -475,7 +475,6 @@ func run() -> void:
 	_check_cradle_placement()
 	_check_standing_skips_snapshot()
 	_check_stool_pose()
-	_check_guard_gone()
 	_check_presentation_placement()
 	_check_placement_writes()
 	_check_refit()
@@ -712,15 +711,6 @@ func _check_stool_pose() -> void:
 	check_eq(_stool.reset_calls, 1, "a standing start resets the footstool part first")
 
 
-## The dead idle-presentation guard is gone from the start and from the world facade.
-func _check_guard_gone() -> void:
-	var start := START.new()
-	check(not start.has_method("_presentation_ready"), "the start keeps no presentation guard")
-	var world := WORLD.new()
-	check(not world.has_method("presentation_active"), "the world facade reports no presentation")
-	check(not world.has_method("presentation_settled"), "the world facade settles no presentation")
-
-
 ## The real presentation enters the camera first and the placement locks the facing and rebases the
 ## view after it.
 func _check_presentation_placement() -> void:
@@ -822,7 +812,6 @@ func _check_pose_in() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var start := _new_start(ctx)
-	check_approx(START.POSE_IN_SECONDS, 0.1, "the start pose-in span is halved", 0.000001)
 	check(start.update(0.05, ctx) == null, "the shortened pose-in still holds at half its span")
 	var next: Variant = start.update(0.06, ctx)
 	check(next != null and str(next.name()) == "Progress",
@@ -914,8 +903,6 @@ func _check_refit() -> void:
 	check_eq(_view.order[last - 2], "facing", "the refit re-locks before it re-reads its base")
 	check_eq(_view.order[last - 1], "prepare", "the refit re-reads its base")
 	check_eq(_view.order[last], "tick", "the refit re-applies the framing")
-	check(not placement.has_method("rebind_view"),
-		"the old facing-only rebind is gone; the presented form drives the placement")
 
 
 ## A handover before the start placed anything leaves the start's own placement to run.

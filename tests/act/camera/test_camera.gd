@@ -536,9 +536,6 @@ func _check_bed_rig() -> void:
 	var player: FakePlayer = made["player"]
 	var game_view: Camera3D = (made["main"] as FakeMain).view
 	var view: RefCounted = CAMERA_VIEW.new(ctx)
-	check(not view.has_method("mount") and not view.has_method("unmount")
-		and not view.has_method("write_eye") and not view.has_method("view"),
-		"the view owns no act camera")
 	var asset: Variant = AUTHORED.shared()
 	check(asset != null and bool(asset.get("has_shots")),
 		"the authored missionary asset carries its look path")
@@ -1236,7 +1233,7 @@ func _check_standing_cache() -> void:
 	root.add_child(early_pony)
 	early_ctx.mare = BODY.new(early_pony, "", null)
 	early_ctx.camera = CAMERA.new(early_ctx)
-	ctx.camera.camera_owned = true
+	early_ctx.camera.camera_owned = true
 	early_ctx.camera.lean_forward = 1.0
 	var early_camera: RefCounted = CAMERA_VIEW.new(early_ctx)
 	early_camera.call("begin_facing", Transform3D.IDENTITY)

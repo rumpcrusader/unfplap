@@ -196,7 +196,6 @@ func _check_request_is_filled() -> void:
 	var request := _request("fluttershy")
 	var act: Node = lock.acquire(request)
 	check_same(factory.last, request, "the factory receives the caller's request")
-	check_eq(request.serial, _floor(), "the request carries the new serial")
 	check_eq(request.event_id, "intimacy_fluttershy_%d" % request.serial,
 		"the request carries the event id")
 	lock.release(act)

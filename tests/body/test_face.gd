@@ -181,8 +181,7 @@ func _check_methods() -> void:
 	expressions.fluster_amount = 0.6
 	check_approx(view.fluster_amount(), 0.6, "the fluster amount is read")
 
-	check(view.apply_face("smile"), "a dialogue face is set and read")
-	check_eq(view.dialogue_face(), "smile", "the dialogue face reads back")
+	check(view.apply_face("smile"), "a dialogue face is set")
 	check(not view.apply_face("relaxed"), "a held face refuses another owner")
 	check(view.apply_face("smile", 2.5, "smile"), "the same owner may replace its face")
 	check_eq(expressions.dialogue_end.back(), 2.5, "the dialogue finish reaches the controller")

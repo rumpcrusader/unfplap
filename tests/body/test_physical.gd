@@ -57,7 +57,6 @@ func run() -> void:
 	_check_nulls()
 	_check_cuddle()
 	_check_petting_beat()
-	_check_no_direct_methods()
 	if failures == 0:
 		print("ACT_BODY_PHYSICAL_PASS")
 	finish()
@@ -207,9 +206,4 @@ func _check_petting_beat() -> void:
 	pony.free()
 
 
-func _check_no_direct_methods() -> void:
-	var body := BODY.new()
-	check(not body.has_method("flank"), "the presentation handle has no direct flank read")
-	check(not body.has_method("touch_body"), "the presentation handle has no direct touch read")
-	check(not body.has_method("excitement"), "the presentation handle has no direct excitement read")
-	check(not body.has_method("cuddle_active"), "the presentation handle has no direct cuddle read")
+

@@ -14,7 +14,8 @@ func run() -> void:
 	check(ITEM.case_slot(store) == 0, "the footstool case slot is found")
 	check(ITEM.case_count(store) == 1, "one footstool is in the case")
 	check(ITEM.owned_count(store) == 1, "one footstool is owned")
-	check(ITEM.free_slots(store) == 25, "two filled slots leave 25 free")
+	check(ITEM.free_slots(store) == store.slots.size() - 2,
+		"two filled slots leave the rest free")
 	check(ITEM.writable(store), "a fresh store is writable")
 
 	var token := store.take(0)

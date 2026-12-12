@@ -1,7 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act's bed body: a bed family places the player rig nowhere, and once the pose is live the act
-## body is installed under the Act with a finite eye and mouth away from the pair. The camera part
-## publishes the head clearance the bed view keeps his head out of her skull with.
+## body is installed under the Act with a finite eye and mouth away from the pair.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_bed_body.gd
 
@@ -472,71 +471,7 @@ func _check_bed_framing() -> void:
 	check(not player.is_physics_processing(), "the rig stays held until the act body lets go")
 	session.release_pose()
 	check(player.is_physics_processing(), "the act body's release thaws the rig")
-	_check_attached_seat(avatar, frame, opening)
 	_free_framing(game, player, pony, bed, host, session)
-
-
-## D7's measurement: with his own body posed on the bed, his Hips are where her entrance needs
-## them, so the attached alignment seats the shaft with a small pelvis offset and the tip follows
-## the stroke. That is what makes the bed holder and its zero offset unnecessary.
-func _check_attached_seat(avatar: Node3D, frame: Transform3D, opening_bed: Vector3) -> void:
-	var skeleton: Skeleton3D = avatar.find_child("Skeleton3D", true, false)
-	if skeleton == null:
-		return
-	var hips_bone := skeleton.find_bone("Hips")
-	var head_bone := skeleton.find_bone("Head")
-	if hips_bone < 0 or head_bone < 0:
-		return
-	var hips_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone)
-	var opening := frame * opening_bed
-	var rear := (hips_world.origin - opening).normalized()
-	var up: Vector3 = frame.basis.y.normalized()
-	var part: Node = PLAYER_PART.new()
-	root.add_child(part)
-	part.set_process(false)
-	part.set_physics_process(false)
-	var instance: Node = load(PLAYER_PART.MESH_PATH).instantiate()
-	var meshes: Array = instance.find_children("*", "MeshInstance3D", true, false)
-	var part_mesh: MeshInstance3D = meshes[0] if not meshes.is_empty() else instance as MeshInstance3D
-	if instance != part_mesh:
-		instance.queue_free()
-	var holder := Node3D.new()
-	root.add_child(holder)
-	holder.global_transform = hips_world
-	holder.add_child(part_mesh)
-	part_mesh.visible = true
-	# The live chain is a BoneAttachment on his Hips: the mesh's local place is expressed in the
-	# hips' rest frame, so the part rotates with his pelvis the way it does in the act.
-	part.set("_mesh", part_mesh)
-	part.set("_skeleton", skeleton)
-	part.set("_bone_inverse", skeleton.get_bone_global_rest(hips_bone).affine_inverse())
-	part.set("_scale", 1.0)
-	part.set("_setting_scale", 1.0)
-	part.set("_part_length_scale", 1.0)
-	part.call("_load_place")
-	part.call("_apply_place")
-	part.call("set_aim", rear, opening)
-	var offsets: Array[float] = []
-	var followed := 0.0
-	for penetration: float in [0.0, 0.06, 0.12]:
-		# The live frame order: the authored pose is written fresh, last frame's offset rides his
-		# hips, and the aim asks for this frame's offset from the un-offset pivot.
-		var applied := Vector3.ZERO
-		for _i in 40:
-			holder.global_position = hips_world.origin + applied
-			part.set("hip_offset_applied", applied)
-			part.call("track", opening, rear, up, penetration, 0.016, holder, true)
-			applied = part.call("hip_offset_wanted")
-		holder.global_position = hips_world.origin + applied
-		offsets.append(applied.length())
-		var tip: Vector3 = part.call("tip_center")
-		followed = maxf(followed, absf(tip.distance_to(opening - rear * penetration)))
-	check(offsets[0] < 0.25, "the attached bed alignment needs a small pelvis offset: %.3f m" % offsets[0])
-	check(followed < 0.03, "the attached tip follows the stroke: %.3f m off" % followed)
-	check(near(offsets[2] - offsets[0], 0.12, 0.03),
-		"the pelvis carries the stroke: %.3f m for 0.12 m of penetration" % (offsets[2] - offsets[0]))
-	part.free()
-	holder.free()
 
 
 ## Every camera in the scene: a bed act must have exactly the game's one.

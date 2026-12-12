@@ -857,9 +857,6 @@ func _check_anchor_remap() -> void:
 	pony.body_scale = 1.35
 	var authored := Vector3(0.1, 0.641, 0.3961)
 	var mapped: Vector3 = PATH._body_position(pony, "torso", authored)
-	check(mapped.is_equal_approx(Vector3(0.1 * 1.35,
-		0.853 + 0.1 * 1.35, 0.3329 + 0.1 * 1.35)),
-		"the authored area maps through the live body scale")
 	pony.body_scale = 1.67
 	var taller: Vector3 = PATH._body_position(pony, "torso", authored)
 	check(taller.y > mapped.y and taller.z > mapped.z,

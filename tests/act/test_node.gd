@@ -655,8 +655,6 @@ func _check_prepare_adoption_caches() -> void:
 	act._take_body_change(0.016)
 	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
 	check_same(_ops(ctx)._kiss.body, ctx.mare, "the kiss keeps the stable body handle")
-	check(_ops(ctx)._kiss.body == ctx.mare,
-		"the kiss keeps the stable body handle before prepare")
 	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
 	check(_ops(ctx)._reactions.body.node() == swap,
 		"the reaction surfaces read the retargeted handle")

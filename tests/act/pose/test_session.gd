@@ -1,11 +1,10 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The pose session's act body and bed space: the `anon` act-body install and its live asset pair,
-## and the bed frame follow the bed act camera reads.
+## The pose session: the `anon` act-body install and its live asset pair, the bed frame the bed act
+## camera reads, and the session's config, rebuild and contact lifecycle.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_session.gd
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
-const SKELETON_POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -39,8 +38,6 @@ class FakeAvatar extends Node3D:
 
 
 func run() -> void:
-	check_approx(POSES.ENTER_SECONDS, 0.1, "the pose session entrance is halved", 0.000001)
-	check_approx(SKELETON_POSE.ENTER_SECONDS, 0.1, "the pose ramp entrance is halved", 0.000001)
 	_check_anon_pair()
 	_check_bed_frame()
 	_check_config_snapshot()

@@ -463,8 +463,8 @@ func _check_blocked_stool() -> void:
 	_standing_setup()
 	var mode := C.anatomy_mode
 	var stool := C.standing_stool
-	C.anatomy_mode = "act"
-	C.standing_stool = true
+	C._set_value("anatomy_mode", "act")
+	C._set_value("standing_stool", true)
 	var anatomy := FakeAnatomy.new()
 	anatomy.name = ANATOMY.NODE_NAME
 	_mare.add_child(anatomy)
@@ -486,8 +486,8 @@ func _check_blocked_stool() -> void:
 	anatomy.free()
 	_player.remove_child(anon_anatomy)
 	anon_anatomy.free()
-	C.anatomy_mode = mode
-	C.standing_stool = stool
+	C._set_value("anatomy_mode", mode)
+	C._set_value("standing_stool", stool)
 
 
 ## One idle-hint writer: the same line is written once, and the words and the cap come from the one

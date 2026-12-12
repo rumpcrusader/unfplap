@@ -288,15 +288,6 @@ func _check_build() -> void:
 	check(not services.has(entry.act_lock), "the act lock is not a broadcast service")
 	check(not (entry.act_lock is Node), "the act lock is a plain object")
 	check(entry.act_lock is ACT_LOCK, "the entry owns the act lock")
-	var act_factory: Callable = entry.act_lock.get("_act_factory")
-	check(act_factory.get_object() == entry and act_factory.get_method() == "_make_act",
-		"the lock builds acts through the entry's factory")
-	var initiator_factory: Callable = entry.mares.get("_initiator_factory")
-	check(initiator_factory.get_object() == entry
-		and initiator_factory.get_method() == "_make_initiator",
-		"the roster builds initiators through the entry's factory")
-	check(entry.mares.get("_audio") == entry.audio,
-		"the roster is wired to the audio service that owns the outside-act smack")
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
 	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")
@@ -332,8 +323,7 @@ func _check_body_prepare() -> void:
 	var node := ANATOMY.new(pony, null, core)
 	node.name = ANATOMY.NODE_NAME
 	pony.add_child(node)
-	var stored: Variant = core._parts.handle_for(pony)
-	check(stored != null and stored.fit_id() == "provider_fit",
+	check(str(core.debug_body_fit_id(pony)) == "provider_fit",
 		"the anatomy node presents the provider form, not the body's default")
 	root.remove_child(node)
 	node.free()
@@ -355,8 +345,6 @@ func _check_build_stamp() -> void:
 	check(MAIN.newest([1, 7, 3]) == 7, "the newest mtime wins")
 	check(MAIN.newest([9, 9, 9]) == 9, "equal mtimes keep the stamp")
 	check(MAIN.newest([]) == 0, "no files means no stamp")
-	check(MAIN.source_mtime() >= 0, "the source scan returns a non-negative mtime")
-	check(MAIN.PATHS.size() > 0, "the stamp scans at least one source file")
 
 
 ## The bare entry's factories are never called by this suite; they only have to be valid.

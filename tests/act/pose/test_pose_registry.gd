@@ -30,9 +30,8 @@ func run() -> void:
 
 func _check_shipped() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	check(SPECS.ids() == [CATALOG.MISSIONARY, CATALOG.STANDING, CATALOG.STANDING_TEST,
-		CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT],
-		"the spec table has the two public poses and the three internal poses")
+	check(SPECS.ids() == ["missionary", "standing", "standing_test", "standing_oral",
+		"bed_facesit"], "the spec table has the two public poses and the three internal poses")
 	for id: String in SPECS.ids():
 		check(registry.spec(id) != null, "the registry builds a typed spec for %s" % id)
 	check(registry.spec("not_a_pose") == null, "an unknown id has no spec")
@@ -71,11 +70,9 @@ func _check_edges() -> void:
 
 
 func _check_catalog() -> void:
-	check(CATALOG.all() == [CATALOG.MISSIONARY, CATALOG.STANDING],
-		"CATALOG.all() is unchanged")
-	check(CATALOG.every() == [CATALOG.MISSIONARY, CATALOG.STANDING, CATALOG.STANDING_TEST,
-		CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT],
-		"CATALOG.every() carries the three internal poses")
+	check(CATALOG.all() == ["missionary", "standing"], "CATALOG.all() is unchanged")
+	check(CATALOG.every() == ["missionary", "standing", "standing_test", "standing_oral",
+		"bed_facesit"], "CATALOG.every() carries the three internal poses")
 	var public_ids: Array = CATALOG.all().duplicate()
 	public_ids.sort()
 	var blocks: Array = SHIPPED_DATA.characters_block("default.poses").keys()

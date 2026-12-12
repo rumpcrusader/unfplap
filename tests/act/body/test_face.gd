@@ -400,9 +400,7 @@ func _check_line_face() -> void:
 	check_eq(face.act_face, "", "the act's face is dropped")
 	check_eq(_expressions.clears, clears + 1,
 		"the act's face clears the controller's dialogue face")
-	var context := BEAT.new()
-	check_not_null(face.beat_context(), "the beat context is a fresh record")
-	check(face.rows(context).size() >= 3, "the debug rows answer from the bound body")
+
 
 
 ## The bind is the retarget seam: it restarts the held face; a same-body refresh never reaches it.

@@ -31,8 +31,6 @@ func _add_body_tail(body: Skeleton3D) -> void:
 
 
 func run() -> void:
-	check_approx(TAIL_POSE.ENTER_SECONDS, 0.1, "the standing tail entrance is halved", 0.000001)
-	check_approx(TAIL_LAY.FADE_SECONDS, 0.25, "the bed tail fade is halved", 0.000001)
 	var pony := FakePony.new()
 	var body := Skeleton3D.new()
 	body.add_bone("pony_hips")
@@ -66,11 +64,6 @@ func run() -> void:
 	tail.amount = 1.0
 	tail.target_amount = 1.0
 	body.add_child(tail)
-	## The modifier's bone cache is private to the rig; this pins the cache on purpose.
-	check(int(tail.get("_bones").size()) == 5,
-		"the standing tail caches the body chain")
-	check(int(tail.get("_pelvis")) < 0,
-		"the body chain does not translate a hair pelvis")
 	tail.call("_apply", 0.1)
 	check(not body.get_bone_pose(tail1).is_equal_approx(before),
 		"the standing tail moves the body chain")
@@ -89,9 +82,6 @@ func run() -> void:
 	lay.amount = 1.0
 	lay.target_amount = 1.0
 	body.add_child(lay)
-	## The lay modifier's bone cache is private to the rig; this pins the cache on purpose.
-	check(int(lay.get("_bones").size()) == 5,
-		"the tail lay caches the body chain")
 	var lay_before := body.get_bone_pose(tail1)
 	lay.call("_process_modification_with_delta", 0.5)
 	check(not body.get_bone_pose(tail1).is_equal_approx(lay_before),

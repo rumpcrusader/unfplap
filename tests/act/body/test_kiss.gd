@@ -147,7 +147,6 @@ func _check_bind() -> void:
 	kiss.bind_body(BODY.new(fresh, PONY_ID, null))
 	check(not kiss.shown(), "a new-body bind clears the shown latch")
 	check(kiss.body.presented_is(fresh), "a new-body bind re-points the kiss")
-	check(kiss.body.presented_is(fresh), "the handle is the one the bind stored")
 	for node: Node in [fresh, old]:
 		root.remove_child(node)
 		node.free()

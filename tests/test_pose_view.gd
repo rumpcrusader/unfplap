@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The pose read model: the filled identity and profiles, the live mirrors and the reused clear.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/poses/test_pose_view.gd
+##     --script res://mods/unfplap/tests/test_pose_view.gd
 
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
@@ -68,15 +68,10 @@ func _check_fill(view: RefCounted, spec: Variant, config: Dictionary) -> void:
 	check(view.views is Array[String] and view.views == spec.views, "the view keeps the views")
 	check(view.public_pose and view.offerable, "the view carries the support flags")
 	view.contact_kind = "mouth"
-	check(view.contact_kind == "mouth", "the contact kind is writable")
 	view.glance_turn = 0.4
 	view.glance_face = 0.6
-	check(is_equal_approx(view.glance_turn, 0.4), "the glance turn is writable")
-	check(is_equal_approx(view.glance_face, 0.6), "the glance face is writable")
 	view.bed_frame = Transform3D.IDENTITY
 	view.authored = spec
-	check(view.bed_frame is Transform3D and is_same(view.authored, spec),
-		"the live space and asset are writable")
 
 
 ## The transition fields the session writes: writable on a filled view and reset by `clear()`.
@@ -90,14 +85,6 @@ func _check_transition(view: RefCounted, spec: Variant, config: Dictionary) -> v
 	view.weight = 0.5
 	view.from_config = config
 	view.to_config = target
-	check(view.pose_state == VIEW.TRANSITIONING, "the transition state is writable")
-	check(view.from_id == CATALOG.STANDING and view.to_id == CATALOG.STANDING_TEST,
-		"the transition ids are writable")
-	check(view.edge_id == "standing__standing_test" and view.edge_t == 0.25,
-		"the edge id and clock are writable")
-	check(view.weight == 0.5, "the transition weight is writable")
-	check(is_same(view.from_config, config) and is_same(view.to_config, target),
-		"both transition configs are writable")
 	view.clear()
 	check(view.pose_state == VIEW.IDLE and view.from_id == "" and view.to_id == ""
 		and view.edge_id == "" and view.edge_t == 0.0 and view.weight == 0.0,

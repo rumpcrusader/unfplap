@@ -148,7 +148,6 @@ func _build() -> void:
 	_attach(integrations, "UnfplapIntegrations")
 	_attach(stool, "UnfplapStool")
 	_attach(debug, "UnfplapDebug")
-	anatomy_core.status.connect(Callable(hud, "anatomy_status"))
 
 
 func _attach(service: Node, node_name: String) -> void:
@@ -195,7 +194,7 @@ func _on_player(body: Node) -> void:
 	_player_body = body as Node3D
 	if not is_instance_valid(_player_body):
 		return
-	var anon := ANON_ANATOMY.new(_player_body, anatomy_core)
+	var anon := ANON_ANATOMY.new(anatomy_core)
 	anon.name = ANON_ANATOMY.NODE_NAME
 	_player_body.add_child(anon)
 	var player := PLAYER_INITIATOR.new(act_lock, mares, hud, dialogue)

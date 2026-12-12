@@ -48,8 +48,6 @@ var mesh: MeshInstance3D
 var skeleton: Skeleton3D
 var material: ShaderMaterial
 
-var last_error := ""
-
 ## The line in anatomy-local space: the rest coat line and the skinned live one, padded to the
 ## sample count with the last frame.
 var _rest_local := PackedVector3Array()
@@ -130,14 +128,6 @@ func frames() -> COAT_FRAMES:
 	return _frames
 
 
-## One debug line for the attach log: the sample count and its local Y range.
-func summary() -> String:
-	if not _built or _rest_local.is_empty():
-		return "not built: %s" % last_error
-	return "samples=%d y=%.3f..%.3f" % [_rest_local.size(),
-		_rest_local[0].y, _rest_local[_rest_local.size() - 1].y]
-
-
 func clear() -> void:
 	if is_instance_valid(skeleton) and skeleton.skeleton_updated.is_connected(_on_skeleton_updated):
 		skeleton.skeleton_updated.disconnect(_on_skeleton_updated)
@@ -166,7 +156,6 @@ func clear() -> void:
 	_body_mesh = null
 	_body_mesh_id = 0
 	_sample = null
-	last_error = ""
 
 
 ## The debug toggle. Off uploads `line_count = 0` so the mesh stays rigid; on re-uploads the line
@@ -260,21 +249,13 @@ func _compute_frames_body() -> void:
 	for i in LINE_SAMPLES:
 		_frames.live_y[i] = _live[mini(i, last)].y
 	_frames.active = _enabled and _line_count >= 2
-	_upload_static()
 	_upload_frames()
-
-
-## Rebuild the coat line. The wrapper owns the profiler chunk and the retry log; the private body
-## below is the body-coat scan the retry loop is expensive for.
-func rebuild() -> bool:
-	var ok := _rebuild()
-	return ok
 
 
 ## Re-find the drawn body coat, reuse the cached sample or resample the midline, and rebuild the
 ## frames. The sample depends on the body coat, the anatomy mesh and the rest placement; the live
 ## pose, walking and the far LOD never invalidate it.
-func _rebuild() -> bool:
+func rebuild() -> bool:
 	_built = false
 	_built_mesh_id = 0
 	_line_count = 0
@@ -292,35 +273,28 @@ func _rebuild() -> bool:
 	_bone_slot = {}
 	_body_mesh = null
 	_body_mesh_id = 0
-	last_error = ""
 	# A failed build must not leave the anatomy material or the garment on the old line.
 	_upload_static()
 	if not is_instance_valid(mesh) or not is_instance_valid(skeleton) \
 			or not is_instance_valid(placement):
-		last_error = "no anatomy mesh"
 		return false
 	var source := mesh.mesh as ArrayMesh
 	if source == null or source.get_surface_count() != 1:
-		last_error = "anatomy mesh is not one surface"
 		return false
 	var base_value: Variant = placement.base_place()
 	if not base_value is Transform3D:
-		last_error = "no anatomy placement"
 		return false
 	var base := base_value as Transform3D
 	var hips_index := skeleton.find_bone(HIPS_BONE)
 	if hips_index < 0:
-		last_error = "no pony_hips bone"
 		return false
 	var found := BODY_COAT.resolve(pony, false)
 	if found == null:
-		last_error = "no drawn body coat"
 		return false
 	var body := found.mesh
 	var surface := found.surface
 	if not is_instance_valid(body) or body.mesh == null or surface < 0 \
 			or surface >= body.mesh.get_surface_count() or body.skin == null:
-		last_error = "no skinned body coat"
 		return false
 	var key := "%d|%d|%d|%s" % [body.mesh.get_instance_id(), source.get_instance_id(),
 		skeleton.get_instance_id(), var_to_str(base)]
@@ -335,11 +309,9 @@ func _rebuild() -> bool:
 		return true
 	var arrays: Array = source.surface_get_arrays(0)
 	if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
-		last_error = "anatomy mesh has no vertices"
 		return false
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if vertices.is_empty():
-		last_error = "anatomy mesh has no vertices"
 		return false
 	var y_min := vertices[0].y
 	var y_max := vertices[0].y
@@ -353,13 +325,11 @@ func _rebuild() -> bool:
 	var body_arrays: Array = body.mesh.surface_get_arrays(surface)
 	if body_arrays.size() != Mesh.ARRAY_MAX or body_arrays[Mesh.ARRAY_VERTEX] == null \
 			or body_arrays[Mesh.ARRAY_BONES] == null or body_arrays[Mesh.ARRAY_WEIGHTS] == null:
-		last_error = "body coat is not skinned"
 		return false
 	var body_vertices: PackedVector3Array = body_arrays[Mesh.ARRAY_VERTEX]
 	var body_bones: PackedInt32Array = body_arrays[Mesh.ARRAY_BONES]
 	var body_weights: PackedFloat32Array = body_arrays[Mesh.ARRAY_WEIGHTS]
 	if body_vertices.is_empty():
-		last_error = "body coat has no vertices"
 		return false
 	var names := PackedStringArray()
 	var binds: Array[Transform3D] = []
@@ -373,7 +343,6 @@ func _rebuild() -> bool:
 	var points: PackedVector3Array = samples.get("points", PackedVector3Array())
 	var influences: Array = samples.get("influences", [])
 	if points.size() < 2 or influences.size() != points.size():
-		last_error = "no body coat at the anatomy"
 		return false
 	var sample := Sample.new()
 	sample.key = key
@@ -405,17 +374,14 @@ func _rebuild() -> bool:
 			slots.append(slot)
 			weights.append(weight)
 			total += weight
-		if slots.is_empty():
-			continue
-		if total > 0.0:
+		# Keep the per-point arrays aligned with `rest_body`: a point with no resolvable bone
+		# still keeps its slot, so the frame walk never indexes past a shorter array.
+		if not slots.is_empty() and total > 0.0:
 			for k in weights.size():
 				weights[k] /= total
 		sample.bone_slots.append(slots)
 		sample.weights.append(weights)
 	sample.line_count = sample.rest_body.size()
-	if sample.line_count < 2:
-		last_error = "anatomy bones are missing"
-		return false
 	_sample = sample
 	_apply_sample(sample, base)
 	_built = true
@@ -487,7 +453,7 @@ func deform_direction(local: Vector3) -> Vector3:
 	if not _built or _line_count < 2:
 		return local
 	return GEOMETRY.line_direction_at(local, _rest_local, _frames.basis_x, _frames.basis_y,
-		_frames.basis_z, _frames.origin)
+		_frames.basis_z)
 
 
 func _ensure_upload_arrays() -> void:

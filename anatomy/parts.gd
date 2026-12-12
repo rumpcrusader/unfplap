@@ -39,33 +39,32 @@ func controller(pony: Node) -> CONTROLLER:
 
 
 ## Store the presented handle; a null one resolves to the component's handle for the body.
-func remember(pony: Node, handle: Body = null) -> Body:
+func remember(pony: Node, handle: Body = null) -> void:
 	if not is_instance_valid(pony):
-		return null
+		return
 	var stored := handle
 	if stored == null:
 		stored = Body.for_id(BODY_FORM.default_form(pony).pony_id, pony)
 	handles[pony] = stored
-	return stored
 
 
 ## Create or reuse the controller and its tail seat from the remembered form. The roster's node
 ## has already answered yes; a revised form on the same body updates both instead of adding one.
-func attach(pony: Node3D, status: Callable) -> CONTROLLER:
+func attach(pony: Node3D) -> void:
 	var stored := handle_for(pony)
 	if stored == null:
-		return null
+		return
 	var existing := controller(pony)
 	if is_instance_valid(existing):
 		existing.refresh_handle(stored)
 		existing.refresh()
 		if is_instance_valid(tail_seat):
 			tail_seat.refresh_handle(pony, stored)
-		return existing
+		return
 	var fresh := CONTROLLER.new()
 	fresh.name = "UnfplapAnatomyController"
 	owner.add_child(fresh)
-	fresh.setup(pony, stored, status, Callable(owner, "_refresh_dock_color"))
+	fresh.setup(pony, stored, Callable(self, "refresh_dock_color"))
 	controllers[pony] = fresh
 	fresh.refresh()
 	fresh.set_part(player_host.part())
@@ -73,7 +72,6 @@ func attach(pony: Node3D, status: Callable) -> CONTROLLER:
 		tail_seat.attach(pony, stored)
 		_retry_tail.call_deferred(pony)
 	pony.tree_exiting.connect(func() -> void: detach(pony))
-	return fresh
 
 
 ## The controller and the tail row go; the remembered form stays for the next decision.

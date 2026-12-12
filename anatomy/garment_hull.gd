@@ -29,7 +29,6 @@ class Hull extends RefCounted:
 	var z_max := 0.0
 	var resolution_x := 0
 	var resolution_y := 0
-	var smoothing := 0
 	var texture: ImageTexture
 
 
@@ -135,8 +134,6 @@ static func _build(mesh: ArrayMesh, res_x: int, res_y: int, smooth: int,
 	best = _dilate(best, res_x, res_y)
 	best = _smooth(best, res_x, res_y, smooth)
 	var span := z_max - z_min
-	if span <= 0.0:
-		span = 1.0
 	var field := PackedFloat32Array()
 	field.resize(res_x * res_y)
 	var image := Image.create(res_x, res_y, false, Image.FORMAT_RF)
@@ -156,7 +153,6 @@ static func _build(mesh: ArrayMesh, res_x: int, res_y: int, smooth: int,
 	hull.z_max = z_max
 	hull.resolution_x = res_x
 	hull.resolution_y = res_y
-	hull.smoothing = smooth
 	hull.texture = ImageTexture.create_from_image(image)
 	return hull
 

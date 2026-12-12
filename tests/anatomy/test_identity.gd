@@ -1,13 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## Pure anatomy helpers: the body-fit key, the body-shape key and the off-roster list. The stable
-## pony id is `shared/pony_id.gd`, the geometry is `shared/body_rig.gd`, and the adult capability is
-## the mares service.
+## The body-fit key and the body-shape key. The stable pony id is `shared/pony_id.gd`, the
+## geometry is `shared/body_rig.gd`, and the adult capability is the mares service.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_identity.gd
 
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 
 
 class FakeIdentity extends Resource:
@@ -40,14 +38,14 @@ func run() -> void:
 	var pony := FakePony.new()
 	pony.identity = _identity("chrysalis", "celestia")
 	pony.set_meta("body_fit_id", "chrysalis")
-	check(IDENTITY.body_fit_id(pony) == "chrysalis", "metadata wins the body fit")
+	check(BODY_FORM.body_fit_id(pony) == "chrysalis", "metadata wins the body fit")
 	pony.remove_meta("body_fit_id")
-	check(IDENTITY.body_fit_id(pony) == "celestia", "character_id is the body fit fallback")
+	check(BODY_FORM.body_fit_id(pony) == "celestia", "character_id is the body fit fallback")
 	pony.identity = _identity("fluttershy")
-	check(IDENTITY.body_fit_id(pony) == "fluttershy", "the identity id is the last fallback")
+	check(BODY_FORM.body_fit_id(pony) == "fluttershy", "the identity id is the last fallback")
 	pony.identity = null
-	check(IDENTITY.body_fit_id(pony).is_empty(), "no identity has no body fit")
-	check(IDENTITY.body_fit_id(null).is_empty(), "no pony has no body fit")
+	check(BODY_FORM.body_fit_id(pony).is_empty(), "no identity has no body fit")
+	check(BODY_FORM.body_fit_id(null).is_empty(), "no pony has no body fit")
 
 	# The shape key follows the body she is wearing now, so a copy on a princess body fits that body
 	# and a princess wearing an ordinary body does not.
@@ -76,12 +74,5 @@ func run() -> void:
 	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(pony)), "no identity has no worn body shape")
 	check(BODY_RIG.is_ordinary(BODY_FORM.body_fit_id(null)), "no pony has no worn body shape")
 	pony.free()
-
-	# Deduplicated off-roster ids, excluding the base roster.
-	var ids: Array[String] = ["not_a_base_mare", "twilight_sparkle", "not_a_base_mare", ""]
-	var roster: Array[String] = ["twilight_sparkle"]
-	var out := IDENTITY.off_roster_ids(ids, roster)
-	check(out.size() == 1 and out[0] == "not_a_base_mare",
-		"the off-roster list deduplicates and excludes the base roster")
 
 	finish()

@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_dock_seat.gd
 
-const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
+const DOCK := preload("res://mods/unfplap/anatomy/tail/dock.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const APPROVED_FIT := "res://world/characters/hybrid_mare/dock_fit.json"
 
@@ -33,12 +33,12 @@ func _check_fit(fit: Dictionary, label: String) -> void:
 	var ring: PackedInt32Array = reached.get_meta("base_indices", PackedInt32Array())
 	var tip_index := _tip_index(base, ring)
 	var tip_before: Vector3 = (base[Mesh.ARRAY_VERTEX] as PackedVector3Array)[tip_index]
-	var snapped: ArrayMesh = DOCK_SEAT.snap_base(reached, "mare")
+	var snapped: ArrayMesh = DOCK.snap_base(reached, "mare")
 	check(snapped != null, "%s produces a snapped mesh" % label)
 	if snapped == null:
 		return
 	var after := _max_gap(snapped)
-	check(after <= -DOCK_SEAT.EMBED + 0.0005,
+	check(after <= -DOCK.EMBED + 0.0005,
 		"%s seats every base-ring vertex (%.1f mm)" % [label, after * 1000.0])
 	var arrays: Array = snapped.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

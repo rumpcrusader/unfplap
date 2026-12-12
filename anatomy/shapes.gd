@@ -12,7 +12,6 @@ const WINKING_CUT_FILLED := 0.9
 const WINK_OPEN := 0.9
 const WINK_TIMING := 1.3
 
-var pony: Node3D
 var host: Node
 var mesh: MeshInstance3D
 
@@ -39,8 +38,7 @@ var _anal_aim_mm := 0.0
 var _anal_scale := 1.0
 
 
-func setup(pony_node: Node3D, host_node: Node) -> void:
-	pony = pony_node
+func setup(host_node: Node) -> void:
 	host = host_node
 
 
@@ -108,10 +106,6 @@ func wink_amount() -> float:
 	return _wink_amount
 
 
-func fill() -> float:
-	return _fill
-
-
 func wide() -> float:
 	return _wide
 
@@ -128,22 +122,6 @@ func refresh_winking() -> void:
 ## Reapply the current anal keys after the mesh or material is rebuilt.
 func refresh_anal() -> void:
 	_apply_anal_shape(_anal_local)
-
-
-## Test/debug snapshot of the shape state.
-func state() -> Dictionary:
-	return {
-		"closed": _closed,
-		"rest": _rest,
-		"wink": _wink_amount,
-		"idle_wink": _idle_wink,
-		"fill": _fill,
-		"wide": _wide,
-		"hole_target": _hole_target,
-		"lip_radius": _lip_radius,
-		"anal_local": _anal_local,
-		"anal_mouth": _anal_mouth,
-	}
 
 
 func hole_local(mix: float) -> Vector3:
@@ -165,7 +143,7 @@ func hole_point(mix := 0.0) -> Vector3:
 	return point.lerp(anal, t)
 
 
-func hole_rear(_mix := 0.0) -> Vector3:
+func hole_rear() -> Vector3:
 	if not is_instance_valid(mesh):
 		return Vector3.BACK
 	return mesh.global_basis.z.normalized()
@@ -227,8 +205,7 @@ func wink(count := 1, seconds := 0.45) -> void:
 
 ## Idle heat wink: each beat gets its own depth and timing, so a double or triple reads as
 ## separate beats. `on_peak` fires at the first beat's peak, not at the start of the opening.
-func wink_burst(count: int, discharge_count: int, rest_open: float,
-		on_peak: Callable) -> void:
+func wink_burst(count: int, rest_open: float, on_peak: Callable) -> void:
 	if not is_instance_valid(mesh) or not is_instance_valid(host):
 		return
 	if _tween != null:
@@ -246,8 +223,8 @@ func wink_burst(count: int, discharge_count: int, rest_open: float,
 		var opening := _tween.tween_method(set_idle_wink, from, peak,
 			randf_range(0.18, 0.38) * timing)
 		opening.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		if i == 0 and discharge_count > 0 and on_peak.is_valid():
-			_tween.tween_callback(on_peak.bind(discharge_count))
+		if i == 0 and count > 0 and on_peak.is_valid():
+			_tween.tween_callback(on_peak.bind(count))
 		_tween.tween_interval(randf_range(0.08, 0.18) * timing)
 		var closing := _tween.tween_method(set_idle_wink, peak, rest_open,
 			randf_range(0.22, 0.45) * timing)
@@ -287,13 +264,9 @@ func set_shaft(pivot: Vector3, axis: Vector3, length: float, radii: PackedFloat3
 	_shaft_axis = axis
 	_shaft_length = length
 	_shaft_radii = radii
-	_push_shaft(mesh)
-
-
-func _push_shaft(target: MeshInstance3D) -> void:
-	if not is_instance_valid(target):
+	if not is_instance_valid(mesh):
 		return
-	var material := target.get_surface_override_material(0) as ShaderMaterial
+	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	if material == null:
 		return
 	material.set_shader_parameter("shaft_pivot", _shaft_pivot)

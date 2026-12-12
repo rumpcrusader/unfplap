@@ -191,27 +191,17 @@ func run() -> void:
 	v2_anatomy.free()
 	v2_root.free()
 
-	# The generic bind helper maps anatomy-local points into the body's rest space.
-	var bind := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.1, 0.2, 0.3))
-	var mesh_xf := Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0.0, 0.55, 0.29))
-	var point := Vector3(0.01, -0.02, 0.03)
-	var local := GEOMETRY.body_local_point(bind, mesh_xf, point)
-	check((mesh_xf.affine_inverse() * (bind * local)).is_equal_approx(point),
-		"body-local point round-trips through the bind pose")
-	var local_dir := GEOMETRY.body_local_direction(bind, mesh_xf, Vector3.BACK)
-	check(absf(local_dir.length() - 1.0) < 0.0001, "body-local direction stays unit length")
-
 	var zones := STILL_ZONES.new()
 	root.add_child(zones)
 	zones.call("setup")
 	check(zones.get_child_count() == 2, "two debug rings are built")
-	zones.call("update", Transform3D.IDENTITY, Vector3.ZERO, Basis.IDENTITY, 0.1, 0.7, 0.25, true)
+	zones.call("update", Transform3D.IDENTITY, Vector3.ZERO, 0.1, 0.7, 0.25)
 	check(zones.visible, "debug rings show when asked")
 	var outer: MeshInstance3D = zones.get_child(0)
 	check(outer.global_transform.basis.get_scale().is_equal_approx(Vector3(0.1, 0.07, 0.1)),
 		"the outer ring is the oval ellipsoid")
-	zones.call("update", Transform3D.IDENTITY, Vector3.ZERO, Basis.IDENTITY, 0.1, 0.7, 0.25, false)
-	check(not zones.visible, "debug rings hide when asked")
+	zones.call("update", Transform3D.IDENTITY, Vector3.ZERO, 0.0, 0.7, 0.25)
+	check(not zones.visible, "a zero-radius zone hides its rings")
 	zones.free()
 	# The controller's coat accessors answer before a body is attached.
 	var coat_owner := ANATOMY.new()
@@ -386,7 +376,7 @@ func run() -> void:
 	# a changed shape or an added material is rewritten at the next poll.
 	near_mesh.mesh = BoxMesh.new()
 	var coat_shapes := SHAPES.new()
-	coat_shapes.setup(near_pony, near_pony)
+	coat_shapes.setup(near_pony)
 	coat_shapes.set_mesh(near_mesh)
 	near_coat.setup(near_pony, coat_shapes)
 	near_coat.set_mesh(near_mesh, null)
@@ -423,7 +413,7 @@ func run() -> void:
 	appearance_mesh.mesh = BoxMesh.new()
 	appearance_pony.add_child(appearance_mesh)
 	var shapes := SHAPES.new()
-	shapes.setup(appearance_pony, appearance_pony)
+	shapes.setup(appearance_pony)
 	shapes.set_mesh(appearance_mesh)
 	var appearance := APPEARANCE.new()
 	appearance.setup(appearance_pony, shapes)

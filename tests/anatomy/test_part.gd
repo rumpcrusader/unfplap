@@ -11,6 +11,7 @@ const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 
 class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
@@ -46,9 +47,9 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func part() -> PLAYER_PART:
 		return part_node
 
-	func player_track(target: Vector3, rear: Vector3, up: Vector3,
-			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
-		tracks.append([target, rear, up, penetration_m, delta, mare_anchor, attached])
+	func player_track(target: Vector3, rear: Vector3,
+			penetration_m: float, delta: float) -> void:
+		tracks.append([target, rear, penetration_m, delta])
 
 	func animate(_closed: float, _seconds: float) -> void:
 		calls.append(["animate"])
@@ -78,7 +79,7 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func hole_point(_mix := 0.0) -> Vector3:
 		return opening
 
-	func hole_rear(_mix := 0.0) -> Vector3:
+	func hole_rear() -> Vector3:
 		return Vector3(0.0, 0.0, 1.0)
 
 
@@ -103,9 +104,9 @@ class FakeFacePart extends "res://mods/unfplap/anatomy/player.gd":
 		bed_inset_m = metres
 		inset_writes += 1
 
-	func track(target: Vector3, rear: Vector3, up: Vector3,
-			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
-		tracks.append([target, rear, up, penetration_m, delta, mare_anchor, attached])
+	func track(target: Vector3, rear: Vector3,
+			penetration_m: float, delta: float) -> void:
+		tracks.append([target, rear, penetration_m, delta])
 
 	func encounter(on: bool) -> void:
 		encounters.append(on)
@@ -171,7 +172,7 @@ func _check_face_contact() -> void:
 	anatomy.part_node = part
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
-	act.setup(pony, anatomy, Callable())
+	act.setup(pony, anatomy)
 	check(not _last_call(anatomy.calls, "clear_shaft").is_empty(),
 		"an act starts from a cleared shaft")
 	var view := ANATOMY_API.PoseView.new()
@@ -248,7 +249,7 @@ func _check_shaft_mask() -> void:
 	root.add_child(host)
 	host.add_child(mesh)
 	var shapes := SHAPES.new()
-	shapes.setup(pony, host)
+	shapes.setup(host)
 	shapes.set_mesh(mesh)
 	var radii := PackedFloat32Array([0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.02])
 	shapes.set_shaft(Vector3(0.1, 0.2, 0.3), Vector3.FORWARD, 0.17, radii)
@@ -281,7 +282,7 @@ func _check_hole_target() -> void:
 	root.add_child(host)
 	host.add_child(mesh)
 	var shapes := SHAPES.new()
-	shapes.setup(pony, host)
+	shapes.setup(host)
 	shapes.set_mesh(mesh)
 	shapes.set_grip(0.02, false)
 	check(shapes.hole_target() > 0.0, "the grip solves the hole target with no material")
@@ -309,7 +310,7 @@ func _check_normal_source() -> void:
 	pony.skeleton = sk
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
-	act.setup(pony, anatomy, Callable())
+	act.setup(pony, anatomy)
 	var normal: Variant = act.call("_compute_normal")
 	check(normal is Vector3 and (normal as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)),
 		"the anatomy rear stays outward even with the opening in front of the hips")
@@ -392,7 +393,7 @@ func run() -> void:
 	var tracked_part := FakeFacePart.new()
 	part_owner.set_part(tracked_part)
 	check(part_owner.part() == tracked_part, "the controller exposes the pushed part")
-	part_owner.player_track(Vector3.ONE, Vector3.BACK, Vector3.UP, 0.1, 0.016, null, true)
+	part_owner.player_track(Vector3.ONE, Vector3.BACK, 0.1, 0.016)
 	check(tracked_part.tracks.size() == 1, "the controller forwards the part track")
 	part_owner.set_part(null)
 	check(part_owner.part() == null, "a cleared part handle reads as absent")
@@ -439,7 +440,7 @@ func run() -> void:
 	fake_skeleton.add_bone("Hips")
 	fake_body.add_child(fake_skeleton)
 	root.add_child(fake_body)
-	stale_part.set("player_body", fake_body)
+	WORLD.bind_player(fake_body)
 	check(bool(stale_part.call("prepare")), "a parted-out part rebuilds on the current body")
 	var rebuilt: Variant = stale_part.get("_mesh")
 	check(rebuilt is MeshInstance3D and rebuilt != stale_mesh
@@ -449,28 +450,10 @@ func run() -> void:
 	check(bool(stale_part.call("prepare")), "prepare stays true for a built part")
 	check((stale_part.get("_mesh") as Node).get_instance_id() == rebuilt_id,
 		"prepare is idempotent and keeps the built mesh")
+	WORLD.unbind()
 	stale_host.free()
 	stale_part.queue_free()
 	fake_body.queue_free()
-
-	# Her act wink: quiet at her lips, frequent once a climax has been pulled out of her.
-	check(ANATOMY_ACT.wink_mode(0.6, true, 2) == 0, "a thrusting shaft raises no wink")
-	check(ANATOMY_ACT.wink_mode(0.0, true, 0) == 1, "the tip at her lips winks on its own")
-	check(ANATOMY_ACT.wink_mode(0.0, false, 0) == 0, "a pulled-out shaft waits before any climax")
-	check(ANATOMY_ACT.wink_mode(0.1, false, 1) == 2, "a pulled-out shaft after a climax winks often")
-	var wink_act: Node = ANATOMY_ACT.new()
-	wink_act.call("_start_wink", ANATOMY_ACT.ACT_WINK_S, 1.0)
-	wink_act.call("reset")
-	wink_act.free()
-
-	# The facade's debug scale is typed: a Vector3, and infinite when no part is showing.
-	var facade: ANATOMY_API = ANATOMY_API.new()
-	root.add_child(facade)
-	var debug_scale: Vector3 = facade.anon().debug_scale()
-	check(debug_scale == Vector3.INF, "no player part answers an infinite debug scale")
-	facade.shutdown()
-	root.remove_child(facade)
-	facade.free()
 
 	# The act's controller handle is the concrete controller script: its part and fluid answers
 	# are typed, and a detached controller answers null rather than an untyped object.

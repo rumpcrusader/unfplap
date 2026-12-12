@@ -86,10 +86,6 @@ class FakeAnon extends CORE.AnonBody:
 	func note_hip_offset(value: Vector3) -> void:
 		applied = value
 
-	func debug_scale() -> Vector3:
-		return Vector3.ONE
-
-
 ## The anatomy part as this suite needs it: the Anon handle without an anatomy act.
 class FakeStage extends STAGE:
 	var body: CORE.AnonBody = null

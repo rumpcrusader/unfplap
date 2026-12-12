@@ -68,7 +68,7 @@ func _check_seat() -> void:
 	root.add_child(seat)
 	var rigged := _rigged_pony("twilight_sparkle")
 	root.add_child(rigged)
-	seat.call("attach", rigged)
+	seat.call("attach", rigged, BODY_HANDLE.for_id("twilight_sparkle", rigged))
 	check(bool(seat.call("can_seat", rigged)), "the seat still reports the pony as seatable")
 	# A retargeted handle reads the new body; an old row must not use it for its old pony.
 	var transformed := _rigged_pony("seat_binding_mare")

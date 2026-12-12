@@ -9,7 +9,6 @@ const ORAL := preload("res://mods/unfplap/anatomy/act/oral.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 
 const WINKING_REST_OPEN := 0.6
 const WINKING_OPEN_AT := 0.3
@@ -32,16 +31,14 @@ const HOLE_SWAP_S := 0.9
 const PULLED_OUT_PHASE := 0.35
 const PONY_FLUID_COLOR := Color(0.9, 0.93, 1.0, 0.72)
 
-## The act's phase values, matching `anatomy/api.gd`'s `Phase`.
+## The act's phase values, matching `anatomy/core.gd`'s `Phase`.
 const PHASE_POSING_IN := 0
 const PHASE_ACTIVE := 1
 const PHASE_CLIMAX := 2
 const PHASE_AFTERGLOW := 3
-const PHASE_RESTORE := 4
 
 var pony: Node3D
 var anatomy: CONTROLLER
-var status := Callable()
 ## The API's act stage and pose view for this tick. The API owns the objects.
 var _stage: Variant = null
 var _view: Variant = null
@@ -73,20 +70,18 @@ var _contact_rear := Vector3.ZERO
 var _debug: DEBUG
 
 
-func setup(pony_node: Node3D, anatomy_node: CONTROLLER,
-		status_callable := Callable()) -> void:
+func setup(pony_node: Node3D, anatomy_node: CONTROLLER) -> void:
 	pony = pony_node
 	anatomy = anatomy_node
-	status = status_callable
 	_part_inset_m = C.part_inset_m
 	_part_handle = null
 	if is_instance_valid(anatomy):
 		_part_handle = anatomy.part()
 	_oral = ORAL.new()
-	_oral.setup(pony, anatomy)
+	_oral.setup(anatomy)
 	reset()
 	_debug = DEBUG.new()
-	_debug.setup(anatomy, anatomy)
+	_debug.setup(anatomy)
 
 
 func reset() -> void:
@@ -113,15 +108,6 @@ func set_view(view: Variant) -> void:
 	_view = view
 
 
-## The act stage for this tick.
-func set_stage(stage: Variant) -> void:
-	_stage = stage
-
-
-func set_climaxed(value: bool) -> void:
-	_climaxed = value
-
-
 func _phase() -> int:
 	return int(_stage.phase) if _stage != null else PHASE_POSING_IN
 
@@ -136,10 +122,6 @@ func _penetration() -> float:
 
 func _size_scale() -> float:
 	return float(_stage.size_scale) if _stage != null else 1.0
-
-
-func _family() -> String:
-	return str(_view.family) if _view != null else ""
 
 
 func _frame() -> String:
@@ -180,7 +162,7 @@ func opening_normal() -> Vector3:
 func hole_rear() -> Vector3:
 	if not is_instance_valid(anatomy):
 		return Vector3.BACK
-	return anatomy.hole_rear(_hole_mix)
+	return anatomy.hole_rear()
 
 
 ## Re-assert the oral provider's mouth shape after the base game stopped her speech.
@@ -259,7 +241,7 @@ func stage(delta: float, stage_node: Variant) -> void:
 	if phase == PHASE_ACTIVE or phase == PHASE_CLIMAX:
 		_active_tick(delta, part, mesh)
 	elif phase == PHASE_AFTERGLOW:
-		_afterglow_tick(delta, part, mesh)
+		_afterglow_tick(delta, part)
 	else:
 		_normal = _compute_normal()
 		_contact()
@@ -298,12 +280,12 @@ func _active_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
 	anatomy.set_anal_grip(grip_world * _hole_mix * rearward)
 	_normal = _compute_normal()
 	_contact()
-	_track_part(delta, part, mesh, _penetration())
+	_track_part(delta, part, _penetration())
 	if _debug != null:
 		_debug.tick(part)
 
 
-func _track_part(delta: float, part: PLAYER, mesh: MeshInstance3D, penetration_m: float) -> void:
+func _track_part(delta: float, part: PLAYER, penetration_m: float) -> void:
 	if is_instance_valid(part):
 		if part.showing():
 			var pivot := part.root_now()
@@ -311,14 +293,12 @@ func _track_part(delta: float, part: PLAYER, mesh: MeshInstance3D, penetration_m
 			var span := tip - pivot
 			var length := span.length()
 			if length > 0.0001:
-				anatomy.set_shaft(pivot, span / length, length, part.shaft_radii(8))
+				anatomy.set_shaft(pivot, span / length, length, part.shaft_radii())
 		else:
 			anatomy.clear_shaft()
 		part.set_aim(_contact_normal, _contact_point, 0.0)
 		part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
-	anatomy.player_track(_contact_point, _contact_rear,
-		mesh.global_transform.basis.y.normalized(), penetration_m, delta,
-		mesh.get_parent(), true)
+	anatomy.player_track(_contact_point, _contact_rear, penetration_m, delta)
 
 
 ## Face contact: park the part once, hold her shapes neutral, point at his mouth.
@@ -361,11 +341,6 @@ func _act_wink_tick(delta: float, part: PLAYER) -> void:
 		return
 	_act_wink_next = _wink_interval(mode)
 	_start_wink(ACT_WINK_S, 1.0)
-
-
-## The pure decision lives in `anatomy/act/shape_drive.gd`.
-static func wink_mode(depth: float, touching: bool, climaxed: bool) -> int:
-	return SHAPE_DRIVE.wink_mode(depth, touching, 1 if climaxed else 0, PULLED_OUT_PHASE)
 
 
 func _wink_interval(mode: int) -> float:
@@ -423,16 +398,14 @@ func climax() -> void:
 
 
 ## The held afterglow keeps the part at her entrance on the attached alignment.
-func _afterglow_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
+func _afterglow_tick(delta: float, part: PLAYER) -> void:
 	if not is_instance_valid(part) or not part.showing():
 		return
 	_normal = _compute_normal()
 	_contact()
 	part.set_aim(_contact_normal, _contact_point, 0.0)
 	part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
-	anatomy.player_track(_contact_point, _contact_rear,
-		mesh.global_transform.basis.y.normalized(), 0.0, delta,
-		mesh.get_parent(), true)
+	anatomy.player_track(_contact_point, _contact_rear, 0.0, delta)
 
 
 func end() -> void:

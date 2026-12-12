@@ -7,12 +7,10 @@ const Core := preload("../core.gd")
 ## The name main parents it under and the Act finds it by.
 const NODE_NAME := "UnfplapAnonAnatomy"
 
-var _player: Node3D
 var _core: Core
 
 
-func _init(player: Node3D, core: Core) -> void:
-	_player = player
+func _init(core: Core) -> void:
 	_core = core
 
 

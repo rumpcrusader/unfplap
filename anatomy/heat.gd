@@ -11,14 +11,6 @@ func setup(shapes_node: RefCounted) -> void:
 	shapes = shapes_node
 
 
-func reset() -> void:
-	_rest_open = 0.0
-
-
-func rest_open() -> float:
-	return _rest_open
-
-
 ## The estrus service's resting openness. It applies on the next idle beat, not mid-tween.
 func set_rest(open: float) -> void:
 	_rest_open = clampf(open, 0.0, 1.0)
@@ -32,4 +24,4 @@ func set_rest(open: float) -> void:
 func wink_burst(count: int, on_peak: Callable) -> void:
 	if shapes == null:
 		return
-	shapes.wink_burst(maxi(count, 1), maxi(count, 1), _rest_open, on_peak)
+	shapes.wink_burst(maxi(count, 1), _rest_open, on_peak)

@@ -36,8 +36,9 @@ exclude him without a node. The handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
 avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It
-also answers the desktop avatar's skeleton, palm and eye offsets and its presenting state, so the
-Anon pose parts ask the body instead of walking the avatar. It keeps two body notions apart: the
+also answers the desktop avatar's part skeleton and bare-leg presentation, the palm and eye offsets
+and its presenting state, so the Anon pose and anatomy parts ask the body instead of walking the
+avatar. It keeps two body notions apart: the
 rig the game moves, and the body the world shows, which the handle presents. The desktop avatar is
 neither: it is the AnonBody mesh the pose parts drive, and the handle answers it as its own read.
 The world-side reader resolves the bound player with `PlayerBody.bound()`; the act builds its own
@@ -119,8 +120,15 @@ It composes the physical sub-view and follows the same retarget, keeping no node
 
 The tail view is a third passive view. `Tail` answers where her tail is: the chain she carries — the
 devkit hair tail or a fitted body tail — its root-first bones, the root an integration gave her,
-the direction that root points and her dock. It reads her body at use and follows a retarget, so a
-pose modifier asks the body for the chain instead of resolving a skeleton or a node of its own.
+the direction that root points, her dock, the dock's reference anchor and the vertical centre of
+its cuff. It reads her body at use and follows a retarget, so a pose modifier asks the body for the
+chain and a seat asks it where the dock belongs instead of resolving a skeleton or a node of its
+own.
+
+The body also owns the part-fit map. It carries a mare-shaped part onto a borrowed body
+by remapping its skin binds and measuring the height against both bellies. It is pure geometry over
+the meshes it is given, so the body owns it and an owner that fits an accessory asks the body for
+the map.
 
 Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
 place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and
@@ -148,11 +156,13 @@ missing member is a typed zero, never an error.
 
 ## Raw access
 
-The body component is the only code that touches the raw presented node. Every other consumer asks
-the handle for the action or typed view it needs; it does not call `node()`, `rig()`,
-`visible_body()`, `anatomy()` or `affection()` itself. An integration that owns the name of a node
-on her body asks the handle for that named attachment; the body remains the only walker of the
-presented node. The act's presentation package writes the handle but is held to the same read rule.
+The body component is the only owner of the raw presented node: it resolves the node, mesh,
+skeleton, hair, dock and tail. Every other consumer asks the handle for the action or typed view it
+needs; it does not call `node()`, `rig()`, `visible_body()`, `anatomy()` or `affection()` itself.
+An integration that owns the name of a node on her body asks the handle for that named attachment.
+The anatomy's coat patch is the one other reader of the presented node: it takes the game's merged
+near-LOD table and palette paths because that table is the patch's input, and it never writes the
+body. The act's presentation package writes the handle but is held to the same read rule.
 
 The body-access gate reports every raw access left in the mod and compares them with
 `architecture/body_access.json`. The ledger is the migration list and may only shrink.

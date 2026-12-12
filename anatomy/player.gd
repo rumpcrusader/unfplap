@@ -49,10 +49,6 @@ const ALBEDO_PATH := "res://mods/unfplap/assets/anatomy/anon/anon_part_albedo.pn
 const AO_PATH := "res://mods/unfplap/assets/anatomy/anon/anon_part_ao.png"
 const NRM_PATH := "res://mods/unfplap/assets/anatomy/anon/anon_part_nrm.png"
 
-## The Anon body this part binds to. The facade resolves it; the part never reads the main node.
-var player_body: Node3D
-var placing := false
-
 var _mesh: MeshInstance3D
 var _skeleton: Skeleton3D
 var _bone_inverse := Transform3D.IDENTITY
@@ -76,10 +72,8 @@ var _throb_amount := 0.0
 var _throb_lift := 0.0
 var _ready_amount := 0.0
 var _tween: Tween
-var _in_encounter := false
-var _legs_swapped := false
-var _trousers_was_visible := true
-var _legs_was_visible := false
+## The player handle the part was built on, so the legs it changed are restored on the same body.
+var _body: PlayerBody = null
 var _bend := Vector3.ZERO
 var _bend_speed := Vector3.ZERO
 var _squash := 0.0
@@ -109,13 +103,10 @@ func _ensure() -> bool:
 	if is_instance_valid(_mesh):
 		return true
 	# integration: the VR rig holds the same Anon body deeper down.
-	var body: Node3D = player_body if is_instance_valid(player_body) else null
-	if not is_instance_valid(body):
+	var skeleton_value := player.part_anchor()
+	if skeleton_value == null:
 		return false
-	var skeletons: Array = body.find_children("*", "Skeleton3D", true, false)
-	if skeletons.is_empty():
-		return false
-	_skeleton = skeletons[0]
+	_skeleton = skeleton_value
 	var bone := _skeleton.find_bone("Hips")
 	if bone < 0:
 		return false
@@ -143,6 +134,7 @@ func _ensure() -> bool:
 	_skeleton.add_child(anchor)
 	anchor.add_child(_mesh)
 	_bone_inverse = _skeleton.get_bone_global_rest(bone).affine_inverse()
+	_body = player
 	_read_settings()
 	_load_place()
 	_apply_place()
@@ -158,8 +150,9 @@ func _drop_mesh() -> void:
 	if _tween != null:
 		_tween.kill()
 		_tween = null
-	if _legs_swapped and is_instance_valid(_skeleton):
-		_swap_legs(false)
+	if _body != null:
+		_body.set_bare_legs(false)
+	_body = null
 	if is_instance_valid(_mesh):
 		_mesh.queue_free()
 	_mesh = null
@@ -291,11 +284,10 @@ func shaft_length_m() -> float:
 
 ## The applied penetration, eased so the act-start pull-in and live size edits glide.
 ## In standing the first frame blends in through `POSING_IN` instead of snapping.
-func _smooth_penetration(penetration_m: float, delta: float, target: Vector3,
-		seed: bool) -> float:
+func _smooth_penetration(penetration_m: float, delta: float, target: Vector3) -> float:
 	if not _p_started:
 		_p_started = true
-		_p_smooth = (shaft_length_m() - root_now().distance_to(target)) if seed else penetration_m
+		_p_smooth = shaft_length_m() - root_now().distance_to(target)
 	if delta <= 0.0:
 		return _p_smooth
 	_p_smooth = lerpf(_p_smooth, penetration_m, 1.0 - exp(-delta / PENETRATION_SMOOTH_S))
@@ -312,15 +304,13 @@ func apply_live() -> void:
 
 
 ## Place the part for this frame on his hips; `penetration_m` is metres past her lips, negative
-## for the back-out standoff. `rear` is her opening's axis, which the bend solve reads; `up` and the
-## mare anchor stay on the signature because the caller and the tests speak them.
-func track(target: Vector3, rear: Vector3, _up: Vector3, penetration_m: float,
-		delta: float, _mare_anchor: Node3D, attached := true) -> void:
-	if not _in_tree() or not _mesh.visible or placing:
+## for the back-out standoff. `rear` is her opening's axis, which the bend solve reads.
+func track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
+	if not _in_tree() or not _mesh.visible:
 		return
 	_throb_tick(delta, penetration_m / maxf(shaft_length_m(), 0.001))
-	var shown := _smooth_penetration(penetration_m, delta, target, attached)
-	_aim_part(target, shown, attached)
+	var shown := _smooth_penetration(penetration_m, delta, target)
+	_aim_part(target, shown)
 	if delta <= 0.0:
 		return
 	var root := root_now()
@@ -371,29 +361,13 @@ func _throb_tick(delta: float, depth: float) -> void:
 	_apply_throb()
 
 
-## Aim the part at the entrance; standing keeps it a rigid child of the hips.
-## There the controller moves the pelvis instead, so crotch and part travel together.
-func _aim_part(target: Vector3, penetration_m: float, attached: bool) -> void:
+## Aim the part at the entrance; the controller moves the pelvis instead, so crotch and part
+## travel together.
+func _aim_part(target: Vector3, penetration_m: float) -> void:
 	if not is_instance_valid(_mesh) or not target.is_finite():
 		return
 	_apply_place()
-	if attached:
-		_aim_attached(target, penetration_m)
-		return
-	_hip_offset_wanted = Vector3.ZERO
-	var pivot := _mesh.global_transform * PIVOT
-	var tip := _mesh.global_transform * _visible_tip_local()
-	var to_tip := tip - pivot
-	var to_open := target - pivot
-	if to_tip.length_squared() < 0.000001 or to_open.length_squared() < 0.000001:
-		return
-	var turned := Basis(Quaternion(to_tip.normalized(), to_open.normalized())) * _mesh.global_transform.basis
-	var direction := to_open.normalized()
-	# Put the tip exactly `penetration_m` past her lips; a negative value is the back-out standoff,
-	# so the whole part pulls back instead of eating into the depth range.
-	var desired := to_open.length() + penetration_m
-	var slide := desired - to_tip.length()
-	_mesh.global_transform = Transform3D(turned, pivot - turned * PIVOT + direction * slide)
+	_aim_attached(target, penetration_m)
 
 
 ## Standing: rotate the part about its base in the hips' frame and ask the controller to move the
@@ -456,6 +430,13 @@ func hip_offset_wanted() -> Vector3:
 ## Drop the pelvis handshake and the smoothed penetration when the body changes.
 ## The old offset belongs to another Hips pose and would aim from the wrong pivot.
 func reset_pelvis() -> void:
+	_clear_motion()
+	if _in_tree():
+		_apply_place()
+
+
+## The aim, bend and penetration state shared by the two reset scopes.
+func _clear_motion() -> void:
 	hip_offset_applied = Vector3.ZERO
 	_hip_offset_wanted = Vector3.ZERO
 	aim_normal = Vector3.ZERO
@@ -467,8 +448,6 @@ func reset_pelvis() -> void:
 	_last_velocity = Vector3.ZERO
 	_p_smooth = 0.0
 	_p_started = false
-	if _in_tree():
-		_apply_place()
 
 
 func _set_bend(turn: Vector3) -> void:
@@ -484,16 +463,22 @@ func girth_at(opening: Vector3) -> float:
 	var along := root_now().distance_to(opening) / (_part_length() * _world_scale())
 	if along >= 1.0:
 		return 0.0
-	var at := clampf(along, 0.0, 1.0) * (WIDTHS.size() - 1)
+	return _radius_at(clampf(along, 0.0, 1.0), _world_scale())
+
+
+## The shaft's world radius at `u` from base (0) to tip (1): the width profile times the girth,
+## head and throb scale the shader and the grip solve both read.
+func _radius_at(u: float, world_scale: float) -> float:
+	var at := clampf(u, 0.0, 1.0) * (WIDTHS.size() - 1)
 	var below := floori(at)
-	var profile := lerpf(_girth_base, _girth_mid, smoothstep(0.0, 0.35, clampf(along, 0.0, 1.0)))
-	profile *= _head_scale_at(clampf(along, 0.0, 1.0)) * (1.0 + _throb_amount)
-	return lerpf(WIDTHS[below], WIDTHS[mini(below + 1, WIDTHS.size() - 1)], at - below) \
-		* _world_scale() * profile
+	var width := lerpf(WIDTHS[below], WIDTHS[mini(below + 1, WIDTHS.size() - 1)], at - below)
+	var profile := lerpf(_girth_base, _girth_mid, smoothstep(0.0, 0.35, clampf(u, 0.0, 1.0)))
+	profile *= _head_scale_at(clampf(u, 0.0, 1.0)) * (1.0 + _throb_amount)
+	return width * world_scale * profile
 
 
 func showing() -> bool:
-	return _in_tree() and _mesh.visible and not placing
+	return _in_tree() and _mesh.visible
 
 
 func tip_world() -> Vector3:
@@ -512,18 +497,13 @@ func tip_center() -> Vector3:
 
 ## Radius profile along the shaft, world metres, sampled evenly from base to tip. The anatomy
 ## shader projects any vulva vertex inside this swept circle onto its surface.
-func shaft_radii(count := 8) -> PackedFloat32Array:
+func shaft_radii() -> PackedFloat32Array:
+	const COUNT := 8
 	var out := PackedFloat32Array()
-	out.resize(count)
+	out.resize(COUNT)
 	var scale := _world_scale()
-	for i: int in count:
-		var u: float = float(i) / float(maxi(count - 1, 1))
-		var at: float = u * (WIDTHS.size() - 1)
-		var below := floori(at)
-		var width := lerpf(WIDTHS[below], WIDTHS[mini(below + 1, WIDTHS.size() - 1)], at - below)
-		var profile := lerpf(_girth_base, _girth_mid, smoothstep(0.0, 0.35, u))
-		profile *= _head_scale_at(u) * (1.0 + _throb_amount)
-		out[i] = width * scale * profile
+	for i: int in COUNT:
+		out[i] = _radius_at(float(i) / float(COUNT - 1), scale)
 	return out
 
 
@@ -533,15 +513,6 @@ func root_now() -> Vector3:
 	return _mesh.global_transform * PIVOT
 
 
-## The pivot with the last applied Hips offset taken out: where the part sits with no handshake.
-## A standing start measures its contact distance from this, so a stale offset cannot warp it.
-func root_natural() -> Vector3:
-	var root := root_now()
-	if not root.is_finite():
-		return Vector3.INF
-	return root - hip_offset_applied
-
-
 ## Build the mesh hidden so its root can be measured before an encounter; also the rebuild path.
 func prepare() -> bool:
 	return _ensure()
@@ -549,11 +520,6 @@ func prepare() -> bool:
 
 func _world_scale() -> float:
 	return _mesh.global_transform.basis.get_scale().x
-
-
-## Debug: the visible part's world scale. A stretch shows up here before it is visible in the scene.
-func debug_scale() -> Vector3:
-	return _mesh.global_transform.basis.get_scale() if _in_tree() else Vector3.ZERO
 
 
 func _set_ready(value: float) -> void:
@@ -573,57 +539,23 @@ func _animate(target: float, seconds: float, hide_after := false) -> void:
 		_tween.tween_callback(_hide)
 
 
-## integration: current garments create Trousers and BodyLegs at runtime. Save their visibility
-## and restore it instead of assuming either node always exists.
-func _swap_legs(bare: bool) -> void:
-	if bare == _legs_swapped:
-		return
-	var trousers := _skeleton.get_node_or_null("Trousers") as Node3D
-	var legs := _skeleton.get_node_or_null("BodyLegs") as Node3D
-	if bare:
-		if trousers != null:
-			_trousers_was_visible = trousers.visible
-		if legs != null:
-			_legs_was_visible = legs.visible
-		if trousers != null:
-			trousers.visible = false
-		if legs != null:
-			legs.visible = true
-		_legs_swapped = true
-	elif _legs_swapped:
-		if trousers != null:
-			trousers.visible = _trousers_was_visible
-		if legs != null:
-			legs.visible = _legs_was_visible
-		_legs_swapped = false
-
-
 func _hide() -> void:
 	if is_instance_valid(_mesh):
 		_mesh.visible = false
-	_swap_legs(false)
+	if _body != null:
+		_body.set_bare_legs(false)
 
 
 ## Complete per-act reset. The part is a child of the player's Hips, so a stale local transform,
 ## aim or pelvis offset from one act is visible in the next one; every transient is cleared here.
 func reset_state() -> void:
-	hip_offset_applied = Vector3.ZERO
-	_hip_offset_wanted = Vector3.ZERO
 	bed_inset_m = 0.0
-	aim_normal = Vector3.ZERO
-	aim_opening = Vector3.ZERO
-	aim_pitch_deg = 0.0
-	_bend = Vector3.ZERO
-	_bend_speed = Vector3.ZERO
 	_squash = 0.0
 	_squash_speed = 0.0
-	_last_root = Vector3.INF
-	_last_velocity = Vector3.ZERO
 	_throb_amount = 0.0
 	_throb_depth = 0.0
 	_throb_lift = 0.0
-	_p_smooth = 0.0
-	_p_started = false
+	_clear_motion()
 	if not is_instance_valid(_mesh):
 		return
 	if not _in_tree():
@@ -643,17 +575,17 @@ func reset_state() -> void:
 
 
 func encounter(on: bool) -> void:
-	_in_encounter = on
 	if on:
 		if not _ensure():
 			return
 		reset_state()
 		_mesh.visible = true
-		_swap_legs(true)
+		if _body != null:
+			_body.set_bare_legs(true)
 		_animate(1.0, 1.4)
 	elif is_instance_valid(_mesh):
 		reset_state()
-		_animate(0.0, 1.2, not placing)
+		_animate(0.0, 1.2, true)
 
 
 func _load_place() -> void:

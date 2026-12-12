@@ -6,11 +6,9 @@ extends RefCounted
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
-const ORAL_MOUTH := "D"
 const ORAL_BELOW_NOSE_M := 0.03
 
 
-var pony: Node3D = null
 var anatomy: CONTROLLER = null
 ## The player's size scale, written by the act each tick from its typed facts.
 var size_scale := 1.0
@@ -18,8 +16,7 @@ var size_scale := 1.0
 var _viseme := ""
 
 
-func setup(pony_node: Node3D, anatomy_node: CONTROLLER) -> void:
-	pony = pony_node
+func setup(anatomy_node: CONTROLLER) -> void:
 	anatomy = anatomy_node
 	reset()
 
@@ -46,16 +43,16 @@ func _body() -> Body:
 func mouth_point() -> Vector3:
 	var body := _body()
 	if body == null:
-		return opening()
+		return _opening()
 	var nose := body.nose_world()
 	if not nose.is_finite():
-		return opening()
+		return _opening()
 	return nose + Vector3.DOWN * ORAL_BELOW_NOSE_M * size_scale
 
 
 ## The base vulva opening, independent of the live hole mix. The pose turn captures it as the
 ## opening the turn starts from.
-func opening() -> Vector3:
+func _opening() -> Vector3:
 	if is_instance_valid(anatomy):
 		var point := anatomy.hole_point(0.0)
 		if point.is_finite():

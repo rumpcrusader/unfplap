@@ -35,7 +35,6 @@ var attached := false
 var dock: MeshInstance3D
 var dock_was_visible := true
 var fluid_node: CLIMAX_FLUID
-var last_error := ""
 
 var _visibility_init := false
 var _shown := false
@@ -54,25 +53,20 @@ func setup(controller_node: CONTROLLER, pony_node: Node3D) -> void:
 ## Load the mare bits mesh and install it under `pony_hips`. The controller refines the mesh and
 ## wires placement/shapes/coat/appearance after this returns true.
 func attach(mesh_path: String) -> bool:
-	last_error = ""
 	if attached:
 		return true
 	if not is_instance_valid(pony):
-		last_error = "no pony"
 		return false
 	var skeleton_value := controller.handle().skeleton() if controller.handle() != null else null
 	if skeleton_value == null:
-		last_error = "no skeleton"
 		return false
 	skeleton = skeleton_value
 	var bone := skeleton.find_bone("pony_hips")
 	if bone < 0:
-		last_error = "no pony_hips bone"
 		return false
 	var scene: PackedScene = load(mesh_path)
 	if scene == null:
-		last_error = "cannot load " + mesh_path
-		L.error("%s", [last_error])
+		L.error("cannot load %s", [mesh_path])
 		return false
 	var instance: Node = scene.instantiate()
 	var found: MeshInstance3D = instance as MeshInstance3D
@@ -82,7 +76,6 @@ func attach(mesh_path: String) -> bool:
 			break
 	if found == null:
 		instance.queue_free()
-		last_error = "no mesh in asset"
 		return false
 	found.owner = null
 	if found.get_parent() != null:
@@ -244,7 +237,7 @@ func _hole_point() -> Vector3:
 
 func _hole_rear() -> Vector3:
 	if is_instance_valid(controller):
-		return controller.hole_rear(0.0)
+		return controller.hole_rear()
 	return Vector3.BACK
 
 

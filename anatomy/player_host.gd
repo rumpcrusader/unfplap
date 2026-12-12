@@ -1,10 +1,9 @@
 extends RefCounted
 ## Owns the one `anatomy/player.gd` node and its warm/body resolution.
-## The public surface is `api.AnonBody`; nothing outside anatomy reaches this module.
+## The public surface is `core.AnonBody`; no shipped code outside anatomy reaches this module.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
-const PlayerBody := preload("../body/player_body.gd")
 
 var api: Node
 var player: Node = null
@@ -52,7 +51,6 @@ func refresh() -> void:
 		_part = PLAYER.new()
 		_part.name = "UnfplapAnonPart"
 		api.add_child(_part)
-	_part.player_body = _player_body()
 	_part.apply_live()
 	_queue_warm()
 
@@ -74,23 +72,8 @@ func _warm_now() -> void:
 		_warm_part = _part
 
 
-## The Anon body the player part binds to. The player handle resolves the desktop avatar.
-func _player_body() -> Node3D:
-	if not is_instance_valid(player):
-		return null
-	var anon := PlayerBody.bound().avatar()
-	if anon != null:
-		return anon
-	return player as Node3D if player is Node3D else null
-
-
 func part() -> PLAYER:
 	return _part if is_instance_valid(_part) else null
-
-
-func apply_live() -> void:
-	if is_instance_valid(_part):
-		_part.apply_live()
 
 
 func encounter(on: bool) -> void:
@@ -121,13 +104,6 @@ func root_now() -> Vector3:
 	return value if value.is_finite() else Vector3.INF
 
 
-func root_natural() -> Vector3:
-	if not is_instance_valid(_part):
-		return Vector3.INF
-	var value := _part.root_natural()
-	return value if value.is_finite() else Vector3.INF
-
-
 func hip_offset() -> Vector3:
 	if not is_instance_valid(_part) or not _part.showing():
 		return Vector3.ZERO
@@ -140,23 +116,6 @@ func note_hip_offset(offset: Vector3) -> void:
 		_part.hip_offset_applied = offset
 
 
-## Apply the wanted pelvis offset to the supplied standing hip and record the applied value.
-func drive_hip(hip: Node3D) -> void:
-	if not is_instance_valid(_part) or not _part.showing() or not is_instance_valid(hip):
-		return
-	var wanted := _part.hip_offset_wanted()
-	if not wanted.is_finite():
-		return
-	hip.set("offset_world", wanted)
-	_part.hip_offset_applied = wanted
-
-
 func reset_pelvis() -> void:
 	if is_instance_valid(_part):
 		_part.reset_pelvis()
-
-
-func debug_scale() -> Vector3:
-	if not is_instance_valid(_part) or not _part.showing():
-		return Vector3.INF
-	return _part.debug_scale()

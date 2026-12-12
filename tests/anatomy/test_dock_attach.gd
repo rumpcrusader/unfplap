@@ -6,8 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_dock_attach.gd
 
-const DOCK_ATTACH := preload("res://mods/unfplap/anatomy/tail/dock_attach.gd")
-const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
+const DOCK := preload("res://mods/unfplap/anatomy/tail/dock.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const APPROVED_FIT := "res://world/characters/hybrid_mare/dock_fit.json"
 
@@ -33,13 +32,13 @@ func run() -> void:
 	var fit: Dictionary = HYBRID_DOCK.read_fit(APPROVED_FIT)
 	var fitted: ArrayMesh = HYBRID_DOCK.fitted_mesh(fit, false)
 	var reached: ArrayMesh = HYBRID_DOCK._stretched(fitted, "mare")
-	var mesh: ArrayMesh = DOCK_SEAT.snap_base(reached, "mare")
+	var mesh: ArrayMesh = DOCK.snap_base(reached, "mare")
 	check(mesh != null, "the test dock is built")
 	if mesh == null:
 		_finish()
 		return
 	var lift := 0.012
-	var parts := DOCK_ATTACH.build(mesh, body, hair, lift)
+	var parts := DOCK.build(mesh, body, hair, lift)
 	check(not parts.is_empty(), "the dock builds a skinned mesh")
 	if parts.is_empty():
 		_finish()

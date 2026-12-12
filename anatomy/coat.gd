@@ -35,14 +35,12 @@ var _body_coat_deform := false
 var _draw_still_zones := false
 var _zone_debug: STILL_ZONE_DEBUG
 var _zone_vulva_centre := Vector3.ZERO
-var _zone_axes := Basis.IDENTITY
 var _zone_vulva_radius := 0.0
 var _zone_oval: float
 var _zone_fade: float
 var _near_state: Dictionary = {}
 var _near_entries: Dictionary = {}
 var _materials: Array = []
-var _targets: Array = []
 ## The material-set identity and the shared uniform values last written. Every material takes one
 ## input set, so a poll that changes neither writes no parameter at all.
 var _material_key := PackedInt64Array()
@@ -81,20 +79,9 @@ func clear_mesh() -> void:
 	skeleton = null
 
 
-func body_mesh() -> MeshInstance3D:
-	return _body_mesh if _body_patched and is_instance_valid(_body_mesh) else null
-
-
-func body_material() -> ShaderMaterial:
-	return _body_material if _body_patched and is_instance_valid(_body_material) else null
-
-
-func body_outline_material() -> ShaderMaterial:
-	return _body_outline if _body_patched and is_instance_valid(_body_outline) else null
-
-
+## The live material/mesh pairs the patch drives; the caller wraps them in `Coat.Target`.
 func targets() -> Array:
-	return _targets
+	return _materials
 
 
 ## Apply or remove the patch and write the current uniforms. Idempotent and safe to call live.
@@ -181,11 +168,11 @@ func restore() -> void:
 	_body_patched = false
 	_restore_near()
 	_materials.clear()
-	_targets.clear()
 	_material_key.clear()
 	_uniforms_valid = false
 	if is_instance_valid(_zone_debug):
-		_zone_debug.visible = false
+		_zone_debug.queue_free()
+	_zone_debug = null
 	_body_material = null
 	_body_outline = null
 	_body_mesh = null
@@ -237,8 +224,8 @@ func tick_debug() -> void:
 		return
 	# The zone is anatomy-local; the anatomy node carries the pose, the placement and the
 	# missionary trims, so the rings land on the same opening the shader tests.
-	_zone_debug.update(mesh.global_transform, _zone_vulva_centre, _zone_axes,
-		_zone_vulva_radius, _zone_oval, _zone_fade, true)
+	_zone_debug.update(mesh.global_transform, _zone_vulva_centre,
+		_zone_vulva_radius, _zone_oval, _zone_fade)
 
 
 func _refresh_near() -> void:
@@ -403,7 +390,6 @@ func _rebuild_materials() -> void:
 	_material_key = key
 	_uniforms_valid = false
 	_materials.clear()
-	_targets.clear()
 	if not _body_patched:
 		return
 	if is_instance_valid(_body_material) and is_instance_valid(_body_mesh):
@@ -416,8 +402,6 @@ func _rebuild_materials() -> void:
 		var target := entry.get("mesh") as MeshInstance3D
 		if is_instance_valid(material) and is_instance_valid(target):
 			_materials.append([material, target])
-	for item: Array in _materials:
-		_targets.append([item[0], item[1]])
 
 
 func _apply_uniforms() -> void:
@@ -446,11 +430,9 @@ func _apply_uniforms() -> void:
 	var still_fade: float = C.still_fade
 	var anal_centre: Vector3 = shapes.anal_mouth()
 	var anal_local: float = float(shapes.anal_local())
-	var anal_extreme := maxf(0.0, (anal_local - GEOMETRY.ANAL_OVER_R)
-		/ (GEOMETRY.ANAL_EXTREME_R - GEOMETRY.ANAL_OVER_R))
+	var anal_extreme := GEOMETRY.anal_extreme(anal_local)
 	_zone_vulva_centre = still_centre
 	_zone_vulva_radius = still_radius
-	_zone_axes = Basis(Vector3.RIGHT, Vector3.UP, Vector3.BACK)
 	_zone_oval = C.still_oval
 	_zone_fade = C.still_fade
 	# Follow the extrapolated V2 extreme so the visible body mound wraps the same ring.
@@ -520,6 +502,11 @@ func _apply_uniforms() -> void:
 
 
 func _ensure_zone_debug() -> void:
+	if not _draw_still_zones:
+		if is_instance_valid(_zone_debug):
+			_zone_debug.queue_free()
+		_zone_debug = null
+		return
 	if is_instance_valid(_zone_debug) or not is_instance_valid(pony):
 		return
 	_zone_debug = STILL_ZONE_DEBUG.new()

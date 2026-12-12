@@ -1,9 +1,9 @@
 extends RefCounted
-## Carries a mare-shaped part onto another body, changing only its skin binds.
-## The rest map is the anatomy's own; the height is found by rays against both bellies.
-## Pure: reads only the meshes it is given and the shared mare body scene.
+## A part built for the mare body lands on whichever body wears it. Its skin binds are remapped
+## into her rest space and its height is measured against both bellies. Pure: reads only the meshes
+## it is given and the shared mare body scene, so the body that wears the part owns the map.
 
-const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
+const BODY_RIG := preload("../shared/body_rig.gd")
 const MARE_BODY := "res://world/characters/body_shapes/mare.scn"
 
 ## Hand placement per body-fit key, in her rest space (metres at her own size).

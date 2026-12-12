@@ -22,8 +22,6 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
 const MARE_BITS_PATH := ASSET_DIR + "mare_bits_v2.scn"
-const TEATS_PATH := ASSET_DIR + "teats.scn"
-const STRIP_PATH := ASSET_DIR + "skin_bridge.scn"
 
 var pony: Node3D
 ## The presented body's shared handle. The form it carries is what the controller measures from.
@@ -34,12 +32,8 @@ var _built_rig_id := ""
 var _built_fit_id := ""
 ## The anatomy facade's dock-colour refresh. Called after attach/detach/tone changes.
 var dock_refresh := Callable()
-## The status callback the API binds to its one signal. The act carries it.
-var status := Callable()
 ## The API's player-part handle, pushed on every player rebuild. The act reads this.
 var _part_handle: PLAYER
-## True while the roster presents this body; `anatomy_mode` reads both flags.
-var presented := true
 ## True from `begin_act()` until the act handle's `end()`; `act` mode hides outside it.
 var act_presented := false
 ## The act's live pose and stage; the __init__ defaults are the outside-act presentation.
@@ -92,16 +86,14 @@ var _hull_smoothing := 1
 var _hull_ponut := 0.0
 
 
-func setup(pony_node: Node3D, handle_node: Body,
-		status_callable := Callable(), dock_refresh_callable := Callable()) -> void:
+func setup(pony_node: Node3D, handle_node: Body, dock_refresh_callable := Callable()) -> void:
 	pony = pony_node
 	_handle = handle_node
-	status = status_callable
 	dock_refresh = dock_refresh_callable
 	attach = ATTACH.new()
 	attach.setup(self, pony)
 	shapes = SHAPES.new()
-	shapes.setup(pony, self)
+	shapes.setup(self)
 	coat = COAT.new()
 	coat.setup(pony, shapes, handle())
 	placement = PLACEMENT.new()
@@ -124,19 +116,14 @@ func handle() -> Body:
 	return _handle
 
 
-## Adopt the presented body's handle. `refresh_handle()` is the write that re-applies the parts.
-func set_handle(value: Body) -> void:
+## A revised form on the same body: adopt the handle, update the placement rig/fit and rebuild the
+## parts fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
+func refresh_handle(value: Body) -> void:
 	_handle = value
 	# The drawn body can change under a revised form, so the garment's cached model is stale.
 	_garment_body = null
 	if appearance != null:
 		appearance.set_handle(value)
-
-
-## A revised form on the same body: update the placement rig/fit and rebuild the parts that were
-## fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
-func refresh_handle(value: Body) -> void:
-	set_handle(value)
 	if coat != null:
 		coat.set_handle(value)
 	_garment_body = null
@@ -177,7 +164,7 @@ func begin_act(view: Variant, bed_frame: Variant) -> ACT:
 	_act = ACT.new()
 	_act.name = "UnfplapAnatomyAct"
 	add_child(_act)
-	_act.setup(pony, self, status)
+	_act.setup(pony, self)
 	act_presented = true
 	set_act_view(view, null, bed_frame)
 	return _act
@@ -216,11 +203,10 @@ func part() -> PLAYER:
 
 
 ## Forward the act's per-tick part track to the live handle.
-func player_track(target: Vector3, rear: Vector3, up: Vector3,
-		penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
+func player_track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
 	var handle := part()
 	if is_instance_valid(handle):
-		handle.track(target, rear, up, penetration_m, delta, mare_anchor, attached)
+		handle.track(target, rear, penetration_m, delta)
 
 
 func refresh() -> void:
@@ -313,15 +299,13 @@ func _process(delta: float) -> void:
 	PERF.end("anatomy_process")
 
 
-## integration: the visibility pill. `always` shows whenever presented; `act` keeps the mesh from
-## the first act stage until the one exit releases the handle, so the restore fade still shows it.
+## integration: the visibility pill. `always` shows while the roster presents her; `act` keeps the
+## mesh from the first act stage until the one exit releases the handle, so the restore fade still
+## shows it.
 func _act_visible() -> bool:
-	match _anatomy_mode:
-		"always":
-			return presented
-		"act":
-			return presented and act_presented
-	return false
+	if _anatomy_mode == "always":
+		return true
+	return _anatomy_mode == "act" and act_presented
 
 
 ## The estrus service's resting openness; the shape module owns the tween.
@@ -402,18 +386,6 @@ func apply_part_visibility(show: bool, teats_on: bool, strip_on: bool) -> void:
 
 func is_attached() -> bool:
 	return attach != null and attach.is_attached()
-
-
-func body_coat_mesh() -> MeshInstance3D:
-	return coat.body_mesh() if coat != null else null
-
-
-func body_coat_material() -> ShaderMaterial:
-	return coat.body_material() if coat != null else null
-
-
-func body_outline_material() -> ShaderMaterial:
-	return coat.body_outline_material() if coat != null else null
 
 
 func body_coat_targets() -> Array:
@@ -526,7 +498,9 @@ func garment_transform() -> Transform3D:
 			_garment_body = _handle.body_mesh() if _handle != null else null
 			if _garment_body == null:
 				_garment_body = pony
-	return garment_transform_for(_garment_body, attach.mesh)
+	if not is_instance_valid(_garment_body):
+		return Transform3D.IDENTITY
+	return _garment_body.global_transform.affine_inverse() * attach.mesh.global_transform
 
 
 ## True only while the poll shows the mesh; a hidden mesh leaves the cloth alone.
@@ -537,19 +511,6 @@ func garment_visible() -> bool:
 ## The mesh the hull field is built in.
 func garment_parent() -> Node3D:
 	return attach.mesh if is_attached() and is_instance_valid(attach.mesh) else null
-
-
-## The pure transform mapping, so the tests can pin it without a live attachment.
-static func garment_transform_for(body: Node3D, mesh: Node3D) -> Transform3D:
-	if not is_instance_valid(body) or not is_instance_valid(mesh):
-		return Transform3D.IDENTITY
-	return body.global_transform.affine_inverse() * mesh.global_transform
-
-
-## A millimetre margin in anatomy-local units; the basis' Z scale converts the push back.
-static func garment_margin_local(transform: Transform3D, millimetres: float) -> float:
-	var scale := (transform.basis * Vector3(0.0, 0.0, 1.0)).length()
-	return (millimetres / 1000.0) / maxf(scale, 0.0001)
 
 
 func winking_mesh() -> MeshInstance3D:
@@ -565,10 +526,6 @@ func fluid() -> FLUID:
 func idle_discharge(count: int) -> void:
 	if attach != null:
 		attach.idle_discharge(count)
-
-
-func hole_local(mix: float) -> Vector3:
-	return shapes.hole_local(mix)
 
 
 ## The act and fluid anchors follow the anatomy's coat line. The shader moves the visible
@@ -600,21 +557,12 @@ func invalidate_entrance() -> void:
 	_entrance_ready = false
 
 
-func hole_rear(mix := 0.0) -> Vector3:
+func hole_rear() -> Vector3:
 	var mesh: MeshInstance3D = shapes.winking_mesh()
 	if not is_instance_valid(mesh) or coat_line == null:
-		return shapes.hole_rear(mix)
+		return shapes.hole_rear()
 	var local: Vector3 = coat_line.deform_direction(Vector3.BACK)
 	return (mesh.global_basis * local).normalized()
-
-
-func set_closed(value: float) -> void:
-	shapes.set_closed(value)
-
-
-## Idle heat crossfade: 0 is resting closed, 1 is the authored open shape.
-func set_idle_wink(amount: float) -> void:
-	shapes.set_idle_wink(amount)
 
 
 func drive(closed: float) -> void:
@@ -623,10 +571,6 @@ func drive(closed: float) -> void:
 
 func animate(target: float, seconds: float) -> void:
 	shapes.animate(target, seconds)
-
-
-func wink(count := 1, seconds := 0.45) -> void:
-	shapes.wink(count, seconds)
 
 
 ## Idle heat wink. The shape module owns the tween; the first beat's peak releases the droplets.
@@ -650,11 +594,6 @@ func set_shaft(pivot: Vector3, axis: Vector3, length: float, radii: PackedFloat3
 
 func clear_shaft() -> void:
 	shapes.clear_shaft()
-
-
-## The lip band's mean radius in local units, used by the grip solve and by tuning readouts.
-func lip_radius() -> float:
-	return shapes.lip_radius()
 
 
 func set_fill(fill: float) -> void:

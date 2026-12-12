@@ -18,16 +18,6 @@ func run() -> void:
 	check(is_equal_approx(GEOMETRY.stable_lip_radius(NAN),
 		GEOMETRY.WINKING_LIP_RADIUS), "a non-finite measurement falls back")
 
-	# The hip bind maps an anatomy-local point into the coat's body-local space.
-	var bind := Transform3D(Basis.IDENTITY, Vector3(1.0, 2.0, 3.0))
-	var mesh_xf := Transform3D(Basis.IDENTITY, Vector3.ZERO)
-	check(GEOMETRY.body_local_point(bind, mesh_xf, Vector3.ZERO) == Vector3(-1.0, -2.0, -3.0),
-		"body_local_point removes the hip bind origin")
-	check(GEOMETRY.body_local_point(bind, mesh_xf, Vector3(2.0, 0.0, 0.0))
-		== Vector3(1.0, -2.0, -3.0), "body_local_point carries the mesh transform")
-	check(GEOMETRY.body_local_direction(bind, mesh_xf, Vector3(1.0, 0.0, 0.0))
-		== Vector3.RIGHT, "body_local_direction keeps an unrotated basis")
-
 	# The V2 anal keys start where the previous one ends.
 	var base := GEOMETRY.anal_ring_weights(0.0, 1.0)
 	check(near(float(base["open"]), 0.0) and near(float(base["stretch"]), 0.0)
@@ -220,8 +210,8 @@ func run() -> void:
 	var direction_local := Vector3(0.0, 0.05, 1.0)
 	var direction := mix_x * direction_local.x + mix_y * direction_local.y \
 		+ mix_z * direction_local.z
-	check(GEOMETRY.line_direction_at(direction_local, rest, basis_x, basis_y, basis_z,
-		origin).is_equal_approx(direction.normalized()),
+	check(GEOMETRY.line_direction_at(direction_local, rest, basis_x, basis_y,
+		basis_z).is_equal_approx(direction.normalized()),
 		"the opening normal mixes its two frames")
 
 	finish()

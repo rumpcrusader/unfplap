@@ -4,7 +4,7 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 
 const LIFT := 0.03
@@ -76,7 +76,7 @@ func base_place() -> Transform3D:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_pitch), 0.0, 0.0)) \
 		.scaled(Vector3.ONE * _scale)
 	# Placement never follows the dock. `Dock colour` is a visibility/colour switch.
-	var place := _pos + Vector3(0.0, LIFT, minf(LIFT, 0.0) * 0.2)
+	var place := _pos + Vector3(0.0, LIFT, 0.0)
 	if not BODY_RIG.is_ordinary(rig_id):
 		var size := BODY_RIG.size_of(rig_id)
 		var rear := BODY_RIG.rear_of(rig_id)
@@ -135,4 +135,4 @@ func _pony_id() -> String:
 
 
 func _body_fit_id() -> String:
-	return IDENTITY.body_fit_id(pony)
+	return BODY_FORM.body_fit_id(pony)

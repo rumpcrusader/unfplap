@@ -40,27 +40,27 @@ func _make_ring(mesh: ArrayMesh, color: Color) -> MeshInstance3D:
 	return ring
 
 
-## Place the outer ellipsoid and its fully-still core. `axes` is the anatomy-local zone frame;
-## `body_to_world` is the anatomy mesh transform (anatomy local -> world).
-func update(body_to_world: Transform3D, centre: Vector3, axes: Basis,
-		radius: float, oval: float, fade: float, shown: bool) -> void:
-	if not shown or _outer.is_empty():
+## Place the outer ellipsoid and its fully-still core. `body_to_world` is the anatomy mesh
+## transform (anatomy local -> world); the zone frame is the anatomy's own.
+func update(body_to_world: Transform3D, centre: Vector3,
+		radius: float, oval: float, fade: float) -> void:
+	if _outer.is_empty() or radius <= 0.0:
 		visible = false
 		return
 	visible = true
-	_place(_outer[0], body_to_world, centre, axes, radius, oval, 1.0)
-	_place(_core[0], body_to_world, centre, axes, radius, oval, 1.0 - fade)
+	_place(_outer[0], body_to_world, centre, radius, oval, 1.0)
+	_place(_core[0], body_to_world, centre, radius, oval, 1.0 - fade)
 
 
 func _place(ring: MeshInstance3D, body_to_world: Transform3D, centre: Vector3,
-		axes: Basis, radius: float, oval: float, fade_scale: float) -> void:
+		radius: float, oval: float, fade_scale: float) -> void:
 	if radius <= 0.0:
 		ring.visible = false
 		return
 	ring.visible = true
 	var radii := Vector3(radius, radius * maxf(oval, 0.05), radius) * fade_scale
-	var basis := body_to_world.basis * axes * Basis.from_scale(radii)
-	ring.global_transform = Transform3D(basis, body_to_world * centre)
+	ring.global_transform = Transform3D(body_to_world.basis * Basis.from_scale(radii),
+		body_to_world * centre)
 
 
 ## One unit-radius ring in each principal plane. The ellipsoid is the scaled transform of this

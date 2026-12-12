@@ -87,16 +87,6 @@ static func stable_lip_radius(measured: float) -> float:
 	return measured
 
 
-static func body_local_point(bind: Transform3D, mesh_transform: Transform3D,
-		point: Vector3) -> Vector3:
-	return bind.affine_inverse() * (mesh_transform * point)
-
-
-static func body_local_direction(bind: Transform3D, mesh_transform: Transform3D,
-		direction: Vector3) -> Vector3:
-	return (bind.basis.inverse() * (mesh_transform.basis * direction)).normalized()
-
-
 ## The body coat's midline through the anatomy: `count` samples across the anatomy's local Y
 ## range. Curve bins collect the outer-surface coat vertices within `band` of x = 0, and the
 ## curve is resampled to exactly `count` samples so the shader gets sixteen uniform segments.
@@ -114,7 +104,7 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 	var influences: Array = []
 	if vertices.is_empty() or count < 1 or y_max <= y_min or z_max <= z_min or band <= 0.0:
 		return {"points": points, "local": local_points, "influences": influences}
-	var stride := bones.size() / vertices.size() if vertices.size() > 0 else 0
+	var stride := bones.size() / vertices.size()
 	if stride <= 0 or weights.size() != bones.size() \
 			or bones.size() != vertices.size() * stride or names.is_empty():
 		return {"points": points, "local": local_points, "influences": influences}
@@ -168,8 +158,6 @@ static func coat_line_midline(vertices: PackedVector3Array, bones: PackedInt32Ar
 				if bone.is_empty():
 					continue
 				sum_weights[bone] = float(sum_weights.get(bone, 0.0)) + weight
-		if n < 1:
-			continue
 		var total := 0.0
 		for value: Variant in sum_weights.values():
 			total += float(value)
@@ -355,7 +343,7 @@ static func line_point_at(local: Vector3, rest: PackedVector3Array,
 ## The line's frame direction at a local Y, normalized.
 static func line_direction_at(local: Vector3, rest: PackedVector3Array,
 		basis_x: PackedVector3Array, basis_y: PackedVector3Array,
-		basis_z: PackedVector3Array, _origin: PackedVector3Array) -> Vector3:
+		basis_z: PackedVector3Array) -> Vector3:
 	var segment := _line_segment(local.y, rest)
 	if segment.x < 0.0:
 		return local.normalized()
@@ -373,10 +361,15 @@ static func anal_ring_weights(local: float, anal_scale: float) -> Dictionary:
 	var open := clampf(local / ANAL_OPEN_R, 0.0, 1.0)
 	var stretch := clampf((local - ANAL_OPEN_R) / (ANAL_STRETCH_R - ANAL_OPEN_R), 0.0, 1.0)
 	var over := clampf((local - ANAL_STRETCH_R) / (ANAL_OVER_R - ANAL_STRETCH_R), 0.0, 1.0)
-	var extreme := maxf(0.0, (local - ANAL_OVER_R) / (ANAL_EXTREME_R - ANAL_OVER_R))
+	var extreme := anal_extreme(local)
 	var ponut := (anal_scale - 1.0) * maxf(0.0, 1.0 - extreme)
 	return {"open": open, "stretch": stretch, "over": over, "extreme": extreme,
 		"ponut": ponut}
+
+
+## The overstretch weight past `ANAL_OVER_R`, shared by the ring weights and the coat mound.
+static func anal_extreme(local: float) -> float:
+	return maxf(0.0, (local - ANAL_OVER_R) / (ANAL_EXTREME_R - ANAL_OVER_R))
 
 
 ## The V2 anal ring centre for the weights from `anal_ring_weights()`.

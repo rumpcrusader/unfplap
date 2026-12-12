@@ -13,6 +13,10 @@ var _rig: Node3D = null
 var _visible: Node3D = null
 ## The player's XR rig view, rebuilt on a retarget like the player view.
 var _xr_view: XrView = null
+## The desktop legs the Anon part changes, and the visibility they had before the act.
+var _legs_bare := false
+var _trousers_was_visible := true
+var _legs_was_visible := false
 ## The world-side handle `bound()` hands out, re-pointed when the bound pair changes.
 static var _bound: PlayerHandle = null
 
@@ -121,6 +125,50 @@ func avatar_skeleton() -> Skeleton3D:
 	if not is_instance_valid(shown):
 		return null
 	return shown.find_child("Skeleton3D", true, false) as Skeleton3D
+
+
+## The body the Anon part rides: the desktop avatar when one is shown, else the visible body.
+## The part is anatomy, not the pose body, so it asks the handle rather than walking the rig.
+func part_body() -> Node3D:
+	var shown := avatar()
+	return shown if is_instance_valid(shown) else visible_body()
+
+
+## The skeleton the Anon part mounts on: the first one the part body carries.
+func part_anchor() -> Skeleton3D:
+	var body := part_body()
+	if not is_instance_valid(body):
+		return null
+	var skeletons: Array = body.find_children("*", "Skeleton3D", true, false)
+	return skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
+
+
+## integration: current garments create Trousers and BodyLegs at runtime. Save what the avatar
+## showed and restore it instead of assuming either node exists. Idempotent; the state is ours.
+func set_bare_legs(bare: bool) -> void:
+	if bare == _legs_bare:
+		return
+	var skeleton := part_anchor()
+	if skeleton == null:
+		return
+	var trousers := skeleton.get_node_or_null("Trousers") as Node3D
+	var legs := skeleton.get_node_or_null("BodyLegs") as Node3D
+	if bare:
+		if trousers != null:
+			_trousers_was_visible = trousers.visible
+		if legs != null:
+			_legs_was_visible = legs.visible
+		if trousers != null:
+			trousers.visible = false
+		if legs != null:
+			legs.visible = true
+		_legs_bare = true
+	elif _legs_bare:
+		if trousers != null:
+			trousers.visible = _trousers_was_visible
+		if legs != null:
+			legs.visible = _legs_was_visible
+		_legs_bare = false
 
 
 ## The game's palm-to-wrist offset for one side, with the measured 7 cm default.

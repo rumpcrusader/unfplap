@@ -198,7 +198,7 @@ func _check_no_core() -> void:
 
 ## The player's node lives as the player body's child; its handle is the core's one body view.
 func _check_player_node() -> void:
-	var node := ANON.new(_player, _core)
+	var node := ANON.new(_core)
 	node.name = ANON.NODE_NAME
 	_player.add_child(node)
 	var handle := node.handle()
@@ -210,7 +210,7 @@ func _check_player_node() -> void:
 	check_eq(_host.encounters, [true, false], "the ending act hides the player part")
 	_player.remove_child(node)
 	node.free()
-	var orphan := ANON.new(_player, null)
+	var orphan := ANON.new(null)
 	check_null(orphan.handle(), "a player node without a core has no handle")
 	orphan.enter_act()
 	orphan.exit_act()

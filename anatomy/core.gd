@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/shared/service.gd"
-## The anatomy presentation service: roster verbs, act presentation, tail seat and the player part.
+## The anatomy presentation core: roster verbs, act presentation, tail seat and the player part.
 ## It holds no identity gate: it presents whoever the roster tells it to, and the mare node's
 ## existence is the membership.
 
@@ -14,10 +14,6 @@ const PARTS := preload("res://mods/unfplap/anatomy/parts.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const ACT := preload("res://mods/unfplap/anatomy/act.gd")
 const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
-const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
-
-## The anatomy action status line. The entry connects it to the HUD.
-signal status(text: String, seconds: float)
 
 ## The selected opening of a presented act.
 enum Target { VULVA, ANUS, MOUTH }
@@ -79,14 +75,12 @@ class ActPresentation extends RefCounted:
 		if _ended or _act == null:
 			return
 		_stage = stage
-		_act.set_stage(stage)
 		_controller.set_act_view(_view, stage, _view.bed_frame if _view != null else null)
 		_act.stage(delta, stage)
 
 	func climax() -> void:
 		if _ended or _act == null:
 			return
-		_act.set_climaxed(true)
 		_act.climax()
 
 	func end() -> void:
@@ -192,10 +186,6 @@ class AnonBody extends RefCounted:
 	func shaft_length_m() -> float:
 		return _host.shaft_length_m() if _host != null else 0.0
 
-	func drive_hip(hip: Node3D) -> void:
-		if _host != null:
-			_host.drive_hip(hip)
-
 	## The wanted pelvis offset: the bed body's own spine solve and the standing pose body both
 	## read it.
 	func hip_offset() -> Vector3:
@@ -205,10 +195,6 @@ class AnonBody extends RefCounted:
 	func note_hip_offset(offset: Vector3) -> void:
 		if _host != null:
 			_host.note_hip_offset(offset)
-
-	## The visible part's world scale, for the act's diagnostic row.
-	func debug_scale() -> Vector3:
-		return _host.debug_scale() if _host != null else Vector3.INF
 
 	func reset_pelvis() -> void:
 		if _host != null:
@@ -276,7 +262,7 @@ func present(pony: Node3D, handle: Body = null) -> void:
 	if not is_instance_valid(pony) or _parts == null:
 		return
 	_parts.remember(pony, handle)
-	_parts.attach(pony, Callable(self, "_emit_status"))
+	_parts.attach(pony)
 	_follow_body_coat(pony)
 
 
@@ -379,19 +365,19 @@ func rebuild_garment() -> void:
 
 ## Her body owns the stock target list, so this hook runs on every present and a rebuilt patch
 ## gets the anatomy pairs back.
-func _follow_body_coat(pony: Node3D) -> bool:
+func _follow_body_coat(pony: Node3D) -> void:
 	if _parts == null:
-		return false
+		return
 	var controller := _parts.controller(pony)
 	if not is_instance_valid(controller) or not controller.is_attached():
-		return false
+		return
 	var pairs := _coat_pairs(controller)
 	if pairs.is_empty():
-		return false
+		return
 	var handle := _parts.handle_for(pony)
 	if handle == null:
-		return false
-	return handle.coat().add_targets(pairs)
+		return
+	handle.coat().add_targets(pairs)
 
 
 ## The anatomy's own coat and outline targets, refreshed once when the controller has none.
@@ -408,20 +394,6 @@ func _coat_pairs(controller: CONTROLLER) -> Array[Coat.Target]:
 					and (pair as Array)[1] is MeshInstance3D:
 				out.append(Coat.Target.new(pair[0] as ShaderMaterial,
 					pair[1] as MeshInstance3D))
-	if not out.is_empty():
-		return out
-	var body: Variant = controller.body_coat_mesh()
-	var material: Variant = controller.body_coat_material()
-	if not body is MeshInstance3D or not material is ShaderMaterial:
-		controller.body_coat_refresh()
-		body = controller.body_coat_mesh()
-		material = controller.body_coat_material()
-	if not body is MeshInstance3D or not material is ShaderMaterial:
-		return out
-	out.append(Coat.Target.new(material as ShaderMaterial, body as MeshInstance3D))
-	var outline: Variant = controller.body_outline_material()
-	if outline is ShaderMaterial:
-		out.append(Coat.Target.new(outline as ShaderMaterial, body as MeshInstance3D))
 	return out
 
 
@@ -431,7 +403,7 @@ func _coat_pairs(controller: CONTROLLER) -> Array[Coat.Target]:
 func debug_body_fit_id(pony: Node3D) -> String:
 	if not is_instance_valid(pony):
 		return ""
-	return IDENTITY.body_fit_id(pony)
+	return BODY_FORM.body_fit_id(pony)
 
 
 func debug_can_dock(pony: Node) -> bool:
@@ -495,12 +467,3 @@ func _on_config_changed() -> void:
 	_parts.refresh_all()
 	_parts.apply_live()
 	_parts.refresh_tails()
-
-
-func _emit_status(text: String, seconds := 2.0) -> void:
-	status.emit(text, seconds)
-
-
-func _refresh_dock_color(pony: Node) -> void:
-	if _parts != null:
-		_parts.refresh_dock_color(pony)

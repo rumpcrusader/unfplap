@@ -6,7 +6,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 
-var parent: Node
 var anatomy: CONTROLLER
 
 var _vulva: MeshInstance3D
@@ -14,8 +13,7 @@ var _anus: MeshInstance3D
 var _tip: MeshInstance3D
 
 
-func setup(parent_node: Node, anatomy_node: CONTROLLER) -> void:
-	parent = parent_node
+func setup(anatomy_node: CONTROLLER) -> void:
 	anatomy = anatomy_node
 	_build()
 
@@ -50,13 +48,13 @@ func clear() -> void:
 
 
 func _build() -> void:
-	if not is_instance_valid(parent) or not C.debug_aim_points:
+	if not is_instance_valid(anatomy) or not C.debug_aim_points:
 		return
 	_vulva = _sphere(Color(1.0, 0.1, 0.75))
 	_anus = _sphere(Color(1.0, 0.35, 0.05))
 	_tip = _sphere(Color(0.1, 1.0, 0.4))
 	for point: MeshInstance3D in [_vulva, _anus, _tip]:
-		parent.add_child(point)
+		anatomy.add_child(point)
 
 
 func _sphere(color: Color) -> MeshInstance3D:

@@ -4,10 +4,6 @@
   ],
   "baseline": [
     {
-      "file": "anatomy/player_host.gd",
-      "count": 1
-    },
-    {
       "file": "config/api.gd",
       "count": 3
     },

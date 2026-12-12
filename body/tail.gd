@@ -13,6 +13,11 @@ const BODY_NAMES: Array[String] = ["pony_tail_01", "pony_tail_02", "pony_tail_03
 const DOCK_BACK_M := 0.18
 const DOCK_UP_M := 0.05
 const DOCK_FALLBACK_UP_M := 0.7
+## The reference collar sits just below and in front of the body's own tail root when the game's
+## baked reference table is unavailable.
+const DOCK_REFERENCE_FALLBACK := Vector3(0.0, -0.0044, -0.0235)
+
+const DockTailMount := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
 
 ## One resolved chain: the skeleton that owns it, its root-first bones and which one it is.
 class Chain extends RefCounted:
@@ -60,6 +65,35 @@ func chain_of(skeleton: Skeleton3D) -> Chain:
 	if not body.is_empty():
 		return _chain(skeleton, body, false)
 	return null
+
+
+## The game's reference collar anchor in body mesh space, or INF when the body cannot answer it.
+## The baked game table wins; her own tail root is the last fallback.
+func dock_reference() -> Vector3:
+	var baked := DockTailMount.reference_anchor()
+	if baked.is_finite():
+		return baked
+	var owner: Variant = _owner()
+	if owner == null:
+		return Vector3.INF
+	var skeleton := owner.skeleton() as Skeleton3D
+	if skeleton == null:
+		return Vector3.INF
+	var bone := skeleton.find_bone("pony_tail_01")
+	if bone < 0:
+		return Vector3.INF
+	return skeleton.get_bone_global_rest(bone).origin + DOCK_REFERENCE_FALLBACK
+
+
+## The vertical centre of the pinned hair tail cap in body bind space, or NAN when unmeasurable.
+## The game's own mount measure owns the transform, so the seat and the game cannot drift apart.
+func dock_cap_centre() -> float:
+	var owner: Variant = _owner()
+	if owner == null or not owner.live():
+		return NAN
+	var measured: Dictionary = DockTailMount.measure(owner.node())
+	var value: Variant = measured.get("cap_centre")
+	return float(value) if value is float or value is int else NAN
 
 
 ## The tail root an integration set on her, or null. The modifiers turn it instead of bones; the

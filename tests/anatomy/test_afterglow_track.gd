@@ -38,16 +38,13 @@ class FakeAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func part() -> PLAYER_PART:
 		return part_node
 
-	func player_track(target: Vector3, rear_axis: Vector3, up: Vector3,
-			penetration_m: float, delta: float, mare_anchor: Node3D, attached := true) -> void:
+	func player_track(target: Vector3, rear_axis: Vector3,
+			penetration_m: float, delta: float) -> void:
 		tracks.append({
 			"target": target,
 			"rear": rear_axis,
-			"up": up,
 			"penetration_m": penetration_m,
 			"delta": delta,
-			"mare_anchor": mare_anchor,
-			"attached": attached,
 		})
 
 	func winking_mesh() -> MeshInstance3D:
@@ -56,7 +53,7 @@ class FakeAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func hole_point(_mix := 0.0) -> Vector3:
 		return opening
 
-	func hole_rear(_mix := 0.0) -> Vector3:
+	func hole_rear() -> Vector3:
 		return rear
 	func animate(_value: float, _seconds: float) -> void:
 		pass
@@ -85,7 +82,7 @@ func _afterglow_tick(pose_id: String) -> Array:
 	anatomy.part_node = part
 	var act: Node = ACT.new()
 	root.add_child(act)
-	act.call("setup", pony, anatomy, Callable())
+	act.call("setup", pony, anatomy)
 	var view := ANATOMY.PoseView.new()
 	view.family = "bed" if pose_id == CATALOG.MISSIONARY else "standing"
 	view.frame = "bed" if pose_id == CATALOG.MISSIONARY else "ground"
@@ -104,7 +101,6 @@ func run() -> void:
 	check(anatomy.tracks.size() == 1, "the afterglow tracks the part once")
 	if anatomy.tracks.size() == 1:
 		var track: Dictionary = anatomy.tracks[0]
-		check(bool(track["attached"]), "the afterglow tracks the attached part")
 		check((track["target"] as Vector3).is_equal_approx(Vector3(0.0, 0.5, 1.0)),
 			"the afterglow tracks the live opening")
 		check((track["rear"] as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)),
@@ -129,9 +125,6 @@ func run() -> void:
 	var standing_part: FakePart = standing[2]
 	check(is_zero_approx(standing_part.bed_inset_m),
 		"a standing afterglow clears the missionary inset")
-	if standing_anatomy.tracks.size() == 1:
-		check(bool(standing_anatomy.tracks[0]["attached"]),
-			"a standing afterglow keeps the attached alignment")
 	standing_act.call("teardown")
 	standing_act.free()
 
@@ -192,9 +185,6 @@ func run() -> void:
 	var mouth_stage := ANATOMY.ActStage.new()
 	mouth_stage.phase = ANATOMY.Phase.AFTERGLOW
 	mouth_act.call("stage", 0.25, mouth_stage)
-	if mouth_anatomy.tracks.size() == 1:
-		check(bool(mouth_anatomy.tracks[0]["attached"]),
-			"a bed mouth contact keeps the attached alignment")
 	mouth_act.call("teardown")
 	mouth_act.free()
 	mouth_anatomy.free()

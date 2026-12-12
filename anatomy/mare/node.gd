@@ -29,19 +29,13 @@ func _ready() -> void:
 	if _handle == null:
 		present()
 		return
-	_handle.form_revised.connect(_on_form_revised)
-	_handle.transformed.connect(_on_transformed)
+	_handle.form_revised.connect(_on_body_changed)
+	_handle.transformed.connect(_on_body_changed)
 	if _handle.presented_is(_pony):
 		present(_handle)
 
 
-func _on_form_revised() -> void:
-	if _handle == null or not _handle.presented_is(_pony):
-		return
-	present(_handle)
-
-
-func _on_transformed() -> void:
+func _on_body_changed() -> void:
 	if _handle == null or not _handle.presented_is(_pony):
 		return
 	present(_handle)

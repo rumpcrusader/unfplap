@@ -53,12 +53,12 @@ func run() -> void:
 	pony.head = head
 	var anatomy := FakeAnatomy.new()
 	anatomy.set_process(false)
-	anatomy.set_handle(BODY.new(pony, "oral_turn"))
+	anatomy.call("refresh_handle", BODY.new(pony, "oral_turn"))
 	root.add_child(pony)
 	root.add_child(anatomy)
 
 	var oral: RefCounted = ORAL.new()
-	oral.call("setup", pony, anatomy)
+	oral.call("setup", anatomy)
 	var nose: Vector3 = boop.nose_world()
 	check(oral.call("mouth_point").is_equal_approx(
 		nose + Vector3.DOWN * float(ORAL.ORAL_BELOW_NOSE_M)),
@@ -67,8 +67,13 @@ func run() -> void:
 	check(near((oral.call("mouth_point") as Vector3).y,
 		nose.y - float(ORAL.ORAL_BELOW_NOSE_M) * 2.0),
 		"the mouth point follows the player size scale")
-	check((oral.call("opening") as Vector3).is_equal_approx(anatomy.opening),
-		"the provider exposes the base opening")
+	var bare := FakeAnatomy.new()
+	bare.set_process(false)
+	var fallback := ORAL.new()
+	fallback.call("setup", bare)
+	check((fallback.call("mouth_point") as Vector3).is_equal_approx(bare.opening),
+		"with no body the mouth point falls back to the base opening")
+	bare.free()
 
 	check(mouth.visemes.is_empty(), "a fresh provider mouths nothing")
 	oral.call("set_viseme", "D")

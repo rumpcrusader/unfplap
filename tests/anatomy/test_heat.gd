@@ -18,14 +18,14 @@ func run() -> void:
 	root.add_child(host)
 	host.add_child(mesh)
 	var shapes := SHAPES.new()
-	shapes.setup(pony, host)
+	shapes.setup(host)
 	shapes.set_mesh(mesh)
 	var heat := HEAT.new()
 	heat.setup(shapes)
 
 	var rest_open := HEAT_NODE.REST_OPEN
 	heat.set_rest(rest_open)
-	check(is_equal_approx(float(shapes.state().get("closed", -1.0)), 1.0 - rest_open),
+	check(is_equal_approx(shapes.wink_amount(), rest_open),
 		"the heat rest opens the closed lips by the same share")
 
 	heat.wink_burst(2, Callable())

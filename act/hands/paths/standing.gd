@@ -2,8 +2,6 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing caress path: the marked-area chain with the procedural flank/rump fallback.
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/standing")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const CARESS_UP_BIAS_M := 0.05
 ## Backward lean reaches the rump top at this magnitude, not at a full -1 lean.
@@ -23,7 +21,7 @@ func candidates(hand_side: MODEL.Side,
 	if not is_instance_valid(pony):
 		return out
 	var lean := clampf(context.lean, -1.0, 1.0)
-	var authored := _authored_candidates(hand_side, context, lean)
+	var authored := _authored_candidates(hand_side, lean)
 	if not authored.is_empty():
 		return authored
 	var candidate := _procedural_candidate(hand_side, context)
@@ -33,10 +31,9 @@ func candidates(hand_side: MODEL.Side,
 
 
 ## The marked-area path moves from the flank at no lean through the shoulder to the neck base.
-func _authored_candidates(hand_side: MODEL.Side, context: MODEL.CaressContext,
-		lean: float) -> Array[MODEL.Candidate]:
+func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	var path := _path_for(hand_side, context)
+	var path := _path_for(hand_side)
 	if path == null:
 		return out
 	var world := path.skinned()
@@ -150,7 +147,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	return candidate
 
 
-func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
+func _path_for(hand_side: MODEL.Side) -> PATH:
 	var pony_id: int = int(pony.get_instance_id()) if is_instance_valid(pony) else 0
 	if pony_id != _path_pony_id:
 		_paths.clear()
@@ -163,23 +160,12 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 	var path: PATH = _paths.get(key)
 	if path != null and path.valid:
 		return path
-	PERF.begin("caress_path")
 	path = PATH.new()
 	var built := path.build_areas(pony, _coat(), hand_side, "standing")
-	PERF.end("caress_path")
 	if not built:
 		_path_failed[key] = true
 		return null
 	_paths[key] = path
-	if context.debug:
-		L.debug("caress path side=%s path=areas anchors=%d", [
-			MODEL.side_key(hand_side), path.anchors.size()])
-		for note: String in path.debug_notes:
-			L.debug("caress %s", [note])
-		var world := path.skinned()
-		for anchor: MODEL.AnchorWorld in world:
-			L.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
-				str(anchor.position), str(anchor.normal)])
 	return path
 
 
@@ -216,12 +202,6 @@ func debug_world(hand_side: MODEL.Side) -> Array[MODEL.AnchorWorld]:
 		out[0].position = centre as Vector3
 		out[0].normal = normal if normal is Vector3 else Vector3.UP
 	return out
-
-
-## The coat view of the act's presented body, or null outside an act.
-func _coat_view() -> Coat:
-	var ctx := _ctx()
-	return ctx.mare.coat() if ctx != null and ctx.mare != null else null
 
 
 func reset() -> void:

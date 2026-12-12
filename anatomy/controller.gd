@@ -18,7 +18,6 @@ const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/controller")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
@@ -68,7 +67,6 @@ var shapes: SHAPES
 var _act: ACT
 ## Material, skin tones, teats and the skin strip.
 var appearance: APPEARANCE
-var _rig_logged := false
 ## The creation order that feeds the poll phase.
 static var _poll_phase_seq := 0
 ## integration: visibility is polled, not rewritten every frame, and act-only can hide it. The
@@ -259,9 +257,6 @@ func _attach() -> void:
 	if not is_instance_valid(pony):
 		return
 	if not attach.attach(MARE_BITS_PATH):
-		if not _rig_logged:
-			_rig_logged = true
-			L.debug("skipped for %s: %s", [pony.name, attach.last_error])
 		return
 	var mesh: MeshInstance3D = attach.mesh
 	var refined := GEOMETRY.refined_winking_mesh(mesh.mesh as ArrayMesh)
@@ -283,15 +278,11 @@ func _attach() -> void:
 	_built_fit_id = current.fit_id()
 	attach.mark_owned()
 	_apply_material()
-	if not coat_line.rebuild():
-		L.debug("coat line skipped: %s", [str(coat_line.last_error)])
-	else:
-		L.debug("coat line built %s", [str(coat_line.summary())])
+	coat_line.rebuild()
 	set_process(true)
 	attach.apply_visibility(_act_visible())
 	_apply_body_coat()
 	invalidate_entrance()
-	L.debug("attached lift=%.3f", [PLACEMENT.LIFT])
 
 
 ## The golden-ratio step spreads the attached roster's polls across the interval instead of having
@@ -308,10 +299,8 @@ func _process(delta: float) -> void:
 	coat.tick()
 	coat.tick_debug()
 	placement.tick(_missionary_pose(), _pose_depth(), _bed_frame_value())
-	PERF.begin("anatomy_coat_line")
 	coat_line.set_enabled(_coat_line_on)
 	coat_line.tick(attach.visible())
-	PERF.end("anatomy_coat_line")
 	_tick_line_debug(delta)
 	_visibility_clock -= delta
 	if _visibility_clock > 0.0:
@@ -324,13 +313,9 @@ func _process(delta: float) -> void:
 		_visibility_clock = ATTACH.VISIBILITY_POLL_S
 	_apply_place()
 	shapes.refresh_anal()
-	PERF.begin("anatomy_visibility")
 	attach.apply_visibility(_act_visible())
-	PERF.end("anatomy_visibility")
 	# After visibility, so the vulva coat cut opens and closes with the mesh in the same poll.
-	PERF.begin("anatomy_coat_apply")
 	_apply_body_coat()
-	PERF.end("anatomy_coat_apply")
 	PERF.end("anatomy_process")
 
 

@@ -12,8 +12,6 @@ const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const REACH_PLAN := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/act/pose/hands_scale.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/missionary_anon")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The lean joint: everything above it follows as one, while the hips, thighs and legs keep the
@@ -69,11 +67,9 @@ var _eye_saved := false
 ## head bone later, so the camera must read the pose we wrote, not the collapsed bone.
 var _eye_world := Transform3D.IDENTITY
 var _eye_cached := false
-var _lean_logged := false
 ## The union of the two authored bone blocks, resolved once per skeleton for the pair blend.
 var _asset_indices: Dictionary = {}
 var _asset_index_skeleton := 0
-var _reach_log_state: Dictionary = {}
 ## Caress hand holds, keyed "left"/"right". `hands/api.gd` supplies a world frame; the
 ## start and release blends keep the arm from teleporting on and off the mattress.
 var _holds: Dictionary = {}
@@ -143,16 +139,12 @@ func remove() -> void:
 		if is_instance_valid(skeleton) and _saved_bones.size() == skeleton.get_bone_count():
 			for i in skeleton.get_bone_count():
 				skeleton.set_bone_pose(i, _saved_bones[i])
-		if _lease != null:
-			L.debug("anon restore transform=%s process=%s leg=%.2f", [
-				str(_lease.transform.origin), str(_lease.processing), _lease.leg_influence])
 	_lease = null
 	_saved_bones.clear()
 	avatar = null
 	skeleton = null
 	_asset_indices.clear()
 	_asset_index_skeleton = 0
-	_reach_log_state.clear()
 	_holds.clear()
 	_hold_from.clear()
 	_hold_started.clear()
@@ -406,10 +398,6 @@ func _apply_lean(placed: Transform3D) -> void:
 	var yaw := -deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG * 4.0) * lean_side * lean_scale
 	if absf(pitch) < 0.00001 and absf(yaw) < 0.00001:
 		return
-	if not _lean_logged:
-		_lean_logged = true
-		L.debug("anon lean fwd=%.2f side=%.2f scale=%.2f pitch=%.1f°", [
-			lean_forward, lean_side, lean_scale, rad_to_deg(pitch)])
 	# His body is lying, so the nod and the turn are the bed's own axes: nod along the mattress,
 	# turn about the mattress normal. Both are converted into skeleton space once.
 	var to_sk := skeleton.global_basis.inverse()
@@ -627,30 +615,17 @@ func _solve_hand(name: String, target: Vector3, hand_basis: Basis, natural := fa
 	var caress := natural
 	var stretch := 1.0
 	if caress:
-		PERF.begin("caress_arm")
 		var shoulder_cap := maxf(float(C.caress_reach_shoulder_m), 0.0)
 		var plan := REACH_PLAN.plan(shoulder, upper_len, lower_len, target, 1.0,
 			shoulder_cap, 0.0)
 		shoulder = plan["shoulder_origin"]
 		target = plan["target"]
 		stretch = float(plan.get("stretch", 1.0))
-		if bool(C.caress_debug):
-			var key := pole_key if not pole_key.is_empty() else name
-			var reachable := bool(plan.get("reachable", true))
-			var state := "ok" if reachable else "clamped"
-			if str(_reach_log_state.get(key, "")) != state:
-				_reach_log_state[key] = state
-				L.debug("caress arm side=%s %s shoulder=%.3f body=%.3f distance=%.3f max=%.3f stretch=%.2f", [
-					key, state, float(plan.get("shoulder_shift", 0.0)),
-					float(plan.get("body_shift", 0.0)), float(plan.get("distance", 0.0)),
-					float(plan.get("max_reach", 0.0)), stretch])
 	var upper_len_eff := upper_len * stretch
 	var lower_len_eff := lower_len * stretch
 	var to_target := target - shoulder
 	var raw := to_target.length()
 	if raw < 0.001:
-		if caress:
-			PERF.end("caress_arm")
 		return
 	var dir := to_target / raw
 	var distance := clampf(raw, absf(upper_len_eff - lower_len_eff) + 0.001,
@@ -686,8 +661,6 @@ func _solve_hand(name: String, target: Vector3, hand_basis: Basis, natural := fa
 	RIG.set_global(skeleton, lower,
 		Transform3D(Basis(q2) * lower_g.basis.orthonormalized(), lower_g.origin))
 	RIG.set_global(skeleton, hand, Transform3D(hand_basis, target))
-	if caress:
-		PERF.end("caress_arm")
 
 
 ## The game's regular desktop arm pole: the elbow bends below the shoulder-to-wrist line with room

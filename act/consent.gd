@@ -13,7 +13,6 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/consent")
 
 ## One frame's verdict. Only `STOP` is a verb for the Act; `WARN` presented itself.
 const NONE := 0
@@ -109,7 +108,7 @@ func allows(key: String) -> bool:
 
 ## One consent tick in a live phase. A forced debug warning or stop is consumed here so it lands
 ## on the next frame after the Debug panel closes. A polled meter warning is presented once.
-func tick(_delta: float) -> int:
+func tick() -> int:
 	if not live:
 		return NONE
 	if not _debug.is_empty():
@@ -131,17 +130,15 @@ func tick(_delta: float) -> int:
 		return STOP
 	var stage := readiness.tolerance_warning()
 	if stage > warning_stage:
-		warn(stage, readiness.distress())
+		warn(stage)
 		return WARN
 	return NONE
 
 
 ## Present one warning: the cue, the face beat, one generated line and the log.
-func warn(level: int, distress: float) -> void:
+func warn(level: int) -> void:
 	_present_warning(level, true)
 	queue_warning(level)
-	L.debug("neglect warning=%d tier=%s distress=%.1f kind=%s", [
-		level, tolerance, distress, _last_dislike()])
 
 
 ## Present the cue and the face beat once; the line is queued by the public `warn()`.
@@ -152,7 +149,7 @@ func _present_warning(level: int, track: bool) -> void:
 	if readiness != null:
 		readiness.cue(cue, 4.0)
 	if _body_live() and session != null:
-		session.face_beat("warning", face_context(), C.face_debug)
+		session.face_beat("warning", face_context())
 
 
 ## The consent beat's act values: the same two the face table reads at every act moment.

@@ -12,7 +12,6 @@ const STORE := preload("res://mods/unfplap/history/store.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("history/api")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The roster, injected by the composition root; the witness age is its gate answer.
@@ -88,7 +87,7 @@ func commit_summary(summary: Types.ActSummary) -> void:
 		return
 	var outcome := _summary_outcome(summary)
 	var id := summary.pony_id
-	var result: Dictionary = ACT_HISTORY.commit(
+	ACT_HISTORY.commit(
 		WORLD.mods().state(ACT_HISTORY.MOD_ID).rows, id, outcome, ACT_HISTORY.day_now())
 	WORLD.mods().save()
 	var impression := Impression.new()
@@ -108,8 +107,6 @@ func commit_summary(summary: Types.ActSummary) -> void:
 		peak.text = summary.peak_text
 		peak.score = summary.peak_score
 		record_peak(peak)
-	L.debug("commit id=%s grade=%s tier=%s", [
-		id, summary.grade, ACT_HISTORY.tier_name(result.get("row", {}))])
 
 
 func _summary_outcome(summary: Types.ActSummary) -> Dictionary:

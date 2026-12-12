@@ -222,7 +222,7 @@ class StubPose extends PT.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present(_dt: float) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -273,7 +273,7 @@ class StubPose extends PT.Pose:
 	func diagnostics() -> PT.PoseDiagnostics:
 		return null
 
-	func request_pose(_target_id: String, _trigger := "", _consent := "") -> PT.PoseResult:
+	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
 		return PT.PoseResult.make("refused")
 
 	func request_command(_command_id: String) -> bool:

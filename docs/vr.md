@@ -48,6 +48,6 @@ desktop keys; `docs/anatomy.md` owns that behaviour.
   true instead of casting a missing property to a boolean.
 - VR is behind the anatomy master. Desktop human Anon owns the free act camera.
 - A form change in this act uses the same body transition with no new input-map key: the reveal ask and the
-  named shape arrive through the game's own talk turn. There is no act-HUD form hint in any build,
-  and Enable debug writes the state to the run log only. The flame covers the re-pose and the
-  camera and view adjustment; the head-tracked view is not broken by the reopen.
+  named shape arrive through the game's own talk turn. There is no act-HUD form hint in any build.
+  The flame covers the re-pose and the camera and view adjustment; the head-tracked view is not
+  broken by the reopen.

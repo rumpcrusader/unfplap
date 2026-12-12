@@ -14,7 +14,7 @@ func suspend() -> bool:
 	return true
 
 
-func resume(_form: BodyForm.BodyForm) -> bool:
+func resume() -> bool:
 	return true
 
 
@@ -54,7 +54,7 @@ func face_afterglow(_close_rewarded: bool) -> void:
 	pass
 
 
-func face_beat(_moment: String, _context: FaceBeat, _debug: bool) -> void:
+func face_beat(_moment: String, _context: FaceBeat) -> void:
 	pass
 
 
@@ -170,7 +170,3 @@ func debug_face_rows(_context: FaceBeat) -> Array[String]:
 
 func debug_face_force(_face: String) -> bool:
 	return false
-
-
-func debug_face_sync_settings(_debug: bool) -> void:
-	pass

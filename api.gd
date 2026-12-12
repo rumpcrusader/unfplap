@@ -74,7 +74,6 @@ func register_mare(owner: Node, descriptor: Dictionary) -> Dictionary:
 	var result := C.register_provider(owner, descriptor)
 	if result.ok:
 		_watch_owner(owner)
-		L.debug("registered %s from %s", [result.id, result.source])
 	else:
 		L.warning("register failed: %s", [", ".join(result.errors)])
 	return result.to_dict()
@@ -88,8 +87,6 @@ func unregister_mare(owner: Node, id: String) -> Dictionary:
 		return {"ok": false, "id": mare_id, "removed": false,
 			"errors": ["owner: must be a valid Node"]}
 	var removed := C.unregister_provider(owner.get_instance_id(), mare_id)
-	if removed:
-		L.debug("unregistered %s", [mare_id])
 	return {"ok": true, "id": mare_id, "removed": removed}
 
 

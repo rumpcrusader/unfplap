@@ -44,7 +44,7 @@ func observe_dislike(kind: String) -> Dictionary:
 
 
 ## Every actual liked touch/talk buys back some tolerance. It never replays an old warning.
-func observe_like(_kind: String) -> void:
+func observe_like() -> void:
 	if stopped:
 		return
 	distress = maxf(0.0, distress - LIKE_RELIEF)

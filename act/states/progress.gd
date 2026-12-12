@@ -13,8 +13,6 @@ const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
 const Afterglow := preload("afterglow.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/progress")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The inner phase. The climax changes little: scoring pauses, presentation continues.
@@ -61,69 +59,39 @@ func enter(ctx: T.Context) -> void:
 	_readiness.activate()
 	_begin_consent(ctx)
 	ctx.hud.card(ctx.live)
-	L.debug("pose=%s pony=%s heat=%s", [
-		ctx.request.pose, ctx.mare_id, str(ctx.metrics.heat)])
 
 
 func present(dt: float, ctx: T.Context) -> void:
-	PERF.begin("present_pose")
-	ctx.pose.present(dt)
-	PERF.end("present_pose")
-	PERF.begin("present_camera")
+	ctx.pose.present()
 	ctx.camera.present(dt)
-	PERF.end("present_camera")
-	PERF.begin("present_hands")
 	ctx.hands.present(dt)
-	PERF.end("present_hands")
-	PERF.begin("present_hud")
 	ctx.hud.card(ctx.live)
-	PERF.end("present_hud")
 	if ctx.body_session != null:
-		PERF.begin("present_voice")
 		ctx.body_session.voice_tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
-		PERF.end("present_voice")
 
 
 func update(dt: float, ctx: T.Context) -> T.State:
 	# Read the hold every frame, in every phase: a hold that fires during the climax is spent, so
 	# the afterglow still needs a fresh press.
 	var held := _take_hold(ctx)
-	PERF.begin("progress_pose")
 	ctx.pose.update(dt)
-	PERF.end("progress_pose")
 	if _take_cancel(ctx):
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("progress_verb")
 	_take_input(ctx)
 	_take_kiss(ctx)
-	PERF.end("progress_verb")
-	PERF.begin("progress_readiness")
 	var events := _readiness.tick(dt)
-	PERF.end("progress_readiness")
-	PERF.begin("progress_dispatch")
 	_dispatch(ctx, events)
-	PERF.end("progress_dispatch")
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("progress_hold")
 	_hold_frame(ctx)
-	PERF.end("progress_hold")
-	PERF.begin("progress_consent")
-	var consent_stop := _consent_stop(ctx, dt)
-	PERF.end("progress_consent")
+	var consent_stop := _consent_stop(ctx)
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("progress_camera")
 	_camera_frame(ctx, dt)
-	PERF.end("progress_camera")
-	PERF.begin("progress_presentation")
 	_presentation(ctx, dt)
-	PERF.end("progress_presentation")
-	PERF.begin("progress_line")
 	_line_frame(ctx, dt)
-	PERF.end("progress_line")
 	if _phase == Phase.ACTIVE:
 		if _readiness.climaxed():
 			_begin_climax(ctx)
@@ -131,16 +99,12 @@ func update(dt: float, ctx: T.Context) -> T.State:
 			return Afterglow.new()
 	elif _advance_climax(ctx, dt):
 		return Afterglow.new()
-	PERF.begin("progress_scene")
 	var scene_ok := _scene_step(ctx, dt)
-	PERF.end("progress_scene")
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
 	if ctx.body_session != null:
-		PERF.begin("progress_face")
 		ctx.body_session.face_update(dt)
-		PERF.end("progress_face")
 	return null
 
 
@@ -220,7 +184,6 @@ func _begin_kiss(ctx: T.Context, side: float) -> void:
 		return
 	_kiss_on = true
 	ctx.host.touch("kiss")
-	L.debug("kiss start pose=%s pony=%s side=%.2f", [_family(ctx), ctx.mare_id, side])
 
 
 ## The kiss ended: the stock affection eases out and every reader falls with the body's kiss. The
@@ -236,7 +199,6 @@ func _end_kiss(ctx: T.Context) -> void:
 	var view := ctx.camera.view_controller()
 	if view != null:
 		view.clear_glance()
-	L.debug("kiss stop pony=%s", [ctx.mare_id])
 
 
 ## The kiss's soft repeat. It is keyed on the act's own kiss rather than on the stock release, so
@@ -289,11 +251,11 @@ func _hold_frame(ctx: T.Context) -> void:
 
 ## The consent poll. A stop is the part's verb: it opens the stop, and Finish presents it after the
 ## teardown so the line and the withdrawal land once.
-func _consent_stop(ctx: T.Context, dt: float) -> bool:
+func _consent_stop(ctx: T.Context) -> bool:
 	var consent: RefCounted = ctx.consent
 	if consent == null:
 		return false
-	if int(consent.tick(dt)) != CONSENT_STOP:
+	if int(consent.tick()) != CONSENT_STOP:
 		return false
 	consent.begin_stop(str(consent.stop_kind))
 	return true
@@ -343,12 +305,11 @@ func _begin_climax(ctx: T.Context) -> void:
 	if ctx.body_session != null:
 		ctx.body_session.reactions_climax()
 		ctx.body_session.face_climax()
-		ctx.body_session.face_beat("climax", ctx.body_session.face_beat_context(), C.face_debug)
+		ctx.body_session.face_beat("climax", ctx.body_session.face_beat_context())
 	ctx.dialogue.end_act(ctx.request.event_id, true)
 	ctx.hud.set_state(name())
 	if ctx.body_session != null:
 		ctx.body_session.voice_climax()
-	L.debug("climax pony=%s count=%d", [ctx.mare_id, _readiness.climaxes()])
 
 
 ## The span ran out: either the next stretch or the afterglow once she reached the act's limit.
@@ -381,7 +342,6 @@ func _scene_step(ctx: T.Context, dt: float) -> bool:
 	if ctx.mare == null or not ctx.mare.live():
 		return false
 	if _interrupted(ctx):
-		L.debug("scene interrupted pony=%s state=%s", [ctx.mare_id, name()])
 		return false
 	var bed: Node3D = ctx.request.bed as Node3D
 	if is_instance_valid(bed):

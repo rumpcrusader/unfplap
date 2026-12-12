@@ -16,7 +16,6 @@ const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 const TOLERANCE := preload("res://mods/unfplap/act/readiness/tolerance.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/readiness/part")
 
 const READINESS_MAX := 100.0
 const PONY_CLIMAX_AT := READINESS_MAX
@@ -211,7 +210,7 @@ func touch(kind: String) -> void:
 		_meter.touch_dislikes[kind] = int(_meter.touch_dislikes.get(kind, 0)) + 1
 		_observe_dislike(kind)
 	elif _prefers("touch", kind):
-		_observe_like(kind)
+		_observe_like()
 	var now := _clock
 	# One shared scoring cooldown: alternating caress/kiss/smack must not bypass the cap.
 	if now - _last_touch_at < TOUCH_COOLDOWN_S:
@@ -226,14 +225,12 @@ func touch(kind: String) -> void:
 		_receptive_until = now + RECEPTIVE_S
 		if _satisfaction < ASSIST_CAP:
 			heat(minf(TOUCH_HEAT, ASSIST_CAP - _satisfaction))
-		L.debug("touch like kind=%s readiness=%.0f", [kind, _satisfaction])
 	elif _prefers("dislikes", kind):
 		_meter.dislikes += 1
 		heat(-TOUCH_HEAT)
 		_overwhelmed_left = OVERWHELMED_CUE_S
 		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She doesn't like that.", CUE_OVERRIDE_SECONDS)
-		L.debug("touch dislike kind=%s readiness=%.0f", [kind, _satisfaction])
 	# A neutral touch sets no override; the live base cue stays on screen.
 
 
@@ -252,7 +249,7 @@ func talk(text: String) -> void:
 		_meter.talk_dislikes += 1
 		_observe_dislike(category)
 	elif _prefers("talk", category):
-		_observe_like(category)
+		_observe_like()
 	var now := _clock
 	if now - _last_talk_at < TALK_COOLDOWN_S:
 		return
@@ -266,14 +263,12 @@ func talk(text: String) -> void:
 		_receptive_until = now + RECEPTIVE_S
 		if _satisfaction < ASSIST_CAP:
 			heat(minf(TALK_HEAT, ASSIST_CAP - _satisfaction))
-		L.debug("talk like category=%s readiness=%.0f", [category, _satisfaction])
 	elif _prefers("dislikes", category):
 		_meter.dislikes += 1
 		heat(-TALK_HEAT)
 		_overwhelmed_left = OVERWHELMED_CUE_S
 		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She didn't like that.", CUE_OVERRIDE_SECONDS)
-		L.debug("talk dislike category=%s readiness=%.0f", [category, _satisfaction])
 	else:
 		_write_cue("She listens.", CUE_OVERRIDE_SECONDS)
 
@@ -310,7 +305,6 @@ func begin_climax(span: float) -> void:
 	_meter.pony_climaxes += 1
 	_mood = "climax"
 	_write_cue("She is climaxing.", span)
-	L.debug("pony climax=%d readiness=%.0f", [_meter.pony_climaxes, _satisfaction])
 
 
 ## The span ended; the meter goes back to zero and the next stretch starts a fresh window.
@@ -332,7 +326,6 @@ func end_climax() -> void:
 	_receptive_until = 0.0
 	_climax_signalled = false
 	_stroke_window.clear()
-	L.debug("pony climax end=%d readiness=0", [_meter.pony_climaxes])
 
 
 ## The act is over: the meter, the input and the tracker stop, and her satisfaction drains on its
@@ -351,7 +344,6 @@ func end_act() -> void:
 	_cue_until = 0.0
 	_thrust.reset()
 	_sync_scale()
-	L.debug("act end readiness=%.0f", [_satisfaction])
 
 
 ## The fixed step. Advances the part's clock, runs the tolerance decay and the drain, and returns
@@ -580,9 +572,6 @@ func _score_stroke(event: THRUST_STATE.StrokeEvent) -> void:
 	# impact value. Keeping the two axes independent lets the player choose depth and tempo.
 	_last_intensity = PREFERENCES.intensity_for_travel(event.travel)
 	_last_pattern = PREFERENCES.pattern_for(_stroke_window)
-	L.debug("thrust stroke travel=%.2f speed=%.2f peak=%.2f strength=%.2f intensity=%s pattern=%s readiness=%.0f", [
-		event.travel, event.speed, event.peak_speed, event.strength,
-		_last_intensity, _last_pattern, _satisfaction])
 	_score_axes()
 
 
@@ -617,9 +606,6 @@ func _score_axes() -> void:
 		if _in_heat.is_valid() and bool(_in_heat.call()):
 			chunk *= HEAT_READINESS
 		heat(chunk)
-	L.debug("thrust score intensity=%s pattern=%s both=%s heat=%.2f readiness=%.0f", [
-		_last_intensity, _last_pattern, str(intensity_match and pattern_match), chunk,
-		_satisfaction])
 
 
 ## The two thresholds a full meter crosses, in the order the act presents them.
@@ -640,10 +626,6 @@ func _write_satisfaction(value: float) -> void:
 	_satisfaction = clampf(value, 0.0, READINESS_MAX)
 	if _satisfaction > _meter.peak_satisfaction:
 		_meter.peak_satisfaction = _satisfaction
-	if int(_satisfaction) != before \
-			and (int(_satisfaction) == 0 or int(_satisfaction) % 10 == 0):
-		L.debug("readiness=%.0f mood=%s", [_satisfaction, _mood])
-
 
 ## Her mood and cue from the meter and the live axes; the Act hears it only when it changes.
 func _publish_cue() -> void:
@@ -678,8 +660,8 @@ func _observe_dislike(kind: String) -> void:
 	_sync_tolerance()
 
 
-func _observe_like(kind: String) -> void:
-	_tolerance_controller().observe_like(kind)
+func _observe_like() -> void:
+	_tolerance_controller().observe_like()
 	_sync_tolerance()
 
 
@@ -700,9 +682,6 @@ func _stroke_row() -> void:
 	if _clock < _row_at:
 		return
 	_row_at = _clock + 1.0
-	L.debug("stroke travel=%.2f depth=%.3f penetration_m=%.3f reach_m=%.3f shaft_m=%.3f stroke=%.2f", [
-		_travel, _depth, _penetration_m, _reach_m, _shaft_m,
-		float(_last_stroke.get("travel", 0.0))])
 
 
 ## The depth scale, read at use so a live settings edit lands on the next sample.

@@ -4,7 +4,6 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/integrations")
 
 var _ctx_ref: WeakRef = null
 var _bridge := KISSING.new()
@@ -93,7 +92,6 @@ func _start(ctx: T.Context) -> bool:
 	ctx.host.hold_beat(KISSING.MOD_ID)
 	_held = true
 	_active = true
-	L.debug("%s on", [KISSING.MOD_ID])
 	return true
 
 
@@ -103,6 +101,4 @@ func _stop() -> void:
 		ctx.host.release_beat(KISSING.MOD_ID)
 	_held = false
 	_bridge.reset()
-	if _active:
-		L.debug("%s off", [KISSING.MOD_ID])
 	_active = false

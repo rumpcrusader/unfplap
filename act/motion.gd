@@ -40,7 +40,6 @@ const GLANCE_CHIN_WEIGHTS: Array[float] = [0.4, 0.4, 0.2]
 const GLANCE_HEAD_DEG := 12.0
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
-const KISS_LEAN_SIDE_M := 0.18
 const KISS_LEAN_DROP_M := 0.035
 ## The camera's yaw toward her at a full kiss lean, in degrees.
 const KISS_CAMERA_YAW_DEG := 10.0
@@ -116,7 +115,7 @@ static func lean_step(current: float, target: float, delta: float,
 
 ## The side-lean action a pose profile fires at full lean. Kissing is not a lean action; both poses
 ## use the front/shoulder lean with F held.
-static func lean_action_kind(profile: String, _side: float) -> String:
+static func lean_action_kind(profile: String) -> String:
 	if profile == CATALOG.STANDING:
 		return "reach"
 	return ""

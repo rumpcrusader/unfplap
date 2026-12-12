@@ -156,19 +156,6 @@ func reset_pelvis() -> void:
 		_part.reset_pelvis()
 
 
-## Debug: the live pelvis handshake and part roots for a body-change trace.
-func debug_state() -> Dictionary:
-	if not is_instance_valid(_part):
-		return {}
-	return {
-		"showing": _part.showing(),
-		"applied": _part.hip_offset_applied,
-		"wanted": _part.hip_offset_wanted(),
-		"root": _part.root_now(),
-		"natural": _part.root_natural(),
-	}
-
-
 func debug_scale() -> Vector3:
 	if not is_instance_valid(_part) or not _part.showing():
 		return Vector3.INF

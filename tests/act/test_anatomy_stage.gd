@@ -108,7 +108,6 @@ class FakePose extends POSE_TYPES.Pose:
 	var handle := POSE_VIEW.new()
 	var requests := 0
 	var last_target := ""
-	var last_trigger := ""
 	var last_consent := ""
 	var reply := "ok"
 
@@ -121,7 +120,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present(_dt: float) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -172,10 +171,9 @@ class FakePose extends POSE_TYPES.Pose:
 	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
 		return null
 
-	func request_pose(target_id: String, trigger := "", consent := "") -> POSE_TYPES.PoseResult:
+	func request_pose(target_id: String, consent := "") -> POSE_TYPES.PoseResult:
 		requests += 1
 		last_target = target_id
-		last_trigger = trigger
 		last_consent = consent
 		return POSE_TYPES.PoseResult.make(reply, "refused")
 
@@ -360,7 +358,6 @@ func _check_commands() -> void:
 	stage.command("Progress", false)
 	check_eq(pose.requests, 1, "N asks the pose part once")
 	check_eq(pose.last_target, CATALOG.STANDING_ORAL, "N requests the standing oral edge")
-	check_eq(pose.last_trigger, "oral", "the request is the oral trigger")
 	check_eq(pose.last_consent, "oral", "her oral consent travels with the request")
 	check_eq(fake.target(), ANATOMY_CORE.Target.MOUTH, "N targets the mouth")
 	check_eq(str(fake.last_view.contact_kind), "body",

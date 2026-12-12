@@ -164,9 +164,6 @@ func apply() -> void:
 			if hull_patched != null:
 				_body_outline.shader = hull_patched
 		_body_patched = true
-		_log_patch("body coat patched body=%s surface=%d shader=%s" % [
-			str(_body_mesh.name) if is_instance_valid(_body_mesh) else "?",
-			_body_surface, shader_path])
 	_refresh_near()
 	_rebuild_materials()
 	_ensure_zone_debug()
@@ -537,11 +534,3 @@ func _log_once(text: String) -> void:
 		return
 	_patch_log = text
 	L.warning(text)
-
-
-## A successful patch is a debug line, not a warning.
-func _log_patch(text: String) -> void:
-	if _patch_log == text:
-		return
-	_patch_log = text
-	L.debug(text)

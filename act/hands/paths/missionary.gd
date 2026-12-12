@@ -3,8 +3,6 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/missionary")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const MISSIONARY_CARESS_LATERAL_M := 0.045
 const MISSIONARY_CARESS_PALM_ROLL_DEG := 30.0
@@ -142,22 +140,11 @@ func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 	var path: PATH = _paths.get(key)
 	if path != null and path.valid:
 		return path
-	PERF.begin("caress_path")
 	path = PATH.new()
 	var built := path.build(pony, _coat(), hand_side, _camera_position(), path_id)
-	PERF.end("caress_path")
 	if not built:
 		return null
 	_paths[key] = path
-	if context.debug:
-		L.debug("caress path side=%s path=%s anchors=%d", [MODEL.side_key(hand_side),
-			path_id, path.anchors.size()])
-		for note: String in path.debug_notes:
-			L.debug("caress %s", [note])
-		var world := path.skinned()
-		for anchor: MODEL.AnchorWorld in world:
-			L.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
-				str(anchor.position), str(anchor.normal)])
 	return path
 
 

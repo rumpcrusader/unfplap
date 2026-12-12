@@ -15,7 +15,6 @@ const Anatomy := preload("../../anatomy/mare/node.gd")
 const AnonAnatomy := preload("../../anatomy/anon/node.gd")
 const AnatomyCore := preload("../../anatomy/core.gd")
 const AudioService := preload("../../audio/api.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/actions")
 
 ## The body-bound units this implementation drives. The static gate compares this list with its own
 ## manifest; a new unit adds its path here and the exact call in the plan method below.
@@ -181,7 +180,7 @@ func suspend() -> bool:
 ## Re-attach every body-bound part to the retargeted handle. The new body is snapshotted before the
 ## rebuild so a refused pose still leaves the act with a clean restore; a refusal returns false and
 ## the one exit takes over.
-func resume(_form: BodyForm.BodyForm) -> bool:
+func resume() -> bool:
 	var ctx := _ctx
 	if ctx == null or ctx.pose == null or ctx.mare == null or not ctx.mare.live():
 		return false
@@ -219,7 +218,6 @@ func resume(_form: BodyForm.BodyForm) -> bool:
 	# Snapshot before the rebuild: a refused rebuild must still leave the new body's bones safe.
 	ctx.pose.snapshot_bones()
 	if not ctx.pose.rebuild("", look, camera_at):
-		L.debug("body swap: the new body refused the pose pony=%s", [ctx.mare_id])
 		return false
 	var view := ctx.pose.view()
 	if ctx.anatomy_stage != null:
@@ -367,9 +365,9 @@ func face_afterglow(close_rewarded: bool) -> void:
 		_face.afterglow(close_rewarded)
 
 
-func face_beat(moment: String, context: FaceBeat, debug: bool) -> void:
+func face_beat(moment: String, context: FaceBeat) -> void:
 	if _face != null:
-		_face.act_beat(moment, context, debug)
+		_face.act_beat(moment, context)
 
 
 func face_beat_context() -> FaceBeat:
@@ -547,11 +545,6 @@ func debug_face_rows(context: FaceBeat) -> Array[String]:
 
 func debug_face_force(face: String) -> bool:
 	return _face != null and _face.force_face(face)
-
-
-func debug_face_sync_settings(debug: bool) -> void:
-	if _face != null:
-		_face.sync_settings(debug)
 
 
 # ----------------------------------------------------------------------------- internals

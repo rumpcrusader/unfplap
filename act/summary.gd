@@ -8,7 +8,6 @@ extends RefCounted
 
 const Types := preload("../shared/types.gd")
 const RELATIONSHIP_CUE := preload("res://mods/unfplap/shared/relationship_cue.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/summary")
 
 ## The fixed score weights, penalties and thresholds; no settings row produces them.
 const EARLY_GRACE_S := 20.0
@@ -41,15 +40,11 @@ func grade(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool,
 		return out
 	if metrics.ending == Types.FinishReason.STOPPED:
 		_stopped(out, preferences, meter)
-		_log(out)
 		return out
 	if metrics.seconds < EARLY_GRACE_S and meter.thrusts < MIN_THRUSTS:
 		_skip(out, "short_act")
-		L.debug("skip reasons=short_act seconds=%.1f thrusts=%d", [
-			metrics.seconds, meter.thrusts])
 		return out
 	_score(metrics, preferences, seeks_talk, seeks_touch, out, meter)
-	_log(out)
 	return out
 
 
@@ -302,8 +297,3 @@ static func _wants(reasons: Array[String]) -> String:
 	if wants.is_empty():
 		wants.append("feel wanted")
 	return " and ".join(wants.slice(0, 2))
-
-
-func _log(out: Types.ActSummary) -> void:
-	L.debug("grade=%s quality=%.2f checks=%d/%d reasons=%s", [
-		out.grade, out.quality, out.right, out.total, ",".join(out.reasons)])

@@ -214,10 +214,6 @@ class AnonBody extends RefCounted:
 		if _host != null:
 			_host.reset_pelvis()
 
-	## Debug: the live pelvis handshake and part roots for a body-change trace.
-	func debug_state() -> Dictionary:
-		return _host.debug_state() if _host != null else {}
-
 	func encounter(on: bool) -> void:
 		if _host != null:
 			_host.encounter(on)

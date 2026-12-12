@@ -1,9 +1,8 @@
 extends RefCounted
-## The pose diagnostics: the base record, the debug rows and the settled log.
+## The pose diagnostics: the base record and the debug rows.
 
 const BASE_INFO := preload("res://mods/unfplap/act/pose/pose_base_info.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/diagnostics")
 
 var _session: Variant = null
 var _assets: Variant = null
@@ -56,52 +55,6 @@ func base_info() -> BASE_INFO:
 	else:
 		info.base = "authored"
 	return info
-
-
-## Render-time placement trace, printed from idle after every writer of the frame so it reads the
-## pose the renderer is about to use; `diag_root` is the armature bone the placement is written to.
-func trace_sample(state: int, handle: Variant) -> void:
-	var pony: Variant = _session._pony()
-	if handle._trace_frames >= 2 or str(_session._view.frame) != "bed" or state == 0:
-		return
-	var pose_node: Variant = _session._pose_node
-	if not is_instance_valid(pose_node) or _session._basis_amount() < 0.9:
-		return
-	var sk: Variant = pony.get("skeleton") if is_instance_valid(pony) else null
-	if not sk is Skeleton3D:
-		return
-	var skeleton := sk as Skeleton3D
-	var root: int = pose_node.diag_root
-	var hips := skeleton.find_bone("pony_hips")
-	var g := skeleton.global_transform
-	var render_root := g * skeleton.get_bone_global_pose(root) if root >= 0 else Transform3D.IDENTITY
-	var render_hips := g * skeleton.get_bone_global_pose(hips) if hips >= 0 else Transform3D.IDENTITY
-	var wanted_root: Transform3D = pose_node.diag_root_wanted
-	var wanted_hips: Transform3D = pose_node.diag_hips_wanted
-	var animation: Variant = pony.get("animation")
-	var clip := ""
-	var playing := false
-	if animation is AnimationPlayer:
-		clip = (animation as AnimationPlayer).current_animation
-		playing = (animation as AnimationPlayer).is_playing()
-	L.debug("trace f=%d root=%d:%s asset_root=%d trace=%d mode=%d clip=%s playing=%s G=%s", [
-		handle._trace_frames, root, str(pose_node.diag_root_name), pose_node.diag_asset_root,
-		pose_node.diag_trace, skeleton.modifier_callback_mode_process, clip, str(playing),
-		str(g)])
-	L.debug("trace f=%d root start=%s after=%s render=%s wanted=%s d=%.3f/%.3f | hips start=%s render=%s wanted=%s d=%.3f", [
-		handle._trace_frames, str(pose_node.diag_root_start), str(pose_node.diag_root_after),
-		str(render_root), str(wanted_root),
-		render_root.origin.distance_to(wanted_root.origin),
-		_transform_angle(render_root, wanted_root),
-		str(pose_node.diag_hips_start), str(render_hips), str(wanted_hips),
-		render_hips.origin.distance_to(wanted_hips.origin)])
-	handle._trace_frames += 1
-
-
-## Degrees between two transforms' bases, for the trace.
-static func _transform_angle(a: Transform3D, b: Transform3D) -> float:
-	return rad_to_deg(a.basis.orthonormalized().get_rotation_quaternion().angle_to(
-		b.basis.orthonormalized().get_rotation_quaternion()))
 
 
 ## Rig, modifier and posture diagnostics: which skeleton the modifier drives, which skeleton every
@@ -244,59 +197,6 @@ func state_rows(state: int) -> Array[String]:
 		out.append("%s world=(%.3f,%.3f,%.3f) bed=(%.3f,%.3f,%.3f)" % [
 			str(pair[0]), world.x, world.y, world.z, bed.x, bed.y, bed.z])
 	return out
-
-
-## The base line written once when the act builds its pose.
-func log_base() -> void:
-	var info := base_info()
-	var frame: Transform3D = info.frame
-	var missing: Array[String] = _session.readiness().rig_verdict("").missing
-	L.debug("base=%s reason=%s %s path=%s frame=%s variant=%s bones=%d missing=%d shots=%s frame_pose=%s scale=%.2f", [
-		info.base, info.reason,
-		"ok" if info.available else "error", info.asset_path,
-		info.asset_frame, info.variant, info.bones,
-		missing.size(), "yes" if info.shots else "no",
-		str(frame) if _space.has_frame(frame) else "null", _body_scale()])
-	if not missing.is_empty():
-		L.debug("rig %s", [_session.readiness().rig_verdict("").reason])
-
-
-## One line with where the pose actually put her, in world and bed space, once the weight settles.
-func log_settled(state: int, anon_diag: Callable, handle: Variant) -> void:
-	var pony: Variant = _session._pony()
-	if handle._pose_logged or str(_session._view.frame) != "bed" or state == 0:
-		return
-	if _session._basis_amount() < 0.9:
-		return
-	handle._pose_logged = true
-	if not is_instance_valid(pony):
-		return
-	var sk: Variant = pony.get("skeleton")
-	if not sk is Skeleton3D:
-		return
-	var skeleton := sk as Skeleton3D
-	var space := Transform3D.IDENTITY
-	var bed: Variant = _session._view.bed_frame
-	if bed is Transform3D:
-		space = (bed as Transform3D).affine_inverse()
-	var parts: Array[String] = []
-	for pair: Array in [["hips", "pony_hips"], ["neck", "pony_neck1"], ["head", "pony_head"],
-			["hoof_l", "pony_hoof_L"], ["hoof_r", "pony_hoof_R"]]:
-		var bone := skeleton.find_bone(str(pair[1]))
-		if bone < 0:
-			continue
-		var world := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
-		var at := space * world
-		parts.append("%s=w%s/b(%.3f,%.3f,%.3f)" % [
-			str(pair[0]), str(world), at.x, at.y, at.z])
-	L.debug("missionary settled base=%s weight=%.2f %s", [
-		base_info().base, _session._basis_amount(), " ".join(parts)])
-	for row: String in rows(skeleton, base_info()):
-		L.debug("missionary diag %s", [str(row)])
-	if anon_diag.is_valid():
-		var text := str(anon_diag.call())
-		if not text.is_empty():
-			L.debug("anon diag %s", [text])
 
 
 ## Absolute body scale from the rig's own pivot, 1.0 when the pony is gone.

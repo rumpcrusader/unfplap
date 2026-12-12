@@ -5,7 +5,6 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/shapes")
 
 const WINKING_CUT_DEPTH := 0.07
 const WINKING_CUT_FILLED := 0.9
@@ -38,7 +37,6 @@ var _vulva_hug_mm_missionary := 0.0
 var _anal_hug_mm := 0.0
 var _anal_aim_mm := 0.0
 var _anal_scale := 1.0
-var _grip_log_ms := 0
 
 
 func setup(pony_node: Node3D, host_node: Node) -> void:
@@ -280,7 +278,6 @@ func set_grip(shaft_radius: float, missionary: bool) -> void:
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	if material == null:
 		return
-	_log_grip(shaft_radius, local, scale)
 	# No blend shape at all: it scales the whole mesh. The shader opens the hole by translating
 	# the rim band outward to the measured shaft radius.
 	var shape := mesh.find_blend_shape_by_name("stretch")
@@ -384,19 +381,7 @@ func _measure_lip_radius() -> float:
 		_measure_ring_radius(mesh, GEOMETRY.WINKING_OPENING, GEOMETRY.WINKING_LIP_RADIUS))
 
 
-## One grip readout per second: the world shaft radius, the mesh scale, the measured lip and the
-## local hole target. This separates "the grip was told to open" from "the shader did not move".
-func _log_grip(shaft_radius: float, local: float, scale: float) -> void:
-	if not L.enabled:
-		return
-	var now := Time.get_ticks_msec()
-	if now - _grip_log_ms < 1000:
-		return
-	_grip_log_ms = now
-	L.debug("grip shaft=%.4f scale=%.3f lip=%.4f hole=%.4f wide=%.4f", [
-		shaft_radius, scale, _lip_radius, local, _wide])
-
-
+## The ring's densest radial band edge, or `fallback` when the mesh has no usable ring.
 func _measure_ring_radius(target: MeshInstance3D, centre: Vector3, fallback: float) -> float:
 	if not is_instance_valid(target) or target.mesh == null:
 		return fallback

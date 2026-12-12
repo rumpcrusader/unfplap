@@ -21,6 +21,7 @@ var _ponies: Array = []
 var _applied: Array = []
 var _randomizer: AudioStreamRandomizer
 var _act_pony: Node
+var _missing_warned := false
 
 
 ## A pony is ready in the world. Remember her even while the setting is off, so a later enable
@@ -39,13 +40,12 @@ func apply_settings(want: bool) -> void:
 		return
 	_enabled = want
 	if _enabled:
+		_missing_warned = false
 		_prune()
 		for pony: Variant in _ponies:
 			_install(pony)
-		L.debug("pack smack on ponies=%d", [_ponies.size()])
 		return
 	_restore_all()
-	L.debug("pack smack off")
 
 
 ## The act owns this pony's player: give the stock stream back before the act hands install
@@ -79,6 +79,9 @@ func _install(pony: Variant) -> void:
 		return
 	var stream := _smack_stream()
 	if stream == null:
+		if not _missing_warned:
+			_missing_warned = true
+			L.warning("no pack smack stream")
 		return
 	var saved := _Applied.new()
 	saved.player = player
@@ -171,7 +174,6 @@ func _smack_stream() -> AudioStreamRandomizer:
 		if stream is AudioStream:
 			randomizer.add_stream(-1, stream)
 	if randomizer.streams_count <= 0:
-		L.debug("no pack smack stream")
 		return null
 	_randomizer = randomizer
 	return _randomizer

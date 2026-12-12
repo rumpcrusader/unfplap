@@ -124,7 +124,7 @@ func resume_after_swap() -> bool:
 	var form := _mare.form()
 	if form == null:
 		return false
-	if not _ops.resume(form):
+	if not _ops.resume():
 		return false
 	_suspended = false
 	_last_scale = form.body_scale
@@ -176,9 +176,9 @@ func face_afterglow(close_rewarded: bool) -> void:
 		_ops.face_afterglow(close_rewarded)
 
 
-func face_beat(moment: String, context: FaceBeat, debug: bool) -> void:
+func face_beat(moment: String, context: FaceBeat) -> void:
 	if _ops != null:
-		_ops.face_beat(moment, context, debug)
+		_ops.face_beat(moment, context)
 
 
 func face_beat_context() -> FaceBeat:
@@ -322,11 +322,6 @@ func debug_face_rows(context: FaceBeat) -> Array[String]:
 
 func debug_face_force(face: String) -> bool:
 	return _ops != null and _ops.debug_face_force(face)
-
-
-func debug_face_sync_settings(debug: bool) -> void:
-	if _ops != null:
-		_ops.debug_face_sync_settings(debug)
 
 
 ## One same-body form revision: capture the previous scale, replace the form, refresh the

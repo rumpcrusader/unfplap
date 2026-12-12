@@ -937,8 +937,7 @@ BODY_PRESENTATION_CASES = (
 BODY_DEBUG_CASES = (
     ("debug session surface", "manifest", "act/body/session.gd",
      "func debug_face_rows(context: FaceBeat) -> Array[String]:\n\treturn []\n"
-     "func debug_face_force(face: String) -> bool:\n\treturn true\n"
-     "func debug_face_sync_settings(debug: bool) -> void:\n\tpass\n", None),
+     "func debug_face_force(face: String) -> bool:\n\treturn true\n", None),
     ("unprefixed debug verb", "manifest", "act/body/session.gd",
      "func face_rows(context: FaceBeat) -> Array[String]:\n\treturn []\n",
      "debug-only body surface must be debug_*"),

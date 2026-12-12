@@ -14,7 +14,6 @@ const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")
 const PoseTypes := preload("../pose/types.gd")
 const PoseSpecs := preload("../../shared/pose_specs.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/face")
 
 ## The face's phase. The Act names it; the lids follow it. A held afterglow reads the close
 ## variant when the close window was rewarded.
@@ -54,8 +53,6 @@ var act_eyes_released := false
 var mood_face: MoodFace = null
 ## The warm prompt note that goes with a positive post-act face.
 var warm_note := false
-## Mirrors `features.face_debug` for the part's own logs.
-var debug_enabled := false
 ## The live phase and the close window's reward, read by the lid tick.
 var phase := Phase.ACTIVE
 var _close_rewarded := false
@@ -242,10 +239,8 @@ func kiss_face(amount: float) -> void:
 	_kiss_face_on = true
 
 
-## One act moment, with the debug flag applied before the beat table runs. The Act gathers the
-## act values in `context`; the part owns the beat table.
-func act_beat(moment: String, context: Beat, debug: bool) -> void:
-	debug_enabled = debug
+## One act moment. The Act gathers the act values in `context`; the part owns the beat table.
+func act_beat(moment: String, context: Beat) -> void:
 	beat(moment, context)
 
 
@@ -265,24 +260,12 @@ func beat(moment: String, context: Beat) -> void:
 	if plan.face.is_empty():
 		if moment in ["climax", "afterglow"]:
 			end_face()
-		if moment == "climax" and debug_enabled:
-			L.debug("moment=climax style=%s score=%.2f face=wide", [
-				plan.style, plan.style_debug.score])
 		return
 	set_act_face(plan.face, plan.hold_s)
 	if plan.fluster_s > 0.0:
 		face_view.fluster(plan.fluster_s, true)
 	if plan.release_stare:
 		stare_release_until = _now() + plan.hold_s + 0.9
-	if debug_enabled:
-		if moment == "climax":
-			L.debug("moment=climax style=%s score=%.2f motion=%.2f both=%.2f affection=%.2f engagement=%.2f penalty=%.2f face=%s", [
-				plan.style, plan.style_debug.score, plan.style_debug.motion,
-				plan.style_debug.both, plan.style_debug.affection,
-				plan.style_debug.engagement, plan.style_debug.penalty, plan.face])
-		else:
-			L.debug("moment=%s face=%s hold=%.1f", [
-				moment, plan.face, plan.hold_s])
 
 
 ## Set one face, or refuse when a line owns the expression; returns whether it applied.
@@ -293,12 +276,8 @@ func set_act_face(face: String, hold_s: float) -> bool:
 	if not ActFace.valid_face(face, face_view.line_faces()):
 		return false
 	if not face_view.apply_face(face, hold_s, act_face):
-		if debug_enabled:
-			L.debug("skip face=%s owner=line current=%s", [face, dialogue_face()])
 		return false
 	act_face = face
-	if debug_enabled:
-		L.debug("set face=%s hold=%.1f", [face, hold_s])
 	return true
 
 
@@ -308,8 +287,8 @@ func end_face() -> void:
 	if act_face.is_empty():
 		return
 	var face_view := _face()
-	if face_view != null and face_view.clear_face(act_face) and debug_enabled:
-		L.debug("clear face=%s", [act_face])
+	if face_view != null:
+		face_view.clear_face(act_face)
 	act_face = ""
 
 
@@ -317,11 +296,6 @@ func end_face() -> void:
 func dialogue_face() -> String:
 	var face_view := _face()
 	return face_view.dialogue_face() if face_view != null else ""
-
-
-## Apply the live debug flag; act faces play either way, and the post-act face is independent.
-func sync_settings(debug: bool) -> void:
-	debug_enabled = debug
 
 
 ## Debug preview: set one base-game face on the current act. A speaking line still wins.

@@ -7,7 +7,6 @@ const WingPose := preload("../pose/wing_pose.gd")
 const CustomWings := preload("../../integrations/changelings_wings.gd")
 const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/wings")
 
 const READINESS_MAX := 100.0
 const WING_FADE_SECONDS := 2.20
@@ -232,8 +231,6 @@ func begin_afterglow() -> void:
 	wing_view.set_process(false)
 	_wing_hold = false
 	_wing_hold_started = false
-	L.debug("wing afterglow return %.1fs from tuck=%.2f half=%.2f", [
-		WING_AFTERGLOW_RETURN_SECONDS, _wing_return_from_tuck, _wing_return_from_half])
 
 
 func _wing_return_tick(delta: float) -> void:
@@ -259,7 +256,6 @@ func _wing_return_tick(delta: float) -> void:
 		_wing_return_done = true
 		# The wing node's own process finalizes the fold: hides the open meshes, shows folded.
 		wing_view.set_process(true)
-		L.debug("wing afterglow return complete")
 
 
 ## The fold target: the live side lean eases it in, and the kiss's eased amount completes it on
@@ -308,7 +304,6 @@ func _ensure_wing_pose(family: String) -> void:
 		skeleton.add_child(pose)
 		pose.setup(skeleton, WING_SWEEP_DEG, offsets)
 		_wing_pose = pose
-		L.debug("wing pose sweep %.0f deg tuck rows=%d", [WING_SWEEP_DEG, offsets.names.size()])
 	var last := skeleton.get_child_count() - 1
 	if _wing_pose.get_index() != last:
 		skeleton.move_child(_wing_pose, last)

@@ -320,7 +320,7 @@ func _check_normal_source() -> void:
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
 	act.setup(pony, anatomy, Callable())
-	var normal: Variant = act.call("_compute_normal", null)
+	var normal: Variant = act.call("_compute_normal")
 	check(normal is Vector3 and (normal as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)),
 		"the anatomy rear stays outward even with the opening in front of the hips")
 	act.call("teardown")

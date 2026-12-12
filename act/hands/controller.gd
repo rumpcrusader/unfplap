@@ -76,7 +76,7 @@ func tick(delta: float, actionable: bool) -> void:
 		_smack.cancel()
 		return
 	_caress.tick(delta)
-	_smack.tick(delta)
+	_smack.tick()
 
 
 ## One render frame: the caress writes its palm targets from the pose this frame is drawn with.

@@ -12,7 +12,6 @@ const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/anatomy_stage")
 
 var _ctx_ref: WeakRef = null
 ## His anatomy node, handed in by `BodyActions` when the act's handles open; null outside an act.
@@ -92,8 +91,6 @@ func _stage_row(dt: float) -> void:
 	if _row_left > 0.0:
 		return
 	_row_left = 1.0
-	L.debug("depth=%.3f penetration_m=%.3f", [
-		float(_stage.depth), float(_stage.penetration_m)])
 
 
 ## One discrete command the player's key or the VR hand queued. The hole toggles the opening after
@@ -158,15 +155,11 @@ func _toggle_oral(act: ANATOMY_CORE.ActPresentation) -> void:
 			_show_status("%s is not into that" % _ctx().display_name())
 			return
 		consent = "oral"
-	var result: POSE_TYPES.PoseResult = pose.request_pose(target, "oral", consent)
+	var result: POSE_TYPES.PoseResult = pose.request_pose(target, consent)
 	if result != null and result.ok:
-		L.debug("oral pose %s -> %s: ok", [from_id, target])
 		if target == CATALOG.STANDING_ORAL:
 			_target_mouth(act)
 		return
-	L.debug("oral pose %s -> %s refused: %s (%s)", [
-		from_id, target, str(result.code if result != null else ""),
-		str(result.reason if result != null else "")])
 	if result != null:
 		_show_status(result.reason)
 

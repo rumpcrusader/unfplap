@@ -2,7 +2,6 @@ extends RefCounted
 ## The bed face-sit contact driver: her pose follows his live mouth.
 
 const T := preload("res://mods/unfplap/act/types.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/face_contact")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 
@@ -42,7 +41,6 @@ var _base_offset := Vector3.ZERO
 var _offset := Vector3.ZERO
 var _target := Vector3.INF
 var _clock := 0.0
-var _missing_logged := false
 
 
 ## Point the driver at the act context. The session binds once at construction.
@@ -59,15 +57,12 @@ func begin(view: POSE_VIEW, frame: Variant) -> bool:
 	_target = Vector3.INF
 	_offset = Vector3.ZERO
 	_clock = 0.0
-	_missing_logged = false
 	if not frame is Transform3D:
-		_log_once("face contact: no bed frame")
 		return false
 	_frame = frame as Transform3D
 	var mouth := _face_point()
 	var opening := _opening_point()
 	if not mouth.is_finite() or not opening.is_finite():
-		_log_once("face contact: no mouth/opening provider; keeping the authored pose")
 		if view != null and mouth.is_finite():
 			view.contact_target = mouth
 		return false
@@ -97,12 +92,10 @@ func tick(delta: float, view: POSE_VIEW, depth: float, frame: Variant, pose_node
 		return
 	var mouth := _face_point()
 	if not mouth.is_finite():
-		_log_once("face contact: mouth provider is unavailable; holding the last offset")
 		_write_offset(pose_node, frame as Transform3D)
 		if view != null and _target.is_finite():
 			view.contact_target = _target
 		return
-	_missing_logged = false
 	_frame = frame as Transform3D
 	var step := maxf(delta, 0.0)
 	_clock += step
@@ -141,20 +134,12 @@ func reset() -> void:
 	_offset = Vector3.ZERO
 	_target = Vector3.INF
 	_clock = 0.0
-	_missing_logged = false
 
 
 func _write_offset(pose_node: POSE, frame: Transform3D) -> void:
 	if pose_node == null:
 		return
 	pose_node.contact_offset = frame.basis * _offset
-
-
-func _log_once(text: String) -> void:
-	if _missing_logged:
-		return
-	_missing_logged = true
-	L.debug(text)
 
 
 ## His posed mouth, or INF while the act body is absent.

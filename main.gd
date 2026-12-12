@@ -173,7 +173,6 @@ func _on_world(host: Node) -> void:
 
 
 func _on_world_closed(_host: Node) -> void:
-	L.debug("world closed")
 	_release()
 
 
@@ -317,5 +316,6 @@ static func source_mtime() -> int:
 
 ## The one line the entry logs after construction.
 static func log_stamp() -> void:
-	L.debug("entry ready (debug logs %s) runtime_mtime=%d", [
-		"ON" if L.enabled else "OFF", source_mtime()])
+	if not L.enabled:
+		return
+	L.debug("entry ready runtime_mtime=%d", [source_mtime()])

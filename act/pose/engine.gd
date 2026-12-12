@@ -22,7 +22,6 @@ const FACE_CONTACT := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/engine")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The act's live view fields.
@@ -241,14 +240,12 @@ func _begin(start: PT.PoseStart) -> bool:
 	if _released:
 		return false
 	if _started:
-		L.debug("session: begin refused, a pose is already live")
 		return false
 	if start == null:
 		return false
 	var pony := _pony()
 	var skeleton: Variant = pony.get("skeleton") if is_instance_valid(pony) else null
 	if not skeleton is Skeleton3D:
-		L.debug("session: no body skeleton to pose")
 		return false
 	# A fresh act starts with no edge and no target snapshot; a failed begin never gets here.
 	_abort_target()
@@ -258,8 +255,6 @@ func _begin(start: PT.PoseStart) -> bool:
 	_state = POSE_STATE.next(_state, "begin")
 	var start_id := start.pose_id
 	var bed: Variant = _ctx().request.bed if _ctx() != null else null
-	_diagnostics._pose_logged = false
-	_diagnostics._trace_frames = 0
 	_pose_node = POSE.new()
 	_pose_node.name = "UnfplapPose"
 	_pose_node.mare = pony
@@ -290,7 +285,6 @@ func _begin(start: PT.PoseStart) -> bool:
 	_space.begin(bed, pony)
 	if str(_view.frame) != "bed":
 		_pose_node.size_name = C.pony_size
-	_diag.log_base()
 	(skeleton as Skeleton3D).add_child(_pose_node)
 	var family := str(_view.family)
 	if family == "bed":
@@ -323,7 +317,6 @@ func _begin(start: PT.PoseStart) -> bool:
 func _fill_view(spec: POSE_SPEC) -> void:
 	if spec == null:
 		_view.clear()
-		L.debug("view: no spec for the start pose")
 		return
 	_view.fill(spec, _pose_config)
 
@@ -364,7 +357,7 @@ static func reload_authored_base() -> String:
 
 
 ## One authored edge request, answered with `PoseResult`; a refusal changes nothing at all.
-func request_pose(target_id: String, trigger: String, consent := "") -> PT.PoseResult:
+func request_pose(target_id: String, consent := "") -> PT.PoseResult:
 	if _released:
 		return PT.PoseResult.make("bad_phase", "the pose is released")
 	var from_id := str(_view.id)
@@ -406,7 +399,6 @@ func request_pose(target_id: String, trigger: String, consent := "") -> PT.PoseR
 	_pose_node.set_weight(_run.weight)
 	if _oral_pair(from_id, target_id):
 		_oral_turn.begin(target_id == CATALOG.STANDING_ORAL, _view)
-	L.debug("request %s -> %s (%s): ok", [from_id, target_id, trigger])
 	return PT.PoseResult.make("ok")
 
 
@@ -602,7 +594,6 @@ func _absorb_switches() -> void:
 		var target := _switch_target(name)
 		if name == "contact":
 			_apply_contact_switch(target)
-		L.debug("switch %s: %s", [name, target])
 
 
 ## Point the view's contact at the authored kind. Leaving the mouth releases the viseme through
@@ -687,7 +678,7 @@ func _switch_target(channel: String) -> String:
 
 
 ## Drain the edge events that fired since the last tick. `speech_stop` and `viseme` are the oral
-## host actions; `status` is logged. The arrays are the run's own and are not copied.
+## host actions. The arrays are the run's own and are not copied.
 func _absorb_events() -> void:
 	for event_value: Variant in _run.events():
 		if not event_value is Dictionary:
@@ -695,8 +686,6 @@ func _absorb_events() -> void:
 		var event := event_value as Dictionary
 		var kind := str(event.get("kind", ""))
 		match kind:
-			"status":
-				L.debug("status %s: %s", [_target_id, str(event.get("value", ""))])
 			"speech_stop":
 				if _ctx() != null and _ctx().host.speech_stop.is_valid():
 					_ctx().host.speech_stop.call()

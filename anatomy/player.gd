@@ -492,10 +492,6 @@ func girth_at(opening: Vector3) -> float:
 		* _world_scale() * profile
 
 
-func _straighten() -> Basis:
-	return Basis(Quaternion((TIP_POINT - PIVOT).normalized(), Vector3.BACK))
-
-
 func showing() -> bool:
 	return _in_tree() and _mesh.visible and not placing
 

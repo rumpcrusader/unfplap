@@ -112,9 +112,7 @@ func _physics_process(dt: float) -> void:
 
 ## Begin one roster pass: pin the list the cursor walks, not a fresh copy each tick.
 func _start_pass() -> void:
-	PERF.begin("mares_scan_bodies")
 	_scan_ponies = WORLD.mares()
-	PERF.end("mares_scan_bodies")
 	_scan_cursor = 0
 	_scan_rows.clear()
 	_scan_seen.clear()
@@ -144,12 +142,8 @@ func _slice() -> void:
 			if not id.is_empty() and presented and not _scan_seen.has(id):
 				_scan_seen[id] = true
 				_bodies[id] = pony
-				PERF.begin("mares_scan_ready")
 				var ready := act_ready(id)
-				PERF.end("mares_scan_ready")
-				PERF.begin("mares_scan_sync")
 				_sync_nodes(pony, ready)
-				PERF.end("mares_scan_sync")
 				if ready:
 					_scan_rows.append(_row(pony, id))
 		if _scan_cursor == 0:

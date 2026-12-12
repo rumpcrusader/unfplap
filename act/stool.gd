@@ -8,7 +8,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/stool")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 
@@ -181,7 +180,6 @@ func take_items(need: int) -> bool:
 		slots.append(slot)
 	count = take
 	active = true
-	L.debug("items taken count=%d", [take])
 	return true
 
 
@@ -216,16 +214,12 @@ func place(target: Vector3, yaw: float, floor: float) -> Vector3:
 		height_m = built.height
 		floor_y = floor
 		lifted = true
-		L.debug("placed count=%d height=%.3f floor=%.3f at=%s", [
-			count, height_m, floor, str(Vector3(target.x, floor, target.z))])
 		return Vector3(target.x, floor + height_m + 0.005, target.z)
-	L.debug("placement failed at=%s", [str(Vector3(target.x, floor, target.z))])
 	return target
 
 
 ## Remove the act prop and put every case item back. Every exit path calls this.
 func release() -> void:
-	var was_active := active or not tokens.is_empty()
 	if prop != null and facade != null:
 		facade.free_prop(prop)
 	elif is_instance_valid(node):
@@ -242,28 +236,19 @@ func release() -> void:
 		player.set_rig_transform(at)
 		player.set_velocity(Vector3.ZERO)
 		player.reset_physics_interpolation()
-		L.debug("lowered player floor=%.3f", [floor])
 	if not tokens.is_empty():
 		var briefcase := WORLD.inventory()
 		var store := inventory_store()
 		for i: int in tokens.size():
 			var token := tokens[i]
 			var slot := slots[i] if i < slots.size() else -1
-			var returned := false
 			if store != null:
-				returned = briefcase.put(store, token, slot)
-				if not returned:
-					returned = briefcase.put(store, token, -1)
-			if returned:
-				L.debug("returned count=%d/%d slot=%d", [i + 1, tokens.size(), slot])
-			else:
-				# With no world transform the loan is restored into the case the next time it
-				# opens; a save mid-act restores loans but does not resume the act.
-				L.debug("item restore pending token=%s", [token])
+				if not briefcase.put(store, token, slot):
+					briefcase.put(store, token, -1)
+			# With no world transform the loan is restored into the case the next time it
+			# opens; a save mid-act restores loans but does not resume the act.
 		tokens.clear()
 		slots.clear()
-	if was_active:
-		L.debug("released")
 	active = false
 	lifted = false
 	count = 0

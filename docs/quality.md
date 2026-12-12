@@ -119,8 +119,8 @@ the run's summary, so every run shows the composition of the pack it produced.
 The perf report turns one lab run into a page and a Markdown summary. It is built on demand: no
 source check, test runner or CI job produces it, and it is not a gate: no threshold turns a
 regression into a failure, and the raw run stays the evidence. It keeps the profiler's
-window rows as the chunk tree and the per-frame chunk series as the stacked timeline, so an average,
-a spike and the part that owns it are read together. The engine's frame-time distribution and the
+window rows as the callback-root table and the per-frame chunk series as the stacked timeline, so
+an average, a spike and the part that owns it are read together. The engine's frame-time distribution and the
 game's cost sit beside the mod's own cost, never as a share of a claimed capped rate.
 
 The report compares with an earlier run by scenario and by chunk, not across them: a start, an

@@ -185,7 +185,6 @@ func action_bed_cuddle() -> String:
 
 func _bed_cuddle_sequence(target: Node) -> void:
 	var result: String = await DEBUG_BED.invite(self, target)
-	L.debug("bed cuddle: %s", [result])
 
 
 ## Wheel-only: play Idle Life's deep stretch on the live act's pony, else the aimed mare. It
@@ -258,10 +257,8 @@ func _apply_cycle(phase_name: String, toggle: bool) -> String:
 	CYCLE.set_override(DEBUG_PONY.id(aimed.pony), phase)
 	if toggle:
 		var verb := "cleared" if phase == CYCLE.NORMAL else "forced"
-		L.debug("cycle %s %s=%s", [phase_name, str(aimed.pony.name), phase])
 		return "%s %s for %s." % [phase_name.capitalize(), verb, str(aimed.pony.name)]
 	var label := "automatic" if phase_name.is_empty() else phase_name
-	L.debug("cycle override %s=%s", [str(aimed.pony.name), label])
 	return "Cycle for %s: %s." % [str(aimed.pony.name), label]
 
 
@@ -299,7 +296,6 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 		var answer: Variant = shape_talk.call("request", true_form, shape_id, true)
 		if answer == null:
 			return "Form change refused."
-		L.debug("form change %s: %s", [label, str(answer.reason)])
 		var message := str(answer.message)
 		return message if not message.is_empty() else "Form change refused."
 	var body := _form_body()
@@ -313,7 +309,6 @@ func _form_change_request(true_form: bool, shape_id: String) -> String:
 		started = shape.request_own_form(false)
 	else:
 		started = shape.request_form(shape_id, false)
-	L.debug("form change idle %s started=%s", [label, str(started)])
 	if started:
 		return "Changing to %s." % label
 	return "She cannot take that form now."
@@ -355,22 +350,20 @@ func action_reload_pose() -> String:
 	else:
 		error = _reload_posed_base()
 	if not error.is_empty():
-		L.debug("pose reload failed: %s", [error])
 		return "Pose reload failed: %s" % error
-	L.debug("pose reloaded")
 	return "Reloaded the active posed base."
 
 
 ## Debug: toggle the internal standing_test pose in a live standing act. The edge holds the body;
 ## the reverse edge returns to standing. Never ends the act.
 func action_pose_test_variant() -> String:
-	return _toggle_pose(CATALOG.STANDING, CATALOG.STANDING_TEST, "debug")
+	return _toggle_pose(CATALOG.STANDING, CATALOG.STANDING_TEST)
 
 
 ## Debug: toggle the internal bed face-sit in a live missionary act. It has no offer or key: this
 ## button is the only trigger, and the edge never ends the act.
 func action_facesit_variant() -> String:
-	return _toggle_pose(CATALOG.MISSIONARY, CATALOG.BED_FACESIT, "facesit")
+	return _toggle_pose(CATALOG.MISSIONARY, CATALOG.BED_FACESIT)
 
 
 ## The face-sit toggle's wheel gate: the live view is one side of the pair.
@@ -385,7 +378,7 @@ func facesit_available() -> bool:
 
 ## One variant toggle: `from` is the public pose whose edge enters the internal `to`, and the two
 ## edges are each other's reverse. Only the pose part decides, so both buttons report alike.
-func _toggle_pose(from: String, to: String, trigger: String) -> String:
+func _toggle_pose(from: String, to: String) -> String:
 	var ctx := _context(_act())
 	if ctx == null or ctx.pose == null:
 		return "No act."
@@ -396,14 +389,12 @@ func _toggle_pose(from: String, to: String, trigger: String) -> String:
 	if active != from and active != to:
 		return "Only in a %s act." % from
 	var target := to if active == from else from
-	var result: Variant = ctx.pose.request_pose(target, trigger)
+	var result: Variant = ctx.pose.request_pose(target)
 	if not result is POSES.PoseResult:
 		return "Pose request failed."
 	var pose_result := result as POSES.PoseResult
 	if not pose_result.ok:
-		L.debug("pose %s refused: %s (%s)", [target, pose_result.code, pose_result.reason])
 		return "Pose refused: %s." % pose_result.reason
-	L.debug("pose %s -> %s: %s", [active, target, pose_result.code])
 	return "Pose %s: %s." % [target, pose_result.code]
 
 
@@ -440,7 +431,7 @@ func _debug_data(target: Node) -> Dictionary:
 	var act := _act()
 	if is_instance_valid(act) and _context_id(act) == id:
 		sections.append(_debug_section("ACT", _debug_act_rows(act)))
-	sections.append(_debug_section("STOOL", _debug_stool_rows(target, id)))
+	sections.append(_debug_section("STOOL", _debug_stool_rows(id)))
 	sections.append(_debug_section("HISTORY", _debug_history_rows(target)))
 	sections.append(_debug_section("PROMPT", _debug_prompt_rows(target)))
 	sections.append(_debug_section("BED", DEBUG_BED.rows(target)))
@@ -532,7 +523,7 @@ func _debug_act_rows(act: ACT) -> Array[String]:
 
 
 ## The live act's stool part, else the supply counts the footstool service answers.
-func _debug_stool_rows(_target: Node, id: String) -> Array[String]:
+func _debug_stool_rows(id: String) -> Array[String]:
 	if _context_id(_act()) == id and not id.is_empty():
 		var ctx := _context(_act())
 		var part: RefCounted = ctx.stool if ctx != null else null
@@ -566,11 +557,9 @@ func action_force_act_face() -> String:
 	var ctx := _context(_act())
 	if ctx != null and ctx.body_session != null \
 			and _context_id(_act()) == _debug_pony_id(aimed.pony):
-		ctx.body_session.debug_face_sync_settings(C.face_debug)
 		shown = ctx.body_session.debug_face_force(face)
 	if not shown:
 		shown = FACE.react(aimed.pony, face, 3.0)
-	L.debug("act face %s=%s shown=%s", [str(aimed.pony.name), face, str(shown)])
 	return "Act face %s: %s%s." % [str(aimed.pony.name), face,
 		"" if shown else " (a spoken line owns the face)"]
 
@@ -599,7 +588,6 @@ func action_force_glance() -> String:
 		shown = "left"
 	elif next == "R":
 		shown = "right"
-	L.debug("force glance %s pony=%s", [shown, ctx.mare_id])
 	return "Glance %s." % shown
 
 
@@ -617,7 +605,6 @@ func action_reset_act_history() -> String:
 	if not ACT_HISTORY.reset(section, id):
 		return "No act history for %s." % str(aimed.pony.name)
 	WORLD.mods().save()
-	L.debug("act history reset for %s", [id])
 	return "Act history cleared for %s." % str(aimed.pony.name)
 
 
@@ -715,7 +702,6 @@ func action_give_stool() -> String:
 	var slot := briefcase.grant(store, STOOL.ID, 1)
 	if slot < 0:
 		return "No room in the briefcase."
-	L.debug("stool granted slot=%d", [slot])
 	return "Footstool added."
 
 
@@ -740,7 +726,6 @@ func action_force_climax() -> String:
 		return "She is already climaxing."
 	if not ctx.readiness.force_climax():
 		return "She cannot climax now."
-	L.debug("force climax pony=%s", [ctx.mare_id])
 	return "Climax triggered for %s." % ctx.display_name()
 
 
@@ -952,7 +937,6 @@ func debug_wheel_context() -> WheelTarget:
 ## Run a wheel action and show its result as a toast, keeping the block in the log.
 func debug_wheel_action(name: String) -> String:
 	var result := TABLE.run(name, self)
-	L.debug("wheel %s: %s", [name, result])
 	if not result.is_empty() and is_instance_valid(hud):
 		hud.toast(result, 3.0)
 	return result

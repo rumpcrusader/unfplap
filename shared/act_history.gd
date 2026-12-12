@@ -128,7 +128,7 @@ static func commit(section: Dictionary, id: String, outcome: Dictionary,
 		row["stop_until"] = Time.get_unix_time_from_system() + cooldown
 		row["last_stop_kind"] = tolerance
 		row["last_stop_at"] = Time.get_unix_time_from_system()
-	_append_recent(row, outcome, now_day)
+	_append_recent(row, outcome)
 
 	var current := tier_index(row)
 	var events: Array[String] = []
@@ -474,7 +474,7 @@ static func _tidy_pending(row: Dictionary) -> void:
 		row["complaint_pending"] = false
 
 
-static func _append_recent(row: Dictionary, outcome: Dictionary, _now_day: float) -> void:
+static func _append_recent(row: Dictionary, outcome: Dictionary) -> void:
 	var recent: Variant = row.get("recent", [])
 	var list: Array = recent if recent is Array else []
 	list.append({

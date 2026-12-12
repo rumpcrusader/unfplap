@@ -54,7 +54,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present(_dt: float) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -105,7 +105,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
 		return null
 
-	func request_pose(_target_id: String, _trigger := "", _consent := "") -> POSE_TYPES.PoseResult:
+	func request_pose(_target_id: String, _consent := "") -> POSE_TYPES.PoseResult:
 		return POSE_TYPES.PoseResult.make("refused")
 
 	func request_command(_command_id: String) -> bool:

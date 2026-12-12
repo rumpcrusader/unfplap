@@ -155,7 +155,7 @@ func begin(side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
 		_phase = SMACK_PHASE_NONE
 
 
-func tick(_delta: float) -> void:
+func tick() -> void:
 	if not _active:
 		return
 	if _side == MODEL.Side.NONE:

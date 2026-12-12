@@ -2,8 +2,6 @@ extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing oral: a single authored node per hand on her head side, no chain and no fallback.
 
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/oral")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ORAL_PALM_ROLL_DEG := 24.0
 
@@ -14,14 +12,14 @@ var _path_pony_id := 0
 
 
 func candidates(hand_side: MODEL.Side,
-		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
+		_context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
 	if not is_instance_valid(pony):
 		return out
 	# Anon faces her, like in missionary, so his left hand holds her right side and his right
 	# hand holds her left. The head area is mare-PoV, so read the opposite side.
 	var anchor_side := MODEL.side_other(hand_side)
-	var path := _path_for(anchor_side, context)
+	var path := _path_for(anchor_side)
 	if path == null:
 		return out
 	var world := path.skinned()
@@ -78,7 +76,7 @@ func reset() -> void:
 	_path_pony_id = 0
 
 
-func _path_for(anchor_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
+func _path_for(anchor_side: MODEL.Side) -> PATH:
 	var pony_id: int = int(pony.get_instance_id()) if is_instance_valid(pony) else 0
 	if pony_id != _path_pony_id:
 		_paths.clear()
@@ -91,23 +89,12 @@ func _path_for(anchor_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
 	var path: PATH = _paths.get(key)
 	if path != null and path.valid:
 		return path
-	PERF.begin("caress_path")
 	path = PATH.new()
 	var built := path.build_single_area(pony, _coat(), anchor_side, "head_side")
-	PERF.end("caress_path")
 	if not built:
 		_failed[key] = true
-		L.debug("caress oral head_side missing side=%s", [key])
-		for note: String in path.debug_notes:
-			L.debug("caress %s", [note])
 		return null
 	_paths[key] = path
-	if context.debug:
-		L.debug("caress path side=%s path=oral anchors=1", [key])
-		var world := path.skinned()
-		for anchor: MODEL.AnchorWorld in world:
-			L.debug("caress anchor %s pos=%s normal=%s", [anchor.id,
-				str(anchor.position), str(anchor.normal)])
 	return path
 
 

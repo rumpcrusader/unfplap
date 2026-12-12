@@ -9,7 +9,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 ## The part's own script, for the enum type its callers name (`Hands.Side`). An enum annotation
 ## only matches the script-qualified name, so the public side type is declared through it.
 const SELF := preload("res://mods/unfplap/act/hands/hands.gd")
@@ -48,9 +47,7 @@ func afterglow() -> void:
 func update(dt: float) -> void:
 	if _controller == null:
 		return
-	PERF.begin("caress_tick")
 	_controller.tick(dt, _actionable and _live)
-	PERF.end("caress_tick")
 
 
 ## The palm target belongs to the render pass: the caress reads her posed bones, so writing it

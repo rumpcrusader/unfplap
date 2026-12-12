@@ -8,7 +8,6 @@ const HISTORY := preload("../history/api.gd")
 const POSE_VIEW := preload("../shared/pose_view.gd")
 const ACT_HISTORY := preload("../shared/act_history.gd")
 const WORLD := preload("../world/api.gd")
-static var L := preload("../shared/log.gd").L("act/afterglow_presentation")
 
 ## The close window only exists in the standing afterglow.
 const STAY_CLOSE_SECONDS := 8.0
@@ -106,8 +105,6 @@ func _finish_close() -> void:
 	close_rewarded = true
 	close_left = 0.0
 	close_caress_earned = close_caress_seconds >= STAY_CLOSE_CARESS_SECONDS
-	L.debug("stay close caressed=%s caress_seconds=%.1f", [
-		str(close_caress_earned), close_caress_seconds])
 	if session != null:
 		session.face_afterglow(true)
 		session.reactions_hearts_burst()

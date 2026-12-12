@@ -125,7 +125,7 @@ static func witness_text(partner_name: String, young: bool, indoors: bool, seria
 	return witness_scene_prefix(partner_name, indoors) + str(WITNESS_TAILS[index])
 
 
-static func witness_thought(partner_name: String, young: bool, _indoors: bool,
+static func witness_thought(partner_name: String, young: bool,
 		sense := FACTS.Sense.SIGHT) -> String:
 	if young:
 		return ""
@@ -134,10 +134,10 @@ static func witness_thought(partner_name: String, young: bool, _indoors: bool,
 	return "I saw Anon and %s together." % partner_name
 
 
-static func witness_impression(partner_name: String, young: bool, indoors: bool,
+static func witness_impression(partner_name: String, young: bool,
 		sense := FACTS.Sense.SIGHT) -> Dictionary:
 	var out: Dictionary = {"mood": "amused"} if young else {"mood": "surprised"}
-	var thought := witness_thought(partner_name, young, indoors, sense)
+	var thought := witness_thought(partner_name, young, sense)
 	if not thought.is_empty():
 		out["thought"] = thought
 	return out

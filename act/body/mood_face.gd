@@ -7,8 +7,6 @@ const Body := preload("../../body/body.gd")
 const Face := preload("../../body/face.gd")
 const World := preload("../../world/api.gd")
 const ActFace := preload("../../shared/act_face.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/mood_face")
 
 const DURATION := 300.0
 const MOOD_CHECK_SECONDS := 0.5
@@ -34,8 +32,6 @@ func _ready() -> void:
 	body.set_flag("unfplap_mood_face", true)
 	_apply_face()
 	_apply_blush()
-	if C.face_debug:
-		L.debug("start mood=%s face=%s blush=%.2f", [mood, face, blush])
 
 
 ## One act fixed step: age the hold, re-check the mood and re-apply the face. The face part calls
@@ -102,8 +98,6 @@ func _finish(reason := "") -> void:
 	_clear_face()
 	if body != null:
 		body.set_flag("unfplap_mood_face", false)
-	if C.face_debug:
-		L.debug("end reason=%s mood=%s face=%s", [reason, mood, face])
 	finished.emit(reason)
 	queue_free()
 

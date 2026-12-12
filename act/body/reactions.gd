@@ -11,7 +11,6 @@ const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
 const Body := preload("../../body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/reactions")
 
 const RUMP_BLUSH_MIN_STRENGTH := 0.55
 const RUMP_BLUSH_STEP := 0.0525
@@ -304,7 +303,6 @@ func hearts_tick(delta: float) -> void:
 		_heart_index += 1
 		for i: int in count:
 			hearts_burst()
-		L.debug("climax hearts pulse t=%.2f count=%d", [at, count])
 
 
 ## Same effect as a boop (five drifting hearts, her heart colours) without counting a boop or

@@ -7,7 +7,6 @@ const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/reach")
 
 ## Ease the hand from its rest frame onto the shoulder instead of teleporting it.
 const REACH_HAND_BLEND_S := 0.35
@@ -28,7 +27,6 @@ var _hand_from := Transform3D.IDENTITY
 var _hand_rest := Transform3D.IDENTITY
 var _hand_rest_valid := false
 var _hand_started := 0
-var _hand_logged := false
 var _returning := false
 var _return_from := Transform3D.IDENTITY
 var _return_started := 0
@@ -60,7 +58,6 @@ func start(side: MODEL.Side) -> void:
 	_shoulder = side
 	_holding = true
 	_hand_started = 0
-	_hand_logged = false
 	_hold()
 
 
@@ -154,12 +151,6 @@ func _hold() -> void:
 		var t := clampf(float(Time.get_ticks_msec() - _hand_started)
 			/ (REACH_HAND_BLEND_S * 1000.0), 0.0, 1.0)
 		frame = _hand_from.interpolate_with(target, smoothstep(0.0, 1.0, t))
-	if not _hand_logged:
-		_hand_logged = true
-		var palm_normal: Vector3 = target.basis.x * (1.0 if side == MODEL.Side.LEFT else -1.0)
-		L.debug("hand side=%s target=%s x=%s y=%s z=%s fingers=%s palm=%s", [
-			side_key, str(target.origin), str(target.basis.x), str(target.basis.y),
-			str(target.basis.z), str(-target.basis.z), str(palm_normal)])
 	_host().hold(side, frame)
 
 
@@ -191,7 +182,6 @@ func _clear_hand() -> void:
 	_returning = false
 	_return_side = MODEL.Side.NONE
 	_hand_started = 0
-	_hand_logged = false
 	_hand_from = Transform3D.IDENTITY
 	_hand_rest_valid = false
 	if side == MODEL.Side.NONE:

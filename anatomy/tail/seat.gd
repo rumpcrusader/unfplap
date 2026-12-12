@@ -5,13 +5,13 @@ extends Node
 ## Originals are cached up front, so a restore returns the game tail and dock.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const IDENTITY := preload("res://mods/unfplap/anatomy/identity.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const DOCK_SEAT := preload("res://mods/unfplap/anatomy/tail/dock_seat.gd")
 const DOCK_ATTACH := preload("res://mods/unfplap/anatomy/tail/dock_attach.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const REFERENCE_PATH := "res://world/characters/hybrid_mare/dock_tail_mounts.json"
@@ -59,7 +59,6 @@ class SeatRow:
 	var seated := false
 	var attached := false
 	var drop := 0.0
-	var builds := 0
 	var applied := Vector3.ZERO
 
 	## The target seat: the reference anchor plus the row's own tail trims.
@@ -73,7 +72,6 @@ var _rows: Dictionary[Node, SeatRow] = {}
 var _dock_style := ""
 static var _reference := Vector3.INF
 static var _reference_loaded := false
-var _perf_window := 0.0
 ## Rows whose dock mesh is stale after a placement edit; rebuilt when the settle timer fires.
 var _dirty: Array[SeatRow] = []
 ## Pending seat retries: pony -> {handle, tries, clock}.
@@ -93,13 +91,6 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	PERF.begin("tail_seat_process")
 	_retry_pending(delta)
-	if PERF.logging:
-		_perf_window += delta
-		if _perf_window >= 1.0:
-			_perf_window = 0.0
-			_log_perf()
-	else:
-		_perf_window = 0.0
 	PERF.end("tail_seat_process")
 
 
@@ -182,18 +173,12 @@ func attach(pony: Node, handle: Body = null) -> void:
 		_queue_retry(pony, handle)
 		return
 	_pending.erase(pony)
-	PERF.begin("tail_attach")
 	var row := _prepare(pony, handle)
 	if row == null:
-		PERF.end("tail_attach")
 		return
 	_rows[pony] = row
 	pony.tree_exiting.connect(func() -> void: _forget(pony))
 	_apply(row)
-	PERF.end("tail_attach")
-	L.debug("%s anchor=(%.3f,%.3f,%.3f) delta=(%.3f,%.3f,%.3f)", [
-		row.id, row.anchor.x, row.anchor.y, row.anchor.z,
-		row.applied.x, row.applied.y, row.applied.z])
 
 
 ## Release one body's seat now, for a body whose fit was dropped while it stayed put.
@@ -280,8 +265,6 @@ func refresh_all() -> void:
 	var dock_style := C.dock_style
 	var style_changed := dock_style != _dock_style
 	_dock_style = dock_style
-	var checked := 0
-	var rebuilt := 0
 	for pony: Node in _rows.keys():
 		if not is_instance_valid(pony):
 			_forget(pony)
@@ -292,7 +275,6 @@ func refresh_all() -> void:
 				_restore(row)
 			_forget(pony)
 			continue
-		checked += 1
 		var placement := C.char(row.id).placement_for(row.fit_id)
 		var changed := false
 		var tail_moved := false
@@ -322,15 +304,12 @@ func refresh_all() -> void:
 			_mark_dirty(row)
 		else:
 			_apply_lift(row)
-		rebuilt += 1
-	if PERF.logging and rebuilt > 0:
-		L.debug("perf refresh checked=%d rebuilt=%d", [checked, rebuilt])
 	if style_changed:
 		for pony: Node in _rows.keys():
 			if is_instance_valid(pony):
 				refresh_dock_color(pony)
 
-## Log every live mare's seat and the resolved placement; return a short summary.
+## Report every live mare's seat and the resolved placement; return a short summary.
 func report_all() -> String:
 	var lines := PackedStringArray()
 	var count := 0
@@ -353,9 +332,7 @@ func report_all() -> String:
 		if source == "override":
 			exceptions += 1
 	if not lines.is_empty():
-		var base := C.char("default").placement
-		L.debug("seats default %s\n\t%s", [ANATOMY_PLACEMENT.text(base),
-			"\n\t".join(lines)])
+		L.block("TAIL SEATS", lines)
 	return "tail seats: %d live, %d exceptions (see log)" % [count, exceptions]
 
 func _exit_tree() -> void:
@@ -468,18 +445,15 @@ func _prepare(pony: Node, handle: Body = null) -> SeatRow:
 	var skeleton := body.skeleton()
 	var dock := body.dock()
 	if link == null or skeleton == null or dock == null:
-		L.debug("no body anchor for %s", [pony.name])
 		return null
 	var hips := skeleton.find_bone("pony_hips")
 	var anchor := body.dock_anchor()
 	if hips < 0 or not anchor.is_finite():
-		L.debug("no anchor for %s", [pony.name])
 		return null
 	# `effective_fit()` adds the game's seat shift for a seated tail; the seat delta below cancels
 	# it, so the dock keeps the player's fit.
 	var fit: DOCK_FIT = body.dock_fit()
 	if fit == null:
-		L.debug("no dock fit for %s", [pony.name])
 		return null
 	var identity := body.identity()
 	var id := str(pony.get_meta("relationship_id", ""))
@@ -523,7 +497,6 @@ func _prepare(pony: Node, handle: Body = null) -> SeatRow:
 	row.seated = true
 	row.attached = false
 	row.drop = 0.0
-	row.builds = 0
 	row.applied = Vector3.ZERO
 	return row
 
@@ -751,7 +724,6 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh, delta: Vector3) -> void:
 		dock.visible = C.dock_style != "hide"
 	dock.set_surface_override_material(0, _dock_material(row))
 	row.attached = true
-	row.builds += 1
 
 
 ## The dock's chosen colour. Genitals uses a copy of the live anatomy material, recoloured so the
@@ -813,24 +785,6 @@ func _invalidate_far(row: SeatRow) -> void:
 	row.handle.forget_far_mesh()
 	if row.handle.far_mesh_shown() and row.pony.is_inside_tree():
 		row.handle.set_near_mesh(true)
-
-
-func _log_perf() -> void:
-	var seats := 0
-	var skinned := 0
-	var builds := 0
-	for pony: Node in _rows.keys():
-		if not is_instance_valid(pony):
-			continue
-		var row: SeatRow = _rows[pony]
-		if not _seated(row):
-			continue
-		seats += 1
-		if row.attached:
-			skinned += 1
-		builds += row.builds
-		row.builds = 0
-	L.debug("perf seats=%d skinned=%d builds=%d/s", [seats, skinned, builds])
 
 
 func _source(row: SeatRow) -> String:

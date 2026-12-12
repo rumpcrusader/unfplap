@@ -10,8 +10,6 @@ const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/act")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const WINKING_REST_OPEN := 0.6
 const WINKING_OPEN_AT := 0.3
@@ -72,8 +70,6 @@ var _normal := Vector3.ZERO
 var _contact_point := Vector3.ZERO
 var _contact_normal := Vector3.ZERO
 var _contact_rear := Vector3.ZERO
-var _debug_aim := false
-var _aim_debug_left := 0.0
 var _debug: DEBUG
 
 
@@ -89,7 +85,6 @@ func setup(pony_node: Node3D, anatomy_node: CONTROLLER,
 	_oral = ORAL.new()
 	_oral.setup(pony, anatomy)
 	reset()
-	_debug_aim = C.debug_mode
 	_debug = DEBUG.new()
 	_debug.setup(anatomy, anatomy)
 
@@ -286,7 +281,7 @@ func stage(delta: float, stage_node: Variant) -> void:
 		return
 	var part := _part()
 	if _face_contact():
-		_face_tick(delta, part)
+		_face_tick(part)
 		return
 	if _face_parted:
 		_face_parted = false
@@ -298,12 +293,11 @@ func stage(delta: float, stage_node: Variant) -> void:
 	elif phase == PHASE_AFTERGLOW:
 		_afterglow_tick(delta, part, mesh)
 	else:
-		_normal = _compute_normal(part)
+		_normal = _compute_normal()
 		_contact()
 
 
 func _active_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
-	PERF.begin("anatomy_tick")
 	var frame: Transform3D = mesh.global_transform
 	var mesh_scale := maxf(frame.basis.get_scale().x, 0.001)
 	var width: float = -1.0
@@ -334,13 +328,11 @@ func _active_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
 	var grip_world := _wide * WINKING_STRETCH_RADIUS * mesh_scale
 	anatomy.set_grip(grip_world * front)
 	anatomy.set_anal_grip(grip_world * _hole_mix * rearward)
-	_normal = _compute_normal(part)
+	_normal = _compute_normal()
 	_contact()
 	_track_part(delta, part, mesh, _penetration())
-	_aim_debug_tick(delta, part)
 	if _debug != null:
 		_debug.tick(part)
-	PERF.end("anatomy_tick")
 
 
 func _track_part(delta: float, part: PLAYER, mesh: MeshInstance3D, penetration_m: float) -> void:
@@ -362,8 +354,7 @@ func _track_part(delta: float, part: PLAYER, mesh: MeshInstance3D, penetration_m
 
 
 ## Face contact: park the part once, hold her shapes neutral, point at his mouth.
-func _face_tick(_delta: float, part: PLAYER) -> void:
-	PERF.begin("anatomy_tick")
+func _face_tick(part: PLAYER) -> void:
 	if not _face_parted:
 		_face_parted = true
 		if is_instance_valid(part):
@@ -381,7 +372,6 @@ func _face_tick(_delta: float, part: PLAYER) -> void:
 	_contact_point = point
 	_contact_normal = Vector3.ZERO
 	_contact_rear = Vector3.ZERO
-	PERF.end("anatomy_tick")
 
 
 ## Her own wink: rest beats while touching, faster ones once she has climaxed.
@@ -423,7 +413,7 @@ func _start_wink(seconds: float, beats: float) -> void:
 
 
 ## The vulva plane's normal, flipped to point at Anon rather than into her.
-func _compute_normal(_part: PLAYER) -> Vector3:
+func _compute_normal() -> Vector3:
 	if not is_instance_valid(anatomy):
 		return Vector3.ZERO
 	var normal: Vector3 = hole_rear()
@@ -434,30 +424,6 @@ func _compute_normal(_part: PLAYER) -> Vector3:
 	if hips != Vector3.ZERO and fallback.dot(hole_point() - hips) < 0.0:
 		fallback = -fallback
 	return fallback
-
-
-## Debug: one aim line every two seconds.
-func _aim_debug_tick(delta: float, part: PLAYER) -> void:
-	if not _debug_aim:
-		return
-	_aim_debug_left -= delta
-	if _aim_debug_left > 0.0:
-		return
-	_aim_debug_left = 2.0
-	if _stage == null or not is_instance_valid(pony):
-		return
-	var root := Vector3.INF
-	var hip := Vector3.ZERO
-	if is_instance_valid(part):
-		root = part.root_now()
-		hip = part.hip_offset_wanted()
-	var scale := anatomy.handle().scale() if anatomy != null and anatomy.handle() != null else 1.0
-	var fit := BODY_FORM.default_form(pony).fit_id
-	if is_instance_valid(anatomy):
-		fit = anatomy.form_fit_id()
-	L.debug("aim normal=%s hole=%s rear=%s hips=%s root=%s hip=%s fit=%s scale=%.2f pen=%.3f", [
-		str(_normal), str(hole_point()), str(hole_rear()), str(_hips_point()), str(root),
-		str(hip), fit, scale, _penetration()])
 
 
 ## Her pelvis bone in world space.
@@ -490,18 +456,15 @@ func climax() -> void:
 
 ## The held afterglow keeps the part at her entrance on the attached alignment.
 func _afterglow_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
-	PERF.begin("anatomy_afterglow")
 	if not is_instance_valid(part) or not part.showing():
-		PERF.end("anatomy_afterglow")
 		return
-	_normal = _compute_normal(part)
+	_normal = _compute_normal()
 	_contact()
 	part.set_aim(_contact_normal, _contact_point, 0.0)
 	part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
 	anatomy.player_track(_contact_point, _contact_rear,
 		mesh.global_transform.basis.y.normalized(), 0.0, delta,
 		mesh.get_parent(), true)
-	PERF.end("anatomy_afterglow")
 
 
 func end() -> void:

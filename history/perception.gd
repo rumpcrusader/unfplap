@@ -101,7 +101,7 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 			var impressions: Variant = ctx.get("impressions")
 			if impressions is Node and is_instance_valid(impressions):
 				impressions.commit(observer_id,
-					TEXT.witness_impression(partner_name, young, indoors, sense),
+					TEXT.witness_impression(partner_name, young, sense),
 					event_id + ":gain")
 		var row := FACTS.Witness.new()
 		row.id = observer_id

@@ -7,7 +7,6 @@ extends RefCounted
 ## another body or a missing pack mesh is a quiet no-op.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/changelings_wings")
 
 const ID := "chrysalis"
 const WING_SURFACE := "cq_Wings"
@@ -101,7 +100,6 @@ func attach(skeleton: Skeleton3D, identity_id: String) -> bool:
 	_phase = 0.0
 	_settle = -1.0
 	_settle_progress = 0.0
-	L.debug("own-wing flutter attached")
 	return true
 
 
@@ -294,7 +292,6 @@ func _restore() -> void:
 	_active = false
 	_settle = -1.0
 	_settle_progress = 0.0
-	L.debug("own-wing flutter released")
 
 
 static func _drop(node: MeshInstance3D) -> void:

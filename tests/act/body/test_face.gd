@@ -98,7 +98,7 @@ class FakePose extends PT.Pose:
 		return false
 	func update(_dt: float) -> void:
 		pass
-	func present(_dt: float) -> void:
+	func present() -> void:
 		pass
 	func steady() -> bool:
 		return true
@@ -132,7 +132,7 @@ class FakePose extends PT.Pose:
 		return null
 	func diagnostics() -> PT.PoseDiagnostics:
 		return null
-	func request_pose(_target_id: String, _trigger := "", _consent := "") -> PT.PoseResult:
+	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
 		return null
 	func request_command(_command_id: String) -> bool:
 		return false
@@ -341,12 +341,12 @@ func _check_pose_face() -> void:
 	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
 	# The climax and the afterglow name their own faces.
 	face.climax()
-	face.act_beat("climax", BEAT.new(), false)
+	face.act_beat("climax", BEAT.new())
 	var climaxed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), climaxed, "the climax does not re-hold the heart eyes")
 	face.afterglow(false)
-	face.act_beat("afterglow", BEAT.new(), false)
+	face.act_beat("afterglow", BEAT.new())
 	var closed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), closed, "the afterglow does not re-hold the heart eyes")

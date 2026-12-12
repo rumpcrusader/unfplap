@@ -1,13 +1,11 @@
 extends RefCounted
 ## Pose-free palm placement: oval, sphere snap, smoothing and the single-point palm frame.
 
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/placement")
 
 const PALM_CONTACT_MAX_STEP_M := 0.06
 const PALM_CONTACT_SOURCE_HITS := 2
@@ -16,7 +14,6 @@ const MAX_CANDIDATES := 3
 
 var _states: Dictionary[String, MODEL.ContactState] = {}
 var _last: Dictionary[String, Transform3D] = {}
-var _logged: Dictionary[String, bool] = {}
 var _debug: Dictionary[String, MODEL.DebugState] = {}
 
 
@@ -84,14 +81,12 @@ func reset_hand(side: MODEL.Side, key := "") -> void:
 	var state_key := key if not key.is_empty() else side_key(side)
 	_states.erase(state_key)
 	_last.erase(state_key)
-	_logged.erase(state_key)
 	_debug.erase(state_key)
 
 
 func reset() -> void:
 	_states.clear()
 	_last.clear()
-	_logged.clear()
 	_debug.clear()
 
 
@@ -134,7 +129,6 @@ func _place_candidate(side: MODEL.Side, candidate: MODEL.Candidate,
 ## Project the intended oval point onto the candidate's fitted sphere, then place the palm.
 func _place_precise(side: MODEL.Side, candidate: MODEL.Candidate,
 		context: MODEL.CaressContext, intended: Vector3, normal: Vector3) -> Transform3D:
-	PERF.begin("caress_contact")
 	var contact := intended
 	var contact_normal := normal
 	if candidate.center.is_finite() and candidate.radius > 0.0:
@@ -142,7 +136,6 @@ func _place_precise(side: MODEL.Side, candidate: MODEL.Candidate,
 		if direction.length_squared() > 0.000001:
 			contact_normal = direction.normalized()
 			contact = candidate.center + contact_normal * candidate.radius
-	PERF.end("caress_contact")
 	var delta := maxf(context.delta, 0.001)
 	var smoothed := _smooth_precise(_state(side_key(side)), intended, contact, contact_normal,
 		delta, context)
@@ -156,7 +149,6 @@ func _place_precise(side: MODEL.Side, candidate: MODEL.Candidate,
 	debug.target = target
 	debug.radius = candidate.radius
 	_debug[side_key(side)] = debug
-	_log_precise(side, candidate, target, context)
 	return target
 
 
@@ -259,19 +251,6 @@ func _smooth_hull(state: MODEL.ContactState, hit_point: Vector3, hit_normal: Vec
 func _last_or_invalid(side: MODEL.Side) -> Transform3D:
 	var value: Transform3D = _last.get(side_key(side), Transform3D(Basis(), Vector3(INF, INF, INF)))
 	return value
-
-
-func _log_precise(side: MODEL.Side, candidate: MODEL.Candidate, frame: Transform3D,
-		context: MODEL.CaressContext) -> void:
-	if not context.debug:
-		return
-	var key := side_key(side)
-	if bool(_logged.get(key, false)):
-		return
-	_logged[key] = true
-	L.debug("precise caress side=%s mode=%s u=%.2f target=%s normal=%s finger=%s roll=%.0f over=%.3f r=%.3f", [
-		key, candidate.mode, candidate.u, str(frame.origin), str(candidate.normal),
-		str(candidate.finger), candidate.roll, context.hover, candidate.radius])
 
 
 static func side_key(side: MODEL.Side) -> String:

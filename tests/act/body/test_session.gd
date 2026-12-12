@@ -34,7 +34,7 @@ class FakeOps extends BODY_OPS:
 		calls.append("suspend")
 		return suspend_ok
 
-	func resume(_form: BodyForm.BodyForm) -> bool:
+	func resume() -> bool:
 		calls.append("resume")
 		return resume_ok
 
@@ -69,7 +69,7 @@ class FakeOps extends BODY_OPS:
 	func face_afterglow(_close_rewarded: bool) -> void:
 		calls.append("face_afterglow")
 
-	func face_beat(_moment: String, _context: FaceBeat, _debug: bool) -> void:
+	func face_beat(_moment: String, _context: FaceBeat) -> void:
 		calls.append("face_beat")
 
 	func face_upset(_mood: String) -> void:
@@ -162,9 +162,6 @@ class FakeOps extends BODY_OPS:
 		calls.append("debug_face_force")
 		return true
 
-	func debug_face_sync_settings(_debug: bool) -> void:
-		calls.append("debug_face_sync_settings")
-
 
 ## The world body-change service is no longer part of the session; the body handle carries the
 ## form and the opaque events.
@@ -244,7 +241,7 @@ func _check_presentation_verbs() -> void:
 	session.face_form(0.5)
 	session.face_climax()
 	session.face_afterglow(true)
-	session.face_beat("climax", BEAT.new(), false)
+	session.face_beat("climax", BEAT.new())
 	session.face_upset("annoyed")
 	session.face_post_act(BEAT.new())
 	session.impact(BODY_IMPACT.new())
@@ -273,14 +270,13 @@ func _check_presentation_verbs() -> void:
 	check_eq(session.debug_face_rows(BEAT.new()), ["row"] as Array[String],
 		"the debug rows answer the implementation")
 	check(session.debug_face_force("happy"), "the debug force answers the implementation")
-	session.debug_face_sync_settings(true)
 	var expected: Array[String] = ["face_enter", "face_update", "face_form", "face_climax",
 		"face_afterglow", "face_beat", "face_upset", "face_post_act", "impact", "smack",
 		"reactions_climax", "reactions_update", "reactions_blush_tick", "reactions_hearts_burst",
 		"kiss_begin", "kiss_active", "kiss_amount", "kiss_side", "kiss_shown", "kiss_set_shown",
 		"kiss_set_amount", "kiss_tick", "kiss_end", "kiss_reads", "wings_tick",
 		"wings_afterglow_tick", "wings_begin_afterglow", "voice_tick", "voice_climax", "mouth_kiss",
-		"anatomy_react", "debug_face_rows", "debug_face_force", "debug_face_sync_settings"]
+		"anatomy_react", "debug_face_rows", "debug_face_force"]
 	check_eq(_ops.calls, expected, "the session delegates every presentation verb once")
 	session.release_graph()
 

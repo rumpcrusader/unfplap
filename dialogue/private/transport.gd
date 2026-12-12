@@ -93,7 +93,6 @@ func run(definition: Definition, utterance: String, reply: Reply) -> Call:
 	if not _ensure_configured():
 		return null
 	if _queue.size() >= _MAX_QUEUE:
-		L.debug("classifier queue full id=%s", [definition.id])
 		return null
 	var job := _Job.new()
 	job.definition = definition

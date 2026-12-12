@@ -7,7 +7,6 @@ extends RefCounted
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hold")
 
 ## The act lease's owner namespace: `unfplap:<id>`.
 const TOKEN_ACT := "unfplap:"
@@ -123,8 +122,6 @@ func restore_scene() -> void:
 	player.set_rig_transform(delta * scene.player)
 	body.reset_motion(delta * scene.pony)
 	body.reset_physics_interpolation()
-	L.debug("scene restore: bed_shift=%.2f player=%s pony=%s", [
-		bed_shift, str((delta * scene.player).origin), str((delta * scene.pony).origin)])
 
 
 ## Take the navigator: the act owns the lease and holds her in place. The token is the runtime's

@@ -120,18 +120,10 @@ var _resume_wait := 0.0
 var _wait_anatomy := false
 ## The auto stroke's state across a suspended change.
 var _auto_was_on := false
-## Body-change trace countdown and the last rig origin it saw.
-var _trace_left := 0
-var _trace_frame := 0
-var _trace_last_rig := Vector3.INF
 
 ## The roster is allowed one scan to place the new body's anatomy and heat nodes before the act
 ## resumes; a body that never reaches the roster is resumed on anyway.
 const RESUME_ROSTER_GRACE_S := 1.5
-## Body-change diagnostics: sample the live pair for this many fixed steps after a swap or form
-## refresh, so a visible drift can be attributed to the rig, the avatar Hips, the camera or the
-## anatomy handshake without another run.
-const BODY_TRACE_FRAMES := 30
 
 
 ## The act's start request comes from `act_lock`; the collaborator handles are bound by main's
@@ -174,9 +166,7 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 func _ready() -> void:
 	_ctx.input.bind_viewport(get_viewport())
 	_state = Start.new()
-	PERF.begin("act_start")
 	_state.enter(_ctx)
-	PERF.end("act_start")
 	# Publish the entrance now, so the first frame's HUD and caption already read Start.
 	_sync_frame()
 	_api_note_form()
@@ -186,9 +176,7 @@ func _process(dt: float) -> void:
 	if _ctx == null or _ctx.done or _ctx.suspended or not World.ready():
 		return
 	PERF.begin("act_render")
-	PERF.begin("act_present")
 	_state.present(dt, _ctx)
-	PERF.end("act_present")
 	PERF.end("act_render")
 
 
@@ -197,56 +185,39 @@ func _physics_process(dt: float) -> void:
 		return
 	PERF.begin("act_physics")
 	_ctx.clock += dt
-	PERF.begin("act_sync")
 	_sync_frame()
-	PERF.end("act_sync")
-	PERF.begin("act_emit")
 	_emit_progress(_state_name(), _pose_id())
-	PERF.end("act_emit")
 	_ctx.input.set_phase(_state_name())
 	_ctx.input.set_climaxes(_ctx.readiness.climaxes() if _ctx.readiness != null else 0)
 	_ctx.input.set_suspended(_ctx.suspended)
 	# A body change is its own step: the act is suspended for it and no state work runs on a
 	# handle that still points at the old body.
-	PERF.begin("act_body")
 	var spent := _take_body_change(dt)
-	PERF.end("act_body")
-	_trace_tick()
 	var stepping := not spent and not _ctx.suspended and World.ready()
 	if stepping:
-		PERF.begin("act_poll")
-		_vr_step(dt)
+		_vr_step()
 		_ctx.input.poll(dt)
 		if _ctx.camera != null:
 			var look := _ctx.input.take_look()
 			if look != Vector2.ZERO:
 				_ctx.camera.look_input(look)
-		PERF.end("act_poll")
 		_anatomy_command()
-		PERF.begin("act_state")
 		var next: T.State = _state.update(dt, _ctx)
-		PERF.end("act_state")
 		if next != null:
 			_transition(next)
 			# The step that changes the word reports it, so a short exit still reports Finish.
-			PERF.begin("act_emit")
 			_emit_progress(_state_name(), _pose_id())
-			PERF.end("act_emit")
 		_anatomy_step(dt)
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
 	if spent or stepping:
-		PERF.begin("act_close")
 		if _ctx.verdict != null and not _result_sent:
 			_result_sent = true
 			_emit_result()
 		# A spent route (lost body, restore interruption) can enter Finish itself, so the word is
 		# reported here as well as after a state update.
-		PERF.begin("act_emit")
 		_emit_progress(_state_name(), _pose_id())
-		PERF.end("act_emit")
 		_finish_if_done()
-		PERF.end("act_close")
 	PERF.end("act_physics")
 
 
@@ -433,11 +404,9 @@ func _on_body_form_changed(_form: BodyForm.BodyForm) -> void:
 func _transition(next: T.State) -> void:
 	if _ctx.done:
 		return
-	PERF.begin("act_transition")
 	_state.exit(_ctx)
 	_state = next
 	_state.enter(_ctx)
-	PERF.end("act_transition")
 
 
 func _finish_if_done() -> void:
@@ -500,8 +469,6 @@ func _take_body_change(dt: float) -> bool:
 		_sync_frame()
 		if _ctx.shape_talk != null:
 			_ctx.shape_talk.complete_change()
-		_trace_body("adopt")
-		_start_trace()
 		return true
 	if _resume_pending:
 		return _try_resume_body(dt)
@@ -511,8 +478,6 @@ func _take_body_change(dt: float) -> bool:
 			_ctx.body_session.refresh_after_form()
 			if _ctx.shape_talk != null:
 				_ctx.shape_talk.complete_change()
-			_trace_body("refresh")
-			_start_trace()
 		return false
 	if _ctx.suspended:
 		return false
@@ -520,7 +485,6 @@ func _take_body_change(dt: float) -> bool:
 		_fill_shape_talk()
 		_ctx.shape_talk.player_line_tick(_director())
 		_ctx.shape_talk.offer_tick()
-		_ctx.shape_talk.hint_tick()
 	return false
 
 
@@ -554,8 +518,6 @@ func _try_resume_body(dt: float) -> bool:
 		_ctx.shape_talk.complete_change()
 	_open_vr()
 	L.debug("resume body pony=%s state=%s", [_mare_id, _state_name()])
-	_trace_body("resume")
-	_start_trace()
 	return true
 
 
@@ -573,14 +535,11 @@ func _roster_has_new_body() -> bool:
 ## Release the old body for a change. The act keeps its state; a failed plan routes the act to its
 ## one exit instead of letting it run half-released.
 func _suspend_for_body_change() -> void:
-	_trace_body("before")
 	_wait_anatomy = _ctx.anatomy_act != null or _mare_anatomy() != null
-	if _ctx.mare != null and _ctx.mare.is_held() and not _release_carry():
-		L.debug("body swap: could not release the held body")
-	L.debug("body swap suspend pony=%s state=%s", [_mare_id, _state_name()])
+	if _ctx.mare != null and _ctx.mare.is_held():
+		_release_carry()
 	_remember_auto()
 	if not _ctx.body_session.suspend_for_swap():
-		L.debug("body swap suspend failed pony=%s state=%s", [_mare_id, _state_name()])
 		_lost_body()
 		return
 	_ctx.suspended = true
@@ -625,7 +584,6 @@ func _lost_body() -> void:
 ## A change her AI starts inside the restore window can free the body under the act before the one
 ## exit has returned its state: the act is already ending, so finish the flush now.
 func _restore_interrupted() -> void:
-	L.debug("restore interrupted by a body change pony=%s", [_mare_id])
 	var finish := _state as Finish
 	if finish != null:
 		finish.flush(_ctx)
@@ -659,82 +617,6 @@ func _sync_hud() -> void:
 		_ctx.hud.card(_ctx.live)
 
 
-## Start a short body-change trace; the frame loop samples the live pair and reports rig motion.
-func _start_trace() -> void:
-	if not L.enabled:
-		return
-	_trace_left = BODY_TRACE_FRAMES
-	_trace_frame = 0
-	_trace_last_rig = _ctx.player.rig_transform().origin if _ctx.player != null else Vector3.INF
-
-
-func _trace_tick() -> void:
-	if _trace_left <= 0 or _ctx == null or _ctx.done:
-		return
-	_trace_left -= 1
-	_trace_frame += 1
-	if _trace_frame <= 5 or _trace_frame % 5 == 0:
-		_trace_body("settle%d" % _trace_frame)
-	if _ctx.player == null:
-		return
-	var rig := _ctx.player.rig_transform().origin
-	if _trace_last_rig.is_finite() and rig.distance_to(_trace_last_rig) > 0.001:
-		L.debug("body trace rig moved frame=%d from=%s to=%s delta=%.4f", [
-			_trace_frame, str(_trace_last_rig), str(rig), _trace_last_rig.distance_to(rig)])
-	_trace_last_rig = rig
-
-
-## One diagnostic row: the player rig, the visible Anon Hips, her root, the camera, the placed
-## spot and the anatomy pelvis handshake. `spot` and `rig` diverging is a rig move; `avatar_hips`
-## moving while `rig` is fixed is the Anon body/handshake.
-func _trace_body(label: String) -> void:
-	if not L.enabled or _ctx == null:
-		return
-	var rig := Vector3.INF
-	var camera := Vector3.INF
-	var camera_local := Vector3.INF
-	var hips := Vector3.INF
-	var avatar := Vector3.INF
-	if _ctx.player != null:
-		rig = _ctx.player.rig_transform().origin
-		var eye := _ctx.player.camera()
-		if is_instance_valid(eye):
-			camera = eye.global_position
-			camera_local = eye.position
-		hips = _avatar_hips()
-		var body := _ctx.player.avatar()
-		if is_instance_valid(body):
-			avatar = body.global_position
-	var mare := _ctx.mare.position() if _ctx.mare != null else Vector3.INF
-	var spot := Vector3.INF
-	if _ctx.placement != null:
-		spot = _ctx.placement.debug_spot()
-	var hip := "none"
-	var part := _ctx.anatomy_stage.anon() if _ctx.anatomy_stage != null else null
-	if part != null:
-		var state: Dictionary = part.debug_state()
-		if not state.is_empty():
-			hip = "applied=%s wanted=%s root=%s natural=%s showing=%s" % [
-				str(state.get("applied")), str(state.get("wanted")), str(state.get("root")),
-				str(state.get("natural")), str(state.get("showing"))]
-	L.debug("body trace %s rig=%s avatar=%s avatar_hips=%s mare=%s camera=%s camera_local=%s spot=%s anatomy_act=%s mare_anatomy=%s hip=%s", [
-		label, str(rig), str(avatar), str(hips), str(mare), str(camera),
-		str(camera_local), str(spot), str(_ctx.anatomy_act != null),
-		str(_mare_anatomy() != null), hip])
-
-
-func _avatar_hips() -> Vector3:
-	if _ctx == null or _ctx.player == null:
-		return Vector3.INF
-	var skeleton := _ctx.player.avatar_skeleton()
-	if skeleton == null:
-		return Vector3.INF
-	var bone := skeleton.find_bone("Hips")
-	if bone < 0:
-		return Vector3.INF
-	return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
-
-
 ## The optional room-scale part: a headset in the standing act, with the anatomy it drives both
 ## live. Desktop, a bed act and a missing rig build nothing at all.
 func _open_vr() -> void:
@@ -759,7 +641,6 @@ func _open_vr() -> void:
 		Callable(_host, "touch").bind("caress"), Callable(self, "_pony_value"),
 		Callable(self, "_vr_command"))
 	_ctx.vr = part
-	L.debug("vr attached pose=%s pony=%s", [_ctx.request.pose, _mare_id])
 
 
 ## The act is leaving the live states: the part drops its scene handles. Safe to repeat.
@@ -772,7 +653,7 @@ func _release_vr() -> void:
 
 ## One optional fixed step. The part runs while the act presents (Progress and Afterglow) and its
 ## right-hand hold feeds the same act key the desktop reads.
-func _vr_step(dt: float) -> void:
+func _vr_step() -> void:
 	var part: Vr = _ctx.vr
 	if part == null:
 		_ctx.input.set_vr_hold(false)
@@ -783,7 +664,7 @@ func _vr_step(dt: float) -> void:
 		_ctx.input.set_vr_hold(false)
 		return
 	if _state_name() in VR_STATES:
-		part.update(dt)
+		part.update()
 	_ctx.input.set_vr_hold(part.y_held)
 
 

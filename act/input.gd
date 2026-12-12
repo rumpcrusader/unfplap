@@ -14,7 +14,6 @@ const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/input")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
@@ -324,8 +323,6 @@ var _act_hold_fired := false
 var _kiss_used := false
 var _kiss_ready_at := 0
 var _kiss_side := 0.0
-## One gate line per kiss-key press, so a refusal names its own values in the debug log.
-var _kiss_logged := false
 
 ## The automatic stroke: the readout, the generator and the hold-X layer.
 var _auto := T.AutoReadout.new()
@@ -335,9 +332,8 @@ var _panel := AutoPanel.new()
 var _panel_keys: Array[bool] = [false, false, false, false, false, false, false]
 var _started := false
 
-## The movement hold and the one recapture log per act.
+## The movement hold.
 var _movement_held := false
-var _mouse_recapture_logged := false
 
 
 func _init() -> void:
@@ -375,8 +371,6 @@ func start_act() -> void:
 	_reset_hold()
 	_kiss_used = false
 	_kiss_ready_at = 0
-	_kiss_logged = false
-	_mouse_recapture_logged = false
 	_started = true
 
 
@@ -641,7 +635,6 @@ func _hold_act_tick(delta: float) -> void:
 		return
 	_act_hold_fired = true
 	var climaxes := _hold_climaxes()
-	L.debug("hold act key phase=%s climaxes=%d", [phase, climaxes])
 	if phase == "Afterglow" or (phase == "Progress" and _is_climax()) or climaxes > 0:
 		_hold = true
 	elif _phase_set:
@@ -694,21 +687,18 @@ func _auto_layer_tick(delta: float) -> void:
 			"shape_next":
 				_auto_cycle_shape()
 	_sync_auto()
-	if not actions.is_empty():
-		L.debug("auto layer %s min=%.0f%% max=%.0f%% pace=%.2f/s", [
-			",".join(actions), _auto.min_depth * 100.0, _auto.max_depth * 100.0, _auto.pace])
 
 
 ## The kiss key and the leaned view: one intent per frame. The state starts or stops the kiss module
 ## and writes the touch; the part only decides whether the player asked.
 func _kiss_tick() -> void:
-	_kiss_step(Input.is_physical_key_pressed(KEY_F), Input.is_action_pressed("move_forward"))
+	_kiss_step(Input.is_physical_key_pressed(KEY_F))
 
 
 ## One kiss decision from the raw key state. The leaned view is the authority, so the kiss follows
 ## what the player sees rather than a key still being held; the requested side only latches which
-## side the kiss takes. `forward_down` is the W read for the gate log.
-func _kiss_step(key_down: bool, forward_down: bool) -> void:
+## side the kiss takes.
+func _kiss_step(key_down: bool) -> void:
 	var family := _pose_family()
 	var allowed := _active()
 	var side := _lean_view_side()
@@ -716,15 +706,6 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	var wanted := allowed and family in ["bed", "standing"] and not _panel.open \
 		and not _mouth_contact() \
 		and MOTION.kiss_wanted(family, key_down, side, forward)
-	if key_down and not _kiss_logged:
-		_kiss_logged = true
-		var shown := _kiss_shown()
-		L.debug("kiss gate family=%s phase=%s live=%s f=%s w=%s side=%.2f forward=%.2f requested=(%.2f, %.2f) wanted=%s shown=%s used=%s panel=%s mouth=%s", [
-			family, _phase_name(), str(allowed), str(key_down), str(forward_down), side,
-			forward, _lean_side(), _lean_forward(), str(wanted), str(shown),
-			str(_kiss_used), str(_panel.open), str(_mouth_contact())])
-	elif not key_down:
-		_kiss_logged = false
 	if not wanted:
 		if _kiss_shown():
 			var stop := T.KissIntent.new()
@@ -743,8 +724,6 @@ func _kiss_step(key_down: bool, forward_down: bool) -> void:
 	start.start = true
 	start.side = _kiss_side
 	_kiss = start
-	L.debug("kiss ask family=%s forward=%.2f side=%.2f", [
-		family, forward, _kiss_side])
 
 
 ## The requested lean, never the smoothed view, so a side switch and an immediate press latch the
@@ -756,10 +735,6 @@ func _latched_side() -> float:
 
 func _lean_side() -> float:
 	return float(_ctx().camera.lean_side) if _ctx() != null else 0.0
-
-
-func _lean_forward() -> float:
-	return float(_ctx().camera.lean_forward) if _ctx() != null else 0.0
 
 
 ## The side lean the camera is showing: the kiss trigger's authority.
@@ -781,8 +756,6 @@ func _auto_toggle(share: float) -> void:
 	else:
 		_generator.stop()
 	_sync_auto()
-	L.debug("auto thrust %s pace=%.2f/s depth=%.0f%%", [
-		"on" if _auto.on else "off", _auto.pace, _auto.max_depth * 100.0])
 
 
 ## One wheel notch of pace while it owns the stroke.
@@ -798,7 +771,6 @@ func _auto_cycle_shape() -> void:
 	var next := AutoStroke.next_shape(_generator.shape)
 	C.set_auto_shape(next)
 	_generator.set_shape(next)
-	L.debug("auto shape %s", [_generator.shape])
 
 
 ## Mirror the generator and the layer into the one readout the callers hold.
@@ -960,9 +932,6 @@ func _keep_mouse_captured() -> bool:
 	if _text_focus():
 		return false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if not _mouse_recapture_logged:
-		_mouse_recapture_logged = true
-		L.debug("recaptured mouse during act")
 	return true
 
 

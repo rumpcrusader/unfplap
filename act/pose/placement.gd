@@ -13,7 +13,6 @@ const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/placement")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Her neck line in the authored stance, for a start whose live pose cannot report one yet.
@@ -150,14 +149,6 @@ func _apply_view(plan: Plan) -> void:
 		view.begin_facing(placed)
 	if _ctx.camera != null:
 		_ctx.camera.rebase_view()
-	L.debug("frame refits Anon view eye=%.3f pitch=%.4f spot=(%.4f, %.4f, %.4f)", [
-		plan.eye, plan.aim_pitch, placed.origin.x, placed.origin.y, placed.origin.z])
-
-
-## Debug: the rig spot the start picked, which a view refit keeps.
-func debug_spot() -> Vector3:
-	return _placed_transform.origin if _placed and _placed_transform.is_finite() \
-		else Vector3.INF
 
 
 ## Give back what the placement took. A standing act leaves him facing where it ended, so the yaw
@@ -173,7 +164,6 @@ func release() -> void:
 				anon.set_eye_height(_saved_eye_height)
 				anon.set_eye_y(_saved_stand_eye)
 			anon.set_pitch(_saved_pitch)
-			L.debug("frame restores Anon eye=%.3f pitch=%.4f", [_saved_stand_eye, _saved_pitch])
 	_owns_eye = false
 	_eye_base = 0.0
 	_stance_trim = 0.0
@@ -417,11 +407,6 @@ func _apply(player: PlayerBody, plan: Plan, bed := false) -> void:
 		var view_ctl := _ctx.camera.view_controller() if _ctx.camera != null else null
 		if view_ctl != null:
 			view_ctl.lock_facing()
-		if first:
-			L.debug("bed rig eye=%s yaw=%.4f pitch=%.4f aim_dot=%.2f" % [
-				str(eye_view.global_position if is_instance_valid(eye_view) else plan.target
-					+ Vector3.UP * plan.eye),
-				plan.yaw, plan.aim_pitch, _aim_dot(plan)])
 		return
 	var view := _ctx.camera.view_controller()
 	if view != null:
@@ -430,19 +415,6 @@ func _apply(player: PlayerBody, plan: Plan, bed := false) -> void:
 	# because the camera's entry ran before this spot existed.
 	if _ctx.camera != null:
 		_ctx.camera.rebase_view()
-	L.debug("frame places Anon at=(%.4f, %.4f, %.4f) yaw=%.4f pitch=%.4f gap=%.3f eye=%.3f pony=(%.4f, %.4f, %.4f) neck=(%.4f, %.4f, %.4f)", [
-		target.x, target.y, target.z, plan.yaw, plan.aim_pitch, plan.gap, plan.eye,
-		_ctx.mare.position().x, _ctx.mare.position().y, _ctx.mare.position().z,
-		plan.neck.x, plan.neck.y, plan.neck.z])
-
-
-## The rig's forward at the authored yaw and pitch against the direction the look was aimed at: the
-## one live proof that the bed's camera looks where the placement aimed it.
-func _aim_dot(plan: Plan) -> float:
-	if not plan.aim.is_finite() or plan.aim.length_squared() < 0.000001:
-		return 0.0
-	var look := Basis(Vector3.UP, plan.yaw) * Basis(Vector3.RIGHT, plan.aim_pitch)
-	return (-look.z).dot(plan.aim.normalized())
 
 
 ## An AnonPony rig or a headset has no desktop stance to write: she goes in front of it along its

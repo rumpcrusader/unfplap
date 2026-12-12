@@ -78,19 +78,22 @@ Enable debug controls logging and the detailed overlays, not the HUD. Every line
 of a multi-line block, carries the mod prefix and the source file's path below the mod root, so
 interleaved game output cannot continue a mod line and a line names where it came from. One sink adds
 both, no other module prints its own way, and every file logs through its own view of that sink; the
-one shared gate is what Enable debug moves. The cross-mod API relay logs each delivered
-`act_progress` and `act_result` payload under the `api` tag, so the event stream a consumer receives
-can be read from the log.
+one shared gate is what Enable debug moves. Warnings and errors always print. Debug lines are the
+compact record of an act and a body change, plus the debug actions' own reports; per-frame, per-stroke
+and periodic telemetry is not kept in the build and is added only while a specific investigation needs
+it. The cross-mod API relay logs each delivered `act_progress` and `act_result` payload under the
+`api` tag, so the event stream a consumer receives can be read from the log.
 
 **Perf output** is a separate pill and needs Enable debug too. None leaves the profiler off and
-reading no clock. Log prints one window a second. Show draws the corner panel with the same tree,
+reading no clock. Log prints one window a second. Show draws the corner panel with the same rows,
 every row coloured against its own target so a red cell is the place to look first. Both does both.
-Every node the mod owns opens one chunk for each process, physics, input or skeleton-modification
-callback it runs, so a live tick always has a row; the per-mare chunks aggregate and report the
-live body count in the call column. A permanent first row gives the mod's whole cost in one line
+Every node the mod owns opens one chunk at each process, physics, input or skeleton-modification
+callback it runs; helper work inside a callback stays in that callback's row, so the rows are the
+disjoint callback roots and the total is the mod's whole cost. The per-mare rows aggregate and report
+the live body count in the call column. A permanent first row gives the mod's whole cost in one line
 and keeps the window's worst single call, and the caption carries the engine frame numbers and the
 measured refresh rate once a second window exists. The panel ignores the mouse and never blocks
 the act view or the wheel.
 
 None, Log or a closed Enable debug keeps the panel hidden, and the next shown window redraws the
-same node.
+same rows.

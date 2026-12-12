@@ -10,7 +10,6 @@ const PALM_SCALE := preload("res://mods/unfplap/act/pose/hands_scale.gd")
 const CHEST_BACK := preload("res://mods/unfplap/act/pose/chest_back.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/standing_anon")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const THRUST_MAX_M := 0.045
@@ -121,7 +120,6 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
 				_lower_captured = true
-				L.debug("standing lower body pinned")
 			if _lower_captured:
 				if left is Node3D:
 					(left as Node3D).global_transform = _lower_left
@@ -129,7 +127,6 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 					(right as Node3D).global_transform = _lower_right
 		elif _lower_captured:
 			_lower_captured = false
-			L.debug("standing lower body released")
 
 
 ## The kiss's lateral distance at Anon's height.
@@ -194,7 +191,6 @@ func _install_palm_scale(ctx: T.Context) -> void:
 		return
 	var skeleton := ctx.player.avatar_skeleton() if ctx.player != null else null
 	if not is_instance_valid(skeleton):
-		L.debug("standing palm scale skipped: no skeleton")
 		return
 	_palm_scale = PALM_SCALE.new()
 	_palm_scale.name = "UnfplapPalmScale"
@@ -202,7 +198,6 @@ func _install_palm_scale(ctx: T.Context) -> void:
 	_palm_scale.factor = factor
 	_palm_scale.process_priority = 10
 	skeleton.add_child(_palm_scale)
-	L.debug("standing palm scale=%.2f size=%s", [factor, ctx.camera.size_name])
 
 
 func _refresh_palm_scale(ctx: T.Context) -> void:

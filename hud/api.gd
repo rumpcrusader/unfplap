@@ -6,7 +6,6 @@ extends CanvasLayer
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("hud/api")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
@@ -247,12 +246,10 @@ func toast(text: String, seconds := 4.0) -> void:
 
 
 ## integration: the anatomy status line, two seconds unless the caller says otherwise. An
-## out-of-tree HUD has no toast line, so the act's own debug logger carries it.
+## out-of-tree HUD has no toast line.
 func anatomy_status(text: String, seconds := 2.0) -> void:
 	if is_inside_tree():
 		WORLD.menu().show_toast(self, text, seconds)
-	else:
-		L.debug(text)
 
 
 ## Words in the game's prompt style: light ink, dark outline, no shadow.
@@ -731,9 +728,6 @@ func set_inventory_hidden(hidden: bool) -> void:
 	# layer flag from a bed/menu start must not keep the quick slots hidden.
 	briefcase.place_hotbar()
 	_inventory_hidden = false
-	L.debug("inventory restored hud_hidden=%s hotbar=%s layer=%s", [
-		str(_inventory_hud_saved), str(_inventory_hotbar_visible),
-		str(_inventory_hud_layer_visible)])
 
 
 ## True while the act has the quick-slot card hidden.
@@ -769,7 +763,7 @@ func _apply_control_visibility(state: String, view: RefCounted) -> void:
 				show = key == "y"
 		# integration: anatomy rows exist only while their feature is live.
 		if key in ["anatomy_hole", "anatomy_oral"]:
-			show = _extra_row_visible(key, state, standing, view)
+			show = _extra_row_visible(key, state, view)
 		# Auto owns the stroke, so the mouse no longer sets its depth: hide the thrust row there.
 		if key == "thrust" and auto_on:
 			show = false
@@ -784,7 +778,7 @@ func _apply_control_visibility(state: String, view: RefCounted) -> void:
 			row.visible = layer and hints_on and _hint.visible
 
 
-func _extra_row_visible(key: String, state: String, _standing: bool, view: RefCounted) -> bool:
+func _extra_row_visible(key: String, state: String, view: RefCounted) -> bool:
 	if state == "Afterglow":
 		return false
 	match key:

@@ -12,7 +12,6 @@ const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("mare_initiator/node")
 const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
 const Mares := preload("res://mods/unfplap/mares/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
@@ -44,7 +43,6 @@ var _scan_left := 0.0
 ## The route epoch: every close or begin advances it, so a reply that arrives for an old scan can
 ## never form an offer.
 var _serial := 0
-var _quiet_reason := ""
 var _cuddle := false
 var _cuddle_asked := false
 var _pending_cuddle := false
@@ -97,9 +95,7 @@ func _physics_process(dt: float) -> void:
 			_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
 			if _scan_left <= 0.0:
 				_scan_left = POLICY.SCAN_INTERVAL_S
-			PERF.begin("mare_initiator_scan")
 			_scan()
-			PERF.end("mare_initiator_scan")
 	PERF.end("mare_initiator_physics")
 
 
@@ -150,11 +146,7 @@ func _consider() -> void:
 		return
 	var quiet := _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S)
 	if not quiet.is_empty():
-		if quiet != _quiet_reason:
-			_quiet_reason = quiet
-			L.debug("request scan quiet id=%s reason=%s", [id, quiet])
 		return
-	_quiet_reason = ""
 	var scope := _scope(id)
 	if not _dialogue.reason_open(scope):
 		# The one call cannot take her question now; the option list would be thrown away.
@@ -181,7 +173,6 @@ func _consider() -> void:
 		# A decided no spends the full offer wait, so she does not ask again at once.
 		_pace.stamp(id)
 		_pace.clear_retry(id)
-		L.debug("request reasoning no id=%s", [id])
 		return
 	# The index belongs to the list the question was asked with; the pose guards against a list
 	# that changed while the reply was in flight.
@@ -200,9 +191,7 @@ func _consider() -> void:
 	_pending_cuddle = option.cuddle
 	var reason := _route.begin(option, id, line)
 	if reason.is_empty():
-		L.debug("request ask id=%s pose=%s", [id, option.pose])
 		return
-	L.debug("request end id=%s reason=%s", [id, reason])
 	_retry(id)
 
 
@@ -264,8 +253,6 @@ func _finish(out: ROUTE.Outcome) -> void:
 	if out.asked_no:
 		_pace.stamp(id)
 		return
-	if not out.reason.is_empty():
-		L.debug("request end id=%s reason=%s", [id, out.reason])
 	_retry(id)
 
 
@@ -312,7 +299,6 @@ func _reset() -> void:
 	_route.close()
 	_serial += 1
 	_scan_left = _scan_phase
-	_quiet_reason = ""
 	_cuddle = false
 	_cuddle_asked = false
 	_pending_cuddle = false

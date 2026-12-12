@@ -122,19 +122,13 @@ static func declarations() -> Array[TYPES.Declaration]:
 		["Act quality", "Flustered", "Round mouth", "Wide-eyed"],
 		"Climax face",
 		"Auto picks her climax expression from how the act is going: flustered for a warm, well-matched act, round-mouthed for a good physical act, wide-eyed for a poor or mismatched one.",
-		GENERAL, "Act face").as_debug())
+		GENERAL, "").as_debug())
 
 	## Chooses whether act blush ramps with her readiness or starts full on the first frame;
 	## the face module re-reads it on a settings edit.
 	out.append(TYPES.flag("blush_arc", "features.blush_arc", "Ramp act blush",
 		"Ramp the act blush with her readiness instead of full blush from the first frame.",
-		GENERAL, "Act face").as_debug())
-
-	## Prints each act face change with the climax score and the blush/fluster values; it needs
-	## Enable debug to be visible.
-	out.append(TYPES.flag("face_debug", "features.face_debug", "Print face changes",
-		"Print every act face change, the climax quality score and the blush/fluster values. Requires Enable debug.",
-		GENERAL, "Act face").as_debug())
+		GENERAL, "").as_debug())
 
 	## How far the hips retreat between thrusts, as a multiple of the stroke; the act reads it
 	## from its snapshot and a debug value is never clamped.
@@ -142,11 +136,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"How far the hips retreat between thrusts.", GENERAL, "") \
 		.with_unit("\u00d7").with_step(0.05).with_range(0.25, 2.0).as_debug())
 
-	## Logs the caress path, surface source, hand mode and contact once per hand per act;
-	## Enable debug gates the button that shows it.
+	## Draws the caress path, surface source, hand mode and contact over the world.
 	out.append(TYPES.flag("caress_debug", "features.caress_debug",
-		"Print caress contact",
-		"Log the caress path, surface source, hand mode and contact once per hand per act.", GENERAL,
+		"Caress overlay",
+		"Draw the caress path, surface source, hand mode and contact over the world.", GENERAL,
 		"Caress").as_debug())
 
 	## Palm-centre distance from her coat in both base poses, scaled by Anon's height;

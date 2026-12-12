@@ -165,11 +165,9 @@ class PoseReadiness extends RefCounted:
 		return text
 
 
-## The debug rows and the settled log.
+## The debug rows.
 class PoseDiagnostics extends RefCounted:
 	var _diag: DIAG = null
-	var _pose_logged := false
-	var _trace_frames := 0
 
 	func _init(diag: DIAG) -> void:
 		_diag = diag
@@ -178,14 +176,6 @@ class PoseDiagnostics extends RefCounted:
 		if _diag == null:
 			return []
 		return _diag.state_rows(state)
-
-	func log_settled(state: int, anon_diag: Callable) -> void:
-		if _diag != null:
-			_diag.log_settled(state, anon_diag, self)
-
-	func trace_sample(state: int) -> void:
-		if _diag != null:
-			_diag.trace_sample(state, self)
 
 	## The release's break: the diagnostics handle drops the module that reads the engine, so a
 	## debug panel that still holds this handle reads empty rows instead of a released session.
@@ -245,7 +235,7 @@ class Pose extends RefCounted:
 	func update(dt: float) -> void
 
 	@abstract
-	func present(dt: float) -> void
+	func present() -> void
 
 	## The entrance or transition blend is done.
 	@abstract
@@ -310,7 +300,7 @@ class Pose extends RefCounted:
 
 	## One authored edge or one command against the live control set.
 	@abstract
-	func request_pose(target_id: String, trigger := "", consent := "") -> PoseResult
+	func request_pose(target_id: String, consent := "") -> PoseResult
 
 	@abstract
 	func request_command(command_id: String) -> bool

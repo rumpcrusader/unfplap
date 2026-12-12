@@ -313,4 +313,3 @@ static func archive(path: String) -> void:
 	if DirAccess.rename_absolute(source_global, target_global) != OK:
 		L.warning("could not archive %s", [path])
 		return
-	L.warning("archived legacy placement file %s", [path])

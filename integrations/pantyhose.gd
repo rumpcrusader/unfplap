@@ -8,7 +8,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/pantyhose")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")
 ## The per-node cloth jiggle.
@@ -62,7 +61,6 @@ var _hull_margin_mm: float
 var _hull_min_margin_mm: float
 var _show_hull: bool
 var _rebuild_at := -1.0
-var _mismatch_logged := false
 
 ## The active discovery pass. Its roster snapshot is the index the cursor walks; the nodes it
 ## found are tracked as it goes, and a node the pass did not see is restored when it finishes.
@@ -82,7 +80,6 @@ var _materials: Dictionary = {}
 var _overlay: MeshInstance3D
 var _overlay_texture: Variant = null
 var _overlay_parent: Node3D = null
-var _overlay_reason := ""
 
 
 func _ready() -> void:
@@ -108,8 +105,6 @@ func on_world(host: Node) -> void:
 	_game = host
 	_cancel_pass()
 	_rebuild_at = -1.0
-	_mismatch_logged = false
-	_overlay_reason = ""
 	set_process(true)
 	apply_live_settings()
 	scan()
@@ -159,7 +154,6 @@ func apply_live_settings() -> void:
 		_restore_all()
 	if not _show_hull:
 		_hide_overlay()
-	_overlay_reason = ""
 	if is_instance_valid(_game):
 		_update_garments()
 
@@ -217,11 +211,8 @@ func rebuild_hull() -> String:
 	var anatomy := _anatomy()
 	if anatomy == null:
 		return "No anatomy service."
-	PERF.begin("garment_hull")
 	anatomy.rebuild_garment()
 	scan()
-	PERF.end("garment_hull")
-	L.debug("garment hull rebuilt")
 	return "Garment hull rebuilt."
 
 
@@ -492,9 +483,6 @@ func _compat_material(original: Material, pony: Node3D) -> ShaderMaterial:
 		return null
 	var variant := _variant_of(shader)
 	if variant.is_empty():
-		if not _mismatch_logged:
-			_mismatch_logged = true
-			L.debug("garment material is not the verified pantyhose shader; cloth left alone")
 		return null
 	var key := "%d|%s|%d" % [source.get_instance_id(), variant, pony.get_instance_id()]
 	var cached: Variant = _materials.get(key)
@@ -543,10 +531,8 @@ func act_started(body: Body) -> void:
 	if kinds.is_empty():
 		return
 	if _take_off_action(body, kinds):
-		L.debug("undress %s (%s) through take_off", [body.id(), ", ".join(kinds)])
 		return
-	if body.undress(kinds):
-		L.debug("undress %s (%s)", [body.id(), ", ".join(kinds)])
+	body.undress(kinds)
 
 
 ## The worn kinds among `worn()`'s kinds that are this pack's lower garments.
@@ -583,7 +569,6 @@ func _take_off_action(body: Body, kinds: Array[String]) -> bool:
 		actions.append({"id": "undress_" + kind, "type": "take_off", "kind": kind})
 	var error := str(coordinator.call("commit", body.id(), actions, {}, turn))
 	if not error.is_empty():
-		L.debug("take_off refused: %s", [error])
 		return false
 	return _worn_hosiery(body.worn()).is_empty()
 
@@ -596,7 +581,6 @@ func _scan_overlay(mares: Array, anatomy: ANATOMY) -> void:
 		return
 	if anatomy == null:
 		_hide_overlay()
-		_note_overlay_reason("no anatomy reads")
 		return
 	for pony: Variant in mares:
 		if not is_instance_valid(pony) or not (pony is Node3D):
@@ -610,13 +594,12 @@ func _scan_overlay(mares: Array, anatomy: ANATOMY) -> void:
 		var value: Variant = garment.hull()
 		if value == null:
 			continue
-		_show_overlay(pony as Node3D, value, parent_value as Node3D)
+		_show_overlay(value, parent_value as Node3D)
 		return
 	_hide_overlay()
-	_note_overlay_reason("no anatomy controller or hull")
 
 
-func _show_overlay(pony: Node3D, hull: Variant, parent: Node3D) -> void:
+func _show_overlay(hull: Variant, parent: Node3D) -> void:
 	var overlay := _ensure_overlay()
 	if overlay == null:
 		return
@@ -633,11 +616,6 @@ func _show_overlay(pony: Node3D, hull: Variant, parent: Node3D) -> void:
 		overlay.mesh = _hull_mesh(hull)
 		_overlay_texture = hull.texture
 	overlay.visible = overlay.mesh != null
-	if overlay.visible:
-		_note_overlay_reason("shown pony=%s res=%dx%d" % [pony.name, hull.resolution_x,
-			hull.resolution_y])
-	else:
-		_note_overlay_reason("empty hull mesh")
 
 
 func _ensure_overlay() -> MeshInstance3D:
@@ -672,9 +650,6 @@ func _hide_overlay() -> void:
 		_overlay.visible = false
 	_overlay_texture = null
 	_overlay_parent = null
-	if _overlay_reason.begins_with("shown"):
-		L.debug("hull overlay hidden")
-	_overlay_reason = ""
 
 
 func _free_overlay() -> void:
@@ -683,15 +658,6 @@ func _free_overlay() -> void:
 	_overlay = null
 	_overlay_texture = null
 	_overlay_parent = null
-	_overlay_reason = ""
-
-
-## Log the overlay state once per change. Debug logs only; the state changes rarely.
-func _note_overlay_reason(reason: String) -> void:
-	if _overlay_reason == reason:
-		return
-	_overlay_reason = reason
-	L.debug("hull overlay: %s", [reason])
 
 
 ## A continuous corner-grid surface coloured from blue (low) to red (high). The mesh is in the

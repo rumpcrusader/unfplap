@@ -2,7 +2,6 @@ extends Node
 ## Finds pickable footstools in the world when the player owns none.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("stool/supply")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
@@ -19,8 +18,6 @@ var _clock := 0.0
 var _started := false
 var _spawned := 0
 var _used: Dictionary = {}
-var _wait_logged := false
-var _full_logged := false
 
 
 func setup(system_node: SERVICE, owner: ACT_LOCK) -> void:
@@ -34,8 +31,6 @@ func reset() -> void:
 	_started = false
 	_spawned = 0
 	_used.clear()
-	_wait_logged = false
-	_full_logged = false
 
 
 func world_changed(_host: Node) -> void:
@@ -87,9 +82,6 @@ func _tick() -> void:
 			continue
 		houses.append(house)
 	if houses.is_empty():
-		if not _wait_logged:
-			_wait_logged = true
-			L.debug("waiting for a loaded house")
 		return
 	houses.shuffle()
 	for house: Variant in houses:
@@ -98,8 +90,6 @@ func _tick() -> void:
 		if _place_in(house, briefcase):
 			_spawned += 1
 			_started = true
-	if _spawned >= SPAWN_COUNT:
-		L.debug("spawned=%d", [_spawned])
 
 
 func _place_in(house: Variant, briefcase: WORLD.Inventory) -> bool:
@@ -110,11 +100,7 @@ func _place_in(house: Variant, briefcase: WORLD.Inventory) -> bool:
 		var item := briefcase.spawn_drop(ITEM.ID, pose)
 		if is_instance_valid(item):
 			_used[house.place_id()] = true
-			L.debug("house=%s at=%s", [house.place_id(), str(pose.origin)])
 			return true
-		if not _full_logged:
-			_full_logged = true
-			L.debug("blocked reason=briefcase_full")
 		return false
 	return false
 

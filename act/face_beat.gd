@@ -78,35 +78,12 @@ class Summary extends RefCounted:
 		}
 
 
-## The climax style's debug counters, for the debug log only.
-class StyleDebug extends RefCounted:
-	var score := 0.0
-	var motion := 0.0
-	var both := 0.0
-	var affection := 0.0
-	var engagement := 0.0
-	var penalty := 0.0
-
-	static func from_dict(value: Dictionary) -> StyleDebug:
-		var out := StyleDebug.new()
-		out.score = float(value.get("score", 0.0))
-		out.motion = float(value.get("motion", 0.0))
-		out.both = float(value.get("both", 0.0))
-		out.affection = float(value.get("affection", 0.0))
-		out.engagement = float(value.get("engagement", 0.0))
-		out.penalty = float(value.get("penalty", 0.0))
-		return out
-
-
 ## One moment's face plan. An empty plan means no act face for this moment.
 class Plan extends RefCounted:
 	var face := ""
 	var hold_s := 0.0
 	var fluster_s := 0.0
 	var release_stare := false
-	var style := ""
-	var score := 0.0
-	var style_debug: StyleDebug = null
 
 	## Parse the pure planner's dictionary once, at the face's edge.
 	static func from_dict(value: Dictionary) -> Plan:
@@ -115,10 +92,6 @@ class Plan extends RefCounted:
 		out.hold_s = float(value.get("hold_s", 0.0))
 		out.fluster_s = float(value.get("fluster_s", 0.0))
 		out.release_stare = bool(value.get("release_stare", false))
-		out.style = str(value.get("style", ""))
-		out.score = float(value.get("score", 0.0))
-		var debug: Variant = value.get("style_debug", {})
-		out.style_debug = StyleDebug.from_dict(debug if debug is Dictionary else {})
 		return out
 
 

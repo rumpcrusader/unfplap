@@ -13,7 +13,6 @@ const Hold := preload("../hold.gd")
 const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/kiss")
 
 ## The stock kisser's lip offset under his eye, at the reference height. The standing settings add
 ## to it.
@@ -51,7 +50,7 @@ var _base_kiss_releasing := false
 var _kiss_pony_side := 0.0
 ## The kiss lean the camera eases; every pose layer reads it rather than the act record.
 var _amount := 0.0
-var _kiss_diag_clock := 0.0
+var _kiss_gap_clock := 0.0
 var _base_kiss_affection: Node = null
 var _base_kiss_pose: SkeletonModifier3D = null
 var _base_kiss_pose_index := -1
@@ -99,7 +98,7 @@ func start(side: float) -> bool:
 	if _base_kiss_active or _base_kiss_releasing:
 		return false
 	_kiss_pony_side = Motion.kiss_pony_side(side)
-	_kiss_diag_clock = 0.0
+	_kiss_gap_clock = 0.0
 	if not _start_base_kiss():
 		return false
 	_kiss_pony_side = side
@@ -114,10 +113,10 @@ func tick(delta: float) -> void:
 			_restore_base_kiss_pose()
 	if not _base_kiss_active:
 		return
-	_kiss_diag_clock -= delta
-	if _kiss_diag_clock <= 0.0:
-		_kiss_diag_clock = 1.0
-		_kiss_diag()
+	_kiss_gap_clock -= delta
+	if _kiss_gap_clock <= 0.0:
+		_kiss_gap_clock = 1.0
+		_kiss_gap_tick()
 	if not _base_kiss_active:
 		return
 	_update_base_kiss()
@@ -216,14 +215,6 @@ func _kiss_mouth_offset() -> Vector3:
 	return Vector3(right, -drop, -forward) * _kiss_height_scale()
 
 
-## The kiss's lateral distance at Anon's height; the fixed constant outside the standing pose.
-func _kiss_side_m() -> float:
-	var side := Motion.KISS_LEAN_SIDE_M
-	if _pose_family() == "standing":
-		side = C.lean_side
-	return side * _kiss_height_scale()
-
-
 func _apply_kiss_forelegs() -> void:
 	if _kiss_forelegs_planted:
 		return
@@ -234,7 +225,6 @@ func _apply_kiss_forelegs() -> void:
 	settings["rear"] = 0.0
 	settings["hooves"] = 0.0
 	_kiss_forelegs_planted = true
-	L.debug("forelegs planted")
 
 
 func _restore_kiss_forelegs() -> void:
@@ -258,7 +248,6 @@ func _start_kiss_leg_pin() -> void:
 	skeleton.add_child(_kiss_leg_pin)
 	skeleton.move_child(_kiss_leg_pin, skeleton.get_child_count() - 1)
 	_kiss_leg_pin.capture()
-	L.debug("foreleg pin captured")
 
 
 func _stop_kiss_leg_pin() -> void:
@@ -285,7 +274,6 @@ func _start_kiss_reach() -> void:
 	skeleton.add_child(_kiss_reach)
 	skeleton.move_child(_kiss_reach, skeleton.get_child_count() - 1)
 	_kiss_reach.want = true
-	L.debug("kiss reach on")
 
 
 func _stop_kiss_reach() -> void:
@@ -310,35 +298,24 @@ func _skeleton() -> Skeleton3D:
 func _start_base_kiss() -> bool:
 	if body == null or not body.live() or not World.ready() \
 			or _player == null or not _player.live():
-		L.debug("base refuse reason=no_body pony=%s", [pony_id])
 		return false
 	var affection := body.find_attachment("Affection")
 	var affection_view := World.affection()
 	var kisser := affection_view.kisser()
 	if not is_instance_valid(affection) or not is_instance_valid(kisser):
-		L.debug("base refuse reason=no_kisser pony=%s affection=%s kisser=%s", [
-			pony_id, str(is_instance_valid(affection)), str(is_instance_valid(kisser))])
 		return false
 	if not str(affection.get("kind")).is_empty():
-		L.debug("base refuse reason=busy pony=%s kind=%s", [
-			pony_id, str(affection.get("kind"))])
 		return false
 	var view := _mouth_view()
 	if not is_instance_valid(view):
-		L.debug("base refuse reason=no_view pony=%s", [pony_id])
 		return false
 	var target := _target(view)
 	var eye := view.global_position
 	if not target.is_finite() or not eye.is_finite() \
 			or body.position().distance_to(eye) > KISS_MAX_DISTANCE_M:
-		L.debug("base refuse reason=far pony=%s eye=%s gap=%.2f", [
-			pony_id, str(eye), body.position().distance_to(eye)])
 		return false
 	if not affection_view.begin_kiss(kisser, affection, target, eye,
 			view.global_basis.orthonormalized()):
-		L.debug("base refuse reason=stock pony=%s kind=%s gap=%.2f", [
-			pony_id, str(affection.get("kind")),
-			body.position().distance_to(eye)])
 		return false
 	_apply_kiss_forelegs()
 	_base_kiss_active = true
@@ -351,7 +328,6 @@ func _start_base_kiss() -> bool:
 	if stock_mouth is Vector3 and stock_target is Vector3 \
 			and (stock_mouth as Vector3).distance_to(stock_target as Vector3) \
 				> KISS_MAX_DISTANCE_M:
-		L.debug("base refuse reason=stock_far pony=%s", [pony_id])
 		_end_base_kiss()
 		return false
 	_suppress_base_kiss_excitement()
@@ -366,7 +342,6 @@ func _start_base_kiss() -> bool:
 			_pin_base_side()
 	_start_kiss_reach()
 	_start_kiss_leg_pin()
-	L.debug("base start pony=%s", [pony_id])
 	return true
 
 
@@ -464,55 +439,15 @@ func _update_base_kiss() -> void:
 		view.global_basis.orthonormalized())
 
 
-## Once a second while a base kiss runs: confirms she is on the latched side and whether any
-## remaining clip is a joint limit, a reach miss, or Anon's eye clearance pushing her back.
-func _kiss_diag() -> void:
-	var affection := _base_kiss_affection
-	if not is_instance_valid(affection):
-		return
-	var pose: Variant = affection.get("pose")
-	var pose_side := 0.0
-	var limited := 0.0
-	var miss := 0.0
-	var cleared := ""
-	if pose != null:
-		pose_side = float(pose.get("_side_now"))
-		limited = rad_to_deg(float(pose.get("limited")))
-		miss = float(pose.get("miss"))
-		cleared = str(pose.get("cleared_by"))
-	var cam_roll := 0.0
-	var head_roll := 0.0
-	var skull_lateral := 0.0
-	var mouth_gap := -1.0
+## Once a second while a base kiss runs: end it when her mouth is beyond the reach.
+func _kiss_gap_tick() -> void:
 	var view := _mouth_view()
-	if is_instance_valid(view) and body != null:
-		var target := _target(view)
-		var right := view.global_basis.x.normalized()
-		var mouth: Vector3 = body.mouth_point()
-		if mouth.is_finite():
-			mouth_gap = mouth.distance_to(target)
-		if mouth_gap > KISS_MAX_DISTANCE_M:
-			L.debug("base stop reason=far pony=%s gap=%.2f", [pony_id, mouth_gap])
-			_end_base_kiss()
-			return
-		var skull: Vector3 = body.skull_world()
-		if skull.is_finite():
-			skull_lateral = (skull - target).dot(right)
-		var camera: Camera3D = reads.camera
-		cam_roll = rad_to_deg(camera.rotation.z) if is_instance_valid(camera) else 0.0
-		var skeleton: Skeleton3D = body.skeleton()
-		if skeleton != null:
-			var head_bone := skeleton.find_bone("pony_head")
-			if head_bone >= 0:
-				var head_t := skeleton.global_transform * skeleton.get_bone_global_pose(head_bone)
-				var up := head_t.basis.y.normalized()
-				var view_up := view.global_basis.y.normalized()
-				head_roll = rad_to_deg(up.signed_angle_to(view_up, -view.global_basis.z.normalized()))
-	var lateral := Motion.kiss_lateral_offset(reads.lean_view_side, _kiss_pony_side,
-		_amount, reads.standing_lean_scale, _kiss_side_m())
-	L.debug("diag base=%s pony_side=%.2f pose_side=%.2f cam_roll=%.1f head_roll=%.1f skull_lat=%.3f gap=%.3f limited=%.1fdeg miss=%.3fm clear=%s lateral=%.3f", [
-		str(_base_kiss_active), _kiss_pony_side, pose_side, cam_roll, head_roll,
-		skull_lateral, mouth_gap, limited, miss, cleared, lateral])
+	if not is_instance_valid(view) or body == null:
+		return
+	var target := _target(view)
+	var mouth: Vector3 = body.mouth_point()
+	if mouth.is_finite() and mouth.distance_to(target) > KISS_MAX_DISTANCE_M:
+		_end_base_kiss()
 
 
 func _target(view: Camera3D) -> Vector3:

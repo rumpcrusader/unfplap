@@ -175,6 +175,8 @@ static var _rules: Array[Rule] = [
 	deprecated("features.act_history"),
 	# Act faces always play; the switch is retired.
 	deprecated("features.act_faces"),
+	# The face debug log is gone; the switch is retired.
+	deprecated("features.face_debug"),
 	# Bystander lines are always on and the body-yaw debug aid is gone; both switches are retired.
 	deprecated("features.act_bystanders"),
 	deprecated("player.body_yaw_deg"),

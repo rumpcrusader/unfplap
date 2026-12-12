@@ -2,7 +2,6 @@ extends RefCounted
 ## The authored pose asset loader: local-rest pose deltas.
 
 const SELF := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/authored_pose")
 
 const PATH := "res://mods/unfplap/act/pose/missionary_pose.json"
 const SPACE_LOCAL_REST := "local_rest"
@@ -386,8 +385,6 @@ func bed_clearance(sk: Skeleton3D) -> float:
 	_clearance_variant = variant
 	_clearance_revision = revision
 	_clearance_value = lift
-	if lift > 0.0:
-		L.debug("bed %s: body sits %.3f m into the mattress, lifted", [id, lift])
 	return lift
 
 

@@ -79,7 +79,7 @@ func bind_hands(left_in: XRController3D, right_in: XRController3D) -> void:
 
 
 ## One fixed step: the y hold, the hip depth, the real hands and the two discrete buttons.
-func update(_dt: float) -> void:
+func update() -> void:
 	y_held = is_instance_valid(_right) and _right.is_button_pressed("primary_click")
 	_drive_depth()
 	_read_hands()

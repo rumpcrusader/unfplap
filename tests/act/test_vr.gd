@@ -240,7 +240,7 @@ func _check_attach() -> void:
 			"the part takes the avatar's hip target")
 		part.bind(Callable(), Callable(), Callable(), Callable(), Callable(), Callable(),
 			Callable())
-		part.update(0.016)
+		part.update()
 		check(not part.y_held, "a rig with no controllers holds no button")
 		part.exit()
 		check(part.rig_view == null, "exit drops the XR rig view")

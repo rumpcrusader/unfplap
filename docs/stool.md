@@ -49,8 +49,7 @@ remains a valid way to get more for a larger stack.
 
 A drop starts near the inside door and the room centre, takes the real floor from a downward ray and
 rejects furniture, walls and bodies with a box query, so it persists as an ordinary owned world item.
-The supply retries while no home is loaded, pauses with the tree and during an act, and logs once
-when no home is available or the case is full.
+The supply retries while no home is loaded, pauses with the tree and during an act.
 
 ## Settings and debug
 

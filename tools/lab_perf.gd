@@ -65,11 +65,7 @@ const STAGES := [
 	["caress while leaning", [KEY_A], 0, 2.5],
 	["lean back", [KEY_S], 0, 1.5],
 ]
-## The act's callback roots are split one level for the per-frame chart: the act node, its state
-## step, its presentation callback, and the state's present step. Their direct children become
-## stack rows, so a frame shows the act's functional parts instead of one opaque block.
-const STACK_EXPAND := ["act_physics", "act_state", "act_render", "act_present",
-	"anatomy_process", "anatomy_coat_line"]
+## The perf chunks are the mod's callback roots; their sum is the mod's frame cost.
 
 ## The frame's pre-entry snapshot, one process priority above the entry's own: the act's
 ## callbacks have run and the entry has not. The lab reads this copy after the entry, so the
@@ -621,36 +617,12 @@ func _sample_perf() -> Dictionary:
 		if delta > 0:
 			deltas[key] = delta
 	_prev_totals = totals.duplicate()
-	var children: Dictionary = {}
-	for key: Variant in deltas:
-		var parent := str(parents.get(key, ""))
-		if parent.is_empty():
-			continue
-		var list: Array = children.get(parent, [])
-		list.append(str(key))
-		children[parent] = list
 	var roots: Dictionary = {}
 	for key: Variant in deltas:
 		var parent := str(parents.get(key, ""))
 		if parent.is_empty() or not totals.has(parent):
-			_add_stack(str(key), deltas, children, roots)
+			roots[key] = float(deltas[key]) / 1000.0
 	return roots
-
-
-## One stack row: an expanded parent becomes its direct children plus its own residual, so the
-## rows partition the parent's time instead of adding a whole subtree on top of its parts.
-func _add_stack(key: String, deltas: Dictionary, children: Dictionary, out: Dictionary) -> void:
-	if not STACK_EXPAND.has(key):
-		out[key] = float(out.get(key, 0.0)) + float(deltas.get(key, 0)) / 1000.0
-		return
-	var child_total := 0
-	for child: String in children.get(key, []):
-		child_total += int(deltas.get(child, 0))
-	var residual := int(deltas.get(key, 0)) - child_total
-	if residual > 0:
-		out[key + " · self"] = float(residual) / 1000.0
-	for child: String in children.get(key, []):
-		_add_stack(child, deltas, children, out)
 
 
 func _poll_window(now: int, t: float, force: bool) -> void:

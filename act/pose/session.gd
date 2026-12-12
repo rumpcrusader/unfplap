@@ -11,7 +11,6 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const ENGINE := preload("res://mods/unfplap/act/pose/engine.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/pose/session")
 
 ## The typed handles the engine returns, reachable from the facade so a consumer imports one file.
 ## They stay the engine's classes; this is an alias, never a second definition.
@@ -110,7 +109,6 @@ func request(pose_id: String) -> bool:
 		start.look = _look
 		start.camera_at = _camera_at
 		if not _engine.begin_act(start):
-			L.debug("request %s: begin refused", [pose_id])
 			return false
 		_pose_id = pose_id
 		_family = str(_view.family)
@@ -120,7 +118,7 @@ func request(pose_id: String) -> bool:
 	if _phase == PT.Phase.STEADY:
 		if pose_id == str(_view.id):
 			return false
-		var result: PT.PoseResult = _engine.request_pose(pose_id, "input", "")
+		var result: PT.PoseResult = _engine.request_pose(pose_id, "")
 		if result == null or not result.ok:
 			return false
 		_pose_id = pose_id
@@ -190,7 +188,7 @@ func update(dt: float) -> void:
 				_release()
 
 
-func present(_dt: float) -> void:
+func present() -> void:
 	if _phase == PT.Phase.NONE:
 		return
 	_engine.follow_space(str(_view.family))
@@ -259,10 +257,10 @@ func diagnostics() -> PT.PoseDiagnostics:
 
 
 ## One authored edge request, answered with a verdict; a refusal changes nothing at all.
-func request_pose(target_id: String, trigger := "", consent := "") -> PT.PoseResult:
+func request_pose(target_id: String, consent := "") -> PT.PoseResult:
 	if _phase != PT.Phase.STEADY:
 		return PT.PoseResult.make("bad_phase", "the pose is not steady")
-	return _engine.request_pose(target_id, trigger, consent)
+	return _engine.request_pose(target_id, consent)
 
 
 ## Whether the live control set and edge lock allow one command. It reports; it does not execute.

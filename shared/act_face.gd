@@ -152,9 +152,6 @@ static func plan_for(moment: String, ctx := {}, line_faces := {}) -> Dictionary:
 			var out := _plan(face, CLIMAX_HOLD_S if not face.is_empty() else 0.0, line_faces)
 			out["fluster_s"] = fluster
 			out["release_stare"] = release
-			out["style"] = str(style.get("style", "wide"))
-			out["score"] = float(style.get("score", 0.0))
-			out["style_debug"] = style
 			return out
 		"afterglow":
 			var summary: Dictionary = {}
@@ -178,9 +175,6 @@ static func _plan(face: String, hold_s: float, line_faces: Dictionary) -> Dictio
 		"hold_s": hold_s if known else 0.0,
 		"fluster_s": 0.0,
 		"release_stare": false,
-		"style": "",
-		"score": 0.0,
-		"style_debug": {},
 	}
 
 

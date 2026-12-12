@@ -7,7 +7,6 @@ extends RefCounted
 const GameFlank := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
 const GameTouch := preload("res://world/characters/hybrid_mare/pony_touch_body.gd")
 const GameSurface := preload("res://world/characters/hybrid_mare/flank_surface.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("body/flank")
 
 ## The stock jiggle decal sits on the first mark and is hidden while a caller draws its own rump.
 const JIGGLE_MARK_INDEX := 0
@@ -25,7 +24,6 @@ var _sound_stream: AudioStream = null
 var _sound_volume_db := 0.0
 var _sound_pitch := 1.0
 var _sound_installed := false
-var _jiggle_logged := false
 
 
 func _init(node: Node) -> void:
@@ -157,11 +155,6 @@ func jiggle_at(at: Vector3, weight: float, intensity: float, size_scale: float) 
 	if not is_nan(amount):
 		flank._jiggle_amount = amount * clampf(weight, 0.0, 1.0) * JIGGLE_RUMP_SCALE \
 			* size_scale * intensity
-	if not _jiggle_logged:
-		_jiggle_logged = true
-		L.debug("jiggle rump at=%s root=%s normal=%s targets=%d index=%d mark=%s", [
-			str(at), str(pony.global_position), str(back), flank._jiggle_targets.size(),
-			flank._jiggle_index, str(mark.global_position)])
 	return true
 
 
@@ -199,7 +192,6 @@ func clear_marks() -> void:
 		flank.marks[i].visible = false
 		if i < flank.ages.size():
 			flank.ages[i] = 1000.0
-	L.debug("stock flank marks cleared count=%d", [flank.marks.size()])
 
 
 ## Install one stream on the stock flank player; the saved values are put back by `restore_sound`.

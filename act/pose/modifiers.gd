@@ -243,7 +243,6 @@ func install_ear_twitch() -> void:
 	_ear_twitch = EAR_TWITCH.new()
 	_ear_twitch.name = "UnfplapEarTwitch"
 	_ear_twitch.mare = pony
-	_ear_twitch.bind(_session._ctx())
 	head.add_child(_ear_twitch)
 
 

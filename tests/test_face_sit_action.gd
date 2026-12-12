@@ -19,7 +19,6 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	var result_code := "ok"
 	var result_reason := ""
 	var target := ""
-	var trigger := ""
 	var requests := 0
 
 	func sway_offset() -> Vector3:
@@ -30,11 +29,9 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 		live.id = view_id
 		return live
 
-	func request_pose(target_id: String, trigger_id := "",
-			_consent := "") -> PT.PoseResult:
+	func request_pose(target_id: String, _consent := "") -> PT.PoseResult:
 		requests += 1
 		target = target_id
-		trigger = trigger_id
 		return PT.PoseResult.make(result_code, result_reason)
 
 	func request(_pose_id: String) -> bool:
@@ -46,7 +43,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present(_dt: float) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -212,7 +209,6 @@ func _check_action() -> void:
 	var result := TABLE.run("facesit_variant", executor)
 	check(pose.requests == 1 and pose.target == CATALOG.BED_FACESIT,
 		"the action requests bed_facesit from missionary")
-	check(pose.trigger == "facesit", "the action names its trigger")
 	check(result == "Pose bed_facesit: ok.", "the action returns the human result")
 
 	pose.view_id = CATALOG.BED_FACESIT

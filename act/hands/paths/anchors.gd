@@ -5,7 +5,6 @@ const Coat := preload("res://mods/unfplap/body/coat.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/hands/paths/anchors")
 const ANCHORS_FILES := {
 	"one": "res://mods/unfplap/act/hands/paths/anchors.json",
 	"two": "res://mods/unfplap/act/hands/paths/anchors2.json",
@@ -25,7 +24,6 @@ var side: MODEL.Side = MODEL.Side.RIGHT
 var valid := false
 var single_mode := "palm"
 var belly_u := BELLY_U
-var debug_notes: Array[String] = []
 
 
 ## The authored slot chain in `anchors.json` / `anchors2.json`.
@@ -34,18 +32,15 @@ func build(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 	valid = false
 	anchors.clear()
 	belly_u = BELLY_U
-	debug_notes.clear()
 	side = hand_side
 	if not is_instance_valid(pony_node):
 		return false
 	if not _authored_ready(hand_side, path_id):
-		debug_notes.append("authored path %s missing" % path_id)
 		return false
 	anchors = _build_authored(pony_node, coat, hand_side, path_id)
 	_update_belly_u()
 	if anchors.size() < 3:
 		return false
-	debug_notes.append(_rig_note(pony_node))
 	valid = true
 	return true
 
@@ -58,7 +53,6 @@ func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 	valid = false
 	anchors.clear()
 	belly_u = 0.0
-	debug_notes.clear()
 	side = hand_side
 	if not is_instance_valid(pony_node):
 		return false
@@ -91,7 +85,6 @@ func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		var roll := float((entry as Dictionary).get("roll", 1.0))
 		var anchor := _anchor(pony_node, coat, region, position)
 		if anchor == null:
-			debug_notes.append("area %s miss" % slot)
 			continue
 		_anchor_meta(anchor, slot, 1.0, roll, region)
 		anchors.append(anchor)
@@ -102,7 +95,6 @@ func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		if anchors[i].id == start:
 			belly_u = float(i) / maxf(float(anchors.size() - 1), 1.0)
 			break
-	debug_notes.append(_rig_note(pony_node))
 	valid = true
 	return true
 
@@ -114,7 +106,6 @@ func build_single_area(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 	anchors.clear()
 	single_mode = "palm"
 	belly_u = 0.0
-	debug_notes.clear()
 	side = hand_side
 	if not is_instance_valid(pony_node):
 		return false
@@ -124,26 +115,21 @@ func build_single_area(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		return false
 	var entry: Variant = (areas as Dictionary).get(area_name, {})
 	if not entry is Dictionary:
-		debug_notes.append("area %s missing" % area_name)
 		return false
 	var side_entry: Variant = (entry as Dictionary).get(MODEL.side_key(hand_side), {})
 	if not side_entry is Dictionary:
-		debug_notes.append("area %s has no %s side" % [area_name, MODEL.side_key(hand_side)])
 		return false
 	var position := _entry_position(side_entry)
 	if not position.is_finite():
-		debug_notes.append("area %s has no position" % area_name)
 		return false
 	var region := str((entry as Dictionary).get("region", "head"))
 	var roll := float((entry as Dictionary).get("roll", 1.0))
 	single_mode = str((entry as Dictionary).get("mode", "palm"))
 	var anchor := _anchor(pony_node, coat, region, position)
 	if anchor == null:
-		debug_notes.append("area %s miss" % area_name)
 		return false
 	_anchor_meta(anchor, area_name, 1.0, roll, region)
 	anchors.append(anchor)
-	debug_notes.append(_rig_note(pony_node))
 	valid = true
 	return true
 
@@ -264,8 +250,6 @@ func _anchor(pony_node: Node3D, coat: Coat, region: String, position: Vector3) -
 	var placed := _body_position(pony_node, region, position)
 	var primitive := coat.primitive(region, placed, _fit_distance(pony_node, region))
 	if primitive == null:
-		L.debug("caress area miss region=%s rig=%s authored=%s mapped=%s", [
-			region, _rig_id(pony_node), str(position), str(placed)])
 		return null
 	var influences: Array[MODEL.Influence] = []
 	for influence: Coat.CoatInfluence in primitive.influences:
@@ -326,17 +310,6 @@ static func _rig_id(pony_node: Node3D) -> String:
 		return key
 	var identity: Variant = pony_node.get("identity") if pony_node != null else null
 	return BODY_FORM.identity_key(identity)
-
-
-static func _rig_note(pony_node: Node3D) -> String:
-	var rig_id := _rig_id(pony_node)
-	var fit := BODY_FORM.body_fit_id(pony_node) if pony_node != null else ""
-	var character := ""
-	var identity: Variant = pony_node.get("identity") if pony_node != null else null
-	if identity != null:
-		character = str(identity.get("character_id"))
-	return "rig %s size=%.2f fit=%s character=%s" % [
-		rig_id, BODY_RIG.size_of(rig_id), fit, character]
 
 
 ## Fit one authored area per call while an act poses; true while entries remain for this pony.
@@ -487,7 +460,6 @@ func _build_authored(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 			return []
 		var anchor := _anchor(pony_node, coat, region, position)
 		if anchor == null:
-			debug_notes.append("authored %s miss" % slot)
 			return []
 		_anchor_meta(anchor, slot, 0.0, _authored_roll(slot), region)
 		out.append(anchor)

@@ -15,7 +15,6 @@ const MOTION := preload("res://mods/unfplap/act/motion.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("act/camera/camera")
 
 ## The shot the camera is in. `ACTIVE` is the stroke camera, `CLIMAX` its fixed wave and
 ## `AFTERGLOW` the held post-act shot; the Act names the phase it enters.
@@ -91,8 +90,6 @@ var lean_side := 0.0
 var lean_view_forward := 0.0
 var lean_view_side := 0.0
 var lean_sway := 0.0
-## One-shot per act: the lean input was blocked, and why.
-var lean_block_logged := false
 var side_return_armed := false
 var hold_rock_clock := 0.0
 var lean_action_active := false
@@ -523,16 +520,11 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 	var ctx := _ctx()
 	_kiss_ramp(ctx, delta)
 	if not at_actions_allowed():
-		lean_idle(delta)
+		lean_idle()
 		return
 	if not free_camera_active or bool(ctx.metrics.player_pony) or bool(ctx.headset_view) \
 			or paused or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		if not lean_block_logged and shot != Shot.AFTERGLOW:
-			lean_block_logged = true
-			L.debug("lean blocked: free=%s pony=%s headset=%s paused=%s mouse=%d", [
-				str(free_camera_active), str(ctx.metrics.player_pony), str(ctx.headset_view),
-				str(paused), Input.mouse_mode])
-		lean_idle(delta)
+		lean_idle()
 		return
 	if mouth_contact():
 		oral_lean_tick(delta)
@@ -573,7 +565,6 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 	# Keep idle breathing as an offset: folded into the displayed lean, the smoother multiplied it
 	# roughly twelvefold and the shot crept with nobody leaning.
 	lean_sway = 0.0
-	lean_block_logged = false
 	if C.idle_camera_sway:
 		hold_rock_clock += delta
 		lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
@@ -592,7 +583,6 @@ func oral_lean_tick(delta: float) -> void:
 	lean_view_side = lean_side
 	lean_sway = 0.0
 	side_return_armed = false
-	lean_block_logged = false
 	if hands != null:
 		hands.set_actionable(true)
 
@@ -630,7 +620,7 @@ func _kiss_ramp(ctx: T.Context, delta: float) -> void:
 
 ## No input this frame: drop the hands and release the pose action, but keep the lean position.
 ## The player's release holds; only the act's own reset and exit return the lean to rest.
-func lean_idle(_delta: float) -> void:
+func lean_idle() -> void:
 	if hands != null:
 		hands.set_actionable(false)
 	end_lean_action()
@@ -729,7 +719,7 @@ func start_lean_action(side: float) -> void:
 	lean_action_active = true
 	lean_action_spent = false
 	lean_action_side = side
-	lean_action_kind = MOTION.lean_action_kind(lean_profile(), side)
+	lean_action_kind = MOTION.lean_action_kind(lean_profile())
 	var shoulder := ""
 	if lean_action_kind == "reach":
 		shoulder = "L" if side < 0.0 else "R"
@@ -739,8 +729,6 @@ func start_lean_action(side: float) -> void:
 			view.hold_glance()
 		if hands != null:
 			hands.set_reach(Hands.Side.LEFT if shoulder == "L" else Hands.Side.RIGHT)
-	L.debug("action fire lean=%s side=%.2f kind=%s shoulder=%s", [
-		lean_profile(), side, lean_action_kind, shoulder])
 
 
 func end_lean_action() -> void:
@@ -828,7 +816,6 @@ func tick_free_look() -> void:
 	free_look_yaw = 0.0
 	free_look_pitch = 0.0
 	_free_look_saved = false
-	L.debug("free look %s", ["on" if active else "off"])
 
 
 ## Turn the player camera from the act's starting view. The base is captured on the first live

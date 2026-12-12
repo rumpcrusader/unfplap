@@ -831,7 +831,7 @@ func _check_lean_hold() -> void:
 	camera.lean_view_forward = 0.9
 	camera.lean_side = 0.8
 	camera.lean_view_side = 0.7
-	camera.lean_idle(0.1)
+	camera.lean_idle()
 	check_approx(camera.lean_forward, 1.0, "an idle lean keeps the forward target", 0.001)
 	check_approx(camera.lean_view_forward, 0.9, "an idle lean keeps the forward view", 0.001)
 	check_approx(camera.lean_side, 0.8, "an idle lean keeps the side target", 0.001)

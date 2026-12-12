@@ -66,7 +66,7 @@ class FakePose extends PT.Pose:
 		return false
 	func update(_dt: float) -> void:
 		log.append("pose.update")
-	func present(_dt: float) -> void:
+	func present() -> void:
 		log.append("pose.present")
 	func steady() -> bool:
 		return true
@@ -107,7 +107,7 @@ class FakePose extends PT.Pose:
 		return null
 	func diagnostics() -> PT.PoseDiagnostics:
 		return null
-	func request_pose(_target_id: String, _trigger := "", _consent := "") -> PT.PoseResult:
+	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
 		return null
 	func request_command(_command_id: String) -> bool:
 		return false
@@ -233,7 +233,7 @@ class FakeFace extends FACE:
 		log.append("face.climax")
 	func afterglow(_close_rewarded := false) -> void:
 		log.append("face.afterglow")
-	func act_beat(_moment: String, _context: BEAT, _debug: bool) -> void:
+	func act_beat(_moment: String, _context: BEAT) -> void:
 		log.append("face.act_beat")
 	func beat_context() -> BEAT:
 		return BEAT.new()
@@ -735,13 +735,13 @@ func _check_suspend_freed_body() -> void:
 	check(actions.suspend(), "a freed old body still releases")
 	check_contains(_all_log(), "pose.unmount_body", "the freed body still unmounts the pose")
 	check_contains(_all_log(), "camera.suspend_act", "the freed body still suspends the camera")
-	check(not actions.resume(_ctx.mare.form()), "a freed old body cannot resume")
+	check(not actions.resume(), "a freed old body cannot resume")
 
 
 func _check_resume() -> void:
 	var actions := _fixture(true)
 	_wire_log()
-	check(actions.resume(_ctx.mare.form()), "the new body resumes")
+	check(actions.resume(), "the new body resumes")
 	var log := _all_log()
 	check_eq(log, ["pose.bind_body", "face.bind", "kiss.bind_body", "reactions.bind_body",
 		"hold.rebind", "stool.rebind", "pose.apply_live_settings", "audio.begin_act",
@@ -783,7 +783,7 @@ func _check_anatomy_reset() -> void:
 func _check_resume_camera_fallback() -> void:
 	var actions := _fixture()
 	_wire_log()
-	check(actions.resume(_ctx.mare.form()), "a camera-less body resumes")
+	check(actions.resume(), "a camera-less body resumes")
 	check(_pose.rebuild_look.is_equal_approx(_mare_node.position),
 		"a missing camera falls back to her position")
 	check(_pose.rebuild_camera_at.is_equal_approx(_pose.rebuild_look),
@@ -796,7 +796,7 @@ func _check_resume_camera_fallback() -> void:
 	root.add_child(view)
 	view.global_position = Vector3(1.0, 2.0, 3.0)
 	(_ctx.player as FakePlayer).camera_node = view
-	check(live.resume(_ctx.mare.form()), "a live camera resumes the body")
+	check(live.resume(), "a live camera resumes the body")
 	check(_pose.rebuild_look.is_equal_approx(view.global_position),
 		"a live camera supplies the measured look")
 	check(_pose.rebuild_camera_at.is_equal_approx(_pose.rebuild_look),
@@ -810,7 +810,7 @@ func _check_refused_rebuild() -> void:
 	var actions := _fixture()
 	_wire_log()
 	_pose.rebuild_ok = false
-	check(not actions.resume(_ctx.mare.form()), "a refused rebuild fails the resume")
+	check(not actions.resume(), "a refused rebuild fails the resume")
 	check_same(_pose.snapshot_node, _mare_node, "a refused rebuild still snapshots the new body")
 
 
@@ -819,12 +819,12 @@ func _check_resume_contact() -> void:
 	var actions := _fixture()
 	_wire_log()
 	_pose.handle.contact_kind = "face"
-	check(actions.resume(_ctx.mare.form()), "a face contact resumes")
+	check(actions.resume(), "a face contact resumes")
 	check_contains(_all_log(), "pose.rebind_contacts", "a face contact re-begins its driver")
 	var other := _fixture()
 	_wire_log()
 	_pose.handle.contact_kind = "body"
-	check(other.resume(_ctx.mare.form()), "a body contact resumes")
+	check(other.resume(), "a body contact resumes")
 	check(not _all_log().has("pose.rebind_contacts"), "a body contact starts no driver")
 
 

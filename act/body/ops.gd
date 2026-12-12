@@ -4,7 +4,6 @@ extends RefCounted
 ## implementation; a suite supplies its own fake. Consumers use `BodySession` and never this file,
 ## and the lifecycle wrappers use the short names the actions owns.
 
-const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
 const FaceBeat := preload("../face_beat.gd")
 
@@ -12,7 +11,7 @@ const FaceBeat := preload("../face_beat.gd")
 @abstract func prepare(climax_seconds: float) -> bool
 @abstract func enter() -> void
 @abstract func suspend() -> bool
-@abstract func resume(form: BodyForm.BodyForm) -> bool
+@abstract func resume() -> bool
 @abstract func refresh(previous_scale: float) -> void
 @abstract func release_parts() -> void
 @abstract func release_end() -> void
@@ -23,7 +22,7 @@ const FaceBeat := preload("../face_beat.gd")
 @abstract func face_form(smile: float) -> void
 @abstract func face_climax() -> void
 @abstract func face_afterglow(close_rewarded: bool) -> void
-@abstract func face_beat(moment: String, context: FaceBeat, debug: bool) -> void
+@abstract func face_beat(moment: String, context: FaceBeat) -> void
 @abstract func face_beat_context() -> FaceBeat
 @abstract func face_upset(mood: String) -> void
 @abstract func face_post_act(context: FaceBeat) -> void
@@ -60,4 +59,3 @@ const FaceBeat := preload("../face_beat.gd")
 
 @abstract func debug_face_rows(context: FaceBeat) -> Array[String]
 @abstract func debug_face_force(face: String) -> bool
-@abstract func debug_face_sync_settings(debug: bool) -> void

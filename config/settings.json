@@ -108,7 +108,6 @@
 		"caress_reach_shoulder_m": 0.0,
 		"debug_aim_points": false,
 		"estrus_cycle": true,
-		"face_debug": true,
 		"hud_readouts": true,
 		"idle_camera_sway": true,
 		"kissing_reactions": true,

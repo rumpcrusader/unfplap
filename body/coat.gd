@@ -8,7 +8,6 @@ const BodyFlank := preload("flank.gd")
 const GameFlank := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
 const GameSurface := preload("res://world/characters/hybrid_mare/flank_surface.gd")
 const COAT_SURFACE := preload("coat_surface.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The coat neighbourhood the fit reads its radius from, in rest-space metres.
 const FIT_RADIUS_M := 0.06
@@ -30,7 +29,6 @@ const REMAPPED_SNAP_M := 0.035
 const MIN_FIT_VERTICES := 4
 const CACHE_LIMIT := 32
 
-static var L := preload("res://mods/unfplap/shared/log.gd").L("body/coat")
 ## The fits are keyed by skin and authored point, so one cache serves every body that shares them.
 static var _cache: Dictionary = {}
 static var _order: Array = []
@@ -309,18 +307,13 @@ func primitive(region: String, position: Vector3, max_distance: float) -> CoatPr
 		int(round(position.z * 1000.0))]
 	if _cache.has(key):
 		return _cache[key]
-	PERF.begin("caress_fit")
 	var fitted := _fit(body_mesh, sk, position, found.surface, max_distance)
-	PERF.end("caress_fit")
 	if fitted == null:
 		return null
 	_cache[key] = fitted
 	_order.append(key)
 	while _order.size() > CACHE_LIMIT:
 		_cache.erase(_order.pop_front())
-	L.debug("caress fit mesh=%s region=%s r=%.3f err=%.2fmm snap=%.1fmm at=%s", [
-		body_mesh.name, region, fitted.radius, fitted.residual_mm, fitted.snap_mm,
-		str(position)])
 	return fitted
 
 

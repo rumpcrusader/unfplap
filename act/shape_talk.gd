@@ -17,8 +17,6 @@ const WORLD := preload("../world/api.gd")
 static var L := preload("../shared/log.gd").L("act/shape_talk")
 static var C := preload("../config/api.gd").CFG
 
-const FORM_HINT_SHAPE := "her shape is offered"
-const FORM_HINT_ASK := "she can be asked for her own form"
 const FORM_REVEAL_MEMORY := "form_reveal"
 const REACTION_MAX_AGE_S := 6.0
 const FORM_REVEAL_FACE := 0.85
@@ -60,8 +58,6 @@ var reveal_done := false
 var offer_done := false
 var offer_pending := false
 var talk_turn := -1
-var form_hint_log := ""
-var form_hint_debug := false
 var _context := BODY_CHANGE_POLICY.BodyChangeActContext.new()
 var _pending_target := ""
 var _pending_own := false
@@ -74,18 +70,11 @@ func _init(body_in: BODY_HANDLE, reads_in: Reads) -> void:
 	reads = reads_in
 
 
-## Debug mode. The Act writes this once; the log probe reads it, and no other state depends on it.
-func set_form_hint_debug(enabled: bool) -> void:
-	form_hint_debug = enabled
-
-
-## The act ended: drop the pending offer and the reused context. The debug label clears so the log
-## never names an action the player can no longer take.
+## The act ended: drop the pending offer and the reused context.
 func end_act() -> void:
 	offer_pending = false
 	_context.form = null
 	_context.change = null
-	form_hint_log = ""
 	_pending_change = null
 	_pending_target = ""
 	_pending_by_player = false
@@ -136,22 +125,14 @@ func _on_player_line(text: String) -> void:
 			var answer := request(false, form, true)
 			if answer.ok:
 				offer_pending = false
-				hint_tick()
-				L.debug("form change named by player id=%s shape=%s", [reads.mare_id, form])
 				return
-			L.debug("form change named by player refused id=%s shape=%s reason=%s", [
-				reads.mare_id, form, answer.reason])
 		var note := shape.named_form_note(text)
 		if not note.is_empty():
 			_status(note)
 	if not shape.presented_form_id().is_empty():
 		if reveal_done or not shape.asks_form_change(text):
 			return
-		var result := request(true, "", true)
-		if result.ok:
-			L.debug("form reveal requested id=%s", [reads.mare_id])
-		else:
-			L.debug("form reveal refused id=%s reason=%s", [reads.mare_id, result.reason])
+		request(true, "", true)
 
 
 ## The once-per-act gate stays here, so a refusal before the provider's trigger spends nothing.
@@ -174,8 +155,6 @@ func offer_tick() -> void:
 		return
 	offer_done = true
 	offer_pending = true
-	hint_tick()
-	L.debug("form shape offer id=%s climaxes=%d", [reads.mare_id, reads.climaxes])
 	if not is_instance_valid(WORLD.world_root()) or not is_instance_valid(reads.dialogue):
 		return
 	var act_id := reads.event_id
@@ -186,25 +165,6 @@ func offer_tick() -> void:
 	if key.is_empty():
 		return
 	reads.dialogue.note_reaction(key, reads.cue, reads.now + REACTION_MAX_AGE_S)
-	L.debug("utterance kind=reaction key=%s", [key])
-
-
-## The form state's debug label. It never reaches the act's published values: the HUD keeps no form
-## row text in a release or a debug build. The cached label only stops the log repeating itself.
-func hint_tick() -> void:
-	var next := ""
-	if form_hint_debug and reads.active:
-		var shape := _shape()
-		if shape != null:
-			if offer_pending:
-				next = FORM_HINT_SHAPE
-			elif not reveal_done and not shape.presented_form_id().is_empty():
-				next = FORM_HINT_ASK
-	if next == form_hint_log:
-		return
-	form_hint_log = next
-	if not next.is_empty():
-		L.debug("form hint suppressed \"%s\"", [next])
 
 
 ## Ask for a form change; the body's gateway forwards it. `by_player` marks the player's own ask,
@@ -230,10 +190,6 @@ func request(true_form: bool, shape_id: String, by_player: bool) -> Answer:
 	_pending_by_player = by_player
 	_pending_change = shape.change()
 	var label := "her true form" if true_form else C.char(shape_id).name
-	L.debug("body swap requested target=%s form=%s origin=%d", [
-		shape_id if not shape_id.is_empty() else "self",
-		"true" if true_form else "named",
-		int(BODY_CHANGE.Origin.PLAYER if by_player else BODY_CHANGE.Origin.PROVIDER)])
 	return _answer(true, "", "Changing to %s." % label)
 
 
@@ -259,7 +215,6 @@ func complete_change() -> void:
 		presented = form.form_id.strip_edges()
 	if not target.is_empty() and presented != target:
 		_restore_shape_offer(target, by_player)
-		hint_tick()
 		L.debug("form change failed id=%s target=%s shape=%s exceptional=false", [
 			reads.mare_id, target, presented if not presented.is_empty() else "self"])
 		_clear_pending()
@@ -267,14 +222,12 @@ func complete_change() -> void:
 	if by_player and own and presented.is_empty():
 		if not reveal_done:
 			_commit_form_reveal(change)
-		hint_tick()
 		offer_tick()
 		_clear_pending()
 		return
 	if by_player and not presented.is_empty():
 		offer_pending = false
 		_apply_offer_accepted(change)
-	hint_tick()
 	L.debug("form changed id=%s shape=%s exceptional=false", [
 		reads.mare_id, presented if not presented.is_empty() else "self"])
 	_clear_pending()
@@ -309,7 +262,7 @@ func _restore_shape_offer(target: String, by_player: bool) -> void:
 ## Once per act: the provider's typed effects become the readiness spike, cue and peak.
 ## The private thought names her, not the shape; the world event stays non-graphic.
 func _commit_form_reveal(change: BODY_CHANGE) -> void:
-	var policy := _policy(change)
+	var policy := _policy()
 	var effects: BODY_CHANGE_POLICY.BodyChangeEffects = null
 	if policy != null:
 		effects = policy.on_reveal(_form_context_for(form(), BODY_CHANGE.Origin.PLAYER, change))
@@ -317,14 +270,12 @@ func _commit_form_reveal(change: BODY_CHANGE) -> void:
 	_face(FORM_REVEAL_FACE)
 	_apply_form_effects(effects)
 	dispatch_event(BODY_CHANGE_POLICY.ActEvent.REVEALED, change)
-	L.debug("form reveal id=%s event=%s readiness=%.0f", [
-		reads.mare_id, reads.event_id, reads.satisfaction])
 
 
 ## A player-named shape is the provider's accepted offer. The changelings policy is neutral; a
 ## future provider may supply its own generic effects.
 func _apply_offer_accepted(change: BODY_CHANGE) -> void:
-	var policy := _policy(change)
+	var policy := _policy()
 	if policy == null:
 		return
 	_apply_form_effects(policy.on_offer_accepted(_form_context_for(form(),
@@ -353,7 +304,7 @@ func _apply_form_effects(effects: BODY_CHANGE_POLICY.BodyChangeEffects) -> void:
 
 
 ## The provider's typed offer/reveal policy, or null. The gateway owns the provider lookup.
-func _policy(_change: BODY_CHANGE = null) -> BODY_CHANGE_POLICY:
+func _policy() -> BODY_CHANGE_POLICY:
 	var shape := _shape()
 	return shape.policy() if shape != null else null
 
@@ -380,7 +331,7 @@ func _form_context_for(form: BODY_FORM.BodyForm, origin: BODY_CHANGE.Origin,
 ## Dispatch one generic act milestone to the provider policy. The context is the reused act value;
 ## a provider that does not care keeps the base no-op.
 func dispatch_event(event: BODY_CHANGE_POLICY.ActEvent, change: BODY_CHANGE = null) -> void:
-	var policy := _policy(change)
+	var policy := _policy()
 	if policy == null:
 		return
 	var origin := change.origin if change != null else BODY_CHANGE.Origin.PROVIDER

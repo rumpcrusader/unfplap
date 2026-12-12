@@ -43,7 +43,6 @@ var curve: String = ""
 var perf_mode: String = ""
 var climax_mode: String = ""
 var blush_arc: bool = false
-var face_debug: bool = false
 var travel: float = 0.0
 var path_id: String = ""
 var caress_debug: bool = false

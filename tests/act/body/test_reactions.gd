@@ -351,8 +351,6 @@ func _check_bind_body_reset() -> void:
 	check(material.get_shader_parameter("jiggle_radius") == null,
 		"the old body's radius override is restored")
 	check(near(reactions.rump_blush, 0.0), "the blush starts over")
-	check(not bool(reactions.body.physical().flank().get("_jiggle_logged")),
-		"the jiggle log flag starts over")
 	check(not old_mark.visible and near(float(new_flank.ages[0]), 1000.0),
 		"the new body's stock marks are cleared")
 	var old_decal: Variant = old_pony.get_node_or_null("UnfplapRumpBlush")

@@ -507,7 +507,7 @@ func _kiss_trigger(family: String, side: float, forward: float, key_down: bool) 
 	var input: RefCounted = INPUT.new()
 	input.bind(view, ctx)
 	input.set_phase("Progress")
-	input.call("_kiss_step", key_down, false)
+	input.call("_kiss_step", key_down)
 	return input.take_kiss()
 
 
@@ -1022,7 +1022,7 @@ func _session(pony: Node3D) -> SESSION:
 ## A part that is not live answers nothing and opens no stop.
 func _check_consent_gate() -> void:
 	var consent := CONSENT.new(null, null, PONY, "event", null, null)
-	check_eq(consent.tick(0.1), CONSENT.NONE, "an ended consent part ticks nothing")
+	check_eq(consent.tick(), CONSENT.NONE, "an ended consent part ticks nothing")
 	check_null(consent.begin_stop("smack"), "an ended consent part opens no stop")
 	check(not consent.force("stop"), "an ended consent part schedules nothing")
 
@@ -1037,12 +1037,12 @@ func _check_consent_live() -> void:
 	consent.set_live(false)
 	check(not consent.force("warning"), "a suspended consent queues no warning")
 	check(not consent.force("stop"), "a suspended consent queues no stop")
-	check_eq(consent.tick(0.1), CONSENT.NONE, "a suspended consent ticks nothing")
+	check_eq(consent.tick(), CONSENT.NONE, "a suspended consent ticks nothing")
 	consent.set_live(true)
 	check(consent.force("warning"), "a resumed consent queues the debug warning")
-	check_eq(consent.tick(0.1), CONSENT.WARN, "the resumed consent presents the warning")
+	check_eq(consent.tick(), CONSENT.WARN, "the resumed consent presents the warning")
 	consent.set_live(false)
-	check_eq(consent.tick(0.1), CONSENT.NONE, "the suspended phase blocks a later warning")
+	check_eq(consent.tick(), CONSENT.NONE, "the suspended phase blocks a later warning")
 	pony.free()
 
 
@@ -1070,12 +1070,12 @@ func _check_consent_stop() -> void:
 	readiness.distress_now = 5.0
 	consent.bind_readiness(readiness)
 	consent.start("normal", true)
-	check_eq(consent.tick(0.1), CONSENT.WARN, "a rising meter warning presents")
+	check_eq(consent.tick(), CONSENT.WARN, "a rising meter warning presents")
 	check_eq(readiness.cues.size(), 1, "the warning writes her one cue")
-	check_eq(consent.tick(0.1), CONSENT.NONE, "the same warning does not present twice")
+	check_eq(consent.tick(), CONSENT.NONE, "the same warning does not present twice")
 	consent.reset()
 	readiness.stopped_now = true
-	check_eq(consent.tick(0.1), CONSENT.STOP, "a stopped meter is a stop")
+	check_eq(consent.tick(), CONSENT.STOP, "a stopped meter is a stop")
 	check_eq(consent.stop_kind, "readiness", "the stop names the meter")
 	readiness.stopped_now = false
 	consent.reset()
@@ -1087,7 +1087,7 @@ func _check_consent_stop() -> void:
 	check_eq(stop.tolerance, "normal", "the stop keeps her tolerance")
 	check_null(consent.begin_stop("again"), "a second stop is refused")
 	consent.end_act()
-	check_eq(consent.tick(0.1), CONSENT.NONE, "an ended part ticks nothing")
+	check_eq(consent.tick(), CONSENT.NONE, "an ended part ticks nothing")
 	pony.free()
 
 
@@ -1098,9 +1098,9 @@ func _check_consent_actions() -> void:
 	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
 	consent.start("normal", true)
 	check(consent.force("warning"), "the debug warning is queued")
-	check_eq(consent.tick(0.1), CONSENT.WARN, "the debug warning presents")
+	check_eq(consent.tick(), CONSENT.WARN, "the debug warning presents")
 	check(consent.force("stop"), "the debug stop is queued")
-	check_eq(consent.tick(0.1), CONSENT.STOP, "the debug stop applies")
+	check_eq(consent.tick(), CONSENT.STOP, "the debug stop applies")
 	check_eq(consent.stop_kind, "debug", "the debug stop names itself")
 	pony.free()
 

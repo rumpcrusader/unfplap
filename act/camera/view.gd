@@ -466,7 +466,10 @@ func hold_glance() -> void:
 func clear_glance() -> void:
 	_glance_left = 0.0
 	_glance_back = false
-	_glance_wait = -1.0 if _pose_cfg.is_empty() else randf_range(
+	if not _pose_cfg.has("glance_min") or not _pose_cfg.has("glance_max"):
+		_glance_wait = -1.0
+		return
+	_glance_wait = randf_range(
 		float(_pose_cfg["glance_min"]),
 		float(_pose_cfg["glance_max"]))
 

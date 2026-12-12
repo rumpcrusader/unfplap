@@ -1194,6 +1194,15 @@ func _check_standing_cache() -> void:
 		"an empty from_config falls back to the view's pose_config, not the alias")
 	check(not is_same(standing._pose_cfg, stale),
 		"the fallback never reads an unrelated config")
+	# A bed pose has no glance keys; ending a bed kiss still clears the standing glance timer.
+	view.id = CATALOG.MISSIONARY
+	view.settings_group = "missionary"
+	view.from_config = {"eye": 1.0}
+	view.pose_config = view.from_config
+	standing.call("_sync", ctx)
+	standing.call("clear_glance")
+	check_eq(standing._glance_wait, -1.0,
+		"a bed pose clears the glance without reading standing keys")
 	view.family = "bed"
 	check(standing.call("_pose_family", ctx) == "bed",
 		"a bed view is outside the standing controller")

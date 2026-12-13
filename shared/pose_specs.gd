@@ -6,15 +6,17 @@ extends RefCounted
 ## with a new key.
 
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
-const MISSIONARY := "missionary"
-const STANDING := "standing"
+## The catalog owns the ids; these names keep this table readable and stay the same values.
+const MISSIONARY := CATALOG.MISSIONARY
+const STANDING := CATALOG.STANDING
 ## The standing oral pose: an internal procedural delta on `standing`. It is reached only by the
 ## authored oral edges, is not an offer and has no settings template of its own.
-const STANDING_ORAL := "standing_oral"
+const STANDING_ORAL := CATALOG.STANDING_ORAL
 ## The internal bed face-sit: its own authored bed asset, reached only by the debug pair edge. It
 ## shares the missionary settings block and has no row of its own.
-const BED_FACESIT := "bed_facesit"
+const BED_FACESIT := CATALOG.BED_FACESIT
 
 ## The closed act-start vocabulary: `setup` names the runtime placement adapter. The start sequence
 ## dispatches on `setup`, never on a pose id.

@@ -1,11 +1,14 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The migration steps: the retired keys, the schema split and the legacy placement files.
+## The migration steps: the value-carrying moves, the undeclared-key sweep, the schema split and
+## the legacy placement files.
 ##
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_migrate.gd
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
+const DEPRECATIONS := preload("res://mods/unfplap/config/deprecations.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const FILE_IO := preload("res://mods/unfplap/config/file.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -13,6 +16,7 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 func run() -> void:
 	_check_migration()
+	_check_moves()
 	_check_perf_migration()
 	_check_placement_migration()
 	if failures == 0:
@@ -20,94 +24,67 @@ func run() -> void:
 	finish()
 
 
-## Retired keys and deprecations run on every file; the only version step is the schema-11 split.
+## Every defined move runs first; the sweep then drops every key no declaration owns, and the
+## block each removal empties.
 func _check_migration() -> void:
 	var current: Dictionary = MIGRATIONS.migrate({
 		"version": DOCUMENT.SCHEMA_VERSION,
 		"pose1_forward": 0.3,
 		"relationship": {"ignore_gates": true, "promiscuity": "any"},
 		"features": {"act_chat": true, "blush_arc": true, "hud_readouts": true},
-		"anatomy": {"genital_yaw_deg": 1.0, "skeleton_overlay": true, "skin_tone": 0.4},
-	}, DOCUMENT.SCHEMA_VERSION)
-	check(current.has("pose1_forward"), "a current file skips a dropped pre-0.7 rename")
+		"anatomy": {"anal_scale": 1.1, "skeleton_overlay": true, "skin_tone": 0.4},
+		"history": {"bad_hurt": 3.0},
+		"ui": {"sections": {"general/General": false}},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
+	check(not current.has("pose1_forward"), "an undeclared top-level key is dropped")
+	check(int(current.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
+		"the schema stamp survives the sweep")
 	var relationship: Dictionary = current.get("relationship", {})
-	check(not relationship.has("ignore_gates"), "a retired setting is erased on a current file")
+	check(not relationship.has("ignore_gates"), "an undeclared key leaves a live block")
 	check(str(relationship.get("promiscuity", "")) == "any",
-		"a retired setting leaves its neighbour alone")
+		"a declared setting beside it survives")
 	var features: Dictionary = current.get("features", {})
-	check(not features.has("act_chat"), "a retired key is erased on a current file")
-	check(not features.has("blush_arc"), "the dropped blush arc is erased on a current file")
-	check(bool(features.get("hud_readouts", false)), "a live key survives the retired-key pass")
+	check(not features.has("act_chat") and not features.has("blush_arc"),
+		"every undeclared feature key is dropped")
+	check(bool(features.get("hud_readouts", false)),
+		"a declared feature survives the sweep")
 	var anatomy: Dictionary = current.get("anatomy", {})
-	check(not anatomy.has("skeleton_overlay"),
-		"a retired overlay key is erased on a current file")
-	check(near(float(anatomy.get("genital_yaw_deg", 0.0)), 1.0),
-		"the overlay's neighbour survives the retired-key pass")
-	check(near(float(anatomy.get("skin_tone", 0.0)), 0.4),
-		"a stored skin tone is kept as a number")
+	check(not anatomy.has("skeleton_overlay"), "an undeclared anatomy key is dropped")
+	check(near(float(anatomy.get("anal_scale", 0.0)), 1.1)
+		and near(float(anatomy.get("skin_tone", 0.0)), 0.4),
+		"a declared anatomy value survives")
+	check(not current.has("history"), "a block the sweep empties is pruned")
+	var ui: Dictionary = current.get("ui", {})
+	var sections: Dictionary = ui.get("sections", {})
+	check(sections.has("general/General") and not bool(sections.get("general/General", true)),
+		"the free-form section state survives the sweep")
 
-	# The History, Neglect tolerance and idle-Heat rows are fixed values now; their blocks and
-	# keys are erased whole, and a sparse block loses only the retired rows.
-	var retired: Dictionary = MIGRATIONS.migrate({
+	# A sparse block loses only its undeclared rows; a block it empties disappears whole.
+	var sparse: Dictionary = MIGRATIONS.migrate({
 		"version": DOCUMENT.SCHEMA_VERSION,
-		"history": {"bad_hurt": 3.0, "offer_min_s": 120.0},
-		"tolerance": {"normal_stop": 5.0},
-		"cues": {"base_stable_seconds": 3.0, "reaction_max_age_seconds": 31.0},
-		"talk": {"receptive_seconds": 9.0},
-		"anatomy": {"wink_min_s": 8.0, "wink_peak": 0.8, "fluid_alpha": 0.2,
-			"drip": 0.1, "anal_scale": 1.1, "skin_tone": 0.4},
-		"caress": {"normal_deg_s": 120.0, "contact_smooth": 24.0, "hover_m": 0.02},
-		"features": {"standing_body_sway": false, "missionary_body_motion": true,
-			"idle_camera_sway": true, "caress_reach_shoulder_m": 0.0,
-			"hud_readouts": true},
-		"relationship": {"promiscuity": "any"},
-		"thrust": {"travel": 0.5, "orientation": "up"},
 		"presentation": {"act": {"climax_mode": "fluster"},
-			"missionary": {"size": 0.5, "part_inset_m": 0.0},
+			"missionary": {"free_look": true, "part_inset_m": 0.0},
 			"standing": {"chest_back_m": 0.0, "gap_offset_m": 0.1}},
-	}, DOCUMENT.SCHEMA_VERSION)
-	check(not retired.has("history"), "an emptied history block is pruned")
-	check(not retired.has("tolerance"), "an emptied tolerance block is pruned")
-	check(not retired.has("cues"), "an emptied cues block is pruned")
-	check(not retired.has("talk"), "an emptied talk block is pruned")
-	var retired_presentation: Dictionary = retired.get("presentation", {})
-	check(not retired_presentation.has("act"), "the dropped climax face block is pruned")
-	check(near(float((retired_presentation.get("missionary", {}) as Dictionary)
-		.get("size", 0.0)), 0.5), "the pose block beside it survives")
-	var retired_missionary: Dictionary = retired_presentation.get("missionary", {})
-	check(not retired_missionary.has("part_inset_m"), "the retired cock inset is erased")
-	var retired_standing: Dictionary = retired_presentation.get("standing", {})
-	check(not retired_standing.has("chest_back_m"), "the retired chest back is erased")
-	check(near(float(retired_standing.get("gap_offset_m", 0.0)), 0.1),
+		"thrust": {"travel": 0.5, "orientation": "up"},
+		"caress": {"normal_deg_s": 120.0, "hover_m": 0.02},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
+	var sparse_presentation: Dictionary = sparse.get("presentation", {})
+	check(not sparse_presentation.has("act"), "the emptied climax block is pruned")
+	var sparse_missionary: Dictionary = sparse_presentation.get("missionary", {})
+	check(not sparse_missionary.has("part_inset_m"), "an undeclared pose key is dropped")
+	check(bool(sparse_missionary.get("free_look", false)), "a declared pose flag survives")
+	var sparse_standing: Dictionary = sparse_presentation.get("standing", {})
+	check(not sparse_standing.has("chest_back_m"), "the undeclared chest back is dropped")
+	check(near(float(sparse_standing.get("gap_offset_m", 0.0)), 0.1),
 		"the standing row beside it survives")
-	var retired_caress: Dictionary = retired.get("caress", {})
-	check(not retired_caress.has("normal_deg_s") and not retired_caress.has("contact_smooth"),
-		"the fixed caress smoothing rows are erased")
-	check(near(float(retired_caress.get("hover_m", 0.0)), 0.02),
-		"a live caress value survives the retirement")
-	var retired_thrust: Dictionary = retired.get("thrust", {})
-	check(not retired_thrust.has("travel"), "the unread hip back-off is erased")
-	check(str(retired_thrust.get("orientation", "")) == "up",
-		"the thrust neighbour survives the retirement")
-	var retired_anatomy: Dictionary = retired.get("anatomy", {})
-	check(not retired_anatomy.has("wink_min_s") and not retired_anatomy.has("wink_peak")
-		and not retired_anatomy.has("fluid_alpha") and not retired_anatomy.has("drip"),
-		"the fixed anatomy heat rows are erased")
-	check(near(float(retired_anatomy.get("anal_scale", 0.0)), 1.1)
-		and near(float(retired_anatomy.get("skin_tone", 0.0)), 0.4),
-		"a live anatomy value survives the retirement")
-	var retired_features: Dictionary = retired.get("features", {})
-	check(not retired_features.has("standing_body_sway"),
-		"the unconditional body sway flag is erased")
-	check(not retired_features.has("missionary_body_motion")
-		and not retired_features.has("idle_camera_sway"),
-		"the always-on feature flags are erased")
-	check(not retired_features.has("caress_reach_shoulder_m"),
-		"the fixed caress reach is erased")
-	check(bool(retired_features.get("hud_readouts", false)),
-		"a live feature survives the sway retirement")
-	check(str((retired.get("relationship", {}) as Dictionary)
-		.get("promiscuity", "")) == "any", "pruning a retired block leaves its neighbour alone")
+	var sparse_thrust: Dictionary = sparse.get("thrust", {})
+	check(not sparse_thrust.has("travel"), "the undeclared hip travel is dropped")
+	check(str(sparse_thrust.get("orientation", "")) == "up",
+		"the thrust neighbour survives")
+	var sparse_caress: Dictionary = sparse.get("caress", {})
+	check(not sparse_caress.has("normal_deg_s"), "the undeclared caress smoothing is dropped")
+	check(near(float(sparse_caress.get("hover_m", 0.0)), 0.02),
+		"a live caress value survives the sweep")
 
 	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.
 	var older: Dictionary = MIGRATIONS.migrate({
@@ -115,7 +92,7 @@ func _check_migration() -> void:
 		"default": {"act_prompts": {"cue": ["old"]}, "event_prompts": {"climax": "old"}},
 		"characters": {"fluttershy": {"act_prompts": {"cue": ["old"]},
 			"event_prompts": {"climax": "old"}}},
-	}, DOCUMENT.SCHEMA_VERSION - 1)
+	}, DOCUMENT.SCHEMA_VERSION - 1, C._decl_order)
 	var prompt_paths: Array = []
 	for path: String in _flatten_paths(older):
 		if path.ends_with("act_prompts") or path.ends_with("event_prompts"):
@@ -124,8 +101,60 @@ func _check_migration() -> void:
 		"no prompt override survives the schema-11 step: %s" % str(prompt_paths))
 	var unchanged: Dictionary = {"version": DOCUMENT.SCHEMA_VERSION, "default": {"cue_gap": 15.0},
 		"characters": {"fluttershy": {"cue_gap": 16.0}}}
-	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION) == unchanged,
-		"a current file has no structural step")
+	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION,
+		C._decl_order) == unchanged, "a current file runs no migration step")
+
+
+## A move lands on a live setting or on another move's old path, so the sweep cannot swallow the
+## value a converter wrote; the dock's three switches chain into the one style pill.
+func _check_moves() -> void:
+	var declared: Dictionary = {}
+	for d: TYPES.Declaration in C._decl_order:
+		declared[d.path] = true
+	var moving: Dictionary = {}
+	for rule: DEPRECATIONS.Rule in DEPRECATIONS.rules():
+		moving[rule.path] = true
+	var live_paths: Array = []
+	var dead_targets: Array = []
+	for rule: DEPRECATIONS.Rule in DEPRECATIONS.rules():
+		if declared.has(rule.path):
+			live_paths.append(rule.path)
+		if not rule.target.is_empty() and not declared.has(rule.target) \
+				and not moving.has(rule.target):
+			dead_targets.append("%s -> %s" % [rule.path, rule.target])
+	check(live_paths.is_empty(), "no move names a live setting: %s" % str(live_paths))
+	check(dead_targets.is_empty(), "every move target is live or another move: %s"
+		% str(dead_targets))
+
+	var shown: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"anatomy": {"hide_dock": false, "dock_color": "genitals"},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
+	var shown_anatomy: Dictionary = shown.get("anatomy", {})
+	check(str(shown_anatomy.get("dock_style", "")) == "genitals",
+		"a shown dock keeps the colour")
+	check(not shown_anatomy.has("hide_dock") and not shown_anatomy.has("dock_color"),
+		"the dock's old keys are swept")
+	var hidden: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"anatomy": {"hide_dock": true, "dock_color": "genitals"},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
+	check(str((hidden.get("anatomy", {}) as Dictionary).get("dock_style", "")) == "hide",
+		"a hidden dock overrides the colour")
+
+	var thrust: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"thrust": {"pixels_per_full": 400.0},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order).get("thrust", {})
+	check(near(float(thrust.get("pixels_per_cm", 0.0)), 20.0),
+		"a full-stroke sensitivity becomes pixels per centimetre")
+	var hull: Dictionary = MIGRATIONS.migrate({
+		"version": DOCUMENT.SCHEMA_VERSION,
+		"debug": {"pantyhose_hull_resolution": 8.0},
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order).get("debug", {})
+	check(near(float(hull.get("pantyhose_hull_width", 0.0)), 8.0)
+		and near(float(hull.get("pantyhose_hull_height", 0.0)), 8.0),
+		"the one hull precision seeds both cells")
 
 
 ## The old boolean perf switch becomes the output pill: on was print and panel, off was neither.
@@ -133,14 +162,14 @@ func _check_perf_migration() -> void:
 	var enabled: Dictionary = MIGRATIONS.migrate({
 		"version": DOCUMENT.SCHEMA_VERSION,
 		"debug_perf": true,
-	}, DOCUMENT.SCHEMA_VERSION)
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
 	check(str(enabled.get("perf_mode", "")) == "both",
 		"the old perf switch on becomes Both")
 	check(not enabled.has("debug_perf"), "the old perf key is erased")
 	var disabled: Dictionary = MIGRATIONS.migrate({
 		"version": DOCUMENT.SCHEMA_VERSION,
 		"debug_perf": false,
-	}, DOCUMENT.SCHEMA_VERSION)
+	}, DOCUMENT.SCHEMA_VERSION, C._decl_order)
 	check(str(disabled.get("perf_mode", "")) == "none",
 		"the old perf switch off becomes None")
 	check(not disabled.has("debug_perf"), "the old perf key is erased when off")

@@ -99,10 +99,12 @@ A file that cannot be read, is empty, is not an object or carries a newer schema
 an invalid suffix and replaced from the shipped defaults, and the two files are checked separately,
 so a bad characters file never discards the settings file. A schema-10 file is split into the
 settings and characters documents, and a characters file that is already present wins over copies
-in the settings file. Anything older than that split keeps its retired keys, which this build
-ignores; the missing declarations take their shipped defaults and that loss is accepted. Retired
-keys are erased on load, and a retired setting declares the replacement it maps onto when it has
-one.
+in the settings file. Anything older than that split loses whatever this build no longer declares;
+the missing declarations take their shipped defaults and that loss is accepted. A load runs every
+defined move first and then keeps only the declared settings and the state the code owns: any other
+key is erased and the block it empties is dropped, so a retired setting is a declaration removed
+from the catalogue, not an entry in a list. A setting whose stored value moves onto its replacement
+declares that move.
 
 A write rebuilds both documents from one in-memory view. The pair is not atomic: a failed write
 leaves the edit live in memory but unsaved and logs both the path and the errors. Hand editing is

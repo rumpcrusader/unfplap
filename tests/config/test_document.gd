@@ -92,13 +92,14 @@ func _check_load_pipeline() -> void:
 
 	var existing_paths := _pair(root.path_join("existing"))
 	_write_json(existing_paths["settings"], {"version": DOCUMENT.SCHEMA_VERSION,
-		"debug_mode": true})
+		"debug_mode": true, "old": {"radius": 0.4}})
 	_write_json(existing_paths["characters"], {"version": DOCUMENT.SCHEMA_VERSION,
 		"characters": {"fluttershy": {"preferences": {"intensity": "soft"}}}})
 	var existing := DOCUMENT.load(existing_paths, C._decl_order)
 	var existing_data: Dictionary = existing["data"]
 	check(bool(existing_data.get("debug_mode", false)),
 		"an existing player keeps the saved value")
+	check(not existing_data.has("old"), "an existing player drops an undeclared block")
 	check((existing_data.get("characters", {}) as Dictionary).has("fluttershy"),
 		"an existing player keeps the character document")
 	check(int(existing_data.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
@@ -540,8 +541,8 @@ func _check_player_split() -> void:
 	check(FileAccess.get_file_as_string(characters_path) == characters_before,
 		"a current character document reloads unchanged")
 	var current := _read_json(path)
-	check(MIGRATIONS.migrate(current.duplicate(true), DOCUMENT.SCHEMA_VERSION) == current,
-		"a current file runs no migration step")
+	check(MIGRATIONS.migrate(current.duplicate(true), DOCUMENT.SCHEMA_VERSION,
+		C._decl_order) == current, "a current file runs no migration step")
 
 
 ## Both files present is a recovery: the new character document wins and the old copies in the

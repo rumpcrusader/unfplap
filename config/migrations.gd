@@ -1,161 +1,26 @@
 extends RefCounted
-## The player document's version steps, the retired-key erasure and the legacy placement import.
-## Every step runs on a detached document and returns it; the caller owns the write.
+## The player settings document's migration: the value-carrying moves, the undeclared-key sweep,
+## the one-time structural steps and the legacy placement import. Every step runs on a detached
+## document and returns it; the caller owns the write.
 
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const DEPRECATIONS := preload("res://mods/unfplap/config/deprecations.gd")
+const TYPES := preload("res://mods/unfplap/config/types.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/migrations")
 
-## Keys the mod no longer reads. Erased on every load: the load writes the merged cache back, so
-## an ignored key would otherwise persist forever.
-const RETIRED_PATHS := [
-	"features.act_chat",
-	"features.act_text_only_ponese",
-	"features.anatomy_align",
-	"features.bed_creaks",
-	"features.blush_arc",
-	"features.body_sway",
-	"features.camera_inertia",
-	"features.camera_rock",
-	"features.cuddle_override",
-	"features.dock_tail_follow",
-	"features.ear_twitch",
-	"features.hold_sway",
-	"features.idle_camera_sway",
-	"features.lean_return",
-	"features.missionary_body_motion",
-	"features.pose1_ignore_bed_collision",
-	"features.press_y_starts_sex",
-	"features.readiness_hud",
-	"features.rump_blush",
-	"features.settings_tab",
-	"features.thrust_camera_rock",
-	"features.thrust_tail_dock_jiggle",
-	"anatomy.anal_height_mm",
-	"anatomy.anal_ring",
-	"anatomy.anal_still",
-	"anatomy.reseat_tails",
-	"anatomy.skeleton_overlay",
-	"anatomy.strip_scale",
-	"anatomy.strip_width",
-	"anatomy.vulva_out_mm",
-	"presentation.lean_back_m",
-	"presentation.act.climax_mode",
-	"presentation.standing.hip_drop_m",
-	"presentation.standing.idle_sway_side",
-	"presentation.standing.kiss.forelegs",
-	"presentation.standing.max_shaft_angle_deg",
-	"presentation.standing.rump_follow",
-	"presentation.standing.smack.sound",
-	"thrust.camera_bob",
-	"thrust.camera_motion",
-	"auto_thrust.pace_step",
-	"anatomy.wink_peak",
-]
-
-## Debug rows that became fixed values. They carry no replacement path, so the load erases the
-## key itself; `RETIRED_EMPTY_PARENTS` then drops what they leave empty.
-const RETIRED_DEBUG_PATHS := [
-	"history.apology_repair",
-	"history.bad_hurt",
-	"history.decay_amount",
-	"history.decay_days",
-	"history.good_comfort",
-	"history.good_repair",
-	"history.great_comfort",
-	"history.great_repair",
-	"history.max_comfort",
-	"history.max_hurt",
-	"history.mild_hurt",
-	"history.offer_block_hurt",
-	"history.reminder_hurt",
-	"history.severe_hurt",
-	"history.withdraw_hurt",
-	"history.bad_max",
-	"history.early_grace_s",
-	"history.good_min",
-	"history.min_thrusts",
-	"history.p_dislike",
-	"history.p_miss",
-	"history.p_severe",
-	"history.p_silence",
-	"history.w_climax",
-	"history.w_motion",
-	"history.w_not_early",
-	"history.w_talk",
-	"history.w_touch",
-	"history.offer_base_s",
-	"history.offer_comfort_scale",
-	"history.offer_min_s",
-	"history.offer_weight_base",
-	"history.offer_weight_comfort",
-	"history.offer_weight_hurt",
-	"tolerance.decay_amount",
-	"tolerance.decay_seconds",
-	"tolerance.dislike_amount",
-	"tolerance.forgiving_warning",
-	"tolerance.like_relief",
-	"tolerance.normal_cooldown_s",
-	"tolerance.normal_stop",
-	"tolerance.normal_warning_1",
-	"tolerance.normal_warning_2",
-	"tolerance.strict_cooldown_s",
-	"tolerance.strict_stop",
-	"tolerance.strict_warning",
-	"anatomy.wink_min_s",
-	"anatomy.wink_max_s",
-	"anatomy.heat_rest_open",
-	"anatomy.wink_open_min",
-	"anatomy.wink_open_max",
-	"anatomy.wink_timing",
-	"anatomy.fluid_size",
-	"anatomy.fluid_y_speed",
-	"anatomy.drip",
-	"anatomy.fluid_alpha",
-	"features.standing_body_sway",
-	"features.caress_reach_shoulder_m",
-	"caress.contact_smooth",
-	"caress.normal_deg_s",
-	"presentation.missionary.caress.contact_smooth",
-	"presentation.missionary.caress.normal_deg_s",
-	"presentation.missionary.part_inset_m",
-	"presentation.standing.chest_back_m",
-	"thrust.travel",
-	"cues.base_stable_seconds",
-	"cues.demand_gap_seconds",
-	"cues.demand_repeat_seconds",
-	"cues.max_age_seconds",
-	"cues.override_seconds",
-	"cues.override_stable_seconds",
-	"cues.overwhelmed_seconds",
-	"cues.reaction_max_age_seconds",
-	"cues.release_hold_seconds",
-	"cues.utterance_gap_seconds",
-	"talk.receptive_seconds",
-	"talk.talk_cooldown_seconds",
-	"talk.touch_cooldown_seconds",
-]
-
-## Parents the retired rows leave empty; a block that still has live rows stays.
-const RETIRED_EMPTY_PARENTS := [
-	"presentation.act",
-	"presentation.standing.kiss",
-	"presentation.standing.smack",
-	"cues",
-	"talk",
-	"history",
-	"tolerance",
-]
+## The one placement block whose non-scoped children are per-mare rows, owned by the character
+## document rather than the settings document.
+const PLACEMENT_BLOCK := "anatomy.placement"
 
 
-## Retired settings, then the single structural step. The retired entries run on every file, so a
-## retired key can never linger; the version gate keeps the split to one run. A file older than
-## that split keeps the keys this build no longer declares: the merge fills those declarations
-## from the shipped defaults, and the silent reset of those settings is accepted.
-static func migrate(data: Dictionary, version: int) -> Dictionary:
+## The defined moves first, then the sweep: every value-carrying rename, the schema-gated structural
+## step, and only then the removal of every key no declaration owns. Retiring a setting is deleting
+## its declaration; no list names it.
+static func migrate(data: Dictionary, version: int,
+		declarations: Array[TYPES.Declaration]) -> Dictionary:
 	for rule: DEPRECATIONS.Rule in DEPRECATIONS.rules():
 		var value: Variant = DOCUMENT.read_path(data, rule.path, null)
 		# A dictionary at a retired leaf is the new nested block that shares its name, not a value
@@ -163,32 +28,47 @@ static func migrate(data: Dictionary, version: int) -> Dictionary:
 		if value == null or value is Dictionary:
 			continue
 		var mapped := rule.apply(value)
-		DOCUMENT.erase_path(data, rule.path)
 		for key: Variant in mapped.keys():
 			DOCUMENT.write_path(data, str(key), mapped[key])
-	data = normalize_retired_keys(data)
-	if version >= DOCUMENT.SCHEMA_VERSION:
-		return data
-	return migrate_to_11(data)
+	if version < DOCUMENT.SCHEMA_VERSION:
+		data = migrate_to_11(data)
+	return drop_undeclared(data, declarations)
+
+
+## Drop every key the declarations do not own, and the block each removal empties. The profile and
+## the roster are open-ended layers, and a per-mare placement row belongs to the character document,
+## so those subtrees stay whole; the two scoped placement rows are settings and are swept.
+static func drop_undeclared(data: Dictionary,
+		declarations: Array[TYPES.Declaration]) -> Dictionary:
+	var known: Dictionary = {"version": true, "ui.sections": true, "default": true,
+		"characters": true}
+	for d: TYPES.Declaration in declarations:
+		known[d.path] = true
+	return _keep(data, "", known)
+
+
+## One block trimmed to the known paths. A block left empty is not carried into the result, so the
+## parents the sweep empties disappear with it.
+static func _keep(block: Dictionary, prefix: String, known: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: Variant in block.keys():
+		var name := str(key)
+		var path := name if prefix.is_empty() else prefix + "." + name
+		var value: Variant = block[key]
+		var per_mare := prefix == PLACEMENT_BLOCK and name != "default" and name != "anon"
+		if known.has(path) or per_mare:
+			out[name] = value
+		elif value is Dictionary:
+			var kept := _keep(value, path, known)
+			if not kept.is_empty():
+				out[name] = kept
+	return out
 
 
 ## Schema 11: the player's profile moves to the character document and the prompt overrides go.
 static func migrate_to_11(data: Dictionary) -> Dictionary:
 	DOCUMENT.drop_prompt_overrides(data)
 	data = PROFILE.normalize_character_overrides(data)
-	return data
-
-
-## Erase every retired path and drop the sub-blocks it leaves empty.
-static func normalize_retired_keys(data: Dictionary) -> Dictionary:
-	for path: String in RETIRED_PATHS:
-		DOCUMENT.erase_path(data, path)
-	for path: String in RETIRED_DEBUG_PATHS:
-		DOCUMENT.erase_path(data, path)
-	for parent: String in RETIRED_EMPTY_PARENTS:
-		var node: Variant = DOCUMENT.read_path(data, parent, null)
-		if node is Dictionary and (node as Dictionary).is_empty():
-			DOCUMENT.erase_path(data, parent)
 	return data
 
 

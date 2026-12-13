@@ -358,10 +358,10 @@ static func fill_pose_defaults(template: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the shipped base and the load
 ## The whole player-document load: both files read, imported and split, the character overrides
-## normalised, the version steps run, the legacy placement folded in, the migration reported, the
-## shipped base merged and the schema stamped. An empty `data` means the shipped documents cannot
-## be used, so no player file is migrated or read over them. The caller writes the pair and archives
-## the two legacy paths.
+## normalised, the legacy placement folded in, the defined moves and version steps run, the
+## undeclared keys swept, the migration reported, the shipped base merged and the schema stamped.
+## An empty `data` means the shipped documents cannot be used, so no player file is migrated or read
+## over them. The caller writes the pair and archives the two legacy paths.
 static func load(paths: Dictionary, declarations: Array[TYPES.Declaration]) -> Dictionary:
 	var base := shipped_base(declarations)
 	if base.is_empty():
@@ -376,16 +376,17 @@ static func load(paths: Dictionary, declarations: Array[TYPES.Declaration]) -> D
 	if bool(moved["recovered"]):
 		L.warning("kept the character data in %s and erased it from %s", [
 			str(paths["characters"]), path])
+	var file_version := int(stored["settings_version"])
 	var before := attach_characters(data.duplicate(true), characters)
 	data = attach_characters(data, characters)
-	var file_version := int(stored["settings_version"])
-	data = MIGRATIONS.migrate(data, file_version)
 	# A current file still imports a legacy placement file that appeared after the schema bump
 	# (for example a copied profile); the caller archives the two files once its write succeeds.
+	# The undeclared keys are swept last, so every defined move still finds its input.
 	var legacy := MIGRATIONS.normalize_anatomy_placement(data, path.get_base_dir(),
 		func(prefix: String) -> Dictionary:
 			return default_block(declarations, prefix))
 	data = legacy["data"]
+	data = MIGRATIONS.migrate(data, file_version, declarations)
 	log_migration(path, before, data, file_version)
 	data = merge(base, data)
 	data["version"] = SCHEMA_VERSION

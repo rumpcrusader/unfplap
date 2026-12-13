@@ -11,7 +11,6 @@ const SEX_READY := preload("res://mods/unfplap/debug/actions/sex_ready.gd")
 const DEEP_STRETCH := preload("res://mods/unfplap/debug/actions/deep_stretch.gd")
 const GIVE_STOOL := preload("res://mods/unfplap/debug/actions/give_stool.gd")
 const CYCLE_HEAT := preload("res://mods/unfplap/debug/actions/cycle_heat.gd")
-const CYCLE_DIESTRUS := preload("res://mods/unfplap/debug/actions/cycle_diestrus.gd")
 const FORCE_TOLERANCE_WARNING := preload("res://mods/unfplap/debug/actions/force_tolerance_warning.gd")
 const FORCE_TOLERANCE_STOP := preload("res://mods/unfplap/debug/actions/force_tolerance_stop.gd")
 const FORCE_CLIMAX := preload("res://mods/unfplap/debug/actions/force_climax.gd")
@@ -50,7 +49,6 @@ const ACTIONS := {
 	"deep_stretch": DEEP_STRETCH,
 	"give_stool": GIVE_STOOL,
 	"cycle_heat": CYCLE_HEAT,
-	"cycle_diestrus": CYCLE_DIESTRUS,
 	"force_tolerance_warning": FORCE_TOLERANCE_WARNING,
 	"force_tolerance_stop": FORCE_TOLERANCE_STOP,
 	"force_climax": FORCE_CLIMAX,

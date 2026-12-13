@@ -28,7 +28,7 @@ const CONSUMER_IDS := [
 	"history.tiers.hint", "history.lines", "history.lines.reminder", "history.lines.complaint",
 	"history.lines.ask", "history.lines.refusal_stop", "history.lines.refusal",
 	"relationship.stages", "relationship.tones", "relationship.memory",
-	"cycle.heat", "cycle.diestrus",
+	"cycle.heat",
 	"beats",
 	"body_change.offer",
 ]

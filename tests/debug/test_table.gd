@@ -54,7 +54,7 @@ func _check_roots() -> void:
 
 func _check_pages() -> void:
 	check(TABLE.wheel_actions("mare") == [
-		"show_data", "bed_cuddle", "cycle_heat", "cycle_diestrus", "sex_ready",
+		"show_data", "bed_cuddle", "cycle_heat", "sex_ready",
 		"deep_stretch"], "the Mare page order is stable")
 	check(TABLE.wheel_actions("act") == [
 		"show_data", "force_climax", "force_tolerance_warning", "force_tolerance_stop",
@@ -118,12 +118,8 @@ func _check_registry() -> void:
 			check(not _wheel_has(name), "the wheel leaves the anatomy action %s out" % name)
 	check(str(TABLE.ACTIONS["cycle_heat"].get("phase", "")) == "heat",
 		"cycle heat carries its phase")
-	check(str(TABLE.ACTIONS["cycle_diestrus"].get("phase", "")) == "diestrus",
-		"cycle diestrus carries its phase")
 	check(str(TABLE.ACTIONS["cycle_heat"].get("match_label", "")) == "Clear heat",
 		"cycle heat carries its Clear label")
-	check(str(TABLE.ACTIONS["cycle_diestrus"].get("match_label", "")) == "Clear diestrus",
-		"cycle diestrus carries its Clear label")
 	check(not bool(TABLE.ACTIONS["bed_cuddle"].get("panel", true)),
 		"the bed cuddle is wheel-only")
 	check(str(TABLE.ACTIONS["bed_cuddle"].get("short", "")) == "Bed cuddle",
@@ -227,13 +223,9 @@ func _check_labels() -> void:
 		"cycle heat shows Clear in heat")
 	check(TABLE.action_short("cycle_heat", node) == "Clear heat",
 		"the short cycle heat shows Clear in heat")
-	check(TABLE.action_label("cycle_diestrus", node) == "Force diestrus",
-		"cycle diestrus stays Force in heat")
-	node.phase = "diestrus"
-	check(TABLE.action_label("cycle_diestrus", node) == "Clear diestrus",
-		"cycle diestrus shows Clear in diestrus")
+	node.phase = "normal"
 	check(TABLE.action_label("cycle_heat", node) == "Force heat",
-		"cycle heat returns to Force in diestrus")
+		"cycle heat returns to Force outside heat")
 	node.free()
 
 

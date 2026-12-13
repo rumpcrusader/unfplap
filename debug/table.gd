@@ -55,15 +55,6 @@ const ACTIONS := {
 		"match_label": "Clear heat",
 		"match_short": "Clear heat",
 	},
-	"cycle_diestrus": {
-		"label": "Force diestrus",
-		"help": "Turn the aimed mare off for this session, or clear diestrus when she is already in it.",
-		"panel": false,
-		"short": "Force diestrus",
-		"phase": "diestrus",
-		"match_label": "Clear diestrus",
-		"match_short": "Clear diestrus",
-	},
 	"force_tolerance_warning": {
 		"label": "Force neglect warning",
 		"help": "Trigger the active act's next neglect warning.",
@@ -159,7 +150,7 @@ const ACTIONS := {
 const WHEEL_PAGES := {
 	"mare": {
 		"title": "Mare",
-		"actions": ["show_data", "bed_cuddle", "cycle_heat", "cycle_diestrus", "sex_ready",
+		"actions": ["show_data", "bed_cuddle", "cycle_heat", "sex_ready",
 			"deep_stretch"],
 	},
 	"act": {

@@ -1,18 +1,16 @@
 extends RefCounted
-## integration: each mare's monthly cycle, in game days:
-## a week of heat, then two days turned off. Her id sets where she is in it, so ponies are not all
-## in step and each keeps the same dates. The phase is derived, never saved.
+## integration: each mare's monthly cycle, in game days: a week of heat, then normal until the
+## month wraps. Her id sets where she is in it, so ponies are not all in step and each keeps the
+## same dates. The phase is derived, never saved.
 
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 
 const HEAT := "heat"
-const DIESTRUS := "diestrus"
 const NORMAL := "normal"
 
 const MONTH_DAYS := 30.0
 const HEAT_DAYS := 7.0
-const DIESTRUS_DAYS := 2.0
 
 ## Idle heat display: one wink every configured gap, sometimes in a burst. The roll is 5%
 ## triple, 25% double and 70% single.
@@ -20,7 +18,7 @@ const WINK_TRIPLE_BELOW := 0.05
 const WINK_DOUBLE_BELOW := 0.30
 
 ## Debug-only session overrides, by pony id. Never saved, and honoured even with the feature off so
-## the lab can test heat and diestrus without waiting in-game days.
+## the lab can test heat without waiting in-game days.
 static var _overrides: Dictionary = {}
 
 
@@ -32,21 +30,12 @@ static func offset(id: String) -> float:
 ## Phase for a position in the cycle, wrapped at MONTH_DAYS.
 static func phase_at(at: float) -> String:
 	var day := fposmod(at, MONTH_DAYS)
-	if day < HEAT_DAYS:
-		return HEAT
-	if day < HEAT_DAYS + DIESTRUS_DAYS:
-		return DIESTRUS
-	return NORMAL
+	return HEAT if day < HEAT_DAYS else NORMAL
 
 
 ## Phase for a world day and mare id.
 static func phase(day: float, id: String) -> String:
 	return phase_at(day + offset(id))
-
-
-## She starts and offers sex in heat and normal, but not in diestrus.
-static func allows_sex(phase_name: String) -> bool:
-	return phase_name != DIESTRUS
 
 
 ## Seconds until the next idle heat wink. A reversed pair is sorted, so the two settings cannot
@@ -64,9 +53,9 @@ static func wink_burst_count(roll: float) -> int:
 	return 1
 
 
-## Private note for the normal dialogue prompt. Empty in normal.
+## Private note for the normal dialogue prompt. Empty outside heat.
 static func prompt_note(phase_name: String) -> String:
-	if phase_name != HEAT and phase_name != DIESTRUS:
+	if phase_name != HEAT:
 		return ""
 	var rows: Dictionary = PROMPTS_DATA.prompts_block("cycle")
 	return PROMPT_TEXT.render(str(rows.get(phase_name, "")), {})
@@ -79,7 +68,7 @@ static func override_for(id: String) -> String:
 
 ## Set one pony's session override, or clear it with "". Any other value is ignored.
 static func debug_set_override(id: String, phase_name: String) -> void:
-	if phase_name in [HEAT, DIESTRUS, NORMAL]:
+	if phase_name in [HEAT, NORMAL]:
 		_overrides[id] = phase_name
 	elif phase_name.is_empty():
 		_overrides.erase(id)

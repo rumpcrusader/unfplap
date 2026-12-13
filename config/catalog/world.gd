@@ -16,10 +16,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		["Soulmates", "Head Over Hooves", "Marefriend / Coltfriend", "New Couple", "Crush", "Any Adult"],
 		"Promiscuity", "Lowest relationship level for sex.", WORLD, ""))
 
-	## Gives mares the 30-day cycle: heat warms faster and offers sooner, diestrus is Context.
+	## Gives mares the 30-day cycle: heat warms faster and offers sooner.
 	out.append(TYPES.flag("estrus_cycle", "features.estrus_cycle",
 		"Enable estrus cycle",
-		"Give mares a 30-day cycle: seven days of heat, two days turned off, then normal. In heat they warm faster and offer sooner; in diestrus they refuse sex.", WORLD, ""))
+		"Give mares a 30-day cycle: seven days of heat, then normal. In heat they warm faster and offer sooner.", WORLD, ""))
 
 	## Adds a thrust-paced interjection instruction to her cue lines; off keeps her sentences
 	## whole.

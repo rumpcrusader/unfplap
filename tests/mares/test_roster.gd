@@ -40,6 +40,12 @@ class FakeBonds extends RefCounted:
 
 class FakeRuntime extends Node:
 	var bonds: Object = FakeBonds.new()
+	var ladders: Dictionary = {}
+	var ladder_total := 0
+
+	func ladder(id: String) -> Dictionary:
+		ladder_total += 1
+		return ladders.get(id, {})
 
 
 class FakeContext extends Node:
@@ -48,6 +54,7 @@ class FakeContext extends Node:
 
 class FakeWorld extends Node:
 	var world_context: Node = null
+	var relationship_runtime: Node = null
 	var mares: Array = []
 
 
@@ -95,7 +102,7 @@ class FakeAnatomy extends ANATOMY:
 		rests.append(open)
 
 
-## The roster with its anatomy nodes swapped for recorders, so a pass can be observed without a rig.
+## The roster with its anatomy nodes swapped for recorders, so a cycle can be observed without a rig.
 class FakeAnatomyRoster extends MARES:
 	var made: Array[FakeAnatomy] = []
 
@@ -107,6 +114,7 @@ class FakeAnatomyRoster extends MARES:
 
 var _context: FakeContext
 var _world: FakeWorld
+var _runtime: FakeRuntime
 var _player: Node3D
 var _mares: MARES
 var _audio: StubAudio
@@ -119,6 +127,10 @@ func before() -> void:
 	_world = FakeWorld.new()
 	_world.world_context = _context
 	_world.add_child(_context)
+	_runtime = FakeRuntime.new()
+	_runtime.ladders["memo_mare"] = {"friendship": {}, "love": {"level": 2}}
+	_world.relationship_runtime = _runtime
+	_world.add_child(_runtime)
 	root.add_child(_world)
 	_player = Node3D.new()
 	root.add_child(_player)
@@ -129,6 +141,7 @@ func before() -> void:
 	WORLD.bind_player(_player)
 	_mares = MARES.new(_make_initiator)
 	_audio = StubAudio.new()
+	root.add_child(_mares)
 	_mares.wire(_audio)
 
 
@@ -147,6 +160,7 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_durable_readiness()
+	_check_love_memo()
 	_check_reconciled()
 	_check_row_array_reused()
 	_check_nodes_created()
@@ -178,9 +192,7 @@ func _pony(id: String, young := false) -> FakePony:
 	pony.identity = identity
 	pony.set_meta("relationship_id", id)
 	if not young:
-		var runtime := FakeRuntime.new()
-		pony.add_child(runtime)
-		pony.set_meta("relationship_runtime", runtime)
+		pony.set_meta("relationship_runtime", _runtime)
 	root.add_child(pony)
 	return pony
 
@@ -215,7 +227,34 @@ func _check_durable_readiness() -> void:
 	pony.free()
 
 
-## The reconciled read: a new presented body is not the roster's answer until a pass reaches it.
+## A missing level row resolves the base game's ladder once; the game's own row then wins, and a
+## world close drops the memo.
+func _check_love_memo() -> void:
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
+		"a missing level row resolves the base game's ladder")
+	var calls := _runtime.ladder_total
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 2, "the memo repeats the same level")
+	check_eq(_runtime.ladder_total, calls, "a repeated lookup stops at the memo")
+	_context.state.bond_levels["memo_mare"] = {"love": 4}
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 4, "the game's own row wins")
+	check_eq(_runtime.ladder_total, calls, "a game row never calls the ladder")
+	_context.state.bond_levels.erase("memo_mare")
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
+		"the memo answers while no game row exists")
+	check_eq(_runtime.ladder_total, calls, "the memo is still the only source")
+	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
+		"an empty ladder is not a level")
+	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
+		"an empty ladder stays unresolved")
+	check_eq(_runtime.ladder_total, calls + 2, "an empty ladder is not memoised")
+	_mares.on_world_closed()
+	var before := _runtime.ladder_total
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
+		"the memo is resolved again after a world close")
+	check_eq(_runtime.ladder_total, before + 1, "a world close drops the memo")
+
+
+## The reconciled read: a new presented body is not the roster's answer until the scan reaches it.
 func _check_reconciled() -> void:
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
@@ -224,10 +263,10 @@ func _check_reconciled() -> void:
 	check(_mares.reconciled(handle), "a scanned body is reconciled")
 	var swap := _pony(MARE_ID)
 	handle.commit_transform(swap, BODY_FORM.default_form(swap))
-	check(not _mares.reconciled(handle), "a presented body the pass has not reached is not reconciled")
+	check(not _mares.reconciled(handle), "a presented body the scan has not reached is not reconciled")
 	_world.mares = [swap]
 	_scan_roster()
-	check(_mares.reconciled(handle), "the pass reconciles the presented body")
+	check(_mares.reconciled(handle), "the scan reconciles the presented body")
 	_world.mares = []
 	_scan_roster()
 	check(_mares.reconciled(handle), "a lost body has no roster answer")
@@ -249,6 +288,8 @@ func _check_row_array_reused() -> void:
 	check_not_null(row.anatomy, "the row carries her anatomy node")
 	check_not_null(row.initiator, "the row carries her initiator")
 	check_same(_mares.all_act_ready(), rows, "the roster reuses the one row array")
+	_scan_roster()
+	check_same(_mares.all_act_ready()[0], row, "a stable cycle reuses the row object")
 	_mares.on_world_closed()
 	check_same(_mares.all_act_ready(), rows, "a world close keeps the same array")
 	check_size(_mares.all_act_ready(), 0, "a world close empties the array")
@@ -331,7 +372,7 @@ func _check_one_mare_per_tick() -> void:
 	old.free()
 
 
-## Two live bodies can share a stable id while a body swaps; the pass lists her once. An unbound
+## Two live bodies can share a stable id while a body swaps; the scan lists her once. An unbound
 ## identity accepts the first body it meets; once the identity handle presents one of them, that
 ## body is the roster's answer even when the other comes first in the game array.
 func _check_duplicate_id() -> void:
@@ -378,7 +419,7 @@ func _check_smack_feed() -> void:
 
 
 ## The roster is the one place that knows both nodes, so it wires the heat schedule to the anatomy
-## node: once per pair on every pass, and again for a rebuilt anatomy node.
+## node: once per pair on every full sync, and again for a rebuilt anatomy node.
 func _check_heat_wiring() -> void:
 	var roster := FakeAnatomyRoster.new(_make_initiator)
 	var pony := _pony(MARE_ID)
@@ -396,17 +437,19 @@ func _check_heat_wiring() -> void:
 	heat.rest_changed.emit(HEAT.REST_OPEN)
 	check_eq(anatomy.rests, [HEAT.REST_OPEN], "one rest push arrives once")
 	_scan_roster(1.1, roster)
-	check_same(pony.get_node_or_null(ANATOMY.NODE_NAME), anatomy, "a repeated pass reuses the node")
-	check_size(heat.wink_ready.get_connections(), 1, "a repeated pass connects no second wink")
-	check_size(heat.rest_changed.get_connections(), 1, "a repeated pass connects no second rest")
+	check_same(pony.get_node_or_null(ANATOMY.NODE_NAME), anatomy, "a repeated cycle reuses the node")
+	check_size(heat.wink_ready.get_connections(), 1, "a repeated cycle connects no second wink")
+	check_size(heat.rest_changed.get_connections(), 1, "a repeated cycle connects no second rest")
 	heat.wink_ready.emit(1)
-	check_eq(anatomy.winks, [2, 1], "a push after a repeated pass still arrives once")
-	# A rebuilt anatomy node is a new target, so the pass wires the new pair and only that one.
+	check_eq(anatomy.winks, [2, 1], "a push after a repeated cycle still arrives once")
+	# A rebuilt anatomy node is a new target, so the next full sync wires the new pair and only that
+	# one. A settings edit is the supported way to ask the roster to re-apply its nodes.
 	pony.remove_child(anatomy)
 	anatomy.free()
+	roster.call("_on_config_changed")
 	_scan_roster(1.1, roster)
 	var fresh := pony.get_node_or_null(ANATOMY.NODE_NAME) as FakeAnatomy
-	check_not_null(fresh, "the next pass builds a new anatomy node")
+	check_not_null(fresh, "the next full sync builds a new anatomy node")
 	check_same(fresh, roster.made[1], "the roster made the rebuilt anatomy node")
 	check_size(heat.wink_ready.get_connections(), 1, "the rebuilt node replaces the old connection")
 	heat.wink_ready.emit(3)

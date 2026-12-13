@@ -579,14 +579,13 @@ func _mouth_contact() -> bool:
 	return _view != null and str(_view.contact_kind) == "mouth"
 
 
-## His visible shaft length in metres, through the act's anatomy handle when it is live.
+## His visible shaft length in metres, through the act's anatomy node when it is live.
 func _shaft_length() -> float:
-	if _ctx() == null:
+	var ctx := _ctx()
+	if ctx == null or ctx.anatomy_stage == null:
 		return 0.0
-	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
-	if is_instance_valid(anon) and anon.has_method("shaft_length_m"):
-		return float(anon.shaft_length_m())
-	return 0.0
+	var anon := ctx.anatomy_stage.anon()
+	return anon.shaft_length_m() if anon != null else 0.0
 
 
 ## The mouse's vertical travel as hip travel. Readiness owns the depth clamp at the tracker.

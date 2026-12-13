@@ -3,9 +3,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## base-ring vertex at or inside `rump_z - EMBED`. The outer dock must not move.
 ##
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/anatomy/test_dock_seat.gd
+##     --script res://mods/unfplap/tests/tails/test_dock_seat.gd
 
-const DOCK := preload("res://mods/unfplap/anatomy/tail/dock.gd")
+const DOCK := preload("res://mods/unfplap/tails/dock.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const APPROVED_FIT := "res://world/characters/hybrid_mare/dock_fit.json"
 

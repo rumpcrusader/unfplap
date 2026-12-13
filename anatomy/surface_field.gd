@@ -1,7 +1,7 @@
 extends RefCounted
-## The garment hull: a rest-surface outer depth field the worn cloth samples in its vertex shader.
-## A per-cell maximum-Z raster of the rest triangles leaves the inner canal behind the surface, so
-## no normal filter is needed.
+## The rest-surface depth field an outer layer samples in its vertex shader. A per-cell maximum-Z
+## raster of the rest triangles leaves the inner canal behind the surface, so no normal filter is
+## needed.
 ## It bakes the rest pose only, and is pure: no Node or settings read. That is the rest
 ## appearance, not the act envelope: the cloth is normally removed before an act, and with the
 ## undress off the act's opened or stretched shapes may poke through as the player's own choice.
@@ -22,7 +22,7 @@ static var _cache: Dictionary = {}
 
 
 ## The built field, typed so the controller and the service share one signature.
-class Hull extends RefCounted:
+class Field extends RefCounted:
 	var field: PackedFloat32Array
 	var domain: Rect2
 	var z_min := 0.0
@@ -35,7 +35,7 @@ class Hull extends RefCounted:
 ## Build (or return the cached) field for `mesh`, row-major and normalised, `INVALID` uncovered.
 ## Resolution and smoothing are floored only: a high grid is expensive and rasterises here.
 static func build(mesh: ArrayMesh, resolution_x: int, resolution_y: int, smoothing: int,
-		ponut_scale := 0.0) -> Hull:
+		ponut_scale := 0.0) -> Field:
 	if mesh == null:
 		return null
 	var res_x := maxi(1, resolution_x)
@@ -43,8 +43,8 @@ static func build(mesh: ArrayMesh, resolution_x: int, resolution_y: int, smoothi
 	var smooth := maxi(0, smoothing)
 	var key := "%d|%d|%d|%d|%.6f" % [mesh.get_rid().get_id(), res_x, res_y, smooth, ponut_scale]
 	var cached: Variant = _cache.get(key)
-	if cached is Hull:
-		return cached as Hull
+	if cached is Field:
+		return cached as Field
 	var built := _build(mesh, res_x, res_y, smooth, ponut_scale)
 	if built != null:
 		_cache[key] = built
@@ -58,7 +58,7 @@ static func clear_cache() -> void:
 
 
 static func _build(mesh: ArrayMesh, res_x: int, res_y: int, smooth: int,
-		ponut_scale: float) -> Hull:
+		ponut_scale: float) -> Field:
 	var surfaces: Array[Dictionary] = []
 	var x_min := INF
 	var y_min := INF
@@ -146,15 +146,15 @@ static func _build(mesh: ArrayMesh, res_x: int, res_y: int, smooth: int,
 				normalized = clampf((value - z_min) / span, 0.0, 1.0)
 			field[index] = normalized
 			image.set_pixel(i, j, Color(normalized, 0.0, 0.0, 1.0))
-	var hull := Hull.new()
-	hull.field = field
-	hull.domain = domain
-	hull.z_min = z_min
-	hull.z_max = z_max
-	hull.resolution_x = res_x
-	hull.resolution_y = res_y
-	hull.texture = ImageTexture.create_from_image(image)
-	return hull
+	var out := Field.new()
+	out.field = field
+	out.domain = domain
+	out.z_min = z_min
+	out.z_max = z_max
+	out.resolution_x = res_x
+	out.resolution_y = res_y
+	out.texture = ImageTexture.create_from_image(image)
+	return out
 
 
 ## The rest pose of one surface: `closed` at 1 and `ponut_scale` at `anal_scale - 1`, added to

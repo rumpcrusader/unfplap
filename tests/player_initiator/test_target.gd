@@ -138,19 +138,12 @@ class FakeAnatomy extends Node:
 		return Vector3(0.0, 0.5, 0.0)
 
 
-class FakeAnonBody extends RefCounted:
+class FakeAnonAnatomy extends Node:
 	func prepare() -> bool:
 		return true
 
 	func root_now() -> Vector3:
 		return Vector3(0.0, 0.2, 0.0)
-
-
-class FakeAnonAnatomy extends Node:
-	var body: RefCounted = FakeAnonBody.new()
-
-	func handle() -> RefCounted:
-		return body
 
 
 ## Her carry rest: the doze the game tracks while Anon holds her.

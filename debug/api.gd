@@ -8,6 +8,7 @@ const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 
@@ -16,15 +17,15 @@ var _executor: EXECUTOR = null
 
 
 ## Set by the entry: the handles every action reads through. The live act comes from the lock, the
-## roster and readiness from `mares`, the placement aids from the anatomy core; dialogue is optional
-## and feeds the prompt rows only. The anatomy core is a node the debug actions read only through
-## the placement port, so this facade needs its node interface and not its type.
+## roster and readiness from `mares`, the anatomy placement aids from the anatomy locator and the
+## tail port from `tails`; dialogue is optional and feeds the prompt rows only. The locator resolves
+## the mare node each placement read needs, so this facade takes its node interface and not its type.
 func wire(body_change: BODY_CHANGE_SERVICE, mares: MARES, act_lock: ACT_LOCK, anatomy: Node,
-		hud: HUD, stool: STOOL, dialogue: DIALOGUE = null) -> void:
+		hud: HUD, stool: STOOL, dialogue: DIALOGUE = null, tails: TAILS = null) -> void:
 	if not is_instance_valid(_executor):
 		_executor = EXECUTOR.new()
 		_executor.name = "UnfplapDebugExecutor"
-	_executor.wire(body_change, mares, act_lock, anatomy, hud, stool, dialogue)
+	_executor.wire(body_change, mares, act_lock, anatomy, hud, stool, dialogue, tails)
 
 
 ## The Debug block builder the settings page calls; the buttons run on the executor.

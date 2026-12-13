@@ -324,7 +324,7 @@ static func _line_segment(y: float, rest: PackedVector3Array) -> Vector2:
 
 
 ## The line's frame at a local Y, mixed between its two neighbouring samples. Maps an
-## anatomy-local point the same way `anatomy.gdshader` maps a vertex.
+## anatomy-local point the same way `shaders/anatomy.gdshader` maps a vertex.
 static func line_point_at(local: Vector3, rest: PackedVector3Array,
 		basis_x: PackedVector3Array, basis_y: PackedVector3Array,
 		basis_z: PackedVector3Array, origin: PackedVector3Array) -> Vector3:

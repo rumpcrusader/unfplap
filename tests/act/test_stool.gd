@@ -10,7 +10,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
@@ -73,7 +73,8 @@ class FakeFacade extends "res://mods/unfplap/stool/api.gd":
 		return 0.0
 
 
-class FakeAnonHost extends PLAYER_HOST:
+## The player node the stool reaches through the service: the three reads the reach rule makes.
+class FakeAnonNode extends ANON_NODE:
 	var root_y := 0.9
 
 	func prepare() -> bool:
@@ -89,21 +90,20 @@ class FakeAnonHost extends PLAYER_HOST:
 class FakeService extends ANATOMY:
 	var opening_y := 1.30
 	var entrance_calls := 0
-	var host := FakeAnonHost.new()
+	var anon_node: ANON_NODE = null
 
-	func anon() -> ANATOMY.AnonBody:
-		return ANATOMY.AnonBody.new(host)
-
-	func entrance_point(_pony: Node3D) -> Vector3:
-		entrance_calls += 1
-		return Vector3(0.0, opening_y, 0.0)
+	func player(_player: PLAYER_BODY) -> ANON_NODE:
+		return anon_node
 
 
-## The mare's anatomy attachment: the stool reaches its entrance through the body, so the fake
-## core keeps the call count while the node stays inert.
+## The mare's anatomy attachment: the stool reads her node's own entrance, so the fake records
+## the call while the node stays inert.
 class FakeAnatomyNode extends ANATOMY_NODE:
-	func _init(pony: Node3D, core: ANATOMY) -> void:
-		super(pony, null, core)
+	var service: FakeService = null
+
+	func _init(pony: Node3D, svc: FakeService) -> void:
+		service = svc
+		super(pony)
 
 	func _ready() -> void:
 		pass
@@ -113,6 +113,10 @@ class FakeAnatomyNode extends ANATOMY_NODE:
 
 	func _exit_tree() -> void:
 		pass
+
+	func entrance_point() -> Vector3:
+		service.entrance_calls += 1
+		return Vector3(0.0, service.opening_y, 0.0)
 
 
 class FakeGame extends Node:
@@ -147,7 +151,12 @@ func _fixture() -> Dictionary:
 	main.game = game
 	WORLD.bind_world(main.game)
 	main.anatomy = FakeService.new()
-	var anatomy_node := FakeAnatomyNode.new(pony, main.anatomy)
+	var player_body := PLAYER_BODY.new(player, player)
+	var anon_node := FakeAnonNode.new(player_body)
+	anon_node.name = ANON_NODE.NODE_NAME
+	main.anatomy.add_child(anon_node)
+	main.anatomy.anon_node = anon_node
+	var anatomy_node := FakeAnatomyNode.new(pony, main.anatomy as FakeService)
 	anatomy_node.name = ANATOMY_NODE.NODE_NAME
 	pony.add_child(anatomy_node)
 	root.add_child(main)
@@ -157,7 +166,6 @@ func _fixture() -> Dictionary:
 	root.add_child(inventory)
 	var act: RefCounted = ACT.new()
 	var body := BODY.new(pony, "stool_mare")
-	var player_body := PLAYER_BODY.new(player, player)
 	act.bind(facade, body, player_body, main.anatomy)
 	return {
 		"act": act, "facade": facade, "pony": pony, "player": player, "main": main,

@@ -28,7 +28,7 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -183,8 +183,8 @@ class StubOps extends BODY_OPS:
 			ctx.placement.place()
 
 
-## The anatomy stage's one player handle, recording the pelvis reset a body change must issue.
-class StubAnonBody extends ANATOMY_CORE.AnonBody:
+## The anatomy stage's one player node, recording the pelvis reset a body change must issue.
+class StubAnonNode extends ANON_NODE:
 	var resets := 0
 
 	func _init() -> void:
@@ -195,13 +195,13 @@ class StubAnonBody extends ANATOMY_CORE.AnonBody:
 
 
 class StubStage extends STAGE:
-	var anon_body := StubAnonBody.new()
+	var anon_node := StubAnonNode.new()
 
 	func _init() -> void:
 		pass
 
-	func anon() -> ANATOMY_CORE.AnonBody:
-		return anon_body
+	func anon() -> ANON_NODE:
+		return anon_node
 
 
 ## Her authored neck line and the pose config the placement reads, without a pose engine.
@@ -455,6 +455,8 @@ func before() -> void:
 
 func teardown() -> void:
 	_release_placement()
+	if _stage != null and is_instance_valid(_stage.anon_node):
+		_stage.anon_node.free()
 	if _ctx != null and _ctx.body_session != null:
 		_ctx.body_session.release_graph()
 		_ctx.body_session = null
@@ -503,6 +505,8 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
 	var placement := StubPlacement.new()
 	placement.log = _log
+	if _stage != null and is_instance_valid(_stage.anon_node):
+		_stage.anon_node.free()
 	_stage = StubStage.new()
 	_rig.log = _log
 	var request := Types.ActStartRequest.new()
@@ -883,9 +887,9 @@ func _check_refit() -> void:
 	form.body_scale = 1.2
 	form.rig_id = "celestia"
 	ctx.mare._set_form(form)
-	_stage.anon_body.resets = 0
+	_stage.anon_node.resets = 0
 	check(placement.refit(), "the body change re-solves the presented form")
-	check_eq(_stage.anon_body.resets, 1,
+	check_eq(_stage.anon_node.resets, 1,
 		"the view-only refit clears the old body's pelvis handshake")
 	check_eq(_view.facings, facings + 1, "the body change re-locks the new placed facing")
 	check(_view.facing.origin.is_equal_approx(spot),

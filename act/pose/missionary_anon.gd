@@ -752,13 +752,13 @@ func _cache_eye() -> void:
 
 ## The pelvis offset the attached alignment asked for this frame, in world space.
 func _hip_offset() -> Vector3:
-	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
+	var anon := _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	return anon.hip_offset() if anon != null else Vector3.ZERO
 
 
 ## Tell the part the offset was applied, so next frame it measures from the moved body.
 func _note_hip_offset(offset: Vector3) -> void:
-	var anon: Variant = _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
+	var anon := _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
 	if anon != null:
 		anon.note_hip_offset(offset)
 

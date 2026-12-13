@@ -15,7 +15,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		["never", "act", "always"], ["Never", "During act only", "Always"], "Anatomy",
 		"When to show it", ANATOMY, ""))
 
-	## Hidden, coat-coloured or genitals; the seat and attach paths read it.
+	## Hidden, coat-coloured or genitals; the tail seat and its dock read it.
 	out.append(TYPES.choice("dock_style", "anatomy.dock_style",
 		["hide", "coat", "genitals"], ["Hide", "Coat", "Genitals"], "Dock colour",
 		"", ANATOMY, "Mare"))

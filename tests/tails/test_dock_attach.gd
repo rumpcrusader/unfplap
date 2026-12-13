@@ -4,9 +4,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## outer end must follow `mTail1`.
 ##
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/anatomy/test_dock_attach.gd
+##     --script res://mods/unfplap/tests/tails/test_dock_attach.gd
 
-const DOCK := preload("res://mods/unfplap/anatomy/tail/dock.gd")
+const DOCK := preload("res://mods/unfplap/tails/dock.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const APPROVED_FIT := "res://world/characters/hybrid_mare/dock_fit.json"
 

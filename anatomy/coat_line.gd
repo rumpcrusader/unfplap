@@ -9,8 +9,8 @@ const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const HIPS_BONE := "pony_hips"
-## Must match `LINE_N` in `anatomy/anatomy.gdshader` and in the garment line include; a source
-## test pins both.
+## Must match `LINE_N` in `shaders/anatomy.gdshader` and in the cloth line include
+## `integrations/shaders/pantyhose_common.gdshaderinc`; a source test pins both.
 ## 16 segments: the coat line carries one sample per segment boundary.
 const LINE_SAMPLES := 17
 ## Samples closer than this in local Y are the same cross-section.
@@ -76,7 +76,7 @@ var _sample: Sample = null
 ## A missing mesh, skeleton or coat is a stable condition; do not scan for it every frame.
 var _retry_at_msec := 0
 
-## The published frames: the anatomy shader and the garment lift read the same table.
+## The published frames: the anatomy shader and the cloth lift read the same table.
 var _frames := COAT_FRAMES.new()
 var _line_count := 0
 ## The debug toggle. Off uploads `line_count = 0`, so the mesh stays rigid.
@@ -123,7 +123,7 @@ func set_material(material_node: ShaderMaterial) -> void:
 	_upload_frames()
 
 
-## The frames the anatomy shader bends with, published for the garment lift.
+## The frames the anatomy shader bends with, published for the cloth lift.
 func frames() -> COAT_FRAMES:
 	return _frames
 
@@ -273,7 +273,7 @@ func rebuild() -> bool:
 	_bone_slot = {}
 	_body_mesh = null
 	_body_mesh_id = 0
-	# A failed build must not leave the anatomy material or the garment on the old line.
+	# A failed build must not leave the anatomy material or the cloth on the old line.
 	_upload_static()
 	if not is_instance_valid(mesh) or not is_instance_valid(skeleton) \
 			or not is_instance_valid(placement):

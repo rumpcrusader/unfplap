@@ -116,7 +116,7 @@ var _body_lost := false
 var _resume_pending := false
 var _resume_wait := 0.0
 ## True when the act entered the swap with a mare anatomy attachment; the resume waits for the
-## replacement body's node so the anatomy act can enter with it.
+## replacement body's node so the anatomy stage can enter with it.
 var _wait_anatomy := false
 ## The auto stroke's state across a suspended change.
 var _auto_was_on := false
@@ -229,13 +229,13 @@ func _input(event: InputEvent) -> void:
 	PERF.end("act_input")
 
 
-## The anatomy part's one discrete command, read before the state consumes its own verbs.
+## The anatomy stage's one discrete command, read before the state consumes its own verbs.
 func _anatomy_command() -> void:
 	if _ctx.anatomy_stage != null:
 		_ctx.anatomy_stage.command(_state_name(), _ctx.climax)
 
 
-## The anatomy part's fixed step, after the state update: this step's phase, stroke and shot size
+## The anatomy stage's fixed step, after the state update: this step's phase, stroke and shot size
 ## are what the anatomy aims with, so a finished act does not step it again.
 func _anatomy_step(dt: float) -> void:
 	if _ctx.anatomy_stage == null or _ctx.done:
@@ -295,6 +295,7 @@ func _build_parts() -> void:
 	_ctx.camera.standing_anon = StandingAnon.new(_ctx)
 	_ctx.anatomy_stage = AnatomyStage.new()
 	_ctx.anatomy_stage.bind(_ctx)
+	_ctx.anatomy_stage.bind_anatomy(_anatomy_core)
 	_ctx.input = ActInput.new()
 	_ctx.input.bind(_ctx.pose.view(), _ctx)
 	_ctx.hold = Hold.new(_ctx.mare, _ctx.player)
@@ -532,7 +533,7 @@ func _roster_reconciled() -> bool:
 ## Release the old body for a change. The act keeps its state; a failed plan routes the act to its
 ## one exit instead of letting it run half-released.
 func _suspend_for_body_change() -> void:
-	_wait_anatomy = _ctx.anatomy_act != null or _mare_anatomy() != null
+	_wait_anatomy = _mare_anatomy() != null
 	if _ctx.mare != null and _ctx.mare.is_held():
 		_release_carry()
 	_remember_auto()
@@ -629,9 +630,9 @@ func _open_vr() -> void:
 	var part: Vr = Vr.attach(_ctx.player)
 	if part == null:
 		return
-	# The two face buttons and the oral gate need the anatomy act handle and the input part's
-	# command sink; the Act exposes neither, so they stay unbound and the part no-ops them rather
-	# than growing a second path into the anatomy.
+	# The two face buttons and the oral gate need the anatomy stage's command path and the input
+	# part's command sink; the Act exposes neither, so they stay unbound and the part no-ops them
+	# rather than growing a second path into the anatomy.
 	part.bind(Callable(self, "_vr_forward"), Callable(self, "_vr_depth"),
 		Callable(self, "_vr_command").bind(ACT_COMMANDS.HOLE),
 		Callable(self, "_vr_oral_ready"),
@@ -760,9 +761,9 @@ func _publish_live() -> void:
 	live.cycle_heat = _ctx.metrics.heat
 	live.max_pony_climaxes = int(C.max_pony_climaxes)
 	live.pose_view = _ctx.pose_view
-	var anon := _anon_anatomy()
-	live.anon = anon.handle() if anon != null else null
 	var anatomy_stage: AnatomyStage = _ctx.anatomy_stage
+	var anon := anatomy_stage.anon() if anatomy_stage != null else null
+	live.anon = anon if anon != null else null
 	live.hole_ready = anatomy_stage != null and anatomy_stage.hole_ready()
 	live.oral_ready = anatomy_stage != null and anatomy_stage.oral_ready()
 	var auto: Variant = _ctx.input.auto_readout() if _ctx.input != null else null
@@ -908,13 +909,13 @@ func _api_note_form() -> void:
 
 ## His visible shaft length, read by the readiness part; zero when the anatomy is off.
 func _shaft_length() -> float:
-	var anon := _anon_anatomy()
+	var stage: AnatomyStage = _ctx.anatomy_stage if _ctx != null else null
+	var anon := stage.anon() if stage != null else null
+	if anon == null:
+		anon = _anon_anatomy()
 	if anon == null:
 		return 0.0
-	var handle: Variant = anon.handle()
-	if handle == null or not handle.has_method("shaft_length_m"):
-		return 0.0
-	return float(handle.shaft_length_m())
+	return anon.shaft_length_m()
 
 
 ## The pose family the live view reports, or "" before the pose has a view.
@@ -999,16 +1000,23 @@ func _speech_stop() -> void:
 	if not _ctx.mare.speaking():
 		return
 	_ctx.mare.stop_speaking()
-	if _ctx.anatomy_act != null:
-		_ctx.anatomy_act.hold_mouth()
+	var face_view := _ctx.mare.face()
+	if face_view != null:
+		face_view.hold_viseme()
 
 
-## One authored oral viseme on her mouth rig; the empty letter releases it. The anatomy provider
-## owns the held shape, so it is the one route: it stores the letter and re-applies it after a
-## speech stop.
+## One authored oral viseme on her mouth rig; the empty letter releases it. Her body face owns the
+## held shape, so it is the one route: it stores the letter and re-applies it after a speech stop.
 func _set_viseme(letter: String) -> void:
-	if _ctx.anatomy_act != null:
-		_ctx.anatomy_act.set_mouth_viseme(letter)
+	if _ctx.mare == null:
+		return
+	var face_view := _ctx.mare.face()
+	if face_view == null:
+		return
+	if letter.is_empty():
+		face_view.clear_viseme()
+	else:
+		face_view.set_viseme(letter)
 
 
 ## The act's processed-time clock, for the parts that pace a line or a sound.

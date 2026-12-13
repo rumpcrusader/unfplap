@@ -501,10 +501,11 @@ func _check_fold_coloring_act_edge() -> void:
 	controller.appearance = appearance
 	controller.attach = FakeFoldAttach.new()
 	var view := FakeFoldView.new()
-	controller.set_act_view(view, null)
+	controller.act_presented = true
+	controller.set_pose_frame(str(view.family), view.bed_frame)
 	check(appearance.fold_builds.size() == 1 and appearance.fold_builds[0],
 		"the act's bed family rebuilds the material with the fold hack")
-	controller.set_act_view(view, null)
+	controller.set_pose_frame(str(view.family), view.bed_frame)
 	check(appearance.fold_builds.size() == 1,
 		"a repeated family read never rebuilds the material")
 	controller.end_act()

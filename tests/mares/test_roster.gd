@@ -1,11 +1,10 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The roster: durable act readiness, the reconciled body, the reused row array and the per-mare
-## nodes it creates and removes. A fake world stands in for the scene; the identity gate reads the
-## real config defaults.
+## The roster: durable act readiness, the reconciled body, the reused row array, the per-mare nodes
+## it creates and removes, and the heat outputs it wires to her anatomy node. A fake world stands in
+## for the scene; the identity gate reads the real config defaults.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mares/test_roster.gd
 
 const MARES := preload("res://mods/unfplap/mares/api.gd")
-const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -65,10 +64,34 @@ class FakePony extends Node3D:
 		return held
 
 
+## The mare node the roster creates, recording the heat pushes instead of building a controller.
+class FakeAnatomy extends ANATOMY:
+	var winks: Array[int] = []
+	var rests: Array[float] = []
+
+	func _ready() -> void:
+		pass
+
+	func wink(beats: int) -> void:
+		winks.append(beats)
+
+	func rest(open: float) -> void:
+		rests.append(open)
+
+
+## The roster with its anatomy nodes swapped for recorders, so a pass can be observed without a rig.
+class FakeAnatomyRoster extends MARES:
+	var made: Array[FakeAnatomy] = []
+
+	func _make_anatomy(pony: Node3D) -> Node:
+		var fresh := FakeAnatomy.new(pony)
+		made.append(fresh)
+		return fresh
+
+
 var _context: FakeContext
 var _world: FakeWorld
 var _player: Node3D
-var _core: CORE
 var _mares: MARES
 var _audio: StubAudio
 var _made := 0
@@ -88,8 +111,7 @@ func before() -> void:
 		mods.set("game", _world)
 	WORLD.bind_world(_world)
 	WORLD.bind_player(_player)
-	_core = CORE.new()
-	_mares = MARES.new(_make_initiator, _core)
+	_mares = MARES.new(_make_initiator)
 	_audio = StubAudio.new()
 	_mares.wire(_audio)
 
@@ -104,7 +126,6 @@ func teardown() -> void:
 		if is_instance_valid(node):
 			node.free()
 	_mares.free()
-	_core.free()
 	_audio.free()
 
 
@@ -118,6 +139,7 @@ func run() -> void:
 	_check_scan_slicing()
 	_check_duplicate_id()
 	_check_smack_feed()
+	_check_heat_wiring()
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
 	finish()
@@ -145,12 +167,13 @@ func _pony(id: String, young := false) -> FakePony:
 
 
 ## Drive physics ticks until the active roster pass publishes. A large `dt` starts the next pass.
-func _scan_roster(dt := 1.1) -> void:
-	_mares._physics_process(dt)
+func _scan_roster(dt := 1.1, roster: MARES = null) -> void:
+	var service: MARES = _mares if roster == null else roster
+	service._physics_process(dt)
 	for _tick: int in 128:
-		if not bool(_mares.get("_scanning")):
+		if not bool(service.get("_scanning")):
 			return
-		_mares._physics_process(1.0 / 60.0)
+		service._physics_process(1.0 / 60.0)
 	fail("the roster pass did not finish")
 
 
@@ -334,3 +357,41 @@ func _check_smack_feed() -> void:
 	pony.free()
 	filly.free()
 	late.free()
+
+
+## The roster is the one place that knows both nodes, so it wires the heat schedule to the anatomy
+## node: once per pair on every pass, and again for a rebuilt anatomy node.
+func _check_heat_wiring() -> void:
+	var roster := FakeAnatomyRoster.new(_make_initiator)
+	var pony := _pony(MARE_ID)
+	_world.mares = [pony]
+	_scan_roster(0.0, roster)
+	var heat := pony.get_node_or_null(HEAT.NODE_NAME) as HEAT
+	var anatomy := pony.get_node_or_null(ANATOMY.NODE_NAME) as FakeAnatomy
+	check_not_null(heat, "an adult mare has a heat node to wire")
+	check_not_null(anatomy, "an anatomy target has an anatomy node to wire")
+	check_same(anatomy, roster.made[0], "the roster made the anatomy node it wired")
+	check(heat.wink_ready.is_connected(anatomy.wink), "a heat wink reaches the anatomy node")
+	check(heat.rest_changed.is_connected(anatomy.rest), "a heat rest reaches the anatomy node")
+	heat.wink_ready.emit(2)
+	check_eq(anatomy.winks, [2], "one wink push arrives once")
+	heat.rest_changed.emit(HEAT.REST_OPEN)
+	check_eq(anatomy.rests, [HEAT.REST_OPEN], "one rest push arrives once")
+	_scan_roster(1.1, roster)
+	check_same(pony.get_node_or_null(ANATOMY.NODE_NAME), anatomy, "a repeated pass reuses the node")
+	check_size(heat.wink_ready.get_connections(), 1, "a repeated pass connects no second wink")
+	check_size(heat.rest_changed.get_connections(), 1, "a repeated pass connects no second rest")
+	heat.wink_ready.emit(1)
+	check_eq(anatomy.winks, [2, 1], "a push after a repeated pass still arrives once")
+	# A rebuilt anatomy node is a new target, so the pass wires the new pair and only that one.
+	pony.remove_child(anatomy)
+	anatomy.free()
+	_scan_roster(1.1, roster)
+	var fresh := pony.get_node_or_null(ANATOMY.NODE_NAME) as FakeAnatomy
+	check_not_null(fresh, "the next pass builds a new anatomy node")
+	check_same(fresh, roster.made[1], "the roster made the rebuilt anatomy node")
+	check_size(heat.wink_ready.get_connections(), 1, "the rebuilt node replaces the old connection")
+	heat.wink_ready.emit(3)
+	check_eq(fresh.winks, [3], "the rebuilt anatomy node receives the wink")
+	roster.free()
+	pony.free()

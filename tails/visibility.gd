@@ -2,10 +2,9 @@ extends Node
 ## Debug: collapse every loaded pony's tail bones while `debug_hide_tails` is on.
 ## Hiding the rig tail mesh alone is not enough, because the near and far LOD meshes merge it
 ## into a larger skinned mesh.
-## The facade pushes the switch, so this node processes only while the toggle is on.
+## The tails facade pushes the switch, so this node processes only while the toggle is on.
 
-const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const TAIL_HIDE := preload("res://mods/unfplap/tails/hide.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const GROUP := "ai_characters"
@@ -15,7 +14,7 @@ const HAIR_BONES: Array[StringName] = [&"mTail1"]
 const BODY_BONES: Array[StringName] = [&"pony_tail_01"]
 
 var _clock := 0.0
-## True while the Debug switch is on. The anatomy facade pushes it, so nothing reads Settings
+## True while the Debug switch is on. The tails facade pushes it, so nothing reads Settings
 ## here per frame.
 var _on := false
 ## pony -> the modifiers installed on its hair and body skeletons (`Array[TAIL_HIDE]`).
@@ -26,10 +25,10 @@ var _bodies: Dictionary[Node, Body] = {}
 
 func _ready() -> void:
 	set_process(false)
-	set_enabled(C.debug_hide_tails)
+	set_enabled(false)
 
 
-## The Debug switch. Called by the anatomy facade on every settings refresh.
+## The Debug switch. Called by the tails facade on every settings refresh.
 func set_enabled(on: bool) -> void:
 	if on == _on:
 		return

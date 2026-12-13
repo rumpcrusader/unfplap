@@ -16,7 +16,7 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 const ANON_BODY := preload("res://player/anon_body.tscn")
-const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
@@ -68,14 +68,14 @@ class FakeRig extends Node3D:
 			camera.position.y = y
 
 
-## The anatomy handle as a bed act sees it when the part is still on the player rig: it reports a
+## The player node as a bed act sees it when the part is still on the player rig: it reports a
 ## pelvis offset far larger than this body could carry.
-class FakeAnon extends CORE.AnonBody:
+class FakeAnon extends ANON_NODE:
 	var offset := Vector3.ZERO
 	var applied := Vector3.ZERO
 
 	func _init() -> void:
-		super(null)
+		pass
 
 	func showing() -> bool:
 		return true
@@ -86,11 +86,11 @@ class FakeAnon extends CORE.AnonBody:
 	func note_hip_offset(value: Vector3) -> void:
 		applied = value
 
-## The anatomy part as this suite needs it: the Anon handle without an anatomy act.
+## The anatomy part as this suite needs it: the player node without an anatomy stage.
 class FakeStage extends STAGE:
-	var body: CORE.AnonBody = null
+	var body: ANON_NODE = null
 
-	func anon() -> CORE.AnonBody:
+	func anon() -> ANON_NODE:
 		return body
 
 
@@ -361,6 +361,7 @@ func _check_bed_framing() -> void:
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
+	host.add_child(anon)
 	var session: POSES = POSES.new(pony, ctx, host)
 	ctx.pose = session
 	session.set_start(Vector3.ZERO, Vector3.INF)

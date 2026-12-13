@@ -8,7 +8,6 @@
         "body/coat.gd",
         "body/coat_surface.gd",
         "body/face.gd",
-        "body/fit.gd",
         "body/form.gd",
         "body/player_body.gd",
         "body/shape.gd",

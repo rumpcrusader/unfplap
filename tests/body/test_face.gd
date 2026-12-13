@@ -47,28 +47,40 @@ class FakeExpressions extends GameExpressions:
 		flusters += 1
 
 
-## The head's mouth rig the kiss's two shapes are written on.
+## The head's mouth rig the kiss's two shapes and the viseme hold are written on.
 class FakeMouth extends GameMouth:
 	var writes: Array[String] = []
+	var visemes: Array[String] = []
+	var clears := 0
 
 	func set_expression(name: String, amount: float, _blend := -1.0) -> void:
 		writes.append("%s=%.2f" % [name, amount])
+
+	func set_viseme(letter: String, _blend := -1.0) -> void:
+		visemes.append(letter)
+
+	func clear(_blend := -1.0) -> void:
+		clears += 1
 
 
 class FakeHead extends Node:
 	var mouth: Variant = null
 
 
-## The blush sustainer: the sustained amount and its own heart burst.
+## The blush sustainer: the sustained amount, its own heart burst and the nose the mouth point reads.
 class FakeBoop extends GameBoop:
 	var amount := -1.0
 	var bursts := 0
+	var nose := Vector3.INF
 
 	func sustain_blush(value: float = 1.0) -> void:
 		amount = value
 
 	func celebrate() -> void:
 		bursts += 1
+
+	func nose_world() -> Vector3:
+		return nose
 
 
 class FakePony extends Node3D:
@@ -134,6 +146,17 @@ func _check_body_view() -> void:
 	check_eq(_expressions_of(pony).dialogue_face, "shy", "the view reaches her controller")
 	check(view.clear_face("shy"), "the view clears its own dialogue face")
 	check(body.face().line_faces().has("shy"), "the view hands back the game's line-face table")
+	var mouth := pony.head.mouth as FakeMouth
+	body.face().set_viseme("D")
+	check_eq(mouth.visemes, ["D"], "the body face holds the authored viseme")
+	mouth.visemes.clear()
+	body.face().hold_viseme()
+	check_eq(mouth.visemes, ["D"], "the body face re-asserts the held viseme after a speech stop")
+	body.face().clear_viseme()
+	check_eq(mouth.clears, 1, "the body face clears the held viseme")
+	mouth.visemes.clear()
+	body.face().hold_viseme()
+	check(mouth.visemes.is_empty(), "a cleared body face holds no viseme")
 
 	var other := _make_pony("FaceOther")
 	body._bind(other, BODY_FORM.default_form(other))
@@ -195,6 +218,24 @@ func _check_methods() -> void:
 	check_eq(boop.bursts, 1, "the celebrate op fires once")
 	view.set_expression("pout", 0.2)
 	check_eq(mouth.writes, ["pout=0.20"], "the mouth expression reaches the rig")
+	view.set_viseme("D")
+	check_eq(mouth.visemes, ["D"], "the viseme reaches the rig")
+	mouth.visemes.clear()
+	view.hold_viseme()
+	check_eq(mouth.visemes, ["D"], "a speech stop re-asserts the held viseme")
+	view.clear_viseme()
+	check_eq(mouth.clears, 1, "the clear returns the rig to its rest shape")
+	mouth.visemes.clear()
+	view.hold_viseme()
+	check(mouth.visemes.is_empty(), "a cleared view asserts no viseme")
+	view.set_viseme("")
+	check_eq(mouth.visemes, [""], "the empty letter releases the hold through the rig")
+	boop.nose = Vector3(0.1, 1.3, 0.4)
+	check(view.mouth_point(0.03).is_equal_approx(Vector3(0.1, 1.27, 0.4)),
+		"the mouth point sits the caller's offset under her nose")
+	boop.nose = Vector3.INF
+	check((view.mouth_point(0.03) as Vector3) == Vector3.INF,
+		"a nose that cannot answer leaves the mouth point infinite")
 	check(view.line_faces().has("shy"), "the line-face table is the game's own")
 
 	var bare := FACE.new(null)
@@ -210,6 +251,11 @@ func _check_methods() -> void:
 	check(not bare.clear_face("smile"), "an absent body clears no face")
 	bare.sustain_blush(0.5)
 	bare.set_expression("pout", 0.2)
+	bare.set_viseme("D")
+	bare.hold_viseme()
+	bare.clear_viseme()
+	check((bare.mouth_point(0.03) as Vector3) == Vector3.INF,
+		"an absent body has no mouth point")
 	check_eq(bare.dialogue_face(), "", "every absent-body write leaves the typed empty answers")
 
 

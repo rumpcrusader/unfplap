@@ -1,31 +1,64 @@
-# Anatomy and tail seating
+# Anatomy
 
-The optional anatomy layer has two node contracts and one shared internal core. It never replaces
-a pony's body or rig.
+The optional anatomy layer is a per-body presentation leaf: a locator over two node contracts. It
+never replaces a pony's body or rig, and it owns no act, heat, tail or garment concept. A vetoed
+anatomy target has no node and no part; the visibility mode only decides whether her mesh is attached
+and shown.
 
-`anatomy/mare/node.gd` is attached to every adult identity with `pony_hips`, including mares added
-by other mods. It presents the mare's part and owns the per-act handle, and reads the Heat node for
-the idle wink and rest. `anatomy/anon/node.gd` is attached to the player body and presents the
-player's part.
+## The locator
 
-The shared `anatomy/` modules own the parts, placement, coat, garment hull and tail seat, and read
-the shared body handle directly. The part-fit map is the body component's, because it measures the
-body the part is worn on. They are internal modules, not a service. The roster decides who receives the mare node, and the
-node's presence is the only answer; the body handle's transition decides the presented form.
-The anatomy holds the shared body handle, so the form it fits against is the one the act reads.
+The locator answers the typed mare node for one body and the typed player node for one player body.
+It holds no per-mare state and no gate of its own: the roster's node is the membership, so a mare has
+anatomy exactly when the roster attached her node, and freeing that node withdraws her part. It caches
+no mare node; a hot consumer caches the node it resolved and drops it with the body change. The one
+lifecycle it owns is the player node, created with his body and freed with it; a mode that turns the
+feature off drops his part while the node stays.
 
-A provider's form can be ready before the roster gives her the node. The node is presented with that
-identity handle when it arrives, and again after a participation change recreates it, so a provider's
-fit and tail are in place on her first appearance; a body with no provider form keeps its own
-default.
+## The mare node
 
-The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole
-opens behind them. The deform belongs to the body she draws, never to a wing or the dock. The
-anatomy shell follows the drawn coat's midline: each cross-section bends and stretches with the
-line, so the pose that moves the coat carries the shell with it.
+The mare node is attached to every adult anatomy target with `pony_hips`, including mares added by
+other mods. It owns her one controller and its surface view, fits against her current form, and
+revises that fit in place when the same body takes a new form. The identity handle it is presented
+with is the one whose form her part measures, so a provider form that arrives before or after the
+node still lands on her first appearance; a body with no provider form keeps its own default.
 
-The anatomy is off when the feature is off: no node, no part. The act's body session binds both
-nodes at Start and releases them at Finish.
+Its behaviour is purpose-neutral: begin and end a presented act edge, thrust one opening with the
+depth, penetration and shaft radius the act measured, publish or clear the shaft mask the shell
+shapes against, read the live opening point and normal, play a wink train or the idle resting
+openness, fire the fluid burst, and answer her entrance point and her surface. No act type, phase,
+target or contact crosses that boundary, and the node reads no act and no heat.
 
-Every core member that exists only for the debug panel is named `debug_*`, and a new one keeps
-that prefix so the debug-only surface is visible at the call site.
+The surface is the anatomy's own: the rest depth field, the coat-line frames, the transform, the mesh
+and whether it is shown. Its field resolution is the caller's, because the clothing integration owns
+the cloth's settings and asks for the grid it needs; anatomy keeps no garment concept and reads no
+garment setting. A caller that changes the resolution asks the node to rebuild.
+
+## The player node
+
+The player node owns the human part directly, with no wrapper between the two. It builds the hidden
+mesh, places and aims the part, tracks it to one target, carries the bed inset, the throb multiplier
+the act writes and the pelvis handshake the pose body answers, and shows or hides the part at the act
+edges. It answers the act's typed reads — the root, the tip, the shaft profile and his girth at a
+point — and a body with no part answers the quiet zero.
+
+## The act split
+
+The act owns the act. `act/anatomy_stage.gd` resolves both nodes once at its enter, owns the phase,
+the contact and target rules, the standing oral edge, the wink cadence, the one climax and the debug
+aim markers, and drives the nodes' neutral verbs in the act's own order. Either node may be absent:
+the pose, camera and shot keep their own paths, and the act runs unchanged without the anatomy. The
+stage relaxes the shell with the none opening whenever nothing is thrust into it.
+
+## Body, heat and tails
+
+The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole opens
+behind them. The deform belongs to the body she draws, never to a wing or the dock. The anatomy shell
+follows the drawn coat's midline, so each cross-section bends and stretches with the carried line.
+
+Heat is the heat node's, pushed into the mare node: the roster wires its scheduled wink burst and its
+resting openness to the node, and anatomy neither reads Heat nor polls it. Tails is the tails
+service's, seated for every adult mare whether or not her anatomy is shown; anatomy does not seat,
+hide or colour a tail.
+
+Every node member that exists only for the debug panel is named `debug_*`, and a new one keeps that
+prefix so the debug-only surface is visible at the call site.

@@ -54,7 +54,7 @@ var _skeleton: Skeleton3D
 var _bone_inverse := Transform3D.IDENTITY
 var _pos: Vector3
 var _scale: float
-## Missionary-only base slide along the shaft, set by `anatomy_act` from
+## Missionary-only base slide along the shaft, set by the act's bed-pose write from
 ## `presentation.missionary.part_inset_m`. Negative pulls the whole part back into the pelvis.
 var bed_inset_m: float
 var _setting_scale: float
@@ -65,6 +65,9 @@ var _girth_mid: float
 var _girth_head: float
 var _part_length_scale: float
 var _throb_gain: float
+## The act's beat multiplier: 0 still, 1 the configured Throb, above 1 harder. Every encounter,
+## reset and rebuild returns it to the configured level.
+var _throb_scale := 1.0
 var _throb_clock := 0.0
 var _throb_depth := 0.0
 var _throb_amount := 0.0
@@ -150,6 +153,7 @@ func _drop_mesh() -> void:
 	if _tween != null:
 		_tween.kill()
 		_tween = null
+	_throb_scale = 1.0
 	if _body != null:
 		_body.set_bare_legs(false)
 	_body = null
@@ -161,7 +165,7 @@ func _drop_mesh() -> void:
 
 func _apply_material() -> void:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://mods/unfplap/anatomy/player.gdshader")
+	mat.shader = load("res://mods/unfplap/shaders/player.gdshader")
 	mat.set_shader_parameter("color", SKIN)
 	mat.set_shader_parameter("shadow_color", SKIN_SHADE)
 	mat.set_shader_parameter("tip_color", TIP)
@@ -354,9 +358,9 @@ func _throb_tick(delta: float, depth: float) -> void:
 	var first := exp(-pow((t - 0.10) / 0.075, 2.0))
 	var second := 0.55 * exp(-pow((t - 0.30) / 0.09, 2.0))
 	var beat := clampf(first + second, 0.0, 1.0)
-	_throb_amount = _ready_amount * _throb_gain \
+	_throb_amount = _ready_amount * _throb_gain * _throb_scale \
 		* (THROB_REST + THROB_DEPTH * _throb_depth) * beat
-	_throb_lift = _throb_gain * THROB_LIFT * _part_length() * beat \
+	_throb_lift = _throb_gain * _throb_scale * THROB_LIFT * _part_length() * beat \
 		* (1.0 - smoothstep(0.0, 1.0, _throb_depth))
 	_apply_throb()
 
@@ -417,9 +421,16 @@ func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
 	aim_pitch_deg = pitch
 
 
-## The act's one bed-inset write: the missionary base slide along the shaft.
-func set_bed_inset(metres: float) -> void:
-	bed_inset_m = metres
+## The bed placement's base slide: true pulls the part back into the pelvis by the configured
+## inset, false holds it out. The inset is read here, at use, not snapshotted by an act.
+func set_bed_pose(bed: bool) -> void:
+	bed_inset_m = C.part_inset_m if bed else 0.0
+
+
+## The act's one throb write: a multiplier over the configured Throb, 0 still and above 1 harder.
+## It applies on the next throb tick, which the act's own step drives.
+func set_throb(scale: float) -> void:
+	_throb_scale = maxf(scale, 0.0)
 
 
 ## The Hips-bone offset, in world space, that puts the part at the entrance for this depth.
@@ -550,6 +561,7 @@ func _hide() -> void:
 ## aim or pelvis offset from one act is visible in the next one; every transient is cleared here.
 func reset_state() -> void:
 	bed_inset_m = 0.0
+	_throb_scale = 1.0
 	_squash = 0.0
 	_squash_speed = 0.0
 	_throb_amount = 0.0
@@ -575,6 +587,7 @@ func reset_state() -> void:
 
 
 func encounter(on: bool) -> void:
+	_throb_scale = 1.0
 	if on:
 		if not _ensure():
 			return

@@ -20,7 +20,7 @@ varying float edge_dist;
 // Use as the body of vertex(): Godot only lets vertex() itself write varyings.
 #define HOSIERY_VERTEX rest_pos = CUSTOM0.xyz; edge_dist = CUSTOM0.w; rest_normal = normalize(CUSTOM1.xyz + vec3(0.0, 0.0001, 0.0));
 
-// The worn garment's depth field, built from the anatomy mesh by `anatomy/garment_hull.gd`.
+// The worn garment's depth field, built from the anatomy mesh by `anatomy/surface_field.gd`.
 // `hull_texture` is normalised over `hull_z_range`; a negative cell is invalid and skipped.
 // `hull_basis` maps anatomy-local space (its +Z is toward the tail) into the garment model
 // space. The local push is converted back by the basis' Z scale, so the margin stays in world

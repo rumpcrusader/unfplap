@@ -16,11 +16,13 @@ const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
+const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
@@ -71,14 +73,15 @@ var host: Host = null
 var body_change: BODY_CHANGE_SERVICE = null
 var mares: MARES = null
 var act_lock: ACT_LOCK = null
-## The anatomy core the entry hands in. Its debug reads are bound as placement-port callables, so
-## this node names only its node interface.
-var anatomy: Node = null
+## The anatomy locator the entry hands in; the placement port resolves one mare node per pony.
+var anatomy: ANATOMY_CORE = null
+## The tail-seat service; its public reads are the placement editor's tail port.
+var tails: TAILS = null
 var hud: HUD = null
 var stool: STOOL = null
 ## The process dialogue service, for the prompt rows; optional.
 var dialogue: DIALOGUE = null
-## The placement editor, built from the anatomy core the entry hands in. It stays untyped
+## The placement editor, built from the anatomy locator the entry hands in. It stays untyped
 ## because a world service may not preload the config service's private type module.
 var _placement = null
 
@@ -98,11 +101,12 @@ func _ready() -> void:
 ## Set by the entry: the handles every action reads through.
 func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT_LOCK,
 		anatomy_in: Node, hud_in: HUD, stool_in: STOOL,
-		dialogue_in: DIALOGUE = null) -> void:
+		dialogue_in: DIALOGUE = null, tails_in: TAILS = null) -> void:
 	body_change = body_change_in
 	mares = mares_in
 	act_lock = act_lock_in
-	anatomy = anatomy_in
+	anatomy = anatomy_in as ANATOMY_CORE
+	tails = tails_in
 	hud = hud_in
 	stool = stool_in
 	dialogue = dialogue_in
@@ -741,16 +745,37 @@ func _debug_force_tolerance(kind: String) -> String:
 	return "Neglect %s queued." % kind
 
 
-## The anatomy operations the placement editor calls, bound once at wire time.
+## The anatomy and tail operations the placement editor calls, bound once at wire time.
 func _placement_port():
 	var port := C.placement_port()
 	if anatomy != null:
-		port.body_fit_id = Callable(anatomy, "debug_body_fit_id")
-		port.can_dock = Callable(anatomy, "debug_can_dock")
-		port.can_seat = Callable(anatomy, "debug_can_seat")
-		port.tail_report = Callable(anatomy, "debug_tail_report")
-		port.refresh = Callable(anatomy, "debug_placement_refresh")
+		port.body_fit_id = Callable(self, "_body_fit_id")
+	if is_instance_valid(tails):
+		port.can_dock = Callable(tails, "can_dock")
+		port.can_seat = Callable(tails, "can_seat")
+		port.tail_report = Callable(tails, "report")
+	port.refresh = Callable(self, "_placement_refresh")
 	return port
+
+
+## The body fit a placement row is keyed by, from the pointed pony's own mare node.
+func _body_fit_id(pony: Node) -> String:
+	if anatomy == null or not is_instance_valid(pony):
+		return ""
+	var mare := anatomy.mare(BODY.of(pony))
+	return mare.debug_body_fit_id() if mare != null else ""
+
+
+## Re-apply the edited placement: every presented mare's own node and the tails rows, so a nudge
+## settles without waiting for the next settings pass.
+func _placement_refresh() -> void:
+	if anatomy != null:
+		for pony: Variant in _live_bodies():
+			var mare := anatomy.mare(BODY.of(pony))
+			if mare != null:
+				mare.debug_placement_refresh()
+	if is_instance_valid(tails):
+		tails.refresh_all()
 
 
 ## integration: the config service owns the placement editor; the action names the pony.

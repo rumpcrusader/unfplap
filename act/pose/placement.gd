@@ -581,9 +581,9 @@ func _write_look(plan: Plan) -> void:
 func _reset_pelvis() -> void:
 	if _ctx == null or _ctx.anatomy_stage == null:
 		return
-	var handle := _ctx.anatomy_stage.anon()
-	if handle != null:
-		handle.reset_pelvis()
+	var anon := _ctx.anatomy_stage.anon()
+	if anon != null:
+		anon.reset_pelvis()
 
 
 ## The pose family the request names; each family's own solve reads it.

@@ -16,7 +16,7 @@ const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
@@ -24,6 +24,8 @@ const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const BODY_ACTIONS := preload("res://mods/unfplap/act/body/actions.gd")
 const STOOL_SERVICE := preload("res://mods/unfplap/stool/api.gd")
+const GAME_MOUTH := preload("res://world/characters/openpony/pony_mouth.gd")
+const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 
 const MARE_ID := "node_mare"
 
@@ -175,12 +177,51 @@ class FakeAnon extends Node3D:
 	var desktop_pose_driver: Node = null
 
 
-## The mare body the speech stop reads: the base game's speaking flag and its one stop verb.
+## The head's mouth rig the authored viseme and the oral hold are written on.
+class FakeMouth extends GAME_MOUTH:
+	var visemes: Array[String] = []
+	var clears := 0
+
+	func set_viseme(letter: String, _blend := -1.0) -> void:
+		visemes.append(letter)
+
+	func clear(_blend := -1.0) -> void:
+		clears += 1
+
+
+class FakeHead extends Node:
+	var mouth: Variant = null
+
+
+## The blush sustainer whose nose answers the body face's mouth point.
+class FakeBoop extends GAME_BOOP:
+	var nose := Vector3.INF
+
+	func nose_world() -> Vector3:
+		return nose
+
+
+## The mare body the speech stop reads: the base game's speaking flag, its one stop verb and the
+## head, mouth and boop her body face writes the viseme and nose through.
 class FakeMare extends Node3D:
 	var speaking := false
 	var skeleton: Variant = null
 	var excitement: Variant = null
 	var body_scale := 1.0
+	var head: Variant = null
+	var boop_node: Variant = null
+	var mouth: FakeMouth = null
+
+	func _init() -> void:
+		mouth = FakeMouth.new()
+		add_child(mouth)
+		var head_node := FakeHead.new()
+		head_node.mouth = mouth
+		head = head_node
+		add_child(head_node)
+		var boop := FakeBoop.new()
+		boop_node = boop
+		add_child(boop)
 
 	func is_speaking() -> bool:
 		return speaking
@@ -265,24 +306,15 @@ class FakeContext extends Node:
 	var state: Dictionary = {}
 
 
-## The anatomy handle the kiss and smack reaction reaches: it counts its one verb, and records the
-## viseme and mouth hold the oral edge owns.
-class FakeAct extends ANATOMY_CORE.ActPresentation:
+## The mare node the kiss and smack reaction reaches: it counts its one verb.
+class FakeReactMare extends MARE:
 	var reacts := 0
-	var visemes: Array[String] = []
-	var holds := 0
 
 	func _init() -> void:
-		super(null, null, ANATOMY_CORE.PoseView.new(), Callable(), Callable())
+		pass
 
 	func react() -> void:
 		reacts += 1
-
-	func set_mouth_viseme(letter: String) -> void:
-		visemes.append(letter)
-
-	func hold_mouth() -> void:
-		holds += 1
 
 
 var _world: FakeWorld
@@ -565,11 +597,12 @@ func _check_body_composition() -> void:
 	check_not_null(ctx.shape_talk, "the Act builds its shape conversation")
 	check_same(ctx.shape_talk.body, ctx.mare, "the shape conversation reads the act's handle")
 	check(ctx.host.play_mouth_kiss.is_valid(), "the kiss sound reaches the session")
-	var anatomy := FakeAct.new()
-	ctx.anatomy_act = anatomy
+	var anatomy := FakeReactMare.new()
+	ctx.anatomy_stage._mare = anatomy
 	ctx.host.touch("kiss")
 	check_eq(anatomy.reacts, 1, "the Host's kiss react reaches the session once")
-	ctx.anatomy_act = null
+	ctx.anatomy_stage._mare = null
+	anatomy.free()
 	_drop_act(act)
 
 
@@ -803,7 +836,7 @@ func _check_pose_driver() -> void:
 
 
 ## The bed view and the kiss lean read the parts the Act owns, and a kiss or a smack makes the live
-## anatomy handle react once.
+## anatomy node react once.
 func _check_presentation_bindings() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
@@ -814,17 +847,18 @@ func _check_presentation_bindings() -> void:
 		"the Act binds her face point for the kiss lean")
 	var face: Variant = ctx.host.missionary_face_point.call()
 	check(face == Vector3.INF, "a start without a skeleton answers an infinite face point")
-	var anatomy := FakeAct.new()
-	ctx.anatomy_act = anatomy
+	var anatomy := FakeReactMare.new()
+	ctx.anatomy_stage._mare = anatomy
 	ctx.host.touch("kiss")
 	check_eq(anatomy.reacts, 1, "a kiss makes the anatomy react")
 	ctx.host.touch("smack")
 	check_eq(anatomy.reacts, 2, "a smack makes the anatomy react")
 	ctx.host.touch("caress")
 	check_eq(anatomy.reacts, 2, "a caress leaves the anatomy alone")
-	ctx.anatomy_act = null
+	ctx.anatomy_stage._mare = null
 	ctx.host.touch("kiss")
-	check_eq(anatomy.reacts, 2, "a kiss without an anatomy handle is a no-op")
+	check_eq(anatomy.reacts, 2, "a kiss without an anatomy node is a no-op")
+	anatomy.free()
 	_drop_act(act)
 
 
@@ -846,19 +880,22 @@ func _check_host_bindings() -> void:
 	ctx.host.announce_started(ctx.mare)
 	check_eq(announced, [ctx.mare, ctx.mare], "each announcement forwards its own handle")
 	check(ctx.host.set_mouth_viseme.is_valid(), "the Act binds the authored viseme write")
-	var anatomy := FakeAct.new()
-	ctx.anatomy_act = anatomy
-	ctx.host.set_mouth_viseme.call("D")
-	check_eq(anatomy.visemes, ["D"], "the authored viseme reaches the anatomy provider")
-	ctx.host.set_mouth_viseme.call("")
-	check_eq(anatomy.visemes, ["D", ""], "the empty viseme releases the mouth")
 	var mare := _mare as FakeMare
+	ctx.host.set_mouth_viseme.call("D")
+	check_eq(mare.mouth.visemes, ["D"], "the authored viseme reaches her body face")
+	mare.mouth.visemes.clear()
 	mare.speaking = true
 	ctx.host.speech_stop.call()
 	check_eq(_dialogue.stopped, 1, "the oral edge stops the shared director turn")
 	check(not mare.speaking, "the oral edge stops her own voice")
-	check_eq(anatomy.holds, 1, "the oral edge re-asserts her mouth shape")
-	ctx.anatomy_act = null
+	check_eq(mare.mouth.visemes, ["D"], "the oral edge re-asserts the held viseme")
+	var clears := mare.mouth.clears
+	ctx.host.set_mouth_viseme.call("")
+	check_eq(mare.mouth.clears, clears + 1, "the empty viseme releases the held mouth")
+	mare.mouth.visemes.clear()
+	mare.speaking = true
+	ctx.host.speech_stop.call()
+	check(mare.mouth.visemes.is_empty(), "a released viseme holds nothing after a speech stop")
 	check(_ops(ctx)._face.clock.is_valid(), "the face reads the act's processed clock")
 	check(ctx.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
 	_drop_act(act)

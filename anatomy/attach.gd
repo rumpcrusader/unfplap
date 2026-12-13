@@ -1,7 +1,7 @@
 extends RefCounted
-## Persistent anatomy attachment: the mesh, anchor, dock, fluid and visibility. One per
-## controller. It owns nodes only; the controller still owns placement, shapes, coat and
-## appearance setup and teardown.
+## Persistent anatomy attachment: the mesh, anchor, fluid and visibility. One per controller. It
+## owns nodes only; the controller still owns placement, shapes, coat and appearance setup and
+## teardown.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
@@ -31,16 +31,12 @@ var mesh: MeshInstance3D
 var skeleton: Skeleton3D
 var bone_inverse := Transform3D.IDENTITY
 var attached := false
-## The game's dock, cached so detach restores its original visibility.
-var dock: MeshInstance3D
-var dock_was_visible := true
 var fluid_node: CLIMAX_FLUID
 
 var _visibility_init := false
 var _shown := false
 var _teats_shown := false
 var _strip_shown := false
-var _dock_style := ""
 ## True once the anatomy meshes carry the body's ownership marker, if it has one.
 var _owned_marked := false
 
@@ -90,9 +86,6 @@ func attach(mesh_path: String) -> bool:
 	anchor.add_child(found)
 	mesh = found
 	bone_inverse = skeleton.get_bone_global_rest(bone).affine_inverse()
-	dock = controller.handle().dock() if controller.handle() != null else null
-	if is_instance_valid(dock):
-		dock_was_visible = dock.visible
 	attached = true
 	_visibility_init = false
 	_owned_marked = false
@@ -114,7 +107,6 @@ func mark_owned() -> void:
 
 
 func detach() -> void:
-	_apply_dock(false)
 	if is_instance_valid(fluid_node):
 		fluid_node.queue_free()
 	fluid_node = null
@@ -132,24 +124,10 @@ func detach() -> void:
 	_teats_shown = false
 	_strip_shown = false
 	_owned_marked = false
-	dock = null
 
 
 func is_attached() -> bool:
 	return attached
-
-
-## Re-cache the presented body's dock after a same-body form revision. A form that swaps the drawn
-## body can swap the game dock too; the old mesh must not stay the visibility target.
-func refresh_dock() -> void:
-	if not attached:
-		return
-	var next := controller.handle().dock() if controller.handle() != null else null
-	if is_same(next, dock):
-		return
-	dock = next
-	if is_instance_valid(dock):
-		dock_was_visible = dock.visible
 
 
 ## True when the current poll has the mesh visible. Far meshes and act-only hiding both skip the
@@ -158,9 +136,9 @@ func visible() -> bool:
 	return _shown
 
 
-## Re-evaluate the mesh, dock and part visibility. The controller calls this at its visibility
-## poll cadence and after attach/settings changes. A far mesh toggles visibility only: the
-## attachment and its skeleton binding survive the near/far swap.
+## Re-evaluate the mesh and part visibility. The controller calls this at its visibility poll
+## cadence and after attach/settings changes. A far mesh toggles visibility only: the attachment
+## and its skeleton binding survive the near/far swap.
 func apply_visibility(act_visible: bool) -> void:
 	if not attached or not is_instance_valid(pony):
 		return
@@ -172,11 +150,8 @@ func apply_visibility(act_visible: bool) -> void:
 	var show := not far and act_visible
 	var teats_show := show and teats_on
 	var strip_show := show and strip_on
-	var dock_style := C.dock_style
-	var style_changed := dock_style != _dock_style
-	_dock_style = dock_style
 	if _visibility_init and show == _shown and teats_show == _teats_shown \
-			and strip_show == _strip_shown and not style_changed:
+			and strip_show == _strip_shown:
 		return
 	_visibility_init = true
 	_shown = show
@@ -184,7 +159,6 @@ func apply_visibility(act_visible: bool) -> void:
 	_strip_shown = strip_show
 	if is_instance_valid(mesh):
 		mesh.visible = show
-	_apply_dock(show)
 	if is_instance_valid(controller):
 		controller.apply_part_visibility(show, teats_on, strip_on)
 
@@ -216,17 +190,6 @@ func idle_discharge(count: int) -> void:
 	node.spray(_hole_point(), _discharge_direction(), shots,
 		IDLE_FLUID_SPEED * amount, FLUID_SIZE,
 		IDLE_FLUID_COLOR, IDLE_FLUID_CLEAR_S, FLUID_Y_SPEED)
-
-
-func _apply_dock(anatomy_shown: bool) -> void:
-	if not is_instance_valid(dock):
-		return
-	if not anatomy_shown:
-		dock.visible = dock_was_visible
-		return
-	# A dock the game hid before anatomy attached (the princesses' fitted body hides it) stays
-	# hidden: the anatomy must not re-show a dock the body art does not use.
-	dock.visible = dock_was_visible and C.dock_style != "hide"
 
 
 func _hole_point() -> Vector3:

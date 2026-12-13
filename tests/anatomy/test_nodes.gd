@@ -1,76 +1,96 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The two anatomy nodes: their names, their delegation to the shared core, and their lifetime on
-## the body they belong to. A recording core stands in for the rig.
+## The two anatomy nodes: their names, the mare node's ownership of its controller, act edges and
+## surface view, and the player node's ownership of its part. A recording controller stands in for
+## the rig-backed one.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/anatomy/test_nodes.gd
 
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
+const ACT := preload("res://mods/unfplap/anatomy/act.gd")
+const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const HEAT := preload("res://mods/unfplap/heat/node.gd")
-const PLAYER_HOST := preload("res://mods/unfplap/anatomy/player_host.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+const MARE_ID := "nodes_mare"
 
 
-## The shared core with every roster/act verb recorded instead of built.
-class StubCore extends CORE:
-	var presents: Array[Node] = []
-	var withdraws: Array[Node] = []
-	var begins: Array = []
-	var rests: Array = []
-	var winks: Array = []
-	var entrance := Vector3(1.0, 2.0, 3.0)
-	var body: CORE.AnonBody = null
+## The controller the node would own, with every call recorded instead of built.
+class StubController extends CONTROLLER:
+	var begins := 0
+	var rests: Array[float] = []
+	var winks: Array[int] = []
+	var thrusts: Array = []
+	var params: Array = []
+	var clears := 0
+	var openings: Array[Vector3] = []
+	var axes: Array[Vector3] = []
+	var bursts := 0
+	var refreshed := 0
+	var endings := 0
 
-	func present(pony: Node3D, _handle: Variant = null) -> void:
-		presents.append(pony)
+	func setup(_pony: Node3D, _handle: BODY_HANDLE) -> void:
+		pass
 
-	func withdraw(pony: Node3D) -> void:
-		withdraws.append(pony)
+	func refresh_handle(_value: BODY_HANDLE) -> void:
+		pass
 
-	func begin_act(pony: Node3D, view: CORE.PoseView) -> CORE.ActPresentation:
-		begins.append({"pony": pony, "view": view})
-		return null
+	func refresh() -> void:
+		refreshed += 1
 
-	func anon() -> CORE.AnonBody:
-		return body
+	func begin_act() -> void:
+		begins += 1
+		act_presented = true
 
-	func entrance_point(_pony: Node3D) -> Vector3:
-		return entrance
+	func end_act() -> void:
+		endings += 1
+		act_presented = false
 
-	func wink(pony: Node3D, beats: int) -> void:
-		winks.append({"pony": pony, "beats": beats})
+	func thrust(opening: int, depth: float, penetration_m: float, shaft_radius: float) -> void:
+		thrusts.append([opening, depth, penetration_m, shaft_radius])
 
-	func rest(pony: Node3D, open: float) -> void:
-		rests.append({"pony": pony, "open": open})
+	func set_penetration_params(pivot: Vector3, axis: Vector3, length: float,
+			radii: PackedFloat32Array) -> void:
+		params.append([pivot, axis, length, radii])
 
+	func clear_penetration_params() -> void:
+		clears += 1
 
-## The heat node's three reads, without a cycle.
-class StubHeat extends HEAT:
-	var open := 0.4
-	var beats := 0
-	var wanted := "heat"
+	func opening_point() -> Vector3:
+		return Vector3(3.0, 2.0, 1.0)
 
-	func rest_open() -> float:
-		return open
+	func opening_axis() -> Vector3:
+		return Vector3.BACK
 
-	func take_wink() -> int:
-		var value := beats
-		beats = 0
-		return value
+	func fluid_burst(point: Vector3, direction: Vector3) -> void:
+		bursts += 1
+		openings.append(point)
+		axes.append(direction)
 
-	func phase() -> String:
-		return wanted
+	func wink(beats: int) -> void:
+		winks.append(beats)
 
+	func rest(open: float) -> void:
+		if act_presented:
+			return
+		rests.append(open)
 
-## The player host the anon body delegates to; only the encounter edge is recorded.
-class FakeHost extends PLAYER_HOST:
-	var encounters: Array[bool] = []
+	func set_pose_frame(family: String, _bed: Variant = null) -> void:
+		refreshed += 1 if not family.is_empty() else 0
 
-	func encounter(on: bool) -> void:
-		encounters.append(on)
-
-	func prepare() -> bool:
+	func is_attached() -> bool:
 		return true
+
+	func entrance_point() -> Vector3:
+		return Vector3(1.0, 2.0, 3.0)
+
+	func apply_live() -> void:
+		refreshed += 1
+
+	func body_coat_targets() -> Array:
+		return []
 
 
 class FakeMare extends Node3D:
@@ -83,36 +103,27 @@ class FakePlayer extends Node3D:
 
 var _mare: FakeMare
 var _player: FakePlayer
-var _core: StubCore
-var _heat: StubHeat
-var _host: FakeHost
 
 
 func before() -> void:
 	_mare = FakeMare.new()
+	_mare.set_meta("relationship_id", MARE_ID)
 	_player = FakePlayer.new()
 	root.add_child(_mare)
 	root.add_child(_player)
-	_core = StubCore.new()
-	_heat = StubHeat.new(_mare)
-	_host = FakeHost.new()
-	_core.body = CORE.AnonBody.new(_host)
 
 
 func teardown() -> void:
 	for node: Node in [_mare, _player]:
 		if is_instance_valid(node):
 			node.free()
-	_core.free()
-	_heat.free()
 
 
 func run() -> void:
 	_check_names()
-	_check_presentation()
-	_check_act_delegation()
-	_check_idle_reads()
-	_check_no_core()
+	await _check_presentation()
+	_check_act()
+	_check_no_controller()
 	_check_player_node()
 	if failures == 0:
 		print("ANATOMY_NODES_PASS")
@@ -122,96 +133,137 @@ func run() -> void:
 ## The roster parents each node under its own name; the Act finds it by the same constant.
 func _check_names() -> void:
 	check_ne(MARE.NODE_NAME, ANON.NODE_NAME, "the two anatomy nodes cannot collide")
-	var node := MARE.new(_mare, _heat, _core)
+
+
+## Present creates the one controller as the node's child; a revised handle keeps it and adopts the
+## new form. The node's life releases both.
+func _check_presentation() -> void:
+	var node := MARE.new(_mare)
 	node.name = MARE.NODE_NAME
 	_mare.add_child(node)
+	check(is_instance_valid(node._controller), "a presented node creates its controller")
+	check(node._controller.get_parent() == node, "the controller is the node's child")
+	check_same(node._handle, BODY_HANDLE.of(_mare), "the node holds the body's shared handle")
+	check(node._handle.form().is_own() and node._handle.id() == MARE_ID,
+		"a null handle presents the body's own default")
+	var first := node._controller
+	var revised := BODY_FORM.default_form(_mare)
+	revised.revision = 2
+	var handle := BODY_HANDLE.for_id(MARE_ID, _mare, revised)
+	node._present(handle)
+	check_same(node._controller, first, "a revised form keeps the same controller")
+	check_same(node._handle.form(), revised, "the revised form is stored")
+	check(first._surface_body == null, "a revised form drops the cached surface body")
+	check_same(node.surface(), node.surface(), "the surface handle is cached per node")
+	var line := node.surface().coat_line()
+	check(line != null, "a presented pony publishes a coat line")
+	check(not line.active, "a line with no drawn coat stays inactive")
+	var controller := node._controller
 	_mare.remove_child(node)
+	check(node._controller == null, "the node's exit drops its controller")
+	check(controller.is_queued_for_deletion(), "the node's exit frees the controller")
+	node.free()
+	await process_frame
+	check(not is_instance_valid(controller), "the controller dies with the node")
+
+
+## The node's act verbs are purpose-neutral delegates: begin/end open and close the controller's
+## shell, and thrust, params, opening, wink, fluid and rest land there with no act type crossing.
+func _check_act() -> void:
+	var stub := StubController.new()
+	var node := _stub_node(stub)
+	node.begin_act()
+	check_eq(stub.begins, 1, "begin_act begins the act once")
+	node.set_pose_frame("standing")
+	check_eq(stub.refreshed, 1, "the pose family reaches the placement")
+	node.thrust(MARE.Opening.ANUS, 0.4, 0.12, 0.02)
+	check_eq(stub.thrusts.size(), 1, "a thrust reaches the controller once")
+	check_eq(int(stub.thrusts[0][0]), MARE.Opening.ANUS, "the opening is the node's own enum")
+	node.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array([0.02]))
+	check_eq(stub.params.size(), 1, "the shaft mask reaches the controller once")
+	node.clear_penetration_params()
+	check_eq(stub.clears, 1, "clearing the mask reaches the controller once")
+	node.wink(3)
+	check_eq(stub.winks, [3], "a wink train reaches the controller")
+	node.fluid_burst(Vector3(1.0, 2.0, 3.0), Vector3.BACK)
+	check_eq(stub.bursts, 1, "the fluid event reaches the controller")
+	check(node.opening_point().is_equal_approx(Vector3(3.0, 2.0, 1.0)),
+		"the opening point is the controller's")
+	check(node.opening_axis().is_equal_approx(Vector3.BACK),
+		"the opening axis is the controller's")
+	check(node.entrance_point().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
+		"the entrance point is the controller's")
+	node.end_act()
+	check_eq(stub.endings, 1, "end_act closes the shell once")
+	node.rest(0.25)
+	check_eq(stub.rests, [0.25], "an idle rest reaches the controller")
+	node.end_act()
+	check_eq(stub.endings, 2, "a second end is still the controller's no-op")
 	node.free()
 
 
-## Present, withdraw and the coat hook each reach the one shared core.
-func _check_presentation() -> void:
-	var presents := _core.presents.size()
-	var withdraws := _core.withdraws.size()
-	var node := MARE.new(_mare, _heat, _core)
-	node.present()
-	check_eq(_core.presents.size(), presents + 1, "present reaches the core once")
-	check_same(_core.presents[presents], _mare, "the core presents the node's own body")
-	node.withdraw()
-	check_eq(_core.withdraws.size(), withdraws + 1, "withdraw reaches the core once")
-	check_same(_core.withdraws[withdraws], _mare, "the core withdraws the node's own body")
-	# The node's life is the membership: the roster frees it, and the exit withdraws her.
-	var leaving := MARE.new(_mare, _heat, _core)
-	_mare.add_child(leaving)
-	leaving.free()
-	check_eq(_core.withdraws.size(), withdraws + 2, "freeing the node withdraws her once")
-	check_same(_core.withdraws[withdraws + 1], _mare,
-		"the exit withdraws the node's own body")
+## Without a controller every verb is a quiet no-op, so a half-built world never crashes.
+func _check_no_controller() -> void:
+	var node := MARE.new(null)
+	node._present()
+	node.begin_act()
+	node.thrust(MARE.Opening.VULVA, 0.4, 0.1, 0.02)
+	node.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array())
+	node.clear_penetration_params()
+	node.wink(1)
+	node.rest(0.4)
+	node.fluid_burst(Vector3.ONE, Vector3.BACK)
+	node.set_pose_frame("bed", Transform3D.IDENTITY)
+	node.end_act()
+	check(node.entrance_point() == Vector3.INF, "a missing controller's entrance is infinite")
+	check(node.opening_point() == Vector3.INF, "a missing controller's opening is infinite")
+	check(node.opening_axis() == Vector3.ZERO, "a missing controller's axis is zero")
+	check(node.surface().field(8, 8, 0) == null, "a missing controller has no field")
 	node.free()
 
 
-## The act handles pass the pose family; a null core presentation still tears down safely.
-func _check_act_delegation() -> void:
-	var node := MARE.new(_mare, _heat, _core)
-	node.enter_act("standing")
-	check_eq(_core.begins.size(), 1, "enter_act reaches the core once")
-	var seen: Dictionary = _core.begins[0]
-	var view: Variant = seen.get("view")
-	check_eq(str(view.family), "standing", "a standing act presents the standing family")
-	check_eq(str(view.frame), "standing", "a standing act presents the standing frame")
-	node.exit_act()
-	check_eq(_core.begins.size(), 1, "a presentation the core refused needs no teardown")
-	var bed := MARE.new(_mare, _heat, _core)
-	bed.enter_act("")
-	check_eq(str(_core.begins[1].get("view").family), "bed", "any other mode is the bed family")
-	check_eq(node.entrance_point(), _core.entrance, "the entrance point is the core's")
-	node.free()
-	bed.free()
-
-
-## The idle frame feeds the core the heat rest and the wink burst, and nothing else.
-func _check_idle_reads() -> void:
-	var node := MARE.new(_mare, _heat, _core)
-	_heat.beats = 2
-	node._process(0.016)
-	check_eq(_core.rests.size(), 1, "an idle frame rests her once")
-	check_approx(float(_core.rests[0].get("open", -1.0)), 0.4,
-		"the rest opening is the heat node's own")
-	check_eq(_core.winks.size(), 1, "an idle frame presents the queued wink once")
-	check_eq(int(_core.winks[0].get("beats", 0)), 2, "the wink count is the heat node's own")
-	node._process(0.016)
-	check_eq(_core.winks.size(), 1, "a frame with no queued burst presents no wink")
-	node.free()
-
-
-## Without a core every verb is a quiet no-op, so a half-built world never crashes.
-func _check_no_core() -> void:
-	var node := MARE.new(_mare, null, null)
-	node.present()
-	node.withdraw()
-	node.enter_act("standing")
-	node.exit_act()
-	node._process(0.016)
-	check(node.entrance_point() == Vector3.INF, "a missing core's entrance is infinite")
-	node.free()
-
-
-## The player's node lives as the player body's child; its handle is the core's one body view.
+## The player's node lives as the player body's child and owns its part; the mode decides whether
+## the part exists, and a refresh follows a mode change instead of rebuilding a live one.
 func _check_player_node() -> void:
-	var node := ANON.new(_core)
+	var mode := C.anatomy_mode
+	C._set_value("anatomy_mode", "never")
+	var body := PLAYER_BODY.new(_player, _player)
+	var node := ANON.new(body)
 	node.name = ANON.NODE_NAME
 	_player.add_child(node)
-	var handle := node.handle()
-	check_same(handle, _core.body, "the handle is the core's own body view")
-	check_same(node.handle(), handle, "the handle is stable across calls")
+	check_null(node._part, "a node with the feature off owns no part")
+	check(not node.prepare() and not node.showing(), "an absent part prepares and shows false")
+	check(node.root_now() == Vector3.INF, "an absent part has no root")
+	check(is_zero_approx(node.shaft_length_m()), "an absent part has no shaft")
 	node.enter_act()
-	check_eq(_host.encounters, [true], "the entering act shows the player part")
 	node.exit_act()
-	check_eq(_host.encounters, [true, false], "the ending act hides the player part")
+	node.refresh()
+	check_null(node._part, "a refresh with the feature off keeps no part")
+
+	C._set_value("anatomy_mode", "always")
+	node.refresh()
+	var part := node._part
+	check(part != null, "a refresh with the feature on creates the part")
+	node.refresh()
+	check_same(node._part, part, "a refresh reuses the live part")
+	C._set_value("anatomy_mode", "never")
+	node.refresh()
+	check_null(node._part, "turning the feature off drops the part")
 	_player.remove_child(node)
 	node.free()
+	C._set_value("anatomy_mode", mode)
 	var orphan := ANON.new(null)
-	check_null(orphan.handle(), "a player node without a core has no handle")
+	check_null(orphan._part, "a player node without a body owns no part")
 	orphan.enter_act()
 	orphan.exit_act()
 	orphan.free()
+
+
+## A node with a recording controller instead of the rig-backed one.
+func _stub_node(stub: StubController) -> MARE:
+	var node := MARE.new(_mare)
+	node.name = MARE.NODE_NAME
+	stub.name = "StubAnatomyController"
+	node.add_child(stub)
+	node._controller = stub
+	return node

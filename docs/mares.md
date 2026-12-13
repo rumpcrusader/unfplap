@@ -20,8 +20,11 @@ authority, and the roster does not answer with a body the handle does not presen
 
 The roster creates and removes `MareInitiator` for every act-ready mare, `Heat` for every live adult
 mare and `Anatomy` for an anatomy target. It attaches them through the body handle and recreates
-them after a body swap. The mare anatomy node is the membership: the form pipeline presents a body only when the
-roster has given it that node, and freeing the node withdraws her presentation. The same scan hands
+them after a body swap, and where both exist it wires the heat node's scheduled winks and resting
+openness to the mare anatomy node. The mare anatomy node is the membership: the form pipeline presents
+a body only when the roster has given it that node, and freeing the node withdraws her presentation.
+The same scan presents every live adult mare's tail seat to the tails service and withdraws it when
+she stops being an adult, so the seat never depends on the anatomy node. The scan also hands
 every live adult mare to the audio service, which owns her outside-act pack smack; a young pony is
 never handed over, and a vetoed act or anatomy target still is, because the smack itself belongs to
 the game.
@@ -55,8 +58,9 @@ game never registered.
 
 The participation block is subtractive: true means "does not veto", never "grants", and a missing
 key means the default true. Its acts flag gates the act target, and its anatomy flag gates the
-anatomy target, with the tail following the same decision. The deprecated tail key is still
-accepted, validated and returned for the frozen cross-mod shape, but no capability reads it.
+anatomy target. The tail follows adulthood alone, so neither participation flag withdraws it. The
+deprecated tail key is still accepted, validated and returned for the frozen cross-mod shape, but no
+capability reads it.
 
 The player's saved block is a sparse difference over the provider's layer. Reset to default clears
 the player's participation and returns to the provider's default; it leaves a provider's assertion

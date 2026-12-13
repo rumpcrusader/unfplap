@@ -1,141 +1,291 @@
 extends RefCounted
-## The Act's anatomy part: one per act, driven by the Act's own step. It feeds the presented anatomy
-## act the current phase, stroke and shot scale, sends on the hole or oral choice it receives, and
-## fires her climax once. The anatomy node ends the handle; this part drops it when the act ends.
+## The Act's anatomy stage: one per act, owned by the context and stepped after the state update.
+## It carries the act's phase, decides which contact and target are live, times her winks, fires the
+## one climax and draws the aim markers; the mare and player anatomy only receive thrust, aim and
+## purpose-neutral shape values through their nodes.
 ##
-## It only poses, steps, targets and climaxes the handle it is given, and it drops its context when
-## the Act is over so the reference graph does not outlive the act.
+## It resolves the nodes once at `enter()` through the anatomy locator, and either may be null: an
+## absent anatomy leaves the act, its pose parts and the shot on their own paths. The stage drops
+## every node when the act exits, so no reference outlives the act.
 
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
-const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const ACT_DEBUG := preload("res://mods/unfplap/act/anatomy_debug.gd")
+
+## The selected opening of a presented act.
+enum Target { VULVA, ANUS, MOUTH }
+## The act phase the stage carries.
+enum Phase { POSING_IN, ACTIVE, CLIMAX, AFTERGLOW, RESTORE }
+
+## The pose read model one act fills. The stage owns it and reuses it per change.
+class PoseView extends RefCounted:
+	var family := ""
+	var frame := ""
+	var contact_kind := ""
+	var contact_target := Vector3.INF
+	## Null outside a missionary act; the trims read it.
+	var bed_frame: Variant = null
+
+## The per-frame act values one act fills. The stage owns it and reuses it per tick.
+class ActStage extends RefCounted:
+	var phase := Phase.POSING_IN
+	var depth := 0.0
+	var penetration_m := 0.0
+	var size_scale := 1.0
+
+## Her own wink cadence: touching winks slower than a pulled-out shaft after the climax.
+const TOUCH_WINK_MIN_S := 4.0
+const TOUCH_WINK_MAX_S := 7.0
+const OUT_WINK_MIN_S := 1.0
+const OUT_WINK_MAX_S := 2.0
+const TOUCH_MARGIN_M := 0.02
+const PULLED_OUT_PHASE := 0.35
+## The climax pulse train: three beats of the internal shell's wink.
+const CLIMAX_BEATS := 3
 
 var _ctx_ref: WeakRef = null
-## His anatomy node, handed in by `BodyActions` when the act's handles open; null outside an act.
-var _anon_node: ANON_ANATOMY = null
+var _anatomy: ANATOMY_CORE = null
+## The two nodes resolved for this act, or null when the anatomy is absent.
+var _mare: MareNode = null
+var _anon: AnonNode = null
+## The stage's own pose and frame records, copied from the act's live view.
+var _view := PoseView.new()
+var _stage := ActStage.new()
+## The live opening this stage owns; the pose layers and the shot read it instead of a record.
+var _opening := Vector3.ZERO
+var _opening_axis := Vector3.ZERO
+var _opening_finite := false
+var _hole_ready := false
+var _oral_ready := false
+## The live opening target; the mouth is a pose edge, not an anatomy hole.
+var _target := Target.VULVA
+## True once this act's climax has fired. A per-act flag, not a node identity: a body swap
+## re-enters the nodes and must not fire the climax a second time.
+var _climax_fired := false
+## True while the face contact has parked the part.
+var _face_parted := false
+## The act's wink schedule; mode 0 is nothing, 1 touching, 2 pulled out after a climax.
+var _act_wink_next := 0.0
+var _act_wink_mode := 0
+var _debug: ACT_DEBUG = null
 
 
 ## The act's context, held weakly: the context owns this part, so a strong handle would keep the
 ## whole act alive after the node is freed.
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-## The presentation's own pose and stage records. The act's live view is copied in, never aliased,
-## because the presentation keeps what it is handed.
-var _view := ANATOMY_CORE.PoseView.new()
-var _stage := ANATOMY_CORE.ActStage.new()
-## True once this act's climax has fired for the live handle. A per-act flag, not a handle
-## identity: a swap replaces the handle and must not fire the climax a second time.
-var _climax_fired := false
-## The two world points and the two live targets this part owns; the pose layers, the shot and the
-## card read them instead of a record.
-var _opening := Vector3.ZERO
-var _mouth := Vector3.ZERO
-var _hole_ready := false
-var _oral_ready := false
-## Debug: the row's own cadence, so the stage's read of the meter is one line a second.
-var _row_left := 0.0
 
 
-## Bind the act context. The anatomy handle arrives later, from the start or a resume.
+## Bind the act context. The anatomy locator arrives separately, from the Act's composition.
 func bind(ctx: T.Context) -> void:
 	_ctx_ref = weakref(ctx)
 
 
-## Hand in his anatomy node when the act's handles open; the pose parts read his handle through it.
-func wire_anon(node: ANON_ANATOMY) -> void:
-	_anon_node = node
+## Bind the anatomy locator; `enter()` resolves the mare and player nodes through it once.
+func bind_anatomy(core: ANATOMY_CORE) -> void:
+	_anatomy = core
 
 
-## Pose the anatomy at the act's live view: the start, the resume and every pose fan-out.
+## Open the act on both nodes. `family` is the pose's own family word; the nodes receive no act,
+## phase or target, only their begin/enter edge. Either node may be absent.
+func enter(family: String) -> void:
+	var ctx := _ctx()
+	_mare = null
+	_anon = null
+	if _anatomy != null and ctx != null:
+		_mare = _anatomy.mare(ctx.mare)
+		_anon = _anatomy.player(ctx.player)
+	_view.family = family
+	_view.frame = family
+	_view.contact_kind = "none"
+	_view.contact_target = Vector3.INF
+	_view.bed_frame = null
+	_stage.phase = Phase.POSING_IN
+	_stage.depth = 0.0
+	_stage.penetration_m = 0.0
+	_stage.size_scale = 1.0
+	_opening = Vector3.ZERO
+	_opening_axis = Vector3.ZERO
+	_opening_finite = false
+	_target = Target.VULVA
+	_hole_ready = false
+	_oral_ready = false
+	_face_parted = false
+	_act_wink_mode = 0
+	_act_wink_next = 0.0
+	if is_instance_valid(_mare):
+		_mare.begin_act()
+		_mare.set_pose_frame(family, null)
+	if is_instance_valid(_anon):
+		_anon.enter_act()
+		# A new act starts with no pelvis handshake from the body before it.
+		_anon.reset_pelvis()
+	_debug = ACT_DEBUG.new()
+	_debug.setup(_mare, _anon)
+
+
+## Close the act on both nodes and drop the references. `parts` is the release route: it also drops
+## the context and this act's climax flag. The suspend route keeps the flag and the context so the
+## resume enters fresh nodes without a second climax.
+func exit(parts: bool) -> void:
+	if is_instance_valid(_mare):
+		_mare.end_act()
+	if is_instance_valid(_anon):
+		_anon.exit_act()
+	if _debug != null:
+		_debug.clear()
+		_debug = null
+	_mare = null
+	_anon = null
+	_hole_ready = false
+	_oral_ready = false
+	_opening = Vector3.ZERO
+	_opening_axis = Vector3.ZERO
+	_opening_finite = false
+	_face_parted = false
+	_act_wink_mode = 0
+	_act_wink_next = 0.0
+	if parts:
+		_ctx_ref = null
+		_climax_fired = false
+
+
+## Pose the anatomy at the act's live view: the start, the resume and every pose fan-out. The
+## mouth contact is the only view state that selects the mouth target on its own.
 func pose(view: Variant) -> void:
-	var act := _act()
-	if act == null or view == null:
+	if view == null:
 		return
 	_fill(view)
-	act.pose(_view)
+	_sync_pose_frame()
+	if str(_view.contact_kind) == "mouth":
+		if can_target_mouth():
+			_target = Target.MOUTH
+	elif _target == Target.MOUTH:
+		_target = Target.VULVA
 
 
-## One fixed step: the phase, the stroke and the shot size into the stage, the anatomy tick, then
-## the two world points the pose layers and the shot read.
+## One fixed step: the phase, the stroke and the shot size, then the contact's own drive.
 func step(dt: float, view: Variant, state: String, climax: bool) -> void:
-	var act := _act()
-	if act == null:
+	var ctx := _ctx()
+	if ctx == null:
 		return
 	_fill(view)
 	_stage.phase = phase_of(state, climax)
-	if _ctx().readiness != null:
-		_stage.depth = _ctx().readiness.depth()
-		_stage.penetration_m = _ctx().readiness.penetration_m()
-	if _ctx().camera != null:
-		_stage.size_scale = _ctx().camera.size_scale
-	_stage_row(dt)
-	act.stage(dt, _stage)
-	_hole_ready = act.can_target_vulva()
-	_oral_ready = act.can_target_mouth()
-	if _stage.phase == ANATOMY_CORE.Phase.CLIMAX and not _climax_fired:
-		_climax_fired = true
-		act.climax()
-	var opening := act.frame_point()
-	_opening = opening if opening.is_finite() else Vector3.ZERO
-	var mouth := act.mouth_point()
-	_mouth = mouth if mouth.is_finite() else Vector3.ZERO
+	if ctx.readiness != null:
+		_stage.depth = ctx.readiness.depth()
+		_stage.penetration_m = ctx.readiness.penetration_m()
+	if ctx.camera != null:
+		_stage.size_scale = ctx.camera.size_scale
+	_sync_pose_frame()
+	var contact := _contact_kind()
+	if contact == "face":
+		_face_tick()
+	else:
+		_resume_part()
+		_body_tick(dt, contact == "mouth")
+	_hole_ready = can_target_vulva()
+	_oral_ready = can_target_mouth()
+	_fire_climax()
+	_wink_tick(dt, contact)
+	if _debug != null:
+		_debug.tick(_target == Target.ANUS)
 
 
-## Debug: one row a second with the depth and penetration the anatomy is handed, so a part that
-## rests at zero names the meter's number rather than the part's own.
-func _stage_row(dt: float) -> void:
-	_row_left -= dt
-	if _row_left > 0.0:
+## A same-body form revision re-reads the act's live view, so the placement trim and the grip
+## padding follow the new form's pose and frame.
+func refresh_body_form() -> void:
+	var ctx := _ctx()
+	if ctx == null or ctx.pose == null:
 		return
-	_row_left = 1.0
+	pose(ctx.pose.view())
 
 
 ## One discrete command the player's key or the VR hand queued. The hole toggles the opening after
 ## her consent; the oral command requests the pose's standing oral edge, or its return. A command
-## with no anatomy handle is consumed and dropped.
+## with no anatomy node is consumed and dropped.
 func command(state: String, climax: bool) -> void:
-	if _ctx() == null or _ctx().input == null:
+	var ctx := _ctx()
+	if ctx == null or ctx.input == null:
 		return
-	var id := _ctx().input.take_command()
+	var id := ctx.input.take_command()
 	if id.is_empty():
-		return
-	var act := _act()
-	if act == null:
 		return
 	# The command lands before this step's stage call, so the phase it gates on is read from the
 	# act's own name rather than from the previous step.
 	_stage.phase = phase_of(state, climax)
 	match id:
 		ACT_COMMANDS.HOLE:
-			_toggle_hole(act)
+			if is_instance_valid(_mare):
+				_toggle_hole()
 		ACT_COMMANDS.ORAL:
-			_toggle_oral(act)
+			# The oral edge is her body's pose, not an anatomy hole, so it survives an absent shell.
+			_toggle_oral()
+
+
+## The live opening point for the pose layers and the shot; the zero sentinel without an anatomy.
+func opening() -> Vector3:
+	return _opening
+
+
+func hole_ready() -> bool:
+	return _hole_ready
+
+
+func oral_ready() -> bool:
+	return _oral_ready
+
+
+## His live anatomy node, or null outside an act or with the player anatomy off.
+func anon() -> AnonNode:
+	return _anon if is_instance_valid(_anon) else null
+
+
+## The soft touch reaction on her live mesh; a node absent is a quiet no-op.
+func react() -> void:
+	if is_instance_valid(_mare):
+		_mare.react()
+
+
+## The act's state name and its climax phase as the anatomy phase. Anything else is the entrance.
+static func phase_of(state: String, climax := false) -> int:
+	match state:
+		"Progress":
+			return Phase.CLIMAX if climax else Phase.ACTIVE
+		"Afterglow":
+			return Phase.AFTERGLOW
+		_:
+			if state.begins_with("Finish"):
+				return Phase.RESTORE
+	return Phase.POSING_IN
 
 
 ## The hole command: the anal opening only after her stored consent, the vulva on a second press.
 ## A target that is not one of the two openings is normalised to the vulva first.
-func _toggle_hole(act: ANATOMY_CORE.ActPresentation) -> void:
-	if act.target() == ANATOMY_CORE.Target.ANUS:
-		act.target_vulva()
+func _toggle_hole() -> void:
+	if _target == Target.ANUS:
+		_target = Target.VULVA
 		return
-	if not act.can_target_vulva():
+	if not can_target_vulva():
 		return
-	if act.target() != ANATOMY_CORE.Target.VULVA:
-		act.target_vulva()
+	if _target != Target.VULVA:
+		_target = Target.VULVA
 		return
 	if not _allows("anal"):
 		_show_status("%s is not into that" % _ctx().display_name())
 		return
-	act.target_anus()
+	_target = Target.ANUS
 
 
 ## The oral command: request the standing oral edge, or its return when it already runs. Her
 ## consent is passed only on the forward edge; a refusal names her answer, not a missing edge.
-func _toggle_oral(act: ANATOMY_CORE.ActPresentation) -> void:
-	if not act.can_target_mouth():
+func _toggle_oral() -> void:
+	if not can_target_mouth():
 		return
 	var pose: POSE_TYPES.Pose = _ctx().pose
 	if pose == null:
@@ -158,7 +308,7 @@ func _toggle_oral(act: ANATOMY_CORE.ActPresentation) -> void:
 	var result: POSE_TYPES.PoseResult = pose.request_pose(target, consent)
 	if result != null and result.ok:
 		if target == CATALOG.STANDING_ORAL:
-			_target_mouth(act)
+			_target = Target.MOUTH
 		return
 	if result != null:
 		_show_status(result.reason)
@@ -176,67 +326,217 @@ func _show_status(text: String) -> void:
 	_ctx().hud.anatomy_status(text, 2.0)
 
 
-## A body swap closes the live handle: drop it and the target points but keep the part's context and
-## this act's climax flag, so the resume enters a new handle without a second climax.
-func clear_handle() -> void:
-	var ctx := _ctx()
-	if ctx != null:
-		ctx.anatomy_act = null
-	_hole_ready = false
-	_oral_ready = false
-	_opening = Vector3.ZERO
-	_mouth = Vector3.ZERO
-	_anon_node = null
+## True while the act may present the vulva/anus target: a live phase, the holes switch and no
+## mouth or face contact owning the pair.
+func can_target_vulva() -> bool:
+	if _stage.phase not in [Phase.ACTIVE, Phase.CLIMAX]:
+		return false
+	if not C.anatomy_holes:
+		return false
+	return _contact_kind() not in ["mouth", "face"]
 
 
-## A revised form re-presented her mesh: pose the live handle again without re-entering the act, so
-## the anatomy's own view follows the new mesh while the act's handle stays the one that entered.
-func refresh_body_form() -> void:
-	var ctx := _ctx()
-	if ctx == null or ctx.pose == null:
-		return
-	pose(ctx.pose.view())
+## True while the act may present the standing oral edge: the live phase, a standing family, her
+## oral switch and no face contact.
+func can_target_mouth() -> bool:
+	if _stage.phase != Phase.ACTIVE:
+		return false
+	if not C.anatomy_oral or str(_view.family) != "standing":
+		return false
+	return _contact_kind() != "face"
 
 
-## The Act is over: give the handle and the context back so nothing of the act is kept alive.
-func release() -> void:
-	if _ctx() != null:
-		_hole_ready = false
-		_oral_ready = false
+## The opening the shell is driven with this step; `Opening.NONE` relaxes it for face, mouth,
+## afterglow and the posed-in/restore frames.
+func _opening_for(thrusting: bool) -> int:
+	if not thrusting:
+		return MareNode.Opening.NONE
+	return MareNode.Opening.ANUS if _target == Target.ANUS else MareNode.Opening.VULVA
+
+
+## The ordinary body contact: her opening target, his part aim and the shape drive.
+func _body_tick(dt: float, mouth: bool) -> void:
+	var mare := _mare
+	var anon := anon()
+	if not is_instance_valid(mare):
 		_opening = Vector3.ZERO
-		_mouth = Vector3.ZERO
-		_ctx().anatomy_act = null
-	_ctx_ref = null
-	_anon_node = null
-	_climax_fired = false
-
-
-## The act's state name and its climax phase as the anatomy phase. Anything else is the entrance.
-static func phase_of(state: String, climax := false) -> int:
-	match state:
-		"Progress":
-			return ANATOMY_CORE.Phase.CLIMAX if climax else ANATOMY_CORE.Phase.ACTIVE
-		"Afterglow":
-			return ANATOMY_CORE.Phase.AFTERGLOW
-		_:
-			if state.begins_with("Finish"):
-				return ANATOMY_CORE.Phase.RESTORE
-	return ANATOMY_CORE.Phase.POSING_IN
-
-
-## The mouth target is a pose-view state, not a method on the handle: the presentation learns it in
-## its pose call. The live contact goes straight back, so the tick still reads the pose's own
-## contact and only the target changes.
-func _target_mouth(act: ANATOMY_CORE.ActPresentation) -> void:
-	if not act.can_target_mouth():
+		_opening_axis = Vector3.ZERO
+		_opening_finite = false
 		return
-	var contact := str(_view.contact_kind)
-	_view.contact_kind = "mouth"
-	act.pose(_view)
-	_view.contact_kind = contact
+	var point := mare.opening_point()
+	var axis := mare.opening_axis()
+	var shaft_radius := 0.0
+	if anon != null and anon.showing():
+		shaft_radius = anon.girth_at(point)
+	var active := _stage.phase in [Phase.ACTIVE, Phase.CLIMAX]
+	var thrusting := active and not mouth and anon != null and anon.showing()
+	if thrusting:
+		_set_shaft(anon, axis)
+		mare.thrust(_opening_for(true), _stage.depth, _stage.penetration_m, shaft_radius)
+	else:
+		mare.thrust(MareNode.Opening.NONE, 0.0, 0.0, 0.0)
+		mare.clear_penetration_params()
+	# The shell has this step's shape now; read the opening the pose and the shot aim at.
+	point = mare.opening_point()
+	axis = mare.opening_axis()
+	_opening_finite = point.is_finite()
+	_opening = point if _opening_finite else Vector3.ZERO
+	_opening_axis = axis if axis.is_finite() else Vector3.ZERO
+	if anon == null:
+		return
+	anon.set_throb(_throb_level(thrusting, mouth))
+	if not anon.showing():
+		return
+	var target := _contact_point(mouth, point)
+	var rear := Vector3.ZERO if mouth else _opening_axis
+	var normal := Vector3.ZERO if mouth else _opening_axis
+	var penetration := _stage.penetration_m if thrusting else 0.0
+	anon.track(target, rear, penetration, dt)
+	anon.set_aim(normal, target, 0.0)
+	anon.set_bed_pose(_bed_pose())
 
 
-## Copy the act's live pose read into the presentation's own record.
+## Face contact: park the part once and hold the shell neutral; no aim or track write.
+func _face_tick() -> void:
+	if not _face_parted:
+		_face_parted = true
+		if is_instance_valid(_anon):
+			_anon.exit_act()
+	if is_instance_valid(_mare):
+		_mare.thrust(MareNode.Opening.NONE, 0.0, 0.0, 0.0)
+		_mare.clear_penetration_params()
+		var point := _mare.opening_point()
+		var axis := _mare.opening_axis()
+		_opening_finite = point.is_finite()
+		_opening = point if _opening_finite else Vector3.ZERO
+		_opening_axis = axis if axis.is_finite() else Vector3.ZERO
+	if is_instance_valid(_anon):
+		_anon.set_throb(0.0)
+
+
+## The first non-face frame gives the part back once; a fresh node is already showing.
+func _resume_part() -> void:
+	if not _face_parted:
+		return
+	_face_parted = false
+	if is_instance_valid(_anon):
+		_anon.enter_act()
+
+
+## Her climax fires once per act: the pulse train, the stopped shaft writes and the fluid.
+func _fire_climax() -> void:
+	if _stage.phase != Phase.CLIMAX or _climax_fired:
+		return
+	_climax_fired = true
+	if not is_instance_valid(_mare):
+		return
+	var point := _mare.opening_point()
+	var axis := _mare.opening_axis()
+	_mare.wink(CLIMAX_BEATS)
+	_mare.clear_penetration_params()
+	if point.is_finite():
+		_mare.fluid_burst(point, axis)
+
+
+## Her own wink cadence: nothing while thrusting deeply, slow while touching, quick once the
+## climax has passed and he is out. The act owns the decision; the shell only plays the pulse.
+func _wink_tick(dt: float, contact: String) -> void:
+	if not is_instance_valid(_mare) or _stage.phase != Phase.ACTIVE \
+			or contact in ["mouth", "face"] or _target == Target.ANUS:
+		_act_wink_mode = 0
+		_act_wink_next = 0.0
+		return
+	var touching := false
+	var anon := anon()
+	if anon != null and anon.showing() and _opening_finite:
+		var tip := anon.tip_center()
+		touching = tip.is_finite() and tip.distance_to(_opening) <= TOUCH_MARGIN_M
+	var mode := _wink_mode(_stage.depth, touching, _climax_fired)
+	if mode != _act_wink_mode:
+		_act_wink_mode = mode
+		_act_wink_next = _wink_interval(mode)
+	if mode == 0:
+		return
+	_act_wink_next -= dt
+	if _act_wink_next > 0.0:
+		return
+	_act_wink_next = _wink_interval(mode)
+	_mare.wink(1)
+
+
+## The old act wink decision, now the stage's own.
+func _wink_mode(depth: float, touching: bool, climaxed: bool) -> int:
+	if depth >= PULLED_OUT_PHASE:
+		return 0
+	if touching:
+		return 1
+	return 2 if climaxed else 0
+
+
+func _wink_interval(mode: int) -> float:
+	if mode == 2:
+		return randf_range(OUT_WINK_MIN_S, OUT_WINK_MAX_S)
+	return randf_range(TOUCH_WINK_MIN_S, TOUCH_WINK_MAX_S)
+
+
+## The shaft mask the shell projects the closed lips onto, from his live part.
+func _set_shaft(anon: AnonNode, fallback_axis: Vector3) -> void:
+	var pivot := anon.root_now()
+	var tip := anon.tip_world()
+	if not pivot.is_finite() or not tip.is_finite():
+		_mare.clear_penetration_params()
+		return
+	var span := tip - pivot
+	var length := span.length()
+	if length <= 0.0001:
+		_mare.clear_penetration_params()
+		return
+	var axis := span / length
+	if not axis.is_finite() or axis.length_squared() <= 0.000001:
+		axis = fallback_axis
+	_mare.set_penetration_params(pivot, axis, length, anon.shaft_radii())
+
+
+## The mouth anchor is the pose's own target, falling back to her opening when the pose has not
+## written it; the opening contact aims at her live hole.
+func _contact_point(mouth: bool, point: Vector3) -> Vector3:
+	if not mouth:
+		return point
+	var target: Variant = _view.contact_target
+	if target is Vector3 and (target as Vector3).is_finite():
+		return target
+	return point
+
+
+## The throb level: quiet outside a live opening contact, the configured beat while active and a
+## harder one through the climax moment.
+func _throb_level(thrusting: bool, mouth: bool) -> float:
+	if _stage.phase not in [Phase.ACTIVE, Phase.CLIMAX]:
+		return 0.0
+	if _stage.phase == Phase.CLIMAX:
+		return 1.5 if (thrusting or mouth) else 0.0
+	if thrusting or mouth:
+		return 1.0
+	return 0.0
+
+
+## The bed pose's own part slide; the stage reads the pose frame, never the act state.
+func _bed_pose() -> bool:
+	return str(_view.frame) == "bed"
+
+
+## The live pose family word the oral gate reads.
+func _contact_kind() -> String:
+	return str(_view.contact_kind)
+
+
+## The pose frame the controller's placement trim follows.
+func _sync_pose_frame() -> void:
+	if is_instance_valid(_mare):
+		_mare.set_pose_frame(str(_view.family), _view.bed_frame)
+
+
+## Copy the act's live pose read into the stage's own record.
 func _fill(view: Variant) -> void:
 	if view == null:
 		return
@@ -246,29 +546,3 @@ func _fill(view: Variant) -> void:
 	var target: Variant = view.contact_target
 	_view.contact_target = target if target is Vector3 else Vector3.INF
 	_view.bed_frame = view.bed_frame
-
-
-## His live anatomy handle, or null outside an act or with the anatomy part off.
-func anon() -> ANATOMY_CORE.AnonBody:
-	return _anon_node.handle() if is_instance_valid(_anon_node) else null
-
-
-## Her live opening and mouth in world space, and the two targets the card offers.
-func opening() -> Vector3:
-	return _opening
-
-
-func mouth() -> Vector3:
-	return _mouth
-
-
-func hole_ready() -> bool:
-	return _hole_ready
-
-
-func oral_ready() -> bool:
-	return _oral_ready
-
-
-func _act() -> ANATOMY_CORE.ActPresentation:
-	return _ctx().anatomy_act if _ctx() != null else null

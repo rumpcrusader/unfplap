@@ -1,14 +1,15 @@
 extends Node
-## integration: per-act anatomy behaviour. It reads the act's pose view and stage, and drives the
-## anatomy meshes, the Anon part and the fluid. It never touches thrust scoring or the camera.
+## ANATOMY -- the internal per-act shell. It owns only the shape response to a thrust, the wink
+## pulse and the fluid; the act's phase, targets, contact and cadence stay with the act. It never
+## reads a pose view or a player part, so it cannot tell a bed act from a standing one.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SHAPE_DRIVE := preload("res://mods/unfplap/anatomy/act/shape_drive.gd")
-const DEBUG := preload("res://mods/unfplap/anatomy/act/debug.gd")
-const ORAL := preload("res://mods/unfplap/anatomy/act/oral.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
+
+## The two openings a thrust may select; values mirror the mare node's public enum.
+enum Opening { NONE, VULVA, ANUS }
 
 const WINKING_REST_OPEN := 0.6
 const WINKING_OPEN_AT := 0.3
@@ -16,424 +17,172 @@ const WINKING_HUG_RATE := 45.0
 const WINKING_FILL_RATE := 16.0
 const WINKING_STRETCH_RADIUS := 0.05
 const WINKING_STRETCH_MAX := 1.4
-## Climax wink: three open/close beats, applied on top of the live hug instead of a tween.
-const CLIMAX_WINKS := 3.0
-const CLIMAX_WINK_S := 1.35
-const WINK_OPEN := 0.25
-## Her own act wink beat, layered on the live shape drive.
-const ACT_WINK_S := 0.5
-const TOUCH_WINK_MIN_S := 4.0
-const TOUCH_WINK_MAX_S := 7.0
-const OUT_WINK_MIN_S := 1.0
-const OUT_WINK_MAX_S := 2.0
-const TOUCH_MARGIN_M := 0.02
 const HOLE_SWAP_S := 0.9
-const PULLED_OUT_PHASE := 0.35
+## Her own act wink beat, layered on the live shape drive. One beat is the old act wink; three
+## make the old climax pulse train.
+const WINK_BEAT_S := 0.45
+const WINK_OPEN := 0.25
 const PONY_FLUID_COLOR := Color(0.9, 0.93, 1.0, 0.72)
 
-## The act's phase values, matching `anatomy/core.gd`'s `Phase`.
-const PHASE_POSING_IN := 0
-const PHASE_ACTIVE := 1
-const PHASE_CLIMAX := 2
-const PHASE_AFTERGLOW := 3
-
-var pony: Node3D
 var anatomy: CONTROLLER
-## The API's act stage and pose view for this tick. The API owns the objects.
-var _stage: Variant = null
-var _view: Variant = null
-## The controller's player-part handle.
-var _part_handle: PLAYER
-## Missionary part inset, read once in setup.
-var _part_inset_m := 0.0
+var _depth := 0.0
 var _anal := false
 var _hole_mix := 0.0
-var _oral: ORAL
-## True while the face contact has parked the part.
-var _face_parted := false
 var _fill := 0.0
 var _wide := 0.0
-## Climax wink: the shapes stay driven around the shaft, and this adds the open/close pulses
-## on top instead of a tween that the per-frame drive would cancel.
+## The open/close pulse train `wink(beats)` armed, and its remaining seconds.
 var _wink_left := 0.0
 var _wink_total := 0.0
 var _wink_beats := 0.0
-## True after the first climax; the wink cadence and `wink_mode` read it.
-var _climaxed := false
-var _act_wink_next := 0.0
-var _act_wink_mode := 0
-## Unit normal of the current opening, pointing out of her toward Anon.
-var _normal := Vector3.ZERO
-var _contact_point := Vector3.ZERO
-var _contact_normal := Vector3.ZERO
-var _contact_rear := Vector3.ZERO
-var _debug: DEBUG
 
 
-func setup(pony_node: Node3D, anatomy_node: CONTROLLER) -> void:
-	pony = pony_node
+func setup(anatomy_node: CONTROLLER) -> void:
 	anatomy = anatomy_node
-	_part_inset_m = C.part_inset_m
-	_part_handle = null
-	if is_instance_valid(anatomy):
-		_part_handle = anatomy.part()
-	_oral = ORAL.new()
-	_oral.setup(anatomy)
 	reset()
-	_debug = DEBUG.new()
-	_debug.setup(anatomy)
 
 
 func reset() -> void:
+	_depth = 0.0
 	_anal = false
 	_hole_mix = 0.0
 	_fill = 0.0
 	_wide = 0.0
-	_face_parted = false
-	_climaxed = false
-	if _oral != null:
-		_oral.reset()
 	_wink_left = 0.0
 	_wink_total = 0.0
 	_wink_beats = 0.0
-	_act_wink_next = 0.0
-	_act_wink_mode = 0
 	if is_instance_valid(anatomy):
 		anatomy.clear_shaft()
 		anatomy.animate(0.0, 1.0)
 
 
-## The pose read model for this act step. The API updates it on every view change.
-func set_view(view: Variant) -> void:
-	_view = view
+## The stroke depth the controller's placement trim follows; clamped like the shape drive.
+func depth() -> float:
+	return _depth
 
 
-func _phase() -> int:
-	return int(_stage.phase) if _stage != null else PHASE_POSING_IN
-
-
-func _depth() -> float:
-	return clampf(float(_stage.depth), 0.0, 1.0) if _stage != null else 0.0
-
-
-func _penetration() -> float:
-	return float(_stage.penetration_m) if _stage != null else 0.0
-
-
-func _size_scale() -> float:
-	return float(_stage.size_scale) if _stage != null else 1.0
-
-
-func _frame() -> String:
-	return str(_view.frame) if _view != null else ""
-
-
-func _contact_kind() -> String:
-	return str(_view.contact_kind) if _view != null else ""
-
-
-## Whether the live pose is the bed frame. The act reads it for the missionary-only part inset.
-func _bed_pose() -> bool:
-	return _frame() == "bed"
-
-
-## True while the pose view names the mouth contact.
-func _mouth_contact() -> bool:
-	return _contact_kind() == "mouth"
-
-
-## True in face contact, where the act parks the part.
-func _face_contact() -> bool:
-	return _contact_kind() == "face"
-
-
-## Her vulva opening at the live hole mix.
-func hole_point() -> Vector3:
+## One act frame from purpose-neutral thrust values. `shaft_radius` is world metres; the shell
+## converts it against the live mesh scale. `Opening.NONE` relaxes the shell without shaping a
+## shaft, which is what a face, mouth or afterglow frame asks for.
+func advance(delta: float, opening: int, depth: float, _penetration_m: float,
+		shaft_radius: float) -> void:
+	_depth = clampf(depth, 0.0, 1.0)
 	if not is_instance_valid(anatomy):
-		return Vector3.ZERO
-	return anatomy.hole_point(_hole_mix)
-
-
-## Her opening's outward normal.
-func opening_normal() -> Vector3:
-	return _normal
-
-
-func hole_rear() -> Vector3:
-	if not is_instance_valid(anatomy):
-		return Vector3.BACK
-	return anatomy.hole_rear()
-
-
-## Re-assert the oral provider's mouth shape after the base game stopped her speech.
-func hold_oral_mouth() -> void:
-	if _oral != null:
-		_oral.hold_viseme()
-
-
-## The edge's `viseme` event: set the open mouth, or clear it on the contact release.
-func set_oral_viseme(letter: String) -> void:
-	if _oral == null:
 		return
-	if letter.is_empty():
-		_oral.clear()
-	else:
-		_oral.set_viseme(letter)
-
-
-## The mouth point the pose turn aims at once settled.
-func oral_mouth_point() -> Vector3:
-	if _oral == null:
-		return Vector3.ZERO
-	var point := _oral.mouth_point()
-	return point if point.is_finite() else Vector3.ZERO
-
-
-## Switch the presented opening. An invalid handle is a no-op.
-func set_anal(anal: bool) -> void:
-	_anal = anal
-
-
-func _part() -> PLAYER:
-	if is_instance_valid(_part_handle):
-		return _part_handle
-	_part_handle = null
-	if is_instance_valid(anatomy):
-		var handle := anatomy.part()
-		if is_instance_valid(handle):
-			_part_handle = handle
-	return _part_handle
-
-
-## The part target and contact normal for this tick.
-func _contact() -> void:
-	if _mouth_contact():
-		var point: Vector3 = (_view.contact_target as Vector3) if _view != null \
-			else Vector3.INF
-		if not point.is_finite():
-			point = hole_point()
-		_contact_point = point
-		_contact_normal = Vector3.ZERO
-		_contact_rear = Vector3.ZERO
-		return
-	_contact_point = hole_point()
-	_contact_normal = _normal
-	_contact_rear = hole_rear()
-
-
-## One act frame: the phase's shape drive, the part track and the debug markers.
-func stage(delta: float, stage_node: Variant) -> void:
-	_stage = stage_node
-	if _stage == null or not is_instance_valid(anatomy) or not is_instance_valid(pony):
-		return
-	var mesh := anatomy.winking_mesh()
+	var mesh: MeshInstance3D = anatomy.winking_mesh()
 	if not is_instance_valid(mesh):
 		return
-	var part := _part()
-	if _face_contact():
-		_face_tick(part)
+	if opening == Opening.NONE:
+		_relax(delta)
 		return
-	if _face_parted:
-		_face_parted = false
-		if is_instance_valid(part):
-			part.encounter(true)
-	var phase := _phase()
-	if phase == PHASE_ACTIVE or phase == PHASE_CLIMAX:
-		_active_tick(delta, part, mesh)
-	elif phase == PHASE_AFTERGLOW:
-		_afterglow_tick(delta, part)
-	else:
-		_normal = _compute_normal()
-		_contact()
+	_anal = opening == Opening.ANUS
+	_active_tick(delta, shaft_radius, mesh)
 
 
-func _active_tick(delta: float, part: PLAYER, mesh: MeshInstance3D) -> void:
-	var frame: Transform3D = mesh.global_transform
-	var mesh_scale := maxf(frame.basis.get_scale().x, 0.001)
-	var width: float = -1.0
-	if is_instance_valid(part):
-		width = part.girth_at(hole_point())
-	if width < 0.0:
-		width = _depth() * WINKING_STRETCH_RADIUS
-	else:
-		width /= mesh_scale
-	var wide := minf(width / WINKING_STRETCH_RADIUS, WINKING_STRETCH_MAX)
-	_wide = lerpf(_wide, wide, 1.0 - exp(-delta * WINKING_HUG_RATE))
-	_fill = lerpf(_fill, smoothstep(0.0, WINKING_OPEN_AT, wide),
-		1.0 - exp(-delta * WINKING_FILL_RATE))
-	_hole_mix = SHAPE_DRIVE.hole_mix_step(_hole_mix, _anal, HOLE_SWAP_S, delta)
-	if _oral != null:
-		_oral.set_scale(_size_scale())
-	var oral_mix := 1.0 if _mouth_contact() else 0.0
-	var rearward := 1.0 - oral_mix
-	var front := SHAPE_DRIVE.front(_hole_mix, oral_mix)
-	_act_wink_tick(delta, part)
-	var closed := SHAPE_DRIVE.closed_for(_fill, _hole_mix, oral_mix, WINKING_REST_OPEN)
-	if _wink_left > 0.0:
-		_wink_left = maxf(_wink_left - delta, 0.0)
-		var beat := SHAPE_DRIVE.wink_beat(_wink_left, _wink_total, _wink_beats)
-		closed = lerpf(closed, WINK_OPEN if closed > 0.5 else 0.85, beat)
-	anatomy.set_fill(_fill)
-	anatomy.drive(closed)
-	var grip_world := _wide * WINKING_STRETCH_RADIUS * mesh_scale
-	anatomy.set_grip(grip_world * front)
-	anatomy.set_anal_grip(grip_world * _hole_mix * rearward)
-	_normal = _compute_normal()
-	_contact()
-	_track_part(delta, part, _penetration())
-	if _debug != null:
-		_debug.tick(part)
-
-
-func _track_part(delta: float, part: PLAYER, penetration_m: float) -> void:
-	if is_instance_valid(part):
-		if part.showing():
-			var pivot := part.root_now()
-			var tip := part.tip_world()
-			var span := tip - pivot
-			var length := span.length()
-			if length > 0.0001:
-				anatomy.set_shaft(pivot, span / length, length, part.shaft_radii())
-		else:
-			anatomy.clear_shaft()
-		part.set_aim(_contact_normal, _contact_point, 0.0)
-		part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
-	anatomy.player_track(_contact_point, _contact_rear, penetration_m, delta)
-
-
-## Face contact: park the part once, hold her shapes neutral, point at his mouth.
-func _face_tick(part: PLAYER) -> void:
-	if not _face_parted:
-		_face_parted = true
-		if is_instance_valid(part):
-			part.encounter(false)
-	if is_instance_valid(anatomy):
-		anatomy.set_fill(0.0)
-		anatomy.set_grip(0.0)
-		anatomy.clear_shaft()
-		anatomy.drive(WINKING_REST_OPEN)
-	var point := hole_point()
-	if _view != null:
-		var target: Variant = _view.contact_target
-		if target is Vector3 and (target as Vector3).is_finite():
-			point = target
-	_contact_point = point
-	_contact_normal = Vector3.ZERO
-	_contact_rear = Vector3.ZERO
-
-
-## Her own wink: rest beats while touching, faster ones once she has climaxed.
-func _act_wink_tick(delta: float, part: PLAYER) -> void:
-	if _phase() != PHASE_ACTIVE or _hole_mix >= 0.5 or _mouth_contact() or _wink_left > 0.0:
+## Arm a pulse train of open/close beats on top of the live shape drive. The act decides when and
+## how many beats; this module only owns the timing.
+func wink(beats: int) -> void:
+	if beats <= 0:
 		return
-	var touching := false
-	if is_instance_valid(part) and part.showing():
-		var tip := part.tip_center()
-		touching = tip.is_finite() and tip.distance_to(hole_point()) <= TOUCH_MARGIN_M
-	var mode := SHAPE_DRIVE.wink_mode(_depth(), touching, _climaxed, PULLED_OUT_PHASE)
-	if mode != _act_wink_mode:
-		_act_wink_mode = mode
-		_act_wink_next = _wink_interval(mode)
-	if mode == 0:
-		return
-	_act_wink_next -= delta
-	if _act_wink_next > 0.0:
-		return
-	_act_wink_next = _wink_interval(mode)
-	_start_wink(ACT_WINK_S, 1.0)
+	_wink_left = WINK_BEAT_S * float(beats)
+	_wink_total = _wink_left
+	_wink_beats = float(beats)
 
 
-func _wink_interval(mode: int) -> float:
-	if mode == 2:
-		return randf_range(OUT_WINK_MIN_S, OUT_WINK_MAX_S)
-	return randf_range(TOUCH_WINK_MIN_S, TOUCH_WINK_MAX_S)
+## The deformed hole point at the current opening mix; INF when there is no live shell.
+func opening_point() -> Vector3:
+	if not is_instance_valid(anatomy):
+		return Vector3.INF
+	var value := anatomy.hole_point(_hole_mix)
+	return value if value.is_finite() else Vector3.INF
 
 
-func _start_wink(seconds: float, beats: float) -> void:
-	_wink_left = seconds
-	_wink_total = maxf(seconds, 0.001)
-	_wink_beats = beats
-
-
-## The vulva plane's normal, flipped to point at Anon rather than into her.
-func _compute_normal() -> Vector3:
+## The opening's outward normal from the coat line; ZERO when the anatomy cannot answer.
+func opening_axis() -> Vector3:
 	if not is_instance_valid(anatomy):
 		return Vector3.ZERO
-	var normal: Vector3 = hole_rear()
-	if normal.is_finite() and normal.length_squared() > 0.000001:
-		return normal.normalized()
-	var fallback := Vector3.BACK
-	var hips := _hips_point()
-	if hips != Vector3.ZERO and fallback.dot(hole_point() - hips) < 0.0:
-		fallback = -fallback
-	return fallback
+	var value := anatomy.hole_rear()
+	if value.is_finite() and value.length_squared() > 0.000001:
+		return value.normalized()
+	return Vector3.BACK
 
 
-## Her pelvis bone in world space.
-func _hips_point() -> Vector3:
-	if not is_instance_valid(pony) or anatomy == null or anatomy.handle() == null:
-		return Vector3.ZERO
-	var skeleton := anatomy.handle().skeleton()
-	if not is_instance_valid(skeleton):
-		return Vector3.ZERO
-	var hips := skeleton.find_bone("pony_hips")
-	if hips < 0:
-		return Vector3.ZERO
-	return skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin
-
-
-## One-shot climax: the grip releases, the pulse train starts and the fluid fires.
-func climax() -> void:
-	_climaxed = true
-	if is_instance_valid(anatomy):
-		anatomy.clear_part()
-		_start_wink(CLIMAX_WINK_S, CLIMAX_WINKS)
+## One climax fluid event: the old spray cone and the drip that follows the live opening.
+func fluid_burst(point: Vector3, direction: Vector3) -> void:
 	if not C.anatomy_fluid:
 		return
 	var fluid := _fluid_node()
 	if not is_instance_valid(fluid):
 		return
-	fluid.spray(hole_point(), _hole_out(), 26, 1.0, 0.0075, PONY_FLUID_COLOR)
-	fluid.drip(Callable(self, "hole_point"), 2.5, 7.0, 0.007, PONY_FLUID_COLOR)
-
-
-## The held afterglow keeps the part at her entrance on the attached alignment.
-func _afterglow_tick(delta: float, part: PLAYER) -> void:
-	if not is_instance_valid(part) or not part.showing():
+	var target := point if point.is_finite() else opening_point()
+	if not target.is_finite():
 		return
-	_normal = _compute_normal()
-	_contact()
-	part.set_aim(_contact_normal, _contact_point, 0.0)
-	part.set_bed_inset(_part_inset_m if _bed_pose() else 0.0)
-	anatomy.player_track(_contact_point, _contact_rear, 0.0, delta)
+	var out := direction
+	if not out.is_finite() or out.length_squared() <= 0.000001:
+		out = opening_axis()
+	fluid.spray(target, out, 26, 1.0, 0.0075, PONY_FLUID_COLOR)
+	fluid.drip(Callable(self, "opening_point"), 2.5, 7.0, 0.007, PONY_FLUID_COLOR)
 
 
+## The act is over: let the shell close over a moment and drop every act-driven shape.
 func end() -> void:
-	if is_instance_valid(anatomy):
-		anatomy.animate(1.0, 1.5)
-		anatomy.clear_part()
-	if _oral != null:
-		_oral.clear()
+	if not is_instance_valid(anatomy):
+		return
+	anatomy.animate(1.0, 1.5)
+	anatomy.clear_part()
 
 
 func teardown() -> void:
-	if _debug != null:
-		_debug.clear()
-		_debug = null
-	_stage = null
-	_view = null
-	_part_handle = null
-	if _oral != null:
-		_oral.teardown()
+	_depth = 0.0
 	_anal = false
 	_hole_mix = 0.0
-	_face_parted = false
-	_climaxed = false
+	_fill = 0.0
+	_wide = 0.0
+	_wink_left = 0.0
+	_wink_total = 0.0
+	_wink_beats = 0.0
 
 
-func _hole_out() -> Vector3:
-	var rear := hole_rear()
-	return rear + Vector3.DOWN * 0.3
+func _active_tick(delta: float, shaft_radius: float, mesh: MeshInstance3D) -> void:
+	var frame: Transform3D = mesh.global_transform
+	var mesh_scale := maxf(frame.basis.get_scale().x, 0.001)
+	var world_radius := maxf(shaft_radius, 0.0)
+	# A shaft radius is world metres; the width and the grip solve live in mesh space. A radius of
+	# zero is the metered fallback the old part path used when it had no part to measure.
+	var width := world_radius / mesh_scale if world_radius > 0.0 \
+		else _depth * WINKING_STRETCH_RADIUS
+	var wide := minf(width / WINKING_STRETCH_RADIUS, WINKING_STRETCH_MAX)
+	_wide = lerpf(_wide, wide, 1.0 - exp(-delta * WINKING_HUG_RATE))
+	_fill = lerpf(_fill, smoothstep(0.0, WINKING_OPEN_AT, wide),
+		1.0 - exp(-delta * WINKING_FILL_RATE))
+	_hole_mix = SHAPE_DRIVE.hole_mix_step(_hole_mix, _anal, HOLE_SWAP_S, delta)
+	var front := SHAPE_DRIVE.front(_hole_mix, 0.0)
+	var closed := SHAPE_DRIVE.closed_for(_fill, _hole_mix, 0.0, WINKING_REST_OPEN)
+	closed = _pulse_closed(delta, closed)
+	anatomy.set_fill(_fill)
+	anatomy.drive(closed)
+	var grip_world := _wide * WINKING_STRETCH_RADIUS * mesh_scale
+	anatomy.set_grip(grip_world * front)
+	anatomy.set_anal_grip(grip_world * _hole_mix)
+
+
+## A relaxed shell: no fill, no grip, no shaft shaping; the resting lips stay as they are.
+func _relax(delta: float) -> void:
+	_fill = 0.0
+	_wide = 0.0
+	anatomy.set_fill(0.0)
+	var closed := _pulse_closed(delta, WINKING_REST_OPEN)
+	anatomy.drive(closed)
+	anatomy.set_grip(0.0)
+	anatomy.set_anal_grip(0.0)
+
+
+## Decrement the armed pulse and layer one beat's open/close onto `closed`.
+func _pulse_closed(delta: float, closed: float) -> float:
+	if _wink_left <= 0.0:
+		return closed
+	_wink_left = maxf(_wink_left - delta, 0.0)
+	var beat := SHAPE_DRIVE.wink_beat(_wink_left, _wink_total, _wink_beats)
+	return lerpf(closed, WINK_OPEN if closed > 0.5 else 0.85, beat)
 
 
 func _fluid_node() -> FLUID:

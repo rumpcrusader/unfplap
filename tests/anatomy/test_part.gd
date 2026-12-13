@@ -1,17 +1,17 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The player part and the act's part seam: prepare/encounter, the tip and root, the bed holder,
-## `reset_state`, the throb/girth/length shaping, the controller's part handle, the face contact's
-## parked part and the act wink scheduler.
+## The player part and the internal act shell: prepare/encounter, the tip and root, the bed holder,
+## `reset_state`, the throb/girth/length shaping, the shell's thrust/wink/fluid response and its
+## opening reads.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_part.gd
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
 const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
-const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
@@ -28,21 +28,21 @@ class FakePony extends Node3D:
 	var _far_mesh_shown := false
 
 
-class FakeAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
-	var calls: Array[String] = []
-
-	func clear_part() -> void:
-		calls.append("clear")
-
-
-## The face-mode anatomy: records the shape drive and returns a live winking mesh. The opening is
-## fixed, so the normal opening path's aim and track calls are observable.
+## The shell's host: records the shape calls and returns a live winking mesh. The opening is
+## fixed, so the shell's own reads are observable.
 class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	var calls: Array = []
 	var mesh: MeshInstance3D
 	var opening := Vector3(0.1, 0.2, 0.3)
 	var part_node: PLAYER_PART = null
 	var tracks: Array = []
+	var fluid_node: FLUID = null
+
+	func fluid() -> FLUID:
+		return fluid_node
+
+	func clear_part() -> void:
+		calls.append("clear")
 
 	func part() -> PLAYER_PART:
 		return part_node
@@ -83,49 +83,30 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 		return Vector3(0.0, 0.0, 1.0)
 
 
-## The player part in the face-mode test: the encounter calls are the park/restore proof, and the
-## aim/inset setters count any write the parked path must never make.
-class FakeFacePart extends "res://mods/unfplap/anatomy/player.gd":
-	var encounters: Array[bool] = []
-	var showing_state := false
-	var aim_normal_writes := 0
-	var aim_opening_writes := 0
-	var inset_writes := 0
-	var tracks: Array = []
+## The persistent fluid node, as the shell's climax path calls it.
+class FakeFluid extends FLUID:
+	var sprays: Array = []
+	var drips: Array = []
 
-	func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
-		aim_normal = normal
-		aim_opening = opening
-		aim_pitch_deg = pitch
-		aim_normal_writes += 1
-		aim_opening_writes += 1
+	func _init() -> void:
+		pass
 
-	func set_bed_inset(metres: float) -> void:
-		bed_inset_m = metres
-		inset_writes += 1
+	func spray(at: Vector3, direction: Vector3, count: int, speed: float, size: float,
+			color: Color, clear_seconds := 0.0, y_speed := NAN) -> void:
+		sprays.append([at, direction, count, speed, size, color, clear_seconds, y_speed])
 
-	func track(target: Vector3, rear: Vector3,
-			penetration_m: float, delta: float) -> void:
-		tracks.append([target, rear, penetration_m, delta])
+	func drip(source: Callable, seconds: float, per_second: float, size: float,
+			color: Color) -> void:
+		drips.append([source, seconds, per_second, size, color])
 
-	func encounter(on: bool) -> void:
-		encounters.append(on)
-		showing_state = on
 
-	func showing() -> bool:
-		return showing_state
-
-	func girth_at(_point: Vector3) -> float:
-		return 0.01
-
-	func root_now() -> Vector3:
-		return Vector3.INF
-
-	func tip_world() -> Vector3:
-		return Vector3.INF
-
-	func tip_center() -> Vector3:
-		return Vector3.INF
+## The last call recorded for a shape/aim name, or an empty array.
+func _last_call(calls: Array, name: String) -> Array:
+	for i: int in range(calls.size() - 1, -1, -1):
+		var row: Variant = calls[i]
+		if row is Array and not (row as Array).is_empty() and str((row as Array)[0]) == name:
+			return row as Array
+	return []
 
 
 func _pony(id: String, filly := false, stallion := false) -> FakePony:
@@ -140,100 +121,6 @@ func _pony(id: String, filly := false, stallion := false) -> FakePony:
 
 
 ## The last call recorded for a shape/aim name, or an empty array.
-func _last_call(calls: Array, name: String) -> Array:
-	for i: int in range(calls.size() - 1, -1, -1):
-		var row: Variant = calls[i]
-		if row is Array and not (row as Array).is_empty() and str((row as Array)[0]) == name:
-			return row as Array
-	return []
-
-
-## The face contact parks the part and the vulva: no player track, no aim/inset write, neutral
-## fill/grip/anal and a neutral drive. The first opening tick restores the part once and resumes
-## the normal shape and aim path; the hole toggle refuses while the face owns the contact.
-func _check_face_contact() -> void:
-	var anatomy := FakeFaceAnatomy.new()
-	anatomy.set_process(false)
-	root.add_child(anatomy)
-	var host := Node3D.new()
-	root.add_child(host)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = BoxMesh.new()
-	host.add_child(mesh)
-	anatomy.mesh = mesh
-	var pony := _pony("twilight_sparkle")
-	root.add_child(pony)
-	var sk := Skeleton3D.new()
-	sk.add_bone("pony_hips")
-	pony.add_child(sk)
-	pony.skeleton = sk
-	var part := FakeFacePart.new()
-	root.add_child(part)
-	anatomy.part_node = part
-	var act: Node = ANATOMY_ACT.new()
-	root.add_child(act)
-	act.setup(pony, anatomy)
-	check(not _last_call(anatomy.calls, "clear_shaft").is_empty(),
-		"an act starts from a cleared shaft")
-	var view := ANATOMY_API.PoseView.new()
-	view.family = "bed"
-	view.frame = "bed"
-	view.contact_kind = "face"
-	view.contact_target = Vector3(0.4, 0.5, 0.6)
-	view.bed_frame = Transform3D.IDENTITY
-	var stage := ANATOMY_API.ActStage.new()
-	stage.phase = ANATOMY_API.Phase.ACTIVE
-	stage.depth = 0.2
-	stage.size_scale = 1.0
-	stage.penetration_m = 0.1
-	act.set_view(view)
-
-	act.stage(0.016, stage)
-	check(anatomy.tracks.is_empty(), "the face contact never tracks the part")
-	check(part.encounters == [false], "the first face tick parts the part once")
-	check(part.aim_normal_writes == 0 and part.aim_opening_writes == 0,
-		"the face contact writes no aim")
-	check(part.inset_writes == 0 and is_zero_approx(part.bed_inset_m),
-		"the face contact writes no bed inset")
-	var fill := _last_call(anatomy.calls, "fill")
-	var grip := _last_call(anatomy.calls, "grip")
-	var drive := _last_call(anatomy.calls, "drive")
-	check(not fill.is_empty() and is_zero_approx(float(fill[1])),
-		"the face contact zeroes the fill")
-	check(not grip.is_empty() and is_zero_approx(float(grip[1])),
-		"the face contact zeroes the grip")
-	check(not _last_call(anatomy.calls, "clear_shaft").is_empty(),
-		"the face contact clears the shaft")
-	check(not drive.is_empty()
-		and is_equal_approx(float(drive[1]), ANATOMY_ACT.WINKING_REST_OPEN),
-		"the face contact holds the neutral closed shape")
-
-	act.stage(0.016, stage)
-	check(part.encounters == [false], "a second face tick does not part the part again")
-	check(anatomy.tracks.is_empty(), "the face contact still never tracks the part")
-
-	view.contact_kind = "opening"
-	view.contact_target = Vector3.INF
-	act.stage(0.016, stage)
-	check(part.encounters == [false, true], "the first opening tick restores the part once")
-	check(anatomy.tracks.size() == 1, "the opening contact resumes the player track")
-	check(part.aim_opening_writes >= 1 and part.aim_normal_writes >= 1,
-		"the opening contact resumes the aim writes")
-	check(part.inset_writes >= 1, "the bed opening contact restores the bed inset")
-	fill = _last_call(anatomy.calls, "fill")
-	check(not fill.is_empty() and float(fill[1]) > 0.0,
-		"the opening contact resumes the fill drive")
-
-	act.call("teardown")
-	act.free()
-	root.remove_child(part)
-	part.free()
-	root.remove_child(pony)
-	pony.free()
-	root.remove_child(anatomy)
-	anatomy.free()
-	root.remove_child(host)
-	host.free()
 
 
 ## The act's part state carries Anon's shaft mask: a shaft left published keeps projecting the
@@ -304,17 +191,13 @@ func _check_normal_source() -> void:
 	root.add_child(anatomy)
 	var pony := _pony("twilight_sparkle")
 	root.add_child(pony)
-	var sk := Skeleton3D.new()
-	sk.add_bone("pony_hips")
-	pony.add_child(sk)
-	pony.skeleton = sk
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
-	act.setup(pony, anatomy)
-	var normal: Variant = act.call("_compute_normal")
-	check(normal is Vector3 and (normal as Vector3).is_equal_approx(Vector3(0.0, 0.0, 1.0)),
+	act.setup(anatomy)
+	var axis: Vector3 = act.opening_axis()
+	check(axis.is_equal_approx(Vector3(0.0, 0.0, 1.0)),
 		"the anatomy rear stays outward even with the opening in front of the hips")
-	act.call("teardown")
+	act.teardown()
 	act.free()
 	root.remove_child(pony)
 	pony.free()
@@ -343,23 +226,87 @@ func _check_pelvis_reset() -> void:
 	part.free()
 
 
+## The internal shell: a shaft radius fills and grips, the anus follows the hole mix, a no-opening
+## frame relaxes, the wink pulse overlays the live drive and the fluid uses the old climax values.
+func _check_shell() -> void:
+	var anatomy := FakeFaceAnatomy.new()
+	anatomy.set_process(false)
+	root.add_child(anatomy)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	anatomy.add_child(mesh)
+	anatomy.mesh = mesh
+	var fluid := FakeFluid.new()
+	anatomy.fluid_node = fluid
+	var act: Node = ANATOMY_ACT.new()
+	root.add_child(act)
+	act.setup(anatomy)
+	act.advance(0.016, ANATOMY_ACT.Opening.VULVA, 0.4, 0.1, 0.02)
+	var fill := _last_call(anatomy.calls, "fill")
+	var grip := _last_call(anatomy.calls, "grip")
+	var anal := _last_call(anatomy.calls, "anal_grip")
+	check(not fill.is_empty() and float(fill[1]) > 0.0, "a shaft fills the shell")
+	check(not grip.is_empty() and float(grip[1]) > 0.0, "a shaft opens the lips")
+	check(not anal.is_empty() and is_zero_approx(float(anal[1])),
+		"the vulva target leaves the anus closed")
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	anal = _last_call(anatomy.calls, "anal_grip")
+	check(not anal.is_empty() and float(anal[1]) > 0.0, "the anus grip follows the hole mix")
+	act.advance(0.016, ANATOMY_ACT.Opening.NONE, 0.0, 0.0, 0.0)
+	fill = _last_call(anatomy.calls, "fill")
+	grip = _last_call(anatomy.calls, "grip")
+	anal = _last_call(anatomy.calls, "anal_grip")
+	var drive := _last_call(anatomy.calls, "drive")
+	check(is_zero_approx(float(fill[1])), "the no-opening frame relaxes the fill")
+	check(is_zero_approx(float(grip[1])), "the no-opening frame relaxes the grip")
+	check(is_zero_approx(float(anal[1])), "the no-opening frame relaxes the anus")
+	check(is_equal_approx(float(drive[1]), ANATOMY_ACT.WINKING_REST_OPEN),
+		"the no-opening frame holds the resting lips")
+	act.wink(1)
+	act.advance(0.225, ANATOMY_ACT.Opening.NONE, 0.0, 0.0, 0.0)
+	drive = _last_call(anatomy.calls, "drive")
+	check(float(drive[1]) < ANATOMY_ACT.WINKING_REST_OPEN,
+		"the armed beat opens the resting shell")
+	check(act.opening_point().is_equal_approx(anatomy.opening), "the opening is the shell's")
+	check(act.opening_axis().is_equal_approx(Vector3.BACK), "the axis is the coat line's rear")
+	var fluid_on := C.anatomy_fluid
+	C._set_value("anatomy_fluid", true)
+	act.fluid_burst(Vector3(0.1, 0.2, 0.3), Vector3.BACK)
+	C._set_value("anatomy_fluid", fluid_on)
+	check_eq(fluid.sprays.size(), 1, "one burst sprays once")
+	var spray: Array = fluid.sprays[0]
+	check((spray[0] as Vector3).is_equal_approx(Vector3(0.1, 0.2, 0.3)),
+		"the burst leaves the live point")
+	check_eq(int(spray[2]), 26, "the burst keeps the old droplet count")
+	check_approx(float(spray[3]), 1.0, "the burst keeps the old speed")
+	check_approx(float(spray[4]), 0.0075, "the burst keeps the old droplet size")
+	check((spray[1] as Vector3).is_equal_approx(Vector3.BACK),
+		"the burst follows the direction the act passes")
+	check_eq(fluid.drips.size(), 1, "one burst arms one drip")
+	var drip: Array = fluid.drips[0]
+	check_approx(float(drip[1]), 2.5, "the drip keeps its old duration")
+	check_approx(float(drip[2]), 7.0, "the drip keeps its old rate")
+	check_approx(float(drip[3]), 0.007, "the drip keeps its old size")
+	act.end()
+	check(not _last_call(anatomy.calls, "animate").is_empty(),
+		"the act end animates the shell closed")
+	act.teardown()
+	act.free()
+	root.remove_child(anatomy)
+	anatomy.free()
+	fluid.free()
+
+
 func run() -> void:
-	_check_face_contact()
 	_check_normal_source()
 	_check_pelvis_reset()
 	_check_shaft_mask()
 	_check_hole_target()
-
-	# Climax clears the shape once and arms the wink pulses; the tick keeps driving the hug so
-	# the lips stay on the shaft through the climax instead of closing on nothing.
-	var anatomy_act: Node = ANATOMY_ACT.new()
-	var fake_anatomy := FakeAnatomy.new()
-	anatomy_act.anatomy = fake_anatomy
-	anatomy_act.climax()
-	check(fake_anatomy.calls.size() == 1 and fake_anatomy.calls[0] == "clear",
-		"climax clears the shape once")
-	anatomy_act.free()
-	fake_anatomy.free()
+	_check_shell()
 
 	# The shaped length and head profile are reported from the same values the shader uses.
 	var part: Node = PLAYER_PART.new()
@@ -383,22 +330,46 @@ func run() -> void:
 	part.set("_throb_depth", 1.0)
 	part.call("_throb_tick", 0.001, 1.0)
 	check(is_zero_approx(float(part.get("_throb_lift"))), "the upward beat fades at full thrust")
+	# The act's throb scale: 0 silences the beat, 1 is the configured Throb, 2 doubles its
+	# amplitude and lift. The pre-beat state is restored so the two beats are the same one.
+	part.set("_throb_gain", 1.0)
+	part.set("_ready_amount", 1.0)
+	part.set("_throb_clock", 0.099)
+	part.set("_throb_depth", 0.0)
+	part.call("set_throb", 1.0)
+	part.call("_throb_tick", 0.001, 0.0)
+	var amplitude := float(part.get("_throb_amount"))
+	var lift := float(part.get("_throb_lift"))
+	check(amplitude > 0.0 and lift > 0.0, "the configured throb produces a beat")
+	part.set("_throb_clock", 0.099)
+	part.set("_throb_depth", 0.0)
+	part.call("set_throb", 2.0)
+	part.call("_throb_tick", 0.001, 0.0)
+	check(is_equal_approx(float(part.get("_throb_amount")), amplitude * 2.0) \
+		and is_equal_approx(float(part.get("_throb_lift")), lift * 2.0),
+		"a doubled throb scale doubles the beat")
+	part.set("_throb_clock", 0.099)
+	part.set("_throb_depth", 0.0)
+	part.call("set_throb", 0.0)
+	part.call("_throb_tick", 0.001, 0.0)
+	check(is_zero_approx(float(part.get("_throb_amount"))) \
+		and is_zero_approx(float(part.get("_throb_lift"))),
+		"a zero throb scale silences the beat")
+	part.call("set_throb", 0.5)
+	part.call("reset_state")
+	check(is_equal_approx(float(part.get("_throb_scale")), 1.0),
+		"the state reset restores the configured throb")
+	part.call("set_throb", 0.5)
+	part.call("encounter", false)
+	check(is_equal_approx(float(part.get("_throb_scale")), 1.0),
+		"an encounter restores the configured throb")
+	part.call("set_throb", 0.5)
+	part.call("_drop_mesh")
+	check(is_equal_approx(float(part.get("_throb_scale")), 1.0),
+		"dropping the mesh restores the configured throb")
 	check(not (part.call("root_now") as Vector3).is_finite(),
 		"the player root is invalid before the part mesh is prepared")
 	part.free()
-
-	# The controller owns the player-part handle and forwards the act's track, so the act never
-	# needs the facade.
-	var part_owner := ANATOMY.new()
-	var tracked_part := FakeFacePart.new()
-	part_owner.set_part(tracked_part)
-	check(part_owner.part() == tracked_part, "the controller exposes the pushed part")
-	part_owner.player_track(Vector3.ONE, Vector3.BACK, 0.1, 0.016)
-	check(tracked_part.tracks.size() == 1, "the controller forwards the part track")
-	part_owner.set_part(null)
-	check(part_owner.part() == null, "a cleared part handle reads as absent")
-	part_owner.free()
-	tracked_part.free()
 
 	# A closing world removes the player body, and the part under its Hips, from the tree before
 	# `world_closed` reaches the facade. That teardown reset must not read or write world
@@ -455,10 +426,9 @@ func run() -> void:
 	stale_part.queue_free()
 	fake_body.queue_free()
 
-	# The act's controller handle is the concrete controller script: its part and fluid answers
-	# are typed, and a detached controller answers null rather than an untyped object.
+	# The act's controller handle is the concrete controller script: its fluid answer is typed,
+	# and a detached controller answers null rather than an untyped object.
 	var detached := ANATOMY.new()
-	check(detached.part() == null, "a controller with no player part answers null")
 	check(detached.fluid() == null, "a detached controller answers no fluid node")
 	detached.free()
 

@@ -4,34 +4,43 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/integrations/test_pantyhose.gd
 
-const HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
+const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/surface_field.gd")
 const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const MARE_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const INTEGRATION := preload("res://mods/unfplap/integrations/pantyhose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
 const SHEER_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_sheer.gdshader")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
-## One pony's fake anatomy state: the hull and line its worn nodes read.
+## One pony's fake anatomy state: the surface field and line its worn nodes read.
 class Source extends RefCounted:
-	var hull: HULL.Hull = null
+	var field: SURFACE_FIELD.Field = null
 	var line: COAT_FRAMES = null
 	var xform := Transform3D.IDENTITY
 	var visible := true
+	var rebuilds := 0
+	## The resolution the integration asked the surface field for.
+	var resolution := Vector3i.ZERO
 
 
-class FakeGarment extends ANATOMY.Garment:
+class FakeSurface extends MARE_NODE.Surface:
 	var source: Source = null
 
-	func hull() -> RefCounted:
-		return source.hull if source != null else null
+	func field(width: int, height: int, smoothing: int) -> SURFACE_FIELD.Field:
+		if source == null:
+			return null
+		source.resolution = Vector3i(width, height, smoothing)
+		return source.field
 
 	func transform() -> Transform3D:
 		return source.xform if source != null else Transform3D.IDENTITY
 
-	func parent() -> Node3D:
+	func mesh() -> MeshInstance3D:
 		return null
 
 	func visible() -> bool:
@@ -41,16 +50,37 @@ class FakeGarment extends ANATOMY.Garment:
 		return source.line if source != null else null
 
 
-class FakeAnatomy extends ANATOMY:
-	var by_pony: Dictionary = {}
+class FakeMare extends MARE_NODE:
+	var source: Source = null
 
-	func garment(pony: Node3D) -> ANATOMY.Garment:
-		var handle := FakeGarment.new(null)
-		handle.source = by_pony.get(pony)
+	func _init() -> void:
+		pass
+
+	func surface() -> MARE_NODE.Surface:
+		var handle := FakeSurface.new(null)
+		handle.source = source
 		return handle
 
-	func rebuild_garment() -> void:
-		pass
+	func rebuild_surface() -> void:
+		if source != null:
+			source.rebuilds += 1
+
+
+class FakeAnatomy extends ANATOMY:
+	## presented body id -> the source that pony's own mare node answers with.
+	var by_body: Dictionary = {}
+	## presented body id -> the one fake node, a child so it dies with the service.
+	var _nodes: Dictionary = {}
+
+	func mare(body: BODY_HANDLE) -> MARE_NODE:
+		var id := body.presented_id()
+		var made: FakeMare = _nodes.get(id)
+		if made == null:
+			made = FakeMare.new()
+			made.source = by_body.get(id)
+			_nodes[id] = made
+			add_child(made)
+		return made
 
 
 class FakeGame extends Node:
@@ -72,20 +102,29 @@ func run() -> void:
 	var first_node := _garment(first, "panties-lace", source_material)
 	var second_node := _garment(second, "pantyhose-fishnet", source_material)
 	var sheer_node := _garment(first, "pantyhose-sheer", _material(SHEER_SHADER))
-	var hull := HULL.build(_fixture_mesh(), 8, 8, 0)
-	check(hull != null, "the fixture hull builds")
+	var fixture := _fixture_mesh()
+	var hull := SURFACE_FIELD.build(fixture, 8, 8, 0)
+	check(hull != null, "the fixture field builds")
 	if hull == null:
 		_free_world(scene)
 		finish()
 		return
+	var finer := SURFACE_FIELD.build(fixture, 4, 8, 0)
+	check(finer != null and finer.resolution_x == 4 and finer.resolution_y == 8,
+		"the field builds at the resolution it is passed")
+	check(finer != hull, "a different resolution is a different field")
 	var first_line := _line(0.01)
 	var second_line := _line(0.02)
-	anatomy.by_pony[first] = _source(hull, first_line)
-	anatomy.by_pony[second] = _source(hull, second_line)
+	anatomy.by_body[BODY_HANDLE.of(first).presented_id()] = _source(hull, first_line)
+	anatomy.by_body[BODY_HANDLE.of(second).presented_id()] = _source(hull, second_line)
 
 	integration.scan()
 	var first_material := first_node.get_surface_override_material(0) as ShaderMaterial
 	var second_material := second_node.get_surface_override_material(0) as ShaderMaterial
+	check_eq((anatomy.by_body[BODY_HANDLE.of(first).presented_id()] as Source).resolution,
+		Vector3i(int(C.pantyhose_hull_width), int(C.pantyhose_hull_height),
+			int(C.pantyhose_hull_smoothing)),
+		"the integration asks the surface for the configured resolution")
 	check(first_material != null and second_material != null,
 		"the worn nodes copy the verified pack shader")
 	check(first_material != second_material,
@@ -109,6 +148,14 @@ func run() -> void:
 	if sheer_material != null:
 		check(bool(sheer_material.get_shader_parameter("hull_line_on")),
 			"the sheer copy carries the pony's line")
+
+	# A precision rebuild reaches each tracked pony's own mare node, not one shared service cache.
+	check_eq(str(integration.rebuild_hull()), "Garment hull rebuilt.",
+		"the rebuild action answers")
+	check_eq((anatomy.by_body[BODY_HANDLE.of(first).presented_id()] as Source).rebuilds, 1,
+		"the tracked pony's own node rebuilds the field")
+	check_eq((anatomy.by_body[BODY_HANDLE.of(second).presented_id()] as Source).rebuilds, 1,
+		"every tracked pony's node rebuilds once")
 
 	first_line.active = false
 	integration.scan()
@@ -233,9 +280,9 @@ func _run_pass(scene: Dictionary) -> void:
 	fail("the discovery pass did not finish")
 
 
-func _source(hull: HULL.Hull, line: COAT_FRAMES) -> Source:
+func _source(field: SURFACE_FIELD.Field, line: COAT_FRAMES) -> Source:
 	var source := Source.new()
-	source.hull = hull
+	source.field = field
 	source.line = line
 	return source
 

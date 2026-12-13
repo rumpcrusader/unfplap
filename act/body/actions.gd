@@ -11,8 +11,6 @@ const FacePart := preload("face.gd")
 const BodyReactions := preload("reactions.gd")
 const BodyKiss := preload("kiss.gd")
 const BodyWings := preload("wings.gd")
-const Anatomy := preload("../../anatomy/mare/node.gd")
-const AnonAnatomy := preload("../../anatomy/anon/node.gd")
 const AnatomyCore := preload("../../anatomy/core.gd")
 const AudioService := preload("../../audio/api.gd")
 
@@ -41,7 +39,7 @@ var _ctx: T.Context = null
 var _host: Node = null
 ## The per-act voice handle; null when audio is off.
 var _audio: AudioService.ActAudio = null
-## The world anatomy API the stool rebind and the anatomy handles are read through.
+## The world anatomy locator the stool rebind and the anatomy stage's node resolution read through.
 var _anatomy_core: AnatomyCore = null
 ## The body presentation modules this implementation owns; only this file calls their lifecycle.
 var _face: FacePart = null
@@ -86,9 +84,7 @@ func prepare(climax_seconds: float) -> bool:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
 		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy_core)
-	# Her anatomy re-presents its stored form before the pose reads it; the roster node owns the
-	# mesh and this part only asks for it.
-	_present_anatomy()
+	# Her anatomy node presents its own form when the roster attaches it or the handle revises.
 	if _reactions != null:
 		_reactions.enter(_family(ctx), climax_seconds)
 	if ctx.camera != null:
@@ -115,7 +111,7 @@ func prepare(climax_seconds: float) -> bool:
 	return true
 
 
-## The act's body presentation, in the order the scene expects it: the face, the anatomy handle,
+## The act's body presentation, in the order the scene expects it: the face, the anatomy stage,
 ## the hands and camera, the standing placement, the wings, the voice, the integrations bridge and the
 ## body's own act state.
 func enter() -> void:
@@ -286,7 +282,7 @@ func refresh(previous_scale: float) -> void:
 
 
 ## The body-bound parts that precede the scene give-back: the placement, consent, the presentation
-## leaves, the camera, the reaction surfaces, the hands, the anatomy handles, the stool and the
+## leaves, the camera, the reaction surfaces, the hands, the anatomy stage, the stool and the
 ## body's own act marker.
 func release_parts() -> void:
 	var ctx := _ctx
@@ -530,11 +526,11 @@ func mouth_kiss() -> void:
 		_audio.mouth_kiss()
 
 
-## The readiness-touch anatomy react reads the current handle: a body swap closes and reopens it.
+## The readiness-touch anatomy react reads the stage's live mare node; the stage resolves it.
 func anatomy_react() -> void:
 	var ctx := _ctx
-	if ctx != null and ctx.anatomy_act != null:
-		ctx.anatomy_act.react()
+	if ctx != null and ctx.anatomy_stage != null:
+		ctx.anatomy_stage.react()
 
 
 # ----------------------------------------------------------------------------- debug
@@ -549,68 +545,21 @@ func debug_face_force(face: String) -> bool:
 
 # ----------------------------------------------------------------------------- internals
 
-## The roster's anatomy node re-presents the stored form, so a retry never resets a borrowed shape.
-func _present_anatomy() -> void:
-	var anatomy := _mare_anatomy()
-	if anatomy != null:
-		anatomy.present()
-
-
+## Hand the stage the pose family; it resolves both nodes and opens their act edges. A missing
+## stage or anatomy is a quiet no-op, so the act still runs.
 func _enter_anatomy(family: String) -> void:
 	var ctx := _ctx
-	if ctx == null or ctx.mare == null:
+	if ctx == null or ctx.anatomy_stage == null:
 		return
-	var anatomy := _mare_anatomy()
-	if anatomy != null:
-		ctx.anatomy_act = anatomy.enter_act(family)
-	var anon := _anon_anatomy()
-	if anon != null:
-		anon.enter_act()
-		# A new act handle starts with no pelvis handshake from the body before it.
-		var part := anon.handle()
-		if part != null:
-			part.reset_pelvis()
-	# The pose parts read his live handle through the anatomy part, which holds only the node.
-	if ctx.anatomy_stage != null:
-		ctx.anatomy_stage.wire_anon(anon)
+	ctx.anatomy_stage.enter(family)
 
 
-## Close both anatomy act handles. `parts` is the exit route, which also drops the Act's part; the
-## suspend route keeps the stage's per-act climax flag and lets the resume enter a new handle.
+## Close both anatomy edges. `parts` is the exit route, which also drops the Act's part; the
+## suspend route keeps the stage's per-act climax flag and lets the resume enter new nodes.
 func _exit_anatomy(parts: bool) -> void:
 	var ctx := _ctx
-	if ctx == null:
-		return
-	var anatomy := _mare_anatomy()
-	if anatomy != null:
-		anatomy.exit_act()
-	var anon := _anon_anatomy()
-	if anon != null:
-		anon.exit_act()
-	# The node's own handle may not be the one the Act holds; ending it is idempotent.
-	if ctx.anatomy_act != null:
-		ctx.anatomy_act.end()
-	ctx.anatomy_act = null
-	if parts and ctx.anatomy_stage != null:
-		ctx.anatomy_stage.release()
-	elif ctx.anatomy_stage != null:
-		ctx.anatomy_stage.clear_handle()
-
-
-## Her anatomy node, resolved from the presented body; null when the anatomy is off.
-func _mare_anatomy() -> Anatomy:
-	var ctx := _ctx
-	if ctx == null or ctx.mare == null:
-		return null
-	return ctx.mare.find_attachment(Anatomy.NODE_NAME) as Anatomy
-
-
-## His anatomy node, resolved from the player's rig; null when the anatomy is off.
-func _anon_anatomy() -> AnonAnatomy:
-	var ctx := _ctx
-	if ctx == null or ctx.player == null:
-		return null
-	return ctx.player.find_attachment(AnonAnatomy.NODE_NAME) as AnonAnatomy
+	if ctx != null and ctx.anatomy_stage != null:
+		ctx.anatomy_stage.exit(parts)
 
 
 ## The pose family the act is in, from the live pose or the request's row.

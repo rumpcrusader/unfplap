@@ -2,9 +2,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The tail seat: the dock's measurable rows, the retargeted handle, the late dock retry and the
 ## source-owned tail root. The placement layers are `test_placement.gd`.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/anatomy/test_tail_seat.gd
+##     --script res://mods/unfplap/tests/tails/test_tail_seat.gd
 
-const TAIL_SEAT := preload("res://mods/unfplap/anatomy/tail/seat.gd")
+const TAIL_SEAT := preload("res://mods/unfplap/tails/seat.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -58,7 +58,7 @@ func _rigged_pony(id: String) -> FakePony:
 func run() -> void:
 	_check_seat()
 	if failures == 0:
-		print("ANATOMY_TAIL_SEAT_PASS")
+		print("TAILS_TAIL_SEAT_PASS")
 	finish()
 
 

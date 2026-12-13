@@ -1,11 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The anatomy roster: the presented form, the one controller per body, the revised form and the
-## withdrawal of both the controller and the tail. The roster's mare node is the membership, so the
-## core presents whoever it is told to.
+## node's release of both the controller and its handle. The roster's mare node is the membership,
+## so the locator presents whoever the roster gave a node.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
 const API := preload("res://mods/unfplap/anatomy/core.gd")
+const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
@@ -51,20 +52,29 @@ func _rigged_pony(id: String) -> FakePony:
 	return pony
 
 
+## The roster's presentation: one node on the body, one controller under it, one shared handle.
+func _node(pony: Node3D) -> MARE:
+	var node := MARE.new(pony)
+	node.name = MARE.NODE_NAME
+	pony.add_child(node)
+	return node
+
+
 func run() -> void:
 	var pony := _pony("twilight_sparkle")
 	check(PONY_ID.of(pony) == "twilight_sparkle", "the relationship id is the stable id")
 
 	var api: API = API.new()
 	root.add_child(api)
-	api.present(pony)
-	var controller := api._parts.controller(pony)
+	var node := _node(pony)
+	check_same(api.mare(BODY_HANDLE.of(pony)), node, "the locator resolves the attached node")
+	var controller := node._controller
 	check(is_instance_valid(controller), "present creates one controller")
-	var stored: Variant = api._parts.handle_for(pony)
+	var stored: Variant = node._handle
 	check(stored != null and stored.form().is_own() and stored.id() == "twilight_sparkle",
 		"a null handle presents the body's own default")
-	check(api.garment(pony) == api.garment(pony), "the garment handle is cached per pony")
-	var line := api.garment(pony).coat_line()
+	check(node.surface() == node.surface(), "the surface handle is cached per node")
+	var line := node.surface().coat_line()
 	check(line != null, "a presented pony publishes a coat line")
 	check(not line.active, "a line with no drawn coat stays inactive")
 
@@ -72,39 +82,38 @@ func run() -> void:
 	var revised := BODY_FORM.default_form(pony)
 	revised.revision = 2
 	var handle := BODY_HANDLE.for_id("twilight_sparkle", pony, revised)
-	controller._garment_body = pony
-	api.present(pony, handle)
-	check(api._parts.controller(pony) == controller, "a revised form keeps the same controller")
-	check_same(api._parts.handle_for(pony).form(), revised, "the revised form is stored")
-	check(controller._garment_body == null, "a revised form drops the cached garment body")
+	controller._surface_body = pony
+	node._present(handle)
+	check(node._controller == controller, "a revised form keeps the same controller")
+	check_same(node._handle.form(), revised, "the revised form is stored")
+	check(controller._surface_body == null, "a revised form drops the cached surface body")
 
 	# A settings edit refreshes the presented body in place; it never releases it.
-	api._on_config_changed()
-	check(api._parts.controller(pony) == controller, "a settings edit keeps the controller")
+	node._on_config_changed()
+	check(node._controller == controller, "a settings edit keeps the controller")
 
-	# The deprecated tail key changes nothing for anatomy: the tail follows the anatomy capability.
+	# The deprecated tail key changes nothing for anatomy: the tail is the tails service's and
+	# follows adulthood.
 	WRITE.save_participation("twilight_sparkle", {"tail": false})
-	api.present(pony)
-	check(is_instance_valid(api._parts.controller(pony)),
+	node._present()
+	check(is_instance_valid(node._controller),
 		"a deprecated tail opt-out leaves the anatomy controller")
 	WRITE.reset_participation("twilight_sparkle")
 
-	# The withdraw releases the controller, the tail row and the form; a frame later the deferred
-	# tail retry does not resurrect the tail.
-	api.withdraw(pony)
+	# The node's exit releases the controller and its handle.
+	pony.remove_child(node)
+	check(node._controller == null, "the exit releases the controller")
+	check(node._handle == null, "the exit forgets the handle")
+	node.free()
 	await process_frame
-	check(api._parts.controller(pony) == null, "withdraw releases the controller")
-	check(api._parts.handle_for(pony) == null, "withdraw forgets the handle")
-	check(api._parts.controllers.is_empty(), "no controller returns after the deferred retry")
-	api.withdraw(pony)
-	api.present(null)
-	check(api._parts.controller(null) == null, "a null body presents nothing")
+	check(not is_instance_valid(controller), "the controller is freed with the node")
 
-	# The core asks no identity: a body it is told to present gets a controller.
+	# The roster's node is the membership: a body it gave a node gets a controller, no identity ask.
 	var body := _pony("rainbow_dash")
-	api.present(body)
-	check(is_instance_valid(api._parts.controller(body)),
-		"the core presents a body the roster assigned")
+	var body_node := _node(body)
+	check(is_instance_valid(body_node._controller), "the node presents the body the roster assigned")
+	body.remove_child(body_node)
+	body_node.free()
 
 	# A provider form can arrive after the node presented the body's default: the change service
 	# revises the same shared handle in place. The controller must refit from what it built, or the
@@ -118,10 +127,16 @@ func run() -> void:
 	mare_form.pony_id = "chrysalis"
 	mare_form.fit_id = "chrysalis"
 	var rigged_handle := BODY_HANDLE.for_id("chrysalis", rigged, mare_form)
-	api.present(rigged, rigged_handle)
-	var rigged_controller := api._parts.controller(rigged)
+	var rigged_node := _node(rigged)
+	rigged_node._present(rigged_handle)
+	var rigged_controller := rigged_node._controller
 	check(is_instance_valid(rigged_controller), "a rigged body attaches its controller")
 	if is_instance_valid(rigged_controller):
+		var coarse := rigged_node.surface().field(8, 6, 0)
+		check(coarse != null and coarse.resolution_x == 8 and coarse.resolution_y == 6,
+			"the surface field builds at the resolution the caller passes")
+		check(rigged_node.surface().field(4, 6, 0) != coarse,
+			"a different resolution asks for another field")
 		check_eq(rigged_controller.placement.rig_id, "",
 			"the first form builds the shared mare placement")
 		var mare_scale: float = rigged_controller.placement.base_place().basis.get_scale().x
@@ -130,15 +145,17 @@ func run() -> void:
 		princess.fit_id = "chrysalis"
 		princess.rig_id = "celestia"
 		BODY_HANDLE.for_id("chrysalis", rigged, princess)
-		api.present(rigged, rigged_handle)
-		check(api._parts.controller(rigged) == rigged_controller,
+		rigged_node._present(rigged_handle)
+		check(rigged_node._controller == rigged_controller,
 			"an in-place revision keeps the controller")
 		check_eq(rigged_controller.placement.rig_id, "celestia",
 			"an in-place revision refits the princess rig")
 		check_approx(rigged_controller.placement.base_place().basis.get_scale().x,
 			mare_scale * BODY_RIG.size_of("celestia"),
 			"the anatomy follows the princess body size")
-	api.withdraw(rigged)
+	rigged.remove_child(rigged_node)
+	rigged_node.free()
+	await process_frame
 	C._set_value("anatomy_mode", anatomy_mode)
 	root.remove_child(rigged)
 	rigged.free()
@@ -185,7 +202,7 @@ func run() -> void:
 	api.shutdown()
 	root.remove_child(api)
 	api.free()
-	for node: Node in [pony, body]:
-		root.remove_child(node)
-		node.free()
+	for node_in_tree: Node in [pony, body]:
+		root.remove_child(node_in_tree)
+		node_in_tree.free()
 	finish()

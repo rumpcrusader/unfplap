@@ -17,6 +17,7 @@ const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
 const MARE_INITIATOR := preload("res://mods/unfplap/mare_initiator/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
+const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/body_change/api.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/integrations/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
@@ -53,6 +54,7 @@ var audio: AUDIO
 var history: HISTORY
 var mares: MARES
 var anatomy_core: ANATOMY_CORE
+var tails: TAILS
 var body_change: BODY_CHANGE
 var integrations: INTEGRATIONS
 var stool: STOOL
@@ -126,23 +128,25 @@ func _build() -> void:
 	audio = AUDIO.new()
 	history = HISTORY.new()
 	anatomy_core = ANATOMY_CORE.new()
+	tails = TAILS.new()
 	body_change = BODY_CHANGE.new()
 	integrations = INTEGRATIONS.new()
 	stool = STOOL.new()
 	debug = DEBUG.new()
 	act_lock = ACT_LOCK.new(_make_act)
-	mares = MARES.new(_make_initiator, anatomy_core)
+	mares = MARES.new(_make_initiator, tails)
 	mares.wire(audio)
 	integrations.wire(anatomy_core, body_change, mares, api)
 	stool.wire(act_lock)
 	history.wire(mares)
 	dialogue.wire(history)
-	debug.wire(body_change, mares, act_lock, anatomy_core, hud, stool, dialogue)
+	debug.wire(body_change, mares, act_lock, anatomy_core, hud, stool, dialogue, tails)
 	_attach(hud, "UnfplapHUD")
 	_attach(dialogue, "UnfplapDialogue")
 	_attach(audio, "UnfplapAudio")
 	_attach(history, "UnfplapHistory")
 	_attach(anatomy_core, "UnfplapAnatomyCore")
+	_attach(tails, "UnfplapTails")
 	_attach(mares, "UnfplapMares")
 	_attach(body_change, "UnfplapBodyChange")
 	_attach(integrations, "UnfplapIntegrations")
@@ -194,9 +198,6 @@ func _on_player(body: Node) -> void:
 	_player_body = body as Node3D
 	if not is_instance_valid(_player_body):
 		return
-	var anon := ANON_ANATOMY.new(anatomy_core)
-	anon.name = ANON_ANATOMY.NODE_NAME
-	_player_body.add_child(anon)
 	var player := PLAYER_INITIATOR.new(act_lock, mares, hud, dialogue)
 	player.name = PLAYER_INITIATOR.NODE_NAME
 	_player_body.add_child(player)

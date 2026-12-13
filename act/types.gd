@@ -20,7 +20,6 @@ const Integrations := preload("integrations.gd")
 const Mares := preload("../mares/api.gd")
 const History := preload("../history/api.gd")
 const Hud := preload("../hud/api.gd")
-const AnatomyCore := preload("../anatomy/core.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
@@ -84,9 +83,7 @@ class Context extends RefCounted:
 	var camera: Camera
 	var hands: Hands
 	var hud: Hud
-	## The live anatomy act handle: the start and a resume set it, the anatomy's own exit ends it.
-	var anatomy_act: AnatomyCore.ActPresentation
-	## The Act's anatomy part: it poses and steps the handle above and routes its commands.
+	## The Act's anatomy part: it owns phase, contact, target, wink cadence and the node drives.
 	var anatomy_stage: AnatomyStage
 	var mares: Mares
 	var history: History

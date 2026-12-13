@@ -1,6 +1,7 @@
 extends RefCounted
-## The body's face: the beat table, the line-face rule and the held post-act face. It is one of the
-## body presentation modules `BodyActions` owns; the Act names a moment and never sees this file.
+## The body's face: the beat table, the line-face rule, the held viseme and the held post-act face.
+## It is one of the body presentation modules `BodyActions` owns; the Act names a moment and never
+## sees this file.
 ##
 ## Nothing here ticks on its own — the body actions call every entry. The game's face controller does
 ## its work in the fixed step, so the lids, the pose's resting face, the kiss layer and the held mood
@@ -144,6 +145,7 @@ func afterglow(close_rewarded: bool = false) -> void:
 ## the act's claims stop.
 func exit() -> void:
 	if _face() != null:
+		clear_mouth()
 		clear_face()
 		end_face()
 		kiss_face(0.0)
@@ -183,6 +185,31 @@ func clear_face() -> void:
 		return
 	face_view.stare(false)
 	face_view.release_touch("unfplap_state")
+
+
+## Hold one authored viseme on her mouth; the empty letter releases the hold and the rig.
+func set_mouth_viseme(letter: String) -> void:
+	var face_view := _face()
+	if face_view == null:
+		return
+	if letter.is_empty():
+		face_view.clear_viseme()
+	else:
+		face_view.set_viseme(letter)
+
+
+## Re-assert the held viseme after the game stopped her speech; the face owns the letter.
+func hold_mouth() -> void:
+	var face_view := _face()
+	if face_view != null:
+		face_view.hold_viseme()
+
+
+## Release the held viseme and return her mouth to the game's rest shape.
+func clear_mouth() -> void:
+	var face_view := _face()
+	if face_view != null:
+		face_view.clear_viseme()
 
 
 ## The act's lids for the live phase; the Act sets the phase at every transition and the part's

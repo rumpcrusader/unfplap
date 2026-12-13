@@ -18,6 +18,7 @@ const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
 const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_parts_fixture.gd")
@@ -70,7 +71,7 @@ class ProbeStanding extends STANDING:
 
 
 ## Her anatomy part as the stroke scale reads it: the visible shaft length in metres.
-class FakeAnonPart extends CORE.AnonBody:
+class FakeAnonPart extends ANON_NODE:
 	var length := 0.2
 
 	func _init() -> void:
@@ -82,15 +83,15 @@ class FakeAnonPart extends CORE.AnonBody:
 
 ## The anatomy stage as the input part reads it: the Anon handle and nothing else.
 class FakeStage extends STAGE:
-	var part: CORE.AnonBody = null
+	var part: ANON_NODE = null
 
-	func anon() -> CORE.AnonBody:
+	func anon() -> ANON_NODE:
 		return part
 
 
-## The player's anatomy handle as the standing controller reads it: whether it shows, the wanted
+## The player's anatomy node as the standing controller reads it: whether it shows, the wanted
 ## pelvis offset, and the offset it records as applied.
-class FakeAnonHandle extends CORE.AnonBody:
+class FakeAnonHandle extends ANON_NODE:
 	var shown := true
 	var wanted := Vector3.ZERO
 	var noted := Vector3.INF
@@ -165,11 +166,13 @@ func _stroke_run(family: String) -> Dictionary:
 		input.call("_mouse_thrust", -12.0)
 		readiness.thrust(input.take_stroke())
 		readiness.tick(0.05)
-	return {
+	var out := {
 		"depth": readiness.depth(),
 		"penetration": readiness.penetration_m(),
 		"reach": readiness.reach_m(),
 	}
+	part.free()
+	return out
 
 
 ## The parts a suite builds from nothing start on their rest values: the meter's opening mood, the
@@ -337,5 +340,6 @@ func _check_standing_alignment() -> void:
 	check_eq(placement.resets, 1, "a fresh phase puts the placed line back")
 	part.set("_hip_thrust", null)
 	hip.free()
+	handle.free()
 	part.remove()
 	check_eq(placement.resets, 2, "removing the part puts the placed line back")

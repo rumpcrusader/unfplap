@@ -1,86 +1,48 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The anatomy API surface: the caller-owned read models, the absent handles and the act target
-## gates. Internal attachment behavior stays in its own suite.
+## The anatomy locator and mare node surface: the absent nodes answer safely and the node exposes
+## purpose-neutral act verbs only. Internal attachment behavior stays in its own suite.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_api.gd
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
-const ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
-
-
-class FakeController extends "res://mods/unfplap/anatomy/controller.gd":
-	var view: Variant = null
-	var stage: Variant = null
-	var endings := 0
-
-	func set_act_view(view_node: Variant, stage_node: Variant, _bed: Variant = null) -> void:
-		view = view_node
-		stage = stage_node
-
-	func end_act() -> void:
-		endings += 1
+const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 
 func run() -> void:
-	# The caller owns the two read models; their defaults are the planning and settling values.
-	var view := ANATOMY.PoseView.new()
-	check(view.family.is_empty() and view.frame.is_empty(), "a fresh view has no pose family")
-	check(view.contact_target == Vector3.INF, "a fresh view carries no contact target")
-	var stage := ANATOMY.ActStage.new()
-	check(stage.phase == ANATOMY.Phase.POSING_IN, "a fresh stage starts posing in")
-	check(is_zero_approx(stage.depth), "a fresh stage has no depth")
-
-	# An API node with no world still answers every verb as a safe no-op.
+	# The locator answers null without a body or a node, and it creates no mare itself.
 	var api: ANATOMY = ANATOMY.new()
-	var handle := api.anon()
-	check(api.anon() == api.anon(), "the anon handle is shared")
-	check(not handle.prepare() and not handle.showing(), "an absent part prepares and shows false")
-	check(handle.root_now() == Vector3.INF, "an absent part has no root")
-	check(is_zero_approx(handle.shaft_length_m()), "an absent part has no shaft")
-	handle.encounter(true)
-	check(api.entrance_point(null) == Vector3.INF, "an absent anatomy has no entrance")
-	check(api.garment(null).hull() == null, "an absent garment has no hull")
-	check(api.garment(null).coat_line() == null, "an absent garment has no coat line")
-	check(api.begin_act(null, view) == null, "no presented pony begins no act")
+	var player := PLAYER_BODY.new()
+	check_null(api.mare(null), "no body answers no mare node")
+	check_null(api.player(null), "no player body answers no player node")
+	check_null(api.player(player), "an unbound player has no anatomy node")
+
+	# A mare node without a controller answers every verb as a safe no-op.
+	var orphan := MARE.new(null)
+	check(orphan.entrance_point() == Vector3.INF, "an absent anatomy has no entrance")
+	check(orphan.opening_point() == Vector3.INF, "an absent anatomy has no opening")
+	check(orphan.opening_axis() == Vector3.ZERO, "an absent anatomy has no opening axis")
+	check(orphan.surface().field(8, 8, 0) == null, "an absent surface has no field")
+	check(orphan.surface().coat_line() == null, "an absent surface has no coat line")
+	check(orphan.surface().transform() == Transform3D.IDENTITY,
+		"an absent surface has no transform")
+	check_null(orphan.surface().mesh(), "an absent surface has no mesh")
+	check(not orphan.surface().visible(), "an absent surface is not visible")
+	orphan.begin_act()
+	orphan.thrust(MARE.Opening.VULVA, 0.4, 0.1, 0.02)
+	orphan.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array())
+	orphan.clear_penetration_params()
+	orphan.wink(1)
+	orphan.rest(0.4)
+	orphan.fluid_burst(Vector3.ONE, Vector3.BACK)
+	orphan.set_pose_frame("bed", Transform3D.IDENTITY)
+	orphan.end_act()
+	check(orphan.opening_point() == Vector3.INF, "the absent verbs leave no opening")
+	orphan.free()
 	api.free()
 
-	# The target gates read the stage, the view and the feature switches; consent is not here.
-	var controller := FakeController.new()
-	var act: ACT = ACT.new()
-	var presentation := ANATOMY.ActPresentation.new(controller, act, view,
-		func() -> bool: return C.anatomy_holes, func() -> bool: return C.anatomy_oral)
-	var holes := C.anatomy_holes
-	var oral := C.anatomy_oral
-	C._set_value("anatomy_holes", true)
-	C._set_value("anatomy_oral", true)
-	view.family = "standing"
-	view.contact_kind = "opening"
-	stage.phase = ANATOMY.Phase.ACTIVE
-	presentation.stage(0.0, stage)
-	check(presentation.can_target_vulva(), "an active opening can turn the vulva")
-	check(presentation.can_target_mouth(), "an active standing pose can target the mouth")
-	presentation.target_anus()
-	check(presentation.target() == ANATOMY.Target.ANUS, "the target follows the anal choice")
-	view.contact_kind = "mouth"
-	presentation.pose(view)
-	check(presentation.target() == ANATOMY.Target.MOUTH,
-		"the mouth contact selects the mouth target")
-	view.contact_kind = "opening"
-	presentation.pose(view)
-	check(presentation.target() == ANATOMY.Target.VULVA,
-		"leaving the mouth contact clears the mouth target")
-	view.contact_kind = "face"
-	check(not presentation.can_target_vulva(), "a face contact blocks the openings")
-	check(not presentation.can_target_mouth(), "a face contact blocks the mouth target")
-	C._set_value("anatomy_holes", holes)
-	C._set_value("anatomy_oral", oral)
-
-	presentation.end()
-	check(controller.endings == 1, "the handle owns the one act teardown")
-	check(presentation.target() == ANATOMY.Target.VULVA, "target survives the teardown")
-	check(presentation.frame_point() == Vector3.INF, "a closed handle has no frame point")
-	controller.free()
-	act.free()
+	# The opening enum is the act's purpose-neutral vocabulary: none, vulva, anus.
+	check_eq(MARE.Opening.NONE, 0, "the no-opening value is explicit")
+	check_eq(MARE.Opening.VULVA, 1, "the vulva follows the no-opening value")
+	check_eq(MARE.Opening.ANUS, 2, "the anus follows the vulva")
 	finish()

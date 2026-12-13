@@ -8,6 +8,7 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const PONY_AFFECTION := preload("res://world/relationships/pony_affection.gd")
 const PONY_WARDROBE := preload("res://world/characters/accessories/pony_wardrobe.gd")
+const GAME_MOUTH := preload("res://world/characters/openpony/pony_mouth.gd")
 const HYBRID_NEAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
 const HYBRID_FAR_MESH := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
 
@@ -89,14 +90,14 @@ class FakeIdentity extends Resource:
 
 
 ## The mouth rig's two ops: a viseme and the game's clear name.
-class FakeMouth extends Node:
+class FakeMouth extends GAME_MOUTH:
 	var viseme := ""
 	var cleared := 0
 
-	func set_viseme(letter: String) -> void:
+	func set_viseme(letter: String, _blend := -1.0) -> void:
 		viseme = letter
 
-	func clear() -> void:
+	func clear(_blend := -1.0) -> void:
 		cleared += 1
 		viseme = ""
 
@@ -337,8 +338,14 @@ func _check_direct_reads() -> void:
 	check_same(body.mouth(), mouth, "the mouth follows the head")
 	body.set_viseme("A")
 	check_eq(mouth.viseme, "A", "a viseme reaches the mouth")
+	mouth.viseme = ""
+	body.hold_viseme()
+	check_eq(mouth.viseme, "A", "a held viseme is re-asserted after a speech stop")
 	body.clear_viseme()
 	check_eq(mouth.cleared, 1, "the viseme clear reaches the mouth")
+	mouth.viseme = ""
+	body.hold_viseme()
+	check_eq(mouth.viseme, "", "a cleared body holds no viseme")
 	var model := Node3D.new()
 	pony.add_child(model)
 	var drawn := MeshInstance3D.new()

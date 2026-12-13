@@ -203,15 +203,23 @@ func scan() -> void:
 		_hide_overlay()
 
 
-## Rebuild the shared depth field after a precision edit or the debug Rebuild button. The
-## build is one-time; `scan()` applies the new texture on the same call.
+## Rebuild the depth field after a precision edit or the debug Rebuild button. Every presented
+## pony's own mare node drops its cached field, so the next `scan()` applies the rebuilt texture.
 func rebuild_hull() -> String:
 	if not is_instance_valid(_game) or not _mod_active_now():
 		return "Pantyhose integration is inactive."
 	var anatomy := _anatomy()
 	if anatomy == null:
 		return "No anatomy service."
-	anatomy.rebuild_garment()
+	var seen: Dictionary = {}
+	for node: Variant in _tracked.keys():
+		var pony: Variant = _tracked.get(node)
+		if not is_instance_valid(pony) or seen.has(pony):
+			continue
+		seen[pony] = true
+		var mare := anatomy.mare(Body.of(pony))
+		if mare != null:
+			mare.rebuild_surface()
 	scan()
 	return "Garment hull rebuilt."
 
@@ -303,16 +311,16 @@ func _update_garments() -> void:
 			_tracked.erase(mesh_node)
 			_restore_if_applied(mesh_node)
 			continue
-		var garment: Variant = anatomy.garment(pony) if anatomy != null else null
-		var visible: bool = _bulge and garment != null and bool(garment.visible())
+		var surface: Variant = _surface(anatomy, pony) if anatomy != null else null
+		var visible: bool = _bulge and surface != null and bool(surface.visible())
 		var hull: Variant = null
 		var xform := Transform3D.IDENTITY
 		var line: COAT_FRAMES = null
 		if visible:
-			hull = garment.hull()
+			hull = surface.field(_hull_width, _hull_height, _hull_smoothing)
 			if hull != null:
-				xform = garment.transform()
-				line = garment.coat_line()
+				xform = surface.transform()
+				line = surface.coat_line()
 		_apply_node(mesh_node, pony as Node3D, hull, xform, line)
 
 
@@ -586,12 +594,12 @@ func _scan_overlay(mares: Array, anatomy: ANATOMY) -> void:
 		if not is_instance_valid(pony) or not (pony is Node3D):
 			continue
 		# The anatomy may be hidden (far mesh or act mode); the field still exists, and the
-		# heatmap is the debug way to inspect it. Only a detached controller has no parent/hull.
-		var garment := anatomy.garment(pony as Node3D)
-		var parent_value: Variant = garment.parent()
+		# heatmap is the debug way to inspect it. Only a detached controller has no parent/field.
+		var surface: Variant = _surface(anatomy, pony as Node3D)
+		var parent_value: Variant = surface.mesh() if surface != null else null
 		if not parent_value is Node3D:
 			continue
-		var value: Variant = garment.hull()
+		var value: Variant = surface.field(_hull_width, _hull_height, _hull_smoothing)
 		if value == null:
 			continue
 		_show_overlay(value, parent_value as Node3D)
@@ -735,6 +743,14 @@ func _hull_mesh(hull: Variant) -> ArrayMesh:
 
 func _anatomy() -> ANATOMY:
 	return _anatomy_service
+
+
+## One pony's surface view from her own mare node; null when the node or its controller is absent.
+func _surface(anatomy: ANATOMY, pony: Node3D) -> Variant:
+	if anatomy == null or not is_instance_valid(pony):
+		return null
+	var mare := anatomy.mare(Body.of(pony))
+	return mare.surface() if mare != null else null
 
 
 func _mod_active() -> bool:

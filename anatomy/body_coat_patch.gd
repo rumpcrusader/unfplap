@@ -9,7 +9,7 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/body_coat
 
 const GAME_INCLUDE := "res://world/characters/hybrid_mare/flank_jiggle.gdshaderinc"
 const GAME_INCLUDE_LINE := "#include \"" + GAME_INCLUDE + "\""
-const MOD_INCLUDE := "res://mods/unfplap/anatomy/body_coat_deform.gdshaderinc"
+const MOD_INCLUDE := "res://mods/unfplap/shaders/body_coat_deform.gdshaderinc"
 const BASE_INCLUDE_LINE := "#include \"includes/base-cel-shader.gdshaderinc\""
 const VERTEX_HOOK := "void vertex() {"
 const GAME_CALL := "VERTEX += flank_jiggle(VERTEX);"

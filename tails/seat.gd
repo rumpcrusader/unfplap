@@ -1,18 +1,22 @@
 extends Node
 ## Per-mare tail seat: each adult mare's hair tail moves to the game's reference dock, and the
-## dock comes with it. One controller under the anatomy facade; it reads the body handle and
-## writes the hair link and dock only, never the body mesh or rig.
-## Originals are cached up front, so a restore returns the game tail and dock.
+## dock comes with it. One private controller under the tails facade; its writes stay on the hair
+## link and dock, never the body mesh or rig. Originals are cached up front, so a restore returns
+## the game tail and dock.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/tail/seat")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("tails/seat")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
-const DOCK := preload("res://mods/unfplap/anatomy/tail/dock.gd")
+const SKIN_TONES := preload("res://mods/unfplap/shared/skin_tones.gd")
+const DOCK := preload("res://mods/unfplap/tails/dock.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
+## The anatomy shell's shader is reused as a pure resource, so the cuff keeps the exact material
+## parity it had when it copied the live anatomy material. The shader-folder pass moves the asset
+## and this path; no anatomy node is read.
+const DOCK_SHADER_PATH := "res://mods/unfplap/shaders/anatomy.gdshader"
 ## Settle delay before the one dock rebuild a placement edit needs: only the base-ring snap does.
 const DOCK_SETTLE_S := 0.12
 ## A freshly presented body's hair link and dock can arrive a few frames after the body. The seat
@@ -41,6 +45,8 @@ class SeatRow:
 	var original_parent: Node
 	var original_transform := Transform3D.IDENTITY
 	var original_skeleton := NodePath()
+	## Whether the game had the dock shown before this seat took it; a restore puts this back.
+	var original_visible := true
 	var hips_rest := Transform3D.IDENTITY
 	var anchor := Vector3.ZERO
 	var cap_centre := NAN
@@ -85,9 +91,23 @@ func _process(delta: float) -> void:
 	PERF.end("tail_seat_process")
 
 
-## Called by the anatomy service when a pony is ready. Idempotent. `handle` is the presented body's
-## shared handle, so a borrowed shape seats its own fit and a source-owned tail is left to its
-## provider. A late hair link or dock queues a short retry instead of waiting for a settings pass.
+## Called by the tails service when the roster presents a pony. Idempotent; a later call for the
+## same body re-resolves the row after a revised fit instead of adding a second one. `handle` is
+## the presented body's shared handle, so a borrowed shape seats its own fit and a source-owned
+## tail is left to its provider. A late hair link or dock queues a short retry instead of waiting
+## for a settings pass.
+func present(pony: Node, handle: Body) -> void:
+	if not is_instance_valid(pony):
+		return
+	if _rows.has(pony):
+		refresh_handle(pony, handle)
+		return
+	attach(pony, handle)
+
+
+## Seat one pony for the first time. Idempotent. `handle` is the presented body's shared handle, so
+## a borrowed shape seats its own fit and a source-owned tail is left to its provider. A late hair
+## link or dock queues a short retry instead of waiting for a settings pass.
 func attach(pony: Node, handle: Body) -> void:
 	if not is_instance_valid(pony) or _rows.has(pony):
 		return
@@ -178,7 +198,22 @@ func refresh_all() -> void:
 	if style_changed:
 		for pony: Node in _rows.keys():
 			if is_instance_valid(pony):
-				refresh_dock_color(pony)
+				_refresh_dock(pony)
+
+
+## Re-apply one pony's saved placement and dock look now. The row is dropped when her body can no
+## longer take the seat, so a stale row never survives a form that lost its hair or dock.
+func refresh_for(pony: Node) -> void:
+	if not is_instance_valid(pony) or not _rows.has(pony):
+		return
+	var row: SeatRow = _rows[pony]
+	if not _seat_ready(pony, row.handle):
+		_restore(row)
+		_forget(pony)
+		return
+	var placement := C.char(row.id).placement_for(row.fit_id)
+	_sync_placement(row, placement, false)
+	_refresh_dock(pony)
 
 ## Apply a row's saved placement. `settle` batches the dock rebuild after a slider pass; the
 ## handle refresh applies it at once. A dock_y-only change still needs its instance lift.
@@ -243,12 +278,19 @@ func report_all() -> String:
 		L.block("TAIL SEATS", lines)
 	return "tail seats: %d live, %d exceptions (see log)" % [count, exceptions]
 
-func _exit_tree() -> void:
+## Restore every row and drop it, leaving the private nodes alive for a later world. Called by the
+## tails facade on a world close and at shutdown.
+func clear() -> void:
 	for pony: Node in _rows.keys():
 		if is_instance_valid(pony):
 			_restore(_rows[pony])
 	_rows.clear()
 	_dirty.clear()
+	_pending.clear()
+
+
+func _exit_tree() -> void:
+	clear()
 
 
 ## Drop a pony from the row set and from the pending settle pass.
@@ -262,7 +304,7 @@ func _forget(pony: Node) -> void:
 
 
 ## A presented body whose hair link or dock is not built yet: retry a few times from this Node's
-## own process, so a pack that finishes the body after the anatomy present still seats the dock.
+## own process, so a pack that finishes the body after the tails present still seats the dock.
 func _queue_retry(pony: Node, handle: Body) -> void:
 	if handle == null or not _bound_to(pony, handle) or not pony.is_inside_tree():
 		return
@@ -384,6 +426,8 @@ func _prepare(pony: Node, handle: Body) -> SeatRow:
 	row.original_parent = dock.get_parent()
 	row.original_transform = dock.transform
 	row.original_skeleton = original_skeleton
+	# A far-hidden dock is still the game's shown dock: the far pass, not the body art, set that.
+	row.original_visible = dock.visible or dock.has_meta(&"far_hidden")
 	row.hips_rest = skeleton.get_bone_global_rest(hips)
 	row.anchor = anchor
 	row.cap_centre = body.tail().dock_cap_centre()
@@ -526,6 +570,7 @@ func _restore(row: SeatRow) -> void:
 		dock.skin = row.original_skin
 		dock.skeleton = row.original_skeleton
 		dock.transform = row.original_transform
+		dock.visible = row.original_visible
 		# Back under the body model; re-hide if the pony is far, so the far-end restore takes it too.
 		if bound and row.handle.far_mesh_shown() and dock.visible:
 			dock.set_meta(&"far_hidden", true)
@@ -612,45 +657,51 @@ func _install_skin(row: SeatRow, mesh: ArrayMesh) -> void:
 	# The dock left the body model, so the far-mesh pass cannot undo the mark it set: hand it back.
 	if dock.has_meta(&"far_hidden"):
 		dock.remove_meta(&"far_hidden")
-		dock.visible = C.dock_style != "hide"
+	# The tails service owns the dock visibility now: the game's own shown flag and the style.
+	dock.visible = row.original_visible and C.dock_style != "hide"
 	dock.set_surface_override_material(0, _dock_material(row))
 	row.attached = true
 
 
-## The dock's chosen colour. Genitals uses a copy of the live anatomy material, recoloured so the
-## cuff matches her genital skin tone; otherwise the game's original coat material is kept.
+## The dock's chosen colour. Genitals builds a copy of her coat tone so the cuff matches her genital
+## skin; otherwise the game's original material is kept. The tone is computed from her identity and
+## the shared skin-tone helper, never from the anatomy shell.
 func _dock_material(row: SeatRow) -> Material:
 	if C.dock_style == "genitals":
-		var pony := row.pony
-		if _bound_to(pony, row.handle):
-			var skeleton := row.handle.skeleton()
-			if skeleton != null:
-				var anatomy := skeleton.find_child(
-					ATTACH.ANATOMY_NAME, true, false) as MeshInstance3D
-				if is_instance_valid(anatomy) and not anatomy.is_queued_for_deletion():
-					var base := anatomy.get_active_material(0)
-					if base is ShaderMaterial:
-						# The anatomy material is shared with the vulva and never sets `coat_color`, so the dock
-						# needs a copy: without one its missing COLOR leaves `to_coat` at 1 and the cuff renders
-						# black.
-						var dock := (base as ShaderMaterial).duplicate() as ShaderMaterial
-						var skin: Variant = base.get_shader_parameter("skin_color")
-						var shadow: Variant = base.get_shader_parameter("skin_shadow")
-						if skin is Color:
-							dock.set_shader_parameter("coat_color", skin)
-						if shadow is Color:
-							dock.set_shader_parameter("coat_shadow", shadow)
-						dock.set_shader_parameter("fold_coloring", 0.0)
-						dock.set_shader_parameter("contour_amount", 0.0)
-						# The dock rides the hair skeleton, not the body coat line.
-						dock.set_shader_parameter("line_count", 0)
-						return dock
+		var kept := row.original_material
+		var shader := load(DOCK_SHADER_PATH) as Shader
+		if shader == null:
+			return kept
+		var tones := _dock_tones(row)
+		var dock := ShaderMaterial.new()
+		dock.shader = shader
+		# The anatomy copy these tones came from never set `coat_color`, so the dock's missing COLOR
+		# left `to_coat` at 1 and the cuff rendered black. Both pairs are set here instead.
+		dock.set_shader_parameter("skin_color", tones[0])
+		dock.set_shader_parameter("skin_shadow", tones[1])
+		dock.set_shader_parameter("coat_color", tones[0])
+		dock.set_shader_parameter("coat_shadow", tones[1])
+		dock.set_shader_parameter("fold_coloring", 0.0)
+		dock.set_shader_parameter("contour_amount", 0.0)
+		# The dock rides the hair skeleton, not the body coat line.
+		dock.set_shader_parameter("line_count", 0)
+		return dock
 	var original := row.original_material
 	return original if original != null else null
 
 
-## Re-apply the chosen dock material after the anatomy attaches, changes or detaches.
-func refresh_dock_color(pony: Node) -> void:
+## Her skin-tone pair, from the body handle's coat fill/shade and the shared slider policy.
+func _dock_tones(row: SeatRow) -> Array[Color]:
+	var identity: Resource = row.handle.identity() if row.handle != null else null
+	var fill: Variant = identity.get("coat_fill") if identity != null else null
+	var shade: Variant = identity.get("coat_shade") if identity != null else null
+	var base: Color = fill if fill is Color else Color(0.8, 0.8, 0.8)
+	var dark: Color = shade if shade is Color else Color(0.68, 0.68, 0.68)
+	return SKIN_TONES.of(base, dark, C.skin_tone)
+
+
+## Re-apply the chosen dock material and visibility after a style change.
+func _refresh_dock(pony: Node) -> void:
 	if not is_instance_valid(pony) or not _rows.has(pony):
 		return
 	var row: SeatRow = _rows[pony]
@@ -662,6 +713,7 @@ func refresh_dock_color(pony: Node) -> void:
 	var mesh: Mesh = dock.mesh
 	if mesh == null or mesh.get_surface_count() == 0:
 		return
+	dock.visible = row.original_visible and C.dock_style != "hide"
 	dock.set_surface_override_material(0, _dock_material(row))
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The act's published snapshot: the act-level identity and time, the cue and HUD values, the pose
-## read model and the live anatomy handle. The Act fills it once per rendered frame from the parts
+## read model and the live anatomy nodes. The Act fills it once per rendered frame from the parts
 ## that own each value; the HUD card, the act's line channel and the history/dialogue readouts are
 ## its consumers.
 ##
@@ -60,5 +60,5 @@ var oral_ready := false
 
 # The live read models a consumer outside the act may hold.
 var pose_view: POSE_VIEW = null
-## The act's Anon anatomy handle, or null outside an act.
+## The act's Anon anatomy node, or null outside an act.
 var anon: Variant = null

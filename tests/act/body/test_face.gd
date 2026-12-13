@@ -54,12 +54,20 @@ class FakeExpressions extends GameExpressions:
 		flusters += 1
 
 
-## The head's mouth rig the kiss's two shapes are written on.
+## The head's mouth rig the kiss's two shapes and the held viseme are written on.
 class FakeMouth extends GameMouth:
 	var writes: Array[String] = []
+	var visemes: Array[String] = []
+	var clears := 0
 
 	func set_expression(name: String, amount: float, _blend := -1.0) -> void:
 		writes.append("%s=%.2f" % [name, amount])
+
+	func set_viseme(letter: String, _blend := -1.0) -> void:
+		visemes.append(letter)
+
+	func clear(_blend := -1.0) -> void:
+		clears += 1
 
 
 class FakeHead extends Node:
@@ -209,6 +217,7 @@ func run() -> void:
 	_check_enter()
 	_check_clock()
 	_check_kiss_layer()
+	_check_mouth_hold()
 	_check_glance_face()
 	_check_pose_face()
 	_check_line_face()
@@ -276,6 +285,26 @@ func _check_kiss_layer() -> void:
 	check_eq(_expressions.releases.size(), before + 1, "the release runs once at zero")
 	face.kiss_face(0.0)
 	check_eq(_expressions.releases.size(), before + 1, "a second zero writes nothing")
+
+
+func _check_mouth_hold() -> void:
+	var face := _face()
+	face.set_mouth_viseme("D")
+	check_eq(_mouth.visemes, ["D"], "the act face holds the letter on her body face")
+	_mouth.visemes.clear()
+	face.hold_mouth()
+	check_eq(_mouth.visemes, ["D"], "the act face re-asserts the held viseme")
+	face.set_mouth_viseme("")
+	check_eq(_mouth.clears, 1, "the empty letter releases the viseme through her body face")
+	_mouth.visemes.clear()
+	face.hold_mouth()
+	check(_mouth.visemes.is_empty(), "a released act face holds no viseme")
+	face.set_mouth_viseme("A")
+	face.exit()
+	check_eq(_mouth.clears, 2, "exit clears the held viseme")
+	_mouth.visemes.clear()
+	face.hold_mouth()
+	check(_mouth.visemes.is_empty(), "an exited act face re-asserts nothing")
 
 
 ## A glance wears the game's affectionate face without the act's stare covering its eyes. A spoken

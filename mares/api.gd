@@ -1,7 +1,8 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## MARES -- world service. The one roster over live mares: the scan and its published act-ready
-## rows, the durable readiness predicate, the per-mare nodes MareInitiator, Heat and Anatomy, and
-## the identity gate they share.
+## rows, the durable readiness predicate, the per-mare nodes MareInitiator, Heat and Anatomy, the
+## identity gate they share, and the heat-to-anatomy wiring that keeps those two unaware of each
+## other.
 ##
 ## Readiness splits in two. The durable half is her identity and the relationship row, safe to ask
 ## again at any time; the transient half is whether she is awake and unheld, which the body handle
@@ -13,8 +14,8 @@ const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const AnatomyCore := preload("res://mods/unfplap/anatomy/core.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
+const Tails := preload("res://mods/unfplap/tails/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
@@ -66,7 +67,8 @@ var _scanning := false
 var _stale_nodes: Array[Node] = []
 ## The entry's initiator factory: called with (pony, heat), returns the node.
 var _initiator_factory: Callable
-var _anatomy_core: AnatomyCore
+## The tail-seat service; null in a bare roster, which simply seats no tails.
+var _tails: Tails = null
 ## The audio service that owns the outside-act pack smack; null until `wire()`.
 var _audio: AUDIO = null
 var _scan_left := 0.0
@@ -76,9 +78,9 @@ var _live := true
 var _shape_identities: Dictionary[String, Resource] = {}
 
 
-func _init(initiator_factory: Callable, anatomy_core: AnatomyCore) -> void:
+func _init(initiator_factory: Callable, tails: Tails = null) -> void:
 	_initiator_factory = initiator_factory
-	_anatomy_core = anatomy_core
+	_tails = tails
 
 
 ## Injects the peer that owns the outside-act pack smack; only the composition root calls this,
@@ -162,6 +164,8 @@ func _finish_pass() -> void:
 	_scan_rows.clear()
 	for id: String in _bodies.keys():
 		if not _scan_seen.has(id):
+			if is_instance_valid(_tails):
+				_tails.withdraw(_bodies[id])
 			_bodies.erase(id)
 			_handles.erase(id)
 			_synced.erase(id)
@@ -292,13 +296,24 @@ func _handle(id: String) -> Body:
 
 
 ## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
-## initiator for an act-ready mare. A node that should not exist is collected for the publish.
+## initiator for an act-ready mare. A node that should not exist is collected for the publish. The
+## heat outputs are wired to the anatomy node here because this is the one place that knows both.
 func _sync_nodes(handle: Body, pony: Node3D, profile: Dictionary, ready: bool) -> void:
 	var adult := _participates(handle, profile, "")
 	var anatomy_ok := _participates(handle, profile, "anatomy")
 	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
-	_sync(handle, Anatomy.NODE_NAME, anatomy_ok, _make_anatomy.bind(pony, heat))
+	var anatomy := _sync(handle, Anatomy.NODE_NAME, anatomy_ok,
+		_make_anatomy.bind(pony)) as Anatomy
+	_wire_heat(heat, anatomy)
 	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
+	# The tail seat follows adulthood alone, so it stays independent of the anatomy node. Repeating
+	# it every pass is what keeps a revised form's fit current; a withdrawn adult gives the game's
+	# tail and dock back.
+	if adult:
+		if is_instance_valid(_tails):
+			_tails.present(handle, pony)
+	elif is_instance_valid(_tails):
+		_tails.withdraw(pony)
 	# The outside-act pack smack is an adult-mare layer; `pony_ready()` is idempotent, so the
 	# scan repeats it safely and a mare who arrives after the layer enabled still joins.
 	if adult and is_instance_valid(_audio):
@@ -309,8 +324,8 @@ func _make_heat(pony: Node3D) -> Node:
 	return Heat.new(pony)
 
 
-func _make_anatomy(pony: Node3D, heat: Heat) -> Node:
-	return Anatomy.new(pony, heat, _anatomy_core)
+func _make_anatomy(pony: Node3D) -> Node:
+	return Anatomy.new(pony)
 
 
 func _make_initiator(pony: Node3D, heat: Heat) -> Node:
@@ -318,6 +333,17 @@ func _make_initiator(pony: Node3D, heat: Heat) -> Node:
 		return null
 	var made: Variant = _initiator_factory.call(pony, heat)
 	return made as Node
+
+
+## Point the heat outputs at the anatomy node now attached. A repeated pass reuses both nodes, so
+## neither connection is made twice; a rebuilt anatomy node is a new target and gets the new pair.
+func _wire_heat(heat: Heat, anatomy: Anatomy) -> void:
+	if not is_instance_valid(heat) or not is_instance_valid(anatomy):
+		return
+	if not heat.wink_ready.is_connected(anatomy.wink):
+		heat.wink_ready.connect(anatomy.wink)
+	if not heat.rest_changed.is_connected(anatomy.rest):
+		heat.rest_changed.connect(anatomy.rest)
 
 
 func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable) -> Node:
@@ -350,6 +376,11 @@ func _row(handle: Body, pony: Node3D, id: String) -> Types.ActReady:
 
 
 func _clear() -> void:
+	if is_instance_valid(_tails):
+		for value: Variant in _bodies.values():
+			var pony := value as Node3D
+			if is_instance_valid(pony):
+				_tails.withdraw(pony)
 	_rows.clear()
 	_bodies.clear()
 	_handles.clear()

@@ -10,24 +10,41 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const GAME_MOUTH := preload("res://world/characters/openpony/pony_mouth.gd")
+const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
+
+## The local point on her face the suite treats as the desired mouth.
+const MOUTH_LOCAL := Vector3(0.0, 1.3, 0.5)
 
 
-
-class FakePony extends Node3D:
+class FakeMouth extends GAME_MOUTH:
 	pass
 
 
-## The anatomy the turn reads: the live mouth follows the pony, the opening is fixed.
-## The anatomy part as this suite needs it: the fixed opening and the live mouth anchor.
+class FakeHead extends Node:
+	var mouth: Variant = null
+
+
+## The blush sustainer whose nose answers the body face's mouth point.
+class FakeBoop extends GAME_BOOP:
+	var nose := Vector3.INF
+
+	func nose_world() -> Vector3:
+		return nose
+
+
+class FakePony extends Node3D:
+	var head: Variant = null
+	var boop_node: Variant = null
+
+
+## The anatomy part as this suite needs it: the one fixed opening the turn reads.
 class FakeStage extends STAGE:
 	var opening_at := Vector3(3.0, 0.0, 4.0)
-	var mouth_at := Vector3.INF
 
 	func opening() -> Vector3:
 		return opening_at
-
-	func mouth() -> Vector3:
-		return mouth_at
 
 
 func _live(scale := 1.0) -> Dictionary:
@@ -36,21 +53,44 @@ func _live(scale := 1.0) -> Dictionary:
 	pony.basis = Basis(Vector3.UP, 0.6)
 	pony.scale = Vector3.ONE * scale
 	root.add_child(pony)
+	var mouth := FakeMouth.new()
+	pony.add_child(mouth)
+	var head := FakeHead.new()
+	head.mouth = mouth
+	pony.head = head
+	pony.add_child(head)
+	var boop := FakeBoop.new()
+	pony.boop_node = boop
+	pony.add_child(boop)
 	var view: RefCounted = VIEW.new()
 	view.from_config = {"marker": 1}
 	view.to_config = {"marker": 2}
 	view.contact_kind = "opening"
 	var kisses: Array = []
 	var stage := FakeStage.new()
-	stage.mouth_at = pony.to_global(Vector3(0.0, 1.3, 0.5))
+	var camera := CAMERA.new(null, null)
+	camera.size_scale = scale
 	var ctx: T.Context = T.Context.new()
 	ctx.mare = BODY.new(pony, "", null)
+	ctx.camera = camera
 	ctx.anatomy_stage = stage
 	ctx.host.play_mouth_kiss = func() -> void: kisses.append(true)
 	var turn: RefCounted = TURN.new()
 	turn.bind(ctx)
-	return {"pony": pony, "view": view, "turn": turn, "kisses": kisses, "stage": stage,
-		"ctx": ctx}
+	var made := {"pony": pony, "view": view, "turn": turn, "kisses": kisses, "stage": stage,
+		"boop": boop, "scale": scale, "ctx": ctx}
+	_aim_boop(made)
+	return made
+
+
+## Put her nose the caller's mouth offset above the desired mouth, at the camera's size scale.
+func _aim_boop(made: Dictionary) -> Vector3:
+	var pony: FakePony = made["pony"]
+	var boop: FakeBoop = made["boop"]
+	var scale: float = made["scale"]
+	var mouth: Vector3 = pony.to_global(MOUTH_LOCAL)
+	boop.nose = mouth + Vector3.UP * TURN.ORAL_BELOW_NOSE_M * scale
+	return mouth
 
 
 func _free(made: Dictionary) -> void:
@@ -73,7 +113,6 @@ func _check_forward() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
-	var stage: FakeStage = made["stage"]
 	var kisses: Array = made["kisses"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
@@ -102,8 +141,7 @@ func _check_forward() -> void:
 	check(is_equal_approx(view.facing_amount, 1.0), "full weight holds the half turn")
 	check(pony.global_position.distance_to(from) > 0.01,
 		"full weight has carried her to the mirrored anchor")
-	var mouth: Vector3 = pony.to_global(Vector3(0.0, 1.3, 0.5))
-	stage.mouth_at = mouth
+	var mouth: Vector3 = _aim_boop(made)
 	var opening_distance: float = (view.contact_target as Vector3).distance_to(mouth)
 	view.contact_kind = "mouth"
 	for i in 8:
@@ -125,14 +163,12 @@ func _check_size() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
-	var stage: FakeStage = made["stage"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	turn.begin(true, view)
 	turn.tick(1.0, view, 1.0)
 	view.contact_kind = "mouth"
-	var mouth: Vector3 = pony.to_global(Vector3(0.0, 1.3, 0.5))
-	stage.mouth_at = mouth
+	var mouth: Vector3 = _aim_boop(made)
 	var opening_distance: float = (view.contact_target as Vector3).distance_to(mouth)
 	for i: int in 20:
 		turn.tick(0.25, view, 1.0)
@@ -156,7 +192,6 @@ func _check_reverse() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
-	var stage: FakeStage = made["stage"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	turn.begin(true, view)

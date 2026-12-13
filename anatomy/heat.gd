@@ -1,9 +1,9 @@
 extends RefCounted
-## Idle heat animation only: the resting open shape and one wink burst. The estrus service owns
+## Idle heat animation only: the resting open shape and one wink burst. The heat node owns
 ## the phase and the schedule; the shape module owns the tween.
 
 var shapes: RefCounted
-## The idle rest, pushed by estrus and never read from Settings here.
+## The idle rest, pushed by the heat node and never read from Settings here.
 var _rest_open := 0.0
 
 
@@ -11,7 +11,7 @@ func setup(shapes_node: RefCounted) -> void:
 	shapes = shapes_node
 
 
-## The estrus service's resting openness. It applies on the next idle beat, not mid-tween.
+## The heat node's resting openness. It applies on the next idle beat, not mid-tween.
 func set_rest(open: float) -> void:
 	_rest_open = clampf(open, 0.0, 1.0)
 	if shapes == null or shapes.tween_running():

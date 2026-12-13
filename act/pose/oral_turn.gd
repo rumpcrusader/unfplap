@@ -3,6 +3,8 @@ extends RefCounted
 
 const Body := preload("res://mods/unfplap/body/body.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+## Her mouth anchor sits this far under her nose at the player's own size, scaled per act.
+const ORAL_BELOW_NOSE_M := 0.03
 const ORAL_ANCHOR_RATE := 0.8
 const ORAL_STYLE_MIN_S := 3.5
 const ORAL_STYLE_MAX_S := 8.0
@@ -277,10 +279,18 @@ func _erase_from(config: Variant) -> void:
 	data.erase("oral_roll")
 
 
-## Her live mouth point, or INF when the anatomy stage has not written one.
+## Her live mouth point: just under her nose at the player's size scale; INF when she or her nose
+## cannot answer, so the turn keeps the opening as its anchor.
 func _mouth_point() -> Vector3:
-	var value: Vector3 = _ctx().anatomy_stage.mouth() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
-	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
+	var ctx := _ctx()
+	if ctx == null or ctx.mare == null:
+		return Vector3.INF
+	var face := ctx.mare.face()
+	if face == null:
+		return Vector3.INF
+	var scale := ctx.camera.size_scale if ctx.camera != null else 1.0
+	var value := face.mouth_point(ORAL_BELOW_NOSE_M * scale)
+	return value if value.is_finite() else Vector3.INF
 
 
 ## Her live opening point, or INF when the anatomy stage has not written one.

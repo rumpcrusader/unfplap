@@ -4,6 +4,7 @@ extends RefCounted
 
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const Anatomy := preload("../anatomy/mare/node.gd")
+const ANON_NODE := preload("../anatomy/anon/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
@@ -17,7 +18,7 @@ var facade: SERVICE = null
 ## The act's stable body and player handles; a swap re-points them.
 var body: Body = null
 var player: PlayerBody = null
-## The world anatomy API; the Anon part comes from its handle.
+## The world anatomy API; the player node comes from its locator.
 var anatomy: ANATOMY = null
 
 ## Live act state.
@@ -60,7 +61,7 @@ func _entrance_point() -> Vector3:
 
 
 ## Whether the footstool rule can apply at all: standing desktop human Anon, the feature and the
-## anatomy controller online.
+## anatomy online.
 func applies() -> bool:
 	if facade == null:
 		return false
@@ -78,7 +79,8 @@ func applies() -> bool:
 		return false
 	if anatomy == null:
 		return false
-	return anatomy.anon().showing() or _entrance_point().is_finite()
+	var anon := _anon_node()
+	return (anon != null and anon.showing()) or _entrance_point().is_finite()
 
 
 ## The live vertical gap: her opening above her hooves against his part above his feet.
@@ -86,8 +88,8 @@ func applies() -> bool:
 func gap_m() -> float:
 	if not applies():
 		return NAN
-	var anon := anatomy.anon()
-	if not anon.prepare():
+	var anon := _anon_node()
+	if anon == null or not anon.prepare():
 		return NAN
 	var opening := _entrance_point()
 	var part := anon.root_now()
@@ -123,7 +125,7 @@ func state_text() -> String:
 	var opening := Vector3.INF
 	if anatomy_ok and body != null and body.live():
 		opening = _entrance_point()
-	var anon := anatomy.anon() if anatomy != null else null
+	var anon := _anon_node()
 	var part := Vector3.ZERO
 	var part_ok := false
 	if anon != null and anon.prepare():
@@ -269,6 +271,13 @@ func reset() -> void:
 	node = null
 	height_m = 0.0
 	floor_y = 0.0
+
+
+## His player anatomy node through the world locator; null when the anatomy is off.
+func _anon_node() -> ANON_NODE:
+	if anatomy == null or player == null:
+		return null
+	return anatomy.player(player)
 
 
 ## The floor under a standing spot. The player is excluded so his own capsule cannot answer.

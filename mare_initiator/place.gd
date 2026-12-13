@@ -162,13 +162,12 @@ static func stool_pair(pony: Node3D) -> Vector2i:
 	var rig := WORLD.player_rig()
 	if not is_instance_valid(rig):
 		return Vector2i.ZERO
-	var anon_node: Variant = rig.get_node_or_null(ANON_ANATOMY.NODE_NAME)
-	if anon_node == null or not anon_node.has_method("handle"):
+	var anon_node: Variant = rig.find_child(ANON_ANATOMY.NODE_NAME, true, false)
+	if anon_node == null or not anon_node.has_method("prepare"):
 		return Vector2i.ZERO
-	var anon: Variant = anon_node.handle()
-	if anon == null or not bool(anon.prepare()):
+	if not bool(anon_node.prepare()):
 		return Vector2i.ZERO
-	var part: Vector3 = anon.root_now()
+	var part: Vector3 = anon_node.root_now()
 	var opening: Vector3 = mare_anatomy.entrance_point()
 	if not part.is_finite() or not opening.is_finite():
 		return Vector2i.ZERO

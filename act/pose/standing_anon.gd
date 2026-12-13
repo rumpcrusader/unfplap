@@ -73,7 +73,7 @@ func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
 	# With the anatomy part showing, the part asks for the pelvis to move to her entrance. A
 	# downward ask rides the act's stance instead, so the game's own IK lowers his whole body and
 	# the camera; the bone carries only what the stance did not take.
-	var anon: Variant = ctx.anatomy_stage.anon() if ctx.anatomy_stage != null else null
+	var anon := ctx.anatomy_stage.anon() if ctx.anatomy_stage != null else null
 	if anon != null and anon.showing():
 		var wanted: Vector3 = anon.hip_offset()
 		if wanted.is_finite():

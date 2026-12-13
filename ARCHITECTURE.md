@@ -20,8 +20,12 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 - `mares` — the live rosters, act readiness and the durable identity gate; it creates the
   per-mare nodes.
 - `history` — the lasting record and the memory.
-- `anatomy` internals — two nodes, one shared internal core; no facade service. Its coat line
-  frames are published as a `shared/` read model for the garment lift.
+- `tails` — the world service for tail seating, dock rebuild and dock visibility, independent of
+  the anatomy.
+- `anatomy` — a small locator (`core.gd`) plus two node contracts, `anatomy/mare/node.gd` and
+  `anatomy/anon/node.gd`; the mare node owns its controller, its surface and the purpose-neutral
+  thrust/wink verbs. Its coat line frames are published as a `shared/` frame table the act and the clothing
+  adapters read.
 - `body_change`, `integrations`, `stool` — the feature services.
 - `debug` — the process debug surface.
 
@@ -29,7 +33,7 @@ Each service facade is `api.gd` with one `## Scope:` field. A node has `node.gd`
 component has neither: its public surface is the reviewed file list in
 `architecture/components.json`, and the rest of its directory is private. The Act and its parts
 live under `act/`; the per-body nodes are `player_initiator/`, `mare_initiator/`, `anatomy/mare/`,
-`anatomy/anon/` and `heat/`.
+`anatomy/anon/` and `heat/`. The act's anatomy adapter lives in `act/anatomy_stage.gd`.
 
 ## Components
 

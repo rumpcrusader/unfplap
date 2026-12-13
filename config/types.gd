@@ -324,7 +324,7 @@ class ProviderResult extends RefCounted:
 		}
 
 
-## The anatomy operations the debug placement editor calls, bound by the debug executor.
+## The anatomy and tail operations the debug placement editor calls, bound by the debug executor.
 class PlacementPort extends RefCounted:
 	## (Node pony) -> the body fit a placement row is keyed by.
 	var body_fit_id: Callable
@@ -332,9 +332,9 @@ class PlacementPort extends RefCounted:
 	var can_dock: Callable
 	## (Node pony) -> whether her tail has a seat.
 	var can_seat: Callable
-	## -> the anatomy tail report, empty without one.
+	## -> the tails service's report, empty without one.
 	var tail_report: Callable
-	## Re-apply the live placement and reseat the tails after an edit.
+	## Re-apply the edited placement on the live mare nodes and tail rows.
 	var refresh: Callable
 
 
@@ -349,6 +349,6 @@ class PlacementEditor extends RefCounted:
 		return str(_debug.call(pony, op, value, tail_owned))
 
 
-	## The placement text plus the anatomy tail report.
+	## The placement text plus the tails report.
 	func show(pony: Node) -> String:
 		return str(_show.call(pony))

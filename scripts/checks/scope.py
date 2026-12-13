@@ -59,7 +59,7 @@ WORLD_FACADE = "res://mods/unfplap/world/api.gd"
 NODE_FACTORY_OWNERS = {
     "act/node.gd": {"main.gd"},
     "player_initiator/node.gd": {"main.gd"},
-    "anatomy/anon/node.gd": {"main.gd"},
+    "anatomy/anon/node.gd": {"anatomy/core.gd"},
     "mare_initiator/node.gd": {"main.gd"},
     "anatomy/mare/node.gd": {"mares/api.gd"},
     "heat/node.gd": {"mares/api.gd"},

@@ -78,12 +78,15 @@ revision refreshes without a suspend.
 
 ## Presentation
 
-The body owns face, reactions, kiss, wings and the per-act voice. Her expression controller and
-dialogue face are the body's own face view; the act's face part and the held post-act face ask her
-body for it, and the one-shot face serves a caller with no act. The view holds a dialogue face only
-when no other owner holds one, and clears only the face it still owns; the callers name the face,
-not the controller. The same face view owns the boop heart burst, including a burst moved to an
-authored origin, so the act names only the point. The standing wing controller holds
+The body owns face, reactions, kiss, wings and the per-act voice. Her expression controller,
+dialogue face, held viseme and mouth anchor are the body's own face view; the act's face part and the
+held post-act face ask her body for it, and the one-shot face serves a caller with no act. The view
+holds a dialogue face only when no other owner holds one, and clears only the face it still owns; the
+callers name the face, not the controller. It holds one viseme letter across a game speech stop and
+measures her mouth anchor under her own nose, with the caller naming the offset the act needs;
+`Body.mouth_point()` stays the stock affection read for a kiss, a touch or the camera. The same face
+view owns the boop heart burst, including a burst moved to an authored origin, so the act names only
+the point. The standing wing controller holds
 both wings half-open and folds the near wing closed on the leaning side, completing the fold with
 the kiss on its latched side. The states name the moment —
 entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
@@ -122,13 +125,9 @@ The tail view is a third passive view. `Tail` answers where her tail is: the cha
 devkit hair tail or a fitted body tail — its root-first bones, the root an integration gave her,
 the direction that root points, her dock, the dock's reference anchor and the vertical centre of
 its cuff. It reads her body at use and follows a retarget, so a pose modifier asks the body for the
-chain and a seat asks it where the dock belongs instead of resolving a skeleton or a node of its
-own.
-
-The body also owns the part-fit map. It carries a mare-shaped part onto a borrowed body
-by remapping its skin binds and measuring the height against both bellies. It is pure geometry over
-the meshes it is given, so the body owns it and an owner that fits an accessory asks the body for
-the map.
+chain and the tails service asks it where the dock belongs instead of resolving a skeleton or a node
+of its own. The view is passive: the tails service owns where her tail and dock are seated and
+whether the dock is visible, and follows adulthood rather than the anatomy feature.
 
 Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
 place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and
@@ -158,11 +157,13 @@ missing member is a typed zero, never an error.
 
 The body component is the only owner of the raw presented node: it resolves the node, mesh,
 skeleton, hair, dock and tail. Every other consumer asks the handle for the action or typed view it
-needs; it does not call `node()`, `rig()`, `visible_body()`, `anatomy()` or `affection()` itself.
+needs; it does not call `node()`, `rig()`, `visible_body()` or `affection()` itself.
 An integration that owns the name of a node on her body asks the handle for that named attachment.
 The anatomy's coat patch is the one other reader of the presented node: it takes the game's merged
 near-LOD table and palette paths because that table is the patch's input, and it never writes the
-body. The act's presentation package writes the handle but is held to the same read rule.
+body. The tails service is the one other writer of her tail and dock: it reads the body's tail and
+dock views and writes the hair link, the dock mesh and dock visibility through the handle. The act's
+presentation package writes the handle but is held to the same read rule.
 
 The body-access gate reports every raw access left in the mod and compares them with
 `architecture/body_access.json`. The ledger is the migration list and may only shrink.
@@ -176,7 +177,7 @@ manifest: a new one is a deliberate addition, not an inferred public surface.
 
 ## Relationships and the deferral
 
-The body session is what the anatomy act and the per-act audio are rebound through; the
+The body session is what the act's anatomy stage and the per-act audio are rebound through; the
 body-change service drives the handle's transition and `docs/anatomy.md`, `docs/audio.md` and
 `docs/body_change.md` own their own policy. The world service still owns the scene views around
 her, including the navigator lease, the rest release and the camera read; the body component owns

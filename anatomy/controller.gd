@@ -15,8 +15,7 @@ const PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
 const HEAT := preload("res://mods/unfplap/anatomy/heat.gd")
 const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
-const GARMENT_HULL := preload("res://mods/unfplap/anatomy/garment_hull.gd")
-const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
+const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/surface_field.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
@@ -30,20 +29,16 @@ var _handle: Body = null
 ## in place, so the handle object cannot answer what changed since that build.
 var _built_rig_id := ""
 var _built_fit_id := ""
-## The anatomy facade's dock-colour refresh. Called after attach/detach/tone changes.
-var dock_refresh := Callable()
-## The API's player-part handle, pushed on every player rebuild. The act reads this.
-var _part_handle: PLAYER
-## True from `begin_act()` until the act handle's `end()`; `act` mode hides outside it.
+## True from `begin_act()` until the internal shell's `end()`; `act` mode hides outside it.
 var act_presented := false
-## The act's live pose and stage; the __init__ defaults are the outside-act presentation.
-var _view: Variant = null
-var _stage: Variant = null
-var _act_bed_frame: Variant = null
+## The pose presentation the placement trim and the grip padding follow. The act stage hands only
+## the family word and the bed frame; this controller keeps no phase, target or contact.
+var _pose_family := ""
+var _pose_bed_frame: Variant = null
 ## The fold-coloring state the live material was built with; the act's family edge rebuilds it.
 var _fold_missionary := false
 
-## The persistent mesh/anchor/dock/fluid/visibility attachment.
+## The persistent mesh/anchor/fluid/visibility attachment.
 var attach: ATTACH
 ## The rig coat's runtime deform and still-zone debug.
 var coat: COAT
@@ -57,7 +52,7 @@ var placement: PLACEMENT
 ## Persistent shape state: closing/winking, the grip solve, Anon's shaft mask and the V2 anal
 ## keys. The controller forwards its public shape API.
 var shapes: SHAPES
-## The current act handle; created here and freed with this controller.
+## The current internal act shell; created here and freed with this controller.
 var _act: ACT
 ## Material, skin tones, teats and the skin strip.
 var appearance: APPEARANCE
@@ -73,23 +68,19 @@ var _draw_coat_line := false
 var _anatomy_mode := ""
 ## Idle heat schedule; the controller supplies state, visibility and the cycle phase.
 var heat: HEAT
-## The cached `MareBody` for the per-frame garment transform.
-var _garment_body: Node3D
+## The cached `MareBody` for the per-frame surface transform.
+var _surface_body: Node3D
 ## The cached local entrance point: the deformed resting hole, reused until the body is rebuilt.
 var _entrance_local := Vector3.ZERO
 var _entrance_ready := false
-## The cached rest hull and the settings it was built for.
-var _garment_hull: GARMENT_HULL.Hull
-var _hull_width := 48
-var _hull_height := 48
-var _hull_smoothing := 1
-var _hull_ponut := 0.0
+## The cached rest-surface field and the resolution key it was built for.
+var _surface_field: SURFACE_FIELD.Field
+var _surface_key := ""
 
 
-func setup(pony_node: Node3D, handle_node: Body, dock_refresh_callable := Callable()) -> void:
+func setup(pony_node: Node3D, handle_node: Body) -> void:
 	pony = pony_node
 	_handle = handle_node
-	dock_refresh = dock_refresh_callable
 	attach = ATTACH.new()
 	attach.setup(self, pony)
 	shapes = SHAPES.new()
@@ -103,9 +94,8 @@ func setup(pony_node: Node3D, handle_node: Body, dock_refresh_callable := Callab
 	heat = HEAT.new()
 	heat.setup(shapes)
 	appearance = APPEARANCE.new()
-	appearance.setup(pony, shapes, dock_refresh)
+	appearance.setup(pony, shapes)
 	appearance.set_handle(handle())
-	_read_hull_settings()
 	_read_toggles()
 	_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
 	invalidate_entrance()
@@ -117,21 +107,18 @@ func handle() -> Body:
 
 
 ## A revised form on the same body: adopt the handle, update the placement rig/fit and rebuild the
-## parts fitted to the old body. The anatomy mesh is reused; the act handle is not touched.
+## parts fitted to the old body. The anatomy mesh is reused; the internal act shell is not touched.
 func refresh_handle(value: Body) -> void:
 	_handle = value
-	# The drawn body can change under a revised form, so the garment's cached model is stale.
-	_garment_body = null
+	# The drawn body can change under a revised form, so the surface's cached model is stale.
+	_surface_body = null
 	if appearance != null:
 		appearance.set_handle(value)
 	if coat != null:
 		coat.set_handle(value)
-	_garment_body = null
 	invalidate_entrance()
 	if not is_attached():
 		return
-	if attach != null:
-		attach.refresh_dock()
 	var current := handle()
 	if current == null:
 		return
@@ -158,16 +145,15 @@ func refresh_handle(value: Body) -> void:
 	_apply_body_coat()
 
 
-## Create the per-act controller, owned here until `end_act()`.
-func begin_act(view: Variant, bed_frame: Variant) -> ACT:
+## Create the internal shell, owned here until `end_act()`.
+func begin_act() -> void:
 	end_act()
 	_act = ACT.new()
 	_act.name = "UnfplapAnatomyAct"
 	add_child(_act)
-	_act.setup(pony, self)
+	_act.setup(self)
 	act_presented = true
-	set_act_view(view, null, bed_frame)
-	return _act
+	_sync_fold_coloring()
 
 
 func end_act() -> void:
@@ -177,37 +163,74 @@ func end_act() -> void:
 		_act.teardown()
 		_act.queue_free()
 	_act = null
-	_view = null
-	_stage = null
-	_act_bed_frame = null
+	_pose_family = ""
+	_pose_bed_frame = null
 	_sync_fold_coloring()
 
 
-## The act's caller-owned pose and stage, kept by reference; the placement trim polls them.
-func set_act_view(view: Variant, stage: Variant, bed_frame: Variant = null) -> void:
-	_view = view
-	_stage = stage
+## The act stage's pose presentation for the placement trim and the grip padding. A family change
+## rebuilds the material once; a bed frame arriving later only moves the live trim.
+func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
+	var changed := _pose_family != family
+	_pose_family = family
 	if bed_frame is Transform3D:
-		_act_bed_frame = bed_frame
-	_sync_fold_coloring()
+		_pose_bed_frame = bed_frame
+	if changed:
+		_sync_fold_coloring()
+		_apply_place()
 
 
-## The service owns the player part; this handle is the one seam the act reads. A rebuild pushes
-## the new node, and an invalid one reads as absent.
-func set_part(node: PLAYER) -> void:
-	_part_handle = node if is_instance_valid(node) else null
+## One act thrust step into the selected opening. The internal shell owns the shape response.
+func thrust(opening: int, depth: float, penetration_m: float, shaft_radius: float) -> void:
+	if is_instance_valid(_act):
+		_act.advance(get_physics_process_delta_time(), opening, depth, penetration_m, shaft_radius)
 
 
-func part() -> PLAYER:
-	return _part_handle if is_instance_valid(_part_handle) else null
+## Publish the player's shaft mask; the act stage owns the mask's source values.
+func set_penetration_params(pivot: Vector3, axis: Vector3, length: float,
+		radii: PackedFloat32Array) -> void:
+	if shapes != null:
+		shapes.set_shaft(pivot, axis, length, radii)
 
 
-## Forward the act's per-tick part track to the live handle.
-func player_track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
-	var handle := part()
-	if is_instance_valid(handle):
-		handle.track(target, rear, penetration_m, delta)
+func clear_penetration_params() -> void:
+	if shapes != null:
+		shapes.clear_shaft()
 
+
+## The deformed opening point the stage aims and sprays at; INF without a live shell.
+func opening_point() -> Vector3:
+	if not is_instance_valid(_act):
+		return Vector3.INF
+	return _act.opening_point()
+
+
+## The opening's outward normal; ZERO without a live shell.
+func opening_axis() -> Vector3:
+	if not is_instance_valid(_act):
+		return Vector3.ZERO
+	return _act.opening_axis()
+
+
+## Arm a wink train on the internal shell, or the idle heat burst when no act is presented.
+func wink(beats: int) -> void:
+	if is_instance_valid(_act) and act_presented:
+		_act.wink(beats)
+		return
+	wink_burst(beats)
+
+
+## The act's one fluid event.
+func fluid_burst(point: Vector3, direction: Vector3) -> void:
+	if is_instance_valid(_act):
+		_act.fluid_burst(point, direction)
+
+
+## Idle resting openness; a no-op while an act is presented.
+func rest(open: float) -> void:
+	if act_presented or heat == null:
+		return
+	heat.set_rest(open)
 
 func refresh() -> void:
 	_read_toggles()
@@ -242,6 +265,7 @@ func _attach() -> void:
 	var refined := GEOMETRY.refined_winking_mesh(mesh.mesh as ArrayMesh)
 	if refined != null:
 		mesh.mesh = refined
+		surface_field_clear()
 	var current := handle()
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
@@ -308,28 +332,23 @@ func _act_visible() -> bool:
 	return _anatomy_mode == "act" and act_presented
 
 
-## The estrus service's resting openness; the shape module owns the tween.
-func set_rest(open: float) -> void:
-	if heat != null:
-		heat.set_rest(open)
-
-
 ## The act-only placement trim. The lying missionary pose tilts her pelvis, so the rigged vulva can
 ## sit a little high/low or face the wrong way; these values move only the anatomy mesh.
 func _missionary_pose() -> bool:
-	return _view != null and str(_view.family) == "bed"
+	return act_presented and _pose_family == "bed"
 
 
 func _pose_depth() -> float:
-	return clampf(float(_stage.depth), 0.0, 1.0) if _stage != null else 0.0
+	return _act.depth() if is_instance_valid(_act) else 0.0
 
 
 func _bed_frame_value() -> Variant:
-	return _act_bed_frame
+	return _pose_bed_frame
 
 
 func _apply_place() -> void:
-	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
+	if placement != null:
+		placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
 
 
 func _apply_material() -> void:
@@ -377,7 +396,7 @@ func _tick_line_debug(delta: float) -> void:
 	_line_debug.update(coat_line.debug_data(), true)
 
 
-## The attach module computes the mesh/dock visibility; the controller owns the teats and strip
+## The attach module computes the mesh visibility; the controller owns the teats and strip
 ## parts, which live in the appearance module.
 func apply_part_visibility(show: bool, teats_on: bool, strip_on: bool) -> void:
 	if appearance != null:
@@ -411,7 +430,7 @@ func apply_live() -> void:
 	shapes.read_settings()
 	if C.placement_revision != placement.revision():
 		placement.load()
-	_read_hull_settings()
+	surface_field_clear()
 	_apply_material()
 	_apply_place()
 	shapes.refresh_anal()
@@ -438,78 +457,66 @@ func detach() -> void:
 		shapes.clear_mesh()
 	if attach != null:
 		attach.detach()
-	_garment_body = null
-	_garment_hull = null
+	_surface_body = null
+	surface_field_clear()
 	set_process(false)
-	if dock_refresh.is_valid():
-		dock_refresh.call(pony)
 
 
-# --------------------------------------------------------------------------- garment hull
+# --------------------------------------------------------------------------- surface
 
-## The coat line frames a garment lift follows; the line owns and fills the view.
+## The coat line frames the cloth lift follows; the line owns and fills the view.
 func coat_line_frames() -> COAT_FRAMES:
 	return coat_line.frames() if coat_line != null else null
 
 
-## The worn-garment depth field for the refined anatomy mesh; null when detached.
-## No per-frame settings read: width, height and smoothing are read on setup/apply_live.
-func garment_hull() -> GARMENT_HULL.Hull:
+## The rest-surface depth field for the refined anatomy mesh; null when detached. The caller passes
+## the grid it needs; the field's own static cache reuses a build for the same mesh and grid.
+func surface_field(width: int, height: int, smoothing: int) -> SURFACE_FIELD.Field:
 	if not is_attached() or not is_instance_valid(attach.mesh):
 		return null
 	var mesh := attach.mesh.mesh as ArrayMesh
 	if mesh == null:
 		return null
-	if _garment_hull != null:
-		return _garment_hull
-	_garment_hull = GARMENT_HULL.build(mesh, _hull_width, _hull_height, _hull_smoothing,
-		_hull_ponut)
-	return _garment_hull
+	var res_x := maxi(1, width)
+	var res_y := maxi(1, height)
+	var smooth := maxi(0, smoothing)
+	var key := "%d|%d|%d" % [res_x, res_y, smooth]
+	if _surface_field != null and _surface_key == key:
+		return _surface_field
+	_surface_key = key
+	_surface_field = SURFACE_FIELD.build(mesh, res_x, res_y, smooth, C.anal_scale - 1.0)
+	return _surface_field
 
 
-## Drop this controller's cached hull so the next read rebuilds with the current settings.
-func garment_hull_clear() -> void:
-	_garment_hull = null
+## Drop this controller's cached field so the next read rebuilds with the current shape scale.
+func surface_field_clear() -> void:
+	_surface_field = null
+	_surface_key = ""
 
 
-func _read_hull_settings() -> void:
-	var width := int(C.pantyhose_hull_width)
-	var height := int(C.pantyhose_hull_height)
-	var smoothing := int(C.pantyhose_hull_smoothing)
-	var ponut := C.anal_scale - 1.0
-	if width == _hull_width and height == _hull_height and smoothing == _hull_smoothing \
-			and is_equal_approx(ponut, _hull_ponut):
-		return
-	_hull_width = width
-	_hull_height = height
-	_hull_smoothing = smoothing
-	_hull_ponut = ponut
-	_garment_hull = null
-
-
-## Map an anatomy-local point into the garment's model space, the body's rest space.
+## Map an anatomy-local point into the surface's model space, the body's rest space.
 ## The body is cached, so this stays cheap on the every-frame path.
-func garment_transform() -> Transform3D:
+func surface_transform() -> Transform3D:
 	if not is_attached() or not is_instance_valid(attach.mesh):
 		return Transform3D.IDENTITY
-	if not is_instance_valid(_garment_body):
-		_garment_body = null
+	if not is_instance_valid(_surface_body):
+		_surface_body = null
 		if is_instance_valid(pony):
-			_garment_body = _handle.body_mesh() if _handle != null else null
-			if _garment_body == null:
-				_garment_body = pony
-	if not is_instance_valid(_garment_body):
+			_surface_body = _handle.body_mesh() if _handle != null else null
+			if _surface_body == null:
+				_surface_body = pony
+	if not is_instance_valid(_surface_body):
 		return Transform3D.IDENTITY
-	return _garment_body.global_transform.affine_inverse() * attach.mesh.global_transform
+	return _surface_body.global_transform.affine_inverse() * attach.mesh.global_transform
 
 
 ## True only while the poll shows the mesh; a hidden mesh leaves the cloth alone.
-func garment_visible() -> bool:
+func surface_visible() -> bool:
 	return is_attached() and is_instance_valid(attach.mesh) and attach.visible()
 
 
-## The mesh the hull field is built in.
-func garment_parent() -> Node3D:
+## The mesh the field is built in.
+func surface_mesh() -> MeshInstance3D:
 	return attach.mesh if is_attached() and is_instance_valid(attach.mesh) else null
 
 

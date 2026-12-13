@@ -70,7 +70,7 @@ ends it early. It marks the act completed and holds the presentation and the clo
 not grade.
 
 `Finish` is the one end sequence: grade the act once from its completion mark, commit the verdict,
-start the pose exit and advance it until idle, release every part and both anatomy handles, give the
+start the pose exit and advance it until idle, release every part and both anatomy nodes, give the
 bed scene back while the world still holds it, then set the Act done. An afterglow cancel stays a completed act.
 `_exit_tree` releases the lock and is the abort path. A world already out of the tree makes that
 exit an abort: nothing is graded or written and no aftercare starts. There is no second teardown.
@@ -99,11 +99,15 @@ is a body child that outlives the Act.
 
 Parts expose explicit entry points; none declares an engine frame callback.
 
-An optional anatomy part drives one presented anatomy act: it poses and steps it from the act's own
-phase, stroke and shot size, routes the hole command to the opening and the oral command to the
-pose's standing oral edge, reads her stored anal and oral consent for both, and drops its handle
-when the act ends. The anatomy node's own exit remains the only end. His part rides his own hips in
-every pose, because a bed act stands his own body on the mattress rather than a second one.
+An optional anatomy adapter drives the presented act's anatomy. Its stage resolves her node and his
+once at enter and owns the act's phase, contact and target rules, the standing oral edge, the wink
+cadence, the one climax and the debug aim markers; the nodes receive only purpose-neutral thrust,
+opening, aim, wink, fluid, pose-frame and shape values, never the act. The stage composes the thrust
+for the live opening, relaxes the shell with the none opening whenever nothing is thrust into it,
+publishes the
+shaft mask from his part, writes his throb and drops both nodes at the exit. Either node may be
+absent, so the act runs unchanged with the anatomy off. His part rides his own hips in every pose,
+because a bed act stands his own body on the mattress rather than a second one.
 
 A caress reads the presented body's live scale for its authored areas and rejects a fitted sphere
 that misses a remapped coat or has no local curvature, so an unfamiliar form falls back to the

@@ -1,6 +1,6 @@
 extends "../types.gd".State
 ## Finish: where an act ends, once. It grades and commits, walks the pose exit to idle, gives the
-## standing placement's eye line back, frees each part with both anatomy handles and the bed scene,
+## standing placement's eye line back, frees each part with both anatomy nodes and the bed scene,
 ## then marks the Act done. An ABORTED run writes no history. The lock belongs to the Act node's
 ## destructor, so this state never releases it.
 

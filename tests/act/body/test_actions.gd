@@ -26,7 +26,6 @@ const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/act/integrations.gd")
@@ -391,18 +390,9 @@ class FakePlacement extends PLACEMENT:
 		log.append("placement.release")
 
 
-class StubAnonBody extends ANATOMY_CORE.AnonBody:
-	var resets := 0
-
-	func _init() -> void:
-		pass
-
-	func reset_pelvis() -> void:
-		resets += 1
-
-
+## The player node the act enters: the pelvis reset is the one edge a new act handle issues.
 class FakeAnonAnatomy extends ANON:
-	var body := StubAnonBody.new()
+	var resets := 0
 
 	func _init() -> void:
 		pass
@@ -413,23 +403,29 @@ class FakeAnonAnatomy extends ANON:
 	func exit_act() -> void:
 		pass
 
-	func handle() -> ANATOMY_CORE.AnonBody:
-		return body
+	func reset_pelvis() -> void:
+		resets += 1
 
 
 class FakeStage extends STAGE:
 	var log: Array[String] = []
+	var enters := 0
+	var reacts := 0
 
 	func _init() -> void:
 		pass
+	func enter(_family: String) -> void:
+		enters += 1
+		log.append("stage.enter")
+	func exit(parts: bool) -> void:
+		log.append("stage.exit(%s)" % str(parts))
 	func pose(_view: Variant) -> void:
 		log.append("stage.pose")
-	func clear_handle() -> void:
-		log.append("stage.clear_handle")
 	func refresh_body_form() -> void:
 		log.append("stage.refresh_body_form")
-	func release() -> void:
-		log.append("stage.release")
+	func react() -> void:
+		reacts += 1
+		log.append("stage.react")
 
 
 class FakeConsent extends CONSENT:
@@ -712,7 +708,7 @@ func _check_enter() -> void:
 	var actions := _fixture(true)
 	_wire_log()
 	actions.enter()
-	check_eq(_all_log(), ["face.enter", "stage.pose", "hands.enter", "camera.enter",
+	check_eq(_all_log(), ["face.enter", "stage.enter", "stage.pose", "hands.enter", "camera.enter",
 		"placement.place", "wings.reset", "audio.begin_act", "integrations.begin"],
 		"enter runs the presentation's order")
 
@@ -722,7 +718,7 @@ func _check_suspend() -> void:
 	_wire_log()
 	check(actions.suspend(), "the release plan runs")
 	check_eq(_all_log(), ["consent.set_live(false)", "kiss.reset", "hands.reset",
-		"wings.release", "reactions.end_act", "stage.clear_handle", "hold.release_body",
+		"wings.release", "reactions.end_act", "stage.exit(false)", "hold.release_body",
 		"hold.release_nav", "hold.restore_face_turn", "pose.unmount_body", "camera.suspend_act",
 		"audio.end_act"], "suspend runs the release plan's order")
 
@@ -744,7 +740,7 @@ func _check_resume() -> void:
 	check(actions.resume(), "the new body resumes")
 	var log := _all_log()
 	check_eq(log, ["pose.bind_body", "face.bind", "kiss.bind_body", "reactions.bind_body",
-		"hold.rebind", "stool.rebind", "pose.apply_live_settings", "audio.begin_act",
+		"hold.rebind", "stool.rebind", "stage.enter", "pose.apply_live_settings", "audio.begin_act",
 		"pose.snapshot_bones", "pose.rebuild", "stage.pose", "reactions.bind_tail",
 		"camera.begin_act", "camera.restore_shot", "camera.restore_lean", "placement.refit",
 		"wings.reset",
@@ -770,13 +766,12 @@ func _check_resume() -> void:
 	check(_index(log, "consent.set_live(false)") < 0, "the resume reopens consent last")
 
 
-## A new anatomy handle starts with the old body's pelvis handshake cleared.
+## A new act enters the stage once, which owns the nodes' own reset edges.
 func _check_anatomy_reset() -> void:
 	var actions := _fixture()
-	_anon.body.resets = 0
 	actions.call("_enter_anatomy", "standing")
-	check_eq(_anon.body.resets, 1,
-		"entering the anatomy clears the old body's pelvis handshake")
+	check_eq(_stage.enters, 1,
+		"entering the anatomy opens the stage once")
 
 
 ## A missing camera cannot answer a shot point: the measured look is used for both values.
@@ -861,7 +856,7 @@ func _check_release() -> void:
 	actions.release_parts()
 	check_eq(_all_log(), ["placement.release", "consent.set_live(false)", "face.exit",
 		"kiss.reset", "wings.release", "camera.exit", "reactions.exit", "hands.exit",
-		"stage.release", "stool.release"], "release_parts runs the scene's order")
+		"stage.exit(true)", "stool.release"], "release_parts runs the scene's order")
 	_log.clear()
 	actions.release_end()
 	check_eq(_all_log(), ["audio.end_act", "integrations.reset"],

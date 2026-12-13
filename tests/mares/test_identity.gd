@@ -10,7 +10,6 @@ const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -47,8 +46,7 @@ func run() -> void:
 
 ## The pure predicates: adults, the mare target and the witness age categories.
 func _check_predicates() -> void:
-	var core := CORE.new()
-	var service := MARES.new(Callable(), core)
+	var service := MARES.new(Callable())
 	service.on_world(null)
 	check(service._adult_pony(true, false, false, null), "an identified adult pony")
 	check(service._adult_mare(true, false, false, false, null), "an adult mare")
@@ -71,7 +69,6 @@ func _check_predicates() -> void:
 		"the player pony is not a witness")
 	service.shutdown()
 	service.free()
-	core.free()
 
 
 ## The body handle answers the identity facts the gate reads, and the player handle owns the
@@ -108,8 +105,7 @@ func _check_body_facts() -> void:
 ## The capability targets: an adult mare plus the named participation veto, with the character
 ## target taking none.
 func _check_targets() -> void:
-	var core := CORE.new()
-	var service := MARES.new(Callable(), core)
+	var service := MARES.new(Callable())
 	service.on_world(null)
 	for target: Variant in MARES._TARGET_KEYS:
 		var key := str(MARES._TARGET_KEYS[target])
@@ -118,7 +114,6 @@ func _check_targets() -> void:
 		check(key != "tail", "the deprecated tail key gates no capability")
 	service.shutdown()
 	service.free()
-	core.free()
 
 
 ## The facade answers a live body, a named shape, the witness age, the provider assertion and the
@@ -144,8 +139,7 @@ func _check_facade() -> void:
 	root.add_child(player)
 	root.add_child(owner)
 
-	var core := CORE.new()
-	var service := MARES.new(Callable(), core)
+	var service := MARES.new(Callable())
 	service.on_world(null)
 
 	var pony := FakePony.new()
@@ -265,7 +259,6 @@ func _check_facade() -> void:
 
 	service.shutdown()
 	service.free()
-	core.free()
 	PROVIDERS.unregister_owner(owner_id)
 	pony.free()
 	stallion.free()

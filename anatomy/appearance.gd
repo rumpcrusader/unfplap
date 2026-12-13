@@ -8,10 +8,11 @@ const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const BODY_FIT := preload("res://mods/unfplap/body/fit.gd")
+const BODY_FIT := preload("res://mods/unfplap/anatomy/part_fit.gd")
 const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
+const SKIN_TONES := preload("res://mods/unfplap/shared/skin_tones.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/appearance")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
@@ -30,7 +31,6 @@ const TEAT_STRIP_END_Z := Vector2(0.18, 0.175)
 const STRIP_END_FADE := 0.03
 
 var pony: Node3D
-var dock_refresh := Callable()
 var mesh: MeshInstance3D
 var skeleton: Skeleton3D
 var shapes: RefCounted
@@ -46,11 +46,9 @@ var _strip_span := Vector2(0.0, 1.0)
 var _strip_gap := Vector2(2.0, 2.0)
 
 
-func setup(pony_node: Node3D, shapes_node: RefCounted,
-		dock_refresh_callable := Callable()) -> void:
+func setup(pony_node: Node3D, shapes_node: RefCounted) -> void:
 	pony = pony_node
 	shapes = shapes_node
-	dock_refresh = dock_refresh_callable
 	_handle = Body.for_id(BODY_FORM.default_form(pony).pony_id, pony)
 
 
@@ -97,7 +95,7 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 	skeleton = skeleton_node
 
 
-## The material currently applied to the anatomy mesh, for the coat line and the dock copy.
+## The material currently applied to the anatomy mesh, for the coat line.
 func material() -> ShaderMaterial:
 	if not is_instance_valid(mesh):
 		return null
@@ -110,7 +108,7 @@ func apply_material(missionary: bool) -> void:
 	if not is_instance_valid(mesh) or not is_instance_valid(pony) or shapes == null:
 		return
 	var material := ShaderMaterial.new()
-	material.shader = load("res://mods/unfplap/anatomy/anatomy.gdshader")
+	material.shader = load("res://mods/unfplap/shaders/anatomy.gdshader")
 	var tones := _skin_tones()
 	material.set_shader_parameter("skin_color", tones[0])
 	material.set_shader_parameter("skin_shadow", tones[1])
@@ -145,8 +143,6 @@ func apply_material(missionary: bool) -> void:
 	_exclude_from_outline(mesh)
 	shapes.refresh_winking()
 	apply_teats_material(material)
-	if dock_refresh.is_valid():
-		dock_refresh.call(pony)
 
 
 func attach_parts() -> void:
@@ -211,22 +207,13 @@ func clear() -> void:
 	teats_jiggle = null
 
 
-func _skin_tones() -> Array:
+func _skin_tones() -> Array[Color]:
 	var identity := _identity()
 	var fill: Variant = identity.get("coat_fill") if identity != null else null
 	var shade: Variant = identity.get("coat_shade") if identity != null else null
 	var base: Color = fill if fill is Color else Color(0.8, 0.8, 0.8)
 	var dark: Color = shade if shade is Color else Color(0.68, 0.68, 0.68)
-	# The old Coat / Darker / Dark values are the three anchors of one 0…1 slider.
-	var tone := C.skin_tone
-	var darker_fill := base.darkened(0.1)
-	var darker_shade := dark.darkened(0.16)
-	if tone <= 0.5:
-		var k := tone / 0.5
-		return [base.lerp(darker_fill, k), dark.lerp(darker_shade, k)]
-	var k := (tone - 0.5) / 0.5
-	return [darker_fill.lerp(Color(0.26, 0.22, 0.26), k),
-		darker_shade.lerp(Color(0.17, 0.14, 0.18), k)]
+	return SKIN_TONES.of(base, dark, C.skin_tone)
 
 
 func _attach_teats() -> void:

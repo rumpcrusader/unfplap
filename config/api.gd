@@ -247,7 +247,7 @@ var _chars: Dictionary[String, TYPES.CharacterConfiguration] = {}
 var _chars_generation := -1
 var _chars_revision := -1
 var _char_stamp: Dictionary = {}
-## The debug placement editor, built once from the anatomy port the executor binds.
+## The debug placement editor, built once from the placement port the executor binds.
 var _placement_editor: TYPES.PlacementEditor = null
 
 
@@ -286,7 +286,7 @@ func shutdown() -> void:
 	UI.clear_pages()
 	_unhook_game()
 	reset_providers()
-	# The editor holds the anatomy port the debug executor bound; the teardown drops both.
+	# The editor holds the placement port the debug executor bound; the teardown drops both.
 	_placement_editor = null
 
 
@@ -730,13 +730,13 @@ func _on_providers_changed() -> void:
 
 
 # ---------------------------------------------------------------- the placement handle
-## One empty anatomy port. The debug executor fills the five callables it can provide, then hands
+## One empty placement port. The debug executor fills the five callables it can provide, then hands
 ## the port to `placement_editor`.
 func placement_port() -> TYPES.PlacementPort:
 	return TYPES.PlacementPort.new()
 
 
-## The debug placement editor, built once from the anatomy port the debug executor binds.
+## The debug placement editor, built once from the placement port the debug executor binds.
 func placement_editor(port: TYPES.PlacementPort) -> TYPES.PlacementEditor:
 	if _placement_editor == null:
 		_placement_editor = UI_PLACEMENT.make(self, port)

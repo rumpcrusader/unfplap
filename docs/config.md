@@ -30,8 +30,9 @@ value and one field read are the whole setting; a service carries no private def
 and no cache. A service reads its field at use, hot or cold; there is no per-act settings snapshot
 and no per-service cache. The act's reaction, camera and dialogue configs are built once at the act
 start from the same fields because those services hold state; every feature, presentation and act
-value is read where it is used. The debug placement editor is one service handle over the anatomy
-operations the debug executor binds: it nudges and saves the selected row without exposing a draft.
+value is read where it is used. The debug placement editor is one service handle over the anatomy and
+tail placement operations the debug executor binds: it nudges and saves the selected row without
+exposing a draft.
 Inside the service the documents stay plain dictionaries; only the declarations, the merged record
 and the two debug handles are typed.
 

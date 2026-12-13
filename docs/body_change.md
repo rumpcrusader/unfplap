@@ -34,10 +34,10 @@ first form binds, the same body with a new revision or changed values refreshes,
 applied again does nothing.
 
 A provider can learn a detail after the body is up: a prepared form may gain its tail root a few
-frames later, the next prepare bumps the revision, and the refresh path re-seats the tail without a
-new body. The component arms one release on the body's own exit, so a body leaving the tree gives
-its subscribers the lost event even when nobody asks it to; the handle keeps the form only while
-its last holder keeps the handle.
+frames later, the next prepare bumps the revision, and the refresh path takes the revised form
+without a new body. The component arms one release on the body's own exit, so a body leaving the
+tree gives its subscribers the lost event even when nobody asks it to; the handle keeps the form only
+while its last holder keeps the handle.
 
 ## Providers
 

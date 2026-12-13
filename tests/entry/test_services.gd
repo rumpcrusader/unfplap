@@ -27,7 +27,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 ## The attached services, in `_build` order; the broadcast order is the same list.
 const SERVICE_NAMES: Array[String] = [
 	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapHistory",
-	"UnfplapAnatomyCore", "UnfplapMares", "UnfplapBodyChange",
+	"UnfplapAnatomyCore", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
 	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
 ]
 
@@ -238,8 +238,10 @@ func _check_player_nodes() -> void:
 	var entry: Variant = MAIN.new()
 	var core := ANATOMY_CORE.new()
 	var hud := HUD.new()
-	var mares := MARES.new(_no_initiator, core)
-	entry.add_child(core)
+	var mares := MARES.new(_no_initiator)
+	# The core is a broadcast member, so the entry's `on_player` reaches it; it builds its own
+	# player node from the body the entry just bound.
+	entry.call("_attach", core, "UnfplapAnatomyCore")
 	entry.add_child(hud)
 	entry.add_child(mares)
 	entry.set("anatomy_core", core)
@@ -303,16 +305,13 @@ func _check_build() -> void:
 	entry.free()
 
 
-## A provider's form can be stored before the roster gives the body its anatomy node. The entry's
-## node hook presents that stored form, so the anatomy never falls back to the body's default fit.
+## A provider's form can be stored before the roster gives the body its anatomy node. The node's
+## own `_ready` presents that stored form, so the anatomy never falls back to the body's default fit.
 func _check_body_prepare() -> void:
 	var entry: Variant = MAIN.new()
-	var core := ANATOMY_CORE.new()
 	var change := BODY_CHANGE_SERVICE.new()
 	var source := FakeSource.new()
-	root.add_child(core)
 	root.add_child(change)
-	entry.set("anatomy_core", core)
 	entry.set("body_change", change)
 	change.register_source(source)
 	var pony := _pony("provider_mare")
@@ -320,12 +319,12 @@ func _check_body_prepare() -> void:
 	var prepared: BODY_FORM.BodyForm = BODY_HANDLE.of(pony).form()
 	check(prepared != null and prepared.fit_id == "provider_fit",
 		"a spawned body stores its provider form")
-	var node := ANATOMY.new(pony, null, core)
+	var node := ANATOMY.new(pony)
 	node.name = ANATOMY.NODE_NAME
 	pony.add_child(node)
-	check(str(core.debug_body_fit_id(pony)) == "provider_fit",
+	check(str(node.debug_body_fit_id()) == "provider_fit",
 		"the anatomy node presents the provider form, not the body's default")
-	root.remove_child(node)
+	pony.remove_child(node)
 	node.free()
 	root.remove_child(pony)
 	pony.free()
@@ -333,9 +332,6 @@ func _check_body_prepare() -> void:
 	change.shutdown()
 	root.remove_child(change)
 	change.free()
-	core.shutdown()
-	root.remove_child(core)
-	core.free()
 	entry.free()
 
 

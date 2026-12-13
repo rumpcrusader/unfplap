@@ -1,6 +1,7 @@
 extends RefCounted
-## The expression writes and blush reads behind the body's face. One view is owned by the presented
-## body's handle; the one-shot face is static because a caller outside an act has only the pony.
+## The expression, viseme and blush writes behind the body's face, and her mouth anchor measured
+## from her own nose. One view is owned by the presented body's handle; the one-shot face is static
+## because a caller outside an act has only the pony.
 ##
 ## It reads the stock expression controller, blush sustainer and mouth scripts as their own types. A
 ## body whose parts are another script answers as absent; that loss is the price of staying typed, as
@@ -14,6 +15,8 @@ const ActFace := preload("../shared/act_face.gd")
 const SELF := preload("face.gd")
 
 var _pony: Node
+## The viseme letter held while her mouth is open; empty when the mouth is released.
+var _held_viseme := ""
 
 
 func _init(pony: Node) -> void:
@@ -141,6 +144,43 @@ func set_expression(name: String, amount: float) -> void:
 	var mouth := _mouth()
 	if mouth != null:
 		mouth.set_expression(name, amount)
+
+
+## Hold one viseme letter on her mouth rig; the empty letter releases the hold.
+func set_viseme(letter: String) -> void:
+	_held_viseme = letter
+	var mouth := _mouth()
+	if mouth != null:
+		mouth.set_viseme(letter)
+
+
+## Re-assert the held viseme after the game stopped her speech; an empty hold is a no-op.
+func hold_viseme() -> void:
+	if _held_viseme.is_empty():
+		return
+	var mouth := _mouth()
+	if mouth != null:
+		mouth.set_viseme(_held_viseme)
+
+
+## Release the held viseme and return the rig to the game's own rest shape.
+func clear_viseme() -> void:
+	_held_viseme = ""
+	var mouth := _mouth()
+	if mouth != null:
+		mouth.clear()
+
+
+## Her mouth anchor, `below_nose_m` under the nose; INF when the nose cannot answer. The offset is
+## the caller's, because the contact distance is the act's own measurement.
+func mouth_point(below_nose_m: float) -> Vector3:
+	var boop := _boop()
+	if boop == null:
+		return Vector3.INF
+	var nose := boop.nose_world()
+	if not nose.is_finite():
+		return Vector3.INF
+	return nose + Vector3.DOWN * below_nose_m
 
 
 ## The base game's line-face table the act validates a face name against.

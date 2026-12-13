@@ -7,6 +7,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
+const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
@@ -16,7 +18,8 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const TAIL_HIDE := preload("res://mods/unfplap/anatomy/tail/hide.gd")
+const TAIL_HIDE := preload("res://mods/unfplap/tails/hide.gd")
+const TAILS := preload("res://mods/unfplap/tails/api.gd")
 
 
 ## The placement a body fit resolves before the player's saved row.
@@ -246,14 +249,21 @@ func run() -> void:
 	WORLD.bind_world(editor_world)
 	var service: ANATOMY_API = ANATOMY_API.new()
 	root.add_child(service)
+	var editor_node := ANATOMY_NODE.new(editor_pony)
+	editor_node.name = ANATOMY_NODE.NODE_NAME
+	editor_pony.add_child(editor_node)
+	var tails: TAILS = TAILS.new()
+	root.add_child(tails)
 	var target_before := C.edit_target
 	C._set_value("edit_target", "mare")
 	var port := TYPES.PlacementPort.new()
-	port.body_fit_id = Callable(service, "debug_body_fit_id")
-	port.can_dock = Callable(service, "debug_can_dock")
-	port.can_seat = Callable(service, "debug_can_seat")
-	port.tail_report = Callable(service, "debug_tail_report")
-	port.refresh = Callable(service, "debug_placement_refresh")
+	port.body_fit_id = func(pony: Node) -> String:
+		var node := service.mare(BODY_HANDLE.of(pony))
+		return node.debug_body_fit_id() if node != null else ""
+	port.can_dock = Callable(tails, "can_dock")
+	port.can_seat = Callable(tails, "can_seat")
+	port.tail_report = Callable(tails, "report")
+	port.refresh = Callable(editor_node, "debug_placement_refresh")
 	var editor := C.placement_editor(port)
 	check(C.placement_editor(port) == editor, "the service builds the editor once")
 	check(editor.debug(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
@@ -273,9 +283,14 @@ func run() -> void:
 	check(near(float(_default_placement("")["offset_y"]), shipped_y),
 		"reset restores the shipped default placement")
 	C._set_value("edit_target", target_before)
+	editor_pony.remove_child(editor_node)
+	editor_node.free()
 	service.shutdown()
 	root.remove_child(service)
 	service.free()
+	tails.shutdown()
+	root.remove_child(tails)
+	tails.free()
 	# The service caches the editor for the process; this suite's port points at the freed service.
 	C._placement_editor = null
 	root.remove_child(editor_pony)

@@ -580,10 +580,8 @@ func tick_lean(tick: T.Tick) -> void:
 	lean_view_side = lerpf(lean_view_side, lean_side, alpha)
 	# Keep idle breathing as an offset: folded into the displayed lean, the smoother multiplied it
 	# roughly twelvefold and the shot crept with nobody leaning.
-	lean_sway = 0.0
-	if C.idle_camera_sway:
-		hold_rock_clock += tick.dt
-		lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
+	hold_rock_clock += tick.dt
+	lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
 	tick_lean_action(tick)
 
 

@@ -308,11 +308,9 @@ func _sync_owner(owner: String, wanted: bool, retarget: bool, skeleton: Skeleton
 				_tail_lay = null
 
 
-## The feature gate an owner installs behind. The body sway and the tails have none.
+## The feature gate an owner installs behind. The body sway, the prone sway and the tails have none.
 func _owner_feature(owner: String) -> bool:
 	match owner:
-		"prone_sway":
-			return _session._feature("missionary_body_motion")
 		"ear_twitch":
 			return _session._feature("thrust_ear_twitch")
 	return true

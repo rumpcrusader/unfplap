@@ -617,9 +617,9 @@ func _solve_hand(name: String, target: Vector3, hand_basis: Basis, natural := fa
 	var caress := natural
 	var stretch := 1.0
 	if caress:
-		var shoulder_cap := maxf(float(C.caress_reach_shoulder_m), 0.0)
-		var plan := REACH_PLAN.plan(shoulder, upper_len, lower_len, target, 1.0,
-			shoulder_cap, 0.0)
+		# The caress hand never shifts its shoulder, so the plan only clamps the wrist to the
+		# arm's reach.
+		var plan := REACH_PLAN.plan(shoulder, upper_len, lower_len, target, 1.0, 0.0, 0.0)
 		shoulder = plan["shoulder_origin"]
 		target = plan["target"]
 		stretch = float(plan.get("stretch", 1.0))

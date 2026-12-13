@@ -41,9 +41,6 @@ var _frame_profile: MODEL.CaressProfile = null
 var _frame_debug := false
 var _frame_delta := 0.016
 var _frame_contact := "none"
-var _frame_contact_smooth := 0.0
-var _frame_normal_deg_s := 0.0
-var _frame_reach_shoulder := 0.0
 ## The wrist reach is a bone-length read off her shoulder, so it is measured at most once per
 ## hand and frame and dropped with the frame.
 var _reaches: Array[MODEL.ReachInfo] = [null, null]
@@ -279,9 +276,6 @@ func _measure(hands: HANDS, tick: T.Tick) -> void:
 	_frame_debug = hands.debug()
 	_frame_delta = tick.dt if tick.dt > 0.0 else 0.016
 	_frame_contact = tick.pose_contact
-	_frame_contact_smooth = C.contact_smooth
-	_frame_normal_deg_s = C.normal_deg_s
-	_frame_reach_shoulder = C.caress_reach_shoulder_m
 	_reaches[0] = null
 	_reaches[1] = null
 	_reach_measured[0] = false
@@ -303,10 +297,9 @@ func _context(side: MODEL.Side) -> MODEL.CaressContext:
 	context.profile = _frame_profile
 	context.reach = _reach(index)
 	context.delta = _frame_delta
-	context.contact_smooth = _frame_contact_smooth
-	context.normal_deg_s = _frame_normal_deg_s
+	context.contact_smooth = MODEL.CONTACT_SMOOTH_S
+	context.normal_deg_s = MODEL.PALM_NORMAL_DEG_S
 	context.debug = _frame_debug
-	context.reach_shoulder_m = _frame_reach_shoulder
 	return context
 
 

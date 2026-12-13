@@ -75,7 +75,6 @@ class FakeAnon extends ANON:
 	var girth := 0.03
 	var tracks: Array = []
 	var aims: Array = []
-	var beds: Array[bool] = []
 	var throbs: Array[float] = []
 
 	func _init() -> void:
@@ -113,9 +112,6 @@ class FakeAnon extends ANON:
 
 	func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
 		aims.append([normal, opening, pitch])
-
-	func set_bed_pose(bed: bool) -> void:
-		beds.append(bed)
 
 	func set_throb(scale: float) -> void:
 		throbs.append(scale)

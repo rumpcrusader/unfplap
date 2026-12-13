@@ -84,7 +84,7 @@ func _check_guards(debug: DEBUG_API) -> void:
 func _check_block(debug: DEBUG_API) -> void:
 	var list := VBoxContainer.new()
 	root.add_child(list)
-	debug.build_settings_block(list, 16, "general")
+	debug.build_settings_block(list, 16, "anatomy")
 	check(_has_label(list, "ACTIONS"), "a wired facade draws the action block")
 	root.remove_child(list)
 	list.free()
@@ -119,7 +119,7 @@ func _check_bare() -> void:
 		"an unwired facade refuses the wheel")
 	var list := VBoxContainer.new()
 	root.add_child(list)
-	facade.build_settings_block(list, 16, "general")
+	facade.build_settings_block(list, 16, "anatomy")
 	check(_has_label(list, "ACTIONS"), "an unwired facade still draws its block")
 	root.remove_child(list)
 	list.free()

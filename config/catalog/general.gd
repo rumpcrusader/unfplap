@@ -43,12 +43,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Use pack smack sound",
 		"Use the mod's own hand-smack audio for regular flank smacks outside an act.", GENERAL, ""))
 
-	## Caps her climaxes per act; the HUD reads it for the `❤ N/limit` row and zero
-	## shows the unlimited form.
-	out.append(TYPES.num("max_pony_climaxes", "thrust.max_pony_climaxes",
-		"Climax limit", "How many times a mare can climax in one act. 0 is unlimited.", GENERAL, "") \
-		.with_step(1.0).with_range(0.0, 20.0))
-
 	## Converts mouse travel into stroke depth; his shaft length is one stroke, so the
 	## same value feels shorter on a longer part.
 	out.append(TYPES.num("pixels_per_cm", "thrust.pixels_per_cm",
@@ -61,12 +55,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.choice("orientation", "thrust.orientation", ["up", "down"],
 		["Mouse Up", "Mouse Down"], "Thrust direction",
 		"Which mouse direction deepens the thrust.", GENERAL, ""))
-
-	## Gates the footstool requirement in the standing pose; the shop and house drops
-	## supply the `goods:footstool` stacks it spends.
-	out.append(TYPES.flag("standing_stool", "features.standing_stool",
-		"Enable footstool",
-		"A mare much taller than Anon needs a footstool for the standing act. Find one in a house or buy one at the shop.", GENERAL, ""))
 
 	## During an act every key but the act's own is consumed and its pressed state cleared, so
 	## even raw-key pollers see nothing.
@@ -115,12 +103,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Perf output", "", GENERAL, "") \
 		.as_debug())
 
-	## How far the hips retreat between thrusts, as a multiple of the stroke; the act reads it
-	## from its snapshot and a debug value is never clamped.
-	out.append(TYPES.num("travel", "thrust.travel", "Hip back-off",
-		"How far the hips retreat between thrusts.", GENERAL, "") \
-		.with_unit("\u00d7").with_step(0.05).with_range(0.25, 2.0).as_debug())
-
 	## Draws the caress path, surface source, hand mode and contact over the world.
 	out.append(TYPES.flag("caress_debug", "features.caress_debug",
 		"Caress overlay",
@@ -137,18 +119,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.list("ignore", "caress.ignore",
 		["tail", "mane", "wing", "leg"], "Ignore body parts",
 		"Regions the smack's hull contact query skips.", GENERAL, "Caress").as_debug())
-
-	## Caps how fast the palm normal may turn between ticks; zero disables the temporal clamp.
-	out.append(TYPES.num("normal_deg_s", "caress.normal_deg_s",
-		"Normal turn",
-		"Maximum palm normal turn rate. 0 disables the temporal normal clamp.",
-		GENERAL, "Caress").with_unit("°/s").with_step(10.0).as_debug())
-
-	## Low-pass rate for the contact snap correction; zero keeps the exact contact.
-	out.append(TYPES.num("contact_smooth", "caress.contact_smooth",
-		"Contact smooth",
-		"Low-pass rate for the contact snap correction. 0 keeps the exact contact; the intended oval motion is never delayed.",
-		GENERAL, "Caress").with_unit("/s").with_step(1.0).as_debug())
 
 	## Radius of the caress oval along the body; scaled with Anon's height like the other
 	## offsets.
@@ -186,20 +156,14 @@ static func declarations() -> Array[TYPES.Declaration]:
 	## Vertical dip of the act camera on the inward stroke; it follows the filtered thrust
 	## speed, not depth, with one critically damped response.
 	out.append(TYPES.num("bob", "camera_thrust.bob", "Bob",
-		"Vertical camera dip on the inward stroke.", GENERAL, "Camera") \
+		"Vertical camera dip on the inward stroke.", GENERAL, "") \
 		.with_unit("%").with_step(5.0).with_scale(100.0).with_range(0.0, 1.0).as_debug())
 
 	## Forward travel of the act camera on the inward stroke; same filtered-speed response as
 	## Bob.
 	out.append(TYPES.num("surge", "camera_thrust.surge", "Surge",
-		"Forward camera travel on the inward stroke.", GENERAL, "Camera") \
+		"Forward camera travel on the inward stroke.", GENERAL, "") \
 		.with_unit("%").with_step(5.0).with_scale(100.0).with_range(0.0, 1.0).as_debug())
-
-	## The slow breathing drift of the idle camera; off holds the view still while he is not
-	## leaning.
-	out.append(TYPES.flag("idle_camera_sway", "features.idle_camera_sway",
-		"Sway the idle camera", "Add a slow sway when you are not leaning.", GENERAL, "Camera") \
-		.as_debug())
 
 	## Moves the wobble centre back from the hind-femur midpoint, toward the dock.
 	out.append(TYPES.num("center_back_m", "jiggle.center_back_m", "Center back",

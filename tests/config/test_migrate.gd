@@ -56,9 +56,15 @@ func _check_migration() -> void:
 		"talk": {"receptive_seconds": 9.0},
 		"anatomy": {"wink_min_s": 8.0, "wink_peak": 0.8, "fluid_alpha": 0.2,
 			"drip": 0.1, "anal_scale": 1.1, "skin_tone": 0.4},
-		"features": {"standing_body_sway": false, "hud_readouts": true},
+		"caress": {"normal_deg_s": 120.0, "contact_smooth": 24.0, "hover_m": 0.02},
+		"features": {"standing_body_sway": false, "missionary_body_motion": true,
+			"idle_camera_sway": true, "caress_reach_shoulder_m": 0.0,
+			"hud_readouts": true},
 		"relationship": {"promiscuity": "any"},
-		"presentation": {"act": {"climax_mode": "fluster"}, "missionary": {"size": 0.5}},
+		"thrust": {"travel": 0.5, "orientation": "up"},
+		"presentation": {"act": {"climax_mode": "fluster"},
+			"missionary": {"size": 0.5, "part_inset_m": 0.0},
+			"standing": {"chest_back_m": 0.0, "gap_offset_m": 0.1}},
 	}, DOCUMENT.SCHEMA_VERSION)
 	check(not retired.has("history"), "an emptied history block is pruned")
 	check(not retired.has("tolerance"), "an emptied tolerance block is pruned")
@@ -68,6 +74,21 @@ func _check_migration() -> void:
 	check(not retired_presentation.has("act"), "the dropped climax face block is pruned")
 	check(near(float((retired_presentation.get("missionary", {}) as Dictionary)
 		.get("size", 0.0)), 0.5), "the pose block beside it survives")
+	var retired_missionary: Dictionary = retired_presentation.get("missionary", {})
+	check(not retired_missionary.has("part_inset_m"), "the retired cock inset is erased")
+	var retired_standing: Dictionary = retired_presentation.get("standing", {})
+	check(not retired_standing.has("chest_back_m"), "the retired chest back is erased")
+	check(near(float(retired_standing.get("gap_offset_m", 0.0)), 0.1),
+		"the standing row beside it survives")
+	var retired_caress: Dictionary = retired.get("caress", {})
+	check(not retired_caress.has("normal_deg_s") and not retired_caress.has("contact_smooth"),
+		"the fixed caress smoothing rows are erased")
+	check(near(float(retired_caress.get("hover_m", 0.0)), 0.02),
+		"a live caress value survives the retirement")
+	var retired_thrust: Dictionary = retired.get("thrust", {})
+	check(not retired_thrust.has("travel"), "the unread hip back-off is erased")
+	check(str(retired_thrust.get("orientation", "")) == "up",
+		"the thrust neighbour survives the retirement")
 	var retired_anatomy: Dictionary = retired.get("anatomy", {})
 	check(not retired_anatomy.has("wink_min_s") and not retired_anatomy.has("wink_peak")
 		and not retired_anatomy.has("fluid_alpha") and not retired_anatomy.has("drip"),
@@ -78,6 +99,11 @@ func _check_migration() -> void:
 	var retired_features: Dictionary = retired.get("features", {})
 	check(not retired_features.has("standing_body_sway"),
 		"the unconditional body sway flag is erased")
+	check(not retired_features.has("missionary_body_motion")
+		and not retired_features.has("idle_camera_sway"),
+		"the always-on feature flags are erased")
+	check(not retired_features.has("caress_reach_shoulder_m"),
+		"the fixed caress reach is erased")
 	check(bool(retired_features.get("hud_readouts", false)),
 		"a live feature survives the sway retirement")
 	check(str((retired.get("relationship", {}) as Dictionary)

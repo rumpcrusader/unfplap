@@ -268,11 +268,22 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 			var expected: Array = []
 			match tab:
 				TYPES.GENERAL:
-					expected = ["Reload posed base", "Give footstool"]
+					expected = []
 				TYPES.ANATOMY:
-					expected = ["Pitch +", "Up", "Pointed mare"]
+					expected = ["Pitch +", "Up", "Pointed mare", "Target",
+						"Anatomy placement", "Anatomy pitch", "Tail placement", "Tail tilt",
+						"Dock placement", "Print to log", "Reset"]
 			if not expected.is_empty():
 				check(labels.has("ACTIONS"), "%s Debug block lists the actions" % tab)
+			if tab == TYPES.GENERAL:
+				check(not labels.has("ACTIONS"),
+					"the General Debug block lists no actions")
+			if tab == TYPES.ANATOMY:
+				check(labels.find("Print to log") < labels.find("Reset"),
+					"the placement file row prints before it resets")
+				check(not labels.has("Placement file"),
+					"the placement file row draws no caption")
+				check(not labels.has("Show"), "the placement report no longer shows")
 			var missing_actions: Array = []
 			for action: String in expected:
 				if not labels.has(action):

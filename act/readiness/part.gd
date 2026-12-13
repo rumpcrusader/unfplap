@@ -74,7 +74,6 @@ var _last_touch := ""
 var _last_talk := ""
 var _depth := 0.0
 var _penetration_m := 0.0
-var _travel := 0.0
 var _reach_m := 0.0
 var _shaft_m := 0.0
 var _rate := 0.0
@@ -707,7 +706,6 @@ func _stroke_row() -> void:
 func _sync_scale() -> void:
 	_shaft_m = _thrust.shaft_length_m()
 	_reach_m = _thrust.reach()
-	_travel = C.travel
 	_depth = _thrust.depth
 	_penetration_m = _thrust.penetration_m
 

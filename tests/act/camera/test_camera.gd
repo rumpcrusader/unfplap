@@ -220,8 +220,6 @@ func _fixture() -> Dictionary:
 	WORLD.bind_world(game)
 	var ctx: T.Context = _ctx_of()
 	ctx.metrics.player_pony = false
-	var sway_previous := C.idle_camera_sway
-	C._set_value("idle_camera_sway", false)
 	_pose(ctx, "bed")
 	var view := FakeView.new()
 	var camera: CAMERA = CAMERA.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view, view)
@@ -229,7 +227,7 @@ func _fixture() -> Dictionary:
 	ctx.camera.camera_owned = true
 	return {
 		"camera": camera, "ctx": ctx, "main": main, "player": player,
-		"view": view, "game": game, "sway_previous": sway_previous,
+		"view": view, "game": game,
 	}
 
 
@@ -256,7 +254,6 @@ func _free_fixture(made: Dictionary) -> void:
 	player.free()
 	(main.view as Camera3D).free()
 	main.free()
-	C._set_value("idle_camera_sway", bool(made.get("sway_previous", true)))
 
 
 ## Fill the pose read model the camera reads, and re-point the act's camera when one is built: a

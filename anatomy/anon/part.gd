@@ -54,9 +54,6 @@ var _skeleton: Skeleton3D
 var _bone_inverse := Transform3D.IDENTITY
 var _pos: Vector3
 var _scale: float
-## Missionary-only base slide along the shaft, set by the act's bed-pose write from
-## `presentation.missionary.part_inset_m`. Negative pulls the whole part back into the pelvis.
-var bed_inset_m: float
 var _setting_scale: float
 ## The cock-forward standoff, read with the other live values and used by the per-frame placement.
 var _part_front_m := 0.0
@@ -210,8 +207,8 @@ func _read_settings() -> void:
 func _placed() -> Transform3D:
 	var basis := Basis.IDENTITY.scaled(Vector3.ONE * _scale * _setting_scale)
 	# `Cock forward` slides the base out along the shaft, so it can sit on the front of the hips
-	# instead of inside the pelvis. The missionary inset moves the whole part back into the pelvis.
-	var front := _part_front_m + bed_inset_m
+	# instead of inside the pelvis.
+	var front := _part_front_m
 	var axis := (TIP_POINT - PIVOT).normalized()
 	return _bone_inverse * Transform3D(basis, _pos + axis * front)
 
@@ -421,12 +418,6 @@ func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
 	aim_pitch_deg = pitch
 
 
-## The bed placement's base slide: true pulls the part back into the pelvis by the configured
-## inset, false holds it out. The inset is read here, at use, not snapshotted by an act.
-func set_bed_pose(bed: bool) -> void:
-	bed_inset_m = C.part_inset_m if bed else 0.0
-
-
 ## The act's one throb write: a multiplier over the configured Throb, 0 still and above 1 harder.
 ## It applies on the next throb tick, which the act's own step drives.
 func set_throb(scale: float) -> void:
@@ -560,7 +551,6 @@ func _hide() -> void:
 ## Complete per-act reset. The part is a child of the player's Hips, so a stale local transform,
 ## aim or pelvis offset from one act is visible in the next one; every transient is cleared here.
 func reset_state() -> void:
-	bed_inset_m = 0.0
 	_throb_scale = 1.0
 	_squash = 0.0
 	_squash_speed = 0.0

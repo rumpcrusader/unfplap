@@ -38,8 +38,6 @@ var act := Callable()
 var bodies := Callable()
 ## (String id) -> bool, the roster's durable act readiness. A suite may replace this read.
 var act_ready := Callable()
-## -> String, the authored pose re-read behind Reload posed base; "" on success.
-var reload_posed := Callable()
 
 var body_change: BODY_CHANGE_SERVICE = null
 var mares: MARES = null
@@ -167,13 +165,6 @@ func is_act_ready(id: String) -> bool:
 	if act_ready.is_valid():
 		return bool(act_ready.call(id))
 	return mares.act_ready(id) if is_instance_valid(mares) else false
-
-
-## The authored pose re-read behind Reload posed base; "" on success.
-func reload_posed_base() -> String:
-	if reload_posed.is_valid():
-		return str(reload_posed.call())
-	return POSES.debug_reload_authored_base()
 
 
 ## The aimed mare: the closest mare to the camera's aim ray, else nothing.

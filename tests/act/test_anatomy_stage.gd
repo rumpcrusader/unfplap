@@ -154,7 +154,6 @@ func _check_step() -> void:
 	var aim: Array = anon.aims[0]
 	check((aim[0] as Vector3).is_equal_approx(mare.axis_now), "the aim normal is her axis")
 	check((aim[1] as Vector3).is_equal_approx(mare.point_now), "the aim opening is her point")
-	check_eq(anon.beds, [false], "a standing pose clears the bed pose")
 	check_eq(anon.throbs, [1.0], "an active contact uses the configured throb")
 	check(stage.opening().is_equal_approx(mare.point_now), "the opening reaches the owners")
 	check(stage.hole_ready(), "the hole reads ready while the act may target it")
@@ -183,13 +182,6 @@ func _check_step() -> void:
 	stage.step(0.02, _view(), "Progress", false)
 	check_eq(stage.opening(), Vector3.ZERO, "a missing opening writes the zero sentinel")
 
-	var bed := FakeMare.new()
-	var bed_anon := FakeAnon.new()
-	var bed_ctx := _context()
-	var bed_stage := _stage(bed_ctx, bed, bed_anon)
-	bed_stage.step(0.02, _view("bed", "bed"), "Progress", false)
-	check_eq(bed_anon.beds, [true], "the bed frame asks for the bed part pose")
-
 
 ## Face contact parks the part once and keeps the shell neutral; the first opening frame restores
 ## it. Mouth contact keeps the part showing but relaxes the shell.
@@ -205,7 +197,6 @@ func _check_face_contact() -> void:
 	check_eq(anon.enters, 1, "the face contact does not re-enter a parked part")
 	check_eq(anon.tracks.size(), 0, "the face contact never tracks the part")
 	check_eq(anon.aims.size(), 0, "the face contact writes no aim")
-	check_eq(anon.beds.size(), 0, "the face contact writes no bed pose")
 	check_eq(anon.throbs, [0.0], "the face contact silences the beat")
 	check_eq(int((mare.thrusts[0] as Array)[0]), MARE.Opening.NONE,
 		"the face contact relaxes the shell")

@@ -138,12 +138,6 @@ func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
 		_part.set_aim(normal, opening, pitch)
 
 
-## The bed pose's base slide into the pelvis. The part reads the configured inset itself.
-func set_bed_pose(bed: bool) -> void:
-	if is_instance_valid(_part):
-		_part.set_bed_pose(bed)
-
-
 ## The act's beat multiplier: 0 still, 1 the configured Throb, above 1 harder.
 func set_throb(scale: float) -> void:
 	if is_instance_valid(_part):

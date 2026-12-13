@@ -112,7 +112,6 @@ func _check_bed(rig: Array) -> void:
 	check((anon.aims[0][0] as Vector3).is_equal_approx(mare.axis_now),
 		"the part aims along the resolved opening normal")
 	check(is_zero_approx(float(anon.aims[0][2])), "the afterglow clears the anal aim tilt")
-	check_eq(anon.beds, [true], "the held bed act keeps the missionary bed pose")
 	check_eq(anon.throbs, [0.0], "the afterglow silences the beat")
 	check_empty(mare.winks, "the afterglow runs no stage wink")
 	check(stage.opening().is_equal_approx(mare.point_now), "the stage keeps her opening")
@@ -120,7 +119,6 @@ func _check_bed(rig: Array) -> void:
 
 func _check_standing(rig: Array) -> void:
 	var anon: FakeAnon = rig[2]
-	check_eq(anon.beds, [false], "a standing afterglow clears the bed pose")
 	check((anon.tracks[0][0] as Vector3).is_equal_approx((rig[1] as FakeMare).point_now),
 		"a standing afterglow keeps the attached alignment")
 

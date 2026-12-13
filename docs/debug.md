@@ -27,7 +27,7 @@ A wheel-only action is marked so the settings block skips it, which keeps the wh
 trigger; such actions are desktop-only. A gate hides an action on every surface, the wheel
 included, and a closed gate is a hidden button rather than a dead one. The wheel's pages are part of
 the table as well, and the live act chooses between the act page and the mare page. A tab with no
-panel action draws no action block, so the World tab has no Debug section.
+panel action draws no action block, so General's Debug block and the World tab carry none.
 
 A full label falls back to the entry's label, and so does the compact one. When an entry names a
 phase and the target reports that phase, the entry's second wording replaces it, so one slot can
@@ -66,11 +66,12 @@ missing bond store refuses before anything changes.
 
 The remaining actions change the live game state through the service that owns it, or edit whichever
 placement the placement editor selects, which shares the aimed-mare rule with every other action. The
-pose actions reload the authored base or toggle the internal bed face-sit and never end the act. The
-standing act's glance action cycles the over-the-shoulder look left, right and off; a bed act hides
-it. The form actions appear only on the act wheel while a shape-changing source is active; they
-need a live act. Every action returns one line for its surface while the detailed rows go to the
-log.
+pose reload sits on the act wheel and the footstool on the mare wheel; the face-sit toggle never
+ends the act. The placement editor's print writes its selected row and every live tail seat to the
+log; the surface gets one confirmation line. The standing act's glance action cycles the
+over-the-shoulder look left, right and off; a bed act hides it. The form actions appear only on the
+act wheel while a shape-changing source is active; they need a live act. Every action returns one
+line for its surface while the detailed rows go to the log.
 
 ## The console
 

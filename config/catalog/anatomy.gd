@@ -65,11 +65,11 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Patch the rig coat shader at runtime so the area under the vulva stays still and the coat spreads as the opening widens. Off leaves the game shader untouched.",
 		ANATOMY, "").as_debug())
 
-	## Whether the Placement actions in the Anatomy Debug block edit the global default or the
-	## pointed mare; the pill above those actions draws it.
+	## Whether the anatomy placement actions in the Anatomy Debug block edit the global default or
+	## the pointed mare; the pill above those actions draws it.
 	out.append(TYPES.choice("edit_target", "anatomy.placement_target",
-		["default", "mare"], ["Default", "Pointed mare"], "Placement target",
-		"Choose whether the Placement actions change the global default or the pointed mare.",
+		["default", "mare"], ["Default", "Pointed mare"], "Target",
+		"Choose whether the anatomy placement actions change the global default or the pointed mare.",
 		ANATOMY, "Placement").as_debug().as_hidden())
 
 	## Model-space X of the anatomy mesh for a mare with no override; a provider or catalog row

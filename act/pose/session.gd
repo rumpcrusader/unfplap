@@ -26,7 +26,6 @@ const PLAYER_PARTS: Array[String] = [
 	"act/pose/missionary_anon.gd",
 	"act/pose/anon_hip_thrust.gd",
 	"act/pose/anon_thrust.gd",
-	"act/pose/chest_back.gd",
 ]
 
 ## The engine's one state value, mirrored into the view: a request enters, the entrance ramp makes
@@ -366,11 +365,6 @@ func leave_pose_body() -> void:
 func release_pose() -> void:
 	_engine.release_pose()
 	_release_graph()
-
-
-## Re-read the authored missionary base from disk for the debug reload action.
-static func debug_reload_authored_base() -> String:
-	return ENGINE.debug_reload_authored_base()
 
 
 ## One fixed step: the engine's ordered tick. The space follow belongs to `present()`, which runs it

@@ -289,8 +289,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	(skeleton as Skeleton3D).add_child(_pose_node)
 	var family := str(_view.family)
 	if family == "bed":
-		if _feature("missionary_body_motion"):
-			_mods.install_prone_sway(skeleton)
+		_mods.install_prone_sway(skeleton)
 	elif family == "standing":
 		_mods.install_body_sway(skeleton)
 		if _feature("thrust_ear_twitch"):
@@ -349,12 +348,6 @@ func _bind_face() -> void:
 func _oral_pair(from_id: String, to_id: String) -> bool:
 	return (from_id == CATALOG.STANDING and to_id == CATALOG.STANDING_ORAL) \
 		or (from_id == CATALOG.STANDING_ORAL and to_id == CATALOG.STANDING)
-
-
-## Re-read the authored missionary base from disk for the debug Reload posed base action; returns an
-## empty string on success, otherwise the reader's complaint.
-static func debug_reload_authored_base() -> String:
-	return AUTHORED.reload_file()
 
 
 ## One authored edge request, answered with `PoseResult`; a refusal changes nothing at all.
@@ -1191,8 +1184,6 @@ func _feature(name: String) -> bool:
 	match name:
 		"anatomy_oral":
 			return C.anatomy_oral
-		"missionary_body_motion":
-			return C.missionary_body_motion
 		"thrust_ear_twitch":
 			return C.thrust_ear_twitch
 	return false

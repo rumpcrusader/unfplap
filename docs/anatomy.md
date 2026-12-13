@@ -37,7 +37,7 @@ garment setting. A caller that changes the resolution asks the node to rebuild.
 ## The player node
 
 The player node owns the human part directly, with no wrapper between the two. It builds the hidden
-mesh, places and aims the part, tracks it to one target, carries the bed inset, the throb multiplier
+mesh, places and aims the part, tracks it to one target, carries the throb multiplier
 the act writes and the pelvis handshake the pose body answers, and shows or hides the part at the act
 edges. It answers the act's typed reads — the root, the tip, the shaft profile and his girth at a
 point — and a body with no part answers the quiet zero.

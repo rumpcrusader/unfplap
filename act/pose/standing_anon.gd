@@ -9,7 +9,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
 const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
 const PALM_SCALE := preload("res://mods/unfplap/act/pose/hands_scale.gd")
-const CHEST_BACK := preload("res://mods/unfplap/act/pose/chest_back.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -32,7 +31,6 @@ var _hip_phase := 0.0
 var _anon_thrust_driver: ANON_THRUST
 var _hip_thrust: HIP_THRUST
 var _palm_scale: PALM_SCALE
-var _chest_back: CHEST_BACK
 var _lower_left := Transform3D.IDENTITY
 var _lower_right := Transform3D.IDENTITY
 var _lower_captured := false
@@ -182,11 +180,6 @@ func _install_anon_thrust(player: PlayerBody) -> void:
 		_hip_thrust.name = "UnfplapHipThrust"
 		_hip_thrust.process_priority = 20
 		skeleton.add_child(_hip_thrust)
-		_chest_back = CHEST_BACK.new()
-		_chest_back.name = "UnfplapChestBack"
-		_chest_back.player = player
-		_chest_back.process_priority = 30
-		skeleton.add_child(_chest_back)
 	_install_palm_scale()
 
 
@@ -236,9 +229,6 @@ func _remove_anon_thrust(player: PlayerBody) -> void:
 	if is_instance_valid(_hip_thrust):
 		_hip_thrust.queue_free()
 	_hip_thrust = null
-	if is_instance_valid(_chest_back):
-		_chest_back.queue_free()
-	_chest_back = null
 	if player != null and is_instance_valid(_anon_thrust_driver) \
 			and player.pose_driver() == _anon_thrust_driver:
 		player.set_pose_driver(_anon_thrust_driver.original)

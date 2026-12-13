@@ -12,13 +12,6 @@ const MISSIONARY_SIZE_GROUP := TYPES.MISSIONARY_SIZE_GROUP
 static func declarations() -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 
-	## Caps how far the shoulder shifts to reach a missionary caress target; zero pins it and the
-	## path stops at the reachable point either way.
-	out.append(TYPES.num("caress_reach_shoulder_m",
-		"features.caress_reach_shoulder_m", "Missionary reach shoulder",
-		"Maximum shoulder shift used to reach a caress target in missionary. 0 keeps the shoulder fixed; the path stops at the reachable point either way.",
-		POSES, "Missionary").with_unit("cm").with_step(1.0).with_scale(100.0).as_debug())
-
 	## Enables the N turn for oral in the standing pose; the option is known to be buggy and
 	## turning it off removes the control from the act card.
 	out.append(TYPES.flag("anatomy_oral", "features.anatomy_oral", "Enable Oral",
@@ -28,13 +21,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	## the act card.
 	out.append(TYPES.flag("anatomy_holes", "features.anatomy_holes", "Enable Anal",
 		"Let V switch between the front and the anal cup.", POSES, ""))
-
-	## Slides her body along the bed and nods her head on the thrust; the missionary
-	## presentation module reads it per stroke.
-	out.append(TYPES.flag("missionary_body_motion",
-		"features.missionary_body_motion", "Missionary body motion",
-		"Slide her body along the bed and nod her head on the thrust.", POSES, "Missionary") \
-		.as_debug())
 
 	## Blends Anon's body scale toward hers in missionary; zero keeps him human-sized and one
 	## scales him fully with her.
@@ -57,13 +43,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Use free look",
 		"Turn the act shot where it stands, so the pose can be inspected. The mouse stops driving thrust.",
 		POSES, "Missionary").as_debug())
-
-	## Slides the cock base toward Anon in missionary, on top of Cock forward; negative
-	## pushes it into the pelvis to hide the base and close the hip gap.
-	out.append(TYPES.num("part_inset_m", "presentation.missionary.part_inset_m",
-		"Cock base inset",
-		"Slide the cock base back toward Anon in missionary, in centimetres. Negative moves it into the pelvis; use it to hide the base and close the hip gap.",
-		POSES, "Missionary").with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 
 	## Chooses which preset the six geometry rows below edit; the act always reads the pony
 	## size the game is set to, not this row.
@@ -293,12 +272,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.num("camera_pitch_deg", "presentation.standing.camera_pitch_deg", "Camera pitch", "Tilt Anon's standing view up or down; positive looks up.", POSES,
 		"Standing › Motion") \
 		.with_unit("°").with_step(0.5).as_debug())
-
-	## Pushes Anon's chest back from the camera in the standing act; zero is off.
-	out.append(TYPES.num("chest_back_m", "presentation.standing.chest_back_m",
-		"Chest back", "Push Anon's chest back from the camera in the standing act. 0 is off.",
-		POSES, "Standing › Motion") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 
 	## Moves Anon closer or farther when a standing act starts, on top of the measured reach
 	## gap.

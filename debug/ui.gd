@@ -31,11 +31,6 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 	var heading := MENU_STYLE.label("ACTIONS", "Faint", maxi(12, font_size - 7))
 	heading.add_theme_constant_override("line_spacing", 0)
 	box.add_child(heading)
-	if tab == "general":
-		var hint := MENU_STYLE.label("Hold middle in play: mare and act actions", "Faint",
-			maxi(11, font_size - 8))
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(hint)
 	if tab == "anatomy":
 		box.add_child(_placement_target_row(font_size))
 	var status := MENU_STYLE.label("", "Faint", font_size - 6)
@@ -61,10 +56,11 @@ static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab
 			row_box = HBoxContainer.new()
 			row_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row_box.add_theme_constant_override("separation", 6)
-			var caption := MENU_STYLE.label(row, "Faint", maxi(12, font_size - 8))
-			caption.custom_minimum_size = Vector2(112, 0)
-			caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row_box.add_child(caption)
+			if not bool(action.get("bare", false)):
+				var caption := MENU_STYLE.label(row, "Faint", maxi(12, font_size - 8))
+				caption.custom_minimum_size = Vector2(112, 0)
+				caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				row_box.add_child(caption)
 			box.add_child(row_box)
 		row_box.add_child(_action_button(name, action, font_size, target, status, true))
 	box.add_child(status)
@@ -77,7 +73,7 @@ static func _placement_target_row(font_size: int) -> Control:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
-	var caption := MENU_STYLE.label("Placement target", "Faint", maxi(12, font_size - 8))
+	var caption := MENU_STYLE.label("Target", "Faint", maxi(12, font_size - 8))
 	caption.custom_minimum_size = Vector2(112, 0)
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(caption)

@@ -36,7 +36,7 @@ func _precise_candidates(hand_side: MODEL.Side,
 	var max_reach := 0.0
 	var shoulder := Vector3.ZERO
 	if context.reach != null and context.reach.valid:
-		max_reach = _max_reach(context.reach, context.reach_shoulder_m)
+		max_reach = _max_reach(context.reach)
 		shoulder = context.reach.origin
 	var chosen: MODEL.Candidate = null
 	var best: MODEL.Candidate = null
@@ -107,8 +107,8 @@ func _make_path(hand_side: MODEL.Side, _key: String) -> PATH:
 	return path if path.build(_body(), _coat(), hand_side) else null
 
 
-func _max_reach(reach: MODEL.ReachInfo, reach_shoulder_m: float) -> float:
-	return reach.upper + reach.lower + reach.hand + maxf(reach_shoulder_m, 0.0)
+func _max_reach(reach: MODEL.ReachInfo) -> float:
+	return reach.upper + reach.lower + reach.hand
 
 
 static func missionary_palm_roll_deg(side: MODEL.Side) -> float:

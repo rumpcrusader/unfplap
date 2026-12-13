@@ -88,7 +88,7 @@ func run() -> void:
 	editor.debug(pony, "reset", 0.0)
 	check(near(C.debug_placement_values("default")[y_index], shipped_y),
 		"reset restores the shipped default placement")
-	check(editor.show(pony).begins_with("default"),
+	check(editor.report(pony).begins_with("default"),
 		"the report names the selected row")
 	C._set_value("edit_target", target_before)
 	pony.remove_child(node)

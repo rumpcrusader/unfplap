@@ -107,11 +107,11 @@ func _check_coercion() -> void:
 	check(C.ignore == ["tail"], "a list keeps only its options")
 	C._set_value("ignore", original["ignore"] as Array)
 
-	original["travel"] = C.travel
-	C._set_value("travel", NAN)
-	check(near(C.travel, float(C._decl("travel").default)),
+	original["intensity"] = C.intensity
+	C._set_value("intensity", NAN)
+	check(near(C.intensity, float(C._decl("intensity").default)),
 		"a non-finite number falls back to the default")
-	C._set_value("travel", float(original["travel"]))
+	C._set_value("intensity", float(original["intensity"]))
 
 
 ## The debug switch's own signal fires only when the stored value actually changes.

@@ -62,7 +62,6 @@ PLAYER_BOUND_UNITS = (
     "act/pose/missionary_anon.gd",
     "act/pose/anon_hip_thrust.gd",
     "act/pose/anon_thrust.gd",
-    "act/pose/chest_back.gd",
 )
 
 BODY_RECEIVER_VERBS = {

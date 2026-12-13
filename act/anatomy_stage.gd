@@ -461,7 +461,6 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	var penetration := _stage.penetration_m if thrusting else 0.0
 	anon.track(target, rear, penetration, dt)
 	anon.set_aim(normal, target, 0.0)
-	anon.set_bed_pose(_bed_pose())
 
 
 ## Face contact: park the part once and hold the shell neutral; no aim or track write.
@@ -586,11 +585,6 @@ func _throb_level(thrusting: bool, mouth: bool) -> float:
 	if thrusting or mouth:
 		return 1.0
 	return 0.0
-
-
-## The bed pose's own part slide; the stage reads the pose frame, never the act state.
-func _bed_pose() -> bool:
-	return str(_view.frame) == "bed"
 
 
 ## The live pose family word the oral gate reads.

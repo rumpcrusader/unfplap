@@ -208,8 +208,8 @@ func _shoulder_point(hands: HANDS, side: MODEL.Side) -> MODEL.ShoulderPoint:
 
 
 func _coat_context(key: String, delta: float) -> MODEL.CoatContext:
-	_coat.contact_smooth = C.contact_smooth
-	_coat.normal_deg_s = C.normal_deg_s
+	_coat.contact_smooth = MODEL.CONTACT_SMOOTH_S
+	_coat.normal_deg_s = MODEL.PALM_NORMAL_DEG_S
 	_coat.ignore.clear()
 	_coat.state_key = key
 	_coat.delta = delta

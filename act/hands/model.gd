@@ -11,6 +11,10 @@ const CARESS_SPEED_RAD_S := 3.6
 ## one liked or disliked touch.
 const CARESS_TOUCH_SECONDS := 5.0
 const CARESS_ORAL_BLEND_S := 0.35
+## The caress smooths its contact snap and clamps the palm normal; a smack writes zero for its
+## exact strike, so the values live in the context rather than in the caress.
+const CONTACT_SMOOTH_S := 24.0
+const PALM_NORMAL_DEG_S := 120.0
 ## Per-preset caress-point offsets in metres, before the body scale reaches the oval radius only.
 const CARESS_PROFILES := {
 	"canon": {"up": 0.08, "back": 0.06, "out": 0.0},
@@ -78,7 +82,6 @@ class CaressContext extends RefCounted:
 	var contact_smooth := 0.0
 	var normal_deg_s := 0.0
 	var debug := false
-	var reach_shoulder_m := 0.0
 
 
 ## The resolved values a hull coat query needs; no settings are read downstream.

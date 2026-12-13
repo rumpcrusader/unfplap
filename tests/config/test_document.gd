@@ -397,9 +397,9 @@ func _check_import() -> void:
 ## Every leaf path of a nested settings document.
 ## The migration log is a leaf-path diff: changed, added and removed paths, with `version` ignored.
 func _check_migration_diff() -> void:
-	var before := {"version": 3, "controls": {"act_key": "o"}, "thrust": {"travel": 0.5},
+	var before := {"version": 3, "controls": {"act_key": "o"}, "thrust": {"orientation": "up"},
 		"old": {"radius": 0.4}}
-	var after := {"version": 9, "controls": {"act_key": 54.0}, "thrust": {"travel": 0.5},
+	var after := {"version": 9, "controls": {"act_key": 54.0}, "thrust": {"orientation": "up"},
 		"jiggle": {"radius": 0.4}}
 	var diff := DOCUMENT.migration_diff(before, after)
 	check(diff["changed"] == ["controls.act_key"], "the diff names a changed leaf")

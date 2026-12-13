@@ -37,7 +37,7 @@ const TAIL_DOCK_DOWN := preload("res://mods/unfplap/debug/actions/tail_dock_down
 const TAIL_DOCK_SCALE_UP := preload("res://mods/unfplap/debug/actions/tail_dock_scale_up.gd")
 const TAIL_DOCK_SCALE_DOWN := preload("res://mods/unfplap/debug/actions/tail_dock_scale_down.gd")
 const PLACEMENT_RESET := preload("res://mods/unfplap/debug/actions/placement_reset.gd")
-const PLACEMENT_SHOW := preload("res://mods/unfplap/debug/actions/placement_show.gd")
+const PLACEMENT_PRINT := preload("res://mods/unfplap/debug/actions/placement_print.gd")
 
 ## The action id to its one file; the table's ids must match this set.
 const ACTIONS := {
@@ -74,8 +74,8 @@ const ACTIONS := {
 	"tail_dock_down": TAIL_DOCK_DOWN,
 	"tail_dock_scale_up": TAIL_DOCK_SCALE_UP,
 	"tail_dock_scale_down": TAIL_DOCK_SCALE_DOWN,
+	"placement_print": PLACEMENT_PRINT,
 	"placement_reset": PLACEMENT_RESET,
-	"placement_show": PLACEMENT_SHOW,
 }
 
 var _instances: Dictionary = {}

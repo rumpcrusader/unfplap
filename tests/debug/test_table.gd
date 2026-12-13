@@ -55,24 +55,25 @@ func _check_roots() -> void:
 func _check_pages() -> void:
 	check(TABLE.wheel_actions("mare") == [
 		"show_data", "bed_cuddle", "cycle_heat", "sex_ready",
-		"deep_stretch"], "the Mare page order is stable")
+		"deep_stretch", "give_stool"], "the Mare page order is stable")
 	check(TABLE.wheel_actions("act") == [
 		"show_data", "force_climax", "force_tolerance_warning", "force_tolerance_stop",
-		"force_act_face", "deep_stretch"], "the Act page order is stable")
+		"force_act_face", "deep_stretch", "reload_pose"], "the Act page order is stable")
 	var gate := PoseNode.new()
 	check(not TABLE.wheel_actions("act", gate).has("facesit_variant"),
 		"the face-sit slot is off the Act page outside its pair")
 	gate.facesit = true
 	check(TABLE.wheel_actions("act", gate) == [
 		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
-		"force_tolerance_stop", "force_act_face", "deep_stretch"],
+		"force_tolerance_stop", "force_act_face", "deep_stretch", "reload_pose"],
 		"the face-sit slot joins the Act page in its pair")
 	check(not TABLE.wheel_actions("mare", gate).has("facesit_variant"),
 		"the face-sit slot stays on the Act page")
 	gate.glance = true
 	check(TABLE.wheel_actions("act", gate) == [
 		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
-		"force_tolerance_stop", "force_act_face", "force_glance", "deep_stretch"],
+		"force_tolerance_stop", "force_act_face", "force_glance", "deep_stretch",
+		"reload_pose"],
 		"the glance slot joins the Act page in a standing act")
 	check(not TABLE.wheel_actions("mare", gate).has("force_glance"),
 		"the glance slot stays on the Act page")
@@ -80,7 +81,7 @@ func _check_pages() -> void:
 	check(TABLE.wheel_actions("act", gate) == [
 		"show_data", "force_climax", "facesit_variant", "form_true", "form_name",
 		"force_tolerance_warning", "force_tolerance_stop", "force_act_face", "force_glance",
-		"deep_stretch"], "the form slots join the Act page with a shape source")
+		"deep_stretch", "reload_pose"], "the form slots join the Act page with a shape source")
 	check(not TABLE.wheel_actions("mare", gate).has("form_true"),
 		"the form slots stay on the Act page")
 	gate.free()
@@ -95,12 +96,20 @@ func _check_pages() -> void:
 
 
 func _check_registry() -> void:
-	for settings_only: String in ["reload_pose", "give_stool"]:
-		check(TABLE.ACTIONS.has(settings_only),
-			"the settings-only action %s stays registered" % settings_only)
-		check(not _wheel_has(settings_only), "the wheel leaves %s to settings" % settings_only)
-		check(bool(TABLE.ACTIONS[settings_only].get("panel", true)),
-			"the settings-only action %s stays on the panel" % settings_only)
+	for wheel_only: String in ["reload_pose", "give_stool"]:
+		check(TABLE.ACTIONS.has(wheel_only),
+			"the wheel-only action %s stays registered" % wheel_only)
+		check(_wheel_has(wheel_only), "the wheel carries %s" % wheel_only)
+		check(not bool(TABLE.ACTIONS[wheel_only].get("panel", true)),
+			"the wheel-only action %s stays off the settings blocks" % wheel_only)
+	check(TABLE.wheel_actions("act").has("reload_pose"),
+		"the pose reload sits on the Act page")
+	check(not TABLE.wheel_actions("mare").has("reload_pose"),
+		"the pose reload stays off the Mare page")
+	check(TABLE.wheel_actions("mare").has("give_stool"),
+		"the footstool sits on the Mare page")
+	check(not TABLE.wheel_actions("act").has("give_stool"),
+		"the footstool stays off the Act page")
 	for page: String in TABLE.WHEEL_PAGES:
 		for name: String in TABLE.wheel_actions(page):
 			check(not bool(TABLE.ACTIONS[name].get("panel", true)),

@@ -43,7 +43,7 @@ func debug(pony: Node, op: String, value: float) -> String:
 
 
 ## The placement text plus the tails report and every source-owned tail line.
-func show(pony: Node) -> String:
+func report(pony: Node) -> String:
 	if _anatomy == null:
 		return "Anatomy service unavailable."
 	var parts := PackedStringArray([_action(pony, "text", 0.0, false)])

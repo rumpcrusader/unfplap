@@ -50,8 +50,6 @@ static var _rules: Array[Rule] = [
 	# Caress settings moved from pose blocks to one shared `caress.*` block.
 	deprecated("presentation.standing.caress.palm_distance").into("caress.hover_m"),
 	deprecated("presentation.missionary.caress.over_coat_m").into("caress.hover_m"),
-	deprecated("presentation.missionary.caress.normal_deg_s").into("caress.normal_deg_s"),
-	deprecated("presentation.missionary.caress.contact_smooth").into("caress.contact_smooth"),
 	deprecated("presentation.standing.caress.ignore").into("caress.ignore"),
 	deprecated("presentation.standing.caress.oval_across_m").into("caress.oval_across_m"),
 	deprecated("presentation.standing.caress.oval_up_m").into("caress.oval_up_m"),

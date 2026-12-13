@@ -32,6 +32,9 @@ class SeatRow:
 	var pony: Node
 	var id := ""
 	var fit_id := ""
+	## The form revision the row's fit was resolved for. A presented revision that still matches
+	## means the fit, dock and placement cannot have changed under this row.
+	var revision := 0
 	## The presented body's shared handle this row was fitted for; null on a legacy row.
 	var handle: Body = null
 	var body := "mare"
@@ -187,7 +190,9 @@ func release(pony: Node) -> void:
 	_forget(pony)
 
 
-## The same body, revised: re-resolve the row and re-seat only when the fit changed.
+## The same body, revised: re-resolve the row and re-seat only when the fit changed. A pass repeats
+## this for every adult mare, so a matching fit and form revision is the steady-state no-op: the
+## dock probe and placement chain are the expensive half and nothing can have moved them.
 func refresh_handle(pony: Node, handle: Body) -> void:
 	if not is_instance_valid(pony):
 		_prune()
@@ -199,6 +204,10 @@ func refresh_handle(pony: Node, handle: Body) -> void:
 		# A form that drops a source tail can become a seat on the same body; a body whose dock
 		# was late gets its retry here too.
 		attach(pony, handle)
+		return
+	row.handle = handle
+	var fit_id := _fit_id(handle)
+	if row.fit_id == fit_id and row.revision == handle.form().revision:
 		return
 	if _source_tail(handle):
 		_restore(row)
@@ -212,9 +221,8 @@ func refresh_handle(pony: Node, handle: Body) -> void:
 		_forget(pony)
 		attach(pony, handle)
 		return
-	var fit_id := _fit_id(handle)
-	row.handle = handle
 	row.fit_id = fit_id
+	row.revision = handle.form().revision
 	var placement := C.char(row.id).placement_for(fit_id)
 	_sync_placement(row, placement, false)
 
@@ -454,6 +462,7 @@ func _prepare(pony: Node, handle: Body) -> SeatRow:
 	row.pony = pony
 	row.id = id
 	row.fit_id = fit_id
+	row.revision = handle.form().revision
 	row.handle = handle
 	row.body = "stallion" if bool(identity.get("stallion")) else "mare"
 	row.dock = dock

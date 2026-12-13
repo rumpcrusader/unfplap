@@ -29,6 +29,15 @@ class FakeHairLink extends Node:
 	var pelvis_offset := Transform3D.IDENTITY
 
 
+## A seat that counts placement resolutions; the fit-stamp test needs to see the early-out.
+class CountingSeat extends TAIL_SEAT:
+	var synced := 0
+
+	func _sync_placement(row: TAIL_SEAT.SeatRow, placement: Dictionary, settle: bool) -> void:
+		synced += 1
+		super(row, placement, settle)
+
+
 func _pony(id: String) -> FakePony:
 	var pony := FakePony.new()
 	var identity := FakeIdentity.new()
@@ -57,6 +66,7 @@ func _rigged_pony(id: String) -> FakePony:
 
 func run() -> void:
 	_check_seat()
+	_check_fit_stamp()
 	_check_freed_keys()
 	if failures == 0:
 		print("TAILS_TAIL_SEAT_PASS")
@@ -118,6 +128,42 @@ func _check_seat() -> void:
 	late.free()
 	seat.set_process(true)
 	rigged.free()
+	seat.free()
+
+
+## An unchanged fit and form revision is the roster's steady-state no-op: the dock probe and the
+## placement chain are skipped. A revised form still resolves the placement once.
+func _check_fit_stamp() -> void:
+	var seat := CountingSeat.new()
+	root.add_child(seat)
+	seat.set_process(false)
+	var pony := _rigged_pony("fit_stamp_mare")
+	root.add_child(pony)
+	var form := BODY_FORM.default_form(pony)
+	form.fit_id = "fit_stamp"
+	var handle := BODY_HANDLE.for_id("fit_stamp_mare", pony, form)
+	var placement := C.char("fit_stamp_mare").placement_for(form.fit_id)
+	var row := TAIL_SEAT.SeatRow.new()
+	row.pony = pony
+	row.id = "fit_stamp_mare"
+	row.fit_id = form.fit_id
+	row.revision = form.revision
+	row.handle = handle
+	row.dock = handle.dock()
+	row.tail_y = float(placement.get("tail_y", 0.0))
+	row.tail_z = float(placement.get("tail_z", 0.0))
+	row.dock_y = float(placement.get("dock_y", 0.0))
+	row.dock_scale = float(placement.get("dock_scale", 1.0))
+	row.tail_tilt_deg = float(placement.get("tail_tilt_deg", 0.0))
+	var rows: Dictionary = seat.get("_rows")
+	rows[pony] = row
+	seat.call("refresh_handle", pony, handle)
+	check_eq(seat.synced, 0, "an unchanged fit and form revision skips the placement read")
+	form.revision += 1
+	seat.call("refresh_handle", pony, handle)
+	check_eq(seat.synced, 1, "a revised form resolves the placement once")
+	check(is_same(rows.get(pony), row), "a same-dock revision keeps the row")
+	pony.free()
 	seat.free()
 
 

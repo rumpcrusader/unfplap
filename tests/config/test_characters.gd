@@ -14,6 +14,7 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 func run() -> void:
 	C.reset_providers()
 	_check_base_cast()
+	_check_lookup_memo()
 	_check_cast()
 	_check_lookup()
 	_check_track()
@@ -42,6 +43,14 @@ func _check_base_cast() -> void:
 		"an id outside the catalogue takes the game's fallback name")
 
 
+## A cast miss is memoised for the settings generation, so a hot lookup is not a template rebuild.
+func _check_lookup_memo() -> void:
+	var known := C.char("trixie")
+	check_same(known, C.char("trixie"), "a known lookup keeps its record between asks")
+	var unknown := C.char("memo_unknown")
+	check_same(unknown, C.char("memo_unknown"), "an unknown lookup keeps its record between asks")
+
+
 func _check_cast() -> void:
 	var cast := C.chars
 	check(cast.has("default"), "the global profile is the one default entry")
@@ -66,6 +75,7 @@ func _check_lookup() -> void:
 	check(not unknown.known, "an unknown id is not known")
 	check(unknown.name == "Not A Real Mare", "an unknown id still gets a display name")
 	check(C.chars.size() == before, "a queried unknown id does not join the cast")
+	check(not C.chars.has("memo_unknown"), "a memoised unknown lookup stays out of the cast")
 	check(unknown.preferences == PROFILE.default_preferences_for(
 		DOCUMENT.shipped_base(C._decl_order).get("default", {}), "not_a_real_mare"),
 		"an unknown id resolves the global profile")

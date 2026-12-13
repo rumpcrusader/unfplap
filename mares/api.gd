@@ -21,10 +21,6 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-const SCAN_SECONDS := 1.0
-## Every walked mare counts against this, so a steady pass never lands the whole roster in one
-## physics tick.
-const SCAN_MARES_PER_TICK := 2
 ## The act-ready mare's initiator node, created through the entry's factory.
 const INITIATOR_NAME := "UnfplapMareInitiator"
 ## The Promiscuity setting, pickiest first. `any` skips the love-level check entirely.
@@ -50,20 +46,18 @@ const _TARGET_KEYS := {
 }
 
 var _rows: Array[Types.ActReady] = []
+## Her published row, by stable id; the roster's one published array is this map's values.
+var _row_by_id: Dictionary[String, Types.ActReady] = {}
 ## The live body and its shared identity handle, by stable id.
 var _bodies: Dictionary[String, Node3D] = {}
 var _handles: Dictionary[String, Body] = {}
-## Id -> the presented body the pass last reconciled, as the body handle's opaque token.
+## Id -> the presented body the scan last reconciled, as the body handle's opaque token.
 var _synced: Dictionary[String, int] = {}
-## The active pass. Its roster snapshot is the index the cursor walks; the rows it builds wait
-## here until the whole roster is done, so the published snapshot never turns partial mid-second.
-var _scan_ponies: Array[Node3D] = []
+## Index into the live roster. One mare is walked per physics tick; a wrap starts the next cycle,
+## which is also when lost bodies leave.
 var _scan_cursor := 0
-var _scan_rows: Array[Types.ActReady] = []
-var _scan_seen: Dictionary[String, bool] = {}
-var _scanning := false
-## Nodes the pass decided to remove. They stay valid until the new snapshot publishes, because a
-## still-published row may carry one of them.
+## Nodes the scan decided to remove. They stay valid until the next cycle, because a still-published
+## row may carry one of them until that mare is reached.
 var _stale_nodes: Array[Node] = []
 ## The entry's initiator factory: called with (pony, heat), returns the node.
 var _initiator_factory: Callable
@@ -71,7 +65,6 @@ var _initiator_factory: Callable
 var _tails: Tails = null
 ## The audio service that owns the outside-act pack smack; null until `wire()`.
 var _audio: AUDIO = null
-var _scan_left := 0.0
 ## False once the entry shuts the service down: every roster read answers no.
 var _live := true
 ## Shape id -> its population identity, for one world. A null entry is a shape with none.
@@ -93,101 +86,100 @@ func _ready() -> void:
 	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(_dt: float) -> void:
 	PERF.begin("mares_physics")
 	if not WORLD.ready():
 		_clear()
-	elif _scanning:
-		_slice()
 	else:
-		_scan_left -= dt
-		if _scan_left <= 0.0:
-			_start_pass()
-			_slice()
+		_scan()
 	PERF.end("mares_physics")
 
 
-## Begin one roster pass: pin the list the cursor walks, not a fresh copy each tick.
-func _start_pass() -> void:
-	_scan_ponies = WORLD.mares()
-	_scan_cursor = 0
-	_scan_rows.clear()
-	_scan_seen.clear()
-	_scanning = true
-
-
-## Walk a bounded slice of the roster. Every walked mare counts, so the whole roster never lands
-## in one tick. The pass always starts at index zero; reaching it again is the whole roster seen.
-func _slice() -> void:
-	if _scan_ponies.is_empty():
-		_finish_pass()
+## Walk one live mare this tick. The roster is read fresh, so a body another mod adds or removes
+## joins or leaves at the next tick; a wrap starts the next cycle and releases the bodies the roster
+## lost plus the nodes the cycle removed.
+func _scan() -> void:
+	var roster := WORLD.mares()
+	if roster.is_empty():
+		_scan_cursor = 0
+		_prune(roster)
 		return
-	var walked := 0
-	var complete := false
-	while true:
-		var pony := _scan_ponies[_scan_cursor]
-		_scan_cursor = (_scan_cursor + 1) % _scan_ponies.size()
-		walked += 1
-		if is_instance_valid(pony):
-			# A swap can leave a staging body beside the real one for the same id. The identity
-			# handle is the authority; skip any body it does not present so a prop cannot replace
-			# her row. A handle that lost its body is claimed by the live one; a handle in a
-			# change is left alone until the change commits.
-			var handle := Body.of(pony)
-			var id := handle.id()
-			if not id.is_empty() and not handle.live():
-				handle = Body.for_id(id, pony)
-			var presented := handle.live() and handle.presented_is(pony)
-			if not id.is_empty() and presented and not _scan_seen.has(id):
-				_scan_seen[id] = true
-				var token := handle.presented_id()
-				var previous_token: Variant = _synced.get(id)
-				var previous: Variant = _bodies.get(id)
-				var token_changed := previous_token is int and int(previous_token) != token
-				# The previous body may already have been freed by the replacing body's change;
-				# only a live one can be handed back to the tail seat.
-				if token_changed and is_instance_valid(_tails) and is_instance_valid(previous):
-					_tails.withdraw(previous as Node3D)
-				_bodies[id] = pony
-				_handles[id] = handle
-				var profile := _profile(id)
-				var ready := _participates(handle, profile, "acts") \
-						and _relationship_ok(pony, id)
-				_watch(handle)
-				_sync_nodes(handle, pony, profile, ready, token_changed)
-				_synced[id] = token
-				if ready:
-					_scan_rows.append(_row(handle, pony, id))
-		if _scan_cursor == 0:
-			complete = true
-			break
-		if walked == SCAN_MARES_PER_TICK:
-			break
-	if complete:
-		_finish_pass()
+	var index := _scan_cursor % roster.size()
+	_scan_cursor = (index + 1) % roster.size()
+	var pony := roster[index]
+	if is_instance_valid(pony):
+		_scan_one(pony)
+	if _scan_cursor == 0:
+		_prune(roster)
 
 
-## Publish the pass in one go, drop the mares it lost, and only then free the nodes it removed.
-func _finish_pass() -> void:
-	_rows.assign(_scan_rows)
-	_scan_rows.clear()
+## Reconcile one presented mare: her identity gate, relationship row, per-mare nodes, tail and
+## audio handoff, then her published row. The same body is visited once per roster cycle.
+func _scan_one(pony: Node3D) -> void:
+	# A swap can leave a staging body beside the real one for the same id. The identity handle is
+	# the authority; skip any body it does not present so a prop cannot replace her row. A handle
+	# that lost its body is claimed by the live one; a handle in a change is left alone until the
+	# change commits.
+	var handle := Body.of(pony)
+	var id := handle.id()
+	if not id.is_empty() and not handle.live():
+		handle = Body.for_id(id, pony)
+	var presented := handle.live() and handle.presented_is(pony)
+	if not id.is_empty() and presented:
+		var token := handle.presented_id()
+		var previous_token: Variant = _synced.get(id)
+		var previous: Variant = _bodies.get(id)
+		var token_changed := previous_token is int and int(previous_token) != token
+		# The previous body may already have been freed by the replacing body's change; only a
+		# live one can be handed back to the tail seat.
+		if token_changed and is_instance_valid(_tails) and is_instance_valid(previous):
+			_tails.withdraw(previous as Node3D)
+		_bodies[id] = pony
+		_handles[id] = handle
+		var profile := _profile(id)
+		var ready := _participates(handle, profile, "acts") \
+				and _relationship_ok(pony, id)
+		_watch(handle)
+		_sync_nodes(handle, pony, profile, ready, token_changed)
+		_synced[id] = token
+		if ready:
+			_row_by_id[id] = _row(handle, pony, id)
+			_publish_rows()
+		elif _row_by_id.erase(id):
+			_publish_rows()
+
+
+## Keep the one published array in place; the id map is the authority for its members.
+func _publish_rows() -> void:
+	_rows.assign(_row_by_id.values())
+
+
+## Drop the bodies the fresh roster no longer holds. This runs once per cycle, after every index
+## was walked, so a body removed mid-cycle leaves on the next wrap.
+func _prune(roster: Array[Node3D]) -> void:
 	for id: String in _bodies.keys():
-		if _scan_seen.has(id):
-			continue
 		var body: Variant = _bodies[id]
-		if is_instance_valid(body) and is_instance_valid(_tails):
-			_tails.withdraw(body as Node3D)
-		_unwatch(_handle(id))
-		_bodies.erase(id)
-		_handles.erase(id)
-		_synced.erase(id)
+		if is_instance_valid(body) and roster.has(body):
+			continue
+		_drop(id)
 	_free_stale()
-	_scan_left = SCAN_SECONDS
-	_scanning = false
 
 
-## A node the pass removed stays pending until a pass publishes: a still-published row may carry
-## it, and a cancelled pass may re-want it.
+## Release one id: her seat, her body-change watch, her maps and her published row.
+func _drop(id: String) -> void:
+	var body: Variant = _bodies.get(id)
+	if is_instance_valid(body) and is_instance_valid(_tails):
+		_tails.withdraw(body as Node3D)
+	_unwatch(_handle(id))
+	_bodies.erase(id)
+	_handles.erase(id)
+	_synced.erase(id)
+	if _row_by_id.erase(id):
+		_publish_rows()
+
+
+## A node the scan removed stays pending until the next cycle: a still-published row may carry it
+## until the scan reaches that mare.
 func _free_stale() -> void:
 	for node: Node in _stale_nodes:
 		if is_instance_valid(node) and not node.is_queued_for_deletion():
@@ -195,20 +187,10 @@ func _free_stale() -> void:
 	_stale_nodes.clear()
 
 
-## Drop an unfinished pass; the published snapshot stays until the next one completes.
-func _cancel_pass() -> void:
-	_scan_ponies.clear()
-	_scan_cursor = 0
-	_scan_rows.clear()
-	_scan_seen.clear()
-	_scanning = false
-
-
-## A settings or provider edit: the next scan re-asks the gate, so a veto takes effect on the next
-## frame instead of the next second.
+## A settings or provider edit: start a fresh cycle so the gate is re-asked on the next tick. A mare
+## later in the roster waits only until the scan reaches her again.
 func _on_config_changed() -> void:
-	_cancel_pass()
-	_scan_left = 0.0
+	_scan_cursor = 0
 
 
 ## A world enter: every roster read answers again and the last world's bodies are gone.
@@ -322,9 +304,9 @@ func _sync_nodes(handle: Body, pony: Node3D, profile: Dictionary, ready: bool,
 		_make_anatomy.bind(pony), token_changed) as Anatomy
 	_wire_heat(heat, anatomy)
 	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat), token_changed)
-	# The tail seat follows adulthood alone, so it stays independent of the anatomy node. Repeating
-	# it every pass is what keeps a revised form's fit current; a withdrawn adult gives the game's
-	# tail and dock back.
+	# The tail seat follows adulthood alone, so it stays independent of the anatomy node. The scan
+	# repeats it so a revised form's fit stays current; a withdrawn adult gives the game's tail and
+	# dock back.
 	if adult:
 		if is_instance_valid(_tails):
 			_tails.present(handle, pony)
@@ -351,7 +333,7 @@ func _make_initiator(pony: Node3D, heat: Heat) -> Node:
 	return made as Node
 
 
-## Point the heat outputs at the anatomy node now attached. A repeated pass reuses both nodes, so
+## Point the heat outputs at the anatomy node now attached. A repeated visit reuses both nodes, so
 ## neither connection is made twice; a rebuilt anatomy node is a new target and gets the new pair.
 func _wire_heat(heat: Heat, anatomy: Anatomy) -> void:
 	if not is_instance_valid(heat) or not is_instance_valid(anatomy):
@@ -394,8 +376,8 @@ func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable,
 	return node
 
 
-## Wire the body-change signals once per handle: a replacement body or a revised form must run the
-## next pass at once, not wait out the scan interval while her nodes and tail are still missing.
+## Wire the body-change signals once per handle: a replacement body or a revised form must restart
+## the cycle, so her nodes and tail do not wait for the walk to reach her again.
 func _watch(handle: Body) -> void:
 	if not is_instance_valid(handle):
 		return
@@ -416,11 +398,10 @@ func _unwatch(handle: Body) -> void:
 		handle.form_revised.disconnect(_on_body_transition)
 
 
-## A body change or a revised form: cancel the unfinished pass and make the next physics tick start
-## a fresh one, because the replacement's nodes and tail cannot wait for the scan interval.
+## A body change or a revised form: start a fresh cycle so the replacement is reconciled as the
+## cycle walks her, rather than after the current cycle's remaining mares.
 func _on_body_transition() -> void:
-	_cancel_pass()
-	_scan_left = 0.0
+	_scan_cursor = 0
 
 
 func _row(handle: Body, pony: Node3D, id: String) -> Types.ActReady:
@@ -442,11 +423,12 @@ func _clear() -> void:
 	for value: Variant in _handles.values():
 		_unwatch(value as Body)
 	_rows.clear()
+	_row_by_id.clear()
 	_bodies.clear()
 	_handles.clear()
 	_synced.clear()
 	_shape_identities.clear()
-	_cancel_pass()
+	_scan_cursor = 0
 	_free_stale()
 
 

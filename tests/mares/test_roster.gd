@@ -152,7 +152,7 @@ func run() -> void:
 	_check_nodes_created()
 	_check_nodes_removed()
 	_check_non_target()
-	_check_scan_slicing()
+	_check_one_mare_per_tick()
 	_check_duplicate_id()
 	_check_smack_feed()
 	_check_heat_wiring()
@@ -185,15 +185,16 @@ func _pony(id: String, young := false) -> FakePony:
 	return pony
 
 
-## Drive physics ticks until the active roster pass publishes. A large `dt` starts the next pass.
-func _scan_roster(dt := 1.1, roster: MARES = null) -> void:
+## Drive ticks until the scan cursor wraps: one mare per tick, then the wrap that prunes lost
+## bodies. `dt` is accepted so the body-change callers keep their shape; the scan no longer uses it.
+func _scan_roster(_dt := 0.0, roster: MARES = null) -> void:
 	var service: MARES = _mares if roster == null else roster
-	service._physics_process(dt)
-	for _tick: int in 128:
-		if not bool(service.get("_scanning")):
-			return
+	var bound := maxi(_world.mares.size() * 2, 2)
+	for _tick: int in bound:
 		service._physics_process(1.0 / 60.0)
-	fail("the roster pass did not finish")
+		if int(service.get("_scan_cursor")) == 0:
+			return
+	fail("the roster cycle did not wrap")
 
 
 ## Durable readiness: identity through the gate plus the relationship row, not the live flags.
@@ -299,13 +300,13 @@ func _check_non_target() -> void:
 	pony.free()
 
 
-## The pass spans physics ticks, walks two mares a tick and keeps the previous snapshot
-## published until it finishes.
-func _check_scan_slicing() -> void:
+## One mare is walked per physics tick and a row is published as soon as she is reached. A cycle
+## wrap is the only purge: a body the fresh roster lost leaves then, not on the first tick.
+func _check_one_mare_per_tick() -> void:
 	var old := _pony(MARE_ID)
 	_world.mares = [old]
-	_scan_roster()
-	check_size(_mares.all_act_ready(), 1, "the first pass publishes its row")
+	_scan_roster(0.0)
+	check_size(_mares.all_act_ready(), 1, "the first cycle publishes her row")
 	var fresh: Array[FakePony] = []
 	var levels: Dictionary = _context.state["bond_levels"]
 	for i: int in 6:
@@ -313,20 +314,18 @@ func _check_scan_slicing() -> void:
 		levels[id] = {"love": 4}
 		fresh.append(_pony(id))
 	_world.mares = fresh
-	_mares._physics_process(1.1)
-	check(bool(_mares.get("_scanning")), "a six-mare pass needs more than one tick")
-	check_size(_mares.get("_scan_seen") as Dictionary, 2, "one tick walks two mares")
-	check_size(_mares.all_act_ready(), 1, "the previous rows stay published mid-pass")
-	check_eq(str(_mares.all_act_ready()[0].id), MARE_ID, "the old row is still the published one")
+	_mares._physics_process(1.0 / 60.0)
+	check_eq(int(_mares.get("_scan_cursor")), 1, "one tick advances the cursor by one mare")
+	check_size(_mares.all_act_ready(), 2, "the reached mare's row is published at once")
 	var handles: Dictionary = _mares.get("_handles")
-	check(handles.has(MARE_ID), "the old body stays in the live map mid-pass")
-	check(handles.has("slice_0"), "the first sliced mare joins the live map")
-	check(not handles.has("slice_2"), "a mare the pass has not reached yet is not in the map")
-	_scan_roster()
-	check_size(_mares.all_act_ready(), 6, "the finished pass publishes every ready mare")
+	check(handles.has(MARE_ID), "the old body stays in the live map until the wrap")
+	check(handles.has("slice_0"), "the first mare joins the live map")
+	check(not handles.has("slice_1"), "a mare the scan has not reached is not in the map")
+	_scan_roster(0.0)
+	check_size(_mares.all_act_ready(), 6, "the completed cycle lists every ready mare")
 	check(not (_mares.get("_handles") as Dictionary).has(MARE_ID),
-		"a mare the new pass lost is gone after the publish")
-	check((_mares.get("_handles") as Dictionary).has("slice_5"), "the last sliced mare is published")
+		"a mare the new cycle lost is gone after the wrap")
+	check((_mares.get("_handles") as Dictionary).has("slice_5"), "the last mare is in the map")
 	for pony: FakePony in fresh:
 		pony.free()
 	old.free()
@@ -416,20 +415,21 @@ func _check_heat_wiring() -> void:
 	pony.free()
 
 
-## A body the pass lost before its seat was withdrawn is erased from the live map without a typed
-## call on the freed node, and the pass still publishes.
+## A body the scan lost before its seat was withdrawn is erased from the live map without a typed
+## call on the freed node, and the wrap still publishes.
 func _check_freed_body_dropped() -> void:
 	var tails := StubTails.new()
 	var roster := MARES.new(_make_initiator, tails)
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster(0.0, roster)
-	check(tails.presented.has(pony), "the pass presents a live adult mare's tail")
+	check(tails.presented.has(pony), "the scan presents a live adult mare's tail")
 	_world.mares = []
 	pony.free()
-	_scan_roster(1.1, roster)
-	check(not bool(roster.get("_scanning")), "the pass drops a freed body and completes")
+	_scan_roster(0.0, roster)
+	check_eq(int(roster.get("_scan_cursor")), 0, "the wrap leaves the cursor ready for the next cycle")
 	check_empty(roster.get("_bodies") as Dictionary, "the freed body leaves the live map")
+	check_empty(roster.get("_rows") as Array, "the freed body leaves the published rows")
 	check_empty(tails.withdrawn, "a freed body is not handed to withdraw")
 	roster.free()
 	tails.free()
@@ -472,8 +472,8 @@ func _check_body_swap_rebuild() -> void:
 	swap.free()
 
 
-## A body-change signal forces the next physics tick to re-run the pass instead of waiting out the
-## scan interval, so the replacement's nodes land inside the Act's resume grace.
+## A body-change signal forces the next physics tick to re-run the cycle instead of waiting for the
+## cursor to reach her, so the replacement's nodes land inside the Act's resume grace.
 func _check_transform_forces_pass() -> void:
 	var tails := StubTails.new()
 	var roster := MARES.new(_make_initiator, tails)
@@ -484,9 +484,8 @@ func _check_transform_forces_pass() -> void:
 	var swap := _pony(MARE_ID)
 	handle.commit_transform(swap, BODY_FORM.default_form(swap))
 	_world.mares = [swap]
-	check_approx(float(roster.get("_scan_left")), 0.0, "a body change clears the scan wait")
-	roster._physics_process(0.0)
-	check(not bool(roster.get("_scanning")), "the forced pass finishes in the same tick")
+	check_eq(int(roster.get("_scan_cursor")), 0, "a body change resets the scan cursor")
+	roster._physics_process(1.0 / 60.0)
 	check_not_null(swap.get_node_or_null(HEAT.NODE_NAME), "the replacement gets its heat node now")
 	check(tails.presented.has(swap), "the replacement's tail is presented now")
 	roster.free()

@@ -1,9 +1,10 @@
 # Mares
 
 `mares` is the one roster over live mares and their act readiness, the lifecycle of the per-mare
-nodes, and the permanent identity gate. It walks the world's live mare list once a second, spread
-over physics ticks, so a full roster is never reconciled in one frame; a mare added by another mod
-or spawned without a hook is still found. A provider id with no live body keeps no row.
+nodes, and the permanent identity gate. It walks one live mare per physics tick and wraps the live
+list, so the whole roster is re-asked continuously over a cycle rather than in one frame; a mare
+added by another mod or spawned without a hook is still found. A provider id with no live body keeps
+no row.
 
 ## Readiness
 
@@ -13,7 +14,7 @@ and the relationship row (romance eligible and the love level meeting the Promis
 awake and not held. The world gate is `world`'s; "an act is live" is `act_lock`'s.
 
 `all_act_ready()` returns the reused, read-only row array. The roster holds the shared body handle
-for every live id and asks `reconciled(handle)` whether a presented body has been through a pass;
+for every live id and asks `reconciled(handle)` whether a presented body has been through a scan;
 the Act waits on that after a body swap instead of resolving a node. Two live bodies can share a
 stable id while a provider stages a shape: the identity handle the body component holds is the
 authority, and the roster does not answer with a body the handle does not present.
@@ -74,11 +75,12 @@ belong to the Act consent part, which reads the block through `config`.
 
 ## Reads and caching
 
-Nothing here is stored or saved. A live body's identity facts are read from its handle at use, and
-the provider assertion and participation block are read from `config` at use, so a new identity or
-a settings edit is seen by the next read. The shape identities used for a body that is not spawned
-are cached for one world and cleared with it. A settings or provider edit asks the next scan to
-re-ask the gate, so a veto or a new allowance takes effect on the next frame.
+Anything stored here is process memory, never a file. A live body's identity facts are read from
+its handle at use, and the provider assertion and participation block are read from `config` at use,
+so a new identity or a settings edit is seen by the next read. The shape identities used for a body
+that is not spawned are cached for one world and cleared with it. A settings or provider edit
+restarts the scan from the first mare, so a veto or a new allowance takes effect when the scan
+reaches her, within one roster cycle.
 
 ## Boundary
 

@@ -24,6 +24,7 @@ reads those through the body handle and writes the hair link and dock only; the 
 
 The roster is the driver: it presents a mare's seat when she is an adult and withdraws it when she is
 not, so the seat is available whether or not her anatomy is shown and an anatomy opt-out never
-withdraws it. A revised form re-resolves her fit and updates the row in place. Settings edits and
-debug placement edits refresh the live rows; a slider pass rebuilds her dock once after it settles.
-The debug placement editor reads the seat and dock answers from the service.
+withdraws it. A revised form re-resolves her fit and updates the row in place; a fit and form
+revision that still match the row are left alone, because nothing about the seat can have moved.
+Settings edits and debug placement edits refresh the live rows; a slider pass rebuilds her dock once
+after it settles. The debug placement editor reads the seat and dock answers from the service.

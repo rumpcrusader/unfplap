@@ -65,7 +65,9 @@ already tracked. A pony whose identity flags miss her written age carries no pro
 enters as a base entry. The one `default` entry is the global profile and enumerators skip it;
 `anon` is an internal placement scope, never an entry. A lookup returns a complete record whether or
 not the id is already in the cast, so a caller never branches on known/unknown, and a queried
-unknown id does not join the cast.
+unknown id does not join the cast. A lookup the cast does not hold is memoised for the current
+settings generation and provider revision, so a hot scan pays a lookup instead of rebuilding a
+template.
 A record exposes her name, the resolved preference, consent, participation and identity blocks, her
 pose blocks, her placement for a body fit, the timing values and the raw merged template. A base
 mare's name is the one the game gives her; a provider or live mare takes her provider's name.

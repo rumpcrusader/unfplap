@@ -234,6 +234,11 @@ var _chars: Dictionary[String, TYPES.CharacterConfiguration] = {}
 var _chars_generation := -1
 var _chars_revision := -1
 var _char_stamp: Dictionary = {}
+## Id -> the record a lookup built while the cast did not hold it, for one settings generation and
+## provider revision. The cast is still the authority; this only keeps a hot lookup from rebuilding
+## a template the cast never received.
+var _lookup: Dictionary[String, TYPES.CharacterConfiguration] = {}
+var _lookup_stamp := -1
 
 
 func _init() -> void:
@@ -330,6 +335,8 @@ func _write(data: Dictionary) -> void:
 	_cache = data
 	generation += 1
 	placement_revision += 1
+	_lookup.clear()
+	_lookup_stamp = -1
 	_apply_values_from(_cache)
 	if not FILE_IO.write_pair(FILE_IO.paths(), DOCUMENT.settings_document(_cache),
 			DOCUMENT.characters_document(_cache)):
@@ -555,6 +562,8 @@ func _draft() -> Dictionary:
 func _load() -> void:
 	_loaded = true
 	generation += 1
+	_lookup.clear()
+	_lookup_stamp = -1
 	var paths := FILE_IO.paths()
 	var loaded := DOCUMENT.load(paths, _decl_order)
 	var data: Dictionary = loaded["data"]
@@ -573,18 +582,28 @@ func _load() -> void:
 
 
 # ---------------------------------------------------------------- the merged cast
-## The complete record for any id. A known id returns the shared entry; an unknown one gets a fresh
-## record and is not added to the cast.
+## The complete record for any id. An id the cast holds returns its shared entry; every other id is
+## kept for this generation and provider revision so a repeated lookup does not build a template
+## again. An unknown id still does not join the cast.
 func char(id: String) -> TYPES.CharacterConfiguration:
+	var stamp := _stamp()
 	var existing: Variant = _chars.get(id)
 	if existing is TYPES.CharacterConfiguration:
 		var c := existing as TYPES.CharacterConfiguration
-		if int(_char_stamp.get(id, -1)) != _stamp():
+		if int(_char_stamp.get(id, -1)) != stamp:
 			PROFILE.refresh_character(c, _read(), generation, PROVIDERS.revision, true)
-			_char_stamp[id] = _stamp()
+			_char_stamp[id] = stamp
 		return c
-	return PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
+	if _lookup_stamp != stamp:
+		_lookup.clear()
+		_lookup_stamp = stamp
+	var memo: Variant = _lookup.get(id)
+	if memo is TYPES.CharacterConfiguration:
+		return memo as TYPES.CharacterConfiguration
+	var made := PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
 		_placement_for(id), PROFILE.is_known(id), _placement_override_for(id))
+	_lookup[id] = made
+	return made
 
 
 ## Add or refresh a live adult mare in the merged cast, then notify.
@@ -599,6 +618,7 @@ func track(id: String) -> void:
 		_chars[id] = PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
 			_placement_for(id), true)
 	_char_stamp[id] = _stamp()
+	_lookup.erase(id)
 	CHANGE.notify()
 
 
@@ -646,6 +666,8 @@ func _rebuild_chars() -> void:
 				_placement_override_for(id))
 		_char_stamp[id] = _stamp()
 	_chars = next
+	_lookup.clear()
+	_lookup_stamp = -1
 
 
 func _placement_for(id: String) -> Callable:
@@ -709,6 +731,8 @@ func _on_providers_changed() -> void:
 	placement_revision += 1
 	_chars_generation = -1
 	_char_stamp.clear()
+	_lookup.clear()
+	_lookup_stamp = -1
 	CHANGE.notify()
 
 

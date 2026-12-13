@@ -52,11 +52,25 @@ eye line and forced aim, and the game camera he already carries becomes the shot
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
 mattress. The pose row chooses the camera's base point: the face-sit reads the live act body's eye
-once it settles, and an authored edge holds the source base until the target cut; the missionary
-keeps the rig the placement shaped. The lean blends the pose's authored shot bases and their
-travel — start at rest, the front shot on W, the back shot on S and the side shots on Q/E — so the
-view follows the authored look path instead of holding the start aim, and the thrust bob dips it. The scene snapshot gives his spot and hers back at the exit; the view gives the camera's
-own local transform back, and the placement gives the eye line and the aim back before it.
+once it settles and aims the face contact at her live opening (his mouth until the anatomy writes
+one), keeping a short standoff so a full lean presses her without putting the camera inside her; an
+authored edge holds the source base until the target cut; the missionary keeps the rig the placement
+shaped. The lean blends the pose's authored shot bases and their travel — start at rest, the front
+shot on W, the back shot on S and the side shots on Q/E — so the view follows the authored look path
+instead of holding the start aim, and the thrust bob dips it. The face-sit and cowgirl take the
+forward press only; their side shots and side lean stay off. The scene snapshot gives his spot and
+hers back at the exit; the view gives the camera's own local transform back, and the placement gives
+the eye line and the aim back before it.
+
+The internal cowgirl arrangement is a bed pose with its own authored asset and the missionary
+recipe. Her hips take a share of the anatomy adapter's wanted pelvis offset against that offset while
+his act body takes the rest, so the stroke closes from both sides and reads as her riding; the pose's
+bed modifier adds the pelvis pitch and a spine-only rise. It takes the forward lean only; the side
+lean and side shots are off. The kiss key still takes a centered kiss. It is reached by the debug
+pair edge from missionary, not by an offer. The anatomy placement trim follows the pose's
+`contact.trims`: the lying missionary trim, or the sitting placement the face-sit and cowgirl use;
+the bed fold colour stays on for all three. Those two poses use the standing tail aside/up instead
+of the lying tail lay, so the tail clears the bed and the rump.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or

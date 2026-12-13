@@ -7,6 +7,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MISSIONARY_ANON := preload("res://mods/unfplap/act/pose/missionary_anon.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 const NO_CHANNEL := {}
 
@@ -47,9 +48,22 @@ func apply_channel(view: POSE_VIEW) -> void:
 	var channel := _anon_channel()
 	match str(channel.get("kind", "hold")):
 		"blend":
-			_body.set_pose_assets(_session._from_asset, _session._target_asset,
-				clampf(view.weight, 0.0, 1.0))
-			_body.set_weight(clampf(view.weight, 0.0, 1.0))
+			var blend := clampf(view.weight, 0.0, 1.0)
+			_body.set_pose_assets(_session._from_asset, _session._target_asset, blend)
+			_body.set_weight(blend)
+			# The cowgirl share eases with the side that owns it: on the way in Anon gives it up as
+			# her ride comes in, and on the way out he takes it back. Without this the share changes
+			# in one frame when the edge completes and his pelvis snaps.
+			var share_profile := str(anon.get("profile", ""))
+			var share_weight := blend
+			if str(view.from_id) == CATALOG.COWGIRL and str(view.to_id) != CATALOG.COWGIRL:
+				share_profile = CATALOG.COWGIRL
+				share_weight = 1.0 - blend
+			elif str(view.to_id) == CATALOG.COWGIRL \
+					and str(view.from_id) != CATALOG.COWGIRL:
+				share_profile = CATALOG.COWGIRL
+				share_weight = blend
+			_body.pose_changed(share_profile, share_weight)
 		"switch":
 			var switched := str(channel.get("profile", ""))
 			if switched.is_empty():

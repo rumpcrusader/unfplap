@@ -16,9 +16,12 @@ func run(host: HOST) -> String:
 	if not is_instance_valid(WORLD.player_rig()):
 		return "Player not ready."
 	var aimed := host.aimed_mare()
-	if not aimed.message.is_empty():
+	var target: Node = aimed.pony
+	if not is_instance_valid(target):
+		target = _act_target(host)
+	if not is_instance_valid(target):
 		return aimed.message
-	var data := _data(host, aimed.pony)
+	var data := _data(host, target)
 	var rows: Array[String] = []
 	for section: Variant in data.get("sections", []):
 		if not section is Dictionary:
@@ -27,8 +30,20 @@ func run(host: HOST) -> String:
 		rows.append(str(item.get("title", "")))
 		for row: Variant in item.get("rows", []):
 			rows.append("  " + str(row))
-	L.block("DATA " + str(aimed.pony.name), rows)
-	return "Data written to the debug log for %s." % str(aimed.pony.name)
+	L.block("DATA " + str(target.name), rows)
+	return "Data written to the debug log for %s." % str(target.name)
+
+
+## The live act's own mare, so the Act page can print her rows even when the crosshair is on the
+## bed instead of her. The aimed mare still wins when there is one.
+func _act_target(host: HOST) -> Node:
+	var act := host.live_act() as ACT
+	if not is_instance_valid(act):
+		return null
+	var ctx: Variant = act.context()
+	if ctx == null or ctx.mare == null:
+		return null
+	return (ctx.mare as BODY).debug_node()
 
 
 ## The structured per-mare collector; its `ACT` section exists only for the live act's target.
@@ -126,8 +141,12 @@ func _act_rows(act: ACT) -> Array[String]:
 		for row: Variant in ctx.body_session.debug_face_rows():
 			rows.append("  " + str(row))
 	if ctx.pose != null and view != null:
+		var diagnostics: Variant = ctx.pose.debug_diagnostics()
 		rows.append("pose state:")
-		for row: Variant in ctx.pose.debug_diagnostics().debug_state_rows(int(view.pose_state)):
+		for row: Variant in diagnostics.debug_state_rows(int(view.pose_state)):
+			rows.append("  " + str(row))
+		rows.append("gaze:")
+		for row: Variant in diagnostics.debug_gaze_rows():
 			rows.append("  " + str(row))
 	return rows
 

@@ -372,4 +372,27 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.num("return_speed", "presentation.standing.smack.return_speed",
 		"Return speed", "Strike speed in metres per second.", POSES, "Standing › Smack") \
 		.with_unit("m/s").with_step(0.1).as_debug())
+
+	## Share of the wanted pelvis offset the cowgirl ride takes on her hips instead of his body.
+	out.append(TYPES.num("ride_hip_share", "presentation.cowgirl.ride_hip_share",
+		"Hip share",
+		"How much of the stroke's pelvis motion her hips take instead of Anon's. 0 keeps it on his body; 1 rides fully on hers.",
+		POSES, "Cowgirl") \
+		.with_range(0.0, 1.0).with_step(0.01).with_slider().as_debug())
+
+	## Pelvis pitch the cowgirl ride reaches at full depth.
+	out.append(TYPES.num("ride_pitch_deg", "presentation.cowgirl.ride_pitch_deg",
+		"Pelvis pitch", "Pitch her pelvis at full depth.", POSES, "Cowgirl") \
+		.with_unit("°").with_step(0.5).with_range(-30.0, 30.0).as_debug())
+
+	## How softly the cowgirl ride eases her hips toward the wanted offset.
+	out.append(TYPES.num("ride_smoothing_s", "presentation.cowgirl.ride_smoothing_s",
+		"Ride smoothing", "How softly her hips follow the stroke.", POSES, "Cowgirl") \
+		.with_unit("s").with_step(0.01).with_range(0.01, 0.5).as_debug())
+
+	## Upper-body rise the cowgirl ride reaches at full depth; it never moves her opening.
+	out.append(TYPES.num("ride_torso_m", "presentation.cowgirl.ride_torso_m",
+		"Torso bob", "Small upper-body rise at full depth; it does not move the opening.",
+		POSES, "Cowgirl") \
+		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 	return out

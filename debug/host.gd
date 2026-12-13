@@ -250,6 +250,25 @@ func facesit_available() -> bool:
 	return id == CATALOG.MISSIONARY or id == CATALOG.BED_FACESIT
 
 
+## The cowgirl toggle's wheel gate: its pair is live on a desktop human act and the authored pose
+## and the rig both answer ready. A released readiness keeps the slot off, as does a missing asset.
+func cowgirl_available() -> bool:
+	var ctx := context()
+	if ctx == null or ctx.pose == null:
+		return false
+	if ctx.metrics.player_pony or ctx.headset_view:
+		return false
+	var view: Variant = ctx.pose.view()
+	var id := str(view.id) if view != null else ""
+	if id != CATALOG.MISSIONARY and id != CATALOG.COWGIRL:
+		return false
+	var readiness := ctx.pose.readiness()
+	if readiness == null:
+		return false
+	return readiness.asset_verdict(CATALOG.COWGIRL).ok \
+		and readiness.rig_verdict(CATALOG.COWGIRL).ok
+
+
 ## The glance toggle's wheel gate: the live view is the standing family.
 func glance_available() -> bool:
 	var ctx := context()

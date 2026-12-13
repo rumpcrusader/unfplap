@@ -1,6 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The bed face-sit debug action: the pair toggle, its view guard and the pose part's refusal
-## message. Pure fakes; no game scene. The refusal order itself is the pose suite's.
+## The internal bed pose debug actions: the face-sit and cowgirl pair toggles, their view and
+## readiness guards, and the pose part's refusal message. Pure fakes; no game scene. The refusal
+## order itself is the pose suite's.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/debug/test_face_sit_action.gd
 
@@ -13,6 +14,23 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 
+## The readiness the cowgirl gate reads, forced ready: its asset is not authored yet, so the gate
+## needs a double that answers both verdicts without a pose engine.
+class FakeReadiness extends "res://mods/unfplap/act/pose/types.gd".PoseReadiness:
+	func _init() -> void:
+		super(null, null)
+
+	func asset_verdict(_candidate := "") -> PT.PoseVerdict:
+		var verdict := PT.PoseVerdict.new()
+		verdict.ok = true
+		return verdict
+
+	func rig_verdict(_candidate := "") -> PT.PoseVerdict:
+		var verdict := PT.PoseVerdict.new()
+		verdict.ok = true
+		return verdict
+
+
 ## The pose part the action asks: the live view and one edge request. It is a real pose part type,
 ## so the act's typed context accepts it; every other member is the part's unused surface.
 class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
@@ -21,6 +39,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	var result_reason := ""
 	var target := ""
 	var requests := 0
+	var readiness_value: PT.PoseReadiness = null
 
 	func sway_offset() -> Vector3:
 		return Vector3.ZERO
@@ -87,7 +106,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 		return null
 
 	func readiness() -> PT.PoseReadiness:
-		return null
+		return readiness_value
 
 	func debug_diagnostics() -> PT.PoseDiagnostics:
 		return null
@@ -176,11 +195,28 @@ func _check_gate() -> void:
 	act.ctx.pose = pose
 	executor.host = HOST.new()
 	check(not executor.facesit_available(), "no live act closes the face-sit gate")
+	check(not executor.cowgirl_available(), "no live act closes the cowgirl gate")
 	executor.host.act = func() -> Node: return act
 	pose.view_id = CATALOG.STANDING
 	check(not executor.facesit_available(), "a standing view closes the face-sit gate")
+	check(not executor.cowgirl_available(), "a standing view closes the cowgirl gate")
 	pose.view_id = CATALOG.MISSIONARY
 	check(executor.facesit_available(), "a missionary view opens the face-sit gate")
+	check(not executor.cowgirl_available(),
+		"a missionary view without readiness keeps the cowgirl gate closed")
+	pose.readiness_value = FakeReadiness.new()
+	check(executor.cowgirl_available(), "a ready pose and rig open the cowgirl gate")
+	pose.view_id = CATALOG.COWGIRL
+	check(executor.cowgirl_available(), "a cowgirl view keeps its gate open")
+	pose.view_id = CATALOG.MISSIONARY
+	act.ctx.metrics.player_pony = true
+	check(not executor.cowgirl_available(), "a pony player closes the cowgirl gate")
+	act.ctx.metrics.player_pony = false
+	act.ctx.headset_view = true
+	check(not executor.cowgirl_available(), "a headset eye closes the cowgirl gate")
+	act.ctx.headset_view = false
+	pose.readiness_value = null
+	check(not executor.cowgirl_available(), "a released readiness closes the cowgirl gate")
 	pose.view_id = CATALOG.BED_FACESIT
 	check(executor.facesit_available(), "a face-sit view keeps the gate open")
 	root.remove_child(executor)
@@ -226,6 +262,37 @@ func _check_action() -> void:
 	check(pose.requests == 3, "a refused action still asks the pose part")
 	check(refused == "Pose refused: a kiss is running.",
 		"the action returns the refusal reason")
+
+	pose.result_code = "ok"
+	pose.result_reason = ""
+	executor.host.act = Callable()
+	guard = TABLE.run("cowgirl_variant", executor)
+	check(pose.requests == 3, "a host without a live act asks the cowgirl edge nothing")
+	check(guard == "No act.", "a host without a live act is refused for cowgirl")
+	executor.host.act = func() -> Node: return act
+
+	pose.view_id = CATALOG.STANDING
+	guard = TABLE.run("cowgirl_variant", executor)
+	check(pose.requests == 3, "a standing view asks the cowgirl edge nothing")
+	check(guard == "Only in a missionary act.", "a standing view is refused for cowgirl")
+
+	pose.view_id = CATALOG.MISSIONARY
+	result = TABLE.run("cowgirl_variant", executor)
+	check(pose.requests == 4 and pose.target == CATALOG.COWGIRL,
+		"the cowgirl action requests cowgirl from missionary")
+	check(result == "Pose cowgirl: ok.", "the cowgirl action returns the human result")
+
+	pose.view_id = CATALOG.COWGIRL
+	TABLE.run("cowgirl_variant", executor)
+	check(pose.requests == 5 and pose.target == CATALOG.MISSIONARY,
+		"the cowgirl action requests missionary from cowgirl")
+
+	pose.result_code = "refused"
+	pose.result_reason = "the pose is not steady"
+	var cowgirl_refused := TABLE.run("cowgirl_variant", executor)
+	check(pose.requests == 6, "a refused cowgirl action still asks the pose part")
+	check(cowgirl_refused == "Pose refused: the pose is not steady.",
+		"the cowgirl action returns the refusal reason")
 	act.free()
 	root.remove_child(executor)
 	executor.free()

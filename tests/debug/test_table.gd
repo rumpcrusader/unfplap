@@ -20,11 +20,15 @@ class PhaseNode extends Node:
 ## The pose gate the wheel asks while it builds the Act page.
 class PoseNode extends Node:
 	var facesit := false
+	var cowgirl := false
 	var glance := false
 	var shape := false
 
 	func facesit_available() -> bool:
 		return facesit
+
+	func cowgirl_available() -> bool:
+		return cowgirl
 
 	func glance_available() -> bool:
 		return glance
@@ -67,21 +71,31 @@ func _check_pages() -> void:
 		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
 		"force_tolerance_stop", "force_act_face", "deep_stretch", "reload_pose"],
 		"the face-sit slot joins the Act page in its pair")
+	check(not TABLE.wheel_actions("act", gate).has("cowgirl_variant"),
+		"the cowgirl slot stays off the Act page while its asset and rig are not ready")
 	check(not TABLE.wheel_actions("mare", gate).has("facesit_variant"),
 		"the face-sit slot stays on the Act page")
+	gate.cowgirl = true
+	check(TABLE.wheel_actions("act", gate) == [
+		"show_data", "force_climax", "facesit_variant", "cowgirl_variant",
+		"force_tolerance_warning", "force_tolerance_stop", "force_act_face", "deep_stretch",
+		"reload_pose"], "the cowgirl slot joins the Act page beside the face-sit")
+	check(not TABLE.wheel_actions("mare", gate).has("cowgirl_variant"),
+		"the cowgirl slot stays on the Act page")
 	gate.glance = true
 	check(TABLE.wheel_actions("act", gate) == [
-		"show_data", "force_climax", "facesit_variant", "force_tolerance_warning",
-		"force_tolerance_stop", "force_act_face", "force_glance", "deep_stretch",
-		"reload_pose"],
+		"show_data", "force_climax", "facesit_variant", "cowgirl_variant",
+		"force_tolerance_warning", "force_tolerance_stop", "force_act_face", "force_glance",
+		"deep_stretch", "reload_pose"],
 		"the glance slot joins the Act page in a standing act")
 	check(not TABLE.wheel_actions("mare", gate).has("force_glance"),
 		"the glance slot stays on the Act page")
 	gate.shape = true
 	check(TABLE.wheel_actions("act", gate) == [
-		"show_data", "force_climax", "facesit_variant", "form_true", "form_name",
-		"force_tolerance_warning", "force_tolerance_stop", "force_act_face", "force_glance",
-		"deep_stretch", "reload_pose"], "the form slots join the Act page with a shape source")
+		"show_data", "force_climax", "facesit_variant", "cowgirl_variant", "form_true",
+		"form_name", "force_tolerance_warning", "force_tolerance_stop", "force_act_face",
+		"force_glance", "deep_stretch", "reload_pose"],
+		"the form slots join the Act page with a shape source")
 	check(not TABLE.wheel_actions("mare", gate).has("form_true"),
 		"the form slots stay on the Act page")
 	gate.free()
@@ -121,6 +135,13 @@ func _check_registry() -> void:
 		"the face-sit action has its wheel label")
 	check(str(facesit.get("requires", "")) == "facesit_pose",
 		"the face-sit action names its pose gate")
+	var cowgirl: Dictionary = TABLE.ACTIONS.get("cowgirl_variant", {})
+	check(not cowgirl.is_empty(), "the cowgirl action is registered")
+	check(not bool(cowgirl.get("panel", true)), "the cowgirl action is wheel-only")
+	check(str(cowgirl.get("short", "")) == "Cowgirl",
+		"the cowgirl action has its wheel label")
+	check(str(cowgirl.get("requires", "")) == "cowgirl_pose",
+		"the cowgirl action names its pose gate")
 	for name: String in TABLE.ACTIONS:
 		if name.begins_with("anatomy_") or name.begins_with("tail_") \
 				or name.begins_with("placement_"):

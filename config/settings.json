@@ -124,6 +124,12 @@
 	},
 	"perf_mode": "none",
 	"presentation": {
+		"cowgirl": {
+			"ride_hip_share": 0.7,
+			"ride_pitch_deg": 4.0,
+			"ride_smoothing_s": 0.08,
+			"ride_torso_m": 0.015
+		},
 		"missionary": {
 			"anon_size_match": 0.5,
 			"disable_fold_coloring": true,

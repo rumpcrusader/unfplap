@@ -30,9 +30,11 @@ var _built_rig_id := ""
 var _built_fit_id := ""
 ## True from `begin_act()` until the internal shell's `end()`; `act` mode hides outside it.
 var act_presented := false
-## The pose presentation the placement trim and the grip padding follow. The act stage hands only
-## the family word and the bed frame; this controller keeps no phase, target or contact.
+## The pose presentation the placement trim and the grip padding follow. The act stage hands the
+## family word, the bed frame and the spec's `contact.trims`; this controller keeps no phase,
+## target or contact.
 var _pose_family := ""
+var _pose_trim := ""
 var _pose_bed_frame: Variant = null
 ## The fold-coloring state the live material was built with; the act's family edge rebuilds it.
 var _fold_missionary := false
@@ -139,7 +141,7 @@ func refresh_handle(value: Body) -> void:
 		return
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 	if coat != null:
 		coat.set_mesh(mesh, attach.skeleton)
 	if coat_line != null:
@@ -186,9 +188,10 @@ func end_act() -> void:
 
 ## The act stage's pose presentation for the placement trim and the grip padding. A family change
 ## rebuilds the material once; a bed frame arriving later only moves the live trim.
-func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
-	var changed := _pose_family != family
+func set_pose_frame(family: String, bed_frame: Variant = null, trim := "") -> void:
+	var changed := _pose_family != family or _pose_trim != trim
 	_pose_family = family
+	_pose_trim = trim
 	if bed_frame is Transform3D:
 		_pose_bed_frame = bed_frame
 	if changed:
@@ -285,7 +288,7 @@ func _attach() -> void:
 	var current := handle()
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 	shapes.set_mesh(mesh)
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
@@ -320,7 +323,7 @@ func _process(delta: float) -> void:
 	PERF.begin("anatomy_process")
 	coat.tick()
 	coat.debug_tick()
-	placement.tick(_missionary_pose(), _pose_depth(), _bed_frame_value())
+	placement.tick(_missionary_place(), _pose_depth(), _bed_frame_value())
 	coat_line.set_enabled(_coat_line_on)
 	coat_line.tick(attach.visible())
 	_debug_line_tick(delta)
@@ -350,9 +353,17 @@ func _act_visible() -> bool:
 	return _anatomy_mode == "act" and act_presented
 
 
-## The act-only placement trim. The lying missionary pose tilts her pelvis, so the rigged vulva can
-## sit a little high/low or face the wrong way; these values move only the anatomy mesh.
-func _missionary_pose() -> bool:
+## The act-only placement trim. The lying missionary pose tilts her pelvis, so the rigged vulva
+## can sit high/low or face the wrong way; these values move only the anatomy mesh. A sitting pose
+## passes its own trim word, so the saved placement stands.
+func _missionary_place() -> bool:
+	return act_presented and _pose_trim == "missionary"
+
+
+## The bed fold material: the missionary, face-sit and cowgirl all present the bed anatomy, but
+## only the lying missionary moves the mesh. The fold keeps the clitoris from reading through the
+## vulva; the sitting poses keep it while leaving the placement at rest.
+func _missionary_fold() -> bool:
 	return act_presented and _pose_family == "bed"
 
 
@@ -366,11 +377,11 @@ func _bed_frame_value() -> Variant:
 
 func _apply_place() -> void:
 	if placement != null:
-		placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
+		placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 
 
 func _apply_material() -> void:
-	_fold_missionary = _missionary_pose()
+	_fold_missionary = _missionary_fold()
 	if appearance != null:
 		appearance.apply_material(_fold_missionary)
 	if teats != null and appearance != null:
@@ -381,7 +392,7 @@ func _apply_material() -> void:
 
 ## The fold hack is per material build, so only the act's family edge rebuilds it, never a tick.
 func _sync_fold_coloring() -> void:
-	if _missionary_pose() == _fold_missionary or not is_attached():
+	if _missionary_fold() == _fold_missionary or not is_attached():
 		return
 	_apply_material()
 
@@ -557,7 +568,7 @@ func wink_burst(count: int) -> void:
 ## Open the lips to the shaft's actual radius. The shape module converts world metres to mesh
 ## units and applies the hug padding.
 func set_grip(shaft_radius: float) -> void:
-	shapes.set_grip(shaft_radius, _missionary_pose())
+	shapes.set_grip(shaft_radius, _missionary_place())
 	_apply_body_coat()
 
 

@@ -12,6 +12,8 @@ const STANDING := "standing"
 const STANDING_ORAL := "standing_oral"
 ## The internal bed face-sit: its own authored bed asset, reached only by the debug pair edge.
 const BED_FACESIT := "bed_facesit"
+## The internal bed cowgirl: its own authored bed asset, reached only by its edge pair.
+const COWGIRL := "cowgirl"
 
 const POSE_KEYS := {
 	MISSIONARY: ["nuzzle_scale", "nuzzle_period", "nuzzle_duration"],

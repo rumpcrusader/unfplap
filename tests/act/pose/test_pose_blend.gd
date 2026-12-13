@@ -528,8 +528,8 @@ func _check_shipped_driver() -> void:
 	_free_graph(made)
 
 
-## The face-sit recipe is a separate driver: it loads from its own path and its overlay leaves the
-## head alone instead of running the missionary gaze at Anon.
+## The face-sit recipe is a separate driver: it loads from its own path and shares the missionary
+## gaze/nuzzle overlay, so her face follows Anon instead of the game's idle attention.
 func _check_facesit_driver() -> void:
 	var made := _graph()
 	var sk: Skeleton3D = made["sk"]
@@ -543,9 +543,9 @@ func _check_facesit_driver() -> void:
 	var neck := sk.find_bone("pony_neck1")
 	var before := sk.get_bone_pose(neck)
 	driver.apply_overlay(pose_node._rig, sk, 1.0,
-		{"look_point": Vector3(1.0, 2.0, 3.0)})
-	check(sk.get_bone_pose(neck).is_equal_approx(before),
-		"the face-sit overlay leaves her head alone")
+		{"look_point": Vector3(1.0, 2.0, 3.0), "config": CATALOG.defaults(CATALOG.MISSIONARY)})
+	check(not sk.get_bone_pose(neck).is_equal_approx(before),
+		"the face-sit overlay aims her head instead of leaving it alone")
 	_free_graph(made)
 
 

@@ -60,6 +60,8 @@ var player_pony := false
 var headset := false
 ## The meter depth the view's speed read differences, written from the step's record.
 var _meter_depth := 0.0
+## The live vulva point the face-sit camera aims at, from the anatomy stage's frame.
+var anatomy_opening := Vector3.INF
 
 ## The one act view. It owns the view node and every live offset; this facade owns the lean.
 var view: CameraView = null
@@ -248,6 +250,7 @@ func tick(tick: T.Tick) -> void:
 	player_pony = tick.player_pony
 	headset = tick.headset
 	_meter_depth = tick.meter_depth
+	anatomy_opening = tick.anatomy_opening
 	update(tick)
 	_fill_tick(tick)
 
@@ -554,8 +557,8 @@ func tick_lean(tick: T.Tick) -> void:
 			or tick.paused or not tick.input_mouse_captured:
 		lean_idle()
 		return
-	if mouth_contact():
-		oral_lean_tick(tick.dt)
+	if mouth_contact() or lean_profile() == "none":
+		neutral_lean_tick(tick.dt)
 		return
 	if tick.frozen:
 		# Hold-X auto settings: hold the shot exactly where it is. Do not write `lean_view_*`
@@ -564,7 +567,13 @@ func tick_lean(tick: T.Tick) -> void:
 		side_return_armed = false
 		end_lean_action()
 		return
-	var targets := MOTION.lean_targets(tick.input_lean.x, tick.input_lean.y)
+	var targets := MOTION.lean_targets(
+		0.0 if lean_profile() == "forward" else tick.input_lean.x, tick.input_lean.y)
+	if lean_profile() == "forward":
+		# The pose takes the forward press only; Q/E and the side fold are dropped, and the held
+		# side returns to rest instead of waiting for another lean.
+		targets.y = 0.0
+		side_return_armed = true
 	if targets.y != 0.0:
 		side_return_armed = false
 	elif targets.x < 0.0:
@@ -585,9 +594,10 @@ func tick_lean(tick: T.Tick) -> void:
 	tick_lean_action(tick)
 
 
-## Oral keeps the shot neutral: no reach and no lean, while the caress still ticks, the standing
-## look response still runs, and A/D and Z/C keep their own input.
-func oral_lean_tick(delta: float) -> void:
+## Oral and every pose whose presentation lean is `none` hold the shot neutral: no reach and no
+## lean, while the caress still ticks, the standing look response still runs, and A/D and Z/C keep
+## their own input. The cowgirl uses it so her ride is the only body motion on the pair.
+func neutral_lean_tick(delta: float) -> void:
 	end_lean_action()
 	lean_forward = move_toward(lean_forward, 0.0, delta / MOTION.LEAN_RETURN_SECONDS)
 	lean_side = move_toward(lean_side, 0.0, delta / MOTION.LEAN_RETURN_SECONDS)

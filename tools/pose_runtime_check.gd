@@ -139,6 +139,10 @@ func _initialize() -> void:
 		var head_forward := head.z
 		var hoof_up := hoof.y - hips.y
 		shape_ok = hips_up > 0.0 and hips_up < 0.15 and head_forward > 0.2 and hoof_up > 0.2
+	elif pose_id == "cowgirl":
+		# She rides upright over him: her hips and head are above the mattress, and the hind hooves
+		# may be tucked up rather than planted.
+		shape_ok = hips.y > 0.2 and head.y > hips.y - 0.1
 	else:
 		# A face-sit: her hips ride above the mattress, her head leans over his chest (toward -Z)
 		# and her hind hooves/shins stay on the mattress.

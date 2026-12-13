@@ -1,0 +1,376 @@
+{
+	"anchor": {
+		"bone": "pony_hips",
+		"contact": "Vector3(0.30486348, 0.100230455, -3.9394945e-07)",
+		"support": 0.0,
+		"transform": "Transform3D(-2.204638e-07, -5.1655206e-07, -1.0000039, -0.8068668, -0.5907343, 5.9369097e-07, -0.59073406, 0.8068666, -6.638783e-08, -0.0081267925, 0.30519378, -0.019608945)"
+	},
+	"anon": {
+		"bones": {
+			"Chest": {
+				"position": "Vector3(-1.1175871e-07, 4.703179e-08, 3.1213503e-09)",
+				"rotation": "Quaternion(0.00076353556, -0.0067883777, 0.13034734, 0.9914449)"
+			},
+			"Head": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(4.3076653e-14, 5.684342e-14, -1.4901165e-08, 1)"
+			},
+			"Hips": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0, 3.7252903e-09, 1.7763568e-15, 1)"
+			},
+			"LeftFoot": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-9.313226e-10, 1.8626451e-09, 1.7636921e-08, 1)"
+			},
+			"LeftHand": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.2400562e-18, 6.657501e-10, 0, 1)"
+			},
+			"LeftIndexDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.0629721e-11, 2.3283062e-10, -3.9725595e-08, 1)"
+			},
+			"LeftIndexIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.1641532e-10, 2.3283067e-10, 2.1382223e-09, 1)"
+			},
+			"LeftIndexProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-7.4505815e-09, -6.1118044e-10, -1.4392754e-09, 1)"
+			},
+			"LeftLittleDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-9.367796e-11, 6.9849193e-10, 1.23108626e-08, 1)"
+			},
+			"LeftLittleIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-2.3283064e-10, 1.8626451e-09, 3.5932317e-08, 1)"
+			},
+			"LeftLittleProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.9515637e-18, 2.7939675e-09, 6.984919e-10, 1)"
+			},
+			"LeftLowerArm": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.4924585e-10, -7.4505797e-09, -6.912159e-09, 1)"
+			},
+			"LeftLowerLeg": {
+				"position": "Vector3(-5.9604645e-08, -9.313226e-09, 1.0911236e-09)",
+				"rotation": "Quaternion(0.002508766, 0.013379671, 0.25846088, 0.9659258)"
+			},
+			"LeftMiddleDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(6.798473e-11, -1.1641532e-10, -4.8090946e-08, 1)"
+			},
+			"LeftMiddleIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(9.3132246e-10, 4.6566124e-09, -1.6218108e-08, 1)"
+			},
+			"LeftMiddleProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(7.450581e-09, 1.8626451e-09, -8.265488e-09, 1)"
+			},
+			"LeftRingDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-7.116796e-11, 3.8161114e-19, -2.6789206e-09, 1)"
+			},
+			"LeftRingIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.8626451e-09, -9.313226e-10, -4.5110937e-10, 1)"
+			},
+			"LeftRingProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.4901161e-08, -3.7252903e-09, -7.683411e-09, 1)"
+			},
+			"LeftShoulder": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(5.820766e-10, -2.3283062e-10, -1.4901161e-08, 1)"
+			},
+			"LeftThumbDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.32534e-11, -1.1641532e-10, 2.7270247e-08, 1)"
+			},
+			"LeftThumbMetacarpal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.4156105e-07, -7.4505806e-08, 2.9802308e-08, 1)"
+			},
+			"LeftThumbProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.751666e-12, -1.8267463e-19, -2.5505104e-08, 1)"
+			},
+			"LeftToes": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.1641531e-09, -4.656613e-10, -6.884875e-10, 1)"
+			},
+			"LeftUpperArm": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.1641532e-10, 1.8617358e-09, 2.3283064e-10, 1)"
+			},
+			"LeftUpperLeg": {
+				"position": "Vector3(-5.820766e-10, -1.3698809e-08, 2.2351742e-08)",
+				"rotation": "Quaternion(-0.024700122, -0.13490632, -0.12236867, 0.9829629)"
+			},
+			"Neck": {
+				"position": "Vector3(5.9604645e-08, -8.940697e-08, -4.8970037e-09)",
+				"rotation": "Quaternion(-0.0073992424, 0.011347935, -0.25846443, 0.9659259)"
+			},
+			"RightFoot": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.7252907e-09, 1.8626449e-09, -3.2654498e-08, 1)"
+			},
+			"RightHand": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(2.0430435e-18, -7.3123374e-10, -4.656613e-09, 1)"
+			},
+			"RightIndexDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.03568716e-10, -4.656613e-10, -1.4013638e-08, 1)"
+			},
+			"RightIndexIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-6.519257e-09, 4.656613e-10, -3.9071892e-09, 1)"
+			},
+			"RightIndexProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-5.5879354e-09, -8.149073e-10, 1.0280928e-08, 1)"
+			},
+			"RightLittleDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.2013857e-10, 4.656613e-10, 1.2195597e-09, 1)"
+			},
+			"RightLittleIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(2.3283075e-10, -1.4901163e-08, 5.3260014e-09, 1)"
+			},
+			"RightLittleProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.4901161e-08, -3.7252907e-09, 0, 1)"
+			},
+			"RightLowerArm": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0, 2.4298894e-27, -8.076314e-10, 1)"
+			},
+			"RightLowerLeg": {
+				"position": "Vector3(-5.9604645e-08, -3.9115548e-08, 2.0283721e-09)",
+				"rotation": "Quaternion(-0.00018054644, 0.013611591, 0.25846082, 0.96592593)"
+			},
+			"RightMiddleDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-2.0065727e-11, -1.6801378e-18, -2.721667e-08, 1)"
+			},
+			"RightMiddleIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0, 0, -3.3760448e-09, 1)"
+			},
+			"RightMiddleProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(4.4703484e-08, -3.725291e-09, -2.0605512e-08, 1)"
+			},
+			"RightRingDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(2.6778926e-10, -2.3283064e-09, -5.1965838e-08, 1)"
+			},
+			"RightRingIntermediate": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.0079692e-18, -2.3283062e-10, -4.962203e-09, 1)"
+			},
+			"RightRingProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.0357673e-18, -9.313227e-10, -8.963981e-09, 1)"
+			},
+			"RightShoulder": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(2.6077037e-08, 4.004687e-08, -1.04308135e-07, 1)"
+			},
+			"RightThumbDistal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-2.168008e-10, -2.1025173e-18, 9.6979225e-09, 1)"
+			},
+			"RightThumbMetacarpal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(1.1175871e-07, 0, 0, 1)"
+			},
+			"RightThumbProximal": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-6.684785e-11, 2.3283067e-10, -1.1850432e-09, 1)"
+			},
+			"RightToes": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(3.7252903e-09, -1.9790605e-09, 7.9809986e-08, 1)"
+			},
+			"RightUpperArm": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(5.9604645e-08, -3.2014218e-09, -7.450581e-09, 1)"
+			},
+			"RightUpperLeg": {
+				"position": "Vector3(-6.088521e-08, -2.3061148e-08, 1.4901161e-08)",
+				"rotation": "Quaternion(0.024068711, 0.12137516, -0.1359144, 0.9829629)"
+			},
+			"Spine": {
+				"position": "Vector3(0.0016463101, -0.01974498, -0.001038374)",
+				"rotation": "Quaternion(0.00056745694, -0.0068074176, 0.13034725, 0.9914449)"
+			},
+			"UpperChest": {
+				"position": "Vector3(-7.450581e-09, -2.4214387e-08, -1.2864945e-09)",
+				"rotation": "Quaternion(-0.000100504476, 0.0068309787, -0.13034733, 0.9914449)"
+			}
+		},
+		"mode": "act_body",
+		"rig": "Anon3",
+		"transform": "Transform3D(-1, 8.742278e-08, 3.821371e-15, 0, -4.371139e-08, 1, 8.742278e-08, 1, 4.371139e-08, 0, 0.058824897, -0.84330165)"
+	},
+	"bed": {
+		"mattress_top": 0.649999976158142,
+		"size": "Vector3(1.6, 0.55, 2.2)"
+	},
+	"frame": "bed",
+	"id": "cowgirl",
+	"pony": {
+		"bones": {
+			"pony_femur_L": {
+				"position": "Vector3(8.940697e-08, -7.21775e-08, 6.519258e-08)",
+				"rotation": "Quaternion(0.19822876, 0.120079674, 0.120466776, 0.9652844)"
+			},
+			"pony_femur_R": {
+				"position": "Vector3(-7.450581e-09, 1.3737008e-07, -1.3038516e-08)",
+				"rotation": "Quaternion(-0.061618153, -0.15540537, 0.30406845, 0.93786716)"
+			},
+			"pony_finger_L": {
+				"position": "Vector3(0, -8.614734e-09, -6.146729e-08)",
+				"rotation": "Quaternion(0.033789933, -0.35830188, -0.12203392, 0.9249788)"
+			},
+			"pony_finger_R": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0.11238702, 0.32291055, -0.08532482, 0.9358514)"
+			},
+			"pony_flank_L": {
+				"position": "Vector3(5.401671e-07, 1.7508864e-07, -1.937151e-07)",
+				"rotation": "Quaternion(0.33520687, -0.3835017, -0.31325054, 0.8015216)"
+			},
+			"pony_flank_R": {
+				"position": "Vector3(-7.3194504e-05, -1.0930002e-05, 1.564622e-05)",
+				"rotation": "Quaternion(-0.100649476, 0.5288484, -0.2743119, 0.7968325)"
+			},
+			"pony_hand_L": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0.002169453, 0.021716248, 0.00044972682, 0.99976176)"
+			},
+			"pony_hand_R": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-0.0025408827, -0.021675237, 0.00048576185, 0.99976176)"
+			},
+			"pony_hips": {
+				"position": "Vector3(0.18247789, 0.5180871, -1.6987998e-07)",
+				"rotation": "Quaternion(1.3976806e-07, 1.7064974e-07, 0.47528517, 0.8798318)"
+			},
+			"pony_hoof_L": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-0.048450448, 0.29011324, -0.0053910636, 0.95574987)"
+			},
+			"pony_hoof_R": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0.048420865, -0.2901174, -0.0054388726, 0.9557499)"
+			},
+			"pony_legLower_L": {
+				"position": "Vector3(-1.611188e-07, -1.3411045e-07, 1.7462298e-07)",
+				"rotation": "Quaternion(0.039214037, -0.1325093, -0.15798819, 0.97772354)"
+			},
+			"pony_legLower_R": {
+				"position": "Vector3(-1.9092113e-07, -1.0430813e-07, -1.6763806e-08)",
+				"rotation": "Quaternion(0.16464098, 0.21534088, -0.28265187, 0.92012477)"
+			},
+			"pony_lowerArm_L": {
+				"position": "Vector3(-5.9604645e-08, -5.5879354e-08, 5.5879354e-09)",
+				"rotation": "Quaternion(0.011091665, 0.0050409567, -0.09432841, 0.9954666)"
+			},
+			"pony_lowerArm_R": {
+				"position": "Vector3(-9.685755e-08, -1.10827386e-07, -1.1175871e-08)",
+				"rotation": "Quaternion(0.00078599516, -0.035339784, -0.09671962, 0.99468386)"
+			},
+			"pony_neck1": {
+				"position": "Vector3(-0.03280964, -0.07534212, 5.7708345e-09)",
+				"rotation": "Quaternion(-3.3366592e-07, -1.18858964e-07, 0.38307008, 0.9237193)"
+			},
+			"pony_neck2": {
+				"position": "Vector3(0.009290367, -0.004306199, 4.668212e-08)",
+				"rotation": "Quaternion(-0.00012514714, 4.4801767e-05, 0.21229158, 0.97720635)"
+			},
+			"pony_shoulder_L": {
+				"position": "Vector3(0.04899971, 0.0062398277, -0.02991525)",
+				"rotation": "Quaternion(0.0020094458, -0.02802496, 0.027243396, 0.9992339)"
+			},
+			"pony_shoulder_R": {
+				"position": "Vector3(0.04899967, 0.0062399358, 0.029915236)",
+				"rotation": "Quaternion(-0.0049414593, 0.029405316, 0.017627731, 0.9993999)"
+			},
+			"pony_spine1": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(2.447282e-07, -1.6584399e-07, -0.15456454, 0.9879827)"
+			},
+			"pony_spine2": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-1.36993705e-08, 1.1496905e-07, -0.03718036, 0.9993086)"
+			},
+			"pony_spine3": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(9.204848e-08, -1.8050724e-07, 0.22415394, 0.97455376)"
+			},
+			"pony_tarsal_L": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-0.0007898419, 0.00085681805, 0.012093281, 0.9999262)"
+			},
+			"pony_tarsal_R": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0.0005247105, -0.00042466648, 0.0098758815, 0.999951)"
+			},
+			"pony_tibia_L": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(0.03989427, 0.042292897, 0.24446656, 0.96791315)"
+			},
+			"pony_tibia_R": {
+				"position": "Vector3(-2.5331974e-07, -2.2351742e-08, 4.749745e-08)",
+				"rotation": "Quaternion(-0.14484064, 0.16802806, 0.4089584, 0.8851784)"
+			},
+			"pony_upperArm_L": {
+				"position": "Vector3(0.003119938, -0.00037370063, 0.020179464)",
+				"rotation": "Quaternion(0.11922107, 0.03886877, 0.10353671, 0.98668927)"
+			},
+			"pony_upperArm_R": {
+				"position": "Vector3(0.002225235, -0.0002583461, -0.016593508)",
+				"rotation": "Quaternion(-0.009335563, 0.024399031, 0.12219627, 0.9921621)"
+			},
+			"pony_wrist_L": {
+				"position": "Vector3(-7.450581e-09, -1.3038516e-08, 9.313226e-10)",
+				"rotation": "Quaternion(0.09660068, -0.063157976, 0.015487431, 0.9931966)"
+			},
+			"pony_wrist_R": {
+				"position": "Vector3(0, 0, 0)",
+				"rotation": "Quaternion(-0.0046880436, -0.023258597, -0.024124488, 0.9994274)"
+			}
+		}
+	},
+	"reference": {
+		"body_scale": 1.0,
+		"config": {
+
+		},
+		"size": "canon"
+	},
+	"rig": {
+		"bones": 30,
+		"name": "hybrid_mare"
+	},
+	"root": "Transform3D(-1.0000001, 6.563717e-08, -1.107412e-07, 9.6045234e-08, 0.9659263, 0.25881892, 2.9392749e-07, 0.25881895, -0.9659259, -0.008126755, 0.17146397, 0.32056016)",
+	"shots": {
+		"back": "Transform3D(0.99990857, -0.00090208265, 0.013497271, 0, 0.9977742, 0.06668568, -0.013527382, -0.06667958, 0.9976828, 0.0022766017, 0.3565936, 0.7493826)",
+		"front": "Transform3D(0.9996107, 0.022628522, 0.016322551, 0, 0.5850131, -0.8110239, -0.027901176, 0.81070817, 0.5847853, 0.0022766017, 0.3565936, 0.7493826)",
+		"left": "Transform3D(0.7855011, 0.2675006, -0.5580604, 0, 0.9017552, 0.43224725, 0.6188602, -0.3395307, 0.70832974, 0.0022766017, 0.3565936, 0.7493826)",
+		"right": "Transform3D(0.7842314, -0.23157084, 0.57563525, 0, 0.9277431, 0.3732194, -0.6204684, -0.2926904, 0.72756535, 0.0022766017, 0.3565936, 0.7493826)",
+		"start": "Transform3D(0.99971503, 0.014454416, 0.018997718, 0, 0.7958362, -0.6055121, -0.023871392, 0.6053395, 0.7956094, 0.0022766017, 0.3565936, 0.7493826)"
+	},
+	"space": "local_rest",
+	"variants": {
+
+	}
+}

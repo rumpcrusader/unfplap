@@ -7,10 +7,10 @@
     "forms": ["human", "pony"],
     "views": ["desktop", "vr"]
   },
-  "duration": 1.6,
+  "duration": 1.0,
   "easing": "smoothstep",
   "channels": {
-    "base": {"kind": "delta", "duration": 1.6, "easing": "smoothstep"},
+    "base": {"kind": "delta", "duration": 1.0, "easing": "smoothstep"},
     "anon": {"kind": "hold"},
     "contact": {"kind": "switch", "at": 0.0, "to": "opening"},
     "camera": {"kind": "hold"},
@@ -20,6 +20,6 @@
   },
   "constraints": [],
   "events": [
-    {"at": 1.6, "kind": "status", "value": "standing"}
+    {"at": 1.0, "kind": "status", "value": "standing"}
   ]
 }

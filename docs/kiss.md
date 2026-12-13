@@ -22,9 +22,9 @@ camera, so switching sides and pressing again cannot keep the old side.
 
 The key is live in the act and its climax, and in neither afterglow: a held afterglow starts no
 kiss. It is ignored while the oral turn is the contact, while the auto settings layer is open,
-and outside the two poses. A refused stock kiss means no kiss and no touch scored; there is no
-custom fallback. The kiss key never ends the act, and the act's kiss ends when the key or the lean
-does, or when the game's own affection ends underneath it.
+and outside the poses that allow a kiss. A refused stock kiss means no kiss and no touch scored;
+there is no custom fallback. The kiss key never ends the act, and the act's kiss ends when the key
+or the lean does, or when the game's own affection ends underneath it.
 
 ## Standing
 

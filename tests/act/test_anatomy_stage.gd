@@ -76,6 +76,7 @@ func run() -> void:
 	_check_enter()
 	_check_step()
 	_check_face_contact()
+	_check_trim()
 	_check_climax()
 	_check_commands()
 	_check_wink_cadence()
@@ -181,6 +182,20 @@ func _check_step() -> void:
 	mare.point_now = Vector3.INF
 	stage.step(0.02, _view(), "Progress", false)
 	check_eq(stage.opening(), Vector3.ZERO, "a missing opening writes the zero sentinel")
+
+
+## The spec's contact trim reaches the mare with the family, so a sitting pose does not get the
+## lying vulva trim.
+func _check_trim() -> void:
+	var mare := FakeMare.new()
+	var anon := FakeAnon.new()
+	var stage := _stage(_context(), mare, anon)
+	var view := _view("bed", "bed", "face")
+	view.contact = {"trims": "sitting"}
+	stage.step(0.02, view, "Progress", false)
+	var last: Array = mare.pose_frames[mare.pose_frames.size() - 1]
+	check_eq(str(last[0]), "bed", "the sitting pose keeps the bed family")
+	check_eq(str(last[2]), "sitting", "the sitting trim reaches the placement")
 
 
 ## Face contact parks the part once and keeps the shell neutral; the first opening frame restores

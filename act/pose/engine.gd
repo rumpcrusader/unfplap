@@ -287,6 +287,10 @@ func _begin(start: PT.PoseStart) -> bool:
 	_space.begin(bed, pony)
 	if str(_view.frame) != "bed":
 		_pose_node.size_name = C.pony_size
+	# The game's affection, filly and head modifiers run at the default priority; the pose must
+	# follow them so the authored neck and the face link win. The hand scale (10) and tails (20)
+	# stay after the pose.
+	_pose_node.process_priority = 5
 	(skeleton as Skeleton3D).add_child(_pose_node)
 	var family := str(_view.family)
 	if family == "bed":

@@ -225,9 +225,9 @@ func react() -> void:
 
 ## The pose frame the placement trim follows. This is presentation, not act state: the stage hands
 ## the family and bed frame it owns, and the controller keeps no phase or target.
-func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
+func set_pose_frame(family: String, bed_frame: Variant = null, trim := "") -> void:
 	if is_instance_valid(_controller):
-		_controller.set_pose_frame(family, bed_frame)
+		_controller.set_pose_frame(family, bed_frame, trim)
 
 
 ## The world-space vulva point at hole mix 0; INF when the anatomy is absent or detached.

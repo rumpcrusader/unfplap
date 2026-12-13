@@ -11,6 +11,9 @@ const OFFSET_RATE := 9.0
 ## The press toward his mouth at full depth and the lateral rock around that press. Code constants,
 ## not settings: the lab tunes the arrangement, not a per-player knob.
 const PRESS_M := 0.025
+## The extra press the forward lean adds at full W, so the max lean meets her instead of pushing
+## the camera through the rump.
+const LEAN_PRESS_M := 0.035
 const ROCK_M := 0.012
 const ROCK_RATE := 2.4
 ## The anatomy stage's unwritten opening is the zero sentinel; a point this close to the world
@@ -105,8 +108,11 @@ func tick(delta: float, view: POSE_VIEW, depth: float, frame: Variant, pose_node
 	var mouth_frame := inverse * mouth
 	var wanted := _base_offset + (mouth_frame - _captured_mouth)
 	var level := clampf(depth, 0.0, 1.0)
+	var lean := 0.0
+	if _bindings() != null and _bindings().camera != null:
+		lean = maxf(float(_bindings().camera.shot_lean), 0.0)
 	if _direction.length_squared() > 0.0:
-		wanted += _direction * (PRESS_M * level)
+		wanted += _direction * (PRESS_M * level + LEAN_PRESS_M * lean)
 	var right := _frame.basis.x.normalized()
 	wanted += right * (sin(_clock * ROCK_RATE) * ROCK_M * level)
 	var blend := 1.0 - exp(-OFFSET_RATE * step)

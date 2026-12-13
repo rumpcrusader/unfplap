@@ -37,6 +37,10 @@ class PoseView extends RefCounted:
 	var frame := ""
 	var contact_kind := ""
 	var contact_target := Vector3.INF
+	## The spec's contact block, when the caller's live view carries one; the trims read it.
+	var contact: Dictionary = {}
+	## The spec's anatomy placement trim: `missionary`, `standing` or a sitting/none mode.
+	var trims := ""
 	## Null outside a missionary act; the trims read it.
 	var bed_frame: Variant = null
 
@@ -133,6 +137,8 @@ func enter(family: String) -> void:
 	_view.frame = family
 	_view.contact_kind = "none"
 	_view.contact_target = Vector3.INF
+	_view.contact.clear()
+	_view.trims = ""
 	_view.bed_frame = null
 	_stage.phase = Phase.POSING_IN
 	_stage.depth = 0.0
@@ -591,7 +597,7 @@ func _contact_kind() -> String:
 ## The pose frame the controller's placement trim follows.
 func _sync_pose_frame() -> void:
 	if is_instance_valid(_mare):
-		_mare.set_pose_frame(str(_view.family), _view.bed_frame)
+		_mare.set_pose_frame(str(_view.family), _view.bed_frame, str(_view.trims))
 
 
 ## A body swap can replace the body between the act's suspend and resume, and the roster may place
@@ -637,4 +643,6 @@ func _fill(view: Variant) -> void:
 	_view.contact_kind = str(view.contact_kind)
 	var target: Variant = view.contact_target
 	_view.contact_target = target if target is Vector3 else Vector3.INF
+	var contact: Variant = view.get("contact")
+	_view.trims = str((contact as Dictionary).get("trims", "")) if contact is Dictionary else ""
 	_view.bed_frame = view.bed_frame

@@ -752,10 +752,24 @@ func _cache_eye() -> void:
 	_eye_cached = true
 
 
-## The pelvis offset the attached alignment asked for this frame, in world space.
+## The pelvis offset the attached alignment asked for this frame, in world space. In the cowgirl the
+## ride sway owns the configured share of it on her hips, so his body takes only the rest and the
+## pair closes the gap from both sides.
 func _hip_offset() -> Vector3:
 	var anon := _bindings().anatomy_stage.anon() if _bindings() != null and _bindings().anatomy_stage != null else null
-	return anon.hip_offset() if anon != null else Vector3.ZERO
+	if anon == null:
+		return Vector3.ZERO
+	var wanted: Vector3 = anon.hip_offset()
+	return wanted * (1.0 - _ride_share())
+
+
+## The share of the wanted offset the cowgirl's ride sway applies on her hips; every other act body
+## keeps the whole offset. The edge's blend weight eases the share in and out, so his pelvis never
+## jumps when the cowgirl side takes over.
+func _ride_share() -> float:
+	if anon_profile != "cowgirl":
+		return 0.0
+	return clampf(C.ride_hip_share, 0.0, 1.0) * clampf(anon_weight, 0.0, 1.0)
 
 
 ## Tell the part the offset was applied, so next frame it measures from the moved body.

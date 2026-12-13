@@ -120,11 +120,15 @@ static func lean_action_kind(profile: String) -> String:
 
 
 ## The pure kiss decision: the key plus the view's own lean. The bed gate also reads the side share,
-## because the lean map adds a side press to the forward axis; standing reads the side alone.
+## because the lean map adds a side press to the forward axis; standing reads the side alone. A pose
+## with no lean or only a forward press has no side/forward gate to satisfy, so the key alone asks
+## for a centred kiss.
 static func kiss_wanted(family: String, key_down: bool, lean_side: float,
-		lean_forward: float) -> bool:
+		lean_forward: float, lean_locked := false) -> bool:
 	if not key_down:
 		return false
+	if lean_locked:
+		return true
 	if family == "standing":
 		return absf(lean_side) >= STANDING_KISS_LEAN
 	if family == "bed":

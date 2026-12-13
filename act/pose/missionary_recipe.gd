@@ -4,6 +4,7 @@ extends "res://mods/unfplap/act/pose/pose_driver.gd"
 ## base resets the head bone to rest and the gaze solve aims its frame at Anon.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
 var _config: Dictionary = {}
 
@@ -80,14 +81,25 @@ func _neutral_head(sk: Skeleton3D, weight: float) -> void:
 	sk.set_bone_pose_rotation(head, sk.get_bone_pose_rotation(head).slerp(rest, weight))
 
 
-## The skull frame in world space. The body head bone is mapped to the OpenPony head by a fixed
-## per-pair offset, so that offset must be applied to match the frame the head skeleton will use:
-## the raw body bone's forward is not the face direction, and the aim needs the mapped frame.
+## The face frame in world space. The native head and OpenPony mHead bones carry the model's side
+## axis on +Z, so their basis.z is not the face direction. The visible face forward is the mare
+## model's -Z mapped through the head rest, exactly as the game's own affection pose reads it; the
+## neck link only supplies the face origin.
 func _head_gaze_frame(rig, sk: Skeleton3D) -> Dictionary:
 	if rig.neck.is_empty():
 		return {}
 	var head: int = rig.neck[rig.neck.size() - 1]
 	var world := sk.global_transform * sk.get_bone_global_pose(head)
+	# The live pose runs through the Body handle; its face read carries the game pivot, neck link
+	# and OpenPony head. Use it first, so a body-cached rig does not fall back to the body forward.
+	var body := rig.body as Body
+	if body != null:
+		var rest := sk.get_bone_global_rest(head).basis.orthonormalized()
+		var model := sk.global_basis.orthonormalized().inverse()
+		var live := body.face_frame(rest, model, world)
+		if live != null:
+			return {"origin": live.origin, "forward": live.forward, "up": live.up}
+	var face := _face_axes(rig, sk, head)
 	var mare: Variant = rig.mare
 	if mare != null:
 		var link: Variant = mare.get("neck_link")
@@ -96,18 +108,69 @@ func _head_gaze_frame(rig, sk: Skeleton3D) -> Dictionary:
 			if offsets is Array and (offsets as Array).size() >= 3:
 				var head_offset: Transform3D = (offsets as Array)[2]
 				world = world * head_offset
-				return {"origin": world.origin, "forward": world.basis.z.normalized(),
-					"up": world.basis.y.normalized()}
-		# A headless/test rig may not have the link. Fall back to the head skeleton's own gaze
-		# from the last update, then to the body bone.
+				return _face_frame(world, face)
+		# The link can be absent or mid-rebuild while the face skeleton is already there. Rebuild
+		# the same rest offset from the two rigs so the aim never falls back to the raw body head
+		# bone, whose forward is sideways.
+		var head_sk := _head_skeleton(mare)
+		if head_sk != null:
+			var m_head := head_sk.find_bone("mHead")
+			if m_head >= 0:
+				var source_rest: Transform3D = sk.global_transform * sk.get_bone_global_rest(head)
+				var target_rest: Transform3D = head_sk.global_transform \
+					* head_sk.get_bone_global_rest(m_head)
+				world = world * (source_rest.affine_inverse() * target_rest)
+				return _face_frame(world, face)
+		# A headless/test rig may not have either. Fall back to the body's gaze, then to the body
+		# bone.
 		var view: Variant = rig.body
-		if view != null:
+		if face.is_empty() and view != null:
 			var forward: Vector3 = view.awareness()
 			var origin: Vector3 = view.skull_world()
 			if forward.length_squared() > 0.000001 and origin.is_finite():
 				return {"origin": origin, "forward": forward.normalized(), "up": Vector3.UP}
+	return _face_frame(world, face)
+
+
+## The face's forward and up in world space, from the native head rest and the mare model axes.
+## The head bone's own +Z is the model's side axis, not the face.
+static func _face_axes(rig, sk: Skeleton3D, head: int) -> Dictionary:
+	var mare: Variant = rig.mare
+	if not mare is Node3D:
+		return {}
+	var pivot: Variant = mare.get("pivot")
+	var pivot_basis: Basis = (pivot as Node3D).global_basis if pivot is Node3D \
+		else (mare as Node3D).global_basis
+	var rest := sk.get_bone_global_rest(head).basis.orthonormalized()
+	var model := sk.global_basis.orthonormalized().inverse()
+	var forward_local := (rest.inverse() * (model * -pivot_basis.z)).normalized()
+	var up_local := (rest.inverse() * (model * pivot_basis.y)).normalized()
+	var head_world := sk.global_transform * sk.get_bone_global_pose(head)
+	var forward := (head_world.basis * forward_local).normalized()
+	var up := (head_world.basis * up_local).normalized()
+	if not forward.is_finite() or not up.is_finite():
+		return {}
+	return {"forward": forward, "up": up}
+
+
+## The face origin with the corrected face axes; the raw bone basis is the fallback only for a rig
+## with no model or pivot.
+static func _face_frame(world: Transform3D, face: Dictionary) -> Dictionary:
+	if not face.is_empty():
+		return {"origin": world.origin, "forward": face["forward"], "up": face["up"]}
 	return {"origin": world.origin, "forward": world.basis.z.normalized(),
 		"up": world.basis.y.normalized()}
+
+
+## The OpenPony face skeleton, when the game body carries one.
+static func _head_skeleton(mare: Variant) -> Skeleton3D:
+	if mare == null:
+		return null
+	var boop: Variant = mare.get("boop_node")
+	if boop == null:
+		return null
+	var value: Variant = boop.get("head_skeleton")
+	return value as Skeleton3D
 
 
 ## Swing the neck chain toward the look point by the shortest arc from its current pose, so the bed

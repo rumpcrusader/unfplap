@@ -20,6 +20,13 @@ const ACTIONS := {
 		"short": "Face-sit",
 		"requires": "facesit_pose",
 	},
+	"cowgirl_variant": {
+		"label": "Pose: cowgirl",
+		"help": "Toggle the internal cowgirl pose in a live missionary act. Refuses while the pose changes or the cowgirl asset is unavailable; never ends the act.",
+		"panel": false,
+		"short": "Cowgirl",
+		"requires": "cowgirl_pose",
+	},
 	"show_data": {
 		"label": "Show data",
 		"help": "Print the aimed mare's target, cycle, gate, act, stool, history, prompt and bed data to the debug log.",
@@ -160,9 +167,9 @@ const WHEEL_PAGES := {
 	},
 	"act": {
 		"title": "Act",
-		"actions": ["show_data", "force_climax", "facesit_variant", "form_true", "form_name",
-			"force_tolerance_warning", "force_tolerance_stop", "force_act_face",
-			"force_glance", "deep_stretch", "reload_pose"],
+		"actions": ["show_data", "force_climax", "facesit_variant", "cowgirl_variant",
+			"form_true", "form_name", "force_tolerance_warning", "force_tolerance_stop",
+			"force_act_face", "force_glance", "deep_stretch", "reload_pose"],
 	},
 }
 
@@ -186,8 +193,9 @@ static func wheel_actions(page: String, node: Node = null) -> Array[String]:
 
 ## The action's optional runtime gate. `shape_source` keeps the form buttons off every surface
 ## while no shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its two
-## live poses; `glance_pose` keeps the glance toggle on a standing live act. A node that answers
-## the gate's read may be passed; the executor is the one that does.
+## live poses; `cowgirl_pose` adds the asset and rig readiness its authored pose needs; `glance_pose`
+## keeps the glance toggle on a standing live act. A node that answers the gate's read may be
+## passed; the executor is the one that does.
 static func action_available(name: String, node: Node = null) -> bool:
 	var entry: Variant = ACTIONS.get(name)
 	if not entry is Dictionary:
@@ -200,6 +208,8 @@ static func action_available(name: String, node: Node = null) -> bool:
 		gate_method = "shape_source_active"
 	elif required == "facesit_pose":
 		gate_method = "facesit_available"
+	elif required == "cowgirl_pose":
+		gate_method = "cowgirl_available"
 	elif required == "glance_pose":
 		gate_method = "glance_available"
 	else:

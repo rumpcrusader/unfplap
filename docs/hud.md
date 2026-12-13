@@ -33,8 +33,8 @@ behaviour; no build names them on the HUD.
 ## Afterglow
 
 The control card as a whole belongs to `act_controls`. The afterglow hides what cannot act: the
-automatic stroke, the smack and the thrust row are gone, while the missionary arrangement keeps the
-lean, caress and act key, and standing keeps the lean, reach, caress and act key. The close prompt
+automatic stroke, the smack and the thrust row are gone, while the bed arrangement keeps the lean,
+caress and act key, and standing keeps the lean, reach, caress and act key. The close prompt
 stays visible regardless of the readout setting.
 
 ## The caption move

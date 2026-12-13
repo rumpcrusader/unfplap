@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act-body adapter's authored pair: the placement blend, the local-rest bone blend, the
-## borrowed avatar state and the service-bound pair setter. A bare Anon skeleton keeps it off every
-## game scene.
+## cowgirl hip share, the borrowed avatar state and the service-bound pair setter. A bare Anon
+## skeleton keeps it off every game scene.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_act_body.gd
 
@@ -13,6 +13,9 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const HIPS := "Hips"
 const SPINE := "Spine"
@@ -24,6 +27,46 @@ const ANON_BONES := [HIPS, SPINE, HEAD, LEFT_HAND, RIGHT_HAND]
 
 class FakeAvatar extends Node3D:
 	var desktop_pose_driver: Node = null
+
+
+## The authored act body the hip-share check needs: an act-body mode and no bones, so only the
+## pelvis motion is observed.
+class FakeAsset extends AUTHORED:
+	func active_anon_mode() -> String:
+		return "act_body"
+
+	func active_anon_bones() -> Dictionary:
+		return {}
+
+	func active_anon_transform() -> Transform3D:
+		return Transform3D.IDENTITY
+
+	func place_origin(world_point: Vector3, _world_frame: Transform3D,
+			_body_scale: float) -> Vector3:
+		return world_point
+
+
+## The live anatomy node as the act body reads it: a wanted pelvis offset and the value it noted.
+class FakeAnon extends ANON_NODE:
+	var offset := Vector3.ZERO
+	var applied := Vector3.ZERO
+
+	func _init() -> void:
+		pass
+
+	func hip_offset() -> Vector3:
+		return offset
+
+	func note_hip_offset(value: Vector3) -> void:
+		applied = value
+
+
+## The anatomy stage as the act body needs it: one live Anon node and nothing else.
+class FakeStage extends STAGE:
+	var body: ANON_NODE = null
+
+	func anon() -> ANON_NODE:
+		return body
 
 
 ## The adapter as the handle sees it: the cached eye and the authored points.
@@ -61,6 +104,7 @@ func run() -> void:
 	_check_placement()
 	_check_bones()
 	_check_pair()
+	_check_cowgirl_hip_share()
 	_check_handle()
 	_check_restore_ownership()
 	if failures == 0:
@@ -206,6 +250,86 @@ func _check_pair() -> void:
 	check(body.from_asset == null and body.to_asset == null and is_equal_approx(body.asset_weight, 1.0),
 		"remove clears the asset pair and the weight")
 	body.free()
+
+
+## The cowgirl profile leaves the rider sway its share of the wanted pelvis offset: his body keeps
+## the rest and notes exactly the offset it applied, while another profile keeps the whole offset.
+func _check_cowgirl_hip_share() -> void:
+	var game := Node.new()
+	game.name = "FakeGame"
+	root.add_child(game)
+	var player := Node3D.new()
+	player.name = "FakePlayer"
+	root.add_child(player)
+	var avatar := FakeAvatar.new()
+	avatar.name = "AnonBody"
+	player.add_child(avatar)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	avatar.add_child(skeleton)
+	for i: int in ANON_BONES.size():
+		var bone := skeleton.add_bone(str(ANON_BONES[i]))
+		skeleton.set_bone_parent(bone, -1 if i == 0 else skeleton.find_bone(str(ANON_BONES[i - 1])))
+	skeleton.reset_bone_poses()
+	WORLD.bind_world(game)
+	WORLD.bind_player(player)
+	var anon := FakeAnon.new()
+	anon.offset = Vector3(0.02, 0.0, 0.01)
+	var stage := FakeStage.new()
+	stage.body = anon
+	var bindings := _bindings()
+	bindings.anatomy_stage = stage
+	var body := ACT_BODY.new()
+	check(body.install(bindings), "the act body installs for the cowgirl hip share")
+	var asset := FakeAsset.new()
+	asset.available = true
+	body.set_pose_assets(asset, asset, 1.0)
+	var previous := float(C.ride_hip_share)
+	body.anon_profile = "cowgirl"
+
+	C._set_value("ride_hip_share", 0.7)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var shared := anon.offset * 0.3
+	var expected := shared + Vector3.UP * (shared.length() * ACT_BODY.HIP_UP_SHARE)
+	check(anon.applied.is_equal_approx(expected),
+		"the cowgirl profile applies one minus the hip share of the wanted offset")
+	check(not anon.applied.is_equal_approx(anon.offset),
+		"the rider sway's share is not applied on his body as well")
+
+	body.anon_weight = 0.5
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var half_share := anon.offset * (1.0 - 0.35)
+	var half_expected := half_share + Vector3.UP * (half_share.length() * ACT_BODY.HIP_UP_SHARE)
+	check(anon.applied.is_equal_approx(half_expected),
+		"the cowgirl share eases with the edge weight instead of snapping")
+	body.anon_weight = 1.0
+
+	C._set_value("ride_hip_share", 0.0)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var full := anon.offset
+	var full_expected := full + Vector3.UP * (full.length() * ACT_BODY.HIP_UP_SHARE)
+	check(anon.applied.is_equal_approx(full_expected),
+		"a zero share leaves the whole offset on Anon's body")
+
+	C._set_value("ride_hip_share", 1.0)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	check(anon.applied.is_equal_approx(Vector3.ZERO),
+		"a full share leaves Anon no offset to note")
+
+	C._set_value("ride_hip_share", previous)
+	body.anon_profile = "missionary"
+	body.apply(Transform3D.IDENTITY, 1.0)
+	check(anon.applied.is_equal_approx(full_expected),
+		"another profile keeps the whole wanted offset on Anon's body")
+
+	body.remove()
+	body.free()
+	WORLD.unbind()
+	anon.free()
+	root.remove_child(player)
+	player.free()
+	root.remove_child(game)
+	game.free()
 
 
 ## The act-body handle: live, node, eye, mouth, row, palm and transform, plus the placed eye

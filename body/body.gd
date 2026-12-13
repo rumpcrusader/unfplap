@@ -13,6 +13,8 @@ const DockFit := preload("../shared/dock_fit.gd")
 const PonyAffection := preload("res://world/relationships/pony_affection.gd")
 const Wardrobe := preload("res://world/characters/accessories/pony_wardrobe.gd")
 const HybridDock := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
+const HybridMare := preload("res://world/characters/hybrid_mare/hybrid_mare.gd")
+const HybridBoop := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 const DockTailMount := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
 const HybridNearMesh := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
 const HybridFarMesh := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
@@ -52,6 +54,9 @@ const DEFAULT_CAPSULE_RADIUS_M := 0.25
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
+## The game attention listener saved while an act pins it to Anon; see `pin_attention`.
+var _attention_saved: Node3D = null
+var _attention_pinned := false
 var _form: BodyForm.BodyForm = null
 var _id := ""
 ## True between the pre-change event and the commit/abort. The component alone writes it.
@@ -160,6 +165,7 @@ func adopt(node: Node3D, form: BodyForm.BodyForm = null) -> bool:
 ## Internal: retarget to the presented body and form without announcing it. The commit path emits
 ## the one `transformed`; a first ask has nobody to tell yet.
 func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
+	restore_attention()
 	_node = node if is_instance_valid(node) else null
 	_form = form if form != null else BodyForm.default_form(_node)
 	_navigator = World.navigator(_node) if _node != null else null
@@ -180,6 +186,7 @@ func _set_form(form: BodyForm.BodyForm) -> void:
 
 ## Internal: drop the node and views but keep the id and form.
 func _clear() -> void:
+	restore_attention()
 	_node = null
 	_navigator = null
 	_limits = null
@@ -615,6 +622,53 @@ func node() -> Node3D:
 	return _node if is_instance_valid(_node) else null
 
 
+## One visible face frame: the OpenPony head origin and the model's face forward/up.
+class FaceFrame extends RefCounted:
+	var origin := Vector3.ZERO
+	var forward := Vector3.FORWARD
+	var up := Vector3.UP
+
+
+## Debug only: the presented game node for a debug action's target rows. The shipped path never
+## calls this; consumers use the typed body reads.
+func debug_node() -> Node3D:
+	return _node if is_instance_valid(_node) else null
+
+
+## The visible face frame for a posed native head: the OpenPony head origin and the model's face
+## forward/up. The native head bone carries the model side on +Z, so a gaze that aims the bone's own
+## +Z turns the side of the face at the target. Null when the body has no hybrid face.
+func face_frame(head_rest: Basis, model: Basis, head_world: Transform3D) -> FaceFrame:
+	var hybrid := _node as HybridMare
+	if hybrid == null:
+		return null
+	var pivot: Node3D = hybrid.pivot
+	var pivot_basis: Basis = pivot.global_basis if is_instance_valid(pivot) \
+		else (hybrid as Node3D).global_basis
+	var forward_local := (head_rest.inverse() * (model * -pivot_basis.z)).normalized()
+	var up_local := (head_rest.inverse() * (model * pivot_basis.y)).normalized()
+	var forward := (head_world.basis * forward_local).normalized()
+	var up := (head_world.basis * up_local).normalized()
+	if not forward.is_finite() or not up.is_finite():
+		return null
+	var out := FaceFrame.new()
+	out.origin = head_world.origin
+	out.forward = forward
+	out.up = up
+	var link := hybrid.neck_link
+	if link != null:
+		var offsets: Array[Transform3D] = link._offsets
+		if offsets.size() >= 3:
+			out.origin = (head_world * offsets[2]).origin
+	var boop := hybrid.boop_node as HybridBoop
+	if boop != null and is_instance_valid(boop.head_skeleton):
+		var m_head := boop.head_skeleton.find_bone("mHead")
+		if m_head >= 0:
+			out.origin = (boop.head_skeleton.global_transform \
+				* boop.head_skeleton.get_bone_global_pose(m_head)).origin
+	return out
+
+
 ## Her expression controller and dialogue face. The view follows the presented node through the
 ## handle, so the face parts ask her body for it instead of resolving one from the node.
 func face() -> Face:
@@ -959,6 +1013,35 @@ func focus_eyes(target: Vector3) -> void:
 	if attention != null and is_instance_valid(attention):
 		attention.eye_target = target
 		attention.interest = 1.0
+
+
+## Pin the game's own attention listener to `target` while the act's pose owns her head. The
+## listener is what `hybrid_attention.advance` turns her secondary head look toward, so leaving it
+## on the navigator's point makes the pose gaze and the game fight over the neck. False when the
+## body has no game attention.
+func pin_attention(target: Node3D) -> bool:
+	if not is_instance_valid(_node) or not is_instance_valid(target):
+		return false
+	var hybrid := _node as HybridMare
+	if hybrid == null or hybrid.attention == null:
+		return false
+	if not _attention_pinned:
+		_attention_saved = hybrid.attention_target
+		_attention_pinned = true
+	if hybrid.attention_target != target:
+		hybrid.attention_target = target
+	return true
+
+
+## Put the pre-pin attention listener back once; safe to repeat.
+func restore_attention() -> void:
+	if not _attention_pinned:
+		return
+	var hybrid := _node as HybridMare
+	if hybrid != null and hybrid.attention != null:
+		hybrid.attention_target = _attention_saved
+	_attention_saved = null
+	_attention_pinned = false
 
 
 ## Keep one of her meshes out of the game's outline pass.

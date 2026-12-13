@@ -9,6 +9,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const HYBRID := preload("res://world/characters/hybrid_mare/hybrid_mare.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -117,6 +118,7 @@ class FakePony extends Node3D:
 	var boop_node: Variant = null
 	var eye_motion: Variant = null
 	var attention: Variant = null
+	var attention_target: Node3D = null
 	var body_scale := 1.0
 
 
@@ -286,11 +288,14 @@ func run() -> void:
 	_check_bed_rig()
 	_check_bed_eye()
 	_check_bed_look_path()
+	_check_face_target()
 	_check_facing_clear()
 	_check_lean()
 	_check_lean_hold()
 	_check_blocked_lean_look()
 	_check_oral_lean()
+	_check_lean_locked()
+	_check_forward_lean()
 	_check_standing_shot_offsets()
 	_check_lean_exit()
 	_check_view_writes()
@@ -301,6 +306,7 @@ func run() -> void:
 	_check_motion()
 	_check_standing_cache()
 	_check_look_target()
+	_check_attention_pin()
 	_check_rebase()
 	_check_base_once()
 
@@ -712,6 +718,29 @@ func _check_bed_eye() -> void:
 	_free_fixture(made)
 
 
+## The face-sit camera aim: the live vulva opening when the anatomy has written one, his mouth as
+## the fallback, and no face target at all for every other contact.
+func _check_face_target() -> void:
+	var made := _fixture()
+	var ctx: T.Context = made["ctx"]
+	var view: RefCounted = CAMERA_VIEW.new(ctx.camera, ctx.pose_view, ctx.player, ctx.pose,
+		ctx.mare)
+	ctx.pose_view.contact_kind = "face"
+	ctx.camera.anatomy_opening = Vector3(0.1, 0.2, 0.3)
+	var target: Vector3 = view.call("_face_target")
+	check(target.is_equal_approx(Vector3(0.1, 0.2, 0.3)),
+		"the face camera aims at the live opening first")
+	ctx.camera.anatomy_opening = Vector3.ZERO
+	ctx.pose_view.contact_target = Vector3(0.4, 0.5, 0.6)
+	target = view.call("_face_target")
+	check(target.is_equal_approx(Vector3(0.4, 0.5, 0.6)),
+		"a missing opening falls back to the face contact's mouth")
+	ctx.pose_view.contact_kind = "opening"
+	check(not (view.call("_face_target") as Vector3).is_finite(),
+		"another contact has no face camera target")
+	_free_fixture(made)
+
+
 ## The authored look path against the pose's own bed space: the live frame's +Z carries her head, so
 ## every bed shot must look toward that side of the bed, not away down it.
 func _check_bed_look_path() -> void:
@@ -920,7 +949,7 @@ func _check_oral_lean() -> void:
 	camera.lean_action_kind = "reach"
 	camera.lean_action_side = 0.8
 	view.calls.clear()
-	camera.call("oral_lean_tick", 0.1)
+	camera.call("neutral_lean_tick", 0.1)
 	check(not camera.lean_action_active and camera.lean_action_kind == "",
 		"oral ends an active lean action and its shoulder reach")
 	check(view.calls.has("clear_glance"), "oral clears the reach glance")
@@ -933,10 +962,77 @@ func _check_oral_lean() -> void:
 	camera.call("apply_motion")
 	check(view.calls.has("tick"), "the standing view still follows the oral tick")
 	for _i in 200:
-		camera.call("oral_lean_tick", 0.05)
+		camera.call("neutral_lean_tick", 0.05)
 	check(near(camera.lean_forward, 0.0) and near(camera.lean_side, 0.0)
 		and near(camera.lean_view_forward, 0.0) and near(camera.lean_view_side, 0.0),
 		"oral settles the lean at rest")
+	_free_fixture(made)
+
+
+## A pose with no lean profile keeps the shot neutral: W/S/Q/E do not move the camera or his body,
+## so the ride is the only body motion on the pair and a centered kiss is the only leaned action
+## left. The shipped cowgirl now uses the forward profile; this pins the `none` path too.
+func _check_lean_locked() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	_pose(ctx, "bed")
+	ctx.pose_view.id = CATALOG.MISSIONARY
+	ctx.pose_view.presentation = {"lean": "none"}
+	camera.camera_owned = true
+	camera.free_camera_active = true
+	camera.lean_forward = 0.7
+	camera.lean_view_forward = 0.7
+	camera.lean_side = 0.6
+	camera.lean_view_side = 0.6
+	camera.lean_sway = 0.02
+	camera.side_return_armed = true
+	camera.lean_action_active = true
+	camera.lean_action_kind = "reach"
+	camera.lean_action_side = 0.6
+	check(camera.lean_profile() == "none", "the test view presents no lean profile")
+	var frame := T.Tick.new()
+	frame.dt = 0.1
+	frame.input_mouse_captured = true
+	frame.input_lean = Vector2(1.0, -1.0)
+	camera.tick_lean(frame)
+	check(camera.lean_forward < 0.7 and camera.lean_side < 0.6,
+		"a lean-locked pose ignores W/S/Q/E instead of taking the input")
+	check(near(camera.lean_sway, 0.0), "a lean-locked pose zeroes the idle sway")
+	check(not camera.lean_action_active and camera.lean_action_kind == "",
+		"a lean-locked pose ends an active reach")
+	for _i in 200:
+		camera.call("neutral_lean_tick", 0.05)
+	check(near(camera.lean_forward, 0.0) and near(camera.lean_side, 0.0)
+		and near(camera.lean_view_forward, 0.0) and near(camera.lean_view_side, 0.0),
+		"the locked lean settles at rest")
+	_free_fixture(made)
+
+
+## The forward-only profile (face-sit and cowgirl) takes W and drops Q/E: the forward target moves
+## while a held side eases back to zero.
+func _check_forward_lean() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: T.Context = made["ctx"]
+	_pose(ctx, "bed")
+	ctx.pose_view.id = CATALOG.COWGIRL
+	ctx.pose_view.presentation = {"lean": "forward"}
+	camera.camera_owned = true
+	camera.free_camera_active = true
+	camera.lean_forward = 0.0
+	camera.lean_view_forward = 0.0
+	camera.lean_side = 0.6
+	camera.lean_view_side = 0.6
+	check(camera.lean_profile() == "forward", "the cowgirl presents the forward lean")
+	var frame := T.Tick.new()
+	frame.dt = 0.1
+	frame.input_mouse_captured = true
+	frame.input_lean = Vector2(1.0, -1.0)
+	camera.tick_lean(frame)
+	check(camera.lean_forward > 0.0, "the forward profile takes W")
+	check(camera.lean_side < 0.6 and camera.lean_view_side < 0.6,
+		"the forward profile drops the held side lean")
 	_free_fixture(made)
 
 
@@ -1608,6 +1704,29 @@ func _check_look_target() -> void:
 	check(not pose.aimed.is_finite(),
 		"the bed gaze with no anatomy callback stays infinite")
 	_free_fixture(made)
+
+
+## The game's own attention listener is pinned to Anon for the bed act and put back on the give-back,
+## so its secondary head look cannot chase the navigator point while the pose gaze owns the neck.
+func _check_attention_pin() -> void:
+	var hybrid := HYBRID.new()
+	hybrid.name = "AttentionHybrid"
+	hybrid.attention = FakeAttention.new()
+	var old_target := Node3D.new()
+	old_target.name = "OldAttention"
+	hybrid.attention_target = old_target
+	var body := BODY.new(hybrid, "", null)
+	var new_target := Node3D.new()
+	new_target.name = "AnonCamera"
+	check(body.pin_attention(new_target), "the body pins the game attention listener")
+	check(hybrid.attention_target == new_target,
+		"the pinned listener is the act's Anon target")
+	body.restore_attention()
+	check(hybrid.attention_target == old_target,
+		"the body give-back restores the pre-act attention target")
+	hybrid.free()
+	old_target.free()
+	new_target.free()
 
 
 ## The placement moves the rig after the view saved its standing base: the rebase re-reads the base

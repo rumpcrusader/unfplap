@@ -49,6 +49,10 @@ func _check_kiss_wanted() -> void:
 		"a folded side press stays a lean, not a front kiss")
 	check(not MOTION.kiss_wanted("oral", true, 0.0, 1.0),
 		"an unknown family asks for no kiss")
+	check(not MOTION.kiss_wanted("bed", false, 0.0, 0.0, true),
+		"a lean-locked pose still needs the kiss key")
+	check(MOTION.kiss_wanted("bed", true, 0.0, 0.0, true),
+		"a lean-locked pose kisses on the key alone, with no lean to gate")
 	check(near(MOTION.kiss_pony_side(-0.7), -1.0) and near(MOTION.kiss_pony_side(0.0), 0.0),
 		"the latched side follows the lean's sign")
 

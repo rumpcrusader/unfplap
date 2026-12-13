@@ -58,8 +58,8 @@ class FakeMare extends MARE:
 	func react() -> void:
 		reacts += 1
 
-	func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
-		pose_frames.append([family, bed_frame])
+	func set_pose_frame(family: String, bed_frame: Variant = null, trim := "") -> void:
+		pose_frames.append([family, bed_frame, trim])
 
 
 ## His live node: the part's own reads and the aim/track/throb writes are recorded.

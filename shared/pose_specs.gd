@@ -17,6 +17,9 @@ const STANDING_ORAL := CATALOG.STANDING_ORAL
 ## The internal bed face-sit: its own authored bed asset, reached only by the debug pair edge. It
 ## shares the missionary settings block and has no row of its own.
 const BED_FACESIT := CATALOG.BED_FACESIT
+## The internal bed cowgirl: its own authored bed asset, reached only by its edge pair. It shares
+## the missionary settings block and recipe.
+const COWGIRL := CATALOG.COWGIRL
 
 ## The closed act-start vocabulary: `setup` names the runtime placement adapter. The start sequence
 ## dispatches on `setup`, never on a pose id.
@@ -142,21 +145,55 @@ const SPECS := {
 		"game_posture": "stand",
 		"drive_policy": "missionary",
 		"anon": {"mode": "act_body", "profile": "facesit"},
-		"contact": {"kind": "face", "aim": "part", "trims": "missionary", "follow": false},
+		"contact": {"kind": "face", "aim": "part", "trims": "sitting", "follow": false},
 		"camera": {"profile": "missionary_shots", "facing": "anon_eye", "eye": "act_body"},
 		"hands": {"path": "missionary"},
 		"controls": {"set": "facesit"},
 		"audio": {"impact": "missionary", "speech": "act"},
 		"afterglow": {"profile": "passive", "close_window": false},
 		"presentation": {
-			"profile": "missionary", "hud_label": "Face-sit", "tail": "lay",
-			"wings": "stock", "kiss": "missionary", "lean": "missionary",
+			"profile": "missionary", "hud_label": "Face-sit", "tail": "pose",
+			"wings": "stock", "kiss": "missionary", "lean": "forward",
 		},
 		"scene": {
 			"frame": "bed", "requires_bed": true, "sources": [],
 			"stool": false, "standing_free": false,
 		},
-		"modifiers": {"profile": "missionary"},
+		"modifiers": {"profile": "facesit"},
+		"forms": ["human"],
+		"views": ["desktop"],
+		"public": false,
+		"offerable": false,
+	},
+	COWGIRL: {
+		"id": COWGIRL,
+		"display_name": "Cowgirl",
+		"family": "bed",
+		"frame": "bed",
+		"base": "",
+		"asset": "poses/cowgirl_pose.json",
+		"delta": "",
+		"driver": "poses/missionary_recipe.gd",
+		"start": {"setup": "bed_stand_up"},
+		"settings_group": "missionary",
+		"game_posture": "stand",
+		"drive_policy": "missionary",
+		"anon": {"mode": "act_body", "profile": "cowgirl"},
+		"contact": {"kind": "opening", "aim": "part", "trims": "sitting"},
+		"camera": {"profile": "cowgirl_shots", "facing": "anon_eye", "eye": "act_body"},
+		"hands": {"path": "standing"},
+		"controls": {"set": "cowgirl"},
+		"audio": {"impact": "missionary", "speech": "act"},
+		"afterglow": {"profile": "passive", "close_window": false},
+		"presentation": {
+			"profile": "cowgirl", "hud_label": "Cowgirl", "tail": "pose",
+			"wings": "stock", "kiss": "missionary", "lean": "forward",
+		},
+		"scene": {
+			"frame": "bed", "requires_bed": true, "sources": ["bed_side", "cradle"],
+			"stool": false, "standing_free": false,
+		},
+		"modifiers": {"profile": "cowgirl"},
 		"forms": ["human"],
 		"views": ["desktop"],
 		"public": false,
@@ -170,6 +207,8 @@ const SPECS := {
 const MODIFIER_PROFILES := {
 	"missionary": ["prone_sway", "tail_lay"],
 	"standing": ["body_sway", "ear_twitch", "tail"],
+	"facesit": ["tail"],
+	"cowgirl": ["ride_sway", "tail"],
 }
 
 
@@ -186,6 +225,10 @@ const CONTROL_SETS := {
 	STANDING_ORAL: [ACT_COMMANDS.ORAL, ACT_COMMANDS.END],
 	"facesit": [ACT_COMMANDS.THRUST, ACT_COMMANDS.LEAN, ACT_COMMANDS.CARESS,
 		ACT_COMMANDS.END],
+	COWGIRL: [
+		ACT_COMMANDS.THRUST, ACT_COMMANDS.LEAN, ACT_COMMANDS.CARESS, ACT_COMMANDS.KISS,
+		ACT_COMMANDS.HOLE, ACT_COMMANDS.END,
+	],
 }
 
 
@@ -204,7 +247,7 @@ const NO_START := {"setup": ""}
 
 ## The shipped spec ids, in table order.
 static func ids() -> Array[String]:
-	return [MISSIONARY, STANDING, STANDING_ORAL, BED_FACESIT]
+	return [MISSIONARY, STANDING, STANDING_ORAL, BED_FACESIT, COWGIRL]
 
 
 ## The raw spec dictionary for `id`, or `{}` when the table has no row.

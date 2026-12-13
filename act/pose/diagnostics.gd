@@ -158,6 +158,93 @@ func debug_rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 	return out
 
 
+## The live head/eye aim, for a capture of a head that looks away from Anon: the contact and trim,
+## the pose's look point, his eye, the native head and the OpenPony face forward, the neck-link
+## offsets and the game's attention/eye targets.
+func debug_gaze_rows() -> Array[String]:
+	var out: Array[String] = []
+	var view: Variant = _session._view if _session != null else null
+	var node: Variant = _session._pose_node if _session != null else null
+	var contact_target := Vector3.INF
+	var trims := ""
+	if view != null:
+		var target: Variant = view.contact_target
+		contact_target = target if target is Vector3 else Vector3.INF
+		var contact: Variant = view.contact
+		trims = str((contact as Dictionary).get("trims", "")) if contact is Dictionary else ""
+		out.append("contact=%s trims=%s target=%s" % [
+			str(view.contact_kind), trims, str(contact_target)])
+	var look := Vector3.INF
+	if node != null:
+		look = node.look_point
+	out.append("look_point=%s" % str(look))
+	var eye := Vector3.INF
+	if _session != null and _session._act_body_host != null:
+		var value: Variant = _session._act_body_host.eye_transform()
+		if value is Transform3D:
+			eye = (value as Transform3D).origin
+	out.append("act_eye=%s" % str(eye))
+	var pony: Variant = _session._pony() if _session != null else null
+	if not pony is Node3D:
+		return out
+	var sk := pony.get("skeleton") as Skeleton3D
+	var head := sk.find_bone("pony_head") if sk != null else -1
+	if sk != null and head >= 0:
+		var native := sk.global_transform * sk.get_bone_global_pose(head)
+		out.append("native_head=%s fwd=%s" % [str(native.origin), str(native.basis.z.normalized())])
+		var pivot: Variant = pony.get("pivot")
+		var pivot_basis: Basis = (pivot as Node3D).global_basis if pivot is Node3D \
+			else (pony as Node3D).global_basis
+		var rest := sk.get_bone_global_rest(head).basis.orthonormalized()
+		var model := sk.global_basis.orthonormalized().inverse()
+		var forward_local := (rest.inverse() * (model * -pivot_basis.z)).normalized()
+		var face_forward := (native.basis * forward_local).normalized()
+		var body_handle: Variant = _session._bindings().body \
+			if _session != null and _session._bindings() != null else null
+		if body_handle != null:
+			var live = body_handle.face_frame(rest, model, native)
+			if live != null:
+				out.append("body_face=%s fwd=%s up=%s" % [
+					str(live.origin), str(live.forward), str(live.up)])
+				face_forward = live.forward
+		out.append("face_forward=%s" % str(face_forward))
+	var boop: Variant = pony.get("boop_node")
+	var head_sk: Variant = boop.get("head_skeleton") if boop != null else null
+	if head_sk is Skeleton3D:
+		var m_head := (head_sk as Skeleton3D).find_bone("mHead")
+		if m_head >= 0:
+			var face := (head_sk as Skeleton3D).global_transform \
+				* (head_sk as Skeleton3D).get_bone_global_pose(m_head)
+			out.append("face_head=%s fwd=%s" % [str(face.origin), str(face.basis.z.normalized())])
+	var link: Variant = pony.get("neck_link")
+	var offsets: Variant = link.get("_offsets") if link != null else null
+	out.append("neck_offsets=%d" % ((offsets as Array).size() if offsets is Array else -1))
+	var attention: Variant = pony.get("attention")
+	if attention != null:
+		out.append("attention_eye=%s interest=%s" % [
+			str(attention.get("eye_target")), str(attention.get("interest"))])
+		out.append("attention_angles=%s" % str(attention.get("last_angles")))
+	out.append("attention_target=%s" % _node_point(pony.get("attention_target")))
+	out.append("action_gaze_target=%s" % _node_point(pony.get("action_gaze_target")))
+	out.append("conversation_target=%s" % _node_point(pony.get("conversation_target")))
+	var secondary: Variant = pony.get("secondary")
+	if secondary != null:
+		out.append("secondary_gaze=%s" % str(secondary.get("gaze_angles")))
+	var eye_motion: Variant = pony.get("eye_motion")
+	if eye_motion != null:
+		out.append("eye_target=%s weight=%s" % [
+			str(eye_motion.get("target_world")), str(eye_motion.get("target_weight"))])
+	return out
+
+
+## A game gaze target as a short name and world point, or `none`.
+static func _node_point(value: Variant) -> String:
+	if not value is Node3D:
+		return "none"
+	var node := value as Node3D
+	return "%s at %s" % [str(node.name), str(node.global_position)]
+
+
 ## Multi-row pose diagnostic for the debug action: base source, asset state, bed frame and where
 ## the live pose actually put her (world and bed space).
 func debug_state_rows(state: int) -> Array[String]:

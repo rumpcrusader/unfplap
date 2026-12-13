@@ -1,24 +1,26 @@
 extends RefCounted
-## The act's extra scene modifiers: the tail, its lay, the body and prone sways and the ear twitch,
-## with the authored profile table that decides which ones a pose change installs.
+## The act's extra scene modifiers: the tail, its lay, the body, prone and ride sways and the ear
+## twitch, with the authored profile table that decides which ones a pose change installs.
 
 const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
+const RIDE_SWAY := preload("res://mods/unfplap/act/pose/ride_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/act/pose/ear_twitch.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
-const MODIFIER_ORDER := ["body_sway", "prone_sway", "ear_twitch", "tail", "tail_lay"]
+const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "ear_twitch", "tail", "tail_lay"]
 
 var _session: Variant = null
 var _tail: TAIL = null
 var _tail_lay: TAIL_LAY = null
 var _body_sway: BODY_SWAY = null
 var _prone_sway: PRONE_SWAY = null
+var _ride_sway: RIDE_SWAY = null
 var _ear_twitch: EAR_TWITCH = null
 var _profiles: Dictionary = {}
 
@@ -67,6 +69,9 @@ func remove_extras() -> void:
 	if is_instance_valid(_prone_sway):
 		_session._drop(_prone_sway)
 	_prone_sway = null
+	if is_instance_valid(_ride_sway):
+		_session._drop(_ride_sway)
+	_ride_sway = null
 	if is_instance_valid(_ear_twitch):
 		_session._drop(_ear_twitch)
 	_ear_twitch = null
@@ -88,7 +93,8 @@ func release() -> void:
 	_tail = null
 
 
-## Replay the family's sway on top of the render-time pose write.
+## Replay the family's sway on top of the render-time pose write. A bed pose uses the prone slide or
+## the cowgirl ride, whichever profile installed.
 func apply_render(skeleton: Skeleton3D, family: String) -> void:
 	if family == "standing":
 		if is_instance_valid(_body_sway):
@@ -96,6 +102,8 @@ func apply_render(skeleton: Skeleton3D, family: String) -> void:
 	elif family == "bed":
 		if is_instance_valid(_prone_sway):
 			_prone_sway.apply_render(skeleton)
+		if is_instance_valid(_ride_sway):
+			_ride_sway.apply_render(skeleton)
 
 
 ## The tail handle's one write: the lift/flick weight the afterglow sets. A bed act's visible tail is
@@ -176,8 +184,8 @@ func install_tail() -> void:
 	_tail.name = "UnfplapTail"
 	_tail.mare = mare
 	_tail.bind(_session._bindings())
-	_tail.aside_angle = float(_session._pose_config.get("tail_aside", 0.0))
-	_tail.lift_angle = float(_session._pose_config.get("tail_lift", 0.0))
+	_tail.aside_angle = float(_session._pose_config.get("tail_aside", TAIL.ASIDE_ANGLE))
+	_tail.lift_angle = float(_session._pose_config.get("tail_lift", TAIL.LIFT_ANGLE))
 	_tail.amount = 0.0
 	_tail.target_amount = 1.0
 	var side_anchor: Variant = _session._tail_anchor
@@ -233,6 +241,15 @@ func install_prone_sway(skeleton: Skeleton3D) -> void:
 	skeleton.add_child(_prone_sway)
 
 
+func install_ride_sway(skeleton: Skeleton3D) -> void:
+	var pony: Node3D = _session._pony()
+	_ride_sway = RIDE_SWAY.new()
+	_ride_sway.name = "UnfplapRideSway"
+	_ride_sway.mare = pony
+	_ride_sway.bind(_session._bindings())
+	skeleton.add_child(_ride_sway)
+
+
 func install_ear_twitch() -> void:
 	var pony: Node3D = _session._pony()
 	if not _session._feature("thrust_ear_twitch"):
@@ -277,6 +294,16 @@ func _sync_owner(owner: String, wanted: bool, retarget: bool, skeleton: Skeleton
 			elif is_instance_valid(_prone_sway):
 				_session._drop(_prone_sway)
 				_prone_sway = null
+		"ride_sway":
+			if keep:
+				if not is_instance_valid(_ride_sway):
+					if skeleton != null:
+						install_ride_sway(skeleton)
+				elif retarget:
+					_ride_sway.pose_changed(_session._view)
+			elif is_instance_valid(_ride_sway):
+				_session._drop(_ride_sway)
+				_ride_sway = null
 		"ear_twitch":
 			if keep:
 				if not is_instance_valid(_ear_twitch):
@@ -308,7 +335,7 @@ func _sync_owner(owner: String, wanted: bool, retarget: bool, skeleton: Skeleton
 				_tail_lay = null
 
 
-## The feature gate an owner installs behind. The body sway, the prone sway and the tails have none.
+## The feature gate an owner installs behind. The body, prone and ride sways and the tails have none.
 func _owner_feature(owner: String) -> bool:
 	match owner:
 		"ear_twitch":

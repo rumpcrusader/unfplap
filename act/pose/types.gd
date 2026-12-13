@@ -215,6 +215,11 @@ class PoseDiagnostics extends RefCounted:
 			return []
 		return _diag.debug_state_rows(state)
 
+	func debug_gaze_rows() -> Array[String]:
+		if _diag == null:
+			return []
+		return _diag.debug_gaze_rows()
+
 	## The release's break: the diagnostics handle drops the module that reads the engine, so a
 	## debug panel that still holds this handle reads empty rows instead of a released session.
 	func _release_graph() -> void:

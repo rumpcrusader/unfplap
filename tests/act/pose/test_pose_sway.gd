@@ -1,17 +1,22 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The pose modifiers' sway and the standing live overlay: the body sway follows depth outside the
-## oral segment, the prone sway slides and nods, and the standing recipe breathes, leans and holds
-## still on the oral contact.
+## oral segment, the prone sway slides and nods, the ride sway takes her share of the cowgirl
+## stroke, and the standing recipe breathes, leans and holds still on the oral contact.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_pose_sway.gd
 
 const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
+const RIDE_SWAY := preload("res://mods/unfplap/act/pose/ride_sway.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
+const ACT_STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 
@@ -23,9 +28,29 @@ class FakeReadiness extends READINESS:
 		return depth_value
 
 
+## The live anatomy node as the ride reads it: the wanted pelvis offset without a shell behind it.
+class FakeAnon extends ANON_NODE:
+	var wanted := Vector3(0.0, 0.0, 0.02)
+
+	func _init() -> void:
+		pass
+
+	func hip_offset() -> Vector3:
+		return wanted
+
+
+## The anatomy stage as the ride needs it: one live Anon node and nothing else.
+class FakeStage extends ACT_STAGE:
+	var body: ANON_NODE = null
+
+	func anon() -> ANON_NODE:
+		return body
+
+
 func run() -> void:
 	_check_body_sway()
 	_check_prone_sway()
+	_check_ride_sway()
 	_check_standing_life()
 	finish()
 
@@ -165,6 +190,151 @@ func _check_prone_sway() -> void:
 		and skeleton.get_bone_pose_rotation(head).is_equal_approx(base_head),
 		"the render replay holds still outside the active states")
 
+	skeleton.remove_child(sway)
+	sway.free()
+	root.remove_child(skeleton)
+	root.remove_child(mare)
+	skeleton.free()
+	mare.free()
+
+
+## The cowgirl ride: her share of the wanted offset moves the pelvis and fades up the spine, the
+## pitch and torso rise move the spine, the knees hold the mattress, and the render replay repeats
+## the write without accumulating it. Outside a steady cowgirl act nothing writes.
+func _check_ride_sway() -> void:
+	var mare := Node3D.new()
+	var skeleton := Skeleton3D.new()
+	root.add_child(mare)
+	root.add_child(skeleton)
+	_add_rest(skeleton, "pony_hips", "", Vector3.ZERO)
+	_add_rest(skeleton, "pony_spine1", "pony_hips", Vector3(0.0, 0.2, 0.0))
+	_add_rest(skeleton, "pony_spine2", "pony_spine1", Vector3(0.0, 0.18, 0.0))
+	_add_rest(skeleton, "pony_spine3", "pony_spine2", Vector3(0.0, 0.16, 0.0))
+	for side: String in ["L", "R"]:
+		var across := 0.12 if side == "L" else -0.12
+		_add_rest(skeleton, "pony_femur_" + side, "pony_hips", Vector3(across, -0.06, 0.02))
+		_add_rest(skeleton, "pony_tibia_" + side, "pony_femur_" + side,
+			Vector3(across * 0.5, -0.12, -0.06))
+		_add_rest(skeleton, "pony_legLower_" + side, "pony_tibia_" + side,
+			Vector3(0.0, -0.1, 0.08))
+		_add_rest(skeleton, "pony_tarsal_" + side, "pony_legLower_" + side,
+			Vector3(0.0, -0.08, 0.04))
+		_add_rest(skeleton, "pony_hoof_" + side, "pony_tarsal_" + side,
+			Vector3(0.0, -0.04, 0.03))
+	skeleton.reset_bone_poses()
+	var anon := FakeAnon.new()
+	var stage := FakeStage.new()
+	stage.body = anon
+	var bindings := PT.PoseBindings.new()
+	bindings.readiness = FakeReadiness.new()
+	bindings.anatomy_stage = stage
+	var view: RefCounted = VIEW.new()
+	view.id = CATALOG.COWGIRL
+	view.family = "bed"
+	view.active = true
+	view.pose_state = VIEW.STEADY
+	view.modifiers = {"profile": "cowgirl"}
+	bindings.pose_view = view
+	var sway: SkeletonModifier3D = RIDE_SWAY.new()
+	sway.mare = mare
+	sway.bind(bindings)
+	skeleton.add_child(sway)
+	var base := _bone_poses(skeleton)
+	# The shipped values are tuned for the act; the check pins its own so the assertions read the
+	# share and not the defaults. Every value is restored before the suite ends.
+	var share_before := float(C.ride_hip_share)
+	var pitch_before := float(C.ride_pitch_deg)
+	var smoothing_before := float(C.ride_smoothing_s)
+	var rise_before := float(C.ride_torso_m)
+	C._set_value("ride_hip_share", 1.0)
+	C._set_value("ride_pitch_deg", 0.0)
+	C._set_value("ride_smoothing_s", 0.05)
+	C._set_value("ride_torso_m", 0.0)
+
+	var hips := skeleton.find_bone("pony_hips")
+	var spine := skeleton.find_bone("pony_spine1")
+	var femur := skeleton.find_bone("pony_femur_L")
+	var tibia := skeleton.find_bone("pony_tibia_L")
+	var hoof := skeleton.find_bone("pony_hoof_L")
+	var base_hips := skeleton.get_bone_global_pose(hips).origin
+	var base_spine := skeleton.get_bone_global_pose(spine).origin
+	var base_spine_basis := skeleton.get_bone_global_pose(spine).basis
+	var base_femur := skeleton.get_bone_global_pose(femur)
+	var base_tibia := skeleton.get_bone_global_pose(tibia).origin
+	var base_hoof := skeleton.get_bone_global_pose(hoof).origin
+	for _i: int in 8:
+		sway.call("_process_modification_with_delta", 0.05)
+	check(skeleton.get_bone_global_pose(hips).origin.distance_to(base_hips) > 0.0001,
+		"a full hip share rides her pelvis on the stroke")
+	var hip_delta := skeleton.get_bone_global_pose(hips).origin - base_hips
+	check(hip_delta.dot(anon.wanted) < 0.0,
+		"her hips ride against his wanted offset so the pair closes from both sides")
+	check(skeleton.get_bone_global_pose(spine).origin.distance_to(base_spine) > 0.0001,
+		"the ride carries a graded share up her spine")
+	check(skeleton.get_bone_global_pose(tibia).origin.distance_to(base_tibia) < 0.0001
+		and skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.0001,
+		"the knees and hooves hold the mattress while the pelvis rides")
+	check(skeleton.get_bone_global_pose(femur).is_equal_approx(base_femur),
+		"the held hind-leg root keeps the whole leg plant at the hip")
+
+	# The pose evaluator rewrites the body bones after the modifier pass; the session replays the
+	# ride from the render write, so the pelvis and spine writes survive to the rendered frame.
+	var replayed_hips := skeleton.get_bone_global_pose(hips).origin
+	var replayed_spine := skeleton.get_bone_global_pose(spine).origin
+	_restore_bones(skeleton, base)
+	sway.call("apply_render", skeleton)
+	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(replayed_hips)
+		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(replayed_spine),
+		"the render replay restores the ride after the pose write")
+	_restore_bones(skeleton, base)
+	sway.call("apply_render", skeleton)
+	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(replayed_hips)
+		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(replayed_spine),
+		"a repeated render replay does not accumulate the ride")
+
+	C._set_value("ride_hip_share", 0.0)
+	_restore_bones(skeleton, base)
+	for _i: int in 4:
+		sway.call("_process_modification_with_delta", 0.05)
+	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(base_hips)
+		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(base_spine),
+		"a zero hip share leaves the pelvis and spine to his body")
+
+	C._set_value("ride_pitch_deg", 20.0)
+	C._set_value("ride_torso_m", 0.02)
+	_restore_bones(skeleton, base)
+	for _i: int in 40:
+		sway.call("_process_modification_with_delta", 0.05)
+	var pitched := skeleton.get_bone_global_pose(spine)
+	check(pitched.origin.distance_to(base_spine) > 0.0001,
+		"the torso rise lifts her spine at full depth")
+	check(pitched.basis.get_rotation_quaternion().angle_to(
+		base_spine_basis.get_rotation_quaternion()) > 0.01,
+		"the pelvis pitch carries into her spine")
+
+	view.id = "missionary"
+	_restore_bones(skeleton, base)
+	sway.call("_process_modification_with_delta", 0.05)
+	check(_poses_equal(_bone_poses(skeleton), base),
+		"a non-cowgirl pose writes nothing")
+	view.id = CATALOG.COWGIRL
+	view.pose_state = VIEW.TRANSITIONING
+	_restore_bones(skeleton, base)
+	sway.call("_process_modification_with_delta", 0.05)
+	check(_poses_equal(_bone_poses(skeleton), base),
+		"an entrance or edge writes nothing")
+	view.pose_state = VIEW.STEADY
+	view.active = false
+	_restore_bones(skeleton, base)
+	sway.call("_process_modification_with_delta", 0.05)
+	check(_poses_equal(_bone_poses(skeleton), base),
+		"an inactive pose writes nothing")
+
+	C._set_value("ride_hip_share", share_before)
+	C._set_value("ride_pitch_deg", pitch_before)
+	C._set_value("ride_smoothing_s", smoothing_before)
+	C._set_value("ride_torso_m", rise_before)
+	anon.free()
 	skeleton.remove_child(sway)
 	sway.free()
 	root.remove_child(skeleton)

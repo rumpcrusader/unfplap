@@ -77,7 +77,7 @@ class StubController extends CONTROLLER:
 			return
 		rests.append(open)
 
-	func set_pose_frame(family: String, _bed: Variant = null) -> void:
+	func set_pose_frame(family: String, _bed: Variant = null, _trim := "") -> void:
 		refreshed += 1 if not family.is_empty() else 0
 
 	func is_attached() -> bool:

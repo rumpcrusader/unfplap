@@ -147,6 +147,11 @@ func facesit_available() -> bool:
 	return is_instance_valid(host) and host.facesit_available()
 
 
+## The cowgirl toggle's wheel gate.
+func cowgirl_available() -> bool:
+	return is_instance_valid(host) and host.cowgirl_available()
+
+
 ## The glance toggle's wheel gate.
 func glance_available() -> bool:
 	return is_instance_valid(host) and host.glance_available()

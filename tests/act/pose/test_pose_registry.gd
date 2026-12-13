@@ -7,12 +7,15 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
 const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
 const ORAL_FORWARD := "standing__standing_oral"
 const ORAL_REVERSE := "standing_oral__standing"
 const FACESIT_FORWARD := "missionary__bed_facesit"
 const FACESIT_REVERSE := "bed_facesit__missionary"
+const COWGIRL_FORWARD := "missionary__cowgirl"
+const COWGIRL_REVERSE := "cowgirl__missionary"
 
 
 
@@ -28,8 +31,9 @@ func run() -> void:
 
 func _check_shipped() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	check(SPECS.ids() == ["missionary", "standing", "standing_oral", "bed_facesit"],
-		"the spec table has the two public poses and the two internal poses")
+	check(SPECS.ids() == [
+		"missionary", "standing", "standing_oral", "bed_facesit", "cowgirl",
+	], "the spec table has the two public poses and the three internal poses")
 	for id: String in SPECS.ids():
 		check(registry.spec(id) != null, "the registry builds a typed spec for %s" % id)
 	check(registry.spec("not_a_pose") == null, "an unknown id has no spec")
@@ -43,6 +47,7 @@ func _check_shipped() -> void:
 			"%s declares a known start setup" % id)
 	var missionary: Variant = registry.spec(CATALOG.MISSIONARY)
 	var facesit: Variant = registry.spec(CATALOG.BED_FACESIT)
+	var cowgirl: Variant = registry.spec(CATALOG.COWGIRL)
 	check(facesit != null and missionary != null
 		and facesit.start_setup == missionary.start_setup,
 		"the bed face-sit keeps the bed placement")
@@ -54,11 +59,55 @@ func _check_shipped() -> void:
 		"the bed face-sit reads the live act body eye")
 	check(facesit != null and not bool(facesit.contact.get("follow", true)),
 		"the bed face-sit keeps the authored seat")
+	check(facesit != null and str(facesit.contact.get("trims", "")) == "sitting",
+		"the bed face-sit uses the sitting anatomy trim")
+	check(facesit != null and str(facesit.modifiers.get("profile", "")) == "facesit",
+		"the bed face-sit uses the sitting modifier profile")
+	check(facesit != null and str(facesit.presentation.get("lean", "")) == "forward",
+		"the bed face-sit takes only the forward lean")
+	check(cowgirl != null and not (cowgirl.public_pose or cowgirl.offerable),
+		"the bed cowgirl is internal")
+	check(cowgirl != null and cowgirl.family == "bed" and cowgirl.frame == "bed",
+		"the bed cowgirl is a bed pose")
+	check(cowgirl != null and cowgirl.asset == "poses/cowgirl_pose.json",
+		"the bed cowgirl declares its authored asset")
+	check(cowgirl != null and cowgirl.driver == "poses/missionary_recipe.gd",
+		"the bed cowgirl rides the missionary recipe")
+	check(cowgirl != null and Array(cowgirl.forms) == ["human"]
+		and Array(cowgirl.views) == ["desktop"],
+		"the bed cowgirl is human Anon on the desktop")
+	check(cowgirl != null and str(cowgirl.camera.get("eye", "")) == "act_body",
+		"the bed cowgirl reads the live act body eye")
+	check(cowgirl != null and str(cowgirl.anon.get("profile", "")) == "cowgirl",
+		"the bed cowgirl anon profile")
+	check(cowgirl != null and str(cowgirl.modifiers.get("profile", "")) == "cowgirl",
+		"the bed cowgirl modifier profile")
+	check(not (SPECS.MODIFIER_PROFILES.get("cowgirl", []) as Array).has("tail_lay"),
+		"the cowgirl does not lay the lying tail")
+	var facesit_mods: Array = SPECS.MODIFIER_PROFILES.get("facesit", ["missing"])
+	check(not facesit_mods.has("prone_sway") and not facesit_mods.has("tail_lay"),
+		"the face-sit installs no lying sway or tail lay")
+	check(facesit_mods.has("tail"), "the face-sit keeps the game tail aside")
+	check(cowgirl != null and str(cowgirl.contact.get("trims", "")) == "sitting",
+		"the bed cowgirl uses the sitting anatomy trim")
+	var control_set := str(cowgirl.controls.get("set", "")) if cowgirl != null else ""
+	check(SPECS.CONTROL_SETS.has(control_set), "the bed cowgirl control set exists")
+	check(cowgirl != null and str(cowgirl.presentation.get("lean", "")) == "forward",
+		"the bed cowgirl takes only the forward lean")
+	if SPECS.CONTROL_SETS.has(control_set):
+		check((SPECS.CONTROL_SETS[control_set] as Array).has(ACT_COMMANDS.LEAN),
+			"the bed cowgirl control set keeps the forward lean")
+	check(cowgirl != null and missionary != null
+		and cowgirl.start_setup == missionary.start_setup,
+		"the bed cowgirl keeps the bed placement")
 
 
 func _check_edges() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	for edge_id: String in [ORAL_FORWARD, ORAL_REVERSE, FACESIT_FORWARD, FACESIT_REVERSE]:
+	for edge_id: String in [
+		ORAL_FORWARD, ORAL_REVERSE, FACESIT_FORWARD, FACESIT_REVERSE,
+		COWGIRL_FORWARD, COWGIRL_REVERSE,
+	]:
 		var edge: Variant = registry.edge(edge_id)
 		check(edge != null, "%s is cached" % edge_id)
 		check(is_same(edge, registry.edge(edge_id)), "%s lookup is the same instance" % edge_id)
@@ -102,7 +151,7 @@ func _check_defaults() -> void:
 	for id: String in CATALOG.all():
 		check(SPECS.is_public(id) and SPECS.is_offerable(id),
 			"a public pose is offerable: " + id)
-	for id: String in [CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT]:
+	for id: String in [CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT, CATALOG.COWGIRL]:
 		check(not SPECS.is_public(id) and not SPECS.is_offerable(id),
 			"an internal pose is not offerable: " + id)
 		check(CATALOG.defaults(id).is_empty() and not CATALOG.POSE_KEYS.has(id),

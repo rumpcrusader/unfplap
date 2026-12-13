@@ -285,8 +285,10 @@ func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 			var entries := authored.pony_bones
 			var entry: Variant = entries.get("pony_hips") if entries is Dictionary else null
 			if entry is Dictionary:
-				diag_after_write_deg = rad_to_deg(_diag_wrote_hips.angle_to(
-					(entry as Dictionary)["rotation"]))
+				var rest := sk.get_bone_rest(_rig.hips).basis
+				var expected := (rest * Basis((entry as Dictionary)["rotation"])) \
+					.get_rotation_quaternion()
+				diag_after_write_deg = rad_to_deg(_diag_wrote_hips.angle_to(expected))
 	if tracing:
 		var g := sk.global_transform
 		if diag_root >= 0:

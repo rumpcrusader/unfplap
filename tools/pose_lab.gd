@@ -15,10 +15,17 @@ extends Node3D
 ## A scene that has no rigs yet builds a fresh set once (pony, stand-in bed or floor, camera and
 ## `Anon3`) and seeds it from the JSON, so the lab also works from an empty scene.
 ##
+## **Reset pony** and **Reset Anon** restore that rig to the last loaded or saved pose; **Reset all**
+## also restores the Contact marker and shot cameras. **Reset bones** rests every skeleton without
+## moving a rig.
+##
 ## The JSON is the source of truth for the runtime. The runtime never reads this script.
 
 const PONY_MESH := preload("res://world/characters/hybrid_mare/body.glb")
 const ANON_RIG := preload("res://player/anon_body.tscn")
+## The game's own sitting posture clips. The Sit pony button samples the settled `sit` pose, so the
+## lab starts from exactly the pose the game's posture system holds.
+const POSTURES := preload("res://world/characters/hybrid_mare/pony_postures.res")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
@@ -63,7 +70,10 @@ const ANON_EXPORT_NAME := "Anon3"
 @export_tool_button("Load pose") var load_pose: Callable = _load_pose
 @export_tool_button("Bake standing") var bake_standing: Callable = _bake_standing
 @export_tool_button("Compare baked vs recipe") var compare_bake: Callable = _compare_baked
-@export_tool_button("Reset") var reset: Callable = _reset
+@export_tool_button("Reset bones") var reset: Callable = _reset_bones
+@export_tool_button("Reset pony") var reset_pony: Callable = _reset_pony
+@export_tool_button("Reset Anon") var reset_anon: Callable = _reset_anon
+@export_tool_button("Reset all") var reset_all: Callable = _reset_all
 @export_tool_button("Capture") var capture: Callable = _capture
 @export_tool_button("Show colliders") var toggle_colliders: Callable = _toggle_colliders
 @export_tool_button("Show skeleton") var toggle_skeleton: Callable = _toggle_skeleton
@@ -71,8 +81,10 @@ const ANON_EXPORT_NAME := "Anon3"
 @export_tool_button("Select Anon3 skeleton") var select_anon3_skeleton: Callable = _select_anon3_skeleton
 @export_tool_button("Pose help") var pose_help: Callable = _print_pose_help
 @export_tool_button("Fit pony to bed") var fit_button: Callable = _fit_pony_to_bed
+@export_tool_button("Sit pony") var sit_button: Callable = _sit_pony
 @export_tool_button("Mirror Anon targets") var mirror_button: Callable = _mirror_anon_targets
 @export_tool_button("Add shot cameras") var shot_cameras_button: Callable = _add_shot_cameras
+@export_tool_button("Aim shots from Anon's eye") var aim_shots_button: Callable = _aim_shots_from_anon
 
 var _pony: Node3D
 var _pony_skel: Skeleton3D
@@ -84,12 +96,25 @@ var _built := false
 var _preview_originals: Dictionary = {}
 ## True when the lab created the Contact marker itself, so a pose load may move it.
 var _contact_generated := false
+## The last loaded or saved arrangement. The reset buttons restore these bone poses and transforms,
+## and the reset all also restores the Contact marker and the shot cameras. The reference is captured
+## before the preview is applied, so it is always the authored arrangement.
+var _reference_pony := Transform3D.IDENTITY
+var _reference_pony_valid := false
+var _reference_anon: Dictionary = {}
+var _reference_shots: Dictionary = {}
+var _reference_contact: Variant = null
+var _reference_pony_bones: Array[Transform3D] = []
+var _reference_anon_bones: Dictionary = {}
 
 
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		return
 	_adopt_or_build()
+	# The scene is the fallback reference when no pose document loads. A successful load or save
+	# replaces it with the authored arrangement.
+	_capture_reference()
 	# The JSON is the source of truth: the scene keeps only the rig roots and the shot cameras,
 	# because Godot discards instance-child overrides when it saves the scene. Opening it therefore
 	# always applies the exported pose and shot positions. **Save pose** is what writes them back.
@@ -118,6 +143,11 @@ func _print_pose_help() -> void:
 	print("[poselab]       Only body bones are exported for the pony; the game owns the head,")
 	print("[poselab]       ears, lids, wings, mane and tail.")
 	print("[poselab] 'Fit pony to bed' drops her onto the mattress after you move her.")
+	print("[poselab] 'Sit pony' applies the game's own settled sit clip to her skeleton.")
+	print("[poselab] 'Aim shots from Anon's eye' re-aims the five shot cameras at her body from his eye.")
+	print("[poselab] 'Reset pony' / 'Reset Anon' restore that rig to the last loaded or saved pose.")
+	print("[poselab] 'Reset all' also restores the Contact marker and shot cameras.")
+	print("[poselab] 'Reset bones' rests every skeleton and leaves the rigs where they are.")
 
 
 ## Adopts the rigs saved in the scene. The scene is the authoring source, so opening it must never
@@ -126,6 +156,8 @@ func _adopt_or_build() -> bool:
 	if _built:
 		return false
 	_pony = get_node_or_null("Pony") as Node3D
+	if _pony == null:
+		_pony = _find_rig_by_prefix("Pony")
 	_make_editable(_pony)
 	_bed = get_node_or_null("Bed") as Node3D
 	_pony_skel = _find_skel(_pony) if _pony != null else null
@@ -139,6 +171,12 @@ func _adopt_or_build() -> bool:
 			continue
 		_make_editable(rig)
 		_hold_anon(rig)
+	# A saved or nested rig can carry a Godot numeric suffix (Pony2, Anon32) after a duplicate was
+	# made once. Adopt that rig instead of building another fresh set beside it.
+	if _anons.is_empty():
+		for rig in _find_rigs_by_prefix("Anon"):
+			_make_editable(rig)
+			_hold_anon(rig)
 	_built = true
 	if _pony != null and _bed != null:
 		_prepare_frame_nodes()
@@ -152,11 +190,20 @@ func _adopt_or_build() -> bool:
 ## Builds the rigs a blank scene is missing. Only used when the scene carries none.
 func _build_fresh() -> void:
 	if _pony == null:
+		_pony = _find_rig_by_prefix("Pony")
+		if _pony != null:
+			_make_editable(_pony)
+			_pony_skel = _find_skel(_pony)
+	if _pony == null:
 		_pony = PONY_MESH.instantiate()
 		_pony.name = "Pony"
 		add_child(_pony)
 		_own(_pony)
 		_pony_skel = _find_skel(_pony)
+	if _anons.is_empty():
+		for rig in _find_rigs_by_prefix("Anon"):
+			_make_editable(rig)
+			_hold_anon(rig)
 	if _anons.is_empty():
 		var rig: Node3D = ANON_RIG.instantiate()
 		rig.name = ANON_EXPORT_NAME
@@ -171,6 +218,20 @@ func _build_fresh() -> void:
 	print("[poselab] built fresh pony=%s bones=%d anons=%d frame=%s" % [
 		str(_pony_skel), _pony_skel.get_bone_count() if _pony_skel != null else -1,
 		_anons.size(), frame_kind])
+
+
+## The Contact marker the authored support point is read from and written back to. The lab creates
+## it on first use; a scene that already carries one keeps it.
+func _ensure_contact_marker() -> Node3D:
+	var marker := get_node_or_null("Contact") as Node3D
+	if marker != null:
+		return marker
+	marker = Marker3D.new()
+	marker.name = "Contact"
+	add_child(marker)
+	_own(marker)
+	_contact_generated = true
+	return marker
 
 
 ## Shows the nodes the selected frame uses: the bed and the shot cameras in bed mode, the floor and
@@ -195,11 +256,7 @@ func _prepare_frame_nodes() -> void:
 		add_child(floor_body)
 		_own(floor_body)
 	if get_node_or_null("Contact") == null:
-		var contact := Marker3D.new()
-		contact.name = "Contact"
-		add_child(contact)
-		_own(contact)
-		_contact_generated = true
+		var contact := _ensure_contact_marker()
 		contact.global_position = _computed_contact()
 	elif _contact_generated:
 		var marker := get_node_or_null("Contact") as Node3D
@@ -229,6 +286,40 @@ func _fit_pony_to_bed() -> void:
 	at.origin.y += _mattress_y() - box.position.y
 	_set_global(_pony, at)
 	print("[poselab] pony fitted to y=%.3f" % at.origin.y)
+
+
+## Apply the game's own settled sitting posture to the pony skeleton. The source is the same
+## `pony_postures.res` library the game's posture part plays; the last key of `sit` is the held
+## sitting pose. This writes bones only, so the Pony node and the bed frame stay where they are.
+func _sit_pony() -> void:
+	if _pony_skel == null:
+		print("[poselab] no pony skeleton to sit")
+		return
+	var clip: Animation = POSTURES.get_animation("sit")
+	if clip == null:
+		print("[poselab] no 'sit' clip in the game's posture library")
+		return
+	if _pony != null:
+		_stop_animation_players(_pony)
+	_apply_animation_pose(_pony_skel, clip, clip.length)
+	print("[poselab] pony sat from the game's pony_postures sit clip")
+
+
+## One animation's settled bone pose on a skeleton, addressed by the clip's bone subnames.
+func _apply_animation_pose(sk: Skeleton3D, clip: Animation, time: float) -> void:
+	sk.reset_bone_poses()
+	for track in clip.get_track_count():
+		var bone := sk.find_bone(String(clip.track_get_path(track).get_concatenated_subnames()))
+		if bone < 0:
+			continue
+		match clip.track_get_type(track):
+			Animation.TYPE_ROTATION_3D:
+				sk.set_bone_pose_rotation(bone, clip.rotation_track_interpolate(track, time))
+			Animation.TYPE_POSITION_3D:
+				sk.set_bone_pose_position(bone, clip.position_track_interpolate(track, time))
+			Animation.TYPE_SCALE_3D:
+				sk.set_bone_pose_scale(bone, clip.scale_track_interpolate(track, time))
+	sk.force_update_all_bone_transforms()
 
 
 ## Mirrors the left hand and foot targets onto the right ones across each rig's
@@ -301,6 +392,41 @@ func _own(node: Node) -> void:
 		node.get_parent().set_editable_instance(node, true)
 	for child in node.get_children():
 		_own(child)
+
+
+## The first rig under a name prefix that has a skeleton, preferring the exact name. A Godot
+## numeric suffix (Pony2) is still the same authored rig; adopting it prevents a second fresh rig.
+func _find_rig_by_prefix(prefix: String) -> Node3D:
+	var exact := get_node_or_null(prefix) as Node3D
+	if exact != null and _find_skel(exact) != null:
+		return exact
+	var best: Node3D = null
+	for node in find_children(prefix + "*", "Node3D", true, false):
+		var rig := node as Node3D
+		if rig == null or rig.name == "AnonBody" or _find_skel(rig) == null:
+			continue
+		if best == null or String(rig.name).length() < String(best.name).length():
+			best = rig
+	return best
+
+
+## Every rig under a name prefix that has a skeleton, skipping nested body children and a rig
+## already covered by an ancestor in the list.
+func _find_rigs_by_prefix(prefix: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for node in find_children(prefix + "*", "Node3D", true, false):
+		var rig := node as Node3D
+		if rig == null or rig.name == "AnonBody" or _find_skel(rig) == null:
+			continue
+		var nested := false
+		for existing in out:
+			if existing.is_ancestor_of(rig):
+				nested = true
+				break
+		if nested:
+			continue
+		out.append(rig)
+	return out
 
 
 func _find_skel(node: Node) -> Skeleton3D:
@@ -536,6 +662,90 @@ func _bone_world(sk: Skeleton3D, first: String, second := "") -> Vector3:
 	return (at + sk.global_transform * sk.get_bone_global_pose(b).origin) * 0.5
 
 
+## The exported Anon's live eye in the lab, read through the same exports the act body uses: his
+## posed head plus the game body's own desktop eye offset. The runtime camera sits here for an
+## act_body bed pose, so shots authored from another point aim past her.
+func _anon_eye() -> Vector3:
+	var rig := _export_anon()
+	if rig == null:
+		return Vector3.INF
+	var index := _anons.find(rig)
+	if index < 0 or index >= _anon_skels.size():
+		return Vector3.INF
+	var sk := _anon_skels[index]
+	if sk == null:
+		return Vector3.INF
+	var head := sk.find_bone("Head")
+	if head < 0:
+		return Vector3.INF
+	var head_offset := Vector3(0.0, -0.089, 0.083)
+	var offset: Variant = rig.get("head_offset")
+	if offset is Vector3:
+		head_offset = offset
+	var forward: Variant = rig.get("desktop_body_forward")
+	if forward is float or forward is int:
+		head_offset.z -= float(forward)
+	var scale_value: Variant = rig.get("model_scale")
+	var model_scale := float(scale_value) if scale_value is float or scale_value is int else 1.0
+	var rest := sk.get_bone_global_rest(head).basis.orthonormalized()
+	var facing := rest.inverse() * Basis(Vector3.UP, PI)
+	var eye_rel := Transform3D(facing, -(facing * head_offset * model_scale))
+	var eye := sk.global_transform * sk.get_bone_global_pose(head) * eye_rel
+	return eye.origin if eye.origin.is_finite() else Vector3.INF
+
+
+## One click for a pose borrowed from another: the runtime puts the camera at his eye and only the
+## shot bases aim it, so a look path saved from the old pose keeps pointing at the mattress. Re-aim
+## all five from the eye at her neck, face, hips and legs; the user then saves the pose.
+func _aim_shots_from_anon() -> void:
+	if _frame_kind() != "bed" or _pony_skel == null:
+		print("[poselab] 'Aim shots from Anon's eye' needs a bed pose with a pony and an Anon rig")
+		return
+	var eye := _anon_eye()
+	if not eye.is_finite():
+		print("[poselab] no Anon eye: adopt an Anon rig with a Head bone")
+		return
+	var targets := {
+		"start": _bone_world(_pony_skel, "pony_neck1", "pony_neck2"),
+		"front": _bone_world(_pony_skel, "pony_head"),
+		"back": _bone_world(_pony_skel, "pony_hips"),
+		"left": _bone_world(_pony_skel, "pony_hoof_L"),
+		"right": _bone_world(_pony_skel, "pony_hoof_R"),
+	}
+	var placed := 0
+	for entry: Array in SHOT_NODES:
+		var key := str(entry[1])
+		var target: Vector3 = targets.get(key, Vector3.INF)
+		if not target.is_finite():
+			print("[poselab] no %s target bone; shot left alone" % key)
+			continue
+		var direction := target - eye
+		if direction.length_squared() < 0.000001:
+			continue
+		var node := _ensure_shot_node(str(entry[0]))
+		_set_global(node, Transform3D(Basis.looking_at(direction.normalized(), Vector3.UP), eye))
+		placed += 1
+	print("[poselab] aimed %d shots from Anon's eye; click 'Save pose' to write them" % placed)
+
+
+## At save time, name the borrowed-look-path trap instead of writing a camera that starts at his
+## eye and aims at the mattress. A deliberate off-body start is allowed, so this only warns.
+func _warn_stale_start_shot() -> void:
+	if _frame_kind() != "bed" or anon_mode != "act_body" or _pony_skel == null:
+		return
+	var start := get_node_or_null("ShotStart") as Node3D
+	var eye := _anon_eye()
+	var target := _bone_world(_pony_skel, "pony_neck1", "pony_neck2")
+	if start == null or not eye.is_finite() or not target.is_finite():
+		return
+	var to_her := target - eye
+	if to_her.length_squared() < 0.000001:
+		return
+	var aim := -start.global_transform.basis.z
+	if rad_to_deg(aim.angle_to(to_her.normalized())) > 60.0:
+		print("[poselab] warning: ShotStart aims away from the pony; the live camera starts at Anon's eye. Click 'Aim shots from Anon's eye' before saving.")
+
+
 func _save_pose() -> void:
 	if _pony == null or _pony_skel == null:
 		push_error("PoseLab: nothing to save")
@@ -551,6 +761,7 @@ func _save_pose() -> void:
 		push_error("PoseLab: the rig is at rest; load the pose before saving it")
 		print("[poselab] refusing to save an empty pose (the scene rig is at its rest pose)")
 		return
+	_warn_stale_start_shot()
 	var write_error := BAKE.write_asset(data, pose_path())
 	if not write_error.is_empty():
 		push_error("PoseLab: %s" % write_error)
@@ -559,6 +770,8 @@ func _save_pose() -> void:
 		pose_path(), str(data.get("frame", "")),
 		(data["pony"]["bones"] as Dictionary).size(),
 		"yes" if data.has("anon") else "no", "yes" if data.has("shots") else "no"])
+	# The document just written is the new reset reference.
+	_capture_reference()
 
 
 ## Bakes the standing asset from the rig's rest pose plus the reference recipe, or saves the
@@ -618,16 +831,30 @@ func _compare_baked() -> void:
 
 ## The live local poses, saved and put back around a rest-based bake or compare.
 func _saved_bone_poses() -> Array[Transform3D]:
+	return _bone_poses(_pony_skel)
+
+
+## Every local bone pose on one skeleton, for the reset reference.
+func _bone_poses(sk: Skeleton3D) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
-	for bone in _pony_skel.get_bone_count():
-		out.append(_pony_skel.get_bone_pose(bone))
+	if sk == null:
+		return out
+	for bone in sk.get_bone_count():
+		out.append(sk.get_bone_pose(bone))
 	return out
 
 
 func _restore_bone_poses(saved: Array[Transform3D]) -> void:
-	for bone in mini(saved.size(), _pony_skel.get_bone_count()):
-		_pony_skel.set_bone_pose(bone, saved[bone])
-	_pony_skel.force_update_all_bone_transforms()
+	_restore_bone_poses_for(_pony_skel, saved)
+
+
+func _restore_bone_poses_for(sk: Skeleton3D, saved: Array) -> void:
+	if sk == null:
+		return
+	for bone in mini(saved.size(), sk.get_bone_count()):
+		var at: Transform3D = saved[bone]
+		sk.set_bone_pose(bone, at)
+	sk.force_update_all_bone_transforms()
 
 
 ## The scene blocks a saved pose carries besides the anchor/root/body: the bed metadata, the Anon
@@ -676,21 +903,26 @@ func _load_pose() -> void:
 		push_error("PoseLab: bad JSON in %s" % source)
 		return
 	var data: Dictionary = parsed as Dictionary
-	_load_pose_document(data)
+	var loaded := _load_pose_document(data)
 	_prepare_frame_nodes()
 	# The preview works from the authored transforms, so a fresh load is always the 1.0 baseline.
+	if loaded:
+		_capture_reference()
 	_preview_originals.clear()
 	_apply_preview()
-	print("[poselab] loaded %s (frame %s)" % [source, _frame_kind()])
+	if loaded:
+		print("[poselab] loaded %s (frame %s)" % [source, _frame_kind()])
+	else:
+		print("[poselab] load failed; the current arrangement is kept")
 
 
 ## The frame named by the asset, the anchor/contact placement and the local-rest deltas.
-func _load_pose_document(data: Dictionary) -> void:
+func _load_pose_document(data: Dictionary) -> bool:
 	var asset: Variant = AUTHORED.new()
 	var load_error := str(asset.call("load_data", data))
 	if not load_error.is_empty():
 		print("[poselab] refusing %s: %s" % [pose_path(), load_error])
-		return
+		return false
 	pose_id = str(asset.get("id"))
 	frame_kind = str(asset.get("frame"))
 	if frame_kind == "ground" and _bed != null:
@@ -714,6 +946,13 @@ func _load_pose_document(data: Dictionary) -> void:
 				continue
 			var node := _ensure_shot_node(str(entry[0]))
 			_set_global(node, frame * (shot_data[key] as Transform3D))
+	# The anchor's authored contact is the marker the next save reads. A load must put it back, or a
+	# reset to the loaded arrangement would keep a later hand-moved contact.
+	var contact := _ensure_contact_marker()
+	var contact_at: Vector3 = asset.call("contact_world", frame)
+	contact.global_position = contact_at
+	_contact_generated = false
+	return true
 
 
 ## The shot camera node, created on first load when the scene had none. A load from an authored
@@ -730,20 +969,156 @@ func _ensure_shot_node(node_name: String) -> Node3D:
 	return shot
 
 
-func _reset() -> void:
+## Every skeleton to its imported rest pose, without moving any rig. The bones-only reset works at
+## any preview size because it never writes a rig transform.
+func _reset_bones() -> void:
 	if _pony != null:
-		for ap in _pony.find_children("*", "AnimationPlayer", true, false):
-			(ap as AnimationPlayer).stop()
+		_stop_animation_players(_pony)
 	# Reset to the imported rest pose. Writing identity rotations would collapse
 	# the mesh, because the glb bakes the rest transform into the bone pose.
 	if _pony_skel != null:
 		_pony_skel.reset_bone_poses()
 		_pony_skel.force_update_all_bone_transforms()
+	for rig in _anons:
+		_stop_animation_players(rig)
 	for sk in _anon_skels:
 		if sk != null:
 			sk.reset_bone_poses()
 			sk.force_update_all_bone_transforms()
-	print("[poselab] reset to rest pose")
+	print("[poselab] reset every skeleton to rest; rig transforms unchanged")
+
+
+## The Reset pony button: the pony's bones and node transform back to the last loaded or saved
+## arrangement. A preview scale would make the reference capture ambiguous, so the transform resets
+## require the canon preview size.
+func _reset_pony() -> void:
+	if not _can_reset_rigs():
+		return
+	if _pony == null:
+		print("[poselab] no pony to reset")
+		return
+	if _pony_skel != null:
+		_stop_animation_players(_pony)
+		if _reference_pony_bones.size() == _pony_skel.get_bone_count():
+			_restore_bone_poses_for(_pony_skel, _reference_pony_bones)
+		else:
+			_pony_skel.reset_bone_poses()
+			_pony_skel.force_update_all_bone_transforms()
+	if _reference_pony_valid:
+		_set_global(_pony, _reference_pony)
+	_restore_preview()
+	print("[poselab] pony reset to the loaded pose")
+
+
+## The Reset Anon button: the exported Anon rig's bones and node transform back to the last loaded
+## or saved arrangement.
+func _reset_anon() -> void:
+	if not _can_reset_rigs():
+		return
+	var rig := _export_anon()
+	if rig == null:
+		print("[poselab] no Anon rig to reset")
+		return
+	_reset_anon_rig(rig)
+	_restore_preview()
+	print("[poselab] Anon reset to the loaded pose")
+
+
+## The Reset all button: both rigs, every other Anon, the shot cameras and the Contact marker back
+## to the last loaded or saved arrangement.
+func _reset_all() -> void:
+	if not _can_reset_rigs():
+		return
+	if _pony != null:
+		_stop_animation_players(_pony)
+		if _pony_skel != null:
+			if _reference_pony_bones.size() == _pony_skel.get_bone_count():
+				_restore_bone_poses_for(_pony_skel, _reference_pony_bones)
+			else:
+				_pony_skel.reset_bone_poses()
+				_pony_skel.force_update_all_bone_transforms()
+		if _reference_pony_valid:
+			_set_global(_pony, _reference_pony)
+	for rig in _anons:
+		_reset_anon_rig(rig)
+	for node: Variant in _reference_shots:
+		if is_instance_valid(node):
+			var shot_at: Transform3D = _reference_shots[node]
+			_set_global(node as Node3D, shot_at)
+	var contact := get_node_or_null("Contact") as Node3D
+	if contact != null and _reference_contact is Vector3:
+		var contact_at: Vector3 = _reference_contact
+		contact.global_position = contact_at
+	_restore_preview()
+	print("[poselab] all rigs, shots and contact reset to the loaded pose")
+
+
+## The shared Anon reset: the reference bones for one rig and its transform back to the reference.
+func _reset_anon_rig(rig: Node3D) -> void:
+	if not is_instance_valid(rig):
+		return
+	var index := _anons.find(rig)
+	_stop_animation_players(rig)
+	if index >= 0 and index < _anon_skels.size():
+		var sk: Skeleton3D = _anon_skels[index]
+		if sk != null:
+			var saved: Array = _reference_anon_bones.get(rig, [])
+			if saved.size() == sk.get_bone_count():
+				_restore_bone_poses_for(sk, saved)
+			else:
+				sk.reset_bone_poses()
+				sk.force_update_all_bone_transforms()
+	var reference: Variant = _reference_anon.get(rig)
+	if reference is Transform3D:
+		_set_global(rig, reference)
+
+
+## The edit stop for a transform reset: the referenced transforms are the canon arrangement, so a
+## scaled preview cannot be captured back as the new baseline.
+func _can_reset_rigs() -> bool:
+	if is_equal_approx(preview_size, 1.0):
+		return true
+	print("[poselab] set Preview size to 1 before resetting a rig transform")
+	return false
+
+
+## The reset buttons are only allowed at canon preview size, so their final arrangements need no
+## preview pass; clear the cached originals so a later preview captures the reset rigs.
+func _restore_preview() -> void:
+	_preview_originals.clear()
+
+
+## The last loaded or saved arrangement, in world space. The scene arrangement is the fallback when
+## no pose document loads.
+func _capture_reference() -> void:
+	_reference_pony_valid = is_instance_valid(_pony)
+	if _reference_pony_valid:
+		_reference_pony = _global_of(_pony)
+	_reference_pony_bones = _bone_poses(_pony_skel)
+	_reference_anon.clear()
+	_reference_anon_bones.clear()
+	for index in _anons.size():
+		var rig: Node3D = _anons[index]
+		if not is_instance_valid(rig):
+			continue
+		_reference_anon[rig] = _global_of(rig)
+		if index < _anon_skels.size():
+			_reference_anon_bones[rig] = _bone_poses(_anon_skels[index])
+	_reference_shots.clear()
+	for entry: Array in SHOT_NODES:
+		var node := get_node_or_null(str(entry[0])) as Node3D
+		if node != null:
+			_reference_shots[node] = _global_of(node)
+	var contact := get_node_or_null("Contact") as Node3D
+	_reference_contact = contact.global_position if contact != null else null
+
+
+## One rig's AnimationPlayers, stopped so a rest pose is not immediately overwritten by a clip.
+func _stop_animation_players(node: Node) -> void:
+	if node == null:
+		return
+	for ap in node.find_children("*", "AnimationPlayer", true, false):
+		(ap as AnimationPlayer).stop()
 
 
 func _capture() -> void:

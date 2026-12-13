@@ -3,11 +3,11 @@
 	"from": "bed_facesit",
 	"to": "missionary",
 	"requires": {"forms": ["human"], "views": ["desktop"]},
-	"duration": 1.2,
+	"duration": 1.0,
 	"easing": "smoothstep",
 	"channels": {
-		"base": {"kind": "blend", "duration": 1.2},
-		"anon": {"kind": "blend", "duration": 1.2, "profile": "missionary"},
+		"base": {"kind": "blend", "duration": 1.0},
+		"anon": {"kind": "blend", "duration": 1.0, "profile": "missionary"},
 		"contact": {"kind": "switch", "at": 0.0, "to": "opening"},
 		"camera": {"kind": "hold"},
 		"controls": {"kind": "lock", "allow": ["end"]},
@@ -15,6 +15,6 @@
 		"presentation": {"kind": "switch", "at": 0.0, "to": "missionary"}
 	},
 	"events": [
-		{"at": 1.2, "kind": "status", "value": "missionary"}
+		{"at": 1.0, "kind": "status", "value": "missionary"}
 	]
 }

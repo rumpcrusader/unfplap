@@ -36,6 +36,7 @@ func run() -> void:
 	_check_variants()
 	_check_resolution()
 	_check_facesit_asset()
+	_check_cowgirl_asset()
 	await _check_facesit_camera()
 	await _check_bed_clearance()
 	if failures == 0:
@@ -357,6 +358,49 @@ func _check_facesit_asset() -> void:
 		var placed: Vector3 = pose.call("place_origin", pose.call("contact_world", frame), frame, size)
 		check(near(placed.y, frame.origin.y, 0.00001),
 			"the face-sit contact sits on the mattress at %.2f" % size)
+
+
+## The shipped bed cowgirl: its own authored bed asset, the full Anon block and five shots. The
+## asset is internal; this pins the shape the runtime needs, not the lab's chosen numbers.
+func _check_cowgirl_asset() -> void:
+	var path := "res://mods/unfplap/act/pose/cowgirl_pose.json"
+	var pose: Variant = AUTHORED.shared(path)
+	check(bool(pose.get("available")), "the cowgirl asset loads: %s" % str(pose.get("error")))
+	if not bool(pose.get("available")):
+		return
+	check(str(pose.get("id")) == "cowgirl", "the cowgirl id")
+	check(str(pose.get("space")) == AUTHORED.SPACE_LOCAL_REST, "the cowgirl is local_rest")
+	check(str(pose.get("frame")) == "bed", "the cowgirl is a bed pose")
+	check(bool(pose.call("usable", "bed")), "the cowgirl is usable in bed space")
+	check(not bool(pose.call("usable", "ground")), "the cowgirl is refused for a ground view")
+	check(str(pose.get("rig_name")) == AUTHORED.RIG_NAME, "the cowgirl rig name")
+	check(int(pose.get("rig_bones")) == AUTHORED.RIG_BONES, "the cowgirl rig bone count")
+	check((pose.get("pony_bones") as Dictionary).size() == PONY_BONES.size(),
+		"the cowgirl carries every body bone")
+	var anchor: Dictionary = pose.get("anchor")
+	check(str(anchor.get("bone", "")) == "pony_hips", "the cowgirl anchor is the hips")
+	check((anchor.get("contact", Vector3.INF) as Vector3).is_finite(),
+		"the cowgirl contact is finite")
+	check(near(float(anchor.get("support", -1.0)), 0.0), "the cowgirl support is the mattress top")
+	check((pose.get("root") as Transform3D).origin.is_finite(), "the cowgirl root is finite")
+	check(str(pose.call("active_anon_mode")) == "act_body", "the cowgirl Anon mode is act_body")
+	var anon_transform: Transform3D = pose.call("active_anon_transform")
+	check(anon_transform.origin.is_finite() and anon_transform.basis.determinant() > 0.0,
+		"the cowgirl Anon placement is finite and right-handed")
+	var anon_bones: Dictionary = pose.call("active_anon_bones")
+	check(anon_bones.size() == 52, "the cowgirl carries the full 52-bone Anon rig")
+	for bone: String in ["Hips", "Spine", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+		check(anon_bones.has(bone), "the cowgirl Anon block carries %s" % bone)
+	var shots: Dictionary = pose.get("shots")
+	check(shots.size() == 5, "the cowgirl carries five shots")
+	for shot: String in ["start", "front", "back", "left", "right"]:
+		check(shots.has(shot), "the cowgirl carries the %s shot" % shot)
+	check((pose.get("variants") as Dictionary).is_empty(), "the cowgirl ships no variants")
+	var frame := Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.0, 0.7, -2.0))
+	for size: float in SIZES:
+		var placed: Vector3 = pose.call("place_origin", pose.call("contact_world", frame), frame, size)
+		check(near(placed.y, frame.origin.y, 0.00001),
+			"the cowgirl contact sits on the mattress at %.2f" % size)
 
 
 ## The face-sit shots are authored for Anon's eye, not for an orbit around the pair: every shot

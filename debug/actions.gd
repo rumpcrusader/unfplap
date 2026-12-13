@@ -5,6 +5,7 @@ extends RefCounted
 const ACTION := preload("res://mods/unfplap/debug/action.gd")
 const RELOAD_POSE := preload("res://mods/unfplap/debug/actions/reload_pose.gd")
 const FACESIT_VARIANT := preload("res://mods/unfplap/debug/actions/facesit_variant.gd")
+const COWGIRL_VARIANT := preload("res://mods/unfplap/debug/actions/cowgirl_variant.gd")
 const SHOW_DATA := preload("res://mods/unfplap/debug/actions/show_data.gd")
 const BED_CUDDLE := preload("res://mods/unfplap/debug/actions/bed_cuddle.gd")
 const SEX_READY := preload("res://mods/unfplap/debug/actions/sex_ready.gd")
@@ -43,6 +44,7 @@ const PLACEMENT_PRINT := preload("res://mods/unfplap/debug/actions/placement_pri
 const ACTIONS := {
 	"reload_pose": RELOAD_POSE,
 	"facesit_variant": FACESIT_VARIANT,
+	"cowgirl_variant": COWGIRL_VARIANT,
 	"show_data": SHOW_DATA,
 	"bed_cuddle": BED_CUDDLE,
 	"sex_ready": SEX_READY,

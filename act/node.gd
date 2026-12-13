@@ -32,14 +32,14 @@ const ACT_COMMANDS := preload("../shared/act_commands.gd")
 const Stool := preload("stool.gd")
 const Placement := preload("pose/placement.gd")
 const StoolService := preload("../stool/api.gd")
-const AnatomyCore := preload("../anatomy/core.gd")
+const Anatomy := preload("../anatomy/api.gd")
 const Readiness := preload("readiness/part.gd")
 const Start := preload("states/start.gd")
 const Finish := preload("states/finish.gd")
 const ShapeTalk := preload("shape_talk.gd")
 const Vr := preload("vr.gd")
 const AnatomyStage := preload("anatomy_stage.gd")
-const Anatomy := preload("../anatomy/mare/node.gd")
+const MareNode := preload("../anatomy/mare/node.gd")
 const AnonAnatomy := preload("../anatomy/anon/node.gd")
 const Heat := preload("../heat/node.gd")
 const CYCLE := preload("../shared/cycle.gd")
@@ -80,7 +80,7 @@ var _act_lock: ActLock
 var _live: Live
 var _host: Host
 var _stool_service: StoolService
-var _anatomy_core: AnatomyCore
+var _anatomy: Anatomy
 var _mare_id := ""
 var _lock_released := false
 ## The last emitted progress change key, so an unchanged frame emits nothing.
@@ -129,11 +129,11 @@ const RESUME_ROSTER_GRACE_S := 1.5
 ## factory. `audio` is the per-act handle from the audio service, or null when audio is off.
 func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, history: History,
 		hud: Hud, dialogue: Dialogue, audio: AudioService.ActAudio, stool_service: StoolService,
-		anatomy_core: AnatomyCore) -> void:
+		anatomy: Anatomy) -> void:
 	process_priority = PRESENT_PRIORITY
 	_act_lock = act_lock
 	_stool_service = stool_service
-	_anatomy_core = anatomy_core
+	_anatomy = anatomy
 	_mare_id = request.mare_id
 	_live = Live.new()
 	_host = Host.new()
@@ -294,7 +294,7 @@ func _build_parts() -> void:
 	_ctx.camera.standing_anon = StandingAnon.new(_ctx)
 	_ctx.anatomy_stage = AnatomyStage.new()
 	_ctx.anatomy_stage.bind(_ctx)
-	_ctx.anatomy_stage.bind_anatomy(_anatomy_core)
+	_ctx.anatomy_stage.bind_anatomy(_anatomy)
 	_ctx.input = ActInput.new()
 	_ctx.input.bind(_ctx.pose.view(), _ctx)
 	_ctx.hold = Hold.new(_ctx.mare, _ctx.player)
@@ -305,7 +305,7 @@ func _build_parts() -> void:
 	_ctx.readiness = Readiness.new(_shaft_length, _pose_family, _in_heat)
 	if _stool_service != null:
 		var stool_part := Stool.new()
-		stool_part.bind(_stool_service, _ctx.mare, _ctx.player, _anatomy_core)
+		stool_part.bind(_stool_service, _ctx.mare, _ctx.player, _anatomy)
 		_ctx.stool = stool_part
 	# The hands part reaches the meter through the host callbacks, so a real caress, kiss or smack
 	# is one readiness touch; a smack's impact is the reaction part's own fan-out.
@@ -344,7 +344,7 @@ func _build_parts() -> void:
 ## the body events call, the consent policy and the afterglow presentation. The session exists
 ## before the shape talk and before the first frame sync.
 func _build_body(audio: AudioService.ActAudio) -> void:
-	var ops := BodyActions.new(_ctx, self, audio, _anatomy_core)
+	var ops := BodyActions.new(_ctx, self, audio, _anatomy)
 	_ctx.body_session = BodySession.new(_ctx.mare, _ctx.player, ops)
 	_ctx.body_session.form_changed.connect(_on_body_form_changed)
 	_ctx.mare.will_transform.connect(_on_swap_began)
@@ -930,10 +930,10 @@ func _in_heat() -> bool:
 
 
 ## Her anatomy node, resolved from the presented body; null when the anatomy is off.
-func _mare_anatomy() -> Anatomy:
+func _mare_anatomy() -> MareNode:
 	if _ctx == null or _ctx.mare == null:
 		return null
-	return _ctx.mare.find_attachment(Anatomy.NODE_NAME) as Anatomy
+	return _ctx.mare.find_attachment(MareNode.NODE_NAME) as MareNode
 
 
 ## His anatomy node, resolved from the player's rig; null when the anatomy is off. The act does not

@@ -59,7 +59,7 @@ WORLD_FACADE = "res://mods/unfplap/world/api.gd"
 NODE_FACTORY_OWNERS = {
     "act/node.gd": {"main.gd"},
     "player_initiator/node.gd": {"main.gd"},
-    "anatomy/anon/node.gd": {"anatomy/core.gd"},
+    "anatomy/anon/node.gd": {"anatomy/api.gd"},
     "mare_initiator/node.gd": {"main.gd"},
     "anatomy/mare/node.gd": {"mares/api.gd"},
     "heat/node.gd": {"mares/api.gd"},
@@ -291,14 +291,15 @@ def check_scope_node_factories(failure: Failure) -> None:
 
 def node_contract_failures(contracts: dict[str, tuple[str, ...]],
                            files: list[str]) -> list[str]:
-    """Every node tree carries its contract and no service facade."""
+    """Every node tree carries its contract; only its root may name the public locator api.gd."""
     out: list[str] = []
     for root, expected in sorted(contracts.items()):
         present = [name for name in expected if name in files]
         if not present:
             out.append("%s/ has no %s: a node tree names its contract" % (root, NODE_CONTRACT_NAME))
         for name in sorted(files):
-            if name.startswith(root + "/") and name.endswith("/api.gd"):
+            if name.startswith(root + "/") and name.endswith("/api.gd") \
+                    and name != root + "/api.gd":
                 out.append("%s carries a service facade; a node tree has a %s" % (
                     name, NODE_CONTRACT_NAME))
     return out

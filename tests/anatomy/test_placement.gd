@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/controller.gd")
-const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
@@ -247,7 +247,7 @@ func run() -> void:
 	root.add_child(editor_world)
 	editor_world.mares = [editor_pony]
 	WORLD.bind_world(editor_world)
-	var service: ANATOMY_API = ANATOMY_API.new()
+	var service: Anatomy = Anatomy.new()
 	root.add_child(service)
 	var editor_node := ANATOMY_NODE.new(editor_pony)
 	editor_node.name = ANATOMY_NODE.NODE_NAME

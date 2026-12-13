@@ -12,7 +12,7 @@ extends RefCounted
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
@@ -55,7 +55,7 @@ const CLIMAX_BEATS := 3
 const LATE_ATTACH_POLL_S := 0.5
 
 var _ctx_ref: WeakRef = null
-var _anatomy: ANATOMY_CORE = null
+var _anatomy: Anatomy = null
 ## The two nodes resolved for this act, or null when the anatomy is absent.
 var _mare: MareNode = null
 var _anon: AnonNode = null
@@ -95,8 +95,8 @@ func bind(ctx: T.Context) -> void:
 
 
 ## Bind the anatomy locator; `enter()` resolves the mare and player nodes through it once.
-func bind_anatomy(core: ANATOMY_CORE) -> void:
-	_anatomy = core
+func bind_anatomy(anatomy: Anatomy) -> void:
+	_anatomy = anatomy
 
 
 ## Open the act on both nodes. `family` is the pose's own family word; the nodes receive no act,

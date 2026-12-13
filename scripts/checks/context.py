@@ -32,7 +32,8 @@ SOURCE_SKIP_DIRS = {
 ALL_SOURCE_SKIP_DIRS = {".git", ".godot", "dist", "assets", "sources", "_redesign"}
 
 # A service facade carries one name, `api.gd`, so an entry point is never ambiguous. The base class
-# under `shared/` is not a facade and keeps its own name.
+# under `shared/` is not a facade and keeps its own name. A node tree may name its own public
+# locator `api.gd`; that file stays node-owned and is not a service.
 FACADE_NAMES = ("api.gd",)
 ORCHESTRATORS = {"main.gd", "api.gd"}
 # The act tree: one Act node per act and its private parts. It is not a service and it has no
@@ -207,6 +208,7 @@ def service_ids() -> list[str]:
             if not p.parent.name.startswith(".")
             and p.parent.name != "shared"
             and p.parent.name not in components
+            and p.parent.name not in NODE_ROOTS
         )
     return sorted(found)
 

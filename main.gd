@@ -12,7 +12,7 @@ const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
 const MARE_INITIATOR := preload("res://mods/unfplap/mare_initiator/node.gd")
@@ -53,7 +53,7 @@ var dialogue: DIALOGUE
 var audio: AUDIO
 var history: HISTORY
 var mares: MARES
-var anatomy_core: ANATOMY_CORE
+var anatomy: Anatomy
 var tails: TAILS
 var body_change: BODY_CHANGE
 var integrations: INTEGRATIONS
@@ -127,7 +127,7 @@ func _build() -> void:
 	dialogue = DIALOGUE.new()
 	audio = AUDIO.new()
 	history = HISTORY.new()
-	anatomy_core = ANATOMY_CORE.new()
+	anatomy = Anatomy.new()
 	tails = TAILS.new()
 	body_change = BODY_CHANGE.new()
 	integrations = INTEGRATIONS.new()
@@ -136,16 +136,16 @@ func _build() -> void:
 	act_lock = ACT_LOCK.new(_make_act)
 	mares = MARES.new(_make_initiator, tails)
 	mares.wire(audio)
-	integrations.wire(anatomy_core, body_change, mares, api)
+	integrations.wire(anatomy, body_change, mares, api)
 	stool.wire(act_lock)
 	history.wire(mares)
 	dialogue.wire(history)
-	debug.wire(body_change, mares, act_lock, anatomy_core, hud, stool, dialogue, tails)
+	debug.wire(body_change, mares, act_lock, anatomy, hud, stool, dialogue, tails)
 	_attach(hud, "UnfplapHUD")
 	_attach(dialogue, "UnfplapDialogue")
 	_attach(audio, "UnfplapAudio")
 	_attach(history, "UnfplapHistory")
-	_attach(anatomy_core, "UnfplapAnatomyCore")
+	_attach(anatomy, "UnfplapAnatomy")
 	_attach(tails, "UnfplapTails")
 	_attach(mares, "UnfplapMares")
 	_attach(body_change, "UnfplapBodyChange")
@@ -218,7 +218,7 @@ func _remove_player_nodes() -> void:
 
 func _make_act(request: Types.ActStartRequest) -> Node:
 	var audio_act := AUDIO.ActAudio.new(audio)
-	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy_core)
+	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy)
 	# The successful start runs the world integrations' pack hooks (the worn-garment undress).
 	act.started.connect(Callable(integrations, "act_started"))
 	act.progress.connect(api._on_progress)

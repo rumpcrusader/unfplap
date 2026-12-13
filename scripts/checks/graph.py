@@ -31,10 +31,10 @@ from .text import _code_lines
 
 # Service files another owner may extend or preload as a documented extension point. The source
 # base is a provider contract, not a second facade; the world handles are the typed view of the
-# scene entry; the anatomy core is the presentation module the entry constructs and hands to the
-# roster, the nodes and the Act.
+# scene entry; the anatomy locator is the node tree's public entry the entry constructs and hands
+# to the roster, the nodes and the Act.
 PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
-PUBLIC_NODE_FILES = {"anatomy/core.gd"}
+PUBLIC_NODE_FILES = {"anatomy/api.gd"}
 # Base-game imports are direct in a service or component. Shared code takes values, and the act and
 # the node trees read through service facades and node contracts; a `game.gd` accessor is refused by
 # `game_access.py`, not by the import rule.

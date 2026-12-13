@@ -5,7 +5,7 @@ extends "res://mods/unfplap/shared/service.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const CUT_SHADER := preload("res://mods/unfplap/integrations/shaders/pantyhose_cut.gdshader")
@@ -46,7 +46,7 @@ class Applied:
 ## Test seam for the pack-active check. Production sets it in `setup()`.
 var mod_active := Callable()
 ## The anatomy facade the cloth follows; the composition root wires it before the first world.
-var _anatomy_service: ANATOMY = null
+var _anatomy_service: Anatomy = null
 
 var _game: Node
 var _undress: bool
@@ -96,7 +96,7 @@ func setup() -> void:
 
 
 ## Takes the anatomy facade; the composition root is the only caller.
-func wire(anatomy: ANATOMY) -> void:
+func wire(anatomy: Anatomy) -> void:
 	_anatomy_service = anatomy
 
 
@@ -583,7 +583,7 @@ func _take_off_action(body: Body, kinds: Array[String]) -> bool:
 
 # --------------------------------------------------------------------------- debug heatmap
 
-func _scan_overlay(mares: Array, anatomy: ANATOMY) -> void:
+func _scan_overlay(mares: Array, anatomy: Anatomy) -> void:
 	if DisplayServer.get_name() == "headless":
 		_hide_overlay()
 		return
@@ -741,12 +741,12 @@ func _hull_mesh(hull: Variant) -> ArrayMesh:
 
 # --------------------------------------------------------------------------- host
 
-func _anatomy() -> ANATOMY:
+func _anatomy() -> Anatomy:
 	return _anatomy_service
 
 
 ## One pony's surface view from her own mare node; null when the mare node is absent.
-func _surface(anatomy: ANATOMY, pony: Node3D) -> Variant:
+func _surface(anatomy: Anatomy, pony: Node3D) -> Variant:
 	if anatomy == null or not is_instance_valid(pony):
 		return null
 	var mare := anatomy.mare(Body.of(pony))

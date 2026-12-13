@@ -5,11 +5,11 @@ extends "res://mods/unfplap/shared/service.gd"
 const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 
-var _anatomy: ANATOMY = null
+var _anatomy: Anatomy = null
 var _body_change: BODY_CHANGE_SERVICE = null
 var _mares: MARES = null
 var _api: Node = null
@@ -18,7 +18,7 @@ var _changelings: CHANGELINGS = null
 
 
 ## Takes the peers the two pack modules read; the composition root is the only caller.
-func wire(anatomy: ANATOMY, body_change: BODY_CHANGE_SERVICE,
+func wire(anatomy: Anatomy, body_change: BODY_CHANGE_SERVICE,
 		mares: MARES, api: Node) -> void:
 	_anatomy = anatomy
 	_body_change = body_change

@@ -11,7 +11,7 @@ const MAIN := preload("res://mods/unfplap/main.gd")
 const SERVICE := preload("res://mods/unfplap/shared/service.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -27,7 +27,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 ## The attached services, in `_build` order; the broadcast order is the same list.
 const SERVICE_NAMES: Array[String] = [
 	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapHistory",
-	"UnfplapAnatomyCore", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
+	"UnfplapAnatomy", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
 	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
 ]
 
@@ -236,15 +236,15 @@ func _check_api_node() -> void:
 ## The two nodes the entry puts on the player body, and their removal on the next bind.
 func _check_player_nodes() -> void:
 	var entry: Variant = MAIN.new()
-	var core := ANATOMY_CORE.new()
+	var anatomy := Anatomy.new()
 	var hud := HUD.new()
 	var mares := MARES.new(_no_initiator)
 	# The core is a broadcast member, so the entry's `on_player` reaches it; it builds its own
 	# player node from the body the entry just bound.
-	entry.call("_attach", core, "UnfplapAnatomyCore")
+	entry.call("_attach", anatomy, "UnfplapAnatomy")
 	entry.add_child(hud)
 	entry.add_child(mares)
-	entry.set("anatomy_core", core)
+	entry.set("anatomy", anatomy)
 	entry.set("hud", hud)
 	entry.set("mares", mares)
 	entry.set("act_lock", ACT_LOCK.new(_no_act))

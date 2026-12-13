@@ -16,7 +16,7 @@ const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -75,7 +75,7 @@ var body_change: BODY_CHANGE_SERVICE = null
 var mares: MARES = null
 var act_lock: ACT_LOCK = null
 ## The anatomy locator the entry hands in; the placement port resolves one mare node per pony.
-var anatomy: ANATOMY_CORE = null
+var anatomy: Anatomy = null
 ## The tail-seat service; its public reads are the placement editor's tail port.
 var tails: TAILS = null
 var hud: HUD = null
@@ -111,7 +111,7 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 	body_change = body_change_in
 	mares = mares_in
 	act_lock = act_lock_in
-	anatomy = anatomy_in as ANATOMY_CORE
+	anatomy = anatomy_in as Anatomy
 	tails = tails_in
 	hud = hud_in
 	stool = stool_in

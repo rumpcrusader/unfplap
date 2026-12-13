@@ -4,14 +4,14 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_api.gd
 
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 
 func run() -> void:
 	# The locator answers null without a body or a node, and it creates no mare itself.
-	var api: ANATOMY = ANATOMY.new()
+	var api: Anatomy = Anatomy.new()
 	var player := PLAYER_BODY.new()
 	check_null(api.mare(null), "no body answers no mare node")
 	check_null(api.player(null), "no player body answers no player node")

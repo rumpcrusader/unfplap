@@ -2,7 +2,7 @@ extends RefCounted
 ## The anatomy players a stage suite drives: her recording node, his recording node, the locator
 ## that hands them over and the meter the stage copies a frame from.
 
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
@@ -122,7 +122,7 @@ class FakeAnon extends ANON:
 
 
 ## The locator the stage resolves through; returns the fixture's fakes.
-class FakeCore extends ANATOMY_CORE:
+class FakeAnatomy extends Anatomy:
 	var mare_value: MARE = null
 	var player_value: ANON = null
 

@@ -5,7 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_attach.gd
 
-const API := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const ATTACH := preload("res://mods/unfplap/anatomy/mare/shell/attach.gd")
@@ -65,10 +65,10 @@ func run() -> void:
 	var pony := _pony("twilight_sparkle")
 	check(PONY_ID.of(pony) == "twilight_sparkle", "the relationship id is the stable id")
 
-	var api: API = API.new()
-	root.add_child(api)
+	var anatomy: Anatomy = Anatomy.new()
+	root.add_child(anatomy)
 	var node := _node(pony)
-	check_same(api.mare(BODY_HANDLE.of(pony)), node, "the locator resolves the attached node")
+	check_same(anatomy.mare(BODY_HANDLE.of(pony)), node, "the locator resolves the attached node")
 	var controller := node._controller
 	check(is_instance_valid(controller), "present creates one controller")
 	var stored: Variant = node._handle
@@ -250,9 +250,9 @@ func run() -> void:
 	first.free()
 	second.free()
 
-	api.shutdown()
-	root.remove_child(api)
-	api.free()
+	anatomy.shutdown()
+	root.remove_child(anatomy)
+	anatomy.free()
 	for node_in_tree: Node in [pony, body]:
 		root.remove_child(node_in_tree)
 		node_in_tree.free()

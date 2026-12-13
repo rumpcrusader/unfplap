@@ -22,7 +22,7 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
 - `history` — the lasting record and the memory.
 - `tails` — the world service for tail seating, dock rebuild and dock visibility, independent of
   the anatomy.
-- `anatomy` — a small locator (`core.gd`) plus two node contracts, `anatomy/mare/node.gd` and
+- `anatomy` — a small locator (`api.gd`) plus two node contracts, `anatomy/mare/node.gd` and
   `anatomy/anon/node.gd`; the mare node owns its controller and the Surface handle the clothing
   reads, and the purpose-neutral thrust/wink verbs. Its coat line frames are published as a
   `shared/` frame table the clothing adapters read.

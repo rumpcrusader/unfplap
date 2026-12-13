@@ -109,7 +109,7 @@ ALLOWED = (
     ("act/states/start.gd", "act/checks.gd"),
     ("act/node.gd", "act_lock/api.gd"),
     ("act/node.gd", "anatomy/mare/node.gd"),
-    ("act/node.gd", "anatomy/core.gd"),
+    ("act/node.gd", "anatomy/api.gd"),
     ("act/node.gd", "dialogue/api.gd"),
     ("act/stool.gd", "stool/prop.gd"),
     ("act/states/finish.gd", "history/api.gd"),
@@ -119,9 +119,9 @@ ALLOWED = (
     ("player_initiator/node.gd", "act_lock/api.gd"),
     ("player_initiator/node.gd", "hud/api.gd"),
     ("anatomy/mare/node.gd", "heat/node.gd"),
-    ("anatomy/core.gd", "world/api.gd"),
-    ("anatomy/core.gd", "config/api.gd"),
-    ("anatomy/core.gd", "shared/dock_fit.gd"),
+    ("anatomy/api.gd", "world/api.gd"),
+    ("anatomy/api.gd", "config/api.gd"),
+    ("anatomy/api.gd", "shared/dock_fit.gd"),
     ("anatomy/mare/coat/deform.gd", "body/coat_surface.gd"),
     ("shared/body_change.gd", "body/form.gd"),
     ("mares/scene.gd", "world/api.gd"),
@@ -134,10 +134,10 @@ ALLOWED = (
     ("body/player_body.gd", "anatomy/anon/node.gd"),
 )
 FORBIDDEN = (
-    ("anatomy/core.gd", "mares/api.gd"),
-    ("anatomy/core.gd", "history/api.gd"),
-    ("anatomy/core.gd", "res://world/life/player_form.gd"),
-    ("anatomy/core.gd", "world/privacy_rules.gd"),
+    ("anatomy/api.gd", "mares/api.gd"),
+    ("anatomy/api.gd", "history/api.gd"),
+    ("anatomy/api.gd", "res://world/life/player_form.gd"),
+    ("anatomy/api.gd", "world/privacy_rules.gd"),
     ("main.gd", "res://world/life/player_form.gd"),
     ("player_initiator/node.gd", "res://world/life/player_form.gd"),
     ("shared/x.gd", "res://world/life/player_form.gd"),
@@ -262,7 +262,7 @@ CONSTRUCTION_CASES = (
      "func _ready() -> void:\n\talpha = ALPHA.new()\n",
      {"alpha/api.gd": "process"}, "only main.gd constructs a process service"),
     ("construction of a node helper", "hud/api.gd",
-     'const RECORD := preload("res://mods/unfplap/anatomy/core.gd")\n'
+     'const RECORD := preload("res://mods/unfplap/anatomy/api.gd")\n'
      "func _ready() -> void:\n\tvar record := RECORD.new()\n",
      {"alpha/api.gd": "world"}, None),
 )
@@ -393,8 +393,8 @@ CROSS_CASES = (
      'const HEAT := preload("res://mods/unfplap/heat/node.gd")\n',
      {}, set(), None),
     ("cross-scope public node file", "debug/executor.gd",
-     {"debug/executor.gd": "process", "anatomy/core.gd": "world"},
-     'const CORE := preload("res://mods/unfplap/anatomy/core.gd")\n',
+     {"debug/executor.gd": "process", "anatomy/api.gd": "world"},
+     'const CORE := preload("res://mods/unfplap/anatomy/api.gd")\n',
      {}, set(), None),
     ("cross-scope act part still fails", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/body/face.gd": "world"},
@@ -450,8 +450,10 @@ NODE_CONTRACT_CASES = (
      ["act/node.gd", "act/states/start.gd"], None),
     ("node tree without a contract", {"act": ("act/node.gd",)},
      ["act/states/start.gd"], "has no node.gd"),
-    ("node tree with a facade", {"anatomy": ("anatomy/mare/node.gd",)},
-     ["anatomy/mare/node.gd", "anatomy/api.gd"], "carries a service facade"),
+    ("node tree with a public locator", {"anatomy": ("anatomy/mare/node.gd",)},
+     ["anatomy/mare/node.gd", "anatomy/api.gd"], None),
+    ("node tree with a nested facade", {"anatomy": ("anatomy/mare/node.gd",)},
+     ["anatomy/mare/node.gd", "anatomy/mare/api.gd"], "carries a service facade"),
 )
 LOCK_OK = (
     "extends RefCounted\n"

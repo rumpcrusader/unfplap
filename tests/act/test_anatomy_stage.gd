@@ -21,7 +21,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const FakeMare := FAKE_ANATOMY.FakeMare
 const FakeAnon := FAKE_ANATOMY.FakeAnon
-const FakeCore := FAKE_ANATOMY.FakeCore
+const FakeAnatomy := FAKE_ANATOMY.FakeAnatomy
 const Metered := FAKE_ANATOMY.Metered
 
 ## The fake nodes this suite creates; the stage never owns or frees the real roster's nodes.
@@ -264,8 +264,8 @@ func _check_climax() -> void:
 	var resumed_anon := FakeAnon.new()
 	_owned.append(resumed_mare)
 	_owned.append(resumed_anon)
-	(stage._anatomy as FakeCore).mare_value = resumed_mare
-	(stage._anatomy as FakeCore).player_value = resumed_anon
+	(stage._anatomy as FakeAnatomy).mare_value = resumed_mare
+	(stage._anatomy as FakeAnatomy).player_value = resumed_anon
 	stage.enter("standing")
 	stage.step(0.02, _view(), "Progress", true)
 	check_empty(resumed_mare.winks, "a resumed act gets no second climax")
@@ -433,13 +433,13 @@ func _check_late_attach() -> void:
 	var mare := FakeMare.new()
 	var anon := FakeAnon.new()
 	var ctx := _context()
-	var core := FakeCore.new()
-	_owned.append(core)
+	var anatomy := FakeAnatomy.new()
+	_owned.append(anatomy)
 	_owned.append(mare)
 	_owned.append(anon)
 	var stage := STAGE.new()
 	stage.bind(ctx)
-	stage.bind_anatomy(core)
+	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("standing")
 	check_null(stage._mare, "an absent replacement node enters unresolved")
@@ -447,8 +447,8 @@ func _check_late_attach() -> void:
 	stage.step(0.02, _view(), "Progress", true)
 	check(stage._climax_fired, "the act fires its climax without the late node")
 	check_eq(int(stage._stage.phase), STAGE.Phase.CLIMAX, "the act holds its climax phase")
-	core.mare_value = mare
-	core.player_value = anon
+	anatomy.mare_value = mare
+	anatomy.player_value = anon
 	stage.step(0.02, _view(), "Progress", true)
 	check_null(stage._mare, "the late lookup waits for its cadence")
 	stage.step(0.5, _view(), "Progress", true)
@@ -495,17 +495,17 @@ func _context() -> T.Context:
 
 
 func _stage(ctx: T.Context, mare: FakeMare = null, anon: FakeAnon = null) -> STAGE:
-	var core := FakeCore.new()
-	core.mare_value = mare
-	core.player_value = anon
-	_owned.append(core)
+	var anatomy := FakeAnatomy.new()
+	anatomy.mare_value = mare
+	anatomy.player_value = anon
+	_owned.append(anatomy)
 	if mare != null:
 		_owned.append(mare)
 	if anon != null:
 		_owned.append(anon)
 	var stage := STAGE.new()
 	stage.bind(ctx)
-	stage.bind_anatomy(core)
+	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("standing")
 	return stage

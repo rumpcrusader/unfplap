@@ -2,8 +2,8 @@ extends RefCounted
 ## The act's footstool part: the reach rule, the case loans, the stack lifetime and the item
 ## return. One per act, created from the world stool service and released in Finish.
 
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
-const Anatomy := preload("../anatomy/mare/node.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
+const MareNode := preload("../anatomy/mare/node.gd")
 const ANON_NODE := preload("../anatomy/anon/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
@@ -19,7 +19,7 @@ var facade: SERVICE = null
 var body: Body = null
 var player: PlayerBody = null
 ## The world anatomy API; the player node comes from its locator.
-var anatomy: ANATOMY = null
+var anatomy: Anatomy = null
 
 ## Live act state.
 var active := false
@@ -37,7 +37,7 @@ var slots: Array[int] = []
 ## Bind the scene nodes for this act. The runtime refreshes them on every access, so a suite can
 ## build a runtime without entering the tree.
 func bind(facade_node: SERVICE, body_in: Body, player_in: PlayerBody,
-		anatomy_api: ANATOMY) -> void:
+		anatomy_api: Anatomy) -> void:
 	facade = facade_node
 	body = body_in
 	player = player_in
@@ -45,7 +45,7 @@ func bind(facade_node: SERVICE, body_in: Body, player_in: PlayerBody,
 
 
 ## A body swap re-points the same stack at the new body; the live stack state is unchanged.
-func rebind(body_in: Body, player_in: PlayerBody, anatomy_api: ANATOMY) -> void:
+func rebind(body_in: Body, player_in: PlayerBody, anatomy_api: Anatomy) -> void:
 	body = body_in
 	player = player_in
 	anatomy = anatomy_api
@@ -56,7 +56,7 @@ func rebind(body_in: Body, player_in: PlayerBody, anatomy_api: ANATOMY) -> void:
 func _entrance_point() -> Vector3:
 	if body == null or not body.live():
 		return Vector3.INF
-	var node := body.find_attachment(Anatomy.NODE_NAME) as Anatomy
+	var node := body.find_attachment(MareNode.NODE_NAME) as MareNode
 	return node.entrance_point() if node != null else Vector3.INF
 
 

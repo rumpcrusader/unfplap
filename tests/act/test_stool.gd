@@ -8,7 +8,7 @@ const ITEM := preload("res://mods/unfplap/stool/item.gd")
 const PROP := preload("res://mods/unfplap/stool/prop.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const STORE := preload("res://world/inventory/inventory_store.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
@@ -87,7 +87,7 @@ class FakeAnonNode extends ANON_NODE:
 		return Vector3(0.0, root_y, 0.0)
 
 
-class FakeService extends ANATOMY:
+class FakeService extends Anatomy:
 	var opening_y := 1.30
 	var entrance_calls := 0
 	var anon_node: ANON_NODE = null

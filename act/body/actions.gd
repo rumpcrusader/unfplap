@@ -11,7 +11,7 @@ const FacePart := preload("face.gd")
 const BodyReactions := preload("reactions.gd")
 const BodyKiss := preload("kiss.gd")
 const BodyWings := preload("wings.gd")
-const AnatomyCore := preload("../../anatomy/core.gd")
+const Anatomy := preload("../../anatomy/api.gd")
 const AudioService := preload("../../audio/api.gd")
 
 ## The body-bound units this implementation drives. The static gate compares this list with its own
@@ -40,7 +40,7 @@ var _host: Node = null
 ## The per-act voice handle; null when audio is off.
 var _audio: AudioService.ActAudio = null
 ## The world anatomy locator the stool rebind and the anatomy stage's node resolution read through.
-var _anatomy_core: AnatomyCore = null
+var _anatomy: Anatomy = null
 ## The body presentation modules this implementation owns; only this file calls their lifecycle.
 var _face: FacePart = null
 var _reactions: BodyReactions = null
@@ -49,11 +49,11 @@ var _wings: BodyWings = null
 
 
 func _init(ctx: T.Context, host: Node, audio: AudioService.ActAudio,
-		anatomy_core: AnatomyCore) -> void:
+		anatomy: Anatomy) -> void:
 	_ctx = ctx
 	_host = host
 	_audio = audio
-	_anatomy_core = anatomy_core
+	_anatomy = anatomy
 	# The kiss first: the face reads its amount and its shown latch.
 	_kiss = BodyKiss.new(ctx.mare, ctx.mare_id, ctx.pose, ctx.hold, ctx.player)
 	_face = FacePart.new(ctx.mare, host, _kiss, ctx.pose, ctx.host.now)
@@ -83,7 +83,7 @@ func prepare(climax_seconds: float) -> bool:
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
-		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy_core)
+		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy)
 	# Her anatomy node presents its own form when the roster attaches it or the handle revises.
 	if _reactions != null:
 		_reactions.enter(_family(ctx), climax_seconds)
@@ -192,7 +192,7 @@ func resume() -> bool:
 	if ctx.hold != null:
 		ctx.hold.rebind(ctx.mare)
 	if ctx.stool != null and ctx.player != null:
-		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy_core)
+		ctx.stool.rebind(ctx.mare, ctx.player, _anatomy)
 	ctx.mare.wake()
 	ctx.mare.set_flag("sex_active", true)
 	var family := _family(ctx)
@@ -327,7 +327,7 @@ func release_graph() -> void:
 	_ctx = null
 	_host = null
 	_audio = null
-	_anatomy_core = null
+	_anatomy = null
 	_face = null
 	_reactions = null
 	_kiss = null

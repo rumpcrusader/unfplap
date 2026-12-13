@@ -11,7 +11,7 @@ const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const FAKE_ANATOMY := preload("res://mods/unfplap/tests/support/fakes/fake_anatomy.gd")
 
-const FakeCore := FAKE_ANATOMY.FakeCore
+const FakeAnatomy := FAKE_ANATOMY.FakeAnatomy
 
 ## The fake nodes this suite creates; the stage never owns or frees the real roster's nodes.
 var _owned: Array[Node] = []
@@ -63,13 +63,13 @@ func _staged(pose_id: String, contact: String) -> Array:
 	_owned.append(anon)
 	var ctx := T.Context.new()
 	ctx.readiness = Metered.new()
-	var core := FakeCore.new()
-	core.mare_value = mare
-	core.player_value = anon
-	_owned.append(core)
+	var anatomy := FakeAnatomy.new()
+	anatomy.mare_value = mare
+	anatomy.player_value = anon
+	_owned.append(anatomy)
 	var stage := STAGE.new()
 	stage.bind(ctx)
-	stage.bind_anatomy(core)
+	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("bed" if pose_id == CATALOG.MISSIONARY else "standing")
 	var view := STAGE.PoseView.new()
@@ -139,13 +139,13 @@ func _check_face() -> void:
 	_owned.append(anon)
 	var ctx := T.Context.new()
 	ctx.readiness = Metered.new()
-	var core := FakeCore.new()
-	core.mare_value = mare
-	core.player_value = anon
-	_owned.append(core)
+	var anatomy := FakeAnatomy.new()
+	anatomy.mare_value = mare
+	anatomy.player_value = anon
+	_owned.append(anatomy)
 	var stage := STAGE.new()
 	stage.bind(ctx)
-	stage.bind_anatomy(core)
+	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("bed")
 	var view := STAGE.PoseView.new()

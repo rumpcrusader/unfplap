@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/mare/shell/surface_field.gd")
 const COAT_LINE := preload("res://mods/unfplap/anatomy/mare/coat/line.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
+const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MARE_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const INTEGRATION := preload("res://mods/unfplap/integrations/pantyhose.gd")
@@ -66,7 +66,7 @@ class FakeMare extends MARE_NODE:
 			source.rebuilds += 1
 
 
-class FakeAnatomy extends ANATOMY:
+class FakeAnatomy extends Anatomy:
 	## presented body id -> the source that pony's own mare node answers with.
 	var by_body: Dictionary = {}
 	## presented body id -> the one fake node, a child so it dies with the service.

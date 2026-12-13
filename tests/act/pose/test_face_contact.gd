@@ -8,7 +8,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const FACE := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 
 

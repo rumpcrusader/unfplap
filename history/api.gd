@@ -20,7 +20,6 @@ const LineState = FACTS.LineState
 const LineKind = FACTS.LineKind
 const Reaction = FACTS.Reaction
 const NoteKind = FACTS.NoteKind
-const StopReason = FACTS.StopReason
 const ImpressionSlot = FACTS.ImpressionSlot
 const Sense = FACTS.Sense
 const Impression = FACTS.Impression
@@ -36,24 +35,6 @@ const LineRequest = FACTS.LineRequest
 func wire(mares: MARES) -> void:
 	_mares_service = mares
 	assert(_mares_service != null)
-
-
-## The act's typed stop reason for one stop text. The enum is the game-facing memory vocabulary;
-## `runtime._stop()` reads this rather than owning the mapping.
-static func stop_reason(text: String) -> int:
-	match text:
-		"unwilling":
-			return FACTS.StopReason.UNWILLING
-		"picked up":
-			return FACTS.StopReason.PICKED_UP
-		"interrupted":
-			return FACTS.StopReason.INTERRUPTED
-		"form change":
-			return FACTS.StopReason.FORM_CHANGE
-		"withdrew":
-			return FACTS.StopReason.WITHDREW
-		_:
-			return FACTS.StopReason.NONE
 
 
 ## Write one impression, plus its world event when the slot has one.
@@ -239,10 +220,3 @@ func _game() -> Node:
 ## The roster, or null before it exists. This is the one-way capability read.
 func _mares() -> MARES:
 	return _mares_service if is_instance_valid(_mares_service) else null
-
-
-## True when this is her first act with the player.
-func first_time(pony_id: String, event_id: String) -> bool:
-	if not is_instance_valid(WORLD.world_root()) or pony_id.is_empty():
-		return false
-	return cue_facts(pony_id, event_id).first_time

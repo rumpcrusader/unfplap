@@ -65,7 +65,6 @@ func run() -> void:
 	var disabled: Dictionary = VOICE.classify(
 		_facts(generated_profile, "auto", true, false, false, false))
 	check(bool(disabled.get("effective_ponese", false)), "disabled TTS forces Ponese")
-	check(not VOICE.describe(generated).is_empty(), "voice description exists")
 
 	# A missing server answer reads as no server, and no TTS node reads the Ponese mode.
 	var no_server: Dictionary = VOICE.classify(
@@ -94,8 +93,6 @@ func run() -> void:
 	var routed: Dictionary = VOICE.classify(live)
 	check(bool(routed.get("generated", false)) and not bool(routed.get("effective_ponese", true)),
 		"the live facts classify as the director routes her")
-	check(VOICE.status_line(live).begins_with("voice "),
-		"the live debug line names the routing")
 	check(str(VOICE.classify(WORLD.director().voice_facts("unknown", true)).get("status", "?")) == "",
 		"an unknown id reads an empty profile")
 

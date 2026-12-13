@@ -37,7 +37,6 @@ const STATE_WAIT_S := 12.0
 const ACT_DEADLINE_MS := 13 * 60 * 1000
 ## The three act blocks, each with its own mare so one act's mood and aftercare never colour the
 ## next. `chrysalis_standing` reuses the standing pose for the changeling check.
-const ACT_MARES := {"twilight_sparkle": "missionary", "fluttershy": "standing", "chrysalis": "standing"}
 ## Twilight's bed is the missionary venue; the standing acts play on the path outside her door.
 const BED_ID := "twilight_sparkle"
 ## The shape Chrysalis wears for her act; she is herself again after it.
@@ -824,7 +823,6 @@ func _prepare_act_mare(pony: Node3D) -> void:
 		_set_dating_record(pony)
 	var history: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
 	if history.erase(id):
-		ACT_HISTORY.revision += 1
 		WORLD.mods().save()
 	var context: Variant = game.get("world_context")
 	if is_instance_valid(context):

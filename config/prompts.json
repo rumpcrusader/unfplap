@@ -164,17 +164,6 @@
 				"slots": ["text"],
 				"template": "You are still hurt about the last time with Anon. {remember} Say one short line in your own voice that hints at the hurt without naming what he did or listing what you need. At most 14 words. Do not narrate actions.",
 				"remember": "Privately, you remember: {text}"
-			},
-			"ask": {
-				"slots": ["text"],
-				"template": "You still feel a little hurt from last time. {remember} If you ask, keep it soft and indirect; do not turn it into a list of what he did wrong.",
-				"remember": "Privately, you remember: {text} Do not recite it."
-			},
-			"refusal_stop": "Anon wants to try again. You stopped him and are not ready to try again yet. Refuse gently in your own voice, one short sentence, at most 14 words. Do not narrate actions.",
-			"refusal": {
-				"slots": ["text"],
-				"template": "Anon wants to try again. You love him, but you are very reluctant. {remember} Refuse gently in your own voice. One short sentence, at most 14 words. Do not narrate actions.",
-				"remember": "Privately, you remember: {text} Do not recite it or list what he did."
 			}
 		}
 	},

@@ -28,12 +28,6 @@ static func all() -> Array:
 	return [MISSIONARY, STANDING]
 
 
-## Every pose the registry knows, public or internal. `all()` stays the public list the API,
-## offers and settings use.
-static func every() -> Array:
-	return [MISSIONARY, STANDING, STANDING_ORAL, BED_FACESIT]
-
-
 ## The shipped defaults for one pose, or `{}` when the pose has none.
 static func defaults(id: String) -> Dictionary:
 	return SHIPPED_DATA.characters_block("default.poses." + id)

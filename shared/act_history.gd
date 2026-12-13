@@ -12,9 +12,6 @@ const MAX_RECENT := 6
 const MAX_TEXT := 180
 const MAX_WANTS := 120
 
-## The store's mutation counter: every stored-row write bumps it and reads or decay never do.
-static var revision := 0
-
 ## The fixed act-history rules. The values are code-owned; no settings row produces them.
 const APOLOGY_REPAIR := 1
 const BAD_HURT := 1
@@ -155,7 +152,6 @@ static func commit(section: Dictionary, id: String, outcome: Dictionary,
 	row["announced_tier"] = maxi(int(row.get("announced_tier", 0)), current)
 	rows[id] = row
 	section[KEY] = rows
-	revision += 1
 	return {"row": row.duplicate(true), "previous_tier": previous, "tier": current,
 	"events": events}
 
@@ -177,10 +173,7 @@ static func repair(section: Dictionary, id: String, amount: int, now_day: float)
 	_tidy_pending(row)
 	rows[id] = row
 	section[KEY] = rows
-	var repaired := int(row["hurt"]) < before
-	if repaired:
-		revision += 1
-	return repaired
+	return int(row["hurt"]) < before
 
 
 ## Repairs hurt once per in-game day. The caller saves.
@@ -205,10 +198,7 @@ static func apology_repair(section: Dictionary, id: String, now_day: float) -> b
 	_tidy_pending(row)
 	rows[id] = row
 	section[KEY] = rows
-	var repaired := int(row["hurt"]) < before
-	if repaired:
-		revision += 1
-	return repaired
+	return int(row["hurt"]) < before
 
 
 static func tier_index(row: Dictionary) -> int:
@@ -301,22 +291,10 @@ static func prompt_note(row: Dictionary) -> String:
 	return _note("tiers", "hint", "")
 
 
-static func ask_note(row: Dictionary) -> String:
-	if tier_index(row) <= 0:
-		return ""
-	return _note("lines", "ask", private_text(row))
-
-
 static func line_purpose(row: Dictionary, kind: String) -> String:
 	if kind != "complaint":
 		return _note("lines", "reminder", "")
 	return _note("lines", "complaint", private_text(row))
-
-
-static func refusal_purpose(row: Dictionary) -> String:
-	if Time.get_unix_time_from_system() < float(row.get("stop_until", 0.0)):
-		return _note("lines", "refusal_stop", "")
-	return _note("lines", "refusal", private_text(row))
 
 
 ## One history prompt, with the private remembered text as its only value.
@@ -340,7 +318,6 @@ static func mark_announced(section: Dictionary, id: String, kind: String) -> boo
 		row["reminder_pending"] = false
 	rows[id] = row
 	section[KEY] = rows
-	revision += 1
 	return true
 
 

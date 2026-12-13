@@ -1,6 +1,6 @@
 extends RefCounted
-## Classifies one AI profile's voice routing and names the line the debug panel shows. It reads no
-## game node: the world Director view reads the live facts and hands them in.
+## Classifies one AI profile's voice routing. It reads no game node: the world Director view reads
+## the live facts and hands them in.
 
 ## One classification's inputs: the profile the director holds and the game's own answers for it.
 class Facts extends RefCounted:
@@ -37,19 +37,3 @@ static func classify(facts: Facts) -> Dictionary:
 		"generated": has_character_voice,
 		"effective_ponese": effective,
 	}
-
-
-static func describe(info: Dictionary) -> String:
-	return "mode=%s status=%s speaker=%d openai=%s generated=%s effective=%s" % [
-		str(info.get("mode", "?")),
-		str(info.get("status", "")),
-		int(info.get("speaker", -1)),
-		"yes" if not str(info.get("openai_voice", "")).is_empty() else "no",
-		"yes" if bool(info.get("generated", false)) else "no",
-		"ponese" if bool(info.get("effective_ponese", false)) else "tts",
-	]
-
-
-## The debug panel's one voice line for the facts it was handed.
-static func status_line(facts: Facts) -> String:
-	return "voice " + describe(classify(facts))

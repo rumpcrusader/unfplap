@@ -90,7 +90,6 @@ func teardown() -> void:
 	for node: Node in [_world, _director, _history]:
 		if is_instance_valid(node):
 			node.free()
-	ACT_HISTORY.revision = 0
 
 
 func run() -> void:

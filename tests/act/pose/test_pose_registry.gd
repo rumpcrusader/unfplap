@@ -37,7 +37,7 @@ func _check_shipped() -> void:
 		"the registry caches one spec per id")
 	# Every shipped row declares the closed start contract; missionary and standing are the two
 	# public starts, and the internal rows keep the placement of the pose they are reached from.
-	for id: String in CATALOG.every():
+	for id: String in SPECS.ids():
 		var row: Variant = registry.spec(id)
 		check(row != null and row.start_setup in SPECS.START_SETUPS,
 			"%s declares a known start setup" % id)
@@ -68,8 +68,6 @@ func _check_edges() -> void:
 
 func _check_catalog() -> void:
 	check(CATALOG.all() == ["missionary", "standing"], "CATALOG.all() is unchanged")
-	check(CATALOG.every() == ["missionary", "standing", "standing_oral", "bed_facesit"],
-		"CATALOG.every() carries the two internal poses")
 	var public_ids: Array = CATALOG.all().duplicate()
 	public_ids.sort()
 	var blocks: Array = SHIPPED_DATA.characters_block("default.poses").keys()

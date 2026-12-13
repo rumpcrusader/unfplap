@@ -9,8 +9,6 @@ const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
-const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 
 
@@ -220,8 +218,6 @@ func run() -> void:
 	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -80.0),
 		"muting Ponese silences the live voice player")
-	check(VOICE.status_line(WORLD.director().voice_facts("rarity", C.tts_enabled)).begins_with("voice "),
-		"the debug line names the live voice routing")
 	C._set_value("mute_ponese_audio", false)
 	CHANGE.notify()
 	check(is_equal_approx(voice.volume_db, -6.0),

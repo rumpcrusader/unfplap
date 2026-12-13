@@ -26,7 +26,6 @@ const CONSUMER_IDS := [
 	"classify.mare_offer",
 	"history.tiers", "history.tiers.stop", "history.tiers.withdrawn", "history.tiers.hurt",
 	"history.tiers.hint", "history.lines", "history.lines.reminder", "history.lines.complaint",
-	"history.lines.ask", "history.lines.refusal_stop", "history.lines.refusal",
 	"relationship.stages", "relationship.tones", "relationship.memory",
 	"cycle.heat",
 	"beats",

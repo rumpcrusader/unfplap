@@ -573,7 +573,6 @@ func _check_director_and_story() -> void:
 	var routed: Dictionary = VOICE.classify(facts)
 	check(bool(routed.get("generated", false)) and not bool(routed.get("effective_ponese", true)),
 		"the voice facts classify as the game routes her")
-	check(VOICE.status_line(facts).begins_with("voice "), "the debug line names the routing")
 
 	var story := WORLD.story()
 	check(story == WORLD.story(), "a story view is cached per bound context")

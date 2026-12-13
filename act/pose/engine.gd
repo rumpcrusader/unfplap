@@ -126,8 +126,6 @@ func _init(bindings: PT.PoseBindings = null, host: Node = null) -> void:
 	_tail_handle = PT.PoseTail.new(_mods)
 	_act_body_handle = PT.PoseActBody.new(_act_body_host)
 	_readiness = PT.PoseReadiness.new(self, _assets)
-	_diag = DIAG.new(self, _assets, _space)
-	_diagnostics = PT.PoseDiagnostics.new(_diag)
 	_bind_oral()
 	_bind_face()
 
@@ -211,8 +209,11 @@ func readiness() -> PT.PoseReadiness:
 	return _readiness
 
 
-## The debug rows and the settled log.
-func diagnostics() -> PT.PoseDiagnostics:
+## The debug rows the Show data action reads; the module and handle are built on the first read.
+func debug_diagnostics() -> PT.PoseDiagnostics:
+	if _diagnostics == null and not _released:
+		_diag = DIAG.new(self, _assets, _space)
+		_diagnostics = PT.PoseDiagnostics.new(_diag)
 	return _diagnostics
 
 
@@ -580,8 +581,8 @@ func tick(delta: float) -> void:
 	_abort_target()
 
 
-## Drain the switches that fired since the last tick. The contact switch moves the view's contact
-## and the audio switch is the authored speech profile; the log names the payload for the lab.
+## Drain the switches that fired since the last tick: the contact channel moves the view's contact,
+## and the audio channel names the speech profile.
 func _absorb_switches() -> void:
 	for name_value: Variant in _run.switches():
 		var name := str(name_value)
@@ -830,7 +831,7 @@ func _sync_live_config() -> bool:
 func debug_reload_authored(candidate: String = "") -> String:
 	if _released:
 		return ""
-	return _assets.reload(candidate)
+	return _assets.debug_reload(candidate)
 
 ## Snapshot before the act changes her posture or the pose writes bones.
 func snapshot_bones() -> void:
@@ -1001,7 +1002,8 @@ func _release_graph() -> void:
 	_tail_handle._release_graph()
 	_act_body_handle._release_graph()
 	_readiness._release_graph()
-	_diagnostics._release_graph()
+	if _diagnostics != null:
+		_diagnostics._release_graph()
 	if _diag != null:
 		_diag._release_graph()
 	if _mods != null:

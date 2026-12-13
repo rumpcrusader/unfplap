@@ -210,10 +210,10 @@ class PoseDiagnostics extends RefCounted:
 	func _init(diag: DIAG) -> void:
 		_diag = diag
 
-	func state_rows(state: int) -> Array[String]:
+	func debug_state_rows(state: int) -> Array[String]:
 		if _diag == null:
 			return []
-		return _diag.state_rows(state)
+		return _diag.debug_state_rows(state)
 
 	## The release's break: the diagnostics handle drops the module that reads the engine, so a
 	## debug panel that still holds this handle reads empty rows instead of a released session.
@@ -341,7 +341,7 @@ class Pose extends RefCounted:
 	func readiness() -> PoseReadiness
 
 	@abstract
-	func diagnostics() -> PoseDiagnostics
+	func debug_diagnostics() -> PoseDiagnostics
 
 	## One authored edge or one command against the live control set.
 	@abstract

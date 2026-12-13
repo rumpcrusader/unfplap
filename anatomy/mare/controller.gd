@@ -290,7 +290,7 @@ func _attach() -> void:
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
 	coat_line.set_mesh(mesh, attach.skeleton)
-	_ensure_line_debug()
+	_debug_line_ensure()
 	appearance.set_handle(current)
 	appearance.set_mesh(mesh)
 	teats.set_handle(current)
@@ -319,11 +319,11 @@ func _process(delta: float) -> void:
 		return
 	PERF.begin("anatomy_process")
 	coat.tick()
-	coat.tick_debug()
+	coat.debug_tick()
 	placement.tick(_missionary_pose(), _pose_depth(), _bed_frame_value())
 	coat_line.set_enabled(_coat_line_on)
 	coat_line.tick(attach.visible())
-	_tick_line_debug(delta)
+	_debug_line_tick(delta)
 	_visibility_clock -= delta
 	if _visibility_clock > 0.0:
 		PERF.end("anatomy_process")
@@ -388,7 +388,9 @@ func _sync_fold_coloring() -> void:
 
 ## The coat line's debug overlay is a child of the anatomy mesh, so it shares the mesh's local
 ## space and hides with it. Created once per attachment.
-func _ensure_line_debug() -> void:
+func _debug_line_ensure() -> void:
+	if not _draw_coat_line:
+		return
 	if is_instance_valid(_line_debug):
 		return
 	if not is_attached() or not is_instance_valid(attach.mesh):
@@ -401,9 +403,13 @@ func _ensure_line_debug() -> void:
 
 
 ## Redraw the debug line at 30 Hz while its debug flag is on and the mesh is shown.
-func _tick_line_debug(delta: float) -> void:
+func _debug_line_tick(delta: float) -> void:
 	if not is_instance_valid(_line_debug):
-		return
+		if not _draw_coat_line:
+			return
+		_debug_line_ensure()
+		if not is_instance_valid(_line_debug):
+			return
 	if not _draw_coat_line or not coat_line.is_enabled() \
 			or not is_attached() or not is_instance_valid(attach.mesh) or not attach.visible():
 		_line_debug.update({}, false)

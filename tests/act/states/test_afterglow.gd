@@ -105,7 +105,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func readiness() -> POSE_TYPES.PoseReadiness:
 		return null
 
-	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
+	func debug_diagnostics() -> POSE_TYPES.PoseDiagnostics:
 		return null
 
 	func request_pose(_target_id: String, _consent := "") -> POSE_TYPES.PoseResult:

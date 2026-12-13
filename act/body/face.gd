@@ -283,12 +283,12 @@ func dialogue_face() -> String:
 
 
 ## Debug preview: set one base-game face on the current act. A speaking line still wins.
-func force_face(face: String) -> bool:
+func debug_force_face(face: String) -> bool:
 	return set_act_face(face, 3.0)
 
 
 ## Debug view for the "Show act face" action.
-func rows() -> Array[String]:
+func debug_rows() -> Array[String]:
 	var result: Array[String] = []
 	result.append("pony=%s phase=%d glance=%.2f" % [
 		body.display_name() if body != null else "?", phase, glance])

@@ -283,7 +283,7 @@ func _check_rebind() -> void:
 	swap.name = "SwapBody"
 	root.add_child(swap)
 	act.call("rebind", BODY.new(swap, "stool_swap"), made["player_body"], made["anatomy"])
-	check(str(act.call("state_text")).contains("pony=SwapBody"),
+	check(str(act.call("debug_state_text")).contains("pony=SwapBody"),
 		"the rebind reads the new body through the handle")
 	check(bool(act.call("applies")), "the rebind keeps the stool rule live")
 	act.call("rebind", made["body"], made["player_body"], made["anatomy"])

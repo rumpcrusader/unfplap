@@ -74,7 +74,7 @@ class FakePose extends PT.Pose:
 	func readiness() -> PT.PoseReadiness:
 		return null
 
-	func diagnostics() -> PT.PoseDiagnostics:
+	func debug_diagnostics() -> PT.PoseDiagnostics:
 		return null
 
 	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:

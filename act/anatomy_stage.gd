@@ -1,8 +1,8 @@
 extends RefCounted
 ## The Act's anatomy stage: one per act, owned by the Act and stepped after the state update.
-## It carries the act's phase, decides which contact and target are live, times her winks, fires the
-## one climax and draws the aim markers; the mare and player anatomy only receive thrust, aim and
-## purpose-neutral shape values through their nodes.
+## It carries the act's phase, decides which contact and target are live, times her winks and fires
+## the one climax; the mare and player anatomy only receive thrust, aim and purpose-neutral shape
+## values through their nodes.
 ##
 ## It resolves the nodes at `enter()` through the anatomy locator, and either may be null: an
 ## absent anatomy leaves the act, its pose parts and the shot on their own paths. A missing node is
@@ -18,7 +18,6 @@ const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const ACT_DEBUG := preload("res://mods/unfplap/act/anatomy_debug.gd")
 const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
@@ -98,7 +97,6 @@ var _face_parted := false
 ## The act's wink schedule; mode 0 is nothing, 1 touching, 2 pulled out after a climax.
 var _act_wink_next := 0.0
 var _act_wink_mode := 0
-var _debug: ACT_DEBUG = null
 ## The countdown to the next locator re-ask; a fully bound pair keeps it at its interval.
 var _late_attach_wait := 0.0
 
@@ -158,8 +156,6 @@ func enter(family: String) -> void:
 		_anon.enter_act()
 		# A new act starts with no pelvis handshake from the body before it.
 		_anon.reset_pelvis()
-	_debug = ACT_DEBUG.new()
-	_debug.setup(_mare, _anon)
 
 
 ## Close the act on both nodes and drop the references. `parts` is the release route: it also drops
@@ -170,9 +166,6 @@ func exit(parts: bool) -> void:
 		_mare.end_act()
 	if is_instance_valid(_anon):
 		_anon.exit_act()
-	if _debug != null:
-		_debug.clear()
-		_debug = null
 	_mare = null
 	_anon = null
 	_hole_ready = false
@@ -242,8 +235,6 @@ func step(dt: float, view: Variant, state: String, climax: bool,
 	_oral_ready = can_target_mouth()
 	_fire_climax()
 	_wink_tick(dt, contact)
-	if _debug != null:
-		_debug.tick(_target == Target.ANUS)
 
 
 ## One fixed step from the Act's frame: this step's pose, phase and stroke drive the stage, and its
@@ -302,6 +293,11 @@ func hole_ready() -> bool:
 
 func oral_ready() -> bool:
 	return _oral_ready
+
+
+## The debug aim marker's hole target; the anus marker is orange, the vulva pink.
+func debug_targets_anus() -> bool:
+	return _target == Target.ANUS
 
 
 ## His live anatomy node, or null outside an act or with the player anatomy off.
@@ -617,9 +613,6 @@ func _late_attach(dt: float) -> void:
 		if is_instance_valid(_mare):
 			_mare.begin_act()
 			_mare.set_pose_frame(str(_view.family), _view.bed_frame)
-			if _debug != null:
-				_debug.clear()
-				_debug.setup(_mare, _anon)
 	if not is_instance_valid(_anon):
 		_anon = _anatomy.player(_player)
 		if is_instance_valid(_anon):

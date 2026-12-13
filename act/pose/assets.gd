@@ -135,7 +135,7 @@ func effective_asset(spec: POSE_SPEC) -> String:
 
 ## Re-read the live pose's asset in place, plus the running edge's target, or the default
 ## missionary asset when no pose is live. A running act picks the new pose up on its next frame.
-func reload(candidate: String = "") -> String:
+func debug_reload(candidate: String = "") -> String:
 	var paths: Array[String] = []
 	var seen: Dictionary = {}
 	_add_reload_path(paths, seen, asset_path_for(candidate))
@@ -144,7 +144,7 @@ func reload(candidate: String = "") -> String:
 	if paths.is_empty():
 		_add_reload_path(paths, seen, AUTHORED.PATH)
 	for path: String in paths:
-		var load_error := AUTHORED.reload_file(path)
+		var load_error := AUTHORED.debug_reload_file(path)
 		if not load_error.is_empty():
 			return load_error
 	if is_instance_valid(_session._pose_node):

@@ -217,18 +217,6 @@ static func tier_one_hint(row: Dictionary) -> bool:
 	return posmod(seed, 4) == 0
 
 
-static func tier_name(row: Dictionary) -> String:
-	match tier_index(row):
-		3:
-			return "withdrawn"
-		2:
-			return "hurt"
-		1:
-			return "uneasy"
-		_:
-			return "steady"
-
-
 static func offer_cooldown(row: Dictionary, base_seconds := -1.0) -> float:
 	var base := base_seconds if base_seconds >= 0.0 else OFFER_BASE_S
 	var scale := OFFER_COMFORT_SCALE

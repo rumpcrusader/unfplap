@@ -89,7 +89,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func readiness() -> PT.PoseReadiness:
 		return null
 
-	func diagnostics() -> PT.PoseDiagnostics:
+	func debug_diagnostics() -> PT.PoseDiagnostics:
 		return null
 
 	func request_command(_command_id: String) -> bool:

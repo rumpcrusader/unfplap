@@ -41,8 +41,6 @@ const GLANCE_HEAD_DEG := 12.0
 ## The kiss lean's own distances, in metres at the reference height; callers scale by the actor.
 const KISS_LEAN_M := 0.27
 const KISS_LEAN_DROP_M := 0.035
-## The camera's yaw toward her at a full kiss lean, in degrees.
-const KISS_CAMERA_YAW_DEG := 10.0
 ## The lean the standing kiss asks for, and the forward lean the bed kiss asks for.
 const STANDING_KISS_LEAN := 0.90
 const MISSIONARY_KISS_LEAN := 0.90

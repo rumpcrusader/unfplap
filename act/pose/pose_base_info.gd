@@ -1,5 +1,5 @@
 extends RefCounted
-## The pose base verdict the start log, the settled line and the debug rows all share.
+## The pose base verdict the debug rows read.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 

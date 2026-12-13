@@ -5,7 +5,7 @@ const ORAL_PALM_ROLL_DEG := 24.0
 
 
 func candidates(hand_side: MODEL.Side,
-		_context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
+		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
 	if _body() == null:
 		return out
@@ -19,7 +19,8 @@ func candidates(hand_side: MODEL.Side,
 	if world.size() != 1:
 		return out
 	var anchor := world[0]
-	_last_world[MODEL.side_key(hand_side)] = world
+	if context.debug:
+		_last_world[MODEL.side_key(hand_side)] = world
 	var normal := anchor.normal
 	if normal.length_squared() < 0.5:
 		normal = Vector3.UP

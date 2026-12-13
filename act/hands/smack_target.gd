@@ -1,8 +1,10 @@
 extends RefCounted
 ## Smack hand choice and pose target: the flank/cheek query, jitter and the coat frame.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -12,11 +14,16 @@ const SMACK_BACK_M := 0.08
 
 ## The part, held weakly: it owns this module, so a strong link back would be a cycle.
 var _hands_ref: WeakRef = null
+## The one claim record and the palm placement engine the hands part shares with the actions.
+var _arbiter: ARBITER = null
+var _engine: PLACEMENT = null
 var _coat := MODEL.CoatContext.new()
 
 
-func _init(hands: HANDS) -> void:
+func _init(hands: HANDS, arbiter: ARBITER, engine: PLACEMENT) -> void:
 	_hands_ref = weakref(hands)
+	_arbiter = arbiter
+	_engine = engine
 
 
 ## The part, or null once it has released this module.
@@ -61,32 +68,31 @@ static func query_offset(height_m: float, hind_m: float, scale: float,
 
 ## Resolve the swing for the current act: the hand, the pose target and its frames. The hand the
 ## smack may take is the arbiter's answer, not a second busy check of its own.
-func target(lean_side: float, standing: bool,
-		presentation: MODEL.SmackPresentation) -> MODEL.SmackTarget:
+func target(tick: T.Tick, presentation: MODEL.SmackPresentation,
+		radius: float) -> MODEL.SmackTarget:
 	var out := MODEL.SmackTarget.new()
-	out.standing = standing
+	out.standing = tick.pose_family == "standing"
 	var values := presentation if presentation != null else MODEL.SmackPresentation.new()
 	var hands := _hands()
 	if hands == null:
 		return out
-	var arbiter := hands.arbiter()
-	var busy_left := arbiter.busy(MODEL.Side.LEFT)
-	var busy_right := arbiter.busy(MODEL.Side.RIGHT)
+	var busy_left := _arbiter.busy(MODEL.Side.LEFT)
+	var busy_right := _arbiter.busy(MODEL.Side.RIGHT)
 	var side := choose_hand(busy_left, busy_right, randf())
 	if side == MODEL.Side.NONE:
-		side = side_from_lean(lean_side)
+		side = side_from_lean(float(tick.lean_side))
 		if side == MODEL.Side.NONE:
 			side = MODEL.Side.LEFT if randf() < 0.5 else MODEL.Side.RIGHT
 	out.side = side
 	out.index = MODEL.side_index(side)
-	out.caressing = arbiter.caress_owns(side)
-	out.reaching = arbiter.reach_owns(side)
+	out.caressing = _arbiter.caress_owns(side)
+	out.reaching = _arbiter.reach_owns(side)
 	out.from_coat = out.caressing or out.reaching
-	var body := hands.body()
+	var body := tick.body
 	var coat := body.coat() if body != null else null
 	if coat == null or not coat.impact_ready():
 		return out
-	if hands.driver() == null:
+	if not hands.can_hold():
 		return out
 	var hand_side := side
 	out.from_frame = hands.hand_frame(hand_side)
@@ -104,9 +110,9 @@ func target(lean_side: float, standing: bool,
 		var back_local: Vector3 = (basis.inverse() * body.basis().z).normalized()
 		var up_local: Vector3 = (basis.inverse() * Vector3.UP).normalized()
 		var angle := randf() * TAU
-		var radius := sqrt(randf()) * hands.smack_zone_radius()
-		at = centre_local + back_local * (SMACK_BACK_M + cos(angle) * radius) \
-			+ up_local * (SMACK_UP_M + sin(angle) * radius)
+		var jitter := sqrt(randf()) * radius
+		at = centre_local + back_local * (SMACK_BACK_M + cos(angle) * jitter) \
+			+ up_local * (SMACK_UP_M + sin(angle) * jitter)
 		var frame := coat.frame()
 		normal = (frame.basis.inverse().transposed() * normal_local).normalized()
 		var outward: Vector3 = (frame * centre_local) - body.position()
@@ -115,9 +121,9 @@ func target(lean_side: float, standing: bool,
 			normal = -normal
 	# Standing targets the bottom of the chosen cheek, not the decal centre. The cheek-centre
 	# target above remains the fallback when the patch is unavailable.
-	if standing:
-		var standing_target := _standing_target(hand_side, out.from_frame.origin, out.caressing,
-			coat, values)
+	if tick.pose_family == "standing":
+		var standing_target := _standing_target(tick, hand_side, out.from_frame.origin,
+			out.caressing, coat, values, radius)
 		if standing_target != null:
 			at = standing_target.local
 			normal = standing_target.normal
@@ -125,14 +131,13 @@ func target(lean_side: float, standing: bool,
 	out.normal = normal
 	if not at.is_finite():
 		return out
-	var engine := hands.engine()
-	if body == null or not body.live() or engine == null:
+	if body == null or not body.live() or _engine == null:
 		return out
 	var world_centre: Vector3 = coat.frame() * at
 	var forward := -body.basis().z.normalized()
 	var context := _coat_context()
-	var clearance := PLACEMENT.palm_clearance_for(hands.body_scale(), C.hover_m)
-	out.target = engine.coat_frame(body, hand_side, world_centre, normal,
+	var clearance := PLACEMENT.palm_clearance_for(tick.hand_scale, C.hover_m)
+	out.target = _engine.coat_frame(body, hand_side, world_centre, normal,
 		finger_hint(out.caressing, forward), clearance, context)
 	out.valid = out.target.is_finite()
 	return out
@@ -147,11 +152,11 @@ func _coat_context() -> MODEL.CoatContext:
 
 
 ## The standing smack target: the bottom of the chosen cheek, or the busy hand's own point.
-func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
-		coat: Coat, presentation: MODEL.SmackPresentation) -> Coat.FlankContact:
+func _standing_target(tick: T.Tick, side: MODEL.Side, hand_world: Vector3, caressing: bool,
+		coat: Coat, presentation: MODEL.SmackPresentation, radius: float) -> Coat.FlankContact:
 	var focus := hand_world
 	if not caressing:
-		var cheek := _lower_cheek_query(side, coat, presentation)
+		var cheek := _lower_cheek_query(tick, side, coat, presentation)
 		if cheek.is_finite():
 			focus = cheek
 	var hit := coat.nearest_flank_contact(focus)
@@ -160,12 +165,8 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
 	var point_world := hit.point
 	var normal := hit.normal
 	var local := hit.local
-	var hands := _hands()
-	if hands == null:
-		return hit
-	var radius := hands.smack_zone_radius()
 	if radius > 0.0:
-		var body := hands.body()
+		var body := tick.body
 		if body == null or not body.live():
 			return hit
 		var up := Vector3.UP.slide(normal)
@@ -187,15 +188,14 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
 
 
 ## World query point for a free-hand smack: the chosen cheek centre offset by the act's settings.
-func _lower_cheek_query(side: MODEL.Side, coat: Coat,
+func _lower_cheek_query(tick: T.Tick, side: MODEL.Side, coat: Coat,
 		presentation: MODEL.SmackPresentation) -> Vector3:
 	var world := coat.cheek_centre(MODEL.side_key(side))
 	if not world.is_finite():
 		return Vector3.INF
 	var back := Vector3.BACK
-	var hands := _hands()
-	var body := hands.body() if hands != null else null
+	var body := tick.body
 	if body != null and body.live():
 		back = body.basis().z.normalized()
 	return world + query_offset(presentation.height_m, presentation.hind_m,
-		hands.body_scale() if hands != null else 1.0, Vector3.UP, back)
+		tick.hand_scale, Vector3.UP, back)

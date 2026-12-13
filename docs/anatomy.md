@@ -47,8 +47,8 @@ point — and a body with no part answers the quiet zero.
 The act owns the act. `act/anatomy_stage.gd` resolves both nodes at its enter and re-asks the
 locator on a slow cadence while either is absent, so a replacement node that reaches the roster
 after the act's swap grace still joins; it owns the phase, the contact and target rules, the
-standing oral edge, the wink cadence, the one climax and the debug aim markers, and drives the
-nodes' neutral verbs in the act's own order. Either node may be absent:
+standing oral edge, the wink cadence and the one climax, and drives the nodes' neutral verbs in
+the act's own order. Either node may be absent:
 the pose, camera and shot keep their own paths, and the act runs unchanged without the anatomy. The
 stage relaxes the shell with the none opening whenever nothing is thrust into it.
 

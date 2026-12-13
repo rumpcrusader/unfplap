@@ -101,7 +101,7 @@ static func shared(path := PATH) -> Variant:
 
 ## Re-reads a pose file in place, so a live pose modifier sees the new pose at once. Returns "" or
 ## the reason the file could not be used.
-static func reload_file(path := PATH) -> String:
+static func debug_reload_file(path := PATH) -> String:
 	var resolved := resolve(path)
 	if not _shared.has(resolved):
 		var made: Variant = shared(resolved)

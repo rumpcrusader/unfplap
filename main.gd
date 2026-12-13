@@ -30,7 +30,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_PATH := "res://world/characters/locomotion/pony_locomotion.gd"
 const SETTINGS_PAGE_PATH := "res://world/ui/settings_page.gd"
-const HOOKS: Array[String] = ["on_world", "on_world_closed", "on_player", "shutdown"]
 const WORLD_GROUP := "unfplap_world"
 const API_NODE := "UnfplapApi"
 ## The files whose newest mtime identifies the build. A source file has a real mtime while a pack

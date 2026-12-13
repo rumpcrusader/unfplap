@@ -48,9 +48,6 @@ var warning_stage := 0
 var tolerance := "normal"
 ## A paused Debug-panel request, consumed on the next tick.
 var _debug := ""
-## A stop the meter reported; the Act's next frame applies it.
-var _pending_stop := false
-var _pending_kind := ""
 
 
 func _init(session_in: SESSION, host_in: Node, mare_id_in: String, event_id_in: String,

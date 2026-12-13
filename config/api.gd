@@ -306,7 +306,7 @@ func _store_by_name(name: String, value: Variant) -> void:
 
 
 ## The debug placement-target pill's one action.
-func select_placement_target(value: String) -> void:
+func debug_select_placement_target(value: String) -> void:
 	_set_value("edit_target", value)
 
 

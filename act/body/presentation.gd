@@ -360,12 +360,12 @@ func anatomy_react() -> void:
 
 ## The debug panel's face preview rows.
 func debug_face_rows() -> Array[String]:
-	return _face.rows() if _face != null else []
+	return _face.debug_rows() if _face != null else []
 
 
 ## The debug panel's forced face; a speaking line still wins.
 func debug_face_force(face: String) -> bool:
-	return _face != null and _face.force_face(face)
+	return _face != null and _face.debug_force_face(face)
 
 
 # ----------------------------------------------------------------------------- internals

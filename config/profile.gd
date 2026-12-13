@@ -287,16 +287,6 @@ static func profile_eligible(id: String, data: Dictionary, generation: int, revi
 	return bool(identity.get("eligible", false))
 
 
-## The participation block a character returns to when her saved override is removed: her
-## built-in template plus any provider layer, the global default otherwise.
-static func default_participation_for(base: Dictionary, id: String) -> Dictionary:
-	return profile_participation_for(base, id)
-
-
-static func default_participation(id: String, data: Dictionary) -> Dictionary:
-	return default_participation_for(profile_base(data), id)
-
-
 ## Save only the participation block; preferences, consent and poses are preserved, and
 ## only keys that differ from her resolved default are stored.
 static func save_participation(id: String, values: Dictionary, data: Dictionary) -> Dictionary:

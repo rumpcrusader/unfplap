@@ -52,9 +52,9 @@ class FakeFace extends FACE:
 		log.append("face.update")
 	func exit() -> void:
 		log.append("face.exit")
-	func rows() -> Array[String]:
+	func debug_rows() -> Array[String]:
 		return ["calm", "happy"]
-	func force_face(face: String) -> bool:
+	func debug_force_face(face: String) -> bool:
 		log.append("face.force(%s)" % face)
 		return face == "happy"
 

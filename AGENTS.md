@@ -177,6 +177,12 @@ it fixes no file name. Its public surface is the reviewed file list in
   Debug block and the game's dev keys stay the game's.
 - **Debug actions live in `debug/`, one file per action.** The executor composes and dispatches;
   another module exposes only the debug-only primitive an action needs, named `debug_*`.
+- **A debug-only function is named `debug_*`.** A function outside `debug/` whose reason to exist
+  is a debug read, force or render is a debug primitive: name it `debug_*`, keep it beside the state
+  it reads, and never call it from a shipped path. A normal action or query the debug tools use — a
+  bed, a grant, an eligibility read — keeps its domain name. A debug-only renderer moves under
+  `debug/` once it can read a published handle; until then it sits beside its owner, carries the
+  prefix on its entry points and allocates nothing while its setting is off.
 - **Tests move with the code.** A change is not done while its suite reads the old private path,
   unless it is explicitly retargeted to the facade.
 - **A correct boundary beats a line count.** Report `act/node.gd`'s size as information, not a goal.

@@ -349,10 +349,6 @@ static func is_bed_pose(pose: String) -> bool:
 	return _is_bed(pose)
 
 
-static func is_standing_pose(pose: String) -> bool:
-	return _is_standing(pose)
-
-
 static func _is_bed(pose: String) -> bool:
 	return bool(POSE_SPECS.scene(pose).get("requires_bed", false))
 

@@ -4,7 +4,8 @@ The debug service is the mod's one debug surface: the Debug blocks the settings 
 hold-middle action wheel and Show data. A debug action is a one-off command, never a stored
 preference. The service's action files run one body each, the executor composes them, and Show
 data's rows are the ones the owning services expose, so another module carries only the `debug_*`
-primitive an action needs.
+primitive an action needs. A function outside this service whose reason to exist is debug carries
+the same prefix; a normal view action the tools use keeps its name.
 
 The service is process-scoped, so its Debug blocks work in the main menu as well as in a world.
 It reads a live act through `act_lock` and the Act context; the old offer, initiation and
@@ -15,6 +16,11 @@ The debug tail hide is the service's own view: while its switch is on, the servi
 bone chains that draw every loaded pony's tail, so a hidden rig tail cannot show through a merged LOD
 mesh. It changes only the bone poses: the seat and dock rows stay in place, though a dock skinned
 to the hidden chain collapses with it, and a world close restores every chain.
+
+The debug aim points are the service's own view too: two small unshaded spheres mark the live
+opening and the player tip while their switch is on, resolved through the anatomy locator every
+frame, and the Act publishes only the hole target so the anus marker reads orange instead of the
+vulva's pink.
 
 ## The table
 

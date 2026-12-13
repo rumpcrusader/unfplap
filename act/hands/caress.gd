@@ -4,6 +4,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const ANCHORS := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const DEBUG_DRAW := preload("res://mods/unfplap/act/hands/debug_draw.gd")
@@ -11,6 +12,9 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The part, held weakly: it owns this module, so a strong link back would be a cycle.
 var _hands_ref: WeakRef = null
+## The one claim record and the palm placement engine the hands part shares with the actions.
+var _arbiter: ARBITER = null
+var _engine: PLACEMENT = null
 var _debug: DEBUG_DRAW = null
 var _contexts: Array[MODEL.CaressContext] = [MODEL.CaressContext.new(), MODEL.CaressContext.new()]
 var _active: Array[bool] = [false, false]
@@ -48,9 +52,10 @@ var _reach_measured: Array[bool] = [false, false]
 var _touch := MODEL.TouchStep.new()
 
 
-func _init(hands: HANDS) -> void:
+func _init(hands: HANDS, arbiter: ARBITER, engine: PLACEMENT) -> void:
 	_hands_ref = weakref(hands)
-	_debug = DEBUG_DRAW.new()
+	_arbiter = arbiter
+	_engine = engine
 
 
 ## The part, or null once it has released this module.
@@ -64,21 +69,20 @@ func tick(tick: T.Tick) -> void:
 	var hands := _hands()
 	if hands == null:
 		return
-	var body := hands.body()
-	if body == null or hands.family() not in ["bed", "standing"]:
+	var body := tick.body
+	if body == null or tick.pose_family not in ["bed", "standing"]:
 		end()
 		_oral_was_active = false
 		return
 	ANCHORS.prefit_tick(body, body.coat())
-	_measure(hands, tick)
+	_measure(tick)
 	_oral_tick(hands)
-	warm(hands)
+	warm(tick)
 	# Hold-X auto settings owns A/D and Z/C, so the keys freeze while the layer is open.
 	var keys: Array[bool] = [tick.input_caress_left, tick.input_caress_right]
 	var motion_keys: Array[bool] = [
 		tick.input_caress_move_left, tick.input_caress_move_right,
 	]
-	var arbiter := hands.arbiter()
 	for index in 2:
 		var side := MODEL.side_at(index)
 		if not tick.frozen:
@@ -94,7 +98,7 @@ func tick(tick: T.Tick) -> void:
 				_moving[index] = not _moving[index]
 		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
 		# while its shoulder hold is live; a re-press starts after either.
-		if not arbiter.caress_allowed(side):
+		if not _arbiter.caress_allowed(side):
 			continue
 		if _latched[index]:
 			if not _active[index]:
@@ -112,16 +116,16 @@ func present(tick: T.Tick) -> void:
 	var hands := _hands()
 	if hands == null:
 		return
-	_measure(hands, tick)
+	_measure(tick)
 	for index in 2:
 		if not _active[index]:
 			continue
 		var side := MODEL.side_at(index)
 		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
 		# while its shoulder hold is live.
-		if not hands.arbiter().caress_allowed(side):
+		if not _arbiter.caress_allowed(side):
 			continue
-		_set_hand(hands, side, true)
+		_set_hand(tick, side, true)
 
 
 ## Capture the live hand frame when the oral turn starts or ends, so the hand eases, not snaps.
@@ -158,8 +162,8 @@ func start(side: MODEL.Side) -> void:
 	_active[index] = true
 	_latched[index] = true
 	_phase[index] = 0.0
-	hands.arbiter().set_caress(side, true)
-	hands.engine().reset_hand(side)
+	_arbiter.set_caress(side, true)
+	_engine.reset_hand(side)
 
 
 func end_side(side: MODEL.Side) -> void:
@@ -167,10 +171,10 @@ func end_side(side: MODEL.Side) -> void:
 	if index < 0 or not _active[index]:
 		return
 	var hands := _hands()
+	_arbiter.set_caress(side, false)
+	_engine.reset_hand(side)
 	if hands != null:
-		hands.arbiter().set_caress(side, false)
 		hands.release_hold(side)
-		hands.engine().reset_hand(side)
 	_active[index] = false
 	_latched[index] = false
 	_phase[index] = 0.0
@@ -198,17 +202,17 @@ func any_active() -> bool:
 
 
 ## Warm one contact path per tick, so the first A/D of an act does not build it.
-func warm(hands: HANDS) -> void:
+func warm(tick: T.Tick) -> void:
 	if _warm_sides.is_empty():
 		return
-	if hands.family() not in ["bed", "standing"]:
+	if tick.pose_family not in ["bed", "standing"]:
 		return
 	# The background fit fills the cache one area per tick; build each hand only when it is ready.
-	var body := hands.body()
+	var body := tick.body
 	if body == null or ANCHORS.prefit_pending(body):
 		return
 	var side: MODEL.Side = _warm_sides.pop_front()
-	_set_hand(hands, side, false)
+	_set_hand(tick, side, false)
 
 
 ## Re-arm the warm-up queue for both hands after a path change.
@@ -232,19 +236,23 @@ func reset() -> void:
 	_reaches[1] = null
 	_reach_measured[0] = false
 	_reach_measured[1] = false
-	_debug.clear()
+	if _debug != null:
+		_debug.debug_clear()
 
 
 ## Warm or write one hand's palm frame. The oral blend and the hold write stay on this one path,
 ## so a warmed hand and a live one place through the same code.
-func _set_hand(hands: HANDS, side: MODEL.Side, apply: bool) -> void:
-	var body := hands.body()
+func _set_hand(tick: T.Tick, side: MODEL.Side, apply: bool) -> void:
+	var hands := _hands()
+	if hands == null:
+		return
+	var body := tick.body
 	if body == null or not body.live():
 		return
-	var path := hands.path()
+	var path := hands.path(tick)
 	if path == null:
 		return
-	var target := hands.engine().frame(body, path, side, _context(side))
+	var target := _engine.frame(body, path, side, _context(side))
 	if not target.is_finite() or target.origin.length_squared() < 0.0001:
 		return
 	if not apply:
@@ -259,21 +267,23 @@ func _set_hand(hands: HANDS, side: MODEL.Side, apply: bool) -> void:
 			target = MODEL.caress_oral_blend(_oral_from[index], target, elapsed)
 	hands.hold(side, target)
 	if _frame_debug:
-		var debug := hands.engine().debug_state(side)
+		if _debug == null:
+			_debug = DEBUG_DRAW.new()
+		var debug := _engine.debug_state(side)
 		if debug != null:
-			_debug.draw(body, hands.hand_frame(side), path, side, debug, target)
+			_debug.debug_draw(body, hands.hand_frame(side), path, side, debug, target)
 
 
 ## Measure the frame both hands read. The fallback delta keeps a caller that has no fixed-step
 ## frame on the act's own step instead of a stale frame length.
-func _measure(hands: HANDS, tick: T.Tick) -> void:
-	_frame_scale = hands.body_scale()
+func _measure(tick: T.Tick) -> void:
+	_frame_scale = tick.hand_scale
 	_frame_lean = clampf(tick.shot_lean, -1.0, 1.0)
 	_frame_size = tick.size_scale
 	_frame_oval = Vector2(C.oval_across_m, C.oval_up_m) * _frame_scale
 	_frame_hover = PLACEMENT.palm_clearance_for(_frame_scale, C.hover_m)
 	_frame_profile = _caress_profile(tick)
-	_frame_debug = hands.debug()
+	_frame_debug = C.caress_debug
 	_frame_delta = tick.dt if tick.dt > 0.0 else 0.016
 	_frame_contact = tick.pose_contact
 	_reaches[0] = null
@@ -308,7 +318,8 @@ func _reach(index: int) -> MODEL.ReachInfo:
 	if _reach_measured[index]:
 		return _reaches[index]
 	_reach_measured[index] = true
-	_reaches[index] = _caress_reach(_hands(), MODEL.side_at(index))
+	var hands := _hands()
+	_reaches[index] = hands.reach_info(MODEL.side_at(index)) if hands != null else null
 	return _reaches[index]
 
 
@@ -324,26 +335,4 @@ func _caress_profile(tick: T.Tick) -> MODEL.CaressProfile:
 	return _profile
 
 
-## The missionary body supplies the world shoulder and its bone lengths. The driver answer is
-## still an untyped dictionary; giving the driver a typed read is a later phase.
-func _caress_reach(hands: HANDS, side: MODEL.Side) -> MODEL.ReachInfo:
-	if hands == null:
-		return null
-	var driver := hands.driver()
-	if not is_instance_valid(driver) or not driver.has_method("caress_reach"):
-		return null
-	var value: Variant = Callable(driver, "caress_reach").call(MODEL.side_key(side))
-	if not value is Dictionary:
-		return null
-	var values: Dictionary = value
-	if values.is_empty():
-		return null
-	var out := MODEL.ReachInfo.new()
-	out.valid = true
-	var origin: Variant = values.get("origin", Vector3.ZERO)
-	if origin is Vector3:
-		out.origin = origin
-	out.upper = float(values.get("upper", 0.0))
-	out.lower = float(values.get("lower", 0.0))
-	out.hand = float(values.get("hand", 0.0))
-	return out
+

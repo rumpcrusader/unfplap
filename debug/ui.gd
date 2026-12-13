@@ -96,14 +96,14 @@ static func _placement_target_row(font_size: int) -> Control:
 		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		pill.button_pressed = C.edit_target == value
 		pill.set_meta("value", value)
-		pill.pressed.connect(_select_placement_target.bind(value, buttons))
+		pill.pressed.connect(_debug_select_placement_target.bind(value, buttons))
 		buttons.append(pill)
 		pills.add_child(pill)
 	return row
 
 
-static func _select_placement_target(value: String, buttons: Array) -> void:
-	C.select_placement_target(value)
+static func _debug_select_placement_target(value: String, buttons: Array) -> void:
+	C.debug_select_placement_target(value)
 	for other: Variant in buttons:
 		if other is Button:
 			(other as Button).set_pressed_no_signal(str(other.get_meta("value")) == value)

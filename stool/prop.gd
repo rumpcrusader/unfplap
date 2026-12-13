@@ -5,7 +5,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
 
 ## The base-game visual's natural height is about 0.39 m. These are fallback values only.
-const FALLBACK_HEIGHT := 0.39
 const FALLBACK_SIZE := Vector3(0.55, 0.39, 0.45)
 const MIN_TOP_X := 0.46
 const MIN_TOP_Z := 0.40

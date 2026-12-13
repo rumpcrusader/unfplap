@@ -106,8 +106,8 @@ them, its own typed verbs otherwise — and none declares an engine frame callba
 An optional anatomy adapter drives the presented act's anatomy. Its stage resolves her node and his
 at enter, re-asks the locator on a slow cadence while either is absent so a late replacement can
 still join, and owns the act's phase, contact and target rules, the standing oral edge, the wink
-cadence, the one climax and the debug aim markers; the nodes receive only purpose-neutral thrust,
-opening, aim, wink, fluid, pose-frame and shape values, never the act. The stage composes the thrust
+cadence and the one climax; the nodes receive only purpose-neutral thrust, opening, aim, wink,
+fluid, pose-frame and shape values, never the act. The stage composes the thrust
 for the live opening, relaxes the shell with the none opening whenever nothing is thrust into it,
 publishes the
 shaft mask from his part, writes his throb and drops both nodes at the exit. Either node may be

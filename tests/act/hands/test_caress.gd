@@ -11,6 +11,7 @@ const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const FLANK := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const ORAL := preload("res://mods/unfplap/act/hands/paths/oral.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
@@ -453,6 +454,7 @@ func run() -> void:
 	oral_path.call("setup", oral_body)
 	var oral_context := MODEL.CaressContext.new()
 	oral_context.lean = 0.0
+	oral_context.debug = true
 	var oral_left: Array = oral_path.call("candidates", MODEL.Side.LEFT, oral_context)
 	var oral_right: Array = oral_path.call("candidates", MODEL.Side.RIGHT, oral_context)
 	check(oral_left.size() == 1 and oral_right.size() == 1,
@@ -559,6 +561,7 @@ func run() -> void:
 	var stand_context := MODEL.CaressContext.new()
 	stand_context.lean = 0.0
 	stand_context.size = 1.0
+	stand_context.debug = true
 	stand_context.profile = MODEL.CaressProfile.new(0.16, 0.08, 0.02)
 	var flank_start: Array = standing_path.call("candidates", MODEL.Side.LEFT, stand_context)
 	stand_context.lean = 1.0
@@ -670,9 +673,9 @@ func run() -> void:
 	warm_player.driver = warm_driver
 	warm_ctx.player = warm_player
 	var warm_hands := HANDS.new(warm_ctx.mare, warm_ctx.player, warm_ctx.pose, warm_ctx.profile)
-	var warm_tick := _tick()
+	var warm_tick := _tick(warm_ctx.mare, warm_ctx.player)
 	warm_hands.tick(warm_tick)
-	var warm_provider: Variant = warm_hands.path()
+	var warm_provider: Variant = warm_hands.path(warm_tick)
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 1,
 		"the first warm tick builds only its own hand's path")
@@ -842,9 +845,11 @@ func _check_anchor_remap() -> void:
 
 
 ## One fixed-step frame for the hands part, with the standing pose's own values.
-func _tick() -> T.Tick:
+func _tick(body: BODY = null, player = null) -> T.Tick:
 	var tick := T.Tick.new()
 	tick.begin(0.016, 0.0, "Progress")
+	tick.body = body
+	tick.player = player
 	tick.pose_family = "standing"
 	tick.pose_path = "standing"
 	tick.pose_contact = "opening"
@@ -871,7 +876,10 @@ func _caress_fixture() -> Dictionary:
 	var ctx := T.Context.new()
 	ctx.mare = _body_for(pony)
 	ctx.player = player
-	return {"pony": pony, "driver": driver, "hands": HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)}
+	var arbiter := ARBITER.new()
+	return {"pony": pony, "driver": driver, "body": ctx.mare, "player": ctx.player,
+		"arbiter": arbiter,
+		"hands": HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile, arbiter)}
 
 
 func _free_fixture(made: Dictionary) -> void:
@@ -917,7 +925,7 @@ func _check_hold_release() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	hands.tick(_tick())
+	hands.tick(_tick(made["body"], made["player"]))
 	check_empty(driver.released, "a fresh tick clears no hold nobody wrote")
 	hands.enter()
 	check_eq(driver.released, ["left", "right"],
@@ -942,26 +950,26 @@ func _check_reach_owner() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var frame := _tick()
+	var frame := _tick(made["body"], made["player"])
 	hands.tick(frame)
 	check(not frame.hand_reach_active, "no reach is live on a fresh part")
-	check(not hands.arbiter().reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
+	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
 	frame.lean_action_active = true
 	frame.lean_action_side = -1.0
 	hands.tick(frame)
 	check(frame.hand_reach_active, "a started reach is live")
-	check(hands.arbiter().reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
-	check(not hands.arbiter().reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
+	check((made["arbiter"] as ARBITER).reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
+	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
 	hands.tick(frame)
 	check_empty(driver.released, "a held reach is not released on its own side")
 	frame.lean_action_side = 1.0
 	hands.tick(frame)
-	check(hands.arbiter().reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
+	check((made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
 	check_eq(driver.released, ["left"], "a side flip releases the old reaching hand")
 	frame.lean_action_active = false
 	hands.tick(frame)
 	check(not frame.hand_reach_active, "a released reach is no longer live")
-	check(not hands.arbiter().reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
+	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
 	check_eq(driver.released, ["left", "right"], "releasing the reach clears the held hand")
 	_free_fixture(made)
 
@@ -973,13 +981,13 @@ func _check_render_hold() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var press := _tick()
+	var press := _tick(made["body"], made["player"])
 	press.input_caress_left = true
 	hands.tick(press)
 	check(hands.any_active(), "a held caress key latches the hand")
 	check_empty(driver.sides, "the fixed step writes no palm target")
 	# The key released; the caress stays latched through the following fixed step.
-	var held := _tick()
+	var held := _tick(made["body"], made["player"])
 	hands.tick(held)
 	hands.present(held)
 	check_eq(driver.sides, ["left"], "the render frame writes the palm target")
@@ -996,7 +1004,7 @@ func _check_render_hold() -> void:
 	hands.present(held)
 	check_eq(driver.sides.size(), 2, "a latched caress resumes after the reach lets go")
 	driver.released.clear()
-	var release := _tick()
+	var release := _tick(made["body"], made["player"])
 	release.input_caress_left = true
 	hands.tick(release)
 	check(not hands.any_active(), "a second press ends the latched caress")

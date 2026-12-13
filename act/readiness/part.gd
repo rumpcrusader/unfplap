@@ -99,8 +99,6 @@ var _last_stroke: Dictionary = {}
 var _stroke_window: Array[Dictionary] = []
 var _impacts: Array[float] = []
 var _tolerance: TOLERANCE = null
-## Debug: one stroke row a second, so a bed act's missing depth is a number rather than a guess.
-var _row_at := 0.0
 ## The act's stroke and penetration state. Its tracker is the only stroke authority.
 var _thrust := THRUST_STATE.new()
 
@@ -155,7 +153,6 @@ func start(id: String, metrics: Types.ActMetrics) -> void:
 	_last_stroke.clear()
 	_stroke_window.clear()
 	_impacts.clear()
-	_row_at = 0.0
 	_reset_meter()
 	_tolerance_controller().reset(_want_tolerance())
 	_thrust.reset()
@@ -371,7 +368,6 @@ func _advance(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
 			_overwhelmed_left = maxf(0.0, _overwhelmed_left - dt)
 			_overwhelmed = _overwhelmed_left > 0.0
 	_sync_scale()
-	_stroke_row()
 	if _in_climax:
 		return events
 	events = _flush_tracker()
@@ -692,14 +688,6 @@ func _sync_tolerance() -> void:
 		_stopped = true
 	if _tolerance.warning_stage > _warning_stage:
 		_warning_stage = _tolerance.warning_stage
-
-
-## Debug: one row a second with the whole stroke scale, so a stroke that never lands names its own
-## broken link (a zero reach, a zero shaft, a depth that never moves) instead of a guess.
-func _stroke_row() -> void:
-	if _clock < _row_at:
-		return
-	_row_at = _clock + 1.0
 
 
 ## The depth scale, read at use so a live settings edit lands on the next sample.

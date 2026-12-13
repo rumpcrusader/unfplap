@@ -23,9 +23,8 @@ func _release_graph() -> void:
 	_space = null
 
 
-## Which missionary base is in charge and why, in one record so the log, the settled line and the
-## debug action cannot drift apart.
-func base_info() -> BASE_INFO:
+## Which missionary base is in charge and why, in one record; only the debug action reads it.
+func debug_base_info() -> BASE_INFO:
 	var info := BASE_INFO.new()
 	var live_id: String = _assets.live_spec_id()
 	var asset: AUTHORED = _assets.readiness_asset()
@@ -59,7 +58,7 @@ func base_info() -> BASE_INFO:
 
 ## Rig, modifier and posture diagnostics: which skeleton the modifier drives, which skeleton every
 ## mesh is actually bound to, whether the pose survives between frames, and who else is near the bed.
-func rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
+func debug_rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 	var pony: Variant = _session._pony()
 	var out: Array[String] = []
 	var modifier: Variant = _session._pose_node
@@ -161,9 +160,9 @@ func rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 
 ## Multi-row pose diagnostic for the debug action: base source, asset state, bed frame and where
 ## the live pose actually put her (world and bed space).
-func state_rows(state: int) -> Array[String]:
+func debug_state_rows(state: int) -> Array[String]:
 	var pony: Variant = _session._pony()
-	var info := base_info()
+	var info := debug_base_info()
 	var frame: Transform3D = info.frame
 	var out: Array[String] = []
 	out.append("pony=%s pose=%s state=%d weight=%.2f" % [
@@ -183,7 +182,7 @@ func state_rows(state: int) -> Array[String]:
 	if not sk is Skeleton3D:
 		return out
 	var skeleton := sk as Skeleton3D
-	out.append_array(rows(skeleton, info))
+	out.append_array(debug_rows(skeleton, info))
 	var space := Transform3D.IDENTITY
 	if _space.has_frame(frame):
 		space = frame.affine_inverse()

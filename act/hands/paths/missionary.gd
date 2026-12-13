@@ -22,7 +22,8 @@ func _precise_candidates(hand_side: MODEL.Side,
 	var world := path.skinned()
 	if world.size() < 3:
 		return out
-	_last_world[MODEL.side_key(hand_side)] = world
+	if context.debug:
+		_last_world[MODEL.side_key(hand_side)] = world
 	var body := _body()
 	if body == null:
 		return out

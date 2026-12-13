@@ -111,7 +111,7 @@ func run() -> void:
 		check(start.origin.distance_to(back.origin) > 0.02, "the start and back ends differ")
 
 	# Reloading the file in place is what the debug action does mid-act.
-	check(AUTHORED.reload_file().is_empty(), "reload clears the error")
+	check(AUTHORED.debug_reload_file().is_empty(), "reload clears the error")
 	check(bool(pose.get("available")), "available after reload")
 	check(not bool(pose.call("apply_pony", null, 1.0, Transform3D.IDENTITY, 1.0)),
 		"null skeleton is refused")

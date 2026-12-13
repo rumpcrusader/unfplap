@@ -30,7 +30,6 @@ var _last_demand_at := -1000.0
 var _pending_key := ""
 var _pending_cue := ""
 var _pending_until := 0.0
-var _pending_at := 0.0
 var _pending_override := false
 var _done_key := ""
 var _done_at := 0.0
@@ -122,7 +121,6 @@ func note_cue_queued(now: float, key: String, cue: String, demand: bool, is_over
 		_last_demand_at = now
 	_begin_slot(key, cue, now + CUE_MAX_AGE_S)
 	_pending_override = is_override
-	_pending_at = now
 
 
 ## Reactions always take the slot; they are not paced like cues, but they reset the shared gap so
@@ -131,7 +129,6 @@ func note_reaction_queued(now: float, key: String, cue: String, until: float) ->
 	_last_utterance_at = now
 	_begin_slot(key, cue, until)
 	_pending_override = false
-	_pending_at = now
 
 
 func pending_key() -> String:
@@ -140,10 +137,6 @@ func pending_key() -> String:
 
 func pending_until() -> float:
 	return _pending_until
-
-
-func pending_since() -> float:
-	return _pending_at
 
 
 func pending_cue() -> String:
@@ -189,7 +182,6 @@ func _clear_slot() -> void:
 	_pending_key = ""
 	_pending_cue = ""
 	_pending_until = 0.0
-	_pending_at = 0.0
 	_pending_override = false
 	_done_key = ""
 	_done_at = 0.0

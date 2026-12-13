@@ -142,8 +142,10 @@ class Tick extends RefCounted:
 	var anatomy_hole_ready := false
 	var anatomy_oral_ready := false
 
-	# Hands: the one-shot effects the Act applies after the hands tick, and the shoulder reach the
-	# hands still own for the camera's next step to notice a smack took that hand.
+	# Hands: the measured body scale the palms read this frame, the one-shot effects the Act applies
+	# after the hands tick, and the shoulder reach the hands still own for the camera's next step to
+	# notice a smack took that hand.
+	var hand_scale := 1.0
 	var hand_touch_kind := ""
 	var hand_impact := false
 	var hand_smack_started := false

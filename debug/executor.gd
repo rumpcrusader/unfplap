@@ -1,7 +1,7 @@
 extends Node
 ## The debug executor: the facade's private child. It composes the typed host and the action
-## registry, owns the wheel and the tail hide, and dispatches one action id; the action files own
-## the bodies and the host owns the live-act reads.
+## registry, owns the wheel, the tail hide and the aim points, and dispatches one action id; the
+## action files own the bodies and the host owns the live-act reads.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
@@ -19,6 +19,7 @@ const ACTIONS := preload("res://mods/unfplap/debug/actions.gd")
 const DEBUG_CYCLE := preload("res://mods/unfplap/debug/cycle.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
 const TAIL_HIDE := preload("res://mods/unfplap/debug/tail_hide.gd")
+const AIM_POINTS := preload("res://mods/unfplap/debug/aim_points.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 
 
@@ -38,6 +39,9 @@ var _actions: ACTIONS = null
 var _debug_wheel: DEBUG_WHEEL
 ## The private tail hide: the bone-chain collapse while `debug_hide_tails` is on.
 var _tail_hide: TAIL_HIDE = null
+## The private aim-point view: the live opening and player-tip markers while `debug_aim_points`
+## is on.
+var _aim_points: AIM_POINTS = null
 
 
 func _ready() -> void:
@@ -45,6 +49,11 @@ func _ready() -> void:
 		host = HOST.new()
 	if _actions == null:
 		_actions = ACTIONS.new()
+	_aim_points = AIM_POINTS.new()
+	_aim_points.name = "UnfplapAimPoints"
+	add_child(_aim_points)
+	_aim_points.host = host
+	_aim_points.set_enabled(C.debug_aim_points)
 	_tail_hide = TAIL_HIDE.new()
 	_tail_hide.name = "UnfplapTailHide"
 	add_child(_tail_hide)
@@ -59,6 +68,8 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 		host = HOST.new()
 	host.wire(body_change_in, mares_in, act_lock_in, anatomy_in, hud_in, stool_in,
 		dialogue_in, tails_in, self)
+	if is_instance_valid(_aim_points):
+		_aim_points.host = host
 	if _actions == null:
 		_actions = ACTIONS.new()
 	assert(body_change_in != null and mares_in != null and act_lock_in != null)
@@ -69,13 +80,16 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
 	_clear_tail_hide()
+	_clear_aim_points()
 
 
-## A settings edit: the wheel closes when debug mode goes off, and the tail hide follows its switch.
+## A settings edit: the wheel closes when debug mode goes off, and the tail hide and aim points
+## follow their switches.
 func apply_settings() -> void:
 	if not L.enabled:
 		close_debug_wheel()
 	_push_tail_hide()
+	_push_aim_points()
 
 
 ## Push the saved hide switch to the private module; the module itself never reads Settings.
@@ -84,11 +98,24 @@ func _push_tail_hide() -> void:
 		_tail_hide.set_enabled(C.debug_hide_tails)
 
 
+## Push the saved aim-point switch to the private view; the view itself never reads Settings.
+func _push_aim_points() -> void:
+	if is_instance_valid(_aim_points):
+		_aim_points.set_enabled(C.debug_aim_points)
+
+
 ## The world close and the process exit: restore every hidden chain, keeping the node for a later
 ## world until shutdown drops it.
 func _clear_tail_hide() -> void:
 	if is_instance_valid(_tail_hide):
 		_tail_hide.set_enabled(false)
+
+
+## The world close and the process exit: hide both aim markers, keeping the node for a later world
+## until shutdown drops it.
+func _clear_aim_points() -> void:
+	if is_instance_valid(_aim_points):
+		_aim_points.set_enabled(false)
 
 
 ## The installed Idle Life entry node, when that mod is on; the deep-stretch action uses it.
@@ -153,21 +180,26 @@ func debug_wheel_input(event: InputEvent) -> bool:
 
 
 ## A world enter or a world close: a wheel opened on a world that is gone closes with it. A world
-## enter also re-applies the saved tail hide, which the previous close turned off.
+## enter also re-applies the saved tail hide and aim points, which the previous close turned off.
 func on_world(_host: Node) -> void:
 	close_debug_wheel()
 	_push_tail_hide()
+	_push_aim_points()
 
 
 func on_world_closed() -> void:
 	close_debug_wheel()
 	_clear_tail_hide()
+	_clear_aim_points()
 
 
-## The process exit: restore the hidden chains and release the private handle with the executor.
+## The process exit: restore the hidden chains and markers and release the private handles with the
+## executor.
 func shutdown() -> void:
 	_clear_tail_hide()
 	_tail_hide = null
+	_clear_aim_points()
+	_aim_points = null
 
 
 func close_debug_wheel() -> void:

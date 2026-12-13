@@ -119,7 +119,7 @@ func case_count() -> int:
 	return maxi(0, facade.case_count(store))
 
 
-func state_text() -> String:
+func debug_state_text() -> String:
 	var store := inventory_store()
 	var anatomy_ok := anatomy != null
 	var opening := Vector3.INF

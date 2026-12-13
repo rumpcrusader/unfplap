@@ -12,7 +12,7 @@ var _immediate: ImmediateMesh = null
 
 ## Draw one hand's chain and contact under the body. The overlay hangs off the presented body's
 ## scene, so this is the one place in the package that needs her node.
-func draw(body: Body, hand: Transform3D, path: PATH_BASE, side: MODEL.Side,
+func debug_draw(body: Body, hand: Transform3D, path: PATH_BASE, side: MODEL.Side,
 		chosen: MODEL.DebugState, target: Transform3D) -> void:
 	if body == null or not body.live():
 		return
@@ -65,7 +65,7 @@ func draw(body: Body, hand: Transform3D, path: PATH_BASE, side: MODEL.Side,
 	immediate.surface_end()
 
 
-func clear() -> void:
+func debug_clear() -> void:
 	if is_instance_valid(_draw_mesh):
 		_draw_mesh.queue_free()
 	if is_instance_valid(_depth_mesh):

@@ -48,21 +48,6 @@ static func write_path(root: Dictionary, path: String, value: Variant) -> void:
 	node[parts[parts.size() - 1]] = value
 
 
-## Remove one dotted path, leaving the rest of its block.
-static func erase_path(data: Dictionary, path: String) -> void:
-	var parts := path.split(".", false)
-	if parts.is_empty():
-		return
-	var node: Dictionary = data
-	for index: int in parts.size() - 1:
-		var key := parts[index]
-		var child: Variant = node.get(key)
-		if not child is Dictionary:
-			return
-		node = child
-	node.erase(parts[parts.size() - 1])
-
-
 static func merge(base: Dictionary, over: Dictionary) -> Dictionary:
 	var out: Dictionary = base.duplicate(true)
 	for key: Variant in over:

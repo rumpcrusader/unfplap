@@ -7,6 +7,7 @@ const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const SMACK := preload("res://mods/unfplap/act/hands/smack.gd")
 const TARGET := preload("res://mods/unfplap/act/hands/smack_target.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -173,15 +174,15 @@ func _check_swing() -> void:
 	var made := _hand_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var smack := SMACK.new(hands)
+	var smack := SMACK.new(hands, made["arbiter"])
 	var now := Time.get_ticks_msec()
-	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY, Transform3D.IDENTITY,
-		Vector3.UP, false, false, MODEL.SmackPresentation.new(), now)
-	check(hands.arbiter().smack_owns(MODEL.Side.LEFT), "the started swing owns its hand")
-	check(not hands.arbiter().smack_owns(MODEL.Side.RIGHT), "the other hand stays free")
+	smack.begin(made["tick"], MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY,
+		Transform3D.IDENTITY, Vector3.UP, false, false, MODEL.SmackPresentation.new(), now)
+	check((made["arbiter"] as ARBITER).smack_owns(MODEL.Side.LEFT), "the started swing owns its hand")
+	check(not (made["arbiter"] as ARBITER).smack_owns(MODEL.Side.RIGHT), "the other hand stays free")
 	check(not smack.can_start(now + 10), "a live swing cannot start another")
 	smack.cancel()
-	check(not hands.arbiter().smack_owns(MODEL.Side.LEFT), "cancelling drops the hand")
+	check(not (made["arbiter"] as ARBITER).smack_owns(MODEL.Side.LEFT), "cancelling drops the hand")
 	check_eq(driver.released, ["left"], "cancelling clears the game hold")
 	check(smack.can_start(now + 250), "a cancelled swing still pays its cooldown")
 	_free_fixture(made)
@@ -196,11 +197,11 @@ func _check_bed_swing() -> void:
 	var driver: Driver = made["driver"]
 	var tick: T.Tick = made["tick"]
 	var flank: FakeFlank = made["flank"]
-	var smack := SMACK.new(hands)
+	var smack := SMACK.new(hands, made["arbiter"])
 	var from := Transform3D(Basis.IDENTITY, Vector3.ZERO)
 	var target := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0))
-	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP, false, false,
-		MODEL.SmackPresentation.new(), Time.get_ticks_msec())
+	smack.begin(made["tick"], MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP,
+		false, false, MODEL.SmackPresentation.new(), Time.get_ticks_msec())
 	smack.set("_started", Time.get_ticks_msec() - 50)
 	smack.tick(tick)
 	check_eq(driver.sides, ["left"], "the bed swing writes its one held frame")
@@ -238,11 +239,15 @@ func _hand_fixture() -> Dictionary:
 	ctx.player = player
 	var tick := T.Tick.new()
 	tick.begin(0.016, 0.0, "Progress")
+	tick.body = ctx.mare
+	tick.player = ctx.player
 	tick.pose_family = "standing"
 	tick.actionable = true
-	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
+	var arbiter := ARBITER.new()
+	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile, arbiter)
 	hands.tick(tick)
-	return {"pony": pony, "flank": flank, "driver": driver, "hands": hands, "tick": tick}
+	return {"pony": pony, "flank": flank, "driver": driver, "hands": hands, "tick": tick,
+		"arbiter": arbiter}
 
 
 func _free_fixture(made: Dictionary) -> void:

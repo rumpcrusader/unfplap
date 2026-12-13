@@ -153,7 +153,7 @@ func apply_live_settings() -> void:
 	if (not _bulge and not _jiggle_enabled) or not _mod_active_now():
 		_restore_all()
 	if not _show_hull:
-		_hide_overlay()
+		_free_overlay()
 	if is_instance_valid(_game):
 		_update_garments()
 
@@ -178,8 +178,10 @@ func _process(delta: float) -> void:
 		var mares: Variant = _game.get("mares")
 		if _show_hull and anatomy != null and mares is Array:
 			_scan_overlay(mares, anatomy)
-		else:
+		elif _show_hull:
 			_hide_overlay()
+		else:
+			_free_overlay()
 	PERF.end("pantyhose_process")
 
 
@@ -199,8 +201,10 @@ func scan() -> void:
 	var mares: Variant = _game.get("mares")
 	if _show_hull and anatomy != null and mares is Array:
 		_scan_overlay(mares, anatomy)
-	else:
+	elif _show_hull:
 		_hide_overlay()
+	else:
+		_free_overlay()
 
 
 ## Rebuild the depth field after a precision edit or the debug Rebuild button. Every presented
@@ -222,11 +226,6 @@ func rebuild_hull() -> String:
 			mare.rebuild_surface()
 	scan()
 	return "Garment hull rebuilt."
-
-
-## True while the debug heatmap is shown. Headless runs never create it.
-func overlay_active() -> bool:
-	return is_instance_valid(_overlay) and _overlay.visible
 
 
 # --------------------------------------------------------------------------- garment surfaces

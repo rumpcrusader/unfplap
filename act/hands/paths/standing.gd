@@ -15,7 +15,7 @@ func candidates(hand_side: MODEL.Side,
 	if _body() == null:
 		return out
 	var lean := clampf(context.lean, -1.0, 1.0)
-	var authored := _authored_candidates(hand_side, lean)
+	var authored := _authored_candidates(hand_side, lean, context)
 	if not authored.is_empty():
 		return authored
 	var candidate := _procedural_candidate(hand_side, context)
@@ -25,7 +25,8 @@ func candidates(hand_side: MODEL.Side,
 
 
 ## The marked-area path moves from the flank at no lean through the shoulder to the neck base.
-func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Candidate]:
+func _authored_candidates(hand_side: MODEL.Side, lean: float,
+		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
 	var path := _path_for(hand_side)
 	if path == null:
@@ -47,7 +48,8 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Can
 		up = -_body().basis().z.slide(normal)
 	up = up.normalized()
 	var across := up.cross(normal).normalized()
-	_last_world[MODEL.side_key(hand_side)] = world
+	if context.debug:
+		_last_world[MODEL.side_key(hand_side)] = world
 	var candidate := MODEL.Candidate.new()
 	candidate.point = sample.point
 	candidate.center = sample.center
@@ -116,9 +118,10 @@ func _procedural_candidate(hand_side: MODEL.Side,
 		up_axis = -_body().basis().z.slide(normal)
 	up_axis = up_axis.normalized()
 	var across := up_axis.cross(normal).normalized()
-	_last_world.erase(MODEL.side_key(hand_side))
-	_last_centres[MODEL.side_key(hand_side)] = centre_world
-	_last_normals[MODEL.side_key(hand_side)] = normal
+	if context.debug:
+		_last_world.erase(MODEL.side_key(hand_side))
+		_last_centres[MODEL.side_key(hand_side)] = centre_world
+		_last_normals[MODEL.side_key(hand_side)] = normal
 	var candidate := MODEL.Candidate.new()
 	candidate.point = centre_world
 	candidate.center = centre_world

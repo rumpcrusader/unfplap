@@ -262,9 +262,9 @@ func readiness() -> PT.PoseReadiness:
 	return _engine.readiness()
 
 
-## The debug rows and the settled log.
-func diagnostics() -> PT.PoseDiagnostics:
-	return _engine.diagnostics()
+## The debug rows the Show data action reads.
+func debug_diagnostics() -> PT.PoseDiagnostics:
+	return _engine.debug_diagnostics()
 
 
 ## One authored edge request, answered with a verdict; a refusal changes nothing at all.

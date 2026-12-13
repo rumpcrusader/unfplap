@@ -52,16 +52,9 @@ var _oral: ORAL_PATH = null
 ## The body the path providers were bound to, so a retarget rebinds them once.
 var _paths_body: Body = null
 
-## The frame measured once per fixed step and once per render, so a hand asks her body, the pose
-## and the config once instead of once per palm: the pose family and path, the driver its palm
-## frames are written to, her body scale, the fixed step and the debug flag.
-var _family := ""
-var _contact := "none"
-var _path_kind := ""
+## The resolved driver its palm frames are written to; the body, player, pose family, path,
+## contact, delta and scale arrive on the frame every tick and render.
 var _driver: Node = null
-var _body_scale := 1.0
-var _debug := false
-var _delta := 0.016
 ## The frame last written per hand, so a hold that did not move visibly is not written again.
 var _held: Dictionary[String, Transform3D] = {}
 ## The last pose-change path and contact the hook saw, so a steady hook call does nothing.
@@ -73,18 +66,18 @@ var _lean_side: MODEL.Side = MODEL.Side.NONE
 
 
 ## Build one act's hands from the stable handles and the current profile. Nothing on the tick path
-## reads the Act graph.
+## reads the Act graph; the suite may pass its own claim record.
 func _init(body: Body = null, player: PlayerBody = null, pose: PoseTypes.Pose = null,
-		profile: Dictionary = {}) -> void:
-	_arbiter = ARBITER.new()
+		profile: Dictionary = {}, arbiter: ARBITER = null) -> void:
+	_arbiter = arbiter if arbiter != null else ARBITER.new()
 	_engine = PLACEMENT.new()
 	_missionary = MISSIONARY_PATH.new()
 	_flank = FLANK_PATH.new()
 	_oral = ORAL_PATH.new()
-	_caress = CARESS.new(self)
-	_reach = REACH.new(self)
-	_smack = SMACK.new(self)
-	_target = SMACK_TARGET.new(self)
+	_caress = CARESS.new(self, _arbiter, _engine)
+	_reach = REACH.new(self, _arbiter, _engine)
+	_smack = SMACK.new(self, _arbiter)
+	_target = SMACK_TARGET.new(self, _arbiter, _engine)
 	_body = body
 	_player = player
 	_pose = pose
@@ -107,7 +100,7 @@ func tick(tick: T.Tick) -> void:
 	if _caress == null:
 		return
 	_sync(tick)
-	_reach.tick()
+	_reach.tick(tick)
 	_consume_lean(tick)
 	tick.hand_reach_active = _reach != null and _reach.active()
 	if not tick.actionable:
@@ -173,8 +166,6 @@ func pose_changed(view: POSE_VIEW) -> void:
 	_hook_seen = true
 	_hook_path = path
 	_hook_contact = contact
-	_path_kind = path
-	_contact = contact
 	if path_changed:
 		_caress.warm_paths()
 	# The standing ↔ oral pair is one contact-driven path: the mouth switch, not the request,
@@ -190,16 +181,15 @@ func pose_changed(view: POSE_VIEW) -> void:
 ## repeated start would restart the hand's blend and pin it to its entry frame.
 func _consume_lean(tick: T.Tick) -> void:
 	var side := MODEL.Side.NONE
-	if tick.lean_action_active and _path_kind == "standing":
+	if tick.lean_action_active and tick.pose_path == "standing":
 		side = MODEL.Side.LEFT if tick.lean_action_side < 0.0 else MODEL.Side.RIGHT
 	if side == _lean_side or _reach == null:
 		return
 	_lean_side = side
-	_arbiter.set_offer(side)
 	if side == MODEL.Side.NONE:
 		_reach.settle()
 		return
-	_reach.start(side)
+	_reach.start(side, tick)
 
 
 ## Idempotent per-act reset; the exit, a fresh act and a body swap call it.
@@ -228,62 +218,43 @@ func any_active() -> bool:
 	return _caress != null and _caress.any_active()
 
 
-## Her stable body handle; the actions read her coat, axis and scale through it.
-func body() -> Body:
-	return _body
+## True while the resolved driver accepts a hold target; the palm writes need it.
+func can_hold() -> bool:
+	return is_instance_valid(_driver) and _driver.has_method("set_hold_target")
 
 
-## The one claim record all three actions share.
-func arbiter() -> ARBITER:
-	return _arbiter
-
-
-## The palm placement engine, one per act.
-func engine() -> PLACEMENT:
-	return _engine
-
-
-## The pose family the hands act in: `bed`, `standing`, or empty outside an act.
-func family() -> String:
-	return _family
-
-
-## Her live body scale; 1.0 for a missing or gone body.
-func body_scale() -> float:
-	return _body_scale
-
-
-## The fixed step the coat smoothing reads; the last tick's length.
-func fixed_delta() -> float:
-	return _delta
-
-
-## The caress debug overlay flag.
-func debug() -> bool:
-	return _debug
-
-
-## The smack target's zone radius from her character row.
-func smack_zone_radius() -> float:
-	return maxf(0.0, float(_profile.get("smack_zone_radius", SMACK_ZONE_RADIUS_M)))
-
-
-## The node the palm frames are written through: the bed act body or the player's desktop driver.
-func driver() -> Node:
-	return _driver
+## The missionary body's wrist reach for one hand; the driver answers an untyped dictionary.
+func reach_info(side: MODEL.Side) -> MODEL.ReachInfo:
+	if not is_instance_valid(_driver) or not _driver.has_method("caress_reach"):
+		return null
+	var value: Variant = Callable(_driver, "caress_reach").call(MODEL.side_key(side))
+	if not value is Dictionary:
+		return null
+	var values: Dictionary = value
+	if values.is_empty():
+		return null
+	var out := MODEL.ReachInfo.new()
+	out.valid = true
+	var origin: Variant = values.get("origin", Vector3.ZERO)
+	if origin is Vector3:
+		out.origin = origin
+	out.upper = float(values.get("upper", 0.0))
+	out.lower = float(values.get("lower", 0.0))
+	out.hand = float(values.get("hand", 0.0))
+	return out
 
 
 ## The pose path provider the caress, the reach and the debug overlay read. One parent per hand:
-## the pose's path kind picks the provider and a mouth contact picks the oral head area.
-func path() -> PATH_BASE:
+## the frame's pose path picks the provider and its mouth contact picks the oral head area.
+func path(tick: T.Tick) -> PATH_BASE:
 	if _body == null or not _body.live():
 		return null
 	_bind_paths()
-	if _path_kind == "missionary":
+	if tick.pose_path == "missionary":
 		return _missionary
-	if _path_kind != "standing" and _path_kind != "oral":
+	if tick.pose_path != "standing" and tick.pose_path != "oral":
 		return null
-	return _oral if _contact == "mouth" else _flank
+	return _oral if tick.pose_contact == "mouth" else _flank
 
 
 ## The player's live hand frame for one side, or an infinite transform while the body cannot say.
@@ -327,18 +298,18 @@ func _smack_request(tick: T.Tick) -> void:
 	var now := Time.get_ticks_msec()
 	if not _smack.can_start(now):
 		return
-	var coat := _body.coat() if _body != null else null
+	var coat := tick.body.coat() if tick.body != null else null
 	if coat == null or not coat.impact_ready():
 		return
-	var presentation := _smack_config()
-	var target := _target.target(float(tick.lean_side), _family == "standing", presentation)
+	var presentation := _smack_config(tick)
+	var target := _target.target(tick, presentation, _smack_zone_radius())
 	if target.valid and _player != null and _player.live():
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
 			_caress.end_side(target.side)
 		if target.reaching:
 			_reach.cancel(target.side)
-		_smack.begin(target.side, target.index, target.at, target.from_frame, target.target,
+		_smack.begin(tick, target.side, target.index, target.at, target.from_frame, target.target,
 			target.normal, target.from_coat, target.standing, presentation, now)
 		hold(target.side, target.from_frame)
 		tick.hand_smack_started = true
@@ -353,13 +324,9 @@ func _sync(tick: T.Tick) -> void:
 		_body = tick.body
 	if tick.player != null:
 		_player = tick.player
-	_family = tick.pose_family
-	_contact = tick.pose_contact
-	_path_kind = tick.pose_path
-	_debug = C.caress_debug
-	_delta = tick.dt if tick.dt > 0.0 else 0.016
-	_body_scale = clampf(_body.scale(), 0.5, 2.0) if _body != null and _body.live() else 1.0
-	if _family == "bed":
+	var scale := _body.scale() if _body != null and _body.live() else 1.0
+	tick.hand_scale = clampf(scale, 0.5, 2.0)
+	if tick.pose_family == "bed":
 		# The pose part owns the act body; the bed palms are written to its live driver node.
 		var act_body := _pose.act_body() if _pose != null else null
 		_driver = act_body.node() if act_body != null and act_body.live() else null
@@ -405,10 +372,15 @@ func _hold_moved(last: Transform3D, frame: Transform3D) -> bool:
 	return before.angle_to(after) > HOLD_DEADBAND_RAD
 
 
+## The smack target's zone radius from her character row.
+func _smack_zone_radius() -> float:
+	return maxf(0.0, float(_profile.get("smack_zone_radius", SMACK_ZONE_RADIUS_M)))
+
+
 ## The standing smack's own values; the bed keeps the model's defaults.
-func _smack_config() -> MODEL.SmackPresentation:
+func _smack_config(tick: T.Tick) -> MODEL.SmackPresentation:
 	var out := MODEL.SmackPresentation.new()
-	if _family != "standing":
+	if tick.pose_family != "standing":
 		return out
 	out.raise_m = C.raise_m
 	out.pitch_deg = C.smack_pitch_deg

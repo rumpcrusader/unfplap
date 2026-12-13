@@ -6,7 +6,6 @@ extends RefCounted
 ## A caller names a `Cue`, never a file or a cue string: the enum is the audio surface, and the
 ## catalogue under it is private to this service.
 
-const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 
 ## The pack cues an act can ask for. `NONE` is the absence of a cue, so a rule that finds nothing
 ## still returns this enum's type.
@@ -120,10 +119,6 @@ const ORAL_KISS_DB := -22.0
 const VOCAL_COOLDOWN_S := 3.0
 ## Her body's own vocal level under the spoken line.
 const VOCAL_DB := -34.0
-
-
-static func tier_for(strength: float) -> String:
-	return PREFERENCES.intensity_for(strength)
 
 
 ## The plap cue for a stroke tier; an untiered stroke is no cue.

@@ -227,7 +227,7 @@ func _check_hand_driver() -> void:
 	tick.pose_family = "standing"
 	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
 	hands.tick(tick)
-	check(hands.driver() == driver, "the hands read the player's live pose driver")
+	check(hands.can_hold(), "the hands can hold through the player's live pose driver")
 	check(hands.hand_frame(MODEL.Side.LEFT).is_finite(),
 		"the hands read a hand frame through the player's driver")
 	var frame := Transform3D(Basis.IDENTITY, Vector3(0.1, 0.2, 0.3))
@@ -252,7 +252,7 @@ func _check_hand_driver() -> void:
 	hands.tick(tick)
 	hands.hold(MODEL.Side.RIGHT, frame)
 	check_eq(driver.holds.size(), 3, "an unbound pose driver takes no hold")
-	check_null(hands.driver(), "an unbound pose driver leaves the hands no driver")
+	check(not hands.can_hold(), "an unbound pose driver leaves the hands no hold target")
 	hands.exit()
 	root.remove_child(rig)
 	rig.free()

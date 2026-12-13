@@ -213,7 +213,7 @@ func tick() -> void:
 
 
 ## Debug-only rings for the still zone.
-func tick_debug() -> void:
+func debug_tick() -> void:
 	if not is_instance_valid(_zone_debug):
 		_zone_debug = null
 		return

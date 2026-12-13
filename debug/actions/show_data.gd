@@ -127,7 +127,7 @@ func _act_rows(act: ACT) -> Array[String]:
 			rows.append("  " + str(row))
 	if ctx.pose != null and view != null:
 		rows.append("pose state:")
-		for row: Variant in ctx.pose.diagnostics().state_rows(int(view.pose_state)):
+		for row: Variant in ctx.pose.debug_diagnostics().debug_state_rows(int(view.pose_state)):
 			rows.append("  " + str(row))
 	return rows
 
@@ -139,7 +139,7 @@ func _stool_rows(host: HOST, id: String) -> Array[String]:
 		var part := ctx.stool if ctx != null else null
 		if part == null:
 			return ["stool part not built"]
-		return [part.state_text()]
+		return [part.debug_state_text()]
 	var stool := host.stool_service()
 	if not is_instance_valid(stool):
 		return ["stool unavailable"]
@@ -166,7 +166,7 @@ func _history_rows(host: HOST, target: Node) -> Array[String]:
 		rows.append("no history stored")
 		return rows
 	rows.append("tier=%s hurt=%d comfort=%d acts=%d good=%d bad=%d neutral=%d" % [
-		ACT_HISTORY.tier_name(row), int(row.get("hurt", 0)), int(row.get("comfort", 0)),
+		_tier_name(row), int(row.get("hurt", 0)), int(row.get("comfort", 0)),
 		acts, int(row.get("good", 0)), int(row.get("bad", 0)), int(row.get("neutral", 0))])
 	rows.append("streaks good=%d bad=%d announced=%d" % [
 		int(row.get("streak_good", 0)), int(row.get("streak_bad", 0)),
@@ -198,6 +198,19 @@ func _history_rows(host: HOST, target: Node) -> Array[String]:
 				str(item.get("grade", "")), float(item.get("quality", 0.0)), stamp,
 				str(item.get("text", "")).strip_edges()])
 	return rows
+
+
+## The stored tier's name; the tier's own thresholds stay in the history module.
+static func _tier_name(row: Dictionary) -> String:
+	match ACT_HISTORY.tier_index(row):
+		3:
+			return "withdrawn"
+		2:
+			return "hurt"
+		1:
+			return "uneasy"
+		_:
+			return "steady"
 
 
 ## The mod-owned parts of the next dialogue request, as Show data's PROMPT section.

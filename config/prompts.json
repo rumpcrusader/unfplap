@@ -109,11 +109,6 @@
 		}
 	},
 	"ask": {
-		"context": {
-			"slots": ["opening", "relation", "mode", "heat", "history"],
-			"template": "{opening} {relation} {mode} {closing} {heat} {history}",
-			"closing": "Say one or two short sentences in your own voice. Let it sound like you want him, not just the act. Do not describe your body or narrate actions, and do not use action tags."
-		},
 		"purpose": {
 			"slots": ["opening", "relation", "mode", "heat", "history"],
 			"template": "{opening} {relation} {mode} {closing} {heat} {history}",
@@ -124,9 +119,6 @@
 			"template": "{opening} {crowd}"
 		},
 		"openings": {
-			"context_cuddle": "You are cuddling with Anon and want more. You have decided to invite him to have sex in the bed.",
-			"context_bed": "You want Anon in bed with you. You have decided to invite him to come to bed and have sex.",
-			"context_standing": "You want Anon to take you from behind. You have decided to ask him to come and have sex with you.",
 			"purpose_default": "You have decided to ask Anon for sex.",
 			"purpose_cuddle": "You are cuddling with Anon and have decided to invite him to have sex in the bed.",
 			"purpose_bed": "You want Anon in bed with you and have decided to invite him to come to bed for sex.",
@@ -137,10 +129,6 @@
 			"situation_standing": "You want Anon to take you from behind and have decided to ask him for sex."
 		},
 		"modes": {
-			"context_public": "Other ponies are around. Ask indirectly, with an in-character euphemism or hint; do not say it plainly. Phrase it as a question to him.",
-			"context_free": "You are alone together. You may ask directly or hint, whichever fits you and this relationship; make it clear enough that he can answer. Phrase it as a question to him.",
-			"context_free_bed": "You are alone together. Ask him to come to bed with you, in your own voice, clearly enough that he can answer; do not sound like a script or a demand. Phrase it as a direct question ending with a question mark.",
-			"context_free_standing": "You are alone together. Ask clearly enough that he can answer, in your own voice, and in the way that fits you and this relationship; do not sound like a script or a demand. Phrase it as a direct question ending with a question mark.",
 			"purpose_public": "Other ponies are around, so hint indirectly and do not say it plainly; phrase it as a question.",
 			"purpose_free": "You may ask directly or hint, in your own voice, in the way that fits you and this relationship; make it clear enough that he can answer. Phrase it as a question.",
 			"purpose_free_bed": "You are alone together. Ask him to come to bed with you, clearly enough that he can answer, in your own voice; do not sound like a script or a demand. You are asking him a question.",

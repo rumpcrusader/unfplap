@@ -36,13 +36,13 @@ static func ok(body: Body, pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
 	if body == null or not awake(body, pony) or not conversation_ok(pony) \
 			or not free_of_affection(pony):
 		return false
-	if not pose_ok(option.pose, option.source) or not assets_ok(option.pose, body):
+	if not assets_ok(option.pose, body):
 		return false
 	if not navigator_ok(body, pony, option.pose, option.source):
 		return false
 	if not posture_ok(body, pony, option.pose):
 		return false
-	if is_bed_pose(option.pose):
+	if _is_bed(option.pose):
 		var bed := WORLD.real_bed(option.bed) if is_instance_valid(option.bed) else null
 		if not is_instance_valid(bed) or WORLD.bed_occupied(bed, pony):
 			return false
@@ -56,18 +56,6 @@ static func awake(body: Body, pony: Node3D) -> bool:
 	if bool(pony.get_meta("sex_active", false)):
 		return false
 	return not body.is_held()
-
-
-static func pose_ok(pose: String, source: String) -> bool:
-	if not POSE_SPECS.is_public(pose) or not POSE_SPECS.is_offerable(pose):
-		return false
-	if str(POSE_SPECS.scene(pose).get("frame", "")).is_empty():
-		return false
-	if not source_allowed(pose, source):
-		return false
-	var form := "pony" if PlayerBody.bound().is_pony() else "human"
-	var view := "vr" if WORLD.headset_view() else "desktop"
-	return POSE_SPECS.supports(pose, form, view)
 
 
 static func assets_ok(pose: String, body: Body) -> bool:
@@ -207,10 +195,6 @@ static func source_allowed(pose: String, source: String) -> bool:
 		return true
 	var sources := value as Array
 	return sources.is_empty() or source in sources
-
-
-static func is_bed_pose(pose: String) -> bool:
-	return _is_bed(pose)
 
 
 static func _is_bed(pose: String) -> bool:

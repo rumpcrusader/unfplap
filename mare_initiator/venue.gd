@@ -113,17 +113,6 @@ func release_nav(pony: Node3D, token: String, prev_owner: String, prev_wander: b
 		nav.set_pace_target(prev_pace)
 
 
-## Restore the route claim's speed and pace overrides before the lock hands her to the act.
-func restore_limits(pony: Node3D, limit: float, pace: float) -> void:
-	var nav := WORLD.navigator(pony)
-	if not nav.present():
-		return
-	if not is_nan(limit):
-		nav.set_speed_limit(limit)
-	if not is_nan(pace):
-		nav.set_pace_target(pace)
-
-
 ## The bed under her own body, resolved to the real mattress; the cuddle option's place.
 func bed_under(pony: Node3D) -> Node3D:
 	if not is_instance_valid(pony):

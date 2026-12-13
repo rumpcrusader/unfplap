@@ -1,7 +1,7 @@
 extends RefCounted
-## Pure proactive pacing and wording rules: the scan cadence, the retry, the approach, the ask
-## range and the free/indirect wording mode. No node, tree, clock, file, settings or game access;
-## the facade supplies plain values and keeps every timer.
+## Pure proactive pacing values: the scan cadence, the retry, the approach, the ask range and the
+## heat share. No node, tree, clock, file, settings or game access; the callers supply plain
+## values and keep every timer.
 
 ## Heat shortens the offer cooldown to this share of the usual wait.
 const HEAT_COOLDOWN := 0.25
@@ -20,24 +20,3 @@ const RETRY_S := 30.0
 const BED_SEARCH_M := 7.0
 ## Walking to the bed front.
 const BED_LEAD_TIMEOUT_S := 25.0
-
-## The request's own wording mode. The prompts branch on this once per builder.
-const MODE_FREE := "free"
-const MODE_INDIRECT := "indirect"
-
-
-static func cooldown_ready(now: float, last: float, seconds: float) -> bool:
-	return now - last >= seconds
-
-
-static func heat_cooldown(seconds: float) -> float:
-	return seconds * HEAT_COOLDOWN
-
-
-static func retry_ready(now: float, retry_at: float) -> bool:
-	return now >= retry_at
-
-
-## A private offer words freely; a public one hints.
-static func wording_mode(private: bool) -> String:
-	return MODE_FREE if private else MODE_INDIRECT

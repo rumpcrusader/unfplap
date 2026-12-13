@@ -22,7 +22,7 @@ func ready(id: String, in_heat: bool) -> bool:
 	if id.is_empty():
 		return false
 	var now := Time.get_unix_time_from_system()
-	return POLICY.cooldown_ready(now, _last(id), wait_seconds(id, in_heat))
+	return now - _last(id) >= wait_seconds(id, in_heat)
 
 
 ## The effective wait: the history's offer cooldown, quartered in heat.
@@ -30,7 +30,7 @@ func wait_seconds(id: String, in_heat: bool) -> float:
 	var section := _section()
 	var row := ACT_HISTORY.effective_row(section, id, ACT_HISTORY.day_now())
 	var wait := ACT_HISTORY.offer_cooldown(row)
-	return POLICY.heat_cooldown(wait) if in_heat else wait
+	return wait * POLICY.HEAT_COOLDOWN if in_heat else wait
 
 
 ## Stamp the full wait for one mare and save.
@@ -65,10 +65,6 @@ func retry_ready(id: String) -> bool:
 func set_retry(id: String, seconds: float) -> void:
 	if not id.is_empty():
 		_retry_at[id] = _now() + seconds
-
-
-func retry_left(id: String) -> float:
-	return maxf(0.0, float(_retry_at.get(id, NEVER)) - _now())
 
 
 func clear_retry(id: String) -> void:

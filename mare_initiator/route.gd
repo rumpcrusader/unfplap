@@ -21,7 +21,7 @@ const KEY_PREFIX := "unfplap:request"
 const BED_ARRIVE_M := 1.2
 const BED_DONE_M := 1.4
 const ARRIVE_SLACK_M := 0.75
-## The old offer's answer window; a silent Anon lets the route go rather than pin her forever.
+## An unanswered offer gives up after this window, rather than pinning her forever.
 const ANSWER_TIMEOUT_S := 120.0
 ## One decision call's retry cadence. The dialogue returns null while its bounded call runs.
 const DECIDE_POLL_S := 0.5
@@ -35,8 +35,6 @@ class Outcome extends RefCounted:
 	var done := false
 	var started := false
 	var asked_no := false
-	var asked := false
-	var reason := ""
 
 
 var _pony: Node3D
@@ -66,6 +64,8 @@ var _decision_text := ""
 var _decision_scope := ""
 var _decision_next := 0.0
 var _now := 0.0
+## One step's answer, reused so the per-frame step allocates nothing.
+var _out := Outcome.new()
 
 
 func _init(pony: Node3D, body: Body, lock: ActLock, dialogue: Dialogue, venue: VENUE) -> void:
@@ -80,54 +80,54 @@ func active() -> bool:
 	return _phase != Phase.NONE
 
 
-## Start the route for one option. `""` means it is live; a non-empty answer is the close reason.
-func begin(option: POSE_OPTIONS.Option, id: String, line: String) -> String:
+## Start the route for one option. False means it could not be claimed.
+func begin(option: POSE_OPTIONS.Option, id: String, line: String) -> bool:
 	close()
 	if option == null or not is_instance_valid(_pony):
-		return "no option"
+		return false
 	_option = option
 	_id = id
 	_line = line
 	_token = KEY_PREFIX + ":" + id
 	_now = _clock()
 	_started_at = _now
-	_private = WORLD.is_private(_pony, option.cuddle)
 	if option.cuddle:
 		# The cuddle session owns her body; there is nothing to walk to or claim.
 		_phase = Phase.ASK
-		return ""
+		return true
 	if option.pose == CATALOG.MISSIONARY:
 		return _lead_to_bed()
 	var player := WORLD.player_rig()
 	if not is_instance_valid(player):
-		return _fail("route lost")
+		return _fail()
 	if player.global_position.distance_to(_pony.global_position) <= POLICY.ARRIVE_RANGE_M:
 		_phase = Phase.ASK
-		return ""
+		return true
 	return _walk_to_player(player)
 
 
 func step() -> Outcome:
-	var out := Outcome.new()
+	_out.done = false
+	_out.started = false
+	_out.asked_no = false
 	_now = _clock()
 	match _phase:
 		Phase.WALK:
-			_tick_walk(out)
+			_tick_walk(_out)
 		Phase.ARRIVE:
-			_tick_arrive(out)
+			_tick_arrive(_out)
 		Phase.BED:
-			_tick_bed(out)
+			_tick_bed(_out)
 		Phase.ASK:
-			_ask(out)
+			_ask(_out)
 		Phase.SPOKEN:
-			_tick_spoken(out)
+			_tick_spoken(_out)
 		Phase.DECIDE:
-			_tick_decide(out)
+			_tick_decide(_out)
 		_:
-			out.done = true
-			out.reason = "no phase"
+			_out.done = true
 			close()
-	return out
+	return _out
 
 
 ## Release the claim and forget the option. Safe on an idle route.
@@ -146,47 +146,46 @@ func close() -> void:
 
 # --------------------------------------------------------------------------- walk and arrive
 
-func _walk_to_player(player: Node3D) -> String:
+func _walk_to_player(player: Node3D) -> bool:
 	_phase = Phase.WALK
 	_player_start = player.global_position
 	_region = _venue.region_of(player.global_position)
-	var reason := _claim("approach nav claim")
-	if not reason.is_empty():
-		return reason
+	if not _claim():
+		return false
 	_venue.ensure_stand(_body)
 	if player.global_position.distance_to(_pony.global_position) <= POLICY.ARRIVE_RANGE_M:
 		_arrive()
-		return ""
+		return true
 	var forward := _venue.camera_forward()
 	var goal := WORLD.navigator(_pony).support(
 		player.global_position + forward * POLICY.APPROACH_GOAL_M)
 	if goal.is_finite() and absf(goal.y - _pony.global_position.y) <= 3.0:
 		if not WORLD.navigator(_pony).walk_to(goal, "trot"):
-			return _fail("approach destination")
-		return ""
-	return _fail("approach goal")
+			return _fail()
+		return true
+	return _fail()
 
 
 func _tick_walk(out: Outcome) -> void:
 	if not is_instance_valid(_pony) or not is_instance_valid(_nav):
-		_fail_into(out, "approach lost")
+		_fail_into(out)
 		return
 	if not _dialogue.quiet(POLICY.QUIET_CHAT_GAP_S):
-		_fail_into(out, "approach quiet")
+		_fail_into(out)
 		return
 	var player := WORLD.player_rig()
 	if not is_instance_valid(player):
-		_fail_into(out, "approach player lost")
+		_fail_into(out)
 		return
 	if _venue.region_of(player.global_position) != _region \
 			or player.global_position.distance_to(_player_start) > POLICY.PLAYER_MOVE_CANCEL_M:
-		_fail_into(out, "approach player moved")
+		_fail_into(out)
 		return
 	if not _venue.nav_owned(_pony, _token):
-		_fail_into(out, "approach owner")
+		_fail_into(out)
 		return
 	if _now > _started_at + POLICY.APPROACH_TIMEOUT_S:
-		_fail_into(out, "approach timeout")
+		_fail_into(out)
 		return
 	if player.global_position.distance_to(_pony.global_position) > POLICY.ARRIVE_RANGE_M:
 		return
@@ -201,14 +200,14 @@ func _arrive() -> void:
 
 func _tick_arrive(out: Outcome) -> void:
 	if not is_instance_valid(_pony):
-		_fail_into(out, "arrive pony lost")
+		_fail_into(out)
 		return
 	var player := WORLD.player_rig()
 	if not is_instance_valid(player) \
 			or player.global_position.distance_to(_pony.global_position) \
 			> POLICY.ARRIVE_RANGE_M + ARRIVE_SLACK_M:
 		if _now >= _arrive_until:
-			_fail_into(out, "arrive target moved")
+			_fail_into(out)
 		return
 	if _now < _arrive_until:
 		return
@@ -219,38 +218,37 @@ func _tick_arrive(out: Outcome) -> void:
 
 ## A bed offer walks to the bed front, not to Anon: asking from the bed avoids a blocked approach
 ## spot when he is already lying down.
-func _lead_to_bed() -> String:
+func _lead_to_bed() -> bool:
 	_phase = Phase.BED
 	var found := _venue.find_bed_for(_pony)
 	if found.is_empty() or found.get("bed") != _option.bed:
-		return _fail("bed approach")
+		return _fail()
 	var front: Variant = found.get("front")
 	if not front is Vector3 or not (front as Vector3).is_finite():
-		return _fail("bed approach")
+		return _fail()
 	_bed_front = front
-	var reason := _claim("bed approach nav claim")
-	if not reason.is_empty():
-		return reason
+	if not _claim():
+		return false
 	_venue.ensure_stand(_body)
 	if _pony.global_position.distance_to(_bed_front) <= BED_ARRIVE_M:
 		_venue.stay(_pony)
 		_phase = Phase.ASK
-		return ""
+		return true
 	if not WORLD.navigator(_pony).walk_to(_bed_front, "trot"):
-		return _fail("bed approach destination")
-	return ""
+		return _fail()
+	return true
 
 
 func _tick_bed(out: Outcome) -> void:
 	if not is_instance_valid(_pony) or not is_instance_valid(_nav) \
 			or not _bed_front.is_finite():
-		_fail_into(out, "bed approach lost")
+		_fail_into(out)
 		return
 	if not _venue.nav_owned(_pony, _token):
-		_fail_into(out, "bed approach owner")
+		_fail_into(out)
 		return
 	if _now - _started_at > POLICY.BED_LEAD_TIMEOUT_S:
-		_fail_into(out, "bed approach timeout")
+		_fail_into(out)
 		return
 	if _pony.global_position.distance_to(_bed_front) <= BED_DONE_M \
 			or not _venue.nav_has_target(_pony):
@@ -263,37 +261,35 @@ func _tick_bed(out: Outcome) -> void:
 ## Claim the navigator here when no walk did, then ask her to stand for a standing offer.
 func _ask(out: Outcome) -> void:
 	if _option == null or not is_instance_valid(_pony):
-		_fail_into(out, "ask lost")
+		_fail_into(out)
 		return
 	if not _option.cuddle and not is_instance_valid(_nav):
-		var reason := _claim("ask nav claim")
-		if not reason.is_empty():
-			_fail_into(out, reason)
+		if not _claim():
+			_fail_into(out)
 			return
 		if _option.pose == CATALOG.STANDING:
 			_venue.ensure_stand(_body)
 	# The place can have changed on the walk; only a hard row closes the ask. The player's
 	# position and the bed's live condition are the Act's, not the formation's.
 	if not PLACE.ok(_body, _pony, _option):
-		_fail_into(out, "ask scene")
+		_fail_into(out)
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():
-		_fail_into(out, "ask player")
+		_fail_into(out)
 		return
 	_private = WORLD.is_private(_pony, _option.cuddle)
-	out.asked = true
 	if not _dialogue.ask(_pony, _line):
 		# The line could not be spoken or watched. That is not Anon's refusal.
-		_fail_into(out, "ask unavailable")
+		_fail_into(out)
 		return
 	_phase = Phase.SPOKEN
 	_answer_until = _now + ANSWER_TIMEOUT_S
 
 
-## Wait for Anon's next spoken line, then classify it. The answer window is the old offer's.
+## Wait for Anon's next spoken line, then classify it.
 func _tick_spoken(out: Outcome) -> void:
 	if _now > _answer_until:
-		_fail_into(out, "answer timeout")
+		_fail_into(out)
 		return
 	var text := _dialogue.answer().strip_edges()
 	if text.is_empty():
@@ -308,7 +304,7 @@ func _tick_spoken(out: Outcome) -> void:
 ## at the pacing cadence instead of every physics tick.
 func _tick_decide(out: Outcome) -> void:
 	if _now > _answer_until:
-		_fail_into(out, "answer timeout")
+		_fail_into(out)
 		return
 	if _now < _decision_next:
 		return
@@ -317,7 +313,7 @@ func _tick_decide(out: Outcome) -> void:
 	if reply == null:
 		return
 	if reply.failed:
-		_fail_into(out, "decision failed")
+		_fail_into(out)
 		return
 	if reply.proposes:
 		_handoff(out)
@@ -325,7 +321,6 @@ func _tick_decide(out: Outcome) -> void:
 	var answer := str(reply.answer)
 	close()
 	out.done = true
-	out.reason = answer if not answer.is_empty() else "refused"
 	# A counter-offer is an invitation to keep talking, not a spent wait.
 	out.asked_no = answer != "counter_offer"
 
@@ -333,14 +328,14 @@ func _tick_decide(out: Outcome) -> void:
 ## Form the start request from the accepted option and hand it to the lock.
 func _handoff(out: Outcome) -> void:
 	if _option == null or not is_instance_valid(_pony):
-		_fail_into(out, "ask lost")
+		_fail_into(out)
 		return
 	# The place can have changed while they talked; only a hard row closes the handoff.
 	if not PLACE.ok(_body, _pony, _option):
-		_fail_into(out, "ask scene")
+		_fail_into(out)
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():
-		_fail_into(out, "ask player")
+		_fail_into(out)
 		return
 	_private = WORLD.is_private(_pony, _option.cuddle)
 	var request := Types.ActStartRequest.new()
@@ -352,14 +347,11 @@ func _handoff(out: Outcome) -> void:
 	request.bed = _option.bed
 	request.is_private = _private
 	request.agreed = true
-	# The act claims her next; the request's own lease must be gone before that claim, not after.
-	_venue.restore_limits(_pony, _prev_limit, _prev_pace)
+	# The act claims her next; the request's own lease must be gone before that claim.
 	close()
-	if _lock.acquire(request) == null:
-		out.done = true
-		out.reason = "start refused"
-		return
 	out.done = true
+	if _lock.acquire(request) == null:
+		return
 	out.started = true
 
 
@@ -370,7 +362,7 @@ func _decision_request() -> Dictionary:
 		"scope": _decision_scope,
 		"text": _decision_text,
 		"offer": _line,
-		"pose": _option.pose if _option != null else "",
+		"pose": _option.pose,
 		"private": _private,
 	}
 
@@ -390,28 +382,27 @@ func _standing_player_free() -> bool:
 
 # --------------------------------------------------------------------------- claim and close
 
-## Claim the navigator for this route. Empty answer means the claim is live.
-func _claim(reason: String) -> String:
+## Claim the navigator for this route. False means the claim failed and the route is closed.
+func _claim() -> bool:
 	var claim := _venue.claim_nav(_pony, _token)
 	if claim.is_empty():
-		return _fail(reason)
+		return _fail()
 	_nav = claim.get("nav")
 	_prev_owner = str(claim.get("owner", ""))
 	_prev_wander = bool(claim.get("wander", true))
 	_prev_limit = float(claim.get("limit", NAN))
 	_prev_pace = float(claim.get("pace", NAN))
-	return ""
+	return true
 
 
-func _fail(reason: String) -> String:
+func _fail() -> bool:
 	close()
-	return reason
+	return false
 
 
-func _fail_into(out: Outcome, reason: String) -> void:
+func _fail_into(out: Outcome) -> void:
 	close()
 	out.done = true
-	out.reason = reason
 
 
 func _clock() -> float:

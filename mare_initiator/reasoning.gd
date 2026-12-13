@@ -14,8 +14,7 @@ static func payload(id: String, scope: String, options: Array[POSE_OPTIONS.Optio
 		privacies: Array[bool], context: Dictionary) -> Dictionary:
 	var rows: Array = []
 	for index: int in range(options.size()):
-		var private := privacies[index] if index < privacies.size() else false
-		rows.append(_option_row(index, options[index], private))
+		rows.append(_option_row(index, options[index], privacies[index]))
 	return {
 		"id": id,
 		"mode": MODE,
@@ -27,21 +26,14 @@ static func payload(id: String, scope: String, options: Array[POSE_OPTIONS.Optio
 
 static func _option_row(index: int, option: POSE_OPTIONS.Option,
 		private: bool) -> Dictionary:
-	var pose := ""
-	var source := ""
-	var cuddle := false
 	var bed := "none"
-	if option != null:
-		pose = option.pose
-		source = option.source
-		cuddle = option.cuddle
-		if is_instance_valid(option.bed):
-			bed = str((option.bed as Node).name)
+	if is_instance_valid(option.bed):
+		bed = str((option.bed as Node).name)
 	return {
 		"index": index,
-		"pose": pose,
-		"source": source,
+		"pose": option.pose,
+		"source": option.source,
 		"bed": bed,
-		"cuddle": cuddle,
+		"cuddle": option.cuddle,
 		"private": private,
 	}

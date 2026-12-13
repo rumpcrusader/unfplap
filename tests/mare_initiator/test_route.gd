@@ -97,12 +97,9 @@ class StubDialogue extends DIALOGUE:
 	var reply_pose := CATALOG.STANDING
 	var reply_index := 0
 	var reply_failed := false
-	var reply_line := ""
 	## The one call's lane: a busy case forms no question.
 	var reason_free := true
 	var reasons := 0
-	## Called inside `reason()`, so a case can move the node's epoch mid-question.
-	var on_reason := Callable()
 
 	func reason_open(_scope: String) -> bool:
 		return reason_free
@@ -125,14 +122,11 @@ class StubDialogue extends DIALOGUE:
 
 	func reason(_request: ReasonRequest) -> Reply:
 		reasons += 1
-		if on_reason.is_valid():
-			on_reason.call()
 		var reply := Reply.new()
 		reply.failed = reply_failed
 		reply.proposes = proposes
 		reply.pose = reply_pose
 		reply.option_index = reply_index
-		reply.line = reply_line
 		return reply
 
 	func record_situation(_text: String, _ids: Array[String], _key: String) -> void:
@@ -219,7 +213,6 @@ func run() -> void:
 	await _check_walk()
 	await _check_ask_yes()
 	_check_refused_start()
-	_check_late_reasoning()
 	_check_reason_gate()
 	if failures == 0:
 		print("MARE_ROUTE_PASS")
@@ -272,7 +265,6 @@ func _check_pace() -> void:
 	check(pace.ready(MARE_ID, false), "a cleared row is ready again")
 	pace.set_retry(MARE_ID, POLICY.RETRY_S)
 	check(not pace.retry_ready(MARE_ID), "a failed route waits the short retry")
-	check(pace.retry_left(MARE_ID) > 0.0, "the retry has time left")
 	pace.clear_retry(MARE_ID)
 	check(pace.retry_ready(MARE_ID), "a cleared retry is ready")
 
@@ -324,8 +316,7 @@ func _check_walk() -> void:
 	_mare.position = Vector3(0.0, 0.0, 8.0)
 	var venue := VENUE.new()
 	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
-	var reason := route.begin(_option(), MARE_ID, "come here")
-	check_empty(reason, "a clear standing route begins")
+	check(route.begin(_option(), MARE_ID, "come here"), "a clear standing route begins")
 	check(route.active(), "the route is live")
 	check_eq(_mare.command_owner, ROUTE.KEY_PREFIX + ":" + MARE_ID,
 		"the route owns her navigator")
@@ -338,7 +329,7 @@ func _check_walk() -> void:
 	while Time.get_ticks_msec() < deadline:
 		await create_timer(0.1).timeout
 		var outcome := route.step()
-		if outcome.done or outcome.asked:
+		if outcome.done or _dialogue.asked > 0:
 			waited = true
 			break
 	check(waited, "the route asks once the arrival window passes")
@@ -357,10 +348,9 @@ func _check_ask_yes() -> void:
 	_dialogue.reply_pose = CATALOG.STANDING
 	var venue := VENUE.new()
 	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
-	check_empty(route.begin(_option(), MARE_ID, "come here"), "a close standing route begins")
+	check(route.begin(_option(), MARE_ID, "come here"), "a close standing route begins")
 	var outcome := route.step()
-	check(outcome.asked, "the close route asks without walking")
-	check_eq(_dialogue.asked, 1, "the ask is spoken once")
+	check_eq(_dialogue.asked, 1, "the close route asks without walking")
 	check(route.active(), "the route waits for his answer")
 	_dialogue.answer_text = "yes, please"
 	route.step()
@@ -394,41 +384,17 @@ func _check_refused_start() -> void:
 	_harness.fail = true
 	var venue := VENUE.new()
 	var route := ROUTE.new(_mare, _body, _lock, _dialogue, venue)
-	check_empty(route.begin(_option(), MARE_ID, "come here"), "the refusal route begins")
+	check(route.begin(_option(), MARE_ID, "come here"), "the refusal route begins")
 	route.step()
 	route.step()
 	var outcome := route.step()
 	check(outcome.done, "a refused handoff still closes the route")
 	check(not outcome.started, "a refused handoff did not start an act")
-	check_eq(outcome.reason, "start refused", "the route names the refused start")
 	_harness.fail = false
 
 	var node := NODE.new(_mare, _lock, _dialogue, null)
 	node._finish(outcome)
 	check(not node._pace.retry_ready(MARE_ID), "a refused start schedules the short retry")
-	node.free()
-
-
-## A reasoning reply that lands after the scan's epoch cannot form an offer.
-func _check_late_reasoning() -> void:
-	_pose_skeleton()
-	_mare.position = Vector3(0.0, 0.0, 1.0)
-	_dialogue.quiet_now = ""
-	_dialogue.asked = 0
-	_dialogue.proposes = true
-	_dialogue.reply_pose = CATALOG.STANDING
-	_dialogue.reply_index = 0
-	var pace := PACE.new()
-	pace.clear(MARE_ID)
-	var node := NODE.new(_mare, _lock, _dialogue, null)
-	# The scan asks, and the epoch moves while the question is in flight; the returned yes belongs
-	# to a scope the node no longer reads.
-	_dialogue.on_reason = func() -> void: node._serial += 1
-	node._consider()
-	check(not node._route.active(), "a late reply begins no route")
-	check_eq(_dialogue.asked, 0, "a late reply asks nothing")
-	check_empty(_mare.command_owner, "a late reply claims no navigator")
-	_dialogue.on_reason = Callable()
 	node.free()
 
 

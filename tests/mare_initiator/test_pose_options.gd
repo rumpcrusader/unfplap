@@ -9,11 +9,9 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 func run() -> void:
 	var bed := Node3D.new()
-	var other := Node3D.new()
 
 	var empty := OPTIONS.build("human", "desktop", OPTIONS.Placement.new())
 	check(empty.is_empty(), "an empty placement has no options")
-	check(OPTIONS.describe(empty) == "none", "an empty list renders none")
 
 	var cuddle := OPTIONS.Placement.new()
 	cuddle.cuddle = true
@@ -50,17 +48,6 @@ func run() -> void:
 	check(OPTIONS.build("human", "vr", vr).is_empty(),
 		"missionary is not authored for VR")
 
-	var found := OPTIONS.find(list, CATALOG.MISSIONARY, OPTIONS.SOURCE_BED_SIDE, bed, false)
-	check(found == list[1], "find returns the exact bed option")
-	check(OPTIONS.has(list, CATALOG.MISSIONARY, OPTIONS.SOURCE_BED_SIDE, bed, true),
-		"has matches the cuddle flag")
-	check(not OPTIONS.has(list, CATALOG.MISSIONARY, OPTIONS.SOURCE_BED_SIDE, other),
-		"another bed is not a match")
-	check(list[1].key().contains(OPTIONS.SOURCE_BED_SIDE), "the key names the source")
-	check(OPTIONS.same_bed(null, null), "two empty beds match")
-	check(not OPTIONS.same_bed(bed, null), "one empty bed does not match")
-
 	bed.free()
-	other.free()
 
 	finish()

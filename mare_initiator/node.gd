@@ -4,8 +4,8 @@ extends Node
 ##
 ## One route per mare, and an act already running only bars the final step — the scan, the reasoning
 ## and the walk keep going. What this node keeps is her pacing, the walk and the exchange; the
-## dialogue service words the reasoning and the ask, and neither an act nor the player's hint is
-## ever its own.
+## dialogue service carries the reasoning and speaks the ask, and neither an act nor the player's
+## hint is ever its own.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
@@ -18,7 +18,8 @@ const Heat := preload("res://mods/unfplap/heat/node.gd")
 const POLICY := preload("policy.gd")
 const PACE := preload("pace.gd")
 const VENUE := preload("venue.gd")
-const OPTIONS := preload("options.gd")
+const POSE_OPTIONS := preload("pose_options.gd")
+const PLACE := preload("place.gd")
 const REASONING := preload("reasoning.gd")
 const PROMPTS := preload("prompts.gd")
 const ROUTE := preload("route.gd")
@@ -30,7 +31,6 @@ var _dialogue: Dialogue
 var _heat: Heat
 var _pace: PACE = PACE.new()
 var _venue: VENUE = VENUE.new()
-var _options: OPTIONS
 var _route: ROUTE
 ## The creation order that feeds the scan phase.
 static var _scan_phase_seq := 0
@@ -56,7 +56,6 @@ func _init(mare: Node3D, lock: ActLock, dialogue: Dialogue, heat: Heat) -> void:
 	_lock = lock
 	_dialogue = dialogue
 	_heat = heat
-	_options = OPTIONS.new(_venue)
 	_route = ROUTE.new(_mare, _body, _lock, _dialogue, _venue)
 	_scan_phase = POLICY.SCAN_INTERVAL_S * _next_scan_phase()
 	_scan_left = _scan_phase
@@ -113,26 +112,19 @@ func _exit_tree() -> void:
 	_route.close()
 
 
-## The debug/lab entry: start a route without quiet, cooldown or reasoning. The placeable options
-## still decide, so a forced ask cannot pass a scene row the scan would refuse.
-func start_now(pose := "") -> bool:
-	if _route.active() or not WORLD.ready() or not is_instance_valid(_mare):
-		return false
-	var id := _venue.pony_id(_mare)
-	if id.is_empty():
-		return false
-	var chosen: Array = []
-	for option: Variant in _options.build(_body, _mare, _cuddle_asked):
-		if pose.is_empty() or str(option.pose) == pose:
-			chosen.append(option)
-	if chosen.is_empty():
-		return false
-	var option: Variant = chosen[0]
-	var facts := _ask_facts(option, id)
-	_record_situation(facts, id)
-	_serial += 1
-	_pending_cuddle = bool(option.cuddle)
-	return _route.begin(option, id, PROMPTS.ask_purpose(facts)).is_empty()
+## Every option she may ask for now. A cuddle that already produced its ask offers nothing more
+## until the cuddle ends, matching the one-ask-per-session rule.
+func _offer_options() -> Array[POSE_OPTIONS.Option]:
+	var out: Array[POSE_OPTIONS.Option] = []
+	var placement := _venue.placement_for(_mare)
+	if placement.cuddle and _cuddle_asked:
+		return out
+	var form := "pony" if PlayerBody.bound().is_pony() else "human"
+	var view := "vr" if WORLD.headset_view() else "desktop"
+	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
+		if PLACE.ok(_body, _mare, option):
+			out.append(option)
+	return out
 
 
 func _consider() -> void:
@@ -148,17 +140,13 @@ func _consider() -> void:
 	if not _dialogue.reason_open(scope):
 		# The one call cannot take her question now; the option list would be thrown away.
 		return
-	var options := _options.build(_body, _mare, _cuddle_asked)
+	var options := _offer_options()
 	if options.is_empty():
 		return
 	var private_now := WORLD.is_private(_mare)
-	var epoch := _serial
 	var reply := _dialogue.reason(Dialogue.ReasonRequest.of(
 		REASONING.payload(id, scope, options, _privacies(options, private_now),
 			_context(id, private_now))))
-	if epoch != _serial:
-		# A route or a close advanced the epoch while the reply was in flight.
-		return
 	if reply == null:
 		# The bounded call is still running, or the transport is unavailable; the next scan asks
 		# again and gets the finished decision once.
@@ -169,27 +157,33 @@ func _consider() -> void:
 	if not reply.proposes:
 		# A decided no spends the full offer wait, so she does not ask again at once.
 		_pace.stamp(id)
-		_pace.clear_retry(id)
 		return
 	# The index belongs to the list the question was asked with; the pose guards against a list
 	# that changed while the reply was in flight.
 	var pose := str(reply.pose)
-	var option := OPTIONS.find_index(options, reply.option_index)
+	var option: POSE_OPTIONS.Option = null
+	if reply.option_index >= 0 and reply.option_index < options.size():
+		option = options[reply.option_index]
 	if option == null or (not pose.is_empty() and option.pose != pose):
-		option = OPTIONS.find_pose(options, pose)
+		option = _find_pose(options, pose)
 	if option == null:
 		_retry(id)
 		return
 	var facts := _ask_facts(option, id)
-	var line := str(reply.line).strip_edges()
-	if line.is_empty():
-		line = PROMPTS.ask_purpose(facts)
 	_record_situation(facts, id)
-	_pending_cuddle = option.cuddle
-	var reason := _route.begin(option, id, line)
-	if reason.is_empty():
+	if not _route.begin(option, id, PROMPTS.ask_purpose(facts)):
+		_retry(id)
 		return
-	_retry(id)
+	_pending_cuddle = option.cuddle
+
+
+## The option a pose names, for a reply whose list changed while the question was in flight.
+func _find_pose(options: Array[POSE_OPTIONS.Option],
+		pose: String) -> POSE_OPTIONS.Option:
+	for option: POSE_OPTIONS.Option in options:
+		if option.pose == pose:
+			return option
+	return null
 
 
 ## The scope that names this scan's epoch. A reply that outlives its epoch is filed under a scope
@@ -199,8 +193,7 @@ func _scope(id: String) -> String:
 
 
 ## The reasoning context: heat, the privacy read once for this scan, aftercare and the relationship
-## and history notes the instruction reasons from. The old act-gate willingness facts are gone with
-## that service; the cue facts and the notes are the live reads that survive it.
+## and history notes the instruction reasons from.
 func _context(id: String, private_now: bool) -> Dictionary:
 	var cue := _dialogue.cue_facts(id, "")
 	return {
@@ -238,7 +231,6 @@ func _retry(id: String) -> void:
 
 func _finish(out: ROUTE.Outcome) -> void:
 	var id := _venue.pony_id(_mare)
-	_route.close()
 	_serial += 1
 	if out.started:
 		if _pending_cuddle:
@@ -280,8 +272,8 @@ func _ask_facts(option: Variant, id: String) -> PROMPTS.Ask:
 	return ask
 
 
-## Record the observed situation for the world context, as the old request did. The key is this
-## route's, so a later ask at the same place replaces it instead of piling up.
+## Record the observed situation for the world context. The key is this route's, so a later ask at
+## the same place replaces it instead of piling up.
 func _record_situation(facts: PROMPTS.Ask, id: String) -> void:
 	var ids: Array[String] = [id]
 	_dialogue.record_situation(PROMPTS.situation_ask(facts), ids,

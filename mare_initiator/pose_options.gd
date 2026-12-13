@@ -20,30 +20,6 @@ class Option:
 	var bed: Variant = null
 	var cuddle := false
 
-	## False for the empty sentinel.
-	func valid() -> bool:
-		return not pose.is_empty()
-
-	## Exact identity match: pose, source and the same bed node (or both empty).
-	func matches(pose_in: String, source_in: String, bed_in: Variant, cuddle_in := false) -> bool:
-		return pose == pose_in and source == source_in and Option.same_bed(bed, bed_in) \
-			and cuddle == cuddle_in
-
-	## Two bed handles are the same when both are empty or both are the same node.
-	static func same_bed(a: Variant, b: Variant) -> bool:
-		if not is_instance_valid(a) and not is_instance_valid(b):
-			return true
-		if not is_instance_valid(a) or not is_instance_valid(b):
-			return false
-		return a == b
-
-	## A stable debug/handoff key.
-	func key() -> String:
-		var bed_id := "none"
-		if is_instance_valid(bed):
-			bed_id = str((bed as Node).get_instance_id())
-		return "%s|%s|%s|%s" % [pose, source, bed_id, str(cuddle)]
-
 
 ## The plain placement facts the caller gathers. One placement pass answers every option.
 class Placement:
@@ -59,18 +35,11 @@ class Placement:
 	var standing_free := false
 
 
-## The missionary source the player's form uses.
-static func source_for(form: String) -> String:
-	return SOURCE_ALREADY_LYING if form == "pony" else SOURCE_BED_SIDE
-
-
 ## Build the available options in preference order: cuddle, bed, standing. A pose whose row or
 ## scene rejects the form, view or source is omitted.
 static func build(form: String, view: String, placement: Placement) -> Array[Option]:
 	var out: Array[Option] = []
-	if placement == null:
-		return out
-	var source := source_for(form)
+	var source := SOURCE_ALREADY_LYING if form == "pony" else SOURCE_BED_SIDE
 	if placement.cuddle and is_instance_valid(placement.cuddle_bed):
 		var cuddle_option := _option(CATALOG.MISSIONARY, source, placement.cuddle_bed, form, view)
 		if cuddle_option != null:
@@ -86,35 +55,6 @@ static func build(form: String, view: String, placement: Placement) -> Array[Opt
 		if standing_option != null:
 			out.append(standing_option)
 	return out
-
-
-## Find an exact option in a list. The returned option is the list's own object.
-static func find(options: Array[Option], pose: String, source: String, bed: Variant,
-		cuddle := false) -> Option:
-	for option: Option in options:
-		if option.matches(pose, source, bed, cuddle):
-			return option
-	return null
-
-
-## Whether a list contains the exact option.
-static func has(options: Array[Option], pose: String, source: String, bed: Variant,
-		cuddle := false) -> bool:
-	return find(options, pose, source, bed, cuddle) != null
-
-
-## Debug text for a log line.
-static func describe(options: Array[Option]) -> String:
-	if options.is_empty():
-		return "none"
-	var keys: PackedStringArray = []
-	for option: Option in options:
-		keys.append(option.key())
-	return ",".join(keys)
-
-
-static func same_bed(a: Variant, b: Variant) -> bool:
-	return Option.same_bed(a, b)
 
 
 static func _option(pose: String, source: String, bed: Variant, form: String,

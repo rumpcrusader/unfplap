@@ -27,7 +27,8 @@ parented to the entry; the roster parents the per-mare nodes to the mare bodies.
   reads, and the purpose-neutral thrust/wink verbs. Its coat line frames are published as a
   `shared/` frame table the clothing adapters read.
 - `body_change`, `integrations`, `stool` — the feature services.
-- `debug` — the process debug surface.
+- `debug` — the process debug surface; one action per file, and a module's debug-only primitive
+  carries the `debug_*` name.
 
 Each service facade is `api.gd` with one `## Scope:` field. A node has `node.gd` and no facade. A
 component has neither: its public surface is the reviewed file list in

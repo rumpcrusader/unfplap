@@ -12,7 +12,6 @@ const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/api")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
-const UI_PLACEMENT := preload("res://mods/unfplap/config/ui/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/config/placement.gd")
 const SIZES := preload("res://mods/unfplap/config/sizes.gd")
 ## Cross-mod provider layers, merged over the shipped roster.
@@ -247,8 +246,6 @@ var _chars: Dictionary[String, TYPES.CharacterConfiguration] = {}
 var _chars_generation := -1
 var _chars_revision := -1
 var _char_stamp: Dictionary = {}
-## The debug placement editor, built once from the placement port the executor binds.
-var _placement_editor: TYPES.PlacementEditor = null
 
 
 func _init() -> void:
@@ -286,8 +283,6 @@ func shutdown() -> void:
 	UI.clear_pages()
 	_unhook_game()
 	reset_providers()
-	# The editor holds the placement port the debug executor bound; the teardown drops both.
-	_placement_editor = null
 
 
 ## Reload the player file now; the page calls this when it opens, so a hand edit applies without a
@@ -729,18 +724,34 @@ func _on_providers_changed() -> void:
 	CHANGE.notify()
 
 
-# ---------------------------------------------------------------- the placement handle
-## One empty placement port. The debug executor fills the five callables it can provide, then hands
-## the port to `placement_editor`.
-func placement_port() -> TYPES.PlacementPort:
-	return TYPES.PlacementPort.new()
+# ---------------------------------------------------------------- the debug placement writes
+## The resolved placement values for one debug row, in `PLACEMENT.KEYS` order.
+func debug_placement_values(id: String, fit_id: String = "") -> PackedFloat64Array:
+	var row: Dictionary = PLACEMENT.default_for(self, "", fit_id) if id == "default" \
+		else PLACEMENT.anatomy(self, id, fit_id)
+	var out := PackedFloat64Array()
+	for key: String in PLACEMENT.KEYS:
+		out.append(float(row.get(key, 0.0)))
+	return out
 
 
-## The debug placement editor, built once from the placement port the debug executor binds.
-func placement_editor(port: TYPES.PlacementPort) -> TYPES.PlacementEditor:
-	if _placement_editor == null:
-		_placement_editor = UI_PLACEMENT.make(self, port)
-	return _placement_editor
+## Persist one debug placement row through the service's one funnel.
+func debug_placement_save(id: String, fit_id: String, values: PackedFloat64Array) -> void:
+	var row := {}
+	for index: int in PLACEMENT.KEYS.size():
+		row[PLACEMENT.KEYS[index]] = values[index]
+	if id == "default":
+		PLACEMENT.save_default(self, row)
+	else:
+		PLACEMENT.save(self, id, row, fit_id)
+
+
+## Reset one debug placement row to its resolved default.
+func debug_placement_reset(id: String, fit_id: String = "") -> void:
+	if id == "default":
+		PLACEMENT.reset_default(self)
+	else:
+		PLACEMENT.save(self, id, PLACEMENT.default_for(self, id, fit_id), fit_id)
 
 
 # ---------------------------------------------------------------- change notification

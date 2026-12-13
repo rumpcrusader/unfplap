@@ -8,8 +8,22 @@ const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const MENU_STYLE := preload("res://world/ui/menu_style.gd")
 
 
-## Fill a Debug block with its action buttons and the last result; shared rows draw on one line.
+## The settings page's Debug action builder. Shared rows keep their buttons on one line; a tab
+## with no panel button draws nothing, so the World tab never gets an empty ACTIONS block; the
+## Anatomy pill still draws because it is a control, not an action.
 static func build_actions(list: VBoxContainer, font_size: int, target: Node, tab := "general") -> void:
+	var has_action := false
+	for name: String in TABLE.ACTIONS:
+		var entry: Dictionary = TABLE.ACTIONS[name]
+		if not bool(entry.get("panel", true)):
+			continue
+		if str(entry.get("tab", "general")) != tab:
+			continue
+		if TABLE.action_available(name, target):
+			has_action = true
+			break
+	if not has_action and tab != "anatomy":
+		return
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 6)

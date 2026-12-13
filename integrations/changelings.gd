@@ -283,18 +283,6 @@ func _start_shape(body: Node3D, shape_id: String, origin: BODY_CHANGE.Origin) ->
 	return true
 
 
-## The idle debug helper: bring her out as she is. It is not a shape change.
-func request_appear() -> bool:
-	var mod := _source_mod()
-	if not active() or _changing or mod == null:
-		return false
-	var current: Variant = mod.get("actor")
-	if current is Node3D and is_instance_valid(current):
-		return true
-	mod.call("bring_out")
-	return true
-
-
 ## Read the pack's own completion state each observation tick, never on the act clock. A settled
 ## variant re-prepares the form so its revision bumps.
 func poll() -> void:
@@ -460,7 +448,7 @@ func prepare_body(body: Node3D, change: BODY_CHANGE) -> BODY_FORM.BodyForm:
 	return form
 
 
-func has_tail_placement(pony: Node3D) -> bool:
+func debug_has_tail_placement(pony: Node3D) -> bool:
 	if not active() or not is_instance_valid(pony) or not presented_form_id(pony).is_empty():
 		return false
 	return _is_own_body(pony) and is_instance_valid(_tail_root(pony))
@@ -476,7 +464,7 @@ func apply_tail_placement(pony: Node3D) -> void:
 		_schedule_late_tail(pony)
 
 
-func tail_placement_report() -> String:
+func debug_tail_placement_report() -> String:
 	var lines := PackedStringArray()
 	for pony: Variant in _tail_wrappers.keys():
 		var wrapper: Variant = _tail_wrappers[pony]

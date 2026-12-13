@@ -19,63 +19,6 @@ const TRUST_FLOOR := 40.0
 const TOGETHER_FLOOR_S := 3600.0
 
 
-## The relationship values the debug status line prints, or the empty defaults outside a live
-## service.
-class Relations extends RefCounted:
-	var stage := ""
-	var love_level := -1
-	var willing := false
-
-
-## The values the debug status line prints: the act's own read values, plus the pony, the world,
-## the relationship and the player body.
-static func context(pony: Node, known_id: String, act: Dictionary,
-		gate: Variant = null) -> Dictionary:
-	var identity: Variant = pony.get("identity") if is_instance_valid(pony) else null
-	var pony_id := known_id if not known_id.is_empty() else id(pony)
-	var display := "?"
-	if identity != null:
-		display = str(identity.get("display_name")) \
-			if identity.get("display_name") != null else pony_id
-	var relations := _relations(pony, gate)
-	var love_name := "?"
-	if is_instance_valid(pony):
-		love_name = WORLD.relationship().love_name(pony, pony_id)
-	var mood := "?"
-	if is_instance_valid(WORLD.world_root()):
-		var committed := WORLD.director().impression_mood(pony_id, "?")
-		if not committed.is_empty():
-			mood = committed
-	var body := Body.of(pony)
-	var posture := body.posture()
-	var lease := WORLD.navigator(pony)
-	var owner := lease.owner()
-	var target := lease.has_target()
-	var reserved := lease.reserved()
-	var player_rig: Variant = WORLD.player_rig() if is_instance_valid(WORLD.world_root()) else null
-	var out := act.duplicate()
-	out.merge({
-		"id": pony_id, "display": display, "stage": relations.stage,
-		"love_name": love_name, "love_level": relations.love_level,
-		"welcomes": relations.willing,
-		"mood": mood,
-		"sleeping": bool(pony.get("sleeping")) if is_instance_valid(pony) else false,
-		"held": body.is_held(),
-		"grounded": body.grounded(),
-		"seated": pony.has_meta("seated") if is_instance_valid(pony) else false,
-		"motion": bool(pony.get("motion_paused")) if is_instance_valid(pony) else false,
-		"speed": float(pony.get("actual_speed")) if is_instance_valid(pony) else 0.0,
-		"posture": posture,
-		"interrupt": body.interruption_reason(),
-		"owner": owner, "target": target, "reserved": reserved,
-		"body_controls_locked": str(player_rig.get("controls_locked")) if player_rig != null else "?",
-		"body_flying": str(player_rig.get("flying")) if player_rig != null else "?",
-		"body_seat": str(player_rig.get("seat")) if player_rig != null else "?",
-		"mouse": str(Input.mouse_mode), "paused": _paused(pony),
-	}, true)
-	return out
-
-
 ## The mare's relationship id: the runtime's meta first, her identity's id otherwise.
 static func id(pony: Node) -> String:
 	if not is_instance_valid(pony):
@@ -238,29 +181,6 @@ static func _neutral_mood(host: Node, pony: Node3D, id: String) -> String:
 	if after.is_empty():
 		after = "neutral"
 	return "%s -> %s" % [before, after]
-
-
-## The relationship values the debug line prints from whatever gate answers `get_verdict`, or the
-## empty defaults outside a live service.
-static func _relations(pony: Node, service: Variant = null) -> Relations:
-	var out := Relations.new()
-	if not is_instance_valid(pony) or service == null:
-		return out
-	if not service.has_method("get_verdict"):
-		return out
-	var verdict: Variant = service.get_verdict(pony, 0)
-	if verdict == null or verdict.relations == null:
-		return out
-	var relations: Variant = verdict.relations
-	out.stage = str(relations.stage)
-	out.love_level = int(relations.love_level)
-	out.willing = bool(relations.willing)
-	return out
-
-
-## The tree's pause state, read from the pony's tree so a runtime outside one cannot error.
-static func _paused(pony: Node) -> bool:
-	return pony.get_tree().paused if is_instance_valid(pony) and pony.is_inside_tree() else false
 
 
 ## Print the detail block and return the one-line wheel toast.

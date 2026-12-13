@@ -341,7 +341,7 @@ class Pose extends RefCounted:
 	func apply_live_settings() -> void
 
 	@abstract
-	func reload_authored(candidate := "") -> String
+	func debug_reload_authored(candidate := "") -> String
 
 	@abstract
 	func release_mouth_contact() -> void

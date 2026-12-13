@@ -1,25 +1,17 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The anatomy placement: the global default, the provider and player layers, the body-fit key,
-## the stable id, the saved override and the tail seat integration.
+## the stable id and the saved override.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_placement.gd
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/mare/controller.gd")
-const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
-const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/mare/shell/placement.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const TYPES := preload("res://mods/unfplap/config/types.gd")
-const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const TAIL_HIDE := preload("res://mods/unfplap/debug/tail_hide.gd")
-const TAILS := preload("res://mods/unfplap/tails/api.gd")
 
 
 ## The placement a body fit resolves before the player's saved row.
@@ -51,13 +43,6 @@ class FakePony extends Node3D:
 	var head_width_factor := 1.0
 	var _far_mesh_shown := false
 
-
-class FakePlayer extends Node3D:
-	var camera: Variant = null
-
-
-class FakeWorld extends Node:
-	var mares: Array = []
 
 func _pony(id: String, filly := false, stallion := false) -> FakePony:
 	var pony := FakePony.new()
@@ -231,105 +216,6 @@ func run() -> void:
 		"position": [-0.004, 0.5, 0.289]}})
 	var v3_pos: Array = v3["rarity"]["position"]
 	check(near(float(v3_pos[2]), 0.289), "current rows are not touched")
-
-	# The facade delegates the Placement actions to the editor; the editor resolves the pointed
-	# mare through the debug facade's aim rule and never keeps a second target.
-	var editor_player := FakePlayer.new()
-	root.add_child(editor_player)
-	editor_player.camera = Camera3D.new()
-	root.add_child(editor_player.camera)
-	WORLD.bind_player(editor_player)
-	var editor_pony := _pony("editor_mare")
-	root.add_child(editor_pony)
-	# In front of the rig camera, 2 m out and inside the aim tube.
-	editor_pony.global_position = Vector3(0.0, 0.0, -2.0)
-	var editor_world := FakeWorld.new()
-	root.add_child(editor_world)
-	editor_world.mares = [editor_pony]
-	WORLD.bind_world(editor_world)
-	var service: Anatomy = Anatomy.new()
-	root.add_child(service)
-	var editor_node := ANATOMY_NODE.new(editor_pony)
-	editor_node.name = ANATOMY_NODE.NODE_NAME
-	editor_pony.add_child(editor_node)
-	var tails: TAILS = TAILS.new()
-	root.add_child(tails)
-	var target_before := C.edit_target
-	C._set_value("edit_target", "mare")
-	var port := TYPES.PlacementPort.new()
-	port.body_fit_id = func(pony: Node) -> String:
-		var node := service.mare(BODY_HANDLE.of(pony))
-		return node.debug_body_fit_id() if node != null else ""
-	port.can_dock = Callable(tails, "can_dock")
-	port.can_seat = Callable(tails, "can_seat")
-	port.tail_report = Callable(tails, "report")
-	port.refresh = Callable(editor_node, "debug_placement_refresh")
-	var editor := C.placement_editor(port)
-	check(C.placement_editor(port) == editor, "the service builds the editor once")
-	check(editor.debug(editor_pony, "text", 0.0, false).begins_with("editor_mare"),
-		"the editor reads the named pony and draws the placement text")
-
-	# The Default target applies on the action itself and Reset restores the shipped block, so the
-	# editor has no save step left.
-	C._set_value("edit_target", "default")
-	var shipped_y := float(C._decl("offset_y").default)
-	check(str(editor.debug(editor_pony, "y", 0.01, false)).begins_with("default"),
-		"the editor nudges the global default")
-	check(near(float(_default_placement("")["offset_y"]),
-		shipped_y + 0.01), "a default nudge is applied without a save action")
-	check(str(editor.debug(editor_pony, "save", 0.0, false)) == "Unknown placement action.",
-		"the editor has no save action")
-	editor.debug(editor_pony, "reset", 0.0, false)
-	check(near(float(_default_placement("")["offset_y"]), shipped_y),
-		"reset restores the shipped default placement")
-	C._set_value("edit_target", target_before)
-	editor_pony.remove_child(editor_node)
-	editor_node.free()
-	service.shutdown()
-	root.remove_child(service)
-	service.free()
-	tails.shutdown()
-	root.remove_child(tails)
-	tails.free()
-	# The service caches the editor for the process; this suite's port points at the freed service.
-	C._placement_editor = null
-	root.remove_child(editor_pony)
-	editor_pony.free()
-	root.remove_child(editor_player.camera)
-	(editor_player.camera as Camera3D).free()
-	root.remove_child(editor_player)
-	editor_player.free()
-	root.remove_child(editor_world)
-	editor_world.free()
-	WORLD.unbind()
-
-	# Debug tail collapse: the modifier scales both bones and restores them without moving joints.
-	var tail_skeleton := Skeleton3D.new()
-	tail_skeleton.add_bone("mTail1")
-	tail_skeleton.add_bone("mTail2")
-	tail_skeleton.set_bone_parent(1, 0)
-	root.add_child(tail_skeleton)
-	var tail_modifier := TAIL_HIDE.TailHide.new()
-	tail_modifier.bones = [&"mTail1", &"mTail2"]
-	tail_skeleton.add_child(tail_modifier)
-	var joint_0 := tail_skeleton.get_bone_pose(0).origin
-	var joint_1 := tail_skeleton.get_bone_pose(1).origin
-	tail_modifier.call("set_hiding", true)
-	tail_modifier.call("_process_modification")
-	check(near(tail_skeleton.get_bone_pose_scale(0).x, TAIL_HIDE.TailHide.HIDE_SCALE),
-		"first tail bone collapses")
-	check(near(tail_skeleton.get_bone_pose_scale(1).x, TAIL_HIDE.TailHide.HIDE_SCALE),
-		"child tail bone collapses")
-	check(tail_skeleton.get_bone_pose(0).origin.is_equal_approx(joint_0)
-		and tail_skeleton.get_bone_pose(1).origin.is_equal_approx(joint_1),
-		"collapsing the tail leaves both joints in place")
-	tail_modifier.call("set_hiding", false)
-	check(near(tail_skeleton.get_bone_pose_scale(0).x, 1.0), "first tail bone restores")
-	check(near(tail_skeleton.get_bone_pose_scale(1).x, 1.0), "child tail bone restores")
-	check(tail_skeleton.get_bone_pose(0).origin.is_equal_approx(joint_0)
-		and tail_skeleton.get_bone_pose(1).origin.is_equal_approx(joint_1),
-		"restoring the tail leaves both joints in place")
-	tail_skeleton.free()
 
 	meta_first.free()
 	finish()

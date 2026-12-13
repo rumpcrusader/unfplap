@@ -290,7 +290,7 @@ func heat(amount: float) -> void:
 
 ## Debug: fill the meter and raise the normal climax signal now. False before the scoring window
 ## opens, during her climax and after her stop, so a forced climax never overrides consent.
-func force_climax() -> bool:
+func debug_force_climax() -> bool:
 	if not _scoring() or _stopped:
 		return false
 	heat(READINESS_MAX)

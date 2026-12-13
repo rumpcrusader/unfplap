@@ -730,7 +730,7 @@ func _force_climax() -> bool:
 	var ctx: Variant = _act.call("context")
 	if ctx == null or ctx.get("readiness") == null:
 		return false
-	return bool(ctx.get("readiness").call("force_climax"))
+	return bool(ctx.get("readiness").call("debug_force_climax"))
 
 
 func _hold_act_key(seconds: float) -> void:
@@ -823,7 +823,8 @@ func _prepare_act_mare(pony: Node3D) -> void:
 	if not _is_young(pony):
 		_set_dating_record(pony)
 	var history: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
-	if ACT_HISTORY.reset(history, id):
+	if history.erase(id):
+		ACT_HISTORY.revision += 1
 		WORLD.mods().save()
 	var context: Variant = game.get("world_context")
 	if is_instance_valid(context):

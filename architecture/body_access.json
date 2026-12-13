@@ -19,7 +19,7 @@
       "expires": "next-review"
     },
     {
-      "from": "debug/executor.gd",
+      "from": "debug/host.gd",
       "access": "body.node",
       "reason": "The debug tools hand the act's mare to the game's own idle API; waits for a typed action.",
       "expires": "next-review"

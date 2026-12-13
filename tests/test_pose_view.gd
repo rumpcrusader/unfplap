@@ -79,8 +79,8 @@ func _check_transition(view: RefCounted, spec: Variant, config: Dictionary) -> v
 	var target: Dictionary = {"gaps": {"canon": 0.4}}
 	view.pose_state = VIEW.TRANSITIONING
 	view.from_id = CATALOG.STANDING
-	view.to_id = CATALOG.STANDING_TEST
-	view.edge_id = "standing__standing_test"
+	view.to_id = CATALOG.STANDING_ORAL
+	view.edge_id = "standing__standing_oral"
 	view.edge_t = 0.25
 	view.weight = 0.5
 	view.from_config = config

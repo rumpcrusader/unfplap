@@ -95,7 +95,7 @@ func installed_character_ids() -> Array[String]:
 
 
 ## True when this provider wants to place the pony's tail itself. Optional.
-func has_tail_placement(_pony: Node3D) -> bool:
+func debug_has_tail_placement(_pony: Node3D) -> bool:
 	return false
 
 
@@ -105,5 +105,5 @@ func apply_tail_placement(_pony: Node3D) -> void:
 
 
 ## One line per live source-owned tail, or "" for none. Optional.
-func tail_placement_report() -> String:
+func debug_tail_placement_report() -> String:
 	return ""

@@ -2,10 +2,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The force-climax debug action: the readiness part's fill and signal, the act's refusals and
 ## the table dispatch. Pure fakes; no game scene.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/test_force_climax_action.gd
+##     --script res://mods/unfplap/tests/debug/test_force_climax_action.gd
 
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
+const HOST := preload("res://mods/unfplap/debug/host.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
@@ -37,16 +38,16 @@ func _check_action() -> void:
 	var body := Node3D.new()
 	body.name = "Rarity"
 	act.ctx.mare = BODY.new(body, "test_mare", null)
-	executor.host = EXECUTOR.Host.new()
+	executor.host = HOST.new()
 	executor.host.act = func() -> Node: return act
 
 	var no_act := TABLE.run("force_climax", executor)
 	check(no_act == "No act is active.", "a context without a meter is refused")
 
 	var readiness := READINESS.new()
-	check(not readiness.force_climax(), "a meter at rest refuses the forced climax")
+	check(not readiness.debug_force_climax(), "a meter at rest refuses the forced climax")
 	readiness.start("test_mare", act.ctx.metrics)
-	check(not readiness.force_climax(), "a closed scoring window refuses the forced climax")
+	check(not readiness.debug_force_climax(), "a closed scoring window refuses the forced climax")
 	readiness.activate()
 	act.ctx.readiness = readiness
 

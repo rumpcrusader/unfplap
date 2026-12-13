@@ -1,7 +1,6 @@
 extends RefCounted
-## The typed values the config service hands out: one declaration, the merged character record and
-## the two debug handles. Documents stay plain dictionaries, and the JSON edge is the document
-## module.
+## The typed values the config service hands out: one declaration and the merged character record.
+## Documents stay plain dictionaries, and the JSON edge is the document module.
 
 ## The page's tabs, in panel order. A declaration names one of these as its tab.
 const GENERAL := "general"
@@ -322,33 +321,3 @@ class ProviderResult extends RefCounted:
 			"ok": ok, "id": id, "source": source, "replaced": replaced,
 			"warnings": warnings, "errors": errors,
 		}
-
-
-## The anatomy and tail operations the debug placement editor calls, bound by the debug executor.
-class PlacementPort extends RefCounted:
-	## (Node pony) -> the body fit a placement row is keyed by.
-	var body_fit_id: Callable
-	## (Node pony) -> whether her tail has a dock.
-	var can_dock: Callable
-	## (Node pony) -> whether her tail has a seat.
-	var can_seat: Callable
-	## -> the tails service's report, empty without one.
-	var tail_report: Callable
-	## Re-apply the edited placement on the live mare nodes and tail rows.
-	var refresh: Callable
-
-
-## The debug placement editor the service hands out: the actions and the text report, with no
-## public draft. The implementation stays inside `config/ui/placement.gd`.
-class PlacementEditor extends RefCounted:
-	var _debug: Callable
-	var _show: Callable
-
-	## One placement action; `tail_owned` is the body-change answer for a source-owned tail.
-	func debug(pony: Node, op: String, value: float, tail_owned: bool) -> String:
-		return str(_debug.call(pony, op, value, tail_owned))
-
-
-	## The placement text plus the tails report.
-	func show(pony: Node) -> String:
-		return str(_show.call(pony))

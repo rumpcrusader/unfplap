@@ -35,7 +35,7 @@ var _lower_captured := false
 ## must skip it and find the body node.
 var _lower_body: Node
 
-## The view family check: `standing` covers the public pose and the internal standing_test.
+## The view family check: `standing` covers the public pose and its internal variants.
 func _standing_family(ctx: T.Context) -> bool:
 	var view: Variant = ctx.pose_view
 	return view != null and str(view.family) == "standing"

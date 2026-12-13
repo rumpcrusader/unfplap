@@ -211,18 +211,6 @@ static func apology_repair(section: Dictionary, id: String, now_day: float) -> b
 	return repaired
 
 
-static func reset(section: Dictionary, id: String) -> bool:
-	if id.is_empty():
-		return false
-	var rows: Dictionary = records(section)
-	if not rows.has(id):
-		return false
-	rows.erase(id)
-	section[KEY] = rows
-	revision += 1
-	return true
-
-
 static func tier_index(row: Dictionary) -> int:
 	var hurt := int(row.get("hurt", 0))
 	if hurt >= WITHDRAW_HURT:

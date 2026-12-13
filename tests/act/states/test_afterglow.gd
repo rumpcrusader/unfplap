@@ -144,7 +144,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func apply_live_settings() -> void:
 		pass
 
-	func reload_authored(_candidate := "") -> String:
+	func debug_reload_authored(_candidate := "") -> String:
 		return ""
 
 	func release_mouth_contact() -> void:

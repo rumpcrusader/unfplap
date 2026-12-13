@@ -29,16 +29,16 @@ func run() -> void:
 ## One valid edge dictionary; every check starts from its own copy.
 func _edge() -> Dictionary:
 	return {
-		"id": "standing__standing_test",
+		"id": "standing__standing_oral",
 		"from": "standing",
-		"to": "standing_test",
+		"to": "standing_oral",
 		"requires": {"features": [], "consent": "", "forms": [], "views": []},
 		"duration": 0.6,
 		"easing": "smoothstep",
 		"channels": {
 			"base": {"kind": "hold"},
-			"presentation": {"kind": "switch", "at": 0.0, "profile": "standing_test"},
-			"controls": {"kind": "switch", "at": 0.0, "set": "standing_test"},
+			"presentation": {"kind": "switch", "at": 0.0, "profile": "standing_oral"},
+			"controls": {"kind": "switch", "at": 0.0, "set": "standing_oral"},
 		},
 		"constraints": [],
 		"events": [{"at": 0.0, "kind": "status", "value": "test"}],
@@ -46,7 +46,7 @@ func _edge() -> Dictionary:
 
 
 func _run(edge: Dictionary) -> Variant:
-	return STATE.start_edge(edge, "standing", "standing_test")
+	return STATE.start_edge(edge, "standing", "standing_oral")
 
 
 func _check_next() -> void:
@@ -79,47 +79,47 @@ func _check_request_code() -> void:
 		{"form_ok": false}) == "same", "same is checked before the pose state")
 	check(STATE.request_code(VIEW.TRANSITIONING, "a", "a", true) == "same",
 		"same is checked before busy")
-	check(STATE.request_code(VIEW.TRANSITIONING, "standing", "standing_test", true) == "busy",
+	check(STATE.request_code(VIEW.TRANSITIONING, "standing", "standing_oral", true) == "busy",
 		"a transition is busy")
 	check(STATE.request_code(VIEW.TRANSITIONING, "a", "b", false) == "busy",
 		"busy is checked before the edge")
 	for pose: int in [VIEW.IDLE, VIEW.ENTERING, VIEW.EXITING]:
-		check(STATE.request_code(pose, "standing", "standing_test", true) == "not_steady",
+		check(STATE.request_code(pose, "standing", "standing_oral", true) == "not_steady",
 			"pose state %d is not steady" % pose)
 	check(STATE.request_code(VIEW.IDLE, "a", "b", false) == "not_steady",
 		"not_steady is checked before the edge")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", false) == "no_edge",
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", false) == "no_edge",
 		"a missing edge refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", false,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", false,
 		{"form_ok": false}) == "no_edge", "no_edge is checked before the checks")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"form_ok": false}) == "unsupported_form", "an unsupported form refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"view_ok": false}) == "unsupported_view", "an unsupported view refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"features_ok": false}) == "refused", "a missing feature refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"consent_ok": false}) == "refused", "a missing consent refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"asset_ok": false}) == "missing_asset", "a missing asset refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"locked": true}) == "locked", "a locked request refuses")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true) == "ok",
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true) == "ok",
 		"the default checks accept")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"form_ok": true, "view_ok": true, "features_ok": true, "consent_ok": true,
 			"asset_ok": true, "locked": false}) == "ok",
 		"all explicit checks accept")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"form_ok": false, "view_ok": false}) == "unsupported_form",
 		"the form is checked before the view")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"view_ok": false, "features_ok": false}) == "unsupported_view",
 		"the view is checked before refusal")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"features_ok": false, "asset_ok": false}) == "refused",
 		"refusal is checked before the asset")
-	check(STATE.request_code(VIEW.STEADY, "standing", "standing_test", true,
+	check(STATE.request_code(VIEW.STEADY, "standing", "standing_oral", true,
 		{"asset_ok": false, "locked": true}) == "missing_asset",
 		"the asset is checked before the lock")
 
@@ -130,11 +130,11 @@ func _check_start() -> void:
 	check(run != null, "a valid edge starts")
 	if run == null:
 		return
-	check(STATE.Run.start(_edge(), "standing", "standing_test") != null,
+	check(STATE.Run.start(_edge(), "standing", "standing_oral") != null,
 		"Run.start is usable without the wrapper")
 	check(is_same(run.edge, edge), "the run keeps the edge by reference")
-	check(run.id == "standing__standing_test", "the run keeps the edge id")
-	check(run.from_id == "standing" and run.to_id == "standing_test",
+	check(run.id == "standing__standing_oral", "the run keeps the edge id")
+	check(run.from_id == "standing" and run.to_id == "standing_oral",
 		"the run keeps the edge endpoints")
 	check(near(run.t, 0.0) and not run.complete(), "a fresh run has not started its clock")
 	check(near(run.duration, 0.6), "the edge duration is the base")
@@ -153,7 +153,7 @@ func _check_start() -> void:
 	broken.erase("channels")
 	check(_run(broken) == null, "an edge without channels is refused")
 	check(_run(_edge()) != null, "the control edge still starts")
-	check(STATE.start_edge(_edge(), "standing_test", "standing") == null,
+	check(STATE.start_edge(_edge(), "standing_oral", "standing") == null,
 		"a mismatched from/to is refused")
 	broken = _edge()
 	broken["channels"] = {"base": {"kind": "warp"}}

@@ -352,7 +352,7 @@ func _oral_pair(from_id: String, to_id: String) -> bool:
 
 ## Re-read the authored missionary base from disk for the debug Reload posed base action; returns an
 ## empty string on success, otherwise the reader's complaint.
-static func reload_authored_base() -> String:
+static func debug_reload_authored_base() -> String:
 	return AUTHORED.reload_file()
 
 
@@ -378,7 +378,7 @@ func request_pose(target_id: String, consent := "") -> PT.PoseResult:
 	var run: POSE_STATE.Run = POSE_STATE.start_edge(edge.data, from_id, target_id)
 	if run == null:
 		return PT.PoseResult.make("missing_asset", "the edge did not start")
-	# Cache the target by settings group, so a row with no blocks of its own (`standing_test`) still
+	# Cache the target by settings group, so a row with no blocks of its own (`standing_oral`) still
 	# gets the standing pose and presentation.
 	_from_id = from_id
 	_target_id = target_id
@@ -802,7 +802,7 @@ func _sync_live_config() -> bool:
 
 ## Re-read the live pose's asset in place, plus the running edge's target, or the default
 ## missionary asset when no pose is live. A running act picks the new pose up on its next frame.
-func reload_authored(candidate: String = "") -> String:
+func debug_reload_authored(candidate: String = "") -> String:
 	if _released:
 		return ""
 	return _assets.reload(candidate)

@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The debug facade: the executor the entry builds, the settings block in both wired and unwired
 ## states, the forwarding guards and the executor's own listener teardown.
 ##
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_debug_api.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/debug/test_api.gd
 ##
 ## One entry boot proves the facade as the entry wires it; the action suites stay pure fakes.
 

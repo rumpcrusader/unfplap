@@ -270,8 +270,6 @@ func _check_resolution() -> void:
 	check(standing != null and standing.path.ends_with("act/pose/standing_pose.json"),
 		"the standing row declares its asset")
 	var standing_asset := assets.asset_path_for(SPECS.STANDING)
-	check(assets.asset_path_for(SPECS.STANDING_TEST) == standing_asset,
-		"standing_test inherits the standing asset")
 	check(assets.asset_path_for(SPECS.STANDING_ORAL) == standing_asset,
 		"standing_oral inherits the standing asset")
 	var shipped: Variant = AUTHORED.shared(standing_asset)

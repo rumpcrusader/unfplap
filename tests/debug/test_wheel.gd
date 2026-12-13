@@ -1,8 +1,8 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The debug wheel's own input path: the open gate, the held-middle contract, the dev-key
-## passthrough and the stay rule. The action table is `test_debug_table.gd`.
+## passthrough and the stay rule. The action table is `test_table.gd`.
 ##
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_debug_wheel.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/debug/test_wheel.gd
 
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")

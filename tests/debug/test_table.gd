@@ -1,11 +1,12 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The debug action table: the pages, the settings-only split, the labels and the gate. The wheel's
-## own input path is `test_debug_wheel.gd`.
+## own input path is `test_wheel.gd`.
 ##
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/test_debug_table.gd
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/debug/test_table.gd
 
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
+const ACTIONS := preload("res://mods/unfplap/debug/actions.gd")
 
 
 ## The cycle-phase read the labels ask the actions node.
@@ -20,12 +21,16 @@ class PhaseNode extends Node:
 class PoseNode extends Node:
 	var facesit := false
 	var glance := false
+	var shape := false
 
 	func facesit_available() -> bool:
 		return facesit
 
 	func glance_available() -> bool:
 		return glance
+
+	func shape_source_active() -> bool:
+		return shape
 
 
 func run() -> void:
@@ -71,6 +76,13 @@ func _check_pages() -> void:
 		"the glance slot joins the Act page in a standing act")
 	check(not TABLE.wheel_actions("mare", gate).has("force_glance"),
 		"the glance slot stays on the Act page")
+	gate.shape = true
+	check(TABLE.wheel_actions("act", gate) == [
+		"show_data", "force_climax", "facesit_variant", "form_true", "form_name",
+		"force_tolerance_warning", "force_tolerance_stop", "force_act_face", "force_glance",
+		"deep_stretch"], "the form slots join the Act page with a shape source")
+	check(not TABLE.wheel_actions("mare", gate).has("form_true"),
+		"the form slots stay on the Act page")
 	gate.free()
 	for page: String in ["mare", "act"]:
 		var actions: Array[String] = TABLE.wheel_actions(page)
@@ -83,8 +95,7 @@ func _check_pages() -> void:
 
 
 func _check_registry() -> void:
-	for settings_only: String in ["reset_act_history", "reload_pose", "give_stool",
-			"cycle_auto"]:
+	for settings_only: String in ["reload_pose", "give_stool"]:
 		check(TABLE.ACTIONS.has(settings_only),
 			"the settings-only action %s stays registered" % settings_only)
 		check(not _wheel_has(settings_only), "the wheel leaves %s to settings" % settings_only)
@@ -129,13 +140,9 @@ func _check_registry() -> void:
 	check(str(glance.get("short", "")) == "Glance", "the glance action has its wheel label")
 	check(str(glance.get("requires", "")) == "glance_pose",
 		"the glance action names its pose gate")
-	check(str(glance.get("method", "")) == "action_force_glance",
-		"the glance action method")
 	check(TABLE.ACTIONS.has("force_climax"), "the force-climax action is registered")
 	check(str(TABLE.ACTIONS["force_climax"].get("label", "")) == "Force climax",
 		"the force-climax action label")
-	check(str(TABLE.ACTIONS["force_climax"].get("method", "")) == "action_force_climax",
-		"the force-climax action method")
 	check(str(TABLE.ACTIONS["force_climax"].get("short", "")) == "Climax",
 		"the force-climax wheel label")
 	check(not bool(TABLE.ACTIONS["force_climax"].get("panel", true)),
@@ -143,6 +150,15 @@ func _check_registry() -> void:
 	check(TABLE.ACTIONS.has("deep_stretch"), "the deep-stretch action is registered")
 	check(not bool(TABLE.ACTIONS["deep_stretch"].get("panel", true)),
 		"the deep-stretch action is wheel-only")
+	for name: String in ["form_true", "form_name"]:
+		check(not bool(TABLE.ACTIONS[name].get("panel", true)),
+			"the form action %s is wheel-only" % name)
+	var registry := ACTIONS.new()
+	var registry_ids: Array = registry.ids()
+	registry_ids.sort()
+	var table_ids: Array = TABLE.ACTIONS.keys()
+	table_ids.sort()
+	check(registry_ids == table_ids, "every table action has one registry body")
 
 
 ## One clear desktop frame, then one closed gate at a time.

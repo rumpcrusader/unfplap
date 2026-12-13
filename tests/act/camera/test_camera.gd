@@ -1175,7 +1175,7 @@ func _check_standing_cache() -> void:
 		"an unchanged group and pose keep the cached config")
 	view.from_config = config_c
 	view.pose_config = config_c
-	view.id = CATALOG.STANDING_TEST
+	view.id = CATALOG.STANDING_ORAL
 	standing.call("_sync", ctx)
 	check(is_same(standing._pose_cfg, config_c), "a pose change re-reads the view config")
 	view.from_config = config_a

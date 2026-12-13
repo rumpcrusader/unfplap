@@ -126,8 +126,7 @@ func run() -> void:
 
 func _check_registry() -> void:
 	check(_service.source_for(_pony) == _source, "the active provider handles the body")
-	check(_service.active(), "the active provider is visible")
-	check(_service.active_sources().has(_source), "the provider list names it")
+	check(_service.debug_active(), "the active provider is visible")
 
 
 ## One request begins the old handle, the ready body commits it, and the terminal state clears the

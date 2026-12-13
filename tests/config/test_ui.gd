@@ -12,12 +12,6 @@ const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 
 
-## A debug target that reports an installed shape source, so the gated form buttons draw.
-class ShapeTarget extends Node:
-	func shape_source_active() -> bool:
-		return true
-
-
 ## The native pages the injected tab hides. The Mods warning card is the one outside the scroll.
 class FakeNativePage extends Node:
 	var _scroll := Control.new()
@@ -38,7 +32,6 @@ func run() -> void:
 	_check_panels()
 	_check_pose_tab_visibility()
 	_check_anatomy_gate()
-	_check_form_gate()
 	_check_section_folding()
 	_check_native_pages_hidden()
 	if failures == 0:
@@ -231,23 +224,6 @@ func _check_section_folding() -> void:
 	general.free()
 
 
-## The gated form buttons draw only while a shape-changing source answers the gate.
-func _check_form_gate() -> void:
-	var list := VBoxContainer.new()
-	var target := ShapeTarget.new()
-	root.add_child(list)
-	root.add_child(target)
-	DEBUG_UI.build_actions(list, 16, target, TYPES.WORLD)
-	var labels: Array = []
-	_collect_labels(list, labels)
-	check(labels.has("Form"), "a shape source draws the form row")
-	for label: String in ["True form", "Named shape", "Bring out"]:
-		check(labels.has(label), "a shape source draws %s" % label)
-	root.remove_child(target)
-	target.free()
-	list.free()
-
-
 func _check_panel_tab(tab: String, debug_on: bool) -> void:
 	var list := VBoxContainer.new()
 	var owner := Node.new()
@@ -282,20 +258,21 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 		if not labels.has(heading):
 			missing_debug.append(heading)
 	check(missing_debug.is_empty(), "%s Debug headings (%s)" % [tab, str(missing_debug)])
-	if debug_section == null:
+	if tab == TYPES.WORLD:
+		check(debug_section == null, "the World tab has no Debug block")
+	elif debug_section == null:
 		check(_decls_in(tab).is_empty(), "%s has no Debug block without debug settings" % tab)
 	else:
 		check(debug_section.visible == debug_on, "%s Debug block follows debug mode" % tab)
 		if debug_on:
-			check(labels.has("ACTIONS"), "%s Debug block lists the actions" % tab)
 			var expected: Array = []
 			match tab:
 				TYPES.GENERAL:
 					expected = ["Reload posed base", "Give footstool"]
 				TYPES.ANATOMY:
 					expected = ["Pitch +", "Up", "Pointed mare"]
-				TYPES.WORLD:
-					expected = ["Resume auto", "Reset"]
+			if not expected.is_empty():
+				check(labels.has("ACTIONS"), "%s Debug block lists the actions" % tab)
 			var missing_actions: Array = []
 			for action: String in expected:
 				if not labels.has(action):
@@ -313,15 +290,9 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 						unexpected.append(short_label)
 				check(unexpected.is_empty(), "%s Debug block leaves the %s wheel actions off (%s)"
 					% [tab, page, str(unexpected)])
-		if tab == TYPES.WORLD:
-			check(not labels.has("True form") and not labels.has("Form"),
-				"a bare node hides the gated form buttons")
-	# An action lives in exactly one tab's block; the World guard uses its row caption "Cycle"
-	# instead of the action's short label.
+	# An action lives in exactly one tab's block.
 	if tab != TYPES.ANATOMY:
 		check(not labels.has("Pitch +"), "%s does not carry the anatomy actions" % tab)
-	if tab != TYPES.WORLD:
-		check(not labels.has("Cycle"), "%s does not carry the world actions" % tab)
 	list.free()
 	if is_instance_valid(owner):
 		owner.free()

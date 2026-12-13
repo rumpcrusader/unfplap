@@ -503,9 +503,10 @@ func _setup_ponies(ponies: Array) -> void:
 	var history_section: Dictionary = WORLD.mods().state(ACT_HISTORY.MOD_ID).rows
 	var history_rows := PackedStringArray()
 	for id: String in TEST_IDS:
-		if ACT_HISTORY.reset(history_section, id):
+		if history_section.erase(id):
 			history_rows.append(id)
 	if not history_rows.is_empty():
+		ACT_HISTORY.revision += 1
 		WORLD.mods().save()
 		_log_action("act history cleared", history_rows)
 	var context: Variant = game.get("world_context")

@@ -2,7 +2,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The Idle Life deep-stretch debug bridge: the entry path, the forced call and the interrupt.
 ##
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/test_deep_stretch.gd
+##     --script res://mods/unfplap/tests/debug/test_deep_stretch.gd
 
 const BRIDGE := preload("res://mods/unfplap/debug/idle_stretch.gd")
 

@@ -949,7 +949,7 @@ BODY_DEBUG_CASES = (
     ("production unprefixed debug call", "production", "act/states/progress.gd",
      "func update() -> void:\n\tctx.body_session.face_force(\"happy\")\n",
      "debug-only body surface must be debug_*"),
-    ("executor debug call", "production", "debug/executor.gd",
+    ("debug action body call", "production", "debug/actions/show_data.gd",
      "func force() -> void:\n\tctx.body_session.debug_face_force(\"happy\")\n", None),
 )
 BODY_PHYSICAL_CONSTRUCTION_CASES = (

@@ -2,10 +2,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## The bed face-sit debug action: the pair toggle, its view guard and the pose part's refusal
 ## message. Pure fakes; no game scene. The refusal order itself is the pose suite's.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/test_face_sit_action.gd
+##     --script res://mods/unfplap/tests/debug/test_face_sit_action.gd
 
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
+const HOST := preload("res://mods/unfplap/debug/host.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -124,7 +125,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func apply_live_settings() -> void:
 		pass
 
-	func reload_authored(_candidate := "") -> String:
+	func debug_reload_authored(_candidate := "") -> String:
 		return ""
 
 	func release_mouth_contact() -> void:
@@ -170,7 +171,7 @@ func _check_gate() -> void:
 	var act := FakeAct.new()
 	var pose := FakePose.new()
 	act.ctx.pose = pose
-	executor.host = EXECUTOR.Host.new()
+	executor.host = HOST.new()
 	check(not executor.facesit_available(), "no live act closes the face-sit gate")
 	executor.host.act = func() -> Node: return act
 	pose.view_id = CATALOG.STANDING
@@ -191,7 +192,7 @@ func _check_action() -> void:
 	var pose := FakePose.new()
 	act.ctx.pose = pose
 	act.ctx.pose_view = pose.view()
-	executor.host = EXECUTOR.Host.new()
+	executor.host = HOST.new()
 	executor.host.act = func() -> Node: return act
 
 	executor.host.act = Callable()

@@ -26,4 +26,4 @@ The roster is the driver: it presents a mare's seat when she is an adult and wit
 not, so the seat is available whether or not her anatomy is shown and an anatomy opt-out never
 withdraws it. A revised form re-resolves her fit and updates the row in place. Settings edits and
 debug placement edits refresh the live rows; a slider pass rebuilds her dock once after it settles.
-The service is also the debug placement editor's tail port.
+The debug placement editor reads the seat and dock answers from the service.

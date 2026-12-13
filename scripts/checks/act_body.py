@@ -546,7 +546,7 @@ def debug_manifest_failures(text: str,
 def production_debug_failures(path: str, text: str,
                               manifest: tuple[str, ...] = BODY_DEBUG_VERBS) -> list[str]:
     """A production file calls the session's debug verbs only under the debug_ prefix."""
-    if path.startswith(BODY_ROOT) or path.startswith("tests/") or path == "debug/executor.gd":
+    if path.startswith(BODY_ROOT) or path.startswith("tests/") or path.startswith("debug/"):
         return []
     stripped = {name.removeprefix(BODY_DEBUG_PREFIX) for name in manifest}
     out: list[str] = []

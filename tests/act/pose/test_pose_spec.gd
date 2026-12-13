@@ -57,31 +57,31 @@ func _check_base_driver() -> void:
 	no_driver["driver"] = ""
 	check(not POSE_SPEC.errors(SPECS.STANDING, no_driver, SPECS.SPECS).is_empty(),
 		"an empty driver without a base is rejected")
-	var inherited := _copy(SPECS.STANDING_TEST)
-	check(POSE_SPEC.errors(SPECS.STANDING_TEST, inherited, SPECS.SPECS).is_empty(),
+	var inherited := _copy(SPECS.STANDING_ORAL)
+	check(POSE_SPEC.errors(SPECS.STANDING_ORAL, inherited, SPECS.SPECS).is_empty(),
 		"an inherited base validates with the table")
-	check(POSE_SPEC.from_dict(SPECS.STANDING_TEST, inherited, SPECS.SPECS) != null,
+	check(POSE_SPEC.from_dict(SPECS.STANDING_ORAL, inherited, SPECS.SPECS) != null,
 		"an inherited base builds a typed spec")
-	var with_driver := _copy(SPECS.STANDING_TEST)
+	var with_driver := _copy(SPECS.STANDING_ORAL)
 	with_driver["driver"] = "poses/standing_recipe.gd"
-	check(POSE_SPEC.errors(SPECS.STANDING_TEST, with_driver, SPECS.SPECS).is_empty(),
+	check(POSE_SPEC.errors(SPECS.STANDING_ORAL, with_driver, SPECS.SPECS).is_empty(),
 		"a base plus a driver is valid")
 	var with_delta := _copy(SPECS.STANDING_ORAL)
 	check(POSE_SPEC.errors(SPECS.STANDING_ORAL, with_delta, SPECS.SPECS).is_empty(),
 		"a base plus a procedural delta is valid")
 	check(POSE_SPEC.from_dict(SPECS.STANDING_ORAL, with_delta, SPECS.SPECS) != null,
 		"a base plus a delta builds a typed spec")
-	var self_base := _copy(SPECS.STANDING_TEST)
-	self_base["base"] = SPECS.STANDING_TEST
-	check(not POSE_SPEC.errors(SPECS.STANDING_TEST, self_base, SPECS.SPECS).is_empty(),
+	var self_base := _copy(SPECS.STANDING_ORAL)
+	self_base["base"] = SPECS.STANDING_ORAL
+	check(not POSE_SPEC.errors(SPECS.STANDING_ORAL, self_base, SPECS.SPECS).is_empty(),
 		"a base equal to the id is rejected")
-	var missing := _copy(SPECS.STANDING_TEST)
+	var missing := _copy(SPECS.STANDING_ORAL)
 	missing["base"] = "missing_base"
-	check(not POSE_SPEC.errors(SPECS.STANDING_TEST, missing, SPECS.SPECS).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING_ORAL, missing, SPECS.SPECS).is_empty(),
 		"a missing base is rejected with the table")
-	var cross := _copy(SPECS.STANDING_TEST)
+	var cross := _copy(SPECS.STANDING_ORAL)
 	cross["base"] = SPECS.MISSIONARY
-	check(not POSE_SPEC.errors(SPECS.STANDING_TEST, cross, SPECS.SPECS).is_empty(),
+	check(not POSE_SPEC.errors(SPECS.STANDING_ORAL, cross, SPECS.SPECS).is_empty(),
 		"a cross-family base is rejected")
 	var a := _copy(SPECS.STANDING)
 	a["id"] = "a"

@@ -93,17 +93,8 @@ func unregister_source(source: Node) -> void:
 	_sources.erase(typed)
 
 
-## Active providers in registration order.
-func active_sources() -> Array[BODY_CHANGE_SOURCE]:
-	var out: Array[BODY_CHANGE_SOURCE] = []
-	for source: BODY_CHANGE_SOURCE in _sources:
-		if is_instance_valid(source) and source.is_active():
-			out.append(source)
-	return out
-
-
 ## True when any registered provider is active, for the debug gates.
-func active() -> bool:
+func debug_active() -> bool:
 	for source: BODY_CHANGE_SOURCE in _sources:
 		if is_instance_valid(source) and source.is_active():
 			return true
@@ -137,10 +128,10 @@ func installed_character_ids() -> Array[String]:
 	return out
 
 
-## True when the body's handling provider owns a tail placement.
-func has_tail_placement(body: Node3D) -> bool:
+## True when the body's handling provider owns a tail placement; the debug editor's read.
+func debug_has_tail_placement(body: Node3D) -> bool:
 	var source := source_for(body)
-	return source != null and source.has_tail_placement(body)
+	return source != null and source.debug_has_tail_placement(body)
 
 
 ## Re-apply the handling provider's current tail placement.
@@ -150,13 +141,13 @@ func apply_tail_placement(body: Node3D) -> void:
 		source.apply_tail_placement(body)
 
 
-## Every active provider's live source-owned tail lines.
-func tail_placement_report() -> String:
+## Every active provider's live source-owned tail lines; the debug editor's report.
+func debug_tail_placement_report() -> String:
 	var lines := PackedStringArray()
 	for source: BODY_CHANGE_SOURCE in _sources:
 		if not is_instance_valid(source) or not source.is_active():
 			continue
-		var text := source.tail_placement_report().strip_edges()
+		var text := source.debug_tail_placement_report().strip_edges()
 		if not text.is_empty():
 			lines.append(text)
 	return "\n".join(lines)

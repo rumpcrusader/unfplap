@@ -47,7 +47,7 @@ func before() -> void:
 
 
 func teardown() -> void:
-	CYCLE.set_override(ID, "")
+	CYCLE.debug_set_override(ID, "")
 	for node: Node in [_heat, _pony]:
 		if is_instance_valid(node):
 			if node.is_inside_tree():
@@ -88,38 +88,38 @@ func _check_switch() -> void:
 
 ## The debug override outranks the switch and the calendar, and clearing it gives them back.
 func _check_override() -> void:
-	CYCLE.set_override(ID, CYCLE.HEAT)
+	CYCLE.debug_set_override(ID, CYCLE.HEAT)
 	check_eq(_heat.phase(), CYCLE.HEAT, "the heat override is the node's phase")
-	CYCLE.set_override(ID, CYCLE.DIESTRUS)
+	CYCLE.debug_set_override(ID, CYCLE.DIESTRUS)
 	check_eq(_heat.phase(), CYCLE.DIESTRUS, "the diestrus override is the node's phase")
-	CYCLE.set_override(ID, CYCLE.NORMAL)
+	CYCLE.debug_set_override(ID, CYCLE.NORMAL)
 	check_eq(_heat.phase(), CYCLE.NORMAL, "the normal override is the node's phase")
-	CYCLE.set_override(ID, "bogus")
+	CYCLE.debug_set_override(ID, "bogus")
 	check_eq(CYCLE.override_for(ID), CYCLE.NORMAL, "an unknown override name is ignored")
-	CYCLE.set_override(ID, "")
+	CYCLE.debug_set_override(ID, "")
 	check_empty(CYCLE.override_for(ID), "an empty override clears it")
 
 
 ## The idle rest is pushed when a phase change alters it; a steady phase pushes nothing. The
 ## calendar heat and the switch give the snapshot a rest value to change.
 func _check_rest() -> void:
-	CYCLE.set_override(ID, CYCLE.NORMAL)
+	CYCLE.debug_set_override(ID, CYCLE.NORMAL)
 	_heat._process(HEAT.PHASE_POLL_S)
 	_rests.clear()
-	CYCLE.set_override(ID, CYCLE.HEAT)
+	CYCLE.debug_set_override(ID, CYCLE.HEAT)
 	_heat._process(HEAT.PHASE_POLL_S)
 	check_size(_rests, 1, "entering heat pushes one rest")
 	check_approx(_rests[0], HEAT.REST_OPEN, "the heat rest is the fixed opening")
 	_heat._process(HEAT.PHASE_POLL_S)
 	check_size(_rests, 1, "a steady heat phase pushes no rest")
-	CYCLE.set_override(ID, CYCLE.DIESTRUS)
+	CYCLE.debug_set_override(ID, CYCLE.DIESTRUS)
 	_heat._process(HEAT.PHASE_POLL_S)
 	check_size(_rests, 2, "leaving heat pushes the closed rest")
 	check_approx(_rests[1], 0.0, "a diestrus rest is closed")
-	CYCLE.set_override(ID, CYCLE.NORMAL)
+	CYCLE.debug_set_override(ID, CYCLE.NORMAL)
 	_heat._process(HEAT.PHASE_POLL_S)
 	check_size(_rests, 2, "a normal phase keeps the closed rest it already had")
-	CYCLE.set_override(ID, "")
+	CYCLE.debug_set_override(ID, "")
 	_heat._process(HEAT.PHASE_POLL_S)
 	check_approx(_rests[_rests.size() - 1], HEAT.REST_OPEN,
 		"the calendar heat opens the rest once the override clears")
@@ -134,7 +134,7 @@ func _check_rest() -> void:
 ## A heat-phase burst is one to three nonzero beats, pushed once when it is scheduled; a normal
 ## phase schedules none.
 func _check_wink() -> void:
-	CYCLE.set_override(ID, CYCLE.HEAT)
+	CYCLE.debug_set_override(ID, CYCLE.HEAT)
 	_heat._process(HEAT.PHASE_POLL_S)
 	_winks.clear()
 	for _i in 240:
@@ -142,7 +142,7 @@ func _check_wink() -> void:
 	check(_winks.size() > 0, "a heat phase pushes a scheduled burst")
 	for beats: int in _winks:
 		check(beats >= 1 and beats <= 3, "a pushed heat burst is one to three beats")
-	CYCLE.set_override(ID, CYCLE.NORMAL)
+	CYCLE.debug_set_override(ID, CYCLE.NORMAL)
 	_winks.clear()
 	for _i in 24:
 		_heat._process(HEAT.PHASE_POLL_S)

@@ -74,8 +74,8 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		list.add_child(gate)
 	_build_sections(gate if gate != null else list, tab, "", player, font_size, page, ctx)
 	var host: VBoxContainer = gate if gate != null else list
-	# Build the debug body first: a tab can carry no debug rows and only actions (World), and a
-	# tab with neither must not draw an empty heading.
+	# Build the debug body first: a tab can carry no debug rows and only actions, and a tab with
+	# neither must not draw an empty heading.
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)

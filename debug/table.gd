@@ -1,26 +1,19 @@
 extends RefCounted
 ## The debug action table: the operation metadata, the wheel's pages and the pure queries over
-## them. The service's executor runs the action bodies; this module holds no state and no node.
+## them. The service's action files run the action bodies; this module holds no state and no node.
 
-## Debug actions; `method` runs on the executor. Only a settings button or a wheel slot fires
-## an action; entries sharing a `row` must stay adjacent. The game's developer console is not part
-## of this table: its own flag decides availability, and an act's control lock closes it for the
-## duration.
+## Debug actions; an id names the action file the registry runs. Only a settings button or a wheel
+## slot fires an action; entries sharing a `row` must stay adjacent. The game's developer console is
+## not part of this table: its own flag decides availability, and an act's control lock closes it for
+## the duration.
 const ACTIONS := {
 	"reload_pose": {
 		"label": "Reload posed base",
 		"help": "Re-read the active pose's authored JSON without restarting the game. A running act picks it up.",
-		"method": "action_reload_pose",
-	},
-	"pose_test_variant": {
-		"label": "Pose: test variant",
-		"help": "Toggle the internal standing_test pose in a live standing act. Logs the edge result; never ends the act.",
-		"method": "action_pose_test_variant",
 	},
 	"facesit_variant": {
 		"label": "Pose: face-sit",
 		"help": "Toggle the internal bed face-sit in a live missionary act. Refuses while the pose changes, a kiss runs or the anatomy body is unavailable; never ends the act.",
-		"method": "action_facesit_variant",
 		"panel": false,
 		"short": "Face-sit",
 		"requires": "facesit_pose",
@@ -28,40 +21,34 @@ const ACTIONS := {
 	"show_data": {
 		"label": "Show data",
 		"help": "Print the aimed mare's target, cycle, gate, act, stool, history, prompt and bed data to the debug log.",
-		"method": "action_show_data",
 		"panel": false,
 		"short": "Show data",
 	},
 	"bed_cuddle": {
 		"label": "Bed cuddle",
 		"help": "Sit or lie Anon on the bed and invite the aimed mare to the stock cuddle.",
-		"method": "action_bed_cuddle",
 		"panel": false,
 		"short": "Bed cuddle",
 	},
 	"sex_ready": {
 		"label": "Make sex-ready",
 		"help": "Clear the aimed mare's busy state, give her a dating record and a neutral mood so the act gate opens. Her romance tier is untouched.",
-		"method": "action_sex_ready",
 		"panel": false,
 		"short": "Sex ready",
 	},
 	"deep_stretch": {
 		"label": "Force deep stretch",
 		"help": "Play Idle Life's deep stretch on the aimed mare, or on the live act's pony. It interrupts her current idle and plays to the end.",
-		"method": "action_deep_stretch",
 		"panel": false,
 		"short": "Deep stretch",
 	},
 	"give_stool": {
 		"label": "Give footstool",
 		"help": "Add a footstool to Anon's briefcase.",
-		"method": "action_give_stool",
 	},
 	"cycle_heat": {
 		"label": "Force heat",
 		"help": "Put the aimed mare in heat for this session, or clear heat when she is already in it.",
-		"method": "action_toggle_heat",
 		"panel": false,
 		"short": "Force heat",
 		"phase": "heat",
@@ -71,156 +58,101 @@ const ACTIONS := {
 	"cycle_diestrus": {
 		"label": "Force diestrus",
 		"help": "Turn the aimed mare off for this session, or clear diestrus when she is already in it.",
-		"method": "action_toggle_diestrus",
 		"panel": false,
 		"short": "Force diestrus",
 		"phase": "diestrus",
 		"match_label": "Clear diestrus",
 		"match_short": "Clear diestrus",
 	},
-	"cycle_auto": {
-		"label": "Resume automatic cycle",
-		"help": "Clear the aimed mare's session override and resume her automatic estrus cycle.",
-		"method": "action_cycle_auto",
-		"tab": "world",
-		"row": "Cycle",
-		"short": "Resume auto",
-	},
-	"reset_act_history": {
-		"label": "Reset act history",
-		"help": "Clear the aimed mare's long-term act history and hurt.",
-		"method": "action_reset_act_history",
-		"tab": "world",
-		"row": "Act history",
-		"short": "Reset",
-	},
 	"force_tolerance_warning": {
 		"label": "Force neglect warning",
 		"help": "Trigger the active act's next neglect warning.",
-		"method": "action_force_tolerance_warning",
 		"panel": false,
 		"short": "Neglect warning",
 	},
 	"force_tolerance_stop": {
 		"label": "Force neglect stop",
 		"help": "Make the active mare stop the act through the neglect path.",
-		"method": "action_force_tolerance_stop",
 		"panel": false,
 		"short": "Neglect stop",
 	},
 	"force_climax": {
 		"label": "Force climax",
 		"help": "Fill the live act's meter and trigger her climax now. The act's normal climax phase runs and its climax limit still ends in the afterglow.",
-		"method": "action_force_climax",
 		"panel": false,
 		"short": "Climax",
 	},
 	"force_act_face": {
 		"label": "Force act face",
 		"help": "Cycle the game's expression faces on the active act or the aimed mare.",
-		"method": "action_force_act_face",
 		"panel": false,
 		"short": "Next face",
 	},
 	"force_glance": {
 		"label": "Glance back",
 		"help": "Turn the standing act's over-the-shoulder glance left, right or off.",
-		"method": "action_force_glance",
 		"panel": false,
 		"short": "Glance",
 		"requires": "glance_pose",
 	},
-	# integration: the generic form change. The buttons appear only while an installed source is
-	# active; the act's own handover keeps the act, and the idle action only tests the source.
+	# integration: the generic form change. The slots are act-wheel only while an installed
+	# provider is live; the act's handover owns the swap.
 	"form_true": {
 		"label": "Form: true form",
-		"help": "Ask the active shape-changing mare to show her own form. In an act the body swaps and the act continues; outside one it only changes her.",
-		"method": "action_form_true",
-		"tab": "world",
-		"row": "Form",
+		"help": "Ask the active shape-changing mare to show her own form. The body swaps and the act continues.",
+		"panel": false,
 		"short": "True form",
 		"requires": "shape_source",
 	},
 	"form_name": {
 		"label": "Form: next named shape",
-		"help": "Change her to the next shipped adult mare's shape. In an act the body swaps and the act continues; outside one it only changes her.",
-		"method": "action_form_name",
-		"tab": "world",
-		"row": "Form",
+		"help": "Change her to the next shipped adult mare's shape. The body swaps and the act continues.",
+		"panel": false,
 		"short": "Named shape",
-		"requires": "shape_source",
-	},
-	"form_idle": {
-		"label": "Form: bring her out",
-		"help": "Bring an away shape-changing mare out as she is. No act is needed; use it before a lab act.",
-		"method": "action_form_idle",
-		"tab": "world",
-		"row": "Form",
-		"short": "Bring out",
 		"requires": "shape_source",
 	},
 	# integration: one placement editor for anatomy, tail and dock. The target pill above the
 	# actions selects the global default or the pointed mare.
 	"anatomy_up": {"label": "Placement up", "help": "Move the selected placement up 5 mm.",
-		"method": "action_anatomy_up", "tab": "anatomy",
-		"row": "Placement", "short": "Up"},
+		"tab": "anatomy", "row": "Placement", "short": "Up"},
 	"anatomy_down": {"label": "Placement down", "help": "Move the selected placement down 5 mm.",
-		"method": "action_anatomy_down", "tab": "anatomy",
-		"row": "Placement", "short": "Down"},
+		"tab": "anatomy", "row": "Placement", "short": "Down"},
 	"anatomy_forward": {"label": "Placement forward", "help": "Move the selected placement forward 5 mm.",
-		"method": "action_anatomy_forward", "tab": "anatomy",
-		"row": "Placement", "short": "Forward"},
+		"tab": "anatomy", "row": "Placement", "short": "Forward"},
 	"anatomy_back": {"label": "Placement back", "help": "Move the selected placement back 5 mm.",
-		"method": "action_anatomy_back", "tab": "anatomy",
-		"row": "Placement", "short": "Back"},
+		"tab": "anatomy", "row": "Placement", "short": "Back"},
 	"anatomy_pitch_up": {"label": "Placement pitch up", "help": "Pitch the selected placement up 1 degree.",
-		"method": "action_anatomy_pitch_up", "tab": "anatomy",
-		"row": "Placement pitch", "short": "Pitch +"},
+		"tab": "anatomy", "row": "Placement pitch", "short": "Pitch +"},
 	"anatomy_pitch_down": {"label": "Placement pitch down", "help": "Pitch the selected placement down 1 degree.",
-		"method": "action_anatomy_pitch_down", "tab": "anatomy",
-		"row": "Placement pitch", "short": "Pitch −"},
+		"tab": "anatomy", "row": "Placement pitch", "short": "Pitch −"},
 	"anatomy_scale_up": {"label": "Placement bigger", "help": "Scale the selected placement up by 0.02.",
-		"method": "action_anatomy_scale_up", "tab": "anatomy",
-		"row": "Placement pitch", "short": "Bigger"},
+		"tab": "anatomy", "row": "Placement pitch", "short": "Bigger"},
 	"anatomy_scale_down": {"label": "Placement smaller", "help": "Scale the selected placement down by 0.02.",
-		"method": "action_anatomy_scale_down", "tab": "anatomy",
-		"row": "Placement pitch", "short": "Smaller"},
+		"tab": "anatomy", "row": "Placement pitch", "short": "Smaller"},
 	"tail_seat_up": {"label": "Tail placement up", "help": "Move the selected tail seat 5 mm up.",
-		"method": "action_tail_seat_up", "tab": "anatomy",
-		"row": "Placement tail", "short": "Up"},
+		"tab": "anatomy", "row": "Placement tail", "short": "Up"},
 	"tail_seat_down": {"label": "Tail placement down", "help": "Move the selected tail seat 5 mm down.",
-		"method": "action_tail_seat_down", "tab": "anatomy",
-		"row": "Placement tail", "short": "Down"},
+		"tab": "anatomy", "row": "Placement tail", "short": "Down"},
 	"tail_seat_forward": {"label": "Tail placement forward", "help": "Move the selected tail seat 5 mm toward her head.",
-		"method": "action_tail_seat_forward", "tab": "anatomy",
-		"row": "Placement tail", "short": "Fwd"},
+		"tab": "anatomy", "row": "Placement tail", "short": "Fwd"},
 	"tail_seat_back": {"label": "Tail placement back", "help": "Move the selected tail seat 5 mm toward her rump.",
-		"method": "action_tail_seat_back", "tab": "anatomy",
-		"row": "Placement tail", "short": "Back"},
+		"tab": "anatomy", "row": "Placement tail", "short": "Back"},
 	"tail_tilt_left": {"label": "Tail tilt left", "help": "Tilt the selected tail 1 degree left.",
-		"method": "action_tail_tilt_left", "tab": "anatomy",
-		"row": "Placement tail tilt", "short": "Left"},
+		"tab": "anatomy", "row": "Placement tail tilt", "short": "Left"},
 	"tail_tilt_right": {"label": "Tail tilt right", "help": "Tilt the selected tail 1 degree right.",
-		"method": "action_tail_tilt_right", "tab": "anatomy",
-		"row": "Placement tail tilt", "short": "Right"},
+		"tab": "anatomy", "row": "Placement tail tilt", "short": "Right"},
 	"tail_dock_up": {"label": "Dock placement up", "help": "Move the selected dock 5 mm toward her tail.",
-		"method": "action_tail_dock_up", "tab": "anatomy",
-		"row": "Placement dock", "short": "Up"},
+		"tab": "anatomy", "row": "Placement dock", "short": "Up"},
 	"tail_dock_down": {"label": "Dock placement down", "help": "Move the selected dock 5 mm away from her tail.",
-		"method": "action_tail_dock_down", "tab": "anatomy",
-		"row": "Placement dock", "short": "Down"},
+		"tab": "anatomy", "row": "Placement dock", "short": "Down"},
 	"tail_dock_scale_up": {"label": "Dock placement bigger", "help": "Grow the selected dock 5%.",
-		"method": "action_tail_dock_scale_up", "tab": "anatomy",
-		"row": "Placement dock", "short": "Larger"},
+		"tab": "anatomy", "row": "Placement dock", "short": "Larger"},
 	"tail_dock_scale_down": {"label": "Dock placement smaller", "help": "Shrink the selected dock 5%.",
-		"method": "action_tail_dock_scale_down", "tab": "anatomy",
-		"row": "Placement dock", "short": "Smaller"},
+		"tab": "anatomy", "row": "Placement dock", "short": "Smaller"},
 	"placement_reset": {"label": "Reset placement", "help": "Reset the selected placement to its shipped default.",
-		"method": "action_placement_reset", "tab": "anatomy",
-		"row": "Placement file", "short": "Reset"},
-	"placement_show": {"label": "Show placement", "help": "Log the selected placement and every live tail seat.",
-		"method": "action_placement_show", "tab": "anatomy",
-		"row": "Placement file", "short": "Show"},
+		"tab": "anatomy", "row": "Placement file", "short": "Reset"},
+	"placement_show": {"label": "Show placement", "help": "Show the selected placement and every live tail seat.",
+		"tab": "anatomy", "row": "Placement file", "short": "Show"},
 }
 
 ## The wheel's two context pages, clockwise from the top; the live act chooses one.
@@ -257,7 +189,7 @@ static func wheel_actions(page: String, node: Node = null) -> Array[String]:
 	return out
 
 ## The action's optional runtime gate. `shape_source` keeps the form buttons off every surface
-## until a shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its two
+## while no shape-changing source is installed; `facesit_pose` keeps the face-sit toggle on its two
 ## live poses; `glance_pose` keeps the glance toggle on a standing live act. A node that answers
 ## the gate's read may be passed; the executor is the one that does.
 static func action_available(name: String, node: Node = null) -> bool:
@@ -316,12 +248,9 @@ static func _action_text(name: String, node: Node, key: String, match_key: Strin
 static func run(name: String, node: Node) -> String:
 	if not ACTIONS.has(name):
 		return ""
-	var actions: Node = node
-	var method := str(ACTIONS[name].get("method", ""))
-	if not is_instance_valid(actions) or not actions.has_method(method):
+	if not is_instance_valid(node) or not node.has_method("debug_action"):
 		return ""
-	var result: Variant = actions.call(method)
-	return str(result) if result is String else ""
+	return str(node.call("debug_action", name))
 
 ## The wheel's open gate for one frame's facts: debug on, desktop, in a world, unpaused, desktop
 ## eye, focused window, captured cursor, no menu, no text field and the left button released.

@@ -78,7 +78,7 @@ static func override_for(id: String) -> String:
 
 
 ## Set one pony's session override, or clear it with "". Any other value is ignored.
-static func set_override(id: String, phase_name: String) -> void:
+static func debug_set_override(id: String, phase_name: String) -> void:
 	if phase_name in [HEAT, DIESTRUS, NORMAL]:
 		_overrides[id] = phase_name
 	elif phase_name.is_empty():

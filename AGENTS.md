@@ -173,6 +173,8 @@ it fixes no file name. Its public surface is the reviewed file list in
   contract or its fixtures.
 - **No global debug hotkeys.** `debug/api.gd` declares none; a debug action is a button in its
   Debug block and the game's dev keys stay the game's.
+- **Debug actions live in `debug/`, one file per action.** The executor composes and dispatches;
+  another module exposes only the debug-only primitive an action needs, named `debug_*`.
 - **Tests move with the code.** A change is not done while its suite reads the old private path,
   unless it is explicitly retargeted to the facade.
 - **A correct boundary beats a line count.** Report `act/node.gd`'s size as information, not a goal.

@@ -171,7 +171,7 @@ The body-access gate reports every raw access left in the mod and compares them 
 ## Debug surface
 
 Every public session member that exists only for debug starts with `debug_`. The production states
-never call one; the debug executor and the suites do. The body modules keep their own debug methods
+never call one; the debug actions and the suites do. The body modules keep their own debug methods
 private unless they are on the session under that prefix, and the session's debug verbs are a
 manifest: a new one is a deliberate addition, not an inferred public surface.
 

@@ -252,7 +252,7 @@ func buck_or_push() -> bool:
 
 
 ## Debug actions run from the paused settings page; the request is consumed on the next tick.
-func force(kind: String) -> bool:
+func debug_force(kind: String) -> bool:
 	if not live or stopped_by_her:
 		return false
 	_debug = kind

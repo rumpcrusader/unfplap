@@ -324,8 +324,8 @@ func apply_live_settings() -> void:
 
 
 ## Re-read the live pose's authored asset, or a candidate's, in place.
-func reload_authored(candidate: String = "") -> String:
-	return _engine.reload_authored(candidate)
+func debug_reload_authored(candidate: String = "") -> String:
+	return _engine.debug_reload_authored(candidate)
 
 
 ## Release the mouth contact while the oral turn continues.
@@ -357,8 +357,8 @@ func release_pose() -> void:
 
 
 ## Re-read the authored missionary base from disk for the debug reload action.
-static func reload_authored_base() -> String:
-	return ENGINE.reload_authored_base()
+static func debug_reload_authored_base() -> String:
+	return ENGINE.debug_reload_authored_base()
 
 
 ## One fixed step: the engine's ordered tick. The space follow belongs to `present()`, which runs it

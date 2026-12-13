@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The pose registry: the three shipped specs, the authored edge table, the unchanged public
+## The pose registry: the shipped spec table, the authored edge table, the unchanged public
 ## catalog and the table rules.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_pose_registry.gd
@@ -9,8 +9,6 @@ const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 
-const FORWARD := "standing__standing_test"
-const REVERSE := "standing_test__standing"
 const ORAL_FORWARD := "standing__standing_oral"
 const ORAL_REVERSE := "standing_oral__standing"
 const FACESIT_FORWARD := "missionary__bed_facesit"
@@ -30,8 +28,8 @@ func run() -> void:
 
 func _check_shipped() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	check(SPECS.ids() == ["missionary", "standing", "standing_test", "standing_oral",
-		"bed_facesit"], "the spec table has the two public poses and the three internal poses")
+	check(SPECS.ids() == ["missionary", "standing", "standing_oral", "bed_facesit"],
+		"the spec table has the two public poses and the two internal poses")
 	for id: String in SPECS.ids():
 		check(registry.spec(id) != null, "the registry builds a typed spec for %s" % id)
 	check(registry.spec("not_a_pose") == null, "an unknown id has no spec")
@@ -60,8 +58,7 @@ func _check_shipped() -> void:
 
 func _check_edges() -> void:
 	var registry: RefCounted = REGISTRY.new()
-	for edge_id: String in [FORWARD, REVERSE, ORAL_FORWARD, ORAL_REVERSE,
-			FACESIT_FORWARD, FACESIT_REVERSE]:
+	for edge_id: String in [ORAL_FORWARD, ORAL_REVERSE, FACESIT_FORWARD, FACESIT_REVERSE]:
 		var edge: Variant = registry.edge(edge_id)
 		check(edge != null, "%s is cached" % edge_id)
 		check(is_same(edge, registry.edge(edge_id)), "%s lookup is the same instance" % edge_id)
@@ -71,8 +68,8 @@ func _check_edges() -> void:
 
 func _check_catalog() -> void:
 	check(CATALOG.all() == ["missionary", "standing"], "CATALOG.all() is unchanged")
-	check(CATALOG.every() == ["missionary", "standing", "standing_test", "standing_oral",
-		"bed_facesit"], "CATALOG.every() carries the three internal poses")
+	check(CATALOG.every() == ["missionary", "standing", "standing_oral", "bed_facesit"],
+		"CATALOG.every() carries the two internal poses")
 	var public_ids: Array = CATALOG.all().duplicate()
 	public_ids.sort()
 	var blocks: Array = SHIPPED_DATA.characters_block("default.poses").keys()
@@ -107,7 +104,7 @@ func _check_defaults() -> void:
 	for id: String in CATALOG.all():
 		check(SPECS.is_public(id) and SPECS.is_offerable(id),
 			"a public pose is offerable: " + id)
-	for id: String in [CATALOG.STANDING_TEST, CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT]:
+	for id: String in [CATALOG.STANDING_ORAL, CATALOG.BED_FACESIT]:
 		check(not SPECS.is_public(id) and not SPECS.is_offerable(id),
 			"an internal pose is not offerable: " + id)
 		check(CATALOG.defaults(id).is_empty() and not CATALOG.POSE_KEYS.has(id),

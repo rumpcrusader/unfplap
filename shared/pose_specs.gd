@@ -9,9 +9,6 @@ const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 
 const MISSIONARY := "missionary"
 const STANDING := "standing"
-## An internal debug pose: it inherits `standing`'s geometry, driver and profiles, and is not a
-## public pose, an offer or a settings template. `CATALOG.every()` alone carries it.
-const STANDING_TEST := "standing_test"
 ## The standing oral pose: an internal procedural delta on `standing`. It is reached only by the
 ## authored oral edges, is not an offer and has no settings template of its own.
 const STANDING_ORAL := "standing_oral"
@@ -94,40 +91,6 @@ const SPECS := {
 		"views": ["desktop", "vr"],
 		"public": true,
 		"offerable": true,
-	},
-	STANDING_TEST: {
-		"id": STANDING_TEST,
-		"display_name": "Standing test",
-		"family": "standing",
-		"frame": "ground",
-		"base": STANDING,
-		"asset": "",
-		"delta": "",
-		"driver": "",
-		"start": {"setup": "standing_place"},
-		"settings_group": "standing",
-		"game_posture": "stand",
-		"drive_policy": "standing",
-		"anon": {"mode": "player_body", "profile": "standing"},
-		"contact": {"kind": "opening", "aim": "part", "trims": "standing"},
-		"camera": {"profile": "standing_procedural", "facing": "standing", "eye": "player"},
-		"hands": {"path": "standing"},
-		"controls": {"set": "standing_test"},
-		"audio": {"impact": "standing", "speech": "act"},
-		"afterglow": {"profile": "standing", "close_window": true},
-		"presentation": {
-			"profile": "standing_test", "hud_label": "Test", "tail": "pose",
-			"wings": "hold", "kiss": "standing", "lean": "standing",
-		},
-		"scene": {
-			"frame": "ground", "requires_bed": false, "sources": [],
-			"stool": true, "standing_free": true,
-		},
-		"modifiers": {"profile": "standing"},
-		"forms": ["human", "pony"],
-		"views": ["desktop", "vr"],
-		"public": false,
-		"offerable": false,
 	},
 	STANDING_ORAL: {
 		"id": STANDING_ORAL,
@@ -218,7 +181,6 @@ const CONTROL_SETS := {
 		ACT_COMMANDS.THRUST, ACT_COMMANDS.LEAN, ACT_COMMANDS.CARESS, ACT_COMMANDS.KISS,
 		ACT_COMMANDS.ORAL, ACT_COMMANDS.HOLE, ACT_COMMANDS.END,
 	],
-	STANDING_TEST: [ACT_COMMANDS.END],
 	STANDING_ORAL: [ACT_COMMANDS.ORAL, ACT_COMMANDS.END],
 	"facesit": [ACT_COMMANDS.THRUST, ACT_COMMANDS.LEAN, ACT_COMMANDS.CARESS,
 		ACT_COMMANDS.END],
@@ -240,7 +202,7 @@ const NO_START := {"setup": ""}
 
 ## The shipped spec ids, in table order.
 static func ids() -> Array[String]:
-	return [MISSIONARY, STANDING, STANDING_TEST, STANDING_ORAL, BED_FACESIT]
+	return [MISSIONARY, STANDING, STANDING_ORAL, BED_FACESIT]
 
 
 ## The raw spec dictionary for `id`, or `{}` when the table has no row.

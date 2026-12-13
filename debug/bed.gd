@@ -62,8 +62,8 @@ static func rows(target: Node) -> Array[String]:
 
 
 ## The wheel action: set the bed up and hand the mare to the stock accept path.
-static func invite(host: Node, target: Node) -> String:
-	if not is_instance_valid(host) or not is_instance_valid(target) or not target is Node3D:
+static func invite(tree: SceneTree, target: Node) -> String:
+	if tree == null or not is_instance_valid(target) or not target is Node3D:
 		return "No mare under the crosshair."
 	var pony := target as Node3D
 	var bed := find_bed()
@@ -77,8 +77,8 @@ static func invite(host: Node, target: Node) -> String:
 	notes.append("idle=" + PONY.idle(pony))
 	if _needs_transport(pony, bed):
 		notes.append("transport=" + _bring_to_bed(pony, rest))
-		await host.get_tree().create_timer(0.7).timeout
-		if not _alive(host, target, rest):
+		await tree.create_timer(0.7).timeout
+		if not _alive(tree, target, rest):
 			return "Bed cuddle interrupted."
 		# Recompute once she is inside: the first pass ran outside the house, where the
 		# bed-front height test cannot match her floor.
@@ -88,8 +88,8 @@ static func invite(host: Node, target: Node) -> String:
 	if _player_lying():
 		# Let the reclined avatar settle before inviting: the snuggle support takes its landing
 		# height from the avatar's hip and head targets.
-		await host.get_tree().create_timer(1.2).timeout
-		if not _alive(host, target, rest):
+		await tree.create_timer(1.2).timeout
+		if not _alive(tree, target, rest):
 			return "Bed cuddle interrupted."
 	notes.append("state=" + state_text(pony, rest))
 	if not _player_lying():
@@ -280,9 +280,8 @@ static func _cuddle_session(pony: Node3D) -> bool:
 	return session != null and bool(session.get("enabled"))
 
 
-static func _alive(host: Node, target: Node, rest: Node3D) -> bool:
-	return is_instance_valid(host) and is_instance_valid(target) and is_instance_valid(rest) \
-		and host.is_inside_tree()
+static func _alive(tree: SceneTree, target: Node, rest: Node3D) -> bool:
+	return tree != null and is_instance_valid(target) and is_instance_valid(rest)
 
 
 static func _report(pony: Node3D, accepted: bool, rows: Array[String]) -> String:

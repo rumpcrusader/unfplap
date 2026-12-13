@@ -8,12 +8,10 @@ const SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
 const TRANSITION_SPEC := preload("res://mods/unfplap/act/pose/transition_spec.gd")
 const STATE := preload("res://mods/unfplap/act/pose/pose_state.gd")
 
-const FORWARD := "standing__standing_test"
-const REVERSE := "standing_test__standing"
-const FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/standing__standing_test.json"
-const REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/standing_test__standing.json"
-const ORAL_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/standing__standing_oral.json"
-const ORAL_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/standing_oral__standing.json"
+const FORWARD := "standing__standing_oral"
+const REVERSE := "standing_oral__standing"
+const FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/standing__standing_oral.json"
+const REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/standing_oral__standing.json"
 const FACESIT_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/missionary__bed_facesit.json"
 const FACESIT_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/bed_facesit__missionary.json"
 
@@ -94,9 +92,45 @@ func _row(name: String, template: String, forms: Array, views: Array) -> Diction
 	return row
 
 
+## One synthetic hold/switch edge: the shipped oral edge has its own run checks below, so this
+## keeps the generic clock, event and switch coverage independent of the authored document.
+func _generic() -> Dictionary:
+	return {
+		"id": FORWARD,
+		"from": SPECS.STANDING,
+		"to": SPECS.STANDING_ORAL,
+		"requires": {"features": [], "consent": "", "forms": ["human", "pony"],
+			"views": ["desktop", "vr"]},
+		"duration": 0.6,
+		"easing": "smoothstep",
+		"channels": {
+			"base": {"kind": "hold"},
+			"anon": {"kind": "hold"},
+			"contact": {"kind": "hold"},
+			"camera": {"kind": "hold"},
+			"controls": {"kind": "switch", "at": 0.0, "set": "standing_oral"},
+			"audio": {"kind": "hold"},
+			"presentation": {"kind": "switch", "at": 0.0, "profile": "standing_oral"},
+		},
+		"constraints": [],
+		"events": [{"at": 0.0, "kind": "status", "value": "test"}],
+	}
+
+
+func _generic_reverse() -> Dictionary:
+	var data := _generic()
+	data["id"] = REVERSE
+	data["from"] = SPECS.STANDING_ORAL
+	data["to"] = SPECS.STANDING
+	(data["channels"]["controls"] as Dictionary)["set"] = SPECS.STANDING
+	(data["channels"]["presentation"] as Dictionary)["profile"] = SPECS.STANDING
+	data["events"] = [{"at": 0.0, "kind": "status", "value": "standing"}]
+	return data
+
+
 func _check_runs() -> void:
-	var forward := _forward()
-	var run: Variant = STATE.start_edge(forward, SPECS.STANDING, SPECS.STANDING_TEST)
+	var forward := _generic()
+	var run: Variant = STATE.start_edge(forward, SPECS.STANDING, SPECS.STANDING_ORAL)
 	check(run != null, "the forward edge starts")
 	if run != null:
 		check(near(run.duration, 0.6), "the forward clock is the edge duration")
@@ -121,7 +155,7 @@ func _check_runs() -> void:
 		run.tick(0.6)
 		check(run.events().is_empty(), "a completed forward edge fires no event")
 		check(run.switches().is_empty(), "a completed forward edge fires no switch")
-	var reverse := _document(REVERSE)
+	var reverse := _generic_reverse()
 	var reverse_channels: Dictionary = reverse.get("channels", {})
 	var controls: Dictionary = reverse_channels.get("controls", {})
 	var presentation: Dictionary = reverse_channels.get("presentation", {})
@@ -129,7 +163,7 @@ func _check_runs() -> void:
 		"the reverse controls switch points at standing")
 	check(str(presentation.get("profile", "")) == SPECS.STANDING,
 		"the reverse presentation switch points at standing")
-	var backward: Variant = STATE.start_edge(reverse, SPECS.STANDING_TEST, SPECS.STANDING)
+	var backward: Variant = STATE.start_edge(reverse, SPECS.STANDING_ORAL, SPECS.STANDING)
 	check(backward != null, "the reverse edge starts")
 	if backward != null:
 		backward.tick(0.0)
@@ -146,8 +180,8 @@ func _check_runs() -> void:
 
 
 func _check_oral_documents() -> void:
-	var forward := _read(ORAL_FORWARD_PATH)
-	var reverse := _read(ORAL_REVERSE_PATH)
+	var forward := _read(FORWARD_PATH)
+	var reverse := _read(REVERSE_PATH)
 	var requires: Dictionary = forward.get("requires", {})
 	check(requires.get("features") == ["anatomy_oral"],
 		"the oral forward edge needs the anatomy feature")
@@ -165,7 +199,7 @@ func _check_oral_documents() -> void:
 
 
 func _check_oral_runs() -> void:
-	var forward := _read(ORAL_FORWARD_PATH)
+	var forward := _read(FORWARD_PATH)
 	var run: Variant = STATE.start_edge(forward, SPECS.STANDING, SPECS.STANDING_ORAL)
 	check(run != null, "the oral forward edge starts")
 	if run == null:
@@ -196,7 +230,7 @@ func _check_oral_runs() -> void:
 	run.tick(0.1)
 	check(run.events().is_empty(), "a completed oral edge fires no second event")
 
-	var reverse := _read(ORAL_REVERSE_PATH)
+	var reverse := _read(REVERSE_PATH)
 	var back: Variant = STATE.start_edge(reverse, SPECS.STANDING_ORAL, SPECS.STANDING)
 	check(back != null, "the oral reverse edge starts")
 	if back == null:

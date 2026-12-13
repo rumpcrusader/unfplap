@@ -7,7 +7,6 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
-const BOND_RECORD := preload("res://mods/unfplap/shared/bond_record.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/pony")
 
@@ -132,22 +131,19 @@ static func _bonds(pony: Node3D) -> Object:
 	return WORLD.relationship().bonds_of(pony)
 
 
-## Raise the stage to dating unless she is already dating, engaged or married.
-static func _raise_stage(record: BOND_RECORD) -> String:
-	var before := record.stage
-	if before in KEPT_STAGES:
-		return "stage %s (kept)" % before
-	record.stage = "dating"
-	return "stage %s -> dating" % before
-
-
 ## Write the game's own bond record. The row is the save field the relationship runtime reads;
-## this is a debug cheat. The caller has already proved the store can take it.
+## this is a debug cheat. The caller has already proved the store can take it. A dating, engaged
+## or married mare keeps her stage; anyone else is raised to dating.
 static func _write_record(pony: Node3D, id: String) -> Array[String]:
 	var out: Array[String] = []
 	var bonds := _bonds(pony)
 	var record := WORLD.relationship().record(bonds, id)
-	out.append("record=" + _raise_stage(record))
+	var before := record.stage
+	if before in KEPT_STAGES:
+		out.append("record=stage %s (kept)" % before)
+	else:
+		record.stage = "dating"
+		out.append("record=stage %s -> dating" % before)
 	record.familiarity = maxf(record.familiarity, FAMILIARITY_FLOOR)
 	record.trust = maxf(record.trust, TRUST_FLOOR)
 	record.together_s = maxf(record.together_s, TOGETHER_FLOOR_S)

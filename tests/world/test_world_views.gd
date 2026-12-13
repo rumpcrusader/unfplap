@@ -245,9 +245,13 @@ class FakeBonds extends RefCounted:
 	var spaces: Array = []
 	var romance := true
 	var day_now := 12.5
+	var anger_now := 0.0
 
 	func record_for(id: String) -> Dictionary:
 		return rows.get(id, {})
+
+	func anger(_id: String) -> float:
+		return anger_now
 
 	func eligible_for_romance(_id: String) -> bool:
 		return romance
@@ -626,7 +630,8 @@ func _check_relationship_mods_affection() -> void:
 	runtime.ladders["rarity"] = {"friendship": {"name": "close", "level": 3},
 		"love": {"name": "dating", "level": 2}}
 	root.add_child(runtime)
-	bonds.rows["rarity"] = {"stage": "dating", "anger": 0.5, "affection": 7}
+	bonds.rows["rarity"] = {"stage": "dating", "experiences": {"first": 1}, "affection": 7}
+	bonds.anger_now = 40.0
 	var pony := FIXTURE.FakeBody.new()
 	root.add_child(pony)
 	pony.set_meta("relationship_runtime", runtime)
@@ -652,8 +657,12 @@ func _check_relationship_mods_affection() -> void:
 	check(relations.bonds_of(pony) == bonds, "the view reads the store she carries")
 	check(relations.bonds_of(stranger) == null, "a pony with no store answers null")
 	var record := relations.record(bonds, "rarity")
-	check(record.stage == "dating" and is_equal_approx(record.anger, 0.5),
-		"the view reads one bond record")
+	check(record.stage == "dating" and is_equal_approx(record.anger, 40.0),
+		"the view reads one bond record and her live anger")
+	var written := record.to_row()
+	check(int(written.get("affection", 0)) == 7
+		and (written.get("experiences", {}) as Dictionary).has("first"),
+		"a key the record does not model survives the write back")
 	check(relations.eligible_for_romance(bonds, "rarity"), "the store's romance test answers")
 	check(relations.welcomes(bonds, "rarity", "kiss"), "the store's welcome answers")
 	check(not relations.welcomes(bonds, "rarity", "smack"), "another kind is not welcomed")
@@ -776,7 +785,8 @@ func _check_relationship_mods_affection() -> void:
 		"an unbound relationship answers no runtime, store or ladder")
 	check(bare.bonds_of(pony) == bonds and bare.love_name(pony, "rarity") == "dating",
 		"the pony-keyed reads still answer while she carries the store")
-	check(bare.record(null, "rarity").rows.is_empty()
+	var empty := bare.record(null, "rarity")
+	check(empty.rows.is_empty() and is_equal_approx(empty.anger, 0.0)
 		and not bare.eligible_for_romance(null, "rarity"), "no store answers an empty record")
 	check(not bare.welcomes(null, "rarity", "kiss") and is_nan(bare.day(null)),
 		"no store welcomes nothing and has no day")

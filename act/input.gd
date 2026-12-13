@@ -14,6 +14,10 @@ const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const ANATOMY_STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const BODY_SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
@@ -269,31 +273,33 @@ class AutoPanel extends RefCounted:
 		return actions
 
 
-## The live pose read model, the act context and the viewport the raw decode needs. Two views only:
-## the pose view is stable for the act and the context supplies the lean and her climax count.
+## The live pose read model and the typed handles the decode reads: the camera's lean and free
+## look, his live shaft and the body session's kiss latch. The viewport is where a raw event is
+## marked handled.
 var _view: POSE_VIEW = null
-var _ctx_ref: WeakRef = null
-
-
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+var _camera: CAMERA = null
+## His live anatomy, through the act's own stage: the shaft scale the depth mirror uses.
+var _stage: ANATOMY_STAGE = null
+## The act's body session, read for the kiss latch only; null before the body is built.
+var _body: BODY_SESSION = null
+## The player's stable body handle: the seated hold, the movement hold and their release.
+var _player: PLAYER_BODY = null
 
 
 ## The body's kiss latch or its stock release; false outside an act or before the session is built.
 func _kiss_shown() -> bool:
-	if _ctx() == null or _ctx().body_session == null:
+	if _body == null:
 		return false
-	return _ctx().body_session.kiss_shown() or _ctx().body_session.kiss_active()
+	return _body.kiss_shown() or _body.kiss_active()
 
 var _viewport: Viewport = null
-## The Act's state name and her climax count, pushed by the Act node; a bare part reads the
-## context instead. The empty name means the act is already running.
+## The Act's state name, pushed by the Act node; the frame's phase word and the hold policy read it.
+## The empty name means the act is already running.
 var _phase := ""
 var _phase_set := false
 var _climaxes := 0
-var _climaxes_set := false
+## The Act's last frame said the live state is in its climax phase.
+var _climax := false
 var _suspended := false
 ## The VR right primary reads as the act-key hold; the VR module pushes it.
 var _vr_hold := false
@@ -336,20 +342,29 @@ var _started := false
 var _movement_held := false
 
 
-func _init() -> void:
-	_thrust.shaft_length = Callable(self, "_shaft_length")
-	_thrust.pose_family = Callable(self, "_pose_family")
+func _init(player: PLAYER_BODY = null) -> void:
+	_player = player
 
 
-## Bind the act's pose view and its typed read model. Either may arrive later; a part without them
-## still decodes the mouse and the keys, it only loses the live presentation reads.
-func bind(view: POSE_VIEW = null, ctx: T.Context = null) -> void:
+## Bind the typed handles the decode reads and open the act's input state. Any handle may arrive
+## null; a part without them still decodes the mouse and the keys, it only loses the live
+## presentation reads.
+func bind(view: POSE_VIEW = null, camera: CAMERA = null, stage: ANATOMY_STAGE = null) -> void:
 	if view != null:
 		_view = view
-	if ctx != null:
-		_ctx_ref = weakref(ctx)
+	if camera != null:
+		_camera = camera
+	if stage != null:
+		_stage = stage
 	if not _started:
 		start_act()
+	_thrust.frame(_shaft_length(), _pose_family())
+
+
+## Bind the act's body session, the kiss latch's one owner. The Act builds it after the parts, so
+## the handle lands here.
+func bind_body(session: BODY_SESSION) -> void:
+	_body = session
 
 
 ## One new act: the band, the pace and the shape begin from the shipped settings, off and closed.
@@ -393,11 +408,10 @@ func set_phase(name: String) -> void:
 	_phase_set = true
 
 
-## Her climax count, so the act-key hold knows afterglow from cancel. A part without a context also
-## needs this; it is the live count, not the limit.
+## Her climax count, so the act-key hold knows afterglow from cancel. It is the live count, not the
+## limit, and the Act pushes it every step.
 func set_climaxes(count: int) -> void:
 	_climaxes = count
-	_climaxes_set = true
 
 
 ## A body swap suspends the act; the hold, the layer, the kiss and the stroke stop until resume.
@@ -443,6 +457,30 @@ func poll(dt: float) -> void:
 	_auto_layer_tick(dt)
 	_kiss_tick()
 	_auto_advance(dt)
+
+
+## The fixed step's verbs, written into the Act's frame record after the Act has cleared it. The
+## caress keys stay raw physical state and the auto layer freezes them, so the hands read them off
+## the frame instead of polling; the rest of the step is still `poll`, the one owner of the act's
+## own keys. The kiss and the auto readout are the part's own records, so the frame carries them
+## for a consumer that reads the step instead of the part.
+func tick(tick: T.Tick) -> void:
+	_climax = tick.climax
+	_thrust.frame(tick.shaft_length, _pose_family())
+	poll(tick.dt)
+	tick.input_caress_left = Input.is_physical_key_pressed(KEY_A)
+	tick.input_caress_right = Input.is_physical_key_pressed(KEY_D)
+	tick.input_caress_move_left = Input.is_physical_key_pressed(KEY_Z)
+	tick.input_caress_move_right = Input.is_physical_key_pressed(KEY_C)
+	tick.input_lean = _lean_vector()
+	tick.input_mouse_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	tick.frozen = auto_panel_open()
+	tick.input_suspended = _suspended
+	tick.input_auto = _auto
+	if _kiss != null:
+		tick.input_kiss.start = _kiss.start
+		tick.input_kiss.stop = _kiss.stop
+		tick.input_kiss.side = _kiss.side
 
 
 ## One raw input event while the act is live. Returns true when the act consumed it; the caller may
@@ -546,7 +584,23 @@ func auto_panel_open() -> bool:
 
 ## True while the debug free look owns the camera; the mouse thrust is off.
 func free_look_active() -> bool:
-	return _ctx() != null and bool(_ctx().camera.free_look_active())
+	return _camera != null and _camera.free_look_active()
+
+
+## The raw lean keys as (side, forward). This part is the only reader of the act's own keys, so the
+## camera consumes the pair off the frame instead of sampling them itself.
+static func _lean_vector() -> Vector2:
+	var side := 0.0
+	if Input.is_physical_key_pressed(KEY_Q):
+		side -= 1.0
+	if Input.is_physical_key_pressed(KEY_E):
+		side += 1.0
+	var forward := 0.0
+	if Input.is_action_pressed("move_forward"):
+		forward -= 1.0
+	if Input.is_action_pressed("move_back"):
+		forward += 1.0
+	return Vector2(side, forward)
 
 
 ## Switch the automatic stroke on or off from the hand's current depth.
@@ -566,9 +620,9 @@ func _active() -> bool:
 	return _phase_name() == "Progress"
 
 
-## True during Progress's climax phase, where the input keeps only the polled actions.
+## True during Progress's climax phase, as the Act's last frame reported it.
 func _is_climax() -> bool:
-	return _ctx() != null and _ctx().climax
+	return _climax
 
 
 func _pose_family() -> String:
@@ -581,15 +635,13 @@ func _mouth_contact() -> bool:
 
 ## His visible shaft length in metres, through the act's anatomy node when it is live.
 func _shaft_length() -> float:
-	var ctx := _ctx()
-	if ctx == null or ctx.anatomy_stage == null:
-		return 0.0
-	var anon := ctx.anatomy_stage.anon()
+	var anon := _stage.anon() if _stage != null else null
 	return anon.shaft_length_m() if anon != null else 0.0
 
 
 ## The mouse's vertical travel as hip travel. Readiness owns the depth clamp at the tracker.
 func _mouse_thrust(relative_y: float) -> void:
+	_thrust.frame(_shaft_length(), _pose_family())
 	var before := _thrust.depth
 	var metres := THRUST.pixels_to_metres(relative_y, C.pixels_per_cm, C.orientation == "up")
 	_thrust.set_penetration(_thrust.penetration_m + metres, _clock)
@@ -644,11 +696,9 @@ func _hold_act_tick(delta: float) -> void:
 		_hold = true
 
 
-## Her live climax count: the Act's push, or the value the Act keeps live.
+## Her live climax count, pushed by the Act every step.
 func _hold_climaxes() -> int:
-	if _climaxes_set or _ctx() == null:
-		return _climaxes
-	return _ctx().readiness.climaxes() if _ctx() != null and _ctx().readiness != null else 0
+	return _climaxes
 
 
 func _reset_hold() -> void:
@@ -733,17 +783,17 @@ func _latched_side() -> float:
 
 
 func _lean_side() -> float:
-	return float(_ctx().camera.lean_side) if _ctx() != null else 0.0
+	return float(_camera.lean_side) if _camera != null else 0.0
 
 
 ## The side lean the camera is showing: the kiss trigger's authority.
 func _lean_view_side() -> float:
-	return float(_ctx().camera.lean_view_side) if _ctx() != null else 0.0
+	return float(_camera.lean_view_side) if _camera != null else 0.0
 
 
 ## The forward lean the camera is showing, including the idle sway.
 func _shot_lean() -> float:
-	return float(_ctx().camera.shot_lean) if _ctx() != null else 0.0
+	return float(_camera.shot_lean) if _camera != null else 0.0
 
 
 ## Turn it on from the hand's current share, or off.
@@ -938,7 +988,7 @@ func _keep_mouse_captured() -> bool:
 ## physical key every frame, so this is the act's per-frame writer; the player initiator keeps the
 ## idle value and writes it back once the lock is free.
 func _hold_seated_q() -> void:
-	var player := _ctx().player if _ctx() != null else null
+	var player := _player
 	if player == null or not player.live():
 		return
 	if player.seat() != null:
@@ -946,7 +996,7 @@ func _hold_seated_q() -> void:
 
 
 func _hold_movement() -> void:
-	var player := _ctx().player if _ctx() != null else null
+	var player := _player
 	if player == null or not player.live():
 		return
 	# Keep the camera free but stop walking, jumping, and couch-sleep toggles.
@@ -961,7 +1011,7 @@ func _release_movement() -> void:
 	if not _movement_held:
 		return
 	_movement_held = false
-	var player := _ctx().player if _ctx() != null else null
+	var player := _player
 	if player == null or not player.live():
 		return
 	player.set_kiss_hold(false)

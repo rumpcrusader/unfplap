@@ -2,31 +2,21 @@ extends RefCounted
 ## The caress debug overlay: path anchors, contact target and the actual hand.
 
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 
-## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
-var _host_ref: WeakRef = null
 var _draw_mesh: MeshInstance3D = null
 var _depth_mesh: MeshInstance3D = null
 var _immediate: ImmediateMesh = null
 
 
-func _init(port: PORT) -> void:
-	_host_ref = weakref(port)
-
-
-## The coordinator, or null once it has released this module.
-func _host() -> PORT:
-	return _host_ref.get_ref() as PORT
-
-
-func draw(path: PATH_BASE, side: MODEL.Side, chosen: MODEL.DebugState,
-		target: Transform3D) -> void:
-	var host := _host()
-	if host == null or not host.debug():
+## Draw one hand's chain and contact under the body. The overlay hangs off the presented body's
+## scene, so this is the one place in the package that needs her node.
+func draw(body: Body, hand: Transform3D, path: PATH_BASE, side: MODEL.Side,
+		chosen: MODEL.DebugState, target: Transform3D) -> void:
+	if body == null or not body.live():
 		return
-	var pony := host.pony()
+	var pony := body.node()
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return
 	if path == null:
@@ -68,7 +58,6 @@ func draw(path: PATH_BASE, side: MODEL.Side, chosen: MODEL.DebugState,
 		_segment(immediate, target.origin, target.origin + target.basis.y * 0.06,
 			Color(1.0, 0.55, 0.15))
 	# White is the actual hand palm; gray is the gap between it and the requested target.
-	var hand := host.hand_frame(side)
 	if hand.is_finite() and hand.origin.length_squared() > 0.0001:
 		_cross(immediate, hand.origin, Color.WHITE, 0.045)
 		if target.is_finite():

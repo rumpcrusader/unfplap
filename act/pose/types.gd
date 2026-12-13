@@ -11,9 +11,47 @@ const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const DIAG := preload("res://mods/unfplap/act/pose/diagnostics.gd")
+const Types := preload("res://mods/unfplap/shared/types.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
+const Camera := preload("res://mods/unfplap/act/camera/camera.gd")
+const Placement := preload("res://mods/unfplap/act/pose/placement.gd")
+const Stool := preload("res://mods/unfplap/act/stool.gd")
+const AnatomyStage := preload("res://mods/unfplap/act/anatomy_stage.gd")
+const Readiness := preload("res://mods/unfplap/act/readiness/part.gd")
+const ActInput := preload("res://mods/unfplap/act/input.gd")
+const BodySession := preload("res://mods/unfplap/act/body/session.gd")
+const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 
 ## The pose's phase. `NONE` is the absence of a pose, not a state class; request is the entry.
 enum Phase { NONE, ENTERING, STEADY, TRANSITIONING, EXITING }
+
+
+## The typed handles and plain values the pose package reads. The Act fills it as each body-bound
+## part appears and hands the one record to the package, so a part built early still sees a later
+## handle. A handle left null is the part this act does not run, so a suite's partial fixture needs
+## no placeholder. It is a record of handles, never the Act's context: the per-frame values arrive
+## on the tick.
+class PoseBindings extends RefCounted:
+	## Her stable presented-body handle and the player's stable rig handle.
+	var body: Body = null
+	var player: PlayerBody = null
+	var camera: Camera = null
+	## The pose part itself, the one handle the placement, the standing body and the contact
+	## drivers reach their own read model through. The session writes it at construction.
+	var pose: Pose = null
+	var pose_view: PoseView = null
+	var placement: Placement = null
+	var stool: Stool = null
+	var anatomy_stage: AnatomyStage = null
+	var readiness: Readiness = null
+	var input: ActInput = null
+	var body_session: BodySession = null
+	var dialogue: Dialogue = null
+	var mare_id := ""
+	var request: Types.ActStartRequest = null
+	## The act's fixed step, for a part the pose driver calls outside the tick.
+	var physics_delta := 0.0
 
 
 ## One pose request's verdict; `ok` is true only for the accepted code.
@@ -234,8 +272,13 @@ class Pose extends RefCounted:
 	@abstract
 	func update(dt: float) -> void
 
+	## One fixed step with the frame's record: the update work, then the pose group this part owns.
 	@abstract
-	func present() -> void
+	func tick(tick: T.Tick) -> void
+
+	## One render frame. It reads the live view the tick settled, not the record.
+	@abstract
+	func present(tick: T.Tick) -> void
 
 	## The entrance or transition blend is done.
 	@abstract
@@ -282,8 +325,10 @@ class Pose extends RefCounted:
 	@abstract
 	func rebind_contacts(view: PoseView) -> void
 
+	## Point the package at the Act's typed handles. The Act fills the record after every part
+	## exists and calls this once; a session built without one keeps an empty record.
 	@abstract
-	func bind_ctx(ctx: T.Context) -> void
+	func bind(bindings: PoseBindings) -> void
 
 	## The standing tail, the act's Anon body and the asset/rig verdict handles.
 	@abstract

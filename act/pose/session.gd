@@ -40,17 +40,18 @@ var _phase_left := 0.0
 var _engine: ENGINE = null
 var _view: POSE_VIEW = null
 var _mare: Node3D = null
-## The pose read model. The Act may hand its own record; a standalone session keeps a private one
-## that carries only the pair, so no act context is required to run the pose.
-var _ctx_ref: WeakRef = null
-## A standalone session's own context, kept strongly; the Act's is only weakly referenced.
-var _owned_ctx: T.Context = null
+## The typed handles the pose package reads. The Act fills the record; a standalone session keeps
+## an empty one, so no Act is required to run the pose. The record is the engine's and the parts'
+## one view of the Act, and the release breaks it with the rest of the graph.
+var _bindings_ref: WeakRef = null
+## A standalone session's own record, kept strongly; the Act's is only weakly referenced.
+var _owned_bindings: PT.PoseBindings = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 ## The one start aim the Act's Start measures; the idle default is the head's own forward.
 var _look := Vector3.ZERO
 var _camera_at := Vector3.INF
@@ -60,26 +61,29 @@ var _pose_id := ""
 var _family := ""
 
 
-func _init(mare: Node = null, ctx: T.Context = null, host: Node = null) -> void:
+func _init(mare: Node = null, bindings: PT.PoseBindings = null, host: Node = null) -> void:
 	_mare = mare as Node3D if is_instance_valid(mare) else null
-	if ctx != null:
-		_ctx_ref = weakref(ctx)
+	if bindings != null:
+		_bindings_ref = weakref(bindings)
 	else:
-		_owned_ctx = T.Context.new()
-		_ctx_ref = weakref(_owned_ctx)
-	_engine = ENGINE.new(_ctx(), host)
+		_owned_bindings = PT.PoseBindings.new()
+		_bindings_ref = weakref(_owned_bindings)
+	_bindings().pose = self
+	_engine = ENGINE.new(_bindings(), host)
 	if is_instance_valid(_mare):
 		_engine.bind_body(_mare)
 	_view = _engine.view()
 
 
-## Re-bind the act's typed read model. The Act fills it before the first request; the pair stays the
-## session's own, so a body swap only needs `bind_body`.
-func bind_ctx(ctx: T.Context) -> void:
-	if _ctx() == null:
+## Point the package at the Act's typed handles. The Act fills the record after every body-bound
+## part exists; the pair stays the session's own, so a body swap only needs `bind_body`.
+func bind(bindings: PT.PoseBindings) -> void:
+	if _bindings() == null or bindings == null:
 		return
-	_ctx_ref = weakref(ctx)
-	_engine.bind_ctx(_ctx())
+	_owned_bindings = null
+	_bindings_ref = weakref(bindings)
+	bindings.pose = self
+	_engine.bind(bindings)
 
 
 ## The standing body sway's last world offset, or zero while no sway is installed.
@@ -164,6 +168,14 @@ func exit() -> bool:
 	return true
 
 
+## One fixed step for the Act: the engine's ordered tick, then the pose group this part owns into
+## the frame's record. The hands and the presentation read the family, contact and path from the
+## same step the engine just ticked.
+func tick(tick: T.Tick) -> void:
+	update(tick.dt)
+	_fill_tick(tick)
+
+
 func update(dt: float) -> void:
 	match _phase:
 		PT.Phase.NONE:
@@ -188,7 +200,7 @@ func update(dt: float) -> void:
 				_release()
 
 
-func present() -> void:
+func present(_tick: T.Tick) -> void:
 	if _phase == PT.Phase.NONE:
 		return
 	_engine.follow_space(str(_view.family))
@@ -367,6 +379,20 @@ func _tick(dt: float) -> void:
 	_engine.tick(dt)
 
 
+## The frame's pose group, written from the read model this part owns. The view is the one object
+## `view()` hands a consumer, so the record points at it rather than copying it.
+func _fill_tick(tick: T.Tick) -> void:
+	tick.pose_view = _view
+	if _view == null:
+		return
+	tick.pose_id = _view.id
+	tick.pose_family = _view.family
+	tick.pose_contact = _view.contact_kind
+	tick.pose_path = str(_view.hands.get("path", ""))
+	tick.pose_state = _view.pose_state
+	tick.pose_weight = _view.weight
+
+
 ## The settled exit: the pose-scope steps, the final clear and the bone snapshot restore, in the
 ## order the one teardown built them, then the break that lets the session go.
 func _release() -> void:
@@ -382,6 +408,11 @@ func _release() -> void:
 ## every node. The engine stays reachable so a late facade call reads an inert pose; a second call
 ## changes nothing.
 func _release_graph() -> void:
+	var bindings := _bindings()
+	if bindings != null and bindings.pose == self:
+		bindings.pose = null
+	_owned_bindings = null
+	_bindings_ref = null
 	if _engine == null:
 		return
 	_engine.release()

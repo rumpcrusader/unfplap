@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## a pony on a bed slides a little along the mattress on each thrust and nods her head, instead
 ## of rocking her chest forward and back over planted hooves.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -17,19 +17,21 @@ const NOD_DAMPING := 15.0
 const SLIDE_SIGN := -1.0
 
 var mare: Node3D
-## The typed act view: the live state and depth. Absent outside an act.
-var _ctx_ref: WeakRef = null
+## The pose bindings the session hands the live view state and depth through. Held weakly, so the
+## modifier never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
 
 
-## Point the modifier at the act's context; the session binds once it installs the modifier.
-func bind(ctx: T.Context) -> void:
-	_ctx_ref = weakref(ctx)
+
+## Point the modifier at the pose bindings; the session binds once it installs the modifier.
+func bind(bindings: PT.PoseBindings) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
+
 ## Host boundary: the modifier reports one timed chunk and writes no scene value back.
 
 var _spine := -1
@@ -64,7 +66,7 @@ func pose_changed(view: POSE_VIEW) -> void:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	var view: Variant = _ctx().pose_view if _ctx() != null else null
+	var view: Variant = _bindings().pose_view if _bindings() != null else null
 	if not is_instance_valid(mare) or view == null or not view.active:
 		return
 	PERF.begin("pose_prone")
@@ -75,7 +77,7 @@ func _process_modification_with_delta(delta: float) -> void:
 ## The session's render-time replay: the body bones are rewritten after the modifier pass, so
 ## write the current slide and nod once more. The springs advance only in the modifier pass.
 func apply_render(sk: Skeleton3D) -> void:
-	var view: Variant = _ctx().pose_view if _ctx() != null else null
+	var view: Variant = _bindings().pose_view if _bindings() != null else null
 	if not is_instance_valid(mare) or view == null or not view.active:
 		return
 	_write(sk)
@@ -87,9 +89,9 @@ func _apply(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	if not is_instance_valid(mare) or _ctx() == null:
+	if not is_instance_valid(mare) or _bindings() == null:
 		return
-	var depth_value: Variant = _ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0
+	var depth_value: float = _bindings().readiness.depth() if _bindings().readiness != null else 0.0
 	var depth := clampf(float(depth_value), 0.0, 1.0)
 	var slide_target := SLIDE_SIGN * depth * SLIDE_M
 	var slide_accel := -SLIDE_STIFFNESS * (_slide - slide_target) - SLIDE_DAMPING * _slide_velocity

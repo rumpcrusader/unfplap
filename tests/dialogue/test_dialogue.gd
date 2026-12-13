@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/dialogue/test_dialogue.gd
 
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
+const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const DIRECTOR_GROUP := "conversation_director"
@@ -79,6 +80,7 @@ func run() -> void:
 	_check_foreign()
 	_check_stale()
 	_check_act_reset()
+	_check_act_clock()
 	_check_target_lost()
 	_check_reason_open()
 	if failures == 0:
@@ -157,6 +159,20 @@ func _check_act_reset() -> void:
 	_say("Wait for me.")
 	_dialogue.reset(0.0, 0.5)
 	check_eq(_dialogue.take_player_line(_near), "Wait for me.", "an act line reset keeps his line")
+
+
+## A bound act snapshot supplies the line channel's clock and director without host callables.
+func _check_act_clock() -> void:
+	var live := ACT_LIVE.new()
+	live.state = "Progress"
+	live.act_seconds = 12.5
+	live.cue = "She likes that."
+	_dialogue.begin_act(live, 10.0, 0.5)
+	check(near(_dialogue._lines._now(), 12.5, 0.001),
+		"the bound act snapshot supplies the processed clock")
+	check_same(_dialogue._lines._director_node(), _director,
+		"the director resolves through the world group when the snapshot carries none")
+	_dialogue._lines.clear()
 
 
 ## A mare freed before her own read takes the held text with her.

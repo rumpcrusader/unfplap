@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 ## world offset, which the standing Anon body applies to its pinned hip so the two move together.
 ##
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
@@ -14,22 +14,23 @@ const SWAY_STIFFNESS := 90.0
 const SWAY_DAMPING := 16.0
 
 var mare: Node3D
-## The typed act view: the live depth and the world-space sway the standing Anon reads.
-var _ctx_ref: WeakRef = null
+## The pose bindings the modifier reads; the session binds once it installs the modifier. They are
+## held weakly, so the modifier never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
+
+
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 ## The pelvis offset this modifier wrote, in world space. The standing Anon placement reads it so
 ## his hips follow the body the sway moved.
 var _world_offset := Vector3.ZERO
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-
-
-## Point the modifier at the act's context; the session binds once it installs the modifier.
-func bind(ctx: T.Context) -> void:
-	_ctx_ref = weakref(ctx)
+## Point the modifier at the pose bindings; the session binds once it installs the modifier.
+func bind(bindings: PT.PoseBindings) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
 
 
 ## The offset the last modifier pass wrote, in world space.
@@ -90,15 +91,15 @@ func _apply(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	if not is_instance_valid(mare) or _ctx() == null:
+	if not is_instance_valid(mare) or _bindings() == null:
 		return
-	var depth_value: Variant = _ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0
+	var depth_value: float = _bindings().readiness.depth() if _bindings().readiness != null else 0.0
 	# The body rocks back on the inward stroke and forward on the outward one. The spring gives it
 	# inertia instead of following the mouse depth directly.
 	var target := -clampf(float(depth_value), 0.0, 1.0) * BODY_SWAY_MAX_M
 	# The oral segment keeps her body still: the spring rests at its base and publishes a zero
 	# offset, so Anon's pinned hip does not inherit a stale rock.
-	if _ctx().pose_view != null and str(_ctx().pose_view.contact_kind) == "mouth":
+	if _bindings().pose_view != null and str(_bindings().pose_view.contact_kind) == "mouth":
 		target = 0.0
 		_offset = 0.0
 		_velocity = 0.0
@@ -108,7 +109,7 @@ func _tick(delta: float) -> void:
 
 
 func _write(sk: Skeleton3D) -> void:
-	if not is_instance_valid(mare) or _ctx() == null or sk == null:
+	if not is_instance_valid(mare) or _bindings() == null or sk == null:
 		return
 	if not _cached:
 		_hips = sk.find_bone("pony_hips")

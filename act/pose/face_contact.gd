@@ -1,7 +1,7 @@
 extends RefCounted
 ## The bed face-sit contact driver: her pose follows his live mouth.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
 
@@ -17,14 +17,15 @@ const ROCK_RATE := 2.4
 ## origin is not a provider.
 const OPENING_EPS_SQ := 0.0000001
 
-## The act context the driver reads: the pony, his posed mouth and her opening.
-var _ctx_ref: WeakRef = null
+## The pose bindings the driver reads: the act body's posed mouth and her opening. They are held
+## weakly, so the driver never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 ## True between `begin()` and `restore()`. The service only ticks it while the view names `face`.
 var active := false
 ## True when `begin()` captured a finite mouth and opening. A missing provider leaves the driver
@@ -43,9 +44,10 @@ var _target := Vector3.INF
 var _clock := 0.0
 
 
-## Point the driver at the act context. The session binds once at construction.
-func bind(context: T.Context) -> void:
-	_ctx_ref = weakref(context)
+## Point the driver at the pose bindings. The session binds once at construction and again when
+## the Act hands over the filled record.
+func bind(bindings: PT.PoseBindings) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
 
 
 ## Capture the live frame, his mouth and her opening point. A missing frame or provider still
@@ -144,9 +146,9 @@ func _write_offset(pose_node: POSE, frame: Transform3D) -> void:
 
 ## His posed mouth, or INF while the act body is absent.
 func _face_point() -> Vector3:
-	if _ctx() == null:
+	if _bindings() == null or _bindings().pose == null:
 		return Vector3.INF
-	var body: Variant = _ctx().host.missionary_body()
+	var body: Variant = _bindings().pose.act_body()
 	if body == null or not bool(body.live()):
 		return Vector3.INF
 	var value: Variant = body.mouth_point()
@@ -156,10 +158,9 @@ func _face_point() -> Vector3:
 ## Her live opening point, or INF when the anatomy stage has not written one. The stage's zero
 ## sentinel is not a world point.
 func _opening_point() -> Vector3:
-	var value: Variant = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
-	if not value is Vector3:
+	if _bindings() == null or _bindings().anatomy_stage == null:
 		return Vector3.INF
-	var point: Vector3 = value
-	if not point.is_finite() or point.length_squared() < OPENING_EPS_SQ:
+	var value: Vector3 = _bindings().anatomy_stage.opening()
+	if not value.is_finite() or value.length_squared() < OPENING_EPS_SQ:
 		return Vector3.INF
-	return point
+	return value

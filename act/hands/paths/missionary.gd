@@ -8,7 +8,7 @@ const MISSIONARY_CARESS_PALM_ROLL_DEG := 30.0
 
 func candidates(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
-	if not is_instance_valid(pony):
+	if _body() == null:
 		return []
 	return _precise_candidates(hand_side, context)
 
@@ -27,7 +27,7 @@ func _precise_candidates(hand_side: MODEL.Side,
 	if body == null:
 		return out
 	var lean := clampf(context.lean, -1.0, 1.0)
-	var body_right: Vector3 = pony.global_basis.x.normalized()
+	var body_right: Vector3 = body.basis().x.normalized()
 	var body_axis := body.body_axis()
 	var u_wanted: float = PATH.u_for(lean, 0.0, path.belly_u)
 	var radii := context.oval

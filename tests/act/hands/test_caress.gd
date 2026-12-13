@@ -12,13 +12,7 @@ const FLANK := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const ORAL := preload("res://mods/unfplap/act/hands/paths/oral.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
-const REACH := preload("res://mods/unfplap/act/hands/reach.gd")
-const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
-const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
@@ -80,46 +74,43 @@ class FakePony extends Node3D:
 	var body_scale := 1.0
 
 
-## The caress's host seam, recording the palm writes instead of reaching a body.
-class CaressPort extends PORT:
-	var pony_node: Node3D = null
-	var path_now: Variant = null
-	var engine_now: Variant = null
-	var holds: Array[String] = []
+## The player's desktop pose driver, recording the game hold targets the hands write.
+class Driver extends Node:
+	var sides: Array[String] = []
+	var frames: Array[Transform3D] = []
+	var kinds: Array[String] = []
 	var released: Array[String] = []
-	var reach_sides: Array[String] = []
+	var hand := Transform3D.IDENTITY
 
-	func reach_owns(side: MODEL.Side) -> bool:
-		return MODEL.side_key(side) in reach_sides
+	func set_hold_target(side: String, at: Transform3D, kind: String = "hold") -> void:
+		sides.append(side)
+		frames.append(at)
+		kinds.append(kind)
 
-	func family() -> String:
-		return "standing"
+	func clear_hold_target(side: String) -> void:
+		released.append(side)
 
-	func pony() -> Node3D:
-		return pony_node
-
-	func path() -> PATH_BASE:
-		return path_now
-
-	func engine() -> PLACEMENT:
-		return engine_now
-
-	func hold(side: MODEL.Side, _frame: Transform3D) -> void:
-		holds.append(MODEL.side_key(side))
-
-	func release_hold(side: MODEL.Side) -> void:
-		released.append(MODEL.side_key(side))
+	func hand_frame(_side: String) -> Transform3D:
+		return hand
 
 
-## The controller's two-hold release, recorded without a body or a game hand driver.
-class RecordingController extends CONTROLLER:
-	var calls: Array[String] = []
+## The player handle the hands write through; no rig, so the suite owns the driver it answers.
+class FakePlayer extends PLAYER_BODY:
+	var driver: Driver = null
 
-	func _init(ctx: T.Context = null) -> void:
-		super(ctx)
+	func _init() -> void:
+		pass
 
-	func release_hold(side: MODEL.Side) -> void:
-		calls.append(MODEL.side_key(side))
+	func live() -> bool:
+		return true
+
+	func pose_driver() -> Node:
+		return driver
+
+
+## One mare body node with the flank patch the coat and the standing path read, no skeleton.
+class TouchPony extends Node3D:
+	var body_scale := 1.0
 
 
 ## The production sample of a built path: skin the stored anchors and read the chain there.
@@ -226,6 +217,7 @@ func _path_fixture() -> Dictionary:
 	var pony := FakePony.new()
 	pony._model = model
 	pony.skeleton = sk
+	root.add_child(pony)
 	return {"root": root, "pony": pony}
 
 
@@ -456,9 +448,9 @@ func run() -> void:
 	oral_pony.skeleton = head_sk
 	oral_pony.head = fake_head
 	head_root.add_child(oral_pony)
+	var oral_body := _body_for(oral_pony)
 	var oral_path: Variant = ORAL.new()
-	var oral_ctx := _ctx_for(oral_pony)
-	oral_path.call("setup", oral_pony, oral_ctx)
+	oral_path.call("setup", oral_body)
 	var oral_context := MODEL.CaressContext.new()
 	oral_context.lean = 0.0
 	var oral_left: Array = oral_path.call("candidates", MODEL.Side.LEFT, oral_context)
@@ -498,10 +490,10 @@ func run() -> void:
 		engine_context.scale = 1.0
 		engine_context.delta = 0.016
 		engine_context.lean = 0.0
-		var frame_zero: Transform3D = oral_engine.call("frame", oral_pony, oral_path,
+		var frame_zero: Transform3D = oral_engine.call("frame", oral_body, oral_path,
 			MODEL.Side.LEFT, engine_context)
 		engine_context.phase = PI * 0.5
-		var frame_moved: Transform3D = oral_engine.call("frame", oral_pony, oral_path,
+		var frame_moved: Transform3D = oral_engine.call("frame", oral_body, oral_path,
 			MODEL.Side.LEFT, engine_context)
 		check(frame_zero.is_finite() and frame_moved.is_finite()
 			and frame_zero.origin.distance_to(frame_moved.origin) > 0.005,
@@ -518,7 +510,7 @@ func run() -> void:
 		exact_context.scale = 1.0
 		exact_context.delta = 0.016
 		exact_context.lean = 0.0
-		var exact_frame: Transform3D = exact_engine.call("frame", oral_pony, oral_path,
+		var exact_frame: Transform3D = exact_engine.call("frame", oral_body, oral_path,
 			MODEL.Side.LEFT, exact_context)
 		check(exact_frame.is_finite(), "the exact oral node frames without the head fit")
 		check(exact_frame.is_finite()
@@ -550,8 +542,8 @@ func run() -> void:
 	stand_flank.normals = [Vector3.RIGHT, Vector3.LEFT]
 	stand_pony.add_child(stand_flank)
 	var standing_path: Variant = FLANK.new()
-	var stand_path_ctx := _ctx_for(stand_pony)
-	standing_path.call("setup", stand_pony, stand_path_ctx)
+	var stand_body := _body_for(stand_pony)
+	standing_path.call("setup", stand_body)
 	var left_shoulder: MODEL.ShoulderPoint = standing_path.call("shoulder_point",
 		MODEL.Side.LEFT)
 	var right_shoulder: MODEL.ShoulderPoint = standing_path.call("shoulder_point",
@@ -617,7 +609,7 @@ func run() -> void:
 	area_context.delta = 0.016
 	area_context.scale = 1.0
 	var area_engine: Variant = SYSTEM.new()
-	var area_frame: Transform3D = area_engine.call("frame", stand_pony, standing_path,
+	var area_frame: Transform3D = area_engine.call("frame", stand_body, standing_path,
 		MODEL.Side.LEFT, area_context)
 	check(area_frame.is_finite(), "the area standing path builds a palm frame")
 	check(area_frame.origin.x < 0.0
@@ -638,7 +630,6 @@ func run() -> void:
 		"backward lean reaches the area flank_back")
 
 	# The authored spheres are skinned to her body; a torso turn must carry the contacts with it.
-	var stand_body: BODY = stand_path_ctx.mare
 	var anchor_path: Variant = PATH.new()
 	check(bool(anchor_path.call("build_areas", stand_body, stand_body.coat(),
 		MODEL.Side.LEFT, "standing")),
@@ -671,32 +662,32 @@ func run() -> void:
 		prefetched += 1
 	check(not PATH.prefit_pending(fit_body), "the background coat fit drains its queue")
 	check(prefetched >= 19, "the background fit covers every authored area")
-	var warm_ctx: T.Context = T.Context.new()
-	warm_ctx.camera = CAMERA.new(warm_ctx)
+	var warm_ctx := T.Context.new()
 	warm_ctx.mare = BODY.new(stand_pony, "", null)
-	warm_ctx.player = PLAYER_BODY.new(stand_pony, stand_pony)
-	warm_ctx.camera.lean_forward = 0.0
-	warm_ctx.physics_delta = 0.016
-	var warm_view: RefCounted = VIEW.new()
-	warm_view.family = "standing"
-	warm_view.hands = {"path": "standing"}
-	warm_view.contact_kind = "opening"
-	warm_ctx.pose_view = warm_view
-	var warm_hands := CONTROLLER.new(warm_ctx)
-	warm_hands.tick(0.016, true)
+	var warm_driver := Driver.new()
+	root.add_child(warm_driver)
+	var warm_player := FakePlayer.new()
+	warm_player.driver = warm_driver
+	warm_ctx.player = warm_player
+	var warm_hands := HANDS.new(warm_ctx.mare, warm_ctx.player, warm_ctx.pose, warm_ctx.profile)
+	var warm_tick := _tick()
+	warm_hands.tick(warm_tick)
 	var warm_provider: Variant = warm_hands.path()
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 1,
 		"the first warm tick builds only its own hand's path")
-	warm_hands.tick(0.016, true)
+	warm_hands.tick(warm_tick)
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"the second warm tick builds the other hand's path")
 	check(not warm_hands.any_active(), "warming never latches a caress")
-	warm_hands.tick(0.016, true)
+	warm_hands.tick(warm_tick)
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"a third warm tick does no work")
+	warm_hands.exit()
+	root.remove_child(warm_driver)
+	warm_driver.free()
 	standing_path.call("reset")
 	head_root.free()
 	head_pony.free()
@@ -709,6 +700,7 @@ func run() -> void:
 	var engine_fixture := _path_fixture()
 	var engine_pony: Variant = engine_fixture["pony"]
 	var engine_root: Node3D = engine_fixture["root"]
+	var engine_body := _body_for(engine_pony)
 	var first_path := FixedPath.new()
 	first_path.point = Vector3(0.0, -0.3, -0.5)
 	first_path.normal = Vector3.DOWN
@@ -721,9 +713,9 @@ func run() -> void:
 	context.hover = 0.02
 	context.scale = 1.0
 	context.delta = 0.016
-	var first_frame: Transform3D = engine.call("frame", engine_pony, first_path,
+	var first_frame: Transform3D = engine.call("frame", engine_body, first_path,
 		MODEL.Side.RIGHT, context)
-	var second_frame: Transform3D = engine.call("frame", engine_pony, second_path,
+	var second_frame: Transform3D = engine.call("frame", engine_body, second_path,
 		MODEL.Side.RIGHT, context)
 	check(first_frame.is_finite(), "the engine builds a palm frame")
 	check(first_frame.is_equal_approx(second_frame),
@@ -737,7 +729,7 @@ func run() -> void:
 	sphere_path.normal = Vector3.UP
 	sphere_path.center = Vector3(0.0, -0.3, 0.0)
 	sphere_path.radius = 0.2
-	var sphere_frame: Transform3D = engine.call("frame", engine_pony, sphere_path,
+	var sphere_frame: Transform3D = engine.call("frame", engine_body, sphere_path,
 		MODEL.Side.LEFT, context)
 	check(sphere_frame.is_finite(), "the engine frames a fitted sphere candidate")
 	check(near((sphere_frame.origin - sphere_path.center).length(), 0.22, 0.006),
@@ -756,7 +748,6 @@ func run() -> void:
 		"contact smoothing eases the sphere snap correction")
 	engine.call("reset")
 	engine_root.free()
-	engine_pony.free()
 
 	# Standing path: the flank centre and oval axes are pose geometry, supplied to the engine.
 	var flank_root := Node3D.new()
@@ -771,9 +762,8 @@ func run() -> void:
 	flank_root.add_child(flank_pony)
 	flank_pony.add_child(flank)
 	var flank_path: Variant = FLANK.new()
-	var flank_ctx := T.Context.new()
-	flank_ctx.mare = BODY.new(flank_pony, "", null)
-	flank_path.call("setup", flank_pony, flank_ctx)
+	var flank_body := BODY.new(flank_pony, "", null)
+	flank_path.call("setup", flank_body)
 	var flank_context := MODEL.CaressContext.new()
 	flank_context.lean = 0.0
 	flank_context.size = 1.0
@@ -851,11 +841,47 @@ func _check_anchor_remap() -> void:
 	pony.free()
 
 
-## The act context a path needs for its coat view, with one body handle for the fixture pony.
-func _ctx_for(pony_node: Node3D) -> T.Context:
+## One fixed-step frame for the hands part, with the standing pose's own values.
+func _tick() -> T.Tick:
+	var tick := T.Tick.new()
+	tick.begin(0.016, 0.0, "Progress")
+	tick.pose_family = "standing"
+	tick.pose_path = "standing"
+	tick.pose_contact = "opening"
+	tick.actionable = true
+	tick.size_scale = 1.0
+	tick.same_height_scale = 1.0
+	return tick
+
+
+## One mare body node with the flank patch and one player handle with a recording driver; the part
+## binds the driver on its first tick.
+func _caress_fixture() -> Dictionary:
+	var pony := TouchPony.new()
+	root.add_child(pony)
+	var flank := FakeFlank.new()
+	flank.name = "FlankTouch"
+	flank.centers = [Vector3(0.2, 0.4, 0.1), Vector3(-0.2, 0.4, 0.1)]
+	flank.normals = [Vector3.RIGHT, Vector3.LEFT]
+	pony.add_child(flank)
+	var driver := Driver.new()
+	root.add_child(driver)
+	var player := FakePlayer.new()
+	player.driver = driver
 	var ctx := T.Context.new()
-	ctx.mare = _body_for(pony_node)
-	return ctx
+	ctx.mare = _body_for(pony)
+	ctx.player = player
+	return {"pony": pony, "driver": driver, "hands": HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)}
+
+
+func _free_fixture(made: Dictionary) -> void:
+	(made["hands"] as HANDS).exit()
+	var pony: Node3D = made["pony"]
+	var driver: Node = made["driver"]
+	root.remove_child(pony)
+	pony.free()
+	root.remove_child(driver)
+	driver.free()
 
 
 ## A bound body handle for one fixture pony, kept alive for the run.
@@ -883,92 +909,103 @@ func _check_fit_reject() -> void:
 		Coat.REMAPPED_DISTANCE_M)
 	check(flat == null, "a remapped flat patch with no fitted curvature is rejected")
 	(made["root"] as Node).free()
-	pony.free()
 
 
-## Both game hold targets are cleared on a fresh act, the controller's reset and the part exit,
-## while the body handles still exist; a stale caress cannot survive into the restore.
+## Both game hold targets are cleared by a bound part's enter, its mid-act reset and its exit, while
+## the player's driver still exists; a stale caress cannot survive into the restore.
 func _check_hold_release() -> void:
-	var ctx := T.Context.new()
-	var controller := RecordingController.new(ctx)
-	controller.reset()
-	check_eq(controller.calls, ["left", "right"],
-		"the controller reset clears both game hold targets")
-	controller.calls.clear()
-	var hands := HANDS.new(ctx)
-	hands._controller = controller
+	var made := _caress_fixture()
+	var hands: HANDS = made["hands"]
+	var driver: Driver = made["driver"]
+	hands.tick(_tick())
+	check_empty(driver.released, "a fresh tick clears no hold nobody wrote")
 	hands.enter()
-	check_eq(controller.calls, ["left", "right"],
-		"a fresh act clears the previous act's holds")
-	controller.calls.clear()
+	check_eq(driver.released, ["left", "right"],
+		"a bound part's enter clears both game hold targets")
+	driver.released.clear()
+	hands.reset()
+	check_eq(driver.released, ["left", "right"],
+		"a mid-act reset clears both game hold targets")
+	driver.released.clear()
 	hands.exit()
-	check_eq(controller.calls, ["left", "right"],
+	check_eq(driver.released, ["left", "right"],
 		"the part exit clears both holds before the graph drops")
+	root.remove_child(made["pony"])
+	(made["pony"] as Node).free()
+	root.remove_child(driver)
+	driver.free()
 
 
 ## One hand has one owner: a side flip releases the old reaching hand, and the caress leaves a
 ## reach-owned hand alone until the shoulder hold lets go.
 func _check_reach_owner() -> void:
-	var port := CaressPort.new()
-	var reach := REACH.new(port, null)
-	reach.start(MODEL.Side.LEFT)
-	reach.start(MODEL.Side.RIGHT)
-	check_eq(port.released, ["left"], "a side flip releases the old reaching hand")
-	port.released.clear()
-	reach.start(MODEL.Side.RIGHT)
-	check_empty(port.released, "a held reach is not released on its own side")
-	reach.start(MODEL.Side.LEFT)
-	check_eq(port.released, ["right"], "flipping back releases the other hand")
-	reach.reset()
-	port.released.clear()
-
-	var ctx := T.Context.new()
-	var controller := CONTROLLER.new(ctx)
-	check(not controller.reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
-	controller.set_reach(MODEL.Side.LEFT)
-	check(controller.reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
-	check(not controller.reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
-	controller.set_reach(MODEL.Side.RIGHT)
-	check(controller.reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
-	controller.set_reach(MODEL.Side.NONE)
-	check(not controller.reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
+	var made := _caress_fixture()
+	var hands: HANDS = made["hands"]
+	var driver: Driver = made["driver"]
+	var frame := _tick()
+	hands.tick(frame)
+	check(not frame.hand_reach_active, "no reach is live on a fresh part")
+	check(not hands.arbiter().reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
+	frame.lean_action_active = true
+	frame.lean_action_side = -1.0
+	hands.tick(frame)
+	check(frame.hand_reach_active, "a started reach is live")
+	check(hands.arbiter().reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
+	check(not hands.arbiter().reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
+	hands.tick(frame)
+	check_empty(driver.released, "a held reach is not released on its own side")
+	frame.lean_action_side = 1.0
+	hands.tick(frame)
+	check(hands.arbiter().reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
+	check_eq(driver.released, ["left"], "a side flip releases the old reaching hand")
+	frame.lean_action_active = false
+	hands.tick(frame)
+	check(not frame.hand_reach_active, "a released reach is no longer live")
+	check(not hands.arbiter().reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
+	check_eq(driver.released, ["left", "right"], "releasing the reach clears the held hand")
+	_free_fixture(made)
 
 
 ## The palm target is written from the render step, not the fixed step: the caress reads her posed
-## bones, so a fixed-step write steps the hand against the body the frame draws.
+## bones, so a fixed-step write steps the hand against the body the frame draws. A target that did
+## not move visibly is not written again, and one hand has one owner.
 func _check_render_hold() -> void:
-	var pony := Node3D.new()
-	root.add_child(pony)
-	var port := CaressPort.new()
-	port.pony_node = pony
-	port.engine_now = SYSTEM.new()
-	var fixed := FixedPath.new()
-	fixed.point = Vector3(0.0, -0.3, -0.5)
-	fixed.normal = Vector3.DOWN
-	port.path_now = fixed
-	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
-	var view := VIEW.new()
-	view.family = "standing"
-	ctx.pose_view = view
-	ctx.physics_delta = 0.016
-	var caress := CARESS.new(port, ctx)
-	caress.start(MODEL.Side.LEFT)
-	caress.tick(0.016)
-	caress.tick(0.016)
-	check_empty(port.holds, "the fixed step writes no palm target")
-	caress.present(0.016)
-	check_eq(port.holds, ["left"], "the render frame writes the palm target")
-	caress.present(0.016)
-	check_eq(port.holds.size(), 2, "every render frame refreshes its own target")
-	port.reach_sides = ["left"]
-	port.holds.clear()
-	caress.present(0.016)
-	check_empty(port.holds, "a reach-owned hand is not written by the caress")
-	port.reach_sides.clear()
-	caress.present(0.016)
-	check_eq(port.holds, ["left"], "a latched caress resumes after the reach lets go")
-	caress.end()
-	check_eq(port.released, ["left"], "ending the caress releases the hold")
-	root.remove_child(pony)
-	pony.free()
+	var made := _caress_fixture()
+	var hands: HANDS = made["hands"]
+	var driver: Driver = made["driver"]
+	var press := _tick()
+	press.input_caress_left = true
+	hands.tick(press)
+	check(hands.any_active(), "a held caress key latches the hand")
+	check_empty(driver.sides, "the fixed step writes no palm target")
+	# The key released; the caress stays latched through the following fixed step.
+	var held := _tick()
+	hands.tick(held)
+	hands.present(held)
+	check_eq(driver.sides, ["left"], "the render frame writes the palm target")
+	check_eq(driver.kinds, ["rub"], "the palm target is the caress's rub hold")
+	hands.present(held)
+	check_eq(driver.sides.size(), 1, "an unchanged palm target is not written again")
+	held.lean_action_active = true
+	held.lean_action_side = -1.0
+	hands.tick(held)
+	hands.present(held)
+	check_eq(driver.sides.size(), 1, "a reach-owned hand is not written by the caress")
+	held.lean_action_active = false
+	hands.tick(held)
+	hands.present(held)
+	check_eq(driver.sides.size(), 2, "a latched caress resumes after the reach lets go")
+	driver.released.clear()
+	var release := _tick()
+	release.input_caress_left = true
+	hands.tick(release)
+	check(not hands.any_active(), "a second press ends the latched caress")
+	check_eq(driver.released, ["left"], "ending the caress releases the hold")
+	driver.released.clear()
+	hands.exit()
+	check_eq(driver.released.slice(0, 2), ["left", "right"],
+		"the part exit clears both game holds before the graph drops")
+	root.remove_child(made["pony"])
+	(made["pony"] as Node).free()
+	root.remove_child(driver)
+	driver.free()

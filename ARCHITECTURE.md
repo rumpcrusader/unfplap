@@ -53,7 +53,7 @@ face views. One handle per presented entity is shared by everyone that holds a
 body: `Body.for_id` creates it bound on the first ask, rebinds it in place when the body leaves, and
 `Body.of` is the reader's fallback when only a node is at hand and it never retargets the handle; the
 component alone retargets it. The Act asks for the mare's handle; the body session and the
-presentation modules remain act parts under `act/body/`, and they read it without writing it. Raw
+presentation modules remain act parts under `act/body/`, and they read it without retargeting it. Raw
 presented-body reads belong to `body/` alone, so the act's presentation package sits on the
 body-access ledger with every other consumer, and the ledger may only shrink.
 
@@ -70,12 +70,14 @@ the one end sequence. `_exit_tree` is the one lock release. The Act holds the ma
 body component for her shared handle, then re-reads her body through it; a body change rebinds the
 body session and its parts without resetting the state.
 
-The Act owns its parts as typed modules: pose, camera, hands, readiness, input, consent, hold, rest,
-stool, the held afterglow presentation, aftercare, handover, integrations and the optional VR
-module. The body session is the act's single body surface and owns the presentation the body
-carries: face, reactions, kiss, wings and the per-act voice. The summary is a plain grader Finish
-calls, not a part; the aftercare beat is a short-lived node that outlives the Act. Parts expose
-explicit `update`/`present` entry points and declare no engine frame callback.
+The Act owns its parts as typed modules: pose, camera, hands, readiness, input, consent, hold,
+stool, the held afterglow presentation, aftercare, the shape conversation, integrations and the
+optional VR module. The body session is the body seam: the stable handles and the ordered
+lifecycle, with face, reactions, kiss, wings and the per-act voice behind one presentation handle.
+The summary is a plain grader Finish calls, not a part; the aftercare beat is a short-lived node
+that outlives the Act. The Act node runs the fixed step and the render pass and hands one reused
+`T.Tick` down to the state and its parts; a part writes only its own group and exposes the tick and
+present entry points it needs, and none declares an engine frame callback.
 
 ## Proposals
 

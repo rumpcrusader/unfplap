@@ -56,12 +56,12 @@ func enter(ctx: T.Context) -> void:
 		name(), ctx.mare_id, ctx.verdict.grade if ctx.verdict != null else "-"])
 
 
-func present(dt: float, ctx: T.Context) -> void:
-	ctx.pose.present()
-	ctx.camera.present(dt)
+func present(_dt: float, ctx: T.Context, tick: T.Tick) -> void:
+	ctx.pose.present(tick)
+	ctx.camera.present(tick)
 
 
-func update(dt: float, ctx: T.Context) -> T.State:
+func update(dt: float, ctx: T.Context, _tick: T.Tick) -> T.State:
 	ctx.pose.update(dt)
 	if _done or not ctx.pose.idle():
 		return null
@@ -128,6 +128,10 @@ func _release(ctx: T.Context) -> void:
 	if hold != null:
 		hold.restore_face_turn()
 		hold.unlock_player()
+	# Consent closes before the body parts go, so no stop can land on a body the act is releasing;
+	# the part's own `end_act` below is the act's end, not the release seam.
+	if ctx.consent != null:
+		ctx.consent.set_live(false)
 	if ctx.body_session != null:
 		ctx.body_session.exit_parts()
 	_give_back_scene(ctx)

@@ -16,14 +16,14 @@ service. An owner keeps the handle and passes it down. `Body.of` is for a reader
 node and no owner handle; it resolves that identity handle and never retargets one, so a reader
 that meets a replaced node cannot reset the presented body's form.
 
-The act's body package under `act/body/` reads that handle; the body session is the one act writer
-and drives the release/rebuild verbs the handle's events name. The Act states, the shape
-conversation and the body-bound parts ask the body session for the action they need; they never
-retarget the handle and never keep a second form store. The body-change service is the world-side
-provider registry and change driver: it turns a provider's observation into `begin_transform`,
-`commit_transform` or `abort_transform` on the identity handle, and it never resumes an act. The
-component owns the apply path and the one event fan-out; a subscriber never sees a provider record
-or the old node.
+The act's body package under `act/body/` reads that handle; the body session owns the act's
+release/rebuild verbs the handle's events name. The Act states ask the body session for its
+presentation handle and the lifecycle verb they need; the shape conversation and the body-bound
+parts read the stable handle directly. None of them retargets the handle or keeps a second form
+store. The body-change service is the world-side provider registry and change driver: it turns a
+provider's observation into `begin_transform`, `commit_transform` or `abort_transform` on the
+identity handle, and it never resumes an act. The component owns the apply path and the one event
+fan-out; a subscriber never sees a provider record or the old node.
 
 ## The handle and the session
 
@@ -62,19 +62,23 @@ needs it; it is guarded by the live answer and is never stored across a body cha
 does not test the handle itself for validity, does not resolve her form from the roster and does
 not read a provider record. Those are body-service questions.
 
-`BodySession` is the act's one body surface. It carries the stable handles, the current suspended
-and live phase, and the presentation verbs the states and the debug tools call. The act node
-connects the handle's opaque events and queues them for its own fixed step; the session applies
-the one suspend, the one resume and the same-body refresh there. `BodyActions` is the ordered
-implementation beneath the session: it drives each body-bound part's setup and release, and keeps
-the presentation modules out of the state code. A new body-bound system joins that package and its
-manifest; it does not grow a second session or a second retarget path.
+`BodySession` is the act's body seam. It carries the stable mare and player handles and the ordered
+body lifecycle: the prepare and enter, the one suspend, the resume on the new body, the same-body
+refresh and the exit. The act node connects the handle's opaque events and queues them
+for its own fixed step; the session applies the one suspend, the one resume and the same-body
+refresh there. `BodyPresentation` is the one typed handle the states drive for the presentation
+the body owns: face, reactions, kiss, wings and the per-act voice, with the fixed-step tick and
+face write the states call. The session owns the ordered calls that put those modules on a body and
+take them off, so the state code never holds a module or reaches into the body package. A new
+body-bound system joins that package and its manifest; it does not grow a second session or a
+second retarget path.
 
 The Act still owns the per-frame order. The session adds one indirection per body verb, not a
-frame: the states keep calling pose present, camera present, hands present and their own updates in
-the order they already do. The body's lifecycle phases are the act setup, the live act, the one
-suspend for a change, the resume on the new body, and the one exit sequence. A same-body form
-revision refreshes without a suspend.
+frame: the states call the parts' ticks in the fixed step and their presents in the render pass in
+the order they already do, and the body presentation's own tick and face write ride in the same
+fixed step. The body's lifecycle phases are the act setup, the live act, the one suspend for a
+change, the resume on the new body, and the one exit sequence. A same-body form revision refreshes
+without a suspend.
 
 ## Presentation
 
@@ -89,13 +93,13 @@ view owns the boop heart burst, including a burst moved to an authored origin, s
 the point. The standing wing controller holds
 both wings half-open and folds the near wing closed on the leaning side, completing the fold with
 the kiss on its latched side. The states name the moment —
-entry, an impact, the climax, the afterglow, a kiss start or the close — and call the session verb;
-they never hold those modules or read their private state. The presentation modules own their own
-values and their own debug reads. A glance wears the game's affectionate face; the face reads that
-glance weight from the pose and releases it without taking the expression from a spoken line. The
-missionary act holds the same affectionate face — heart eyes and blush — through the active
-strokes; a spoken line or a warning takes the face for its own hold and the heart eyes return after
-it, while the climax and the post-act face keep their own policies.
+entry, an impact, the climax, the afterglow, a kiss start or the close — and call the presentation
+verb; they never hold those modules or read their private state. The presentation modules own
+their own values and their own debug reads. A glance wears the game's affectionate face; the
+face reads that glance weight from the pose and releases it without taking the expression from a
+spoken line. The missionary act holds the same affectionate face — heart eyes and blush — through
+the active strokes; a spoken line or a warning takes the face for its own hold and the heart eyes
+return after it, while the climax and the post-act face keep their own policies.
 Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
@@ -139,14 +143,14 @@ their own.
 
 ## The body-bound parts
 
-`Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` and the
-hands controller still cache the current body node because their game APIs write it; they are the
-exception to the handle-only rule. `PoseSession` is re-pointed by `BodyActions` at the suspend/resume
-seam. The hands controller re-resolves the presented node on every sync, and `BodyActions` clears
-its game holds at that seam and at the part exit, so the cache is never a second body source. The
-act body package's presentation modules cache nothing: they read `Body.node()`, `Body.wings()` or
-`BodyPhysical` at use. The cache is the same presented body the handle resolves, and a part that
-outlives the act drops it with its own release.
+`Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` is the one
+body-bound part that keeps the presented body node, because the game's pose API writes it; the
+body session re-points it at the suspend/resume seam. `Hands` keeps no body node: it reads the
+stable handle off the frame and re-resolves the player's hand driver and her coat paths at use,
+and the body session clears its game holds at that seam and at the part exit. The act body
+package's presentation modules cache nothing: they read `Body.node()`, `Body.wings()` or
+`BodyPhysical` at use. The kept node is the same presented body the handle resolves, never a
+second body source, and the rebuilt part reads it only after the re-point.
 
 ## Game access
 

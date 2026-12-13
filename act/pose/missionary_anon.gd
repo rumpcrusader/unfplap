@@ -3,7 +3,7 @@ extends Node
 ## asset's `anon` block. The act parks his drivers and writes his bones at render time so nothing
 ## else on his rig wins; the asset carries every bone, and only this body is placed, not his node.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
@@ -28,15 +28,15 @@ const MOUTH_OFFSET := Vector3(0.0, -0.07, -0.02)
 const HOLD_BLEND_S := 0.35
 const HOLD_RELEASE_S := 0.35
 
-## The typed act view. Every live value and callback comes through it; the runtime node is never
-## read directly.
-var _ctx_ref: WeakRef = null
+## The pose bindings. Every live value and callback comes through them; the runtime node is never
+## read directly. They are held weakly, so the body never keeps the act graph alive.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 var avatar: Node3D
 var skeleton: Skeleton3D
 ## True once a body was found and is being driven by this controller.
@@ -87,11 +87,12 @@ var _arm_axes: Dictionary = {}
 var _palm_scale: PALM_SCALE
 
 
-func install(context: T.Context) -> bool:
-	_ctx_ref = weakref(context)
-	if context.player == null or not WORLD.ready() or not context.player.live():
+func install(bindings: PT.PoseBindings) -> bool:
+	_bindings_ref = weakref(bindings) if bindings != null else null
+	if bindings == null or bindings.player == null or not WORLD.ready() \
+			or not bindings.player.live():
 		return false
-	var player := context.player
+	var player := bindings.player
 	avatar = player.avatar()
 	if not is_instance_valid(avatar):
 		return false
@@ -128,7 +129,7 @@ func install(context: T.Context) -> bool:
 func remove() -> void:
 	active = false
 	_eye_cached = false
-	var player := _ctx().player if _ctx() != null else null
+	var player := _bindings().player if _bindings() != null else null
 	if player != null:
 		player.resume_physics(_rig_physics)
 		player.return_presentation(_lease)
@@ -159,6 +160,7 @@ func remove() -> void:
 	from_asset = null
 	to_asset = null
 	asset_weight = 1.0
+	_bindings_ref = null
 
 
 ## The `anon` channel's retarget hook. A held channel keeps the body; a switch names the authored
@@ -388,11 +390,11 @@ func _apply_hip_motion(offset_world: Vector3) -> void:
 ## Tilt the upper body about the Spine joint by the debug lean plus the act's W/S/Q/E lean, leaving
 ## his hips and legs on the authored pose so the lower body still thrusts under the tilt.
 func _apply_lean(placed: Transform3D) -> void:
-	if _ctx() == null or not is_instance_valid(skeleton):
+	if _bindings() == null or not is_instance_valid(skeleton):
 		return
-	var lean_forward: float = _ctx().camera.shot_lean
-	var lean_side: float = _ctx().camera.lean_view_side
-	var lean_scale: float = _ctx().camera.lean_size_scale
+	var lean_forward: float = _bindings().camera.shot_lean
+	var lean_side: float = _bindings().camera.lean_view_side
+	var lean_scale: float = _bindings().camera.lean_size_scale
 	# Positive lean pitches his chest down onto her; negative lifts it.
 	var pitch := deg_to_rad(MOTION.LEAN_PITCH_DEG * 3.0) * lean_forward * lean_scale
 	var yaw := -deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG * 4.0) * lean_side * lean_scale
@@ -512,9 +514,9 @@ func refresh_palm() -> void:
 
 func _install_palm_scale() -> void:
 	_remove_palm_scale()
-	if not is_instance_valid(skeleton) or _ctx() == null:
+	if not is_instance_valid(skeleton) or _bindings() == null:
 		return
-	var factor: float = _ctx().camera.palm_scale_factor
+	var factor: float = _bindings().camera.palm_scale_factor
 	if is_equal_approx(factor, 1.0):
 		return
 	_palm_scale = PALM_SCALE.new()
@@ -728,7 +730,7 @@ func mouth_point() -> Vector3:
 	var eye: Variant = eye_transform()
 	if not (eye is Transform3D) or not (eye as Transform3D).origin.is_finite():
 		return Vector3.INF
-	var scale: float = _ctx().camera.anon_height_scale if _ctx() != null else 1.0
+	var scale: float = _bindings().camera.anon_height_scale if _bindings() != null else 1.0
 	return (eye as Transform3D).origin + (eye as Transform3D).basis * (MOUTH_OFFSET * scale)
 
 
@@ -752,13 +754,13 @@ func _cache_eye() -> void:
 
 ## The pelvis offset the attached alignment asked for this frame, in world space.
 func _hip_offset() -> Vector3:
-	var anon := _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
+	var anon := _bindings().anatomy_stage.anon() if _bindings() != null and _bindings().anatomy_stage != null else null
 	return anon.hip_offset() if anon != null else Vector3.ZERO
 
 
 ## Tell the part the offset was applied, so next frame it measures from the moved body.
 func _note_hip_offset(offset: Vector3) -> void:
-	var anon := _ctx().anatomy_stage.anon() if _ctx() != null and _ctx().anatomy_stage != null else null
+	var anon := _bindings().anatomy_stage.anon() if _bindings() != null and _bindings().anatomy_stage != null else null
 	if anon != null:
 		anon.note_hip_offset(offset)
 

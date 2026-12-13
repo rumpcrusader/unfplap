@@ -13,7 +13,6 @@ const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 
@@ -36,9 +35,13 @@ class FakeGame extends Node:
 	var headset_view := false
 
 
-## The session's one exit surface, recorded so the teardown order is one assert.
+## The session's one exit surface, recorded so the teardown order is one assert. The base
+## constructor is skipped: the recording session needs no context, pose or presentation.
 class RecordingSession extends SESSION:
 	var log: Array[String] = []
+
+	func _init() -> void:
+		pass
 
 	func begin_exit() -> void:
 		log.append("begin_exit")
@@ -168,9 +171,9 @@ func _check_place_and_consent() -> void:
 func _check_finish_teardown() -> void:
 	var ctx: T.Context = _context("")
 	ctx.request.bed = null
-	ctx.pose = POSES.new(null, ctx)
+	ctx.pose = POSES.new(null)
 	ctx.hud = StubHud.new()
-	var session := RecordingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
+	var session := RecordingSession.new()
 	ctx.body_session = session
 	var finish := FINISH.new(Types.FinishReason.ABORTED)
 	finish.enter(ctx)
@@ -189,7 +192,7 @@ func _check_finish_teardown() -> void:
 func _check_post_act_face() -> void:
 	var ctx: T.Context = _context("")
 	ctx.request.bed = null
-	var session := RecordingSession.new(ctx.mare, ctx.player, BODY_OPS.new())
+	var session := RecordingSession.new()
 	ctx.body_session = session
 	session.exit_parts()
 	var finish := FINISH.new(Types.FinishReason.COMPLETED)
@@ -228,7 +231,7 @@ func _context(source: String) -> T.Context:
 	ctx.verdict = Types.ActSummary.new()
 	ctx.verdict.skipped = false
 	ctx.verdict.grade = "great"
-	ctx.consent = CONSENT.new(SESSION.new(ctx.mare, ctx.player, BODY_OPS.new()), null, MARE_ID,
+	ctx.consent = CONSENT.new(RecordingSession.new(), null, MARE_ID,
 		"event", null, null)
 	ctx.consent.start("normal")
 	return ctx

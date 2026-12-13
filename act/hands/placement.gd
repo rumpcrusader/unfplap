@@ -22,9 +22,9 @@ static func palm_clearance_for(body_scale: float, distance: float) -> float:
 
 ## Build the palm frame for one hand from the path's first candidate: the path orders its own
 ## contacts, so a hand that cannot take the preferred one steps off the coat instead of sliding.
-func frame(pony: Node3D, path: PATH_BASE, side: MODEL.Side,
+func frame(body: Body, path: PATH_BASE, side: MODEL.Side,
 		context: MODEL.CaressContext) -> Transform3D:
-	if not is_instance_valid(pony) or path == null:
+	if body == null or not body.live() or path == null:
 		return _last_or_invalid(side)
 	var candidates: Array[MODEL.Candidate] = path.candidates(side, context)
 	if candidates.is_empty():

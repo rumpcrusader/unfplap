@@ -118,9 +118,11 @@ it fixes no file name. Its public surface is the reviewed file list in
 
 ## Non-negotiables
 
-- **Order is load-bearing.** `act/tick.gd:tick` and its `render` (render-time pose write), the
-  start ledger, `act/states/finish.gd` and the impact fan-out keep their call order until a change
-  deliberately moves one call.
+- **Order is load-bearing.** `act/node.gd`'s fixed step (the frame `begin`, the input verbs, the
+  state `update` with its parts' ticks and applied hand one-shots, then the anatomy step) and its
+  render pass (the snapshot publish, then the state `present` and its render-time pose and camera
+  writes), the start ledger, `act/states/finish.gd` and the impact fan-out keep their call order
+  until a change deliberately moves one call.
 - **One teardown.** `act/states/finish.gd` is the only exit path and its own routes plus the consent stop
   are its only callers; the static gate enforces it. Do not add a second exit
   sequence.

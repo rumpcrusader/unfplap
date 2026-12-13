@@ -62,8 +62,8 @@ own local transform back, and the placement gives the eye line and the aim back 
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
 `Finish(reason)`); the stable public names live only at the API boundary.
 Progress owns the readiness part, the input verbs, the running scene check, the scene lease, consent,
-the camera, hands, the line channel and the integrations bridge, and calls the body session's
-presentation verbs. Its live frames plus the afterglow's are the ones the optional VR part runs in.
+the camera, hands, the line channel and the integrations bridge, and calls the body presentation's
+verbs. Its live frames plus the afterglow's are the ones the optional VR part runs in.
 
 `Afterglow` is the held post-act. Only the player leaves it; a hold completes the act and a cancel
 ends it early. It marks the act completed and holds the presentation and the close window. It does
@@ -83,21 +83,25 @@ out of the seat's reach the rejoin gives up quietly and the scene restore is the
 
 ## Parts
 
-The Act owns its parts; they are not services. `pose` holds the authored pose session and the
-render-time write. `camera` and `hands` are presentation. `readiness` is
-Progress's meter. The summary is a plain grader Finish calls; it is not a part. `input` turns raw
-input and the auto stroke into act verbs. `consent`, `hold`, `stool`, `placement`,
-`aftercare`, `shape_talk`,
-`integrations` and `vr` are per-act modules. The body session is the Act's one body surface: it
-holds the stable body handles and the presentation the body owns, and the Act node turns the
-handle's opaque events into the one suspend, resume or refresh. The held afterglow presentation
-and the post-act aftercare are separate parts; the aftercare beat node and the post-stop tail tuck
-outlive the Act. `hold` is the scene lease: it takes the navigator and the player's controls, gives
-back what it took, and owns the pre-act scene token the exit restores. A cradled mare is laid on
-the mattress by the start's own setup, before that capture; the cuddle rejoin a good end hands over
-is a body child that outlives the Act.
+The Act node owns the frame: one fixed step and one render pass, the state transitions and the one
+teardown. Its parts are typed modules, not services. `pose` holds the authored pose session and the
+render-time write. `camera` and `hands` are presentation. `readiness` is the meter: Progress owns
+its scoring window, and the afterglow runs the ended meter down on the same frame group. The
+summary is a plain grader Finish calls; it is not a part. `input` is the raw input owner and fills
+the frame's input group; the auto stroke reaches the meter through the same verb a player's stroke
+does. `consent`, `hold`, `stool`, `placement`, `aftercare`, `shape_talk`, `integrations` and `vr`
+are per-act modules. The body session is the Act's body seam: it holds the stable body handles and
+the ordered lifecycle, and the body's presentation — face, reactions, kiss, wings and the per-act
+voice — sits behind its one typed handle. The Act node turns the handle's opaque events into the
+one suspend, resume or refresh. The held afterglow presentation and the post-act aftercare are
+separate parts; the aftercare beat node and the post-stop tail tuck outlive the Act. `hold` is the
+scene lease: it takes the navigator and the player's controls, gives back what it took, and owns
+the pre-act scene token the exit restores. A cradled mare is laid on the mattress by the start's
+own setup, before that capture; the cuddle rejoin a good end hands over is a body child that
+outlives the Act.
 
-Parts expose explicit entry points; none declares an engine frame callback.
+A part exposes the fixed-step and render entry points it needs — `tick` and `present` where it has
+them, its own typed verbs otherwise — and none declares an engine frame callback.
 
 An optional anatomy adapter drives the presented act's anatomy. Its stage resolves her node and his
 at enter, re-asks the locator on a slow cadence while either is absent so a late replacement can
@@ -115,11 +119,13 @@ that misses a remapped coat or has no local curvature, so a standing caress fall
 procedural flank instead of riding a wrong sphere. The standing pose's render write settles the
 bones before the presentation parts read them, so a live breath, lean or glance moves every palm,
 kiss and anatomy contact with the rendered body. The hands read the lean the camera is showing, so
-a palm follows the body the frame draws rather than the input target. One hand has one owner: a
-shoulder reach takes its hand from a latched caress while it holds, and a lean that flips sides
-releases the old hand before the other reaches, so neither stays pinned to a shoulder it no longer
-holds. The hands clear both game hold targets on a fresh act, a form revision and the part exit, so
-a released hold cannot survive into the restore or the next act.
+a palm follows the body the frame draws rather than the input target. Hands is one part: the
+caress, the shoulder reach and the smack settle every contested hand through the one claim record,
+so no controller sits between the Act and a palm. One hand has one owner: a shoulder reach takes
+its hand from a latched caress while it holds, and a lean that flips sides releases the old hand
+before the other reaches, so neither stays pinned to a shoulder it no longer holds. The hands
+clear both game hold targets on a fresh act, a form revision and the part exit, so a released hold
+cannot survive into the restore or the next act.
 
 A smack takes a free hand, or the hand the lean offers when both are free, and lands on the cheek
 the pose presents: the standing smack follows the nearest point on her posed flank, the bed smack
@@ -131,9 +137,17 @@ the cheek without the swing.
 
 ## Values and lifetime
 
-Each part owns the values it measures and writes only those; another part reads them through the
-owner's typed reads, never through a shared record. Consumers outside the act read
-`shared/act_live.gd`, the act's published snapshot for the session frame.
+The Act node owns the frame record. One reused `T.Tick` carries the step's time, its phase and
+scene values and the group each ticking part fills; a group has exactly one writer. The fixed step
+fills the record top-down, from the Act's header through the input verbs to the state and its
+parts, and the render pass hands the same record to the render-time writes. `Context` is the Act's
+private graph of handles, services and parts: the Act fills it and the states read their handles
+from it. A part receives its typed handles at construction or bind; the pose package gets its own
+bounded `PoseBindings` record of those handles and never reads `Context`. It is not the per-frame
+data. A consumer reads another part's values through the owner's typed reads, never through a
+shared record. Consumers outside the act read `shared/act_live.gd`, the snapshot the Act publishes
+at the render boundary from the parts that own each value; nothing outside the act writes it and
+no part reads it back.
 
 The body step runs before the state update. The Act node queues the handle's
 `will_transform`, `transformed`, `form_revised`, `transform_failed` and `lost` events and applies

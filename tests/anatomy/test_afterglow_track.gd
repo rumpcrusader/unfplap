@@ -8,6 +8,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const FAKE_ANATOMY := preload("res://mods/unfplap/tests/support/fakes/fake_anatomy.gd")
 
@@ -61,14 +63,15 @@ func _staged(pose_id: String, contact: String) -> Array:
 	var anon := FakeAnon.new()
 	_owned.append(mare)
 	_owned.append(anon)
-	var ctx := T.Context.new()
-	ctx.readiness = Metered.new()
+	var readiness := Metered.new()
 	var anatomy := FakeAnatomy.new()
 	anatomy.mare_value = mare
 	anatomy.player_value = anon
 	_owned.append(anatomy)
+	var ctx := T.Context.new()
+	ctx.readiness = readiness
 	var stage := STAGE.new()
-	stage.bind(ctx)
+	_bind(stage, readiness)
 	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("bed" if pose_id == CATALOG.MISSIONARY else "standing")
@@ -79,6 +82,15 @@ func _staged(pose_id: String, contact: String) -> Array:
 	view.contact_target = Vector3.INF
 	stage.step(0.25, view, "Afterglow", false)
 	return [stage, mare, anon, view, ctx]
+
+
+## The typed handles the Act binds once the body parts exist; the afterglow reads the meter only.
+func _bind(stage: STAGE, readiness: Metered) -> void:
+	var body := Node3D.new()
+	root.add_child(body)
+	_owned.append(body)
+	stage.bind_act(BODY.new(body, "afterglow_mare", null), PLAYER_BODY.new(), null, readiness,
+		null, null, null, null)
 
 
 func _check_bed(rig: Array) -> void:
@@ -120,7 +132,7 @@ func _check_mouth(rig: Array) -> void:
 	var ctx: T.Context = rig[4]
 	view.contact_target = Vector3(0.3, 0.9, 1.1)
 	(rig[0] as STAGE).step(0.25, view, "Afterglow", false)
-	check_not_null(ctx, "the mouth afterglow keeps its context")
+	check_not_null(ctx.readiness, "the mouth afterglow keeps the stage bound")
 	check_eq(int((mare.thrusts[mare.thrusts.size() - 1] as Array)[0]), MARE.Opening.NONE,
 		"the mouth afterglow still relaxes the shell")
 	var track: Array = anon.tracks[anon.tracks.size() - 1]
@@ -137,14 +149,15 @@ func _check_face() -> void:
 	var anon := FakeAnon.new()
 	_owned.append(mare)
 	_owned.append(anon)
-	var ctx := T.Context.new()
-	ctx.readiness = Metered.new()
+	var readiness := Metered.new()
 	var anatomy := FakeAnatomy.new()
 	anatomy.mare_value = mare
 	anatomy.player_value = anon
 	_owned.append(anatomy)
+	var ctx := T.Context.new()
+	ctx.readiness = readiness
 	var stage := STAGE.new()
-	stage.bind(ctx)
+	_bind(stage, readiness)
 	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("bed")

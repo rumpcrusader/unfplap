@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 ## onto the bed plane and its root is never moved. The held afterglow lifts and flicks the same
 ## chain, because the bed profile installs this modifier instead of the standing tail.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
@@ -19,19 +19,21 @@ const FLICK_SECONDS := 0.9
 const FLICK_AMPLITUDE := 0.55
 
 var mare: Body
-## The typed act view: the live bed frame. Absent outside a missionary act.
-var _ctx_ref: WeakRef = null
+## The pose bindings the session hands the live bed frame through. Absent outside a missionary act,
+## and held weakly so the modifier never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
 
 
-## Point the modifier at the act's context; the session binds once it installs the modifier.
-func bind(ctx: T.Context) -> void:
-	_ctx_ref = weakref(ctx)
+
+## Point the modifier at the pose bindings; the session binds once it installs the modifier.
+func bind(bindings: PT.PoseBindings) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
+
 var amount := 0.0
 var target_amount := 1.0
 var lift_amount := 0.0
@@ -141,8 +143,8 @@ func _apply(delta: float) -> void:
 	if amount <= 0.001:
 		return
 	var world_back := Vector3.ZERO
-	var frame: Variant = _ctx().pose_view.bed_frame \
-			if _ctx() != null and _ctx().pose_view != null else null
+	var frame: Variant = _bindings().pose_view.bed_frame \
+			if _bindings() != null and _bindings().pose_view != null else null
 	if frame is Transform3D:
 		world_back = -(frame as Transform3D).basis.z
 	else:

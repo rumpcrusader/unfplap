@@ -11,6 +11,7 @@ const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -143,8 +144,9 @@ func _check_placement_leaves_the_rig() -> void:
 	ctx.request.pose = CATALOG.MISSIONARY
 	ctx.mare = BODY.new(mare, "", null)
 	ctx.player = PLAYER_BODY.new(player, player)
+	var bindings := _bindings_of(ctx)
 	var placement := PLACEMENT.new()
-	placement.bind(ctx)
+	placement.bind(bindings)
 	check(not placement.place(), "a bed family with no placed body places nothing")
 	check(player.global_position.is_equal_approx(PLAYER_AT)
 		and near(player.rotation.y, 0.4),
@@ -200,13 +202,12 @@ func _bed_body(fan_out := true) -> Dictionary:
 	var bed := Node3D.new()
 	root.add_child(bed)
 	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
+	ctx.camera = CAMERA.new()
 	ctx.mare = BODY.new(pony, "", null)
 	ctx.player = PLAYER_BODY.new(player, player)
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed
-	ctx.metrics.player_pony = false
 	ctx.headset_view = false
 	var host := Node.new()
 	host.name = "FakeAct"
@@ -220,9 +221,11 @@ func _bed_body(fan_out := true) -> Dictionary:
 		"top_level": avatar.top_level,
 		"transform": avatar.transform,
 	}
-	var session: POSES = POSES.new(pony, ctx, host)
+	var bindings := _bindings_of(ctx)
+	var session: POSES = POSES.new(pony, bindings, host)
+	ctx.pose_view = session.view()
+	bindings.pose_view = ctx.pose_view
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the bed pose enters")
 	if fan_out:
 		session.pose_changed()
@@ -230,8 +233,21 @@ func _bed_body(fan_out := true) -> Dictionary:
 	return {
 		"session": session, "pony": pony, "player": player, "avatar": avatar,
 		"bed": bed, "host": host, "game": game, "ctx": ctx, "writers": writers,
-		"released": false,
+		"bindings": bindings, "released": false,
 	}
+
+
+## The pose bindings the Act would hand the pose package, projected from the suite's context.
+func _bindings_of(ctx: T.Context) -> PT.PoseBindings:
+	var bindings := PT.PoseBindings.new()
+	bindings.body = ctx.mare
+	bindings.player = ctx.player
+	bindings.camera = ctx.camera
+	bindings.pose_view = ctx.pose_view
+	bindings.anatomy_stage = ctx.anatomy_stage
+	bindings.request = ctx.request
+	bindings.mare_id = ctx.mare_id
+	return bindings
 
 
 func _free_bed_body(made: Dictionary) -> void:
@@ -250,11 +266,11 @@ func _free_bed_body(made: Dictionary) -> void:
 ## The installed act body is the bed pose's own: a live handle under the Act, its eye cached by the
 ## render frame, and an eye and mouth nowhere near the pair the act replaced.
 func _check_body(made: Dictionary) -> void:
-	var ctx: T.Context = made["ctx"]
 	var host: Node = made["host"]
+	var session: POSES = made["session"]
 	var pony: Node3D = made["pony"]
 	var player: Node3D = made["player"]
-	var body: Variant = ctx.host.missionary_body()
+	var body: Variant = session.act_body()
 	check(body != null and body.live(), "the bed pose installs a live act body")
 	var adapter: Node = body.node()
 	check(adapter != null and adapter.get_parent() == host,
@@ -344,14 +360,13 @@ func _check_bed_framing() -> void:
 	root.add_child(bed)
 	bed.set_meta("mattress_top", BED_TOP)
 	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
+	ctx.camera = CAMERA.new()
 	ctx.mare = BODY.new(pony, "", null)
 	ctx.player = PLAYER_BODY.new(player, player)
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.bed = bed
 	ctx.request.pose = CATALOG.MISSIONARY
-	ctx.metrics.player_pony = false
 	ctx.headset_view = false
 	ctx.viewport = root
 	var anon := FakeAnon.new()
@@ -362,10 +377,11 @@ func _check_bed_framing() -> void:
 	host.name = "FakeAct"
 	root.add_child(host)
 	host.add_child(anon)
-	var session: POSES = POSES.new(pony, ctx, host)
+	var bindings := _bindings_of(ctx)
+	var session: POSES = POSES.new(pony, bindings, host)
 	ctx.pose = session
+	bindings.pose_view = session.view()
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	ctx.host.missionary_anon = Callable(session, "act_body")
 	session.request(CATALOG.MISSIONARY)
 	ctx.pose_view = session.view()
 	var frame: Transform3D = session.view().bed_frame
@@ -378,7 +394,7 @@ func _check_bed_framing() -> void:
 	pony_skeleton.force_update_all_bone_transforms()
 	var hips := to_frame * _bone_world(pony_skeleton, "pony_hips")
 	var head := to_frame * _bone_world(pony_skeleton, "pony_head")
-	var body: Variant = ctx.host.missionary_body()
+	var body: Variant = session.act_body()
 	check(body != null and body.live(), "the framing fixture installs the act body")
 	var eye_value: Variant = body.eye_transform()
 	check(eye_value is Transform3D, "the framing fixture caches his eye")
@@ -397,7 +413,7 @@ func _check_bed_framing() -> void:
 		"his eye is on her head side of her hips: %s" % str(eye - hips))
 	# The placement: his body is already there, so the rig is shaped to the eye it landed at.
 	var placement := PLACEMENT.new()
-	placement.bind(ctx)
+	placement.bind(bindings)
 	var eye_before := float(player.get("_stand_eye"))
 	var pitch_before := float(player.get("_pitch"))
 	check(placement.place(), "the bed placement places the rig")
@@ -431,7 +447,8 @@ func _check_bed_framing() -> void:
 	ctx.camera.shot_lean = 0.0
 	ctx.camera.lean_view_side = 0.0
 	ctx.camera.bob = 0.0
-	var look_view := CAMERA_VIEW.new(ctx)
+	var look_view := CAMERA_VIEW.new(ctx.camera, session.view(), ctx.player, ctx.pose,
+		ctx.mare)
 	look_view.call("capture_base")
 	look_view.call("tick")
 	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "start")),

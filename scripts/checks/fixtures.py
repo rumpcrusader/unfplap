@@ -762,8 +762,8 @@ BODY_WRITER_CASES = (
      "func for_id(id: String) -> Self:\n\t_bind(null, null)\n", None),
     ("handle clear in finish", "act/states/finish.gd",
      "func flush() -> void:\n\tctx.mare._clear()\n", "only the body package retargets"),
-    ("handle built in the act", "act/body/actions.gd",
-     "func enter() -> void:\n\tvar body := Body.new(null)\n", None),
+    ("handle built in the act", "act/body/session.gd",
+     "func enter_act() -> void:\n\tvar body := Body.new(null)\n", None),
     ("handle built in the act node", "act/node.gd",
      "func _build() -> void:\n\tvar body := Body.new(null)\n", None),
     ("handle built in a world service",
@@ -772,19 +772,22 @@ BODY_WRITER_CASES = (
      "func f(rig: Node3D) -> void:\n\tvar player := PlayerBody.new(rig)\n", None),
 )
 BODY_LIFECYCLE_CASES = (
-    ("lifecycle driven by actions", "act/body/actions.gd",
-     "func enter() -> void:\n\tctx.camera.finish_act()\n", None),
+    ("lifecycle driven by the session", "act/body/session.gd",
+     "func enter_act() -> void:\n\tctx.camera.finish_act()\n", None),
+    ("presentation drives a body part", "act/body/presentation.gd",
+     "func _init() -> void:\n\tctx.pose.rebuild(\"\", Vector3.ZERO, Vector3.ZERO)\n",
+     "only act/body/session.gd"),
     ("camera exit from finish", "act/states/finish.gd",
-     "func flush() -> void:\n\tctx.camera.exit()\n", "only act/body/actions.gd"),
+     "func flush() -> void:\n\tctx.camera.exit()\n", "only act/body/session.gd"),
     ("pose snapshot in start", "act/states/start.gd",
      "func enter(ctx: T.Context) -> void:\n\tctx.pose.snapshot_bones()\n",
-     "only act/body/actions.gd"),
+     "only act/body/session.gd"),
     ("anatomy stage step in node", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n\tctx.anatomy_stage.step(dt)\n", None),
     ("finish flush pose release", "act/states/finish.gd",
      "func flush() -> void:\n\tctx.pose.release_pose()\n\tctx.pose.restore_bones()\n", None),
     ("finish release pose elsewhere", "act/states/finish.gd",
-     "func _release() -> void:\n\tctx.pose.release_pose()\n", "only act/body/actions.gd"),
+     "func _release() -> void:\n\tctx.pose.release_pose()\n", "only act/body/session.gd"),
 )
 BODY_SWAP_CASES = (
     ("swap seam session resume", "act/body/session.gd",
@@ -797,6 +800,8 @@ BODY_SWAP_CASES = (
      "class Hooks:\n\tpass\n", "one body retarget path"),
     ("second lifecycle definition", "act/body/legacy.gd",
      "func resume_after_swap() -> void:\n\tpass\n", "only act/body/session.gd"),
+    ("legacy forwarding name", "act/body/presentation.gd",
+     "func release_parts() -> void:\n\tpass\n", "the body session owns the lifecycle"),
     ("body resume hook", "act/body/legacy.gd",
      "func resume_body(body: Body) -> void:\n\tpass\n", "body-shaped resume_body"),
     ("state resume hook", "act/states/progress.gd",
@@ -834,18 +839,18 @@ BODY_RAW_WORLD_CASES = (
      "the body handle owns the world views"),
 )
 BODY_MANIFEST_CASES = (
-    ("manifest complete", "act/body/actions.gd",
+    ("manifest complete", "act/body/session.gd",
      "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n\t\"act/b.gd\",\n]\n",
      "BODY_PARTS", ("act/a.gd", "act/b.gd"), lambda _unit: True, None),
-    ("manifest missing unit", "act/body/actions.gd",
+    ("manifest missing unit", "act/body/session.gd",
      "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n]\n",
      "BODY_PARTS", ("act/a.gd", "act/b.gd"), lambda _unit: True,
      "act/b.gd is not in the BODY_PARTS registry"),
-    ("manifest extra unit", "act/body/actions.gd",
+    ("manifest extra unit", "act/body/session.gd",
      "const BODY_PARTS: Array[String] = [\n\t\"act/a.gd\",\n\t\"act/body_extra.gd\",\n]\n",
      "BODY_PARTS", ("act/a.gd",), lambda _unit: True,
      "registry has an unowned unit"),
-    ("manifest missing file", "act/body/actions.gd",
+    ("manifest missing file", "act/body/session.gd",
      "const BODY_PARTS: Array[String] = [\n\t\"act/missing.gd\",\n]\n",
      "BODY_PARTS", ("act/missing.gd",), lambda _unit: False,
      "names a missing file"),
@@ -861,6 +866,17 @@ BODY_CONSTRUCTION_CASES = (
     ("session built by tests", "tests/act/body/test_session.gd",
      'const BodySession := preload("../../act/body/session.gd")\n'
      "func build() -> void:\n\tvar session := BodySession.new()\n", None),
+    ("presentation built by session", "act/body/session.gd",
+     'const BodyPresentation := preload("presentation.gd")\n'
+     "func _init() -> void:\n\t_presentation = BodyPresentation.new()\n", None),
+    ("presentation built by progress", "act/states/progress.gd",
+     'const BodyPresentation := preload("../body/presentation.gd")\n'
+     "func enter() -> void:\n\tvar presentation := BodyPresentation.new()\n",
+     "only act/body/session.gd constructs the presentation"),
+    ("presentation built by node", "act/node.gd",
+     'const BodyPresentation := preload("body/presentation.gd")\n'
+     "func _build() -> void:\n\tvar presentation := BodyPresentation.new()\n",
+     "only act/body/session.gd constructs the presentation"),
 )
 BODY_CALLBACK_CASES = (
     ("body session explicit", "act/body/session.gd",
@@ -904,20 +920,21 @@ BODY_RELATIVE_CASES = (
      "game resources use their full path"),
 )
 BODY_FORBIDDEN_CASES = (
-    ("body calls pose rebuild", "act/body/actions.gd",
-     "func prepare() -> void:\n\tctx.pose.rebuild(\"\", Vector3.ZERO, Vector3.ZERO)\n", None),
-    ("body reads readiness", "act/body/actions.gd",
-     "func prepare() -> void:\n\tvar ready := ctx.readiness\n",
+    ("body calls pose rebuild", "act/body/session.gd",
+     "func prepare_act() -> void:\n\tctx.pose.rebuild(\"\", Vector3.ZERO, Vector3.ZERO)\n", None),
+    ("body reads readiness", "act/body/session.gd",
+     "func prepare_act() -> void:\n\tvar ready := ctx.readiness\n",
      "the body package has no story state"),
     ("body releases the lock", "act/body/session.gd",
      "func release_graph() -> void:\n\t_act_lock.release(self)\n",
      "the Act owns the one lock release"),
-    ("body consent lifecycle", "act/body/actions.gd",
-     "func suspend() -> void:\n\tif ctx.consent != null:\n\t\tctx.consent.set_live(false)\n", None),
+    ("body reads consent", "act/body/session.gd",
+     "func suspend_for_swap() -> void:\n\tif ctx.consent != null:\n"
+     "\t\tctx.consent.set_live(false)\n", "the body package has no story state"),
 )
 BODY_PRESENTATION_CASES = (
-    ("body presentation in body", "act/body/actions.gd",
-     "func enter() -> void:\n\t_face.enter()\n", None),
+    ("body presentation in body", "act/body/presentation.gd",
+     "func begin_act() -> void:\n\t_face.enter()\n", None),
     ("ctx face in progress", "act/states/progress.gd",
      "func update() -> void:\n\tvar face := ctx.face\n",
      "the body presentation is owned by the body session"),
@@ -950,7 +967,7 @@ BODY_PHYSICAL_CONSTRUCTION_CASES = (
     ("physical built by handle", "body/body.gd",
      'const BodyPhysical := preload("physical.gd")\n'
      "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n", None),
-    ("physical built by consumer", "act/hands/controller.gd",
+    ("physical built by consumer", "act/hands/hands.gd",
      'const BodyPhysical := preload("../../body/physical.gd")\n'
      "func _ready() -> void:\n\tvar physical := BodyPhysical.new(null)\n",
      "Body.physical() owns the one instance"),
@@ -988,11 +1005,14 @@ BODY_TICK_CASES = (
      "\t_ctx.input.set_climaxes(0)\n"
      "\t_ctx.input.set_suspended(_ctx.suspended)\n"
      "\tvar spent := _take_body_change(dt)\n"
-     "\t_vr_step(dt)\n"
-     "\t_ctx.input.poll(dt)\n"
+     "\t_vr_step()\n"
+     "\tvar look := _ctx.input.take_look()\n"
      "\t_ctx.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
-     "\tvar next := _state.update(dt, _ctx)\n"
+     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
+     "\t_ctx.input.tick(_tick)\n"
+     "\tvar next := _state.update(dt, _ctx, _tick)\n"
+     "\t_sync_tick_phase()\n"
      "\t_anatomy_step(dt)\n", None),
     ("body step after vr", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n"
@@ -1001,12 +1021,32 @@ BODY_TICK_CASES = (
      "\t_ctx.input.set_phase(_state_name())\n"
      "\t_ctx.input.set_climaxes(0)\n"
      "\t_ctx.input.set_suspended(_ctx.suspended)\n"
-     "\t_vr_step(dt)\n"
+     "\t_vr_step()\n"
      "\tvar spent := _take_body_change(dt)\n"
-     "\t_ctx.input.poll(dt)\n"
+     "\tvar look := _ctx.input.take_look()\n"
      "\t_ctx.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
-     "\tvar next := _state.update(dt, _ctx)\n"
+     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
+     "\t_ctx.input.tick(_tick)\n"
+     "\tvar next := _state.update(dt, _ctx, _tick)\n"
+     "\t_sync_tick_phase()\n"
+     "\t_anatomy_step(dt)\n", "out of order"),
+    ("input polled after the state", "act/node.gd",
+     "func _physics_process(dt: float) -> void:\n"
+     "\t_sync_frame()\n"
+     "\t_emit_progress(_state_name(), _pose_id())\n"
+     "\t_ctx.input.set_phase(_state_name())\n"
+     "\t_ctx.input.set_climaxes(0)\n"
+     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\tvar spent := _take_body_change(dt)\n"
+     "\t_vr_step()\n"
+     "\tvar look := _ctx.input.take_look()\n"
+     "\t_ctx.camera.look_input(look)\n"
+     "\t_anatomy_command()\n"
+     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
+     "\tvar next := _state.update(dt, _ctx, _tick)\n"
+     "\t_ctx.input.tick(_tick)\n"
+     "\t_sync_tick_phase()\n"
      "\t_anatomy_step(dt)\n", "out of order"),
     ("fixed step elsewhere", "act/states/progress.gd",
      "func _physics_process(dt: float) -> void:\n\tpass\n", None),

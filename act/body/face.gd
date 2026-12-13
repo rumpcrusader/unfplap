@@ -1,11 +1,11 @@
 extends RefCounted
 ## The body's face: the line-face rule, the lids, the warning face and the held post-act face.
-## It is one of the body presentation modules `BodyActions` owns; the Act names a moment and never
-## sees this file.
+## It is one of the body presentation modules `BodyPresentation` owns; the Act names a moment and
+## never sees this file.
 ##
-## Nothing here ticks on its own — the body actions call every entry. The game's face controller does
-## its work in the fixed step, so the lids, the pose's resting face, the kiss layer and the held mood
-## face all write there and this part needs no render-time write.
+## Nothing here ticks on its own — the body presentation calls every entry. The game's face
+## controller does its work in the fixed step, so the lids, the pose's resting face, the kiss layer
+## and the held mood face all write there and this part needs no render-time write.
 
 const ActFace := preload("../../shared/act_face.gd")
 const Types := preload("../../shared/types.gd")
@@ -76,7 +76,7 @@ var _eyes_active := false
 var _kiss_face_on := false
 
 
-## One face per act, built by `BodyActions` once the parts it reads exist.
+## One face per act, built by `BodyPresentation` once the parts it reads exist.
 func _init(body_in: Body = null, host_in: Node = null, kiss_in: Kiss = null,
 		pose_in: PoseTypes.Pose = null, clock_in := Callable()) -> void:
 	kiss = kiss_in

@@ -61,27 +61,28 @@ func enter(ctx: T.Context) -> void:
 	ctx.hud.card(ctx.live)
 
 
-func present(dt: float, ctx: T.Context) -> void:
-	ctx.pose.present()
-	ctx.camera.present(dt)
-	ctx.hands.present(dt)
+func present(dt: float, ctx: T.Context, tick: T.Tick) -> void:
+	ctx.pose.present(tick)
+	ctx.camera.present(tick)
+	ctx.hands.present(tick)
 	ctx.hud.card(ctx.live)
 	if ctx.body_session != null:
-		ctx.body_session.voice_tick(dt, name(), _readiness.rate(), _phase == Phase.CLIMAX)
+		ctx.body_session.presentation().voice_tick(dt, name(), _readiness.rate(),
+			_phase == Phase.CLIMAX)
 
 
-func update(dt: float, ctx: T.Context) -> T.State:
+func update(dt: float, ctx: T.Context, tick: T.Tick) -> T.State:
 	# Read the hold every frame, in every phase: a hold that fires during the climax is spent, so
 	# the afterglow still needs a fresh press.
 	var held := _take_hold(ctx)
-	ctx.pose.update(dt)
+	ctx.pose.tick(tick)
 	if _take_cancel(ctx):
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	_take_input(ctx)
+	_take_input(ctx, tick)
 	_take_kiss(ctx)
-	var events := _readiness.tick(dt)
+	var events := _readiness.tick(tick)
 	_dispatch(ctx, events)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
@@ -89,8 +90,8 @@ func update(dt: float, ctx: T.Context) -> T.State:
 	var consent_stop := _consent_stop(ctx)
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
-	_camera_frame(ctx, dt)
-	_presentation(ctx, dt)
+	_camera_frame(ctx, tick)
+	_presentation(ctx, dt, tick)
 	_line_frame(ctx, dt)
 	if _phase == Phase.ACTIVE:
 		if _readiness.climaxed():
@@ -104,7 +105,7 @@ func update(dt: float, ctx: T.Context) -> T.State:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
 	if ctx.body_session != null:
-		ctx.body_session.face_update(dt)
+		ctx.body_session.presentation().present(tick)
 	return null
 
 
@@ -125,8 +126,9 @@ func resume_body(ctx: T.Context) -> void:
 	if _phase == Phase.CLIMAX:
 		ctx.camera.climax(maxf(_span, 0.0))
 		if ctx.body_session != null:
-			ctx.body_session.reactions_climax()
-			ctx.body_session.face_climax()
+			var body := ctx.body_session.presentation()
+			body.reactions_climax()
+			body.face_climax()
 		return
 	ctx.camera.reset_shot()
 
@@ -142,16 +144,16 @@ func _begin_consent(ctx: T.Context) -> void:
 
 
 ## One input frame: her stroke is meter work and the auto stroke is the input part's own, so a
-## generated move arrives through the same `take_stroke` verb. The smack's own impact is the
-## hands' fan-out, not this state's.
-func _take_input(ctx: T.Context) -> void:
+## generated move arrives through the same `take_stroke` verb. The smack request only becomes the
+## frame's verb; the hands answer it on their own tick.
+func _take_input(ctx: T.Context, tick: T.Tick) -> void:
 	if ctx.input == null:
 		return
 	var stroke := ctx.input.take_stroke()
 	if not is_zero_approx(stroke):
 		_dispatch(ctx, _readiness.thrust(stroke))
 	if ctx.input.take_smack():
-		ctx.hands.smack()
+		tick.input_smack = true
 
 
 ## One kiss frame. The input part decided whether the player asked; the state owns the kiss latch and
@@ -160,7 +162,8 @@ func _take_input(ctx: T.Context) -> void:
 func _take_kiss(ctx: T.Context) -> void:
 	if ctx.body_session == null:
 		return
-	if _kiss_on and _family(ctx) == "standing" and not ctx.body_session.kiss_active():
+	var body := ctx.body_session.presentation()
+	if _kiss_on and _family(ctx) == "standing" and not body.kiss_active():
 		_end_kiss(ctx)
 	if ctx.input != null:
 		var intent := ctx.input.take_kiss()
@@ -169,7 +172,7 @@ func _take_kiss(ctx: T.Context) -> void:
 				_end_kiss(ctx)
 			elif intent.start:
 				_begin_kiss(ctx, intent.side)
-	ctx.body_session.kiss_set_shown(_kiss_on)
+	body.kiss_set_shown(_kiss_on)
 
 
 ## A kiss the act asked for. The standing pose takes the game's own kiss, which can refuse; the bed
@@ -178,10 +181,14 @@ func _take_kiss(ctx: T.Context) -> void:
 func _begin_kiss(ctx: T.Context, side: float) -> void:
 	if _kiss_on or ctx.body_session == null:
 		return
-	if not ctx.body_session.kiss_begin(side):
+	var body := ctx.body_session.presentation()
+	if not body.kiss_begin(side):
 		return
 	_kiss_on = true
-	ctx.host.touch("kiss")
+	if _readiness != null:
+		_readiness.touch("kiss")
+	# A kiss is one meter touch and one anatomy reaction, the fan-out a landed smack also gets.
+	body.anatomy_react()
 
 
 ## The kiss ended: the stock affection eases out and every reader falls with the body's kiss. The
@@ -192,8 +199,9 @@ func _end_kiss(ctx: T.Context) -> void:
 		return
 	_kiss_on = false
 	if ctx.body_session != null:
-		ctx.body_session.kiss_end()
-	ctx.host.write_forced_glance("")
+		ctx.body_session.presentation().kiss_end()
+	if ctx.camera != null:
+		ctx.camera.note_forced_glance("")
 	var view := ctx.camera.view_controller()
 	if view != null:
 		view.clear_glance()
@@ -208,8 +216,8 @@ func _kiss_sound_tick(ctx: T.Context, dt: float) -> void:
 	_kiss_sound_left -= dt
 	if _kiss_sound_left > 0.0:
 		return
-	if ctx.host.play_mouth_kiss.is_valid():
-		ctx.host.play_mouth_kiss.call()
+	if ctx.body_session != null:
+		ctx.body_session.presentation().mouth_kiss()
 	_kiss_sound_left = randf_range(KISS_SOUND_MIN, KISS_SOUND_MAX)
 
 
@@ -233,7 +241,7 @@ func _impact(ctx: T.Context, event: Variant) -> void:
 	_hit.strength = float(event.strength)
 	_hit.gap = float(event.gap)
 	_hit.quiet = contact == "mouth" or contact == "face"
-	ctx.body_session.impact(_hit)
+	ctx.body_session.presentation().impact(_hit)
 
 
 ## The scene lease, kept every frame: the navigator, her attention and the face turn.
@@ -260,28 +268,39 @@ func _consent_stop(ctx: T.Context) -> bool:
 
 
 ## The fixed-step camera and hands: the state owns the hands' verdict from the shot it just
-## stepped, and the hands act on it in the same fixed step.
-func _camera_frame(ctx: T.Context, dt: float) -> void:
-	ctx.camera.update(dt, World.paused())
-	ctx.hands.set_actionable(ctx.camera.at_actions_allowed())
-	ctx.hands.update(dt)
+## stepped, and the hands act on it in the same fixed step. Their one-shot effects are applied
+## here, after the tick, in the order the body expects.
+func _camera_frame(ctx: T.Context, tick: T.Tick) -> void:
+	ctx.camera.tick(tick)
+	tick.actionable = ctx.camera.at_actions_allowed()
+	ctx.hands.tick(tick)
+	_apply_hands(ctx, tick)
 
 
-## The act's own presentation: her reaction surfaces, the kiss, the wings and the integrations
-## bridge.
-func _presentation(ctx: T.Context, dt: float) -> void:
+## The hands' one-shot outputs: the caress's five-second credit is a meter touch, a landed smack
+## is the body's reaction, and a started swing makes the anatomy mesh react.
+func _apply_hands(ctx: T.Context, tick: T.Tick) -> void:
+	if not tick.hand_touch_kind.is_empty() and _readiness != null:
+		_readiness.touch(tick.hand_touch_kind)
+	if tick.hand_impact and ctx.body_session != null:
+		ctx.body_session.presentation().smack()
+	if tick.hand_smack_started and ctx.body_session != null:
+		ctx.body_session.presentation().anatomy_react()
+	tick.hand_touch_kind = ""
+	tick.hand_impact = false
+	tick.hand_smack_started = false
+
+
+## The act's own presentation: her reaction surfaces, the kiss and the wings through one typed
+## handle. The cue edge is the frame's, read once when the meter stepped.
+func _presentation(ctx: T.Context, dt: float, tick: T.Tick) -> void:
 	if ctx.body_session != null:
-		ctx.body_session.reactions_update(dt)
-		ctx.body_session.kiss_tick(dt)
+		ctx.body_session.presentation().tick(tick)
 	_kiss_sound_tick(ctx, dt)
-	if ctx.body_session != null:
-		var lean_side := ctx.camera.lean_view_side if ctx.camera != null else 0.0
-		ctx.body_session.wings_tick(dt, _family(ctx), _readiness.satisfaction(), ctx.clock,
-			lean_side)
 	var integrations: RefCounted = ctx.integrations
 	if integrations != null:
 		integrations.tick(dt, _phase == Phase.CLIMAX)
-	if _readiness.cue_changed():
+	if tick.meter_cue_changed:
 		ctx.dialogue.admit_cue(ctx.clock)
 
 
@@ -301,12 +320,13 @@ func _begin_climax(ctx: T.Context) -> void:
 	_readiness.begin_climax(CLIMAX_SECONDS)
 	ctx.camera.climax(CLIMAX_SECONDS)
 	if ctx.body_session != null:
-		ctx.body_session.reactions_climax()
-		ctx.body_session.face_climax()
+		var body := ctx.body_session.presentation()
+		body.reactions_climax()
+		body.face_climax()
 	ctx.dialogue.end_act(ctx.request.event_id, true)
 	ctx.hud.set_state(name())
 	if ctx.body_session != null:
-		ctx.body_session.voice_climax()
+		ctx.body_session.presentation().voice_climax()
 
 
 ## The span ran out: either the next stretch or the afterglow once she reached the act's limit.
@@ -319,7 +339,7 @@ func _advance_climax(ctx: T.Context, dt: float) -> bool:
 	# Back to the act's own face: the body's face entry is the one route that both resets the phase
 	# and re-applies the active face.
 	if ctx.body_session != null:
-		ctx.body_session.face_enter()
+		ctx.body_session.presentation().face_enter()
 	if _readiness.climaxes() >= int(C.max_pony_climaxes):
 		return true
 	_phase = Phase.ACTIVE
@@ -356,7 +376,7 @@ func _interrupted(ctx: T.Context) -> bool:
 		return false
 	if kind != "kiss":
 		return true
-	return ctx.body_session == null or not ctx.body_session.kiss_active()
+	return ctx.body_session == null or not ctx.body_session.presentation().kiss_active()
 
 
 func _family(ctx: T.Context) -> String:

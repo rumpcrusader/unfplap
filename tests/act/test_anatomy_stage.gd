@@ -9,6 +9,8 @@ const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
@@ -333,7 +335,7 @@ func _check_commands() -> void:
 	refused_stage.command("Progress", false)
 	check_eq((refused.pose as FakePose).requests, 0, "her oral refusal asks for no pose")
 	check_eq(refused_stage._target, STAGE.Target.VULVA, "her oral refusal leaves the target")
-	check(refused_hud.toasts.has("the pony is not into that"), "her oral refusal is shown")
+	check(refused_hud.toasts.has(_refusal(refused)), "her oral refusal is shown")
 	var refused_again := _context()
 	var again_hud := StatusHud.new()
 	refused_again.hud = again_hud
@@ -344,7 +346,7 @@ func _check_commands() -> void:
 	refused_again.input.request_command(ACT_COMMANDS.HOLE)
 	again_stage.command("Progress", false)
 	check_eq(again_stage._target, STAGE.Target.VULVA, "her anal refusal leaves the opening")
-	check(again_hud.toasts.has("the pony is not into that"), "her anal refusal is shown")
+	check(again_hud.toasts.has(_refusal(refused_again)), "her anal refusal is shown")
 	(refused_again.consent as FakeConsent).granted["anal"] = true
 	refused_again.input.request_command(ACT_COMMANDS.HOLE)
 	again_stage.command("Progress", false)
@@ -407,7 +409,7 @@ func _check_wink_cadence() -> void:
 	check_eq(deep_mare.winks.size(), deep, "the anus target runs no stage wink")
 
 
-## The part never ends the nodes itself and drops the context only on the release route.
+## The part never ends the nodes itself and drops the body handles only on the release route.
 func _check_exit() -> void:
 	var mare := FakeMare.new()
 	var anon := FakeAnon.new()
@@ -416,14 +418,14 @@ func _check_exit() -> void:
 	stage.exit(false)
 	check_eq(mare.ends, 1, "the suspend exit ends her edge once")
 	check_eq(anon.exits, 1, "the suspend exit ends his edge once")
-	check_not_null(stage._ctx(), "the suspend exit keeps the act context")
+	check_not_null(stage._body, "the suspend exit keeps the act's body handle")
 	check(stage._climax_fired == false, "a fresh act has not climaxed")
 	stage.enter("standing")
 	stage.step(0.02, _view(), "Progress", true)
 	stage.exit(false)
 	check(stage._climax_fired, "the suspend exit keeps the per-act climax flag")
 	stage.exit(true)
-	check_null(stage._ctx(), "the release route drops the act context")
+	check_null(stage._body, "the release route drops the act's body handle")
 	check(not stage._climax_fired, "the release route clears the per-act climax flag")
 
 
@@ -438,7 +440,7 @@ func _check_late_attach() -> void:
 	_owned.append(mare)
 	_owned.append(anon)
 	var stage := STAGE.new()
-	stage.bind(ctx)
+	_bind(stage, ctx)
 	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("standing")
@@ -481,6 +483,11 @@ func _check_phases() -> void:
 	check_eq(STAGE.phase_of("IDLE"), STAGE.Phase.POSING_IN, "an unknown name is the entrance")
 
 
+## The one refusal line a command writes, named by the body the stage was bound with.
+func _refusal(ctx: T.Context) -> String:
+	return "%s is not into that" % ctx.mare.display_name()
+
+
 func _context() -> T.Context:
 	var ctx := T.Context.new()
 	ctx.camera = CAMERA.new(null, null)
@@ -491,7 +498,20 @@ func _context() -> T.Context:
 	pose.handle.id = CATALOG.STANDING
 	ctx.pose = pose
 	ctx.consent = FakeConsent.new()
+	# The stage resolves its anatomy nodes through the stable body handles.
+	var body := Node3D.new()
+	body.name = "StagePony"
+	root.add_child(body)
+	_owned.append(body)
+	ctx.mare = BODY.new(body, "stage_mare", null)
+	ctx.player = PLAYER_BODY.new()
 	return ctx
+
+
+## The typed handles the Act binds once the body parts exist.
+func _bind(stage: STAGE, ctx: T.Context) -> void:
+	stage.bind_act(ctx.mare, ctx.player, ctx.pose, ctx.readiness, ctx.camera, ctx.input,
+		ctx.consent, ctx.hud)
 
 
 func _stage(ctx: T.Context, mare: FakeMare = null, anon: FakeAnon = null) -> STAGE:
@@ -504,7 +524,7 @@ func _stage(ctx: T.Context, mare: FakeMare = null, anon: FakeAnon = null) -> STA
 	if anon != null:
 		_owned.append(anon)
 	var stage := STAGE.new()
-	stage.bind(ctx)
+	_bind(stage, ctx)
 	stage.bind_anatomy(anatomy)
 	ctx.anatomy_stage = stage
 	stage.enter("standing")

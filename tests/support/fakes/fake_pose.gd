@@ -23,7 +23,10 @@ class FakePose extends PT.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present() -> void:
+	func tick(_tick: T.Tick) -> void:
+		pass
+
+	func present(_tick: T.Tick) -> void:
 		pass
 
 	func steady() -> bool:
@@ -59,7 +62,7 @@ class FakePose extends PT.Pose:
 	func pose_id() -> String:
 		return pose
 
-	func bind_ctx(_ctx: T.Context) -> void:
+	func bind(_bindings: PT.PoseBindings) -> void:
 		pass
 
 	func tail() -> PT.PoseTail:

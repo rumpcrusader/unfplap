@@ -1,7 +1,11 @@
 extends RefCounted
-## The pose read model: one scene-free mutable object per pose session, filled by
-## `poses/api.gd` and carried by the act context and the published `shared/act_live.gd`. A
-## presentation module reads this; it mirrors the session, it is not a second authority.
+## The pose read model: one scene-free mutable object per pose session, filled by the pose part
+## and carried by the act context and the published `shared/act_live.gd`. A presentation module
+## reads it; it mirrors the session, it is not a second authority.
+##
+## One writer per field group: the Act owns the presentation flags, the pose part owns the
+## identity, config, contact and facing fields, and the camera owns the standing glance weights.
+## A consumer reads only the group it needs and never writes outside its own group.
 
 ## The pose state values. A3 owns the transitions; A1 fills a live session with `STEADY` and
 ## resets to `IDLE` when it is released.

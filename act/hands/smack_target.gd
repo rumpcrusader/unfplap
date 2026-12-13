@@ -2,7 +2,7 @@ extends RefCounted
 ## Smack hand choice and pose target: the flank/cheek query, jitter and the coat frame.
 
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -10,25 +10,18 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SMACK_UP_M := 0.08
 const SMACK_BACK_M := 0.08
 
-## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
-var _host_ref: WeakRef = null
+## The part, held weakly: it owns this module, so a strong link back would be a cycle.
+var _hands_ref: WeakRef = null
 var _coat := MODEL.CoatContext.new()
 
 
-func _init(port: PORT = null) -> void:
-	_host_ref = weakref(port)
+func _init(hands: HANDS) -> void:
+	_hands_ref = weakref(hands)
 
 
-## The coordinator, or null once it has released this module.
-func _host() -> PORT:
-	return _host_ref.get_ref() as PORT
-
-
-## The coat view of the presented body, or null outside an act.
-func _coat_view() -> Coat:
-	var host := _host()
-	var body := host.body() if host != null else null
-	return body.coat() if body != null else null
+## The part, or null once it has released this module.
+func _hands() -> HANDS:
+	return _hands_ref.get_ref() as HANDS
 
 
 ## The smack hand: the free hand while one is busy, a random one while both are.
@@ -66,18 +59,19 @@ static func query_offset(height_m: float, hind_m: float, scale: float,
 	return up.normalized() * (height_m * scale) + back.normalized() * (hind_m * scale)
 
 
-## Resolve the swing for the current act: the hand, the pose target and its frames.
-func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right: bool,
-		lean_side: float, standing: bool,
+## Resolve the swing for the current act: the hand, the pose target and its frames. The hand the
+## smack may take is the arbiter's answer, not a second busy check of its own.
+func target(lean_side: float, standing: bool,
 		presentation: MODEL.SmackPresentation) -> MODEL.SmackTarget:
 	var out := MODEL.SmackTarget.new()
 	out.standing = standing
 	var values := presentation if presentation != null else MODEL.SmackPresentation.new()
-	var host := _host()
-	if host == null:
+	var hands := _hands()
+	if hands == null:
 		return out
-	var busy_left := caress_left or reach_left
-	var busy_right := caress_right or reach_right
+	var arbiter := hands.arbiter()
+	var busy_left := arbiter.busy(MODEL.Side.LEFT)
+	var busy_right := arbiter.busy(MODEL.Side.RIGHT)
 	var side := choose_hand(busy_left, busy_right, randf())
 	if side == MODEL.Side.NONE:
 		side = side_from_lean(lean_side)
@@ -85,16 +79,17 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 			side = MODEL.Side.LEFT if randf() < 0.5 else MODEL.Side.RIGHT
 	out.side = side
 	out.index = MODEL.side_index(side)
-	out.caressing = caress_left if side == MODEL.Side.LEFT else caress_right
-	out.reaching = reach_left if side == MODEL.Side.LEFT else reach_right
+	out.caressing = arbiter.caress_owns(side)
+	out.reaching = arbiter.reach_owns(side)
 	out.from_coat = out.caressing or out.reaching
-	var coat := _coat_view()
+	var body := hands.body()
+	var coat := body.coat() if body != null else null
 	if coat == null or not coat.impact_ready():
 		return out
-	if host.driver() == null:
+	if hands.driver() == null:
 		return out
 	var hand_side := side
-	out.from_frame = host.hand_frame(hand_side)
+	out.from_frame = hands.hand_frame(hand_side)
 	if not out.from_frame.is_finite():
 		return out
 	var at := Vector3.INF
@@ -102,20 +97,19 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	var side_key := MODEL.side_key(hand_side)
 	var centre_local := coat.cheek_local_centre(side_key)
 	var normal_local := coat.cheek_local_normal(side_key)
-	var pony := host.pony()
 	if centre_local.is_finite() and normal_local.length_squared() > 0.5 \
-			and is_instance_valid(pony):
+			and body.live():
 		var basis := coat.transform().basis
 		# Map the pony's backward and world-up directions into the flank frame.
-		var back_local: Vector3 = (basis.inverse() * pony.global_basis.z).normalized()
+		var back_local: Vector3 = (basis.inverse() * body.basis().z).normalized()
 		var up_local: Vector3 = (basis.inverse() * Vector3.UP).normalized()
 		var angle := randf() * TAU
-		var radius := sqrt(randf()) * host.smack_zone_radius()
+		var radius := sqrt(randf()) * hands.smack_zone_radius()
 		at = centre_local + back_local * (SMACK_BACK_M + cos(angle) * radius) \
 			+ up_local * (SMACK_UP_M + sin(angle) * radius)
 		var frame := coat.frame()
 		normal = (frame.basis.inverse().transposed() * normal_local).normalized()
-		var outward: Vector3 = (frame * centre_local) - pony.global_position
+		var outward: Vector3 = (frame * centre_local) - body.position()
 		outward.y = 0.0
 		if outward.length_squared() > 0.001 and normal.dot(outward.normalized()) < 0.0:
 			normal = -normal
@@ -131,14 +125,14 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	out.normal = normal
 	if not at.is_finite():
 		return out
-	var engine := host.engine()
-	if not is_instance_valid(pony) or engine == null:
+	var engine := hands.engine()
+	if body == null or not body.live() or engine == null:
 		return out
 	var world_centre: Vector3 = coat.frame() * at
-	var forward := -pony.global_basis.z.normalized()
+	var forward := -body.basis().z.normalized()
 	var context := _coat_context()
-	var clearance := PLACEMENT.palm_clearance_for(host.body_scale(), C.hover_m)
-	out.target = engine.coat_frame(host.body(), hand_side, world_centre, normal,
+	var clearance := PLACEMENT.palm_clearance_for(hands.body_scale(), C.hover_m)
+	out.target = engine.coat_frame(body, hand_side, world_centre, normal,
 		finger_hint(out.caressing, forward), clearance, context)
 	out.valid = out.target.is_finite()
 	return out
@@ -166,14 +160,17 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
 	var point_world := hit.point
 	var normal := hit.normal
 	var local := hit.local
-	var radius := _host().smack_zone_radius()
+	var hands := _hands()
+	if hands == null:
+		return hit
+	var radius := hands.smack_zone_radius()
 	if radius > 0.0:
-		var pony := _host().pony()
-		if not is_instance_valid(pony):
+		var body := hands.body()
+		if body == null or not body.live():
 			return hit
 		var up := Vector3.UP.slide(normal)
 		if up.length_squared() < 0.001:
-			up = -pony.global_basis.z.slide(normal)
+			up = -body.basis().z.slide(normal)
 		up = up.normalized()
 		var across := up.cross(normal).normalized()
 		var angle := randf() * TAU
@@ -196,8 +193,9 @@ func _lower_cheek_query(side: MODEL.Side, coat: Coat,
 	if not world.is_finite():
 		return Vector3.INF
 	var back := Vector3.BACK
-	var pony := _host().pony()
-	if is_instance_valid(pony):
-		back = pony.global_basis.z.normalized()
+	var hands := _hands()
+	var body := hands.body() if hands != null else null
+	if body != null and body.live():
+		back = body.basis().z.normalized()
 	return world + query_offset(presentation.height_m, presentation.hind_m,
-		_host().body_scale(), Vector3.UP, back)
+		hands.body_scale() if hands != null else 1.0, Vector3.UP, back)

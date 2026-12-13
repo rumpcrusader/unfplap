@@ -3,9 +3,9 @@ extends RefCounted
 ## the pose diagnostics. This is the private implementation behind `act/pose/session.gd`; the Act
 ## never holds it and never sees its phase.
 
-const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const POSE := preload("res://mods/unfplap/act/pose/skeleton_pose.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")
 const DIAG := preload("res://mods/unfplap/act/pose/diagnostics.gd")
 const MODIFIERS := preload("res://mods/unfplap/act/pose/modifiers.gd")
@@ -69,8 +69,8 @@ var _target_asset: AUTHORED = null
 var _pose_node: POSE = null
 ## The tail, its lay, the sways and the ear twitch, with their profile table.
 var _mods: MODIFIERS = null
-## The standing oral actor/frame turn the session owns. It preloads no scene and reads the host
-## callables below; the edge weight drives it.
+## The standing oral actor/frame turn the session owns. It preloads no scene and reads the pose
+## bindings; the edge weight drives it.
 var _oral_turn: ORAL_TURN
 ## The bed face-sit contact driver. The contact switch to `face` begins it and the reverse switch
 ## or the one act exit restores it; it never ends the act.
@@ -81,7 +81,7 @@ var _face_rebegin := false
 ## The act's own Anon body on the `act_body` specs, or null on the player-body specs; its channel,
 ## install and placement live in `act/pose/act_body_host.gd`.
 var _act_body_host: ACT_BODY_HOST = null
-## The camera position the standing tail chooses its side against, from the begin context.
+## The camera position the standing tail chooses its side against, from the begin's start values.
 var _tail_anchor := Vector3.INF
 
 ## The live bed or ground space and its follow.
@@ -97,22 +97,23 @@ var _saved_hair: Array[Transform3D] = []
 var _saved_skeleton: Skeleton3D
 var _saved_hair_skeleton: Skeleton3D
 
-## The act's read model, for the id, the bed, the presentation values and the host callbacks. A
-## standalone session may run without one; the pair below is the authority for the body.
-var _ctx_ref: WeakRef = null
+## The Act's typed handles and scene values, filled once after the body-bound parts exist. The
+## engine keeps no other way back to the Act: a null handle is the part this act does not run. The
+## record is held weakly, so the engine never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 ## The body this engine poses. The act part hands it the pair it owns, so a body swap re-binds
-## here instead of writing through the act's context.
+## here instead of writing through the bindings.
 var _body: Node3D = null
 
 
-func _init(ctx: T.Context = null, host: Node = null) -> void:
-	_ctx_ref = weakref(ctx)
+func _init(bindings: PT.PoseBindings = null, host: Node = null) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
 	_view = POSE_VIEW.new()
 	_registry = REGISTRY.new()
 	_oral_turn = ORAL_TURN.new()
@@ -131,11 +132,11 @@ func _init(ctx: T.Context = null, host: Node = null) -> void:
 	_bind_face()
 
 
-## Bind the act's typed read model. The session may swap a private record for the Act's.
-func bind_ctx(ctx: T.Context) -> void:
-	if _released:
+## Point the engine at the Act's typed handles. The Act calls it once every part exists.
+func bind(bindings: PT.PoseBindings) -> void:
+	if _released or bindings == null:
 		return
-	_ctx_ref = weakref(ctx)
+	_bindings_ref = weakref(bindings)
 	_bind_oral()
 	_bind_face()
 
@@ -160,7 +161,7 @@ func _pony() -> Node3D:
 
 ## The act's stable id, or "" outside an act.
 func _pony_id() -> String:
-	return _ctx().mare_id if _ctx() != null else ""
+	return _bindings().mare_id if _bindings() != null else ""
 
 
 ## Push the live per-tick pose values onto the pose node before it writes. The view stays the
@@ -175,9 +176,9 @@ func _sync_pose_live() -> void:
 
 ## The live meter as a 0..1 share, or zero before the readiness part exists.
 func _satisfaction_level() -> float:
-	if _ctx() == null or _ctx().readiness == null:
+	if _bindings() == null or _bindings().readiness == null:
 		return 0.0
-	return _ctx().readiness.satisfaction_level()
+	return _bindings().readiness.satisfaction_level()
 
 
 ## The entrance ramp has settled, so the pose is fully applied.
@@ -254,11 +255,11 @@ func _begin(start: PT.PoseStart) -> bool:
 	_face_rebegin = false
 	_state = POSE_STATE.next(_state, "begin")
 	var start_id := start.pose_id
-	var bed: Variant = _ctx().request.bed if _ctx() != null else null
+	var bed: Variant = _bindings().request.bed if _bindings() != null and _bindings().request != null else null
 	_pose_node = POSE.new()
 	_pose_node.name = "UnfplapPose"
 	_pose_node.mare = pony
-	_pose_node.body = _ctx().mare if _ctx() != null else null
+	_pose_node.body = _bindings().body if _bindings() != null else null
 	# Fill the view first: the active settings group, not the act's start id, drives the live config.
 	# The sync merges in place, so the modifier, the view and the runtime share one object.
 	var start_spec: Variant = _registry.spec(start_id)
@@ -330,18 +331,18 @@ func _spec_contact_kind(spec: POSE_SPEC) -> String:
 	return str((value as Dictionary).get("kind", "none")) if value is Dictionary else "none"
 
 
-## Point the turn at the act context; the driver reads the live mouth, opening and kiss from it.
+## Point the turn at the pose bindings; the driver reads the live mouth, opening and kiss from it.
 func _bind_oral() -> void:
 	if _oral_turn == null:
 		_oral_turn = ORAL_TURN.new()
-	_oral_turn.bind(_ctx())
+	_oral_turn.bind(_bindings())
 
 
-## Bind the face driver to the act context; the anatomy bridge stays behind that handle.
+## Bind the face driver to the pose bindings; the anatomy bridge stays behind that handle.
 func _bind_face() -> void:
 	if _face_driver == null:
 		_face_driver = FACE_CONTACT.new()
-	_face_driver.bind(_ctx())
+	_face_driver.bind(_bindings())
 
 
 ## True for the authored oral pair in either direction.
@@ -421,21 +422,21 @@ func _request_views() -> Array[String]:
 func _face_ready() -> String:
 	if not C.anatomy_mode != "never" or _act_body_host.node() == null:
 		return "the anatomy is not available"
-	var anatomy_body: Variant = _ctx().host.missionary_body() if _ctx() != null else null
+	var anatomy_body: Variant = act_body() if _bindings() != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
 		return "the anatomy is not available"
-	if _ctx() != null and _ctx().body_session != null \
-			and (_ctx().body_session.kiss_shown() or _ctx().body_session.kiss_active()):
+	if _bindings() != null and _bindings().body_session != null \
+			and (_bindings().body_session.kiss_shown() or _bindings().body_session.kiss_active()):
 		return "a kiss is running"
 	return ""
 
 
 func _player_pony() -> bool:
-	return _ctx() != null and bool(_ctx().metrics.player_pony)
+	return _bindings() != null and _bindings().player != null and _bindings().player.is_pony()
 
 
 func _headset_view() -> bool:
-	return _ctx() != null and bool(_ctx().headset_view)
+	return WORLD.headset_view()
 
 
 ## The target spec and the edge requirements against the request record, in the order
@@ -532,8 +533,8 @@ func tick(delta: float) -> void:
 		return
 	_breath_clock += maxf(delta, 0.0) * MOTION.breath_scales(_satisfaction_level()).x
 	_sync_pose_live()
-	if _ctx() != null:
-		var auto: Variant = _ctx().input.auto_readout() if _ctx() != null and _ctx().input != null else null
+	if _bindings() != null:
+		var auto: Variant = _bindings().input.auto_readout() if _bindings().input != null else null
 		_oral_turn.pace = auto.pace if auto != null else 0.0
 	if _run == null:
 		_oral_turn.tick(maxf(delta, 0.0), _view, 1.0)
@@ -596,8 +597,8 @@ func _absorb_switches() -> void:
 			_apply_contact_switch(target)
 
 
-## Point the view's contact at the authored kind. Leaving the mouth releases the viseme through
-## the host, so a reverse edge cannot leave the open mouth behind while the body eases back.
+## Point the view's contact at the authored kind. Leaving the mouth releases the viseme, so a
+## reverse edge cannot leave the open mouth behind while the body eases back.
 func _apply_contact_switch(kind: String) -> void:
 	if kind.is_empty():
 		return
@@ -611,8 +612,8 @@ func _apply_contact_switch(kind: String) -> void:
 			_face_driver.restore(_view, _pose_node)
 		else:
 			_face_driver.reset()
-	if kind != "mouth" and _ctx() != null and _ctx().host.set_mouth_viseme.is_valid():
-		_ctx().host.set_mouth_viseme.call("")
+	if kind != "mouth":
+		_write_viseme("")
 
 
 ## Release the mouth contact while the turn continues: the afterglow holds the turned frame and neck
@@ -657,8 +658,8 @@ func _face_tick(delta: float) -> void:
 	if _face_rebegin:
 		_begin_face_contact()
 	var level := 0.0
-	if _ctx() != null:
-		level = clampf(_ctx().readiness.depth() if _ctx() != null and _ctx().readiness != null else 0.0, 0.0, 1.0)
+	if _bindings() != null and _bindings().readiness != null:
+		level = clampf(_bindings().readiness.depth(), 0.0, 1.0)
 	_face_driver.tick(maxf(delta, 0.0), _view, level, _space.frame(_view), _pose_node)
 
 
@@ -678,7 +679,7 @@ func _switch_target(channel: String) -> String:
 
 
 ## Drain the edge events that fired since the last tick. `speech_stop` and `viseme` are the oral
-## host actions. The arrays are the run's own and are not copied.
+## edges' own actions. The arrays are the run's own and are not copied.
 func _absorb_events() -> void:
 	for event_value: Variant in _run.events():
 		if not event_value is Dictionary:
@@ -687,11 +688,42 @@ func _absorb_events() -> void:
 		var kind := str(event.get("kind", ""))
 		match kind:
 			"speech_stop":
-				if _ctx() != null and _ctx().host.speech_stop.is_valid():
-					_ctx().host.speech_stop.call()
+				_stop_speech()
 			"viseme":
-				if _ctx() != null and _ctx().host.set_mouth_viseme.is_valid():
-					_ctx().host.set_mouth_viseme.call(str(event.get("value", "")))
+				_write_viseme(str(event.get("value", "")))
+
+
+## The oral edge's speech stop: the shared turn ends, then her own voice and the held mouth. Her
+## body face owns the held shape, so the viseme comes back after the stop.
+func _stop_speech() -> void:
+	var bindings := _bindings()
+	if bindings == null:
+		return
+	if bindings.dialogue != null and bindings.request != null:
+		bindings.dialogue.end_act(bindings.request.event_id, false)
+		bindings.dialogue.stop_oral_turn(bindings.mare_id)
+	if bindings.body == null or not bindings.body.live():
+		return
+	if not bindings.body.speaking():
+		return
+	bindings.body.stop_speaking()
+	var face_view := bindings.body.face()
+	if face_view != null:
+		face_view.hold_viseme()
+
+
+## One authored oral viseme on her mouth rig; the empty letter releases it.
+func _write_viseme(letter: String) -> void:
+	var bindings := _bindings()
+	if bindings == null or bindings.body == null:
+		return
+	var face_view := bindings.body.face()
+	if face_view == null:
+		return
+	if letter.is_empty():
+		face_view.clear_viseme()
+	else:
+		face_view.set_viseme(letter)
 
 
 ## Whether the active control set and the live edge lock allow this command. `end` is reserved and
@@ -1002,7 +1034,7 @@ func _release_graph() -> void:
 	_target_asset = null
 	_pose_node = null
 	_pose_config = {}
-	_ctx_ref = null
+	_bindings_ref = null
 	_body = null
 	_tail_anchor = Vector3.INF
 

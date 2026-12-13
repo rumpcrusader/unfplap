@@ -1,11 +1,7 @@
 extends RefCounted
-## The act's published snapshot: the act-level identity and time, the cue and HUD values, the pose
-## read model and the live anatomy nodes. The Act fills it once per rendered frame from the parts
-## that own each value; the HUD card, the act's line channel and the history/dialogue readouts are
-## its consumers.
-##
-## It is a snapshot, never storage: nothing outside the act writes it and no act part reads it back.
-## One instance per act, rewritten in place, so publishing never allocates.
+## One act's outward read view: identity and time, cue/HUD values, the pose read model and the live
+## anatomy nodes. Rewritten in place, never storage; consumers outside the act read it, and no act
+## part reads it back.
 
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
@@ -30,7 +26,7 @@ var cycle_heat := false
 var max_pony_climaxes := 0
 ## The `features.hud_readouts` setting, which the card's readout rows follow.
 var hud_readouts := true
-## The form beat's hint; the handover owns it and keeps it empty on purpose.
+## The form beat's hint; the shape conversation owns it.
 var form_hint := ""
 
 # Her cue and the touch/talk the line channel reads.

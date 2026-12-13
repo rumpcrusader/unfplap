@@ -103,10 +103,10 @@ class Counter extends T.State:
 	func enter(_ctx: T.Context) -> void:
 		pass
 
-	func present(_dt: float, _ctx: T.Context) -> void:
+	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context) -> T.State:
+	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
 		return Counter.new()
 
 	func exit(_ctx: T.Context) -> void:

@@ -38,10 +38,12 @@ class StrokeEvent extends RefCounted:
 var depth := 0.0
 var penetration_m := 0.0
 
-## Host reads for the depth scale: his visible shaft length in metres and the live pose family.
-## A missing callback falls back to the nominal length and a detached reach.
-var shaft_length := Callable()
-var pose_family := Callable()
+## This step's reads for the depth scale: his visible shaft length in metres and the live pose
+## family. Readiness writes them through `frame`; the input part's own mirror fills its frame from
+## the typed shaft source. A part that has not written a frame reads the nominal length and a
+## detached reach.
+var _shaft_frame := 0.0
+var _family_frame := ""
 
 var _tracker: RefCounted = THRUST.new()
 
@@ -49,16 +51,21 @@ var _tracker: RefCounted = THRUST.new()
 func reset() -> void:
 	depth = 0.0
 	penetration_m = 0.0
+	_shaft_frame = 0.0
+	_family_frame = ""
 	_tracker.reset()
+
+
+## This step's reads, before the reach and the depth scale use them: his visible shaft length in
+## metres and the pose family word.
+func frame(shaft_m: float, family: String) -> void:
+	_shaft_frame = shaft_m
+	_family_frame = family
 
 
 ## His visible shaft length in metres.
 func shaft_length_m() -> float:
-	if shaft_length.is_valid():
-		var length := float(shaft_length.call())
-		if length > 0.001:
-			return length
-	return NOMINAL_SHAFT_M
+	return _shaft_frame if _shaft_frame > 0.001 else NOMINAL_SHAFT_M
 
 
 ## The deepest the tip can reach. Both poses carry his body on the stroke, so the pelvis gap keeps
@@ -66,7 +73,7 @@ func shaft_length_m() -> float:
 ## a live edit reaches the next sample.
 func reach() -> float:
 	var length := shaft_length_m()
-	if _pose_family() in ["standing", "bed"]:
+	if _family_frame in ["standing", "bed"]:
 		return maxf(length - C.pelvis_gap_m, 0.02)
 	return maxf(length, 0.02)
 
@@ -106,10 +113,6 @@ func tick(now: float) -> Array[StrokeEvent]:
 		events.append(_event(raw))
 	depth = _tracker.depth
 	return events
-
-
-func _pose_family() -> String:
-	return str(pose_family.call()) if pose_family.is_valid() else ""
 
 
 ## Fill the derived physical facts at the tracker's edge, so presentation receives values instead

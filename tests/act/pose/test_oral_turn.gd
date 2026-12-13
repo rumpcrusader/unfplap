@@ -8,9 +8,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const TURN := preload("res://mods/unfplap/act/pose/oral_turn.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
+const PRESENTATION := preload("res://mods/unfplap/act/body/presentation.gd")
 const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
 const FAKE_FACE_NODES := preload("res://mods/unfplap/tests/support/fakes/fake_face_nodes.gd")
 
@@ -33,6 +36,30 @@ class FakeStage extends STAGE:
 
 	func opening() -> Vector3:
 		return opening_at
+
+
+## The presentation the soft kiss reaches; only the audio beat is counted.
+class FakePresentation extends PRESENTATION:
+	var kisses: Array = []
+
+	func _init(kisses_in: Array) -> void:
+		kisses = kisses_in
+		super(null, null, null, null, null, null, null, "", "bed")
+
+	func mouth_kiss() -> void:
+		kisses.append(true)
+
+
+## The body part the oral turn reaches for the kiss; the presentation is the suite's own.
+class FakeBodySession extends SESSION:
+	var _presentation_fake: PRESENTATION = null
+
+	func _init(presentation: PRESENTATION) -> void:
+		_presentation_fake = presentation
+		super(BODY_TYPES.BodyBindings.new(), null)
+
+	func presentation() -> PRESENTATION:
+		return _presentation_fake
 
 
 func _live(scale := 1.0) -> Dictionary:
@@ -58,15 +85,15 @@ func _live(scale := 1.0) -> Dictionary:
 	var stage := FakeStage.new()
 	var camera := CAMERA.new(null, null)
 	camera.size_scale = scale
-	var ctx: T.Context = T.Context.new()
-	ctx.mare = BODY.new(pony, "", null)
-	ctx.camera = camera
-	ctx.anatomy_stage = stage
-	ctx.host.play_mouth_kiss = func() -> void: kisses.append(true)
+	var bindings := PT.PoseBindings.new()
+	bindings.body = BODY.new(pony, "", null)
+	bindings.camera = camera
+	bindings.anatomy_stage = stage
+	bindings.body_session = FakeBodySession.new(FakePresentation.new(kisses))
 	var turn: RefCounted = TURN.new()
-	turn.bind(ctx)
+	turn.bind(bindings)
 	var made := {"pony": pony, "view": view, "turn": turn, "kisses": kisses, "stage": stage,
-		"boop": boop, "scale": scale, "ctx": ctx}
+		"boop": boop, "scale": scale, "bindings": bindings}
 	_aim_boop(made)
 	return made
 

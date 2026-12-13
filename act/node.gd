@@ -15,11 +15,10 @@ extends Node
 const T := preload("types.gd")
 const Types := preload("../shared/types.gd")
 const Live := preload("../shared/act_live.gd")
-const Host := preload("host.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
 const PoseView := preload("../shared/pose_view.gd")
 const PoseSession := preload("pose/session.gd")
-const MOTION := preload("motion.gd")
+const PoseTypes := preload("pose/types.gd")
 const StandingAnon := preload("pose/standing_anon.gd")
 const CameraPart := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
@@ -53,7 +52,7 @@ const World := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 const BodySession := preload("body/session.gd")
-const BodyActions := preload("body/actions.gd")
+const BodyTypes := preload("body/types.gd")
 const BodyForm := preload("../body/form.gd")
 static var L := preload("../shared/log.gd").L("act/node")
 const PERF := preload("../shared/perf.gd")
@@ -75,10 +74,14 @@ signal started(body: Body)
 signal result(report: ACT_EVENTS.Result)
 
 var _ctx: T.Context
+## The one frame record the Act rewrites each fixed step and passes to the state and the parts.
+var _tick := T.Tick.new()
+## The typed handles the pose package reads, filled once every body-bound part exists. The pose
+## session keeps the same record, so a part built before a later handle sees it appear.
+var _pose_bindings: PoseTypes.PoseBindings = null
 var _state: T.State
 var _act_lock: ActLock
 var _live: Live
-var _host: Host
 var _stool_service: StoolService
 var _anatomy: Anatomy
 var _mare_id := ""
@@ -136,13 +139,15 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_anatomy = anatomy
 	_mare_id = request.mare_id
 	_live = Live.new()
-	_host = Host.new()
 	_ctx = T.Context.new()
 	_ctx.request = request
 	_ctx.mare_id = request.mare_id
 	var mare_node := request.mare as Node3D
 	_ctx.mare = Body.for_id(request.mare_id, mare_node)
 	_ctx.player = PlayerBody.new(World.player_rig(), World.player_body())
+	# The frame carries the stable handles, not the raw nodes: a retarget re-points them in place.
+	_tick.body = _ctx.mare
+	_tick.player = _ctx.player
 	_ctx.metrics = Types.ActMetrics.new()
 	_ctx.metrics.pony_id = request.mare_id
 	_ctx.metrics.event_id = request.event_id
@@ -154,11 +159,11 @@ func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, hist
 	_ctx.mares = mares
 	_ctx.history = history
 	_ctx.live = _live
-	_ctx.host = _host
 	_build_parts()
 	_build_body(audio)
 	_build_shape_talk()
 	_sync_frame()
+	_publish_live()
 
 
 ## Start runs only once the node is in the tree: a failed start still has a tree to release.
@@ -166,8 +171,12 @@ func _ready() -> void:
 	_ctx.input.bind_viewport(get_viewport())
 	_state = Start.new()
 	_state.enter(_ctx)
+	# The successful start is announced before the first frame sync, so the entry's world
+	# integrations see the act exactly once and only when Start settled.
+	_emit_started()
 	# Publish the entrance now, so the first frame's HUD and caption already read Start.
 	_sync_frame()
+	_publish_live()
 	_api_note_form()
 
 
@@ -175,7 +184,11 @@ func _process(dt: float) -> void:
 	if _ctx == null or _ctx.done or _ctx.suspended or not World.ready():
 		return
 	PERF.begin("act_render")
-	_state.present(dt, _ctx)
+	# The snapshot is a product of the render boundary: it is taken before the state presents the
+	# pose and the camera, so a consumer outside the act reads this frame's values, not the last
+	# physics step's.
+	_publish_live()
+	_state.present(dt, _ctx, _tick)
 	PERF.end("act_render")
 
 
@@ -195,17 +208,25 @@ func _physics_process(dt: float) -> void:
 	var stepping := not spent and not _ctx.suspended and World.ready()
 	if stepping:
 		_vr_step()
-		_ctx.input.poll(dt)
 		if _ctx.camera != null:
 			var look := _ctx.input.take_look()
 			if look != Vector2.ZERO:
 				_ctx.camera.look_input(look)
 		_anatomy_command()
-		var next: T.State = _state.update(dt, _ctx)
+		# The step's frame: the Act's header and cleared events first, then the state and its parts
+		# fill their own groups.
+		_tick.begin(dt, _ctx.clock, _state_name())
+		# `begin` cleared the input verbs, so the input part fills them into the fresh record; the
+		# state and the hands below read the same instance.
+		_ctx.input.tick(_tick)
+		var next: T.State = _state.update(dt, _ctx, _tick)
 		if next != null:
 			_transition(next)
 			# The step that changes the word reports it, so a short exit still reports Finish.
 			_emit_progress(_state_name(), _pose_id())
+		# The state can move the phase inside this step (a climax opens, a transition changes the
+		# word), so the frame's phase words follow before the anatomy aims with them.
+		_sync_tick_phase()
 		_anatomy_step(dt)
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
@@ -235,11 +256,14 @@ func _anatomy_command() -> void:
 
 
 ## The anatomy stage's fixed step, after the state update: this step's phase, stroke and shot size
-## are what the anatomy aims with, so a finished act does not step it again.
+## are what the anatomy aims with, so a finished act does not step it again. The stage's values are
+## fresh only after its step, which is the point the frame takes them.
 func _anatomy_step(dt: float) -> void:
 	if _ctx.anatomy_stage == null or _ctx.done:
 		return
-	_ctx.anatomy_stage.step(dt, _ctx.pose.view(), _state_name(), _ctx.climax)
+	var stage: AnatomyStage = _ctx.anatomy_stage
+	stage.step(dt, _ctx.pose.view(), _state_name(), _ctx.climax)
+	stage.fill_tick(_tick)
 
 
 ## The Act node is destroyed without Finish (world close, a lost body): the abort path runs the
@@ -284,68 +308,55 @@ func prompt_note(id: String) -> String:
 ## Build the parts this act owns. Main supplies the process services (dialog, HUD, history, the
 ## roster, the serial and the form service); every per-act part is constructed here.
 func _build_parts() -> void:
-	# The body-bound parts take the current node; `BodyActions` re-points them on a body change.
-	_ctx.pose = PoseSession.new(_ctx.mare.node(), _ctx, self)
+	# The pose package reads one typed record. It is built with the handles the Act already has and
+	# filled as each later part appears; the pose session holds the same object, so the fill needs no
+	# copy, and `bind` re-points the engine's contact drivers once the record is whole.
+	_pose_bindings = PoseTypes.PoseBindings.new()
+	_pose_bindings.body = _ctx.mare
+	_pose_bindings.player = _ctx.player
+	_pose_bindings.request = _ctx.request
+	_pose_bindings.mare_id = _ctx.mare_id
+	_pose_bindings.dialogue = _ctx.dialogue
+	# The body-bound parts take the current node; the body session re-points them on a body change.
+	_ctx.pose = PoseSession.new(_ctx.mare.node(), _pose_bindings, self)
 	_ctx.pose_view = _ctx.pose.view()
-	_ctx.hands = Hands.new(_ctx)
-	_ctx.camera = CameraPart.new(_ctx, _ctx.hands)
+	_pose_bindings.pose_view = _ctx.pose_view
+	_ctx.hands = Hands.new(_ctx.mare, _ctx.player, _ctx.pose, _ctx.profile)
+	_ctx.camera = CameraPart.new(_ctx.player, _ctx.mare, _ctx.pose, _ctx.pose_view)
+	_pose_bindings.camera = _ctx.camera
 	# The camera drives the standing Anon body by phase; the body part gates itself to a standing
 	# family and leaves a bed act, an AnonPony or a headset alone.
-	_ctx.camera.standing_anon = StandingAnon.new(_ctx)
+	_ctx.camera.standing_anon = StandingAnon.new(_pose_bindings)
 	_ctx.anatomy_stage = AnatomyStage.new()
-	_ctx.anatomy_stage.bind(_ctx)
 	_ctx.anatomy_stage.bind_anatomy(_anatomy)
-	_ctx.input = ActInput.new()
-	_ctx.input.bind(_ctx.pose.view(), _ctx)
+	_pose_bindings.anatomy_stage = _ctx.anatomy_stage
+	_ctx.input = ActInput.new(_ctx.player)
+	_ctx.input.bind(_ctx.pose.view(), _ctx.camera, _ctx.anatomy_stage)
+	_pose_bindings.input = _ctx.input
 	_ctx.hold = Hold.new(_ctx.mare, _ctx.player)
 	_ctx.act_lock = _act_lock
 	_ctx.placement = Placement.new()
-	_ctx.placement.bind(_ctx)
-	_ctx.integrations = Integrations.new(_ctx)
-	_ctx.readiness = Readiness.new(_shaft_length, _pose_family, _in_heat)
+	_ctx.placement.bind(_pose_bindings)
+	_pose_bindings.placement = _ctx.placement
+	_ctx.integrations = Integrations.new()
+	_ctx.readiness = Readiness.new()
+	_pose_bindings.readiness = _ctx.readiness
+	# The bridge reads the meter and the scene lease, so it binds once both exist.
+	_ctx.integrations.bind(_ctx.readiness, _ctx.mare, _ctx.hold)
 	if _stool_service != null:
 		var stool_part := Stool.new()
 		stool_part.bind(_stool_service, _ctx.mare, _ctx.player, _anatomy)
 		_ctx.stool = stool_part
-	# The hands part reaches the meter through the host callbacks, so a real caress, kiss or smack
-	# is one readiness touch; a smack's impact is the reaction part's own fan-out.
-	_host.on_caress = Callable(self, "_on_caress")
-	_host.on_kiss = Callable(self, "_on_kiss")
-	_host.on_smack = Callable(self, "_on_smack")
-	_host.now = Callable(self, "_now")
-	# The input layer's live panel state and the shared Beat holds are parts the presentation reads
-	# through the host; the mod gate is the world's own registry.
-	_host.auto_panel_open = Callable(_ctx.input, "auto_panel_open")
-	_host.hold_excitement = Callable(_ctx.hold, "hold_beat")
-	_host.release_excitement = Callable(_ctx.hold, "release_beat")
-	_host.mod_enabled = Callable(World.mods(), "active")
-	_host.on_act_started = Callable(self, "_announce_started")
-	# The authored oral visemes are letters for her mouth rig; an empty letter releases it.
-	_host.set_mouth_viseme = Callable(self, "_set_viseme")
-	# The bed view and the bed hands read his posed body through the pose part, and the kiss lean
-	# reads her face point through her body handle.
-	_host.missionary_anon = Callable(_ctx.pose, "act_body")
-	_host.missionary_face_point = Callable(_ctx.mare, "face_point").bind(
-		MOTION.FACE_FORWARD_SHARE)
-	_host.set_look = Callable(self, "_set_look")
-	_host.set_forced_glance = Callable(self, "_set_glance")
-	_host.set_camera_basis_ready = Callable(self, "_set_camera_ready")
-	_host.set_head_back = Callable(_ctx.pose, "set_head_back")
-	_host.aim_look = Callable(_ctx.pose, "aim_look")
-	_host.director = Callable(self, "_director")
-	_host.speech_stop = Callable(self, "_speech_stop")
-	# The standing hands and the Anon thrust wrapper share the player's live desktop driver; a bed
-	# act reads its act body instead, and a body without a driver answers null.
-	_host.desktop_pose_driver = Callable(self, "_pose_driver")
+		_pose_bindings.stool = stool_part
+	_ctx.pose.bind(_pose_bindings)
 	_open_vr()
 
 
-## The body part and the parts that take it: the actions implementation, the session the states and
-## the body events call, the consent policy and the afterglow presentation. The session exists
+## The body part and the parts that take it: the session the states and the body events call, the
+## presentation it owns, the consent policy and the afterglow presentation. The session exists
 ## before the shape talk and before the first frame sync.
 func _build_body(audio: AudioService.ActAudio) -> void:
-	var ops := BodyActions.new(_ctx, self, audio, _anatomy)
-	_ctx.body_session = BodySession.new(_ctx.mare, _ctx.player, ops)
+	_ctx.body_session = BodySession.new(_body_bindings(audio), self)
 	_ctx.body_session.form_changed.connect(_on_body_form_changed)
 	_ctx.mare.will_transform.connect(_on_swap_began)
 	_ctx.mare.transformed.connect(_on_swap_finished)
@@ -359,10 +370,34 @@ func _build_body(audio: AudioService.ActAudio) -> void:
 	_ctx.afterglow.set_act(_ctx.mare_id, _ctx.request.event_id)
 	_ctx.afterglow.bind_view(_ctx.pose_view)
 	_ctx.afterglow.caress_active = Callable(_ctx.hands, "any_active")
-	# The readiness touch and the kiss sound reach the live body through the one session surface;
-	# the anatomy's command policy keeps its own part.
-	_host.on_anatomy_react = Callable(_ctx.body_session, "anatomy_react")
-	_host.play_mouth_kiss = Callable(_ctx.body_session, "mouth_kiss")
+	# The two parts built with the body-free handles take the rest once the body and the consent
+	# policy exist; the session's grip on them is the same instance.
+	_ctx.anatomy_stage.bind_act(_ctx.mare, _ctx.player, _ctx.pose, _ctx.readiness, _ctx.camera,
+		_ctx.input, _ctx.consent, _ctx.hud)
+	_ctx.input.bind_body(_ctx.body_session)
+	_ctx.camera.bind_session(_ctx.body_session)
+
+
+## The typed handles the body session drives: the stable mare and player handles, every body-bound
+## part this act built, and the request values the plan reads.
+func _body_bindings(audio: AudioService.ActAudio) -> BodyTypes.BodyBindings:
+	var bindings := BodyTypes.BodyBindings.new()
+	bindings.pose = _ctx.pose
+	bindings.camera = _ctx.camera
+	bindings.hands = _ctx.hands
+	bindings.anatomy_stage = _ctx.anatomy_stage
+	bindings.hold = _ctx.hold
+	bindings.stool = _ctx.stool
+	bindings.placement = _ctx.placement
+	bindings.integrations = _ctx.integrations
+	bindings.anatomy = _anatomy
+	bindings.audio = audio
+	bindings.mare = _ctx.mare
+	bindings.player = _ctx.player
+	bindings.mare_id = _ctx.mare_id
+	bindings.pose_id = _ctx.request.pose
+	bindings.bed = _ctx.request.bed as Node3D
+	return bindings
 
 
 ## The shape conversation: one read record the Act fills each step. The body change itself and
@@ -436,7 +471,7 @@ func _take_body_change(dt: float) -> bool:
 		_swap_aborted = false
 		if _ctx.shape_talk != null:
 			_ctx.shape_talk.abort_change()
-		if _ctx.suspended and _ctx.body_session.resume_after_swap():
+		if _ctx.suspended and _resume_body():
 			# The failed change left the old body standing; the act resumes on it.
 			_wait_anatomy = false
 			_ctx.suspended = false
@@ -500,7 +535,7 @@ func _try_resume_body(dt: float) -> bool:
 		_resume_wait += dt
 		_resume_pending = true
 		return true
-	if not _ctx.body_session.resume_after_swap():
+	if not _resume_body():
 		_resume_pending = false
 		_wait_anatomy = false
 		_lost_body()
@@ -530,18 +565,31 @@ func _roster_reconciled() -> bool:
 
 
 ## Release the old body for a change. The act keeps its state; a failed plan routes the act to its
-## one exit instead of letting it run half-released.
+## one exit instead of letting it run half-released. The consent part stops being live before the
+## body parts are released, so no stop can land on a body the act has already let go.
 func _suspend_for_body_change() -> void:
 	_wait_anatomy = _mare_anatomy() != null
 	if _ctx.mare != null and _ctx.mare.is_held():
 		_release_carry()
 	_remember_auto()
+	if _ctx.consent != null:
+		_ctx.consent.set_live(false)
 	if not _ctx.body_session.suspend_for_swap():
 		_lost_body()
 		return
 	_ctx.suspended = true
 	_ctx.input.set_suspended(true)
 	L.debug("suspend body pony=%s state=%s", [_mare_id, _state_name()])
+
+
+## The one resume seam: the session re-points every body-bound part, then the live phases reopen the
+## consent part. A refused rebuild leaves consent closed for the one exit.
+func _resume_body() -> bool:
+	if not _ctx.body_session.resume_after_swap():
+		return false
+	if _ctx.consent != null:
+		_ctx.consent.set_live(true)
+	return true
 
 
 ## The session's opaque events. They only queue; the fixed step applies them in order.
@@ -635,7 +683,7 @@ func _open_vr() -> void:
 	part.bind(Callable(self, "_vr_forward"), Callable(self, "_vr_depth"),
 		Callable(self, "_vr_command").bind(ACT_COMMANDS.HOLE),
 		Callable(self, "_vr_oral_ready"),
-		Callable(_host, "touch").bind("caress"), Callable(self, "_pony_value"),
+		Callable(_ctx.readiness, "touch").bind("caress"), Callable(self, "_pony_value"),
 		Callable(self, "_vr_command"))
 	_ctx.vr = part
 
@@ -706,16 +754,10 @@ func _pony_value() -> Body:
 	return _ctx.mare
 
 
-## The player's live desktop pose driver: the standing hands and the thrust wrapper install on it.
-## A bed act reads its act body instead, and a rig without a driver answers null.
-func _pose_driver() -> Node:
-	return _ctx.player.pose_driver() if _ctx.player != null else null
-
-
 ## The form beat's presentation writes, read at use so a config edit lands without a restart.
 func _form_face(smile: float) -> void:
 	if _ctx.body_session != null:
-		_ctx.body_session.face_form(smile)
+		_ctx.body_session.presentation().face_form(smile)
 
 
 func _form_heat(amount: float) -> void:
@@ -731,22 +773,46 @@ func _form_status(text: String) -> void:
 		_ctx.hud.anatomy_status(text)
 
 
-## The frame values every part shares: the act's context keeps the state, the profile, the fixed
-## step and the scene, so nothing here is copied into a second record.
+## The frame values every part shares. The context keeps its existing copies for the parts that
+## still read them; the tick record is the per-step frame the states and parts are moving to.
 func _sync_frame() -> void:
 	_ctx.profile = C.char(_mare_id).raw()
 	_ctx.physics_delta = get_physics_process_delta_time()
+	if _pose_bindings != null:
+		_pose_bindings.physics_delta = _ctx.physics_delta
 	_ctx.headset_view = World.headset_view()
 	var viewport := get_viewport()
 	if viewport != null:
 		_ctx.viewport = viewport
 	_ctx.metrics.heat = _in_heat()
+	_tick.clock = _ctx.clock
+	_tick.physics_delta = _ctx.physics_delta
+	_tick.headset = _ctx.headset_view
+	_tick.player_pony = bool(_ctx.metrics.player_pony)
+	_sync_tick_phase()
+	_tick.heat = _ctx.metrics.heat
+	_tick.shaft_length = _shaft_length()
+	_tick.body = _ctx.mare
+	_tick.player = _ctx.player
+	# The hands read her character rows through their own handle, so the read-only copy follows
+	# the frame the Act already rebuilds them for.
+	if _ctx.hands != null:
+		_ctx.hands.set_profile(_ctx.profile)
 	_sync_kiss()
-	_publish_live()
 
 
-## The snapshot consumers outside the act read, written once per fixed step from the parts that own
-## each value. It is a read-only view for them: nothing here is read back inside the act.
+## The phase words the states and the parts read. The Act is the one writer: the running state's
+## name and whether the live act or its close owns the frame. It follows the state update, because
+## a climax or a transition can move the phase inside the step.
+func _sync_tick_phase() -> void:
+	var state_name := _state_name()
+	_tick.state = state_name
+	_tick.climax = state_name == "Progress" and _ctx.climax
+	_tick.afterglow = state_name == "Afterglow"
+
+
+## Fill the outward view after the fixed-step owners have settled and before the render pass reads
+## it. The act never reads this view back; only consumers outside the act do.
 func _publish_live() -> void:
 	var live := _live
 	live.pony = _ctx.mare.node()
@@ -800,7 +866,7 @@ func _sync_kiss() -> void:
 	if _ctx.body_session == null:
 		return
 	var camera: CameraPart = _ctx.camera
-	_ctx.body_session.kiss_reads(_state_name() == "Progress",
+	_ctx.body_session.presentation().kiss_reads(_state_name() == "Progress",
 		_ctx.player.camera() if _ctx.player != null else null,
 		camera.lean_view_side if camera != null else 0.0,
 		camera.anon_height_scale if camera != null else 1.0,
@@ -832,10 +898,13 @@ func _climaxes() -> int:
 	return readiness.climaxes() if readiness != null else 0
 
 
-## The one act-start announcement: the start state calls the host after the presentation is in
-## place, and the entry connects this signal to the world integrations' pack hooks.
-func _announce_started(body: Body) -> void:
-	started.emit(body)
+## The one act-start announcement: Start flags its settled entrance and the Act emits the one signal
+## the entry connects to the world integrations' pack hooks. An aborted start announces nothing.
+func _emit_started() -> void:
+	var start := _state as Start
+	if start == null or not start.committed():
+		return
+	started.emit(_ctx.mare)
 
 
 ## One live snapshot when its change key differs from the last emission. `duration_s` is a
@@ -906,7 +975,8 @@ func _api_note_form() -> void:
 		forms.append(form_id)
 
 
-## His visible shaft length, read by the readiness part; zero when the anatomy is off.
+## His visible shaft length, written into the frame's header for the readiness and input parts;
+## zero when the anatomy is off.
 func _shaft_length() -> float:
 	var stage: AnatomyStage = _ctx.anatomy_stage if _ctx != null else null
 	var anon := stage.anon() if stage != null else null
@@ -915,12 +985,6 @@ func _shaft_length() -> float:
 	if anon == null:
 		return 0.0
 	return anon.shaft_length_m()
-
-
-## The pose family the live view reports, or "" before the pose has a view.
-func _pose_family() -> String:
-	var view: Variant = _ctx.pose.view() if _ctx.pose != null else null
-	return str(view.family) if view != null else ""
 
 
 ## Whether she is in heat right now; the readiness part's stroke boost reads it.
@@ -959,65 +1023,6 @@ func _mare_heat() -> Heat:
 	return _heat_node
 
 
-func _on_caress() -> void:
-	_ctx.readiness.touch("caress")
-
-
-func _on_kiss() -> void:
-	_ctx.readiness.touch("kiss")
-
-
-func _on_smack() -> void:
-	_ctx.readiness.touch("smack")
-
-
-func _set_look(yaw: float, pitch: float) -> void:
-	if _ctx.camera != null:
-		_ctx.camera.note_look(yaw, pitch)
-
-
-func _set_glance(side: String) -> void:
-	if _ctx.camera != null:
-		_ctx.camera.note_forced_glance(side)
-
-
-func _set_camera_ready() -> void:
-	if _ctx.camera != null:
-		_ctx.camera.camera_basis_ready = true
-
-
+## The live conversation director, or null outside a scene; the shape talk's player line ticks on it.
 func _director() -> Node:
 	return get_tree().get_first_node_in_group("conversation_director") if is_inside_tree() else null
-
-
-func _speech_stop() -> void:
-	if _ctx.dialogue != null:
-		_ctx.dialogue.end_act(_ctx.request.event_id, false)
-		_ctx.dialogue.stop_oral_turn(_ctx.mare_id)
-	if _ctx.mare == null or not _ctx.mare.live():
-		return
-	if not _ctx.mare.speaking():
-		return
-	_ctx.mare.stop_speaking()
-	var face_view := _ctx.mare.face()
-	if face_view != null:
-		face_view.hold_viseme()
-
-
-## One authored oral viseme on her mouth rig; the empty letter releases it. Her body face owns the
-## held shape, so it is the one route: it stores the letter and re-applies it after a speech stop.
-func _set_viseme(letter: String) -> void:
-	if _ctx.mare == null:
-		return
-	var face_view := _ctx.mare.face()
-	if face_view == null:
-		return
-	if letter.is_empty():
-		face_view.clear_viseme()
-	else:
-		face_view.set_viseme(letter)
-
-
-## The act's processed-time clock, for the parts that pace a line or a sound.
-func _now() -> float:
-	return _ctx.clock

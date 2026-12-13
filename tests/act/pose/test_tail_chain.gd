@@ -8,7 +8,7 @@ const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
 const TAIL_TUCK := preload("res://mods/unfplap/act/aftercare/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 
 
@@ -73,12 +73,12 @@ func run() -> void:
 	body.remove_child(tail)
 	tail.free()
 
-	var ctx: T.Context = T.Context.new()
-	ctx.pose_view = VIEW.new()
-	ctx.pose_view.bed_frame = Transform3D.IDENTITY
+	var bindings := PT.PoseBindings.new()
+	bindings.pose_view = VIEW.new()
+	bindings.pose_view.bed_frame = Transform3D.IDENTITY
 	var lay: SkeletonModifier3D = TAIL_LAY.new()
 	lay.mare = handle
-	lay.bind(ctx)
+	lay.bind(bindings)
 	lay.amount = 1.0
 	lay.target_amount = 1.0
 	body.add_child(lay)
@@ -146,7 +146,7 @@ func run() -> void:
 
 	var root_lay: SkeletonModifier3D = TAIL_LAY.new()
 	root_lay.mare = handle
-	root_lay.bind(ctx)
+	root_lay.bind(bindings)
 	root_lay.amount = 1.0
 	root_lay.target_amount = 1.0
 	body.add_child(root_lay)

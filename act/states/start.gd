@@ -21,6 +21,9 @@ const POSE_IN_SECONDS := 0.1
 
 var _abort := false
 var _pose_in_left := POSE_IN_SECONDS
+## True once the entrance settled and the act's presentation is live. The Act reads it to emit the
+## one started signal; a failed step leaves it false and the act never announces itself.
+var _committed := false
 
 
 func name() -> String:
@@ -56,21 +59,27 @@ func enter(ctx: T.Context) -> void:
 		return
 	_snapshot_scene(ctx)
 	_begin_presentation(ctx)
-	# The act is live: the entry's world-integration hooks run their one-shot start work (the
-	# worn-garment undress) from here, after the pose and the dialogue are in place.
-	ctx.host.announce_started(ctx.mare)
+	# The act is live: the Act announces the one successful start from here, after the pose and the
+	# dialogue are in place, so the entry's world-integration hooks run their one-shot start work
+	# (the worn-garment undress).
+	_committed = true
 	L.debug("pose=%s source=%s pony=%s private=%s", [
 		ctx.request.pose, ctx.request.source, ctx.mare_id, str(ctx.request.is_private)])
 
 
-func present(dt: float, ctx: T.Context) -> void:
+## True once the entrance settled; the Act emits the one started signal from it.
+func committed() -> bool:
+	return _committed
+
+
+func present(_dt: float, ctx: T.Context, tick: T.Tick) -> void:
 	if _abort:
 		return
-	ctx.pose.present()
-	ctx.camera.present(dt)
+	ctx.pose.present(tick)
+	ctx.camera.present(tick)
 
 
-func update(dt: float, ctx: T.Context) -> T.State:
+func update(dt: float, ctx: T.Context, _tick: T.Tick) -> T.State:
 	if _abort:
 		return Finish.new(Types.FinishReason.ABORTED)
 	ctx.pose.update(dt)
@@ -230,7 +239,7 @@ func _begin_presentation(ctx: T.Context) -> void:
 ## The act's own line channel: her cue gap from the profile, then the opening turn is remembered so
 ## it is never scored as fresh input.
 func _begin_dialogue(ctx: T.Context) -> void:
-	ctx.dialogue.reset(ctx.clock, ctx.metrics.cue_gap)
+	ctx.dialogue.begin_act(ctx.live, ctx.clock, ctx.metrics.cue_gap)
 	ctx.dialogue.prepare_vocal(ctx.mare_id)
 	ctx.metrics.act_spoken_at = ctx.dialogue.last_spoken_at()
 

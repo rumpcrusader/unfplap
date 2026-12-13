@@ -1,11 +1,11 @@
 extends RefCounted
 ## The body's reactions: thrust and climax presentation, the rump jiggle, its coat target, the
 ## smack, the rump blush and the heart bursts. It is one of the body presentation modules
-## `BodyActions` owns; the Act names the moment and never sees this file.
+## `BodyPresentation` owns; the Act names the moment and never sees this file.
 ##
-## `BodyActions` binds the stable body handle and re-points it on a body change; the module reads
-## the current body through that handle at use and reads the camera's size preset so the jiggle
-## follows the body.
+## `BodyPresentation` binds the stable body handle and re-points it on a body change; the module
+## reads the current body through that handle at use and reads the camera's size preset so the
+## jiggle follows the body.
 
 const Context := preload("reactions_context.gd")
 const Camera := preload("../camera/camera.gd")
@@ -41,7 +41,7 @@ var _heart_times: Array[float] = []
 var _heart_counts: Array[int] = []
 
 
-## The part starts empty; `BodyActions` binds the body once the parts it reads exist.
+## The part starts empty; `BodyPresentation` binds the body once the parts it reads exist.
 func _init(body_in: Body = null) -> void:
 	body = body_in
 
@@ -96,7 +96,8 @@ func exit() -> void:
 	end_act()
 
 
-## The standing tail handle changes with the pose, so `BodyActions` binds it when the pose builds.
+## The standing tail handle changes with the pose, so `BodyPresentation` binds it when the pose
+## builds.
 func bind_tail(tail_ctl: Variant) -> void:
 	tail = tail_ctl
 

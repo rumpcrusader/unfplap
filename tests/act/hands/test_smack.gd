@@ -1,30 +1,64 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The smack's hand choice, target math, swing blends and its cooldown and ownership.
+## The smack's hand choice, target math, swing blends and the part's cooldown, ownership, held
+## frame and impact one-shot.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/hands/test_smack.gd
 
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const SMACK := preload("res://mods/unfplap/act/hands/smack.gd")
 const TARGET := preload("res://mods/unfplap/act/hands/smack_target.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const FLANK_TOUCH := preload("res://world/characters/hybrid_mare/pony_flank_touch.gd")
 
 
-## The smack's host seam: one pony node and no body, so a swing's impact has no flank to reach.
-class FakePort extends PORT:
-	var pony_node: Node3D = null
+## The player's desktop pose driver, recording the game hold targets the swing writes.
+class Driver extends Node:
+	var sides: Array[String] = []
+	var frames: Array[Transform3D] = []
 	var released: Array[String] = []
-	var held: Array[Transform3D] = []
 
-	func pony() -> Node3D:
-		return pony_node
+	func set_hold_target(side: String, at: Transform3D, _kind := "hold") -> void:
+		sides.append(side)
+		frames.append(at)
 
-	func driver() -> Node:
-		return pony_node
+	func clear_hold_target(side: String) -> void:
+		released.append(side)
 
-	func hold(_side: MODEL.Side, frame: Transform3D) -> void:
-		held.append(frame)
+	func hand_frame(_side: String) -> Transform3D:
+		return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.1))
 
-	func release_hold(side: MODEL.Side) -> void:
-		released.append(MODEL.side_key(side))
+
+## The player handle the swing writes through; the rig node is what makes it live.
+class FakePlayer extends PLAYER_BODY:
+	var driver: Driver = null
+
+	func _init() -> void:
+		pass
+
+	func live() -> bool:
+		return true
+
+	func pose_driver() -> Node:
+		return driver
+
+
+## One mare body node with the flank patch the coat, the standing path and the impact read.
+class TouchPony extends Node3D:
+	var body_scale := 1.0
+
+
+## The stock patch with the jiggle counted, so the impact's fan-out is one assert.
+class FakeFlank extends FLANK_TOUCH:
+	var impacts := 0
+
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+	func impact(_index: int, _at: Vector3 = Vector3.INF, _strength: float = 0.8) -> void:
+		impacts += 1
 
 
 func run() -> void:
@@ -125,55 +159,97 @@ func _check_blends() -> void:
 
 ## The fallback impact still starts the cooldown, and the cooldown clears after its window.
 func _check_cooldown() -> void:
-	var port := FakePort.new()
-	var smack := SMACK.new(port)
+	var smack := SMACK.new(null)
 	check(smack.can_start(Time.get_ticks_msec()), "a fresh smack can start")
-	smack.instant(0, Vector3.ZERO)
+	smack.instant(T.Tick.new(), 0, Vector3.ZERO)
 	var after := Time.get_ticks_msec()
 	check(not smack.can_start(after + 10), "the fallback impact starts the cooldown")
 	check(smack.can_start(after + 250), "the cooldown clears after its window")
 
 
-## A begun swing owns one hand until it is cancelled, and cancel clears that hand's game hold.
+## A begun swing claims one hand in the arbiter until it is cancelled, and cancel clears that
+## hand's game hold.
 func _check_swing() -> void:
-	var pony := Node3D.new()
-	root.add_child(pony)
-	var port := FakePort.new()
-	port.pony_node = pony
-	var smack := SMACK.new(port)
-	var presentation := MODEL.SmackPresentation.new()
+	var made := _hand_fixture()
+	var hands: HANDS = made["hands"]
+	var driver: Driver = made["driver"]
+	var smack := SMACK.new(hands)
 	var now := Time.get_ticks_msec()
 	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY, Transform3D.IDENTITY,
-		Vector3.UP, false, false, presentation, now)
-	check(smack.owns_hand(MODEL.Side.LEFT), "the started swing owns its hand")
-	check(not smack.owns_hand(MODEL.Side.RIGHT), "the other hand stays free")
+		Vector3.UP, false, false, MODEL.SmackPresentation.new(), now)
+	check(hands.arbiter().smack_owns(MODEL.Side.LEFT), "the started swing owns its hand")
+	check(not hands.arbiter().smack_owns(MODEL.Side.RIGHT), "the other hand stays free")
 	check(not smack.can_start(now + 10), "a live swing cannot start another")
 	smack.cancel()
-	check(not smack.owns_hand(MODEL.Side.LEFT), "cancelling drops the hand")
-	check_eq(port.released, ["left"], "cancelling clears the game hold")
+	check(not hands.arbiter().smack_owns(MODEL.Side.LEFT), "cancelling drops the hand")
+	check_eq(driver.released, ["left"], "cancelling clears the game hold")
 	check(smack.can_start(now + 250), "a cancelled swing still pays its cooldown")
-	root.remove_child(pony)
-	pony.free()
+	_free_fixture(made)
 
 
-## The bed swing aims at the resolved target, not the identity: a regression here is a hand that
-## snaps to the origin instead of striking the cheek.
+## The bed swing aims at the resolved target, not the identity, and its contact frame writes the
+## impact and the touch kind onto the tick: a regression here is a hand that snaps to the origin
+## or a smack that never reaches the body.
 func _check_bed_swing() -> void:
-	var pony := Node3D.new()
-	root.add_child(pony)
-	var port := FakePort.new()
-	port.pony_node = pony
-	var smack := SMACK.new(port)
+	var made := _hand_fixture()
+	var hands: HANDS = made["hands"]
+	var driver: Driver = made["driver"]
+	var tick: T.Tick = made["tick"]
+	var flank: FakeFlank = made["flank"]
+	var smack := SMACK.new(hands)
 	var from := Transform3D(Basis.IDENTITY, Vector3.ZERO)
 	var target := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0))
 	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP, false, false,
 		MODEL.SmackPresentation.new(), Time.get_ticks_msec())
 	smack.set("_started", Time.get_ticks_msec() - 50)
-	smack.tick()
-	check_eq(port.held.size(), 1, "the bed swing writes its one held frame")
-	if port.held.size() == 1:
-		check(port.held[0].origin.z > 0.5,
+	smack.tick(tick)
+	check_eq(driver.sides, ["left"], "the bed swing writes its one held frame")
+	if driver.sides.size() == 1:
+		check(driver.frames[0].origin.z > 0.5,
 			"the bed swing moves toward its target, not the identity frame")
+	check(not tick.hand_impact, "the swing before contact writes no impact")
+	smack.set("_started", Time.get_ticks_msec() - 120)
+	tick.begin(0.016, 0.0, "Progress")
+	smack.tick(tick)
+	check(tick.hand_impact, "the contact frame writes the impact one-shot")
+	check_eq(tick.hand_touch_kind, "smack", "the contact frame names the smack touch")
+	check_eq(flank.impacts, 1, "the contact jiggles the flank patch once")
 	smack.cancel()
+	_free_fixture(made)
+
+
+## One mare body with the patch and one player handle with a recording driver, ticked once so the
+## part binds its driver.
+func _hand_fixture() -> Dictionary:
+	var pony := TouchPony.new()
+	root.add_child(pony)
+	var flank := FakeFlank.new()
+	flank.name = "FlankTouch"
+	pony.add_child(flank)
+	flank.mare = pony
+	flank.centers = [Vector3(0.2, 0.4, 0.1), Vector3(-0.2, 0.4, 0.1)]
+	flank.normals = [Vector3.RIGHT, Vector3.LEFT]
+	var driver := Driver.new()
+	root.add_child(driver)
+	var player := FakePlayer.new()
+	player.driver = driver
+	var ctx := T.Context.new()
+	ctx.mare = BODY.new(pony, "", null)
+	ctx.player = player
+	var tick := T.Tick.new()
+	tick.begin(0.016, 0.0, "Progress")
+	tick.pose_family = "standing"
+	tick.actionable = true
+	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
+	hands.tick(tick)
+	return {"pony": pony, "flank": flank, "driver": driver, "hands": hands, "tick": tick}
+
+
+func _free_fixture(made: Dictionary) -> void:
+	(made["hands"] as HANDS).exit()
+	var pony: Node3D = made["pony"]
+	var driver: Node = made["driver"]
 	root.remove_child(pony)
 	pony.free()
+	root.remove_child(driver)
+	driver.free()

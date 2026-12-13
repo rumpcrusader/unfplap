@@ -12,6 +12,7 @@ extends RefCounted
 ## never recomputes a stroke.
 
 const Types := preload("../../shared/types.gd")
+const T := preload("../types.gd")
 const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 const TOLERANCE := preload("res://mods/unfplap/act/readiness/tolerance.gd")
@@ -49,10 +50,8 @@ var _meter := Types.ActMeter.new()
 var _preferences: Dictionary = {}
 var _want_intensity := "firm"
 var _want_pattern := "steady"
-## The three live reads the act hands this part: his visible shaft length, the pose family and
-## whether she is in heat. With none of them the reach is the nominal shaft, the pose family is
-## detached and she is not in heat.
-var _in_heat := Callable()
+## This step's heat, taken from the Act's frame; it is the only source.
+var _heat := false
 var _started := false
 var _active := false
 var _in_climax := false
@@ -105,15 +104,6 @@ var _tolerance: TOLERANCE = null
 var _row_at := 0.0
 ## The act's stroke and penetration state. Its tracker is the only stroke authority.
 var _thrust := THRUST_STATE.new()
-
-
-## The act's live reads, wired once by Progress. An invalid read falls back to the nominal shaft,
-## a detached reach and no heat boost, which is the detached state a suite builds.
-func _init(shaft: Callable = Callable(), pose_family: Callable = Callable(),
-		in_heat: Callable = Callable()) -> void:
-	_thrust.shaft_length = shaft
-	_thrust.pose_family = pose_family
-	_in_heat = in_heat
 
 
 ## Start one act: her stored preferences, a clean meter and the tracker at rest. No scoring yet;
@@ -346,9 +336,20 @@ func end_act() -> void:
 	_sync_scale()
 
 
-## The fixed step. Advances the part's clock, runs the tolerance decay and the drain, and returns
-## the strokes an idle tick closed so the Act fans them out like an input stroke.
-func tick(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
+## The fixed step. Takes this step's own reads from the Act's frame, advances the part's clock, runs
+## the tolerance decay and the drain, and returns the strokes an idle tick closed so the Act fans
+## them out like an input stroke. The frame's meter group is written before this returns.
+func tick(tick: T.Tick) -> Array[THRUST_STATE.StrokeEvent]:
+	_thrust.frame(tick.shaft_length, tick.pose_family)
+	_heat = tick.heat
+	var events := _advance(maxf(0.0, tick.dt))
+	_fill_tick(tick)
+	return events
+
+
+## The step's own work: the clock, the tolerance decay, the run-down and any stroke an idle step
+## closed. Split out so every route through `tick` writes the frame's meter group.
+func _advance(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
 	var events: Array[THRUST_STATE.StrokeEvent] = []
 	if not _started:
 		return events
@@ -379,6 +380,24 @@ func tick(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
 	if not _climax_signalled and _satisfaction >= PONY_CLIMAX_AT:
 		_signal_climax()
 	return events
+
+
+## The frame's meter group: this step's values and its two edges. The cue edge is one-shot, so this
+## is the step's one read of it; a later consumer takes the value from the frame.
+func _fill_tick(tick: T.Tick) -> void:
+	tick.meter_depth = _depth
+	tick.meter_penetration = _penetration_m
+	tick.meter_satisfaction = _satisfaction
+	tick.meter_rate = _rate
+	tick.meter_climaxes = _meter.pony_climaxes
+	tick.meter_mood = _mood
+	tick.meter_cue = _cue_text
+	tick.meter_cue_changed = cue_changed()
+	tick.meter_stopped = _stopped
+	tick.meter_last_intensity = _last_intensity
+	tick.meter_last_pattern = _last_pattern
+	tick.meter_last_touch = _last_touch
+	tick.meter_last_talk = _last_talk
 
 
 ## Her satisfaction from zero to full.
@@ -603,7 +622,7 @@ func _score_axes() -> void:
 		chunk *= PREFERENCES.warmth_scale(_preferences)
 		if now < _receptive_until:
 			chunk *= RECEPTIVE_BOOST
-		if _in_heat.is_valid() and bool(_in_heat.call()):
+		if _heat:
 			chunk *= HEAT_READINESS
 		heat(chunk)
 

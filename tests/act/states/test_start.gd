@@ -26,9 +26,9 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
+const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -77,6 +77,9 @@ class StubHud extends HUD:
 ## The dialogue calls the start makes; the line channel itself is not this suite's subject.
 class StubDialogue extends DIALOGUE:
 	func _init() -> void:
+		pass
+
+	func begin_act(_live: Variant, _now: float, _gap: float) -> void:
 		pass
 
 	func reset(_now: float, _gap: float) -> void:
@@ -166,23 +169,6 @@ class StubPlacement extends PLACEMENT:
 		pass
 
 
-## The body part the start presentation enters, recorded: the real placement is the step this probe
-## wants to see from the session's own enter.
-class StubOps extends BODY_OPS:
-	var ctx: T.Context = null
-
-	func prepare(_climax_seconds: float) -> bool:
-		return true
-
-	func enter() -> void:
-		if ctx == null:
-			return
-		if ctx.camera != null:
-			ctx.camera.enter(ctx.request.pose)
-		if ctx.placement != null:
-			ctx.placement.place()
-
-
 ## The anatomy stage's one player node, recording the pelvis reset a body change must issue.
 class StubAnonNode extends ANON_NODE:
 	var resets := 0
@@ -202,6 +188,11 @@ class StubStage extends STAGE:
 
 	func anon() -> ANON_NODE:
 		return anon_node
+
+
+## The player's live form as the game reports it to the placement: a pony-form driver in the tree.
+class PonyForm extends Node:
+	var form := {"kind": "pony", "age": "adult"}
 
 
 ## Her authored neck line and the pose config the placement reads, without a pose engine.
@@ -244,6 +235,16 @@ class FakeView extends CAMERA_VIEW:
 
 	func mount() -> void:
 		order.append("mount")
+
+
+## The camera the act's parts read, recording the look the placement writes through its own typed
+## entry instead of the removed host callback.
+class RecordingCamera extends CAMERA:
+	var looks: Array[Vector2] = []
+
+	func note_look(yaw: float, pitch: float) -> void:
+		super.note_look(yaw, pitch)
+		looks.append(Vector2(yaw, pitch))
 
 
 ## Anon's rig in a suite: the eye fields the placement writes and the stand-up the setup calls.
@@ -321,14 +322,20 @@ var _hud: StubHud
 var _dialogue: StubDialogue
 ## The one real placement a case drives; released at the next case and at teardown.
 var _placement: PLACEMENT = null
+## The bindings that placement holds, kept for the case because the placement holds them weakly.
+var _placement_bindings: PT.PoseBindings = null
 var _stage: StubStage = null
+## The camera the placement's typed look write lands on; its list is the case's look log.
+var _camera: RecordingCamera = null
+## The live player-form driver a pony-front case installs, or null for a human one.
+var _pony_form_node: PonyForm = null
 ## The shared ledger order the fakes and the probe append to; one array, cleared per case.
 var _log: Array[String] = []
 var _looks: Array[Vector2] = []
-var _basis_ready := 0
 
 
 func before() -> void:
+	_pony_form(false)
 	_world = Node.new()
 	_world.name = "StartSuiteWorld"
 	root.add_child(_world)
@@ -345,6 +352,7 @@ func before() -> void:
 
 
 func teardown() -> void:
+	_pony_form(false)
 	_release_placement()
 	if _stage != null and is_instance_valid(_stage.anon_node):
 		_stage.anon_node.free()
@@ -409,6 +417,9 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	request.bed = bed
 	request.is_private = true
 	var ctx: T.Context = _ctx
+	if ctx.body_session != null:
+		ctx.body_session.release_graph()
+		ctx.body_session = null
 	ctx.request = request
 	ctx.mare = BODY.new(_mare, MARE_ID, null)
 	ctx.player = PLAYER_BODY.new(_rig, _rig)
@@ -423,22 +434,72 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.hold = _hold
 	ctx.stool = _stool
 	ctx.placement = placement
-	ctx.hands = HANDS.new(ctx)
-	ctx.camera = CAMERA.new(ctx, ctx.hands, _view)
+	ctx.hands = HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
+	_camera = RecordingCamera.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view, _view)
+	ctx.camera = _camera
 	ctx.anatomy_stage = _stage
 	ctx.hud = _hud
 	ctx.dialogue = _dialogue
-	var ops := StubOps.new()
-	ops.ctx = ctx
-	ctx.body_session = SESSION.new(ctx.mare, ctx.player, ops)
+	ctx.body_session = SESSION.new(_session_bindings(ctx), root)
 	return ctx
+
+
+## The typed handles the pose package reads, as the Act node would fill them.
+func _pose_bindings(ctx: T.Context) -> PT.PoseBindings:
+	var bindings := PT.PoseBindings.new()
+	bindings.body = ctx.mare
+	bindings.player = ctx.player
+	bindings.camera = ctx.camera
+	bindings.pose = ctx.pose
+	bindings.pose_view = ctx.pose_view
+	bindings.placement = ctx.placement
+	bindings.stool = ctx.stool
+	bindings.anatomy_stage = ctx.anatomy_stage
+	bindings.readiness = ctx.readiness
+	bindings.input = ctx.input
+	bindings.body_session = ctx.body_session
+	bindings.dialogue = ctx.dialogue
+	bindings.mare_id = ctx.mare_id
+	bindings.request = ctx.request
+	bindings.physics_delta = ctx.physics_delta
+	return bindings
+
+
+## The typed handles the body session drives, as the Act node would fill them.
+func _session_bindings(ctx: T.Context) -> BODY_TYPES.BodyBindings:
+	var bindings := BODY_TYPES.BodyBindings.new()
+	bindings.pose = ctx.pose
+	bindings.camera = ctx.camera
+	bindings.hands = ctx.hands
+	bindings.anatomy_stage = ctx.anatomy_stage
+	bindings.hold = ctx.hold
+	bindings.stool = ctx.stool
+	bindings.placement = ctx.placement
+	bindings.mare = ctx.mare
+	bindings.player = ctx.player
+	bindings.mare_id = ctx.mare_id
+	bindings.pose_id = ctx.request.pose
+	bindings.bed = ctx.request.bed
+	return bindings
+
+
+## The player's live form as the base game reports it: a pony-form driver in the tree for the
+## check, and none for the human cases.
+func _pony_form(on: bool) -> void:
+	if on and _pony_form_node == null:
+		_pony_form_node = PonyForm.new()
+		root.add_child(_pony_form_node)
+		_pony_form_node.add_to_group("player_pony_form")
+	elif not on and _pony_form_node != null:
+		root.remove_child(_pony_form_node)
+		_pony_form_node.free()
+		_pony_form_node = null
 
 
 ## Every recorded value back to its starting state, and the callbacks the placement writes through.
 func _prepare_rig() -> void:
 	_log.clear()
 	_looks.clear()
-	_basis_ready = 0
 	_view.order.clear()
 	_view.facings = 0
 	_view.facing = Transform3D.IDENTITY
@@ -461,20 +522,18 @@ func _prepare_rig() -> void:
 	_rig._pitch = 0.2
 	_rig.eye_y = NAN
 	_rig.eye_report = 1.65
-	_ctx.host.set_look = Callable(self, "_record_look")
-	_ctx.host.set_camera_basis_ready = Callable(self, "_record_ready")
+	if _camera != null:
+		_camera.looks.clear()
+		_looks = _camera.looks
 
 
-func _record_look(yaw: float, pitch: float) -> void:
-	_looks.append(Vector2(yaw, pitch))
-
-
-## The one real placement, bound to this case's context. The previous one gives its context back
-## first, so the part's own reference to the Context never outlives the case.
+## The one real placement, bound to this case's typed handles. The previous one gives them back
+## first, so the part's own reference never outlives the case.
 func _new_placement(ctx: T.Context) -> PLACEMENT:
 	_release_placement()
 	_placement = PLACEMENT.new()
-	_placement.bind(ctx)
+	_placement_bindings = _pose_bindings(ctx)
+	_placement.bind(_placement_bindings)
 	return _placement
 
 
@@ -482,10 +541,6 @@ func _release_placement() -> void:
 	if _placement != null:
 		_placement.release()
 	_placement = null
-
-
-func _record_ready() -> void:
-	_basis_ready += 1
 
 
 func _new_start(ctx: T.Context, full := false) -> ProbeStart:
@@ -609,6 +664,8 @@ func _check_presentation_placement() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	ctx.placement = _new_placement(ctx)
+	# The session takes its typed handles once, so the case re-points the one it swaps in.
+	ctx.body_session._placement = ctx.placement
 	_new_start(ctx, true)
 	check_eq(_view.order, ["reset", "facing", "prepare", "tick"],
 		"the camera's entry precedes the facing lock and the rebase")
@@ -704,8 +761,9 @@ func _check_pose_in() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var start := _new_start(ctx)
-	check(start.update(0.05, ctx) == null, "the shortened pose-in still holds at half its span")
-	var next: Variant = start.update(0.06, ctx)
+	check(start.update(0.05, ctx, T.Tick.new()) == null,
+		"the shortened pose-in still holds at half its span")
+	var next: Variant = start.update(0.06, ctx, T.Tick.new())
 	check(next != null and str(next.name()) == "Progress",
 		"the start hands over after the shortened pose-in")
 
@@ -743,7 +801,10 @@ func _check_placement_writes() -> void:
 	check_eq(_looks[0], Vector2(_rig.rotation.y, _rig._pitch), "the look carries his yaw and aim")
 	check_eq(_ctx.camera.eye_line, _rig._stand_eye,
 		"the camera carries the standing eye line")
-	check_eq(_basis_ready, 1, "the camera basis is marked ready")
+	check_eq(_ctx.camera.look_yaw, _rig.rotation.y,
+		"the camera's typed look entry carries his yaw")
+	check_eq(_ctx.camera.look_pitch, _rig._pitch,
+		"the camera's typed look entry carries his aim")
 	check_eq(_view.facings, 1, "the facing lock starts from the placement")
 	check(_view.facing.origin.is_equal_approx(_rig.global_position),
 		"the facing lock stands on the placed spot")
@@ -842,14 +903,13 @@ func _check_no_write_non_finite() -> void:
 	check_eq(_rig.rotation.y, 0.5, "a non-finite solve leaves his yaw alone")
 	check_eq(_view.facings, 0, "a non-finite solve locks no facing")
 	check_eq(_looks.size(), 0, "a non-finite solve writes no look")
-	check_eq(_basis_ready, 0, "a non-finite solve marks no camera basis")
 
 
 ## An AnonPony rig has her placed in front of it; the rig keeps the camera it arrived with.
 func _check_pony_front() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
-	ctx.metrics.player_pony = true
+	_pony_form(true)
 	var placement := _new_placement(ctx)
 	var before := _mare.global_transform
 	check(placement.place(), "a player-pony act places her instead")
@@ -858,6 +918,7 @@ func _check_pony_front() -> void:
 	check_eq(_view.facings, 0, "a player-pony act locks no facing")
 	check_eq(_stool.place_calls, 0, "a player-pony act raises no footstool")
 	check(_rig.global_transform.origin.is_equal_approx(RIG_AT), "the rig itself stays put")
+	_pony_form(false)
 
 
 ## Finish gives the eye line and the aim back, and leaves his facing where the act ended.

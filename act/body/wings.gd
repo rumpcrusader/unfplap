@@ -1,7 +1,7 @@
 extends RefCounted
 ## The body's wings: hold, spread, flutter and the afterglow fold. It is one of the body
-## presentation modules `BodyActions` owns; it drives the body's wing view, the standing wing pose
-## modifier and the one integration whose own wing mesh it animates itself.
+## presentation modules `BodyPresentation` owns; it drives the body's wing view, the standing wing
+## pose modifier and the one integration whose own wing mesh it animates itself.
 
 const WingPose := preload("../pose/wing_pose.gd")
 const CustomWings := preload("../../integrations/changelings_wings.gd")

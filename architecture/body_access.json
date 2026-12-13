@@ -1,15 +1,15 @@
 {
   "accesses": [
     {
-      "from": "act/body/actions.gd",
+      "from": "act/body/session.gd",
       "access": "body.node",
       "reason": "The act's presentation package holds the node until it folds into the body component.",
       "expires": "next-review"
     },
     {
-      "from": "act/hands/controller.gd",
+      "from": "act/hands/debug_draw.gd",
       "access": "body.node",
-      "reason": "The hand paths and the debug overlay still read her posed node; waits for a typed body-path read.",
+      "reason": "The caress debug overlay attaches its meshes to her presented scene; waits for a body-debug read.",
       "expires": "next-review"
     },
     {

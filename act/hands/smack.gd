@@ -1,9 +1,10 @@
 extends RefCounted
 ## The smack swing, impact and pack-sound swap; the target comes from `smack_target.gd`.
 
+const T := preload("res://mods/unfplap/act/types.gd")
 const SMACK_AUDIO := preload("res://mods/unfplap/shared/smack_cues.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 
 const SMACK_COOLDOWN_MS := 200
 const SMACK_SWING_SECONDS := 0.20
@@ -25,8 +26,8 @@ const SMACK_PHASE_CONTACT := 3
 const SMACK_PHASE_RECOVER := 4
 
 
-## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
-var _host_ref: WeakRef = null
+## The part, held weakly: it owns this module, so a strong link back would be a cycle.
+var _hands_ref: WeakRef = null
 var _active := false
 var _index := 0
 var _at := Vector3.INF
@@ -53,13 +54,13 @@ var _stream_last := -1
 var _sound_installed := false
 
 
-func _init(port: PORT = null) -> void:
-	_host_ref = weakref(port)
+func _init(hands: HANDS) -> void:
+	_hands_ref = weakref(hands)
 
 
-## The coordinator, or null once it has released this module.
-func _host() -> PORT:
-	return _host_ref.get_ref() as PORT
+## The part, or null once it has released this module.
+func _hands() -> HANDS:
+	return _hands_ref.get_ref() as HANDS
 
 
 static func pitch_basis(straight: Basis, pitch_deg: float) -> Basis:
@@ -127,10 +128,6 @@ func can_start(now: int) -> bool:
 	return not _active and now - _last_ms >= SMACK_COOLDOWN_MS
 
 
-func owns_hand(side: MODEL.Side) -> bool:
-	return _active and _side == side
-
-
 func begin(side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
 		target: Transform3D, outward: Vector3, from_coat: bool, standing: bool,
 		presentation: MODEL.SmackPresentation, now: int) -> void:
@@ -149,42 +146,46 @@ func begin(side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
 	_last_ms = now
 	_impact_done = false
 	_active = true
+	var hands := _hands()
+	if hands != null:
+		hands.arbiter().set_smack(side)
 	if standing:
 		_start_standing()
 	else:
 		_phase = SMACK_PHASE_NONE
 
 
-func tick() -> void:
+## One fixed step of the swing; the impact's one-shot output lands on the frame it happens on.
+func tick(tick: T.Tick) -> void:
 	if not _active:
 		return
 	if _side == MODEL.Side.NONE:
 		_clear_state()
 		return
-	var host := _host()
-	var driver := host.driver() if host != null else null
+	var hands := _hands()
+	var driver := hands.driver() if hands != null else null
 	if not is_instance_valid(driver):
 		_end_swing()
 		return
 	if _standing:
-		_phase_tick()
+		_phase_tick(tick)
 		return
 	var phase := clampf(float(Time.get_ticks_msec() - _started)
 		/ (SMACK_SWING_SECONDS * 1000.0), 0.0, 1.0)
 	var arc := sin(phase * PI)
 	var frame := _from.interpolate_with(_to, arc)
-	host.hold(_side, frame)
+	hands.hold(_side, frame)
 	if not _impact_done and phase >= SMACK_CONTACT_PHASE:
 		_impact_done = true
-		_impact()
+		_impact(tick)
 	if phase >= 1.0:
 		_end_swing()
 
 
 ## A targetless fallback still starts the cooldown, so a refused target cannot be spammed.
-func instant(index: int, at: Vector3) -> void:
+func instant(tick: T.Tick, index: int, at: Vector3) -> void:
 	_last_ms = Time.get_ticks_msec()
-	_impact_at(index, at)
+	_impact_at(tick, index, at)
 
 
 func cancel() -> void:
@@ -198,9 +199,9 @@ func reset() -> void:
 
 func _start_standing() -> void:
 	_rest = _from
-	var host := _host()
+	var hands := _hands()
 	if _from_coat:
-		var scale := host.body_scale() if host != null else 1.0
+		var scale := hands.body_scale() if hands != null else 1.0
 		_raised = raise_frame(_contact, _outward, _raise_m(),
 			SMACK_RAISE_BACK_M * scale, _back_dir(), _pitch_deg())
 	else:
@@ -214,35 +215,36 @@ func _start_standing() -> void:
 	_phase_started = Time.get_ticks_msec()
 
 
-func _phase_tick() -> void:
+func _phase_tick(tick: T.Tick) -> void:
 	var now := Time.get_ticks_msec()
 	var elapsed := float(now - _phase_started) / 1000.0
+	var hands := _hands()
 	match _phase:
 		SMACK_PHASE_RAISE:
 			var t := clampf(elapsed / maxf(_raise_seconds, 0.001), 0.0, 1.0)
 			var frame := raise_blend(_from, _raised, _back_dir(), t)
-			_host().hold(_side, frame)
+			hands.hold(_side, frame)
 			if t >= 1.0:
 				_phase = SMACK_PHASE_STRIKE
 				_phase_started = now
 		SMACK_PHASE_STRIKE:
 			var t := clampf(elapsed / maxf(_strike_seconds, 0.001), 0.0, 1.0)
 			var frame := strike_blend(_raised, _contact, t)
-			_host().hold(_side, frame)
+			hands.hold(_side, frame)
 			if t >= 1.0:
-				_host().hold(_side, _contact)
-				_impact()
+				hands.hold(_side, _contact)
+				_impact(tick)
 				_phase = SMACK_PHASE_CONTACT
 				_phase_started = now
 		SMACK_PHASE_CONTACT:
-			_host().hold(_side, _contact)
+			hands.hold(_side, _contact)
 			if elapsed >= SMACK_CONTACT_HOLD_SECONDS:
 				_phase = SMACK_PHASE_RECOVER
 				_phase_started = now
 		SMACK_PHASE_RECOVER:
 			var t := clampf(elapsed / maxf(SMACK_REST_RETURN_SECONDS, 0.001), 0.0, 1.0)
 			var frame := recover_blend(_contact, _rest, t)
-			_host().hold(_side, frame)
+			hands.hold(_side, frame)
 			if t >= 1.0:
 				_end_swing()
 
@@ -253,9 +255,9 @@ func _end_swing() -> void:
 	_clear_state()
 	if side == MODEL.Side.NONE:
 		return
-	var host := _host()
-	if host != null:
-		host.release_hold(side)
+	var hands := _hands()
+	if hands != null:
+		hands.release_hold(side)
 
 
 func _clear_state() -> void:
@@ -275,37 +277,38 @@ func _clear_state() -> void:
 	_outward = Vector3.UP
 	_from_coat = false
 	_standing = false
+	var hands := _hands()
+	if hands != null:
+		hands.arbiter().set_smack(MODEL.Side.NONE)
 
 
-func _impact() -> void:
-	_impact_at(_index, _at)
+func _impact(tick: T.Tick) -> void:
+	_impact_at(tick, _index, _at)
 
 
-func _impact_at(index: int, at: Vector3) -> void:
+func _impact_at(tick: T.Tick, index: int, at: Vector3) -> void:
 	var view: Variant = _flank_view()
 	if view == null or not view.impact_ready():
 		return
 	_install_sound()
 	view.impact_quiet(index, at, SMACK_IMPACT_STRENGTH)
-	var host := _host()
-	if host == null:
-		return
-	host.impact()
-	host.touch("smack")
+	tick.hand_impact = true
+	tick.hand_touch_kind = "smack"
 
 
 ## The stock flank view of the presented body, or null outside an act.
 func _flank_view() -> Variant:
-	var host := _host()
-	var body := host.body() if host != null else null
+	var hands := _hands()
+	var body := hands.body() if hands != null else null
 	return body.physical().flank() if body != null else null
 
 
 func _back_dir() -> Vector3:
-	var pony := _host().pony() if _host() != null else null
-	if not is_instance_valid(pony):
+	var hands := _hands()
+	var body := hands.body() if hands != null else null
+	if body == null or not body.live():
 		return Vector3.BACK
-	var back: Vector3 = pony.global_basis.z.normalized()
+	var back: Vector3 = body.basis().z.normalized()
 	back -= _outward * back.dot(_outward)
 	if back.length_squared() < 0.0001:
 		back = _contact.basis.z
@@ -313,8 +316,8 @@ func _back_dir() -> Vector3:
 
 
 func _raise_m() -> float:
-	var host := _host()
-	return maxf(0.0, _presentation.raise_m) * (host.body_scale() if host != null else 1.0)
+	var hands := _hands()
+	return maxf(0.0, _presentation.raise_m) * (hands.body_scale() if hands != null else 1.0)
 
 
 func _pitch_deg() -> float:

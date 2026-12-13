@@ -7,7 +7,8 @@ const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
+const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
+const T := preload("res://mods/unfplap/act/types.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_parts_fixture.gd")
 
@@ -30,7 +31,15 @@ func run() -> void:
 ## The consent part's one body surface: a session over a bare presented body. A null pony is a part
 ## with no body, which is the ended and key-only cases.
 func _session(pony: Node3D) -> SESSION:
-	return SESSION.new(BODY.new(pony, PONY, null), PLAYER_BODY.new(), BODY_OPS.new())
+	var ctx := T.Context.new()
+	ctx.mare_id = PONY
+	ctx.mare = BODY.new(pony, PONY, null)
+	ctx.player = PLAYER_BODY.new()
+	var bindings := BODY_TYPES.BodyBindings.new()
+	bindings.mare = ctx.mare
+	bindings.player = ctx.player
+	bindings.mare_id = ctx.mare_id
+	return SESSION.new(bindings, root)
 
 
 ## A part that is not live answers nothing and opens no stop.

@@ -2,7 +2,7 @@ extends RefCounted
 ## The standing oral turn: root/facing mirror, opening/mouth anchor, style motion, kiss idle.
 
 const Body := preload("res://mods/unfplap/body/body.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 ## Her mouth anchor sits this far under her nose at the player's own size, scaled per act.
 const ORAL_BELOW_NOSE_M := 0.03
 const ORAL_ANCHOR_RATE := 0.8
@@ -19,14 +19,15 @@ const ORAL_STYLES := [
 	[Vector3(0.1, 0.22, 0.1), 0.6],
 ]
 
-## The act context the driver reads: the pony, her live mouth and opening, and the soft kiss.
-var _ctx_ref: WeakRef = null
+## The pose bindings the driver reads: the pony, her live mouth and opening, and the soft kiss. They
+## are held weakly, so the driver never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 ## True between `begin()` and `restore()`: the forward edge settles, the reverse edge restores.
 var active := false
 var forward := true
@@ -35,7 +36,7 @@ var facing := Basis.IDENTITY
 var facing_amount := 0.0
 var contact_target := Vector3.INF
 
-## The auto-thrust pace the style sequence follows, written by the service from the live context.
+## The auto-thrust pace the style sequence follows, written by the service from the live input.
 var pace := 1.0
 
 var _captured := false
@@ -54,15 +55,16 @@ var _kiss_left := 0.0
 var _pose_delta: Dictionary = {}
 
 
-## Point the module at the act context. The session binds once at construction.
-func bind(context: Variant) -> void:
-	_ctx_ref = weakref(context)
+## Point the module at the pose bindings. The session binds once at construction and again when
+## the Act hands over the filled record.
+func bind(bindings: PT.PoseBindings) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
 
 
 ## Start the forward or reverse turn. The forward capture is the only read of the root, the facing,
 ## the opening and the mirrored target; a reverse edge reuses it.
 func begin(is_forward: bool, view: Variant) -> bool:
-	var mare := _ctx().mare if _ctx() != null else null
+	var mare := _bindings().body if _bindings() != null else null
 	if mare == null or not mare.live():
 		return false
 	forward = is_forward
@@ -104,7 +106,7 @@ func _capture(mare: Body) -> void:
 ## Advance the turn from the edge weight: forward eases 0 -> 1, reverse walks the same clock back.
 ## The style motion writes the oral keys into both config sides.
 func tick(delta: float, view: Variant, weight: float) -> void:
-	var mare := _ctx().mare if _ctx() != null else null
+	var mare := _bindings().body if _bindings() != null else null
 	if not active or not _captured or mare == null or not mare.live():
 		return
 	var eased := smoothstep(0.0, 1.0, clampf(weight, 0.0, 1.0))
@@ -145,7 +147,7 @@ func release_contact(view: Variant) -> void:
 ## Put the captured root and facing back and erase the oral keys once. All three exit routes
 ## call it, and a repeat call changes nothing.
 func restore(view: Variant) -> void:
-	var mare := _ctx().mare if _ctx() != null else null
+	var mare := _bindings().body if _bindings() != null else null
 	if _captured and mare != null and mare.live():
 		mare.set_position(_from)
 		var scale: Vector3 = mare.basis().get_scale()
@@ -242,8 +244,8 @@ func _kiss_tick(delta: float) -> void:
 	if _kiss_left > 0.0:
 		return
 	_kiss_left = randf_range(ORAL_KISS_IDLE_MIN_S, ORAL_KISS_IDLE_MAX_S)
-	if _ctx() != null and _ctx().host.play_mouth_kiss.is_valid():
-		_ctx().host.play_mouth_kiss.call()
+	if _bindings() != null and _bindings().body_session != null:
+		_bindings().body_session.presentation().mouth_kiss()
 
 
 func _write_keys(view: Variant) -> void:
@@ -282,18 +284,20 @@ func _erase_from(config: Variant) -> void:
 ## Her live mouth point: just under her nose at the player's size scale; INF when she or her nose
 ## cannot answer, so the turn keeps the opening as its anchor.
 func _mouth_point() -> Vector3:
-	var ctx := _ctx()
-	if ctx == null or ctx.mare == null:
+	var mare := _bindings().body if _bindings() != null else null
+	if mare == null:
 		return Vector3.INF
-	var face := ctx.mare.face()
+	var face := mare.face()
 	if face == null:
 		return Vector3.INF
-	var scale := ctx.camera.size_scale if ctx.camera != null else 1.0
+	var scale := _bindings().camera.size_scale if _bindings().camera != null else 1.0
 	var value := face.mouth_point(ORAL_BELOW_NOSE_M * scale)
 	return value if value.is_finite() else Vector3.INF
 
 
 ## Her live opening point, or INF when the anatomy stage has not written one.
 func _opening_point() -> Vector3:
-	var value: Vector3 = _ctx().anatomy_stage.opening() if _ctx() != null and _ctx().anatomy_stage != null else Vector3.INF
-	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
+	if _bindings() == null or _bindings().anatomy_stage == null:
+		return Vector3.INF
+	var value: Vector3 = _bindings().anatomy_stage.opening()
+	return value if value.is_finite() else Vector3.INF

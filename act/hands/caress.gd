@@ -3,21 +3,14 @@ extends RefCounted
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const ANCHORS := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const DEBUG_DRAW := preload("res://mods/unfplap/act/hands/debug_draw.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-## The coordinator, held weakly: it owns this module, so a strong link back would be a cycle.
-var _host_ref: WeakRef = null
-var _ctx_ref: WeakRef = null
-
-
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The part, held weakly: it owns this module, so a strong link back would be a cycle.
+var _hands_ref: WeakRef = null
 var _debug: DEBUG_DRAW = null
 var _contexts: Array[MODEL.CaressContext] = [MODEL.CaressContext.new(), MODEL.CaressContext.new()]
 var _active: Array[bool] = [false, false]
@@ -37,8 +30,8 @@ var _profile_size := ""
 var _profile_scale := -1.0
 
 ## The frame measured once per tick and once per render: both hands read these, so the engine
-## never asks the camera, the config or her body again per palm. The lean is the shot's displayed
-## value, because the palm must follow the camera the player is looking through.
+## never asks the config or her body again per palm. The lean is the shot's displayed value,
+## because the palm must follow the camera the player is looking through.
 var _frame_scale := 1.0
 var _frame_lean := 0.0
 var _frame_size := 1.0
@@ -47,6 +40,7 @@ var _frame_hover := 0.0
 var _frame_profile: MODEL.CaressProfile = null
 var _frame_debug := false
 var _frame_delta := 0.016
+var _frame_contact := "none"
 var _frame_contact_smooth := 0.0
 var _frame_normal_deg_s := 0.0
 var _frame_reach_shoulder := 0.0
@@ -57,112 +51,103 @@ var _reach_measured: Array[bool] = [false, false]
 var _touch := MODEL.TouchStep.new()
 
 
-func _init(port: PORT, ctx: T.Context) -> void:
-	_host_ref = weakref(port)
-	_ctx_ref = weakref(ctx)
-	_debug = DEBUG_DRAW.new(port)
+func _init(hands: HANDS) -> void:
+	_hands_ref = weakref(hands)
+	_debug = DEBUG_DRAW.new()
 
 
-## The coordinator, or null once it has released this module.
-func _host() -> PORT:
-	return _host_ref.get_ref() as PORT
+## The part, or null once it has released this module.
+func _hands() -> HANDS:
+	return _hands_ref.get_ref() as HANDS
 
 
-func tick(delta: float) -> void:
-	if _ctx() == null:
+## One fixed step: latch and stroke both palms, then credit the caress's contact time. The keys
+## arrive on the frame, so this module has no raw input read of its own.
+func tick(tick: T.Tick) -> void:
+	var hands := _hands()
+	if hands == null:
 		return
-	var host := _host()
-	if host == null or host.family() not in ["bed", "standing"]:
+	var body := hands.body()
+	if body == null or hands.family() not in ["bed", "standing"]:
 		end()
 		_oral_was_active = false
 		return
-	var body := host.body()
-	if body != null:
-		ANCHORS.prefit_tick(body, body.coat())
-	_measure(host, delta)
-	_oral_tick()
-	warm(host)
+	ANCHORS.prefit_tick(body, body.coat())
+	_measure(hands, tick)
+	_oral_tick(hands)
+	warm(hands)
 	# Hold-X auto settings owns A/D and Z/C, so the keys freeze while the layer is open.
-	var frozen := host.frozen()
-	var keys: Array[bool] = [
-		Input.is_physical_key_pressed(KEY_A),
-		Input.is_physical_key_pressed(KEY_D),
+	var keys: Array[bool] = [tick.input_caress_left, tick.input_caress_right]
+	var motion_keys: Array[bool] = [
+		tick.input_caress_move_left, tick.input_caress_move_right,
 	]
-	var motion_keys: Array[int] = [KEY_Z, KEY_C]
+	var arbiter := hands.arbiter()
 	for index in 2:
 		var side := MODEL.side_at(index)
-		if not frozen:
+		if not tick.frozen:
 			var held: bool = keys[index]
 			var pressed := held and not _key_down[index]
 			_key_down[index] = held
 			if pressed:
 				_latched[index] = not _latched[index]
-			var move_held := Input.is_physical_key_pressed(motion_keys[index])
+			var move_held: bool = motion_keys[index]
 			var move_pressed := move_held and not _move_key_down[index]
 			_move_key_down[index] = move_held
 			if move_pressed:
 				_moving[index] = not _moving[index]
 		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
 		# while its shoulder hold is live; a re-press starts after either.
-		if host.smack_owns(side) or host.reach_owns(side):
+		if not arbiter.caress_allowed(side):
 			continue
 		if _latched[index]:
 			if not _active[index]:
 				start(side)
-			_phase[index] = MODEL.caress_phase_step(_phase[index], _moving[index], delta)
+			_phase[index] = MODEL.caress_phase_step(_phase[index], _moving[index], tick.dt)
 		elif _active[index]:
 			end_side(side)
-	_touch_tick(delta)
+	_touch_tick(tick)
 
 
 ## The render-time palm write. The caress target is read from her posed bones, so it belongs after
 ## the pose write: written on the fixed step, the hand stepped at the physics rate against a body
 ## and a camera drawn at the render rate, and it shimmered on the coat whenever the two differ.
-func present(delta: float) -> void:
-	if _ctx() == null:
+func present(tick: T.Tick) -> void:
+	var hands := _hands()
+	if hands == null:
 		return
-	var host := _host()
-	if host == null:
-		return
-	_measure(host, delta)
+	_measure(hands, tick)
 	for index in 2:
 		if not _active[index]:
 			continue
 		var side := MODEL.side_at(index)
 		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
 		# while its shoulder hold is live.
-		if host.smack_owns(side) or host.reach_owns(side):
+		if not hands.arbiter().caress_allowed(side):
 			continue
-		_set_hand(host, side, true)
+		_set_hand(hands, side, true)
 
 
 ## Capture the live hand frame when the oral turn starts or ends, so the hand eases, not snaps.
-func _oral_tick() -> void:
-	var oral := _mouth_contact()
+func _oral_tick(hands: HANDS) -> void:
+	var oral := _frame_contact == "mouth"
 	if oral == _oral_was_active:
 		return
 	_oral_was_active = oral
-	var host := _host()
-	if host == null:
-		return
 	for index in 2:
 		if not _active[index]:
 			continue
-		var frame := host.hand_frame(MODEL.side_at(index))
+		var frame := hands.hand_frame(MODEL.side_at(index))
 		if frame.is_finite():
 			_oral_from[index] = frame
 			_oral_started[index] = Time.get_ticks_msec()
 
 
 ## Count a held caress as one touch per `CARESS_TOUCH_SECONDS` of contact.
-func _touch_tick(delta: float) -> void:
-	var host := _host()
-	if host == null:
-		return
-	MODEL.caress_touch_step(_touch_seconds, any_active(), delta, _touch)
+func _touch_tick(tick: T.Tick) -> void:
+	MODEL.caress_touch_step(_touch_seconds, any_active(), tick.dt, _touch)
 	_touch_seconds = _touch.seconds
-	for _index in _touch.events:
-		host.touch("caress")
+	if _touch.events > 0:
+		tick.hand_touch_kind = "caress"
 
 
 ## Begin a held caress on one hand.
@@ -170,23 +155,25 @@ func start(side: MODEL.Side) -> void:
 	var index := MODEL.side_index(side)
 	if index < 0:
 		return
-	var host := _host()
-	if host == null:
+	var hands := _hands()
+	if hands == null:
 		return
 	_active[index] = true
 	_latched[index] = true
 	_phase[index] = 0.0
-	host.engine().reset_hand(side)
+	hands.arbiter().set_caress(side, true)
+	hands.engine().reset_hand(side)
 
 
 func end_side(side: MODEL.Side) -> void:
 	var index := MODEL.side_index(side)
 	if index < 0 or not _active[index]:
 		return
-	var host := _host()
-	if host != null:
-		host.release_hold(side)
-		host.engine().reset_hand(side)
+	var hands := _hands()
+	if hands != null:
+		hands.arbiter().set_caress(side, false)
+		hands.release_hold(side)
+		hands.engine().reset_hand(side)
 	_active[index] = false
 	_latched[index] = false
 	_phase[index] = 0.0
@@ -214,17 +201,17 @@ func any_active() -> bool:
 
 
 ## Warm one contact path per tick, so the first A/D of an act does not build it.
-func warm(host: PORT) -> void:
-	if _warm_sides.is_empty() or host == null:
+func warm(hands: HANDS) -> void:
+	if _warm_sides.is_empty():
 		return
-	if host.family() not in ["bed", "standing"]:
+	if hands.family() not in ["bed", "standing"]:
 		return
 	# The background fit fills the cache one area per tick; build each hand only when it is ready.
-	var body := host.body()
+	var body := hands.body()
 	if body == null or ANCHORS.prefit_pending(body):
 		return
 	var side: MODEL.Side = _warm_sides.pop_front()
-	_set_hand(host, side, false)
+	_set_hand(hands, side, false)
 
 
 ## Re-arm the warm-up queue for both hands after a path change.
@@ -253,14 +240,14 @@ func reset() -> void:
 
 ## Warm or write one hand's palm frame. The oral blend and the hold write stay on this one path,
 ## so a warmed hand and a live one place through the same code.
-func _set_hand(host: PORT, side: MODEL.Side, apply: bool) -> void:
-	var pony := host.pony()
-	if not is_instance_valid(pony):
+func _set_hand(hands: HANDS, side: MODEL.Side, apply: bool) -> void:
+	var body := hands.body()
+	if body == null or not body.live():
 		return
-	var path := host.path()
+	var path := hands.path()
 	if path == null:
 		return
-	var target := host.engine().frame(pony, path, side, _context(side))
+	var target := hands.engine().frame(body, path, side, _context(side))
 	if not target.is_finite() or target.origin.length_squared() < 0.0001:
 		return
 	if not apply:
@@ -273,26 +260,25 @@ func _set_hand(host: PORT, side: MODEL.Side, apply: bool) -> void:
 			_oral_started[index] = 0
 		else:
 			target = MODEL.caress_oral_blend(_oral_from[index], target, elapsed)
-	host.hold(side, target)
+	hands.hold(side, target)
 	if _frame_debug:
-		var debug := host.engine().debug_state(side)
+		var debug := hands.engine().debug_state(side)
 		if debug != null:
-			_debug.draw(path, side, debug, target)
+			_debug.draw(body, hands.hand_frame(side), path, side, debug, target)
 
 
-## Measure the frame both hands read. The fallback delta keeps a caller that has no render step
-## on the act's fixed step instead of a stale frame length.
-func _measure(host: PORT, delta: float) -> void:
-	var ctx := _ctx()
-	var camera := ctx.camera if ctx != null else null
-	_frame_scale = host.body_scale()
-	_frame_lean = clampf(float(camera.shot_lean), -1.0, 1.0) if camera != null else 0.0
-	_frame_size = float(camera.size_scale) if camera != null else 1.0
+## Measure the frame both hands read. The fallback delta keeps a caller that has no fixed-step
+## frame on the act's own step instead of a stale frame length.
+func _measure(hands: HANDS, tick: T.Tick) -> void:
+	_frame_scale = hands.body_scale()
+	_frame_lean = clampf(tick.shot_lean, -1.0, 1.0)
+	_frame_size = tick.size_scale
 	_frame_oval = Vector2(C.oval_across_m, C.oval_up_m) * _frame_scale
 	_frame_hover = PLACEMENT.palm_clearance_for(_frame_scale, C.hover_m)
-	_frame_profile = _caress_profile(camera)
-	_frame_debug = host.debug()
-	_frame_delta = delta if delta > 0.0 else (float(ctx.physics_delta) if ctx != null else 0.016)
+	_frame_profile = _caress_profile(tick)
+	_frame_debug = hands.debug()
+	_frame_delta = tick.dt if tick.dt > 0.0 else 0.016
+	_frame_contact = tick.pose_contact
 	_frame_contact_smooth = C.contact_smooth
 	_frame_normal_deg_s = C.normal_deg_s
 	_frame_reach_shoulder = C.caress_reach_shoulder_m
@@ -329,13 +315,13 @@ func _reach(index: int) -> MODEL.ReachInfo:
 	if _reach_measured[index]:
 		return _reaches[index]
 	_reach_measured[index] = true
-	_reaches[index] = _caress_reach(_host(), MODEL.side_at(index))
+	_reaches[index] = _caress_reach(_hands(), MODEL.side_at(index))
 	return _reaches[index]
 
 
-func _caress_profile(camera: Variant) -> MODEL.CaressProfile:
-	var size := str(camera.size_name) if camera != null else ""
-	var height := float(camera.same_height_scale) if camera != null else 1.0
+func _caress_profile(tick: T.Tick) -> MODEL.CaressProfile:
+	var size := C.pony_size
+	var height := tick.same_height_scale
 	if _profile == null or _profile_size != size or not is_equal_approx(_profile_scale, height):
 		_profile = MODEL.caress_profile_for(size)
 		if size == "same height":
@@ -347,10 +333,10 @@ func _caress_profile(camera: Variant) -> MODEL.CaressProfile:
 
 ## The missionary body supplies the world shoulder and its bone lengths. The driver answer is
 ## still an untyped dictionary; giving the driver a typed read is a later phase.
-func _caress_reach(host: PORT, side: MODEL.Side) -> MODEL.ReachInfo:
-	if host == null:
+func _caress_reach(hands: HANDS, side: MODEL.Side) -> MODEL.ReachInfo:
+	if hands == null:
 		return null
-	var driver := host.driver()
+	var driver := hands.driver()
 	if not is_instance_valid(driver) or not driver.has_method("caress_reach"):
 		return null
 	var value: Variant = Callable(driver, "caress_reach").call(MODEL.side_key(side))
@@ -368,8 +354,3 @@ func _caress_reach(host: PORT, side: MODEL.Side) -> MODEL.ReachInfo:
 	out.lower = float(values.get("lower", 0.0))
 	out.hand = float(values.get("hand", 0.0))
 	return out
-
-
-func _mouth_contact() -> bool:
-	var view: Variant = _ctx().pose_view if _ctx() != null else null
-	return view != null and str(view.contact_kind) == "mouth"

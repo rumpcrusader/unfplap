@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -39,6 +40,7 @@ class FakeAvatar extends Node3D:
 
 func run() -> void:
 	_check_anon_pair()
+	_check_tick_present()
 	_check_bed_frame()
 	_check_config_snapshot()
 	_check_unmount_rebuild()
@@ -81,25 +83,21 @@ func _bed_session() -> Dictionary:
 	pony.skeleton = pony_skeleton
 	var bed := Node3D.new()
 	root.add_child(bed)
-	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
-	ctx.mare = BODY.new(pony, "", null)
-	ctx.player = PLAYER_BODY.new(player, avatar)
-	ctx.request = Types.ActStartRequest.new()
-	ctx.metrics = Types.ActMetrics.new()
-	ctx.request.bed = bed
-	ctx.metrics.player_pony = false
-	ctx.headset_view = false
+	var bindings := PT.PoseBindings.new()
+	bindings.camera = CAMERA.new()
+	bindings.body = BODY.new(pony, "", null)
+	bindings.player = PLAYER_BODY.new(player, avatar)
+	bindings.request = Types.ActStartRequest.new()
+	bindings.request.bed = bed
 	var host := Node.new()
 	host.name = "FakeAct"
 	root.add_child(host)
-	var session: POSES = POSES.new(pony, ctx, host)
+	var session: POSES = POSES.new(pony, bindings, host)
 	session.set_start(Vector3.ZERO, Vector3.INF)
-	ctx.host.missionary_anon = Callable(session, "act_body")
 	check(session.request(CATALOG.MISSIONARY), "the missionary session enters its pose")
 	return {
 		"session": session, "pony": pony, "player": player,
-		"bed": bed, "host": host, "game": game, "ctx": ctx,
+		"bed": bed, "host": host, "game": game, "bindings": bindings,
 	}
 
 
@@ -139,10 +137,30 @@ func _check_anon_pair() -> void:
 	session.pose_changed()
 	check(session.act_body().node() == adapter,
 		"a steady fan-out keeps the adapter instead of installing another")
-	var ctx: T.Context = made["ctx"]
+	var bindings: PT.PoseBindings = made["bindings"]
 	var pose: Variant = session._engine._pose_node
-	check_same(pose.body, ctx.mare, "the evaluator carries her body handle")
+	check_same(pose.body, bindings.body, "the evaluator carries her body handle")
 	check_same(pose._rig.body, pose.body, "the rig caches the evaluator's body handle")
+	_free_bed_session(made)
+
+
+## The Act's fixed step and render pass: `tick` fills the frame's pose group from the live view,
+## and `present` reads that view without rewriting the record.
+func _check_tick_present() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var frame := T.Tick.new()
+	frame.dt = 0.016
+	session.tick(frame)
+	check_same(frame.pose_view, session.view(), "the fixed step publishes the live view")
+	check_eq(frame.pose_id, CATALOG.MISSIONARY, "the fixed step publishes the pose id")
+	check_eq(frame.pose_family, "bed", "the fixed step publishes the pose family")
+	check_approx(frame.pose_weight, float(session.view().weight),
+		"the fixed step publishes the live weight")
+	var published := frame.pose_weight
+	session.present(frame)
+	check_approx(frame.pose_weight, published,
+		"the render pass reads the live view, not the record")
 	_free_bed_session(made)
 
 
@@ -176,8 +194,8 @@ func _check_bed_frame() -> void:
 ## so clearing or mutating the target side never wipes the settings the next edge reads.
 func _check_config_snapshot() -> void:
 	var made := _bed_session()
-	var ctx: T.Context = made["ctx"]
-	ctx.mare_id = "minuette"
+	var bindings: PT.PoseBindings = made["bindings"]
+	bindings.mare_id = "minuette"
 	var session: POSES = made["session"]
 	var engine: Variant = session._engine
 	var first: Dictionary = engine._config_for_group("standing")

@@ -44,7 +44,10 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present() -> void:
+	func tick(_tick: TYPES.Tick) -> void:
+		pass
+
+	func present(_tick: TYPES.Tick) -> void:
 		pass
 
 	func steady() -> bool:
@@ -74,7 +77,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func pose_id() -> String:
 		return ""
 
-	func bind_ctx(_ctx: TYPES.Context) -> void:
+	func bind(_bindings: PT.PoseBindings) -> void:
 		pass
 
 	func tail() -> PT.PoseTail:

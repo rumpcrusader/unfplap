@@ -5,10 +5,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_integrations.gd
 
 const PART := preload("res://mods/unfplap/act/integrations.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const HOLD := preload("res://mods/unfplap/act/hold.gd")
+const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
+const MOD_LOADER := preload("res://world/modding/mod_loader.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
@@ -37,6 +38,21 @@ class QuietFeelings extends Node:
 	var level := 0.4
 
 
+## The act-level Beat hold the bridge takes: one owner row, released exactly once.
+class FakeHold extends HOLD:
+	var held: Array[String] = []
+
+	func _init() -> void:
+		pass
+
+	func hold_beat(owner: String) -> void:
+		if not held.has(owner):
+			held.append(owner)
+
+	func release_beat(owner: String) -> void:
+		held.erase(owner)
+
+
 ## The weight-shift root and hoof-tap clock the climax restores.
 class FakeFidgets extends Node3D:
 	var _root := 7
@@ -49,19 +65,30 @@ class FakeView extends RefCounted:
 
 
 var _scene: Dictionary = {}
-var _holders: Array[String] = []
+var _hold: FakeHold
 var _kissing_previous := true
-var _mod_active_value := true
 
 
 func before() -> void:
 	_kissing_previous = C.kissing_reactions
 	C._set_value("kissing_reactions", true)
+	_set_mod_active(true)
 
 
 func teardown() -> void:
 	C._set_value("kissing_reactions", _kissing_previous)
+	_set_mod_active(false)
 	_free_scene()
+
+
+## The game's registry is the bridge's one enable read: the suite installs the row the loader
+## would carry for an installed and enabled Kissing pack.
+func _set_mod_active(active: bool) -> void:
+	var kept: Array = MOD_LOADER.mods.filter(
+		func(mod: Dictionary) -> bool: return mod.get("id") != KISSING.MOD_ID)
+	if active:
+		kept.append({"id": KISSING.MOD_ID, "enabled": true, "errors": []})
+	MOD_LOADER.mods = kept
 
 
 func run() -> void:
@@ -95,7 +122,7 @@ class FakeReadiness extends READINESS:
 
 func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	_free_scene()
-	_holders.clear()
+	_hold = FakeHold.new()
 	var pony := FakePony.new()
 	pony.name = "IntegrationMare"
 	var excitement := FakeExcitement.new()
@@ -122,19 +149,11 @@ func _build(peak := 0.85, with_peak := true) -> Dictionary:
 	affection.set("kind", "")
 	pony.add_child(affection)
 	root.add_child(pony)
-	var ctx: T.Context = T.Context.new()
 	var readiness := FakeReadiness.new()
-	ctx.readiness = readiness
-	ctx.mare = BODY.new(pony, "", null)
-	var pose := POSE_VIEW.new()
-	pose.family = "bed"
-	ctx.pose_view = pose
-	ctx.host.hold_excitement = Callable(self, "_hold")
-	ctx.host.release_excitement = Callable(self, "_release")
-	ctx.host.mod_enabled = Callable(self, "_mod_active")
+	var mare := BODY.new(pony, "", null)
 	_scene = {
 		"pony": pony, "excitement": excitement, "beat": beat, "skeleton": skeleton,
-		"fidgets": fidgets, "feelings": feelings, "affection": affection, "ctx": ctx,
+		"fidgets": fidgets, "feelings": feelings, "affection": affection, "mare": mare,
 		"readiness": readiness,
 	}
 	return _scene
@@ -147,32 +166,27 @@ func _free_scene() -> void:
 	_scene = {}
 
 
-func _hold(owner: String) -> void:
-	if not _holders.has(owner):
-		_holders.append(owner)
+## One integrations part bound to the scene's typed handles, as the Act node binds it.
+func _part(scene: Dictionary) -> PART:
+	var part := PART.new()
+	part.bind(scene["readiness"], scene["mare"], _hold)
+	return part
 
 
-func _release(owner: String) -> void:
-	_holders.erase(owner)
-
-
-func _mod_active(_id: String) -> bool:
-	return _mod_active_value
 
 
 ## begin resolves the nodes and saves the originals; reset puts every one back and is idempotent.
 func _check_begin_reset() -> void:
 	var scene := _build()
-	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
 	var fidgets: FakeFidgets = scene["fidgets"]
-	var part := PART.new(ctx)
+	var part := _part(scene)
 	part.begin()
 	part.begin()
 	check_approx(excitement._until, 0.0, "the start clears the game's excitement cause")
 	check_approx(feelings.level, 0.4, "the start leaves her level to the act")
-	check(_holders.has("kissing"), "the bridge takes the started excitement hold")
+	check(_hold.held.has("kissing"), "the bridge takes the started excitement hold")
 	check_eq(fidgets._root, -1, "the start suppresses the weight shift")
 	check_approx(fidgets._tap_next, 1.0e9, "the start suppresses the hoof taps")
 	part.reset()
@@ -180,7 +194,7 @@ func _check_begin_reset() -> void:
 	check_approx(feelings.level, 0.4, "reset restores the saved level")
 	check_eq(fidgets._root, 7, "reset restores the saved weight shift")
 	check_approx(fidgets._tap_next, 0.25, "reset restores the saved hoof-tap clock")
-	check_empty(_holders, "reset gives the excitement hold back")
+	check_empty(_hold.held, "reset gives the excitement hold back")
 	part.reset()
 	check_approx(excitement._until, 1.25, "reset is idempotent")
 
@@ -189,12 +203,11 @@ func _check_begin_reset() -> void:
 ## hands the fade back and suppresses them again.
 func _check_policy_tick() -> void:
 	var scene := _build()
-	var ctx: T.Context = scene["ctx"]
 	var readiness: FakeReadiness = scene["readiness"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var feelings: FakeFeelings = scene["feelings"]
 	var fidgets: FakeFidgets = scene["fidgets"]
-	var part := PART.new(ctx)
+	var part := _part(scene)
 	part.begin()
 	readiness.mood_value = "climax"
 	part.tick(0.1, true)
@@ -217,15 +230,14 @@ func _check_policy_tick() -> void:
 ## A missing required node keeps the bridge off: it writes nothing and takes no hold.
 func _check_missing_required() -> void:
 	var scene := _build()
-	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	var pony: FakePony = scene["pony"]
 	var feelings: FakeFeelings = scene["feelings"]
 	pony.remove_child(feelings)
 	feelings.free()
-	var part := PART.new(ctx)
+	var part := _part(scene)
 	part.begin()
-	check_empty(_holders, "a missing required node takes no hold")
+	check_empty(_hold.held, "a missing required node takes no hold")
 	check_approx(excitement._until, 1.25, "a skipped bridge writes nothing")
 	part.tick(0.1, true)
 	check_approx(excitement._until, 1.25, "a skipped bridge ticks nothing")
@@ -237,36 +249,32 @@ func _check_missing_required() -> void:
 ## one holds her at the floor, and a node without `_peak()` stays uncapped.
 func _check_peak_cap() -> void:
 	var scene := _build(2.5)
-	var ctx: T.Context = scene["ctx"]
 	var feelings: FakeFeelings = scene["feelings"]
-	var part := PART.new(ctx)
+	var part := _part(scene)
 	part.begin()
 	part.tick(10.0, true)
 	check_approx(feelings.level, 1.0, "a bond peak above one is clamped to the top", 0.01)
 	part.reset()
 
 	scene = _build(-0.5)
-	ctx = scene["ctx"]
 	feelings = scene["feelings"]
-	part = PART.new(ctx)
+	part = _part(scene)
 	part.begin()
 	part.tick(10.0, true)
 	check_approx(feelings.level, 0.0, "a bond peak below zero is clamped to the floor", 0.01)
 	part.reset()
 
 	scene = _build(0.85)
-	ctx = scene["ctx"]
 	feelings = scene["feelings"]
-	part = PART.new(ctx)
+	part = _part(scene)
 	part.begin()
 	part.tick(10.0, true)
 	check_approx(feelings.level, 0.85, "an in-range bond peak caps the rise", 0.01)
 	part.reset()
 
 	scene = _build(0.0, false)
-	ctx = scene["ctx"]
 	var quiet: QuietFeelings = scene["feelings"]
-	part = PART.new(ctx)
+	part = _part(scene)
 	part.begin()
 	part.tick(10.0, true)
 	check_approx(quiet.level, 1.0, "feelings without a peak read are uncapped", 0.01)
@@ -277,28 +285,26 @@ func _check_peak_cap() -> void:
 ## edit starts it.
 func _check_mod_inactive() -> void:
 	var scene := _build()
-	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
-	_mod_active_value = false
-	var part := PART.new(ctx)
+	_set_mod_active(false)
+	var part := _part(scene)
 	part.begin()
 	check_approx(excitement._until, 1.25, "an inactive mod writes nothing")
-	check_empty(_holders, "an inactive mod takes no hold")
-	_mod_active_value = true
+	check_empty(_hold.held, "an inactive mod takes no hold")
+	_set_mod_active(true)
 	part.apply_live_settings()
 	check_approx(excitement._until, 0.0, "a live enable starts the bridge")
-	check(_holders.has("kissing"), "a live enable takes the hold")
+	check(_hold.held.has("kissing"), "a live enable takes the hold")
 	part.reset()
-	check_empty(_holders, "reset after a live enable gives the hold back")
+	check_empty(_hold.held, "reset after a live enable gives the hold back")
 
 
 ## The feature flag gates the start the same way.
 func _check_feature_off() -> void:
 	var scene := _build()
-	var ctx: T.Context = scene["ctx"]
 	var excitement: FakeExcitement = scene["excitement"]
 	C._set_value("kissing_reactions", false)
-	var part := PART.new(ctx)
+	var part := _part(scene)
 	part.begin()
 	check_approx(excitement._until, 1.25, "the feature flag keeps the bridge off")
 	C._set_value("kissing_reactions", true)

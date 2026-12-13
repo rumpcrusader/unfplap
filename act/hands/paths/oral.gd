@@ -7,7 +7,7 @@ const ORAL_PALM_ROLL_DEG := 24.0
 func candidates(hand_side: MODEL.Side,
 		_context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	if not is_instance_valid(pony):
+	if _body() == null:
 		return out
 	# Anon faces her, like in missionary, so his left hand holds her right side and his right
 	# hand holds her left. The head area is mare-PoV, so read the opposite side.
@@ -24,7 +24,7 @@ func candidates(hand_side: MODEL.Side,
 	if normal.length_squared() < 0.5:
 		normal = Vector3.UP
 	normal = normal.normalized()
-	var forward: Vector3 = (-pony.global_basis.z).normalized()
+	var forward: Vector3 = (-_body().basis().z).normalized()
 	var along := forward - normal * forward.dot(normal)
 	if along.length_squared() < 0.0001:
 		along = normal.cross(Vector3.UP)

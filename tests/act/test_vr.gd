@@ -50,10 +50,10 @@ class NamedState extends T.State:
 	func enter(_ctx: T.Context) -> void:
 		pass
 
-	func present(_dt: float, _ctx: T.Context) -> void:
+	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context) -> T.State:
+	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
 		return null
 
 	func exit(_ctx: T.Context) -> void:
@@ -201,11 +201,24 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_attach()
+	_check_desktop_no_part()
 	_check_forward()
 	_check_depth()
 	if failures == 0:
 		print("ACT_VR_PASS")
 	finish()
+
+
+## The optional part is a typed context handle: a desktop act builds none, and the release route
+## leaves the handle null.
+func _check_desktop_no_part() -> void:
+	var act: Node = _lock.acquire(_request())
+	root.add_child(act)
+	var ctx: T.Context = act.context()
+	check_null(ctx.vr, "a desktop act builds no VR part")
+	act._release_vr()
+	check_null(ctx.vr, "the release keeps an absent VR handle null")
+	_drop_act(act)
 
 
 ## The part builds only when the player's XR view carries the three scene pieces it drives, and

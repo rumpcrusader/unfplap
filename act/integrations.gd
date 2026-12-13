@@ -1,11 +1,22 @@
 extends RefCounted
 ## The act's integrations part: the one seam that calls the Kissing bridge in the act's fixed order
 ## and owns the act-level Beat hold. One per act, driven by the Act's fixed step.
+##
+## The typed handles arrive once in `bind`: her stable body, the meter the bridge reads and the
+## scene lease whose Beat the bridge takes. The part never sees the Act's context.
 
-const T := preload("res://mods/unfplap/act/types.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
+const World := preload("res://mods/unfplap/world/api.gd")
+const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
+const HOLD := preload("res://mods/unfplap/act/hold.gd")
 
-var _ctx_ref: WeakRef = null
+## Her stable body handle: the bridge resolves its nodes through it.
+var _mare: BODY = null
+## The meter the bridge's build-up reads.
+var _readiness: READINESS = null
+## The scene lease whose Beat the bridge takes and gives back.
+var _hold: HOLD = null
 var _bridge := KISSING.new()
 var _frame := KISSING.Frame.new()
 var _begun := false
@@ -14,14 +25,12 @@ var _held := false
 var _afterglow := false
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-
-
-func _init(ctx: T.Context) -> void:
-	_ctx_ref = weakref(ctx)
+## Bind the act's typed handles once, before `begin`. A missing meter or lease is a quiet no-op
+## row, not a refused start.
+func bind(readiness: READINESS, mare: BODY, hold: HOLD) -> void:
+	_readiness = readiness
+	_mare = mare
+	_hold = hold
 
 
 ## Start the bridge for a new act. Idempotent.
@@ -30,26 +39,21 @@ func begin() -> void:
 		return
 	_begun = true
 	_afterglow = false
-	var ctx := _ctx()
-	if ctx == null or not ctx.host.mod_active(KISSING.MOD_ID):
+	if _mare == null or not World.mods().active(KISSING.MOD_ID):
 		return
-	_start(ctx)
+	_start()
 
 
 ## Per-tick bridge facts and one bridge tick. Idempotent and allocation-free after the first tick.
 func tick(delta: float, climax := false) -> void:
 	if not _begun or not _active:
 		return
-	var ctx := _ctx()
-	if ctx == null:
-		return
-	var readiness := ctx.readiness
 	_frame.afterglow = _afterglow
 	_frame.climax = climax
-	_frame.affection_kind = ctx.mare.affection_kind() if ctx.mare != null else ""
-	_frame.mood = readiness.mood() if readiness != null else ""
-	_frame.satisfaction = readiness.satisfaction() if readiness != null else 0.0
-	_frame.seconds_since_stroke = readiness.seconds_since_stroke() if readiness != null else 0.0
+	_frame.affection_kind = _mare.affection_kind() if _mare != null else ""
+	_frame.mood = _readiness.mood() if _readiness != null else ""
+	_frame.satisfaction = _readiness.satisfaction() if _readiness != null else 0.0
+	_frame.seconds_since_stroke = _readiness.seconds_since_stroke() if _readiness != null else 0.0
 	_bridge.tick(delta, _frame)
 
 
@@ -65,14 +69,13 @@ func afterglow() -> void:
 func apply_live_settings() -> void:
 	if not _begun:
 		return
-	var ctx := _ctx()
-	if ctx == null:
+	if _mare == null:
 		return
-	var wanted := ctx.host.mod_active(KISSING.MOD_ID)
+	var wanted := World.mods().active(KISSING.MOD_ID)
 	if _active and (not wanted or not _bridge.available()):
 		_stop()
 	elif not _active and wanted:
-		_start(ctx)
+		_start()
 
 
 ## Restore every saved value, give the Beat back and forget the act. Idempotent.
@@ -84,21 +87,21 @@ func reset() -> void:
 	_afterglow = false
 
 
-func _start(ctx: T.Context) -> bool:
-	_bridge.begin(ctx.mare)
+func _start() -> bool:
+	_bridge.begin(_mare)
 	if not _bridge.available():
 		_bridge.reset()
 		return false
-	ctx.host.hold_beat(KISSING.MOD_ID)
+	if _hold != null:
+		_hold.hold_beat(KISSING.MOD_ID)
 	_held = true
 	_active = true
 	return true
 
 
 func _stop() -> void:
-	var ctx := _ctx()
-	if _held and ctx != null:
-		ctx.host.release_beat(KISSING.MOD_ID)
+	if _held and _hold != null:
+		_hold.release_beat(KISSING.MOD_ID)
 	_held = false
 	_bridge.reset()
 	_active = false

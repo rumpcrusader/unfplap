@@ -1,5 +1,5 @@
 extends RefCounted
-## The Act's anatomy stage: one per act, owned by the context and stepped after the state update.
+## The Act's anatomy stage: one per act, owned by the Act and stepped after the state update.
 ## It carries the act's phase, decides which contact and target are live, times her winks, fires the
 ## one climax and draws the aim markers; the mare and player anatomy only receive thrust, aim and
 ## purpose-neutral shape values through their nodes.
@@ -7,7 +7,8 @@ extends RefCounted
 ## It resolves the nodes at `enter()` through the anatomy locator, and either may be null: an
 ## absent anatomy leaves the act, its pose parts and the shot on their own paths. A missing node is
 ## retried periodically, so one that lands after a body swap can still join; every reference is
-## dropped when the act exits.
+## dropped when the act exits. The typed handles arrive once in `bind_act`; the stage never reads
+## the Act's context.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -18,6 +19,13 @@ const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const ACT_DEBUG := preload("res://mods/unfplap/act/anatomy_debug.gd")
+const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
+const CONSENT := preload("res://mods/unfplap/act/consent.gd")
+const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
+const HUD := preload("res://mods/unfplap/hud/api.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 
 ## The selected opening of a presented act.
 enum Target { VULVA, ANUS, MOUTH }
@@ -54,7 +62,19 @@ const CLIMAX_BEATS := 3
 ## interval instead of a tree lookup every step.
 const LATE_ATTACH_POLL_S := 0.5
 
-var _ctx_ref: WeakRef = null
+## The act's two stable body handles: the mare's and the player's, the same pair the nodes resolve
+## through. Null on the release route.
+var _body: Body = null
+var _player: PlayerBody = null
+## The parts the command and the step read: the pose the oral edge requests, the meter and shot the
+## unfed step falls back on, the input command queue, her stored consent and the status line.
+var _pose: POSE_TYPES.Pose = null
+var _readiness: READINESS = null
+var _camera: CAMERA = null
+var _input: ACT_INPUT = null
+var _consent: CONSENT = null
+var _hud: HUD = null
+## The anatomy locator the nodes resolve through.
 var _anatomy: Anatomy = null
 ## The two nodes resolved for this act, or null when the anatomy is absent.
 var _mare: MareNode = null
@@ -83,15 +103,19 @@ var _debug: ACT_DEBUG = null
 var _late_attach_wait := 0.0
 
 
-## The act's context, held weakly: the context owns this part, so a strong handle would keep the
-## whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
-
-
-## Bind the act context. The anatomy locator arrives separately, from the Act's composition.
-func bind(ctx: T.Context) -> void:
-	_ctx_ref = weakref(ctx)
+## Bind the act's typed handles once, after the body-bound parts exist. `body` and `player` are the
+## stable handles the locator resolves through; `readiness` and `camera` answer the step a state
+## route does not feed a frame; the rest serve the two commands and the status line.
+func bind_act(body: Body, player: PlayerBody, pose: POSE_TYPES.Pose, readiness: READINESS,
+		camera: CAMERA, input: ACT_INPUT, consent: CONSENT, hud: HUD) -> void:
+	_body = body
+	_player = player
+	_pose = pose
+	_readiness = readiness
+	_camera = camera
+	_input = input
+	_consent = consent
+	_hud = hud
 
 
 ## Bind the anatomy locator; `enter()` resolves the mare and player nodes through it once.
@@ -102,12 +126,11 @@ func bind_anatomy(anatomy: Anatomy) -> void:
 ## Open the act on both nodes. `family` is the pose's own family word; the nodes receive no act,
 ## phase or target, only their begin/enter edge. Either node may be absent.
 func enter(family: String) -> void:
-	var ctx := _ctx()
 	_mare = null
 	_anon = null
-	if _anatomy != null and ctx != null:
-		_mare = _anatomy.mare(ctx.mare)
-		_anon = _anatomy.player(ctx.player)
+	if _anatomy != null and _body != null:
+		_mare = _anatomy.mare(_body)
+		_anon = _anatomy.player(_player)
 	_view.family = family
 	_view.frame = family
 	_view.contact_kind = "none"
@@ -140,8 +163,8 @@ func enter(family: String) -> void:
 
 
 ## Close the act on both nodes and drop the references. `parts` is the release route: it also drops
-## the context and this act's climax flag. The suspend route keeps the flag and the context so the
-## resume enters fresh nodes without a second climax.
+## the typed handles (the stage no longer belongs to an act) and this act's climax flag. The suspend
+## route keeps the flag and the handles so the resume enters fresh nodes without a second climax.
 func exit(parts: bool) -> void:
 	if is_instance_valid(_mare):
 		_mare.end_act()
@@ -161,7 +184,16 @@ func exit(parts: bool) -> void:
 	_act_wink_mode = 0
 	_act_wink_next = 0.0
 	if parts:
-		_ctx_ref = null
+		# The release route forgets the Act's graph: the command queue, the meter and the camera
+		# would otherwise keep this stage and the session it reaches alive in a ring.
+		_body = null
+		_player = null
+		_pose = null
+		_readiness = null
+		_camera = null
+		_input = null
+		_consent = null
+		_hud = null
 		_climax_fired = false
 
 
@@ -179,18 +211,25 @@ func pose(view: Variant) -> void:
 		_target = Target.VULVA
 
 
-## One fixed step: the phase, the stroke and the shot size, then the contact's own drive.
-func step(dt: float, view: Variant, state: String, climax: bool) -> void:
-	var ctx := _ctx()
-	if ctx == null:
+## One fixed step: the phase, the stroke and the shot size, then the contact's own drive. A frame
+## carries the live meter and shot values, so the caller holding the Act's tick passes it; without
+## one the stage reads the meter and the shot it was bound with.
+func step(dt: float, view: Variant, state: String, climax: bool,
+		frame: T.Tick = null) -> void:
+	if _body == null:
 		return
 	_fill(view)
 	_stage.phase = phase_of(state, climax)
-	if ctx.readiness != null:
-		_stage.depth = ctx.readiness.depth()
-		_stage.penetration_m = ctx.readiness.penetration_m()
-	if ctx.camera != null:
-		_stage.size_scale = ctx.camera.size_scale
+	if frame != null:
+		_stage.depth = frame.meter_depth
+		_stage.penetration_m = frame.meter_penetration
+		_stage.size_scale = frame.size_scale
+	else:
+		if _readiness != null:
+			_stage.depth = _readiness.depth()
+			_stage.penetration_m = _readiness.penetration_m()
+		if _camera != null:
+			_stage.size_scale = _camera.size_scale
 	_sync_pose_frame()
 	_late_attach(dt)
 	var contact := _contact_kind()
@@ -207,23 +246,29 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 		_debug.tick(_target == Target.ANUS)
 
 
+## One fixed step from the Act's frame: this step's pose, phase and stroke drive the stage, and its
+## own anatomy group goes back into the frame. The Act calls it after the state update, the only
+## place the opening and the two gates move.
+func tick(tick: T.Tick) -> void:
+	step(tick.dt, _step_view(tick), tick.state, tick.climax, tick)
+	fill_tick(tick)
+
+
 ## A same-body form revision re-reads the act's live view, so the placement trim and the grip
 ## padding follow the new form's pose and frame.
 func refresh_body_form() -> void:
-	var ctx := _ctx()
-	if ctx == null or ctx.pose == null:
+	if _pose == null:
 		return
-	pose(ctx.pose.view())
+	pose(_pose.view())
 
 
 ## One discrete command the player's key or the VR hand queued. The hole toggles the opening after
 ## her consent; the oral command requests the pose's standing oral edge, or its return. A command
 ## with no anatomy node is consumed and dropped.
 func command(state: String, climax: bool) -> void:
-	var ctx := _ctx()
-	if ctx == null or ctx.input == null:
+	if _input == null:
 		return
-	var id := ctx.input.take_command()
+	var id := _input.take_command()
 	if id.is_empty():
 		return
 	# The command lands before this step's stage call, so the phase it gates on is read from the
@@ -241,6 +286,14 @@ func command(state: String, climax: bool) -> void:
 ## The live opening point for the pose layers and the shot; the zero sentinel without an anatomy.
 func opening() -> Vector3:
 	return _opening
+
+
+## This step's stage values in the Act's frame record. The node calls it after `step`, the only
+## place the opening and the two gates move.
+func fill_tick(tick: T.Tick) -> void:
+	tick.anatomy_opening = _opening
+	tick.anatomy_hole_ready = _hole_ready
+	tick.anatomy_oral_ready = _oral_ready
 
 
 func hole_ready() -> bool:
@@ -287,7 +340,7 @@ func _toggle_hole() -> void:
 		_target = Target.VULVA
 		return
 	if not _allows("anal"):
-		_show_status("%s is not into that" % _ctx().display_name())
+		_show_status("%s is not into that" % _display_name())
 		return
 	_target = Target.ANUS
 
@@ -297,7 +350,7 @@ func _toggle_hole() -> void:
 func _toggle_oral() -> void:
 	if not can_target_mouth():
 		return
-	var pose: POSE_TYPES.Pose = _ctx().pose
+	var pose := _pose
 	if pose == null:
 		return
 	var view: Variant = pose.view()
@@ -312,7 +365,7 @@ func _toggle_oral() -> void:
 	var consent := ""
 	if target == CATALOG.STANDING_ORAL:
 		if not _allows("oral"):
-			_show_status("%s is not into that" % _ctx().display_name())
+			_show_status("%s is not into that" % _display_name())
 			return
 		consent = "oral"
 	var result: POSE_TYPES.PoseResult = pose.request_pose(target, consent)
@@ -326,14 +379,19 @@ func _toggle_oral() -> void:
 
 ## Her stored consent for one anatomy command key.
 func _allows(key: String) -> bool:
-	return _ctx() != null and _ctx().consent != null and _ctx().consent.allows(key)
+	return _consent != null and _consent.allows(key)
 
 
 ## The act's one status line; a missing HUD is a quiet no-op.
 func _show_status(text: String) -> void:
-	if text.is_empty() or _ctx() == null or _ctx().hud == null:
+	if text.is_empty() or _hud == null:
 		return
-	_ctx().hud.anatomy_status(text, 2.0)
+	_hud.anatomy_status(text, 2.0)
+
+
+## Her display name as the refusal lines say it; the neutral name when the body handle is gone.
+func _display_name() -> String:
+	return _body.display_name() if _body != null else "the pony"
 
 
 ## True while the act may present the vulva/anus target: a live phase, the holes switch and no
@@ -558,11 +616,10 @@ func _late_attach(dt: float) -> void:
 	if _late_attach_wait > 0.0:
 		return
 	_late_attach_wait = LATE_ATTACH_POLL_S
-	var ctx := _ctx()
-	if ctx == null or _anatomy == null:
+	if _anatomy == null:
 		return
 	if not is_instance_valid(_mare):
-		_mare = _anatomy.mare(ctx.mare)
+		_mare = _anatomy.mare(_body)
 		if is_instance_valid(_mare):
 			_mare.begin_act()
 			_mare.set_pose_frame(str(_view.family), _view.bed_frame)
@@ -570,11 +627,18 @@ func _late_attach(dt: float) -> void:
 				_debug.clear()
 				_debug.setup(_mare, _anon)
 	if not is_instance_valid(_anon):
-		_anon = _anatomy.player(ctx.player)
+		_anon = _anatomy.player(_player)
 		if is_instance_valid(_anon):
 			_anon.enter_act()
 			# The late node missed the act's start handshake; clear the stale pelvis once.
 			_anon.reset_pelvis()
+
+
+## The step's pose read: the frame's own view, or the act's while a state has not ticked the pose.
+func _step_view(tick: T.Tick) -> Variant:
+	if tick.pose_view != null:
+		return tick.pose_view
+	return _pose.view() if _pose != null else null
 
 
 ## Copy the act's live pose read into the stage's own record.

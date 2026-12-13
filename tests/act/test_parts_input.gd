@@ -131,6 +131,13 @@ func _new_input() -> RefCounted:
 	return FIXTURE.new_input()
 
 
+## One fixed step through the part's tick entry, the same one the Act node calls.
+func _tick(input: RefCounted, dt: float) -> void:
+	var tick := T.Tick.new()
+	tick.dt = dt
+	input.tick(tick)
+
+
 ## G/RMB are the smack, V/N the anatomy commands, and none of them queue in the afterglow.
 func _check_input_verbs() -> void:
 	var input := _new_input()
@@ -225,7 +232,7 @@ func _check_kiss_trigger() -> void:
 func _kiss_trigger(family: String, side: float, forward: float, key_down: bool) -> Variant:
 	var ctx: T.Context = T.Context.new()
 	ctx.metrics = T.Types.ActMetrics.new()
-	ctx.camera = CAMERA.new(ctx)
+	ctx.camera = CAMERA.new()
 	ctx.camera.lean_side = side
 	ctx.camera.lean_forward = forward
 	ctx.camera.lean_view_side = side
@@ -234,7 +241,7 @@ func _kiss_trigger(family: String, side: float, forward: float, key_down: bool) 
 	view.family = family
 	view.contact_kind = "opening"
 	var input: RefCounted = INPUT.new()
-	input.bind(view, ctx)
+	input.bind(view, ctx.camera)
 	input.set_phase("Progress")
 	input.call("_kiss_step", key_down)
 	return input.take_kiss()
@@ -252,20 +259,18 @@ func _check_seated_q() -> void:
 	rig.seat = seat
 	WORLD.bind_world(world)
 	WORLD.bind_player(rig)
-	var ctx := T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
-	ctx.player = PLAYER_BODY.new(rig, rig)
-	var input := _new_input()
-	input.bind(null, ctx)
+	var player := PLAYER_BODY.new(rig, rig)
+	var input := INPUT.new(player)
+	input.bind()
 	input.set_phase("Progress")
-	input.poll(0.01)
+	_tick(input, 0.01)
 	check(rig._q_held, "a seated poll writes the Q hold")
 	rig._q_held = false
-	input.poll(0.01)
+	_tick(input, 0.01)
 	check(rig._q_held, "every seated poll writes the Q hold again")
 	rig.seat = null
 	rig._q_held = false
-	input.poll(0.01)
+	_tick(input, 0.01)
 	check(not rig._q_held, "a standing poll leaves the Q hold alone")
 
 	var pony := Node3D.new()
@@ -453,20 +458,20 @@ func _check_hold_verbs() -> void:
 	var input := _new_input()
 	input.set_phase("Start")
 	input.set_climaxes(0)
-	input.poll(0.01)
+	_tick(input, 0.01)
 	input.set_vr_hold(true)
-	input.poll(0.4)
+	_tick(input, 0.4)
 	check(input.cancel(), "holding the act key in the entrance cancels the act")
 	check(not input.end_hold(), "a cancel is not an end")
 	input.set_vr_hold(false)
-	input.poll(0.01)
+	_tick(input, 0.01)
 	input.set_phase("Progress")
 	input.set_climaxes(1)
 	input.set_vr_hold(true)
-	input.poll(0.4)
+	_tick(input, 0.4)
 	check(input.end_hold(), "holding the act key after a climax ends the act")
 	check(not input.cancel(), "an end is not a cancel")
-	input.poll(0.4)
+	_tick(input, 0.4)
 	check(not input.end_hold(), "a held key fires once")
 
 
@@ -478,7 +483,7 @@ func _check_auto_stroke() -> void:
 	check(input.auto_readout().on, "auto thrust is on after the toggle")
 	var moved := 0.0
 	for _i in 120:
-		input.poll(0.05)
+		_tick(input, 0.05)
 		moved += absf(input.take_stroke())
 	check(moved > 0.0, "auto thrust produces stroke movement")
 	var pace: float = input.auto_readout().pace

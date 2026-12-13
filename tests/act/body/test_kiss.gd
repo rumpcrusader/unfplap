@@ -8,7 +8,7 @@ const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MOTION := preload("res://mods/unfplap/act/motion.gd")
-const START_SUITE := preload("res://mods/unfplap/tests/act/states/test_start.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_ID := "kiss_mare"
@@ -36,7 +36,7 @@ func run() -> void:
 ## The stock kiss is fed Anon's lips: the game's own offset below the camera plus the standing
 ## presentation's extra offsets. The shipped zeros must not turn the target back into his eye.
 func _check_mouth_offset() -> void:
-	var pose := START_SUITE.StubPose.new()
+	var pose := FAKE_POSE.FakePose.new()
 	var kiss := KISS.new(null, PONY_ID, null, null, null)
 	kiss.set("_pose", pose)
 	kiss.reads.anon_height_scale = 1.2

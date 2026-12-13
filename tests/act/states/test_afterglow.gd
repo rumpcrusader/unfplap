@@ -54,7 +54,10 @@ class FakePose extends POSE_TYPES.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func present() -> void:
+	func tick(_tick: POSE_TYPES.T.Tick) -> void:
+		pass
+
+	func present(_tick: POSE_TYPES.T.Tick) -> void:
 		pass
 
 	func steady() -> bool:
@@ -90,7 +93,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func pose_id() -> String:
 		return ""
 
-	func bind_ctx(_ctx: POSE_TYPES.T.Context) -> void:
+	func bind(_bindings: POSE_TYPES.PoseBindings) -> void:
 		pass
 
 	func tail() -> POSE_TYPES.PoseTail:

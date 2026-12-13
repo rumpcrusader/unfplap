@@ -1,106 +1,419 @@
 extends RefCounted
 ## The act's hand part: caress, shoulder reach, smack and palm-on-coat contact.
 ##
-## The Act owns one part per act and calls `enter`, `update`, `present` and `exit`; the part has
-## no engine frame of its own. The Act's states own the actionable verdict and pass it with the
-## fixed step, so the caress still follows whether the player is leaning.
+## One part per act, built with the act's typed handles. The Act drives it with `tick` on the fixed
+## step and `present` in the render pass; both read the reused frame they are handed, never the
+## Act's context. The effects the Act must order leave as the frame's `hand_*` one-shots, and the
+## three actions settle their one-hand-one-owner claims in the arbiter instead of in each other.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
-## The part's own script, for the enum type its callers name (`Hands.Side`). An enum annotation
-## only matches the script-qualified name, so the public side type is declared through it.
-const SELF := preload("res://mods/unfplap/act/hands/hands.gd")
+const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
+const CARESS := preload("res://mods/unfplap/act/hands/caress.gd")
+const REACH := preload("res://mods/unfplap/act/hands/reach.gd")
+const SMACK := preload("res://mods/unfplap/act/hands/smack.gd")
+const SMACK_TARGET := preload("res://mods/unfplap/act/hands/smack_target.gd")
+const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
+const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
+const MISSIONARY_PATH := preload("res://mods/unfplap/act/hands/paths/missionary.gd")
+const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
+const ORAL_PATH := preload("res://mods/unfplap/act/hands/paths/oral.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
+const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-## A hand side; NONE is the smack hand's “no preference” sentinel.
-enum Side { NONE, LEFT, RIGHT }
+const SMACK_ZONE_RADIUS_M := 0.035
+## A palm target that moved less than this since the last write is the same target: the render
+## frame can repeat a fixed-step target, and the sphere fit can toggle the triangle under the palm
+## without the palm moving. It stays below the smallest real caress step so the oval never stalls.
+const HOLD_DEADBAND_M := 0.0002
+const HOLD_DEADBAND_RAD := 0.0005
 
-var _controller: CONTROLLER = null
-## The Act state's verdict: the lean is live, so the caress and the smack may advance.
-var _actionable := false
+## The mare's stable presented-body handle; the roster re-points it after a body change.
+var _body: Body = null
+## The player's stable handle, the destination of the game hold targets.
+var _player: PlayerBody = null
+## The pose facade, for the act body the bed palms are written to.
+var _pose: PoseTypes.Pose = null
+## Her stored character rows; the smack's zone radius comes from them.
+var _profile: Dictionary = {}
+
+var _arbiter: ARBITER = null
+var _engine: PLACEMENT = null
+var _caress: CARESS = null
+var _reach: REACH = null
+var _smack: SMACK = null
+var _target: SMACK_TARGET = null
+var _missionary: MISSIONARY_PATH = null
+var _flank: FLANK_PATH = null
+var _oral: ORAL_PATH = null
+## The body the path providers were bound to, so a retarget rebinds them once.
+var _paths_body: Body = null
+
+## The frame measured once per fixed step and once per render, so a hand asks her body, the pose
+## and the config once instead of once per palm: the pose family and path, the driver its palm
+## frames are written to, her body scale, the fixed step and the debug flag.
+var _family := ""
+var _contact := "none"
+var _path_kind := ""
+var _driver: Node = null
+var _body_scale := 1.0
+var _debug := false
+var _delta := 0.016
+## The frame last written per hand, so a hold that did not move visibly is not written again.
+var _held: Dictionary[String, Transform3D] = {}
+## The last pose-change path and contact the hook saw, so a steady hook call does nothing.
+var _hook_path := ""
+var _hook_contact := ""
+var _hook_seen := false
+## The lean side the live shoulder reach was offered on, so a held lean does not restart the blend.
+var _lean_side: MODEL.Side = MODEL.Side.NONE
 
 
-func _init(ctx: T.Context = null) -> void:
-	_controller = CONTROLLER.new(ctx)
+## Build one act's hands from the stable handles and the current profile. Nothing on the tick path
+## reads the Act graph.
+func _init(body: Body = null, player: PlayerBody = null, pose: PoseTypes.Pose = null,
+		profile: Dictionary = {}) -> void:
+	_arbiter = ARBITER.new()
+	_engine = PLACEMENT.new()
+	_missionary = MISSIONARY_PATH.new()
+	_flank = FLANK_PATH.new()
+	_oral = ORAL_PATH.new()
+	_caress = CARESS.new(self)
+	_reach = REACH.new(self)
+	_smack = SMACK.new(self)
+	_target = SMACK_TARGET.new(self)
+	_body = body
+	_player = player
+	_pose = pose
+	_profile = profile
+
+
+## Her stored character rows, refreshed by the Act with the frame it already reads them for.
+func set_profile(profile: Dictionary) -> void:
+	_profile = profile
 
 
 ## Enter the act: drop a previous act's holds and arm the hands.
 func enter() -> void:
-	_actionable = false
 	reset()
 
 
-## One fixed step: settle a released reach; when the lean is live, also advance the caress and
-## the smack. A false verdict drops input-driven contact.
-func update(dt: float) -> void:
-	if _controller != null:
-		_controller.tick(dt, _actionable)
+## One fixed step: settle the reach, then the caress and the smack while the shot takes them. The
+## smack request arrives on the frame; a smack that lands writes the frame's one-shot outputs.
+func tick(tick: T.Tick) -> void:
+	if _caress == null:
+		return
+	_sync(tick)
+	_reach.tick()
+	_consume_lean(tick)
+	tick.hand_reach_active = _reach != null and _reach.active()
+	if not tick.actionable:
+		_caress.end()
+		_smack.cancel()
+		return
+	_caress.tick(tick)
+	if tick.input_smack:
+		_smack_request(tick)
+	_smack.tick(tick)
 
 
-## The palm target belongs to the render pass: the caress reads her posed bones, so writing it
-## after the frame's pose keeps the hand on the coat the player sees.
-func present(dt: float) -> void:
-	if _controller != null:
-		_controller.present(dt)
+## The render frame: the palm target is read from her posed bones, so it belongs after the pose
+## write. A hand that did not move is not written again.
+func present(tick: T.Tick) -> void:
+	if _caress == null:
+		return
+	_sync(tick)
+	_caress.present(tick)
 
 
 ## Leave the part: clear the game's hold targets while the body handles still answer, then drop
-## the controller and its module graph. The Act calls it once.
+## the part graph. The Act calls it once.
 func exit() -> void:
-	_actionable = false
-	if _controller != null:
-		_controller.reset()
-		_controller._release()
-	_controller = null
-
-
-## The Act state's actionable verdict for this frame: true while the shot takes lean and caress.
-func set_actionable(value: bool) -> void:
-	_actionable = value
+	_release_all()
+	if _caress != null:
+		_caress.reset()
+	if _reach != null:
+		_reach.reset()
+	if _smack != null:
+		_smack.reset()
+	if _engine != null:
+		_engine.reset()
+	_reset_paths()
+	if _arbiter != null:
+		_arbiter.reset()
+	_held.clear()
+	_caress = null
+	_reach = null
+	_smack = null
+	_target = null
+	_arbiter = null
+	_engine = null
+	_missionary = null
+	_flank = null
+	_oral = null
+	_body = null
+	_player = null
+	_pose = null
+	_lean_side = MODEL.Side.NONE
 
 
 ## Retarget on a pose or contact change; the standing ↔ oral pair keeps holds.
 func pose_changed(view: POSE_VIEW) -> void:
-	if _controller != null:
-		_controller.pose_changed(view)
+	if view == null or _caress == null:
+		return
+	var path := str(view.hands.get("path", ""))
+	var contact := str(view.contact_kind)
+	if _hook_seen and path == _hook_path and contact == _hook_contact:
+		return
+	var old_path := _hook_path
+	var path_changed := _hook_seen and path != _hook_path
+	_hook_seen = true
+	_hook_path = path
+	_hook_contact = contact
+	_path_kind = path
+	_contact = contact
+	if path_changed:
+		_caress.warm_paths()
+	# The standing ↔ oral pair is one contact-driven path: the mouth switch, not the request,
+	# retargets the caress so the blend can capture the live hand frames.
+	var contact_pair := (path == "oral" and old_path == "standing") \
+		or (path == "standing" and old_path == "oral")
+	if path_changed and not contact_pair:
+		_caress.end()
 
 
-## LEFT/RIGHT start or hold the shoulder reach; NONE releases it.
-func set_reach(side: SELF.Side) -> void:
-	if _controller != null:
-		_controller.set_reach(_side(side))
-
-
-## True while a shoulder reach still owns a hand.
-func reach_active() -> bool:
-	return _controller != null and _controller.reach_active()
-
-
-## Swing one smack from the act input route. The state dispatches it only in the live act, so
-## there is no afterglow route to gate here.
-func smack() -> void:
-	if _controller != null:
-		_controller.smack()
+## The camera's lean action for this step: an active action offers the shoulder reach on the lean's
+## side, and a released or spent one eases the hand home. The offer only moves on an edge, because a
+## repeated start would restart the hand's blend and pin it to its entry frame.
+func _consume_lean(tick: T.Tick) -> void:
+	var side := MODEL.Side.NONE
+	if tick.lean_action_active and _path_kind == "standing":
+		side = MODEL.Side.LEFT if tick.lean_action_side < 0.0 else MODEL.Side.RIGHT
+	if side == _lean_side or _reach == null:
+		return
+	_lean_side = side
+	_arbiter.set_offer(side)
+	if side == MODEL.Side.NONE:
+		_reach.settle()
+		return
+	_reach.start(side)
 
 
 ## Idempotent per-act reset; the exit, a fresh act and a body swap call it.
 func reset() -> void:
-	_actionable = false
-	if _controller != null:
-		_controller.reset()
+	_release_all()
+	if _caress != null:
+		_caress.reset()
+	if _reach != null:
+		_reach.reset()
+	if _smack != null:
+		_smack.reset()
+	if _arbiter != null:
+		_arbiter.reset()
+	_held.clear()
+	if _engine != null:
+		_engine.reset()
+	_reset_paths()
+	_hook_seen = false
+	_hook_path = ""
+	_hook_contact = ""
+	_lean_side = MODEL.Side.NONE
 
 
 ## True while either hand holds a caress.
 func any_active() -> bool:
-	return _controller != null and _controller.any_active()
+	return _caress != null and _caress.any_active()
 
 
-func _side(side: SELF.Side) -> MODEL.Side:
-	match side:
-		Side.LEFT:
-			return MODEL.Side.LEFT
-		Side.RIGHT:
-			return MODEL.Side.RIGHT
-		_:
-			return MODEL.Side.NONE
+## Her stable body handle; the actions read her coat, axis and scale through it.
+func body() -> Body:
+	return _body
+
+
+## The one claim record all three actions share.
+func arbiter() -> ARBITER:
+	return _arbiter
+
+
+## The palm placement engine, one per act.
+func engine() -> PLACEMENT:
+	return _engine
+
+
+## The pose family the hands act in: `bed`, `standing`, or empty outside an act.
+func family() -> String:
+	return _family
+
+
+## Her live body scale; 1.0 for a missing or gone body.
+func body_scale() -> float:
+	return _body_scale
+
+
+## The fixed step the coat smoothing reads; the last tick's length.
+func fixed_delta() -> float:
+	return _delta
+
+
+## The caress debug overlay flag.
+func debug() -> bool:
+	return _debug
+
+
+## The smack target's zone radius from her character row.
+func smack_zone_radius() -> float:
+	return maxf(0.0, float(_profile.get("smack_zone_radius", SMACK_ZONE_RADIUS_M)))
+
+
+## The node the palm frames are written through: the bed act body or the player's desktop driver.
+func driver() -> Node:
+	return _driver
+
+
+## The pose path provider the caress, the reach and the debug overlay read. One parent per hand:
+## the pose's path kind picks the provider and a mouth contact picks the oral head area.
+func path() -> PATH_BASE:
+	if _body == null or not _body.live():
+		return null
+	_bind_paths()
+	if _path_kind == "missionary":
+		return _missionary
+	if _path_kind != "standing" and _path_kind != "oral":
+		return null
+	return _oral if _contact == "mouth" else _flank
+
+
+## The player's live hand frame for one side, or an infinite transform while the body cannot say.
+func hand_frame(side: MODEL.Side) -> Transform3D:
+	var hand := _driver
+	if not is_instance_valid(hand) or not hand.has_method("hand_frame"):
+		return Transform3D(Basis(), Vector3.INF)
+	if _player == null or not _player.live():
+		return Transform3D(Basis(), Vector3.INF)
+	return _player.hand_frame(hand, MODEL.side_key(side))
+
+
+## Write one palm target through the player's game hold, unless it is the one already written.
+func hold(side: MODEL.Side, frame: Transform3D) -> void:
+	var hand := _driver
+	if not is_instance_valid(hand) or not hand.has_method("set_hold_target"):
+		return
+	var key := MODEL.side_key(side)
+	var last: Variant = _held.get(key)
+	if last is Transform3D and not _hold_moved(last, frame):
+		return
+	if frame.is_finite():
+		_held[key] = frame
+	if _player != null:
+		_player.set_hold_target(hand, key, frame, "rub")
+
+
+## Clear one game hold and forget the deadband entry with it.
+func release_hold(side: MODEL.Side) -> void:
+	var hand := _driver
+	_held.erase(MODEL.side_key(side))
+	if not is_instance_valid(hand) or not hand.has_method("clear_hold_target"):
+		return
+	if _player != null:
+		_player.clear_hold_target(hand, MODEL.side_key(side))
+
+
+## Resolve the swing for the frame and start it. A refused target still spends the cooldown, so a
+## hand that cannot reach the coat cannot be spammed.
+func _smack_request(tick: T.Tick) -> void:
+	var now := Time.get_ticks_msec()
+	if not _smack.can_start(now):
+		return
+	var coat := _body.coat() if _body != null else null
+	if coat == null or not coat.impact_ready():
+		return
+	var presentation := _smack_config()
+	var target := _target.target(float(tick.lean_side), _family == "standing", presentation)
+	if target.valid and _player != null and _player.live():
+		# End the hold before the swing starts, so nothing is left to resume.
+		if target.caressing:
+			_caress.end_side(target.side)
+		if target.reaching:
+			_reach.cancel(target.side)
+		_smack.begin(target.side, target.index, target.at, target.from_frame, target.target,
+			target.normal, target.from_coat, target.standing, presentation, now)
+		hold(target.side, target.from_frame)
+		tick.hand_smack_started = true
+		return
+	_smack.instant(tick, target.index, target.at)
+
+
+## Read the frame's scene values and the typed handles once. A body or player on the frame is the
+## freshest stable handle; the part's own copies are the fallback outside a stepping Act.
+func _sync(tick: T.Tick) -> void:
+	if tick.body != null:
+		_body = tick.body
+	if tick.player != null:
+		_player = tick.player
+	_family = tick.pose_family
+	_contact = tick.pose_contact
+	_path_kind = tick.pose_path
+	_debug = C.caress_debug
+	_delta = tick.dt if tick.dt > 0.0 else 0.016
+	_body_scale = clampf(_body.scale(), 0.5, 2.0) if _body != null and _body.live() else 1.0
+	if _family == "bed":
+		# The pose part owns the act body; the bed palms are written to its live driver node.
+		var act_body := _pose.act_body() if _pose != null else null
+		_driver = act_body.node() if act_body != null and act_body.live() else null
+		return
+	_driver = _player.pose_driver() if _player != null else null
+
+
+## Bind the three path providers once per presented body; their own presented-id cache resets a
+## chain after a retarget, and a different body handle rebinds them here.
+func _bind_paths() -> void:
+	if _paths_body == _body:
+		return
+	_paths_body = _body
+	_missionary.setup(_body)
+	_flank.setup(_body)
+	_oral.setup(_body)
+
+
+func _reset_paths() -> void:
+	_paths_body = null
+	if _missionary != null:
+		_missionary.reset()
+	if _flank != null:
+		_flank.reset()
+	if _oral != null:
+		_oral.reset()
+
+
+## Clear both game holds while the body handle still answers. Without this the last palm target
+## outlives the part and the next act starts under a stale hand.
+func _release_all() -> void:
+	release_hold(MODEL.Side.LEFT)
+	release_hold(MODEL.Side.RIGHT)
+
+
+## True when `frame` differs from the last applied frame by more than the deadband, in position
+## or rotation.
+func _hold_moved(last: Transform3D, frame: Transform3D) -> bool:
+	if last.origin.distance_to(frame.origin) > HOLD_DEADBAND_M:
+		return true
+	var before := last.basis.get_rotation_quaternion()
+	var after := frame.basis.get_rotation_quaternion()
+	return before.angle_to(after) > HOLD_DEADBAND_RAD
+
+
+## The standing smack's own values; the bed keeps the model's defaults.
+func _smack_config() -> MODEL.SmackPresentation:
+	var out := MODEL.SmackPresentation.new()
+	if _family != "standing":
+		return out
+	out.raise_m = C.raise_m
+	out.pitch_deg = C.smack_pitch_deg
+	out.height_m = C.height_m
+	out.hind_m = C.hind_m
+	out.raise_speed = C.raise_speed
+	out.return_speed = C.return_speed
+	return out

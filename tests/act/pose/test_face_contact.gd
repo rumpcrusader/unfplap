@@ -8,7 +8,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const FACE := preload("res://mods/unfplap/act/pose/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 
 
 
@@ -29,6 +30,14 @@ class FakePoints:
 	func opening_point() -> Vector3:
 		opening_calls += 1
 		return opening
+
+
+## The pose part's act-body handle, over the points this suite already keeps.
+class ContactPose extends FAKE_POSE.FakePose:
+	var points: FakePoints = null
+
+	func act_body() -> PT.PoseActBody:
+		return PT.PoseActBody.new(points) if points != null else null
 
 
 class FakePoseNode extends "res://mods/unfplap/act/pose/skeleton_pose.gd":
@@ -68,19 +77,21 @@ class FakeStage extends STAGE:
 		return points.opening_point() if points != null else Vector3.INF
 
 
-## The context each driver holds weakly; the suite keeps it alive for the check's duration.
-var _ctx_keep: Array[T.Context] = []
+## The bindings each driver holds; the suite keeps them alive for the check's duration.
+var _bindings_keep: Array[PT.PoseBindings] = []
 
 
 func _make(points: FakePoints) -> Variant:
 	var stage := FakeStage.new()
 	stage.points = points
-	var ctx: T.Context = T.Context.new()
-	ctx.anatomy_stage = stage
-	ctx.host.missionary_anon = func() -> Variant: return points
-	_ctx_keep.append(ctx)
+	var bindings := PT.PoseBindings.new()
+	bindings.anatomy_stage = stage
+	var pose := ContactPose.new()
+	pose.points = points
+	bindings.pose = pose
+	_bindings_keep.append(bindings)
 	var driver: Variant = FACE.new()
-	driver.call("bind", ctx)
+	driver.call("bind", bindings)
 	return driver
 
 

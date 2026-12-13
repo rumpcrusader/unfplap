@@ -10,7 +10,7 @@ const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
 const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 
 
@@ -37,15 +37,15 @@ func _check_body_sway() -> void:
 	for bone_name: String in ["pony_hips", "pony_upperArm_L", "pony_upperArm_R",
 			"pony_femur_L", "pony_femur_R"]:
 		skeleton.add_bone(bone_name)
-	var ctx: T.Context = T.Context.new()
-	ctx.readiness = FakeReadiness.new()
+	var bindings := PT.PoseBindings.new()
+	bindings.readiness = FakeReadiness.new()
 	var view: RefCounted = VIEW.new()
 	view.contact_kind = "opening"
 	view.active = true
-	ctx.pose_view = view
+	bindings.pose_view = view
 	var sway: BODY_SWAY = BODY_SWAY.new()
 	sway.mare = mare
-	sway.bind(ctx)
+	sway.bind(bindings)
 	root.add_child(mare)
 	root.add_child(skeleton)
 	skeleton.add_child(sway)
@@ -110,14 +110,14 @@ func _check_prone_sway() -> void:
 	skeleton.set_bone_parent(2, 1)
 	skeleton.set_bone_pose_position(1, Vector3(0.0, 0.2, 0.0))
 	skeleton.set_bone_pose_position(2, Vector3(0.0, 0.1, 0.0))
-	var ctx: T.Context = T.Context.new()
-	ctx.readiness = FakeReadiness.new()
+	var bindings := PT.PoseBindings.new()
+	bindings.readiness = FakeReadiness.new()
 	var view: RefCounted = VIEW.new()
 	view.active = true
-	ctx.pose_view = view
+	bindings.pose_view = view
 	var sway: SkeletonModifier3D = PRONE_SWAY.new()
 	sway.mare = mare
-	sway.bind(ctx)
+	sway.bind(bindings)
 	root.add_child(mare)
 	root.add_child(skeleton)
 	skeleton.add_child(sway)

@@ -1,17 +1,18 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act parts that drive the pair: the rest defaults, the stroke depth, the standing hands'
-## pose driver and the standing part's wrapper and anatomy alignment.
+## player-driver hold path and the standing part's wrapper and anatomy alignment.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_parts_drivers.gd
 
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const INPUT := preload("res://mods/unfplap/act/input.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const CONTROLLER := preload("res://mods/unfplap/act/hands/controller.gd")
+const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const STANDING := preload("res://mods/unfplap/act/pose/standing_anon.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
@@ -28,22 +29,20 @@ const PONY := "test_mare"
 const FakeRig := FIXTURE.FakeRig
 
 
-## The driver the facts callable answers in the hands case.
-var _driver_node: Node = null
-
-
-## The player's desktop pose driver, as the hands reach it: the act's facts callable answers this
-## node and the controller writes each hold through it.
+## The player's desktop pose driver, as the hands reach it: the act's player handle answers this
+## node and the hands part writes each hold through it.
 class Driver extends Node:
 	var holds: Array[String] = []
+	var kinds: Array[String] = []
 	var released: Array[String] = []
 	var torso := 0
 
 	func apply_torso_pose(_hip: Node3D, _facing: Basis) -> void:
 		torso += 1
 
-	func set_hold_target(side: String, _frame: Transform3D, _kind := "hold") -> void:
+	func set_hold_target(side: String, _frame: Transform3D, kind := "hold") -> void:
 		holds.append(side)
+		kinds.append(kind)
 
 	func clear_hold_target(side: String) -> void:
 		released.append(side)
@@ -146,7 +145,7 @@ func run() -> void:
 ## depth tracker, its read into readiness and the meter's own readout.
 func _stroke_run(family: String) -> Dictionary:
 	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
+	ctx.camera = CAMERA.new()
 	ctx.metrics = Types.ActMetrics.new()
 	var part := FakeAnonPart.new()
 	var stage := FakeStage.new()
@@ -155,16 +154,21 @@ func _stroke_run(family: String) -> Dictionary:
 	var view: RefCounted = POSE_VIEW.new()
 	view.family = family
 	var input: RefCounted = INPUT.new()
-	input.bind(view, ctx)
+	input.bind(view, ctx.camera, stage)
 	input.set_phase("Progress")
-	var readiness := READINESS.new(func() -> float: return part.shaft_length_m(),
-		func() -> String: return family, Callable())
+	var readiness := READINESS.new()
 	readiness.start(PONY, ctx.metrics)
 	readiness.activate()
+	var tick := T.Tick.new()
+	# The Act's frame carries his visible shaft and the live family; a detached frame writes them
+	# once, since `begin` only clears the step's events.
+	tick.shaft_length = part.shaft_length_m()
+	tick.pose_family = family
 	for _i in 40:
+		tick.begin(0.05, 0.0, "Progress")
 		input.call("_mouse_thrust", -12.0)
 		readiness.thrust(input.take_stroke())
-		readiness.tick(0.05)
+		readiness.tick(tick)
 	var out := {
 		"depth": readiness.depth(),
 		"penetration": readiness.penetration_m(),
@@ -204,48 +208,54 @@ func _check_penetration() -> void:
 		"the bed reach is the real shaft behind the pelvis gap: %.3f" % bed["reach"])
 
 
-## The standing hands read the act's pose driver through the facts, so a hold and its release land
-## on the player's live driver rather than nowhere. A target that did not move visibly is not
-## written again, so the palm does not shimmer on the fit's own triangle toggles.
+## The standing hands read the player's live pose driver, so a hold and its release land on it
+## rather than nowhere. A target that did not move visibly is not written again, so the palm does
+## not shimmer on the fit's own triangle toggles.
 func _check_hand_driver() -> void:
+	var rig := Node3D.new()
+	var avatar := FakeAnon.new()
+	avatar.name = "AnonBody"
+	rig.add_child(avatar)
+	root.add_child(rig)
 	var driver := Driver.new()
-	root.add_child(driver)
-	_driver_node = driver
+	avatar.add_child(driver)
+	avatar.desktop_pose_driver = driver
 	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
-	var view := POSE_VIEW.new()
-	view.family = "standing"
-	ctx.pose_view = view
-	ctx.player = PLAYER_BODY.new()
-	ctx.host.desktop_pose_driver = Callable(self, "_pose_driver")
-	var controller := CONTROLLER.new(ctx)
-	controller.tick(0.0, false)
+	ctx.player = PLAYER_BODY.new(rig, avatar)
+	var tick := T.Tick.new()
+	tick.begin(0.0, 0.0, "Progress")
+	tick.pose_family = "standing"
+	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
+	hands.tick(tick)
+	check(hands.driver() == driver, "the hands read the player's live pose driver")
+	check(hands.hand_frame(MODEL.Side.LEFT).is_finite(),
+		"the hands read a hand frame through the player's driver")
 	var frame := Transform3D(Basis.IDENTITY, Vector3(0.1, 0.2, 0.3))
-	controller.hold(MODEL.Side.LEFT, frame)
+	hands.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds, ["left"], "a standing hand hold reaches the pose driver")
-	controller.hold(MODEL.Side.LEFT, frame)
+	check_eq(driver.kinds, ["rub"], "the caress hold is the rub the driver expects")
+	hands.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds.size(), 1, "a target that did not move is not written again")
 	var nudged := frame
 	nudged.origin += Vector3(0.0, 0.0001, 0.0)
-	controller.hold(MODEL.Side.LEFT, nudged)
+	hands.hold(MODEL.Side.LEFT, nudged)
 	check_eq(driver.holds.size(), 1, "a sub-millimetre move stays on the same hold")
 	var moved := frame
 	moved.origin += Vector3(0.02, 0.0, 0.0)
-	controller.hold(MODEL.Side.LEFT, moved)
+	hands.hold(MODEL.Side.LEFT, moved)
 	check_eq(driver.holds.size(), 2, "a visible move writes the palm target again")
-	controller.release_hold(MODEL.Side.LEFT)
+	hands.release_hold(MODEL.Side.LEFT)
 	check_eq(driver.released, ["left"], "a released hold clears the same hand")
-	controller.hold(MODEL.Side.LEFT, frame)
+	hands.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds.size(), 3, "a released hold is written again rather than latched")
-	check(controller.driver() == driver, "the hands read the driver the facts answer")
-	ctx.host.desktop_pose_driver = Callable()
-	controller.tick(0.0, false)
-	controller.hold(MODEL.Side.RIGHT, frame)
+	avatar.desktop_pose_driver = null
+	hands.tick(tick)
+	hands.hold(MODEL.Side.RIGHT, frame)
 	check_eq(driver.holds.size(), 3, "an unbound pose driver takes no hold")
-	controller._release()
-	_driver_node = null
-	root.remove_child(driver)
-	driver.free()
+	check_null(hands.driver(), "an unbound pose driver leaves the hands no driver")
+	hands.exit()
+	root.remove_child(rig)
+	rig.free()
 
 
 func _check_standing_driver() -> void:
@@ -262,12 +272,16 @@ func _check_standing_driver() -> void:
 	avatar.add_child(original)
 	avatar.desktop_pose_driver = original
 	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new(ctx)
+	ctx.camera = CAMERA.new()
 	var view := POSE_VIEW.new()
 	view.family = "standing"
 	ctx.pose_view = view
 	ctx.player = PLAYER_BODY.new(rig, avatar)
-	var part := ProbeStanding.new(ctx)
+	var bindings := PT.PoseBindings.new()
+	bindings.pose_view = view
+	bindings.camera = ctx.camera
+	bindings.player = ctx.player
+	var part := ProbeStanding.new(bindings)
 	part.install()
 	var wrapper := ctx.player.pose_driver()
 	check(wrapper is ANON_THRUST, "the standing part installs its pose wrapper")
@@ -297,10 +311,6 @@ func _check_standing_driver() -> void:
 	world.free()
 
 
-func _pose_driver() -> Node:
-	return _driver_node
-
-
 ## The standing part's anatomy branch asks the placement to carry the downward alignment on the
 ## stance and takes exactly that drop off the bone, then records the offset the bone really
 ## carries. An upward ask keeps the whole bone offset, a hidden part relaxes the stance, and a new
@@ -317,7 +327,12 @@ func _check_standing_alignment() -> void:
 	var stage := FakeStage.new()
 	stage.part = handle
 	ctx.anatomy_stage = stage
-	var part := STANDING.new(ctx)
+	var bindings := PT.PoseBindings.new()
+	bindings.pose_view = view
+	bindings.physics_delta = ctx.physics_delta
+	bindings.placement = placement
+	bindings.anatomy_stage = stage
+	var part := STANDING.new(bindings)
 	var hip := HIP_THRUST.new()
 	part.set("_hip_thrust", hip)
 	handle.wanted = Vector3(0.01, -0.03, 0.0)

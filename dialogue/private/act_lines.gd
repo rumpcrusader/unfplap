@@ -553,10 +553,6 @@ func _speech_feel_note() -> String:
 
 
 func _director_node() -> Node:
-	if _live != null and _live.director.is_valid():
-		var node: Variant = _live.director.call()
-		return node if node is Node else null
-	# The process channel owns the director read now; the act's facts may carry no host callable.
 	if is_instance_valid(_director_cache):
 		return _director_cache
 	var game := WORLD.world_root()
@@ -589,7 +585,8 @@ func _idle() -> bool:
 
 
 func _now() -> float:
-	if _live != null and _live.now.is_valid():
-		return _live.clock()
-	# The act's facts supply the processed clock; a bare facts record falls back to the process.
+	# The published act snapshot carries the act's processed clock; the process clock is the
+	# fallback only when no act is bound.
+	if _live != null:
+		return float(_live.act_seconds)
 	return Time.get_ticks_msec() / 1000.0

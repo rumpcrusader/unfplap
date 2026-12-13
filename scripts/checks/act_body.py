@@ -19,8 +19,7 @@ BODY_HANDLE = "body/body.gd"
 BODY_PHYSICAL = "body/physical.gd"
 BODY_PLAYER = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
-BODY_OPS = "act/body/ops.gd"
-BODY_ACTIONS = "act/body/actions.gd"
+BODY_PRESENTATION = "act/body/presentation.gd"
 BODY_TYPES = "act/body/types.gd"
 POSE_SESSION = "act/pose/session.gd"
 BODY_SURFACE = (
@@ -28,7 +27,7 @@ BODY_SURFACE = (
     BODY_PHYSICAL,
     BODY_PLAYER,
     BODY_SESSION,
-    BODY_OPS,
+    BODY_PRESENTATION,
     BODY_TYPES,
     "body/shape.gd",
 )
@@ -88,7 +87,8 @@ BODY_RECEIVER_VERBS = {
 HOLD_SCENE_LEASE = ("claim_nav", "pause_face_turn", "release_nav", "restore_face_turn")
 
 # The fixed step's one order: the body step and its report, the input setters, the body events,
-# the optional VR step and input poll, the anatomy command, the state update and the anatomy step.
+# the optional VR step, the camera look, the anatomy command, the frame record and the input
+# tick that fills it, the state update, the phase words the step ended on, and the anatomy step.
 TICK_ORDER = (
     ("_sync_frame", "_sync_frame"),
     ("_emit_progress", "_emit_progress"),
@@ -97,10 +97,12 @@ TICK_ORDER = (
     (".set_suspended(", "input.set_suspended"),
     ("_take_body_change", "_take_body_change"),
     ("_vr_step", "_vr_step"),
-    (".poll(", "poll"),
-    (".look_input(", "look_input"),
+    (".take_look(", "take_look"),
+    (".look_input(", "camera.look_input"),
     ("_anatomy_command", "_anatomy_command"),
+    (".tick(_tick)", "input.tick"),
     ("_state.update(", "_state.update"),
+    ("_sync_tick_phase", "_sync_tick_phase"),
     ("_anatomy_step", "_anatomy_step"),
 )
 
@@ -120,7 +122,9 @@ BODY_FORBIDDEN_ACT = (
     "_act_lock.release(", "commit_summary(", "Finish.new(", "Start.new(",
     "Progress.new(", "Afterglow.new(",
 )
-BODY_IMPL_NAMES = ("prepare", "suspend", "resume", "refresh", "release_parts", "release_end")
+# The forwarding surface the ordered implementation had before it was one file: no body module
+# may define one of these bare names again, because the session's own lifecycle names replace it.
+BODY_FORWARD_NAMES = ("prepare", "suspend", "resume", "refresh", "release_parts", "release_end")
 BODY_LIFECYCLE_NAMES = (
     "prepare_act", "enter_act", "begin_exit", "suspend_for_swap", "resume_after_swap",
     "exit_parts", "exit_end",
@@ -131,12 +135,11 @@ BODY_PHYSICAL_METHODS = (
     "cuddle_session", "cuddle_active", "clear_cuddle",
 )
 BODY_NORMALIZED = (
-    "act/body/actions.gd",
     "act/body/face.gd",
     "act/body/kiss.gd",
     "act/body/kiss_legs.gd",
     "act/body/mood_face.gd",
-    "act/body/ops.gd",
+    "act/body/presentation.gd",
     "act/body/reactions.gd",
     "act/body/reactions_context.gd",
     "act/body/session.gd",
@@ -241,7 +244,7 @@ def _own_file(receiver: str) -> str:
 
 
 def lifecycle_call_failures(path: str, text: str) -> list[str]:
-    """Only BodyActions and a part's own file run a body-bound lifecycle call."""
+    """Only the body session and a part's own file run a body-bound lifecycle call."""
     out: list[str] = []
     code = mask_comments(text).replace("_ctx().", "ctx.")
     offsets = function_offsets(code)
@@ -250,14 +253,14 @@ def lifecycle_call_failures(path: str, text: str) -> list[str]:
             re.escape(receiver), "|".join(re.escape(verb) for verb in verbs)))
         for match in pattern.finditer(code):
             verb = match.group(1)
-            if path in (BODY_ACTIONS, _own_file(receiver)) or path.startswith("tests/"):
+            if path in (BODY_SESSION, _own_file(receiver)) or path.startswith("tests/"):
                 continue
             if receiver == "ctx.hold" and verb in HOLD_SCENE_LEASE:
                 continue
             if path == "act/states/finish.gd" and verb in ("release_pose", "restore_bones") \
                     and enclosing_function(offsets, match.start()) == "flush":
                 continue
-            out.append("%s:%d calls %s.%s(); only act/body/actions.gd may drive a body part" % (
+            out.append("%s:%d calls %s.%s(); only act/body/session.gd may drive a body part" % (
                 path, line_of(code, match.start()), receiver, verb))
     return out
 
@@ -278,11 +281,9 @@ def swap_seam_failures(path: str, text: str) -> list[str]:
             out.append("%s:%d defines a body-shaped resume_body(); the state hook takes a Context"
                        % (path, line_of(code, match.start())))
     if path.startswith(BODY_ROOT):
-        for name in BODY_IMPL_NAMES:
-            if path in (BODY_OPS, BODY_ACTIONS):
-                continue
+        for name in BODY_FORWARD_NAMES:
             if re.search(r"^func %s\(" % name, code, re.MULTILINE):
-                out.append("%s defines %s(); only act/body/ops.gd and actions.gd own it" % (
+                out.append("%s defines %s(); the body session owns the lifecycle" % (
                     path, name))
     for name in BODY_LIFECYCLE_NAMES:
         if path == BODY_SESSION:
@@ -374,26 +375,30 @@ def manifest_failures(path: str, text: str, name: str, expected: tuple[str, ...]
 
 
 def body_construction_failures(path: str, text: str) -> list[str]:
-    """The act node is the one constructor of the session and its actions."""
-    if path == "act/node.gd" or path.startswith("tests/") or path.startswith("tools/"):
+    """The act node is the one constructor of the session, and the session of the presentation."""
+    if path.startswith("tests/") or path.startswith("tools/"):
         return []
     out: list[str] = []
+    code = mask_comments(text)
+    owners = {
+        BODY_SESSION: ("act/node.gd", "only act/node.gd constructs the session"),
+        BODY_PRESENTATION: (BODY_SESSION, "only act/body/session.gd constructs the presentation"),
+    }
     targets = _alias_targets(path, text)
     reported: set[str] = set()
     for alias, target in targets.items():
-        if target not in (BODY_SESSION, BODY_ACTIONS):
+        if target not in owners or path == owners[target][0]:
             continue
-        if re.search(r"\b%s\.new\s*\(" % re.escape(alias), text):
+        if re.search(r"\b%s\.new\s*\(" % re.escape(alias), code):
             reported.add(target)
-            out.append("%s constructs %s; only act/node.gd constructs the session" % (
-                path, target))
+            out.append("%s constructs %s; %s" % (path, target, owners[target][1]))
     for name, target in (("BodySession", BODY_SESSION), ("BODY_SESSION", BODY_SESSION),
-                         ("BodyActions", BODY_ACTIONS), ("BODY_ACTIONS", BODY_ACTIONS)):
-        if target in reported:
+                         ("BodyPresentation", BODY_PRESENTATION),
+                         ("BODY_PRESENTATION", BODY_PRESENTATION)):
+        if target in reported or path == owners[target][0]:
             continue
-        if re.search(r"\b%s\.new\s*\(" % name, text):
-            out.append("%s constructs %s; only act/node.gd constructs the session" % (
-                path, target))
+        if re.search(r"\b%s\.new\s*\(" % name, code):
+            out.append("%s constructs %s; %s" % (path, target, owners[target][1]))
     return out
 
 
@@ -491,12 +496,6 @@ def forbidden_act_failures(path: str, text: str) -> list[str]:
     out: list[str] = []
     for token in BODY_FORBIDDEN_ACT:
         for at in _mentions(token, code):
-            if path == BODY_ACTIONS and token == "ctx.consent":
-                tail = code[at + len(token):]
-                if tail.startswith(".set_live("):
-                    continue
-                if re.match(r"\s*(?:!=|==)\s*null\b", tail):
-                    continue
             if token == "_act_lock.release(":
                 out.append("%s:%d calls _act_lock.release(); the Act owns the one lock release"
                            % (path, line_of(code, at)))
@@ -638,21 +637,17 @@ def check_act_body(failure: Failure) -> None:
             failure.extend(handle_writer_failures(name, text))
             failure.extend(swap_seam_failures(name, text))
 
-    actions_path = ROOT / BODY_ACTIONS
     session_path = ROOT / BODY_SESSION
     pose_path = ROOT / POSE_SESSION
-    actions_text = read_text(str(actions_path)) if actions_path.is_file() else ""
     session_text = read_text(str(session_path)) if session_path.is_file() else ""
     pose_text = read_text(str(pose_path)) if pose_path.is_file() else ""
-    if not actions_text:
-        failure.add("missing act/body/actions.gd: it is the one ordered body implementation")
+    if not session_text:
+        failure.add("missing act/body/session.gd: it is the act's one body surface and ordered"
+                    " lifecycle")
     else:
         failure.extend(manifest_failures(
-            BODY_ACTIONS, actions_text, "BODY_PARTS", BODY_BOUND_UNITS,
+            BODY_SESSION, session_text, "BODY_PARTS", BODY_BOUND_UNITS,
             lambda unit: (ROOT / unit).is_file()))
-    if not session_text:
-        failure.add("missing act/body/session.gd: it is the act's one body surface")
-    else:
         failure.extend(debug_manifest_failures(session_text))
     if not pose_text:
         failure.add("missing act/pose/session.gd: it is the pose facade")

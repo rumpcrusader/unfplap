@@ -12,7 +12,7 @@ var _last_normals: Dictionary = {}
 func candidates(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	if not is_instance_valid(pony):
+	if _body() == null:
 		return out
 	var lean := clampf(context.lean, -1.0, 1.0)
 	var authored := _authored_candidates(hand_side, lean)
@@ -33,7 +33,7 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Can
 	var world := path.skinned()
 	if world.size() < 3:
 		return out
-	var body_right: Vector3 = pony.global_basis.x.normalized()
+	var body_right: Vector3 = _body().basis().x.normalized()
 	var u: float = PATH.u_for(lean, 0.0, path.belly_u)
 	var sample := PATH.sample_world(world, u, hand_side, body_right)
 	if sample == null:
@@ -44,7 +44,7 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Can
 	normal = normal.normalized()
 	var up := Vector3.UP.slide(normal)
 	if up.length_squared() < 0.001:
-		up = -pony.global_basis.z.slide(normal)
+		up = -_body().basis().z.slide(normal)
 	up = up.normalized()
 	var across := up.cross(normal).normalized()
 	_last_world[MODEL.side_key(hand_side)] = world
@@ -55,7 +55,7 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Can
 	candidate.normal = normal
 	candidate.oval_x = across
 	candidate.oval_y = up
-	candidate.finger = -pony.global_basis.z.normalized()
+	candidate.finger = -_body().basis().z.normalized()
 	candidate.mode = "palm"
 	candidate.roll = 0.0
 	out.append(candidate)
@@ -72,7 +72,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 		return null
 	var normal := coat.cheek_normal(MODEL.side_key(hand_side))
 	# Keep the offset on the outside of the body even if the stored normal is inverted.
-	var outward: Vector3 = pony.global_basis.x.normalized()
+	var outward: Vector3 = _body().basis().x.normalized()
 	if hand_side == MODEL.Side.LEFT:
 		outward = -outward
 	if normal.dot(outward) < 0.0:
@@ -88,7 +88,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 		out_m = profile.out
 	var flank_world: Vector3 = centre_world \
 		+ Vector3.UP * (up + CARESS_UP_BIAS_M) \
-		+ pony.global_basis.z.normalized() * back \
+		+ _body().basis().z.normalized() * back \
 		+ outward * out_m
 	var shoulder_info := shoulder_point(hand_side)
 	var shoulder_world: Vector3 = flank_world
@@ -113,7 +113,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	var up_axis := Vector3.UP.slide(normal)
 	if up_axis.length_squared() < 0.001:
 		# On the rump top the world-up tangent collapses; use the body axis instead.
-		up_axis = -pony.global_basis.z.slide(normal)
+		up_axis = -_body().basis().z.slide(normal)
 	up_axis = up_axis.normalized()
 	var across := up_axis.cross(normal).normalized()
 	_last_world.erase(MODEL.side_key(hand_side))
@@ -126,14 +126,14 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	candidate.normal = normal
 	candidate.oval_x = across
 	candidate.oval_y = up_axis
-	candidate.finger = -pony.global_basis.z.normalized()
+	candidate.finger = -_body().basis().z.normalized()
 	candidate.mode = "palm"
 	candidate.roll = 0.0
 	return candidate
 
 
 func shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
-	if side == MODEL.Side.NONE or not is_instance_valid(pony):
+	if side == MODEL.Side.NONE or _body() == null:
 		return null
 	var body := _body()
 	if body == null:
@@ -141,7 +141,7 @@ func shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
 	var palm := body.shoulder_point(MODEL.side_letter(side))
 	if not palm.is_finite():
 		return null
-	var outward: Vector3 = pony.global_basis.x.normalized()
+	var outward: Vector3 = body.basis().x.normalized()
 	if side == MODEL.Side.LEFT:
 		outward = -outward
 	return MODEL.ShoulderPoint.new(palm, outward)

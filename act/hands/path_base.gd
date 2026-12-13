@@ -1,43 +1,36 @@
 extends RefCounted
 ## Base for a pose-specific caress path: ordered contacts, preferred first.
 
-const T := preload("res://mods/unfplap/act/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 
-var pony: Node3D = null
-## The typed act view: a path reads the camera and the scene handles from it.
-var _ctx_ref: WeakRef = null
+## The presented mare's stable handle. A retarget re-points it in place, and the presented id
+## below is what drops the caches.
+var _mare: Body = null
 ## One built chain per hand. A build that answers null is remembered too: an area file that cannot
 ## fit this body costs one attempt per body, not one per frame.
 var _paths: Dictionary[String, PATH] = {}
 var _failed: Dictionary[String, bool] = {}
 ## The last skinned chain per hand, for the debug overlay.
 var _last_world: Dictionary[String, Array] = {}
-var _path_pony_id := 0
+var _path_body_id := 0
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## Bind the presented body this path reads; a new body starts with no cache.
+func setup(body: Body) -> void:
+	_mare = body
+	reset()
 
 
-func setup(pony_node: Node3D, ctx: T.Context = null) -> void:
-	pony = pony_node
-	_ctx_ref = weakref(ctx)
-
-
-## The act's presented mare, or null outside an act.
+## The presented mare's body handle, or null while she is gone.
 func _body() -> Body:
-	var ctx := _ctx()
-	return ctx.mare if ctx != null else null
+	return _mare if _mare != null and _mare.live() else null
 
 
-## The coat view of the act's presented body, or null outside an act.
+## The coat view of the presented body, or null while she is gone.
 func _coat() -> Coat:
 	var body := _body()
 	return body.coat() if body != null else null
@@ -54,13 +47,14 @@ func _make_path(_side: MODEL.Side, _key: String) -> PATH:
 	return null
 
 
-## The cached chain for one hand, or null while its build keeps failing.
+## The cached chain for one hand, or null while its build keeps failing. The body's presented id
+## is the cache's identity, so a handover to another body builds its own chain once.
 func _path_for(side: MODEL.Side) -> PATH:
 	var body := _body()
-	var pony_id := body.presented_id() if body != null else 0
-	if pony_id != _path_pony_id:
+	var body_id := body.presented_id() if body != null else 0
+	if body_id != _path_body_id:
 		reset()
-		_path_pony_id = pony_id
+		_path_body_id = body_id
 	var key := _path_key(side)
 	if bool(_failed.get(key, false)):
 		return null
@@ -93,4 +87,4 @@ func reset() -> void:
 	_paths.clear()
 	_failed.clear()
 	_last_world.clear()
-	_path_pony_id = 0
+	_path_body_id = 0

@@ -2,7 +2,9 @@ extends RefCounted
 ## Standing Anon body: the hip thrust wrapper, the pelvis-sway follow and palm scale. The runtime
 ## owns readiness and scoring; this controller only poses the player rig.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const CameraPart := preload("res://mods/unfplap/act/camera/camera.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_THRUST := preload("res://mods/unfplap/act/pose/anon_thrust.gd")
 const HIP_THRUST := preload("res://mods/unfplap/act/pose/anon_hip_thrust.gd")
@@ -16,13 +18,16 @@ const THRUST_MAX_M := 0.045
 ## The pose's forward travel for his hips. No part writes one, so it is the nominal stroke.
 const THRUST_TRAVEL := 0.5
 
-var _ctx_ref: WeakRef = null
+## The Act's typed handles and the fixed step, filled once. The wrapper calls this part from the
+## player's own driver, outside the pose tick, so the step it reads is the record's. The record is
+## held weakly, so the part never keeps the act graph alive after the node is freed.
+var _bindings_ref: WeakRef = null
 
 
-## The act's typed context, held weakly: the context owns the parts, so a strong handle would keep
-## the whole act alive after the node is freed.
-func _ctx() -> T.Context:
-	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The Act's typed handles, or null outside an act and after the release.
+func _bindings() -> PT.PoseBindings:
+	return _bindings_ref.get_ref() as PT.PoseBindings if _bindings_ref != null else null
+
 var _hip_phase := 0.0
 var _anon_thrust_driver: ANON_THRUST
 var _hip_thrust: HIP_THRUST
@@ -36,17 +41,17 @@ var _lower_captured := false
 var _lower_body: Node
 
 ## The view family check: `standing` covers the public pose and its internal variants.
-func _standing_family(ctx: T.Context) -> bool:
-	var view: Variant = ctx.pose_view
+func _standing_family() -> bool:
+	var view: POSE_VIEW = _bindings().pose_view if _bindings() != null else null
 	return view != null and str(view.family) == "standing"
 
 
-func _hip_phase_tick(ctx: T.Context, delta: float) -> void:
-	if not _standing_family(ctx) \
-			or not (ctx.pose_view.active or ctx.pose_view.afterglow):
+func _hip_phase_tick(delta: float) -> void:
+	var view := _bindings().pose_view if _bindings() != null else null
+	if not _standing_family() or not (view.active or view.afterglow):
 		_hip_phase = 0.0
 		return
-	_hip_phase = MOTION.hip_phase_step(_hip_phase, _depth(ctx), delta)
+	_hip_phase = MOTION.hip_phase_step(_hip_phase, _depth(), delta)
 
 
 ## Signed forward offset from the base HipsTarget. Positive is toward the fixed rump limit;
@@ -58,42 +63,42 @@ static func hip_offset(phase: float, scale: float, travel: float) -> float:
 
 
 func apply_anon_thrust(_hip: Node3D, facing: Basis) -> void:
-	var ctx := _ctx()
+	var bindings := _bindings()
 	# integration: the optional alignment pins the hip target but keeps this old hip-bone
 	# backset, so large depths cannot drive his crotch into her.
-	if ctx == null or not _standing_family(ctx) or not is_instance_valid(_hip_thrust):
+	if bindings == null or not _standing_family() or not is_instance_valid(_hip_thrust):
 		return
 	if not facing.is_finite() or facing.z.length_squared() < 0.0001:
 		return
 	var scale := 1.0
-	if ctx.mare != null and ctx.mare.live():
-		scale = clampf(ctx.mare.scale(), 0.5, 2.5)
+	if bindings.body != null and bindings.body.live():
+		scale = clampf(bindings.body.scale(), 0.5, 2.5)
 	var travel := THRUST_TRAVEL
 	var forward := -facing.z.normalized()
 	# With the anatomy part showing, the part asks for the pelvis to move to her entrance. A
 	# downward ask rides the act's stance instead, so the game's own IK lowers his whole body and
 	# the camera; the bone carries only what the stance did not take.
-	var anon := ctx.anatomy_stage.anon() if ctx.anatomy_stage != null else null
+	var anon := bindings.anatomy_stage.anon() if bindings.anatomy_stage != null else null
 	if anon != null and anon.showing():
 		var wanted: Vector3 = anon.hip_offset()
 		if wanted.is_finite():
 			var delta := 0.0
-			if ctx.placement != null:
-				delta = ctx.placement.trim_stand_eye(wanted.y, float(ctx.physics_delta))
+			if bindings.placement != null:
+				delta = bindings.placement.trim_stand_eye(wanted.y, bindings.physics_delta)
 			_hip_thrust.offset_world = wanted - Vector3.UP * delta
 			anon.note_hip_offset(_hip_thrust.offset_world)
 			return
-	if ctx.placement != null:
-		ctx.placement.relax_stand_eye(float(ctx.physics_delta))
+	if bindings.placement != null:
+		bindings.placement.relax_stand_eye(bindings.physics_delta)
 	_hip_thrust.offset_world = forward * hip_offset(_hip_phase, scale, travel)
 
 
 ## Phase-2 Anon body lean: the view goes forward, sideways or down, so his torso folds over her.
 ## A live lean pins both foot targets; otherwise the stepping feet keep moving.
 func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
-	var ctx := _ctx()
-	if ctx == null or not _standing_family(ctx) or not bool(ctx.camera.free_camera_active) \
-			or not is_instance_valid(hip):
+	var bindings := _bindings()
+	if bindings == null or bindings.camera == null or not _standing_family() \
+			or not bool(bindings.camera.free_camera_active) or not is_instance_valid(hip):
 		return
 	var forward := -facing.z.normalized()
 	var side := facing.x.normalized()
@@ -104,18 +109,19 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 	if body != null:
 		var left: Variant = body.get("_left_foot")
 		var right: Variant = body.get("_right_foot")
-		var lean_scale: float = float(ctx.camera.standing_lean_scale)
-		var forward_shift: float = MOTION.lean_distance(maxf(float(ctx.camera.shot_lean), 0.0), lean_scale) \
-			+ float(ctx.camera.lean_distance_m) + float(ctx.camera.torso_forward)
+		var camera: CameraPart = bindings.camera
+		var lean_scale: float = float(camera.standing_lean_scale)
+		var forward_shift: float = MOTION.lean_distance(maxf(float(camera.shot_lean), 0.0), lean_scale) \
+			+ float(camera.lean_distance_m) + float(camera.torso_forward)
 		hip.global_position -= forward * forward_shift
-		var side_shift: float = MOTION.kiss_lateral_offset(float(ctx.camera.lean_view_side),
-			_kiss_side(ctx), _kiss_amount(ctx), lean_scale, _kiss_side_m(ctx))
+		var side_shift: float = MOTION.kiss_lateral_offset(float(camera.lean_view_side),
+			_kiss_side(), _kiss_amount(), lean_scale, _kiss_side_m())
 		hip.global_position -= side * side_shift
 		# The kiss and torso angle drop the camera/head; keep the pelvis planted through the hinge.
-		hip.global_position.y += float(ctx.camera.lean_drop_m) + float(ctx.camera.torso_drop)
-		hip.global_position += _sway_offset(ctx)
+		hip.global_position.y += float(camera.lean_drop_m) + float(camera.torso_drop)
+		hip.global_position += _sway_offset()
 		# Keep the game's stepping feet and only pin the lower body while leaning.
-		if forward_shift > 0.001 or absf(side_shift) > 0.001 or _kiss_amount(ctx) > 0.001:
+		if forward_shift > 0.001 or absf(side_shift) > 0.001 or _kiss_amount() > 0.001:
 			if not _lower_captured and left is Node3D and right is Node3D:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
@@ -130,12 +136,12 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 
 
 ## The kiss's lateral distance at Anon's height.
-func _kiss_side_m(ctx: T.Context) -> float:
-	return C.lean_side * float(ctx.camera.anon_height_scale)
+func _kiss_side_m() -> float:
+	return C.lean_side * float(_bindings().camera.anon_height_scale)
 
 
-func _sway_offset(ctx: T.Context) -> Vector3:
-	var raw := ctx.pose.sway_offset() if ctx.pose != null else Vector3.ZERO
+func _sway_offset() -> Vector3:
+	var raw := _bindings().pose.sway_offset() if _bindings().pose != null else Vector3.ZERO
 	return raw if raw.is_finite() else Vector3.ZERO
 
 
@@ -155,7 +161,7 @@ func _lower_body_of(hip: Node3D) -> Node:
 	return null
 
 
-func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
+func _install_anon_thrust(player: PlayerBody) -> void:
 	var avatar := player.avatar()
 	var original := player.pose_driver()
 	if not is_instance_valid(avatar) or not is_instance_valid(original):
@@ -164,7 +170,7 @@ func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
 	driver.name = "UnfplapAnonThrust"
 	driver.original = original
 	# The wrapper answers the act's hip and lean itself: its session is this part, which reads the
-	# live context and owns the hip target.
+	# pose bindings and owns the hip target.
 	driver.session = self
 	driver.player = player
 	avatar.add_child(driver)
@@ -181,15 +187,15 @@ func _install_anon_thrust(ctx: T.Context, player: PlayerBody) -> void:
 		_chest_back.player = player
 		_chest_back.process_priority = 30
 		skeleton.add_child(_chest_back)
-	_install_palm_scale(ctx)
+	_install_palm_scale()
 
 
-func _install_palm_scale(ctx: T.Context) -> void:
+func _install_palm_scale() -> void:
 	_remove_palm_scale()
-	var factor: float = float(ctx.camera.palm_scale_factor)
+	var factor: float = float(_bindings().camera.palm_scale_factor) if _bindings().camera != null else 1.0
 	if is_equal_approx(factor, 1.0):
 		return
-	var skeleton := ctx.player.avatar_skeleton() if ctx.player != null else null
+	var skeleton := _bindings().player.avatar_skeleton() if _bindings().player != null else null
 	if not is_instance_valid(skeleton):
 		return
 	_palm_scale = PALM_SCALE.new()
@@ -200,10 +206,10 @@ func _install_palm_scale(ctx: T.Context) -> void:
 	skeleton.add_child(_palm_scale)
 
 
-func _refresh_palm_scale(ctx: T.Context) -> void:
-	if not _standing_family(ctx):
+func _refresh_palm_scale() -> void:
+	if _bindings() == null or not _standing_family():
 		return
-	var factor: float = float(ctx.camera.palm_scale_factor)
+	var factor: float = float(_bindings().camera.palm_scale_factor) if _bindings().camera != null else 1.0
 	if is_equal_approx(factor, 1.0):
 		_remove_palm_scale()
 		return
@@ -211,8 +217,8 @@ func _refresh_palm_scale(ctx: T.Context) -> void:
 		if not is_equal_approx(_palm_scale.factor, factor):
 			_palm_scale.factor = factor
 		return
-	if ctx.player != null:
-		_install_palm_scale(ctx)
+	if _bindings().player != null:
+		_install_palm_scale()
 
 
 func _remove_palm_scale() -> void:
@@ -251,65 +257,59 @@ func _desktop_pose_driver(player: PlayerBody) -> Node:
 
 
 ## The body session's kiss reads; zero and inactive outside an act.
-func _kiss_amount(ctx: T.Context) -> float:
-	var session: RefCounted = ctx.body_session
+func _kiss_amount() -> float:
+	var session := _bindings().body_session if _bindings() != null else null
 	return session.kiss_amount() if session != null else 0.0
 
 
-func _kiss_side(ctx: T.Context) -> float:
-	var session: RefCounted = ctx.body_session
+func _kiss_side() -> float:
+	var session := _bindings().body_session if _bindings() != null else null
 	return session.kiss_side() if session != null else 0.0
 
 
 ## The act's live depth, or zero while no readiness part is bound.
-func _depth(ctx: T.Context) -> float:
-	return ctx.readiness.depth() if ctx.readiness != null else 0.0
+func _depth() -> float:
+	return _bindings().readiness.depth() if _bindings() != null and _bindings().readiness != null else 0.0
 
 
-func _init(ctx: T.Context = null) -> void:
-	_ctx_ref = weakref(ctx)
+func _init(bindings: PT.PoseBindings = null) -> void:
+	_bindings_ref = weakref(bindings) if bindings != null else null
 
 
 func reset_phase() -> void:
 	_hip_phase = 0.0
 	_lower_captured = false
-	var ctx := _ctx()
-	if ctx != null and ctx.placement != null:
-		ctx.placement.reset_stand_eye()
+	if _bindings() != null and _bindings().placement != null:
+		_bindings().placement.reset_stand_eye()
 
 
 func tick_phase(delta: float) -> void:
-	var ctx := _ctx()
-	if ctx != null:
-		_hip_phase_tick(ctx, delta)
+	if _bindings() != null:
+		_hip_phase_tick(delta)
 
 
 func install() -> void:
-	var ctx := _ctx()
-	if ctx == null or not WORLD.ready():
+	if _bindings() == null or not WORLD.ready():
 		return
-	_remove_anon_thrust(ctx.player)
-	if not _standing_family(ctx):
+	_remove_anon_thrust(_bindings().player)
+	if not _standing_family():
 		return
-	var player := ctx.player
-	if player == null or bool(ctx.metrics.player_pony):
+	var player := _bindings().player
+	if player == null or player.is_pony():
 		return
-	_install_anon_thrust(ctx, player)
+	_install_anon_thrust(player)
 
 
 func remove() -> void:
-	var ctx := _ctx()
-	_remove_anon_thrust(ctx.player if ctx != null else null)
-	if ctx != null and ctx.placement != null:
-		ctx.placement.reset_stand_eye()
+	_remove_anon_thrust(_bindings().player if _bindings() != null else null)
+	if _bindings() != null and _bindings().placement != null:
+		_bindings().placement.reset_stand_eye()
 
 
 func driver() -> Node:
-	var ctx := _ctx()
-	return _desktop_pose_driver(ctx.player) if ctx != null else null
+	return _desktop_pose_driver(_bindings().player) if _bindings() != null else null
 
 
 func refresh_palm() -> void:
-	var ctx := _ctx()
-	if ctx != null:
-		_refresh_palm_scale(ctx)
+	if _bindings() != null:
+		_refresh_palm_scale()

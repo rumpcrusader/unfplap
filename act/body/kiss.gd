@@ -1,7 +1,7 @@
 extends RefCounted
 ## The body's kiss part, standing only: the game's own kiss, and the legs that must not slide under
 ## it. Her bed kiss is a gaze the camera aims and a face the face system animates; her score is the
-## Act's call site. One per act, owned by `BodyActions`.
+## Act's call site. One per act, owned by `BodyPresentation`.
 
 const World := preload("../../world/api.gd")
 const BodyRig := preload("../../shared/body_rig.gd")
@@ -25,8 +25,8 @@ const KISS_SIDE_HOLD_S := 9999.0
 const KISS_MAX_DISTANCE_M := 3.0
 
 
-## The live act values the kiss reads. `BodyActions` fills this once per act and keeps it current;
-## the kiss never reads the Act node.
+## The live act values the kiss reads. `BodyPresentation` fills this once per act and keeps it
+## current; the kiss never reads the Act node.
 class Reads extends RefCounted:
 	var anon_height_scale := 1.0
 	var lean_view_side := 0.0
@@ -186,7 +186,7 @@ func set_side(value: float) -> void:
 	_kiss_pony_side = value
 
 
-## The act's per-frame read feed, written once per step by `BodyActions.kiss_reads`.
+## The act's per-frame read feed, written once per step by `BodyPresentation.kiss_reads`.
 func apply_reads(live: bool, camera: Camera3D, lean_side: float, height_scale: float,
 		lean_scale: float) -> void:
 	reads.live = live

@@ -8,7 +8,7 @@ const BODY_SWAY := preload("res://mods/unfplap/act/pose/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/act/pose/prone_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/act/pose/ear_twitch.gd")
 const POSE_SPEC := preload("res://mods/unfplap/act/pose/pose_spec.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
+const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
@@ -153,8 +153,8 @@ func settle() -> void:
 
 ## The act's body handle the tail modifiers follow; null outside an act.
 func _body() -> Body:
-	var ctx: T.Context = _session._ctx() if _session != null else null
-	return ctx.mare if ctx != null else null
+	var bindings: PT.PoseBindings = _session._bindings() if _session != null else null
+	return bindings.body if bindings != null else null
 
 
 func install_tail() -> void:
@@ -175,7 +175,7 @@ func install_tail() -> void:
 	_tail = TAIL.new()
 	_tail.name = "UnfplapTail"
 	_tail.mare = mare
-	_tail.bind(_session._ctx())
+	_tail.bind(_session._bindings())
 	_tail.aside_angle = float(_session._pose_config.get("tail_aside", 0.0))
 	_tail.lift_angle = float(_session._pose_config.get("tail_lift", 0.0))
 	_tail.amount = 0.0
@@ -204,7 +204,7 @@ func install_tail_lay() -> void:
 	_tail_lay = TAIL_LAY.new()
 	_tail_lay.name = "UnfplapTailLay"
 	_tail_lay.mare = mare
-	_tail_lay.bind(_session._ctx())
+	_tail_lay.bind(_session._bindings())
 	_tail_lay.process_priority = 20
 	skeleton.add_child(_tail_lay)
 
@@ -219,7 +219,7 @@ func install_body_sway(skeleton: Skeleton3D) -> void:
 	_body_sway = BODY_SWAY.new()
 	_body_sway.name = "UnfplapBodySway"
 	_body_sway.mare = pony
-	_body_sway.bind(_session._ctx())
+	_body_sway.bind(_session._bindings())
 	skeleton.add_child(_body_sway)
 	reset_sway()
 
@@ -229,7 +229,7 @@ func install_prone_sway(skeleton: Skeleton3D) -> void:
 	_prone_sway = PRONE_SWAY.new()
 	_prone_sway.name = "UnfplapProneSway"
 	_prone_sway.mare = pony
-	_prone_sway.bind(_session._ctx())
+	_prone_sway.bind(_session._bindings())
 	skeleton.add_child(_prone_sway)
 
 

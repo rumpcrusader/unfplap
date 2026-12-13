@@ -35,6 +35,7 @@ const AFTERGLOW_S := 3.5
 const FINISH_S := 2.0
 const STATE_WAIT_S := 12.0
 const ACT_DEADLINE_MS := 13 * 60 * 1000
+const WORLD_WAIT_MS := 180000
 ## The three act blocks, each with its own mare so one act's mood and aftercare never colour the
 ## next. `chrysalis_standing` reuses the standing pose for the changeling check.
 ## Twilight's bed is the missionary venue; the standing acts play on the path outside her door.
@@ -48,8 +49,7 @@ const PONY_SIZE := "mounting"
 ## The five non-act test mares that wear a pair of panties for the world rows. The act mares
 ## undress at their act start, so they stay out of this set; the hosiery path is measured on a
 ## known five every run.
-const PANTY_IDS := ["twilight_sparkle", "derpy_hooves", "applejack", "tempest_shadow",
-	"lily_valley"]
+const PANTY_IDS := ["minuette", "derpy_hooves", "applejack", "tempest_shadow", "lily_valley"]
 const PANTY_KIND := "panties-satin"
 const PANTY_ITEM := "wear:panties-satin:0"
 ## The act's command stages, in the order a player runs them, each its own scenario: the keys held
@@ -79,10 +79,8 @@ class FrameHead extends Node:
 var _entry: Node = null
 var _api: Variant = null
 var _head: FrameHead = null
-var _bed: Node3D = null
 var _act: Node = null
-var _api_state := ""
-var _last_result: Dictionary = {}
+var _api_state := "IDLE"
 var _api_connected := false
 var _start_ms := 0
 var _deadline_ms := 0
@@ -91,10 +89,12 @@ var _errors: Array[String] = []
 var game: Node
 var _settings: Node
 var _old_opening := ""
+var _opening_saved := false
 var _old_nearby := -1
-var _done := false
 var _reported := false
 var _old_pony_size := ""
+var _debug_was := false
+var _debug_forced := false
 
 # The block the current capture belongs to: `world` or the pose tag of the act.
 var _act_block := "world"
@@ -127,6 +127,7 @@ func _ready() -> void:
 	_settings = get_node_or_null("/root/Settings")
 	if _settings != null:
 		_old_opening = str(_settings.get_value("world/opening"))
+		_opening_saved = true
 		_settings.set_value("world/opening", "skip")
 	process_priority = 200
 	_start_ms = Time.get_ticks_msec()
@@ -139,9 +140,8 @@ func _ready() -> void:
 
 
 ## The display the game is on. The shell records one scanout CRTC, and on Wayland the compositor
-## decides which monitor a fullscreen window lands on. The query waits for the mapped, focused
-## window: at `_ready` the Wayland surface is not registered yet and the answer can be another
-## monitor.
+## decides which monitor a fullscreen window lands on. `_settle_window()` waits for the mapped,
+## focused window before this query: at `_ready` the Wayland surface is not registered yet.
 func _print_screen() -> void:
 	var screen := DisplayServer.window_get_current_screen()
 	var at := DisplayServer.screen_get_position(screen)
@@ -182,8 +182,7 @@ func run() -> void:
 		_finish_lab()
 		return
 	await _skip_arrival_tutorial()
-	if _settings != null:
-		_settings.set_value("world/opening", _old_opening)
+	_restore_opening()
 	_entry = get_node_or_null("/root/Mods/unfplap")
 	if _entry == null:
 		_errors.append("mod entry is missing")
@@ -204,7 +203,6 @@ func run() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_dress_for_profile()
 	print("[unfplap perf] normal world: population, life, needs and background AI run")
-	_done = true
 	await _run_world()
 	await _run_pose(CATALOG.MISSIONARY, "twilight_sparkle", "twilight_missionary",
 		"twilight · missionary")
@@ -282,13 +280,12 @@ func _dress_for_profile() -> void:
 		",".join(_panties), _panties.size(), ",".join(refused)])
 
 
-## The world baseline twice: with the profiler off (a clean frame trace) and on (the chunk
-## attribution and the entry's own per-frame cost).
+## The world captures: settling, profiler off, profiler on, then off again after the view closes.
 func _run_world() -> void:
 	_act_block = "world"
 	_perf_off()
-	# The first minute is the settling trace: the zone stream, the first skeleton writes and the
-	# hair/mesh assembly still run. Measure the world only after they are done.
+	# Twelve seconds of settling: the zone stream, the first skeleton writes and the hair/mesh
+	# assembly still run. Measure the world only after they are done.
 	await _sleep(12.0)
 	await _capture("world_warmup", "World · settling", 2.0, false)
 	await _capture("world_off", "World · profiler off", WORLD_S, false)
@@ -337,8 +334,7 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	request.is_private = WORLD.is_private(mare)
 	_perf_on()
 	await _sleep(WARMUP_S)
-	_api_state = ""
-	_last_result = {}
+	_api_state = "IDLE"
 	_begin_capture(tag + "_start", label + " · start", true)
 	var lock: Variant = _entry.get("act_lock")
 	if lock == null:
@@ -491,10 +487,16 @@ func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 		if str(mod.get("disguised_as")) != "":
 			mod.call("reveal")
 	var deadline := Time.get_ticks_msec() + 12000
+	var changed := false
 	while Time.get_ticks_msec() < deadline:
 		await _sleep(0.1)
 		if str(mod.get("disguised_as")) == want and not bool(mod.get("busy")):
+			changed = true
 			break
+	if not changed:
+		_errors.append("%s did not reach form %s" % [tag, want if not want.is_empty() else "self"])
+		_end_capture(false, "form timeout=%s" % str(mod.get("disguised_as")))
+		return null
 	_end_capture(true, "form=%s" % str(mod.get("disguised_as")))
 	return _pony("chrysalis")
 
@@ -660,7 +662,8 @@ static func _window_signature(rows: Array) -> String:
 		float(last.get("total", 0.0)), total]
 
 
-## The window's outer chunks: a row is a root when no earlier row owns it at a shallower depth.
+## The window's roots: the profiler now records one row per callback root, so a row at depth 0 is
+## a root and every row is disjoint.
 static func _window_roots(rows: Array) -> Dictionary:
 	var out: Dictionary = {}
 	for row: Dictionary in rows:
@@ -675,6 +678,12 @@ func _root_total(roots: Dictionary) -> float:
 	for key: Variant in roots:
 		total += float(roots[key])
 	return total
+
+
+## The world's pinned season, or "?" when the season state is absent.
+func _season_name() -> String:
+	var state: Node = game.get_node_or_null("SeasonState") if is_instance_valid(game) else null
+	return str(state.call("season")) if state != null and state.has_method("season") else "?"
 
 
 ## The act's own state, mapped to the public API vocabulary the report uses.
@@ -1028,8 +1037,6 @@ func _connect_api() -> void:
 	if _api == null or not _api.has_signal("act_progress"):
 		return
 	_api.act_progress.connect(_on_progress)
-	if _api.has_signal("act_result"):
-		_api.act_result.connect(_on_result)
 	_api_connected = true
 
 
@@ -1037,11 +1044,10 @@ func _on_progress(data: Dictionary) -> void:
 	_api_state = str(data.get("state", ""))
 
 
-func _on_result(data: Dictionary) -> void:
-	_last_result = data
-
-
 func _perf_on() -> void:
+	if not _debug_forced:
+		_debug_was = L.enabled
+		_debug_forced = true
 	L.set_debug(true)
 	PERF.perf_enabled(false)
 	PERF.perf_view_enabled(true)
@@ -1050,6 +1056,28 @@ func _perf_on() -> void:
 func _perf_off() -> void:
 	PERF.perf_enabled(false)
 	PERF.perf_view_enabled(false)
+
+
+func _restore_opening() -> void:
+	if not _opening_saved or not is_instance_valid(_settings):
+		return
+	_settings.set_value("world/opening", _old_opening)
+	_opening_saved = false
+
+
+func _restore_debug() -> void:
+	if not _debug_forced:
+		return
+	L.set_debug(_debug_was)
+	_debug_forced = false
+
+
+func _cleanup() -> void:
+	_perf_off()
+	_restore_debug()
+	_restore_pony_size()
+	_restore_opening()
+	_restore_nearby_cap()
 
 
 func _pin_pony_size() -> void:
@@ -1075,7 +1103,8 @@ func _wait_for_world() -> bool:
 	# coroutine is still spawning residents behind "Waking up the ponies…"; stopping population
 	# early freezes that loop and the screen waits forever at "2 out, 39 to go".
 	var waiting_logged := false
-	for i in 3600:
+	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS
+	while Time.get_ticks_msec() < deadline:
 		if not is_instance_valid(game):
 			var scene := get_tree().current_scene
 			if scene != null and scene.get("world_context") != null:
@@ -1115,8 +1144,7 @@ func _skip_arrival_tutorial() -> void:
 
 ## The player's "Max nearby ponies" setting caps the loading screen too, so a value of four leaves
 ## two test ponies unspawned. Lift it in memory for the session only; settings.cfg is not written,
-## and `_restore_nearby_cap()` puts the player's value back once the population is paused.
-
+## and `_restore_nearby_cap()` puts the player's value back at teardown.
 func _lift_nearby_cap() -> void:
 	if _old_nearby >= 0 or not is_instance_valid(_settings):
 		return
@@ -1271,24 +1299,6 @@ func _make_idle(pony: Node3D, stand: bool) -> String:
 		_upright(pony)
 	return "none" if notes.is_empty() else ", ".join(notes)
 
-func _clear_busy(pony: Node3D) -> String:
-	var notes := PackedStringArray()
-	var session: Node = pony.get_node_or_null("CuddleSession")
-	var blend := 0.0
-	if session != null and session.get("blend") != null:
-		blend = float(session.get("blend"))
-	if session != null and (bool(session.get("enabled")) or blend > 0.0):
-		session.call("end", true)
-		notes.append("cuddle ended")
-	for meta: String in ["couch_cuddle", "cuddle_active", "sex_aftercare"]:
-		if pony.has_meta(meta):
-			pony.remove_meta(meta)
-			notes.append("cleared " + meta)
-	if pony.has_meta("sex_active"):
-		pony.remove_meta("sex_active")
-		notes.append("cleared sex_active")
-	return "none" if notes.is_empty() else ", ".join(notes)
-
 func _library_home() -> Node3D:
 	for node: Node in get_tree().get_nodes_in_group("house_interiors"):
 		if not is_instance_valid(node) or not node is Node3D:
@@ -1373,8 +1383,6 @@ func _finish_lab() -> void:
 	if _api_connected and _api != null:
 		if _api.act_progress.is_connected(_on_progress):
 			_api.act_progress.disconnect(_on_progress)
-		if _api.has_signal("act_result") and _api.act_result.is_connected(_on_result):
-			_api.act_result.disconnect(_on_result)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 	var report := _report()
 	var dir := DirAccess.open("user://")
@@ -1385,6 +1393,7 @@ func _finish_lab() -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		print("[unfplap perf] could not write %s" % path)
+		_cleanup()
 		get_tree().quit(1)
 		return
 	file.store_string(JSON.stringify(report))
@@ -1394,7 +1403,7 @@ func _finish_lab() -> void:
 	print("[unfplap perf] PERF_REPORT %s" % absolute)
 	print("[unfplap perf] PERF_%s scenarios=%d errors=%d" % [
 		"PASS" if _errors.is_empty() else "PARTIAL", _scenarios.size(), _errors.size()])
-	_restore_pony_size()
+	_cleanup()
 	await _sleep(0.2)
 	get_tree().quit(0 if _errors.is_empty() else 1)
 
@@ -1450,6 +1459,12 @@ func _report() -> Dictionary:
 			"max_fps": Engine.max_fps,
 			"mod_version": _mod_version(),
 			"game_version": str(ProjectSettings.get_setting("application/config/version", "")),
+			"world": str(game.get("context_world_id")) if is_instance_valid(game) else "",
+			"season": _season_name(),
+			"pony_size": C.pony_size,
+			"debug_mode": L.enabled,
+			"debug_forced": _debug_forced,
+			"perf_output": "view",
 			"quality_preset": int(quality.get("preset")) if quality != null and quality.get("preset") != null else -1,
 			"settings": {
 				"anatomy_mode": C.anatomy_mode,
@@ -1462,7 +1477,7 @@ func _report() -> Dictionary:
 				"kissing_reactions": C.kissing_reactions,
 				"max_pony_climaxes": C.max_pony_climaxes,
 				"perf_mode": C.perf_mode,
-				"debug_mode": C.debug_mode,
+				"debug_mode_saved": C.debug_mode,
 			},
 			"population": _live_ponies().size(),
 			"test_population": _test_ponies().size(),
@@ -1474,12 +1489,6 @@ func _report() -> Dictionary:
 		"scenarios": _scenarios,
 		"errors": _errors,
 	}
-
-
-static func _arg(key: String) -> String:
-	var args := OS.get_cmdline_user_args()
-	var at := args.find(key)
-	return args[at + 1] if at >= 0 and at + 1 < args.size() else ""
 
 
 static func _mod_version() -> String:

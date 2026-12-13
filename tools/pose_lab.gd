@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## The **scene** is the authoring source: `Pony`, `Bed` and one Anon rig are saved in it and you
 ## pose the skeletons with the editor's Skeleton3D bone gizmo. **Save pose** exports the pose as a
-## authored document under `poses/<id>_pose.json`, and that JSON is the only thing the game
+## authored document under `act/pose/<id>_pose.json`, and that JSON is the only thing the game
 ## reads. Never edit the JSON by hand; export it again instead.
 ##
 ## `Frame kind` selects a bed pose or a ground pose. Ground mode adds a floor and a `Contact`
@@ -35,29 +35,8 @@ const SHOT_NODES := [
 	["ShotLeft", "left"],
 	["ShotRight", "right"],
 ]
-## The rig exported under the JSON's `anon` key. Anon1 and Anon2 were early floor drafts.
+## The rig exported under the JSON's `anon` key.
 const ANON_EXPORT_NAME := "Anon3"
-const TARGET_NAMES := ["HipsTarget", "HeadTarget", "LeftHandTarget", "RightHandTarget",
-	"LeftFootTarget", "RightFootTarget"]
-
-## Bones the runtime bakes for the missionary body. Everything else (head, lids, eyes, ears, wings,
-## feathers, mane, tail, jaw) is owned by the game or the act at runtime, and a saved scene can
-## carry animation leftovers in those that are not part of the pose. The chain order matters:
-## hips -> flank -> femur -> tibia -> legLower -> tarsal -> hoof, and spine3 -> shoulder ->
-## upperArm -> lowerArm -> wrist -> hand -> finger.
-const PONY_BONES := [
-	"pony_hips",
-	"pony_spine1", "pony_spine2", "pony_spine3",
-	"pony_neck1", "pony_neck2",
-	"pony_flank_L", "pony_femur_L", "pony_tibia_L", "pony_legLower_L", "pony_tarsal_L",
-	"pony_hoof_L",
-	"pony_flank_R", "pony_femur_R", "pony_tibia_R", "pony_legLower_R", "pony_tarsal_R",
-	"pony_hoof_R",
-	"pony_shoulder_L", "pony_upperArm_L", "pony_lowerArm_L", "pony_wrist_L", "pony_hand_L",
-	"pony_finger_L",
-	"pony_shoulder_R", "pony_upperArm_R", "pony_lowerArm_R", "pony_wrist_R", "pony_hand_R",
-	"pony_finger_R",
-]
 
 @export var pose_id := DEFAULT_POSE_ID
 ## The authored pose's frame. Missionary is bed; a standing pose is ground.
@@ -89,8 +68,6 @@ const PONY_BONES := [
 @export_tool_button("Show colliders") var toggle_colliders: Callable = _toggle_colliders
 @export_tool_button("Show skeleton") var toggle_skeleton: Callable = _toggle_skeleton
 @export_tool_button("Select pony skeleton") var select_skeleton: Callable = _select_skeleton
-@export_tool_button("Select Anon skeleton") var select_anon_skeleton: Callable = _select_anon_skeleton
-@export_tool_button("Select Anon2 skeleton") var select_anon2_skeleton: Callable = _select_anon2_skeleton
 @export_tool_button("Select Anon3 skeleton") var select_anon3_skeleton: Callable = _select_anon3_skeleton
 @export_tool_button("Pose help") var pose_help: Callable = _print_pose_help
 @export_tool_button("Fit pony to bed") var fit_button: Callable = _fit_pony_to_bed
@@ -101,9 +78,7 @@ var _pony: Node3D
 var _pony_skel: Skeleton3D
 var _anons: Array[Node3D] = []
 var _anon_skels: Array[Skeleton3D] = []
-var _anon_iks: Array[SkeletonModifier3D] = []
 var _bed: Node3D
-var _camera: Camera3D
 var _built := false
 ## The rig transforms the preview scaled from, so returning to 1.0 restores them exactly.
 var _preview_originals: Dictionary = {}
@@ -153,11 +128,9 @@ func _adopt_or_build() -> bool:
 	_pony = get_node_or_null("Pony") as Node3D
 	_make_editable(_pony)
 	_bed = get_node_or_null("Bed") as Node3D
-	_camera = get_node_or_null("Camera") as Camera3D
 	_pony_skel = _find_skel(_pony) if _pony != null else null
 	_anons.clear()
 	_anon_skels.clear()
-	_anon_iks.clear()
 	for child in get_children():
 		if not child.name.begins_with("Anon"):
 			continue
@@ -194,12 +167,6 @@ func _build_fresh() -> void:
 		_bed = _make_bed()
 		add_child(_bed)
 		_own(_bed)
-	if _camera == null:
-		_camera = Camera3D.new()
-		_camera.name = "Camera"
-		add_child(_camera)
-		_own(_camera)
-		_camera.position = Vector3(0.0, 1.6, 3.0)
 	_prepare_frame_nodes()
 	print("[poselab] built fresh pony=%s bones=%d anons=%d frame=%s" % [
 		str(_pony_skel), _pony_skel.get_bone_count() if _pony_skel != null else -1,
@@ -247,23 +214,6 @@ func _hold_anon(rig: Node3D) -> void:
 	rig.set_physics_process(false)
 	_anons.append(rig)
 	_anon_skels.append(_find_skel(rig))
-	_anon_iks.append(rig.find_child("BodyIK", true, false) as SkeletonModifier3D)
-
-
-## Solves the game's BodyIK from its targets. Only works outside the editor: the
-## script is not a tool script, so the editor holds a placeholder. The authored
-## pose is baked into bone rotations and the targets are kept for the runtime.
-func _solve_anon_ik(quiet: bool = false, index: int = 0) -> void:
-	if Engine.is_editor_hint() or index < 0 or index >= _anon_iks.size():
-		return
-	var ik: SkeletonModifier3D = _anon_iks[index]
-	var sk: Skeleton3D = _anon_skels[index]
-	if ik == null or sk == null:
-		return
-	ik.call("_process_modification")
-	sk.force_update_all_bone_transforms()
-	if not quiet:
-		print("[poselab] solved %s IK" % _anons[index].name)
 
 
 ## Shifts the pony so her lowest mesh point sits on the mattress top. The skinned
@@ -860,14 +810,6 @@ func _select_anon_by_name(name: String) -> void:
 	print("[poselab] no %s in this scene" % name)
 
 
-func _select_anon_skeleton() -> void:
-	_select_anon_by_name("Anon1")
-
-
-func _select_anon2_skeleton() -> void:
-	_select_anon_by_name("Anon2")
-
-
 func _select_anon3_skeleton() -> void:
 	_select_anon_by_name("Anon3")
 
@@ -918,17 +860,6 @@ func _load_bones(sk: Skeleton3D, bones: Variant) -> void:
 		sk.set_bone_pose_position(i, position)
 		sk.set_bone_pose_scale(i, sk.get_bone_rest(i).basis.get_scale())
 	sk.force_update_all_bone_transforms()
-
-
-func _transform_to_str(value: Transform3D) -> String:
-	return var_to_str(value)
-
-
-func _str_to_transform(value: String) -> Transform3D:
-	if value.is_empty():
-		return Transform3D.IDENTITY
-	var parsed: Variant = str_to_var(value)
-	return parsed if parsed is Transform3D else Transform3D.IDENTITY
 
 
 func _vec_to_str(value: Vector3) -> String:

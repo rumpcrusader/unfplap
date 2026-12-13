@@ -39,11 +39,10 @@ PART_CALLBACKS = (
 )
 PART_PROCESS_CALLS = ("set_process(", "set_physics_process(")
 # Parts normally expose explicit calls. These exact paths switch an engine frame on a game-owned
-# node (the kisser, Anon's avatar, the wing node, the tuck helper), where the switch is the act's
-# way to take and give back that node's own update; they are not a second act frame.
+# node (the kisser, the wing node, the tuck helper), where the switch is the act's way to take and
+# give back that node's own update; they are not a second act frame.
 ENGINE_FRAME_ALLOWED = {
     "act/hold.gd": "pauses the game kisser's own process",
-    "act/pose/missionary_anon.gd": "parks Anon's avatar process while the authored body drives it",
     "act/aftercare/tail_tuck.gd": "the tuck helper owns its short engine-driven fold",
     "act/body/wings.gd": "the body wing view parks the game wing node during the afterglow fold",
 }

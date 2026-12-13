@@ -74,7 +74,7 @@ BODY_RECEIVER_VERBS = {
     ),
     "ctx.camera": (
         "enter", "begin_act", "finish_act", "exit", "reset_visual_for_form",
-        "reset_lean_state", "reset_facing", "pose_changed", "suspend_act", "restore_shot",
+        "reset_lean_state", "pose_changed", "suspend_act", "restore_shot",
     ),
     "ctx.hands": ("enter", "exit", "reset", "pose_changed"),
     "ctx.anatomy_stage": ("wire_anon", "pose", "clear_handle", "refresh_body_form", "release"),
@@ -105,11 +105,8 @@ TICK_ORDER = (
 )
 
 BODY_RAW_WORLD = (
-    "World.pony(", "World.face(", "World.flank(",
     "World.navigator(", "World.player_rig(", "World.player_body(",
-    "World.player_is_pony(",
-    "World.anon(", "World.camera(", "World.set_velocity(",
-    "World.release_rest(",
+    "World.camera(", "World.release_rest(",
 )
 BODY_RAW_WORLD_NAMES = tuple(
     needle.split(".")[1].removesuffix("(") for needle in BODY_RAW_WORLD)
@@ -119,7 +116,7 @@ BODY_DEBUG_PREFIX = "debug_"
 BODY_DEBUG_VERBS = ("debug_face_rows", "debug_face_force")
 BODY_FORBIDDEN_ACT = (
     "ctx.done", "ctx.verdict", "ctx.readiness", "ctx.consent", "ctx.dialogue",
-    "ctx.hud", "ctx.input", "ctx.history", "ctx._state",
+    "ctx.hud", "ctx.input", "ctx.history",
     "_act_lock.release(", "commit_summary(", "Finish.new(", "Start.new(",
     "Progress.new(", "Afterglow.new(",
 )
@@ -128,7 +125,7 @@ BODY_LIFECYCLE_NAMES = (
     "prepare_act", "enter_act", "begin_exit", "suspend_for_swap", "resume_after_swap",
     "exit_parts", "exit_end",
 )
-BODY_REMOVED_NAMES = ("_rebind", "_adopt_swap_body", "release_contacts")
+BODY_REMOVED_NAMES = ("_rebind",)
 BODY_PHYSICAL_METHODS = (
     "flank", "flank_node", "touch", "excitement", "touch_body", "secondary",
     "cuddle_session", "cuddle_active", "clear_cuddle",
@@ -270,8 +267,6 @@ def swap_seam_failures(path: str, text: str) -> list[str]:
     out: list[str] = []
     code = mask_comments(text)
     for name in ("Swap", "Hooks"):
-        if name == "Hooks" and path == "act/handover/types.gd":
-            continue
         if re.search(r"^class %s\b" % name, code, re.MULTILINE):
             out.append("%s declares class %s; one body retarget path" % (path, name))
     for name in BODY_REMOVED_NAMES:
@@ -610,13 +605,6 @@ def physical_instance_failures(text: str) -> list[str]:
     return out
 
 
-def _walk_act() -> list[tuple[str, str]]:
-    return [
-        (rel(path), read_text(str(path)))
-        for path in sorted((ROOT / ACT_ROOT).rglob("*.gd"))
-    ]
-
-
 def check_act_body(failure: Failure) -> None:
     """The body package's hard rules: handles, session, manifests, imports and physical view."""
     context_path = ROOT / "act" / "types.gd"
@@ -709,21 +697,9 @@ def check_act_body(failure: Failure) -> None:
         failure.extend(physical_construction_failures(name, text))
         failure.extend(physical_reader_failures(name, text))
 
-    # The body session's resume_after_swap is the one act body resume; a plain resume() in an act
-    # file would be a second path.
-    resume_sites = [
-        name for name, text in _walk_act()
-        if not name.startswith(BODY_ROOT)
-        and re.search(r"^func resume\(", mask_comments(text), re.MULTILINE)
-    ]
-    if resume_sites:
-        failure.add("act resume definitions are %s; act/body/session.gd owns resume_after_swap()"
-                    % ", ".join(resume_sites))
+    # The body session's resume_after_swap is the one act body resume.
     session_path = ROOT / BODY_SESSION
     if session_path.is_file():
         session_text = read_text(str(session_path))
         if session_text.count("func resume_after_swap(") != 1:
             failure.add("act/body/session.gd must define one resume_after_swap()")
-    body_change_api = ROOT / "body_change" / "api.gd"
-    if body_change_api.is_file() and ".resume(" in read_text(str(body_change_api)):
-        failure.add("body_change/api.gd must not resume an act")

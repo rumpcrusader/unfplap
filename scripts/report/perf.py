@@ -192,9 +192,9 @@ def aggregate_chunks(scenario: dict) -> dict:
     }
 
 
-## The profiler prints each outer callback as its direct children plus a self residual, so the
-## frame roots are a partition, not a tree. The chunk tree supplies the parent chain that names
-## the outer callback; a key with no own row falls back to its base name and then to itself.
+## The profiler now prints one row per callback root. Older runs carried direct children plus a
+## self residual, so this still walks the parent chain when present; a key with no own row falls
+## back to its base name and then to itself.
 def root_ident(key: str, rows: dict[str, dict]) -> str:
     if key == "other":
         return key
@@ -226,7 +226,7 @@ def root_rollup(frames: list[dict], keys: list[str], chunks: list[dict]) -> dict
             series.append(sum(float(frame_roots[index]) for index in indexes
                               if index < len(frame_roots)))
         values[key] = series
-    # A spike-only root keeps its place; `other` stays the last row, as in the split stack.
+    # A spike-only root keeps its place; `other` stays the last row, as in the stacked root order.
     order = sorted(members, key=lambda key: (
         key == "other",
         -(mean(values[key]) + 0.25 * max(values[key])) if values[key] else 0.0,

@@ -30,10 +30,9 @@ from .imports import (
 from .text import _code_lines
 
 # Service files another owner may extend or preload as a documented extension point. The source
-# base is a provider contract, not a second facade; the world handles are the typed view of the
-# scene entry; the anatomy locator is the node tree's public entry the entry constructs and hands
-# to the roster, the nodes and the Act.
-PUBLIC_SERVICE_FILES = {"body_change/source.gd", "world/handles.gd"}
+# base is a provider contract, not a second facade; the anatomy locator is the node tree's public
+# entry the entry constructs and hands to the roster, the nodes and the Act.
+PUBLIC_SERVICE_FILES = {"body_change/source.gd"}
 PUBLIC_NODE_FILES = {"anatomy/api.gd"}
 # Base-game imports are direct in a service or component. Shared code takes values, and the act and
 # the node trees read through service facades and node contracts; a `game.gd` accessor is refused by
@@ -48,10 +47,6 @@ LOG_MODULE = "shared/log.gd"
 
 def is_game(path: str) -> bool:
     return path.startswith("res://world/") or path.startswith("res://player/")
-
-
-def game_rel(path: str) -> str:
-    return path
 
 
 def scan_edges() -> set[tuple[str, str]]:

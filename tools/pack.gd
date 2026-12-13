@@ -164,9 +164,9 @@ func _verify_manifest() -> void:
 			return
 
 
-func _add_file(packer: PCKPacker, logical: String, absolute: String, import_sidecar := true) -> void:
+func _add_file(packer: PCKPacker, logical: String, absolute: String) -> void:
 	if _failed: return
-	if import_sidecar and FileAccess.file_exists(absolute + ".import"):
+	if FileAccess.file_exists(absolute + ".import"):
 		return   # the .import sidecar carries the imported data
 	_add(packer, logical, absolute)
 
@@ -226,7 +226,7 @@ func _add(packer: PCKPacker, logical: String, absolute: String) -> void:
 	if _failed: return
 	var key := logical.trim_prefix("res://")
 	if key.begins_with(".godot/"):
-		pass
+		return
 	elif key.begins_with(_root_key + "/"):
 		_packed[key.trim_prefix(_root_key + "/")] = true
 	else:

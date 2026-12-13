@@ -24,7 +24,6 @@ TEST_SUITE_LOCAL = re.compile(
 TEST_SUITE_QUIT = re.compile(r"^\s*quit\(", re.MULTILINE)
 TEST_TRUE_CALL = re.compile(r"\bcheck\(\s*true\b")
 TEST_NUMERIC_LITERAL = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])")
-TEST_SETTING_DEFAULT = re.compile(r"[A-Za-z_][\w.]*\.default\b")
 # The suites that name a shipped data document, and the names a read must go through a loader for.
 SHIPPED_DOCUMENT_TEST_READS = ("tests/config/test_document.gd", "tests/config/test_file.gd",
                                "tests/test_prompts.gd")
@@ -45,10 +44,7 @@ TEST_FILE_READS = {
 }
 
 # A fallback-to-default check is behaviour, not a copied default: the literal is the caller's
-# fallback argument. Only this pair is allowed to name a declaration default next to a literal.
-TEST_DEFAULT_FALLBACK = {
-    ("tests/act/pose/test_session.gd", "SETTINGS.chin_up_deg.default"),
-}
+# fallback argument.
 
 
 def test_suites() -> list[Path]:
@@ -138,9 +134,6 @@ def check_tests(failure: Failure) -> None:
         # A declaration default next to a numeric literal is a copied value, not a behaviour.
         for line, call in check_calls(text):
             if ".default" not in call or not TEST_NUMERIC_LITERAL.search(call):
-                continue
-            refs = set(TEST_SETTING_DEFAULT.findall(call))
-            if any((name, ref) in TEST_DEFAULT_FALLBACK for ref in refs):
                 continue
             failure.add("%s:%d compares a declaration default to a numeric literal" % (name, line))
 

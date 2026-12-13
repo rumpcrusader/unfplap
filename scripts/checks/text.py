@@ -111,13 +111,6 @@ def function_body(text: str, name: str) -> str:
     return rest[:next_func.start()] if next_func else rest
 
 
-def call_lines(text: str, needle: str) -> list[str]:
-    return [
-        line for line in text.splitlines()
-        if needle in line and not line.lstrip().startswith(("#", "func"))
-    ]
-
-
 def function_offsets(text: str) -> list[tuple[int, str]]:
     return [
         (match.start(), match.group(1))

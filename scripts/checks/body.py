@@ -56,6 +56,6 @@ def check_body(failure: Failure) -> None:
         failure.add("body_change/api.gd must not resume an act; the act applies its own events")
 
     # A provider policy value never lives in the act itself.
-    for name in ("FORM_OFFER_PROMPT", "FORM_REVEAL_HEAT", "FORM_REVEAL_PEAK_SCORE"):
+    for name in ("REVEAL_HEAT", "REVEAL_PEAK", "REVEAL_CUE", "REVEAL_MEMORY"):
         if re.search(r"\b%s\b" % name, shape_talk):
             failure.add("the act shape talk must not own the provider policy value %s" % name)

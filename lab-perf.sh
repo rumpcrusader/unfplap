@@ -2,8 +2,9 @@
 # Run the automated perf lab (world, missionary, standing, Chrysalis) and build its report.
 # On demand only: not part of the test gate or CI; needs the live session's display.
 # Usage: ./lab-perf.sh [--baseline auto|FILE]
-# Godot 4.5, python3, ffmpeg and getcap must be on PATH. The recorder follows the screen the game
-# opens on. The video starts with the world, so the clip is the run and not the load.
+# Godot 4.5 and python3 must be on PATH. The optional recorder uses the local
+# dist/tools/ffmpeg-kmsgrab binary; getcap is only checked when it exists. The video starts with
+# the world, so the clip is the run and not the load.
 # The lab writes its raw JSON under user://; the report is copied into dist/perf/ (gitignored).
 
 set -euo pipefail
@@ -12,7 +13,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$ROOT/../.." && pwd)"
 
 BASELINE="auto"
-if [[ "${1:-}" == "--baseline" && $# -ge 2 ]]; then
+if [[ "${1:-}" == "--baseline" ]]; then
+	if [[ $# -lt 2 ]]; then
+		printf 'Usage: ./lab-perf.sh [--baseline auto|FILE]\n' >&2
+		exit 2
+	fi
 	BASELINE="$2"
 fi
 

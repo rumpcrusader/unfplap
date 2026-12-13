@@ -20,10 +20,6 @@ API_MEMBER = re.compile(
     r"^(?:const\s+([A-Z][A-Z0-9_]*)|(?:static\s+)?func\s+([A-Za-z_]\w*)|var\s+([A-Za-z_]\w*))")
 
 
-def doc_path(sid: str) -> Path:
-    return DOCS / f"{sid}.md"
-
-
 def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None = None,
                node_docs: tuple[str, ...] = NODE_DOCS,
                project_docs: tuple[str, ...] = REQUIRED_PROJECT_DOCS,

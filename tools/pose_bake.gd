@@ -10,7 +10,7 @@ extends SceneTree
 ##   ... -- --write   # bake and write the shipped asset
 ##   ... -- --check   # bake in memory and fail when the checked-in asset is stale
 ##
-## The static capture/compare functions are shared by the lab, the exporter and the tests.
+## The static capture/compare functions are shared by the pose lab and the bake test.
 
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")

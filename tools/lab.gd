@@ -1,17 +1,17 @@
 extends Node
 ## Unfplap manual test lab. Run with:
 ##   ./lab.sh
-## The session is written to last-run.log beside the script.
+## The session is written to last-run.log at the mod root.
 ##
 ## Loads only Twilight, Fluttershy, Rarity, Derpy, Applejack, Tempest Shadow, Lily Valley and
 ## Colgate, and pauses population/living-world/time plus background AI. At setup each one is moved
 ## to the spot she stood on in the world save (TEST_SPAWNS); a pony with no snapshot row falls back
 ## to the path in front of Golden Oak Library. Applejack starts as a stranger: friendship 0, no
 ## romance tier and no dating record.
-## No extra bed is spawned: use the Golden Oak guest bed in the treebrary. Generated town houses
-## skip furnishing before the loading wait; the authored library keeps its room and bed. The
-## dialogue director stays running, because it serializes replies and a stopped director leaves
-## ponies stuck "thinking".
+## No separate bed is spawned: the lab uses the library's one bed, which the game addresses as the
+## guest bed. Generated town houses skip furnishing before the loading wait; the authored library
+## keeps its room and bed. The dialogue director stays running, because it serializes replies and a
+## stopped director leaves ponies stuck "thinking".
 ##
 ## Lab hotkeys (mouse must be captured, like normal play):
 ##   - / =       lower / raise the pointed mare's romance tier (all test mares when not aiming)
@@ -29,6 +29,10 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FACE := preload("res://mods/unfplap/body/face.gd")
 const LAB_POPULATION := preload("res://world/population/pony_population_config.gd")
 const CHARACTERS := preload("res://mods/unfplap/config/profile.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
+static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab")
+
+const WORLD_WAIT_MS := 180000
 const TEST_IDS := ["twilight_sparkle", "fluttershy", "rarity", "derpy_hooves", "applejack",
 	"tempest_shadow", "lily_valley", "minuette"]
 ## Strangers start at friendship 0 (Stranger level), with no romance tier and no dating record.
@@ -59,8 +63,9 @@ const TEST_SPAWNS := {
 	"minuette": [Vector3(-35.94418716430664, -12.89651870727539, -255.7242431640625),
 		2.76523756980896],
 }
-## Starting love XP: 0 = New Couple and below the sex gate, 150 = Marefriend, 400 = Head Over
-## Hooves, 900 = the dating maximum (Soulmates still needs marriage). The -/= keys step these.
+## Starting love XP: 0 = New Couple and below the default Marefriend floor, 150 = Marefriend,
+## 400 = Head Over Hooves, 900 = the dating maximum (Soulmates still needs marriage). The -/= keys
+## step these.
 const TEST_ROMANCE := {
 	"twilight_sparkle": 150,
 	"fluttershy": 400,
@@ -86,20 +91,19 @@ const SETUP_ACTIONS := [
 	"pause PrincessVisits, TrixieShow, DayRunner, NightRest and StuckRescue",
 	"pause TimeOfDay",
 	"skip generated house furnishing; the authored library keeps its room and bed",
-	"set friendship >= 500, neutral mood and idle for every test pony except the strangers",
-	"set romance tier and dating record only for the adult test mares that are not strangers",
+	"set friendship >= 500 for the non-strangers; romance and dating only for the non-strangers",
+	"give every test pony a neutral mood and a standing idle; a stranger keeps friendship 0",
 	"clear the adult test mares' long-term act history",
-	"spawn no bed; use the Golden Oak guest bed",
+	"spawn no bed; use the library's bed through its guest alias",
+	"turn on the shared debug gate so the wheel and act debug lines work",
 ]
 
 var game: Node
-var _done := false
 var _old_opening := ""
+var _opening_saved := false
 var _settings: Node
 var _furnishing_trimmed := false
-## The simulation half of `_stop_standard_systems()` is idempotent across the stress lab's
-## roster wait and the normal lab's final setup.
-var _standard_systems_stopped := false
+var _population_restricted := false
 ## The player's Max nearby ponies cap; -1 when the lab has not lifted it.
 var _old_nearby := -1
 ## Shift+[ / ] review cursor over the full adult mare roster.
@@ -121,6 +125,7 @@ func _ready() -> void:
 	_settings = get_node_or_null("/root/Settings")
 	if _settings != null:
 		_old_opening = str(_settings.get_value("world/opening"))
+		_opening_saved = true
 		_settings.set_value("world/opening", "skip")
 		_lift_nearby_cap()
 	print("[unfplap test] ready game=%s" % str(game))
@@ -128,13 +133,14 @@ func _ready() -> void:
 
 
 func run() -> void:
+	L.set_debug(true)
 	print("[unfplap test] lab start game=%s" % str(game))
 	_log_action("lab setup actions", PackedStringArray(SETUP_ACTIONS))
 	if not await _wait_for_world():
+		_cleanup()
 		return
 	await _skip_arrival_tutorial()
-	if _settings != null:
-		_settings.set_value("world/opening", _old_opening)
+	_restore_opening()
 	_restrict_population()
 	_stop_standard_systems()
 	_restore_nearby_cap()
@@ -142,11 +148,12 @@ func run() -> void:
 	var ponies := _test_ponies()
 	if ponies.is_empty():
 		print("[unfplap test] no test ponies loaded")
+		_cleanup()
 		return
 	_setup_ponies(ponies)
-	_done = true
+	_print_facts()
 	var bed := _treebrary_bed()
-	print("[unfplap test] bed=none spawned; treebrary guest bed=%s" % (
+	print("[unfplap test] bed=none spawned; library guest bed=%s" % (
 		str(bed.global_position) if is_instance_valid(bed) else "missing"))
 	print("[unfplap test] E sit, Ctrl lie back; test ponies placed on their saved standing spots")
 	print("[unfplap test] -/= romance tier, 9/0 anger mood, wheel Sex ready / Bed cuddle, Shift+[ / ] cycle mares")
@@ -158,7 +165,8 @@ func _wait_for_world() -> bool:
 	# coroutine is still spawning residents behind "Waking up the ponies…"; stopping population
 	# early freezes that loop and the screen waits forever at "2 out, 39 to go".
 	var waiting_logged := false
-	for i in 3600:
+	var deadline := Time.get_ticks_msec() + WORLD_WAIT_MS
+	while Time.get_ticks_msec() < deadline:
 		if not is_instance_valid(game):
 			var scene := get_tree().current_scene
 			if scene != null and scene.get("world_context") != null:
@@ -172,8 +180,7 @@ func _wait_for_world() -> bool:
 				waiting_logged = true
 				print("[unfplap test] waiting for the world loading screen to finish")
 			if not loading and is_instance_valid(game.get("player")) \
-					and is_instance_valid(game.get("world_context")) \
-					and not _test_ponies().is_empty():
+					and is_instance_valid(game.get("world_context")):
 				return true
 		await get_tree().process_frame
 	print("[unfplap test] world did not become ready game=%s player=%s ctx=%s" % [
@@ -227,7 +234,7 @@ func _restore_nearby_cap() -> void:
 ## Ponyville here, because membership in TEST_IDS alone never spawns anybody. The edit is in
 ## memory only; population.json is not saved.
 func _restrict_population() -> void:
-	if not is_instance_valid(game):
+	if _population_restricted or not is_instance_valid(game):
 		return
 	var population: Variant = game.get("population")
 	if not is_instance_valid(population):
@@ -254,6 +261,7 @@ func _restrict_population() -> void:
 		print("[unfplap test] population restricted to %s (removed %d)" % [
 			", ".join(PackedStringArray(TEST_IDS)), removed.size()])
 	_place_missing_test_spawns(population)
+	_population_restricted = true
 
 
 ## A test pony whose home point sits outside the 240 m activation radius never spawns, because
@@ -360,16 +368,11 @@ func _prune_population() -> void:
 		print("[unfplap test] despawned non-test pony %s" % str(id))
 
 
-## `pause_population = false` leaves the streamer running while everything else stops. The stress
-## lab uses that between the loading screen and the end of its roster wait, so a slow spawn does
-## not keep the full town simulation running at 13 fps.
-func _stop_standard_systems(pause_population := true) -> void:
-	if pause_population and is_instance_valid(game.get("population")):
+## The simulation half of setup. Called once after the world loads.
+func _stop_standard_systems() -> void:
+	if is_instance_valid(game.get("population")):
 		game.get("population").set_physics_process(false)
 		game.get("population").set_process(false)
-	if _standard_systems_stopped:
-		return
-	_standard_systems_stopped = true
 	# The dialogue director must keep processing: it serializes every reply, so stopping it
 	# leaves a pony stuck in "thinking" forever and blocks all later conversation. Silence the
 	# world's own AI instead by switching this session to usage "talk": ambient group chatter,
@@ -399,6 +402,32 @@ func _stop_standard_systems(pause_population := true) -> void:
 		clock.set("paused", true)
 
 
+## The one line the lab prints for a reproducible session.
+func _print_facts() -> void:
+	var quality: Node = get_node_or_null("/root/Quality")
+	var season := "?"
+	var season_state: Node = game.get_node_or_null("SeasonState") if is_instance_valid(game) else null
+	if season_state != null and season_state.has_method("season"):
+		season = str(season_state.call("season"))
+	print("[unfplap test] facts world=%s size=%s anatomy=%s estrus=%s promiscuity=%s quality=%s season=%s" % [
+		str(game.get("context_world_id")) if is_instance_valid(game) else "?",
+		C.pony_size, C.anatomy_mode, str(C.estrus_cycle), C.promiscuity,
+		str(quality.get("preset")) if quality != null else "?", season])
+
+
+func _restore_opening() -> void:
+	if not _opening_saved or not is_instance_valid(_settings):
+		return
+	_settings.set_value("world/opening", _old_opening)
+	_opening_saved = false
+
+
+func _cleanup() -> void:
+	_restore_opening()
+	_restore_nearby_cap()
+
+
+## The test ponies' own setup: clear a stale act/cuddle, neutral mood and a standing idle.
 func _setup_ponies(ponies: Array) -> void:
 	var impressions := _impressions()
 	var xp: Dictionary = {}
@@ -446,6 +475,8 @@ func _setup_ponies(ponies: Array) -> void:
 			_set_dating_record(pony)
 		if stranger:
 			_forget_meeting(pony)
+		_clear_busy(pony)
+		WORLD.release_rest(pony)
 		_set_mood(pony, "neutral")
 		_make_idle(pony, true)
 		var spawn := "saved"
@@ -690,7 +721,7 @@ func _cycle_lab_mare_async(step: int) -> void:
 
 
 ## The eight starters first, then every other adult mare the population catalogue can spawn in
-## the mod's settings order. Cached for the session.
+## the profile's alphabetical order. Cached for the session.
 func _cycle_ids() -> Array[String]:
 	if not _cycle_ids_cache.is_empty():
 		return _cycle_ids_cache
@@ -727,22 +758,26 @@ func _restore_previous_review(next_id: String) -> void:
 	print("[unfplap test] cycle returned %s to her saved spot" % id)
 
 
-## The live actor for an id, or null. `game.mares` holds every spawned resident.
+## The live actor for an id, or null. `WORLD.mares()` holds every spawned resident.
 func _find_live_pony(id: String) -> Node3D:
-	if id.is_empty() or not is_instance_valid(game):
+	if id.is_empty():
 		return null
-	var list: Variant = game.get("mares")
-	if list is Array:
-		for node: Variant in list:
-			if is_instance_valid(node) and _pony_id(node) == id:
-				return node as Node3D
+	for node: Node3D in WORLD.mares():
+		if is_instance_valid(node) and _pony_id(node) == id:
+			return node
 	return null
 
 
 func _review_in_act() -> bool:
 	if is_instance_valid(_review_mare) and _review_mare.has_meta("sex_active"):
 		return true
-	return is_instance_valid(_extra_mare) and _extra_mare.has_meta("sex_active")
+	if is_instance_valid(_extra_mare) and _extra_mare.has_meta("sex_active"):
+		return true
+	for id: String in TEST_IDS:
+		var pony := _find_live_pony(id)
+		if is_instance_valid(pony) and pony.has_meta("sex_active"):
+			return true
+	return false
 
 
 ## Despawn the one non-starter kept for review, unless it is the mare being kept. The in-memory
@@ -882,8 +917,7 @@ func _bring_to_anon(pony: Node3D) -> void:
 	var body: Variant = game.get("player")
 	if not is_instance_valid(body) or not body is Node3D:
 		return
-	var view: Variant = game.call("_find_camera", body) \
-		if game.has_method("_find_camera") else null
+	var view: Camera3D = WORLD.camera()
 	var forward: Vector3 = -(view as Camera3D).global_basis.z \
 		if is_instance_valid(view) else -(body as Node3D).global_basis.z
 	forward.y = 0.0
@@ -1080,21 +1114,13 @@ func _adult_test_ponies() -> Array:
 
 
 func _impressions() -> Node:
-	if not is_instance_valid(game):
-		return null
-	var context: Variant = game.get("world_context")
-	if not is_instance_valid(context):
-		return null
-	var impressions: Variant = context.get("impressions")
-	return impressions as Node if is_instance_valid(impressions) else null
+	var director: Variant = WORLD.director()
+	return director.impressions() if director != null else null
 
 
 func _love_name(pony: Node3D, id: String) -> String:
-	var rel: Variant = pony.get_meta("relationship_runtime")
-	if rel == null or not is_instance_valid(rel) or not rel.has_method("ladder"):
-		return "?"
-	var love: Dictionary = rel.call("ladder", id).get("love", {})
-	return str(love.get("name", "?"))
+	var rel: Variant = WORLD.relationship()
+	return rel.love_name(pony, id) if rel != null else "?"
 
 
 func _set_dating_record(pony: Node3D) -> String:
@@ -1191,6 +1217,8 @@ func _upright(pony: Node3D) -> void:
 
 
 func _make_idle(pony: Node3D, stand: bool) -> String:
+	if not is_instance_valid(pony):
+		return "none"
 	var notes := PackedStringArray()
 	var nav: Node = pony.get_node_or_null("Navigator")
 	if nav != null:
@@ -1217,6 +1245,8 @@ func _make_idle(pony: Node3D, stand: bool) -> String:
 
 
 func _clear_busy(pony: Node3D) -> String:
+	if not is_instance_valid(pony):
+		return "none"
 	var notes := PackedStringArray()
 	var session: Node = pony.get_node_or_null("CuddleSession")
 	var blend := 0.0
@@ -1309,10 +1339,9 @@ func _treebrary_bed() -> Node3D:
 
 
 func _view_camera() -> Camera3D:
-	if is_instance_valid(game) and game.has_method("_find_camera"):
-		var found: Variant = game.call("_find_camera", game.get("player"))
-		if found is Camera3D and is_instance_valid(found):
-			return found as Camera3D
+	var found := WORLD.camera()
+	if is_instance_valid(found):
+		return found
 	var camera := get_viewport().get_camera_3d()
 	return camera if camera is Camera3D else null
 
@@ -1366,4 +1395,4 @@ func _aim_cone_target(view: Camera3D) -> Node3D:
 
 
 func _exit_tree() -> void:
-	pass
+	_cleanup()

@@ -63,9 +63,10 @@ tree's `node.gd` contract plus private modules, a pure table two systems share l
 and the act keeps its one state, its one transition per physics step, its finish order and its one
 lock release. File size is reported as a smell, never as a cap.
 
-The checker owns the rule roster: read it before changing the tree it guards. Every rule has both
-directions in its self-test, and the ledgers may only shrink. Its maintenance modes — one rule
-group, the graph, the surface audit and the ledger writers — run on the checker itself.
+The checker owns the rule roster: read it before changing the tree it guards. Every rule with a
+fixture has both directions in its self-test; the live-tree rules are checked against the current
+source, and the ledgers may only shrink. Its maintenance modes — one rule group, the graph, the
+surface audit and the ledger writers — run on the checker itself.
 
 ## Body access gate
 

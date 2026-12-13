@@ -23,9 +23,6 @@ TESTS = ROOT / "tests"
 
 SOURCE_SKIP_DIRS = {
     ".git", "dist", "assets", "sources", "tests", "tools", "scripts", "docs", ".godot",
-    # Local scaffold under review: pose/ is in .git/info/exclude and has no module owner yet.
-    # Remove this skip when the module is unignored and registered as a module in owner_of().
-    "pose",
 }
 # Every `.gd` in the repository: only the generated and fetched trees are not source, plus the
 # local redesign workspace `.gitignore` excludes.
@@ -214,14 +211,6 @@ def service_ids() -> list[str]:
 
 
 SERVICES = service_ids()
-
-
-def node_root_of(path: str) -> str:
-    """The node tree a shipped path belongs to, or ""."""
-    for root in (ACT_ROOT,) + NODE_ROOTS:
-        if path.startswith(root + "/"):
-            return root
-    return ""
 
 
 def is_node_contract(path: str) -> bool:

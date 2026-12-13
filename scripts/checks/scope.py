@@ -326,7 +326,6 @@ def check_scope_node_contracts(failure: Failure) -> None:
 
 
 def attach_failures(path: str, text: str, expected: dict[str, str],
-                    helper: str = WORLD_HELPER,
                     function: str = WORLD_ROOT) -> list[str]:
     """The root preloads, constructs and attaches every Node service of its scope, and names it."""
     out: list[str] = []
@@ -469,7 +468,7 @@ def check_scope_attachment(failure: Failure) -> None:
     failure.extend(child_site_failures(
         "main.gd", main_text, {"_attach", "_add_node", "_make_act", "_on_player"}))
     failure.extend(attach_failures(
-        "main.gd", main_text, entry_facades(main_text), WORLD_HELPER, WORLD_ROOT))
+        "main.gd", main_text, entry_facades(main_text), WORLD_ROOT))
     failure.extend(plain_facade_failures("main.gd", main_text, PLAIN_FACADES, WORLD_ROOT))
 
 

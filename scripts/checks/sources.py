@@ -17,7 +17,6 @@ SETTINGS_DECLARATION = re.compile(
 CHANGELINGS_VOCAB = re.compile(
     r"chrysalis|shoeshine|queen_chrysalis|chrysalis_own", re.IGNORECASE)
 CHANGELINGS_SOURCE = "integrations/changelings"
-CHANGELINGS_CATALOG = {"config/roster.gd"}
 
 
 def check_sources(failure: Failure) -> None:
@@ -26,7 +25,7 @@ def check_sources(failure: Failure) -> None:
     # The base mechanism never names the installed provider's characters or its mesh marker.
     for path in shipped_sources():
         name = rel(path)
-        if name.startswith(CHANGELINGS_SOURCE) or name in CHANGELINGS_CATALOG:
+        if name.startswith(CHANGELINGS_SOURCE):
             continue
         match = CHANGELINGS_VOCAB.search(read_text(str(path)))
         if match:

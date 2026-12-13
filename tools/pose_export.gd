@@ -1,5 +1,5 @@
 extends SceneTree
-## Dev-only: exports the pose authored in `pose_lab.tscn` to the runtime JSON and verifies the
+## Dev-only: exports the pose authored in the pose lab to the runtime JSON and verifies the
 ## round trip, the moved-frame runtime apply and the four size cases. It is the command-line twin
 ## of the lab's **Save pose** button.
 ##
@@ -7,10 +7,10 @@ extends SceneTree
 ##   ... -- --out user://pose_export_check.json --check   # scratch file, do not touch the asset
 ##   ... -- --pose bed_facesit --check                    # check another shipped pose
 ##
-## The shipped `poses/missionary_pose.json` is only overwritten by the C4 conversion commit; the
-## gate runs with `--out`/`--check`. It never ships: `tools/` is outside the pack.
+## The shipped `act/pose/missionary_pose.json` is only overwritten with `--out`; the check path
+## writes a scratch file. This tool never ships: `tools/` is outside the pack.
 
-const LAB := preload("res://mods/unfplap/tools/pose_lab.tscn")
+const LAB := preload("res://mods/unfplap/tools/pose_lab.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
 const BODY_BONES := AUTHORED.PONY_BONES
 const SIZES := [1.0, 1.35, 1.7, 2.3]
@@ -24,7 +24,8 @@ func run() -> void:
 	var args := _args()
 	var pose_id := str(args.get("pose", "missionary"))
 	var pose_path := "res://mods/unfplap/act/pose/%s_pose.json" % pose_id
-	var lab: Node = LAB.instantiate()
+	var lab: Node = LAB.new()
+	lab.name = "PoseLab"
 	root.add_child(lab)
 	await process_frame
 	lab.set("pose_id", pose_id)
@@ -60,7 +61,7 @@ func run() -> void:
 
 	var moved := _apply_runtime(check, before, lab_frame, out_path)
 	print("[pose_export] runtime apply worst=%.5f m %s" % [moved, worst_name])
-	var sized := _four_sizes(check, lab_frame, out_path)
+	var sized := _four_sizes(check, out_path)
 	print("[pose_export] four-size worst=%.5f m / %.4f deg %s" % [
 		sized["position"], sized["rotation"], sized["name"]])
 	var ok := worst <= 0.001 and moved <= 0.001 \
@@ -107,7 +108,7 @@ func _apply_runtime(scene: Node, authored: Dictionary, lab_frame: Transform3D,
 ## The body pose is size-invariant: placing the same asset at the four shipped sizes changes the
 ## root and the contact, never the hips-relative bone pose. The rig pivot carries `body_scale`, so
 ## the skeleton-space root pose stays orthonormal.
-func _four_sizes(scene: Node, lab_frame: Transform3D, path: String) -> Dictionary:
+func _four_sizes(scene: Node, path: String) -> Dictionary:
 	var sk: Variant = scene.get("_pony_skel")
 	if not sk is Skeleton3D:
 		return {"position": INF, "rotation": INF, "name": "no skeleton"}
@@ -159,13 +160,13 @@ func _four_sizes(scene: Node, lab_frame: Transform3D, path: String) -> Dictionar
 			var qb := b.basis.orthonormalized().get_rotation_quaternion().normalized()
 			worst_deg = maxf(worst_deg, rad_to_deg(qa.angle_to(qb)))
 	pony.transform = original
-	return {"position": worst_pos, "rotation": worst_deg, "name": worst_name,
-		"frame": lab_frame}
+	return {"position": worst_pos, "rotation": worst_deg, "name": worst_name}
 
 
 ## A scene with the saved pose adopted, in the tree so global transforms resolve.
 func _open(path: String) -> Node:
-	var scene: Node = LAB.instantiate()
+	var scene: Node = LAB.new()
+	scene.name = "PoseLab"
 	root.add_child(scene)
 	await process_frame
 	scene.call("_adopt_or_build")

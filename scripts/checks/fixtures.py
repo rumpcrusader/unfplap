@@ -143,7 +143,6 @@ FORBIDDEN = (
     ("shared/x.gd", "res://world/life/player_form.gd"),
     ("shared/x.gd", "world/privacy_rules.gd"),
     ("shared/x.gd", "world/api.gd"),
-    ("shared/mods.gd", "world/api.gd"),
     ("shared/act_face.gd", "res://world/characters/hybrid_mare/face_poses.gd"),
     ("debug/x.gd", "world/privacy_rules.gd"),
     ("config/api.gd", "world/api.gd"),
@@ -372,9 +371,9 @@ CROSS_CASES = (
      {"world/x.gd": "world", "dialogue/api.gd": "process"},
      'const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")\n',
      {"dialogue/api.gd": "process"}, set(), None),
-    ("cross-scope public record", "act/node.gd",
-     {"act/node.gd": "world", "world/handles.gd": "world"},
-     'const HANDLES := preload("res://mods/unfplap/world/handles.gd")\n',
+    ("cross-scope public provider", "act/node.gd",
+     {"act/node.gd": "world", "body_change/source.gd": "process"},
+     'const SOURCE := preload("res://mods/unfplap/body_change/source.gd")\n',
      {}, set(), None),
     ("cross-scope private preload", "act/node.gd",
      {"act/node.gd": "world", "dialogue/private/act_lines.gd": "process"},
@@ -729,9 +728,6 @@ BODY_ACCESS_CASES = (
     ("player visible body", "act/x.gd",
      PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.visible_body()\n",
      ["player.visible_body"]),
-    ("body affection", "act/x.gd",
-     BODY_ACCESS_ALIAS + "func f(body: Body) -> void:\n\tbody.affection()\n",
-     ["body.affection"]),
     ("player affection", "act/x.gd",
      PLAYER_ACCESS_ALIAS + "func f(player: PlayerBody) -> void:\n\tplayer.affection()\n",
      ["player.affection"]),
@@ -799,8 +795,6 @@ BODY_SWAP_CASES = (
      "class Swap:\n\tpass\n", "one body retarget path"),
     ("hooks outside the types", "act/node.gd",
      "class Hooks:\n\tpass\n", "one body retarget path"),
-    ("hooks in the handover types", "act/handover/types.gd",
-     "class Hooks:\n\tpass\n", None),
     ("second lifecycle definition", "act/body/legacy.gd",
      "func resume_after_swap() -> void:\n\tpass\n", "only act/body/session.gd"),
     ("body resume hook", "act/body/legacy.gd",
@@ -809,23 +803,23 @@ BODY_SWAP_CASES = (
      "func resume_body(ctx: Context) -> void:\n\tpass\n", None),
 )
 BODY_RESUME_CASES = (
-    ("one act resume", "act/body/session.gd",
-     "func resume_after_swap() -> void:\n\tpass\n", None),
+    ("no second act resume", "act/node.gd",
+     "func f() -> void:\n\tpass\n", None),
     ("second act resume", "act/node.gd",
      "func resume() -> bool:\n\treturn true\n",
      "act/body/session.gd owns the one resume_after_swap()"),
 )
 BODY_RAW_WORLD_CASES = (
     ("raw world in body package", "body/body.gd",
-     "func pony(node: Node3D) -> void:\n\tvar view := World.pony(node)\n", None),
+     "func f(node: Node3D) -> void:\n\tvar view := World.navigator(node)\n", None),
     ("node construction exception", "act/node.gd",
      "func _build() -> void:\n\t_ctx.player = "
      "PlayerBody.new(World.player_rig(), World.player_body())\n", None),
-    ("raw pony in camera", "act/camera/camera.gd",
-     "func enter() -> void:\n\tvar view := World.pony(pony)\n",
+    ("raw player body in camera", "act/camera/camera.gd",
+     "func enter() -> void:\n\tvar view := World.player_body()\n",
      "the body handle owns the world views"),
-    ("raw WORLD pony in progress", "act/states/progress.gd",
-     "func update() -> void:\n\tvar view := WORLD.pony(mare)\n",
+    ("raw player body in progress", "act/states/progress.gd",
+     "func update() -> void:\n\tvar view := World.player_body()\n",
      "the body handle owns the world views"),
     ("raw navigator in hold", "act/hold.gd",
      "func claim_nav() -> void:\n\tvar view := World.navigator(pony)\n",
@@ -834,9 +828,9 @@ BODY_RAW_WORLD_CASES = (
      "func _build() -> void:\n\t_ctx.player = "
      "PlayerBody.new(World.player_rig(), World.player_body())\n"
      "\t_ctx.mare = World.player_body()\n", "the body handle owns the world views"),
-    ("raw player form in start", "act/states/start.gd",
+    ("raw player body in start", "act/states/start.gd",
      "func _read_profile(ctx: T.Context) -> void:\n"
-     "\tctx.metrics.player_pony = World.player_is_pony()\n",
+     "\tctx.metrics.player_pony = World.player_body() != null\n",
      "the body handle owns the world views"),
 )
 BODY_MANIFEST_CASES = (
@@ -1167,7 +1161,10 @@ PRELOAD_CASES = (
     ("asset preload in a function", "extends RefCounted\n## Header.\n\nfunc make():\n"
      "\treturn preload(\"res://a.wav\")\n", 1),
 )
-INLINE_CASE_COUNT = len(DOC_CASES) + 2
+INLINE_CASE_COUNT = len(DOC_CASES)
+# The two loops below run a fixed number of checks and are not table-backed.
+REEXPORT_CASE_COUNT = 3
+GAME_ACCESS_CASE_COUNT = 6
 
 
 def docs_fixture(root: Path, services: list[str], extra_docs: tuple[str, ...],
@@ -1422,7 +1419,7 @@ def scope_cases() -> int:
         failures += expect(label, construction_failures(path, text, scopes), wanted)
     for label, path, text, expected, wanted in ATTACH_CASES:
         failures += expect(
-            label, attach_failures(path, text, expected, "_attach", "_build"), wanted)
+            label, attach_failures(path, text, expected, "_build"), wanted)
     for label, path, text, plain, wanted in PLAIN_CASES:
         failures += expect(
             label, plain_facade_failures(path, text, plain, "_build"), wanted)
@@ -1743,5 +1740,6 @@ def main() -> int:
         + act_case_count() + body_case_count() + component_case_count()
         + body_access_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
-        + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)))
+        + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)
+        + REEXPORT_CASE_COUNT + GAME_ACCESS_CASE_COUNT))
     return 0

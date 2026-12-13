@@ -1,10 +1,9 @@
 extends SceneTree
 ## Dev-only: runs the real missionary recipe on the real pony rig, with the authored base pose, and
 ## checks that the runtime path (base + overlays) lands where the pose says it should, in an
-## arbitrary bed frame. This is the headless half of the in-game pose check.
+## arbitrary bed frame.
 ##
 ##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_runtime_check.gd
-##   ... -- --pose bed_facesit
 ##
 ## It never ships: `tools/` is outside the pack.
 
@@ -33,8 +32,6 @@ const OVERLAY_BONES := ["pony_neck1", "pony_neck2"]
 
 class FakeMare:
 	extends Node3D
-	var joint_limits: Variant = null
-	var body_scale := 1.0
 
 
 func _initialize() -> void:

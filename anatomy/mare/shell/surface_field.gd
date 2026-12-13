@@ -21,7 +21,7 @@ const PONUT_SHAPE := "ponut_scale"
 static var _cache: Dictionary = {}
 
 
-## The built field, typed so the controller and the service share one signature.
+## The built field, typed so the surface model and the node's surface view share one signature.
 class Field extends RefCounted:
 	var field: PackedFloat32Array
 	var domain: Rect2

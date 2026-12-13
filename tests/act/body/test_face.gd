@@ -10,11 +10,14 @@ const BODY_FACE := preload("res://mods/unfplap/body/face.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
-const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const GameExpressions := preload("res://world/characters/hybrid_mare/hybrid_expressions.gd")
-const GameMouth := preload("res://world/characters/openpony/pony_mouth.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
+const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
+const FAKE_FACE_NODES := preload("res://mods/unfplap/tests/support/fakes/fake_face_nodes.gd")
+
+const FakePose := FAKE_POSE.FakePose
+const FakeMouth := FAKE_MOUTH
+const FakeHead := FAKE_FACE_NODES.FakeHead
 
 const MARE_ID := "face_mare"
 
@@ -54,26 +57,7 @@ class FakeExpressions extends GameExpressions:
 		flusters += 1
 
 
-## The head's mouth rig the kiss's two shapes and the held viseme are written on.
-class FakeMouth extends GameMouth:
-	var writes: Array[String] = []
-	var visemes: Array[String] = []
-	var clears := 0
-
-	func set_expression(name: String, amount: float, _blend := -1.0) -> void:
-		writes.append("%s=%.2f" % [name, amount])
-
-	func set_viseme(letter: String, _blend := -1.0) -> void:
-		visemes.append(letter)
-
-	func clear(_blend := -1.0) -> void:
-		clears += 1
-
-
-class FakeHead extends Node:
-	var mouth: Variant = null
-
-
+## The body the face reads its controller and head through.
 class FakePony extends Node3D:
 	var expressions: Variant = null
 	var head: Variant = null
@@ -92,92 +76,6 @@ class FakeKiss extends KISS:
 
 	func amount() -> float:
 		return amount_value
-
-
-## The pose family the face's kiss layer gates on, with the full abstract surface a suite builds.
-class FakePose extends PT.Pose:
-	var handle := POSE_VIEW.new()
-	var family_name := "bed"
-	var pose := ""
-
-	func request(_pose_id: String) -> bool:
-		return true
-	func exit() -> bool:
-		return false
-	func update(_dt: float) -> void:
-		pass
-	func present() -> void:
-		pass
-	func steady() -> bool:
-		return true
-	func idle() -> bool:
-		return true
-	func view() -> PT.PoseView:
-		return handle
-	func family() -> String:
-		return family_name
-	func pose_id() -> String:
-		return pose
-	func sway_offset() -> Vector3:
-		return Vector3.ZERO
-	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
-		return false
-	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
-		pass
-	func bind_body(_mare: Node3D) -> void:
-		pass
-	func unmount_body() -> void:
-		pass
-	func rebind_contacts(_view: PT.PoseView) -> void:
-		pass
-	func bind_ctx(_ctx: T.Context) -> void:
-		pass
-	func tail() -> PT.PoseTail:
-		return null
-	func act_body() -> PT.PoseActBody:
-		return null
-	func readiness() -> PT.PoseReadiness:
-		return null
-	func diagnostics() -> PT.PoseDiagnostics:
-		return null
-	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
-		return null
-	func request_command(_command_id: String) -> bool:
-		return false
-	func snapshot_bones() -> void:
-		pass
-	func restore_bones() -> void:
-		pass
-	func write_render_frame(_body_scale: float) -> void:
-		pass
-	func follow_space(_family: String) -> void:
-		pass
-	func set_head_back(_value: float) -> void:
-		pass
-	func aim_look(_point: Vector3, _climaxing: bool) -> void:
-		pass
-	func trigger_ear_twitch(_impact: float) -> void:
-		pass
-	func stance_neck_point() -> Vector3:
-		return Vector3.INF
-	func settle() -> void:
-		pass
-	func fade_out() -> void:
-		pass
-	func apply_live_settings() -> void:
-		pass
-	func reload_authored(_candidate := "") -> String:
-		return ""
-	func release_mouth_contact() -> void:
-		pass
-	func pose_changed() -> void:
-		pass
-	func leave_pose_start() -> void:
-		pass
-	func leave_pose_body() -> void:
-		pass
-	func release_pose() -> void:
-		pass
 
 
 var _pony: FakePony
@@ -217,7 +115,7 @@ func run() -> void:
 	_check_enter()
 	_check_clock()
 	_check_kiss_layer()
-	_check_mouth_hold()
+	_check_mouth_exit()
 	_check_glance_face()
 	_check_pose_face()
 	_check_line_face()
@@ -287,24 +185,18 @@ func _check_kiss_layer() -> void:
 	check_eq(_expressions.releases.size(), before + 1, "a second zero writes nothing")
 
 
-func _check_mouth_hold() -> void:
+## Her body face owns the held viseme; the act's face part releases it on exit and has no mouth
+## verbs of its own.
+func _check_mouth_exit() -> void:
 	var face := _face()
-	face.set_mouth_viseme("D")
-	check_eq(_mouth.visemes, ["D"], "the act face holds the letter on her body face")
-	_mouth.visemes.clear()
-	face.hold_mouth()
-	check_eq(_mouth.visemes, ["D"], "the act face re-asserts the held viseme")
-	face.set_mouth_viseme("")
-	check_eq(_mouth.clears, 1, "the empty letter releases the viseme through her body face")
-	_mouth.visemes.clear()
-	face.hold_mouth()
-	check(_mouth.visemes.is_empty(), "a released act face holds no viseme")
-	face.set_mouth_viseme("A")
+	face.body.face().set_viseme("A")
+	check_eq(_mouth.visemes, ["A"], "her body face holds the letter on her mouth")
+	var clears := _mouth.clears
 	face.exit()
-	check_eq(_mouth.clears, 2, "exit clears the held viseme")
+	check_eq(_mouth.clears, clears + 1, "exit clears the held viseme through her body face")
 	_mouth.visemes.clear()
-	face.hold_mouth()
-	check(_mouth.visemes.is_empty(), "an exited act face re-asserts nothing")
+	face.body.face().hold_viseme()
+	check(_mouth.visemes.is_empty(), "an exited act face leaves no held viseme to re-assert")
 
 
 ## A glance wears the game's affectionate face without the act's stare covering its eyes. A spoken

@@ -57,7 +57,7 @@ uniform vec4 coat_color: source_color;
 uniform vec4 coat_shadow: source_color;
 uniform vec3 sway_left = vec3(0.0);
 uniform vec3 sway_right = vec3(0.0);
-// integration: the generated teats (anatomy/udder.gd) carry their own sway weight in CUSTOM0.x,
+// integration: the generated teats (anatomy/mare/parts/udder.gd) carry their own sway weight in CUSTOM0.x,
 // 0 at the base and 1 at the tip, so the tips swing and the base stays on her belly.
 uniform float sway_custom = 0.0;
 // integration: the skin strip is trimmed by UV.x along her midline.

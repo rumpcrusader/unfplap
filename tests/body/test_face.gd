@@ -8,8 +8,12 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const FACE := preload("res://mods/unfplap/body/face.gd")
 const GameExpressions := preload("res://world/characters/hybrid_mare/hybrid_expressions.gd")
-const GameBoop := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
-const GameMouth := preload("res://world/characters/openpony/pony_mouth.gd")
+const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
+const FAKE_FACE_NODES := preload("res://mods/unfplap/tests/support/fakes/fake_face_nodes.gd")
+
+const FakeMouth := FAKE_MOUTH
+const FakeHead := FAKE_FACE_NODES.FakeHead
+const FakeBoop := FAKE_FACE_NODES.FakeBoop
 
 
 ## The game's expression controller as the face writes it: the touch layer, the stare, the fluster
@@ -47,42 +51,7 @@ class FakeExpressions extends GameExpressions:
 		flusters += 1
 
 
-## The head's mouth rig the kiss's two shapes and the viseme hold are written on.
-class FakeMouth extends GameMouth:
-	var writes: Array[String] = []
-	var visemes: Array[String] = []
-	var clears := 0
-
-	func set_expression(name: String, amount: float, _blend := -1.0) -> void:
-		writes.append("%s=%.2f" % [name, amount])
-
-	func set_viseme(letter: String, _blend := -1.0) -> void:
-		visemes.append(letter)
-
-	func clear(_blend := -1.0) -> void:
-		clears += 1
-
-
-class FakeHead extends Node:
-	var mouth: Variant = null
-
-
-## The blush sustainer: the sustained amount, its own heart burst and the nose the mouth point reads.
-class FakeBoop extends GameBoop:
-	var amount := -1.0
-	var bursts := 0
-	var nose := Vector3.INF
-
-	func sustain_blush(value: float = 1.0) -> void:
-		amount = value
-
-	func celebrate() -> void:
-		bursts += 1
-
-	func nose_world() -> Vector3:
-		return nose
-
-
+## The body the face reads its controller, head, mouth and blush sustainer through.
 class FakePony extends Node3D:
 	var expressions: Variant = null
 	var head: Variant = null

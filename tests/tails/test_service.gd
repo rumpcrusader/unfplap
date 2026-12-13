@@ -1,14 +1,13 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The tails service lifecycle: the private seat and hide nodes, the roster's present/withdraw
-## handshake, the idempotent repeat and the settings-driven hide switch. The seat's row math is
-## `test_tail_seat.gd`.
+## The tails service lifecycle: the private seat node, the roster's present/withdraw handshake and
+## the idempotent repeat. The seat's row math is `test_tail_seat.gd`; the debug hide switch belongs
+## to the debug service and its suite.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/tails/test_service.gd
 
 const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const TAIL_SEAT := preload("res://mods/unfplap/tails/seat.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
 class FakeIdentity extends "res://mods/unfplap/tests/support/fakes/fake_identity.gd":
@@ -54,7 +53,6 @@ func run() -> void:
 	var tails: TAILS = TAILS.new()
 	root.add_child(tails)
 	check(tails.get("_seat") is TAIL_SEAT, "the service owns its private seat")
-	check(tails.get("_visibility") is Node, "the service owns its private hide node")
 
 	var pony := _rigged_pony("tails_service_mare", true)
 	var handle := BODY_HANDLE.for_id("tails_service_mare", pony)
@@ -75,29 +73,24 @@ func run() -> void:
 	check(pending.has(late), "a late dock queues the seat retry")
 	tails.present(late_handle, late)
 	check(pending.size() == 1, "a repeated present never queues a second retry")
-	tails.refresh_for(late)
-	check(pending.has(late), "refreshing an unseated pony leaves its retry alone")
 
 	tails.withdraw(late)
 	check(not pending.has(late), "withdraw drops the retry")
 	tails.withdraw(late)
 	check(not tails.can_seat(null), "a null pony is not seatable")
 
-	var before := C.debug_hide_tails
-	C._set_value("debug_hide_tails", true)
-	tails.refresh_all()
-	check(bool((tails.get("_visibility") as Node).get("_on")),
-		"refresh_all pushes the hide switch on")
-	C._set_value("debug_hide_tails", before)
-	tails.refresh_all()
-	check(not bool((tails.get("_visibility") as Node).get("_on")),
-		"refresh_all pushes the hide switch off again")
+	# A pony freed while its retry is queued is dropped by a later withdraw, not handed on.
+	var freed := _rigged_pony("tails_freed_mare", false)
+	var freed_handle := BODY_HANDLE.for_id("tails_freed_mare", freed)
+	tails.present(freed_handle, freed)
+	check(pending.has(freed), "the freed pony queues its own retry")
+	freed.free()
+	tails.withdraw(late)
+	check(pending.is_empty(), "withdraw drops a freed pony's queued retry")
 
-	tails.on_world(null)
 	tails.on_world_closed()
 	tails.shutdown()
-	check(tails.get("_seat") == null and tails.get("_visibility") == null,
-		"shutdown drops the private service handles")
+	check(tails.get("_seat") == null, "shutdown drops the private service handle")
 	root.remove_child(tails)
 	tails.free()
 	for node: Node in [pony, late]:

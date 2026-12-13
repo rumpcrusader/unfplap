@@ -5,11 +5,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_part.gd
 
-const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
-const ANATOMY_ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const PLAYER_PART := preload("res://mods/unfplap/anatomy/player.gd")
-const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
-const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const ANATOMY_ACT := preload("res://mods/unfplap/anatomy/mare/shell/response.gd")
+const PLAYER_PART := preload("res://mods/unfplap/anatomy/anon/part.gd")
+const SHAPES := preload("res://mods/unfplap/anatomy/mare/shell/shapes.gd")
+const FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -30,7 +30,7 @@ class FakePony extends Node3D:
 
 ## The shell's host: records the shape calls and returns a live winking mesh. The opening is
 ## fixed, so the shell's own reads are observable.
-class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
+class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/mare/controller.gd":
 	var calls: Array = []
 	var mesh: MeshInstance3D
 	var opening := Vector3(0.1, 0.2, 0.3)
@@ -66,12 +66,8 @@ class FakeFaceAnatomy extends "res://mods/unfplap/anatomy/controller.gd":
 	func set_anal_grip(value: float) -> void:
 		calls.append(["anal_grip", value])
 
-	func set_shaft(_pivot: Vector3, _axis: Vector3, _length: float,
-			_radii: PackedFloat32Array) -> void:
-		calls.append(["shaft"])
-
-	func clear_shaft() -> void:
-		calls.append(["clear_shaft"])
+	func clear_penetration_params() -> void:
+		calls.append(["clear_penetration_params"])
 
 	func drive(value: float) -> void:
 		calls.append(["drive", value])
@@ -182,6 +178,25 @@ func _check_hole_target() -> void:
 	host.free()
 
 
+## The shell's pure shape math: the vulva share, the eased hole swap and the closed blend value.
+func _check_shape_math() -> void:
+	check(near(ANATOMY_ACT._front(0.0), 1.0), "the vulva owns the shape at rest")
+	check(near(ANATOMY_ACT._front(1.0), 0.0), "the anal mix removes the vulva share")
+	check(near(ANATOMY_ACT._hole_mix_step(0.0, true, 0.9, 0.45), 0.5),
+		"the hole swap moves halfway in half its time")
+	check(near(ANATOMY_ACT._hole_mix_step(0.0, true, 0.0, 0.016), 1.0),
+		"a zero swap time is guarded")
+	check(near(ANATOMY_ACT._closed_for(0.0, 0.0, ANATOMY_ACT.WINKING_REST_OPEN),
+		ANATOMY_ACT.WINKING_REST_OPEN), "the resting shape opens to the shell's rest")
+	check(near(ANATOMY_ACT._closed_for(1.0, 0.0, ANATOMY_ACT.WINKING_REST_OPEN), 0.0),
+		"a full fill opens the lips")
+	check(near(ANATOMY_ACT._closed_for(0.0, 1.0, ANATOMY_ACT.WINKING_REST_OPEN), 1.0),
+		"the anal turn closes the vulva drive")
+	check(near(ANATOMY_ACT._wink_beat(0.5, 1.0, 1.0), 1.0), "the beat peaks halfway")
+	check(near(ANATOMY_ACT._wink_beat(0.0, 1.0, 1.0), 0.0), "the beat ends closed")
+	check(near(ANATOMY_ACT._wink_beat(0.0, 0.0, 1.0), 0.0), "a zero-length beat is guarded")
+
+
 ## The anatomy mesh's own +Z is the outward normal. It must not be flipped by the hips sign: a
 ## body fit or a shape can put the opening in front of the hip bone as the measurement sees it.
 func _check_normal_source() -> void:
@@ -241,7 +256,9 @@ func _check_shell() -> void:
 	var act: Node = ANATOMY_ACT.new()
 	root.add_child(act)
 	act.setup(anatomy)
-	act.advance(0.016, ANATOMY_ACT.Opening.VULVA, 0.4, 0.1, 0.02)
+	check(not _last_call(anatomy.calls, "clear_penetration_params").is_empty(),
+		"the shell's reset drops the shaft mask")
+	act.advance(0.016, ANATOMY_ACT.Opening.VULVA, 0.4, 0.02)
 	var fill := _last_call(anatomy.calls, "fill")
 	var grip := _last_call(anatomy.calls, "grip")
 	var anal := _last_call(anatomy.calls, "anal_grip")
@@ -249,14 +266,14 @@ func _check_shell() -> void:
 	check(not grip.is_empty() and float(grip[1]) > 0.0, "a shaft opens the lips")
 	check(not anal.is_empty() and is_zero_approx(float(anal[1])),
 		"the vulva target leaves the anus closed")
-	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
-	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
-	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
-	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
-	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.1, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.02)
+	act.advance(0.2, ANATOMY_ACT.Opening.ANUS, 0.4, 0.02)
 	anal = _last_call(anatomy.calls, "anal_grip")
 	check(not anal.is_empty() and float(anal[1]) > 0.0, "the anus grip follows the hole mix")
-	act.advance(0.016, ANATOMY_ACT.Opening.NONE, 0.0, 0.0, 0.0)
+	act.advance(0.016, ANATOMY_ACT.Opening.NONE, 0.0, 0.0)
 	fill = _last_call(anatomy.calls, "fill")
 	grip = _last_call(anatomy.calls, "grip")
 	anal = _last_call(anatomy.calls, "anal_grip")
@@ -267,7 +284,7 @@ func _check_shell() -> void:
 	check(is_equal_approx(float(drive[1]), ANATOMY_ACT.WINKING_REST_OPEN),
 		"the no-opening frame holds the resting lips")
 	act.wink(1)
-	act.advance(0.225, ANATOMY_ACT.Opening.NONE, 0.0, 0.0, 0.0)
+	act.advance(0.225, ANATOMY_ACT.Opening.NONE, 0.0, 0.0)
 	drive = _last_call(anatomy.calls, "drive")
 	check(float(drive[1]) < ANATOMY_ACT.WINKING_REST_OPEN,
 		"the armed beat opens the resting shell")
@@ -306,6 +323,7 @@ func run() -> void:
 	_check_pelvis_reset()
 	_check_shaft_mask()
 	_check_hole_target()
+	_check_shape_math()
 	_check_shell()
 
 	# The shaped length and head profile are reported from the same values the shader uses.

@@ -11,7 +11,6 @@ const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
-const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
@@ -31,6 +30,7 @@ const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const INTERACTOR := preload("res://player/interactor.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MARE_ID := "start_mare"
@@ -205,127 +205,18 @@ class StubStage extends STAGE:
 
 
 ## Her authored neck line and the pose config the placement reads, without a pose engine.
-class StubPose extends PT.Pose:
-	var handle := POSE_VIEW.new()
+class StubPose extends FAKE_POSE.FakePose:
 	var neck := Vector3.INF
 	var snapped := 0
-
-	func request(_pose_id: String) -> bool:
-		return true
-
-	func exit() -> bool:
-		return false
-
-	func update(_dt: float) -> void:
-		pass
-
-	func present() -> void:
-		pass
-
-	func steady() -> bool:
-		return true
-
-	func idle() -> bool:
-		return true
-
-	func view() -> PT.PoseView:
-		return handle
-
-	func sway_offset() -> Vector3:
-		return Vector3.ZERO
-
-	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
-		return false
-
-	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
-		pass
-
-	func bind_body(_mare: Node3D) -> void:
-		pass
-
-	func unmount_body() -> void:
-		pass
-
-	func rebind_contacts(_view: PT.PoseView) -> void:
-		pass
-
-	func family() -> String:
-		return ""
-
-	func pose_id() -> String:
-		return ""
-
-	func bind_ctx(_ctx: PT.T.Context) -> void:
-		pass
-
-	func tail() -> PT.PoseTail:
-		return null
-
-	func act_body() -> PT.PoseActBody:
-		return null
-
-	func readiness() -> PT.PoseReadiness:
-		return null
-
-	func diagnostics() -> PT.PoseDiagnostics:
-		return null
-
-	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
-		return PT.PoseResult.make("refused")
-
-	func request_command(_command_id: String) -> bool:
-		return false
 
 	func snapshot_bones() -> void:
 		snapped += 1
 
-	func restore_bones() -> void:
-		pass
-
-	func write_render_frame(_body_scale: float) -> void:
-		pass
-
-	func follow_space(_family: String) -> void:
-		pass
-
-	func set_head_back(_value: float) -> void:
-		pass
-
-	func aim_look(_point: Vector3, _climaxing: bool) -> void:
-		pass
-
-	func trigger_ear_twitch(_impact: float) -> void:
-		pass
-
 	func stance_neck_point() -> Vector3:
 		return neck
 
-	func settle() -> void:
-		pass
-
-	func fade_out() -> void:
-		pass
-
-	func apply_live_settings() -> void:
-		pass
-
-	func reload_authored(_candidate := "") -> String:
-		return ""
-
-	func release_mouth_contact() -> void:
-		pass
-
-	func pose_changed() -> void:
-		pass
-
-	func leave_pose_start() -> void:
-		pass
-
-	func leave_pose_body() -> void:
-		pass
-
-	func release_pose() -> void:
-		pass
+	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
+		return PT.PoseResult.make("refused")
 
 
 ## The camera view, recorded: the act's entry clears the facing, the placement locks it and rebases

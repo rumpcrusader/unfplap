@@ -9,6 +9,7 @@ const ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
+const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
@@ -62,6 +63,21 @@ class FakePony extends Node3D:
 
 	func is_held() -> bool:
 		return held
+
+
+## The tails facade the roster hands adult mares to; it records the handoffs instead of seating.
+class StubTails extends TAILS:
+	var presented: Array[Node3D] = []
+	var withdrawn: Array[Node] = []
+
+	func _ready() -> void:
+		pass
+
+	func present(_body: BODY, pony: Node3D) -> void:
+		presented.append(pony)
+
+	func withdraw(pony: Node) -> void:
+		withdrawn.append(pony)
 
 
 ## The mare node the roster creates, recording the heat pushes instead of building a controller.
@@ -140,6 +156,9 @@ func run() -> void:
 	_check_duplicate_id()
 	_check_smack_feed()
 	_check_heat_wiring()
+	_check_freed_body_dropped()
+	_check_body_swap_rebuild()
+	_check_transform_forces_pass()
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
 	finish()
@@ -395,3 +414,82 @@ func _check_heat_wiring() -> void:
 	check_eq(fresh.winks, [3], "the rebuilt anatomy node receives the wink")
 	roster.free()
 	pony.free()
+
+
+## A body the pass lost before its seat was withdrawn is erased from the live map without a typed
+## call on the freed node, and the pass still publishes.
+func _check_freed_body_dropped() -> void:
+	var tails := StubTails.new()
+	var roster := MARES.new(_make_initiator, tails)
+	var pony := _pony(MARE_ID)
+	_world.mares = [pony]
+	_scan_roster(0.0, roster)
+	check(tails.presented.has(pony), "the pass presents a live adult mare's tail")
+	_world.mares = []
+	pony.free()
+	_scan_roster(1.1, roster)
+	check(not bool(roster.get("_scanning")), "the pass drops a freed body and completes")
+	check_empty(roster.get("_bodies") as Dictionary, "the freed body leaves the live map")
+	check_empty(tails.withdrawn, "a freed body is not handed to withdraw")
+	roster.free()
+	tails.free()
+
+
+## A body swap under one handle rebuilds every per-mare node: the game can copy the old body's
+## children onto the replacement, and a node still owned by the old body must not survive.
+func _check_body_swap_rebuild() -> void:
+	var tails := StubTails.new()
+	var roster := MARES.new(_make_initiator, tails)
+	var first := _pony(MARE_ID)
+	_world.mares = [first]
+	_scan_roster(0.0, roster)
+	var heat := first.get_node_or_null(HEAT.NODE_NAME)
+	var anatomy := first.get_node_or_null(ANATOMY.NODE_NAME)
+	var initiator := first.get_node_or_null(MARES.INITIATOR_NAME)
+	check_not_null(heat, "the first body gets a heat node")
+	check_not_null(anatomy, "the first body gets an anatomy node")
+	check_not_null(initiator, "the first body gets an initiator")
+	check(tails.presented.has(first), "the first body's tail is presented")
+	var swap := _pony(MARE_ID)
+	for node: Node in [heat, anatomy, initiator]:
+		first.remove_child(node)
+		swap.add_child(node)
+	var handle := BODY.of(first)
+	handle.commit_transform(swap, BODY_FORM.default_form(swap))
+	_world.mares = [swap]
+	_scan_roster(1.1, roster)
+	check_ne(swap.get_node_or_null(HEAT.NODE_NAME), heat, "the swapped body gets a fresh heat node")
+	check_ne(swap.get_node_or_null(ANATOMY.NODE_NAME), anatomy,
+		"the swapped body gets a fresh anatomy node")
+	check_ne(swap.get_node_or_null(MARES.INITIATOR_NAME), initiator,
+		"the swapped body gets a fresh initiator")
+	check(heat.is_queued_for_deletion(), "the copied heat node is queued for removal")
+	check(tails.withdrawn.has(first), "the old body's tail is withdrawn")
+	check(tails.presented.has(swap), "the replacement's tail is presented")
+	roster.free()
+	tails.free()
+	first.free()
+	swap.free()
+
+
+## A body-change signal forces the next physics tick to re-run the pass instead of waiting out the
+## scan interval, so the replacement's nodes land inside the Act's resume grace.
+func _check_transform_forces_pass() -> void:
+	var tails := StubTails.new()
+	var roster := MARES.new(_make_initiator, tails)
+	var first := _pony(MARE_ID)
+	_world.mares = [first]
+	_scan_roster(0.0, roster)
+	var handle := BODY.of(first)
+	var swap := _pony(MARE_ID)
+	handle.commit_transform(swap, BODY_FORM.default_form(swap))
+	_world.mares = [swap]
+	check_approx(float(roster.get("_scan_left")), 0.0, "a body change clears the scan wait")
+	roster._physics_process(0.0)
+	check(not bool(roster.get("_scanning")), "the forced pass finishes in the same tick")
+	check_not_null(swap.get_node_or_null(HEAT.NODE_NAME), "the replacement gets its heat node now")
+	check(tails.presented.has(swap), "the replacement's tail is presented now")
+	roster.free()
+	tails.free()
+	first.free()
+	swap.free()

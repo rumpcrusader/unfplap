@@ -4,7 +4,7 @@ extends Node
 ## wrapper. The anatomy service creates and frees the node; the part is its private child.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
+const PLAYER := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 
 ## The name the entry parents it under and the Act finds it by.

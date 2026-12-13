@@ -4,17 +4,18 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_coat.gd
 
-const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
-const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const APPEARANCE := preload("res://mods/unfplap/anatomy/mare/shell/appearance.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-const COAT := preload("res://mods/unfplap/anatomy/coat.gd")
-const COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
-const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
+const COAT := preload("res://mods/unfplap/anatomy/mare/coat/deform.gd")
+const COAT_PATCH := preload("res://mods/unfplap/anatomy/mare/coat/patch.gd")
+const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
-const STILL_ZONES := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
+const SHAPES := preload("res://mods/unfplap/anatomy/mare/shell/shapes.gd")
+const TEATS := preload("res://mods/unfplap/anatomy/mare/parts/teats.gd")
+const DEBUG_OVERLAYS := preload("res://mods/unfplap/anatomy/mare/debug_overlays.gd")
 
 
 class NearCoatPony extends Node3D:
@@ -22,7 +23,7 @@ class NearCoatPony extends Node3D:
 
 
 ## A coat line whose deformation the test drives, so the entrance cache is observable.
-class FakeCoatLine extends "res://mods/unfplap/anatomy/coat_line.gd":
+class FakeCoatLine extends "res://mods/unfplap/anatomy/mare/coat/line.gd":
 	var offset := Vector3.ZERO
 	var calls := 0
 
@@ -54,12 +55,12 @@ class FakeFoldView extends RefCounted:
 	var bed_frame: Variant = null
 
 
-class FakeFoldAttach extends "res://mods/unfplap/anatomy/attach.gd":
+class FakeFoldAttach extends "res://mods/unfplap/anatomy/mare/shell/attach.gd":
 	func is_attached() -> bool:
 		return true
 
 
-class FakeFoldAppearance extends "res://mods/unfplap/anatomy/appearance.gd":
+class FakeFoldAppearance extends "res://mods/unfplap/anatomy/mare/shell/appearance.gd":
 	var fold_builds: Array[bool] = []
 
 	func apply_material(missionary: bool) -> void:
@@ -168,7 +169,7 @@ func run() -> void:
 	# The cached entrance point: one deformed local point per body revision, mapped by the live
 	# mesh transform. The live hole point keeps deforming on every call.
 	var fake_line := FakeCoatLine.new()
-	v2_anatomy.coat_line = fake_line
+	v2_anatomy.surface()._coat_line = fake_line
 	v2_anatomy.invalidate_entrance()
 	var entrance: Vector3 = v2_anatomy.call("entrance_point")
 	var rest: Vector3 = v2_anatomy.shapes.hole_local(0.0)
@@ -191,7 +192,7 @@ func run() -> void:
 	v2_anatomy.free()
 	v2_root.free()
 
-	var zones := STILL_ZONES.new()
+	var zones := DEBUG_OVERLAYS.StillZone.new()
 	root.add_child(zones)
 	zones.call("setup")
 	check(zones.get_child_count() == 2, "two debug rings are built")
@@ -417,7 +418,7 @@ func run() -> void:
 	shapes.set_mesh(appearance_mesh)
 	var appearance := APPEARANCE.new()
 	appearance.setup(appearance_pony, shapes)
-	appearance.set_mesh(appearance_mesh, null)
+	appearance.set_mesh(appearance_mesh)
 	appearance.apply_material(false)
 	var initial_material := appearance_mesh.get_surface_override_material(0) as ShaderMaterial
 	check(initial_material != null, "the anatomy mesh gets an override material")
@@ -429,22 +430,27 @@ func run() -> void:
 			"the lip radius is published to the shader")
 		check(initial_material.get_shader_parameter("hole_target") is float,
 			"the hole target is published to the shader")
-	# The appearance's rig and fit come from the presented form, not the pony identity.
-	check((appearance.call("_profile") as Array).is_empty(),
+	var teats := TEATS.new()
+	teats.setup(appearance_pony)
+	# The teats' rig and fit come from the presented form, not the pony identity.
+	check((teats.call("_profile") as Array).is_empty(),
 		"an ordinary form keeps the shared mare profile")
-	check(str(appearance.call("_fit_id")) == "test_mare",
+	check(str(teats.call("_fit_id")) == "test_mare",
 		"the form's fit names the body row")
 	var princess_form := BODY_FORM.default_form(appearance_pony)
 	princess_form.fit_id = "celestia"
 	princess_form.rig_id = "celestia"
-	appearance.set_handle(BODY_HANDLE.for_id("appearance_mare", appearance_pony, princess_form))
-	var princess_profile: Array = appearance.call("_profile")
+	var princess_handle := BODY_HANDLE.for_id("appearance_mare", appearance_pony, princess_form)
+	appearance.set_handle(princess_handle)
+	teats.set_handle(princess_handle)
+	var princess_profile: Array = teats.call("_profile")
 	check(princess_profile.size() == 3 \
 		and near(float(princess_profile[2]), BODY_RIG.size_of("celestia")),
-		"the appearance reads the princess rig from the presented form")
-	check(is_equal_approx(float(appearance.call("_teat_size")), 1.0),
+		"the teats read the princess rig from the presented form")
+	check(is_equal_approx(float(teats.call("_teat_size")), 1.0),
 		"the form fit selects the princess teat look")
 	appearance.set_handle(null)
+	teats.set_handle(null)
 	shapes.set_mesh(appearance_mesh)
 	appearance.apply_material(false)
 	check(appearance_mesh.get_surface_override_material(0) is ShaderMaterial,
@@ -466,27 +472,27 @@ func run() -> void:
 
 	# The generated teats carry their sway weight in CUSTOM0.x, so they get their own material with
 	# `sway_custom` on; the old mare-shaped asset keeps the vertex-alpha sway.
-	var teats := MeshInstance3D.new()
-	teats.mesh = BoxMesh.new()
-	appearance_pony.add_child(teats)
-	appearance.teats_mesh = teats
-	appearance.generated_teats = true
-	appearance.apply_teats_material(appearance_material)
-	var teats_material := teats.get_surface_override_material(0) as ShaderMaterial
+	var teats_mesh := MeshInstance3D.new()
+	teats_mesh.mesh = BoxMesh.new()
+	appearance_pony.add_child(teats_mesh)
+	teats.teats_mesh = teats_mesh
+	teats.generated_teats = true
+	teats.apply_teats_material(appearance_material)
+	var teats_material := teats_mesh.get_surface_override_material(0) as ShaderMaterial
 	check(teats_material != null and teats_material != appearance_material,
 		"the generated teats get their own material")
 	if teats_material != null:
 		check(is_equal_approx(float(teats_material.get_shader_parameter("sway_custom")), 1.0),
 			"the generated teats use their own sway weight")
-	appearance.generated_teats = false
-	appearance.apply_teats_material(appearance_material)
-	teats_material = teats.get_surface_override_material(0) as ShaderMaterial
+	teats.generated_teats = false
+	teats.apply_teats_material(appearance_material)
+	teats_material = teats_mesh.get_surface_override_material(0) as ShaderMaterial
 	if teats_material != null:
 		var sway: Variant = teats_material.get_shader_parameter("sway_custom")
 		check(sway == null or is_zero_approx(float(sway)),
 			"the old teats asset keeps the vertex-alpha sway")
-	appearance.teats_mesh = null
-	teats.queue_free()
+	teats.teats_mesh = null
+	teats_mesh.queue_free()
 	appearance_pony.queue_free()
 	near_pony.free()
 

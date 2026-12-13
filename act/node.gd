@@ -56,7 +56,6 @@ const BodySession := preload("body/session.gd")
 const BodyActions := preload("body/actions.gd")
 const BodyForm := preload("../body/form.gd")
 static var L := preload("../shared/log.gd").L("act/node")
-const SELF := preload("res://mods/unfplap/act/node.gd")
 const PERF := preload("../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

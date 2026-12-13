@@ -57,6 +57,7 @@ func _rigged_pony(id: String) -> FakePony:
 
 func run() -> void:
 	_check_seat()
+	_check_freed_keys()
 	if failures == 0:
 		print("TAILS_TAIL_SEAT_PASS")
 	finish()
@@ -117,4 +118,48 @@ func _check_seat() -> void:
 	late.free()
 	seat.set_process(true)
 	rigged.free()
+	seat.free()
+
+
+## A pony freed while still keyed in the retry map or the row map is dropped by the seat's own
+## process, and a later present still queues and drains its ordinary retry.
+func _check_freed_keys() -> void:
+	var seat := TAIL_SEAT.new()
+	root.add_child(seat)
+	seat.set_process(false)
+
+	var late := _rigged_pony("freed_late_mare")
+	var late_dock := late.get_node("OpenPonyDock") as MeshInstance3D
+	late_dock.mesh = null
+	root.add_child(late)
+	seat.call("attach", late, BODY_HANDLE.for_id("freed_late_mare", late))
+	var pending: Dictionary = seat.get("_pending")
+	check(pending.has(late), "the freed-key fixture queues a retry")
+	late.free()
+	seat.call("_process", 0.0)
+	check(pending.is_empty(), "the seat's process drops a freed pending key")
+
+	var doomed := _rigged_pony("freed_row_mare")
+	root.add_child(doomed)
+	var rows: Dictionary = seat.get("_rows")
+	var row := TAIL_SEAT.SeatRow.new()
+	row.pony = doomed
+	rows[doomed] = row
+	seat.call("_mark_dirty", row)
+	doomed.free()
+	seat.call("_process", 0.0)
+	check(rows.is_empty(), "the seat's process drops a freed row key")
+	check_empty(seat.get("_dirty") as Array, "the seat's process drops the freed row's settle entry")
+
+	var fresh := _rigged_pony("freed_retry_mare")
+	var fresh_dock := fresh.get_node("OpenPonyDock") as MeshInstance3D
+	var fresh_mesh := fresh_dock.mesh
+	fresh_dock.mesh = null
+	root.add_child(fresh)
+	seat.call("present", fresh, BODY_HANDLE.for_id("freed_retry_mare", fresh))
+	check(pending.has(fresh), "a present after the prune queues its own retry")
+	fresh_dock.mesh = fresh_mesh
+	seat.call("_retry_pending", 0.5)
+	check(not pending.has(fresh), "the fresh present drains once the dock arrives")
+	fresh.free()
 	seat.free()

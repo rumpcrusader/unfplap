@@ -62,3 +62,9 @@ func on_world(host: Node) -> void:
 func on_world_closed() -> void:
 	if is_instance_valid(_executor):
 		_executor.on_world_closed()
+
+
+## The process exit: the executor restores the private tail hide and drops it with the service.
+func shutdown() -> void:
+	if is_instance_valid(_executor):
+		_executor.shutdown()

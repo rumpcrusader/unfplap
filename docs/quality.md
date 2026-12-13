@@ -70,9 +70,9 @@ group, the graph, the surface audit and the ledger writers — run on the checke
 ## Body access gate
 
 The body-access gate scans the whole mod outside the body component and that component's own tests
-for raw presented-body escapes: `Body.node()`, `Body.anatomy()`, `PlayerBody.rig()`,
-`PlayerBody.visible_body()`, `Body.affection()` and `PlayerBody.affection()`. It is advisory while
-the migration runs: it prints new and stale rows and the summary, but it does not fail the build.
+for raw presented-body escapes: `Body.node()`, `PlayerBody.rig()`, `PlayerBody.visible_body()`,
+`Body.affection()` and `PlayerBody.affection()`. It is advisory while the migration runs: it prints
+new and stale rows and the summary, but it does not fail the build.
 `architecture/body_access.json` is the baseline, keyed by file and access kind so line moves do not
 churn it. The ledger may only shrink. `--audit-body-access` prints every current row;
 `--write-body-access` refreshes the baseline.

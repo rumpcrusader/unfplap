@@ -1,6 +1,6 @@
 extends RefCounted
 ## The coat line's published frame table: the per-sample rest-to-live frames the anatomy shader
-## bends with, so a worn garment can keep its lift on the same line. `anatomy/coat_line.gd` fills
+## bends with, so a worn garment can keep its lift on the same line. `anatomy/mare/coat/line.gd` fills
 ## it after the skeleton pose; the garment integration only reads it.
 ##
 ## It is rewritten in place, never storage: the coat line writes it and nothing reads it back into

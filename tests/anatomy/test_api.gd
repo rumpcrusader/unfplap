@@ -29,7 +29,7 @@ func run() -> void:
 	check_null(orphan.surface().mesh(), "an absent surface has no mesh")
 	check(not orphan.surface().visible(), "an absent surface is not visible")
 	orphan.begin_act()
-	orphan.thrust(MARE.Opening.VULVA, 0.4, 0.1, 0.02)
+	orphan.thrust(MARE.Opening.VULVA, 0.4, 0.02)
 	orphan.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array())
 	orphan.clear_penetration_params()
 	orphan.wink(1)

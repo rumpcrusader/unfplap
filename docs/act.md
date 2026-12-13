@@ -100,7 +100,8 @@ is a body child that outlives the Act.
 Parts expose explicit entry points; none declares an engine frame callback.
 
 An optional anatomy adapter drives the presented act's anatomy. Its stage resolves her node and his
-once at enter and owns the act's phase, contact and target rules, the standing oral edge, the wink
+at enter, re-asks the locator on a slow cadence while either is absent so a late replacement can
+still join, and owns the act's phase, contact and target rules, the standing oral edge, the wink
 cadence, the one climax and the debug aim markers; the nodes receive only purpose-neutral thrust,
 opening, aim, wink, fluid, pose-frame and shape values, never the act. The stage composes the thrust
 for the live opening, relaxes the shell with the none opening whenever nothing is thrust into it,

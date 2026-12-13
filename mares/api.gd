@@ -140,13 +140,22 @@ func _slice() -> void:
 			var presented := handle.live() and handle.presented_is(pony)
 			if not id.is_empty() and presented and not _scan_seen.has(id):
 				_scan_seen[id] = true
+				var token := handle.presented_id()
+				var previous_token: Variant = _synced.get(id)
+				var previous: Variant = _bodies.get(id)
+				var token_changed := previous_token is int and int(previous_token) != token
+				# The previous body may already have been freed by the replacing body's change;
+				# only a live one can be handed back to the tail seat.
+				if token_changed and is_instance_valid(_tails) and is_instance_valid(previous):
+					_tails.withdraw(previous as Node3D)
 				_bodies[id] = pony
 				_handles[id] = handle
 				var profile := _profile(id)
 				var ready := _participates(handle, profile, "acts") \
 						and _relationship_ok(pony, id)
-				_sync_nodes(handle, pony, profile, ready)
-				_synced[id] = handle.presented_id()
+				_watch(handle)
+				_sync_nodes(handle, pony, profile, ready, token_changed)
+				_synced[id] = token
 				if ready:
 					_scan_rows.append(_row(handle, pony, id))
 		if _scan_cursor == 0:
@@ -163,12 +172,15 @@ func _finish_pass() -> void:
 	_rows.assign(_scan_rows)
 	_scan_rows.clear()
 	for id: String in _bodies.keys():
-		if not _scan_seen.has(id):
-			if is_instance_valid(_tails):
-				_tails.withdraw(_bodies[id])
-			_bodies.erase(id)
-			_handles.erase(id)
-			_synced.erase(id)
+		if _scan_seen.has(id):
+			continue
+		var body: Variant = _bodies[id]
+		if is_instance_valid(body) and is_instance_valid(_tails):
+			_tails.withdraw(body as Node3D)
+		_unwatch(_handle(id))
+		_bodies.erase(id)
+		_handles.erase(id)
+		_synced.erase(id)
 	_free_stale()
 	_scan_left = SCAN_SECONDS
 	_scanning = false
@@ -298,14 +310,18 @@ func _handle(id: String) -> Body:
 ## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
 ## initiator for an act-ready mare. A node that should not exist is collected for the publish. The
 ## heat outputs are wired to the anatomy node here because this is the one place that knows both.
-func _sync_nodes(handle: Body, pony: Node3D, profile: Dictionary, ready: bool) -> void:
+## `token_changed` rebuilds every node under the replacement body, since a copied one still owns
+## the old body.
+func _sync_nodes(handle: Body, pony: Node3D, profile: Dictionary, ready: bool,
+		token_changed := false) -> void:
 	var adult := _participates(handle, profile, "")
 	var anatomy_ok := _participates(handle, profile, "anatomy")
-	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony)) as Heat
+	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony),
+		token_changed) as Heat
 	var anatomy := _sync(handle, Anatomy.NODE_NAME, anatomy_ok,
-		_make_anatomy.bind(pony)) as Anatomy
+		_make_anatomy.bind(pony), token_changed) as Anatomy
 	_wire_heat(heat, anatomy)
-	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat))
+	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat), token_changed)
 	# The tail seat follows adulthood alone, so it stays independent of the anatomy node. Repeating
 	# it every pass is what keeps a revised form's fit current; a withdrawn adult gives the game's
 	# tail and dock back.
@@ -346,8 +362,21 @@ func _wire_heat(heat: Heat, anatomy: Anatomy) -> void:
 		heat.rest_changed.connect(anatomy.rest)
 
 
-func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable) -> Node:
-	var existing := handle.find_attachment(node_name)
+func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable,
+		token_changed := false) -> Node:
+	var existing: Node = null
+	if token_changed:
+		# The old body took its own nodes. A node still under the new body was copied across by
+		# the change, and its owner is the old body, so drop it and build a fresh one.
+		var copied := handle.find_attachment(node_name)
+		if is_instance_valid(copied):
+			_stale_nodes.erase(copied)
+			var parent := copied.get_parent()
+			if is_instance_valid(parent):
+				parent.remove_child(copied)
+			copied.queue_free()
+	else:
+		existing = handle.find_attachment(node_name)
 	if not wanted:
 		if existing != null and not _stale_nodes.has(existing):
 			_stale_nodes.append(existing)
@@ -363,6 +392,35 @@ func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable) -> No
 		node.free()
 		return null
 	return node
+
+
+## Wire the body-change signals once per handle: a replacement body or a revised form must run the
+## next pass at once, not wait out the scan interval while her nodes and tail are still missing.
+func _watch(handle: Body) -> void:
+	if not is_instance_valid(handle):
+		return
+	if not handle.transformed.is_connected(_on_body_transition):
+		handle.transformed.connect(_on_body_transition)
+	if not handle.form_revised.is_connected(_on_body_transition):
+		handle.form_revised.connect(_on_body_transition)
+
+
+## Drop this service's body-change watch from one handle, guarding the connection so a repeated
+## clear never asks for a disconnect Godot has already made.
+func _unwatch(handle: Body) -> void:
+	if not is_instance_valid(handle):
+		return
+	if handle.transformed.is_connected(_on_body_transition):
+		handle.transformed.disconnect(_on_body_transition)
+	if handle.form_revised.is_connected(_on_body_transition):
+		handle.form_revised.disconnect(_on_body_transition)
+
+
+## A body change or a revised form: cancel the unfinished pass and make the next physics tick start
+## a fresh one, because the replacement's nodes and tail cannot wait for the scan interval.
+func _on_body_transition() -> void:
+	_cancel_pass()
+	_scan_left = 0.0
 
 
 func _row(handle: Body, pony: Node3D, id: String) -> Types.ActReady:
@@ -381,6 +439,8 @@ func _clear() -> void:
 			var pony := value as Node3D
 			if is_instance_valid(pony):
 				_tails.withdraw(pony)
+	for value: Variant in _handles.values():
+		_unwatch(value as Body)
 	_rows.clear()
 	_bodies.clear()
 	_handles.clear()

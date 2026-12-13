@@ -8,20 +8,21 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const BODY := preload("res://mods/unfplap/body/body.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
-const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
+const FAKE_ANATOMY := preload("res://mods/unfplap/tests/support/fakes/fake_anatomy.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+const FakeMare := FAKE_ANATOMY.FakeMare
+const FakeAnon := FAKE_ANATOMY.FakeAnon
+const FakeCore := FAKE_ANATOMY.FakeCore
+const Metered := FAKE_ANATOMY.Metered
 
 ## The fake nodes this suite creates; the stage never owns or frees the real roster's nodes.
 var _owned: Array[Node] = []
@@ -33,274 +34,18 @@ func before() -> void:
 	C._set_value("anatomy_oral", true)
 
 
-## Her live node as the stage sees it: every act verb is recorded, never built.
-class FakeMare extends MARE:
-	var begins := 0
-	var ends := 0
-	var thrusts: Array = []
-	var params: Array = []
-	var clears := 0
-	var points: Array[Vector3] = []
-	var axes: Array[Vector3] = []
-	var winks: Array[int] = []
-	var fluids: Array = []
-	var reacts := 0
-	var pose_frames: Array = []
-	var point_now := Vector3(1.0, 2.0, 3.0)
-	var axis_now := Vector3(0.0, 0.0, 1.0)
-
-	func _init() -> void:
-		pass
-
-	func begin_act() -> void:
-		begins += 1
-
-	func end_act() -> void:
-		ends += 1
-
-	func thrust(opening: Opening, depth: float, penetration_m: float,
-			shaft_radius: float) -> void:
-		thrusts.append([opening, depth, penetration_m, shaft_radius])
-
-	func set_penetration_params(pivot: Vector3, axis: Vector3, length: float,
-			radii: PackedFloat32Array) -> void:
-		params.append([pivot, axis, length, radii])
-
-	func clear_penetration_params() -> void:
-		clears += 1
-
-	func opening_point() -> Vector3:
-		return point_now
-
-	func opening_axis() -> Vector3:
-		return axis_now
-
-	func wink(beats: int) -> void:
-		winks.append(beats)
-
-	func fluid_burst(point: Vector3, direction: Vector3) -> void:
-		fluids.append([point, direction])
-
-	func react() -> void:
-		reacts += 1
-
-	func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
-		pose_frames.append([family, bed_frame])
-
-
-## His live node: the part's own reads and the aim/track/throb writes are recorded.
-class FakeAnon extends ANON:
-	var enters := 0
-	var exits := 0
-	var resets := 0
-	var showing_now := true
-	var root := Vector3(0.0, 0.0, 0.0)
-	var tip := Vector3(0.0, 0.0, 0.2)
-	var tip_now := Vector3(0.0, 0.0, 0.2)
-	var radii := PackedFloat32Array([0.03, 0.03])
-	var girth := 0.03
-	var tracks: Array = []
-	var aims: Array = []
-	var beds: Array[bool] = []
-	var throbs: Array[float] = []
-
-	func _init() -> void:
-		pass
-
-	func enter_act() -> void:
-		enters += 1
-
-	func exit_act() -> void:
-		exits += 1
-
-	func reset_pelvis() -> void:
-		resets += 1
-
-	func showing() -> bool:
-		return showing_now
-
-	func root_now() -> Vector3:
-		return root
-
-	func tip_world() -> Vector3:
-		return tip
-
-	func tip_center() -> Vector3:
-		return tip_now
-
-	func shaft_radii() -> PackedFloat32Array:
-		return radii
-
-	func girth_at(_point: Vector3) -> float:
-		return girth
-
-	func track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
-		tracks.append([target, rear, penetration_m, delta])
-
-	func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
-		aims.append([normal, opening, pitch])
-
-	func set_bed_pose(bed: bool) -> void:
-		beds.append(bed)
-
-	func set_throb(scale: float) -> void:
-		throbs.append(scale)
-
-
-## The anatomy locator the stage resolves through; returns the fixture's fakes.
-class FakeCore extends ANATOMY_CORE:
-	var mare_value: MARE = null
-	var player_value: ANON = null
-
-	func mare(_body: BODY) -> MARE:
-		return mare_value
-
-	func player(_player: PLAYER_BODY) -> ANON:
-		return player_value
-
-
-## The meter values the stage copies into its own frame record.
-class Metered extends READINESS:
-	var live_depth := 0.0
-	var live_penetration := 0.0
-
-	func _init() -> void:
-		pass
-
-	func depth() -> float:
-		return live_depth
-
-	func penetration_m() -> float:
-		return live_penetration
-
-
 ## The pose part the anatomy command reaches: its live view id and the one request it records.
-class FakePose extends POSE_TYPES.Pose:
-	var handle := POSE_VIEW.new()
+class FakePose extends FAKE_POSE.FakePose:
 	var requests := 0
 	var last_target := ""
 	var last_consent := ""
 	var reply := "ok"
-
-	func request(_pose_id: String) -> bool:
-		return true
-
-	func exit() -> bool:
-		return false
-
-	func update(_dt: float) -> void:
-		pass
-
-	func present() -> void:
-		pass
-
-	func steady() -> bool:
-		return true
-
-	func idle() -> bool:
-		return true
-
-	func view() -> POSE_VIEW:
-		return handle
-
-	func sway_offset() -> Vector3:
-		return Vector3.ZERO
-
-	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
-		return false
-
-	func set_start(_look: Vector3, _camera_at: Vector3) -> void:
-		pass
-
-	func bind_body(_mare: Node3D) -> void:
-		pass
-
-	func unmount_body() -> void:
-		pass
-
-	func rebind_contacts(_view: POSE_VIEW) -> void:
-		pass
-
-	func family() -> String:
-		return ""
-
-	func pose_id() -> String:
-		return ""
-
-	func bind_ctx(_ctx: T.Context) -> void:
-		pass
-
-	func tail() -> POSE_TYPES.PoseTail:
-		return null
-
-	func act_body() -> POSE_TYPES.PoseActBody:
-		return null
-
-	func readiness() -> POSE_TYPES.PoseReadiness:
-		return null
-
-	func diagnostics() -> POSE_TYPES.PoseDiagnostics:
-		return null
 
 	func request_pose(target_id: String, consent := "") -> POSE_TYPES.PoseResult:
 		requests += 1
 		last_target = target_id
 		last_consent = consent
 		return POSE_TYPES.PoseResult.make(reply, "refused")
-
-	func request_command(_command_id: String) -> bool:
-		return false
-
-	func snapshot_bones() -> void:
-		pass
-
-	func restore_bones() -> void:
-		pass
-
-	func write_render_frame(_body_scale: float) -> void:
-		pass
-
-	func follow_space(_family: String) -> void:
-		pass
-
-	func set_head_back(_value: float) -> void:
-		pass
-
-	func aim_look(_point: Vector3, _climaxing: bool) -> void:
-		pass
-
-	func trigger_ear_twitch(_impact: float) -> void:
-		pass
-
-	func stance_neck_point() -> Vector3:
-		return Vector3.INF
-
-	func settle() -> void:
-		pass
-
-	func fade_out() -> void:
-		pass
-
-	func apply_live_settings() -> void:
-		pass
-
-	func reload_authored(_candidate := "") -> String:
-		return ""
-
-	func release_mouth_contact() -> void:
-		pass
-
-	func pose_changed() -> void:
-		pass
-
-	func leave_pose_start() -> void:
-		pass
-
-	func leave_pose_body() -> void:
-		pass
-
-	func release_pose() -> void:
-		pass
 
 
 ## The consent part the command reads: one grant table, no stored config.
@@ -333,6 +78,7 @@ func run() -> void:
 	_check_commands()
 	_check_wink_cadence()
 	_check_exit()
+	_check_late_attach()
 	_check_phases()
 	if failures == 0:
 		print("ACT_ANATOMY_STAGE_PASS")
@@ -389,8 +135,7 @@ func _check_step() -> void:
 	var thrust: Array = mare.thrusts[0]
 	check_eq(int(thrust[0]), MARE.Opening.VULVA, "the body contact selects the vulva")
 	check_approx(float(thrust[1]), 0.4, "the thrust carries the depth")
-	check_approx(float(thrust[2]), 0.12, "the thrust carries the penetration")
-	check_approx(float(thrust[3]), anon.girth, "the thrust carries his live girth")
+	check_approx(float(thrust[2]), anon.girth, "the thrust carries his live girth")
 	check_eq(mare.params.size(), 1, "the shaft mask is published once")
 	var params: Array = mare.params[0]
 	check((params[0] as Vector3).is_equal_approx(anon.root), "the mask pivot is his root")
@@ -682,6 +427,50 @@ func _check_exit() -> void:
 	check(not stage._climax_fired, "the release route clears the per-act climax flag")
 
 
+## A replaced body's anatomy node can reach the roster after the act's swap grace. The stage binds
+## it on its slow re-ask without resetting the act's phase, climax or wink state.
+func _check_late_attach() -> void:
+	var mare := FakeMare.new()
+	var anon := FakeAnon.new()
+	var ctx := _context()
+	var core := FakeCore.new()
+	_owned.append(core)
+	_owned.append(mare)
+	_owned.append(anon)
+	var stage := STAGE.new()
+	stage.bind(ctx)
+	stage.bind_anatomy(core)
+	ctx.anatomy_stage = stage
+	stage.enter("standing")
+	check_null(stage._mare, "an absent replacement node enters unresolved")
+	check_null(stage._anon, "an absent replacement part enters unresolved")
+	stage.step(0.02, _view(), "Progress", true)
+	check(stage._climax_fired, "the act fires its climax without the late node")
+	check_eq(int(stage._stage.phase), STAGE.Phase.CLIMAX, "the act holds its climax phase")
+	core.mare_value = mare
+	core.player_value = anon
+	stage.step(0.02, _view(), "Progress", true)
+	check_null(stage._mare, "the late lookup waits for its cadence")
+	stage.step(0.5, _view(), "Progress", true)
+	check_same(stage._mare, mare, "the late tick binds her node")
+	check_same(stage._anon, anon, "the late tick binds his node")
+	check_eq(mare.begins, 1, "the late bind opens her act edge once")
+	check_eq(anon.enters, 1, "the late bind opens his act edge once")
+	check_eq(anon.resets, 1, "the late bind clears the stale pelvis once")
+	check_eq(mare.pose_frames.size(), 1, "the late bind sets the pose frame once")
+	check_eq(str(mare.pose_frames[0][0]), "standing", "the late bind passes the live family")
+	check_null(mare.pose_frames[0][1], "a standing act passes no bed frame")
+	check(stage._climax_fired, "the late bind keeps the act's climax flag")
+	check_eq(mare.winks.size(), 0, "the late bind fires no second climax pulse")
+	check_eq(mare.fluids.size(), 0, "the late bind fires no second fluid")
+	stage.step(0.02, _view(), "Progress", true)
+	stage.step(0.5, _view(), "Progress", true)
+	check_eq(mare.begins, 1, "a bound mare is never begun twice")
+	check_eq(anon.enters, 1, "a bound part is never entered twice")
+	check_eq(anon.resets, 1, "a bound part's pelvis is never reset twice")
+	stage.exit(true)
+
+
 ## The act's state names and climax phase map onto the stage's own phase values.
 func _check_phases() -> void:
 	check_eq(STAGE.phase_of("Start"), STAGE.Phase.POSING_IN, "the entrance maps")
@@ -705,7 +494,7 @@ func _context() -> T.Context:
 	return ctx
 
 
-func _stage(ctx: T.Context, mare: MARE = null, anon: ANON = null) -> STAGE:
+func _stage(ctx: T.Context, mare: FakeMare = null, anon: FakeAnon = null) -> STAGE:
 	var core := FakeCore.new()
 	core.mare_value = mare
 	core.player_value = anon

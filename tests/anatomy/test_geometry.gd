@@ -1,10 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## Pure anatomy geometry: the lip-radius rule, the body-local mapping,
+## Pure anatomy geometry and coat-line math: the lip-radius rule, the body-local mapping,
 ## the V2 anal ring weights/centre, the coat line midline/frames and the shader sample sync.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_geometry.gd
 
-const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
+const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
+const LINE_MATH := preload("res://mods/unfplap/anatomy/mare/coat/line_math.gd")
 
 
 func run() -> void:
@@ -66,7 +67,7 @@ func run() -> void:
 		bones.append_array(PackedInt32Array([0, 1]))
 		weights.append_array(PackedFloat32Array([0.75, 0.25]))
 	var names := PackedStringArray(["pony_hips", "pony_spine1"])
-	var midline := GEOMETRY.coat_line_midline(verts, bones, weights, names,
+	var midline := LINE_MATH.coat_line_midline(verts, bones, weights, names,
 		Transform3D.IDENTITY, -0.05, 0.05, -0.05, 0.05, 3, 0.02, 0.004, 0.002)
 	var points: PackedVector3Array = midline.get("points", PackedVector3Array())
 	var locs: PackedVector3Array = midline.get("local", PackedVector3Array())
@@ -90,7 +91,7 @@ func run() -> void:
 		far_verts.append(Vector3(0.0, y, -0.2))
 		far_bones.append_array(PackedInt32Array([0, 1]))
 		far_weights.append_array(PackedFloat32Array([0.75, 0.25]))
-	var far_midline := GEOMETRY.coat_line_midline(far_verts, far_bones, far_weights, names,
+	var far_midline := LINE_MATH.coat_line_midline(far_verts, far_bones, far_weights, names,
 		Transform3D.IDENTITY, -0.05, 0.05, -0.05, 0.05, 3, 0.02, 0.004, 0.002)
 	check((far_midline.get("points", PackedVector3Array()) as PackedVector3Array).is_empty(),
 		"the far side of the body is outside the sample window")
@@ -101,7 +102,7 @@ func run() -> void:
 	var stretched_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.2, 0.0),
 		Vector3(0.0, 0.4, 0.0)])
 	var fixed := PackedVector3Array()
-	GEOMETRY.coat_line_total_length(flat_rest, stretched_raw, fixed)
+	LINE_MATH.coat_line_total_length(flat_rest, stretched_raw, fixed)
 	check(fixed.size() == 3, "the constrained line keeps one point per sample")
 	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
 		"the constrained line keeps the rest total length")
@@ -112,7 +113,7 @@ func run() -> void:
 	# Only the total is fixed: a segment can end up longer and its neighbour shorter than rest.
 	var uneven_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.05, 0.0),
 		Vector3(0.0, 0.25, 0.0)])
-	GEOMETRY.coat_line_total_length(flat_rest, uneven_raw, fixed)
+	LINE_MATH.coat_line_total_length(flat_rest, uneven_raw, fixed)
 	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
 		"an uneven raw line is rescaled to the rest total length")
 	check(not near(fixed[0].distance_to(fixed[1]), 0.1)
@@ -122,7 +123,7 @@ func run() -> void:
 	# Individual segments may stretch or shrink; only the total and the top are pinned.
 	var bent_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.05, 0.1, 0.0),
 		Vector3(0.05, 0.2, 0.0)])
-	GEOMETRY.coat_line_total_length(flat_rest, bent_raw, fixed)
+	LINE_MATH.coat_line_total_length(flat_rest, bent_raw, fixed)
 	check(near(_polyline_length(fixed), _polyline_length(flat_rest)),
 		"a bent raw line is rescaled to the rest total length")
 	check(fixed[2].is_equal_approx(flat_rest[2]), "the bent line keeps its top anchored")
@@ -131,15 +132,15 @@ func run() -> void:
 
 	var short_raw := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.05, 0.0),
 		Vector3(0.0, 0.1, 0.0)])
-	GEOMETRY.coat_line_total_length(flat_rest, short_raw, fixed)
+	LINE_MATH.coat_line_total_length(flat_rest, short_raw, fixed)
 	check(near(_polyline_length(fixed), _polyline_length(flat_rest))
 		and fixed[1].is_equal_approx(flat_rest[1]) and fixed[0].is_equal_approx(flat_rest[0]),
 		"a short raw line scales up onto the rest line")
 
-	GEOMETRY.coat_line_total_length(flat_rest,
+	LINE_MATH.coat_line_total_length(flat_rest,
 		PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]), fixed)
 	check(fixed == flat_rest, "a collapsed raw line falls back to the rest line")
-	GEOMETRY.coat_line_total_length(flat_rest,
+	LINE_MATH.coat_line_total_length(flat_rest,
 		PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), fixed)
 	check(fixed == flat_rest, "a raw line with the wrong sample count falls back to rest")
 
@@ -154,31 +155,31 @@ func run() -> void:
 	basis_y.resize(3)
 	basis_z.resize(3)
 	origin.resize(3)
-	GEOMETRY.fill_line_frames(rest, rest, basis_x, basis_y, basis_z, origin)
+	LINE_MATH.fill_line_frames(rest, rest, basis_x, basis_y, basis_z, origin)
 	check(basis_x[1].is_equal_approx(Vector3.RIGHT), "a matching line keeps its X column")
 	check(basis_y[1].is_equal_approx(Vector3.UP), "a matching line keeps its Y column")
 	check(basis_z[1].is_equal_approx(Vector3.BACK), "a matching line keeps its Z column")
 	check(origin[1].is_equal_approx(Vector3.ZERO), "a matching line has no offset")
-	check(GEOMETRY.line_point_at(Vector3(0.01, 0.05, 0.0), rest, basis_x, basis_y,
+	check(LINE_MATH.line_point_at(Vector3(0.01, 0.05, 0.0), rest, basis_x, basis_y,
 		basis_z, origin).is_equal_approx(Vector3(0.01, 0.05, 0.0)),
 		"an identity line keeps the point")
 
 	var bent := PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.1, 0.0),
 		Vector3(0.1, 0.2, 0.0)])
-	GEOMETRY.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
-	var rotated := GEOMETRY.line_point_at(Vector3(0.01, 0.1, 0.0), rest, basis_x,
+	LINE_MATH.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
+	var rotated := LINE_MATH.line_point_at(Vector3(0.01, 0.1, 0.0), rest, basis_x,
 		basis_y, basis_z, origin)
 	check(rotated.x > 0.005 and rotated.y < 0.1,
 		"a bent line rotates a perpendicular offset at the bend")
 
 	var stretched_line := PackedVector3Array([Vector3.ZERO, Vector3(0.0, 0.2, 0.0),
 		Vector3(0.0, 0.4, 0.0)])
-	GEOMETRY.fill_line_frames(rest, stretched_line, basis_x, basis_y, basis_z, origin)
-	check(near(GEOMETRY.line_point_at(Vector3(0.0, 0.1, 0.0), rest, basis_x, basis_y,
+	LINE_MATH.fill_line_frames(rest, stretched_line, basis_x, basis_y, basis_z, origin)
+	check(near(LINE_MATH.line_point_at(Vector3(0.0, 0.1, 0.0), rest, basis_x, basis_y,
 		basis_z, origin).y, 0.2), "a stretched line scales the along-line component")
-	check(near(GEOMETRY.line_point_at(Vector3(0.0, -1.0, 0.0), rest, basis_x, basis_y,
+	check(near(LINE_MATH.line_point_at(Vector3(0.0, -1.0, 0.0), rest, basis_x, basis_y,
 		basis_z, origin).y, -2.0), "a Y below the line clamps to the first frame")
-	check(near(GEOMETRY.line_point_at(Vector3(0.0, 1.0, 0.0), rest, basis_x, basis_y,
+	check(near(LINE_MATH.line_point_at(Vector3(0.0, 1.0, 0.0), rest, basis_x, basis_y,
 		basis_z, origin).y, 2.0), "a Y above the line clamps to the last frame")
 
 	# Unused shader slots copy the last frame.
@@ -186,7 +187,7 @@ func run() -> void:
 	basis_y.resize(5)
 	basis_z.resize(5)
 	origin.resize(5)
-	GEOMETRY.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
+	LINE_MATH.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
 	check(basis_x[3] == basis_x[2] and basis_x[4] == basis_x[2],
 		"padded X slots copy the last frame")
 	check(origin[3] == origin[2] and origin[4] == origin[2],
@@ -197,7 +198,7 @@ func run() -> void:
 	basis_y.resize(3)
 	basis_z.resize(3)
 	origin.resize(3)
-	GEOMETRY.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
+	LINE_MATH.fill_line_frames(rest, bent, basis_x, basis_y, basis_z, origin)
 	var f := 0.5
 	var mix_x := basis_x[0].lerp(basis_x[1], f)
 	var mix_y := basis_y[0].lerp(basis_y[1], f)
@@ -205,12 +206,12 @@ func run() -> void:
 	var mix_origin := origin[0].lerp(origin[1], f)
 	var local := Vector3(0.01, 0.05, 0.0)
 	var expected_point := mix_x * local.x + mix_y * local.y + mix_z * local.z + mix_origin
-	check(GEOMETRY.line_point_at(local, rest, basis_x, basis_y, basis_z, origin)
+	check(LINE_MATH.line_point_at(local, rest, basis_x, basis_y, basis_z, origin)
 		.is_equal_approx(expected_point), "the opening point mixes its two frames")
 	var direction_local := Vector3(0.0, 0.05, 1.0)
 	var direction := mix_x * direction_local.x + mix_y * direction_local.y \
 		+ mix_z * direction_local.z
-	check(GEOMETRY.line_direction_at(direction_local, rest, basis_x, basis_y,
+	check(LINE_MATH.line_direction_at(direction_local, rest, basis_x, basis_y,
 		basis_z).is_equal_approx(direction.normalized()),
 		"the opening normal mixes its two frames")
 

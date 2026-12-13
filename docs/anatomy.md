@@ -17,16 +17,17 @@ feature off drops his part while the node stays.
 ## The mare node
 
 The mare node is attached to every adult anatomy target with `pony_hips`, including mares added by
-other mods. It owns her one controller and its surface view, fits against her current form, and
-revises that fit in place when the same body takes a new form. The identity handle it is presented
-with is the one whose form her part measures, so a provider form that arrives before or after the
-node still lands on her first appearance; a body with no provider form keeps its own default.
+other mods. It owns her one controller and the Surface handle the clothing reads, fits against her
+current form, and revises that fit in place when the same body takes a new form. The identity handle
+it is presented with is the one whose form her part measures, so a provider form that arrives before
+or after the node still lands on her first appearance; a body with no provider form keeps its own
+default.
 
 Its behaviour is purpose-neutral: begin and end a presented act edge, thrust one opening with the
-depth, penetration and shaft radius the act measured, publish or clear the shaft mask the shell
-shapes against, read the live opening point and normal, play a wink train or the idle resting
-openness, fire the fluid burst, and answer her entrance point and her surface. No act type, phase,
-target or contact crosses that boundary, and the node reads no act and no heat.
+depth and shaft radius the act measured, publish or clear the shaft mask the shell shapes against,
+read the live opening point and normal, play a wink train or the idle resting openness, fire the
+fluid burst, and answer her entrance point and her surface. No act type, phase, target or contact
+crosses that boundary, and the node reads no act and no heat.
 
 The surface is the anatomy's own: the rest depth field, the coat-line frames, the transform, the mesh
 and whether it is shown. Its field resolution is the caller's, because the clothing integration owns
@@ -43,9 +44,11 @@ point — and a body with no part answers the quiet zero.
 
 ## The act split
 
-The act owns the act. `act/anatomy_stage.gd` resolves both nodes once at its enter, owns the phase,
-the contact and target rules, the standing oral edge, the wink cadence, the one climax and the debug
-aim markers, and drives the nodes' neutral verbs in the act's own order. Either node may be absent:
+The act owns the act. `act/anatomy_stage.gd` resolves both nodes at its enter and re-asks the
+locator on a slow cadence while either is absent, so a replacement node that reaches the roster
+after the act's swap grace still joins; it owns the phase, the contact and target rules, the
+standing oral edge, the wink cadence, the one climax and the debug aim markers, and drives the
+nodes' neutral verbs in the act's own order. Either node may be absent:
 the pose, camera and shot keep their own paths, and the act runs unchanged without the anatomy. The
 stage relaxes the shell with the none opening whenever nothing is thrust into it.
 

@@ -1,9 +1,9 @@
 extends Node
 ## The player part: the human player's mesh on his Hips, its placement, shaping and throb.
 
-const PlayerBody := preload("../body/player_body.gd")
+const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/player")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/anon/part")
 
 const SKIN := Color(0.34, 0.66, 0.34)
 const SKIN_SHADE := Color(0.27, 0.54, 0.28)

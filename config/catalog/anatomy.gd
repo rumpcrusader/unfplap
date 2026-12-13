@@ -44,7 +44,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Ponut scale", "", ANATOMY, "Mare") \
 		.with_unit("×").with_step(0.05).with_range(0.5, 1.5))
 
-	## Blends the anatomy skin toward a dark tone; `anatomy/appearance.gd` applies it.
+	## Blends the anatomy skin toward a dark tone; `anatomy/mare/shell/appearance.gd` applies it.
 	out.append(TYPES.num("skin_tone", "anatomy.skin_tone", "Skin tone",
 		"0% - same color as mare's coat, 100% - dark", ANATOMY, "Mare") \
 		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0).with_slider())
@@ -168,7 +168,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Head radius", "Thickness of the glans at the end of the shaft.", ANATOMY, "You") \
 		.with_unit("×").with_step(0.05).with_range(0.1, 3.0))
 
-	## Pulse of the shaft, with a lift while it is outside her; `anatomy/player.gd` drives it.
+	## Pulse of the shaft, with a lift while it is outside her; `anatomy/anon/part.gd` drives it.
 	out.append(TYPES.num("part_throb", "anatomy.part_throb", "Throb",
 		"Heartbeat-like pulse of the shaft, with a slight upward beat while it is outside her. "
 		+ "1 is subtle; 0 turns it off.", ANATOMY, "You") \
@@ -274,7 +274,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		.as_debug())
 
 	## Vertical half-axis of the still zone as a share of the lateral one;
-	## anatomy/coat.gd turns it into the ellipsoid rings.
+	## anatomy/mare/coat/deform.gd turns it into the ellipsoid rings.
 	out.append(TYPES.num("still_oval", "anatomy.still_oval",
 		"Still zone oval",
 		"Vertical half-axis of the still zone as a share of the lateral one. Lower makes it flatter.", ANATOMY, "Holes") \
@@ -297,7 +297,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		.with_unit("mm").with_step(0.5) \
 		.as_debug())
 
-	## Overlays the still-zone ellipsoid on the body coat; `anatomy/coat.gd` draws it.
+	## Overlays the still-zone ellipsoid on the body coat; `anatomy/mare/coat/deform.gd` draws it.
 	out.append(TYPES.flag("draw_still_zones", "anatomy.draw_still_zones",
 		"Draw still zones",
 		"Overlay the vulva still-zone ellipsoid on the body coat.",

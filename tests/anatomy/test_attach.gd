@@ -8,11 +8,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const API := preload("res://mods/unfplap/anatomy/core.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
-const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
-const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
+const ATTACH := preload("res://mods/unfplap/anatomy/mare/shell/attach.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
+const MARE_BODY := preload("res://world/characters/hybrid_mare/body.glb")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -41,7 +42,7 @@ func _pony(id: String) -> FakePony:
 ## A body with the game's real mare rig and coat, so the anatomy can attach and be measured.
 func _rigged_pony(id: String) -> FakePony:
 	var pony := _pony(id)
-	var scene := load("res://world/characters/hybrid_mare/body.glb").instantiate() as Node3D
+	var scene := MARE_BODY.instantiate() as Node3D
 	pony._model = scene
 	pony.add_child(scene)
 	for child: Node in scene.find_children("*", "Skeleton3D", true, false):
@@ -82,11 +83,12 @@ func run() -> void:
 	var revised := BODY_FORM.default_form(pony)
 	revised.revision = 2
 	var handle := BODY_HANDLE.for_id("twilight_sparkle", pony, revised)
-	controller._surface_body = pony
+	var surface := controller.surface()
+	surface._surface_body = pony
 	node._present(handle)
 	check(node._controller == controller, "a revised form keeps the same controller")
 	check_same(node._handle.form(), revised, "the revised form is stored")
-	check(controller._surface_body == null, "a revised form drops the cached surface body")
+	check(surface._surface_body == null, "a revised form drops the cached surface body")
 
 	# A settings edit refreshes the presented body in place; it never releases it.
 	node._on_config_changed()
@@ -159,6 +161,55 @@ func run() -> void:
 	C._set_value("anatomy_mode", anatomy_mode)
 	root.remove_child(rigged)
 	rigged.free()
+
+	# A form revision can replace the body's skeleton under the same handle. The anatomy mesh and
+	# its shape state must survive, so the same mesh is re-anchored under the new skeleton at
+	# `pony_hips` instead of staying on the old rig.
+	C._set_value("anatomy_mode", "always")
+	var swapped := _rigged_pony("anatomy_rig_swap")
+	var swapped_handle := BODY_HANDLE.of(swapped)
+	var swapped_node := _node(swapped)
+	swapped_node._present(swapped_handle)
+	var swapped_controller := swapped_node._controller
+	check(is_instance_valid(swapped_controller) and swapped_controller.is_attached(),
+		"the rig swap starts from an attached controller")
+	if is_instance_valid(swapped_controller) and swapped_controller.is_attached():
+		var old_skeleton: Skeleton3D = swapped_controller.attach.skeleton
+		var mesh: MeshInstance3D = swapped_controller.attach.mesh
+		var mesh_local := mesh.transform
+		var old_anchor := mesh.get_parent()
+		var replacement := MARE_BODY.instantiate() as Node3D
+		swapped.add_child(replacement)
+		var new_skeleton: Skeleton3D = null
+		for child: Node in replacement.find_children("*", "Skeleton3D", true, false):
+			var found := child as Skeleton3D
+			if found.find_bone("pony_hips") >= 0:
+				new_skeleton = found
+				break
+		check(new_skeleton != null, "the replacement rig carries pony_hips")
+		swapped.skeleton = new_skeleton
+		var revised_form := BODY_FORM.default_form(swapped)
+		revised_form.revision = 2
+		BODY_HANDLE.for_id("anatomy_rig_swap", swapped, revised_form)
+		check_same(swapped_controller.attach.mesh, mesh, "a rig swap keeps the same anatomy mesh")
+		check(is_instance_valid(mesh), "a rig swap never frees the anatomy mesh")
+		check_same(swapped_controller.attach.skeleton, new_skeleton,
+			"a rig swap re-anchors the attachment to the new skeleton")
+		check(mesh.get_parent() != old_anchor, "the mesh leaves its old anchor")
+		check(mesh.get_parent().get_parent() == new_skeleton,
+			"the mesh's new anchor sits under the new skeleton")
+		check(str((mesh.get_parent() as BoneAttachment3D).bone_name) == "pony_hips",
+			"the new anchor keeps the hips bone")
+		check(not old_skeleton.is_ancestor_of(mesh), "the old skeleton no longer owns the mesh")
+		check(mesh.transform.is_equal_approx(mesh_local), "the mesh keeps its local transform")
+		check(is_instance_valid(old_anchor) and old_anchor.is_queued_for_deletion(),
+			"the old anchor is freed")
+		swapped.remove_child(swapped_node)
+		swapped_node.free()
+		await process_frame
+	C._set_value("anatomy_mode", anatomy_mode)
+	root.remove_child(swapped)
+	swapped.free()
 
 	# The roster attaches together, so the poll clock starts at a spread phase: a shared one would
 	# poll every controller in the same frame.

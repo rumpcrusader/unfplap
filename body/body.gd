@@ -846,27 +846,6 @@ func head_skeleton() -> Skeleton3D:
 	return value if value is Skeleton3D and is_instance_valid(value) else null
 
 
-## Write one viseme letter through her face view; a body without a mouth rig ignores it.
-func set_viseme(letter: String) -> void:
-	var face_view := face()
-	if face_view != null:
-		face_view.set_viseme(letter)
-
-
-## Re-assert the viseme her face holds after the game stopped her speech.
-func hold_viseme() -> void:
-	var face_view := face()
-	if face_view != null:
-		face_view.hold_viseme()
-
-
-## Clear the mouth rig's viseme; a body without one ignores it.
-func clear_viseme() -> void:
-	var face_view := face()
-	if face_view != null:
-		face_view.clear_viseme()
-
-
 ## The point on her stock affection that answers for her mouth; INF while it cannot answer.
 func mouth_point() -> Vector3:
 	var node := affection()

@@ -87,8 +87,54 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	PERF.begin("tail_seat_process")
+	_prune()
 	_retry_pending(delta)
 	PERF.end("tail_seat_process")
+
+
+## Drop a pony whose node was freed from the row and retry maps, and the stale rows that keyed it
+## from the settle list. A typed dictionary cannot erase a freed object key, so the maps are
+## emptied and refilled with the keys that still exist instead.
+func _prune() -> void:
+	var dead := false
+	for key: Variant in _rows.keys():
+		if not is_instance_valid(key):
+			dead = true
+			break
+	if not dead:
+		for key: Variant in _pending.keys():
+			if not is_instance_valid(key):
+				dead = true
+				break
+	if not dead:
+		for row in _dirty:
+			if row == null or not is_instance_valid(row.pony) or not _rows.has(row.pony) \
+					or not is_same(_rows[row.pony], row):
+				dead = true
+				break
+	if not dead:
+		return
+	var live_rows: Dictionary[Node, SeatRow] = {}
+	for key: Variant in _rows.keys():
+		if is_instance_valid(key):
+			var pony := key as Node
+			live_rows[pony] = _rows[pony]
+	_rows.clear()
+	for pony: Node in live_rows.keys():
+		_rows[pony] = live_rows[pony]
+	var live_pending: Dictionary[Node, Dictionary] = {}
+	for key: Variant in _pending.keys():
+		if is_instance_valid(key):
+			var pony := key as Node
+			live_pending[pony] = _pending[pony]
+	_pending.clear()
+	for pony: Node in live_pending.keys():
+		_pending[pony] = live_pending[pony]
+	for index in range(_dirty.size() - 1, -1, -1):
+		var row := _dirty[index]
+		if row == null or not is_instance_valid(row.pony) or not _rows.has(row.pony) \
+				or not is_same(_rows[row.pony], row):
+			_dirty.remove_at(index)
 
 
 ## Called by the tails service when the roster presents a pony. Idempotent; a later call for the
@@ -98,6 +144,7 @@ func _process(delta: float) -> void:
 ## for a settings pass.
 func present(pony: Node, handle: Body) -> void:
 	if not is_instance_valid(pony):
+		_prune()
 		return
 	if _rows.has(pony):
 		refresh_handle(pony, handle)
@@ -129,9 +176,10 @@ func attach(pony: Node, handle: Body) -> void:
 
 ## Release one body's seat now, for a body whose fit was dropped while it stayed put.
 func release(pony: Node) -> void:
-	_pending.erase(pony)
+	_prune()
 	if not is_instance_valid(pony):
 		return
+	_pending.erase(pony)
 	var row: SeatRow = _rows.get(pony) as SeatRow
 	if row == null:
 		return
@@ -141,6 +189,9 @@ func release(pony: Node) -> void:
 
 ## The same body, revised: re-resolve the row and re-seat only when the fit changed.
 func refresh_handle(pony: Node, handle: Body) -> void:
+	if not is_instance_valid(pony):
+		_prune()
+		return
 	if not _bound_to(pony, handle):
 		return
 	var row: SeatRow = _rows.get(pony) as SeatRow
@@ -181,13 +232,11 @@ static func _fit_id(handle: Body) -> String:
 ## Re-apply every live pony. Called on every settings edit; a changed saved exception or a
 ## changed placement causes a write.
 func refresh_all() -> void:
+	_prune()
 	var dock_style := C.dock_style
 	var style_changed := dock_style != _dock_style
 	_dock_style = dock_style
 	for pony: Node in _rows.keys():
-		if not is_instance_valid(pony):
-			_forget(pony)
-			continue
 		var row: SeatRow = _rows[pony]
 		if not _seat_ready(pony, row.handle):
 			_restore(row)
@@ -200,20 +249,6 @@ func refresh_all() -> void:
 			if is_instance_valid(pony):
 				_refresh_dock(pony)
 
-
-## Re-apply one pony's saved placement and dock look now. The row is dropped when her body can no
-## longer take the seat, so a stale row never survives a form that lost its hair or dock.
-func refresh_for(pony: Node) -> void:
-	if not is_instance_valid(pony) or not _rows.has(pony):
-		return
-	var row: SeatRow = _rows[pony]
-	if not _seat_ready(pony, row.handle):
-		_restore(row)
-		_forget(pony)
-		return
-	var placement := C.char(row.id).placement_for(row.fit_id)
-	_sync_placement(row, placement, false)
-	_refresh_dock(pony)
 
 ## Apply a row's saved placement. `settle` batches the dock rebuild after a slider pass; the
 ## handle refresh applies it at once. A dock_y-only change still needs its instance lift.
@@ -254,13 +289,11 @@ func _sync_placement(row: SeatRow, placement: Dictionary, settle: bool) -> void:
 
 ## Report every live mare's seat and the resolved placement; return a short summary.
 func report_all() -> String:
+	_prune()
 	var lines := PackedStringArray()
 	var count := 0
 	var exceptions := 0
 	for pony: Node in _rows.keys():
-		if not is_instance_valid(pony):
-			_forget(pony)
-			continue
 		var row: SeatRow = _rows[pony]
 		if not _bound_to(pony, row.handle):
 			continue
@@ -281,9 +314,9 @@ func report_all() -> String:
 ## Restore every row and drop it, leaving the private nodes alive for a later world. Called by the
 ## tails facade on a world close and at shutdown.
 func clear() -> void:
+	_prune()
 	for pony: Node in _rows.keys():
-		if is_instance_valid(pony):
-			_restore(_rows[pony])
+		_restore(_rows[pony])
 	_rows.clear()
 	_dirty.clear()
 	_pending.clear()
@@ -293,8 +326,12 @@ func _exit_tree() -> void:
 	clear()
 
 
-## Drop a pony from the row set and from the pending settle pass.
+## Drop a pony from the row set and from the pending settle pass. A freed pony is dropped by the
+## prune instead, because erasing its key would read the dead object.
 func _forget(pony: Node) -> void:
+	if not is_instance_valid(pony):
+		_prune()
+		return
 	_rows.erase(pony)
 	_pending.erase(pony)
 	for index in range(_dirty.size() - 1, -1, -1):
@@ -314,17 +351,20 @@ func _queue_retry(pony: Node, handle: Body) -> void:
 
 
 func _retry_pending(delta: float) -> void:
+	_prune()
 	if _pending.is_empty():
 		return
 	for pony: Variant in _pending.keys():
-		var record: Dictionary = _pending[pony]
 		var node := pony as Node
+		if not is_instance_valid(node):
+			continue
+		var record: Dictionary = _pending[node]
 		var handle: Body = record.get("handle") as Body
-		if not is_instance_valid(node) or handle == null or not _bound_to(node, handle):
-			_pending.erase(pony)
+		if handle == null or not _bound_to(node, handle):
+			_pending.erase(node)
 			continue
 		if _rows.has(node) or _source_tail(handle):
-			_pending.erase(pony)
+			_pending.erase(node)
 			continue
 		record["clock"] = float(record.get("clock", 0.0)) + delta
 		if float(record["clock"]) < SEAT_RETRY_STEP_S:
@@ -333,11 +373,11 @@ func _retry_pending(delta: float) -> void:
 		var tries := int(record.get("tries", 0)) + 1
 		record["tries"] = tries
 		if _seat_ready(node, handle):
-			_pending.erase(pony)
+			_pending.erase(node)
 			attach(node, handle)
 			continue
 		if tries >= SEAT_RETRY_TRIES:
-			_pending.erase(pony)
+			_pending.erase(node)
 
 
 func _seat_ready(pony: Node, body: Body) -> bool:
@@ -529,6 +569,7 @@ func _mark_dirty(row: SeatRow) -> void:
 
 
 func _flush_dirty() -> void:
+	_prune()
 	var rows: Array[SeatRow] = _dirty
 	_dirty = []
 	for row: SeatRow in rows:

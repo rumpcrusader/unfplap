@@ -11,27 +11,15 @@ const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
-const GAME_MOUTH := preload("res://world/characters/openpony/pony_mouth.gd")
-const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
+const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
+const FAKE_FACE_NODES := preload("res://mods/unfplap/tests/support/fakes/fake_face_nodes.gd")
+
+const FakeMouth := FAKE_MOUTH
+const FakeHead := FAKE_FACE_NODES.FakeHead
+const FakeBoop := FAKE_FACE_NODES.FakeBoop
 
 ## The local point on her face the suite treats as the desired mouth.
 const MOUTH_LOCAL := Vector3(0.0, 1.3, 0.5)
-
-
-class FakeMouth extends GAME_MOUTH:
-	pass
-
-
-class FakeHead extends Node:
-	var mouth: Variant = null
-
-
-## The blush sustainer whose nose answers the body face's mouth point.
-class FakeBoop extends GAME_BOOP:
-	var nose := Vector3.INF
-
-	func nose_world() -> Vector3:
-		return nose
 
 
 class FakePony extends Node3D:

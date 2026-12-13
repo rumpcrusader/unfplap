@@ -24,8 +24,12 @@ const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
 const BODY_ACTIONS := preload("res://mods/unfplap/act/body/actions.gd")
 const STOOL_SERVICE := preload("res://mods/unfplap/stool/api.gd")
-const GAME_MOUTH := preload("res://world/characters/openpony/pony_mouth.gd")
-const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
+const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
+const FAKE_FACE_NODES := preload("res://mods/unfplap/tests/support/fakes/fake_face_nodes.gd")
+
+const FakeMouth := FAKE_MOUTH
+const FakeHead := FAKE_FACE_NODES.FakeHead
+const FakeBoop := FAKE_FACE_NODES.FakeBoop
 
 const MARE_ID := "node_mare"
 
@@ -175,30 +179,6 @@ class Harness extends RefCounted:
 ## Anon's body under the player rig: it carries the desktop driver the Act's facts answer.
 class FakeAnon extends Node3D:
 	var desktop_pose_driver: Node = null
-
-
-## The head's mouth rig the authored viseme and the oral hold are written on.
-class FakeMouth extends GAME_MOUTH:
-	var visemes: Array[String] = []
-	var clears := 0
-
-	func set_viseme(letter: String, _blend := -1.0) -> void:
-		visemes.append(letter)
-
-	func clear(_blend := -1.0) -> void:
-		clears += 1
-
-
-class FakeHead extends Node:
-	var mouth: Variant = null
-
-
-## The blush sustainer whose nose answers the body face's mouth point.
-class FakeBoop extends GAME_BOOP:
-	var nose := Vector3.INF
-
-	func nose_world() -> Vector3:
-		return nose
 
 
 ## The mare body the speech stop reads: the base game's speaking flag, its one stop verb and the

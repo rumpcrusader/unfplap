@@ -5,6 +5,8 @@ extends RefCounted
 ## Vertex colour follows the old teats asset: G the skin/nipple mix, B the coat weight, fading
 ## out where the lobes rise. Sizes are in mare metres and scale with the body.
 
+const SURFACE_QUERY := preload("res://mods/unfplap/anatomy/mare/parts/surface_query.gd")
+
 ## The pair's centre on the mare body (her rest space): between the hind legs, on the belly.
 const MARE_CENTRE := Vector3(0.0, 0.391, 0.180)
 const SIZE_MAX := 1.4
@@ -278,17 +280,12 @@ class _Surface:
 		for s: int in (list as PackedInt32Array):
 			var ia := tris[s]; var ib := tris[s + 1]; var ic := tris[s + 2]
 			var a := verts[ia]; var b := verts[ib]; var c := verts[ic]
-			var v0 := Vector2(b.x - a.x, b.z - a.z)
-			var v1 := Vector2(c.x - a.x, c.z - a.z)
-			var v2 := Vector2(at.x - a.x, at.y - a.z)
-			var den := v0.x * v1.y - v1.x * v0.y
-			if absf(den) < 1e-14:
+			var hit := SURFACE_QUERY.hit(verts, ia, ib, ic, at.x, at.y, 0.0001, 1e-14)
+			if not is_finite(hit.x):
 				continue
-			var v := (v2.x * v1.y - v1.x * v2.y) / den
-			var w := (v0.x * v2.y - v2.x * v0.y) / den
-			var u := 1.0 - v - w
-			if v < -0.0001 or w < -0.0001 or u < -0.0001:
-				continue
+			var u := hit.x
+			var v := hit.y
+			var w := hit.z
 			var n := (normals[ia] * u + normals[ib] * v + normals[ic] * w).normalized()
 			if n.y > -0.2 or absf(n.x) > 0.85:
 				continue   # the top of a leg, the back or an inner thigh, not the belly

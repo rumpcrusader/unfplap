@@ -1,17 +1,18 @@
 extends Node
 ## ANATOMY -- node, attached to the mare. The optional mare anatomy; it never replaces the body or
-## the rig. The node owns this mare's controller and its surface view; the service only resolves it,
-## and membership is the node the roster attached. It offers purpose-neutral thrust, opening, wink
-## and fluid verbs, never the act's phase, target or contact. The roster wires the heat scheduling
-## to `wink` and `rest`, so the node reads no heat and anatomy never polls it.
+## the rig. The node owns the controller and the Surface handle; the handle wraps the controller's
+## surface model (`surface.gd`); the service only resolves the node, and membership is the node the
+## roster attached. It offers purpose-neutral thrust, opening, wink and fluid verbs, never the act's
+## phase, target or contact. The roster wires the heat scheduling to `wink` and `rest`, so the node
+## reads no heat and anatomy never polls it.
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const CONTROLLER := preload("../controller.gd")
-const SURFACE_FIELD := preload("../surface_field.gd")
-const COAT_FRAMES := preload("../../shared/coat_line_frames.gd")
-const Body := preload("../../body/body.gd")
-const BODY_FORM := preload("../../body/form.gd")
-const Coat := preload("../../body/coat.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const SURFACE := preload("res://mods/unfplap/anatomy/mare/surface.gd")
+const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/mare/shell/surface_field.gd")
+const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
+const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
+const Coat := preload("res://mods/unfplap/body/coat.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 ## The name the roster parents it under and the Act finds it by.
@@ -20,44 +21,51 @@ const NODE_NAME := "UnfplapAnatomy"
 ## The two openings a thrust may select. Values mirror the internal act's enum.
 enum Opening { NONE, VULVA, ANUS }
 
-## The surface view the clothing integrations read. A missing controller answers null, identity,
+## The surface view the clothing integrations read. A missing surface model answers null, identity,
 ## null and false.
 class Surface extends RefCounted:
-	var _controller: CONTROLLER
+	var _model: SURFACE
 
-	func _init(controller: CONTROLLER) -> void:
-		_controller = controller
+	func _init(model: SURFACE) -> void:
+		_model = model
 
-	## Repoint the handle at the controller now presented for its pony.
-	func _bind(controller: CONTROLLER) -> void:
-		_controller = controller
+	## Repoint the view at the surface model now presented for its pony.
+	func _bind(model: SURFACE) -> void:
+		_model = model
 
 	## The rest-surface depth field at the resolution the caller needs.
 	func field(width: int, height: int, smoothing: int) -> SURFACE_FIELD.Field:
-		if not is_instance_valid(_controller):
+		if not is_instance_valid(_model):
 			return null
-		return _controller.surface_field(width, height, smoothing)
+		return _model.field(width, height, smoothing)
 
-	## The coat line the cloth lift must follow. A detached controller answers null.
+	## The coat line the cloth lift must follow. A detached model answers null.
 	func coat_line() -> COAT_FRAMES:
-		if not is_instance_valid(_controller):
+		if not is_instance_valid(_model):
 			return null
-		return _controller.coat_line_frames()
+		return _model.coat_line()
 
 	func transform() -> Transform3D:
-		if not is_instance_valid(_controller):
+		if not is_instance_valid(_model):
 			return Transform3D.IDENTITY
-		return _controller.surface_transform()
+		return _model.transform()
 
 	func mesh() -> MeshInstance3D:
-		if not is_instance_valid(_controller):
+		if not is_instance_valid(_model):
 			return null
-		return _controller.surface_mesh()
+		return _model.mesh()
 
 	func visible() -> bool:
-		if not is_instance_valid(_controller):
+		if not is_instance_valid(_model):
 			return false
-		return _controller.surface_visible()
+		return _model.visible()
+
+	## Drop the shared field and the resting entrance together; the next read rebuilds both.
+	func _rebuild() -> void:
+		if is_instance_valid(_model):
+			_model.rebuild()
+			return
+		SURFACE_FIELD.clear_cache()
 
 
 var _pony: Node3D
@@ -118,7 +126,7 @@ func _present(handle: Body = null) -> void:
 		fresh.setup(_pony, handle)
 		_controller = fresh
 		if _surface != null:
-			_surface._bind(_controller)
+			_surface._bind(fresh.surface())
 	_controller.refresh()
 	_follow_body_coat()
 
@@ -155,9 +163,9 @@ func end_act() -> void:
 
 ## Apply one thrust step to the selected opening. `shaft_radius` is world metres; zero is the
 ## metered fallback. `Opening.NONE` relaxes the shell.
-func thrust(opening: Opening, depth: float, penetration_m: float, shaft_radius: float) -> void:
+func thrust(opening: Opening, depth: float, shaft_radius: float) -> void:
 	if is_instance_valid(_controller):
-		_controller.thrust(opening, depth, penetration_m, shaft_radius)
+		_controller.thrust(opening, depth, shaft_radius)
 
 
 ## Publish his shaft mask through the controller's shape module.
@@ -232,18 +240,19 @@ func entrance_point() -> Vector3:
 
 # --------------------------------------------------------------------------- surface
 
-## Always returns a handle; a detached controller answers null, identity, null and false.
+## Always returns a handle; a detached surface model answers null, identity, null and false.
 func surface() -> Surface:
 	if _surface == null:
-		_surface = Surface.new(_controller if is_instance_valid(_controller) else null)
+		var model: SURFACE = null
+		if is_instance_valid(_controller):
+			model = _controller.surface()
+		_surface = Surface.new(model)
 	return _surface
 
 
-## Drop the shared field cache and this controller's copy, so the next read rebuilds once.
+## Drop the shared field cache and the resting entrance, so the next read rebuilds both.
 func rebuild_surface() -> void:
-	SURFACE_FIELD.clear_cache()
-	if is_instance_valid(_controller):
-		_controller.surface_field_clear()
+	surface()._rebuild()
 
 
 # --------------------------------------------------------------------------- body coat

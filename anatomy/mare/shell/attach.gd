@@ -4,9 +4,9 @@ extends RefCounted
 ## teardown.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
-const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/attach")
+const CLIMAX_FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/mare/shell/attach")
 
 const ANATOMY_NAME := "UnfplapAnatomy"
 const ANCHOR_NAME := "UnfplapAnatomyAnchor"
@@ -89,6 +89,43 @@ func attach(mesh_path: String) -> bool:
 	attached = true
 	_visibility_init = false
 	_owned_marked = false
+	mark_owned()
+	return true
+
+
+## A form revision can replace the body's skeleton while the mesh and its shape state must survive.
+## Move the same mesh onto `new_skeleton` at `pony_hips`; false leaves the current attachment alone.
+func reanchor(new_skeleton: Skeleton3D) -> bool:
+	if not attached or not is_instance_valid(mesh):
+		return false
+	if not is_instance_valid(new_skeleton):
+		return false
+	var bone := new_skeleton.find_bone("pony_hips")
+	if bone < 0:
+		return false
+	var anchor := mesh.get_parent() as BoneAttachment3D
+	if is_instance_valid(anchor) and anchor.get_parent() == new_skeleton \
+			and str(anchor.bone_name) == "pony_hips":
+		skeleton = new_skeleton
+		bone_inverse = new_skeleton.get_bone_global_rest(bone).affine_inverse()
+		return true
+	# The mesh itself keeps its local transform; rebuilding it would drop the act shell's shape.
+	var local := mesh.transform
+	var old_parent := mesh.get_parent()
+	if old_parent != null:
+		old_parent.remove_child(mesh)
+	if is_instance_valid(old_parent) and old_parent is BoneAttachment3D:
+		(old_parent as BoneAttachment3D).queue_free()
+	var fresh := BoneAttachment3D.new()
+	fresh.name = ANCHOR_NAME
+	fresh.bone_name = "pony_hips"
+	new_skeleton.add_child(fresh)
+	fresh.add_child(mesh)
+	mesh.transform = local
+	skeleton = new_skeleton
+	bone_inverse = new_skeleton.get_bone_global_rest(bone).affine_inverse()
+	attached = true
+	_visibility_init = false
 	mark_owned()
 	return true
 

@@ -7,133 +7,34 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const ANATOMY_CORE := preload("res://mods/unfplap/anatomy/core.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const BODY := preload("res://mods/unfplap/body/body.gd")
-const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const FAKE_ANATOMY := preload("res://mods/unfplap/tests/support/fakes/fake_anatomy.gd")
+
+const FakeCore := FAKE_ANATOMY.FakeCore
 
 ## The fake nodes this suite creates; the stage never owns or frees the real roster's nodes.
 var _owned: Array[Node] = []
 
 
-class FakeMare extends MARE:
-	var thrusts: Array = []
-	var clears := 0
-	var point_now := Vector3(0.0, 0.5, 1.0)
-	var axis_now := Vector3(0.0, 0.0, 1.0)
-	var winks: Array[int] = []
-
+## Her node at this suite's own opening; the afterglow reads it as the live hole.
+class FakeMare extends FAKE_ANATOMY.FakeMare:
 	func _init() -> void:
-		pass
-
-	func begin_act() -> void:
-		pass
-
-	func end_act() -> void:
-		pass
-
-	func thrust(opening: Opening, depth: float, penetration_m: float,
-			shaft_radius: float) -> void:
-		thrusts.append([opening, depth, penetration_m, shaft_radius])
-
-	func set_penetration_params(_pivot: Vector3, _axis: Vector3, _length: float,
-			_radii: PackedFloat32Array) -> void:
-		pass
-
-	func clear_penetration_params() -> void:
-		clears += 1
-
-	func opening_point() -> Vector3:
-		return point_now
-
-	func opening_axis() -> Vector3:
-		return axis_now
-
-	func wink(beats: int) -> void:
-		winks.append(beats)
-
-	func fluid_burst(_point: Vector3, _direction: Vector3) -> void:
-		pass
-
-	func set_pose_frame(_family: String, _bed_frame: Variant = null) -> void:
-		pass
+		point_now = Vector3(0.0, 0.5, 1.0)
 
 
-class FakeAnon extends ANON:
-	var showing_now := true
-	var tracks: Array = []
-	var aims: Array = []
-	var beds: Array[bool] = []
-	var throbs: Array[float] = []
-	var enters := 0
-	var exits := 0
-
+## His node with this suite's parted tip and single-radius part.
+class FakeAnon extends FAKE_ANATOMY.FakeAnon:
 	func _init() -> void:
-		pass
-
-	func showing() -> bool:
-		return showing_now
-
-	func enter_act() -> void:
-		enters += 1
-
-	func exit_act() -> void:
-		exits += 1
-
-	func reset_pelvis() -> void:
-		pass
-
-	func root_now() -> Vector3:
-		return Vector3.ZERO
-
-	func tip_world() -> Vector3:
-		return Vector3(0.0, 0.0, 0.2)
-
-	func tip_center() -> Vector3:
-		return Vector3.INF
-
-	func shaft_radii() -> PackedFloat32Array:
-		return PackedFloat32Array([0.03])
-
-	func girth_at(_point: Vector3) -> float:
-		return 0.03
-
-	func track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
-		tracks.append([target, rear, penetration_m, delta])
-
-	func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
-		aims.append([normal, opening, pitch])
-
-	func set_bed_pose(bed: bool) -> void:
-		beds.append(bed)
-
-	func set_throb(scale: float) -> void:
-		throbs.append(scale)
+		tip_now = Vector3.INF
+		radii = PackedFloat32Array([0.03])
 
 
-class FakeCore extends ANATOMY_CORE:
-	var mare_value: MARE = null
-	var player_value: ANON = null
-
-	func mare(_body: BODY) -> MARE:
-		return mare_value
-
-	func player(_player: PLAYER_BODY) -> ANON:
-		return player_value
-
-
-class Metered extends READINESS:
+## The meter whose depth and penetration the stage copies into its frame record.
+class Metered extends FAKE_ANATOMY.Metered:
 	func _init() -> void:
-		pass
-
-	func depth() -> float:
-		return 0.5
-
-	func penetration_m() -> float:
-		return 0.1
+		live_depth = 0.5
+		live_penetration = 0.1
 
 
 func run() -> void:

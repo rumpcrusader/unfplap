@@ -4,19 +4,18 @@ extends Node
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("res://mods/unfplap/body/body.gd")
-const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
-const ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const COAT := preload("res://mods/unfplap/anatomy/coat.gd")
-const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
-const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
-const COAT_LINE_DEBUG := preload("res://mods/unfplap/anatomy/coat_line_debug.gd")
-const PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
-const APPEARANCE := preload("res://mods/unfplap/anatomy/appearance.gd")
-const HEAT := preload("res://mods/unfplap/anatomy/heat.gd")
-const ATTACH := preload("res://mods/unfplap/anatomy/attach.gd")
-const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/surface_field.gd")
-const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
+const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
+const SHAPES := preload("res://mods/unfplap/anatomy/mare/shell/shapes.gd")
+const ACT := preload("res://mods/unfplap/anatomy/mare/shell/response.gd")
+const COAT := preload("res://mods/unfplap/anatomy/mare/coat/deform.gd")
+const COAT_LINE := preload("res://mods/unfplap/anatomy/mare/coat/line.gd")
+const DEBUG_OVERLAYS := preload("res://mods/unfplap/anatomy/mare/debug_overlays.gd")
+const PLACEMENT := preload("res://mods/unfplap/anatomy/mare/shell/placement.gd")
+const APPEARANCE := preload("res://mods/unfplap/anatomy/mare/shell/appearance.gd")
+const TEATS := preload("res://mods/unfplap/anatomy/mare/parts/teats.gd")
+const ATTACH := preload("res://mods/unfplap/anatomy/mare/shell/attach.gd")
+const SURFACE := preload("res://mods/unfplap/anatomy/mare/surface.gd")
+const FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
@@ -44,8 +43,10 @@ var attach: ATTACH
 var coat: COAT
 ## The anatomy shell's follow of the body coat's line.
 var coat_line: COAT_LINE
+## The clothing-facing surface model, split from this controller so the mesh, coat and act stay here.
+var _surface: SURFACE = null
 ## The coat line's debug overlay, parented to the anatomy mesh.
-var _line_debug: COAT_LINE_DEBUG
+var _line_debug: DEBUG_OVERLAYS.CoatLine
 var _line_debug_clock := 0.0
 ## Saved placement and the missionary trims.
 var placement: PLACEMENT
@@ -54,8 +55,10 @@ var placement: PLACEMENT
 var shapes: SHAPES
 ## The current internal act shell; created here and freed with this controller.
 var _act: ACT
-## Material, skin tones, teats and the skin strip.
+## The shell material and skin tones.
 var appearance: APPEARANCE
+## The extra skinned parts: the teats and the midline skin strip.
+var teats: TEATS
 ## The creation order that feeds the poll phase.
 static var _poll_phase_seq := 0
 ## integration: visibility is polled, not rewritten every frame, and act-only can hide it. The
@@ -66,16 +69,6 @@ var _visibility_clock := 0.0
 var _coat_line_on := false
 var _draw_coat_line := false
 var _anatomy_mode := ""
-## Idle heat schedule; the controller supplies state, visibility and the cycle phase.
-var heat: HEAT
-## The cached `MareBody` for the per-frame surface transform.
-var _surface_body: Node3D
-## The cached local entrance point: the deformed resting hole, reused until the body is rebuilt.
-var _entrance_local := Vector3.ZERO
-var _entrance_ready := false
-## The cached rest-surface field and the resolution key it was built for.
-var _surface_field: SURFACE_FIELD.Field
-var _surface_key := ""
 
 
 func setup(pony_node: Node3D, handle_node: Body) -> void:
@@ -91,11 +84,14 @@ func setup(pony_node: Node3D, handle_node: Body) -> void:
 	placement.setup(pony)
 	coat_line = COAT_LINE.new()
 	coat_line.setup(pony, placement)
-	heat = HEAT.new()
-	heat.setup(shapes)
+	_surface = SURFACE.new()
+	_surface.setup(pony, attach, shapes, coat_line, handle())
 	appearance = APPEARANCE.new()
 	appearance.setup(pony, shapes)
 	appearance.set_handle(handle())
+	teats = TEATS.new()
+	teats.setup(pony)
+	teats.set_handle(handle())
 	_read_toggles()
 	_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
 	invalidate_entrance()
@@ -111,9 +107,12 @@ func handle() -> Body:
 func refresh_handle(value: Body) -> void:
 	_handle = value
 	# The drawn body can change under a revised form, so the surface's cached model is stale.
-	_surface_body = null
+	if _surface != null:
+		_surface.set_handle(value)
 	if appearance != null:
 		appearance.set_handle(value)
+	if teats != null:
+		teats.set_handle(value)
 	if coat != null:
 		coat.set_handle(value)
 	invalidate_entrance()
@@ -122,8 +121,17 @@ func refresh_handle(value: Body) -> void:
 	var current := handle()
 	if current == null:
 		return
+	# A form revision can replace the body's skeleton. The attachment is re-anchored, never detached
+	# and rebuilt, so the mesh and the act shell's shape state survive the revision.
+	var rig_swapped := false
+	var live_skeleton := current.skeleton()
+	if not is_instance_valid(attach.skeleton) or attach.skeleton != live_skeleton:
+		if not attach.reanchor(live_skeleton):
+			return
+		rig_swapped = true
 	attach.mark_owned()
-	if _built_rig_id == current.rig_id() and _built_fit_id == current.fit_id():
+	if not rig_swapped and _built_rig_id == current.rig_id() \
+			and _built_fit_id == current.fit_id():
 		apply_live()
 		return
 	var mesh: MeshInstance3D = attach.mesh
@@ -132,11 +140,19 @@ func refresh_handle(value: Body) -> void:
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
 	placement.apply(_missionary_pose(), _pose_depth(), _bed_frame_value())
+	if coat != null:
+		coat.set_mesh(mesh, attach.skeleton)
+	if coat_line != null:
+		coat_line.set_mesh(mesh, attach.skeleton)
+		coat_line.rebuild()
 	if appearance != null:
 		appearance.set_handle(current)
-		appearance.clear()
-		appearance.set_mesh(mesh, attach.skeleton)
-		appearance.attach_parts()
+		appearance.set_mesh(mesh)
+	if teats != null:
+		teats.set_handle(current)
+		teats.clear()
+		teats.set_mesh(mesh, attach.skeleton)
+		teats.attach_parts()
 	_built_rig_id = current.rig_id()
 	_built_fit_id = current.fit_id()
 	attach.mark_owned()
@@ -181,9 +197,9 @@ func set_pose_frame(family: String, bed_frame: Variant = null) -> void:
 
 
 ## One act thrust step into the selected opening. The internal shell owns the shape response.
-func thrust(opening: int, depth: float, penetration_m: float, shaft_radius: float) -> void:
+func thrust(opening: int, depth: float, shaft_radius: float) -> void:
 	if is_instance_valid(_act):
-		_act.advance(get_physics_process_delta_time(), opening, depth, penetration_m, shaft_radius)
+		_act.advance(get_physics_process_delta_time(), opening, depth, shaft_radius)
 
 
 ## Publish the player's shaft mask; the act stage owns the mask's source values.
@@ -228,9 +244,9 @@ func fluid_burst(point: Vector3, direction: Vector3) -> void:
 
 ## Idle resting openness; a no-op while an act is presented.
 func rest(open: float) -> void:
-	if act_presented or heat == null:
+	if act_presented or shapes == null:
 		return
-	heat.set_rest(open)
+	shapes.set_idle_rest(open)
 
 func refresh() -> void:
 	_read_toggles()
@@ -276,8 +292,10 @@ func _attach() -> void:
 	coat_line.set_mesh(mesh, attach.skeleton)
 	_ensure_line_debug()
 	appearance.set_handle(current)
-	appearance.set_mesh(mesh, attach.skeleton)
-	appearance.attach_parts()
+	appearance.set_mesh(mesh)
+	teats.set_handle(current)
+	teats.set_mesh(mesh, attach.skeleton)
+	teats.attach_parts()
 	_built_rig_id = current.rig_id()
 	_built_fit_id = current.fit_id()
 	attach.mark_owned()
@@ -355,6 +373,8 @@ func _apply_material() -> void:
 	_fold_missionary = _missionary_pose()
 	if appearance != null:
 		appearance.apply_material(_fold_missionary)
+	if teats != null and appearance != null:
+		teats.apply_teats_material(appearance.material())
 	if coat_line != null and appearance != null:
 		coat_line.set_material(appearance.material())
 
@@ -373,7 +393,7 @@ func _ensure_line_debug() -> void:
 		return
 	if not is_attached() or not is_instance_valid(attach.mesh):
 		return
-	_line_debug = COAT_LINE_DEBUG.new()
+	_line_debug = DEBUG_OVERLAYS.CoatLine.new()
 	_line_debug.name = "UnfplapCoatLine"
 	attach.mesh.add_child(_line_debug)
 	_line_debug.setup()
@@ -396,11 +416,11 @@ func _tick_line_debug(delta: float) -> void:
 	_line_debug.update(coat_line.debug_data(), true)
 
 
-## The attach module computes the mesh visibility; the controller owns the teats and strip
-## parts, which live in the appearance module.
+## The attach module computes the mesh visibility; the teats module owns the parts and their
+## switches.
 func apply_part_visibility(show: bool, teats_on: bool, strip_on: bool) -> void:
-	if appearance != null:
-		appearance.apply_visibility(show, teats_on, strip_on)
+	if teats != null:
+		teats.apply_visibility(show, teats_on, strip_on)
 
 
 func is_attached() -> bool:
@@ -451,73 +471,29 @@ func detach() -> void:
 		coat.clear_mesh()
 	if placement != null:
 		placement.clear_mesh()
-	if appearance != null:
-		appearance.clear()
+	if teats != null:
+		teats.clear()
 	if shapes != null:
 		shapes.clear_mesh()
 	if attach != null:
 		attach.detach()
-	_surface_body = null
+	if _surface != null:
+		_surface.invalidate_body()
 	surface_field_clear()
 	set_process(false)
 
 
 # --------------------------------------------------------------------------- surface
 
-## The coat line frames the cloth lift follows; the line owns and fills the view.
-func coat_line_frames() -> COAT_FRAMES:
-	return coat_line.frames() if coat_line != null else null
+## The surface model the node's view binds to; null before `setup()`.
+func surface() -> SURFACE:
+	return _surface
 
 
-## The rest-surface depth field for the refined anatomy mesh; null when detached. The caller passes
-## the grid it needs; the field's own static cache reuses a build for the same mesh and grid.
-func surface_field(width: int, height: int, smoothing: int) -> SURFACE_FIELD.Field:
-	if not is_attached() or not is_instance_valid(attach.mesh):
-		return null
-	var mesh := attach.mesh.mesh as ArrayMesh
-	if mesh == null:
-		return null
-	var res_x := maxi(1, width)
-	var res_y := maxi(1, height)
-	var smooth := maxi(0, smoothing)
-	var key := "%d|%d|%d" % [res_x, res_y, smooth]
-	if _surface_field != null and _surface_key == key:
-		return _surface_field
-	_surface_key = key
-	_surface_field = SURFACE_FIELD.build(mesh, res_x, res_y, smooth, C.anal_scale - 1.0)
-	return _surface_field
-
-
-## Drop this controller's cached field so the next read rebuilds with the current shape scale.
+## Drop the shared field cache so the next read rebuilds with the current shape scale.
 func surface_field_clear() -> void:
-	_surface_field = null
-	_surface_key = ""
-
-
-## Map an anatomy-local point into the surface's model space, the body's rest space.
-## The body is cached, so this stays cheap on the every-frame path.
-func surface_transform() -> Transform3D:
-	if not is_attached() or not is_instance_valid(attach.mesh):
-		return Transform3D.IDENTITY
-	if not is_instance_valid(_surface_body):
-		_surface_body = null
-		if is_instance_valid(pony):
-			_surface_body = _handle.body_mesh() if _handle != null else null
-			if _surface_body == null:
-				_surface_body = pony
-	if not is_instance_valid(_surface_body):
-		return Transform3D.IDENTITY
-	return _surface_body.global_transform.affine_inverse() * attach.mesh.global_transform
-
-
-## True only while the poll shows the mesh; a hidden mesh leaves the cloth alone.
-func surface_visible() -> bool:
-	return is_attached() and is_instance_valid(attach.mesh) and attach.visible()
-
-
-## The mesh the field is built in.
-func surface_mesh() -> MeshInstance3D:
-	return attach.mesh if is_attached() and is_instance_valid(attach.mesh) else null
+	if _surface != null:
+		_surface.clear_field_cache()
 
 
 func winking_mesh() -> MeshInstance3D:
@@ -538,38 +514,22 @@ func idle_discharge(count: int) -> void:
 ## The act and fluid anchors follow the anatomy's coat line. The shader moves the visible
 ## opening; these two use the same frames so the shaft, droplets and drips stay on it.
 func hole_point(mix := 0.0) -> Vector3:
-	var mesh: MeshInstance3D = shapes.winking_mesh()
-	if not is_instance_valid(mesh) or coat_line == null:
-		return shapes.hole_point(mix)
-	var local: Vector3 = shapes.hole_local(mix)
-	local = coat_line.deform_point(local)
-	return mesh.global_transform * local
+	return _surface.hole_point(mix) if _surface != null else Vector3.INF
 
 
 ## The scan's resting entrance anchor: one deformed local point, mapped by the live mesh.
 func entrance_point() -> Vector3:
-	var mesh: MeshInstance3D = shapes.winking_mesh()
-	if not is_instance_valid(mesh):
-		return shapes.hole_point(0.0)
-	if not _entrance_ready:
-		if coat_line == null:
-			return shapes.hole_point(0.0)
-		_entrance_local = coat_line.deform_point(shapes.hole_local(0.0))
-		_entrance_ready = true
-	return mesh.global_transform * _entrance_local
+	return _surface.entrance_point() if _surface != null else Vector3.INF
 
 
 ## Drop the cached entrance: the mesh or the body was rebuilt.
 func invalidate_entrance() -> void:
-	_entrance_ready = false
+	if _surface != null:
+		_surface.invalidate_entrance()
 
 
 func hole_rear() -> Vector3:
-	var mesh: MeshInstance3D = shapes.winking_mesh()
-	if not is_instance_valid(mesh) or coat_line == null:
-		return shapes.hole_rear()
-	var local: Vector3 = coat_line.deform_direction(Vector3.BACK)
-	return (mesh.global_basis * local).normalized()
+	return _surface.hole_rear() if _surface != null else Vector3.BACK
 
 
 func drive(closed: float) -> void:
@@ -582,9 +542,9 @@ func animate(target: float, seconds: float) -> void:
 
 ## Idle heat wink. The shape module owns the tween; the first beat's peak releases the droplets.
 func wink_burst(count: int) -> void:
-	if heat == null or act_presented:
+	if shapes == null or act_presented:
 		return
-	heat.wink_burst(count, Callable(self, "idle_discharge"))
+	shapes.wink_burst(count, Callable(self, "idle_discharge"))
 	_apply_body_coat()
 
 
@@ -593,14 +553,6 @@ func wink_burst(count: int) -> void:
 func set_grip(shaft_radius: float) -> void:
 	shapes.set_grip(shaft_radius, _missionary_pose())
 	_apply_body_coat()
-
-
-func set_shaft(pivot: Vector3, axis: Vector3, length: float, radii: PackedFloat32Array) -> void:
-	shapes.set_shaft(pivot, axis, length, radii)
-
-
-func clear_shaft() -> void:
-	shapes.clear_shaft()
 
 
 func set_fill(fill: float) -> void:

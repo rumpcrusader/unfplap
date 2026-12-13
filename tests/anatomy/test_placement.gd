@@ -5,12 +5,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/anatomy/test_placement.gd
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ANATOMY := preload("res://mods/unfplap/anatomy/controller.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/mare/controller.gd")
 const ANATOMY_API := preload("res://mods/unfplap/anatomy/core.gd")
 const ANATOMY_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/placement.gd")
+const ANATOMY_PLACEMENT := preload("res://mods/unfplap/anatomy/mare/shell/placement.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
@@ -18,7 +18,7 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const TAIL_HIDE := preload("res://mods/unfplap/tails/hide.gd")
+const TAIL_HIDE := preload("res://mods/unfplap/debug/tail_hide.gd")
 const TAILS := preload("res://mods/unfplap/tails/api.gd")
 
 
@@ -309,16 +309,16 @@ func run() -> void:
 	tail_skeleton.add_bone("mTail2")
 	tail_skeleton.set_bone_parent(1, 0)
 	root.add_child(tail_skeleton)
-	var tail_modifier := TAIL_HIDE.new()
+	var tail_modifier := TAIL_HIDE.TailHide.new()
 	tail_modifier.bones = [&"mTail1", &"mTail2"]
 	tail_skeleton.add_child(tail_modifier)
 	var joint_0 := tail_skeleton.get_bone_pose(0).origin
 	var joint_1 := tail_skeleton.get_bone_pose(1).origin
 	tail_modifier.call("set_hiding", true)
 	tail_modifier.call("_process_modification")
-	check(near(tail_skeleton.get_bone_pose_scale(0).x, TAIL_HIDE.HIDE_SCALE),
+	check(near(tail_skeleton.get_bone_pose_scale(0).x, TAIL_HIDE.TailHide.HIDE_SCALE),
 		"first tail bone collapses")
-	check(near(tail_skeleton.get_bone_pose_scale(1).x, TAIL_HIDE.HIDE_SCALE),
+	check(near(tail_skeleton.get_bone_pose_scale(1).x, TAIL_HIDE.TailHide.HIDE_SCALE),
 		"child tail bone collapses")
 	check(tail_skeleton.get_bone_pose(0).origin.is_equal_approx(joint_0)
 		and tail_skeleton.get_bone_pose(1).origin.is_equal_approx(joint_1),

@@ -4,9 +4,10 @@ extends RefCounted
 ## one climax and draws the aim markers; the mare and player anatomy only receive thrust, aim and
 ## purpose-neutral shape values through their nodes.
 ##
-## It resolves the nodes once at `enter()` through the anatomy locator, and either may be null: an
-## absent anatomy leaves the act, its pose parts and the shot on their own paths. The stage drops
-## every node when the act exits, so no reference outlives the act.
+## It resolves the nodes at `enter()` through the anatomy locator, and either may be null: an
+## absent anatomy leaves the act, its pose parts and the shot on their own paths. A missing node is
+## retried periodically, so one that lands after a body swap can still join; every reference is
+## dropped when the act exits.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -48,6 +49,10 @@ const TOUCH_MARGIN_M := 0.02
 const PULLED_OUT_PHASE := 0.35
 ## The climax pulse train: three beats of the internal shell's wink.
 const CLIMAX_BEATS := 3
+## A replaced body's anatomy node can reach the roster after the act's resume grace. The stage
+## re-asks the locator on this cadence, so an absent or half-bound pair costs one lookup per
+## interval instead of a tree lookup every step.
+const LATE_ATTACH_POLL_S := 0.5
 
 var _ctx_ref: WeakRef = null
 var _anatomy: ANATOMY_CORE = null
@@ -74,6 +79,8 @@ var _face_parted := false
 var _act_wink_next := 0.0
 var _act_wink_mode := 0
 var _debug: ACT_DEBUG = null
+## The countdown to the next locator re-ask; a fully bound pair keeps it at its interval.
+var _late_attach_wait := 0.0
 
 
 ## The act's context, held weakly: the context owns this part, so a strong handle would keep the
@@ -119,6 +126,8 @@ func enter(family: String) -> void:
 	_face_parted = false
 	_act_wink_mode = 0
 	_act_wink_next = 0.0
+	# `enter()` already resolved both nodes; the first late re-ask waits one interval.
+	_late_attach_wait = LATE_ATTACH_POLL_S
 	if is_instance_valid(_mare):
 		_mare.begin_act()
 		_mare.set_pose_frame(family, null)
@@ -183,6 +192,7 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	if ctx.camera != null:
 		_stage.size_scale = ctx.camera.size_scale
 	_sync_pose_frame()
+	_late_attach(dt)
 	var contact := _contact_kind()
 	if contact == "face":
 		_face_tick()
@@ -372,9 +382,9 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	var thrusting := active and not mouth and anon != null and anon.showing()
 	if thrusting:
 		_set_shaft(anon, axis)
-		mare.thrust(_opening_for(true), _stage.depth, _stage.penetration_m, shaft_radius)
+		mare.thrust(_opening_for(true), _stage.depth, shaft_radius)
 	else:
-		mare.thrust(MareNode.Opening.NONE, 0.0, 0.0, 0.0)
+		mare.thrust(MareNode.Opening.NONE, 0.0, 0.0)
 		mare.clear_penetration_params()
 	# The shell has this step's shape now; read the opening the pose and the shot aim at.
 	point = mare.opening_point()
@@ -403,7 +413,7 @@ func _face_tick() -> void:
 		if is_instance_valid(_anon):
 			_anon.exit_act()
 	if is_instance_valid(_mare):
-		_mare.thrust(MareNode.Opening.NONE, 0.0, 0.0, 0.0)
+		_mare.thrust(MareNode.Opening.NONE, 0.0, 0.0)
 		_mare.clear_penetration_params()
 		var point := _mare.opening_point()
 		var axis := _mare.opening_axis()
@@ -534,6 +544,37 @@ func _contact_kind() -> String:
 func _sync_pose_frame() -> void:
 	if is_instance_valid(_mare):
 		_mare.set_pose_frame(str(_view.family), _view.bed_frame)
+
+
+## A body swap can replace the body between the act's suspend and resume, and the roster may place
+## the replacement anatomy node after the act's roster grace. Re-ask the locator on a slow cadence
+## so a late node still joins the act; the phase, stroke, target, wink cadence and climax flag are
+## the act's and stay untouched. A bound pair costs one timer read, not a tree lookup.
+func _late_attach(dt: float) -> void:
+	if is_instance_valid(_mare) and is_instance_valid(_anon):
+		_late_attach_wait = LATE_ATTACH_POLL_S
+		return
+	_late_attach_wait -= dt
+	if _late_attach_wait > 0.0:
+		return
+	_late_attach_wait = LATE_ATTACH_POLL_S
+	var ctx := _ctx()
+	if ctx == null or _anatomy == null:
+		return
+	if not is_instance_valid(_mare):
+		_mare = _anatomy.mare(ctx.mare)
+		if is_instance_valid(_mare):
+			_mare.begin_act()
+			_mare.set_pose_frame(str(_view.family), _view.bed_frame)
+			if _debug != null:
+				_debug.clear()
+				_debug.setup(_mare, _anon)
+	if not is_instance_valid(_anon):
+		_anon = _anatomy.player(ctx.player)
+		if is_instance_valid(_anon):
+			_anon.enter_act()
+			# The late node missed the act's start handshake; clear the stale pelvis once.
+			_anon.reset_pelvis()
 
 
 ## Copy the act's live pose read into the stage's own record.

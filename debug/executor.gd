@@ -32,6 +32,7 @@ const DEBUG_BED := preload("res://mods/unfplap/debug/bed.gd")
 const DEBUG_PONY := preload("res://mods/unfplap/debug/pony.gd")
 const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 const DEBUG_WHEEL := preload("res://mods/unfplap/debug/wheel.gd")
+const TAIL_HIDE := preload("res://mods/unfplap/debug/tail_hide.gd")
 ## The debug name action cycles these shipped adult mares, so the lab can test more than one fit
 ## without a text prompt. Player-named shapes belong to the dialogue path.
 const FORM_DEBUG_SHAPES := ["fluttershy", "rarity", "applejack", "pinkie_pie", "twilight_sparkle"]
@@ -86,6 +87,8 @@ var dialogue: DIALOGUE = null
 var _placement = null
 
 var _debug_wheel: DEBUG_WHEEL
+## The private tail hide: the bone-chain collapse while `debug_hide_tails` is on.
+var _tail_hide: TAIL_HIDE = null
 ## The installed Idle Life entry node, for the deep-stretch action.
 var _idle_life: Node
 var _debug_face_index := -1
@@ -95,6 +98,9 @@ var _form_shape_index := 0
 func _ready() -> void:
 	if host == null:
 		host = _host()
+	_tail_hide = TAIL_HIDE.new()
+	_tail_hide.name = "UnfplapTailHide"
+	add_child(_tail_hide)
 	CHANGE.on_changed(Callable(self, "apply_settings"))
 
 
@@ -121,12 +127,27 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 ## Leave the settings notification as the node leaves the tree; the facade no longer forwards it.
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
+	_clear_tail_hide()
 
 
-## A settings edit: the wheel closes when debug mode goes off.
+## A settings edit: the wheel closes when debug mode goes off, and the tail hide follows its switch.
 func apply_settings() -> void:
 	if not L.enabled:
 		close_debug_wheel()
+	_push_tail_hide()
+
+
+## Push the saved hide switch to the private module; the module itself never reads Settings.
+func _push_tail_hide() -> void:
+	if is_instance_valid(_tail_hide):
+		_tail_hide.set_enabled(C.debug_hide_tails)
+
+
+## The world close and the process exit: restore every hidden chain, keeping the node for a later
+## world until shutdown drops it.
+func _clear_tail_hide() -> void:
+	if is_instance_valid(_tail_hide):
+		_tail_hide.set_enabled(false)
 
 
 ## The live act and roster reads the actions need. Every one is a facade read.
@@ -907,13 +928,22 @@ func debug_wheel_input(event: InputEvent) -> bool:
 	return _debug_wheel.handle_input(event)
 
 
-## A world enter or a world close: a wheel opened on a world that is gone closes with it.
+## A world enter or a world close: a wheel opened on a world that is gone closes with it. A world
+## enter also re-applies the saved tail hide, which the previous close turned off.
 func on_world(_host: Node) -> void:
 	close_debug_wheel()
+	_push_tail_hide()
 
 
 func on_world_closed() -> void:
 	close_debug_wheel()
+	_clear_tail_hide()
+
+
+## The process exit: restore the hidden chains and release the private handle with the executor.
+func shutdown() -> void:
+	_clear_tail_hide()
+	_tail_hide = null
 
 
 func close_debug_wheel() -> void:

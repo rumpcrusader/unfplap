@@ -5,7 +5,7 @@ extends RefCounted
 ## The cel cutout/occlusion variants have no hook, so the patch injects one; a game update
 ## that breaks a hook yields null and the caller keeps the original shader.
 
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/body_coat_patch")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/mare/coat/patch")
 
 const GAME_INCLUDE := "res://world/characters/hybrid_mare/flank_jiggle.gdshaderinc"
 const GAME_INCLUDE_LINE := "#include \"" + GAME_INCLUDE + "\""

@@ -4,7 +4,8 @@ extends RefCounted
 ## height is measured against both bellies. Pure: reads only the meshes it is given and the shared
 ## mare body scene.
 
-const BODY_RIG := preload("../shared/body_rig.gd")
+const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
+const SURFACE_QUERY := preload("res://mods/unfplap/anatomy/mare/parts/surface_query.gd")
 const MARE_BODY := "res://world/characters/body_shapes/mare.scn"
 
 ## Hand placement per body-fit key, in her rest space (metres at her own size).
@@ -77,24 +78,19 @@ static func _surface_y(verts: PackedVector3Array, index: PackedInt32Array, at: V
 	var best := INF
 	var best_gap := INF
 	for t in range(0, index.size(), 3):
-		var a := verts[index[t]]
-		var b := verts[index[t + 1]]
-		var c := verts[index[t + 2]]
+		var ia := index[t]
+		var ib := index[t + 1]
+		var ic := index[t + 2]
+		var a := verts[ia]
+		var b := verts[ib]
+		var c := verts[ic]
 		if at.x < minf(a.x, minf(b.x, c.x)) or at.x > maxf(a.x, maxf(b.x, c.x)) \
 				or at.z < minf(a.z, minf(b.z, c.z)) or at.z > maxf(a.z, maxf(b.z, c.z)):
 			continue
-		# Barycentric in the horizontal plane.
-		var v0 := Vector2(b.x - a.x, b.z - a.z)
-		var v1 := Vector2(c.x - a.x, c.z - a.z)
-		var v2 := Vector2(at.x - a.x, at.z - a.z)
-		var den := v0.x * v1.y - v1.x * v0.y
-		if absf(den) < 1e-12:
+		var hit := SURFACE_QUERY.hit(verts, ia, ib, ic, at.x, at.z, 0.0, 1e-12)
+		if not is_finite(hit.x):
 			continue
-		var v := (v2.x * v1.y - v1.x * v2.y) / den
-		var w := (v0.x * v2.y - v2.x * v0.y) / den
-		if v < 0.0 or w < 0.0 or v + w > 1.0:
-			continue
-		var y := a.y + (b.y - a.y) * v + (c.y - a.y) * w
+		var y := a.y + (b.y - a.y) * hit.y + (c.y - a.y) * hit.z
 		var gap := absf(y - at.y)
 		if gap < best_gap:
 			best_gap = gap

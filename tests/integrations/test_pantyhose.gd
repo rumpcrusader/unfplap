@@ -4,8 +4,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/integrations/test_pantyhose.gd
 
-const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/surface_field.gd")
-const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
+const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/mare/shell/surface_field.gd")
+const COAT_LINE := preload("res://mods/unfplap/anatomy/mare/coat/line.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
 const ANATOMY := preload("res://mods/unfplap/anatomy/core.gd")
 const MARE_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")

@@ -594,7 +594,7 @@ func _scan_overlay(mares: Array, anatomy: ANATOMY) -> void:
 		if not is_instance_valid(pony) or not (pony is Node3D):
 			continue
 		# The anatomy may be hidden (far mesh or act mode); the field still exists, and the
-		# heatmap is the debug way to inspect it. Only a detached controller has no parent/field.
+		# heatmap is the debug way to inspect it. Only a detached anatomy has no mesh or field.
 		var surface: Variant = _surface(anatomy, pony as Node3D)
 		var parent_value: Variant = surface.mesh() if surface != null else null
 		if not parent_value is Node3D:
@@ -745,7 +745,7 @@ func _anatomy() -> ANATOMY:
 	return _anatomy_service
 
 
-## One pony's surface view from her own mare node; null when the node or its controller is absent.
+## One pony's surface view from her own mare node; null when the mare node is absent.
 func _surface(anatomy: ANATOMY, pony: Node3D) -> Variant:
 	if anatomy == null or not is_instance_valid(pony):
 		return null

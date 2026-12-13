@@ -4,7 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_coat_line.gd
 
-const COAT_LINE := preload("res://mods/unfplap/anatomy/coat_line.gd")
+const COAT_LINE := preload("res://mods/unfplap/anatomy/mare/coat/line.gd")
 
 
 ## The anatomy placement the line samples; the base is the rest placement.

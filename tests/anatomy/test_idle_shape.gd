@@ -1,12 +1,11 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The idle heat animation: the resting open shape, one wink burst and the act suppression. The
-## heat node owns the schedule; `tests/heat` pins that half.
+## The idle shape animation: the cached resting openness, one wink burst and the act suppression.
+## The heat node owns the schedule; `tests/heat` pins that half.
 ##   godot --headless --xr-mode off --path <project> \
-##     --script res://mods/unfplap/tests/anatomy/test_heat.gd
+##     --script res://mods/unfplap/tests/anatomy/test_idle_shape.gd
 
-const HEAT := preload("res://mods/unfplap/anatomy/heat.gd")
 const HEAT_NODE := preload("res://mods/unfplap/heat/node.gd")
-const SHAPES := preload("res://mods/unfplap/anatomy/shapes.gd")
+const SHAPES := preload("res://mods/unfplap/anatomy/mare/shell/shapes.gd")
 
 
 func run() -> void:
@@ -20,15 +19,13 @@ func run() -> void:
 	var shapes := SHAPES.new()
 	shapes.setup(host)
 	shapes.set_mesh(mesh)
-	var heat := HEAT.new()
-	heat.setup(shapes)
 
 	var rest_open := HEAT_NODE.REST_OPEN
-	heat.set_rest(rest_open)
+	shapes.set_idle_rest(rest_open)
 	check(is_equal_approx(shapes.wink_amount(), rest_open),
-		"the heat rest opens the closed lips by the same share")
+		"the idle rest opens the closed lips by the same share")
 
-	heat.wink_burst(2, Callable())
+	shapes.wink_burst(2, Callable())
 	check(shapes.tween_running(), "an idle burst builds its tween")
 	shapes.drive(0.5)
 	check(is_equal_approx(float(shapes.wink_amount()), 0.0), "the act's drive clears the idle wink")

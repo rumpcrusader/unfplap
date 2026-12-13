@@ -4,13 +4,15 @@ extends RefCounted
 ## opening queries the act and coat use.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
+const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 
 const WINKING_CUT_DEPTH := 0.07
 const WINKING_CUT_FILLED := 0.9
 ## The fixed idle-wink opening and timing; no settings row produces them.
 const WINK_OPEN := 0.9
 const WINK_TIMING := 1.3
+## The soft-touch reaction's beat, split into one opening and one closing half.
+const REACT_BEAT_S := 0.45
 
 var host: Node
 var mesh: MeshInstance3D
@@ -23,6 +25,8 @@ var _shaft_length := 0.0
 var _shaft_radii := PackedFloat32Array()
 var _closed := 1.0
 var _rest := 1.0
+## The idle rest, pushed by the heat node and never read from Settings here.
+var _idle_rest_open := 0.0
 var _wink_amount := 0.0
 var _idle_wink := false
 var _fill := 0.0
@@ -164,6 +168,15 @@ func set_idle_wink(amount: float) -> void:
 	_apply_winking_shape()
 
 
+## The heat node's resting openness. It applies on the next idle beat, not mid-tween.
+func set_idle_rest(open: float) -> void:
+	_idle_rest_open = clampf(open, 0.0, 1.0)
+	if tween_running():
+		return
+	if not is_equal_approx(_wink_amount, _idle_rest_open):
+		set_idle_wink(_idle_rest_open)
+
+
 func drive(closed: float) -> void:
 	_idle_wink = false
 	_wink_amount = 0.0
@@ -187,25 +200,9 @@ func animate(target: float, seconds: float) -> void:
 	_tween.tween_method(set_closed, _closed, _rest, seconds)
 
 
-func wink(count := 1, seconds := 0.45) -> void:
-	if not is_instance_valid(mesh) or not is_instance_valid(host):
-		return
-	_idle_wink = false
-	var peak := 0.25 if _rest > 0.5 else 0.85
-	if _tween != null:
-		_tween.kill()
-	_tween = host.create_tween()
-	_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var from := _closed
-	for _i in count:
-		_tween.tween_method(set_closed, from, peak, seconds * 0.5)
-		_tween.tween_method(set_closed, peak, _rest, seconds * 0.5)
-		from = _rest
-
-
 ## Idle heat wink: each beat gets its own depth and timing, so a double or triple reads as
 ## separate beats. `on_peak` fires at the first beat's peak, not at the start of the opening.
-func wink_burst(count: int, rest_open: float, on_peak: Callable) -> void:
+func wink_burst(count: int, on_peak: Callable) -> void:
 	if not is_instance_valid(mesh) or not is_instance_valid(host):
 		return
 	if _tween != null:
@@ -213,25 +210,26 @@ func wink_burst(count: int, rest_open: float, on_peak: Callable) -> void:
 	# AFTERGLOW/RESTORE can still hold the act's grip. Clear it so the idle wink reads as a wink.
 	if _fill > 0.0 or _wide > 0.0:
 		clear_part()
+	var beats := maxi(count, 1)
 	var open := WINK_OPEN
 	var timing := WINK_TIMING
 	_tween = host.create_tween()
 	_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var from := _wink_amount
-	for i in count:
+	for i in beats:
 		var peak := open
 		var opening := _tween.tween_method(set_idle_wink, from, peak,
 			randf_range(0.18, 0.38) * timing)
 		opening.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		if i == 0 and count > 0 and on_peak.is_valid():
-			_tween.tween_callback(on_peak.bind(count))
+		if i == 0 and on_peak.is_valid():
+			_tween.tween_callback(on_peak.bind(beats))
 		_tween.tween_interval(randf_range(0.08, 0.18) * timing)
-		var closing := _tween.tween_method(set_idle_wink, peak, rest_open,
+		var closing := _tween.tween_method(set_idle_wink, peak, _idle_rest_open,
 			randf_range(0.22, 0.45) * timing)
 		closing.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		if i < count - 1:
+		if i < beats - 1:
 			_tween.tween_interval(randf_range(0.08, 0.18) * timing)
-		from = rest_open
+		from = _idle_rest_open
 
 
 ## Open the lips to the shaft's actual radius: world metres in, solved against the measured lip
@@ -330,9 +328,21 @@ func _apply_anal_shape(local: float) -> void:
 			mesh.set_blend_shape_value(index, float(weights.get(str(pair[1]), 0.0)))
 
 
+## The soft touch reaction: two quick pecks on the persistent mesh, outside the act's state.
 func react() -> void:
-	if is_instance_valid(mesh):
-		wink(2)
+	if not is_instance_valid(mesh) or not is_instance_valid(host):
+		return
+	_idle_wink = false
+	var peak := 0.25 if _rest > 0.5 else 0.85
+	if _tween != null:
+		_tween.kill()
+	_tween = host.create_tween()
+	_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var from := _closed
+	for _i in 2:
+		_tween.tween_method(set_closed, from, peak, REACT_BEAT_S * 0.5)
+		_tween.tween_method(set_closed, peak, _rest, REACT_BEAT_S * 0.5)
+		from = _rest
 
 
 ## Clear every act-driven part state, the shaft mask included.
@@ -345,39 +355,5 @@ func clear_part() -> void:
 
 
 func _measure_lip_radius() -> float:
-	return GEOMETRY.stable_lip_radius(
-		_measure_ring_radius(mesh, GEOMETRY.WINKING_OPENING, GEOMETRY.WINKING_LIP_RADIUS))
-
-
-## The ring's densest radial band edge, or `fallback` when the mesh has no usable ring.
-func _measure_ring_radius(target: MeshInstance3D, centre: Vector3, fallback: float) -> float:
-	if not is_instance_valid(target) or target.mesh == null:
-		return fallback
-	var arrays := target.mesh.surface_get_arrays(0)
-	if arrays.is_empty():
-		return fallback
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	if verts.is_empty():
-		return fallback
-	const STEP := 0.002
-	const BINS := 40
-	var bin_counts := PackedInt32Array()
-	bin_counts.resize(BINS)
-	for v: Vector3 in verts:
-		var radius := Vector2(v.x - centre.x, v.y - centre.y).length()
-		var bin := int(radius / STEP)
-		if bin >= 0 and bin < BINS:
-			bin_counts[bin] += 1
-	var peak := 0
-	for bin: int in BINS:
-		peak = maxi(peak, bin_counts[bin])
-	if peak == 0:
-		return fallback
-	# Walk inward from the densest band until the density collapses: that edge is the rim.
-	var dense := int(float(peak) * 0.25)
-	var rim_bin := 0
-	for bin: int in BINS:
-		if bin_counts[bin] >= dense:
-			rim_bin = bin
-			break
-	return maxf(float(rim_bin) * STEP, 0.004)
+	return GEOMETRY.stable_lip_radius(GEOMETRY.measure_ring_radius(mesh,
+		GEOMETRY.WINKING_OPENING, GEOMETRY.WINKING_LIP_RADIUS))

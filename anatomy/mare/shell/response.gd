@@ -4,9 +4,8 @@ extends Node
 ## reads a pose view or a player part, so it cannot tell a bed act from a standing one.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const SHAPE_DRIVE := preload("res://mods/unfplap/anatomy/act/shape_drive.gd")
-const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const FLUID := preload("res://mods/unfplap/anatomy/fluid.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
 
 ## The two openings a thrust may select; values mirror the mare node's public enum.
 enum Opening { NONE, VULVA, ANUS }
@@ -51,7 +50,7 @@ func reset() -> void:
 	_wink_total = 0.0
 	_wink_beats = 0.0
 	if is_instance_valid(anatomy):
-		anatomy.clear_shaft()
+		anatomy.clear_penetration_params()
 		anatomy.animate(0.0, 1.0)
 
 
@@ -63,8 +62,7 @@ func depth() -> float:
 ## One act frame from purpose-neutral thrust values. `shaft_radius` is world metres; the shell
 ## converts it against the live mesh scale. `Opening.NONE` relaxes the shell without shaping a
 ## shaft, which is what a face, mouth or afterglow frame asks for.
-func advance(delta: float, opening: int, depth: float, _penetration_m: float,
-		shaft_radius: float) -> void:
+func advance(delta: float, opening: int, depth: float, shaft_radius: float) -> void:
 	_depth = clampf(depth, 0.0, 1.0)
 	if not is_instance_valid(anatomy):
 		return
@@ -154,9 +152,9 @@ func _active_tick(delta: float, shaft_radius: float, mesh: MeshInstance3D) -> vo
 	_wide = lerpf(_wide, wide, 1.0 - exp(-delta * WINKING_HUG_RATE))
 	_fill = lerpf(_fill, smoothstep(0.0, WINKING_OPEN_AT, wide),
 		1.0 - exp(-delta * WINKING_FILL_RATE))
-	_hole_mix = SHAPE_DRIVE.hole_mix_step(_hole_mix, _anal, HOLE_SWAP_S, delta)
-	var front := SHAPE_DRIVE.front(_hole_mix, 0.0)
-	var closed := SHAPE_DRIVE.closed_for(_fill, _hole_mix, 0.0, WINKING_REST_OPEN)
+	_hole_mix = _hole_mix_step(_hole_mix, _anal, HOLE_SWAP_S, delta)
+	var front := _front(_hole_mix)
+	var closed := _closed_for(_fill, _hole_mix, WINKING_REST_OPEN)
 	closed = _pulse_closed(delta, closed)
 	anatomy.set_fill(_fill)
 	anatomy.drive(closed)
@@ -181,8 +179,30 @@ func _pulse_closed(delta: float, closed: float) -> float:
 	if _wink_left <= 0.0:
 		return closed
 	_wink_left = maxf(_wink_left - delta, 0.0)
-	var beat := SHAPE_DRIVE.wink_beat(_wink_left, _wink_total, _wink_beats)
+	var beat := _wink_beat(_wink_left, _wink_total, _wink_beats)
 	return lerpf(closed, WINK_OPEN if closed > 0.5 else 0.85, beat)
+
+
+## The vulva-only share of the shape drive; 1 at rest, 0 turned to the anal hole.
+static func _front(hole_mix: float) -> float:
+	return 1.0 - clampf(hole_mix, 0.0, 1.0)
+
+
+## The hole-swap mix after one tick, eased toward the selected opening.
+static func _hole_mix_step(current: float, anal: bool, swap_s: float, delta: float) -> float:
+	return move_toward(current, 1.0 if anal else 0.0, delta / maxf(swap_s, 0.001))
+
+
+## The closed blend-shape value: 1 shut, 0 open, kept gripping through the climax.
+static func _closed_for(fill: float, hole_mix: float, rest_open: float) -> float:
+	return 1.0 - (1.0 - rest_open * (1.0 - clampf(fill, 0.0, 1.0))) * _front(hole_mix)
+
+
+## One open/close pulse layered on the live shape drive, from the remaining seconds of the beat.
+static func _wink_beat(remaining: float, total: float, beats: float) -> float:
+	if total <= 0.0 or beats <= 0.0:
+		return 0.0
+	return absf(sin((1.0 - clampf(remaining / total, 0.0, 1.0)) * PI * beats))
 
 
 func _fluid_node() -> FLUID:

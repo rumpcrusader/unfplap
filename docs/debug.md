@@ -10,6 +10,11 @@ It reads a live act through `act_lock` and the Act context; the old offer, initi
 negotiation actions are gone. A settings edit closes an open wheel when debug goes off, and both a
 world enter and a world close drop an open wheel.
 
+The debug tail hide is the service's own view: while its switch is on, the service collapses the
+bone chains that draw every loaded pony's tail, so a hidden rig tail cannot show through a merged LOD
+mesh. It changes only the bone poses: the seat and dock rows stay in place, though a dock skinned
+to the hidden chain collapses with it, and a world close restores every chain.
+
 ## The table
 
 One entry describes one operation: its label and help, the method that runs it, the settings tab and

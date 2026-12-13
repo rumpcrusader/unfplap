@@ -4,12 +4,12 @@ extends RefCounted
 ## and restores the game shaders exactly.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const GEOMETRY := preload("res://mods/unfplap/anatomy/geometry.gd")
-const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/body_coat_patch.gd")
+const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
+const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/mare/coat/patch.gd")
 const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
-const STILL_ZONE_DEBUG := preload("res://mods/unfplap/anatomy/still_zone_debug.gd")
+const DEBUG_OVERLAYS := preload("res://mods/unfplap/anatomy/mare/debug_overlays.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
-static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/coat")
+static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/mare/coat/deform")
 
 const BODY_ANAL_REACH := 0.09
 const VULVA_RELIEF_M := 0.002
@@ -33,7 +33,7 @@ var _body_patched := false
 ## The two debug toggles, read on the visibility poll so the per-frame ring check is a field read.
 var _body_coat_deform := false
 var _draw_still_zones := false
-var _zone_debug: STILL_ZONE_DEBUG
+var _zone_debug: DEBUG_OVERLAYS.StillZone
 var _zone_vulva_centre := Vector3.ZERO
 var _zone_vulva_radius := 0.0
 var _zone_oval: float
@@ -509,7 +509,7 @@ func _ensure_zone_debug() -> void:
 		return
 	if is_instance_valid(_zone_debug) or not is_instance_valid(pony):
 		return
-	_zone_debug = STILL_ZONE_DEBUG.new()
+	_zone_debug = DEBUG_OVERLAYS.StillZone.new()
 	pony.add_child(_zone_debug)
 	_zone_debug.setup()
 

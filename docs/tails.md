@@ -11,9 +11,10 @@ it. A body whose dock or hair link arrives late is retried briefly; a body that 
 alone. Releasing a mare gives the game tail, dock, skin and materials back, and a world close or the
 process exit restores every row it still holds.
 
-The service owns dock visibility, the Dock colour setting and the debug hide switch. The colour
-comes from the setting, her identity's coat tones and the shared skin-tone rule, so the cuff reads as
-her skin rather than a copy of the anatomy material. The tail and dock placement rows stay in the
+The service owns dock visibility and the Dock colour setting. The colour comes from the setting, her
+identity's coat tones and the shared skin-tone rule, so the cuff reads as her skin rather than a copy
+of the anatomy material. The debug hide switch belongs to the debug service, which collapses the
+bone chains that draw the tail; the seat never reads it. The tail and dock placement rows stay in the
 anatomy settings block because they are few and share her per-mare placement with the anatomy; the
 service reads those rows where it uses them.
 

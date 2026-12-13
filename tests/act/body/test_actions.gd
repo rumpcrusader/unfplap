@@ -38,50 +38,35 @@ const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 
 const MARE_ID := "actions_mare"
 
 
-class FakePose extends PT.Pose:
+## The pose part the plan drives: every call it makes is appended to the one log, and the start
+## and rebuild arguments are kept for the checks.
+class FakePose extends FAKE_POSE.FakePose:
 	var log: Array[String] = []
-	var handle := POSE_VIEW.new()
-	var family_name := "standing"
-	var pose := CATALOG.STANDING
-	var request_ok := true
 	var rebuild_ok := true
 	var snapshot_node: Node3D = null
-	var rebuild_id := "unset"
 	var rebuild_look := Vector3.ZERO
 	var rebuild_camera_at := Vector3.INF
 	var current: Node3D = null
 	var start_look := Vector3.ZERO
 	var start_camera_at := Vector3.INF
-	var tail_handle: Variant = null
 
+	func _init() -> void:
+		family_name = "standing"
+		pose = CATALOG.STANDING
 	func request(_pose_id: String) -> bool:
 		log.append("pose.request")
-		return request_ok
-	func exit() -> bool:
-		return false
+		return true
 	func update(_dt: float) -> void:
 		log.append("pose.update")
 	func present() -> void:
 		log.append("pose.present")
-	func steady() -> bool:
-		return true
-	func idle() -> bool:
-		return true
-	func view() -> PT.PoseView:
-		return handle
-	func family() -> String:
-		return family_name
-	func pose_id() -> String:
-		return pose
-	func sway_offset() -> Vector3:
-		return Vector3.ZERO
-	func rebuild(id := "", look := Vector3.ZERO, camera_at := Vector3.INF) -> bool:
+	func rebuild(_id := "", look := Vector3.ZERO, camera_at := Vector3.INF) -> bool:
 		log.append("pose.rebuild")
-		rebuild_id = id
 		rebuild_look = look
 		rebuild_camera_at = camera_at
 		return rebuild_ok
@@ -96,55 +81,17 @@ class FakePose extends PT.Pose:
 		log.append("pose.unmount_body")
 	func rebind_contacts(_view: PT.PoseView) -> void:
 		log.append("pose.rebind_contacts")
-	func bind_ctx(_ctx: T.Context) -> void:
-		pass
-	func tail() -> PT.PoseTail:
-		return tail_handle
-	func act_body() -> PT.PoseActBody:
-		return null
-	func readiness() -> PT.PoseReadiness:
-		return null
-	func diagnostics() -> PT.PoseDiagnostics:
-		return null
-	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
-		return null
-	func request_command(_command_id: String) -> bool:
-		return false
 	func snapshot_bones() -> void:
 		log.append("pose.snapshot_bones")
 		snapshot_node = current
-	func restore_bones() -> void:
-		pass
-	func write_render_frame(_body_scale: float) -> void:
-		pass
-	func follow_space(_family: String) -> void:
-		pass
-	func set_head_back(_value: float) -> void:
-		pass
-	func aim_look(_point: Vector3, _climaxing: bool) -> void:
-		pass
-	func trigger_ear_twitch(_impact: float) -> void:
-		pass
-	func stance_neck_point() -> Vector3:
-		return Vector3.INF
 	func settle() -> void:
 		log.append("pose.settle")
-	func fade_out() -> void:
-		pass
 	func apply_live_settings() -> void:
 		log.append("pose.apply_live_settings")
-	func reload_authored(_candidate := "") -> String:
-		return ""
 	func release_mouth_contact() -> void:
 		log.append("pose.release_mouth_contact")
 	func pose_changed() -> void:
 		log.append("pose.pose_changed")
-	func leave_pose_start() -> void:
-		pass
-	func leave_pose_body() -> void:
-		pass
-	func release_pose() -> void:
-		pass
 
 
 class FakeCamera extends CAMERA:

@@ -336,16 +336,6 @@ func _check_direct_reads() -> void:
 	pony.head = head
 	check_same(body.head(), head, "the head is read")
 	check_same(body.mouth(), mouth, "the mouth follows the head")
-	body.set_viseme("A")
-	check_eq(mouth.viseme, "A", "a viseme reaches the mouth")
-	mouth.viseme = ""
-	body.hold_viseme()
-	check_eq(mouth.viseme, "A", "a held viseme is re-asserted after a speech stop")
-	body.clear_viseme()
-	check_eq(mouth.cleared, 1, "the viseme clear reaches the mouth")
-	mouth.viseme = ""
-	body.hold_viseme()
-	check_eq(mouth.viseme, "", "a cleared body holds no viseme")
 	var model := Node3D.new()
 	pony.add_child(model)
 	var drawn := MeshInstance3D.new()

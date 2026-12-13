@@ -1,4 +1,4 @@
-// Mod-owned rig and merged-near coat deformation. `body_coat_patch.gd` keeps the game shader's flank_jiggle
+// Mod-owned rig and merged-near coat deformation. `anatomy/mare/coat/patch.gd` keeps the game shader's flank_jiggle
 // include, adds this file after it, swaps the `VERTEX += flank_jiggle(VERTEX);` call for
 // `VERTEX += body_coat_deform(VERTEX);`, and cuts the coat behind the vulva opening in the
 // fragment. The game include and the cel material stay untouched.

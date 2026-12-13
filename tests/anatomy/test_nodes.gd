@@ -6,9 +6,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
-const CONTROLLER := preload("res://mods/unfplap/anatomy/controller.gd")
-const ACT := preload("res://mods/unfplap/anatomy/act.gd")
-const PLAYER := preload("res://mods/unfplap/anatomy/player.gd")
+const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const ACT := preload("res://mods/unfplap/anatomy/mare/shell/response.gd")
+const PLAYER := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -48,8 +48,8 @@ class StubController extends CONTROLLER:
 		endings += 1
 		act_presented = false
 
-	func thrust(opening: int, depth: float, penetration_m: float, shaft_radius: float) -> void:
-		thrusts.append([opening, depth, penetration_m, shaft_radius])
+	func thrust(opening: int, depth: float, shaft_radius: float) -> void:
+		thrusts.append([opening, depth, shaft_radius])
 
 	func set_penetration_params(pivot: Vector3, axis: Vector3, length: float,
 			radii: PackedFloat32Array) -> void:
@@ -153,7 +153,7 @@ func _check_presentation() -> void:
 	node._present(handle)
 	check_same(node._controller, first, "a revised form keeps the same controller")
 	check_same(node._handle.form(), revised, "the revised form is stored")
-	check(first._surface_body == null, "a revised form drops the cached surface body")
+	check(first.surface()._surface_body == null, "a revised form drops the cached surface body")
 	check_same(node.surface(), node.surface(), "the surface handle is cached per node")
 	var line := node.surface().coat_line()
 	check(line != null, "a presented pony publishes a coat line")
@@ -176,7 +176,7 @@ func _check_act() -> void:
 	check_eq(stub.begins, 1, "begin_act begins the act once")
 	node.set_pose_frame("standing")
 	check_eq(stub.refreshed, 1, "the pose family reaches the placement")
-	node.thrust(MARE.Opening.ANUS, 0.4, 0.12, 0.02)
+	node.thrust(MARE.Opening.ANUS, 0.4, 0.02)
 	check_eq(stub.thrusts.size(), 1, "a thrust reaches the controller once")
 	check_eq(int(stub.thrusts[0][0]), MARE.Opening.ANUS, "the opening is the node's own enum")
 	node.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array([0.02]))
@@ -207,7 +207,7 @@ func _check_no_controller() -> void:
 	var node := MARE.new(null)
 	node._present()
 	node.begin_act()
-	node.thrust(MARE.Opening.VULVA, 0.4, 0.1, 0.02)
+	node.thrust(MARE.Opening.VULVA, 0.4, 0.02)
 	node.set_penetration_params(Vector3.ONE, Vector3.BACK, 0.2, PackedFloat32Array())
 	node.clear_penetration_params()
 	node.wink(1)

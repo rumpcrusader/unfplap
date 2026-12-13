@@ -4,8 +4,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/anatomy/test_teats.gd
 
-const UDDER := preload("res://mods/unfplap/anatomy/udder.gd")
-const BODY_FIT := preload("res://mods/unfplap/anatomy/part_fit.gd")
+const UDDER := preload("res://mods/unfplap/anatomy/mare/parts/udder.gd")
+const BODY_FIT := preload("res://mods/unfplap/anatomy/mare/parts/fit.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 

@@ -29,9 +29,6 @@ const OFFER_BASE_S := 600.0
 const OFFER_BLOCK_HURT := 4
 const OFFER_COMFORT_SCALE := 0.05
 const OFFER_MIN_S := 300.0
-const OFFER_WEIGHT_BASE := 0.7
-const OFFER_WEIGHT_COMFORT := 0.05
-const OFFER_WEIGHT_HURT := 0.12
 const REMINDER_HURT := 2
 const SEVERE_HURT := 2
 const STRICT_COOLDOWN_S := 600.0
@@ -230,32 +227,6 @@ static func tier_name(row: Dictionary) -> String:
 			return "uneasy"
 		_:
 			return "steady"
-
-
-## No proactive offers from the hurt tier onward.
-static func blocks_offers(row: Dictionary) -> bool:
-	if Time.get_unix_time_from_system() < float(row.get("stop_until", 0.0)):
-		return true
-	return tier_index(row) >= 2
-
-
-## A hard spoken refusal at the withdrawn tier. The player may still ask; she says no. Nothing here
-## ends the relationship: the mod has no break-up path and never calls the game's break-up.
-static func blocks_start(row: Dictionary) -> bool:
-	if Time.get_unix_time_from_system() < float(row.get("stop_until", 0.0)):
-		return true
-	return tier_index(row) >= 3
-
-
-static func offer_weight(row: Dictionary) -> float:
-	if Time.get_unix_time_from_system() < float(row.get("stop_until", 0.0)):
-		return 0.0
-	if blocks_offers(row):
-		return 0.0
-	var value := OFFER_WEIGHT_BASE \
-		+ float(int(row.get("comfort", 0))) * OFFER_WEIGHT_COMFORT \
-		- float(int(row.get("hurt", 0))) * OFFER_WEIGHT_HURT
-	return clampf(value, 0.0, 1.0)
 
 
 static func offer_cooldown(row: Dictionary, base_seconds := -1.0) -> float:

@@ -267,24 +267,6 @@ func _check_pace() -> void:
 	check(not pace.retry_ready(MARE_ID), "a failed route waits the short retry")
 	pace.clear_retry(MARE_ID)
 	check(pace.retry_ready(MARE_ID), "a cleared retry is ready")
-	# The history gates her reasoning: a hurt row blocks the proactive offer, a withdrawn one
-	# blocks a start too, and a light hurt only lowers the weight.
-	var section := _state()
-	section["act_history"] = {MARE_ID: {"hurt": 1, "comfort": 0}}
-	var light := pace.history_facts(MARE_ID)
-	check(str(light.get("tier", "")) == "steady", "a light hurt stays steady")
-	check(not bool(light.get("blocks_offers", true)), "a light hurt still offers")
-	check_approx(float(light.get("offer_weight", 0.0)), 0.58, "a light hurt lowers the weight")
-	section["act_history"] = {MARE_ID: {"hurt": 4, "comfort": 0}}
-	var hurt := pace.history_facts(MARE_ID)
-	check(str(hurt.get("tier", "")) == "hurt", "the facts name her tier")
-	check(bool(hurt.get("blocks_offers", false)), "a hurt row blocks her proactive offer")
-	check(not bool(hurt.get("blocks_start", false)), "a hurt row still allows a direct ask")
-	check_approx(float(hurt.get("offer_weight", 1.0)), 0.0, "a blocked row offers no weight")
-	section["act_history"] = {MARE_ID: {"hurt": 6, "comfort": 0}}
-	var withdrawn := pace.history_facts(MARE_ID)
-	check(bool(withdrawn.get("blocks_start", false)), "a withdrawn row blocks a start too")
-	section.erase("act_history")
 
 
 ## The roster is created together, so the scan clock starts at a spread phase and a shared long

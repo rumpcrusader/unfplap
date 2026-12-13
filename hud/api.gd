@@ -330,8 +330,6 @@ func _build_controls() -> void:
 	_add_hint_row("lean", [{"cap": "W"}, {"cap": "S"}], "", "Lean")
 	_add_hint_row("reach", [{"cap": "Q"}, {"cap": "E"}], "", "Reach")
 	_add_hint_row("caress", [{"cap": "A"}, {"cap": "D"}], "", "Caress")
-	_add_hint_row("caress_move", [{"cap": "Z"}, {"cap": "C"}], "",
-		"Caress movement")
 	_add_hint_row("kiss", [{"cap": "F"}], "Hold", "Kiss")
 	_add_hint_row("smack", [{"cap": "RMB"}, {"cap": "G"}], "", "Smack")
 	# integration: anatomy rows; hidden unless their feature and state allow them.
@@ -750,9 +748,9 @@ func _apply_control_visibility(state: String, view: RefCounted) -> void:
 		var show := true
 		if afterglow:
 			if standing:
-				show = key in ["lean", "reach", "caress", "caress_move", "y"]
+				show = key in ["lean", "reach", "caress", "y"]
 			elif missionary:
-				show = key in ["lean", "caress", "caress_move", "y"]
+				show = key in ["lean", "caress", "y"]
 			else:
 				show = key == "y"
 		# integration: anatomy rows exist only while their feature is live.

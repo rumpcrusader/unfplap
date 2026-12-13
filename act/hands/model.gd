@@ -229,10 +229,8 @@ static func caress_profile_for(size_name: String) -> CaressProfile:
 		float(profile["out"]))
 
 
-## Advance the oval phase only while that hand is moving.
-static func caress_phase_step(phase: float, moving: bool, delta: float) -> float:
-	if not moving:
-		return phase
+## Advance the oval phase; a held caress always moves.
+static func caress_phase_step(phase: float, delta: float) -> float:
 	return fmod(phase + CARESS_SPEED_RAD_S * delta, TAU)
 
 

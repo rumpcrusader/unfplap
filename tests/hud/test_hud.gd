@@ -221,8 +221,7 @@ func _check_controls() -> void:
 	hud.call("update_from", view)
 	check((rows.get("lean") as Control).visible, "missionary afterglow keeps the lean")
 	check((rows.get("caress") as Control).visible, "missionary afterglow keeps the caress")
-	check((rows.get("caress_move") as Control).visible,
-		"missionary afterglow keeps caress movement")
+	check_null(rows.get("caress_move"), "the caress movement toggle is gone")
 	check((rows.get("kiss") as Control).visible == false, "missionary afterglow hides the kiss")
 	view.state = "Progress"
 	hud.call("update_from", view)

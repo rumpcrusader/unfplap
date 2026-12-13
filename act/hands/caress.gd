@@ -20,8 +20,6 @@ var _contexts: Array[MODEL.CaressContext] = [MODEL.CaressContext.new(), MODEL.Ca
 var _active: Array[bool] = [false, false]
 var _latched: Array[bool] = [false, false]
 var _key_down: Array[bool] = [false, false]
-var _moving: Array[bool] = [true, true]
-var _move_key_down: Array[bool] = [false, false]
 var _phase: Array[float] = [0.0, 0.0]
 var _touch_seconds := 0.0
 var _oral_was_active := false
@@ -78,11 +76,8 @@ func tick(tick: T.Tick) -> void:
 	_measure(tick)
 	_oral_tick(hands)
 	warm(tick)
-	# Hold-X auto settings owns A/D and Z/C, so the keys freeze while the layer is open.
+	# Hold-X auto settings owns A/D, so the keys freeze while the layer is open.
 	var keys: Array[bool] = [tick.input_caress_left, tick.input_caress_right]
-	var motion_keys: Array[bool] = [
-		tick.input_caress_move_left, tick.input_caress_move_right,
-	]
 	for index in 2:
 		var side := MODEL.side_at(index)
 		if not tick.frozen:
@@ -91,11 +86,6 @@ func tick(tick: T.Tick) -> void:
 			_key_down[index] = held
 			if pressed:
 				_latched[index] = not _latched[index]
-			var move_held: bool = motion_keys[index]
-			var move_pressed := move_held and not _move_key_down[index]
-			_move_key_down[index] = move_held
-			if move_pressed:
-				_moving[index] = not _moving[index]
 		# The slapping hand owns the hold target during its swing, and the reaching hand owns it
 		# while its shoulder hold is live; a re-press starts after either.
 		if not _arbiter.caress_allowed(side):
@@ -103,7 +93,7 @@ func tick(tick: T.Tick) -> void:
 		if _latched[index]:
 			if not _active[index]:
 				start(side)
-			_phase[index] = MODEL.caress_phase_step(_phase[index], _moving[index], tick.dt)
+			_phase[index] = MODEL.caress_phase_step(_phase[index], tick.dt)
 		elif _active[index]:
 			end_side(side)
 	_touch_tick(tick)
@@ -186,8 +176,6 @@ func end() -> void:
 	end_side(MODEL.Side.RIGHT)
 	for index in 2:
 		_key_down[index] = false
-		_moving[index] = true
-		_move_key_down[index] = false
 		_phase[index] = 0.0
 	_touch_seconds = 0.0
 

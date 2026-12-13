@@ -90,8 +90,6 @@ class Tick extends RefCounted:
 	var input_mouse_captured := false
 	var input_caress_left := false
 	var input_caress_right := false
-	var input_caress_move_left := false
-	var input_caress_move_right := false
 	var input_kiss := KissIntent.new()
 	var input_auto: AutoReadout = null
 	var input_suspended := false
@@ -169,8 +167,6 @@ class Tick extends RefCounted:
 		input_mouse_captured = false
 		input_caress_left = false
 		input_caress_right = false
-		input_caress_move_left = false
-		input_caress_move_right = false
 		input_kiss.start = false
 		input_kiss.stop = false
 		input_kiss.side = 0.0

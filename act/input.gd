@@ -24,7 +24,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const HOLD_ACT_SECONDS := 0.35
 ## Keys the act samples every frame: the lean, the auto layer, the caress, the kiss and the act
 ## key. They are consumed but keep their pressed state, or the act's own controls would die.
-const RAW_KEYS := [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C, KEY_F]
+const RAW_KEYS := [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_F]
 ## Keys that stay live during an act: typing, the game's talk turn, the pause menu and the game's
 ## save/settings/weather/debug F-keys.
 const PASS_KEYS := [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_T,
@@ -470,8 +470,6 @@ func tick(tick: T.Tick) -> void:
 	poll(tick.dt)
 	tick.input_caress_left = Input.is_physical_key_pressed(KEY_A)
 	tick.input_caress_right = Input.is_physical_key_pressed(KEY_D)
-	tick.input_caress_move_left = Input.is_physical_key_pressed(KEY_Z)
-	tick.input_caress_move_right = Input.is_physical_key_pressed(KEY_C)
 	tick.input_lean = _lean_vector()
 	tick.input_mouse_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	tick.frozen = auto_panel_open()
@@ -915,8 +913,8 @@ func _act_key(key: InputEventKey) -> bool:
 	if _is_act_key(key):
 		return _consume_event(key)
 	# Keep native world interactions from firing during the act. With the shield on every other
-	# key belongs to the act alone; Z/C are the per-side caress-motion toggles and would
-	# otherwise sit/lie or interact.
+	# key belongs to the act alone; Z is the auto layer's shape key and C stays swallowed so
+	# neither sits, lies or interacts during the act.
 	if _shield():
 		return _consume_event(key)
 	if key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_G, KEY_K, KEY_Z, KEY_C]:

@@ -2,9 +2,7 @@ extends RefCounted
 ## The anatomy placement chain over the player document: the resolved row, the sparse save and the
 ## debug draft. The facade passes itself in, and the one write still runs through its funnel.
 
-const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
-const SHIPPED := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 ## The ten declared default-placement declarations, keyed by their block key.
 const KEYS: Array[String] = ["offset_x", "offset_y", "offset_z", "pitch_deg", "scale",

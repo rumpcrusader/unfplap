@@ -8,7 +8,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## build check boots the real entry, the way the debug suite proves its wiring.
 
 const MAIN := preload("res://mods/unfplap/main.gd")
-const SERVICE := preload("res://mods/unfplap/shared/service.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")

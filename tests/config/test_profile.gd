@@ -6,13 +6,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
-const TYPES := preload("res://mods/unfplap/config/types.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
-const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
-const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 
 

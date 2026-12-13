@@ -5,9 +5,23 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
+const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const DIRECTOR_GROUP := "conversation_director"
+
+
+## The history facade as the act line channel reads it: only the current cue facts, so a stale
+## method name on the private channel fails here instead of in a live act.
+class FakeHistory extends HISTORY:
+	func cue_facts(_id: String, _event_id: String) -> CueFacts:
+		var facts := CueFacts.new()
+		facts.friendship = "warm"
+		facts.friendship_level = 2
+		facts.love = "fond"
+		facts.love_level = 2
+		facts.mood = "quiet"
+		return facts
 
 
 ## The game's director: the idle state, the two player-text fields the line watch reads and the
@@ -81,6 +95,7 @@ func run() -> void:
 	_check_stale()
 	_check_act_reset()
 	_check_act_clock()
+	_check_act_history()
 	_check_target_lost()
 	_check_reason_open()
 	if failures == 0:
@@ -173,6 +188,24 @@ func _check_act_clock() -> void:
 	check_same(_dialogue._lines._director_node(), _director,
 		"the director resolves through the world group when the snapshot carries none")
 	_dialogue._lines.clear()
+
+
+## The act line channel and the facade read the history's current `cue_facts`; a stale call name
+## must not reach a live cue. The fake has no `cue_live`, so the old name would fail here.
+func _check_act_history() -> void:
+	var history := FakeHistory.new()
+	_dialogue._history = history
+	_dialogue._lines._history = history
+	var facts := _dialogue.cue_facts("near_mare", "event")
+	check_eq(facts.love, "fond", "the facade reads the current cue facts")
+	var note := _dialogue.relationship_note("near_mare", "event")
+	check(note.contains("love fond") and note.contains("friendship warm"),
+		"the act line channel reads the current cue facts into the relationship note")
+	var private_note := _dialogue._lines.relationship_note("near_mare", "event")
+	check_eq(private_note, note, "the private channel and the facade agree on the note")
+	_dialogue._lines.clear()
+	_dialogue._history = null
+	history.free()
 
 
 ## A mare freed before her own read takes the held text with her.

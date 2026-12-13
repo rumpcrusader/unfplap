@@ -277,7 +277,7 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 		var cue: HISTORY.CueFacts = HISTORY.CueFacts.new()
 		var hit: HISTORY.MemoryHit = HISTORY.MemoryHit.new()
 		if _history != null:
-			cue = _history.cue_live(_live.pony_id, _live.event_id)
+			cue = _history.cue_facts(_live.pony_id, _live.event_id)
 			hit = _history.shared_memory(_live.pony_id, _live.cue, _live.event_id,
 				_used_memory_ids)
 		var facts_dict := cue.to_dict()
@@ -411,7 +411,7 @@ func history_note(pony_id: String) -> String:
 func relationship_note(pony_id: String, event_id: String) -> String:
 	if not _game_ok() or _history == null:
 		return ""
-	return RELATIONSHIP_CUE.note(_history.cue_live(pony_id, event_id).to_dict())
+	return RELATIONSHIP_CUE.note(_history.cue_facts(pony_id, event_id).to_dict())
 
 
 ## Unlike `channel_free`, this ignores our own pending key, so a queued line can tell "still

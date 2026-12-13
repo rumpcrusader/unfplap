@@ -11,6 +11,7 @@ const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
+const IDLE_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 
 ## The private executor child: built in `wire()`, parented in `_ready()`, forwarded here.
 var _executor: EXECUTOR = null
@@ -47,10 +48,14 @@ func on_idle_life(node: Node) -> void:
 
 
 ## The entry wires before it attaches the facade, so the executor joins the tree here: `wire()`
-## takes peers and never touches the tree.
+## takes peers and never touches the tree. The service owns its own third-party hook too, so the
+## entry does not preload a debug file for one path.
 func _ready() -> void:
 	if is_instance_valid(_executor) and _executor.get_parent() == null:
 		add_child(_executor)
+	var mods: Variant = get_node_or_null("/root/Mods")
+	if mods != null and mods.has_method("on_node"):
+		mods.on_node(IDLE_STRETCH.ENTRY_PATH, Callable(self, "on_idle_life"))
 
 
 ## A world enter drops a wheel that was opened on the world being replaced.

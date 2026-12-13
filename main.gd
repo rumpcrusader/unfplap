@@ -26,7 +26,6 @@ const API := preload("res://mods/unfplap/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("main")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const DEBUG_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_PATH := "res://world/characters/locomotion/pony_locomotion.gd"
@@ -104,7 +103,6 @@ func _ready() -> void:
 	mods.on_node(PONY_PATH, _on_pony)
 	mods.on_node(SETTINGS_PAGE_PATH, _on_settings_page)
 	mods.on_node(HUD.CAPTION_PATH, Callable(hud, "caption_node"))
-	mods.on_node(DEBUG_STRETCH.ENTRY_PATH, Callable(debug, "on_idle_life"))
 	if is_instance_valid(mods.game):
 		_on_world(mods.game)
 		var existing: Variant = WORLD.game_player()

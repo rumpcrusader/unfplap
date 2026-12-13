@@ -192,8 +192,8 @@ func _scope(id: String) -> String:
 	return "reason:%s:%d" % [id, _serial]
 
 
-## The reasoning context: heat, the privacy read once for this scan, aftercare and the relationship
-## and history notes the instruction reasons from.
+## The reasoning context: heat, the privacy read once for this scan, aftercare, the relationship
+## and history notes and the history gates the instruction reasons from.
 func _context(id: String, private_now: bool) -> Dictionary:
 	var cue := _dialogue.cue_facts(id, "")
 	return {
@@ -204,6 +204,7 @@ func _context(id: String, private_now: bool) -> Dictionary:
 		"mood": cue.mood,
 		"relation_note": _dialogue.relationship_note(id, ""),
 		"history_note": _dialogue.history_note(id),
+		"history_facts": _pace.history_facts(id),
 	}
 
 

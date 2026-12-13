@@ -57,6 +57,21 @@ func clear(id: String) -> void:
 	_retry_at.erase(id)
 
 
+## The history facts her reasoning reads: the tier, the hurt and comfort counts, and the three
+## gates the negotiation context used to carry. The wait already lengthens with a hurt row; these
+## tell her whether to offer at all.
+func history_facts(id: String) -> Dictionary:
+	var row := ACT_HISTORY.effective_row(_section(), id, ACT_HISTORY.day_now())
+	return {
+		"tier": ACT_HISTORY.tier_name(row),
+		"hurt": int(row.get("hurt", 0)),
+		"comfort": int(row.get("comfort", 0)),
+		"blocks_offers": ACT_HISTORY.blocks_offers(row),
+		"blocks_start": ACT_HISTORY.blocks_start(row),
+		"offer_weight": ACT_HISTORY.offer_weight(row),
+	}
+
+
 ## The short retry after a failed reasoning or a lost start.
 func retry_ready(id: String) -> bool:
 	return _now() >= float(_retry_at.get(id, NEVER))

@@ -33,7 +33,6 @@ func enter(ctx: T.Context) -> void:
 		integrations.afterglow()
 	if ctx.body_session != null:
 		ctx.body_session.face_afterglow(_close_rewarded(ctx))
-		ctx.body_session.face_beat("afterglow", ctx.body_session.face_beat_context())
 
 
 func present(dt: float, ctx: T.Context) -> void:

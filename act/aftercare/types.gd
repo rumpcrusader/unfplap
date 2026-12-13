@@ -2,12 +2,8 @@ extends RefCounted
 ## The post-act part's own record: the tail/aftercare decision. The beat node is `aftercare/beat.gd`;
 ## the held afterglow row is `afterglow_presentation.gd`.
 
-const Types := preload("../../shared/types.gd")
-const BEAT := preload("../face_beat.gd")
-
 
 ## The post-act decision: the tail tuck after a partner stop, or the earned aftercare beat.
-## The post-act face reads the same values.
 class PostAct extends RefCounted:
 	## After a partner stop she keeps her tail tucked and gets no aftercare beat.
 	var tail_tuck := false
@@ -16,25 +12,5 @@ class PostAct extends RefCounted:
 	var stopped := false
 	var satisfied := 0.0
 	var aftercare_min := 0.0
+	## Whether the act graded a summary the post-act face may read.
 	var has_summary := false
-
-	## The face facade's context for the post-act face. The summary is carried only when the act
-	## had one.
-	func face_context(summary: Types.ActSummary, tolerance: String) -> BEAT:
-		var context := BEAT.new()
-		context.stopped = stopped
-		context.satisfied = satisfied
-		context.aftercare_min = aftercare_min
-		if has_summary and summary != null:
-			var value := BEAT.Summary.new()
-			value.present = true
-			value.stopped = stopped
-			value.tolerance = tolerance
-			value.severe = summary.severe
-			value.early = summary.ending == Types.FinishReason.EARLY
-			value.grade = summary.grade
-			value.mood = summary.mood
-			value.reward = summary.reward
-			value.positive = summary.positive
-			context.summary = value
-		return context

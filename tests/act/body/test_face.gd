@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The body's face module: the act's smile and lids, the kiss expression layer, the beat table's
-## line-face rule, the pony-view bind, the act clock and the post-act face that still lands after
-## the part released its claims.
+## The body's face module: the act's smile and lids, the kiss expression layer, the line-face rule,
+## the pony-view bind, the act clock and the post-act face that still lands after the part released
+## its claims.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/body/test_face.gd
 
@@ -9,7 +9,6 @@ const FACE := preload("res://mods/unfplap/act/body/face.gd")
 const BODY_FACE := preload("res://mods/unfplap/body/face.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
-const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const GameExpressions := preload("res://world/characters/hybrid_mare/hybrid_expressions.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 const FAKE_MOUTH := preload("res://mods/unfplap/tests/support/fakes/fake_mouth.gd")
@@ -31,7 +30,6 @@ class FakeExpressions extends GameExpressions:
 	var dialogue_set: Array[String] = []
 	var dialogue_end: Array[float] = []
 	var clears := 0
-	var flusters := 0
 
 	func touch(source: String, _smile: float, _lids: float) -> void:
 		touches.append(source)
@@ -52,9 +50,6 @@ class FakeExpressions extends GameExpressions:
 	func clear_dialogue() -> void:
 		dialogue_face = ""
 		clears += 1
-
-	func fluster(_seconds: float, _peeks := true) -> void:
-		flusters += 1
 
 
 ## The body the face reads its controller and head through.
@@ -262,12 +257,10 @@ func _check_pose_face() -> void:
 	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
 	# The climax and the afterglow name their own faces.
 	face.climax()
-	face.act_beat("climax", BEAT.new())
 	var climaxed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), climaxed, "the climax does not re-hold the heart eyes")
 	face.afterglow(false)
-	face.act_beat("afterglow", BEAT.new())
 	var closed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), closed, "the afterglow does not re-hold the heart eyes")

@@ -54,17 +54,6 @@ func stare(on: bool, lids: float = NAN) -> void:
 		expressions.stare(on, lids)
 
 
-func fluster(seconds: float, peeks: bool = true) -> void:
-	var expressions := _controller()
-	if expressions != null:
-		expressions.fluster(seconds, peeks)
-
-
-func fluster_amount() -> float:
-	var expressions := _controller()
-	return expressions.fluster_amount if expressions != null else 0.0
-
-
 ## The face the controller is speaking through; empty when it holds none.
 func dialogue_face() -> String:
 	var expressions := _controller()

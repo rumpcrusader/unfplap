@@ -10,7 +10,6 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
-const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
@@ -47,7 +46,6 @@ var warning_key := ""
 ## The warning stage already presented, so a polled meter cannot present the same warning twice.
 var warning_stage := 0
 var tolerance := "normal"
-var first_time := false
 ## A paused Debug-panel request, consumed on the next tick.
 var _debug := ""
 ## A stop the meter reported; the Act's next frame applies it.
@@ -72,9 +70,8 @@ func bind_readiness(value: READINESS) -> void:
 
 
 ## A new act: no line from the last one can still be owned, and the live phase begins.
-func start(tolerance_in: String, first_time_in: bool) -> void:
+func start(tolerance_in: String) -> void:
 	tolerance = tolerance_in
-	first_time = first_time_in
 	live = true
 	reset()
 
@@ -135,13 +132,13 @@ func tick() -> int:
 	return NONE
 
 
-## Present one warning: the cue, the face beat, one generated line and the log.
+## Present one warning: the cue, the warning face, one generated line and the log.
 func warn(level: int) -> void:
 	_present_warning(level, true)
 	queue_warning(level)
 
 
-## Present the cue and the face beat once; the line is queued by the public `warn()`.
+## Present the cue and the warning face once; the line is queued by the public `warn()`.
 func _present_warning(level: int, track: bool) -> void:
 	if track:
 		warning_stage = maxi(warning_stage, level)
@@ -149,15 +146,7 @@ func _present_warning(level: int, track: bool) -> void:
 	if readiness != null:
 		readiness.cue(cue, 4.0)
 	if _body_live() and session != null:
-		session.face_beat("warning", face_context())
-
-
-## The consent beat's act values: the same two the face table reads at every act moment.
-func face_context() -> BEAT:
-	var values := BEAT.new()
-	values.first_time = first_time
-	values.tolerance = tolerance
-	return values
+		session.face_warning(tolerance)
 
 
 ## Queue the warning line. A previous one is cancelled first, so one warning owns one line.

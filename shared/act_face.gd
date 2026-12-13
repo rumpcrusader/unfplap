@@ -1,5 +1,5 @@
 extends RefCounted
-## Pure act expression mapping: face beats, the live climax style, blush levels and prompt hints.
+## Pure act expression mapping: the mood face table, the held post-act face and the prompt hints.
 ## No scene access. Every face name is checked against the expression table the caller passes.
 
 const MOOD_FACES := {
@@ -15,175 +15,14 @@ const MOOD_FACES := {
 	"confused": "confused",
 }
 
-## Auto climax style: a warm, well-matched act is flustered; a good physical act is open-mouthed;
-## a poor, mismatched or distressed act keeps the wide-eyed stare.
-const FLUSTER_MIN := 0.70
-const OOO_MIN := 0.40
-
-const START_HOLD_S := 2.5
-const CLOSE_HOLD_S := 3.0
-const CLIMAX_HOLD_S := 5.0
-const AFTERGLOW_HOLD_S := 3.0
-const WARNING_HOLD_S := 3.0
-const OVERWHELMED_HOLD_S := 2.5
-
 
 ## True when the game's table this caller passed names the face.
 static func valid_face(face: String, line_faces: Dictionary) -> bool:
 	return line_faces.has(face)
 
 
-## The act's state name and climax phase as the phase name the blush and the beat table read.
-static func phase_for(state: String, climax := false) -> String:
-	match state:
-		"Start":
-			return "posing_in"
-		"Progress":
-			return "climax" if climax else "active"
-		"Afterglow":
-			return "afterglow"
-	return ""
-
-
-static func mood_face(mood: String) -> String:
-	return str(MOOD_FACES.get(mood, ""))
-
-
-## Act blush level. `enabled` false keeps the old full blush for the whole act.
-static func blush_for(phase: String, readiness: float, enabled := true) -> float:
-	if not enabled:
-		return 1.0
-	match phase:
-		"posing_in":
-			return 0.60
-		"climax":
-			return 1.0
-		"afterglow":
-			return 0.40
-		"active":
-			return clampf(0.55 + 0.45 * clampf(readiness, 0.0, 100.0) / 100.0, 0.0, 1.0)
-	return 1.0
-
-
-## Live quality for the auto climax face. Presentation only; the act summary owns history.
-static func climax_style(inputs: Dictionary) -> Dictionary:
-	var intensity_total := int(inputs.get("intensity_total", 0))
-	var intensity_right := int(inputs.get("intensity_right", 0))
-	var pattern_total := int(inputs.get("pattern_total", 0))
-	var pattern_right := int(inputs.get("pattern_right", 0))
-	var both_matches := int(inputs.get("both_matches", 0))
-	var liked_touch := int(inputs.get("liked_touch", 0))
-	var liked_talk := int(inputs.get("liked_talk", 0))
-	var dislikes := int(inputs.get("dislikes_total", 0))
-	var distress := float(inputs.get("distress", 0.0))
-
-	var motion := 0.5
-	if intensity_total > 0:
-		motion = clampf(float(intensity_right) / float(intensity_total), 0.0, 1.0)
-	if pattern_total > 0:
-		motion = (motion + clampf(float(pattern_right) / float(pattern_total), 0.0, 1.0)) * 0.5
-	var both := clampf(float(both_matches) / float(maxi(3, intensity_total)), 0.0, 1.0)
-	var affection := clampf(float(liked_touch + liked_talk) / 3.0, 0.0, 1.0)
-	var engagement := clampf(0.5 * float(mini(intensity_total, 6)) / 6.0
-		+ (0.5 if liked_touch + liked_talk > 0 else 0.0), 0.0, 1.0)
-	var penalty := float(dislikes) * 0.20 + distress * 0.05
-	if bool(inputs.get("seeks_touch", false)) and liked_touch <= 0:
-		penalty += 0.10
-	if bool(inputs.get("seeks_talk", false)) and liked_talk <= 0:
-		penalty += 0.10
-	if bool(inputs.get("overwhelmed", false)):
-		penalty += 0.20
-	penalty = clampf(penalty, 0.0, 0.8)
-	var score := clampf(0.35 * motion + 0.25 * both + 0.25 * affection
-		+ 0.15 * engagement - penalty, 0.0, 1.0)
-	var style := "wide"
-	if score >= FLUSTER_MIN:
-		style = "fluster"
-	elif score >= OOO_MIN:
-		style = "ooo"
-	return {
-		"style": style,
-		"score": score,
-		"motion": motion,
-		"both": both,
-		"affection": affection,
-		"engagement": engagement,
-		"penalty": penalty,
-	}
-
-
-## Forced debug modes win; "auto" or an unknown value uses the live score.
-static func climax_style_for_mode(mode: String, inputs: Dictionary) -> Dictionary:
-	var wanted := mode.to_lower()
-	var result := climax_style(inputs)
-	if wanted in ["fluster", "ooo", "wide"]:
-		result["style"] = wanted
-		result["forced"] = true
-	else:
-		result["forced"] = false
-	return result
-
-
-## One face beat, validated against the caller's table. An empty plan means no act face here.
-static func plan_for(moment: String, ctx := {}, line_faces := {}) -> Dictionary:
-	match moment:
-		"start":
-			var first := bool(ctx.get("first_time", false))
-			return _plan("shy" if first else "relaxed", START_HOLD_S, line_faces)
-		"close":
-			return _plan("anticipation", CLOSE_HOLD_S, line_faces)
-		"climax":
-			var mode := str(ctx.get("mode", "auto"))
-			var quality: Dictionary = {}
-			var value: Variant = ctx.get("quality", {})
-			if value is Dictionary:
-				quality = value as Dictionary
-			var style := climax_style_for_mode(mode, quality)
-			var face := ""
-			var fluster := 0.0
-			var release := false
-			match str(style.get("style", "wide")):
-				"fluster":
-					face = "shy"
-					fluster = CLIMAX_HOLD_S
-					release = true
-				"ooo":
-					face = "ooo"
-			var out := _plan(face, CLIMAX_HOLD_S if not face.is_empty() else 0.0, line_faces)
-			out["fluster_s"] = fluster
-			out["release_stare"] = release
-			return out
-		"afterglow":
-			var summary: Dictionary = {}
-			var summary_value: Variant = ctx.get("summary", {})
-			if summary_value is Dictionary:
-				summary = summary_value as Dictionary
-			return _plan(face_for_afterglow(summary), AFTERGLOW_HOLD_S, line_faces)
-		"warning":
-			return _plan(_displeasure_face(str(ctx.get("tolerance", "normal"))), WARNING_HOLD_S,
-				line_faces)
-		"overwhelmed":
-			return _plan(_displeasure_face(str(ctx.get("tolerance", "normal"))),
-				OVERWHELMED_HOLD_S, line_faces)
-	return {}
-
-
-static func _plan(face: String, hold_s: float, line_faces: Dictionary) -> Dictionary:
-	var known := valid_face(face, line_faces)
-	return {
-		"face": face if known else "",
-		"hold_s": hold_s if known else 0.0,
-		"fluster_s": 0.0,
-		"release_stare": false,
-	}
-
-
-static func _displeasure_face(tolerance: String) -> String:
-	return "sad" if tolerance == "forgiving" else "annoyed"
-
-
 ## The held face after an act. Positive and non-early neutral acts keep a light, relaxed face;
-## bad acts show their summary mood. A short affectionate beat rides on the afterglow itself.
+## bad acts show their summary mood.
 static func face_for_summary_hold(summary: Dictionary) -> String:
 	if summary.is_empty():
 		return ""
@@ -200,20 +39,6 @@ static func face_for_summary_hold(summary: Dictionary) -> String:
 		return ""
 	if bool(summary.get("reward", false)):
 		return "relaxed"
-	return ""
-
-
-static func face_for_afterglow(summary: Dictionary) -> String:
-	if summary.is_empty() or bool(summary.get("stopped", false)) \
-			or bool(summary.get("early", false)):
-		return ""
-	if bool(summary.get("severe", false)):
-		return "annoyed"
-	var grade := str(summary.get("grade", "neutral"))
-	if grade == "bad":
-		return "sad"
-	if bool(summary.get("reward", false)):
-		return "affectionate" if bool(summary.get("positive", false)) else "relaxed"
 	return ""
 
 

@@ -140,9 +140,6 @@ func _check_tab_placement() -> void:
 			misplaced_thrust.append(name)
 	check(misplaced_thrust.is_empty(),
 		"Auto Thrust stays a player section in General: %s" % str(misplaced_thrust))
-	var climax: Variant = _decl_by_path("presentation.act.climax_mode")
-	check(climax != null and str(climax.tab) == TYPES.GENERAL,
-		"the climax face stays in General")
 	check(C._decl("hud_readouts") != null, "a setting is reachable by name")
 	check(_decl_by_path("features.hud_readouts") != null, "a setting is reachable by path")
 

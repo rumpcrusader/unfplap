@@ -54,19 +54,16 @@ func face_afterglow(_close_rewarded: bool) -> void:
 	pass
 
 
-func face_beat(_moment: String, _context: FaceBeat) -> void:
+func face_warning(_tolerance: String) -> void:
 	pass
-
-
-func face_beat_context() -> FaceBeat:
-	return FaceBeat.new()
 
 
 func face_upset(_mood: String) -> void:
 	pass
 
 
-func face_post_act(_context: FaceBeat) -> void:
+func face_post_act(_summary: Types.ActSummary, _tolerance: String, _stopped: bool,
+		_satisfied: float, _aftercare_min: float) -> void:
 	pass
 
 
@@ -164,7 +161,7 @@ func anatomy_react() -> void:
 	pass
 
 
-func debug_face_rows(_context: FaceBeat) -> Array[String]:
+func debug_face_rows() -> Array[String]:
 	return []
 
 

@@ -47,7 +47,7 @@ func _check_consent_live() -> void:
 	var pony := Node3D.new()
 	root.add_child(pony)
 	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
-	consent.start("normal", true)
+	consent.start("normal")
 	consent.set_live(false)
 	check(not consent.debug_force("warning"), "a suspended consent queues no warning")
 	check(not consent.debug_force("stop"), "a suspended consent queues no stop")
@@ -83,7 +83,7 @@ func _check_consent_stop() -> void:
 	readiness.warning = 1
 	readiness.distress_now = 5.0
 	consent.bind_readiness(readiness)
-	consent.start("normal", true)
+	consent.start("normal")
 	check_eq(consent.tick(), CONSENT.WARN, "a rising meter warning presents")
 	check_eq(readiness.cues.size(), 1, "the warning writes her one cue")
 	check_eq(consent.tick(), CONSENT.NONE, "the same warning does not present twice")
@@ -110,7 +110,7 @@ func _check_consent_actions() -> void:
 	var pony := Node3D.new()
 	root.add_child(pony)
 	var consent := CONSENT.new(_session(pony), null, PONY, "event", null, null)
-	consent.start("normal", true)
+	consent.start("normal")
 	check(consent.debug_force("warning"), "the debug warning is queued")
 	check_eq(consent.tick(), CONSENT.WARN, "the debug warning presents")
 	check(consent.debug_force("stop"), "the debug stop is queued")

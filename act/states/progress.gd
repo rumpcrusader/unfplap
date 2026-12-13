@@ -137,7 +137,7 @@ func _begin_consent(ctx: T.Context) -> void:
 		return
 	ctx.consent.bind_readiness(_readiness)
 	var tolerance := str(C.char(ctx.mare_id).preferences.get("tolerance", "normal"))
-	ctx.consent.start(tolerance, ctx.history.first_time(ctx.mare_id, ctx.request.event_id))
+	ctx.consent.start(tolerance)
 	ctx.consent.set_live(true)
 
 
@@ -305,7 +305,6 @@ func _begin_climax(ctx: T.Context) -> void:
 	if ctx.body_session != null:
 		ctx.body_session.reactions_climax()
 		ctx.body_session.face_climax()
-		ctx.body_session.face_beat("climax", ctx.body_session.face_beat_context())
 	ctx.dialogue.end_act(ctx.request.event_id, true)
 	ctx.hud.set_state(name())
 	if ctx.body_session != null:

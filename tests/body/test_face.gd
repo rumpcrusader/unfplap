@@ -16,8 +16,8 @@ const FakeHead := FAKE_FACE_NODES.FakeHead
 const FakeBoop := FAKE_FACE_NODES.FakeBoop
 
 
-## The game's expression controller as the face writes it: the touch layer, the stare, the fluster
-## and the dialogue face a line owns.
+## The game's expression controller as the face writes it: the touch layer, the stare and the
+## dialogue face a line owns.
 class FakeExpressions extends GameExpressions:
 	var touches: Array[String] = []
 	var releases: Array[String] = []
@@ -25,7 +25,6 @@ class FakeExpressions extends GameExpressions:
 	var dialogue_set: Array[String] = []
 	var dialogue_end: Array[float] = []
 	var clears := 0
-	var flusters := 0
 
 	func touch(source: String, _smile: float, _lids: float) -> void:
 		touches.append(source)
@@ -46,9 +45,6 @@ class FakeExpressions extends GameExpressions:
 	func clear_dialogue() -> void:
 		dialogue_face = ""
 		clears += 1
-
-	func fluster(_seconds: float, _peeks := true) -> void:
-		flusters += 1
 
 
 ## The body the face reads its controller, head, mouth and blush sustainer through.
@@ -168,10 +164,6 @@ func _check_methods() -> void:
 	var stares := expressions.stares.size()
 	view.stare(false)
 	check_eq(expressions.stares.size(), stares + 1, "a bare stare keeps the game's own lids")
-	view.fluster(1.5, false)
-	check_eq(expressions.flusters, 1, "the fluster reaches the controller")
-	expressions.fluster_amount = 0.6
-	check_approx(view.fluster_amount(), 0.6, "the fluster amount is read")
 
 	check(view.apply_face("smile"), "a dialogue face is set")
 	check(not view.apply_face("relaxed"), "a held face refuses another owner")
@@ -210,12 +202,10 @@ func _check_methods() -> void:
 	var bare := FACE.new(null)
 	check(not bare.apply_face("shy"), "an absent body holds no face")
 	check_eq(bare.dialogue_face(), "", "an absent body has no dialogue face")
-	check_approx(bare.fluster_amount(), 0.0, "an absent body has no fluster")
 	check(not bare.celebrate(), "an absent body has no heart burst")
 	bare.touch("unfplap", 0.1, 0.0)
 	bare.release_touch("unfplap")
 	bare.stare(true)
-	bare.fluster(1.0)
 	check(not bare.apply_face("smile", 1.0), "an absent body applies no face")
 	check(not bare.clear_face("smile"), "an absent body clears no face")
 	bare.sustain_blush(0.5)

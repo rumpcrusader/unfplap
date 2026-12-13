@@ -11,7 +11,7 @@ const PlayerBody := preload("../../body/player_body.gd")
 const BodyOps := preload("ops.gd")
 const BodyForm := preload("../../body/form.gd")
 const BodyImpact := preload("types.gd").BodyImpact
-const FaceBeat := preload("../face_beat.gd")
+const Types := preload("../../shared/types.gd")
 
 ## One form note for the Act's sequence.
 signal form_changed(form: BodyForm.BodyForm)
@@ -150,7 +150,7 @@ func refresh_after_form() -> void:
 
 
 
-# Face moments: the Act names the moment, the body owns the beat table and the view.
+# Face moments: the Act names the moment, the body owns the face and the view.
 func face_enter() -> void:
 	if _ops != null:
 		_ops.face_enter()
@@ -176,15 +176,9 @@ func face_afterglow(close_rewarded: bool) -> void:
 		_ops.face_afterglow(close_rewarded)
 
 
-func face_beat(moment: String, context: FaceBeat) -> void:
+func face_warning(tolerance: String) -> void:
 	if _ops != null:
-		_ops.face_beat(moment, context)
-
-
-func face_beat_context() -> FaceBeat:
-	if _ops == null:
-		return FaceBeat.new()
-	return _ops.face_beat_context()
+		_ops.face_warning(tolerance)
 
 
 func face_upset(mood: String) -> void:
@@ -192,9 +186,10 @@ func face_upset(mood: String) -> void:
 		_ops.face_upset(mood)
 
 
-func face_post_act(context: FaceBeat) -> void:
+func face_post_act(summary: Types.ActSummary, tolerance: String, stopped: bool,
+		satisfied: float, aftercare_min: float) -> void:
 	if _ops != null:
-		_ops.face_post_act(context)
+		_ops.face_post_act(summary, tolerance, stopped, satisfied, aftercare_min)
 
 
 # Body reactions: one impact preserves the current thrust/tail/blush/wing/voice order; the state
@@ -316,8 +311,8 @@ func anatomy_react() -> void:
 
 # Debug-only members; production states may not call them. Every debug-only public member starts
 # with `debug_`.
-func debug_face_rows(context: FaceBeat) -> Array[String]:
-	return _ops.debug_face_rows(context) if _ops != null else []
+func debug_face_rows() -> Array[String]:
+	return _ops.debug_face_rows() if _ops != null else []
 
 
 func debug_face_force(face: String) -> bool:

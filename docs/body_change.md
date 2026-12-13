@@ -90,7 +90,7 @@ offer line, never offers. The written offer becomes the act's one shape reaction
 
 A player line that names a form starts a player's change; a line that asks for her own body starts a
 reveal. A completed player change applies the provider's offer-accepted effects; a completed own-form
-ask applies the reveal effects once and gives the act its exceptional face beat. Heat and a cue land
+ask applies the reveal effects once and gives the act its exceptional face. Heat and a cue land
 only while the act itself is live; the memory kind and the peak become the reveal impression and the
 peak. An AI-started change is neutral: it uses no player effects and leaves the player's pending
 offer exactly where it was, so her own initiative neither spends nor restores it.

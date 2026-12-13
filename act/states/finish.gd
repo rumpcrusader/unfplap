@@ -206,7 +206,8 @@ func _post_act(ctx: T.Context) -> void:
 	if not bool(aftercare.start_aftercare(ctx.mare, plan)):
 		return
 	if ctx.body_session != null:
-		ctx.body_session.face_post_act(plan.face_context(ctx.verdict, tolerance))
+		ctx.body_session.face_post_act(ctx.verdict if plan.has_summary else null, tolerance,
+			plan.stopped, plan.satisfied, plan.aftercare_min)
 
 
 ## The consent stop's presentation lands after the teardown, once, so her refusal is never cut by

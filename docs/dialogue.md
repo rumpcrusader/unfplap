@@ -133,6 +133,6 @@ writes the repair back.
 ## Boundaries
 
 The mood bands and the cue wording are one shared table the readiness part and the scheduler both
-read; the act face beats belong to the face service, and the stored memory and its wording to
+read; the act's faces belong to the face service, and the stored memory and its wording to
 history. This service owns the conversation, the transport and the line channel; it never queues a
 line for a busy mouth or repeats a cue the act already spoke.

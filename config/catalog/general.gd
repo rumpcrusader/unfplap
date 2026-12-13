@@ -115,21 +115,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Perf output", "", GENERAL, "") \
 		.as_debug())
 
-	## Picks the climax face; `auto` scores the act in `face/` and chooses between the three
-	## authored expressions.
-	out.append(TYPES.choice("climax_mode", "presentation.act.climax_mode",
-		["auto", "fluster", "ooo", "wide"],
-		["Act quality", "Flustered", "Round mouth", "Wide-eyed"],
-		"Climax face",
-		"Auto picks her climax expression from how the act is going: flustered for a warm, well-matched act, round-mouthed for a good physical act, wide-eyed for a poor or mismatched one.",
-		GENERAL, "").as_debug())
-
-	## Chooses whether act blush ramps with her readiness or starts full on the first frame;
-	## the face module re-reads it on a settings edit.
-	out.append(TYPES.flag("blush_arc", "features.blush_arc", "Ramp act blush",
-		"Ramp the act blush with her readiness instead of full blush from the first frame.",
-		GENERAL, "").as_debug())
-
 	## How far the hips retreat between thrusts, as a multiple of the stroke; the act reads it
 	## from its snapshot and a debug value is never clamped.
 	out.append(TYPES.num("travel", "thrust.travel", "Hip back-off",

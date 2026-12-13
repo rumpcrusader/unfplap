@@ -101,7 +101,6 @@
 		"anatomy_fluid": true,
 		"anatomy_holes": true,
 		"anatomy_oral": false,
-		"blush_arc": true,
 		"body_coat_deform": true,
 		"captions_on_top": true,
 		"caress_debug": false,
@@ -130,9 +129,6 @@
 	},
 	"perf_mode": "none",
 	"presentation": {
-		"act": {
-			"climax_mode": "fluster"
-		},
 		"missionary": {
 			"anon_size_match": 0.5,
 			"caress": {

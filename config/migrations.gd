@@ -16,6 +16,7 @@ const RETIRED_PATHS := [
 	"features.act_text_only_ponese",
 	"features.anatomy_align",
 	"features.bed_creaks",
+	"features.blush_arc",
 	"features.body_sway",
 	"features.camera_inertia",
 	"features.camera_rock",
@@ -40,6 +41,7 @@ const RETIRED_PATHS := [
 	"anatomy.strip_width",
 	"anatomy.vulva_out_mm",
 	"presentation.lean_back_m",
+	"presentation.act.climax_mode",
 	"presentation.standing.hip_drop_m",
 	"presentation.standing.idle_sway_side",
 	"presentation.standing.kiss.forelegs",
@@ -129,6 +131,7 @@ const RETIRED_DEBUG_PATHS := [
 
 ## Parents the retired rows leave empty; a block that still has live rows stays.
 const RETIRED_EMPTY_PARENTS := [
+	"presentation.act",
 	"presentation.standing.kiss",
 	"presentation.standing.smack",
 	"cues",

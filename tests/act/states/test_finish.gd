@@ -14,7 +14,6 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_OPS := preload("res://mods/unfplap/tests/support/fakes/fake_body_ops.gd")
-const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const POSES := preload("res://mods/unfplap/act/pose/session.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 
@@ -53,7 +52,8 @@ class RecordingSession extends SESSION:
 	func release_graph() -> void:
 		log.append("release_graph")
 
-	func face_post_act(_context: FaceBeat) -> void:
+	func face_post_act(_summary: Types.ActSummary, _tolerance: String, _stopped: bool,
+			_satisfied: float, _aftercare_min: float) -> void:
 		log.append("face_post_act")
 
 
@@ -230,5 +230,5 @@ func _context(source: String) -> T.Context:
 	ctx.verdict.grade = "great"
 	ctx.consent = CONSENT.new(SESSION.new(ctx.mare, ctx.player, BODY_OPS.new()), null, MARE_ID,
 		"event", null, null)
-	ctx.consent.start("normal", true)
+	ctx.consent.start("normal")
 	return ctx

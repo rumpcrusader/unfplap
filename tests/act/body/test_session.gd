@@ -9,7 +9,6 @@ const BODY_OPS := preload("res://mods/unfplap/act/body/ops.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const BODY_IMPACT := preload("res://mods/unfplap/act/body/types.gd").BodyImpact
 
 const PONY_ID := "session_mare"
@@ -50,10 +49,6 @@ class FakeOps extends BODY_OPS:
 	func release_graph() -> void:
 		calls.append("release_graph")
 
-	func face_beat_context() -> FaceBeat:
-		calls.append("face_beat_context")
-		return FaceBeat.new()
-
 	func face_enter() -> void:
 		calls.append("face_enter")
 
@@ -69,13 +64,14 @@ class FakeOps extends BODY_OPS:
 	func face_afterglow(_close_rewarded: bool) -> void:
 		calls.append("face_afterglow")
 
-	func face_beat(_moment: String, _context: FaceBeat) -> void:
-		calls.append("face_beat")
+	func face_warning(_tolerance: String) -> void:
+		calls.append("face_warning")
 
 	func face_upset(_mood: String) -> void:
 		calls.append("face_upset")
 
-	func face_post_act(_context: FaceBeat) -> void:
+	func face_post_act(_summary: Types.ActSummary, _tolerance: String, _stopped: bool,
+			_satisfied: float, _aftercare_min: float) -> void:
 		calls.append("face_post_act")
 
 	func impact(_event: BodyImpact) -> void:
@@ -154,7 +150,7 @@ class FakeOps extends BODY_OPS:
 	func anatomy_react() -> void:
 		calls.append("anatomy_react")
 
-	func debug_face_rows(_context: FaceBeat) -> Array[String]:
+	func debug_face_rows() -> Array[String]:
 		calls.append("debug_face_rows")
 		return ["row"]
 
@@ -228,8 +224,6 @@ func _check_delegation() -> void:
 	check_empty(_ops.calls, "an unprepared session enters nothing")
 	session.exit_end()
 	check_eq(_ops.calls, ["release_end"], "the session forwards the end release")
-	var beat := session.face_beat_context()
-	check_not_null(beat, "the session answers a beat context")
 	session.release_graph()
 
 
@@ -241,9 +235,9 @@ func _check_presentation_verbs() -> void:
 	session.face_form(0.5)
 	session.face_climax()
 	session.face_afterglow(true)
-	session.face_beat("climax", BEAT.new())
+	session.face_warning("normal")
 	session.face_upset("annoyed")
-	session.face_post_act(BEAT.new())
+	session.face_post_act(null, "normal", false, 0.0, 0.0)
 	session.impact(BODY_IMPACT.new())
 	session.smack()
 	session.reactions_climax()
@@ -267,11 +261,11 @@ func _check_presentation_verbs() -> void:
 	session.voice_climax()
 	session.mouth_kiss()
 	session.anatomy_react()
-	check_eq(session.debug_face_rows(BEAT.new()), ["row"] as Array[String],
+	check_eq(session.debug_face_rows(), ["row"] as Array[String],
 		"the debug rows answer the implementation")
 	check(session.debug_face_force("happy"), "the debug force answers the implementation")
 	var expected: Array[String] = ["face_enter", "face_update", "face_form", "face_climax",
-		"face_afterglow", "face_beat", "face_upset", "face_post_act", "impact", "smack",
+		"face_afterglow", "face_warning", "face_upset", "face_post_act", "impact", "smack",
 		"reactions_climax", "reactions_update", "reactions_blush_tick", "reactions_hearts_burst",
 		"kiss_begin", "kiss_active", "kiss_amount", "kiss_side", "kiss_shown", "kiss_set_shown",
 		"kiss_set_amount", "kiss_tick", "kiss_end", "kiss_reads", "wings_tick",

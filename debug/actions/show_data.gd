@@ -123,8 +123,7 @@ func _act_rows(act: ACT) -> Array[String]:
 			readiness.climaxes(), readiness.satisfaction()])
 	if ctx.body_session != null:
 		rows.append("face:")
-		for row: Variant in ctx.body_session.debug_face_rows(
-				ctx.body_session.face_beat_context()):
+		for row: Variant in ctx.body_session.debug_face_rows():
 			rows.append("  " + str(row))
 	if ctx.pose != null and view != null:
 		rows.append("pose state:")

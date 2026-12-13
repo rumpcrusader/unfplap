@@ -4,11 +4,9 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/config/test_migrate.gd
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const MIGRATIONS := preload("res://mods/unfplap/config/migrations.gd")
 const FILE_IO := preload("res://mods/unfplap/config/file.gd")
-const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT_CHAIN := preload("res://mods/unfplap/config/placement.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
@@ -28,7 +26,7 @@ func _check_migration() -> void:
 		"version": DOCUMENT.SCHEMA_VERSION,
 		"pose1_forward": 0.3,
 		"relationship": {"ignore_gates": true, "promiscuity": "any"},
-		"features": {"act_chat": true, "hud_readouts": true},
+		"features": {"act_chat": true, "blush_arc": true, "hud_readouts": true},
 		"anatomy": {"genital_yaw_deg": 1.0, "skeleton_overlay": true, "skin_tone": 0.4},
 	}, DOCUMENT.SCHEMA_VERSION)
 	check(current.has("pose1_forward"), "a current file skips a dropped pre-0.7 rename")
@@ -38,6 +36,7 @@ func _check_migration() -> void:
 		"a retired setting leaves its neighbour alone")
 	var features: Dictionary = current.get("features", {})
 	check(not features.has("act_chat"), "a retired key is erased on a current file")
+	check(not features.has("blush_arc"), "the dropped blush arc is erased on a current file")
 	check(bool(features.get("hud_readouts", false)), "a live key survives the retired-key pass")
 	var anatomy: Dictionary = current.get("anatomy", {})
 	check(not anatomy.has("skeleton_overlay"),
@@ -59,11 +58,16 @@ func _check_migration() -> void:
 			"drip": 0.1, "anal_scale": 1.1, "skin_tone": 0.4},
 		"features": {"standing_body_sway": false, "hud_readouts": true},
 		"relationship": {"promiscuity": "any"},
+		"presentation": {"act": {"climax_mode": "fluster"}, "missionary": {"size": 0.5}},
 	}, DOCUMENT.SCHEMA_VERSION)
 	check(not retired.has("history"), "an emptied history block is pruned")
 	check(not retired.has("tolerance"), "an emptied tolerance block is pruned")
 	check(not retired.has("cues"), "an emptied cues block is pruned")
 	check(not retired.has("talk"), "an emptied talk block is pruned")
+	var retired_presentation: Dictionary = retired.get("presentation", {})
+	check(not retired_presentation.has("act"), "the dropped climax face block is pruned")
+	check(near(float((retired_presentation.get("missionary", {}) as Dictionary)
+		.get("size", 0.0)), 0.5), "the pose block beside it survives")
 	var retired_anatomy: Dictionary = retired.get("anatomy", {})
 	check(not retired_anatomy.has("wink_min_s") and not retired_anatomy.has("wink_peak")
 		and not retired_anatomy.has("fluid_alpha") and not retired_anatomy.has("drip"),

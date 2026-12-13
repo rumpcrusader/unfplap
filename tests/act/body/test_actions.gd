@@ -24,7 +24,6 @@ const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const CONSENT := preload("res://mods/unfplap/act/consent.gd")
@@ -37,7 +36,6 @@ const AFTERGLOW_PRESENTATION := preload("res://mods/unfplap/act/afterglow_presen
 const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const BEAT := preload("res://mods/unfplap/act/face_beat.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 
 const MARE_ID := "actions_mare"
@@ -179,10 +177,8 @@ class FakeFace extends FACE:
 		log.append("face.climax")
 	func afterglow(_close_rewarded := false) -> void:
 		log.append("face.afterglow")
-	func act_beat(_moment: String, _context: BEAT) -> void:
-		log.append("face.act_beat")
-	func beat_context() -> BEAT:
-		return BEAT.new()
+	func warning_face(_tolerance: String) -> void:
+		log.append("face.warning_face")
 	func start_upset(_mood: String) -> void:
 		log.append("face.start_upset")
 
@@ -905,9 +901,9 @@ func _check_climax_order() -> void:
 	progress.set("_readiness", readiness)
 	progress.call("_begin_climax", _ctx)
 	check_eq(_all_log(), ["readiness.begin_climax", "camera.climax",
-		"reactions.schedule_hearts", "reactions.hearts_burst_at", "face.climax", "face.act_beat",
+		"reactions.schedule_hearts", "reactions.hearts_burst_at", "face.climax",
 		"dialogue.end_act", "hud.set_state", "audio.climax"],
-		"the climax keeps the camera, reactions, face, beat, dialogue and voice order")
+		"the climax keeps the camera, reactions, face, dialogue and voice order")
 	_ctx.hud = null
 	_ctx.dialogue = null
 	hud.free()

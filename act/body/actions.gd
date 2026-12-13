@@ -361,13 +361,9 @@ func face_afterglow(close_rewarded: bool) -> void:
 		_face.afterglow(close_rewarded)
 
 
-func face_beat(moment: String, context: FaceBeat) -> void:
+func face_warning(tolerance: String) -> void:
 	if _face != null:
-		_face.act_beat(moment, context)
-
-
-func face_beat_context() -> FaceBeat:
-	return _face.beat_context() if _face != null else FaceBeat.new()
+		_face.warning_face(tolerance)
 
 
 func face_upset(mood: String) -> void:
@@ -375,9 +371,10 @@ func face_upset(mood: String) -> void:
 		_face.start_upset(mood)
 
 
-func face_post_act(context: FaceBeat) -> void:
+func face_post_act(summary: Types.ActSummary, tolerance: String, stopped: bool,
+		satisfied: float, aftercare_min: float) -> void:
 	if _face != null:
-		_face.start_post_act(context)
+		_face.start_post_act(summary, tolerance, stopped, satisfied, aftercare_min)
 
 
 # ----------------------------------------------------------------------------- reactions
@@ -535,8 +532,8 @@ func anatomy_react() -> void:
 
 # ----------------------------------------------------------------------------- debug
 
-func debug_face_rows(context: FaceBeat) -> Array[String]:
-	return _face.rows(context) if _face != null else []
+func debug_face_rows() -> Array[String]:
+	return _face.rows() if _face != null else []
 
 
 func debug_face_force(face: String) -> bool:

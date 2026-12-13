@@ -5,7 +5,7 @@ extends RefCounted
 ## and the lifecycle wrappers use the short names the actions owns.
 
 const BodyImpact := preload("types.gd").BodyImpact
-const FaceBeat := preload("../face_beat.gd")
+const Types := preload("../../shared/types.gd")
 
 
 @abstract func prepare(climax_seconds: float) -> bool
@@ -22,10 +22,10 @@ const FaceBeat := preload("../face_beat.gd")
 @abstract func face_form(smile: float) -> void
 @abstract func face_climax() -> void
 @abstract func face_afterglow(close_rewarded: bool) -> void
-@abstract func face_beat(moment: String, context: FaceBeat) -> void
-@abstract func face_beat_context() -> FaceBeat
+@abstract func face_warning(tolerance: String) -> void
 @abstract func face_upset(mood: String) -> void
-@abstract func face_post_act(context: FaceBeat) -> void
+@abstract func face_post_act(summary: Types.ActSummary, tolerance: String, stopped: bool,
+		satisfied: float, aftercare_min: float) -> void
 
 @abstract func impact(event: BodyImpact) -> void
 @abstract func smack() -> void
@@ -57,5 +57,5 @@ const FaceBeat := preload("../face_beat.gd")
 
 @abstract func anatomy_react() -> void
 
-@abstract func debug_face_rows(context: FaceBeat) -> Array[String]
+@abstract func debug_face_rows() -> Array[String]
 @abstract func debug_face_force(face: String) -> bool

@@ -1,5 +1,5 @@
 extends RefCounted
-## The body's face: the beat table, the line-face rule and the held post-act face.
+## The body's face: the line-face rule, the lids, the warning face and the held post-act face.
 ## It is one of the body presentation modules `BodyActions` owns; the Act names a moment and never
 ## sees this file.
 ##
@@ -8,7 +8,7 @@ extends RefCounted
 ## face all write there and this part needs no render-time write.
 
 const ActFace := preload("../../shared/act_face.gd")
-const Beat := preload("../face_beat.gd")
+const Types := preload("../../shared/types.gd")
 const MoodFace := preload("mood_face.gd")
 const Face := preload("../../body/face.gd")
 const Body := preload("../../body/body.gd")
@@ -25,10 +25,12 @@ const ACT_LIDS := 0.45
 const CLIMAX_LIDS := 0.0
 const AFTERGLOW_LIDS := 0.9
 const AFTERGLOW_CLOSE_LIDS := 0.95
+## How long the consent warning's displeasure face holds before the act's own face returns.
+const WARNING_HOLD_S := 3.0
 
 ## The game's affection line face: heart eyes, a warm smile and her blush. The missionary act holds
-## it between beats and the standing glance wears it; the game's line-face table decides whether a
-## build ships the name.
+## it through the active strokes and the standing glance wears it; the game's line-face table decides
+## whether a build ships the name.
 const AFFECTIONATE_FACE := "affectionate"
 const MISSIONARY_FACE := AFFECTIONATE_FACE
 
@@ -66,8 +68,10 @@ var _glance_face_on := false
 var _glance_face := ""
 ## The resting face this part put on the live pose, so a pose change drops only its own face.
 var _pose_face := ""
-## The per-frame lid context, filled in place so the tick allocates nothing.
-var _eyes := Beat.new()
+## The lid tick's own values, written in place so the tick allocates nothing.
+var _eyes_state := Phase.ACTIVE
+var _eyes_close_rewarded := false
+var _eyes_active := false
 ## Whether the kiss's expression layer is applied, so its release runs once at zero.
 var _kiss_face_on := false
 
@@ -94,7 +98,7 @@ func enter() -> void:
 	_hold_pose_face()
 
 
-## The act's own smile, with the lids the act wears outside a kiss. The form beat names only how
+## The act's own smile, with the lids the act wears outside a kiss. The form call names only how
 ## warm the line was; the lids stay the body's.
 func set_smile(smile: float) -> void:
 	set_face(smile, ACT_LIDS)
@@ -164,11 +168,6 @@ func bind(body_in: Body, host_in: Node) -> void:
 	host = host_in
 
 
-## One context for the consent warning's beat; the caller fills the act values it owns.
-func beat_context() -> Beat:
-	return Beat.new()
-
-
 ## The act's smile and lids.
 func set_face(smile: float, lids: float) -> void:
 	var face_view := _face()
@@ -191,32 +190,31 @@ func clear_face() -> void:
 ## The act's lids for the live phase; the Act sets the phase at every transition and the part's
 ## update calls this once per fixed step.
 func eyes_for(phase_value: int, close_rewarded: bool, eyes_active: bool) -> void:
-	_eyes.state = phase_value
-	_eyes.close_rewarded = close_rewarded
-	_eyes.eyes_active = eyes_active
-	eyes_tick(_eyes)
+	_eyes_state = phase_value
+	_eyes_close_rewarded = close_rewarded
+	_eyes_active = eyes_active
+	_eyes_tick()
 
 
-## Outside a kiss the act owns the lids, reasserted on every tick. `context.state` carries the
-## face phase (`Phase`), not the Act's state name.
-func eyes_tick(context: Beat) -> void:
+## Outside a kiss the act owns the lids, reasserted on every tick.
+func _eyes_tick() -> void:
 	var face_view := _face()
 	if face_view == null:
 		return
-	if context.eyes_active or _now() < stare_release_until or _glance_face_on:
+	if _eyes_active or _now() < stare_release_until or _glance_face_on:
 		if not act_eyes_released:
 			face_view.stare(false)
 			act_eyes_released = true
 		return
 	act_eyes_released = false
 	var lids := -1.0
-	match context.state:
+	match _eyes_state:
 		Phase.ACTIVE:
 			lids = ACT_LIDS
 		Phase.CLIMAX:
 			lids = CLIMAX_LIDS
 		Phase.AFTERGLOW:
-			lids = AFTERGLOW_CLOSE_LIDS if context.close_rewarded else AFTERGLOW_LIDS
+			lids = AFTERGLOW_CLOSE_LIDS if _eyes_close_rewarded else AFTERGLOW_LIDS
 	if lids < 0.0:
 		return
 	face_view.stare(true, lids)
@@ -242,33 +240,16 @@ func kiss_face(amount: float) -> void:
 	_kiss_face_on = true
 
 
-## One act moment. The Act gathers the act values in `context`; the part owns the beat table.
-func act_beat(moment: String, context: Beat) -> void:
-	beat(moment, context)
+## The consent warning's displeasure face, held for the warning's own span. A forgiving mare reads
+## sad, everyone else annoyed; the build's table decides whether the name exists.
+func warning_face(tolerance: String) -> void:
+	set_act_face("sad" if tolerance == "forgiving" else "annoyed", WARNING_HOLD_S)
 
 
 ## Drop the stare release without touching the act face. A climax return and the afterglow start
 ## re-assert the lids after it.
 func release_stare() -> void:
 	stare_release_until = 0.0
-
-
-## One act moment; the Act gathers its context.
-func beat(moment: String, context: Beat) -> void:
-	var face_view := _face()
-	if face_view == null:
-		return
-	var plan := Beat.Plan.from_dict(
-		ActFace.plan_for(moment, context.plan_data(moment), face_view.line_faces()))
-	if plan.face.is_empty():
-		if moment in ["climax", "afterglow"]:
-			end_face()
-		return
-	set_act_face(plan.face, plan.hold_s)
-	if plan.fluster_s > 0.0:
-		face_view.fluster(plan.fluster_s, true)
-	if plan.release_stare:
-		stare_release_until = _now() + plan.hold_s + 0.9
 
 
 ## Set one face, or refuse when a line owns the expression; returns whether it applied.
@@ -306,19 +287,13 @@ func force_face(face: String) -> bool:
 	return set_act_face(face, 3.0)
 
 
-## Debug view for the "Show act face" action. Context: `state`, `hud_mood`, `base_mood`,
-## `mode`, `blush_arc`.
-func rows(context: Beat) -> Array[String]:
+## Debug view for the "Show act face" action.
+func rows() -> Array[String]:
 	var result: Array[String] = []
-	result.append("pony=%s state=%d hud_mood=%s base_mood=%s" % [
-		body.display_name() if body != null else "?", context.state,
-		str(context.hud_mood), str(context.base_mood)])
-	result.append("act_face=%s dialogue_face=%s glance=%.2f stare_release=%.2f" % [
-		act_face, dialogue_face(), glance, maxf(0.0, stare_release_until - _now())])
-	var face_view := _face()
-	var fluster := face_view.fluster_amount() if face_view != null else 0.0
-	result.append("climax_mode=%s blush_arc=%s fluster=%.2f" % [
-		str(context.mode), str(context.blush_arc), fluster])
+	result.append("pony=%s phase=%d glance=%.2f" % [
+		body.display_name() if body != null else "?", phase, glance])
+	result.append("act_face=%s dialogue_face=%s stare_release=%.2f" % [
+		act_face, dialogue_face(), maxf(0.0, stare_release_until - _now())])
 	if is_instance_valid(mood_face):
 		result.append("mood_face face=%s mood=%s left=%.1f warm=%s" % [
 			mood_face.face, mood_face.mood, mood_face._left, str(warm_note)])
@@ -329,29 +304,45 @@ func rows(context: Beat) -> Array[String]:
 
 ## The post-act face and its warm note. A bad act shows the summary mood instead of a warm face.
 ## With no summary the only fallback is the relaxed face, and only at her aftercare minimum.
-func start_post_act(context: Beat) -> void:
+func start_post_act(summary: Types.ActSummary, tolerance: String, stopped: bool,
+		satisfied: float, aftercare_min: float) -> void:
 	warm_note = false
 	var face_view := _face()
-	if context.stopped or face_view == null or not _host_ok():
+	if stopped or face_view == null or not _host_ok():
 		return
-	var summary := context.summary
+	var row := _summary_row(summary, tolerance, stopped)
 	var face := ""
 	var mood := ""
 	var blush := 0.0
 	var warm := false
-	if summary != null and summary.present:
-		face = ActFace.face_for_summary_hold(summary.to_dict())
-		mood = summary.mood
-		warm = summary.reward and context.satisfied >= context.aftercare_min
+	if not row.is_empty():
+		face = ActFace.face_for_summary_hold(row)
+		mood = str(row.get("mood", ""))
+		warm = bool(row.get("reward", false)) and satisfied >= aftercare_min
 		if warm:
 			blush = 0.35
-	elif context.satisfied >= context.aftercare_min:
+	elif satisfied >= aftercare_min:
 		face = "relaxed"
 		blush = 0.35
 		warm = true
 	if face.is_empty():
 		return
 	start_mood_face(mood, face, blush, warm)
+
+
+## The summary row the held-face policy reads; empty when the act graded nothing.
+func _summary_row(summary: Types.ActSummary, tolerance: String, stopped: bool) -> Dictionary:
+	if summary == null:
+		return {}
+	return {
+		"stopped": stopped,
+		"tolerance": tolerance,
+		"severe": summary.severe,
+		"early": summary.ending == Types.FinishReason.EARLY,
+		"grade": summary.grade,
+		"mood": summary.mood,
+		"reward": summary.reward,
+	}
 
 
 ## Hold one face for the mood's freshness. The node lives in `mood_face.gd`; this facade owns its
@@ -441,9 +432,9 @@ func _pose_face_for() -> String:
 	return MISSIONARY_FACE if _pose_id() == PoseSpecs.MISSIONARY else ""
 
 
-## Hold the pose's resting face on the active act. A spoken line, a warning or an overwhelmed
-## beat owns the expression for its hold, and the resting face returns after it. The climax and
-## the afterglow name their own faces, so this writes nothing there.
+## Hold the pose's resting face on the active act. A spoken line or a warning owns the expression
+## for its hold, and the resting face returns after it. The climax and the afterglow name their own
+## faces, so this writes nothing there.
 func _hold_pose_face() -> void:
 	if phase != Phase.ACTIVE:
 		return

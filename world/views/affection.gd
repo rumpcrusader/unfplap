@@ -2,7 +2,6 @@ extends RefCounted
 ## The scene's stock kisser, bound, plus the affection, cuddle and carry nodes the act writes.
 
 const AFFECTION_POSE := preload("res://world/relationships/affection_pose.gd")
-const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
 
 var _kisser: Node
 
@@ -163,10 +162,10 @@ func end_interaction(pony: Node) -> void:
 		pony.call("end_interaction")
 
 
-## Fire the touch host's caress event; a bridge without a callable stays silent.
-func caress(touch: TOUCH_BRIDGE) -> void:
-	if touch != null and touch.run.is_valid():
-		touch.run.call("caress")
+## Fire the touch host's caress event; an invalid callable stays silent.
+func caress(touch: Callable) -> void:
+	if touch.is_valid():
+		touch.call("caress")
 
 
 ## The stock kiss settings document; a caller's write reaches the game's own rows.

@@ -5,7 +5,6 @@ extends RefCounted
 
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const TOUCH_BRIDGE := preload("res://mods/unfplap/shared/touch_bridge.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const XrView := preload("res://mods/unfplap/body/xr.gd")
 const SELF := preload("res://mods/unfplap/act/vr.gd")
@@ -28,8 +27,6 @@ var camera: XRCamera3D = null
 var origin: Node3D = null
 
 ## The touch callable's typed wrapper, rebuilt only when the anatomy host changes it.
-var _touch_bridge: TOUCH_BRIDGE = null
-var _touch_source := Callable()
 
 var _left: XRController3D = null
 var _right: XRController3D = null
@@ -101,8 +98,6 @@ func exit() -> void:
 	origin = null
 	_left = null
 	_right = null
-	_touch_bridge = null
-	_touch_source = Callable()
 	_hip_base = Vector3.INF
 	_swap_held = false
 	_oral_held = false
@@ -155,8 +150,4 @@ func _read_hands() -> void:
 		return
 	var physical: Variant = source.physical()
 	if physical != null and physical.petting() and touch.is_valid():
-		if touch != _touch_source:
-			_touch_source = touch
-			_touch_bridge = TOUCH_BRIDGE.new()
-			_touch_bridge.run = touch
-		WORLD.affection().caress(_touch_bridge)
+		WORLD.affection().caress(touch)

@@ -9,7 +9,7 @@
     {
       "from": "act/hands/controller.gd",
       "access": "body.node",
-      "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
+      "reason": "The hand paths and the debug overlay still read her posed node; waits for a typed body-path read.",
       "expires": "next-review"
     },
     {

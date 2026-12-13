@@ -26,6 +26,7 @@ const BodyWings := preload("wings.gd")
 const Shape := preload("shape.gd")
 const Self := preload("body.gd")
 const RumpCone := preload("../shared/rump_cone.gd")
+const BodyRig := preload("../shared/body_rig.gd")
 
 ## The four callbacks around a body replacement. A subscriber connects to the one it needs and
 ## reads the handle at use for everything else.
@@ -467,6 +468,58 @@ func position() -> Vector3:
 ## The presented body's world basis; IDENTITY when the body is gone.
 func basis() -> Basis:
 	return _node.global_basis if is_instance_valid(_node) else Basis.IDENTITY
+
+
+## An authored mare rest point in the presented body's own space. A known body carries a different
+## rear anchor, so the point is carried from the mare anchor to that body's and multiplied by the
+## live scale; the head is the game's own head on every body it sits on, so a head point needs no
+## remap. The ordinary mare body is already the authored space.
+func authored_point(position: Vector3, region: String) -> Vector3:
+	if region == "head" or BodyRig.is_ordinary(rig_id()):
+		return position
+	var size := maxf(scale(), 0.1)
+	var rear := BodyRig.rear_of(rig_id())
+	return Vector3(position.x * size,
+		rear.y + (position.y - BodyRig.MARE_REAR_Y) * size,
+		rear.z + (position.z - BodyRig.MARE_REAR_Z) * size)
+
+
+## How far an authored area may miss the coat. A remapped point has moved off the mare its area was
+## measured on, so it is allowed a wider miss than a point already in the body's own space.
+func authored_fit_distance(region: String) -> float:
+	if region == "head" or BodyRig.is_ordinary(rig_id()):
+		return Coat.MAX_DISTANCE_M
+	return Coat.REMAPPED_DISTANCE_M
+
+
+## One shoulder bone's world origin, for a reach that starts from the posed skeleton rather than
+## from the body root; INF when the skeleton or that bone cannot answer.
+func shoulder_point(side: String) -> Vector3:
+	var skeleton := skeleton()
+	if skeleton == null:
+		return Vector3.INF
+	var bone := skeleton.find_bone("pony_shoulder_" + side)
+	if bone < 0:
+		return Vector3.INF
+	return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+
+
+## The normalized head-to-hips axis in world space. A missing bone or a collapsed pose answers
+## FORWARD, so a caller always gets a direction instead of a zero vector to special-case.
+func body_axis() -> Vector3:
+	var skeleton := skeleton()
+	if skeleton == null:
+		return Vector3.FORWARD
+	var head_bone := skeleton.find_bone("pony_head")
+	var hips_bone := skeleton.find_bone("pony_hips")
+	if head_bone < 0 or hips_bone < 0:
+		return Vector3.FORWARD
+	var head_at := skeleton.global_transform * skeleton.get_bone_global_pose(head_bone).origin
+	var hips_at := skeleton.global_transform * skeleton.get_bone_global_pose(hips_bone).origin
+	var axis := head_at - hips_at
+	if axis.length_squared() < 0.000001:
+		return Vector3.FORWARD
+	return axis.normalized()
 
 
 ## Clamp a bone basis through her joint limits; the input basis when they cannot answer. The pose

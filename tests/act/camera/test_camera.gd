@@ -81,13 +81,6 @@ class FakeHands extends HANDS:
 	var calls: Array[String] = []
 	var reach: HANDS.Side = HANDS.Side.NONE
 
-	func set_actionable(actionable: bool) -> void:
-		calls.append("tick:true" if actionable else "tick:false")
-
-	func reset() -> void:
-		reach = HANDS.Side.NONE
-		calls.append("reset")
-
 	func set_reach(side: HANDS.Side) -> void:
 		reach = side
 		calls.append("set_reach:" + _side_name(side))
@@ -727,7 +720,6 @@ func _check_lean() -> void:
 	camera.camera_owned = false
 	hands.calls.clear()
 	camera.call("tick_lean", 0.1, false, false)
-	check(hands.calls.has("tick:false"), "a released part drops the caress input")
 	check(near(camera.lean_view_forward, 0.0) and near(camera.lean_view_side, 0.0),
 		"a released part holds the lean at rest")
 	check(not bool(camera.call("at_actions_allowed")), "a released part allows no act actions")
@@ -792,11 +784,9 @@ func _check_lean() -> void:
 	check(hands.calls.count("set_reach:RIGHT") == reach_starts + 1,
 		"leaving the release band re-arms the reach")
 
-	# A fresh lean state drops the hands.
-	hands.calls.clear()
+	# A fresh lean state returns the lean to rest and clears the kiss lean.
 	camera.lean_forward = 1.0
 	camera.call("reset_lean_state")
-	check(hands.calls.has("reset"), "the lean reset drops the hands")
 	check(near(camera.lean_forward, 0.0), "the lean reset returns to rest")
 	check(is_zero_approx(ctx.camera.lean_drop_m) and is_zero_approx(ctx.camera.lean_distance_m),
 		"the lean reset clears the kiss lean")
@@ -876,7 +866,7 @@ func _check_blocked_lean_look() -> void:
 	Input.mouse_mode = mouse_previous
 
 
-## Oral locks the body: no lean and no Q/E reach, while the caress keeps running.
+## Oral locks the body: no lean and no Q/E reach. The Act's state keeps ticking the caress hands.
 func _check_oral_lean() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
@@ -904,8 +894,6 @@ func _check_oral_lean() -> void:
 		"oral returns the lean toward rest")
 	check(near(camera.lean_sway, 0.0), "oral zeroes the idle sway")
 	check(not camera.side_return_armed, "oral drops the side return latch")
-	check(hands.calls.has("tick:true"), "oral keeps ticking the caress hands")
-	check(not hands.calls.has("tick:false"), "oral never stops the caress input")
 	check(not view.calls.has("apply_lean_look"),
 		"the oral tick leaves the standing look to the view's own tick")
 	camera.call("apply_motion")

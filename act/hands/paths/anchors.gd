@@ -2,13 +2,10 @@ extends RefCounted
 ## Sphere-anchored caress path: one fitted sphere per authored area, sampled analytically.
 
 const Coat := preload("res://mods/unfplap/body/coat.gd")
+const Body := preload("res://mods/unfplap/body/body.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
-const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
-const ANCHORS_FILES := {
-	"one": "res://mods/unfplap/act/hands/paths/anchors.json",
-	"two": "res://mods/unfplap/act/hands/paths/anchors2.json",
-}
+const SHIPPED := preload("res://mods/unfplap/shared/shipped_file.gd")
+const ANCHORS_FILE := "res://mods/unfplap/act/hands/paths/anchors.json"
 const AREAS_FILE := "res://mods/unfplap/act/hands/areas/areas.json"
 const BELLY_U := 0.25
 
@@ -17,29 +14,34 @@ static var _areas_data: Dictionary = {}
 
 ## The background fit queue: one authored area per tick while an act poses.
 static var _prefit: Array[MODEL.AnchorPoint] = []
-static var _prefit_pony_id := 0
+static var _prefit_body_id := 0
 
-var anchors: Array[MODEL.Anchor] = []
-var side: MODEL.Side = MODEL.Side.RIGHT
+## One authored area's coat sphere bound to the skeleton that poses it. The bound record is the
+## coat's own, so a cached fit serves every body that shares the skin.
+class Anchor extends RefCounted:
+	var bound: Coat.BoundPrimitive = null
+	var id := ""
+	var roll := 1.0
+
+
+var anchors: Array[Anchor] = []
 var valid := false
 var single_mode := "palm"
 var belly_u := BELLY_U
 
 
-## The authored slot chain in `anchors.json` / `anchors2.json`.
-func build(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
-		_camera_position := Vector3.INF, path_id := "one") -> bool:
+## The authored slot chain in `anchors.json`: the flank-to-neck walk both offerable poses share.
+func build(body: Body, coat: Coat, hand_side: MODEL.Side) -> bool:
 	valid = false
 	anchors.clear()
-	belly_u = BELLY_U
-	side = hand_side
-	if not is_instance_valid(pony_node):
+	belly_u = 0.0
+	if body == null:
 		return false
-	if not _authored_ready(hand_side, path_id):
+	if not _authored_ready(hand_side):
 		return false
-	anchors = _build_authored(pony_node, coat, hand_side, path_id)
-	_update_belly_u()
+	anchors = _build_authored(body, coat, hand_side)
 	if anchors.size() < 3:
+		anchors.clear()
 		return false
 	valid = true
 	return true
@@ -48,13 +50,12 @@ func build(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 ## The marked caress areas as a lean-sampled chain, one fitted sphere per area. The area file is
 ## written in her own body sides, so the hand side is taken as it stands; the slot chains are
 ## written from Anon's side instead, which is why the oral single area reads the other one.
-func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
+func build_areas(body: Body, coat: Coat, hand_side: MODEL.Side,
 		pose_name: String) -> bool:
 	valid = false
 	anchors.clear()
 	belly_u = 0.0
-	side = hand_side
-	if not is_instance_valid(pony_node):
+	if body == null:
 		return false
 	var data := _areas()
 	var poses: Variant = data.get("poses", {})
@@ -82,13 +83,13 @@ func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		if not position.is_finite():
 			continue
 		var region := str((entry as Dictionary).get("region", "torso"))
-		var roll := float((entry as Dictionary).get("roll", 1.0))
-		var anchor := _anchor(pony_node, coat, region, position)
+		var anchor := _anchor(body, coat, region, position)
 		if anchor == null:
 			continue
-		_anchor_meta(anchor, slot, 1.0, roll, region)
+		_anchor_meta(anchor, slot, 1.0)
 		anchors.append(anchor)
 	if anchors.size() < 3:
+		anchors.clear()
 		return false
 	var start := str((pose as Dictionary).get("start", ""))
 	for i in anchors.size():
@@ -100,14 +101,13 @@ func build_areas(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 
 
 ## One fixed area, for paths that hold a single node: no chain, start or lean sampling.
-func build_single_area(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
+func build_single_area(body: Body, coat: Coat, hand_side: MODEL.Side,
 		area_name: String) -> bool:
 	valid = false
 	anchors.clear()
 	single_mode = "palm"
 	belly_u = 0.0
-	side = hand_side
-	if not is_instance_valid(pony_node):
+	if body == null:
 		return false
 	var data := _areas()
 	var areas: Variant = data.get("areas", {})
@@ -125,10 +125,10 @@ func build_single_area(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 	var region := str((entry as Dictionary).get("region", "head"))
 	var roll := float((entry as Dictionary).get("roll", 1.0))
 	single_mode = str((entry as Dictionary).get("mode", "palm"))
-	var anchor := _anchor(pony_node, coat, region, position)
+	var anchor := _anchor(body, coat, region, position)
 	if anchor == null:
 		return false
-	_anchor_meta(anchor, area_name, 1.0, roll, region)
+	_anchor_meta(anchor, area_name, roll)
 	anchors.append(anchor)
 	valid = true
 	return true
@@ -199,144 +199,79 @@ static func sample_world(world: Array[MODEL.AnchorWorld], u: float, hand_side: M
 	out.normal = normal
 	out.finger = tangent
 	out.side = lateral
-	out.lateral = lerpf(a1.lateral, a2.lateral, t)
 	out.roll = lerpf(a1.roll, a2.roll, t)
-	out.region = a1.region if t < 0.5 else a2.region
-	out.id = a1.id if t < 0.5 else a2.id
 	return out
 
 
 ## Skin the anchors: each sphere centre and normal, with the coat point derived from them.
 func skinned() -> Array[MODEL.AnchorWorld]:
 	var world: Array[MODEL.AnchorWorld] = []
-	for anchor: MODEL.Anchor in anchors:
-		var sk: Skeleton3D = anchor.skeleton
-		if not is_instance_valid(sk):
+	for anchor: Anchor in anchors:
+		var skinned := Coat.skin_primitive(anchor.bound)
+		if not skinned.position.is_finite():
+			world.clear()
 			return world
-		var base := sk.global_transform
-		var center := Vector3.ZERO
-		var normal := Vector3.ZERO
-		for influence: MODEL.Influence in anchor.influences:
-			if influence.bone < 0:
-				continue
-			var transform: Transform3D = base * sk.get_bone_global_pose(influence.bone) \
-				* influence.bind
-			center += (transform * anchor.center) * influence.weight
-			normal += (transform.basis * anchor.normal) * influence.weight
-		if normal.length_squared() < 0.000001:
-			normal = Vector3.UP
-		normal = normal.normalized()
 		var out := MODEL.AnchorWorld.new()
 		out.id = anchor.id
-		out.position = center + normal * (anchor.radius * base.basis.get_scale().x)
-		out.center = center
-		out.radius = anchor.radius * base.basis.get_scale().x
-		out.normal = normal
-		out.lateral = anchor.lateral
+		out.position = skinned.position
+		out.center = skinned.center
+		out.radius = skinned.radius
+		out.normal = skinned.normal
 		out.roll = anchor.roll
-		out.region = anchor.region
 		world.append(out)
 	return world
 
 
 ## One fitted anchor: the area's sphere plus the skin that places it on the posed body.
-func _anchor(pony_node: Node3D, coat: Coat, region: String, position: Vector3) -> MODEL.Anchor:
+func _anchor(body: Body, coat: Coat, region: String, position: Vector3) -> Anchor:
 	var found := coat.mesh(region) if coat != null else null
 	if found == null:
 		return null
 	var skeleton: Skeleton3D = found.skeleton
 	if not is_instance_valid(skeleton):
 		return null
-	var placed := _body_position(pony_node, region, position)
-	var primitive := coat.primitive(region, placed, _fit_distance(pony_node, region))
+	var primitive := coat.primitive(region, body.authored_point(position, region),
+		body.authored_fit_distance(region))
 	if primitive == null:
 		return null
-	var influences: Array[MODEL.Influence] = []
-	for influence: Coat.CoatInfluence in primitive.influences:
-		var bone := skeleton.find_bone(influence.bone_name)
-		if bone < 0:
-			continue
-		influences.append(MODEL.Influence.new(bone, influence.bind, influence.weight))
-	if influences.is_empty():
+	var bound := Coat.bind_primitive(primitive, skeleton)
+	if bound == null:
 		return null
-	var out := MODEL.Anchor.new()
-	out.skeleton = skeleton
-	out.center = primitive.center
-	out.normal = primitive.normal
-	out.radius = primitive.radius
-	out.influences = influences
+	var out := Anchor.new()
+	out.bound = bound
 	return out
 
 
-## Authored areas are mare rest points; a winking body reads them through the anatomy rig map. A
-## head area is exempt: the head is the game's own head on every body it sits on. The offset uses
-## the presented body's live scale, so a form presented smaller than its rig profile still lands on
-## the coat it is wearing.
-static func _body_position(pony_node: Node3D, region: String, position: Vector3) -> Vector3:
-	if region == "head":
-		return position
-	var rig_id := _rig_id(pony_node)
-	if BODY_RIG.is_ordinary(rig_id):
-		return position
-	var size := maxf(_body_scale(pony_node), 0.1)
-	var rear := BODY_RIG.rear_of(rig_id)
-	return Vector3(position.x * size,
-		rear.y + (position.y - BODY_RIG.MARE_REAR_Y) * size,
-		rear.z + (position.z - BODY_RIG.MARE_REAR_Z) * size)
-
-
-## The presented body's live scale, or 1.0 when the body cannot report one.
-static func _body_scale(pony_node: Node3D) -> float:
-	var live: Variant = pony_node.get("body_scale") if is_instance_valid(pony_node) else null
-	if live == null:
-		return 1.0
-	var scale := float(live)
-	return scale if is_finite(scale) and scale > 0.0 else 1.0
-
-
-## A remapped point may miss the coat by more than an authored one does, so it may snap farther.
-static func _fit_distance(pony_node: Node3D, region: String) -> float:
-	if region == "head":
-		return Coat.MAX_DISTANCE_M
-	if BODY_RIG.is_ordinary(_rig_id(pony_node)):
-		return Coat.MAX_DISTANCE_M
-	return Coat.REMAPPED_DISTANCE_M
-
-
-## The presented body's shape key. A body-fit key with no known profile falls back to the identity.
-static func _rig_id(pony_node: Node3D) -> String:
-	var key := BODY_FORM.body_fit_id(pony_node)
-	if not BODY_RIG.is_ordinary(key):
-		return key
-	var identity: Variant = pony_node.get("identity") if pony_node != null else null
-	return BODY_FORM.identity_key(identity)
-
-
-## Fit one authored area per call while an act poses; true while entries remain for this pony.
-static func prefit_tick(pony_node: Node3D, coat: Coat) -> bool:
-	if not is_instance_valid(pony_node):
+## Fit one authored area per call while an act poses; true while entries remain for this body.
+static func prefit_tick(body: Body, coat: Coat) -> bool:
+	if body == null:
 		return false
-	var id := int(pony_node.get_instance_id())
-	if id != _prefit_pony_id:
-		_prefit_pony_id = id
+	var id := body.presented_id()
+	if id == 0:
+		return false
+	if id != _prefit_body_id:
+		_prefit_body_id = id
 		_prefit = _area_points()
 	if _prefit.is_empty():
 		return false
 	var entry: MODEL.AnchorPoint = _prefit.pop_front()
 	var found := coat.mesh(entry.region) if coat != null else null
 	if found != null:
-		coat.primitive(entry.region, _body_position(pony_node, entry.region, entry.position),
-			_fit_distance(pony_node, entry.region))
+		coat.primitive(entry.region, body.authored_point(entry.position, entry.region),
+			body.authored_fit_distance(entry.region))
 	return not _prefit.is_empty()
 
 
-## True while this pony's background fit queue still has entries.
-static func prefit_pending(pony_node: Node3D) -> bool:
-	return is_instance_valid(pony_node) \
-		and int(pony_node.get_instance_id()) == _prefit_pony_id and not _prefit.is_empty()
+## True while this body's background fit queue still has entries.
+static func prefit_pending(body: Body) -> bool:
+	if body == null:
+		return false
+	var id := body.presented_id()
+	return id != 0 and id == _prefit_body_id and not _prefit.is_empty()
 
 
-## Every authored area point this body can carry, both hands and every pose, deduplicated.
+## Every authored area point this body can carry, for either hand, from the marked areas and the
+## authored chain, deduplicated so one coat fit is not queued twice.
 static func _area_points() -> Array[MODEL.AnchorPoint]:
 	var out: Array[MODEL.AnchorPoint] = []
 	var seen := {}
@@ -349,19 +284,17 @@ static func _area_points() -> Array[MODEL.AnchorPoint]:
 			var region := str(entry.get("region", "torso"))
 			for side_name: String in ["left", "right"]:
 				_push_point(out, seen, region, _entry_position(entry.get(side_name, {})))
-	for path_id: String in ANCHORS_FILES.keys():
-		var data := _authored(path_id)
-		var sides: Array[String] = ["left", "right", "shared"]
-		for side_name: String in sides:
-			var side_data: Variant = data.get(side_name, {})
-			if not side_data is Dictionary:
+	var data := _authored()
+	for side_name: String in ["left", "right", "shared"]:
+		var side_data: Variant = data.get(side_name, {})
+		if not side_data is Dictionary:
+			continue
+		for slot_value: Variant in (side_data as Dictionary).values():
+			if not slot_value is Dictionary:
 				continue
-			for slot_value: Variant in (side_data as Dictionary).values():
-				if not slot_value is Dictionary:
-					continue
-				var entry: Dictionary = slot_value
-				_push_point(out, seen, str(entry.get("region", "torso")),
-					_entry_position(entry))
+			var entry: Dictionary = slot_value
+			_push_point(out, seen, str(entry.get("region", "torso")),
+				_entry_position(entry))
 	return out
 
 
@@ -377,45 +310,33 @@ static func _push_point(out: Array[MODEL.AnchorPoint], seen: Dictionary, region:
 	out.append(MODEL.AnchorPoint.new(region, point))
 
 
-func _update_belly_u() -> void:
-	belly_u = 0.0
-	for i in anchors.size():
-		if anchors[i].id == "belly":
-			belly_u = float(i) / maxf(float(anchors.size() - 1), 1.0)
-			return
-
-
-static func _authored(path_id: String) -> Dictionary:
-	if _authored_data.has(path_id):
-		var cached: Variant = _authored_data[path_id]
-		return cached if cached is Dictionary else {}
-	var file_path := str(ANCHORS_FILES.get(path_id, ANCHORS_FILES["one"]))
-	var file := FileAccess.open(file_path, FileAccess.READ)
-	if file == null:
+## The authored chain document. A read that fails is not cached, so a document that appears later
+## is read on the next call instead of pinning the hands to the procedural fallback.
+static func _authored() -> Dictionary:
+	if not _authored_data.is_empty():
+		return _authored_data
+	var read := SHIPPED.parse(ANCHORS_FILE)
+	var data: Dictionary = read["data"]
+	if data.is_empty():
 		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if parsed is Dictionary:
-		_authored_data[path_id] = parsed
-		return parsed
-	return {}
+	_authored_data = data
+	return _authored_data
 
 
 ## The marked caress areas, parsed once per process and shared.
 static func _areas() -> Dictionary:
 	if not _areas_data.is_empty():
 		return _areas_data
-	var file := FileAccess.open(AREAS_FILE, FileAccess.READ)
-	if file == null:
+	var read := SHIPPED.parse(AREAS_FILE)
+	var data: Dictionary = read["data"]
+	if data.is_empty():
 		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if parsed is Dictionary:
-		_areas_data = parsed
-		return _areas_data
-	return {}
+	_areas_data = data
+	return _areas_data
 
 
-func _authored_ready(hand_side: MODEL.Side, path_id: String) -> bool:
-	var data := _authored(path_id)
+func _authored_ready(hand_side: MODEL.Side) -> bool:
+	var data := _authored()
 	var order: Variant = data.get("order", [])
 	if not order is Array or (order as Array).is_empty():
 		return false
@@ -434,11 +355,10 @@ func _authored_ready(hand_side: MODEL.Side, path_id: String) -> bool:
 
 
 ## Authored path from the Blender vertex groups: each slot is one fitted sphere.
-func _build_authored(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
-		path_id: String) -> Array[MODEL.Anchor]:
-	var data := _authored(path_id)
+func _build_authored(body: Body, coat: Coat, hand_side: MODEL.Side) -> Array[Anchor]:
+	var data := _authored()
 	var order: Variant = data.get("order", [])
-	var out: Array[MODEL.Anchor] = []
+	var out: Array[Anchor] = []
 	if not order is Array or (order as Array).is_empty():
 		return out
 	var shared: Dictionary = {}
@@ -458,18 +378,18 @@ func _build_authored(pony_node: Node3D, coat: Coat, hand_side: MODEL.Side,
 		var position := _entry_position(entry)
 		if not position.is_finite():
 			return []
-		var anchor := _anchor(pony_node, coat, region, position)
+		var anchor := _anchor(body, coat, region, position)
 		if anchor == null:
 			return []
-		_anchor_meta(anchor, slot, 0.0, _authored_roll(slot), region)
+		_anchor_meta(anchor, slot, _authored_roll(slot))
 		out.append(anchor)
 	return out
 
 
 static func _authored_roll(slot: String) -> float:
-	if slot in ["lower", "flank", "belly"]:
+	if slot == "flank":
 		return 1.0
-	if slot in ["chest", "shoulder"]:
+	if slot == "shoulder":
 		return 0.7
 	if slot == "neck":
 		return 0.2
@@ -486,12 +406,9 @@ static func _entry_position(entry: Variant) -> Vector3:
 		float((raw as Array)[2]))
 
 
-static func _anchor_meta(anchor: MODEL.Anchor, id: String, lateral: float, roll: float,
-		region: String) -> void:
+static func _anchor_meta(anchor: Anchor, id: String, roll: float) -> void:
 	anchor.id = id
-	anchor.lateral = lateral
 	anchor.roll = roll
-	anchor.region = region
 
 
 static func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:

@@ -171,9 +171,6 @@ func _check_groups() -> void:
 				check(int(subs[name]) >= 3,
 					"%s %s subgroup %s has at least 3 settings (%d)" % [
 						tab, "debug" if debug else "player", name, int(subs[name])])
-	var path_id := C._decl("path_id")
-	check(path_id != null and str(path_id.group) == "Missionary",
-		"the missionary caress path folds into the Missionary section")
 	check(PROFILE.pose("", "standing_oral", C._read()).is_empty(),
 		"the internal oral pose has no settings block of its own")
 	check(PROFILE.pose("", "bed_facesit", C._read()).is_empty(),

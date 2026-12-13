@@ -1,5 +1,5 @@
 extends RefCounted
-## Picks a provider by contact kind and keeps one cached per body.
+## Picks a provider by contact kind and keeps one cached per provider, re-bound on a body change.
 
 const T := preload("res://mods/unfplap/act/types.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
@@ -12,23 +12,24 @@ var _flank_path: FLANK_PATH = null
 var _oral_path: ORAL_PATH = null
 
 
-## The one place a pose becomes a path: the contact kind and the path choice pick the provider, so
-## no module under this line looks a pose up again.
+## The one place a pose becomes a path: the contact kind and the provider the spec names pick it, so
+## no module under this line looks a pose up again. Each kind keeps its provider, and a handover to
+## a different body re-binds it and drops its caches.
 func path(pony: Node3D, ctx: T.Context) -> PATH_BASE:
 	if ctx == null or not is_instance_valid(pony):
 		return null
 	var view: Variant = ctx.pose_view
 	if view == null:
 		return null
-	var path_id := str(view.hands.get("path", ""))
-	if path_id == "missionary":
+	var kind := str(view.hands.get("path", ""))
+	if kind == "missionary":
 		if _missionary_path == null:
 			_missionary_path = MISSIONARY_PATH.new()
 		if _missionary_path.pony != pony:
 			_missionary_path.setup(pony, ctx)
 			_missionary_path.reset()
 		return _missionary_path
-	if path_id not in ["standing", "oral"]:
+	if kind not in ["standing", "oral"]:
 		return null
 	if str(view.contact_kind) == "mouth":
 		if _oral_path == null:

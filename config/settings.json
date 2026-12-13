@@ -131,9 +131,6 @@
 	"presentation": {
 		"missionary": {
 			"anon_size_match": 0.5,
-			"caress": {
-				"path_id": "two"
-			},
 			"disable_fold_coloring": true,
 			"free_look": false,
 			"part_inset_m": 0.0,
@@ -198,7 +195,6 @@
 			},
 			"neck_down_deg": 30.0,
 			"smack": {
-				"arc_m": 0.1,
 				"height_m": 0.05,
 				"hind_m": 0.09,
 				"pitch_deg": 0.0,

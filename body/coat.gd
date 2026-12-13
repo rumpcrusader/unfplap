@@ -105,6 +105,32 @@ class CoatPrimitive extends RefCounted:
 	var snap_mm := 0.0
 
 
+## One fitted rest-space coat sphere with its influence names resolved onto a skeleton's bones.
+class BoundPrimitive extends RefCounted:
+	var skeleton: Skeleton3D = null
+	var center := Vector3.ZERO
+	var normal := Vector3.UP
+	var radius := 0.0
+	var bones: PackedInt32Array = PackedInt32Array()
+	var binds: Array[Transform3D] = []
+	var weights: PackedFloat32Array = PackedFloat32Array()
+
+
+## One fitted coat sphere skinned onto the posed body, in world space.
+class SkinnedPrimitive extends RefCounted:
+	var position := Vector3.INF
+	var center := Vector3.ZERO
+	var radius := 0.0
+	var normal := Vector3.UP
+
+
+## One triangle search answer in the patch frame; a false `hit` means no face answered.
+class FlankHit extends RefCounted:
+	var hit := false
+	var point := Vector3.ZERO
+	var normal := Vector3.ZERO
+
+
 ## The answer a query gives when the body cannot answer: the asked point and its hint, unchanged.
 static func empty(point: Vector3, outward_hint: Vector3) -> Contact:
 	var out := Contact.new()
@@ -317,6 +343,63 @@ func primitive(region: String, position: Vector3, max_distance: float) -> CoatPr
 	return fitted
 
 
+## Resolve one fitted primitive's influence names onto a skeleton's bones, so a cached fit serves
+## every pony that shares the skin. An influence this skeleton does not carry is dropped; when none
+## resolves the primitive cannot ride this body at all, and that answers null.
+static func bind_primitive(primitive: CoatPrimitive, skeleton: Skeleton3D) -> BoundPrimitive:
+	if primitive == null or not is_instance_valid(skeleton):
+		return null
+	var out := BoundPrimitive.new()
+	out.skeleton = skeleton
+	out.center = primitive.center
+	out.normal = primitive.normal
+	out.radius = primitive.radius
+	for influence: CoatInfluence in primitive.influences:
+		if influence == null:
+			continue
+		var bone := skeleton.find_bone(influence.bone_name)
+		if bone < 0:
+			continue
+		out.bones.append(bone)
+		out.binds.append(influence.bind)
+		out.weights.append(influence.weight)
+	if out.bones.is_empty():
+		return null
+	return out
+
+
+## Skin one bound primitive: every influence moves the rest sphere through its bone's current pose
+## and the weighted results are combined, so the sphere follows a bend instead of a rigid parent.
+## The skeleton's world basis supplies the presented scale, which keeps a body shown smaller than
+## its rig on the coat it is wearing. The surface point the palm rides is the answer; a record with
+## nothing to skin answers position INF.
+static func skin_primitive(bound: BoundPrimitive) -> SkinnedPrimitive:
+	var out := SkinnedPrimitive.new()
+	if bound == null or not is_instance_valid(bound.skeleton) or bound.bones.is_empty():
+		return out
+	var base := bound.skeleton.global_transform
+	var center := Vector3.ZERO
+	var normal := Vector3.ZERO
+	for i in bound.bones.size():
+		if i >= bound.binds.size() or i >= bound.weights.size():
+			continue
+		var bone := bound.bones[i]
+		if bone < 0 or bone >= bound.skeleton.get_bone_count():
+			continue
+		var posed: Transform3D = base * bound.skeleton.get_bone_global_pose(bone) * bound.binds[i]
+		center += (posed * bound.center) * bound.weights[i]
+		normal += (posed.basis * bound.normal) * bound.weights[i]
+	if normal.length_squared() < 0.000001:
+		normal = Vector3.UP
+	normal = normal.normalized()
+	var size := base.basis.get_scale().x
+	out.center = center
+	out.normal = normal
+	out.radius = bound.radius * size
+	out.position = center + normal * out.radius
+	return out
+
+
 ## The posed patch frame, in world space; the node transform when the patch carries no pose frame.
 func frame() -> Transform3D:
 	return _frame_of(_flank())
@@ -356,6 +439,50 @@ func normals() -> Array[Vector3]:
 		if normal is Vector3:
 			out.append(normal)
 	return out
+
+
+## The patch's hulls are in the patch's own order, not a hand's side: the left cheek is hull 0 and
+## the right is hull 1. The centre is patch-local, INF when that hull is absent.
+func cheek_local_centre(side_key: String) -> Vector3:
+	var index := _cheek_index(side_key)
+	var hulls := centers()
+	if index < 0 or index >= hulls.size():
+		return Vector3.INF
+	return hulls[index]
+
+
+## The same hull's normal in the patch frame; empty when the hull carries none.
+func cheek_local_normal(side_key: String) -> Vector3:
+	var index := _cheek_index(side_key)
+	var hulls := normals()
+	if index < 0 or index >= hulls.size():
+		return Vector3.ZERO
+	return hulls[index]
+
+
+## One cheek's hull centre mapped through the posed patch frame; INF when the hull is absent.
+func cheek_centre(side_key: String) -> Vector3:
+	var local := cheek_local_centre(side_key)
+	return frame() * local if local.is_finite() else Vector3.INF
+
+
+## One cheek's hull normal in world space. The covector transform keeps it square to the coat under
+## the frame's scale; an absent or empty hull normal answers UP.
+func cheek_normal(side_key: String) -> Vector3:
+	var local := cheek_local_normal(side_key)
+	if not local.is_finite() or local.length_squared() < 0.5:
+		return Vector3.UP
+	var out := (frame().basis.inverse().transposed() * local).normalized()
+	return out if out.length_squared() > 0.5 else Vector3.UP
+
+
+## The patch's own hull order for a cheek key.
+func _cheek_index(side_key: String) -> int:
+	if side_key == "left":
+		return 0
+	if side_key == "right":
+		return 1
+	return -1
 
 
 ## True while her body carries the patch node.
@@ -435,6 +562,125 @@ func clear_targets() -> void:
 ## without a patch.
 func contact_local(local_point: Vector3, local_normal: Vector3) -> FlankContact:
 	return _refine(_flank_view(), _flank(), local_point, local_normal)
+
+
+## Query the posed flank patch for the point under a world target: the winning triangle is refined
+## so the palm normal follows the coat, and the body hulls are the caller's own fallback. Null
+## without a surface or a finite posed frame.
+func nearest_flank_contact(world_point: Vector3) -> FlankContact:
+	if not has_surface():
+		return null
+	var at := frame()
+	if not at.is_finite():
+		return null
+	update_pose()
+	var faces := faces()
+	var normals := vertex_normals()
+	if faces.is_empty() or normals.is_empty():
+		return null
+	var local := at.affine_inverse() * world_point
+	var hit := closest_flank_hit(faces, normals, local)
+	if not hit.hit:
+		return null
+	var local_point := hit.point
+	var local_normal := hit.normal
+	if local_normal.length_squared() < 0.5:
+		local_normal = Vector3.UP
+	var refined := contact_local(local_point, local_normal)
+	if refined != null:
+		local_point = refined.point
+		local_normal = refined.normal
+	var out := FlankContact.new()
+	out.point = at * local_point
+	out.normal = (at.basis.inverse().transposed() * local_normal).normalized()
+	var toward_hand := world_point - out.point
+	if toward_hand.length_squared() > 0.0001 and out.normal.dot(toward_hand) < 0.0:
+		out.normal = -out.normal
+	out.local = local_point
+	return out
+
+
+## The nearest posed flank triangle to a patch-local point, with the face's barycentric normal.
+## The search is exact over the whole triangle (Ericson), so a palm above an edge or a corner gets
+## the true closest point instead of a projection behind the face; a face with no usable normals
+## answers its geometric one.
+static func closest_flank_hit(faces: PackedVector3Array, normals: PackedVector3Array,
+		point: Vector3) -> FlankHit:
+	var out := FlankHit.new()
+	if faces.size() < 3:
+		return out
+	var best := INF
+	var triangles := int(faces.size() / 3.0)
+	for triangle: int in triangles:
+		var i := triangle * 3
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		var closest := _closest_on_triangle(a, b, c, point)
+		var distance := closest.distance_squared_to(point)
+		if distance >= best:
+			continue
+		best = distance
+		out.hit = true
+		out.point = closest
+		var barycentric := _triangle_barycentric(a, b, c, closest)
+		var normal := Vector3.ZERO
+		if normals.size() >= i + 3:
+			normal = normals[i] * barycentric.x + normals[i + 1] * barycentric.y \
+				+ normals[i + 2] * barycentric.z
+		if normal.length_squared() < 0.0001:
+			normal = (b - a).cross(c - a)
+		out.normal = normal.normalized()
+	return out
+
+
+## Closest point on triangle ABC to P, from Real-Time Collision Detection (Ericson).
+static func _closest_on_triangle(a: Vector3, b: Vector3, c: Vector3, p: Vector3) -> Vector3:
+	var ab := b - a
+	var ac := c - a
+	var ap := p - a
+	var d1 := ab.dot(ap)
+	var d2 := ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0:
+		return a
+	var bp := p - b
+	var d3 := ab.dot(bp)
+	var d4 := ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3:
+		return b
+	var vc := d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+		return a + ab * (d1 / (d1 - d3))
+	var cp := p - c
+	var d5 := ab.dot(cp)
+	var d6 := ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6:
+		return c
+	var vb := d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+		return a + ac * (d2 / (d2 - d6))
+	var va := d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
+	var denominator := 1.0 / (va + vb + vc)
+	return a + ab * (vb * denominator) + ac * (vc * denominator)
+
+
+static func _triangle_barycentric(a: Vector3, b: Vector3, c: Vector3, p: Vector3) -> Vector3:
+	var v0 := b - a
+	var v1 := c - a
+	var v2 := p - a
+	var d00 := v0.dot(v0)
+	var d01 := v0.dot(v1)
+	var d11 := v1.dot(v1)
+	var d20 := v2.dot(v0)
+	var d21 := v2.dot(v1)
+	var denominator := d00 * d11 - d01 * d01
+	if absf(denominator) < 0.0000001:
+		return Vector3(1.0, 0.0, 0.0)
+	var v := (d11 * d20 - d01 * d21) / denominator
+	var w := (d00 * d21 - d01 * d20) / denominator
+	return Vector3(1.0 - v - w, v, w)
 
 
 ## True while the patch can take the stock jiggle hit.

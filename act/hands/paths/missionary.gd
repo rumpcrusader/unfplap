@@ -1,15 +1,9 @@
 extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Missionary caress path: the authored area chain with the reach-aware walk back.
 
-const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 
-const MISSIONARY_CARESS_LATERAL_M := 0.045
 const MISSIONARY_CARESS_PALM_ROLL_DEG := 30.0
-
-var _paths: Dictionary = {}
-var _last_world: Dictionary = {}
-var _path_pony_id := 0
 
 
 func candidates(hand_side: MODEL.Side,
@@ -19,39 +13,22 @@ func candidates(hand_side: MODEL.Side,
 	return _precise_candidates(hand_side, context)
 
 
-func debug_world(hand_side: MODEL.Side) -> Array[MODEL.AnchorWorld]:
-	var out: Array[MODEL.AnchorWorld] = []
-	var world: Variant = _last_world.get(MODEL.side_key(hand_side))
-	if world is Array:
-		for anchor: Variant in (world as Array):
-			if anchor is MODEL.AnchorWorld:
-				out.append(anchor)
-	return out
-
-
-func reset() -> void:
-	_paths.clear()
-	_last_world.clear()
-	_path_pony_id = 0
-
-
 func _precise_candidates(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	var path := _path_for(hand_side, context)
+	var path := _path_for(hand_side)
 	if path == null:
 		return out
 	var world := path.skinned()
 	if world.size() < 3:
 		return out
 	_last_world[MODEL.side_key(hand_side)] = world
-	var skeleton := _skeleton()
-	if not is_instance_valid(skeleton):
+	var body := _body()
+	if body == null:
 		return out
 	var lean := clampf(context.lean, -1.0, 1.0)
-	var scale := maxf(context.scale, 0.1)
 	var body_right: Vector3 = pony.global_basis.x.normalized()
-	var body_axis := _body_axis(skeleton)
+	var body_axis := body.body_axis()
 	var u_wanted: float = PATH.u_for(lean, 0.0, path.belly_u)
 	var radii := context.oval
 	var hover := context.hover
@@ -70,7 +47,7 @@ func _precise_candidates(hand_side: MODEL.Side,
 		var sample := PATH.sample_world(world, try_u, hand_side, body_right)
 		if sample == null:
 			continue
-		var candidate := _precise_candidate(sample, hand_side, scale, body_axis)
+		var candidate := _precise_candidate(sample, hand_side, body_axis)
 		var contact := candidate.point \
 			+ candidate.oval_x * (cos(phase) * radii.x) \
 			+ candidate.oval_y * (sin(phase) * radii.y)
@@ -94,15 +71,12 @@ func _precise_candidates(hand_side: MODEL.Side,
 	return out
 
 
-func _precise_candidate(sample: MODEL.Sample, hand_side: MODEL.Side, scale: float,
+func _precise_candidate(sample: MODEL.Sample, hand_side: MODEL.Side,
 		body_axis: Vector3) -> MODEL.Candidate:
 	var normal := sample.normal
 	var centre := sample.point
 	var center := sample.center
 	var lateral := sample.side
-	var offset := lateral * (MISSIONARY_CARESS_LATERAL_M * scale * sample.lateral)
-	centre += offset
-	center += offset
 	var along := body_axis - normal * body_axis.dot(normal)
 	if along.length_squared() < 0.0001:
 		along = sample.finger
@@ -125,58 +99,12 @@ func _precise_candidate(sample: MODEL.Sample, hand_side: MODEL.Side, scale: floa
 	out.finger = along
 	out.mode = mode
 	out.roll = missionary_palm_roll_deg(hand_side) * sample.roll
-	out.region = sample.region
-	out.u = u
 	return out
 
 
-func _path_for(hand_side: MODEL.Side, context: MODEL.CaressContext) -> PATH:
-	var path_id := context.path_id
-	var pony_id: int = int(pony.get_instance_id()) if is_instance_valid(pony) else 0
-	if pony_id != _path_pony_id:
-		_paths.clear()
-		_path_pony_id = pony_id
-	var key := MODEL.side_key(hand_side) + "|" + path_id
-	var path: PATH = _paths.get(key)
-	if path != null and path.valid:
-		return path
-	path = PATH.new()
-	var built := path.build(pony, _coat(), hand_side, _camera_position(), path_id)
-	if not built:
-		return null
-	_paths[key] = path
-	return path
-
-
-func _skeleton() -> Skeleton3D:
-	var value: Variant = pony.get("skeleton") if is_instance_valid(pony) else null
-	return value as Skeleton3D
-
-
-func _camera_position() -> Vector3:
-	if _ctx() == null:
-		return Vector3.INF
-	var value: Variant = _ctx().camera.camera if _ctx() != null and _ctx().camera != null else null
-	if value is Camera3D and is_instance_valid(value):
-		return (value as Camera3D).global_position
-	var cam: Camera3D = _ctx().player.camera() if _ctx() != null and _ctx().player != null else null
-	if cam != null:
-		return cam.global_position
-	return Vector3.INF
-
-
-func _body_axis(skeleton: Skeleton3D) -> Vector3:
-	var head := skeleton.find_bone("pony_head")
-	var hips := skeleton.find_bone("pony_hips")
-	if head < 0 or hips < 0:
-		return Vector3.FORWARD
-	var g := skeleton.global_transform
-	var head_pos := g * skeleton.get_bone_global_pose(head).origin
-	var hips_pos := g * skeleton.get_bone_global_pose(hips).origin
-	var axis := head_pos - hips_pos
-	if axis.length_squared() < 0.0001:
-		return Vector3.FORWARD
-	return axis.normalized()
+func _make_path(hand_side: MODEL.Side, _key: String) -> PATH:
+	var path := PATH.new()
+	return path if path.build(_body(), _coat(), hand_side) else null
 
 
 func _max_reach(reach: MODEL.ReachInfo, reach_shoulder_m: float) -> float:

@@ -66,10 +66,15 @@ func settle() -> void:
 	if _shoulder == MODEL.Side.NONE:
 		_holding = false
 		return
+	var host := _host()
+	if host == null:
+		_holding = false
+		_shoulder = MODEL.Side.NONE
+		return
 	var side := _shoulder
 	_holding = false
 	_return_from = _hand_from
-	var current := _host().hand_frame(side)
+	var current := host.hand_frame(side)
 	if current.is_finite():
 		_return_from = current
 	if not _hand_rest_valid or not _return_from.is_finite():
@@ -115,23 +120,24 @@ func reset() -> void:
 func _hold() -> void:
 	if _shoulder == MODEL.Side.NONE:
 		return
-	var pony := _host().pony()
+	var host := _host()
+	if host == null:
+		return
+	var pony := host.pony()
 	if not is_instance_valid(pony):
 		return
-	var shoulder := _shoulder_point(_shoulder)
+	var shoulder := _shoulder_point(host, _shoulder)
 	if shoulder == null:
 		return
 	var side := _shoulder
-	var side_key := MODEL.side_key(side)
-	var reach_key := "reach:" + side_key
+	var reach_key := "reach:" + MODEL.side_key(side)
 	var delta := float(_ctx().physics_delta) if _ctx() != null else 0.016
-	var engine := _host().engine()
+	var engine := host.engine()
 	if engine == null:
 		return
 	if _hand_started <= 0:
 		engine.reset_hand(side, reach_key)
-	var clearance := PLACEMENT.palm_clearance_for(_host().body_scale(),
-		C.hover_m)
+	var clearance := PLACEMENT.palm_clearance_for(host.body_scale(), C.hover_m)
 	var context := _coat_context(reach_key, delta)
 	# Palm flat on the shoulder coat: the shared hull frame keeps the fingers forward with the
 	# palm inward.
@@ -141,7 +147,7 @@ func _hold() -> void:
 	if _hand_started <= 0:
 		_hand_started = Time.get_ticks_msec()
 		_hand_from = Transform3D.IDENTITY
-		var from_frame := _host().hand_frame(side)
+		var from_frame := host.hand_frame(side)
 		if from_frame.is_finite():
 			_hand_from = from_frame
 		_hand_rest = _hand_from
@@ -151,14 +157,18 @@ func _hold() -> void:
 		var t := clampf(float(Time.get_ticks_msec() - _hand_started)
 			/ (REACH_HAND_BLEND_S * 1000.0), 0.0, 1.0)
 		frame = _hand_from.interpolate_with(target, smoothstep(0.0, 1.0, t))
-	_host().hold(side, frame)
+	host.hold(side, frame)
 
 
 func _return_tick() -> void:
 	if _return_side == MODEL.Side.NONE:
 		_returning = false
 		return
-	var driver := _host().driver()
+	var host := _host()
+	if host == null:
+		_returning = false
+		return
+	var driver := host.driver()
 	if not is_instance_valid(driver):
 		_returning = false
 		return
@@ -166,13 +176,13 @@ func _return_tick() -> void:
 		/ (REACH_HAND_RELEASE_S * 1000.0), 0.0, 1.0)
 	if t >= 1.0:
 		_returning = false
-		_host().release_hold(_return_side)
+		host.release_hold(_return_side)
 		_return_side = MODEL.Side.NONE
 		_hand_started = 0
 		_hand_from = Transform3D.IDENTITY
 		return
 	var frame := _return_from.interpolate_with(_hand_rest, smoothstep(0.0, 1.0, t))
-	_host().hold(_return_side, frame)
+	host.hold(_return_side, frame)
 
 
 func _clear_hand() -> void:
@@ -186,27 +196,24 @@ func _clear_hand() -> void:
 	_hand_rest_valid = false
 	if side == MODEL.Side.NONE:
 		return
-	_host().release_hold(side)
+	var host := _host()
+	if host != null:
+		host.release_hold(side)
 
 
-func _shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
+func _shoulder_point(host: PORT, side: MODEL.Side) -> MODEL.ShoulderPoint:
 	if side == MODEL.Side.NONE:
 		return null
-	var path := _host().path()
+	var path := host.path()
 	if path == null or not (path is FLANK_PATH):
 		return null
 	return (path as FLANK_PATH).shoulder_point(side)
 
 
 func _coat_context(key: String, delta: float) -> MODEL.CoatContext:
-	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), C.hover_m)
 	_coat.contact_smooth = C.contact_smooth
 	_coat.normal_deg_s = C.normal_deg_s
-	_coat.debug = _host().debug()
 	_coat.ignore.clear()
-	_coat.radial = true
-	_coat.regions.clear()
-	_coat.extra_hover = 0.0
 	_coat.state_key = key
 	_coat.delta = delta
 	return _coat

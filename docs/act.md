@@ -111,14 +111,23 @@ absent, so the act runs unchanged with the anatomy off. His part rides his own h
 because a bed act stands his own body on the mattress rather than a second one.
 
 A caress reads the presented body's live scale for its authored areas and rejects a fitted sphere
-that misses a remapped coat or has no local curvature, so an unfamiliar form falls back to the
+that misses a remapped coat or has no local curvature, so a standing caress falls back to the
 procedural flank instead of riding a wrong sphere. The standing pose's render write settles the
 bones before the presentation parts read them, so a live breath, lean or glance moves every palm,
-kiss and anatomy contact with the rendered body. One hand has one owner: a shoulder reach takes
-its hand from a latched caress while it holds, and a lean that flips sides releases the old hand
-before the other reaches, so neither stays pinned to a shoulder it no longer holds. The hands clear
-both game hold targets on a fresh act, a form revision and the part exit, so a released hold cannot
-survive into the restore or the next act.
+kiss and anatomy contact with the rendered body. The hands read the lean the camera is showing, so
+a palm follows the body the frame draws rather than the input target. One hand has one owner: a
+shoulder reach takes its hand from a latched caress while it holds, and a lean that flips sides
+releases the old hand before the other reaches, so neither stays pinned to a shoulder it no longer
+holds. The hands clear both game hold targets on a fresh act, a form revision and the part exit, so
+a released hold cannot survive into the restore or the next act.
+
+A smack takes a free hand, or the hand the lean offers when both are free, and lands on the cheek
+the pose presents: the standing smack follows the nearest point on her posed flank, the bed smack
+the authored decal, and the per-mare smack radius scatters the impact around the chosen cheek. The
+swing raises, strikes and recovers the hand around the contact. The impact is the one fan-out: it
+marks the coat and swaps the pack's hand voice onto her flank player, and only then does it report
+the touch to the meter and her reaction surfaces. A smack that cannot resolve a hand still marks
+the cheek without the swing.
 
 ## Values and lifetime
 

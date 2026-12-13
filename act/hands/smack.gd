@@ -45,6 +45,8 @@ var _raise_seconds := SMACK_RAISE_MIN_S
 var _strike_seconds := 0.10
 var _from_coat := false
 var _standing := false
+## The presentation the swing was started with; the act resolves it once per smack.
+var _presentation: MODEL.SmackPresentation = MODEL.SmackPresentation.new()
 var _last_ms := -10000
 var _streams: Array[AudioStream] = []
 var _stream_last := -1
@@ -125,21 +127,19 @@ func can_start(now: int) -> bool:
 	return not _active and now - _last_ms >= SMACK_COOLDOWN_MS
 
 
-func active() -> bool:
-	return _active
-
-
 func owns_hand(side: MODEL.Side) -> bool:
 	return _active and _side == side
 
 
 func begin(side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
 		target: Transform3D, outward: Vector3, from_coat: bool, standing: bool,
-		now: int) -> void:
+		presentation: MODEL.SmackPresentation, now: int) -> void:
+	_presentation = presentation if presentation != null else MODEL.SmackPresentation.new()
 	_index = index
 	_at = at
 	_side = side
 	_from = from_frame
+	_to = target
 	_contact = target
 	_outward = outward.normalized()
 	_rest = from_frame
@@ -159,9 +159,10 @@ func tick() -> void:
 	if not _active:
 		return
 	if _side == MODEL.Side.NONE:
-		_active = false
+		_clear_state()
 		return
-	var driver := _host().driver() if _host() != null else null
+	var host := _host()
+	var driver := host.driver() if host != null else null
 	if not is_instance_valid(driver):
 		_end_swing()
 		return
@@ -172,7 +173,7 @@ func tick() -> void:
 		/ (SMACK_SWING_SECONDS * 1000.0), 0.0, 1.0)
 	var arc := sin(phase * PI)
 	var frame := _from.interpolate_with(_to, arc)
-	_host().hold(_side, frame)
+	host.hold(_side, frame)
 	if not _impact_done and phase >= SMACK_CONTACT_PHASE:
 		_impact_done = true
 		_impact()
@@ -180,7 +181,9 @@ func tick() -> void:
 		_end_swing()
 
 
+## A targetless fallback still starts the cooldown, so a refused target cannot be spammed.
 func instant(index: int, at: Vector3) -> void:
+	_last_ms = Time.get_ticks_msec()
 	_impact_at(index, at)
 
 
@@ -195,8 +198,9 @@ func reset() -> void:
 
 func _start_standing() -> void:
 	_rest = _from
+	var host := _host()
 	if _from_coat:
-		var scale := _host().body_scale()
+		var scale := host.body_scale() if host != null else 1.0
 		_raised = raise_frame(_contact, _outward, _raise_m(),
 			SMACK_RAISE_BACK_M * scale, _back_dir(), _pitch_deg())
 	else:
@@ -228,7 +232,6 @@ func _phase_tick() -> void:
 			if t >= 1.0:
 				_host().hold(_side, _contact)
 				_impact()
-				_impact_done = true
 				_phase = SMACK_PHASE_CONTACT
 				_phase_started = now
 		SMACK_PHASE_CONTACT:
@@ -241,33 +244,37 @@ func _phase_tick() -> void:
 			var frame := recover_blend(_contact, _rest, t)
 			_host().hold(_side, frame)
 			if t >= 1.0:
-				_finish()
+				_end_swing()
 
 
-func _finish() -> void:
-	_host().release_hold(_side)
-	_active = false
-	_side = MODEL.Side.NONE
-	_at = Vector3.INF
-	_phase = SMACK_PHASE_NONE
-	_from_coat = false
-
-
+## The one exit: drop this hand's hold, then clear every field the swing owns.
 func _end_swing() -> void:
-	if not _active:
+	var side := _side
+	_clear_state()
+	if side == MODEL.Side.NONE:
 		return
-	if _side != MODEL.Side.NONE:
-		_host().release_hold(_side)
+	var host := _host()
+	if host != null:
+		host.release_hold(side)
+
+
+func _clear_state() -> void:
 	_active = false
 	_side = MODEL.Side.NONE
+	_index = 0
 	_at = Vector3.INF
+	_started = 0
 	_impact_done = false
 	_phase = SMACK_PHASE_NONE
-	_from_coat = false
+	_phase_started = 0
+	_from = Transform3D.IDENTITY
+	_to = Transform3D.IDENTITY
 	_contact = Transform3D.IDENTITY
 	_raised = Transform3D.IDENTITY
 	_rest = Transform3D.IDENTITY
 	_outward = Vector3.UP
+	_from_coat = false
+	_standing = false
 
 
 func _impact() -> void:
@@ -280,12 +287,11 @@ func _impact_at(index: int, at: Vector3) -> void:
 		return
 	_install_sound()
 	view.impact_quiet(index, at, SMACK_IMPACT_STRENGTH)
-	_notify_jiggle()
-	_host().touch("smack")
-
-
-func _notify_jiggle() -> void:
-	_host().impact()
+	var host := _host()
+	if host == null:
+		return
+	host.impact()
+	host.touch("smack")
 
 
 ## The stock flank view of the presented body, or null outside an act.
@@ -306,24 +312,21 @@ func _back_dir() -> Vector3:
 	return back.normalized()
 
 
-func _presentation() -> MODEL.SmackPresentation:
-	return _host().presentation() if _host() != null else MODEL.SmackPresentation.new()
-
-
 func _raise_m() -> float:
-	return maxf(0.0, _presentation().raise_m) * _host().body_scale()
+	var host := _host()
+	return maxf(0.0, _presentation.raise_m) * (host.body_scale() if host != null else 1.0)
 
 
 func _pitch_deg() -> float:
-	return _presentation().pitch_deg
+	return _presentation.pitch_deg
 
 
 func _raise_speed() -> float:
-	return maxf(0.05, _presentation().raise_speed)
+	return maxf(0.05, _presentation.raise_speed)
 
 
 func _return_speed() -> float:
-	return maxf(0.05, _presentation().return_speed)
+	return maxf(0.05, _presentation.return_speed)
 
 
 func _load_streams() -> void:

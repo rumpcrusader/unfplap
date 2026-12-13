@@ -103,11 +103,6 @@ func prepare(climax_seconds: float) -> bool:
 	ctx.pose.snapshot_bones()
 	if not ctx.pose.request(ctx.request.pose):
 		return false
-	var view := ctx.pose.view()
-	if ctx.hands != null:
-		ctx.hands.pose_changed(view)
-	if ctx.camera != null:
-		ctx.camera.pose_changed(view)
 	return true
 
 

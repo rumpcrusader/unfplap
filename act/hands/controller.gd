@@ -24,6 +24,13 @@ var _ctx_ref: WeakRef = null
 ## the whole act alive after the node is freed.
 func _ctx() -> T.Context:
 	return _ctx_ref.get_ref() as T.Context if _ctx_ref != null else null
+## The frame measured once per fixed step and once per render, so a hand asks the act, her body
+## and the config once instead of once per palm: the pose family, the driver its palm frames are
+## written to, her body scale, the debug flag and the two scene handles.
+var _family := ""
+var _driver: Node = null
+var _body_scale := 1.0
+var _debug := false
 var _pony: Node3D = null
 var _profile: Dictionary = {}
 ## The frame last written per hand, so a hold that did not move visibly is not written again.
@@ -55,7 +62,12 @@ func _init(ctx: T.Context = null) -> void:
 ## points back here strongly, so dropping these links frees the whole graph.
 func _release() -> void:
 	_ctx_ref = null
+	_family = ""
+	_driver = null
+	_body_scale = 1.0
+	_debug = false
 	_pony = null
+	_profile = {}
 	_held.clear()
 	_engine = null
 	_selector = null
@@ -126,28 +138,31 @@ func reach_active() -> bool:
 	return _reach.active()
 
 
-## Swing one smack from the act input route. The part's `smack` owns the live and phase gates.
+## Swing one smack from the act input route. The state dispatches it only in the live act.
 func smack() -> void:
-	if _ctx() == null:
+	var ctx := _ctx()
+	if ctx == null:
 		return
 	_sync()
 	var now := Time.get_ticks_msec()
 	if not _smack.can_start(now):
 		return
-	var coat := _ctx().mare.coat() if _ctx().mare != null else null
+	var coat := ctx.mare.coat() if ctx.mare != null else null
 	if coat == null or not coat.impact_ready():
 		return
+	var presentation := _smack_config()
 	var target := _target.target(_caress.active(MODEL.Side.LEFT),
 		_caress.active(MODEL.Side.RIGHT), _reach.owns(MODEL.Side.LEFT),
-		_reach.owns(MODEL.Side.RIGHT), float(_ctx().camera.lean_side), _pose_family() == "standing")
-	if target.valid and _ctx().player != null and _ctx().player.live():
+		_reach.owns(MODEL.Side.RIGHT), float(ctx.camera.lean_side), _family == "standing",
+		presentation)
+	if target.valid and ctx.player != null and ctx.player.live():
 		# End the hold before the swing starts, so nothing is left to resume.
 		if target.caressing:
 			_caress.end_side(target.side)
 		if target.reaching:
 			_reach.cancel(target.side)
 		_smack.begin(target.side, target.index, target.at, target.from_frame, target.target,
-			target.normal, target.from_coat, target.standing, now)
+			target.normal, target.from_coat, target.standing, presentation, now)
 		hold(target.side, target.from_frame)
 		return
 	_smack.instant(target.index, target.at)
@@ -185,8 +200,14 @@ func body() -> Body:
 	return _ctx().mare if _ctx() != null else null
 
 
+## The node the palm frames are written to, measured once per frame.
 func driver() -> Node:
-	return _hand_driver()
+	return _driver
+
+
+## The pose family, `bed` or `standing`, measured once per frame.
+func family() -> String:
+	return _family
 
 
 func path() -> PATH_BASE:
@@ -199,25 +220,22 @@ func engine() -> PLACEMENT:
 	return _engine
 
 
-func presentation() -> MODEL.SmackPresentation:
-	return _smack_config()
-
-
 func smack_zone_radius() -> float:
 	return maxf(0.0, float(_profile.get("smack_zone_radius", SMACK_ZONE_RADIUS_M)))
 
 
+## Her body scale, measured once per frame; 1.0 outside an act or for a dead body.
 func body_scale() -> float:
-	var mare := _ctx().mare if _ctx() != null else null
-	return clampf(mare.scale(), 0.5, 2.0) if mare != null and mare.live() else 1.0
+	return _body_scale
 
 
 func frozen() -> bool:
 	return _ctx() != null and bool(_ctx().host.call_value(_ctx().host.auto_panel_open, false))
 
 
+## The caress debug overlay flag, measured once per frame.
 func debug() -> bool:
-	return _ctx() != null and C.caress_debug
+	return _debug
 
 
 func smack_owns(side: MODEL.Side) -> bool:
@@ -230,14 +248,17 @@ func reach_owns(side: MODEL.Side) -> bool:
 
 
 func hand_frame(side: MODEL.Side) -> Transform3D:
-	var hand := _hand_driver()
+	var hand := _driver
 	if not is_instance_valid(hand) or not hand.has_method("hand_frame"):
 		return Transform3D(Basis(), Vector3.INF)
-	return _ctx().player.hand_frame(hand, MODEL.side_key(side))
+	var player := _ctx().player if _ctx() != null else null
+	if player == null or not player.live():
+		return Transform3D(Basis(), Vector3.INF)
+	return player.hand_frame(hand, MODEL.side_key(side))
 
 
 func hold(side: MODEL.Side, frame: Transform3D) -> void:
-	var hand := _hand_driver()
+	var hand := _driver
 	if not is_instance_valid(hand) or not hand.has_method("set_hold_target"):
 		return
 	var key := MODEL.side_key(side)
@@ -251,7 +272,7 @@ func hold(side: MODEL.Side, frame: Transform3D) -> void:
 
 
 func release_hold(side: MODEL.Side) -> void:
-	var hand := _hand_driver()
+	var hand := _driver
 	_held.erase(MODEL.side_key(side))
 	if not is_instance_valid(hand) or not hand.has_method("clear_hold_target"):
 		return
@@ -286,45 +307,41 @@ func impact() -> void:
 		_ctx().body_session.smack()
 
 
-## Read the live scene handles and configs from the typed act view.
+## Read the live scene handles, her body and the configs from the typed act view.
 func _sync() -> void:
-	if _ctx() == null:
+	var ctx := _ctx()
+	if ctx == null:
+		_family = ""
+		_driver = null
+		_body_scale = 1.0
+		_debug = false
 		_pony = null
 		_profile = {}
 		return
-	var mare := _ctx().mare
+	var mare := ctx.mare
 	_pony = mare.node() if mare != null else null
-	var profile: Variant = _ctx().profile
+	_body_scale = clampf(mare.scale(), 0.5, 2.0) if mare != null and mare.live() else 1.0
+	_debug = C.caress_debug
+	var profile: Variant = ctx.profile
 	_profile = profile if profile is Dictionary else {}
-
-
-## The act camera position; the path anchors are chosen on the side it actually sees.
-func _hand_driver() -> Node:
-	if _ctx() == null:
-		return null
-	if _pose_family() == "bed":
+	var view: Variant = ctx.pose_view
+	_family = str(view.family) if view != null else ""
+	if _family == "bed":
 		# The pose part owns the act body; the hand paths read only its live driver node.
-		var body: Variant = _ctx().host.missionary_body()
-		return body.node() if body != null and body.live() else null
-	var driver: Variant = _ctx().host.pose_driver()
-	if is_instance_valid(driver) and driver is Node:
-		return driver as Node
-	return null
-
-
-func _pose_family() -> String:
-	var view: Variant = _ctx().pose_view if _ctx() != null else null
-	return str(view.family) if view != null else ""
+		var body: Variant = ctx.host.missionary_body()
+		_driver = body.node() if body != null and body.live() else null
+		return
+	var driver: Variant = ctx.host.pose_driver()
+	_driver = driver as Node if is_instance_valid(driver) and driver is Node else null
 
 
 ## The standing smack's own values; the bed keeps the model's defaults.
 func _smack_config() -> MODEL.SmackPresentation:
 	var out := MODEL.SmackPresentation.new()
-	if _pose_family() != "standing":
+	if _family != "standing":
 		return out
 	out.raise_m = C.raise_m
 	out.pitch_deg = C.smack_pitch_deg
-	out.arc_m = C.arc_m
 	out.height_m = C.height_m
 	out.hind_m = C.hind_m
 	out.raise_speed = C.raise_speed

@@ -45,43 +45,14 @@ class TouchStep extends RefCounted:
 		events = count
 
 
-## Nearest posed flank face to a point.
-class FlankHit extends RefCounted:
-	var hit := false
-	var point := Vector3.ZERO
-	var normal := Vector3.ZERO
-	var distance := 0.0
-	var face := -1
-
-	func _init(found := false, at := Vector3.ZERO, towards := Vector3.ZERO,
-			range := 0.0, index := -1) -> void:
-		hit = found
-		point = at
-		normal = towards
-		distance = range
-		face = index
-
-
 ## The smack's presentation values; the defaults are the bed's own motion.
 class SmackPresentation extends RefCounted:
 	var raise_m := 0.30
 	var pitch_deg := 12.0
-	var arc_m := 0.06
 	var height_m := -0.03
 	var hind_m := 0.10
 	var raise_speed := 2.0
 	var return_speed := 6.0
-
-	static func from_dict(values: Dictionary) -> SmackPresentation:
-		var out := SmackPresentation.new()
-		out.raise_m = float(values.get("raise_m", out.raise_m))
-		out.pitch_deg = float(values.get("pitch_deg", out.pitch_deg))
-		out.arc_m = float(values.get("arc_m", out.arc_m))
-		out.height_m = float(values.get("height_m", out.height_m))
-		out.hind_m = float(values.get("hind_m", out.hind_m))
-		out.raise_speed = float(values.get("raise_speed", out.raise_speed))
-		out.return_speed = float(values.get("return_speed", out.return_speed))
-		return out
 
 
 ## The missionary arm's world shoulder and bone lengths, empty when the body does not expose them.
@@ -95,7 +66,6 @@ class ReachInfo extends RefCounted:
 
 ## The values one caress hand needs for this tick.
 class CaressContext extends RefCounted:
-	var side: SELF.Side = Side.NONE
 	var lean := 0.0
 	var phase := 0.0
 	var scale := 1.0
@@ -108,20 +78,14 @@ class CaressContext extends RefCounted:
 	var contact_smooth := 0.0
 	var normal_deg_s := 0.0
 	var debug := false
-	var path_id := "one"
 	var reach_shoulder_m := 0.0
 
 
 ## The resolved values a hull coat query needs; no settings are read downstream.
 class CoatContext extends RefCounted:
-	var hover := 0.0
 	var contact_smooth := 0.0
 	var normal_deg_s := 0.0
-	var debug := false
 	var ignore: Array[String] = []
-	var radial := true
-	var regions: Array[String] = []
-	var extra_hover := 0.0
 	var state_key := ""
 	var delta := 0.016
 
@@ -137,9 +101,7 @@ class Candidate extends RefCounted:
 	var finger := Vector3.FORWARD
 	var mode := "palm"
 	var roll := 0.0
-	var region := "torso"
 	var exact := false
-	var u := 0.0
 
 
 ## The per-hand smoothing state for one contact source.
@@ -148,7 +110,6 @@ class ContactState extends RefCounted:
 	var normal := Vector3.UP
 	var source := ""
 	var switches := 0
-	var miss := 0
 	var offset := Vector3.ZERO
 	var offset_valid := false
 	var normal_valid := false
@@ -156,37 +117,8 @@ class ContactState extends RefCounted:
 
 ## The last precise contact the engine placed for one hand.
 class DebugState extends RefCounted:
-	var candidate: Candidate = null
-	var intended := Vector3.INF
 	var contact := Vector3.INF
 	var normal := Vector3.UP
-	var target := Transform3D.IDENTITY
-	var radius := 0.0
-
-
-## One sphere on a skin bone, in rest space.
-class Influence extends RefCounted:
-	var bone := -1
-	var bind := Transform3D.IDENTITY
-	var weight := 0.0
-
-	func _init(bone_index := -1, bind_pose := Transform3D.IDENTITY, amount := 0.0) -> void:
-		bone = bone_index
-		bind = bind_pose
-		weight = amount
-
-
-## One authored caress area fitted as a sphere and followed by its skin.
-class Anchor extends RefCounted:
-	var skeleton: Skeleton3D = null
-	var center := Vector3.ZERO
-	var normal := Vector3.UP
-	var radius := 0.0
-	var influences: Array[Influence] = []
-	var id := ""
-	var lateral := 0.0
-	var roll := 0.0
-	var region := "torso"
 
 
 ## One skinned anchor in world space.
@@ -196,9 +128,7 @@ class AnchorWorld extends RefCounted:
 	var center := Vector3.ZERO
 	var radius := 0.0
 	var normal := Vector3.UP
-	var lateral := 1.0
 	var roll := 1.0
-	var region := "torso"
 
 
 ## One authored area point queued for the background fit.
@@ -220,10 +150,7 @@ class Sample extends RefCounted:
 	var normal := Vector3.UP
 	var finger := Vector3.FORWARD
 	var side := Vector3.RIGHT
-	var lateral := 1.0
 	var roll := 1.0
-	var region := "torso"
-	var id := ""
 
 
 ## The shoulder bone's palm point and its outward hint.
@@ -275,6 +202,15 @@ static func side_index(side: SELF.Side) -> int:
 	return -1
 
 
+## The hand side a per-hand array index stands for; the smack's sentinel is never an index.
+static func side_at(index: int) -> SELF.Side:
+	if index == 0:
+		return Side.LEFT
+	if index == 1:
+		return Side.RIGHT
+	return Side.NONE
+
+
 static func side_other(side: SELF.Side) -> SELF.Side:
 	if side == Side.LEFT:
 		return Side.RIGHT
@@ -297,16 +233,18 @@ static func caress_phase_step(phase: float, moving: bool, delta: float) -> float
 	return fmod(phase + CARESS_SPEED_RAD_S * delta, TAU)
 
 
-## One caress tick: accumulate contact time and report the seconds left and the actions completed.
-static func caress_touch_step(seconds: float, active: bool, delta: float) -> TouchStep:
+## One caress tick: write the contact time left and the actions this tick completed into `out`, the
+## caller's reused record, so a tick allocates nothing.
+static func caress_touch_step(seconds: float, active: bool, delta: float,
+		out: TouchStep) -> void:
+	out.seconds = 0.0
+	out.events = 0
 	if not active:
-		return TouchStep.new()
-	var left := maxf(0.0, seconds) + maxf(0.0, delta)
-	var events := 0
-	while left >= CARESS_TOUCH_SECONDS:
-		left -= CARESS_TOUCH_SECONDS
-		events += 1
-	return TouchStep.new(left, events)
+		return
+	out.seconds = maxf(0.0, seconds) + maxf(0.0, delta)
+	while out.seconds >= CARESS_TOUCH_SECONDS:
+		out.seconds -= CARESS_TOUCH_SECONDS
+		out.events += 1
 
 
 ## Ease a live caress hand from its last contact to the new path target.

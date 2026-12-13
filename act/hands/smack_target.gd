@@ -66,44 +66,16 @@ static func query_offset(height_m: float, hind_m: float, scale: float,
 	return up.normalized() * (height_m * scale) + back.normalized() * (hind_m * scale)
 
 
-## Nearest point on the posed flank faces, for the free-hand smack query.
-static func closest_flank_hit(faces: PackedVector3Array, normals: PackedVector3Array,
-		point: Vector3) -> MODEL.FlankHit:
-	if faces.size() < 3:
-		return MODEL.FlankHit.new()
-	var best := INF
-	var best_point := Vector3.ZERO
-	var best_normal := Vector3.ZERO
-	var best_face := -1
-	var triangles := int(faces.size() / 3.0)
-	for triangle: int in triangles:
-		var i := triangle * 3
-		var a := faces[i]
-		var b := faces[i + 1]
-		var c := faces[i + 2]
-		var closest := _closest_on_triangle(a, b, c, point)
-		var distance := closest.distance_squared_to(point)
-		if distance >= best:
-			continue
-		best = distance
-		best_face = triangle
-		best_point = closest
-		var barycentric := _triangle_barycentric(a, b, c, closest)
-		var normal := Vector3.ZERO
-		if normals.size() >= i + 3:
-			normal = normals[i] * barycentric.x + normals[i + 1] * barycentric.y \
-				+ normals[i + 2] * barycentric.z
-		if normal.length_squared() < 0.0001:
-			normal = (b - a).cross(c - a)
-		best_normal = normal.normalized()
-	return MODEL.FlankHit.new(true, best_point, best_normal, sqrt(best), best_face)
-
-
 ## Resolve the swing for the current act: the hand, the pose target and its frames.
 func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right: bool,
-		lean_side: float, standing: bool) -> MODEL.SmackTarget:
+		lean_side: float, standing: bool,
+		presentation: MODEL.SmackPresentation) -> MODEL.SmackTarget:
 	var out := MODEL.SmackTarget.new()
 	out.standing = standing
+	var values := presentation if presentation != null else MODEL.SmackPresentation.new()
+	var host := _host()
+	if host == null:
+		return out
 	var busy_left := caress_left or reach_left
 	var busy_right := caress_right or reach_right
 	var side := choose_hand(busy_left, busy_right, randf())
@@ -119,40 +91,39 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	var coat := _coat_view()
 	if coat == null or not coat.impact_ready():
 		return out
-	if _host().driver() == null:
+	if host.driver() == null:
 		return out
 	var hand_side := side
-	out.from_frame = _host().hand_frame(hand_side)
+	out.from_frame = host.hand_frame(hand_side)
 	if not out.from_frame.is_finite():
 		return out
 	var at := Vector3.INF
 	var normal := Vector3.UP
-	var centers := coat.centers()
-	var normals := coat.normals()
-	if out.index < centers.size() and out.index < normals.size():
-		var centre := centers[out.index]
-		var normal_local := normals[out.index]
-		var pony := _host().pony()
-		if is_instance_valid(pony):
-			var basis := coat.transform().basis
-			# Map the pony's backward and world-up directions into the flank frame.
-			var back_local: Vector3 = (basis.inverse() * pony.global_basis.z).normalized()
-			var up_local: Vector3 = (basis.inverse() * Vector3.UP).normalized()
-			var angle := randf() * TAU
-			var radius := sqrt(randf()) * _host().smack_zone_radius()
-			at = centre + back_local * (SMACK_BACK_M + cos(angle) * radius) \
-				+ up_local * (SMACK_UP_M + sin(angle) * radius)
-			var frame := coat.frame()
-			normal = (frame.basis.inverse().transposed() * normal_local).normalized()
-			var outward: Vector3 = (frame * centre) - pony.global_position
-			outward.y = 0.0
-			if outward.length_squared() > 0.001 and normal.dot(outward.normalized()) < 0.0:
-				normal = -normal
-	# Standing targets the live caress point or the bottom of the chosen cheek, not the decal
-	# centre. The cheek-centre target above remains the fallback when the patch is unavailable.
+	var side_key := MODEL.side_key(hand_side)
+	var centre_local := coat.cheek_local_centre(side_key)
+	var normal_local := coat.cheek_local_normal(side_key)
+	var pony := host.pony()
+	if centre_local.is_finite() and normal_local.length_squared() > 0.5 \
+			and is_instance_valid(pony):
+		var basis := coat.transform().basis
+		# Map the pony's backward and world-up directions into the flank frame.
+		var back_local: Vector3 = (basis.inverse() * pony.global_basis.z).normalized()
+		var up_local: Vector3 = (basis.inverse() * Vector3.UP).normalized()
+		var angle := randf() * TAU
+		var radius := sqrt(randf()) * host.smack_zone_radius()
+		at = centre_local + back_local * (SMACK_BACK_M + cos(angle) * radius) \
+			+ up_local * (SMACK_UP_M + sin(angle) * radius)
+		var frame := coat.frame()
+		normal = (frame.basis.inverse().transposed() * normal_local).normalized()
+		var outward: Vector3 = (frame * centre_local) - pony.global_position
+		outward.y = 0.0
+		if outward.length_squared() > 0.001 and normal.dot(outward.normalized()) < 0.0:
+			normal = -normal
+	# Standing targets the bottom of the chosen cheek, not the decal centre. The cheek-centre
+	# target above remains the fallback when the patch is unavailable.
 	if standing:
 		var standing_target := _standing_target(hand_side, out.from_frame.origin, out.caressing,
-			coat)
+			coat, values)
 		if standing_target != null:
 			at = standing_target.local
 			normal = standing_target.normal
@@ -160,54 +131,36 @@ func target(caress_left: bool, caress_right: bool, reach_left: bool, reach_right
 	out.normal = normal
 	if not at.is_finite():
 		return out
-	var pony := _host().pony()
-	var engine := _host().engine()
+	var engine := host.engine()
 	if not is_instance_valid(pony) or engine == null:
 		return out
 	var world_centre: Vector3 = coat.frame() * at
 	var forward := -pony.global_basis.z.normalized()
-	var context := _coat_context(hand_side)
-	var clearance := PLACEMENT.palm_clearance_for(_host().body_scale(),
-		C.hover_m)
-	out.target = engine.coat_frame(_host().body(), hand_side, world_centre, normal,
+	var context := _coat_context()
+	var clearance := PLACEMENT.palm_clearance_for(host.body_scale(), C.hover_m)
+	out.target = engine.coat_frame(host.body(), hand_side, world_centre, normal,
 		finger_hint(out.caressing, forward), clearance, context)
 	out.valid = out.target.is_finite()
 	return out
 
 
-func _coat_context(side: MODEL.Side) -> MODEL.CoatContext:
-	_coat.hover = PLACEMENT.palm_clearance_for(_host().body_scale(), C.hover_m)
+func _coat_context() -> MODEL.CoatContext:
 	_coat.contact_smooth = 0.0
 	_coat.normal_deg_s = 0.0
-	_coat.debug = _host().debug()
-	_coat.ignore.clear()
-	_coat.radial = true
-	_coat.regions.clear()
-	_coat.extra_hover = 0.0
-	_coat.state_key = "smack:" + MODEL.side_key(side)
+	_coat.ignore.assign(C.ignore)
 	_coat.delta = 0.016
 	return _coat
 
 
-## The standing smack target: the live caress point when the hand is already on the patch.
+## The standing smack target: the bottom of the chosen cheek, or the busy hand's own point.
 func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
-		coat: Coat) -> Coat.FlankContact:
-	var engine := _host().engine()
-	if caressing and engine != null:
-		var state := engine.contact_state(side)
-		if state != null and state.source == "flank":
-			if state.point.is_finite() and state.normal.length_squared() > 0.5:
-				var out := Coat.FlankContact.new()
-				out.point = state.point
-				out.normal = state.normal.normalized()
-				out.local = coat.frame().affine_inverse() * state.point
-				return out
+		coat: Coat, presentation: MODEL.SmackPresentation) -> Coat.FlankContact:
 	var focus := hand_world
 	if not caressing:
-		var cheek := _lower_cheek_query(side, coat)
+		var cheek := _lower_cheek_query(side, coat, presentation)
 		if cheek.is_finite():
 			focus = cheek
-	var hit := _closest_flank_contact(focus, coat)
+	var hit := coat.nearest_flank_contact(focus)
 	if hit == null:
 		return null
 	var point_world := hit.point
@@ -225,7 +178,7 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
 		var across := up.cross(normal).normalized()
 		var angle := randf() * TAU
 		var shift := (up * cos(angle) + across * sin(angle)) * (sqrt(randf()) * radius)
-		var contact := coat.contact(point_world + shift, normal, _ignore())
+		var contact := coat.contact(point_world + shift, normal, C.ignore)
 		if contact.source == "flank":
 			point_world = contact.point
 			normal = contact.normal.normalized()
@@ -236,108 +189,15 @@ func _standing_target(side: MODEL.Side, hand_world: Vector3, caressing: bool,
 	return hit
 
 
-## Nearest point on the posed FlankSurface patch; the body hull is deliberately not consulted.
-func _closest_flank_contact(point_world: Vector3, coat: Coat) -> Coat.FlankContact:
-	if coat == null or not coat.has_surface():
-		return null
-	var frame := coat.frame()
-	if not frame.is_finite():
-		return null
-	coat.update_pose()
-	var faces := coat.faces()
-	var normals := coat.vertex_normals()
-	if faces.is_empty() or normals.is_empty():
-		return null
-	var local := frame.affine_inverse() * point_world
-	var hit := closest_flank_hit(faces, normals, local)
-	if not hit.hit:
-		return null
-	var local_point := hit.point
-	var local_normal := hit.normal
-	if local_normal.length_squared() < 0.5:
-		local_normal = Vector3.UP
-	# Refine onto the real triangle so the palm normal matches the coat at that point.
-	var refined := coat.contact_local(local_point, local_normal)
-	if refined != null:
-		local_point = refined.point
-		local_normal = refined.normal
-	var out := Coat.FlankContact.new()
-	out.point = frame * local_point
-	out.normal = (frame.basis.inverse().transposed() * local_normal).normalized()
-	var toward_hand := point_world - out.point
-	if toward_hand.length_squared() > 0.0001 and out.normal.dot(toward_hand) < 0.0:
-		out.normal = -out.normal
-	out.local = local_point
-	return out
-
-
 ## World query point for a free-hand smack: the chosen cheek centre offset by the act's settings.
-func _lower_cheek_query(side: MODEL.Side, coat: Coat) -> Vector3:
-	var centers := coat.centers()
-	var index := MODEL.side_index(side)
-	if index < 0 or index >= centers.size():
+func _lower_cheek_query(side: MODEL.Side, coat: Coat,
+		presentation: MODEL.SmackPresentation) -> Vector3:
+	var world := coat.cheek_centre(MODEL.side_key(side))
+	if not world.is_finite():
 		return Vector3.INF
-	var world: Vector3 = coat.frame() * centers[index]
 	var back := Vector3.BACK
 	var pony := _host().pony()
 	if is_instance_valid(pony):
 		back = pony.global_basis.z.normalized()
-	var presentation := _host().presentation()
-	return world + query_offset(presentation.height_m, presentation.hind_m, _host().body_scale(),
-		Vector3.UP, back)
-
-
-func _ignore() -> Array[String]:
-	var out: Array[String] = []
-	for value: String in C.ignore:
-		out.append(value)
-	return out
-
-
-## Closest point on triangle ABC to P, from Real-Time Collision Detection (Ericson).
-static func _closest_on_triangle(a: Vector3, b: Vector3, c: Vector3, p: Vector3) -> Vector3:
-	var ab := b - a
-	var ac := c - a
-	var ap := p - a
-	var d1 := ab.dot(ap)
-	var d2 := ac.dot(ap)
-	if d1 <= 0.0 and d2 <= 0.0:
-		return a
-	var bp := p - b
-	var d3 := ab.dot(bp)
-	var d4 := ac.dot(bp)
-	if d3 >= 0.0 and d4 <= d3:
-		return b
-	var vc := d1 * d4 - d3 * d2
-	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
-		return a + ab * (d1 / (d1 - d3))
-	var cp := p - c
-	var d5 := ab.dot(cp)
-	var d6 := ac.dot(cp)
-	if d6 >= 0.0 and d5 <= d6:
-		return c
-	var vb := d5 * d2 - d1 * d6
-	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
-		return a + ac * (d2 / (d2 - d6))
-	var va := d3 * d6 - d5 * d4
-	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
-		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
-	var denominator := 1.0 / (va + vb + vc)
-	return a + ab * (vb * denominator) + ac * (vc * denominator)
-
-
-static func _triangle_barycentric(a: Vector3, b: Vector3, c: Vector3, p: Vector3) -> Vector3:
-	var v0 := b - a
-	var v1 := c - a
-	var v2 := p - a
-	var d00 := v0.dot(v0)
-	var d01 := v0.dot(v1)
-	var d11 := v1.dot(v1)
-	var d20 := v2.dot(v0)
-	var d21 := v2.dot(v1)
-	var denominator := d00 * d11 - d01 * d01
-	if absf(denominator) < 0.0000001:
-		return Vector3(1.0, 0.0, 0.0)
-	var v := (d11 * d20 - d01 * d21) / denominator
-	var w := (d00 * d21 - d01 * d20) / denominator
-	return Vector3(1.0 - v - w, v, w)
+	return world + query_offset(presentation.height_m, presentation.hind_m,
+		_host().body_scale(), Vector3.UP, back)

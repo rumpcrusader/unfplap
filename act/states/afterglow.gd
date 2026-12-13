@@ -22,7 +22,6 @@ func enter(ctx: T.Context) -> void:
 	# the afterglow early.
 	ctx.metrics.ending = Types.FinishReason.COMPLETED
 	ctx.camera.afterglow()
-	ctx.hands.afterglow()
 	ctx.dialogue.end_act(ctx.request.event_id, true)
 	var afterglow: RefCounted = ctx.afterglow
 	if afterglow != null:

@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The progress state's own act parts: the smack take, the interruption rule and the kiss
+## The progress state's own act parts: the smack hand swing, the interruption rule and the kiss
 ## verbs it asks the body session and the camera view for.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_parts_progress.gd
 
@@ -86,7 +86,7 @@ class StubHands extends HANDS:
 
 
 func run() -> void:
-	_check_progress_smack()
+	_check_progress_smack_route()
 	_check_progress_interrupted()
 	_check_kiss_touch()
 	if failures == 0:
@@ -104,9 +104,9 @@ func _new_input() -> RefCounted:
 	return FIXTURE.new_input()
 
 
-## One smack take scores the meter, fires the reaction and presents the hand swing; a take with
-## nothing queued presents nothing.
-func _check_progress_smack() -> void:
+## One smack take only presents the hand swing; the swing's own impact is the hands' fan-out, so
+## the input route writes no meter touch and fires no body reaction itself.
+func _check_progress_smack_route() -> void:
 	var input := _new_input()
 	input.set_phase("Progress")
 	var hands := StubHands.new()
@@ -123,11 +123,11 @@ func _check_progress_smack() -> void:
 	check(input.event(_key(KEY_G)), "a running act consumes the smack key")
 	progress.call("_take_input", ctx)
 	check_eq(hands.smacks, 1, "a consumed smack presents the hand swing")
-	check_eq(readiness.touches, ["smack"], "a consumed smack still touches the meter")
-	check_eq(session.smacks, 1, "a consumed smack still fires the body's reaction")
+	check_empty(readiness.touches, "the input route leaves the meter touch to the swing")
+	check_eq(session.smacks, 0, "the input route leaves the body reaction to the swing")
 	progress.call("_take_input", ctx)
 	check_eq(hands.smacks, 1, "a smack is presented once per take")
-	check_eq(readiness.touches.size(), 1, "a spent smack touches the meter once")
+	check_empty(readiness.touches, "a spent smack still writes no meter touch here")
 
 
 ## The interruption rule: a body with no stock affection at all is never an interruption, and a

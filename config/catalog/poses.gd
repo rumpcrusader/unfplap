@@ -12,14 +12,6 @@ const MISSIONARY_SIZE_GROUP := TYPES.MISSIONARY_SIZE_GROUP
 static func declarations() -> Array[TYPES.Declaration]:
 	var out: Array[TYPES.Declaration] = []
 
-	## Chooses which authored missionary caress chain the hand walks; the chain itself lives in
-	## the pose's marked-area JSON.
-	out.append(TYPES.choice("path_id", "presentation.missionary.caress.path_id",
-		["one", "two"], ["Path one: belly/chest/neck/cheek", "Path two: flank/shoulder/neck"],
-		"Missionary path",
-		"Switch between the two authored missionary caress paths. Path one is belly/chest/neck/cheek; path two is flank/shoulder/neck.",
-		POSES, "Missionary").as_debug())
-
 	## Caps how far the shoulder shifts to reach a missionary caress target; zero pins it and the
 	## path stops at the reachable point either way.
 	out.append(TYPES.num("caress_reach_shoulder_m",
@@ -376,11 +368,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	## Sideways offset of Anon's mouth target at the kiss.
 	out.append(TYPES.num("mouth_right", "presentation.standing.kiss.mouth_right",
 		"Kiss mouth right", "Anon's mouth target sideways at the kiss.", POSES, "Standing › Kiss") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
-
-	## Bow of the lift path toward her rump in the smack recipe; the contact point stays put.
-	out.append(TYPES.num("arc_m", "presentation.standing.smack.arc_m", "Palm arc",
-		"Bow of the lift path toward her rump.", POSES, "Standing › Smack") \
 		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 
 	## Moves the smack contact up or down her cheek; negative goes lower.

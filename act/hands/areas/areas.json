@@ -11,23 +11,12 @@
         "neck"
       ],
       "start": "flank_side"
-    },
-    "missionary": {
-      "order": [
-        "flank_side",
-        "flank_top",
-        "shoulder",
-        "neck"
-      ],
-      "start": "flank_side"
     }
   },
   "areas": {
     "flank_top": {
       "label": "Flank Top",
       "region": "torso",
-      "mode": "palm",
-      "roll": 1.0,
       "left": {
         "position": [
           -0.058039,
@@ -46,8 +35,6 @@
     "flank_side": {
       "label": "Flank Side",
       "region": "torso",
-      "mode": "palm",
-      "roll": 1.0,
       "left": {
         "position": [
           -0.125215,
@@ -66,8 +53,6 @@
     "flank_back": {
       "label": "Flank Back",
       "region": "torso",
-      "mode": "palm",
-      "roll": 1.0,
       "left": {
         "position": [
           -0.105318,
@@ -86,8 +71,6 @@
     "back": {
       "label": "Back",
       "region": "torso",
-      "mode": "palm",
-      "roll": 0.7,
       "left": {
         "position": [
           -0.049594,
@@ -106,8 +89,6 @@
     "shoulder": {
       "label": "Shoulder",
       "region": "torso",
-      "mode": "palm",
-      "roll": 0.7,
       "left": {
         "position": [
           -0.100413,
@@ -126,8 +107,6 @@
     "neck": {
       "label": "Neck",
       "region": "torso",
-      "mode": "fingertip",
-      "roll": 0.2,
       "left": {
         "position": [
           -0.061851,

@@ -217,8 +217,8 @@ func afterglow() -> void:
 	_climax_elapsed = 0.0
 
 
-## One fixed step: the free look, the lean and the caress, then her facing, the glance and the
-## standing view. The lean publishes whether the hands may act; the hands' own update follows.
+## One fixed step: the free look and the lean, then her facing, the glance and the standing view.
+## The Act's state owns the hands' verdict; this part only publishes the shot values they read.
 func update(dt: float, paused: bool = false) -> void:
 	var ctx := _ctx()
 	if ctx == null or not camera_owned:
@@ -438,8 +438,6 @@ func finish_act() -> void:
 	_refresh()
 	camera_owned = false
 	end_lean_action()
-	if hands != null:
-		hands.reset()
 	if standing_anon != null:
 		standing_anon.remove()
 	if view != null:
@@ -535,8 +533,6 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 		# snapped the camera by about a sway step. Freezing both values leaves nothing to jump.
 		side_return_armed = false
 		end_lean_action()
-		if hands != null:
-			hands.set_actionable(true)
 		return
 	var side := 0.0
 	if Input.is_physical_key_pressed(KEY_Q):
@@ -569,8 +565,6 @@ func tick_lean(delta: float, paused: bool, auto_open: bool) -> void:
 		hold_rock_clock += delta
 		lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
 	tick_lean_action()
-	if hands != null:
-		hands.set_actionable(true)
 
 
 ## Oral keeps the shot neutral: no reach and no lean, while the caress still ticks, the standing
@@ -583,8 +577,6 @@ func oral_lean_tick(delta: float) -> void:
 	lean_view_side = lean_side
 	lean_sway = 0.0
 	side_return_armed = false
-	if hands != null:
-		hands.set_actionable(true)
 
 
 ## The act's body session, or null outside an act; the kiss reads go through it.
@@ -618,11 +610,9 @@ func _kiss_ramp(ctx: T.Context, delta: float) -> void:
 	lean_distance_m = forward * height * amount
 
 
-## No input this frame: drop the hands and release the pose action, but keep the lean position.
-## The player's release holds; only the act's own reset and exit return the lean to rest.
+## No input this frame: release the pose action, but keep the lean position. The player's release
+## holds; only the act's own reset and exit return the lean to rest.
 func lean_idle() -> void:
-	if hands != null:
-		hands.set_actionable(false)
 	end_lean_action()
 
 
@@ -744,11 +734,9 @@ func end_lean_action() -> void:
 	lean_action_kind = ""
 
 
-## Drop the lean and the hands for a fresh act or a restored look.
+## Drop the lean for a fresh act or a restored look.
 func reset_lean_state() -> void:
 	end_lean_action()
-	if hands != null:
-		hands.reset()
 	var ctx := _ctx()
 	var session := _session(ctx)
 	if session != null:

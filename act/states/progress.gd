@@ -141,8 +141,9 @@ func _begin_consent(ctx: T.Context) -> void:
 	ctx.consent.set_live(true)
 
 
-## One input frame: her stroke and smack verbs become meter work and presentation. The auto stroke
-## is the input part's own, so a generated move arrives through the same `take_stroke` verb.
+## One input frame: her stroke is meter work and the auto stroke is the input part's own, so a
+## generated move arrives through the same `take_stroke` verb. The smack's own impact is the
+## hands' fan-out, not this state's.
 func _take_input(ctx: T.Context) -> void:
 	if ctx.input == null:
 		return
@@ -150,9 +151,6 @@ func _take_input(ctx: T.Context) -> void:
 	if not is_zero_approx(stroke):
 		_dispatch(ctx, _readiness.thrust(stroke))
 	if ctx.input.take_smack():
-		_readiness.touch("smack")
-		if ctx.body_session != null:
-			ctx.body_session.smack()
 		ctx.hands.smack()
 
 
@@ -261,8 +259,8 @@ func _consent_stop(ctx: T.Context) -> bool:
 	return true
 
 
-## The fixed-step camera and hands: the camera publishes whether the lean is live, the hands
-## consume it in the same step.
+## The fixed-step camera and hands: the state owns the hands' verdict from the shot it just
+## stepped, and the hands act on it in the same fixed step.
 func _camera_frame(ctx: T.Context, dt: float) -> void:
 	ctx.camera.update(dt, World.paused())
 	ctx.hands.set_actionable(ctx.camera.at_actions_allowed())

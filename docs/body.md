@@ -115,8 +115,9 @@ one from a raw node.
 
 The coat query is a second passive view on the same handle. `Coat` answers where her coat is: the
 nearest point and outward normal for a palm, the posed patch's frame, hull points and triangles, the
-stock jiggle hit, and the sphere fitted to the coat around an authored caress point, so a hand asks
-her body for the surface instead of reading a patch node or a mesh. The anatomy registers its
+stock jiggle hit, the sphere fitted to the coat around an authored caress point, that sphere skinned
+under the posed bones and the nearest point on her posed flank patch, so a hand asks her body for the
+surface instead of reading a patch node or a mesh. The anatomy registers its
 current and future coat and outline material pairs with this view, and the reaction part asks the
 body to re-add them after the stock patch rebuilds its targets; the body never names the anatomy.
 It composes the physical sub-view and follows the same retarget, keeping no node of its own.
@@ -140,11 +141,12 @@ their own.
 
 `Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` and the
 hands controller still cache the current body node because their game APIs write it; they are the
-exception to the handle-only rule, re-pointed only by `BodyActions` at the same suspend/resume seam
-that moves the handle. The act body package's presentation modules cache nothing: they read
-`Body.node()`, `Body.wings()` or `BodyPhysical` at use. The cache is never a second body source —
-it is the same presented body the handle resolves, and a part that outlives the act drops it with
-its own release.
+exception to the handle-only rule. `PoseSession` is re-pointed by `BodyActions` at the suspend/resume
+seam. The hands controller re-resolves the presented node on every sync, and `BodyActions` clears
+its game holds at that seam and at the part exit, so the cache is never a second body source. The
+act body package's presentation modules cache nothing: they read `Body.node()`, `Body.wings()` or
+`BodyPhysical` at use. The cache is the same presented body the handle resolves, and a part that
+outlives the act drops it with its own release.
 
 ## Game access
 

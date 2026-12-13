@@ -1,16 +1,10 @@
 extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing caress path: the marked-area chain with the procedural flank/rump fallback.
 
-const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-
 const CARESS_UP_BIAS_M := 0.05
 ## Backward lean reaches the rump top at this magnitude, not at a full -1 lean.
 const CARESS_RUMP_LEAN := 0.5
 
-var _paths: Dictionary = {}
-var _path_failed: Dictionary = {}
-var _path_pony_id := 0
-var _last_world: Dictionary = {}
 var _last_centres: Dictionary = {}
 var _last_normals: Dictionary = {}
 
@@ -64,8 +58,6 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float) -> Array[MODEL.Can
 	candidate.finger = -pony.global_basis.z.normalized()
 	candidate.mode = "palm"
 	candidate.roll = 0.0
-	candidate.region = sample.region
-	candidate.u = u
 	out.append(candidate)
 	return out
 
@@ -75,16 +67,10 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	var coat := _coat()
 	if coat == null or not coat.present():
 		return null
-	var centers := coat.centers()
-	var normals := coat.normals()
-	var index := MODEL.side_index(hand_side)
-	if index < 0 or index >= centers.size() or index >= normals.size():
+	var centre_world := coat.cheek_centre(MODEL.side_key(hand_side))
+	if not centre_world.is_finite():
 		return null
-	var frame: Transform3D = coat.transform()
-	var centre_world: Vector3 = frame * centers[index]
-	var normal: Vector3 = (frame.basis.inverse().transposed() * normals[index]).normalized()
-	if normal.length_squared() < 0.001:
-		return null
+	var normal := coat.cheek_normal(MODEL.side_key(hand_side))
 	# Keep the offset on the outside of the body even if the stored normal is inverted.
 	var outward: Vector3 = pony.global_basis.x.normalized()
 	if hand_side == MODEL.Side.LEFT:
@@ -143,71 +129,45 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	candidate.finger = -pony.global_basis.z.normalized()
 	candidate.mode = "palm"
 	candidate.roll = 0.0
-	candidate.region = "torso"
 	return candidate
-
-
-func _path_for(hand_side: MODEL.Side) -> PATH:
-	var pony_id: int = int(pony.get_instance_id()) if is_instance_valid(pony) else 0
-	if pony_id != _path_pony_id:
-		_paths.clear()
-		_path_failed.clear()
-		_last_world.clear()
-		_path_pony_id = pony_id
-	var key := MODEL.side_key(hand_side) + "|areas"
-	if bool(_path_failed.get(key, false)):
-		return null
-	var path: PATH = _paths.get(key)
-	if path != null and path.valid:
-		return path
-	path = PATH.new()
-	var built := path.build_areas(pony, _coat(), hand_side, "standing")
-	if not built:
-		_path_failed[key] = true
-		return null
-	_paths[key] = path
-	return path
 
 
 func shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
 	if side == MODEL.Side.NONE or not is_instance_valid(pony):
 		return null
-	var sk: Variant = pony.get("skeleton")
-	if not sk is Skeleton3D:
+	var body := _body()
+	if body == null:
 		return null
-	var skeleton := sk as Skeleton3D
-	var bone := skeleton.find_bone("pony_shoulder_" + MODEL.side_letter(side))
-	if bone < 0:
+	var palm := body.shoulder_point(MODEL.side_letter(side))
+	if not palm.is_finite():
 		return null
-	var shoulder := skeleton.global_transform * skeleton.get_bone_global_pose(bone)
 	var outward: Vector3 = pony.global_basis.x.normalized()
 	if side == MODEL.Side.LEFT:
 		outward = -outward
-	return MODEL.ShoulderPoint.new(shoulder.origin, outward)
+	return MODEL.ShoulderPoint.new(palm, outward)
 
 
+func _make_path(hand_side: MODEL.Side, _key: String) -> PATH:
+	var path := PATH.new()
+	return path if path.build_areas(_body(), _coat(), hand_side, "standing") else null
+
+
+## The chain when the authored path built, else the procedural point the fallback used.
 func debug_world(hand_side: MODEL.Side) -> Array[MODEL.AnchorWorld]:
-	var out: Array[MODEL.AnchorWorld] = []
-	var world: Variant = _last_world.get(MODEL.side_key(hand_side))
-	if world is Array and not (world as Array).is_empty():
-		for anchor: Variant in (world as Array):
-			if anchor is MODEL.AnchorWorld:
-				out.append(anchor)
+	var out := super(hand_side)
+	if not out.is_empty():
 		return out
 	var centre: Variant = _last_centres.get(MODEL.side_key(hand_side))
 	if centre is Vector3 and (centre as Vector3).is_finite():
 		var normal: Variant = _last_normals.get(MODEL.side_key(hand_side), Vector3.UP)
-		out.append(MODEL.AnchorWorld.new())
-		out[0].id = "caress"
-		out[0].position = centre as Vector3
-		out[0].normal = normal if normal is Vector3 else Vector3.UP
+		var anchor := MODEL.AnchorWorld.new()
+		anchor.position = centre as Vector3
+		anchor.normal = normal if normal is Vector3 else Vector3.UP
+		out.append(anchor)
 	return out
 
 
 func reset() -> void:
-	_paths.clear()
-	_path_failed.clear()
-	_path_pony_id = 0
-	_last_world.clear()
+	super()
 	_last_centres.clear()
 	_last_normals.clear()

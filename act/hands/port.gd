@@ -20,16 +20,17 @@ func driver() -> Node:
 	return null
 
 
+## The pose family the hands are acting in: `bed`, `standing`, or empty outside an act.
+func family() -> String:
+	return ""
+
+
 func path() -> PATH_BASE:
 	return null
 
 
 func engine() -> PLACEMENT:
 	return null
-
-
-func presentation() -> MODEL.SmackPresentation:
-	return MODEL.SmackPresentation.new()
 
 
 func smack_zone_radius() -> float:

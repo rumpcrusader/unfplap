@@ -22,10 +22,11 @@ func _host() -> PORT:
 
 
 func draw(path: PATH_BASE, side: MODEL.Side, chosen: MODEL.DebugState,
-		target: Transform3D, context: MODEL.CaressContext) -> void:
-	if not context.debug or _host() == null:
+		target: Transform3D) -> void:
+	var host := _host()
+	if host == null or not host.debug():
 		return
-	var pony := _host().pony()
+	var pony := host.pony()
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return
 	if path == null:
@@ -67,10 +68,11 @@ func draw(path: PATH_BASE, side: MODEL.Side, chosen: MODEL.DebugState,
 		_segment(immediate, target.origin, target.origin + target.basis.y * 0.06,
 			Color(1.0, 0.55, 0.15))
 	# White is the actual hand palm; gray is the gap between it and the requested target.
-	var hand := _host().hand_frame(side)
+	var hand := host.hand_frame(side)
 	if hand.is_finite() and hand.origin.length_squared() > 0.0001:
 		_cross(immediate, hand.origin, Color.WHITE, 0.045)
-		_segment(immediate, hand.origin, target.origin, Color(0.6, 0.6, 0.6))
+		if target.is_finite():
+			_segment(immediate, hand.origin, target.origin, Color(0.6, 0.6, 0.6))
 	immediate.surface_end()
 
 
@@ -114,19 +116,11 @@ func _cross(mesh: ImmediateMesh, point: Vector3, color: Color, size := 0.025) ->
 
 func _anchor_color(id: String) -> Color:
 	match id:
-		"lower":
-			return Color(1.0, 0.2, 0.2)
 		"flank":
 			return Color(1.0, 0.45, 0.1)
 		"shoulder":
 			return Color(0.2, 0.8, 1.0)
-		"belly":
-			return Color(0.2, 1.0, 0.2)
-		"chest":
-			return Color(0.2, 0.5, 1.0)
 		"neck":
 			return Color(1.0, 1.0, 0.2)
-		"cheek":
-			return Color(1.0, 0.2, 1.0)
 		_:
 			return Color.WHITE

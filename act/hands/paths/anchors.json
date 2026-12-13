@@ -1,87 +1,60 @@
 {
   "version": 2,
   "order": [
-    "lower",
-    "belly",
-    "chest",
-    "neck",
-    "cheek"
+    "flank",
+    "shoulder",
+    "neck"
   ],
-  "shared": {
-    "belly": {
-      "region": "torso",
-      "position": [
-        -0.000659,
-        0.375227,
-        0.08244
-      ]
-    }
-  },
+  "shared": {},
   "left": {
-    "lower": {
+    "flank": {
       "region": "torso",
       "position": [
-        0.040751,
-        0.388604,
-        0.146915
+        0.10939,
+        0.555737,
+        0.144943
       ]
     },
-    "chest": {
+    "shoulder": {
       "region": "torso",
       "position": [
-        0.025075,
-        0.41605,
-        -0.095334
+        0.105669,
+        0.495784,
+        -0.023642
       ]
     },
     "neck": {
       "region": "torso",
       "position": [
-        0.052061,
-        0.592364,
-        -0.140166
-      ]
-    },
-    "cheek": {
-      "region": "head",
-      "position": [
-        0.132112,
-        0.837305,
-        -0.309128
+        0.07684,
+        0.5965,
+        -0.091523
       ]
     }
   },
   "right": {
-    "lower": {
+    "flank": {
       "region": "torso",
       "position": [
-        -0.058898,
-        0.400122,
-        0.146884
+        -0.113355,
+        0.558415,
+        0.158564
       ]
     },
-    "chest": {
+    "shoulder": {
       "region": "torso",
       "position": [
-        -0.025066,
-        0.416048,
-        -0.095336
+        -0.106704,
+        0.483702,
+        -0.020842
       ]
     },
     "neck": {
       "region": "torso",
       "position": [
-        -0.079478,
-        0.565225,
-        -0.111897
-      ]
-    },
-    "cheek": {
-      "region": "head",
-      "position": [
-        -0.130414,
-        0.828959,
-        -0.306424
+        -0.076427,
+        0.597737,
+        -0.080697
       ]
     }
   }

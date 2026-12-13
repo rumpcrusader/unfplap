@@ -148,10 +148,6 @@ class FakeHands extends HANDS:
 		log.append("hands.update")
 	func present(_delta: float) -> void:
 		log.append("hands.present")
-	func set_actionable(_value: bool) -> void:
-		pass
-	func afterglow() -> void:
-		log.append("hands.afterglow")
 
 
 class FakeFace extends FACE:
@@ -639,8 +635,8 @@ func _check_prepare() -> void:
 	check(actions.prepare(5.0), "the pose build succeeds")
 	check_eq(_all_log(), ["pose.bind_body", "face.bind", "kiss.bind_body",
 		"reactions.bind_body", "hold.rebind", "reactions.enter", "camera.reset_lean_state",
-		"pose.set_start", "pose.snapshot_bones", "pose.request", "hands.pose_changed",
-		"camera.pose_changed"], "prepare rebinds the parts then runs the start's order")
+		"pose.set_start", "pose.snapshot_bones", "pose.request"],
+		"prepare rebinds the parts then runs the start's order; enter seeds the presentation")
 	check_eq(_pose.handle.family, "standing", "the view keeps the request's family")
 	check(_pose.start_camera_at.is_finite(), "a null camera still yields a finite camera_at")
 	check(_pose.start_camera_at.is_equal_approx(_pose.start_look),

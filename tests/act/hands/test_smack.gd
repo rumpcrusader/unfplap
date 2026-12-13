@@ -1,0 +1,179 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The smack's hand choice, target math, swing blends and its cooldown and ownership.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/hands/test_smack.gd
+
+const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
+const SMACK := preload("res://mods/unfplap/act/hands/smack.gd")
+const TARGET := preload("res://mods/unfplap/act/hands/smack_target.gd")
+const PORT := preload("res://mods/unfplap/act/hands/port.gd")
+
+
+## The smack's host seam: one pony node and no body, so a swing's impact has no flank to reach.
+class FakePort extends PORT:
+	var pony_node: Node3D = null
+	var released: Array[String] = []
+	var held: Array[Transform3D] = []
+
+	func pony() -> Node3D:
+		return pony_node
+
+	func driver() -> Node:
+		return pony_node
+
+	func hold(_side: MODEL.Side, frame: Transform3D) -> void:
+		held.append(frame)
+
+	func release_hold(side: MODEL.Side) -> void:
+		released.append(MODEL.side_key(side))
+
+
+func run() -> void:
+	_check_choose_hand()
+	_check_finger_hint()
+	_check_query_offset()
+	_check_pitch_basis()
+	_check_frames()
+	_check_blends()
+	_check_cooldown()
+	_check_swing()
+	_check_bed_swing()
+	if failures == 0:
+		print("SMACK_PASS")
+	finish()
+
+
+## A smack takes the free hand; both busy picks one, both free leaves the lean to choose.
+func _check_choose_hand() -> void:
+	check_eq(TARGET.choose_hand(true, true, 0.2), MODEL.Side.LEFT,
+		"both busy picks the left hand below the split")
+	check_eq(TARGET.choose_hand(true, true, 0.8), MODEL.Side.RIGHT,
+		"both busy picks the right hand above the split")
+	check_eq(TARGET.choose_hand(true, false, 0.5), MODEL.Side.RIGHT,
+		"a left-busy act swings the free right hand")
+	check_eq(TARGET.choose_hand(false, true, 0.5), MODEL.Side.LEFT,
+		"a right-busy act swings the free left hand")
+	check_eq(TARGET.choose_hand(false, false, 0.5), MODEL.Side.NONE,
+		"both hands free leaves the choice to the lean")
+
+
+## A caressing hand points along her head; a free smack hand points down at the coat.
+func _check_finger_hint() -> void:
+	check(TARGET.finger_hint(true, Vector3.FORWARD).is_equal_approx(Vector3.FORWARD),
+		"a caress hand points along her forward")
+	check_eq(TARGET.finger_hint(true, Vector3.ZERO), Vector3.FORWARD,
+		"a caress hand without a forward falls back to forward")
+	check_eq(TARGET.finger_hint(false, Vector3.BACK), Vector3.DOWN,
+		"a free smack hand points down at the coat")
+
+
+## The free-hand query sits above and behind the cheek mark, both terms scaled by the pony.
+func _check_query_offset() -> void:
+	var offset: Vector3 = TARGET.query_offset(0.1, 0.2, 2.0, Vector3.UP, Vector3.BACK)
+	check(offset.is_equal_approx(Vector3(0.0, 0.2, 0.4)),
+		"the free-hand query offset scales both terms with her body")
+
+
+## A positive pitch tips the palm down, a negative one up, and no pitch leaves the basis alone.
+func _check_pitch_basis() -> void:
+	var straight := Basis.IDENTITY
+	check_eq(SMACK.pitch_basis(straight, 0.0), straight, "no pitch keeps the straight basis")
+	var down: Basis = SMACK.pitch_basis(straight, 12.0)
+	var up: Basis = SMACK.pitch_basis(straight, -12.0)
+	check((-down.z).y < 0.0, "a positive pitch tips the palm down")
+	check((-up.z).y > 0.0, "a negative pitch tips the palm up")
+	check(down.is_equal_approx(straight.rotated(straight.x, -deg_to_rad(12.0))),
+		"the positive pitch is the downward rotation")
+	check(up.is_equal_approx(straight.rotated(straight.x, deg_to_rad(12.0))),
+		"the negative pitch is the upward rotation")
+
+
+## The raise frames are finite and their origins follow the coat normal and the body's back.
+func _check_frames() -> void:
+	var contact := Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	var raised: Transform3D = SMACK.raise_frame(contact, Vector3.UP, 0.1, 0.05,
+		Vector3.BACK, 10.0)
+	check(raised.is_finite(), "the coat raise frame is finite")
+	check(raised.origin.is_equal_approx(Vector3(0.0, 0.1, 0.05)),
+		"the coat raise lifts along the normal and slides back")
+	var swung: Transform3D = SMACK.swing_raise_frame(contact, Vector3.UP, Vector3.BACK,
+		0.2, 10.0)
+	check(swung.is_finite(), "the swing raise frame is finite")
+	check(swung.origin.is_equal_approx(Vector3(0.0,
+		0.2 * SMACK.SMACK_SWING_OUT_RATIO - 0.2 * SMACK.SMACK_SWING_DOWN_RATIO, 0.2)),
+		"the swing raise backs off, drops and pushes out by its ratios")
+
+
+## Each blend starts at its source and ends at its target, including the raise arc.
+func _check_blends() -> void:
+	var from := Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	var to := Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.0, 2.0, 3.0))
+	var raise_start: Transform3D = SMACK.raise_blend(from, to, Vector3.BACK, 0.0)
+	var raise_end: Transform3D = SMACK.raise_blend(from, to, Vector3.BACK, 1.0)
+	check(raise_start.is_equal_approx(from), "the raise blend starts at the captured frame")
+	check(raise_end.is_equal_approx(to), "the raise blend reaches the raised frame")
+	check(near(SMACK.raise_blend(from, to, Vector3.BACK, 0.5).origin.z, 2.5, 0.001),
+		"the raise blend arcs back through its halfway point")
+	var strike_start: Transform3D = SMACK.strike_blend(from, to, 0.0)
+	var strike_end: Transform3D = SMACK.strike_blend(from, to, 1.0)
+	check(strike_start.is_equal_approx(from), "the strike blend starts at the raised frame")
+	check(strike_end.is_equal_approx(to), "the strike blend lands on the contact")
+	var recover_start: Transform3D = SMACK.recover_blend(from, to, 0.0)
+	var recover_end: Transform3D = SMACK.recover_blend(from, to, 1.0)
+	check(recover_start.is_equal_approx(from), "the recover blend starts at the contact")
+	check(recover_end.is_equal_approx(to), "the recover blend returns to the rest frame")
+
+
+## The fallback impact still starts the cooldown, and the cooldown clears after its window.
+func _check_cooldown() -> void:
+	var port := FakePort.new()
+	var smack := SMACK.new(port)
+	check(smack.can_start(Time.get_ticks_msec()), "a fresh smack can start")
+	smack.instant(0, Vector3.ZERO)
+	var after := Time.get_ticks_msec()
+	check(not smack.can_start(after + 10), "the fallback impact starts the cooldown")
+	check(smack.can_start(after + 250), "the cooldown clears after its window")
+
+
+## A begun swing owns one hand until it is cancelled, and cancel clears that hand's game hold.
+func _check_swing() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var port := FakePort.new()
+	port.pony_node = pony
+	var smack := SMACK.new(port)
+	var presentation := MODEL.SmackPresentation.new()
+	var now := Time.get_ticks_msec()
+	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY, Transform3D.IDENTITY,
+		Vector3.UP, false, false, presentation, now)
+	check(smack.owns_hand(MODEL.Side.LEFT), "the started swing owns its hand")
+	check(not smack.owns_hand(MODEL.Side.RIGHT), "the other hand stays free")
+	check(not smack.can_start(now + 10), "a live swing cannot start another")
+	smack.cancel()
+	check(not smack.owns_hand(MODEL.Side.LEFT), "cancelling drops the hand")
+	check_eq(port.released, ["left"], "cancelling clears the game hold")
+	check(smack.can_start(now + 250), "a cancelled swing still pays its cooldown")
+	root.remove_child(pony)
+	pony.free()
+
+
+## The bed swing aims at the resolved target, not the identity: a regression here is a hand that
+## snaps to the origin instead of striking the cheek.
+func _check_bed_swing() -> void:
+	var pony := Node3D.new()
+	root.add_child(pony)
+	var port := FakePort.new()
+	port.pony_node = pony
+	var smack := SMACK.new(port)
+	var from := Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	var target := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0))
+	smack.begin(MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP, false, false,
+		MODEL.SmackPresentation.new(), Time.get_ticks_msec())
+	smack.set("_started", Time.get_ticks_msec() - 50)
+	smack.tick()
+	check_eq(port.held.size(), 1, "the bed swing writes its one held frame")
+	if port.held.size() == 1:
+		check(port.held[0].origin.z > 0.5,
+			"the bed swing moves toward its target, not the identity frame")
+	smack.cancel()
+	root.remove_child(pony)
+	pony.free()

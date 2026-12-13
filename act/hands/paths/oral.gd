@@ -1,14 +1,7 @@
 extends "res://mods/unfplap/act/hands/path_base.gd"
 ## Standing oral: a single authored node per hand on her head side, no chain and no fallback.
 
-const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
-
 const ORAL_PALM_ROLL_DEG := 24.0
-
-var _paths: Dictionary = {}
-var _failed: Dictionary = {}
-var _last_world: Dictionary = {}
-var _path_pony_id := 0
 
 
 func candidates(hand_side: MODEL.Side,
@@ -52,50 +45,14 @@ func candidates(hand_side: MODEL.Side,
 	candidate.finger = along
 	candidate.mode = path.single_mode
 	candidate.roll = oral_palm_roll_deg(hand_side) * anchor.roll
-	candidate.region = anchor.region
 	candidate.exact = true
-	candidate.u = 0.0
 	out.append(candidate)
 	return out
 
 
-func debug_world(hand_side: MODEL.Side) -> Array[MODEL.AnchorWorld]:
-	var out: Array[MODEL.AnchorWorld] = []
-	var world: Variant = _last_world.get(MODEL.side_key(hand_side))
-	if world is Array:
-		for anchor: Variant in (world as Array):
-			if anchor is MODEL.AnchorWorld:
-				out.append(anchor)
-	return out
-
-
-func reset() -> void:
-	_paths.clear()
-	_failed.clear()
-	_last_world.clear()
-	_path_pony_id = 0
-
-
-func _path_for(anchor_side: MODEL.Side) -> PATH:
-	var pony_id: int = int(pony.get_instance_id()) if is_instance_valid(pony) else 0
-	if pony_id != _path_pony_id:
-		_paths.clear()
-		_failed.clear()
-		_last_world.clear()
-		_path_pony_id = pony_id
-	var key := MODEL.side_key(anchor_side)
-	if bool(_failed.get(key, false)):
-		return null
-	var path: PATH = _paths.get(key)
-	if path != null and path.valid:
-		return path
-	path = PATH.new()
-	var built := path.build_single_area(pony, _coat(), anchor_side, "head_side")
-	if not built:
-		_failed[key] = true
-		return null
-	_paths[key] = path
-	return path
+func _make_path(anchor_side: MODEL.Side, _key: String) -> PATH:
+	var path := PATH.new()
+	return path if path.build_single_area(_body(), _coat(), anchor_side, "head_side") else null
 
 
 static func oral_palm_roll_deg(side: MODEL.Side) -> float:

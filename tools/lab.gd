@@ -3,32 +3,25 @@ extends Node
 ##   ./lab.sh
 ## The session is written to last-run.log at the mod root.
 ##
-## Loads only Twilight, Fluttershy, Rarity, Derpy, Applejack, Tempest Shadow, Lily Valley and
-## Colgate, and pauses population/living-world/time plus background AI. At setup each one is moved
-## to the spot she stood on in the world save (TEST_SPAWNS); a pony with no snapshot row falls back
-## to the path in front of Golden Oak Library. Applejack starts as a stranger: friendship 0, no
-## romance tier and no dating record.
-## No separate bed is spawned: the lab uses the library's one bed, which the game addresses as the
-## guest bed. Generated town houses skip furnishing before the loading wait; the authored library
-## keeps its room and bed. The dialogue director stays running, because it serializes replies and a
-## stopped director leaves ponies stuck "thinking".
+## Pins the clock at 09:11 and pauses time, population, the living world and the player's needs.
+## The eight test ponies are the residents the lab manages: each is moved to her saved spot
+## (`user://unfplap-lab-spots.json` when present, else TEST_SPAWNS, else the library row) and left
+## standing in a neutral idle. Applejack starts as a stranger: friendship 0, no romance tier and no
+## dating record.
 ##
-## Lab hotkeys (mouse must be captured, like normal play):
-##   - / =       lower / raise the pointed mare's romance tier (all test mares when not aiming)
-##   9 / 0       lower / raise the pointed mare's anger mood (all test mares when not aiming)
-##   Hold middle  the mod's action wheel; use Sex ready to qualify the pointed adult mare
-##               (without changing her romance tier) and Bed cuddle for the treebrary bed
-##   Shift+[ / ]  move the previous/next mare in front of Anon in a 3/4 rear view, standing idle.
-##               The eight starters stay loaded and the previous starter returns to her saved
-##               spot; any other mare is spawned on demand and the previous non-starter is
-##               despawned again, so only one extra is live.
+## The panel (Shift+F9) saves the test ponies' current spots, resets them to the built-in fallback, sends
+## them all to the library, and brings one of them in front of Anon for review. It frees the mouse
+## while it is open.
+##
+## Generated town houses skip furnishing before the loading wait; the authored library keeps its
+## room. The dialogue director stays running, because it serializes replies and a stopped director
+## leaves ponies stuck "thinking". A mod's own scripted visit can still add a resident after the
+## prune, so Queen Chrysalis may arrive; the lab leaves her alone.
 
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const FACE := preload("res://mods/unfplap/body/face.gd")
-const LAB_POPULATION := preload("res://world/population/pony_population_config.gd")
-const CHARACTERS := preload("res://mods/unfplap/config/profile.gd")
+const PANEL := preload("res://mods/unfplap/tools/lab_panel.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab")
 
@@ -37,14 +30,18 @@ const TEST_IDS := ["twilight_sparkle", "fluttershy", "rarity", "derpy_hooves", "
 	"tempest_shadow", "lily_valley", "minuette"]
 ## Strangers start at friendship 0 (Stranger level), with no romance tier and no dating record.
 const TEST_STRANGERS := ["applejack"]
+## The clock the lab holds, so every session starts at the same hour.
+const CLOCK_HOUR := 9
+const CLOCK_MINUTE := 11
+const SPOTS_PATH := "user://unfplap-lab-spots.json"
+const SPOTS_VERSION := 1
 ## Review framing: she stands in front of Anon with her rump toward him, slightly to his right and
 ## turned so the camera sees one hip and the dock at a 3/4 rear angle.
 const REVIEW_AHEAD_M := 1.25
 const REVIEW_SIDE_M := 0.15
 const REVIEW_TURN_DEG := 35.0
-## Where each test pony stands at lab start: the transform she had in the world save of
-## 2026-11-07 20:53 (save_20261107-205358). Position and yaw only; the ground raycast and
-## `_upright()` still run on top.
+## First-run fallback spots; the panel's saved file wins over this table. Position and yaw only;
+## the ground raycast and `_upright()` still run on top.
 const TEST_SPAWNS := {
 	"twilight_sparkle": [Vector3(-42.32326889038086, -12.62147331237793, -261.1934509277344),
 		0.772023618221283],
@@ -64,38 +61,31 @@ const TEST_SPAWNS := {
 		2.76523756980896],
 }
 ## Starting love XP: 0 = New Couple and below the default Marefriend floor, 150 = Marefriend,
-## 400 = Head Over Hooves, 900 = the dating maximum (Soulmates still needs marriage). The -/= keys
-## step these.
+## 400 = Head Over Hooves, 900 = the dating maximum (Soulmates still needs marriage).
 const TEST_ROMANCE := {
 	"twilight_sparkle": 150,
 	"fluttershy": 400,
 	"rarity": 900,
 	"derpy_hooves": 0,
 }
-const ROMANCE_LEVELS := [0, 150, 400, 900]
-const ANGER_MOODS := ["neutral", "annoyed", "angry"]
 ## Printed at startup so the lab's full session setup is explicit in the log.
 const SETUP_ACTIONS := [
 	"wait for the game's world loading screen to finish",
 	"temporarily set world/opening=skip, then restore the stored value",
 	"skip the arrival tutorial when it is active",
+	"skip generated house furnishing before the loading wait",
 	"restrict population to the eight test ponies (memory only)",
 	"assign any missing test pony to Ponyville before spawning",
 	"lift Max nearby ponies to Unlimited for the loading screen, then restore it",
-	"place any far-off test pony's spawn at the library front",
-	"move every test pony to her saved standing spot; the library row is only a fallback",
+	"place any far-off test pony's spawn at the library",
 	"despawn any other resident already live in the world",
+	"pin the clock at 09:11 and pause time, population, life, needs and the town events",
 	"keep the dialogue director alive with ai_usage=talk",
-	"pause population, life and needs",
-	"cycle every adult mare on demand: one extra spawn, previous extra despawned",
-	"pause PrincessVisits, TrixieShow, DayRunner, NightRest and StuckRescue",
-	"pause TimeOfDay",
-	"skip generated house furnishing; the authored library keeps its room and bed",
+	"move every test pony to her saved spot; the library row is only a fallback",
 	"set friendship >= 500 for the non-strangers; romance and dating only for the non-strangers",
 	"give every test pony a neutral mood and a standing idle; a stranger keeps friendship 0",
 	"clear the adult test mares' long-term act history",
-	"spawn no bed; use the library's bed through its guest alias",
-	"turn on the shared debug gate so the wheel and act debug lines work",
+	"open the Shift+F9 panel for spots, the library and one-to-one review",
 ]
 
 var game: Node
@@ -106,16 +96,12 @@ var _furnishing_trimmed := false
 var _population_restricted := false
 ## The player's Max nearby ponies cap; -1 when the lab has not lifted it.
 var _old_nearby := -1
-## Shift+[ / ] review cursor over the full adult mare roster.
-var _lab_mare_index := -1
-## The one non-starter mare kept live for review; empty when only the starters are out.
-var _extra_id := ""
-var _extra_mare: Node3D = null
-## The mare currently standing in front of Anon; the previous starter is returned to her spot.
+## Id -> `[Vector3 position, float yaw]`. The saved file wins, then TEST_SPAWNS.
+var _spots: Dictionary = {}
+var _panel: PANEL = null
+## The mare currently standing in front of Anon; the next Bring returns her to her spot.
 var _review_id := ""
 var _review_mare: Node3D = null
-var _cycle_busy := false
-var _cycle_ids_cache: Array[String] = []
 
 
 func _ready() -> void:
@@ -128,6 +114,7 @@ func _ready() -> void:
 		_opening_saved = true
 		_settings.set_value("world/opening", "skip")
 		_lift_nearby_cap()
+	_load_spots()
 	print("[unfplap test] ready game=%s" % str(game))
 	run.call_deferred()
 
@@ -151,13 +138,10 @@ func run() -> void:
 		_cleanup()
 		return
 	_setup_ponies(ponies)
+	_build_panel()
 	_print_facts()
-	var bed := _treebrary_bed()
-	print("[unfplap test] bed=none spawned; library guest bed=%s" % (
-		str(bed.global_position) if is_instance_valid(bed) else "missing"))
-	print("[unfplap test] E sit, Ctrl lie back; test ponies placed on their saved standing spots")
-	print("[unfplap test] -/= romance tier, 9/0 anger mood, wheel Sex ready / Bed cuddle, Shift+[ / ] cycle mares")
-	print("[unfplap test] background AI, population and time paused; the dialogue director still answers")
+	print("[unfplap test] E sit, Ctrl lie back; the wheel's Sex ready / Bed cuddle are the act inputs")
+	print("[unfplap test] Shift+F9 opens the lab panel: save or reset spots, all to the library, bring one mare")
 
 
 func _wait_for_world() -> bool:
@@ -313,9 +297,9 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 
 ## The loading screen waits for every generated town house to finish furnishing, and they start
-## 200 ms apart (house_interior._furnish_when_ready). That was the whole 16-20 s of lab startup.
-## The lab only uses the authored Golden Oak library, which has its own room and guest bed, so
-## stop the generated houses before their furnisher starts. Authored homes keep their furniture.
+## 200 ms apart (house_interior._furnish_when_ready). The lab only uses the authored Golden Oak
+## library, so stop the generated houses before their furnisher starts. Authored homes keep their
+## furniture.
 func _trim_generated_furnishing() -> void:
 	if _furnishing_trimmed or not is_instance_valid(game):
 		return
@@ -349,7 +333,7 @@ func _trim_generated_furnishing() -> void:
 
 
 ## A late filter can still leave a non-test pony already out. Retire those through the game's
-## own despawn path after loading, then pause population so they cannot return.
+## own despawn path after loading, then pause population so the streamer cannot bring them back.
 func _prune_population() -> void:
 	var population: Variant = game.get("population") if is_instance_valid(game) else null
 	if not is_instance_valid(population):
@@ -390,8 +374,9 @@ func _stop_standard_systems() -> void:
 		game.get("life").set_physics_process(false)
 	if is_instance_valid(game.get("needs")):
 		game.get("needs").set_physics_process(false)
-	# Story visitors and Trixie's show can add their own characters; keep the town to the test set.
-	# Day/night schedulers and the stuck rescue can still move or teleport them, so pause those too.
+	# Story visitors and Trixie's show can add their own characters; pause those so the lab's own
+	# population stays the eight test ponies. A provider's own scripted visit (the changelings
+	# queen) is that pack's system and may still add her after the prune; the lab leaves her alone.
 	for name: String in ["PrincessVisits", "TrixieShow", "DayRunner", "NightRest", "StuckRescue"]:
 		var extra: Node = game.get_node_or_null(name)
 		if extra != null:
@@ -399,7 +384,16 @@ func _stop_standard_systems() -> void:
 			extra.set_process(false)
 	var clock: Node = get_node_or_null("/root/TimeOfDay")
 	if clock != null:
+		# The living world returns while the clock is paused, so this pins the schedules as well
+		# as the sky. Set the hour before the hold so the world sees it once.
+		clock.set("hours", float(CLOCK_HOUR) + float(CLOCK_MINUTE) / 60.0)
 		clock.set("paused", true)
+	print("[unfplap test] clock pinned at %s; population, life, needs and the town events paused" \
+		% _clock_text())
+
+
+static func _clock_text() -> String:
+	return "%02d:%02d" % [CLOCK_HOUR, CLOCK_MINUTE]
 
 
 ## The one line the lab prints for a reproducible session.
@@ -409,9 +403,9 @@ func _print_facts() -> void:
 	var season_state: Node = game.get_node_or_null("SeasonState") if is_instance_valid(game) else null
 	if season_state != null and season_state.has_method("season"):
 		season = str(season_state.call("season"))
-	print("[unfplap test] facts world=%s size=%s anatomy=%s estrus=%s promiscuity=%s quality=%s season=%s" % [
+	print("[unfplap test] facts world=%s time=%s size=%s anatomy=%s estrus=%s promiscuity=%s quality=%s season=%s" % [
 		str(game.get("context_world_id")) if is_instance_valid(game) else "?",
-		C.pony_size, C.anatomy_mode, str(C.estrus_cycle), C.promiscuity,
+		_clock_text(), C.pony_size, C.anatomy_mode, str(C.estrus_cycle), C.promiscuity,
 		str(quality.get("preset")) if quality != null else "?", season])
 
 
@@ -445,9 +439,7 @@ func _setup_ponies(ponies: Array) -> void:
 	var row_count := 0
 	for pony_node: Variant in ponies:
 		var pony: Node3D = pony_node as Node3D
-		if not is_instance_valid(pony):
-			continue
-		if not TEST_STRANGERS.has(_pony_id(pony)):
+		if is_instance_valid(pony) and not TEST_STRANGERS.has(_pony_id(pony)):
 			row_count += 1
 	for pony_node: Variant in ponies:
 		var pony: Node3D = pony_node as Node3D
@@ -497,9 +489,8 @@ func _setup_ponies(ponies: Array) -> void:
 			rows.append("%s stranger friendship_xp=%d pos=%s spawn=%s" % [
 				id, friendship_xp, str(pony.global_position), spawn])
 		else:
-			rows.append("%s romance_xp=%d level=%s pos=%s spawn=%s" % [
-				id, int(TEST_ROMANCE.get(id, 150)), _love_name(pony, id),
-				str(pony.global_position), spawn])
+			rows.append("%s romance_xp=%d pos=%s spawn=%s" % [
+				id, int(TEST_ROMANCE.get(id, 150)), str(pony.global_position), spawn])
 	var found := {}
 	for pony_node: Variant in ponies:
 		var pony: Node3D = pony_node as Node3D
@@ -511,22 +502,6 @@ func _setup_ponies(ponies: Array) -> void:
 			missing.append(id)
 	if not missing.is_empty():
 		print("[unfplap test] missing test ponies: %s" % ", ".join(missing))
-		# Why a requested pony never came out: assignment, spawn point and distance from the
-		# player. A missing assignment or a point beyond the 240 m activation radius explains it.
-		var population: Variant = game.get("population") if is_instance_valid(game) else null
-		if is_instance_valid(population):
-			var cfg: Variant = population.get("config")
-			var assigned: Variant = cfg.get("assignments") if cfg != null else null
-			var anchor: Variant = population.get("anchor")
-			for id: String in missing:
-				var where: Vector3 = population.call("candidate_position", id)
-				var distance := -1.0
-				if where.is_finite() and anchor is Node3D:
-					distance = Vector2(where.x - (anchor as Node3D).global_position.x,
-						where.z - (anchor as Node3D).global_position.z).length()
-				print("	%s assigned=%s candidate=%s distance=%.1f" % [
-					id, str((assigned as Dictionary).get(id, "")) if assigned is Dictionary else "?",
-					str(where), distance])
 	if not rows.is_empty():
 		_log_action("test ponies", rows)
 	if is_instance_valid(impressions):
@@ -570,7 +545,172 @@ func _place_stranger(pony: Node3D, home: Node3D, stranger_index: int) -> bool:
 	return true
 
 
-# --------------------------------------------------------------------------- hotkeys
+# --------------------------------------------------------------------------- panel
+
+## The panel's one instance. It asks; every action stays in this file.
+func _build_panel() -> void:
+	if is_instance_valid(_panel):
+		return
+	_panel = PANEL.new()
+	_panel.name = "UnfplapLabPanel"
+	add_child(_panel)
+	_panel.setup(TEST_IDS)
+	_panel.save_requested.connect(_save_spots)
+	_panel.reset_requested.connect(_reset_spots)
+	_panel.library_requested.connect(_send_all_to_library)
+	_panel.bring_requested.connect(_bring_test_pony)
+
+
+## Read the panel's saved spots. A missing or unreadable file leaves the built-in table in place.
+func _load_spots() -> void:
+	_spots = {}
+	if FileAccess.file_exists(SPOTS_PATH):
+		var file := FileAccess.open(SPOTS_PATH, FileAccess.READ)
+		var text := file.get_as_text() if file != null else ""
+		var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
+		var stored: Variant = (parsed as Dictionary).get("spots") if parsed is Dictionary else null
+		if stored is Dictionary:
+			for id: Variant in (stored as Dictionary).keys():
+				var row := _spot_row((stored as Dictionary)[id])
+				if row.is_empty():
+					continue
+				_spots[str(id)] = row
+	if _spots.is_empty():
+		for id: String in TEST_SPAWNS:
+			_spots[id] = (TEST_SPAWNS[id] as Array).duplicate(true)
+		print("[unfplap test] spots: no saved file; using the built-in spots")
+		return
+	print("[unfplap test] spots: %d saved spots from %s" % [_spots.size(), SPOTS_PATH])
+
+
+static func _spot_row(value: Variant) -> Array:
+	if not value is Array or (value as Array).size() != 4:
+		return []
+	var values := PackedFloat64Array()
+	for entry: Variant in value:
+		if not (entry is float or entry is int):
+			return []
+		values.append(float(entry))
+	return [Vector3(values[0], values[1], values[2]), values[3]]
+
+
+## Write every live test pony's current standing transform, keeping a saved row for an absent one.
+func _save_spots() -> void:
+	var ponies := _test_ponies()
+	if ponies.is_empty():
+		_panel_status("no test ponies live")
+		return
+	for pony_node: Variant in ponies:
+		var pony: Node3D = pony_node as Node3D
+		if not is_instance_valid(pony):
+			continue
+		var id := _pony_id(pony)
+		if id.is_empty():
+			continue
+		_spots[id] = [pony.global_position, _yaw_of(pony)]
+	var rows := {}
+	for id: String in _spots.keys():
+		var row: Array = _spots[id]
+		var at: Vector3 = row[0]
+		rows[id] = [at.x, at.y, at.z, float(row[1])]
+	var file := FileAccess.open(SPOTS_PATH, FileAccess.WRITE)
+	if file == null:
+		_panel_status("cannot write %s" % SPOTS_PATH)
+		return
+	file.store_string(JSON.stringify({"version": SPOTS_VERSION, "spots": rows}, "\t"))
+	var text := "saved %d spots to %s" % [_spots.size(), SPOTS_PATH]
+	print("[unfplap test] %s" % text)
+	_panel_status(text)
+
+
+## Drop the saved file and put every live test pony back on the built-in spots.
+func _reset_spots() -> void:
+	if FileAccess.file_exists(SPOTS_PATH):
+		var removed := DirAccess.remove_absolute(SPOTS_PATH)
+		if removed != OK:
+			_panel_status("cannot remove %s" % SPOTS_PATH)
+			return
+	_spots = {}
+	for id: String in TEST_SPAWNS:
+		_spots[id] = (TEST_SPAWNS[id] as Array).duplicate(true)
+	var home := _library_home()
+	var ponies := _test_ponies()
+	var row_index := 0
+	var stranger_index := 0
+	for pony_node: Variant in ponies:
+		var pony: Node3D = pony_node as Node3D
+		if not is_instance_valid(pony):
+			continue
+		var id := _pony_id(pony)
+		_clear_busy(pony)
+		if not _place_saved(pony, id):
+			if not is_instance_valid(home):
+				continue
+			if TEST_STRANGERS.has(id):
+				_place_stranger(pony, home, stranger_index)
+				stranger_index += 1
+			else:
+				_place_front(pony, home, row_index, ponies.size())
+				row_index += 1
+		_make_idle(pony, true)
+	_review_id = ""
+	_review_mare = null
+	_panel_status("built-in spots restored")
+	print("[unfplap test] spots reset to the built-in table")
+
+
+## Put every live test pony in the row outside the library door.
+func _send_all_to_library() -> void:
+	var home := _library_home()
+	if not is_instance_valid(home):
+		_panel_status("no library loaded")
+		return
+	var ponies := _test_ponies()
+	var index := 0
+	for pony_node: Variant in ponies:
+		var pony: Node3D = pony_node as Node3D
+		if not is_instance_valid(pony):
+			continue
+		_clear_busy(pony)
+		_place_front(pony, home, index, ponies.size())
+		_make_idle(pony, true)
+		index += 1
+	_review_id = ""
+	_review_mare = null
+	_panel_status("sent %d test ponies to the library" % index)
+	print("[unfplap test] sent %d test ponies to the library" % index)
+
+
+## Move one test pony in front of Anon in the review framing; the previous one goes back to her
+## saved spot.
+func _bring_test_pony(id: String) -> void:
+	if is_instance_valid(_review_mare) and _review_mare.has_meta("sex_active"):
+		_panel_status("%s is in an act; end it first" % _review_id)
+		return
+	var pony := _find_live_pony(id)
+	if not is_instance_valid(pony):
+		_panel_status("%s is not live" % id)
+		return
+	if pony.has_meta("sex_active"):
+		_panel_status("%s is in an act; end it first" % id)
+		return
+	_restore_previous_review(id)
+	_bring_to_anon(pony)
+	_review_id = id
+	_review_mare = pony
+	_panel_status("%s in front of Anon" % id)
+
+
+func _panel_status(text: String) -> void:
+	if is_instance_valid(_panel):
+		_panel.set_status(text)
+
+
+static func _yaw_of(pony: Node3D) -> float:
+	return pony.global_basis.orthonormalized().get_euler().y
+
+
+# --------------------------------------------------------------------------- mares
 
 ## One action = one printed entry. The first line identifies the action; every following line
 ## starts with a tab so multi-line reports stay readable in the log.
@@ -583,181 +723,6 @@ func _log_action(title: String, rows: PackedStringArray) -> void:
 	print(text)
 
 
-func _input(event: InputEvent) -> void:
-	if not is_instance_valid(game) or game.get("title_active") == true:
-		return
-	# Shift+[ / ] remains available after a menu released the mouse; the other lab hotkeys act
-	# under the crosshair and still need normal play. Ctrl+[ is kept as an alias for layouts and
-	# compositors that still deliver it as a bracket key instead of the historical Escape code.
-	if event is InputEventKey:
-		var cycle_key := event as InputEventKey
-		var step := _cycle_step(cycle_key)
-		if step != 0:
-			if _text_entry_open():
-				return
-			if get_tree().paused:
-				print("[unfplap test] cycle while paused: posture settles when the menu closes")
-			_cycle_lab_mare(step)
-			get_viewport().set_input_as_handled()
-			return
-		if cycle_key.pressed and not cycle_key.echo \
-				and (cycle_key.ctrl_pressed or cycle_key.shift_pressed) \
-				and (_is_bracket_code(cycle_key.physical_keycode)
-					or _is_bracket_code(cycle_key.keycode)):
-			print("[unfplap test] cycle key ignored: physical=%d keycode=%d unicode=%d ctrl=%s shift=%s paused=%s mouse=%s" % [
-				cycle_key.physical_keycode, cycle_key.keycode, cycle_key.unicode,
-				str(cycle_key.ctrl_pressed), str(cycle_key.shift_pressed),
-				str(get_tree().paused), str(Input.mouse_mode)])
-		elif cycle_key.pressed and not cycle_key.echo and cycle_key.ctrl_pressed \
-				and (cycle_key.keycode == KEY_ESCAPE
-					or cycle_key.physical_keycode == KEY_ESCAPE):
-			print("[unfplap test] Ctrl+[ arrived as Escape (physical=%d keycode=%d unicode=%d); use Shift+[ / ]" % [
-				cycle_key.physical_keycode, cycle_key.keycode, cycle_key.unicode])
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		return
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		if not key.pressed or key.echo or key.alt_pressed:
-			return
-		match key.physical_keycode:
-			KEY_MINUS:
-				_adjust_romance(-1)
-				get_viewport().set_input_as_handled()
-			KEY_EQUAL, KEY_PLUS:
-				_adjust_romance(1)
-				get_viewport().set_input_as_handled()
-			KEY_9:
-				_adjust_anger(-1)
-				get_viewport().set_input_as_handled()
-			KEY_0:
-				_adjust_anger(1)
-				get_viewport().set_input_as_handled()
-			KEY_QUOTELEFT:
-				_toggle_console()
-				get_viewport().set_input_as_handled()
-		return
-
-
-## One cycle step, or 0. Shift+[ / ] is the documented control; Ctrl+[ / ] still works where the
-## event arrives as a bracket key. Ctrl+[ is the historical Escape control code on many systems,
-## so it may never reach the game as a bracket at all.
-func _cycle_step(key: InputEventKey) -> int:
-	if not key.pressed or key.echo or key.alt_pressed:
-		return 0
-	if not (key.shift_pressed or key.ctrl_pressed):
-		return 0
-	if key.physical_keycode == KEY_BRACKETLEFT \
-			or key.keycode in [KEY_BRACKETLEFT, KEY_BRACELEFT] or key.unicode in [91, 123]:
-		return -1
-	if key.physical_keycode == KEY_BRACKETRIGHT \
-			or key.keycode in [KEY_BRACKETRIGHT, KEY_BRACERIGHT] or key.unicode in [93, 125]:
-		return 1
-	return 0
-
-
-static func _is_bracket_code(code: int) -> bool:
-	return code in [KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_BRACELEFT, KEY_BRACERIGHT]
-
-
-## A text field owns the keyboard: Shift+[ would type a brace, and the settings filter/chat box
-## must not cycle the review mare.
-func _text_entry_open() -> bool:
-	var focus := get_viewport().gui_get_focus_owner()
-	if focus is LineEdit or focus is TextEdit:
-		return true
-	if not is_instance_valid(game):
-		return false
-	var chat: Node = game.get_node_or_null("ChatBox")
-	return chat != null and bool(chat.get("visible"))
-
-
-## Shift+[ / ]: move the previous/next adult mare in front of Anon, facing away, standing idle.
-## The eight starters stay live and the previous starter returns to her saved spot; a mare outside
-## that roster is spawned through the population streamer on demand, and the previous non-starter
-## is despawned so only one extra stays loaded.
-func _cycle_lab_mare(step: int) -> void:
-	if _cycle_busy:
-		return
-	_cycle_busy = true
-	await _cycle_lab_mare_async(step)
-	_cycle_busy = false
-
-
-func _cycle_lab_mare_async(step: int) -> void:
-	var ids := _cycle_ids()
-	if ids.is_empty():
-		print("[unfplap test] cycle: no adult mares in the population catalogue")
-		return
-	_lab_mare_index = wrapi(_lab_mare_index + step, 0, ids.size())
-	var id := ids[_lab_mare_index]
-	if _review_in_act():
-		print("[unfplap test] cycle: %s is in an act; end it before cycling" % _review_id)
-		return
-	var pony := _find_live_pony(id)
-	if not is_instance_valid(pony):
-		if TEST_IDS.has(id):
-			print("[unfplap test] cycle %s: starter is not live, spawning" % id)
-		_release_extra_mare("")
-		pony = await _spawn_lab_mare(id)
-		if not is_instance_valid(pony):
-			return
-	else:
-		_release_extra_mare(id)
-		if not TEST_IDS.has(id):
-			# She was already live (a manual spawn or a previous review). Track her as the one
-			# extra so the next non-starter cycle despawns her too.
-			_prepare_spawned_pony(pony)
-			_extra_id = id
-			_extra_mare = pony
-	if not is_instance_valid(pony):
-		return
-	_restore_previous_review(id)
-	_bring_to_anon(pony)
-	_review_id = id
-	_review_mare = pony
-	print("[unfplap test] cycle %d/%d %s%s" % [
-		_lab_mare_index + 1, ids.size(), id,
-		"" if TEST_IDS.has(id) else " (non-starter)"])
-
-
-## The eight starters first, then every other adult mare the population catalogue can spawn in
-## the profile's alphabetical order. Cached for the session.
-func _cycle_ids() -> Array[String]:
-	if not _cycle_ids_cache.is_empty():
-		return _cycle_ids_cache
-	var catalogue: Dictionary = LAB_POPULATION.catalogue()
-	var ids: Array[String] = []
-	for id: String in TEST_IDS:
-		if catalogue.has(id):
-			ids.append(id)
-	for id: String in CHARACTERS.character_order():
-		if ids.has(id) or not catalogue.has(id):
-			continue
-		ids.append(id)
-	_cycle_ids_cache = ids
-	return _cycle_ids_cache
-
-
-## The previous starter goes back to her saved standing spot, so only the current review mare is
-## in front of Anon. A non-starter is despawned by `_release_extra_mare()` instead.
-func _restore_previous_review(next_id: String) -> void:
-	if _review_id.is_empty() or _review_id == next_id:
-		return
-	var id := _review_id
-	var pony := _review_mare
-	_review_id = ""
-	_review_mare = null
-	if not TEST_IDS.has(id) or not is_instance_valid(pony):
-		return
-	_clear_busy(pony)
-	if not _place_saved(pony, id):
-		var home := _library_home()
-		if is_instance_valid(home):
-			_place_front(pony, home, 0, 1)
-	_make_idle(pony, true)
-	print("[unfplap test] cycle returned %s to her saved spot" % id)
-
-
 ## The live actor for an id, or null. `WORLD.mares()` holds every spawned resident.
 func _find_live_pony(id: String) -> Node3D:
 	if id.is_empty():
@@ -768,147 +733,24 @@ func _find_live_pony(id: String) -> Node3D:
 	return null
 
 
-func _review_in_act() -> bool:
-	if is_instance_valid(_review_mare) and _review_mare.has_meta("sex_active"):
-		return true
-	if is_instance_valid(_extra_mare) and _extra_mare.has_meta("sex_active"):
-		return true
-	for id: String in TEST_IDS:
-		var pony := _find_live_pony(id)
-		if is_instance_valid(pony) and pony.has_meta("sex_active"):
-			return true
-	return false
-
-
-## Despawn the one non-starter kept for review, unless it is the mare being kept. The in-memory
-## population assignment and saved row are removed too, so the lab returns to its starter-only
-## state until another mare is requested.
-func _release_extra_mare(keep_id: String) -> void:
-	if _extra_id.is_empty() or _extra_id == keep_id:
+## The previous review mare goes back to her saved spot, so only the current one stands in front
+## of Anon.
+func _restore_previous_review(next_id: String) -> void:
+	if _review_id.is_empty() or _review_id == next_id:
 		return
-	var id := _extra_id
-	var pony: Node3D = _extra_mare if is_instance_valid(_extra_mare) else _find_live_pony(id)
-	if is_instance_valid(pony):
-		_clear_busy(pony)
-		if is_instance_valid(game) and game.has_method("_despawn_resident"):
-			game.call("_despawn_resident", id, pony)
-	var population := _population()
-	if is_instance_valid(population):
-		_erase_population_id(population, id)
-		_sync_life_roster(population)
-	print("[unfplap test] cycle despawned %s" % id)
-	_extra_id = ""
-	_extra_mare = null
-	if _review_id == id:
-		_review_id = ""
-		_review_mare = null
-
-
-## Spawn one non-starter mare through the game's own streaming path, then give her the same
-## starter state as the eight. The population is paused, so reconcile() is ticked by hand until
-## the actor is live; the loader still runs one asynchronous spawn at a time.
-func _spawn_lab_mare(id: String) -> Node3D:
-	var population := _population()
-	if not is_instance_valid(population):
-		print("[unfplap test] cycle %s: no population streamer" % id)
-		return null
-	var at := _test_spawn_point()
-	if not at.is_finite():
-		print("[unfplap test] cycle %s: no spawn point" % id)
-		return null
-	var config: Variant = population.get("config")
-	var assignments: Variant = config.get("assignments") if config != null else null
-	if not assignments is Dictionary:
-		print("[unfplap test] cycle %s: population has no assignments" % id)
-		return null
-	(assignments as Dictionary)[id] = "ponyville"
-	var saved: Variant = population.get("saved")
-	if saved is Dictionary:
-		(saved as Dictionary)[id] = {"region": "ponyville", "position": at,
-			"rotation": Vector3.ZERO, "resume": {}}
-	_clear_population_blockers(population, id)
-	_sync_life_roster(population)
-	_lift_nearby_cap()
-	print("[unfplap test] cycle %s spawning at %s" % [id, str(at)])
-	var deadline := Time.get_ticks_msec() + 60000
-	var pony: Node3D = null
-	while Time.get_ticks_msec() < deadline and is_instance_valid(game) and is_inside_tree():
-		pony = _find_live_pony(id)
-		if is_instance_valid(pony):
-			break
-		population.call("reconcile")
-		await get_tree().process_frame
-	_restore_nearby_cap()
+	var id := _review_id
+	var pony := _review_mare
+	_review_id = ""
+	_review_mare = null
 	if not is_instance_valid(pony):
-		print("[unfplap test] cycle %s did not spawn: status=%s" % [
-			id, str(population.get("status"))])
-		return null
-	if not TEST_IDS.has(id):
-		_extra_id = id
-		_extra_mare = pony
-	_prepare_spawned_pony(pony)
-	return pony
-
-
-## The same starter state `_setup_ponies()` gives the eight: friendship, neutral mood, dating
-## record and a standing idle posture. Act history is left alone: it lives in the mod's global
-## state, not the lab world, and reviewing a dock must not clear the player's real history.
-func _prepare_spawned_pony(pony: Node3D) -> void:
-	var id := _pony_id(pony)
+		return
 	_clear_busy(pony)
-	var impressions := _impressions()
-	if is_instance_valid(impressions):
-		var stored: Variant = impressions.get("xp")
-		var xp: Dictionary = stored if stored is Dictionary else {}
-		if not stored is Dictionary:
-			impressions.set("xp", xp)
-		var row: Dictionary = xp.get(id, impressions.call("xp_for", id))
-		row["friendship"] = maxi(int(row.get("friendship", 0)), 500)
-		if not _is_young(pony):
-			row["romance"] = int(TEST_ROMANCE.get(id, 150))
-		xp[id] = row
-		impressions.set("xp", xp)
-	if not _is_young(pony):
-		_set_dating_record(pony)
-	_set_mood(pony, "neutral")
+	if not _place_saved(pony, id):
+		var home := _library_home()
+		if is_instance_valid(home):
+			_place_front(pony, home, 0, 1)
 	_make_idle(pony, true)
-	var context: Variant = game.get("world_context") if is_instance_valid(game) else null
-	if is_instance_valid(context):
-		context.call("_changed")
-
-
-func _population() -> Node:
-	if not is_instance_valid(game):
-		return null
-	var found: Variant = game.get("population")
-	return found as Node if is_instance_valid(found) else null
-
-
-func _clear_population_blockers(population: Node, id: String) -> void:
-	for key: String in ["visiting", "retry_at", "_startup_failures", "status"]:
-		var block: Variant = population.get(key)
-		if block is Dictionary:
-			(block as Dictionary).erase(id)
-
-
-func _erase_population_id(population: Node, id: String) -> void:
-	var live: Variant = population.get("live")
-	if live is Dictionary:
-		(live as Dictionary).erase(id)
-	var config: Variant = population.get("config")
-	var assignments: Variant = config.get("assignments") if config != null else null
-	if assignments is Dictionary:
-		(assignments as Dictionary).erase(id)
-	var saved: Variant = population.get("saved")
-	if saved is Dictionary:
-		(saved as Dictionary).erase(id)
-	_clear_population_blockers(population, id)
-
-
-func _sync_life_roster(population: Node) -> void:
-	var life: Variant = population.get("life")
-	if is_instance_valid(life) and (life as Node).has_method("_sync_roster"):
-		(life as Node).call("_sync_roster")
+	print("[unfplap test] returned %s to her spot" % id)
 
 
 func _bring_to_anon(pony: Node3D) -> void:
@@ -955,122 +797,6 @@ func _bring_to_anon(pony: Node3D) -> void:
 		"%s pos=%s 3/4 rear view" % [_pony_id(pony), str(at)]]))
 
 
-## Console is normally refused while the player's rest owns controls_locked. Open it with a
-## temporary unlock so the lab can be inspected while lying on the bed.
-func _toggle_console() -> void:
-	var console: Node = game.get_node_or_null("CommandConsole") if is_instance_valid(game) else null
-	if console == null:
-		return
-	if bool(console.get("visible")):
-		# Already open (the console may have handled this same key first). Leaving it alone
-		# avoids a double toggle; the console closes itself on the next backtick.
-		return
-	var body: Variant = game.get("player")
-	var locked := false
-	if is_instance_valid(body) and body.get("controls_locked") != null:
-		locked = bool(body.get("controls_locked"))
-		body.set("controls_locked", false)
-	var event := InputEventKey.new()
-	event.physical_keycode = KEY_QUOTELEFT
-	event.pressed = true
-	console.call("_input", event)
-	if not bool(console.get("visible")) and is_instance_valid(body):
-		body.set("controls_locked", locked)
-
-
-## Aiming at a test mare affects her only; otherwise the hotkeys apply to every test mare so a
-## whole batch can be prepared without walking the crosshair over each one.
-func _adjust_romance(step: int) -> void:
-	var target := _target_under_aim()
-	if is_instance_valid(target) and _is_young(target):
-		_log_action("romance", PackedStringArray(["%s is young; no romance tier" % _pony_id(target)]))
-		return
-	var targets: Array = [target] if is_instance_valid(target) else _adult_test_ponies()
-	if targets.is_empty():
-		_log_action("romance", PackedStringArray(["no adult test mares loaded"]))
-		return
-	var rows := PackedStringArray()
-	for pony: Variant in targets:
-		rows.append(_set_romance(pony as Node3D, step))
-	var title := "romance " + ("+" if step > 0 else "-")
-	if is_instance_valid(target):
-		title += " " + _pony_id(target)
-	else:
-		title += " (all test mares)"
-	_log_action(title, rows)
-
-
-func _set_romance(pony: Node3D, step: int) -> String:
-	var id := _pony_id(pony)
-	var impressions := _impressions()
-	if not is_instance_valid(impressions):
-		return "%s: no impressions" % id
-	var stored: Variant = impressions.get("xp")
-	var xp: Dictionary = stored if stored is Dictionary else {}
-	if not stored is Dictionary:
-		impressions.set("xp", xp)
-	var row: Dictionary = xp.get(id, impressions.call("xp_for", id))
-	var before := int(row.get("romance", 0))
-	var tier := 0
-	for i: int in ROMANCE_LEVELS.size():
-		if before >= int(ROMANCE_LEVELS[i]):
-			tier = i
-	var next := clampi(tier + step, 0, ROMANCE_LEVELS.size() - 1)
-	var value := int(ROMANCE_LEVELS[next])
-	row["romance"] = value
-	xp[id] = row
-	impressions.set("xp", xp)
-	var context: Variant = game.get("world_context")
-	if is_instance_valid(context):
-		context.call("_changed")
-	return "%s xp %d -> %d tier=%d/%d level=%s" % [
-		id, before, value, next, ROMANCE_LEVELS.size() - 1, _love_name(pony, id)]
-
-
-func _adjust_anger(step: int) -> void:
-	var target := _target_under_aim()
-	var targets: Array = [target] if is_instance_valid(target) else _test_ponies()
-	if targets.is_empty():
-		_log_action("anger", PackedStringArray(["no test ponies loaded"]))
-		return
-	var rows := PackedStringArray()
-	for pony: Variant in targets:
-		rows.append(_set_anger(pony as Node3D, step))
-	var title := "anger " + ("+" if step > 0 else "-")
-	if is_instance_valid(target):
-		title += " " + _pony_id(target)
-	else:
-		title += " (all test mares)"
-	_log_action(title, rows)
-
-
-func _set_anger(pony: Node3D, step: int) -> String:
-	var id := _pony_id(pony)
-	var impressions := _impressions()
-	if not is_instance_valid(impressions):
-		return "%s: no impressions" % id
-	var before := str(impressions.call("profile", id).get("mood", "neutral"))
-	var level := 0
-	if before == "annoyed":
-		level = 1
-	elif before == "angry":
-		level = 2
-	var next := clampi(level + step, 0, ANGER_MOODS.size() - 1)
-	var mood := str(ANGER_MOODS[next])
-	impressions.call("commit", id, {"mood": mood},
-		"unfplap-lab-mood:%s:%d" % [id, Time.get_ticks_usec()])
-	# Show the same held face the refusal/stop paths use, so the anger keys are a real preview.
-	if next > 0:
-		FACE.react(pony, mood, 3.0)
-	var after := str(impressions.call("profile", id).get("mood", "neutral"))
-	var anger := 0.0
-	var rel: Variant = pony.get_meta("relationship_runtime")
-	if rel != null and is_instance_valid(rel) and rel.get("bonds") != null:
-		anger = float(rel.get("bonds").call("anger", id))
-	return "%s mood %s -> %s (level %d/%d) anger=%.0f" % [
-		id, before, after, next, ANGER_MOODS.size() - 1, anger]
-
-
 func _test_ponies() -> Array:
 	var out: Array = []
 	if not is_instance_valid(game):
@@ -1087,9 +813,6 @@ func _test_ponies() -> Array:
 	for id: String in TEST_IDS:
 		if by_id.has(id):
 			out.append(by_id[id])
-	if not _extra_id.is_empty() and not TEST_IDS.has(_extra_id) \
-			and is_instance_valid(_extra_mare) and not out.has(_extra_mare):
-		out.append(_extra_mare)
 	return out
 
 
@@ -1101,7 +824,7 @@ func _pony_id(pony: Variant) -> String:
 
 
 ## The game's young flag: true for fillies and colts alike. Young test ponies never get a
-## romance tier, a dating record, a romance hotkey or a bed invite.
+## romance tier or a dating record.
 func _is_young(pony: Variant) -> bool:
 	if not is_instance_valid(pony):
 		return false
@@ -1109,18 +832,9 @@ func _is_young(pony: Variant) -> bool:
 	return identity != null and bool(identity.get("filly"))
 
 
-func _adult_test_ponies() -> Array:
-	return _test_ponies().filter(func(node: Variant) -> bool: return not _is_young(node))
-
-
 func _impressions() -> Node:
 	var director: Variant = WORLD.director()
 	return director.impressions() if director != null else null
-
-
-func _love_name(pony: Node3D, id: String) -> String:
-	var rel: Variant = WORLD.relationship()
-	return rel.love_name(pony, id) if rel != null else "?"
 
 
 func _set_dating_record(pony: Node3D) -> String:
@@ -1274,13 +988,13 @@ func _library_home() -> Node3D:
 	return null
 
 
-## Put her back on the spot she stood on in the save (TEST_SPAWNS): stored position and yaw, with
-## a floor snap only when the hit is close to the saved height so a roof above her cannot pull her
-## up. Returns false when she has no snapshot row, so the caller falls back to the library row.
+## Put her back on her saved spot: position and yaw, with a floor snap only when the hit is close
+## to the saved height so a roof above her cannot pull her up. Returns false when she has no spot,
+## so the caller falls back to the library row.
 func _place_saved(pony: Node3D, id: String) -> bool:
 	if not is_instance_valid(pony):
 		return false
-	var row: Variant = TEST_SPAWNS.get(id)
+	var row: Variant = _spots.get(id)
 	if not row is Array or (row as Array).size() != 2:
 		return false
 	var at: Vector3 = (row as Array)[0]
@@ -1324,74 +1038,6 @@ func _place_front(pony: Node3D, home: Node3D, index: int, count: int) -> bool:
 	_upright(pony)
 	pony.reset_physics_interpolation()
 	return true
-
-
-func _treebrary_bed() -> Node3D:
-	for node: Node in get_tree().get_nodes_in_group("house_interiors"):
-		if not node.has_method("place_id") or not node.has_method("ensure_bed"):
-			continue
-		if str(node.call("place_id")) != "house:golden_oak_library":
-			continue
-		var bed: Variant = node.call("ensure_bed", "guest")
-		if bed is Node3D and is_instance_valid(bed):
-			return bed as Node3D
-	return null
-
-
-func _view_camera() -> Camera3D:
-	var found := WORLD.camera()
-	if is_instance_valid(found):
-		return found
-	var camera := get_viewport().get_camera_3d()
-	return camera if camera is Camera3D else null
-
-
-func _target_under_aim() -> Node3D:
-	var view := _view_camera()
-	if view == null:
-		return null
-	var screen := get_viewport().get_visible_rect().size * 0.5
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		screen = get_viewport().get_mouse_position()
-	var from := view.project_ray_origin(screen)
-	var direction := view.project_ray_normal(screen)
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 8.0, 1)
-	var body: Variant = game.get("player") if is_instance_valid(game) else null
-	if body is CollisionObject3D:
-		query.exclude = [(body as CollisionObject3D).get_rid()]
-	var hit := view.get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		var collider: Variant = hit.get("collider")
-		if collider is Node:
-			for pony: Variant in _test_ponies():
-				var actor: Node = pony as Node
-				if is_instance_valid(actor) and (actor == collider or actor.is_ancestor_of(collider as Node)):
-					return pony as Node3D
-	return _aim_cone_target(view)
-
-
-## Fallback when the ray misses a thin limb: the same forward cone the debug target picker uses,
-## limited to test mares.
-func _aim_cone_target(view: Camera3D) -> Node3D:
-	var forward := -view.global_basis.z
-	var best: Node3D = null
-	var best_score := -INF
-	for node: Variant in _test_ponies():
-		var pony: Node3D = node as Node3D
-		if not is_instance_valid(pony):
-			continue
-		var delta: Vector3 = pony.global_position + Vector3.UP * 0.9 - view.global_position
-		var dist := delta.length()
-		if dist > 6.0 or dist < 0.001:
-			continue
-		var dot := forward.dot(delta.normalized())
-		if dot < 0.2:
-			continue
-		var score := dot - dist * 0.05
-		if score > best_score:
-			best_score = score
-			best = pony
-	return best
 
 
 func _exit_tree() -> void:

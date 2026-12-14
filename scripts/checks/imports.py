@@ -1,6 +1,6 @@
 """The one import scanner: every preload, load and extends literal, resolved against its file.
 
-The graph, the cross-scope rule and the re-export scan share this resolver, so a relative path, a
+The graph, the cross-side rule and the re-export scan share this resolver, so a relative path, a
 single quote or a call split across lines names the same target as the canonical `res://` spelling.
 """
 from __future__ import annotations

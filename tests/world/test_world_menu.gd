@@ -82,14 +82,6 @@ class FakeHotbar extends Control:
 		hud_calls.append(on)
 
 
-## The HUD's toast slot: the lines the menu view hands it.
-class FakeToast extends Node:
-	var shown: Array = []
-
-	func _show_toast(text: String, seconds: float) -> void:
-		shown.append([text, seconds])
-
-
 class FakeChat extends Node:
 	var opened := false
 	var saw_unlocked := false
@@ -111,11 +103,6 @@ class FakeHouse extends Node3D:
 	func ensure_bed(kind: String) -> Variant:
 		kinds.append(kind)
 		return bed
-
-
-## A body the facade's velocity write reaches.
-class FakeMoving extends Node3D:
-	var velocity := Vector3.ZERO
 
 
 func run() -> void:
@@ -219,18 +206,11 @@ func _check_place_and_ops() -> void:
 	var plain := Node.new()
 	root.add_child(plain)
 	check(WORLD.ensure_bed(plain) == null, "a node that is no house has no bed")
-
-	var moving := FakeMoving.new()
-	root.add_child(moving)
-	WORLD.set_velocity(moving, Vector3(1.0, 2.0, 3.0))
-	check(moving.velocity == Vector3(1.0, 2.0, 3.0), "a body's velocity is written")
-	WORLD.set_velocity(null, Vector3.ONE)
 	check(WORLD.shop_item("") == null, "the shop has no item without an id")
 
 	plain.queue_free()
 	house.queue_free()
 	bed.queue_free()
-	moving.queue_free()
 	game.queue_free()
 	WORLD.unbind()
 
@@ -297,13 +277,6 @@ func _check_inventory_and_menu() -> void:
 	root.add_child(panel)
 	check(menu.panel("pause_menu") == panel, "the view reads a named panel")
 	check(menu.panel("save_menu") == null, "an absent panel reads null")
-	var sink := FakeToast.new()
-	root.add_child(sink)
-	menu.show_toast(sink, "hello", 1.5)
-	check(sink.shown == [["hello", 1.5]], "the toast reaches its sink")
-	menu.show_toast(null, "nobody", 1.0)
-	check(sink.shown.size() == 1, "no sink is a quiet no-op")
-	menu.sound("prop_ui_confirm", null, Vector3.ZERO)
 
 	WORLD.bind_world(null)
 	check(WORLD.inventory() != view and WORLD.menu() != menu,
@@ -321,5 +294,4 @@ func _check_inventory_and_menu() -> void:
 	bar.queue_free()
 	inventory.queue_free()
 	panel.queue_free()
-	sink.queue_free()
 	game.queue_free()

@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
 ## The only file other systems preload or call; the peak store is the one persisted value.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")

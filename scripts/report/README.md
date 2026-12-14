@@ -84,8 +84,8 @@ facade or component opens its class, a directory opens its package.
   counts its non-blank lines.
 - Shipped is every text file that is not under `tests/`, `docs/`, `tools/`, `scripts/`, `.opencode/`,
   `.github/`, `sources/` or `dist/`, and not Markdown.
-- Facades are `api.gd`, `service.gd` and `node.gd` grouped by directory; components come from
-  `architecture/components.json` and sum their public files.
+- Facades are `api.gd`, `service.gd` and `node.gd` grouped by directory; components come from the component rows in
+  `architecture/modules.json` and sum their public files.
 
 ## Wiring
 

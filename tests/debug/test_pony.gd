@@ -6,7 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## Fake nodes only: the helper touches a pony's Navigator, CuddleSession, act metas and public
 ## posture state, never a game file.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
+const HOST := preload("res://mods/unfplap/debug/host.gd")
 const DEBUG_PONY := preload("res://mods/unfplap/debug/pony.gd")
 
 
@@ -112,7 +112,7 @@ class FakePony extends Node3D:
 
 
 class Fixture extends RefCounted:
-	var host: Node
+	var host: HOST
 	var game: FakeGame
 	var context: FakeContext
 	var impressions: FakeImpressions
@@ -123,7 +123,6 @@ class Fixture extends RefCounted:
 	func clear() -> void:
 		pony.free()
 		relation.free()
-		host.free()
 		game.free()
 		context.free()
 		impressions.free()
@@ -149,22 +148,20 @@ func _pony(name: String) -> FakePony:
 	return pony
 
 
-## A full fake relationship stack: world -> world context -> impressions, a host node and a pony
+## A full fake relationship stack: world -> world context -> impressions, a debug host and a pony
 ## relationship runtime carries a bonds store for applejack.
 func _fixture(pony_name: String, stage := "acquaintance") -> Fixture:
 	var fixture := Fixture.new()
-	fixture.host = Node.new()
-	fixture.host.name = "FakeHost"
 	fixture.game = FakeGame.new()
 	fixture.game.name = "FakeGame"
 	fixture.context = FakeContext.new()
 	fixture.context.name = "FakeContext"
 	fixture.impressions = FakeImpressions.new()
 	fixture.impressions.name = "FakeImpressions"
-	WORLD.bind_world(fixture.game)
+	fixture.host = HOST.new()
+	fixture.host.bind_game(fixture.game)
 	fixture.game.world_context = fixture.context
 	fixture.context.impressions = fixture.impressions
-	root.add_child(fixture.host)
 	root.add_child(fixture.game)
 	root.add_child(fixture.context)
 	root.add_child(fixture.impressions)

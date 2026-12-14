@@ -52,6 +52,9 @@ var idle_life: Node = null
 
 var _owner: Node = null
 var _placement: PLACEMENT = null
+## The bound game root and player body the debug actions read directly; set by the executor.
+var _game: Node = null
+var _player: Node3D = null
 
 
 ## Set by the executor: the handles every action reads through.
@@ -69,6 +72,88 @@ func wire(body_change_in: BODY_CHANGE_SERVICE, mares_in: MARES, act_lock_in: ACT
 	_owner = owner_in
 	_placement = PLACEMENT.new()
 	_placement.wire(anatomy, tails, body_change, Callable(self, "live_bodies"))
+
+
+## The world entered: keep its root for the actions' direct game reads.
+func bind_game(game_in: Node) -> void:
+	_game = game_in
+
+
+## The player exists: keep his rig for the actions' direct game reads.
+func bind_player(body: Node3D) -> void:
+	_player = body
+
+
+## The bound game root; null outside a world.
+func game_root() -> Node:
+	return _game if is_instance_valid(_game) else null
+
+
+## The bound player rig; null before the player or after a world close.
+func player() -> Node3D:
+	return _player if is_instance_valid(_player) else null
+
+
+## True while both the game root and the player rig are live in the scene tree.
+func player_ready() -> bool:
+	return is_instance_valid(_game) and _game.is_inside_tree() \
+		and is_instance_valid(_player) and _player.is_inside_tree()
+
+
+## True while the game's host reports a headset.
+func headset() -> bool:
+	return is_instance_valid(_game) and _game.get("headset_view") == true
+
+
+## The live mares as a typed copy; empty outside a world.
+func live_mares() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if not is_instance_valid(_game):
+		return out
+	var list: Variant = _game.get("mares")
+	if not list is Array:
+		return out
+	for node: Variant in list:
+		if node is Node3D and is_instance_valid(node):
+			out.append(node)
+	return out
+
+
+## The game's inventory node; null when the world has none.
+func inventory() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var node: Variant = _game.get("inventory")
+	return node as Node if node is Node and is_instance_valid(node) else null
+
+
+## The scene's world-context node; null when it has none.
+func world_context() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var node: Variant = _game.get("world_context")
+	return node as Node if node is Node and is_instance_valid(node) else null
+
+
+## The world context's impressions store; null when it has none.
+func impressions() -> Node:
+	var context := world_context()
+	if not is_instance_valid(context):
+		return null
+	var node: Variant = context.get("impressions")
+	return node as Node if node is Node and is_instance_valid(node) else null
+
+
+## One mod's live state section; empty rows without the game's mods host.
+func mod_state(id: String) -> Dictionary:
+	var tree: SceneTree = _owner.get_tree() if is_instance_valid(_owner) else null
+	if tree == null:
+		tree = Engine.get_main_loop() as SceneTree
+	var host: Node = tree.root.get_node_or_null("Mods") if tree != null else null
+	if not is_instance_valid(host) or not host.has_method("state"):
+		return {}
+	var state: Variant = host.call("state", id)
+	return state if state is Dictionary else {}
 
 
 ## The owner Node the action tree waits through; null on a bare suite host.
@@ -137,7 +222,7 @@ func live_bodies() -> Array:
 		return list if list is Array else []
 	var out: Array = []
 	var seen: Dictionary = {}
-	for pony: Variant in WORLD.mares():
+	for pony: Variant in live_mares():
 		if not is_instance_valid(pony) or not pony is Node3D:
 			continue
 		var handle := BODY.of(pony as Node3D)
@@ -185,7 +270,7 @@ func aimed_mare() -> AimedMare:
 
 ## The aimed mare, or a cradled prop in Anon's arms while he is not in pony form.
 func _aimed_pony(view: Camera3D) -> Node:
-	if not is_instance_valid(WORLD.player_rig()) or not WORLD.ready():
+	if not is_instance_valid(player()) or not player_ready():
 		return null
 	if not PlayerBody.bound().is_pony():
 		var reach: Node = WORLD.interactor()
@@ -198,7 +283,7 @@ func _aimed_pony(view: Camera3D) -> Node:
 	var forward := -view.global_basis.z
 	var best: Node = null
 	var best_perp := INF
-	for node: Variant in WORLD.mares():
+	for node: Variant in live_mares():
 		if not is_instance_valid(node):
 			continue
 		var actor: Node3D = node as Node3D

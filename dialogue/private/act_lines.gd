@@ -1,6 +1,6 @@
 extends RefCounted
 ## The act's line channel: cue admission, the shared utterance slot, reaction lines, the bystander
-## pass and the idle history scan. One channel is bound per act; the process facade owns it and
+## pass and the idle history scan. One channel is bound per act; the dialogue service owns it and
 ## forwards the act's calls.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")

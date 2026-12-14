@@ -164,6 +164,21 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
   border-radius: 6px;
   background: color-mix(in srgb, var(--package-color) 6%, transparent);
 }
+.resource-box {
+  border-style: dashed;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.resource-label {
+  padding: 0 14px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: .04em;
+  text-align: center;
+}
 .package-label {
   position: absolute;
   transform: translate(-50%, -50%);

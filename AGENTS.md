@@ -8,8 +8,9 @@ the working knowledge for `unfplap` only. It holds the project rules; the concep
 
 The directory is the name: a service's directory `<id>/` is its doc `docs/<id>.md`, and its facade
 is always `<id>/api.gd`. A component's directory `<id>/` is its doc `docs/<id>.md`, and its public
-surface is `architecture/components.json`. A file under `act/`, `body/`, `player_initiator/`,
-`mare_initiator/`, `anatomy/`, `heat/`, `shared/` or `main.gd` belongs to the system that owns it,
+surface is the `public` list on its row in `architecture/modules.json`. A file under
+`act/`, `body/`, `player_initiator/`, `mare_initiator/`, `anatomy/`, `heat/`, `shared/` or
+`main.gd` belongs to the system that owns it,
 or to its own frozen header. `docs/api.md` is the frozen cross-mod API contract; the project docs
 are named after their subject. There is no index, and a new service or component ships
 `docs/<id>.md`.
@@ -37,6 +38,38 @@ Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shippe
 - Desktop first: VR and seated VR are deferred except the optional standing VR act behind the
   anatomy master.
 - The user-facing summary is `README.md`; the per-system contracts are under `docs/`.
+
+## Layers and modules
+
+The module table in `ARCHITECTURE.md` and `architecture/modules.json` classifies each module by
+**Module / Kind / Layer / Lifetime**.
+
+- **Core** is the mod’s standing boundary to the base game and other mods: `config`, `world`, `body`,
+  `debug`, `integrations`, `entry`, `hud`. Only Core reads base-game scripts and names base-game
+  autoloads.
+- **Feature** is the mod’s own rules, content and presentation. It reads the base game through Core
+  facades and node/act contracts.
+- **Shared** is `shared/` only: game-free and service-free.
+
+A module is a collection of code at the top level, a directory or a file. A sub-module is a nested
+collection: `act/pose/` is a sub-module of `act`. A **service** is a top-level module with `api.gd`;
+a **node** is a module with `node.gd`; a service or node module has one boundary file, `api.gd` or
+`node.gd`, never both. The anatomy module is the one locator exception: `anatomy/api.gd` is the
+module's public entry, not a service facade, and its per-body contracts are `node.gd`. A **component**
+is a collection of classes for one concept, with the reviewed public file list in
+its `architecture/modules.json` row. A **contract** is the root `api.gd`, the frozen cross-mod API. A
+**facade** is a file role, not a Kind: a service’s `api.gd` or a node’s `node.gd`. `assets/` and
+`shaders/` are free resource trees, not modules.
+
+Every module row also declares **`public`**: the files other owners may preload. A service’s list has
+exactly one `api.gd`, plus a documented extension point where one exists; a component’s list is its
+reviewed file list; a node’s list is its `node.gd` contract or contracts, and anatomy also lists its
+`api.gd` locator; the contract row lists `api.gd`; the entry row is empty; the shared row is empty
+because the shared kind is fully open.
+
+Lifetime is `process`, `world`, `act` or `body`. Every service is constructed once by the entry; a
+process-lifetime service is not reset on world close, and a world-lifetime service’s standing data is
+cleared or rebuilt on close. The module table records it with the other three axes.
 
 ## How to work
 
@@ -67,7 +100,7 @@ Read `WORKFLOW.md` before any task. Commit in small, testable units with a one-l
 1. The code, its tests and the doc text the change makes false are one code commit. A standalone
    `docs:` commit is only for docs no code change touched.
 2. A new service ships `docs/<id>.md` in the same commit; a new component ships its doc and its
-   `architecture/components.json` row.
+   `architecture/modules.json` row, including its public file list.
 3. Suites are added or retargeted; `scripts/test.sh <touched>` passes, `scripts/check.sh` is
    clean and `scripts/lint.sh` is clean before the commit.
 4. `scripts/test.sh` passes once, at the end of the code phase.
@@ -105,16 +138,17 @@ mechanics — facade, typing, state and reach-in rules — are in `ARCHITECTURE.
 
 ## Component API
 
-A component is one top-level directory and one concept. It has no facade and no node contract, and
-it fixes no file name. Its public surface is the reviewed file list in
-`architecture/components.json`; every other file in the directory is private.
+A component is a collection of classes for one concept. It has no facade and no node contract, and
+it fixes no file name. Its public surface is the reviewed file list on its
+`architecture/modules.json` row; every other file in the directory is private. Components are Core.
 
-- **Only the registry is public.** A consumer preloads a public component file, never a private one.
+- **Only the public list is public.** A consumer preloads a public component file, never a private one.
   Adding, removing or renaming a public file is a public-surface change and follows the same
   approval rule as a service member.
 - **A component reads outward, not inward.** It may read service facades, public node contracts,
-  shared data, other components' public files and the base game. It never reads a service-private,
-  node-private or act-private file.
+  shared data, other components' public files and base-game scripts. It never reads a
+  service-private, node-private or act-private file, and it never reads another owner’s private
+  file.
 
 ## Non-negotiables
 
@@ -138,17 +172,19 @@ it fixes no file name. Its public surface is the reviewed file list in
   by string or assigns a service's fields. A part owns the values it measures and writes only
   those; another part reads them through the owner's typed reads, and a consumer outside the act
   reads the published `shared/act_live.gd` snapshot.
-- **The entry is not a locator.** A service that needs another service preloads its facade; a
-  service that needs the bound world or player reads `WORLD`; nothing but `main.gd` names `main`
+- **The entry is not a locator.** A Feature service that needs another service preloads its facade;
+  a Feature service that needs the bound world or player reads `WORLD`; a Core service owns the
+  game handles it binds. Nothing but `main.gd` names `main`
   (the static gate fails on any other shipped file, `tests/` excepted). A new
   long-running service joins the lifecycle with `on_world(host)`, `on_world_closed()`,
   `on_player(body)` and `shutdown()`, and one line in the entry's service list.
-- **Base-game access.** A service or a component reads the base game where it uses it: a base-game
-  script dependency sits in its top preload block, and it may name a base-game autoload directly.
-  The act and the per-body node trees read it through service facades and node contracts; `shared/`
-  stays game-free and takes values as arguments. A `game.gd` accessor does not exist: a base-game
-  read lives where it is used. Direct access does not bypass a service's own contract, and no file
-  reaches into another service's internals.
+- **Base-game access.** Only Core reads base-game scripts and names base-game autoloads; a base-game
+  script dependency sits in the Core file’s top preload block. Base-game assets are free to every
+  layer. Feature reads the base game through Core facades and node/act contracts; the act and the
+  per-body nodes read it through service facades and node contracts; `shared/` stays game-free and
+  takes values as arguments. A `game.gd` accessor does not exist: a base-game read lives where it is
+  used. Direct access does not bypass a service’s own contract, and no file reaches into another
+  service’s internals.
 - **No preload re-exports.** A file uses only the preload consts it declares. Reaching another
   module's `const … := preload(...)` fails the gate; enums, nested classes and plain constants stay
   reachable, and `GAME.X` is the one allowed re-export.

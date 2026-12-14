@@ -20,16 +20,36 @@
       "count": 1
     },
     {
-      "file": "debug/pony.gd",
+      "file": "debug/actions/give_stool.gd",
       "count": 1
+    },
+    {
+      "file": "debug/actions/show_data.gd",
+      "count": 2
+    },
+    {
+      "file": "debug/bed.gd",
+      "count": 1
+    },
+    {
+      "file": "debug/host.gd",
+      "count": 1
+    },
+    {
+      "file": "debug/pony.gd",
+      "count": 12
     },
     {
       "file": "debug/table.gd",
       "count": 2
     },
     {
-      "file": "integrations/changelings.gd",
+      "file": "hud/api.gd",
       "count": 7
+    },
+    {
+      "file": "integrations/changelings.gd",
+      "count": 6
     },
     {
       "file": "integrations/kissing.gd",
@@ -41,7 +61,7 @@
     },
     {
       "file": "world/api.gd",
-      "count": 11
+      "count": 10
     },
     {
       "file": "world/views/affection.gd",
@@ -60,16 +80,12 @@
       "count": 9
     },
     {
-      "file": "world/views/menu.gd",
-      "count": 1
-    },
-    {
       "file": "world/views/mods.gd",
       "count": 4
     },
     {
       "file": "world/views/navigator.gd",
-      "count": 15
+      "count": 12
     },
     {
       "file": "world/views/relationship.gd",

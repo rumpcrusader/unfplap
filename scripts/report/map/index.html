@@ -104,7 +104,7 @@
       <span><b>⚠️</b> shared class reached from one module</span>
       <span><b>💀</b> no incoming or outgoing edges</span>
     </div>
-    <div class="panel-note"><code>shared/</code> has its own fixed top layer. The business layer is one horizontal row split left (world/process services: <code>dialogue</code>, <code>audio</code>, <code>mares</code>, <code>history</code>) and right (everything else); both sides are anchored to the centre and sorted by member count, largest nearest the middle. Then the foundational row (<code>config</code>, <code>world</code>, <code>body</code>, <code>integrations</code>, <code>debug</code>, <code>hud</code>, <code>entry</code>), then the base game. Dotted lines mark the zones.</div>
+    <div class="panel-note"><code>shared/</code> has its own fixed top layer. The feature layer is one horizontal row of the mod's own rules and presentation. Then the core row (<code>entry</code>, <code>config</code>, <code>world</code>, <code>body</code>, <code>debug</code>, <code>hud</code>, <code>integrations</code>), then the base game, then the dashed free-resource box (<code>assets/</code> and <code>shaders/</code>, open to every layer). Dotted lines mark the zones.</div>
   </div>
 
   <div id="help-panel" class="panel wide" hidden>
@@ -132,7 +132,8 @@
       and every member of the class is always present.
     </div>
     <div class="panel-note">
-      Dotted lines separate the shared layer, business layer, foundational row and base game; a vertical dotted line splits the business layer down the middle. ❗ marks a non-shared
+      Dotted lines separate the shared layer, feature layer, core row, base game and the free-resource
+      box; the feature layer is one row, not two columns. ❗ marks a non-shared
       class another package reaches into directly; ⚠️ marks a shared class reached from one module;
       💀 marks a class with no edges at all. Use a name node's <b>+</b> button to show its members and
       member-level dependencies.

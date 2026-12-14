@@ -328,7 +328,7 @@ func prompt_note(id: String) -> String:
 	return _ctx.dialogue.history_note(id)
 
 
-## Build the parts this act owns. Main supplies the process services (dialog, HUD, history, the
+## Build the parts this act owns. Main supplies the live services (dialogue, HUD, history, the
 ## roster, the serial and the form service); every per-act part is constructed here.
 func _build_parts() -> void:
 	# The pose package reads one typed record. It is built with the handles the Act already has and

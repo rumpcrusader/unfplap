@@ -1,7 +1,8 @@
 # World
 
-The world service owns the bound world and player and the scene rules the mod shares. The entry
-binds it when the world and the player arrive and clears it when the world closes. It answers where
+The world service owns the bound world and player and the scene rules the mod shares. It is a Core
+service with world lifetime: the entry binds it when the world and the player arrive and clears it
+when the world closes. It answers where
 and what — the world root, Anon's body, the reads derived from them and the typed views of the
 base-game objects around them — and never whether: every gate, offer and act rule stays with its
 caller.
@@ -47,8 +48,8 @@ A view is a base-game object with its receiver already bound. The factory caches
 bound node and clears the cache on every bind and unbind, so a swapped body never answers through
 the old one. A view built on null still answers with typed empty values, so one held past her
 removal cannot crash the caller. A view holds no service and no act state, writes nothing on
-construction, and is a convenience surface for the scene reads it owns; a consumer may also read the
-base game directly.
+construction, and is a convenience surface for the scene reads it owns; a Feature consumer reaches
+the base game through the facade, and a Core peer may read it directly.
 
 ## The rest family and the navigator
 

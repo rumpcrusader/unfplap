@@ -6,6 +6,7 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const ACTIONS_NODE := preload("res://mods/unfplap/debug/executor.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const INTERACTION_SOUNDS := preload("res://world/audio/interaction_sounds.gd")
 
 ## The executor node that owns the gate, the context and the slots.
 var actions: ACTIONS_NODE
@@ -188,7 +189,7 @@ func _update_hover() -> void:
 func _play_hover() -> void:
 	var view: Camera3D = WORLD.camera()
 	if is_instance_valid(view):
-		WORLD.menu().sound("prop_ui_confirm", view, view.global_position)
+		INTERACTION_SOUNDS.play_at(view, "prop_ui_confirm", view.global_position)
 
 
 ## Outer and inner radius for the current viewport.

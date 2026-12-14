@@ -28,20 +28,20 @@ from .entry import (
 from .failure import Failure, rel
 from .game_access import check_autoloads, check_game_accessors
 from .graph import check_exceptions, graph, scan_violations, write_exceptions
-from .preloads import check_preloads
-from .scope import (
-    check_scope_act_lock,
-    check_scope_attachment,
-    check_scope_bases,
-    check_scope_construction,
-    check_scope_cross,
-    check_scope_declarations,
-    check_scope_facade_names,
-    check_scope_groups,
-    check_scope_node_contracts,
-    check_scope_node_factories,
-    check_scope_statics,
+from .modules import (
+    check_act_lock,
+    check_cross_side,
+    check_facade_bases,
+    check_facade_names,
+    check_module_attachment,
+    check_module_construction,
+    check_module_table,
+    check_node_contracts,
+    check_node_factories,
+    check_static_lifetime,
+    check_world_group,
 )
+from .preloads import check_preloads
 from .sources import check_sources
 from .tests_rules import check_tests, test_suites
 from .typing import check_duck_typing, check_typing, write_debt, write_duck_typing
@@ -58,18 +58,18 @@ def _docs_group(failure: Failure) -> None:
     check_api_docs(failure)
 
 
-def _scope_group(failure: Failure) -> None:
-    check_scope_facade_names(failure)
-    check_scope_declarations(failure)
-    check_scope_bases(failure)
-    check_scope_construction(failure)
-    check_scope_node_factories(failure)
-    check_scope_node_contracts(failure)
-    check_scope_attachment(failure)
-    check_scope_act_lock(failure)
-    check_scope_groups(failure)
-    check_scope_cross(failure)
-    check_scope_statics(failure)
+def _module_group(failure: Failure) -> None:
+    check_facade_names(failure)
+    check_module_table(failure)
+    check_facade_bases(failure)
+    check_module_construction(failure)
+    check_node_factories(failure)
+    check_node_contracts(failure)
+    check_module_attachment(failure)
+    check_act_lock(failure)
+    check_world_group(failure)
+    check_cross_side(failure)
+    check_static_lifetime(failure)
 
 
 def _typing_group(failure: Failure) -> None:
@@ -102,7 +102,7 @@ STEPS = (
     ("owners", check_owners),
     ("components", check_components),
     ("body_access", check_body_access),
-    ("scope", _scope_group),
+    ("modules", _module_group),
     ("wiring", check_wiring),
     ("tests", check_tests),
     ("preloads", _preloads_group),

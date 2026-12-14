@@ -1,6 +1,6 @@
 extends Node
 ## The one bounded model transport: one client, one queue, one deadline and one cancellable call.
-## The process facade owns this module and gives it the tree and the live director read.
+## The dialogue service owns this module and gives it the tree and the live director read.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("dialogue/private/transport")

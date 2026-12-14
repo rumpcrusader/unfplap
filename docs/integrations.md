@@ -1,9 +1,9 @@
 # Mod integrations
 
-The integrations service is the optional bridge to other installed mods. It presents another mod's
-reactions through the act without changing that mod, lists every supported integration in its own
-settings tab whether or not the other mod is installed, and owns the shipped changelings
-body-change layer.
+The integrations service is the optional bridge to other installed mods. It is a Core service with
+world lifetime. It presents another mod's reactions through the act without changing that mod,
+lists every supported integration in its own settings tab whether or not the other mod is installed,
+and owns the shipped changelings body-change layer.
 
 ## Catalog and tab
 

@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: process
 ## The debug surface: every public member forwards to the private executor child this facade owns.
 
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
@@ -62,6 +61,12 @@ func _ready() -> void:
 func on_world(host: Node) -> void:
 	if is_instance_valid(_executor):
 		_executor.on_world(host)
+
+
+## The player exists: the executor's host keeps the rig for the actions' direct game reads.
+func on_player(body: Node) -> void:
+	if is_instance_valid(_executor):
+		_executor.on_player(body)
 
 
 func on_world_closed() -> void:

@@ -13,7 +13,7 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("debug/actions/sho
 
 
 func run(host: HOST) -> String:
-	if not is_instance_valid(WORLD.player_rig()):
+	if not is_instance_valid(host.player()):
 		return "Player not ready."
 	var aimed := host.aimed_mare()
 	var target: Node = aimed.pony
@@ -62,7 +62,7 @@ func _data(host: HOST, target: Node) -> Dictionary:
 	sections.append(_section("STOOL", _stool_rows(host, id)))
 	sections.append(_section("HISTORY", _history_rows(host, target)))
 	sections.append(_section("PROMPT", _prompt_rows(host, target)))
-	sections.append(_section("BED", DEBUG_BED.rows(target)))
+	sections.append(_section("BED", DEBUG_BED.rows(host.player(), target)))
 	return data
 
 
@@ -172,11 +172,15 @@ func _stool_rows(host: HOST, id: String) -> Array[String]:
 	var stool := host.stool_service()
 	if not is_instance_valid(stool):
 		return ["stool unavailable"]
-	if not is_instance_valid(WORLD.world_root()):
+	if not is_instance_valid(host.game_root()):
 		return ["stool supply unavailable"]
-	var store: Object = WORLD.inventory().store()
-	if store == null:
+	var inventory := host.inventory()
+	if not is_instance_valid(inventory):
 		return ["stool supply unavailable"]
+	var held: Variant = inventory.get("inventory")
+	if not held is Object or not is_instance_valid(held):
+		return ["stool supply unavailable"]
+	var store := held as Object
 	return ["case=%d free=%d owned=%d" % [
 		stool.case_count(store), stool.free_slots(store), stool.owned_count(store)]]
 
@@ -188,7 +192,7 @@ func _history_rows(host: HOST, target: Node) -> Array[String]:
 	if id.is_empty():
 		rows.append("no relationship id")
 		return rows
-	var row := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows, id,
+	var row := ACT_HISTORY.effective_row(host.mod_state(ACT_HISTORY.MOD_ID), id,
 		ACT_HISTORY.day_now())
 	var acts := int(row.get("acts", 0))
 	if acts <= 0 and int(row.get("hurt", 0)) <= 0 and int(row.get("comfort", 0)) <= 0:
@@ -254,7 +258,7 @@ func _prompt_rows(host: HOST, target: Node) -> Array[String]:
 	if heat != null:
 		var cycle_note := CYCLE.prompt_note(heat.phase())
 		rows.append("cycle_note: " + (cycle_note if not cycle_note.is_empty() else "none"))
-	var history_row := ACT_HISTORY.effective_row(WORLD.mods().state(ACT_HISTORY.MOD_ID).rows,
+	var history_row := ACT_HISTORY.effective_row(host.mod_state(ACT_HISTORY.MOD_ID),
 		id, ACT_HISTORY.day_now())
 	var history_note := ACT_HISTORY.prompt_note(history_row)
 	rows.append("history_note: " + (history_note if not history_note.is_empty() else "none"))
@@ -262,17 +266,21 @@ func _prompt_rows(host: HOST, target: Node) -> Array[String]:
 	if is_instance_valid(dialogue):
 		var relationship := dialogue.relationship_note(id, "")
 		rows.append("relationship_note: " + (relationship if not relationship.is_empty() else "none"))
-	var ctx := WORLD.director().world_context()
-	if ctx != null:
-		var events := WORLD.story().events(id, 10)
+	var context := host.world_context()
+	if context != null:
+		var events: Array = []
+		if context.has_method("events_for"):
+			var raw_events: Variant = context.call("events_for", id, 10)
+			if raw_events is Array:
+				events = raw_events
 		rows.append("recent events:")
 		for event: Variant in events:
 			if event is Dictionary:
 				var item: Dictionary = event
 				rows.append("  %s: %s" % [str(item.get("kind", "")), str(item.get("text", ""))])
-		var impressions := WORLD.director().impressions()
-		if impressions != null:
-			var standing := WORLD.director().standing_line(id)
+		var impressions := host.impressions()
+		if impressions != null and impressions.has_method("standing_line"):
+			var standing := str(impressions.call("standing_line", id))
 			if not standing.is_empty():
 				rows.append("standing_line: " + standing)
 	return rows

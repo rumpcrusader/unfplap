@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
 ## What a provider observes becomes one Body transition. The service owns the registry and the
 ## live-change index; the component owns the form and the subscriber events.
 

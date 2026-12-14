@@ -17,7 +17,7 @@ var _climax_sound: AudioStreamPlayer3D
 var _climax_streams: Array[AudioStream] = []
 
 
-## Load the base-game streams and create the players. Idempotent, so the world service builds it
+## Load the base-game streams and create the players. Idempotent, so the audio service builds it
 ## once; the per-act cost is the clock reset, not a load.
 func build() -> void:
 	if is_instance_valid(_breath) and is_instance_valid(_climax_sound):

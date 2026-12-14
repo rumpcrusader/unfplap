@@ -1,7 +1,8 @@
-"""The component contract: one concept, a reviewed public file surface, private internals.
+"""The component contract: one concept as a collection of classes, a reviewed public file surface,
+private internals.
 
-A component is a top-level directory with no fixed entry file. The registry in
-``architecture/components.json`` names the files other owners may preload; every other file in
+A component is a top-level module with no fixed entry file. Its row in
+``architecture/modules.json`` names the public files other owners may preload; every other file in
 the directory is private. The checks here are pure where the fixtures need both directions.
 """
 from __future__ import annotations
@@ -10,11 +11,11 @@ import json
 import posixpath
 import re
 
-from .context import COMPONENTS, ROOT, SCOPES
+from .context import MODULES, ROOT
 from .failure import Failure
 
 COMPONENT_ID = re.compile(r"^[a-z][a-z0-9_]*$")
-# Roots that already belong to the entry, the act, a node tree, a service namespace or tooling.
+# Roots that already belong to the entry, the act, a node, a service namespace or tooling.
 RESERVED_ROOTS = {
     "act",
     "anatomy",
@@ -32,6 +33,7 @@ RESERVED_ROOTS = {
     "player_initiator",
     "quality",
     "scripts",
+    "shaders",
     "shared",
     "sources",
     "tests",
@@ -59,17 +61,19 @@ def component_edge_allowed(kind: str) -> bool:
     return kind in COMPONENT_READ_KINDS
 
 
-def component_registry_failures(entries, exists, root_exists) -> list[str]:
-    """Validate the registry's shape and its public file surface."""
-    if not isinstance(entries, list):
-        return ["architecture/components.json: components must be a list"]
+def component_public_failures(rows, exists, root_exists) -> list[str]:
+    """Validate every component row's public file surface in the module table."""
+    if not isinstance(rows, list):
+        return ["architecture/modules.json: modules must be a list"]
     out: list[str] = []
     seen_ids: set[str] = set()
     seen_public: set[str] = set()
-    for index, row in enumerate(entries):
-        where = "architecture/components.json[%d]" % index
+    for index, row in enumerate(rows):
+        where = "architecture/modules.json[%d]" % index
         if not isinstance(row, dict):
-            out.append("%s: a component is an object" % where)
+            out.append("%s: a module is an object" % where)
+            continue
+        if row.get("kind") != "component":
             continue
         cid = row.get("id")
         if not isinstance(cid, str) or not COMPONENT_ID.fullmatch(cid):
@@ -81,10 +85,6 @@ def component_registry_failures(entries, exists, root_exists) -> list[str]:
             out.append("%s: duplicate component id %s" % (where, cid))
         if cid:
             seen_ids.add(cid)
-        scope = row.get("scope")
-        if not isinstance(scope, str) or scope not in SCOPES:
-            out.append("%s: component scope must be one of %s" % (
-                where, "|".join(SCOPES)))
         public = row.get("public")
         if not isinstance(public, list) or not public:
             out.append("%s: component public surface is empty" % where)
@@ -119,20 +119,20 @@ def component_registry_failures(entries, exists, root_exists) -> list[str]:
 
 
 def check_components(failure: Failure) -> None:
-    """The registry exists, is readable and names only real public files."""
+    """The module table's component rows name only real public files."""
     try:
-        data = json.loads(COMPONENTS.read_text(encoding="utf-8"))
+        data = json.loads(MODULES.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        failure.add("missing architecture/components.json: the component registry")
+        failure.add("missing architecture/modules.json: the module table")
         return
     except (OSError, ValueError) as exc:
-        failure.add("architecture/components.json is unreadable: %s" % exc)
+        failure.add("architecture/modules.json is unreadable: %s" % exc)
         return
     if not isinstance(data, dict):
-        failure.add("architecture/components.json must hold an object")
+        failure.add("architecture/modules.json must hold an object")
         return
-    failure.extend(component_registry_failures(
-        data.get("components"),
+    failure.extend(component_public_failures(
+        data.get("modules"),
         lambda path: (ROOT / path).is_file(),
         lambda cid: (ROOT / cid).is_dir(),
     ))

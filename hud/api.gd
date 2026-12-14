@@ -1,9 +1,7 @@
 extends CanvasLayer
-## Scope: process
 ## Desktop HUD: the idle offer's hint, the centred prompt a headset uses instead, and a bottom-left
 ## controls/cue list. It lives for the process and resets on every world close.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -68,6 +66,8 @@ var _toast_timer: Timer = null
 var _captions: Dictionary = {}
 ## Cached captions_on_top so the per-frame caption tick never rereads settings.json.
 var _captions_on_top := false
+## The live world root the HUD reads its own game facts from; null outside a world.
+var _game: Node = null
 ## The live act state name the entry last reported, so a caption that appears mid-act is placed.
 var _act_state := "IDLE"
 ## The one "Dance Mod uses Y" note is shown once per world.
@@ -183,6 +183,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	CHANGE.off_changed(Callable(self, "apply_settings"))
+	_game = null
 
 
 ## Refresh the two settings the HUD caches.
@@ -191,7 +192,8 @@ func apply_settings() -> void:
 	_apply_caption_top()
 
 
-func on_world(_host: Node) -> void:
+func on_world(host: Node) -> void:
+	_game = host
 	_dance_hint_shown = false
 	hide_all()
 
@@ -200,6 +202,7 @@ func on_world_closed() -> void:
 	_act_state = "IDLE"
 	set_inventory_hidden(false)
 	hide_all()
+	_game = null
 
 
 ## The player exists: one key note per world. The act key is the one control the player has to
@@ -236,14 +239,14 @@ func caption_tick(act_state: String) -> void:
 func toast(text: String, seconds := 4.0) -> void:
 	if text.is_empty():
 		return
-	WORLD.menu().show_toast(self, text, seconds)
+	_show_toast(text, seconds)
 
 
 ## integration: the anatomy status line, two seconds unless the caller says otherwise. An
 ## out-of-tree HUD has no toast line.
 func anatomy_status(text: String, seconds := 2.0) -> void:
 	if is_inside_tree():
-		WORLD.menu().show_toast(self, text, seconds)
+		_show_toast(text, seconds)
 
 
 ## Words in the game's prompt style: light ink, dark outline, no shadow.
@@ -435,7 +438,7 @@ func hint(text: String, key_label: String) -> void:
 ## card and gets the centred prompt. The card is told the same words every frame so it can fade, so
 ## a steady frame builds nothing.
 func offer_hint(text: String, key_label: String, delta: float) -> void:
-	if WORLD.headset_view():
+	if _headset():
 		_card_off(CARD_HIDE_DELTA)
 		if text.is_empty():
 			hide_prompt()
@@ -624,7 +627,31 @@ func _act_key_label() -> String:
 ## True while the bundled Dance Mod is on. It is another pack, so the game's mods host answers;
 ## the host is looked up rather than assumed.
 func _dance_mod_active() -> bool:
-	return WORLD.mods().active("dance_mod")
+	var mods := get_node_or_null("/root/Mods")
+	if not is_instance_valid(mods) or not mods.has_method("is_active"):
+		return false
+	return bool(mods.call("is_active", "dance_mod"))
+
+
+## True while the game's host reports a headset.
+func _headset() -> bool:
+	return is_instance_valid(_game) and _game.get("headset_view") == true
+
+
+## The game's inventory node; null when the world has none.
+func _inventory() -> Node:
+	if not is_instance_valid(_game):
+		return null
+	var node: Variant = _game.get("inventory")
+	return node as Node if node is Node and is_instance_valid(node) else null
+
+
+## The canvas layer a quick-slot bar draws on; null without one.
+func _hotbar_layer(bar: Node) -> CanvasLayer:
+	if not is_instance_valid(bar):
+		return null
+	var layer: Variant = bar.get("_hud")
+	return layer as CanvasLayer if layer is CanvasLayer and is_instance_valid(layer) else null
 
 
 ## The auto shape's display label, from the raw generator value in the act view.
@@ -693,34 +720,52 @@ func act_inventory(hidden: bool) -> void:
 ## Hide or restore the game's quick-slot card for the act. Idempotent, and it gives back exactly
 ## the state it found, so a start that failed early runs the same call.
 func set_inventory_hidden(hidden: bool) -> void:
-	var briefcase := WORLD.inventory()
-	var bar: Variant = briefcase.hotbar()
+	var inventory := _inventory()
 	if hidden:
 		if _inventory_hidden:
 			return
 		_inventory_hidden = true
-		_inventory_hud_saved = briefcase.hud_hidden()
-		briefcase.set_hud_hidden(true)
+		if not is_instance_valid(inventory):
+			return
+		var bar := _hotbar(inventory)
+		_inventory_hud_saved = inventory.get("hud_hidden") == true
+		if inventory.get("hud_hidden") != null:
+			inventory.set("hud_hidden", true)
 		if is_instance_valid(bar):
-			_inventory_hotbar_visible = briefcase.hotbar_visible(bar)
-			var layer: CanvasLayer = briefcase.hotbar_layer(bar)
+			_inventory_hotbar_visible = bar.get("visible") == true
+			var layer := _hotbar_layer(bar)
 			if layer != null:
 				_inventory_hud_layer_visible = layer.visible
-			briefcase.set_hotbar_layer_visible(bar, false)
-			briefcase.set_hotbar_visible(bar, false)
+			if bar.has_method("set_hud_visible"):
+				bar.call("set_hud_visible", false)
+			if bar.get("visible") != null:
+				bar.set("visible", false)
 		return
 	if not _inventory_hidden:
 		return
-	briefcase.set_hud_hidden(_inventory_hud_saved)
-	if is_instance_valid(bar):
-		briefcase.set_hotbar_visible(bar, _inventory_hotbar_visible)
-		var layer: CanvasLayer = briefcase.hotbar_layer(bar)
-		if layer != null:
-			layer.visible = _inventory_hud_layer_visible
-	# Let the inventory re-evaluate its own HUD state after restoring `hud_hidden`: a stale saved
-	# layer flag from a bed/menu start must not keep the quick slots hidden.
-	briefcase.place_hotbar()
+	if is_instance_valid(inventory):
+		var bar := _hotbar(inventory)
+		if inventory.get("hud_hidden") != null:
+			inventory.set("hud_hidden", _inventory_hud_saved)
+		if is_instance_valid(bar):
+			if bar.get("visible") != null:
+				bar.set("visible", _inventory_hotbar_visible)
+			var layer := _hotbar_layer(bar)
+			if layer != null:
+				layer.visible = _inventory_hud_layer_visible
+		# Let the inventory re-evaluate its own HUD state after restoring `hud_hidden`: a stale
+		# saved layer flag from a bed/menu start must not keep the quick slots hidden.
+		if inventory.has_method("_place_hotbar"):
+			inventory.call("_place_hotbar")
 	_inventory_hidden = false
+
+
+## The inventory's quick-slot bar; null without one.
+func _hotbar(inventory: Node) -> Node:
+	if not is_instance_valid(inventory):
+		return null
+	var bar: Variant = inventory.get("hotbar")
+	return bar as Node if bar is Node and is_instance_valid(bar) else null
 
 
 ## True while the act has the quick-slot card hidden.

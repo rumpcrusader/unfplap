@@ -1,4 +1,4 @@
-"""Single-place wiring: one `wire` per facade, called once by its scope root.
+"""Single-place wiring: one `wire` per facade, called once by its lifetime root.
 
 Each rule is a pure function over a path and its text so ``fixtures.py`` can drive both directions;
 the ``check_*`` wrapper only feeds the real tree into them.
@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from .context import ROOT, SERVICES, facade_for, facade_scope, read_text, shipped_sources
+from .context import ROOT, SERVICES, facade_for, facade_lifetime, read_text, shipped_sources
 from .failure import Failure, rel
 from .text import (
     INFERRED_VAR,
@@ -20,9 +20,9 @@ from .text import (
 )
 
 MOD_PREFIX = "res://mods/unfplap/"
-# The one root per scope: the entry constructs and wires every process and World service. `tests/`
-# and `tools/` are not shipped, so they never reach this map.
-ROOT_FOR_SCOPE = {"process": "main.gd", "world": "main.gd"}
+# The one root per lifetime: the entry constructs and wires every process- and world-lifetime
+# service. `tests/` and `tools/` are not shipped, so they never reach this map.
+ROOT_FOR_LIFETIME = {"process": "main.gd", "world": "main.gd"}
 # The composition verbs each root may call. The entry constructs, wires, names and attaches; it
 # binds the Act and initiator factories and connects a service's events, and `bind` injects the
 # process peers that the older services take after construction.
@@ -66,9 +66,9 @@ def facade_map() -> dict[str, str]:
     return {f"{sid}/{facade_for(sid)}": sid for sid in SERVICES}
 
 
-def facade_scopes() -> dict[str, str]:
-    """Facade path -> declared scope."""
-    return {f"{sid}/{facade_for(sid)}": facade_scope(sid) for sid in SERVICES}
+def facade_lifetimes() -> dict[str, str]:
+    """Facade path -> module lifetime."""
+    return {f"{sid}/{facade_for(sid)}": facade_lifetime(sid) for sid in SERVICES}
 
 
 def type_map(text: str) -> dict[str, str]:
@@ -119,11 +119,11 @@ def wire_defined(text: str) -> bool:
     return bool(WIRE_DEFINITION.search(mask_comments(text)))
 
 
-def wire_calls(text: str, scopes: dict[str, str] | None = None) -> list[tuple[int, str, str]]:
+def wire_calls(text: str, lifetimes: dict[str, str] | None = None) -> list[tuple[int, str, str]]:
     """(line, receiver, facade path) for every `<receiver>.wire(` that wires a facade."""
     masked = mask_comments(text)
     types = type_map(text)
-    scopes = facade_scopes() if scopes is None else scopes
+    lifetimes = facade_lifetimes() if lifetimes is None else lifetimes
     lines = masked.splitlines()
     out: list[tuple[int, str, str]] = []
     for match in WIRE_CALL.finditer(masked):
@@ -134,7 +134,7 @@ def wire_calls(text: str, scopes: dict[str, str] | None = None) -> list[tuple[in
         if not receiver:
             continue
         target = types.get(receiver, "")
-        if target not in scopes:
+        if target not in lifetimes:
             continue
         out.append((line, receiver, target))
     return out
@@ -143,32 +143,32 @@ def wire_calls(text: str, scopes: dict[str, str] | None = None) -> list[tuple[in
 # --------------------------------------------------------------------------- rule 1: one wire
 
 
-def wire_call_failures(path: str, text: str, scopes: dict[str, str] | None = None,
+def wire_call_failures(path: str, text: str, lifetimes: dict[str, str] | None = None,
                        roots: dict[str, str] | None = None) -> list[str]:
-    """A facade's `wire` is called by its scope's root and by no other file."""
-    scopes = facade_scopes() if scopes is None else scopes
-    roots = ROOT_FOR_SCOPE if roots is None else roots
+    """A facade's `wire` is called by its lifetime's root and by no other file."""
+    lifetimes = facade_lifetimes() if lifetimes is None else lifetimes
+    roots = ROOT_FOR_LIFETIME if roots is None else roots
     out: list[str] = []
-    for line, receiver, target in wire_calls(text, scopes):
-        scope = scopes[target]
-        root = roots.get(scope, "")
+    for line, receiver, target in wire_calls(text, lifetimes):
+        lifetime = lifetimes[target]
+        root = roots.get(lifetime, "")
         if path == root:
             continue
         out.append(
-            "%s:%d calls %s.wire(); only %s wires a %s service" % (path, line, receiver, root,
-                                                                   scope))
+            "%s:%d calls %s.wire(); only %s wires a %s-lifetime service" % (path, line, receiver, root,
+                                                                   lifetime))
     return out
 
 
 def wire_sites_failures(sites: dict[str, list[str]], definitions: list[str],
-                        scopes: dict[str, str] | None = None,
+                        lifetimes: dict[str, str] | None = None,
                         roots: dict[str, str] | None = None) -> list[str]:
-    """Every facade that defines `wire` is wired exactly once, by its scope root."""
-    scopes = facade_scopes() if scopes is None else scopes
-    roots = ROOT_FOR_SCOPE if roots is None else roots
+    """Every facade that defines `wire` is wired exactly once, by its lifetime root."""
+    lifetimes = facade_lifetimes() if lifetimes is None else lifetimes
+    roots = ROOT_FOR_LIFETIME if roots is None else roots
     out: list[str] = []
     for target in sorted(set(definitions) | set(sites)):
-        root = roots.get(scopes.get(target, ""), "")
+        root = roots.get(lifetimes.get(target, ""), "")
         found = sites.get(target, [])
         if target not in definitions:
             out.append("%s is wired but defines no wire()" % target)

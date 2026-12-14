@@ -7,13 +7,11 @@ import re
 from .components import component_edge_allowed, component_target_kind
 from .context import (
     ARCH,
-    ACT_ROOT,
     EXCEPTIONS,
     ROOT,
     SERVICES,
     Owner,
     component_table,
-    is_node_contract,
     load_json,
     owner_of,
     read_text,
@@ -29,18 +27,13 @@ from .imports import (
 )
 from .text import _code_lines
 
-# Service files another owner may extend or preload as a documented extension point. The source
-# base is a provider contract, not a second facade; the anatomy locator is the node tree's public
-# entry the entry constructs and hands to the roster, the nodes and the Act.
-PUBLIC_SERVICE_FILES = {"body_change/source.gd"}
-PUBLIC_NODE_FILES = {"anatomy/api.gd"}
-# Base-game imports are direct in a service or component. Shared code takes values, and the act and
-# the node trees read through service facades and node contracts; a `game.gd` accessor is refused by
+# The gate is still wider than the documented Core-only rule: any service or component may import
+# the base game until the migration tightens it. Shared code takes values, and the act and the nodes
+# read through service facades and node contracts; a `game.gd` accessor is refused by
 # `game_access.py`, not by the import rule.
 BASE_GAME_OWNERS = ("service", "component")
 
 # The Act node is the only file of the act tree another owner may name; the rest are its parts.
-ACT_NODE = ACT_ROOT + "/node.gd"
 # The log sink: each file's `L` is a view handle, never a preload const another file re-exports.
 LOG_MODULE = "shared/log.gd"
 
@@ -75,19 +68,14 @@ def edge_kind(src: str, tgt: str) -> tuple[str, Owner | None, Owner | None]:
         public = component.public if component is not None else frozenset()
         return component_target_kind(tgt, public), so, to
     if to.kind == "service":
-        if tgt in PUBLIC_SERVICE_FILES:
-            return "service", so, to
         return ("service-private" if to.private else "service"), so, to
     if to.kind == "shared":
         return "shared", so, to
-    # A node tree or the act tree is public only through its contract; the files below it are its
-    # own parts.
+    # A node or the act module is public only through its `public` files; the rest are its parts.
     if to.kind == "node":
-        if is_node_contract(tgt) or tgt in PUBLIC_NODE_FILES:
-            return "node", so, to
-        return "node-private", so, to
+        return ("node-private" if to.private else "node"), so, to
     if to.kind == "act":
-        return ("act" if tgt == ACT_NODE else "act-private"), so, to
+        return ("act-private" if to.private else "act"), so, to
     if to.kind == "orchestrator":
         return "host", so, to
     return "external", so, to
@@ -102,8 +90,9 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
     # A component is public only through its reviewed files; every other file is private.
     if kind == "component-private":
         return False, kind, so, to
-    # A service or component reads the base game where it uses it. Shared code and the act/node
-    # trees read through facades and contracts.
+    # The gate still permits any service or component to read the base game; the documented rule
+    # is Core-only and the migration has not tightened this yet. Shared code and the act/nodes read
+    # through facades and contracts.
     if kind == "game" and (so is None or so.kind not in BASE_GAME_OWNERS):
         return False, kind, so, to
     if so is None or to is None:
@@ -128,16 +117,16 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
                 and to.id in ("config", "world"):
             return True, kind, so, to
         return False, kind, so, to
-    # A node tree reads service facades, shared data, its own files and another tree's files. It
+    # A node reads service facades, shared data, its own files and another node's files. It
     # never reads another service's private file or the act's parts.
     if so.kind == "node":
         if kind in ("self", "service", "service-private", "node", "node-private",
                     "shared", "component"):
             return True, kind, so, to
         return False, kind, so, to
-    # The act tree reads service facades and their typed helpers, node trees, components, shared
-    # data and its own parts. It never reads another service's internals across a scope boundary;
-    # the cross-scope rule names that edge.
+    # The act node reads service facades and their typed helpers, nodes, components, shared
+    # data and its own parts. It never reads another service's internals across a lifetime boundary;
+    # the cross-side rule names that edge.
     if so.kind == "act":
         if kind in ("self", "service", "service-private", "node", "node-private",
                     "shared", "component"):
@@ -155,7 +144,7 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
         if so.id == "config" and to.kind in ("service", "node", "act") and to.id != "config":
             return False, "layer", so, to
         if kind in ("self", "service", "shared", "component"):
-            # The two process statics do not read each other's facade.
+            # Config and world do not read each other's facade.
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to
             return True, kind, so, to
@@ -225,8 +214,9 @@ def scan_violations() -> list[dict[str, str]]:
             "expires": "next-review",
         }
         if row_kind == "game-import":
-            row["reason"] = ("base-game import outside a service or component; shared, the act "
-                             "and the node trees keep their facades")
+            row["reason"] = ("base-game import outside a service or component; the gate is still "
+                             "wider than the Core-only rule, and shared/act/nodes keep their "
+                             "contracts")
             row.pop("expires", None)
         found[(src, tgt, row_kind)] = row
     for row in scan_reexports():

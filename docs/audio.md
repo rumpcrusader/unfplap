@@ -1,7 +1,8 @@
 # Act audio
 
 The act audio service is the one authority on what an act sounds like: the pack foley layer, the
-game's own breath and climax voice, and the policy that mutes her Ponese audio. It owns the
+game's own breath and climax voice, and the policy that mutes her Ponese audio. It is a Feature
+service with process lifetime. It owns the
 process-lifetime playback pools and the per-act handle that every act module calls. The outside-act
 flank smack is an audio cue too, folded in as a private module rather than a second sound service.
 

@@ -226,7 +226,7 @@ func _check_api_node() -> void:
 	check(returned == node, "_add_node returns the node it attached")
 	check(node.name == "UnfplapApi" and node.get_parent() == builder,
 		"_add_node names and parents the API node")
-	check(not node.is_in_group("unfplap_world"), "the API node is not a world service")
+	check(not node.is_in_group("unfplap_world"), "the API node is not in the world group")
 	check(not (builder.get("_services") as Array).has(node),
 		"the API node is not in the broadcast list")
 	builder.free()
@@ -290,7 +290,7 @@ func _check_build() -> void:
 	check(not (entry.act_lock is Node), "the act lock is a plain object")
 	check(entry.act_lock is ACT_LOCK, "the entry owns the act lock")
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
-	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not a world service")
+	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not in the world group")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")
 	# The act's successful start is the world integrations' act-start hook (the worn-garment
 	# undress rides it), so the entry must forward it on the factory's act.

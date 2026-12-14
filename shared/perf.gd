@@ -1,7 +1,6 @@
 extends RefCounted
 ## Service: perf
 ## Contract: this header, frozen; edit only with the user's approval
-## Scope: process
 ## Import: shared/perf.gd
 ## The mod's only profiler: one window a second, one open-frame stack and one corner panel.
 

@@ -5,12 +5,39 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 
 ## A bound scene whose eye is in a headset, which has no corner card.
 class FakeHeadset extends Node:
 	var headset_view := true
+
+
+## The game's quick-slot bar: its visibility and the layer it draws on.
+class FakeHotbar extends Control:
+	var _hud: CanvasLayer = null
+	var hud_calls: Array = []
+
+	func set_hud_visible(on: bool) -> void:
+		hud_calls.append(on)
+		if _hud != null:
+			_hud.visible = on
+
+
+## The game's inventory: the quick-slot bar and the HUD flag.
+class FakeInventory extends Node:
+	var inventory: Variant = null
+	var hotbar: Variant = null
+	var hud_hidden := false
+	var placed := 0
+
+	func _place_hotbar() -> void:
+		placed += 1
+
+
+## The world root the HUD reads its own game facts from.
+class FakeGame extends Node:
+	var inventory: Variant = null
+	var headset_view := false
 
 
 
@@ -41,6 +68,7 @@ func run() -> void:
 	_check_controls()
 	_check_form_hint()
 	_check_offer_hint()
+	_check_inventory()
 	_check_card()
 	if failures == 0:
 		print("HUD_PASS")
@@ -267,11 +295,53 @@ func _check_offer_hint() -> void:
 	check(not _card_texts(card).has("Needs a footstool"), "no offer fades the card's row away")
 	var headset := FakeHeadset.new()
 	root.add_child(headset)
-	WORLD.bind_world(headset)
+	hud.call("on_world", headset)
 	hud.call("offer_hint", "Make love", "6", 0.2)
 	check((hud.get("_prompt") as Control).visible, "a headset shows the centred prompt")
-	WORLD.unbind()
+	hud.call("on_world_closed")
 	headset.queue_free()
+	hud.queue_free()
+
+
+## The quick-slot borrow reads the game's inventory directly: hide, idempotent hide, restore, and
+## the world-close restore.
+func _check_inventory() -> void:
+	var hud := HUD.new()
+	root.add_child(hud)
+	var game := FakeGame.new()
+	root.add_child(game)
+	var inventory := FakeInventory.new()
+	root.add_child(inventory)
+	var bar := FakeHotbar.new()
+	root.add_child(bar)
+	var layer := CanvasLayer.new()
+	bar.add_child(layer)
+	bar._hud = layer
+	inventory.hotbar = bar
+	game.inventory = inventory
+	hud.call("on_world", game)
+	hud.set_inventory_hidden(true)
+	check(inventory.hud_hidden, "the direct hide sets the inventory flag")
+	check(not bar.visible, "the direct hide hides the quick-slot bar")
+	check(not layer.visible, "the direct hide hides the bar's layer")
+	check(bar.hud_calls == [false], "the bar's own HUD call runs")
+	hud.set_inventory_hidden(true)
+	check(inventory.placed == 0, "a second hide is idempotent")
+	hud.set_inventory_hidden(false)
+	check(not inventory.hud_hidden, "the restore gives back the inventory flag")
+	check(bar.visible and layer.visible, "the restore gives back the bar and its layer")
+	check(inventory.placed == 1, "the restore lets the inventory re-place its slots")
+	hud.set_inventory_hidden(true)
+	hud.call("on_world_closed")
+	check(not inventory.hud_hidden and bar.visible, "a world close restores the quick slots")
+	hud.call("on_world", null)
+	hud.set_inventory_hidden(true)
+	check(hud.inventory_hidden(), "a hide without a world is recorded")
+	hud.set_inventory_hidden(false)
+	check(not hud.inventory_hidden(), "a restore without a world clears the flag")
+	bar.queue_free()
+	inventory.queue_free()
+	game.queue_free()
 	hud.queue_free()
 
 

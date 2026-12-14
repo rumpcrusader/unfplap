@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .context import ROOT, facade_scope, read_text, shipped_sources
+from .context import ROOT, facade_lifetime, read_text, shipped_sources
 from .failure import Failure, rel
 from .text import _code_lines, line_of
 
@@ -82,14 +82,14 @@ def write_failures(path: str, text: str) -> list[str]:
     return out
 
 
-def process_facade_field_failures(path: str, scope: str, text: str) -> list[str]:
-    """Only config exposes public fields; every other process facade keeps them private.
+def facade_field_failures(path: str, lifetime: str, text: str) -> list[str]:
+    """Only config exposes public fields; every other process-lifetime facade keeps them private.
 
     The mandated `static var C := ...CFG` handle is the one import every consumer carries; it is
     a handle, not a field the facade exposes. The per-file `static var L` log view is the second
     handle and obeys the same rule.
     """
-    if scope != "process" or path == CONFIG_FACADE:
+    if lifetime != "process" or path == CONFIG_FACADE:
         return []
     out: list[str] = []
     for number, line in enumerate(text.splitlines(), start=1):
@@ -123,6 +123,6 @@ def check_config(failure: Failure) -> None:
             failure.extend(write_failures(name, text))
         relative = path.relative_to(ROOT).parts
         if path.name == "api.gd" and len(relative) == 2:
-            failure.extend(process_facade_field_failures(name, facade_scope(path.parent.name),
+            failure.extend(facade_field_failures(name, facade_lifetime(path.parent.name),
                 text))
         failure.extend(nested_facade_failures(name))

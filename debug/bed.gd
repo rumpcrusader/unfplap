@@ -13,38 +13,36 @@ const TRANSPORT_FLOOR_M := 0.5
 
 
 ## The player's current bed, else the bed of the house he is in, else a bed under his feet.
-static func find_bed() -> Node3D:
-	var body: Variant = WORLD.player_rig()
-	if not is_instance_valid(body) or not body is Node3D:
+static func find_bed(player: Node3D) -> Node3D:
+	if not is_instance_valid(player):
 		return null
-	var seat: Variant = body.get("seat")
+	var seat: Variant = player.get("seat")
 	if is_instance_valid(seat):
 		var from_seat := _bed_from_seat(seat)
 		if is_instance_valid(from_seat):
 			return from_seat
-	var home: Node3D = WORLD.house_at((body as Node3D).global_position)
+	var home: Node3D = WORLD.house_at(player.global_position)
 	if is_instance_valid(home):
 		var bed := WORLD.ensure_bed(home, "guest")
 		if bed == null:
 			bed = WORLD.ensure_bed(home, "")
 		if bed != null:
 			return bed
-	var under: Variant = WORLD.bed_under((body as Node3D).global_position)
+	var under: Variant = WORLD.bed_under(player.global_position)
 	return under as Node3D if under is Node3D and is_instance_valid(under) else null
 
 
 ## The BED section of Show data: the bed, Anon's seat, the stock rest's partner and the target's
 ## own cuddle flags, followed by the full cuddle-gate line.
-static func rows(target: Node) -> Array[String]:
+static func rows(player: Node3D, target: Node) -> Array[String]:
 	var out: Array[String] = []
-	var bed := find_bed()
+	var bed := find_bed(player)
 	if not is_instance_valid(bed):
 		out.append("bed=none")
 		return out
-	var body: Variant = WORLD.player_rig()
-	var seat: Variant = body.get("seat") if is_instance_valid(body) else null
+	var seat: Variant = player.get("seat") if is_instance_valid(player) else null
 	out.append("bed=%s at=%s" % [str(bed.name), str(bed.global_position)])
-	out.append("player seat=%s lying=%s" % [_node_name(seat), str(_player_lying())])
+	out.append("player seat=%s lying=%s" % [_node_name(seat), str(_player_lying(player))])
 	var rest := _existing_rest(bed)
 	if not is_instance_valid(rest):
 		out.append("stock rest=not installed")
@@ -57,16 +55,16 @@ static func rows(target: Node) -> Array[String]:
 			str(pony.get_meta("cuddle_active", false)),
 			str(pony.get_meta("couch_cuddle", false)),
 			str(_cuddle_session(pony))])
-		out.append(state_text(pony, rest))
+		out.append(state_text(player, pony, rest))
 	return out
 
 
 ## The wheel action: set the bed up and hand the mare to the stock accept path.
-static func invite(tree: SceneTree, target: Node) -> String:
+static func invite(tree: SceneTree, player: Node3D, target: Node) -> String:
 	if tree == null or not is_instance_valid(target) or not target is Node3D:
 		return "No mare under the crosshair."
 	var pony := target as Node3D
-	var bed := find_bed()
+	var bed := find_bed(player)
 	if not is_instance_valid(bed):
 		return "No bed found in this house."
 	var rest: Node3D = WORLD.bed(bed).stock_rest()
@@ -84,15 +82,15 @@ static func invite(tree: SceneTree, target: Node) -> String:
 		# bed-front height test cannot match her floor.
 		notes.append("grounded=" + PONY.idle(pony))
 		notes.append("front=" + _bring_to_bed(pony, rest))
-	notes.append("player=" + _ensure_player_lying(rest))
-	if _player_lying():
+	notes.append("player=" + _ensure_player_lying(rest, player))
+	if _player_lying(player):
 		# Let the reclined avatar settle before inviting: the snuggle support takes its landing
 		# height from the avatar's hip and head targets.
 		await tree.create_timer(1.2).timeout
 		if not _alive(tree, target, rest):
 			return "Bed cuddle interrupted."
-	notes.append("state=" + state_text(pony, rest))
-	if not _player_lying():
+	notes.append("state=" + state_text(player, pony, rest))
+	if not _player_lying(player):
 		notes.append("Anon must be lying on the bed to cuddle")
 		return _report(pony, false, notes)
 	var accepted := WORLD.bed(rest).accepts(pony)
@@ -127,18 +125,16 @@ static func _existing_rest(bed: Node3D) -> Node3D:
 	return child as Node3D if is_instance_valid(child) else null
 
 
-static func _player_lying() -> bool:
-	var body: Variant = WORLD.player_rig()
-	return is_instance_valid(body) and bool((body as Node).get_meta("couch_sleeping", false))
+static func _player_lying(player: Node3D) -> bool:
+	return is_instance_valid(player) and bool(player.get_meta("couch_sleeping", false))
 
 
 ## Seat Anon and lie him back; the stock sit path still enforces its 3 m reach, so a failed sit
 ## says to step closer instead of teleporting the rig.
-static func _ensure_player_lying(rest: Node3D) -> String:
-	if _player_lying():
+static func _ensure_player_lying(rest: Node3D, player: Node3D) -> String:
+	if _player_lying(player):
 		return "already lying"
-	var body: Variant = WORLD.player_rig()
-	if not is_instance_valid(body):
+	if not is_instance_valid(player):
 		return "no player"
 	var seats: Variant = rest.get("seats") if rest != null else null
 	if not seats is Array or (seats as Array).is_empty():
@@ -146,12 +142,12 @@ static func _ensure_player_lying(rest: Node3D) -> String:
 	var seat: Variant = (seats as Array)[0]
 	if not seat is Node3D or not is_instance_valid(seat):
 		return "bed player seat invalid"
-	if body.get("seat") != seat:
-		if not body.has_method("sit_on"):
+	if player.get("seat") != seat:
+		if not player.has_method("sit_on"):
 			return "player cannot sit"
 		if not PlayerBody.bound().sit_on(seat as Node3D):
 			return "sit failed: move within 3 m of the bed"
-	if not body.has_method("toggle_couch_sleep"):
+	if not player.has_method("toggle_couch_sleep"):
 		return "player cannot lie down"
 	if not PlayerBody.bound().toggle_couch_sleep():
 		return "lie-down failed"
@@ -176,7 +172,7 @@ static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
 		return "no floor beside the bed"
 	pony.global_position = front
 	if pony.get("velocity") != null:
-		WORLD.set_velocity(pony, Vector3.ZERO)
+		pony.set("velocity", Vector3.ZERO)
 	if pony.get("motion_paused") != null:
 		Body.of(pony).set_motion_paused(false)
 	PONY.upright(pony)
@@ -195,7 +191,7 @@ static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
 
 ## The full cuddle gate the old lab printed on Mouse4: the bed, the target's own blockers, the
 ## navigator lease and the player's recline state, one line.
-static func state_text(pony: Node3D, rest: Node3D) -> String:
+static func state_text(player: Node3D, pony: Node3D, rest: Node3D) -> String:
 	var id := PONY.id(pony)
 	var bed: Variant = rest.get("_bed") if rest != null else null
 	var lease := WORLD.navigator(pony)
@@ -257,13 +253,13 @@ static func state_text(pony: Node3D, rest: Node3D) -> String:
 		reasons.append("guest=" + str((guest as Dictionary).get("state", "?")))
 	if not seat_free:
 		reasons.append("seat_busy")
-	if not _player_lying():
+	if not _player_lying(player):
 		reasons.append("player_not_lying")
 	return ("pony=%s bed=%s dist=%.2f eligible=%s player_lying=%s willing=%s mare_fits=%s "
 		+ "seat_free=%s guest=%s sleeper=%s | nav owner=%s target=%s reserved=%s | reasons=%s") % [
 		id, _node_name(bed), dist,
 		str(WORLD.bed(rest).eligible(pony)) if rest != null else "no_rest",
-		str(_player_lying()), str(willing),
+		str(_player_lying(player)), str(willing),
 		str(rest.get("_mare_fits")) if rest != null else "?",
 		str(seat_free),
 		str((guest as Dictionary).get("state", "?")) if guest is Dictionary \

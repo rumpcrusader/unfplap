@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/shared/service.gd"
-## TAILS -- world service. The one owner of tail seating and dock visibility: it follows the
+## The one owner of tail seating and dock visibility: it follows the
 ## roster's adult mares, not the anatomy feature, so showing or hiding her anatomy never changes the
 ## seat. The private seat node does the per-pony work; this facade is the roster's lifecycle
 ## handle and the debug placement editor's typed port.

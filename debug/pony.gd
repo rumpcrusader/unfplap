@@ -38,7 +38,7 @@ static func upright(pony: Node3D) -> void:
 	transform.basis = Basis(Vector3.UP, euler.y) * Basis.from_scale(scale)
 	pony.global_transform = transform
 	if pony.get("velocity") != null:
-		WORLD.set_velocity(pony, Vector3.ZERO)
+		pony.set("velocity", Vector3.ZERO)
 	pony.reset_physics_interpolation()
 
 
@@ -74,7 +74,7 @@ static func clear_busy(pony: Node3D, in_act := false) -> String:
 	if session != null and session.get("blend") != null:
 		blend = float(session.get("blend"))
 	if session != null and (bool(session.get("enabled")) or blend > 0.0):
-		WORLD.affection().end_cuddle(session)
+		session.call("end", true)
 		notes.append("cuddle ended")
 	for meta: String in ["couch_cuddle", "cuddle_active", "sex_aftercare"]:
 		if pony.has_meta(meta):
@@ -88,7 +88,7 @@ static func clear_busy(pony: Node3D, in_act := false) -> String:
 
 ## Clear her busy state and write the bond record that opens the act gate, refusing before any
 ## change when the record cannot save. The romance tier is never touched.
-static func sex_ready(host: Node, pony: Node3D) -> String:
+static func sex_ready(host: Object, pony: Node3D) -> String:
 	if not is_instance_valid(host) or not is_instance_valid(pony):
 		return "No adult mare under the crosshair."
 	var refusal := _record_refusal(pony)
@@ -106,10 +106,16 @@ static func sex_ready(host: Node, pony: Node3D) -> String:
 
 
 ## Whether the lock holds a live act; a host that cannot answer reads false.
-static func _in_act(host: Node) -> bool:
-	if not is_instance_valid(host) or not host.has_method("debug_act_live"):
+static func _in_act(host: Object) -> bool:
+	if not is_instance_valid(host):
 		return false
-	return bool(host.call("debug_act_live"))
+	if host.has_method("debug_act_live"):
+		return bool(host.call("debug_act_live"))
+	if host.has_method("owner"):
+		var owner: Variant = host.call("owner")
+		if is_instance_valid(owner) and owner.has_method("debug_act_live"):
+			return bool(owner.call("debug_act_live"))
+	return false
 
 
 ## The reason the game's bond record cannot be written, or "" when it can.
@@ -128,7 +134,13 @@ static func _record_refusal(pony: Node3D) -> String:
 
 ## The pony's relationship runtime's bonds store, or null when she has none.
 static func _bonds(pony: Node3D) -> Object:
-	return WORLD.relationship().bonds_of(pony)
+	if not is_instance_valid(pony) or not pony.has_meta("relationship_runtime"):
+		return null
+	var runtime: Variant = pony.get_meta("relationship_runtime")
+	if not is_instance_valid(runtime):
+		return null
+	var bonds: Variant = runtime.get("bonds")
+	return bonds as Object if is_instance_valid(bonds) else null
 
 
 ## Write the game's own bond record. The row is the save field the relationship runtime reads;
@@ -137,46 +149,69 @@ static func _bonds(pony: Node3D) -> Object:
 static func _write_record(pony: Node3D, id: String) -> Array[String]:
 	var out: Array[String] = []
 	var bonds := _bonds(pony)
-	var record := WORLD.relationship().record(bonds, id)
-	var before := record.stage
+	if not is_instance_valid(bonds):
+		return ["record=refused: no bonds"]
+	var row: Variant = bonds.call("record_for", id)
+	if not row is Dictionary:
+		return ["record=refused: no row"]
+	var record: Dictionary = row
+	var before := str(record.get("stage", "acquaintance"))
 	if before in KEPT_STAGES:
 		out.append("record=stage %s (kept)" % before)
 	else:
-		record.stage = "dating"
+		record["stage"] = "dating"
 		out.append("record=stage %s -> dating" % before)
-	record.familiarity = maxf(record.familiarity, FAMILIARITY_FLOOR)
-	record.trust = maxf(record.trust, TRUST_FLOOR)
-	record.together_s = maxf(record.together_s, TOGETHER_FLOOR_S)
-	record.plan = {}
-	record.offer = {}
-	record.cooldowns.erase("boundary")
-	record.cooldowns.erase("dating")
-	WORLD.relationship().save_record(bonds, id, record)
+	record["familiarity"] = maxf(float(record.get("familiarity", 0.0)), FAMILIARITY_FLOOR)
+	record["trust"] = maxf(float(record.get("trust", 0.0)), TRUST_FLOOR)
+	record["together_s"] = maxf(float(record.get("together_s", 0.0)), TOGETHER_FLOOR_S)
+	record["plan"] = {}
+	record["offer"] = {}
+	var cooldowns: Variant = record.get("cooldowns", {})
+	if cooldowns is Dictionary:
+		(cooldowns as Dictionary).erase("boundary")
+		(cooldowns as Dictionary).erase("dating")
+		record["cooldowns"] = cooldowns
+	else:
+		record["cooldowns"] = {}
+	bonds.call("_save", id, record)
 	if bonds.has_method("mark_met"):
-		WORLD.relationship().mark_met(bonds, id)
+		bonds.call("mark_met", id)
 	return out
 
 
 ## The game's impressions write one neutral mood and report the mood before and after.
-static func _neutral_mood(host: Node, pony: Node3D, id: String) -> String:
+static func _neutral_mood(host: Object, pony: Node3D, id: String) -> String:
 	if not is_instance_valid(pony):
 		return "no pony"
 	if not is_instance_valid(host):
 		return "no game"
-	if not is_instance_valid(WORLD.world_root()):
+	if not host.has_method("game_root") or not is_instance_valid(host.call("game_root")):
 		return "no game"
-	if WORLD.director().world_context() == null:
-		return "no world context"
-	var before := WORLD.director().impression_mood(id)
+	if not host.has_method("impressions"):
+		return "no impressions"
+	var store: Variant = host.call("impressions")
+	if not store is Node or not is_instance_valid(store):
+		return "no impressions"
+	var impressions := store as Node
+	if not impressions.has_method("profile") or not impressions.has_method("commit"):
+		return "no impressions"
+	var before := _mood(impressions, id)
 	if before.is_empty():
 		before = "neutral"
-	if not WORLD.director().set_impression_mood(id, "neutral",
-			"unfplap-debug-mood:%s:%d" % [id, Time.get_ticks_usec()]):
-		return "no impressions"
-	var after := WORLD.director().impression_mood(id)
+	impressions.call("commit", id, {"mood": "neutral"},
+		"unfplap-debug-mood:%s:%d" % [id, Time.get_ticks_usec()])
+	var after := _mood(impressions, id)
 	if after.is_empty():
 		after = "neutral"
 	return "%s -> %s" % [before, after]
+
+
+## One pony's committed mood; empty when the store has no profile.
+static func _mood(store: Node, id: String) -> String:
+	var profile: Variant = store.call("profile", id)
+	if not profile is Dictionary:
+		return ""
+	return str((profile as Dictionary).get("mood", "neutral"))
 
 
 ## Print the detail block and return the one-line wheel toast.

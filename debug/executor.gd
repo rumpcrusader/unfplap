@@ -186,13 +186,21 @@ func debug_wheel_input(event: InputEvent) -> bool:
 
 ## A world enter or a world close: a wheel opened on a world that is gone closes with it. A world
 ## enter also re-applies the saved tail hide and aim points, which the previous close turned off.
-func on_world(_host: Node) -> void:
+func on_world(game: Node) -> void:
+	host.bind_game(game)
 	close_debug_wheel()
 	_push_tail_hide()
 	_push_aim_points()
 
 
+## The player exists: the host keeps his rig for the actions' direct game reads.
+func on_player(body: Node) -> void:
+	host.bind_player(body as Node3D)
+
+
 func on_world_closed() -> void:
+	host.bind_game(null)
+	host.bind_player(null)
 	close_debug_wheel()
 	_clear_tail_hide()
 	_clear_aim_points()
@@ -217,10 +225,11 @@ func debug_wheel_allowed() -> bool:
 	var tree := get_tree()
 	var viewport: Viewport = get_viewport() if tree != null else null
 	var focus: Control = viewport.gui_get_focus_owner() if viewport != null else null
+	var live := is_instance_valid(host)
 	return TABLE.wheel_gate(L.enabled,
 		DisplayServer.get_name() == "headless",
-		WORLD.ready(),
-		tree != null and tree.paused, WORLD.headset_view(), DisplayServer.window_is_focused(),
+		live and host.player_ready(),
+		tree != null and tree.paused, live and host.headset(), DisplayServer.window_is_focused(),
 		Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, WORLD.menu_open(),
 		focus is LineEdit or focus is TextEdit,
 		Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))

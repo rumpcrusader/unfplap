@@ -4,7 +4,6 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/hud/test_caption.gd
 
 const HUD := preload("res://mods/unfplap/hud/api.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -67,27 +66,13 @@ class NoticeHud extends "res://mods/unfplap/hud/api.gd":
 		super(text, seconds)
 
 
-## The world root the settings facade is bound under.
-class FakeWorld extends Node:
-	pass
-
-
 func run() -> void:
-	# The caption reads the game's own speech setting through the settings facade, so a world is
-	# bound for the whole run.
-	var host := FakeWorld.new()
-	root.add_child(host)
-	WORLD.bind_world(host)
 	_check_caption_conditions()
 	_check_caption_scale()
 	_check_toast_duration()
-	WORLD.bind_world(host)
 	await _check_toast_line()
 	_check_dance_notice()
 	_check_live_settings()
-	WORLD.unbind()
-	root.remove_child(host)
-	host.free()
 	if failures == 0:
 		print("CAPTION_PASS")
 	finish()

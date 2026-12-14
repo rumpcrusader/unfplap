@@ -83,6 +83,9 @@ const state = {
   selectedPackageOutgoing: new Set(),
   expanded: new Set(),
   components: new Set(),
+  modules: new Map(),
+  moduleOrder: [],
+  resourceBox: null,
   selectedSection: null,
   focus: false,
   inspectorOpen: false,
@@ -229,6 +232,8 @@ function setGraph(graph) {
   dom.labels.replaceChildren();
   dom.searchResults.hidden = true;
   state.components = new Set((graph.components || []).map((row) => row.id));
+  state.modules = new Map((graph.modules || []).map((row) => [String(row.id), row]));
+  state.moduleOrder = (graph.modules || []).map((row) => String(row.id));
   buildModel(graph);
   state.expanded = new Set([...state.expanded].filter((id) => state.cards.has(id)));
   state.selected = previous && state.cards.has(previous) ? previous : null;
@@ -320,15 +325,31 @@ function layoutMap() {
 const PACKAGE_HEAD = 34;
 const PACKAGE_PAD = 16;
 const ZONE_GAP = 140;
-const FOUNDATIONAL_PACKAGES = ['config', 'world', 'integrations', 'debug', 'hud', 'entry'];
-const FOUNDATIONAL_ORDER = ['config', 'world', 'integrations', 'debug', 'hud', 'entry'];
-const BUSINESS_LEFT_PACKAGES = ['dialogue', 'audio', 'mares', 'history'];
-const BUSINESS_SPLIT_GAP = 260;
 const BASE_PACKAGES = ['game', 'other'];
+const RESOURCE_BOX_W = 380;
+const RESOURCE_BOX_H = 58;
+
+function moduleFor(key) {
+  const top = String(key).split('/')[0];
+  if (top === 'entry') return state.modules.get('main.gd') || null;
+  return state.modules.get(top) || null;
+}
+
+function layerFor(key) {
+  const row = moduleFor(key);
+  return row ? String(row.layer || '').toLowerCase() : '';
+}
+
+function moduleRank(item) {
+  const key = item.key === 'entry' ? 'main.gd' : item.key.split('/')[0];
+  const index = state.moduleOrder.indexOf(key);
+  return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+}
 
 function layoutPackageMode() {
   state.packageGroups = [];
   state.zoneLines = [];
+  state.resourceBox = null;
   state.sections = clonePackageSections();
   for (const section of state.sections) layoutSection(section);
   const nestedTops = new Set();
@@ -372,62 +393,41 @@ function layoutPackageMode() {
     state.packageGroups = state.packageGroups.filter((group) => !BASE_PACKAGES.includes(group.key));
     state.sections = state.sections.filter((section) => !BASE_PACKAGES.includes(section.key.split('/')[0]));
   }
-  const zones = { shared: [], left: [], right: [], foundational: [], base: [] };
+  const zones = { shared: [], feature: [], core: [], base: [] };
   for (const item of items) {
     const key = item.key.split('/')[0];
-    if (key === 'shared') zones.shared.push(item);
+    const layer = layerFor(key);
+    if (key === 'shared' || layer === 'shared') zones.shared.push(item);
     else if (BASE_PACKAGES.includes(key)) zones.base.push(item);
-    else if (FOUNDATIONAL_PACKAGES.includes(key) || isComponentKey(key)) zones.foundational.push(item);
-    else if (BUSINESS_LEFT_PACKAGES.includes(key)) zones.left.push(item);
-    else zones.right.push(item);
+    else if (layer === 'core') zones.core.push(item);
+    else zones.feature.push(item);
   }
-  const byMembers = (a, b) => itemMembers(b) - itemMembers(a) || (a.order ?? 0) - (b.order ?? 0);
-  zones.left.sort(byMembers);
-  zones.right.sort(byMembers);
-  zones.foundational.sort((a, b) => foundationalRank(a) - foundationalRank(b) || (a.order ?? 0) - (b.order ?? 0));
+  zones.feature.sort((a, b) => moduleRank(a) - moduleRank(b) || (a.order ?? 0) - (b.order ?? 0));
+  zones.core.sort((a, b) => moduleRank(a) - moduleRank(b) || (a.order ?? 0) - (b.order ?? 0));
   zones.base.sort((a, b) => BASE_PACKAGES.indexOf(a.key) - BASE_PACKAGES.indexOf(b.key));
 
   const sharedWidth = rowExtent(zones.shared);
-  const sharedHeight = zones.shared.reduce((height, item) => Math.max(height, item.h), 0);
-  const sharedBottom = LAYOUT_PAD + sharedHeight;
-  const businessTop = (zones.shared.length ? sharedBottom + ZONE_GAP : LAYOUT_PAD);
-
-  const leftWidth = rowExtent(zones.left);
-  const rightWidth = rowExtent(zones.right);
-  const splitGap = zones.left.length && zones.right.length ? BUSINESS_SPLIT_GAP : 0;
-  const businessWidth = leftWidth + splitGap + rightWidth;
-  const businessHeight = [...zones.left, ...zones.right].reduce((height, item) => Math.max(height, item.h), 0);
-  const hasBusiness = zones.left.length > 0 || zones.right.length > 0;
-  const foundationalWidth = rowExtent(zones.foundational);
+  const featureWidth = rowExtent(zones.feature);
+  const coreWidth = rowExtent(zones.core);
   const baseWidth = rowExtent(zones.base);
-  const contentWidth = Math.max(sharedWidth, businessWidth, foundationalWidth, baseWidth);
+  const contentWidth = Math.max(sharedWidth, featureWidth, coreWidth, baseWidth, RESOURCE_BOX_W);
 
+  let y = LAYOUT_PAD;
   if (zones.shared.length) {
-    state.zoneLines.push({ x: LAYOUT_PAD, y: sharedBottom + ZONE_GAP / 2, w: contentWidth });
     const sharedX = LAYOUT_PAD + Math.max(0, (contentWidth - sharedWidth) / 2);
-    placeItemStream(zones.shared, sharedX, LAYOUT_PAD, Infinity);
+    y = placeItemStream(zones.shared, sharedX, y, Infinity).bottom;
   }
-
-  let y = businessTop;
-  if (hasBusiness) {
-    const businessX = LAYOUT_PAD + Math.max(0, (contentWidth - businessWidth) / 2);
-    placeRowFromAnchor(zones.left, businessX + leftWidth, businessTop, 'left');
-    placeRowFromAnchor(zones.right, businessX + leftWidth + splitGap, businessTop, 'right');
-    y = businessTop + businessHeight;
-    if (zones.left.length && zones.right.length) {
-      state.zoneLines.push({
-        x: businessX + leftWidth + splitGap / 2,
-        y: businessTop,
-        w: businessHeight,
-        vertical: true,
-      });
-    }
-  }
-  if (zones.foundational.length) {
+  if (zones.feature.length) {
     y += ZONE_GAP;
     state.zoneLines.push({ x: LAYOUT_PAD, y: y - ZONE_GAP / 2, w: contentWidth });
-    const foundationalX = LAYOUT_PAD + Math.max(0, (contentWidth - foundationalWidth) / 2);
-    y = placeItemStream(zones.foundational, foundationalX, y, Infinity).bottom;
+    const featureX = LAYOUT_PAD + Math.max(0, (contentWidth - featureWidth) / 2);
+    y = placeItemStream(zones.feature, featureX, y, Infinity).bottom;
+  }
+  if (zones.core.length) {
+    y += ZONE_GAP;
+    state.zoneLines.push({ x: LAYOUT_PAD, y: y - ZONE_GAP / 2, w: contentWidth });
+    const coreX = LAYOUT_PAD + Math.max(0, (contentWidth - coreWidth) / 2);
+    y = placeItemStream(zones.core, coreX, y, Infinity).bottom;
   }
   if (zones.base.length) {
     y += ZONE_GAP;
@@ -435,33 +435,22 @@ function layoutPackageMode() {
     const baseX = LAYOUT_PAD + Math.max(0, (contentWidth - baseWidth) / 2);
     y = placeItemStream(zones.base, baseX, y, Infinity).bottom;
   }
+  y += ZONE_GAP;
+  state.zoneLines.push({ x: LAYOUT_PAD, y: y - ZONE_GAP / 2, w: contentWidth });
+  state.resourceBox = {
+    x: LAYOUT_PAD + Math.max(0, (contentWidth - RESOURCE_BOX_W) / 2),
+    y,
+    w: RESOURCE_BOX_W,
+    h: RESOURCE_BOX_H,
+    label: 'assets/ + shaders/ · free resource trees',
+    el: null,
+  };
+  y += RESOURCE_BOX_H;
   state.bounds = { w: LAYOUT_PAD * 2 + contentWidth, h: y + LAYOUT_PAD };
 }
 
 function isComponentKey(key) {
   return state.components.has(key.split('/')[0]);
-}
-
-function foundationalRank(item) {
-  if (isComponentKey(item.key)) return FOUNDATIONAL_ORDER.indexOf('world') + 0.5;
-  return FOUNDATIONAL_ORDER.indexOf(item.key.split('/')[0]);
-}
-
-function itemMembers(item) {
-  const sections = item.sections || [item];
-  return sections.reduce((sum, section) => sum + section.cards.reduce((count, card) => count + card.file.member_count, 0), 0);
-}
-
-function placeRowFromAnchor(items, anchorX, y, direction) {
-  let x = anchorX;
-  for (const item of items) {
-    if (direction === 'left') x -= item.w;
-    item.x = x;
-    item.y = y;
-    placeItemCards(item);
-    if (direction === 'left') x -= GAP;
-    else x += item.w + GAP;
-  }
 }
 
 function rowExtent(items) {
@@ -1123,6 +1112,26 @@ function renderPackages() {
     group.el.style.width = `${group.w}px`;
     group.el.style.height = `${group.h}px`;
   }
+  renderResourceBox();
+}
+
+/* The free resource trees are not modules: one dashed box, no package selection. */
+function renderResourceBox() {
+  const box = state.resourceBox;
+  if (!box) return;
+  if (!box.el) {
+    box.el = elem('div', 'package-box resource-box');
+    const label = elem('div', 'resource-label');
+    label.textContent = box.label;
+    box.el.append(label);
+    dom.packages.append(box.el);
+  } else if (box.el.parentNode !== dom.packages) {
+    dom.packages.append(box.el);
+  }
+  box.el.style.left = `${box.x}px`;
+  box.el.style.top = `${box.y}px`;
+  box.el.style.width = `${box.w}px`;
+  box.el.style.height = `${box.h}px`;
 }
 
 function renderSections() {

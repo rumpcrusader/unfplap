@@ -125,11 +125,11 @@ def check_callable_targets(failure: Failure) -> None:
 
 
 def check_owners(failure: Failure) -> None:
-    """Every shipped `.gd` must belong to a service, a node tree, `shared/` or the entry."""
+    """Every shipped `.gd` must belong to a service, a node, `shared/` or the entry."""
     for path in shipped_sources():
         name = rel(path)
         if owner_of(name) is None:
-            failure.add("%s has no owner: a shipped .gd belongs to a service, to a node tree, to "
+            failure.add("%s has no owner: a shipped .gd belongs to a service, to a node, to "
                         "a component, to shared/ or to main.gd, api.gd" % name)
 
 
@@ -157,7 +157,7 @@ def check_boundaries(failure: Failure) -> None:
                     % (rel(path), line_of(text, match.start()), match.group(0).strip(), instead))
 
     # The world facade answers where and what from the scene alone: it imports the game and the
-    # shared pure modules, never a service facade, a node tree or the entry.
+    # shared pure modules, never a service facade, a node or the entry.
     world = ROOT / "world" / "api.gd"
     if not world.is_file():
         failure.add("missing world/api.gd")
@@ -189,7 +189,7 @@ def entry_shape_failures(path: str, text: str) -> list[str]:
             % (path, line_of(text, match.start())))
     for match in re.finditer(r"\b_new_runtime\b|runtime\.gd|(?<![\w.])runtime\.", text):
         out.append(
-            "%s:%d names the removed runtime (%s); the Act node and the node trees replaced it"
+            "%s:%d names the removed runtime (%s); the Act node and the nodes replaced it"
             % (path, line_of(text, match.start()), match.group(0).strip()))
     return out
 

@@ -7,10 +7,14 @@ data's rows are the ones the owning services expose, so another module carries o
 primitive an action needs. A function outside this service whose reason to exist is debug carries
 the same prefix; a normal view action the tools use keeps its name.
 
-The service is process-scoped, so its Debug blocks work in the main menu as well as in a world.
-It reads a live act through `act_lock` and the Act context; the old offer, initiation and
-negotiation actions are gone. A settings edit closes an open wheel when debug goes off, and both a
-world enter and a world close drop an open wheel.
+The service is Core with process lifetime, so its Debug blocks work in the main menu as well as in
+a world. Its host reads the game's player, world root, inventory, mods registry, world context and
+impressions directly, and the sex-ready helper reads and writes her bond row and mood directly; the
+scene rules it must not duplicate — bed/rest, the
+navigator lease, camera, interactor and the menu gate — stay with `world`. It reads a live act
+through `act_lock` and the Act context; the old offer, initiation and negotiation actions are gone.
+A settings edit closes an open wheel when debug goes off, and both a world enter and a world close
+drop an open wheel.
 
 The debug tail hide is the service's own view: while its switch is on, the service collapses the
 bone chains that draw every loaded pony's tail, so a hidden rig tail cannot show through a merged LOD

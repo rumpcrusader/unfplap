@@ -1,5 +1,5 @@
 extends Node
-## PLAYERINITIATOR -- node, player body. The player's proposal path: what a press would start,
+## The player's proposal path: what a press would start,
 ## where it is, and the hint. No one else writes the idle hint, and no act begins here: the press
 ## only assembles one typed start request and hands it to the lock.
 ##

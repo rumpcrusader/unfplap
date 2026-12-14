@@ -35,7 +35,7 @@ TOOLING_DIRS = ("tools/", "scripts/", ".opencode/", ".github/", "sources/", "dis
 CATEGORIES = ("shipped", "tests", "docs", "tooling")
 DECLARATION = re.compile(r"^\s*(?:@|class_name\b|extends\b|class\b|enum\b|signal\b)")
 FACADE_NAMES = ("api.gd", "service.gd", "node.gd")
-COMPONENT_REGISTRY = Path("architecture") / "components.json"
+MODULE_TABLE = Path("architecture") / "modules.json"
 
 
 def classify(path: str) -> str:
@@ -363,15 +363,17 @@ class Growth:
 		for name, files in groups.items():
 			path = max(files, key=lambda item: files[item])
 			out.append([name, sum(files.values()), "service", path])
-		registry = self.repo / COMPONENT_REGISTRY
+		registry = self.repo / MODULE_TABLE
 		if registry.is_file():
 			try:
-				components = json.loads(registry.read_text(encoding="utf-8"))
+				modules = json.loads(registry.read_text(encoding="utf-8"))
 			except (OSError, ValueError):
-				components = {}
-			for component in components.get("components", []):
-				ident = str(component.get("id", ""))
-				public = [str(item) for item in component.get("public", [])]
+				modules = {}
+			for module in modules.get("modules", []):
+				if module.get("kind") != "component":
+					continue
+				ident = str(module.get("id", ""))
+				public = [str(item) for item in module.get("public", [])]
 				if not ident or not public:
 					continue
 				files = {path: by_path.get(path, 0) for path in public}

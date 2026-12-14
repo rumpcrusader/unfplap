@@ -2,14 +2,13 @@ extends "res://mods/unfplap/debug/action.gd"
 ## Cycle the game's expression faces on the live act or the aimed mare; the act face owns the
 ## spoken-line refusal.
 const HOST := preload("res://mods/unfplap/debug/host.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FACE := preload("res://mods/unfplap/body/face.gd")
 
 var _face_index := -1
 
 
 func run(host: HOST) -> String:
-	if not is_instance_valid(WORLD.player_rig()):
+	if not is_instance_valid(host.player()):
 		return "Player not ready."
 	var aimed := host.aimed_mare()
 	if not aimed.message.is_empty():

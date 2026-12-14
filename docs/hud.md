@@ -1,10 +1,11 @@
 # HUD
 
 The HUD is the mod's one screen surface: the act's text readouts, the control card, the toast line,
-the game caption's act-only move and the act-key notice, plus the borrowed quick-slot card. It is
-process-scoped and resets on a world close. It owns what is on screen and gives back what it
-borrowed. The readiness values behind the readouts belong to the act readiness system, and the
-close window belongs to the afterglow.
+the game caption's act-only move and the act-key notice, plus the borrowed quick-slot card. It is a
+Core service and resets on a world close. It reads the game host's headset flag, the quick-slot
+inventory and the mods registry directly; it owns what is on screen and gives back what it borrowed.
+The readiness values behind the readouts belong to the act readiness system, and the close window
+belongs to the afterglow.
 
 ## The act card
 

@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: process
 ## The conversation surface: the bridge into the game's conversation director, the one bounded model
 ## transport and the channel that carries an act's own lines. It binds the live director on world
 ## ready and clears it on world close, owns the transport for the process, and binds one act's lines

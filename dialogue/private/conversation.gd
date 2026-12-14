@@ -1,10 +1,10 @@
 extends RefCounted
-## The live game-conversation reads and the player's line watch. The process facade owns this
+## The live game-conversation reads and the player's line watch. The dialogue service owns this
 ## module and gives it the node whose tree it reads.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
-## The process service: the tree, the inside-tree test and the scene read's owner.
+## The dialogue service: the tree, the inside-tree test and the scene read's owner.
 var owner: Node = null
 ## The director's player-line fields when the watch began, and the newest line seen since: an old
 ## line left there is not the answer to this request.

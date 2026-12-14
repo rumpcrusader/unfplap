@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/shared/service.gd"
-## MARES -- world service. The one roster over live mares: the scan and its published act-ready
+## The one roster over live mares: the scan and its published act-ready
 ## rows, the durable readiness predicate, the per-mare nodes MareInitiator, Heat and Anatomy, the
 ## identity gate they share, and the heat-to-anatomy wiring that keeps those two unaware of each
 ## other.

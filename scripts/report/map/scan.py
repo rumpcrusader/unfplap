@@ -292,22 +292,27 @@ def _commit() -> str:
         return ""
 
 
-def _component_registry() -> dict[str, dict]:
-    path = ROOT / "architecture" / "components.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, OSError, ValueError):
-        return {}
+def _component_registry(modules: list[dict]) -> dict[str, dict]:
     components: dict[str, dict] = {}
-    for row in data.get("components", []):
-        if not isinstance(row, dict):
+    for row in modules:
+        if row.get("kind") != "component":
             continue
         cid = row.get("id")
         if not isinstance(cid, str) or not cid:
             continue
         public = [path for path in row.get("public", []) if isinstance(path, str)]
-        components[cid] = {"id": cid, "scope": row.get("scope", ""), "public": public}
+        components[cid] = {"id": cid, "public": public}
     return components
+
+
+def _module_registry() -> list[dict]:
+    path = ROOT / "architecture" / "modules.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError):
+        return []
+    rows = data.get("modules", []) if isinstance(data, dict) else []
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def _component_of(rel: str, components: dict[str, dict]) -> str:
@@ -326,7 +331,8 @@ def _build(scope: str) -> dict:
     type_rows: dict[tuple[str, str], dict] = {}
     member_raw_edges: dict[tuple[str, str, str, str, str], dict] = {}
     code_by_source: dict[str, str] = {}
-    components = _component_registry()
+    modules = _module_registry()
+    components = _component_registry(modules)
     spans_by_source: dict[str, tuple[list[int], list[str]]] = {}
     lookup_by_id: dict[str, dict[str, str]] = {}
     line_starts_by_source: dict[str, list[int]] = {}
@@ -544,6 +550,7 @@ def _build(scope: str) -> dict:
         "type_edges": type_edges,
         "member_edges": member_edges,
         "components": sorted(components.values(), key=lambda row: row["id"]),
+        "modules": modules,
         "warnings": warnings,
         "stats": {
             "files": len(files),

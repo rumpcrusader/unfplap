@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: world
 ## The footstool system's entry: the standing reach rule, the case item, the act prop and the
 ## world supply.
 

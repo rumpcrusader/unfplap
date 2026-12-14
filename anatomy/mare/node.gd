@@ -1,5 +1,5 @@
 extends Node
-## ANATOMY -- node, attached to the mare. The optional mare anatomy; it never replaces the body or
+## The optional mare anatomy; it never replaces the body or
 ## the rig. The node owns the controller and the Surface handle; the handle wraps the controller's
 ## surface model (`surface.gd`); the service only resolves the node, and membership is the node the
 ## roster attached. It offers purpose-neutral thrust, opening, wink and fluid verbs, never the act's

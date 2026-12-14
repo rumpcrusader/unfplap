@@ -2,7 +2,8 @@
 
 The config service is the one authority for every global setting, the shipped defaults and the two
 player files, the per-character merge, the settings page and the one change notification every edit
-produces. Every setting is a read-only field on one process-scoped instance; a service imports the
+produces. It is a Core service with process lifetime. Every setting is a read-only field on one
+process-wide instance; a service imports the
 handle as `static var C := preload("res://mods/unfplap/config/api.gd").CFG` and reads the field
 where it is used. The service owns the file and the generic storage behind per-mare profiles; the
 meaning of a consent or participation value belongs to the system that reads it.

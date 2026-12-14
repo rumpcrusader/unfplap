@@ -1,5 +1,4 @@
 extends "res://mods/unfplap/shared/service.gd"
-## Scope: process
 ## The act's sound and the outside-act flank smack: the process playback pool, the base-game breath
 ## and her voice policy, plus the pack layer on the native FlankTouch player.
 
@@ -107,7 +106,7 @@ func _director() -> Node:
 
 
 ## The per-act handle the act modules call: her cues, her breath and the Ponese mute. It no-ops
-## without the world service, which is a suite's construction.
+## without the audio service, which is a suite's construction.
 class ActAudio extends RefCounted:
 	var _world: SELF = null
 	var _pony: Node3D = null

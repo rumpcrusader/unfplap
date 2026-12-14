@@ -55,11 +55,13 @@ zero on failure. Use a parser-based ratchet if complexity gating is wanted.
 ## Architecture gate
 
 The static gate scans the preload graph and enforces the ownership model: every shipped path has an
-owner, the entry is the one composition root for the process and world scopes, game access is direct
-in services and components while the act and node trees keep their facades and `shared/` stays
-game-free, no `game.gd` accessor exists, the top preload block is the dependency manifest, a
+owner, the entry is the one composition root for the process and world lifetimes, every module has
+one row in `architecture/modules.json`, game access is direct in the Core layer by the documented
+rule (the gate still permits any service or component until the migration tightens it), while the
+act and the nodes keep their contracts and `shared/` stays game-free, no `game.gd` accessor exists,
+the top preload block is the dependency manifest, a
 service owns its state behind one typed facade and no file reaches through it, a per-body node is a
-tree's `node.gd` contract plus private modules, a pure table two systems share lives in `shared/`,
+`node.gd` contract plus private modules, a pure table two systems share lives in `shared/`,
 and the act keeps its one state, its one transition per physics step, its finish order and its one
 lock release. File size is reported as a smell, never as a cap.
 

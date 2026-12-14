@@ -50,14 +50,14 @@ from .body_access import (
 )
 from .components import (
     component_edge_allowed,
-    component_registry_failures,
+    component_public_failures,
     component_target_kind,
 )
 from .config import (
     import_failures,
     member_failures,
     nested_facade_failures,
-    process_facade_field_failures,
+    facade_field_failures,
     write_failures,
 )
 from .context import ROOT
@@ -73,23 +73,23 @@ from .game_access import autoload_problems, check_game_accessors
 from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
 from .preloads import preload_block_problems
-from .scope import (
+from .modules import (
     act_factory_failures,
     act_lock_failures,
     attach_failures,
     construction_failures,
-    cross_scope_failures,
-    declaration_failures,
+    cross_side_failures,
     entry_facades,
     entry_name_failures,
     facade_name_failures,
     fixed_name_failures,
     group_failures,
-    node_base_failures,
+    module_table_failures,
+    service_base_failures,
     node_contract_failures,
     node_factory_failures,
     plain_facade_failures,
-    static_state_failures,
+    static_lifetime_failures,
     world_alias_failures,
 )
 from .tests_rules import file_read_row_failures, suite_result_failures
@@ -192,31 +192,81 @@ FILE_READ_CASES = (
     ("stale file-read row", {"tests/act/hands/test_caress.gd": "the areas fixture"},
      {"tests/act/test_node.gd"}, "no such suite"),
 )
-SCOPE_DECL_CASES = (
-    ("scope declaration valid", "extends Node\n## Scope: world\n## A purpose.\n", "alpha", None),
-    ("header sentence valid", "extends RefCounted\n## ALPHA -- world service. Owns things.\n",
-     "alpha", None),
-    ("scope declaration missing field", "extends Node\n## A purpose.\n", "alpha",
-     "missing the ## Scope: field"),
-    ("scope declaration bad scope", "extends Node\n## Scope: pony\n## A purpose.\n", "alpha",
-     "expected one of process|world"),
-    ("header sentence bad scope", "extends RefCounted\n## ALPHA -- pony service.\n", "alpha",
-     "expected one of process|world"),
-    ("scope declaration extra field", "extends Node\n## Scope: world\n## Import: shared/x.gd\n",
-     "alpha", "unknown field ## Import:"),
-    ("scope declaration non-facade", "extends Node\n## Scope: world\n", None,
-     "non-facade carries a declaration field"),
-    ("scope declaration prose", "extends RefCounted\n## Pure: reads only what it is given.\n",
-     None, None),
+def module_rows(overrides=None, drop=(), extra=()) -> list[dict]:
+    """The pure module table a module fixture drives; an override changes one row in place."""
+    rows = [
+        {"id": "main.gd", "kind": "entry", "layer": "core", "lifetime": "process",
+         "public": []},
+        {"id": "api.gd", "kind": "contract", "layer": "core", "lifetime": "process",
+         "public": ["api.gd"]},
+        {"id": "alpha", "kind": "service", "layer": "core", "lifetime": "process",
+         "public": ["alpha/api.gd"]},
+        {"id": "beta", "kind": "component", "layer": "feature", "lifetime": "body",
+         "public": ["beta/a.gd"]},
+        {"id": "act", "kind": "node", "layer": "feature", "lifetime": "act",
+         "public": ["act/node.gd"]},
+        {"id": "heat", "kind": "node", "layer": "feature", "lifetime": "body",
+         "public": ["heat/node.gd"]},
+        {"id": "shared", "kind": "shared", "layer": "shared", "lifetime": "process",
+         "public": []},
+    ]
+    out = [dict(row) for row in rows if row["id"] not in drop]
+    for row in out:
+        if overrides and row["id"] in overrides:
+            row.update(overrides[row["id"]])
+    out.extend(extra)
+    return out
+
+
+MODULE_TABLE_CASES = (
+    ("module table valid", module_rows(), ("alpha",), ("beta",), ("act", "heat"), None),
+    ("module table missing node", module_rows(drop=("heat",)), ("alpha",), ("beta",),
+     ("act", "heat"), "missing module heat"),
+    ("module table duplicate id",
+     module_rows(extra=({"id": "alpha", "kind": "service", "layer": "core",
+                         "lifetime": "process", "public": ["alpha/api.gd"]},)),
+     ("alpha",), ("beta",), ("act", "heat"), "duplicate module id alpha"),
+    ("module table bad kind", module_rows({"alpha": {"kind": "module"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "kind must be one of"),
+    ("module table bad layer", module_rows({"alpha": {"layer": "foundation"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "layer must be one of"),
+    ("module table bad lifetime", module_rows({"alpha": {"lifetime": "body"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "lifetime must be one of"),
+    ("module table service lifetime", module_rows({"alpha": {"lifetime": "body"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "service alpha lifetime must be one of"),
+    ("module table component lifetime", module_rows({"beta": {"lifetime": "world"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "component beta lifetime must be one of"),
+    ("module table service public",
+     module_rows({"alpha": {"public": ["alpha/facade.gd"]}}),
+     ("alpha",), ("beta",), ("act", "heat"), "public must name exactly one alpha/api.gd"),
+    ("module table component public",
+     module_rows({"beta": {"public": []}}),
+     ("alpha",), ("beta",), ("act", "heat"), "component beta public surface is empty"),
+    ("module table removed facade field",
+     module_rows({"alpha": {"facade": "alpha/api.gd"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "facade is no longer a field"),
+    ("module table node public",
+     module_rows({"act": {"public": []}}),
+     ("alpha",), ("beta",), ("act", "heat"), "node act public must name its node.gd"),
+    ("module table contract public",
+     module_rows({"api.gd": {"public": []}}),
+     ("alpha",), ("beta",), ("act", "heat"), "api.gd must be the core cross-mod contract"),
+    ("module table node lifetime", module_rows({"act": {"lifetime": "body"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "expected act"),
+    ("module table unknown", module_rows(extra=({"id": "gamma", "kind": "node",
+                                                 "layer": "feature", "lifetime": "body"},)),
+     ("alpha",), ("beta",), ("act", "heat"), "unknown module gamma"),
+    ("module table shared layer", module_rows({"shared": {"layer": "feature"}}),
+     ("alpha",), ("beta",), ("act", "heat"), "shared must be the shared-layer"),
 )
-SCOPE_BASE_CASES = (
-    ("scope base world service", "alpha/api.gd", "world", ["shared/service.gd", "Node"], None),
-    ("scope base world canvas", "alpha/api.gd", "world", ["CanvasLayer"], None),
-    ("scope base process refcounted", "alpha/api.gd", "process", ["RefCounted"], None),
-    ("scope base world refcounted", "alpha/api.gd", "world", ["RefCounted"],
+SERVICE_BASE_CASES = (
+    ("service base world-lifetime service", "alpha/api.gd", "world", ["shared/service.gd", "Node"], None),
+    ("service base world canvas", "alpha/api.gd", "world", ["CanvasLayer"], None),
+    ("service base process refcounted", "alpha/api.gd", "process", ["RefCounted"], None),
+    ("service base world refcounted", "alpha/api.gd", "world", ["RefCounted"],
      "must extend Node"),
-    ("scope base act lock", "act_lock/api.gd", "world", ["RefCounted"], None),
-    ("scope base static world", "world/api.gd", "world", ["RefCounted"], None),
+    ("service base act lock", "act_lock/api.gd", "world", ["RefCounted"], None),
+    ("service base static world", "world/api.gd", "world", ["RefCounted"], None),
 )
 FACADE_NAME_CASES = (
     ("facade name api", "alpha/api.gd", None),
@@ -226,7 +276,7 @@ FACADE_NAME_CASES = (
 STATIC_CASES = (
     ("world static var", "alpha/api.gd", "world",
      "static var anatomy: Node = null\n", "declares `static var anatomy`"),
-    ("process static var", "alpha/api.gd", "process",
+    ("process-lifetime static var", "alpha/api.gd", "process",
      "static var instance: Node = null\n", None),
     ("read facade static var", "world/api.gd", "world",
      "static var _game: Node = null\n", None),
@@ -251,15 +301,15 @@ CONSTRUCTION_CASES = (
     ("construction outside its root", "hud/api.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
      "func _ready() -> void:\n\talpha = ALPHA.new()\n",
-     {"alpha/api.gd": "world"}, "only main.gd constructs a world service"),
-    ("process construction in the same root", "main.gd",
+     {"alpha/api.gd": "world"}, "only main.gd constructs a world-lifetime service"),
+    ("process-lifetime construction in the same root", "main.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
      "func _build() -> void:\n\talpha = ALPHA.new()\n",
      {"alpha/api.gd": "process"}, None),
-    ("process construction outside its root", "debug/api.gd",
+    ("process-lifetime construction outside its root", "debug/api.gd",
      'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
      "func _ready() -> void:\n\talpha = ALPHA.new()\n",
-     {"alpha/api.gd": "process"}, "only main.gd constructs a process service"),
+     {"alpha/api.gd": "process"}, "only main.gd constructs a process-lifetime service"),
     ("construction of a node helper", "hud/api.gd",
      'const RECORD := preload("res://mods/unfplap/anatomy/api.gd")\n'
      "func _ready() -> void:\n\tvar record := RECORD.new()\n",
@@ -303,14 +353,14 @@ PLAIN_CASES = (
      "func _build() -> void:\n\tpass\n",
      PLAIN, "does not construct the plain facade"),
 )
-# The entry's attach list is built from preloaded facades: const -> service id, both scopes, and
+# The entry's attach list is built from preloaded facades: const -> service id, both lifetimes, and
 # the plain or unattached facades left out. A const resolved twice was the crash this pins.
 ENTRY_FACADES_CASES = (
     ("entry facades name services",
      'const HUD := preload("res://mods/unfplap/hud/api.gd")\n'
      'const HISTORY := preload("res://mods/unfplap/history/api.gd")\n',
      {"HUD": "hud", "HISTORY": "history"}),
-    ("entry facades are both scopes",
+    ("entry facades are both lifetimes",
      'const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")\n'
      'const MARES := preload("res://mods/unfplap/mares/api.gd")\n',
      {"DIALOGUE": "dialogue", "MARES": "mares"}),
@@ -362,52 +412,52 @@ GROUP_CASES = (
      "unfplap_world", "_attach", None),
     ("group outside the helper", 'const GROUP := "unfplap_world"\n'
      "func _ready() -> void:\n\tadd_to_group(GROUP)\n",
-     "unfplap_world", "_attach", "adds the unfplap_world scope group in _ready()"),
+     "unfplap_world", "_attach", "adds the unfplap_world world group in _ready()"),
     ("group never added", "func _attach(service: Node) -> void:\n\tpass\n",
-     "unfplap_world", "_attach", "never adds the unfplap_world scope group"),
+     "unfplap_world", "_attach", "never adds the unfplap_world world group"),
 )
 CROSS_CASES = (
-    ("cross-scope process facade", "world/x.gd",
+    ("cross-side process-lifetime facade", "world/x.gd",
      {"world/x.gd": "world", "dialogue/api.gd": "process"},
      'const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")\n',
      {"dialogue/api.gd": "process"}, set(), None),
-    ("cross-scope public provider", "act/node.gd",
+    ("cross-side public provider", "act/node.gd",
      {"act/node.gd": "world", "body_change/source.gd": "process"},
      'const SOURCE := preload("res://mods/unfplap/body_change/source.gd")\n',
      {}, set(), None),
-    ("cross-scope private preload", "act/node.gd",
+    ("cross-side private preload", "act/node.gd",
      {"act/node.gd": "world", "dialogue/private/act_lines.gd": "process"},
      'const LINES := preload("res://mods/unfplap/dialogue/private/act_lines.gd")\n',
-     {}, set(), "preloads the process file dialogue/private/act_lines.gd from the world scope"),
-    ("cross-scope process private", "debug/x.gd",
+     {}, set(), "preloads the process file dialogue/private/act_lines.gd from the world side"),
+    ("cross-side process private", "debug/x.gd",
      {"debug/x.gd": "process", "mares/policy.gd": "world"},
      'const POLICY := preload("res://mods/unfplap/mares/policy.gd")\n',
-     {}, set(), "preloads the world file mares/policy.gd from the process scope"),
-    ("cross-scope act contract", "debug/executor.gd",
+     {}, set(), "preloads the world file mares/policy.gd from the process side"),
+    ("cross-side act contract", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/node.gd": "world"},
      'const ACT := preload("res://mods/unfplap/act/node.gd")\n',
      {}, set(), None),
-    ("cross-scope node contract", "debug/executor.gd",
+    ("cross-side node contract", "debug/executor.gd",
      {"debug/executor.gd": "process", "heat/node.gd": "world"},
      'const HEAT := preload("res://mods/unfplap/heat/node.gd")\n',
      {}, set(), None),
-    ("cross-scope public node file", "debug/executor.gd",
+    ("cross-side public node file", "debug/executor.gd",
      {"debug/executor.gd": "process", "anatomy/api.gd": "world"},
      'const CORE := preload("res://mods/unfplap/anatomy/api.gd")\n',
      {}, set(), None),
-    ("cross-scope act part still fails", "debug/executor.gd",
+    ("cross-side act part still fails", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/body/face.gd": "world"},
      'const FACE := preload("res://mods/unfplap/act/body/face.gd")\n',
-     {}, set(), "preloads the world file act/body/face.gd from the process scope"),
-    ("cross-scope act-private exception", "debug/executor.gd",
+     {}, set(), "preloads the world file act/body/face.gd from the process side"),
+    ("cross-side act-private exception", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/types.gd": "world"},
      'const TYPES := preload("res://mods/unfplap/act/types.gd")\n',
      {}, {("debug/executor.gd", "act/types.gd")}, None),
-    ("cross-scope exception is pair-exact", "debug/executor.gd",
+    ("cross-side exception is pair-exact", "debug/executor.gd",
      {"debug/executor.gd": "process", "act/body/face.gd": "world"},
      'const FACE := preload("res://mods/unfplap/act/body/face.gd")\n',
      {}, {("debug/executor.gd", "act/types.gd")},
-     "preloads the world file act/body/face.gd from the process scope"),
+     "preloads the world file act/body/face.gd from the process side"),
 )
 NODE_FACTORY_OWNERS = {"act/node.gd": {"main.gd"}, "heat/node.gd": {"mares/api.gd"}}
 IMPORT_CASES = (
@@ -445,13 +495,13 @@ NODE_FACTORY_CASES = (
      "only mares/api.gd constructs it"),
 )
 NODE_CONTRACT_CASES = (
-    ("node tree has its contract", {"act": ("act/node.gd",)},
+    ("node has its contract", {"act": ("act/node.gd",)},
      ["act/node.gd", "act/states/start.gd"], None),
-    ("node tree without a contract", {"act": ("act/node.gd",)},
+    ("node without a contract", {"act": ("act/node.gd",)},
      ["act/states/start.gd"], "has no node.gd"),
-    ("node tree with a public locator", {"anatomy": ("anatomy/mare/node.gd",)},
+    ("node with a public locator", {"anatomy": ("anatomy/mare/node.gd",)},
      ["anatomy/mare/node.gd", "anatomy/api.gd"], None),
-    ("node tree with a nested facade", {"anatomy": ("anatomy/mare/node.gd",)},
+    ("node with a nested facade", {"anatomy": ("anatomy/mare/node.gd",)},
      ["anatomy/mare/node.gd", "anatomy/mare/api.gd"], "carries a service facade"),
 )
 LOCK_OK = (
@@ -647,37 +697,34 @@ COMPONENT_DOC_CASES = (
     ("component doc valid", ["alpha"], ["alpha.md"], None),
     ("component doc missing", ["alpha"], [], "missing component doc: docs/alpha.md"),
 )
-COMPONENT_REGISTRY_CASES = (
-    ("component registry valid",
-     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+COMPONENT_PUBLIC_CASES = (
+    ("component public valid",
+     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      {"alpha/a.gd"}, {"alpha"}, None),
     ("component duplicate id",
-     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]},
-      {"id": "alpha", "scope": "world", "public": ["alpha/b.gd"]}],
+     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]},
+      {"id": "alpha", "kind": "component", "public": ["alpha/b.gd"]}],
      {"alpha/a.gd", "alpha/b.gd"}, {"alpha"}, "duplicate component id"),
     ("component bad id",
-     [{"id": "Alpha", "scope": "world", "public": ["Alpha/a.gd"]}],
+     [{"id": "Alpha", "kind": "component", "public": ["Alpha/a.gd"]}],
      {"Alpha/a.gd"}, {"Alpha"}, "component id must be lower_snake_case"),
-    ("component bad scope",
-     [{"id": "alpha", "scope": "scene", "public": ["alpha/a.gd"]}],
-     {"alpha/a.gd"}, {"alpha"}, "component scope must be one of"),
     ("component empty public",
-     [{"id": "alpha", "scope": "world", "public": []}],
+     [{"id": "alpha", "kind": "component", "public": []}],
      set(), {"alpha"}, "component public surface is empty"),
     ("component outside root",
-     [{"id": "alpha", "scope": "world", "public": ["beta/a.gd"]}],
+     [{"id": "alpha", "kind": "component", "public": ["beta/a.gd"]}],
      {"beta/a.gd"}, {"alpha"}, "is outside alpha/"),
     ("component missing public",
-     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      set(), {"alpha"}, "public file alpha/a.gd is missing"),
     ("component api facade",
-     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      {"alpha/a.gd", "alpha/api.gd"}, {"alpha"}, "carries api.gd"),
     ("component reserved root",
-     [{"id": "shared", "scope": "world", "public": ["shared/a.gd"]}],
+     [{"id": "shared", "kind": "component", "public": ["shared/a.gd"]}],
      {"shared/a.gd"}, {"shared"}, "is a reserved root"),
     ("component missing root",
-     [{"id": "alpha", "scope": "world", "public": ["alpha/a.gd"]}],
+     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      {"alpha/a.gd"}, set(), "component root alpha/ is missing"),
 )
 COMPONENT_EDGE_CASES = (
@@ -766,7 +813,7 @@ BODY_WRITER_CASES = (
      "func enter_act() -> void:\n\tvar body := Body.new(null)\n", None),
     ("handle built in the act node", "act/node.gd",
      "func _build() -> void:\n\tvar body := Body.new(null)\n", None),
-    ("handle built in a world service",
+    ("handle built in a world-lifetime service",
      "mares/api.gd", "func f(node: Node3D) -> void:\n\tvar body := Body.new(node)\n", None),
     ("player handle built outside the act", "debug/executor.gd",
      "func f(rig: Node3D) -> void:\n\tvar player := PlayerBody.new(rig)\n", None),
@@ -1055,7 +1102,7 @@ BODY_TICK_CASES = (
 # The wiring fixtures share one synthetic world: `alpha/api.gd` is the only facade, `main.gd` its
 # root. Each rule is driven in both directions so a gutted rule fails the self-test.
 WIRE_FACADES = {"alpha/api.gd": "alpha"}
-WIRE_SCOPES = {"alpha/api.gd": "world"}
+WIRE_LIFETIMES = {"alpha/api.gd": "world"}
 WIRE_ROOTS = {"world": "main.gd", "process": "main.gd"}
 ALPHA_IMPORT = 'const ALPHA := preload("res://mods/unfplap/alpha/api.gd")\n'
 WIRE_CALL_CASES = (
@@ -1064,19 +1111,19 @@ WIRE_CALL_CASES = (
      "func _build() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
     ("wire outside its root", "hud/api.gd", "world",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a world service"),
+     "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a world-lifetime service"),
     ("process wire in the same root", "main.gd", "process",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
      "func _build() -> void:\n\talpha = ALPHA.new()\n\talpha.wire()\n", None),
     ("process wire outside its root", "debug/api.gd", "process",
      ALPHA_IMPORT + "var alpha: ALPHA\n"
-     "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a process service"),
+     "func _ready() -> void:\n\talpha.wire()\n", "only main.gd wires a process-lifetime service"),
     ("wire on a local in its root", "main.gd", "world",
      ALPHA_IMPORT + "func _build() -> void:\n"
      "\tvar alpha: ALPHA = ALPHA.new()\n\talpha.wire()\n", None),
     ("wire on a local outside its root", "hud/api.gd", "world",
      ALPHA_IMPORT + "func _ready() -> void:\n"
-     "\tvar alpha: ALPHA = ALPHA.new()\n\talpha.wire()\n", "only main.gd wires a world service"),
+     "\tvar alpha: ALPHA = ALPHA.new()\n\talpha.wire()\n", "only main.gd wires a world-lifetime service"),
 )
 WIRE_SITE_CASES = (
     ("wire called once by its root", {"alpha/api.gd": ["main.gd"]}, ["alpha/api.gd"], None),
@@ -1156,7 +1203,7 @@ PEER_FIELD_CASES = (
      "assigns the peer field _a in on_world_closed()"),
 )
 # A per-act part is built and injected with its act; only a service facade answers to the wire
-# rules. The same text is driven at a part and at a facade so the scope filter is pinned.
+# rules. The same text is driven at a part and at a facade so the lifetime filter is pinned.
 PART_PEER_TEXT = (
     ALPHA_IMPORT + "var _a: ALPHA = null\n"
     "func _init(a: ALPHA = null) -> void:\n\t_a = a\n"
@@ -1257,11 +1304,11 @@ def component_doc_cases() -> int:
 
 
 def component_cases() -> int:
-    """Both directions for the component registry, public surface and read rules."""
+    """Both directions for the component public surface and read rules."""
     failures = 0
-    for label, entries, files, roots, wanted in COMPONENT_REGISTRY_CASES:
-        found = component_registry_failures(
-            entries, lambda path: path in files, lambda cid: cid in roots)
+    for label, rows, files, roots, wanted in COMPONENT_PUBLIC_CASES:
+        found = component_public_failures(
+            rows, lambda path: path in files, lambda cid: cid in roots)
         failures += expect(label, found, wanted)
     for label, path, public, wanted in COMPONENT_EDGE_CASES:
         actual = component_target_kind(path, public)
@@ -1394,8 +1441,8 @@ def statics_cases() -> int:
     """Both directions for the class rule: no static state on a world facade, and `WORLD` names
     only the read facade."""
     failures = 0
-    for label, path, scope, text, wanted in STATIC_CASES:
-        failures += expect(label, static_state_failures(path, scope, text), wanted)
+    for label, path, lifetime, text, wanted in STATIC_CASES:
+        failures += expect(label, static_lifetime_failures(path, lifetime, text), wanted)
     for label, path, text, wanted in WORLD_ALIAS_CASES:
         failures += expect(label, world_alias_failures(path, text), wanted)
     return failures
@@ -1447,17 +1494,18 @@ def reexport_cases() -> int:
     return failures
 
 
-def scope_cases() -> int:
-    """Both directions for every scope rule: a passing fixture and a failing message."""
+def module_cases() -> int:
+    """Both directions for every module rule: a passing fixture and a failing message."""
     failures = 0
     for label, path, wanted in FACADE_NAME_CASES:
         failures += expect(label, facade_name_failures(path), wanted)
-    for label, text, sid, wanted in SCOPE_DECL_CASES:
-        failures += expect(label, declaration_failures("fixture.gd", text, sid), wanted)
-    for label, path, scope, chain, wanted in SCOPE_BASE_CASES:
-        failures += expect(label, node_base_failures(path, scope, chain), wanted)
-    for label, path, text, scopes, wanted in CONSTRUCTION_CASES:
-        failures += expect(label, construction_failures(path, text, scopes), wanted)
+    for label, rows, services, components, nodes, wanted in MODULE_TABLE_CASES:
+        failures += expect(
+            label, module_table_failures(rows, services, components, nodes), wanted)
+    for label, path, lifetime, chain, wanted in SERVICE_BASE_CASES:
+        failures += expect(label, service_base_failures(path, lifetime, chain), wanted)
+    for label, path, text, lifetimes, wanted in CONSTRUCTION_CASES:
+        failures += expect(label, construction_failures(path, text, lifetimes), wanted)
     for label, path, text, expected, wanted in ATTACH_CASES:
         failures += expect(
             label, attach_failures(path, text, expected, "_build"), wanted)
@@ -1476,10 +1524,10 @@ def scope_cases() -> int:
         failures += expect(label, fixed_name_failures("main.gd", text), wanted)
     for label, text, group, helper, wanted in GROUP_CASES:
         failures += expect(label, group_failures("main.gd", text, group, helper), wanted)
-    for label, path, scope_map, text, facades, exceptions, wanted in CROSS_CASES:
+    for label, path, side_map, text, facades, exceptions, wanted in CROSS_CASES:
         failures += expect(
-            label, cross_scope_failures(
-                path, text, scope_map.get, facades, exceptions), wanted)
+            label, cross_side_failures(
+                path, text, side_map.get, facades, exceptions), wanted)
     for label, path, text, wanted in NODE_FACTORY_CASES:
         failures += expect(
             label, node_factory_failures(path, text, NODE_FACTORY_OWNERS), wanted)
@@ -1495,13 +1543,13 @@ def scope_cases() -> int:
 def wiring_cases() -> int:
     """Both directions for every wiring rule: the real tree's shape passes, a break is reported."""
     failures = 0
-    for label, path, scope, text, wanted in WIRE_CALL_CASES:
-        scopes = {"alpha/api.gd": scope}
+    for label, path, lifetime, text, wanted in WIRE_CALL_CASES:
+        lifetimes = {"alpha/api.gd": lifetime}
         failures += expect(
-            label, wire_call_failures(path, text, scopes, WIRE_ROOTS), wanted)
+            label, wire_call_failures(path, text, lifetimes, WIRE_ROOTS), wanted)
     for label, sites, definitions, wanted in WIRE_SITE_CASES:
         failures += expect(
-            label, wire_sites_failures(sites, definitions, WIRE_SCOPES, WIRE_ROOTS), wanted)
+            label, wire_sites_failures(sites, definitions, WIRE_LIFETIMES, WIRE_ROOTS), wanted)
     for label, text, wanted in PEER_PARAM_CASES:
         failures += expect(
             label, peer_param_failures("alpha/api.gd", text, WIRE_FACADES), wanted)
@@ -1575,10 +1623,10 @@ def wiring_case_count() -> int:
     ))
 
 
-def scope_case_count() -> int:
+def module_case_count() -> int:
     return sum(len(cases) for cases in (
-        SCOPE_DECL_CASES,
-        SCOPE_BASE_CASES,
+        MODULE_TABLE_CASES,
+        SERVICE_BASE_CASES,
         FACADE_NAME_CASES,
         STATIC_CASES,
         WORLD_ALIAS_CASES,
@@ -1610,7 +1658,7 @@ def act_case_count() -> int:
 
 
 def component_case_count() -> int:
-    return (len(COMPONENT_DOC_CASES) + len(COMPONENT_REGISTRY_CASES)
+    return (len(COMPONENT_DOC_CASES) + len(COMPONENT_PUBLIC_CASES)
             + len(COMPONENT_EDGE_CASES) + len(COMPONENT_READ_CASES))
 
 
@@ -1673,13 +1721,13 @@ CONFIG_WRITE_CASES = (
     ("dynamic set", 'C.set("pace", 1.0)', 1),
 )
 CONFIG_FIELD_CASES = (
-    ("process public field", "alpha/api.gd", "process", "var target: Node = null\n", 1),
-    ("process private field", "alpha/api.gd", "process", "var _target: Node = null\n", 0),
-    ("world public field", "alpha/api.gd", "world", "var target: Node = null\n", 0),
+    ("process-lifetime public field", "alpha/api.gd", "process", "var target: Node = null\n", 1),
+    ("process-lifetime private field", "alpha/api.gd", "process", "var _target: Node = null\n", 0),
+    ("world-lifetime public field", "alpha/api.gd", "world", "var target: Node = null\n", 0),
     ("config public field", "config/api.gd", "process", "var pace: float = 0.0\n", 0),
     ("config handle import", "audio/api.gd", "process",
      'static var C := preload("res://mods/unfplap/config/api.gd").CFG\n', 0),
-    ("process static public field", "alpha/api.gd", "process",
+    ("process-lifetime public field", "alpha/api.gd", "process",
      "static var peer: Node = null\n", 1),
 )
 CONFIG_FACADE_CASES = (
@@ -1706,8 +1754,8 @@ def config_cases() -> int:
             wanted)
     for label, line, wanted in CONFIG_WRITE_CASES:
         failures += expect_count(label, write_failures("alpha/x.gd", line + "\n"), wanted)
-    for label, path, scope, text, wanted in CONFIG_FIELD_CASES:
-        failures += expect_count(label, process_facade_field_failures(path, scope, text), wanted)
+    for label, path, lifetime, text, wanted in CONFIG_FIELD_CASES:
+        failures += expect_count(label, facade_field_failures(path, lifetime, text), wanted)
     for label, path, wanted in CONFIG_FACADE_CASES:
         failures += expect_count(label, nested_facade_failures(path), wanted)
     return failures
@@ -1763,7 +1811,7 @@ def main() -> int:
     failures += reexport_cases()
     failures += preload_cases()
     failures += game_access_cases()
-    failures += scope_cases()
+    failures += module_cases()
     failures += wiring_cases()
     failures += act_cases()
     failures += body_cases()
@@ -1777,7 +1825,7 @@ def main() -> int:
         len(ALLOWED) + len(FORBIDDEN) + len(GAME_ALLOWED) + len(REEXPORTS)
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
-        + len(PRELOAD_CASES) + INLINE_CASE_COUNT + scope_case_count() + wiring_case_count()
+        + len(PRELOAD_CASES) + INLINE_CASE_COUNT + module_case_count() + wiring_case_count()
         + act_case_count() + body_case_count() + component_case_count()
         + body_access_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)

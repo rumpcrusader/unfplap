@@ -1,5 +1,5 @@
 extends Node
-## HEAT -- node, attached to the mare. The optional cycle: a fact plus a presentation. The initiator
+## The optional cycle: a fact plus a presentation. The initiator
 ## and the act read `phase()` here; the wink and rest it schedules leave as signals, and the mares
 ## roster hands them to her anatomy node, so neither node preloads or polls the other.
 

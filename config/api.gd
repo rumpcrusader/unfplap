@@ -1,5 +1,4 @@
 extends RefCounted
-## Scope: process
 ## Holds the merged player document, the merged cast and the settings page for the process.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
@@ -469,7 +468,7 @@ func _hook_game() -> void:
 	_game_settings = settings
 	if settings.has_signal("changed"):
 		if not _game_change.is_valid():
-			# A weak handle, so the game's own signal never keeps the process service alive past
+			# A weak handle, so the game's own signal never keeps the config service alive past
 			# the tree's teardown.
 			var owner: WeakRef = weakref(self)
 			_game_change = func(_key: String) -> void:

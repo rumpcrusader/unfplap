@@ -12,7 +12,7 @@ from .failure import Failure, rel
 PROJECT_DOCS = ("api", "component", "kiss", "tests", "quality", "vr")
 # Every project doc is required; unlike the allowed set, this list cannot grow or shrink silently.
 REQUIRED_PROJECT_DOCS = PROJECT_DOCS
-# The act and node trees: no facade, but each ships its doc at the tree's name.
+# The act and nodes: no facade, but each ships its doc at the node's name.
 NODE_DOCS = ("act", "anatomy", "heat", "player_initiator", "mare_initiator")
 # A facade's public types carry a `##` note; api.gd's public members are the strict surface.
 PUBLIC_TYPE = re.compile(r"^(?:class|enum)\s+([A-Za-z_]\w*)\b", re.MULTILINE)
@@ -24,7 +24,7 @@ def check_docs(failure: Failure, docs: Path = DOCS, services: list[str] | None =
                node_docs: tuple[str, ...] = NODE_DOCS,
                project_docs: tuple[str, ...] = REQUIRED_PROJECT_DOCS,
                component_docs: tuple[str, ...] = ()) -> int:
-    """Every service ships a non-empty doc named for its directory, every node tree ships its doc,
+    """Every service ships a non-empty doc named for its directory, every node ships its doc,
     every component ships its doc, every required project doc exists, and nothing else is a doc."""
     failures = 0
     services = SERVICES if services is None else services

@@ -1,5 +1,5 @@
 extends RefCounted
-## ACT_LOCK -- world service. The one live act: ownership, serial and lifetime. It is a plain
+## The live act's handle and serial, and the ownership they record. It is a plain
 ## object, not a Node: it needs no tree, callback or per-frame work, and main owns it.
 ##
 ## The lock itself holds a handle and a number: no pose, no consent, no mare rule — those live in the

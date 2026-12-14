@@ -9,4 +9,4 @@ func run(host: HOST) -> String:
 	var target := host.aim()
 	if not is_instance_valid(target) or not target is Node3D or not host.is_act_target(target):
 		return "No adult mare under the crosshair."
-	return DEBUG_PONY.sex_ready(host.owner(), target as Node3D)
+	return DEBUG_PONY.sex_ready(host, target as Node3D)

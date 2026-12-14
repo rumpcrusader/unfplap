@@ -48,7 +48,7 @@ BODY = r"""
 
 <section class="panel">
   <h2>Facade and component sizes
-    <span class="sub">api.gd / service.gd / node.gd and the component registry, at HEAD</span></h2>
+    <span class="sub">api.gd / service.gd / node.gd and the component rows, at HEAD</span></h2>
   <div class="chart-scroll"><svg id="chart-facades"></svg></div>
 </section>
 

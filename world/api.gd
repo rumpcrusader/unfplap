@@ -1,6 +1,5 @@
 extends RefCounted
-## Scope: world
-## The bound world and player, the shared scene rules and the typed views around them.
+## The bound pair, the scene rules the mod shares and the views built on them.
 
 const HOUSE := preload("res://world/buildings/house_interior.gd")
 const AWARENESS := preload("res://world/ai/pony_awareness.gd")
@@ -44,7 +43,7 @@ class Inventory extends INVENTORY_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
 
-## The bound world root's named panels, HUD toast line and stock UI cue.
+## The bound world root's named panels.
 class Menu extends MENU_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
@@ -515,11 +514,6 @@ static func dock_rump_z(body_name: String, y: float) -> float:
 	return _dock_rump_z(body_name, y)
 
 
-## A body's velocity; anything that is not a live Node3D is left alone.
-static func set_velocity(body: Node, value: Vector3) -> void:
-	_set_velocity(body as Node3D, value)
-
-
 ## The chat box refuses while the act holds the controls; open it past that lock.
 static func open_chat() -> bool:
 	if not is_instance_valid(_game) or not is_instance_valid(_player):
@@ -946,12 +940,6 @@ static func _dock_rump_z(body_name: String, y: float) -> float:
 	if not HYBRID_DOCK.RUMP_Z.has(body_name):
 		return NAN
 	return HYBRID_DOCK.rump_z(body_name, y)
-
-
-## Set a body's velocity; a body without the member is left alone.
-static func _set_velocity(body: Node3D, velocity: Vector3) -> void:
-	if is_instance_valid(body):
-		body.set("velocity", velocity)
 
 
 ## The world's chat box; null when the scene has none.

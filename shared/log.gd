@@ -1,7 +1,6 @@
 extends RefCounted
 ## Service: log
 ## Contract: this header, frozen; edit only with the user's approval
-## Scope: process
 ## Import: shared/log.gd
 ## The mod's only log sink: one prefix per line, one shared debug gate, warnings and errors always
 ## on. Each file logs through its own view, declared as

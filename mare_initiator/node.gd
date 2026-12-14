@@ -1,5 +1,5 @@
 extends Node
-## MAREINITIATOR -- node, each act-ready mare. The mare's proactive path: whether to offer, the
+## The mare's proactive path: whether to offer, the
 ## reasoning, the walk and the ask.
 ##
 ## One route per mare, and an act already running only bars the final step — the scan, the reasoning

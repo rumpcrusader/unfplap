@@ -154,10 +154,10 @@ second body source, and the rebuilt part reads it only after the re-point.
 
 ## Game access
 
-`body/` reads the base game directly where it uses it; its presented-body reads do not route
-through the world facade. The navigator view, the scene rest release, the bound player resolution
-and the camera read still go through the world service. A direct read keeps the quiet answer — a
-missing member is a typed zero, never an error.
+`body/` is Core, so it reads the base game directly where it uses it; its presented-body reads do
+not route through the world facade. The navigator view, the scene rest release, the bound player
+resolution and the camera read still go through the world service. A direct read keeps the quiet
+answer — a missing member is a typed zero, never an error.
 
 ## Raw access
 

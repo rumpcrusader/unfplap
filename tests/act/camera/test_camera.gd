@@ -7,20 +7,20 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HYBRID := preload("res://world/characters/hybrid_mare/hybrid_mare.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const MOTION := preload("res://mods/unfplap/act/motion.gd")
+const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
 
 
 

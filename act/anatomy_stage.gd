@@ -12,7 +12,7 @@ extends RefCounted
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const T := preload("res://mods/unfplap/act/types.gd")
-const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
+const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")

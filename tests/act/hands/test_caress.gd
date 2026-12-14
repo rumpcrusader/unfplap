@@ -3,13 +3,15 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/hands/test_caress.gd
 
 const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
-const ARM := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
+const ARM := preload("res://mods/unfplap/poses/hands_reach_plan.gd")
 const PATH := preload("res://mods/unfplap/act/hands/paths/anchors.gd")
 const Coat := preload("res://mods/unfplap/body/coat.gd")
 const SYSTEM := preload("res://mods/unfplap/act/hands/placement.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const FLANK := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const COWGIRL := preload("res://mods/unfplap/act/hands/paths/cowgirl.gd")
+const MISSIONARY := preload("res://mods/unfplap/act/hands/paths/missionary.gd")
+const FACESIT := preload("res://mods/unfplap/act/hands/paths/facesit.gd")
 const ORAL := preload("res://mods/unfplap/act/hands/paths/oral.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
@@ -659,6 +661,27 @@ func run() -> void:
 		check(absf(elevation - float(C.cowgirl_palm_angle_deg)) < 1.0,
 			"the cowgirl fingers rest at the configured angle above the horizontal")
 
+
+	# The face-sit turns her away from his head, so the left hand keeps the left half instead of
+	# crossing to the chain the missionary would read.
+	var missionary_path: Variant = MISSIONARY.new()
+	missionary_path.call("setup", stand_body)
+	var facesit_path: Variant = FACESIT.new()
+	facesit_path.call("setup", stand_body)
+	area_context.lean = 0.0
+	var missionary_left: Array = missionary_path.call("candidates", MODEL.Side.LEFT, area_context)
+	var missionary_right: Array = missionary_path.call("candidates", MODEL.Side.RIGHT, area_context)
+	var facesit_left: Array = facesit_path.call("candidates", MODEL.Side.LEFT, area_context)
+	check(facesit_left.size() == 1, "the face-sit path returns one contact")
+	if facesit_left.size() == 1 and missionary_left.size() == 1 and missionary_right.size() == 1:
+		var facesit_candidate: MODEL.Candidate = facesit_left[0]
+		check(facesit_candidate.point.distance_to(
+			(missionary_right[0] as MODEL.Candidate).point) < 0.02,
+			"the face-sit left hand reads her left side like the missionary right hand")
+		check(facesit_candidate.point.distance_to(
+			(missionary_left[0] as MODEL.Candidate).point) > 0.05,
+			"the face-sit mapping differs from the missionary crossed mapping")
+
 	# The authored spheres are skinned to her body; a torso turn must carry the contacts with it.
 	var anchor_path: Variant = PATH.new()
 	check(bool(anchor_path.call("build_areas", stand_body, stand_body.coat(),
@@ -710,6 +733,10 @@ func run() -> void:
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"the second warm tick builds the other hand's path")
+	var facesit_tick := _tick(warm_ctx.mare, warm_ctx.player)
+	facesit_tick.pose_path = "facesit"
+	check(warm_hands.path(facesit_tick) is FACESIT,
+		"the face-sit view picks the face-sit caress path")
 	check(not warm_hands.any_active(), "warming never latches a caress")
 	warm_hands.tick(warm_tick)
 	check(warm_provider is FLANK

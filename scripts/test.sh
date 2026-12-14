@@ -2,7 +2,7 @@
 # Run headless test suites, in parallel, each with its own throwaway data dir.
 # Prints only the failing suites, then one status line naming them if any failed.
 # Usage: scripts/test.sh                  # every suite (same as --all)
-#        scripts/test.sh <suite|dir>...   # act/pose/test_pose_asset | kiss | act/pose
+#        scripts/test.sh <suite|dir>...   # poses/test_pose_asset | kiss | poses
 #        scripts/test.sh --all            # every suite: the full headless gate
 #        scripts/test.sh --list           # the discovered suites, then exit
 #        scripts/test.sh --self-test      # the harness self-test (a hung fixture must fail), then exit
@@ -64,7 +64,7 @@ fi
 
 # Suites live in tests/ and up to three components below it; the gate owns the discovery, so the
 # list, the runner and the static checks cannot drift. A directory argument is
-# discovery-relative (`act/pose`, not `tests/act/pose`). The manual labs need a live world and are
+# discovery-relative (`poses`, not `tests/poses`). The manual labs need a live world and are
 # not in the gate.
 mapfile -t TESTS < <(python3 "$MOD_DIR/scripts/architecture.py" --list-suites)
 

@@ -6,7 +6,7 @@ extends RefCounted
 ## carry's own rows stand in for the roster's availability there.
 
 const T := preload("types.gd")
-const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
+const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
 const CRADLE_RULES := preload("res://mods/unfplap/shared/cradle_rules.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 

@@ -38,8 +38,8 @@ TEST_FILE_READS = {
     "tests/config/test_document.gd": "the two player files it writes",
     "tests/config/test_file.gd": "the player file it writes",
     "tests/test_api.gd": "docs/api.md",
-    "tests/act/pose/test_pose_bake.gd": "the shipped standing asset bytes",
-    "tests/act/pose/test_pose_edge.gd": "the pose edge JSON fixtures",
+    "tests/poses/assets/test_bake.gd": "the shipped standing asset bytes",
+    "tests/poses/transitions/test_edges.gd": "the pose edge JSON fixtures",
     "tests/act/hands/test_caress.gd": "the areas JSON fixture",
 }
 
@@ -51,7 +51,7 @@ def test_suites() -> list[Path]:
     """The runner's discovery: up to three path components below tests/."""
     return sorted(
         path for path in TESTS.rglob("test_*.gd")
-        if len(path.relative_to(TESTS).parts) <= 3
+        if len(path.relative_to(TESTS).parts) <= 6
     )
 
 

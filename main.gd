@@ -6,6 +6,7 @@ extends Node
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
+const POSES := preload("res://mods/unfplap/poses/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
@@ -40,8 +41,8 @@ const PATHS: Array[String] = [
 	"res://mods/unfplap/act/readiness/thrust.gd",
 	"res://mods/unfplap/shared/preferences.gd",
 	"res://mods/unfplap/dialogue/utterance.gd",
-	"res://mods/unfplap/act/pose/missionary_recipe.gd",
-	"res://mods/unfplap/act/pose/standing_recipe.gd",
+	"res://mods/unfplap/poses/defs/missionary.gd",
+	"res://mods/unfplap/poses/defs/standing.gd",
 ]
 
 var _services: Array[Node] = []
@@ -49,6 +50,7 @@ var _services: Array[Node] = []
 var hud: HUD
 var dialogue: DIALOGUE
 var audio: AUDIO
+var poses: POSES
 var history: HISTORY
 var mares: MARES
 var anatomy: Anatomy
@@ -123,6 +125,7 @@ func _build() -> void:
 	hud = HUD.new()
 	dialogue = DIALOGUE.new()
 	audio = AUDIO.new()
+	poses = POSES.new()
 	history = HISTORY.new()
 	anatomy = Anatomy.new()
 	tails = TAILS.new()
@@ -141,6 +144,7 @@ func _build() -> void:
 	_attach(hud, "UnfplapHUD")
 	_attach(dialogue, "UnfplapDialogue")
 	_attach(audio, "UnfplapAudio")
+	_attach(poses, "UnfplapPoses")
 	_attach(history, "UnfplapHistory")
 	_attach(anatomy, "UnfplapAnatomy")
 	_attach(tails, "UnfplapTails")
@@ -215,7 +219,8 @@ func _remove_player_nodes() -> void:
 
 func _make_act(request: Types.ActStartRequest) -> Node:
 	var audio_act := AUDIO.ActAudio.new(audio)
-	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy)
+	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy,
+		poses)
 	# The successful start runs the world integrations' pack hooks (the worn-garment undress).
 	act.started.connect(Callable(integrations, "act_started"))
 	act.progress.connect(api._on_progress)

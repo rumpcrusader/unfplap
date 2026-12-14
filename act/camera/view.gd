@@ -8,10 +8,9 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CameraPart := preload("res://mods/unfplap/act/camera/camera.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
-const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const PoseTypes := preload("res://mods/unfplap/poses/types.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const MOTION := preload("res://mods/unfplap/act/motion.gd")
+const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 const LOOK_YAW_LIMIT := 0.785398
@@ -228,7 +227,7 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 	_shot_valid = false
 	_shot_offset_bed = Vector3.ZERO
 	var pose_view: Variant = _pose_view
-	var asset: AUTHORED = pose_view.authored as AUTHORED if pose_view != null else null
+	var asset: Variant = pose_view.authored if pose_view != null else null
 	var frame: Variant = pose_view.bed_frame if pose_view != null else null
 	if asset == null or not frame is Transform3D:
 		return fallback

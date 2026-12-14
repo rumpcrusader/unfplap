@@ -17,10 +17,10 @@ from .text import (
 )
 
 ACT_NODE = "act/node.gd"
-POSE_ROOT = "act/pose/"
-POSE_FACADE = "act/pose/session.gd"
+POSE_ROOT = "poses/"
+POSE_FACADE = "poses/session.gd"
 # The pose session's whole surface. The Act requests a pose and reads when it settles; the phase
-# enum never leaves `act/pose/`.
+# enum never leaves `poses/`.
 POSE_SURFACE = ("request", "exit", "update", "present", "steady", "idle", "view")
 POSE_PHASE_TOKENS = (
     "PT.Phase",
@@ -149,18 +149,18 @@ def pose_facade_failures(text: str) -> list[str]:
     """The pose session is the Act's only surface: request, exit, update, present, steady, idle,
     view."""
     return [
-        "act/pose/session.gd is missing %s()" % name
+        "poses/session.gd is missing %s()" % name
         for name in POSE_SURFACE
         if not re.search(r"^func %s\(" % re.escape(name), text, re.MULTILINE)
     ]
 
 
 def phase_leak_failures(path: str, text: str) -> list[str]:
-    """The pose phase is `act/pose/`'s own; the Act never sees it."""
+    """The pose phase is `poses/`'s own; the Act never sees it."""
     if path.startswith(POSE_ROOT):
         return []
     return [
-        "%s names the pose phase (%s); only act/pose/ reads it" % (path, token)
+        "%s names the pose phase (%s); only poses/ reads it" % (path, token)
         for token in POSE_PHASE_TOKENS
         if token in text
     ]
@@ -200,7 +200,7 @@ def check_act(failure: Failure) -> None:
     pose_path = ROOT / POSE_FACADE
     pose_text = read_text(str(pose_path)) if pose_path.is_file() else ""
     if not pose_text:
-        failure.add("missing act/pose/session.gd: it is the pose facade")
+        failure.add("missing poses/session.gd: it is the pose facade")
 
     failure.extend(state_failures(node_text))
     failure.extend(start_gate_failures(start_text))

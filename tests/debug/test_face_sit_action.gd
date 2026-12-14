@@ -5,10 +5,12 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/debug/test_face_sit_action.gd
 
+const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const HOST := preload("res://mods/unfplap/debug/host.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
+const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -16,7 +18,7 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 ## The readiness the cowgirl gate reads, forced ready: its asset is not authored yet, so the gate
 ## needs a double that answers both verdicts without a pose engine.
-class FakeReadiness extends "res://mods/unfplap/act/pose/types.gd".PoseReadiness:
+class FakeReadiness extends "res://mods/unfplap/poses/types.gd".PoseReadiness:
 	func _init() -> void:
 		super(null, null)
 
@@ -33,7 +35,7 @@ class FakeReadiness extends "res://mods/unfplap/act/pose/types.gd".PoseReadiness
 
 ## The pose part the action asks: the live view and one edge request. It is a real pose part type,
 ## so the act's typed context accepts it; every other member is the part's unused surface.
-class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
+class FakePose extends "res://mods/unfplap/poses/types.gd".Pose:
 	var view_id := CATALOG.MISSIONARY
 	var result_code := "ok"
 	var result_reason := ""
@@ -54,6 +56,15 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 		target = target_id
 		return PT.PoseResult.make(result_code, result_reason)
 
+	func place() -> bool:
+		return true
+
+	func refit_placement() -> bool:
+		return true
+
+	func release_placement() -> void:
+		pass
+
 	func request(_pose_id: String) -> bool:
 		return false
 
@@ -63,10 +74,10 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: TYPES.Tick) -> void:
+	func tick(_tick: STEP) -> void:
 		pass
 
-	func present(_tick: TYPES.Tick) -> void:
+	func present(_tick: STEP) -> void:
 		pass
 
 	func steady() -> bool:
@@ -96,7 +107,7 @@ class FakePose extends "res://mods/unfplap/act/pose/types.gd".Pose:
 	func pose_id() -> String:
 		return ""
 
-	func bind(_bindings: PT.PoseBindings) -> void:
+	func bind(_bindings: BINDINGS) -> void:
 		pass
 
 	func tail() -> PT.PoseTail:

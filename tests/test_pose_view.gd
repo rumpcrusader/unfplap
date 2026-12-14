@@ -4,10 +4,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##     --script res://mods/unfplap/tests/test_pose_view.gd
 
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const REGISTRY := preload("res://mods/unfplap/act/pose/registry.gd")
+const REGISTRY := preload("res://mods/unfplap/poses/registry.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
-const PROFILES := ["camera", "hands", "controls", "audio", "afterglow_row", "presentation",
+const PROFILES := ["camera", "hands", "audio", "afterglow_row", "presentation",
 	"contact", "anon", "scene", "modifiers"]
 
 

@@ -52,7 +52,7 @@ first, the eye it lands at and the authored start shot's facing become the rig's
 eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
-mattress. The pose row chooses the camera's base point: the face-sit reads the live act body's eye
+mattress. The pose definition chooses the camera's base point: the face-sit reads the live act body's eye
 once it settles and aims at her live opening, keeping a short standoff so a full lean presses her
 without putting the camera inside her; a missing opening holds the last face view instead of turning
 the eye to her head or back to his mouth. An authored edge holds the source base until the target
@@ -64,8 +64,8 @@ lean off. The scene snapshot gives his spot and
 hers back at the exit; the view gives the camera's own local transform back, and the placement gives
 the eye line and the aim back before it.
 
-The internal cowgirl arrangement is a bed pose with its own authored asset and the missionary
-recipe. Anon is anchored on the bed; her pelvis rides the live shaft by the measured stroke length,
+The internal cowgirl arrangement is a bed pose with its own file, authored asset and the shared
+bed helper. Anon is anchored on the bed; her pelvis rides the live shaft by the measured stroke length,
 from the tip at her entrance to fully seated. Only her front and hind hoof points stay planted: each
 leg bends from the moving root so the hooves hold while the rest of her body rides, and the chest
 takes half the pelvis travel. The pose's bed modifier adds the pelvis pitch and a spine-only rise.
@@ -78,10 +78,11 @@ the sitting placement the face-sit uses. The bed fold colour stays on for the mi
 cowgirl; the face-sit keeps the normal inner-fold and clitoris colours. The face-sit and cowgirl use
 the standing tail aside/up instead of the lying tail lay, so the tail clears the bed and the rump.
 
-A pose change is isolated: the authored edge carries its channels, the live settings group and the
-target row, and every runtime owner the target does not name — the camera lean and shot, the face
+A pose change is isolated: the authored transition carries its channels and the live settings
+group, and every runtime owner the target does not name — the camera lean and shot, the face
 contact, the hands, the anatomy trim, the act-body profile, the modifiers and the pose-node overlay
-— starts clean at the target cut. A fresh pose starts the same way.
+— starts clean at the target cut. A fresh pose starts the same way. Each pose declares its own hand
+path: the face-sit reads her own side instead of the missionary's crossed reach.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
@@ -114,8 +115,9 @@ render-time write. `camera` and `hands` are presentation. `readiness` is the met
 its scoring window, and the afterglow runs the ended meter down on the same frame group. The
 summary is a plain grader Finish calls; it is not a part. `input` is the raw input owner and fills
 the frame's input group; the auto stroke reaches the meter through the same verb a player's stroke
-does. `consent`, `hold`, `stool`, `placement`, `aftercare`, `shape_talk`, `integrations` and `vr`
-are per-act modules. The body session is the Act's body seam: it holds the stable body handles and
+does. `consent`, `hold`, `stool`, `aftercare`, `shape_talk`, `integrations` and `vr` are per-act
+modules; the pose service owns the placement and the per-pose scope. The body session is the Act's
+body seam: it holds the stable body handles and
 the ordered lifecycle, and the body's presentation — face, reactions, kiss, wings and the per-act
 voice — sits behind its one typed handle. The Act node turns the handle's opaque events into the
 one suspend, resume or refresh. The held afterglow presentation and the post-act aftercare are
@@ -167,8 +169,8 @@ scene values and the group each ticking part fills; a group has exactly one writ
 fills the record top-down, from the Act's header through the input verbs to the state and its
 parts, and the render pass hands the same record to the render-time writes. `Context` is the Act's
 private graph of handles, services and parts: the Act fills it and the states read their handles
-from it. A part receives its typed handles at construction or bind; the pose package gets its own
-bounded `PoseBindings` record of those handles and never reads `Context`. It is not the per-frame
+from it. A part receives its typed handles at construction or bind; the pose service gets its own bounded
+`PoseHost` record of those handles and never reads `Context`. It is not the per-frame
 data. A consumer reads another part's values through the owner's typed reads, never through a
 shared record. Consumers outside the act read `shared/act_live.gd`, the snapshot the Act publishes
 at the render boundary from the parts that own each value; nothing outside the act writes it and

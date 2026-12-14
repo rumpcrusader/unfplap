@@ -6,7 +6,7 @@ extends RefCounted
 ## An option here is a pose she may name, not a promise that the scene accepts it: the initiator
 ## runs the same place read on the chosen pose as the act key's press, and only it calls the lock.
 
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 const MODE := "anon_offer"

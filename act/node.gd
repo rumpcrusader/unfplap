@@ -18,9 +18,10 @@ const Live := preload("../shared/act_live.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
 const PoseView := preload("../shared/pose_view.gd")
 const CATALOG := preload("../shared/pose_catalog.gd")
-const PoseSession := preload("pose/session.gd")
-const PoseTypes := preload("pose/types.gd")
-const StandingAnon := preload("pose/standing_anon.gd")
+const POSES := preload("../poses/api.gd")
+const DEFINITIONS := preload("../poses/definitions.gd")
+const POSE_HOST := preload("pose_host.gd")
+const PoseTypes := preload("../poses/types.gd")
 const CameraPart := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
 const ActInput := preload("input.gd")
@@ -30,7 +31,6 @@ const ConsentPart := preload("consent.gd")
 const AfterglowPresentation := preload("afterglow_presentation.gd")
 const ACT_COMMANDS := preload("../shared/act_commands.gd")
 const Stool := preload("stool.gd")
-const Placement := preload("pose/placement.gd")
 const StoolService := preload("../stool/api.gd")
 const Anatomy := preload("../anatomy/api.gd")
 const Readiness := preload("readiness/part.gd")
@@ -79,9 +79,10 @@ var _ctx: T.Context
 var _tick := T.Tick.new()
 ## The typed handles the pose package reads, filled once every body-bound part exists. The pose
 ## session keeps the same record, so a part built before a later handle sees it appear.
-var _pose_bindings: PoseTypes.PoseBindings = null
+var _pose_bindings: POSE_HOST = null
 var _state: T.State
 var _act_lock: ActLock
+var _poses: POSES
 var _live: Live
 var _stool_service: StoolService
 var _anatomy: Anatomy
@@ -133,9 +134,10 @@ const RESUME_ROSTER_GRACE_S := 1.5
 ## factory. `audio` is the per-act handle from the audio service, or null when audio is off.
 func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, history: History,
 		hud: Hud, dialogue: Dialogue, audio: AudioService.ActAudio, stool_service: StoolService,
-		anatomy: Anatomy) -> void:
+		anatomy: Anatomy, poses: POSES) -> void:
 	process_priority = PRESENT_PRIORITY
 	_act_lock = act_lock
+	_poses = poses
 	_stool_service = stool_service
 	_anatomy = anatomy
 	_mare_id = request.mare_id
@@ -269,7 +271,7 @@ func _cycle_pose() -> void:
 		return
 	if str(view.family) != "bed":
 		return
-	var target := CATALOG.next_bed_cycle(str(view.id))
+	var target := DEFINITIONS.next_cycle(str(view.id))
 	if target.is_empty():
 		return
 	var result: PoseTypes.PoseResult = _ctx.pose.request_pose(target)
@@ -334,14 +336,14 @@ func _build_parts() -> void:
 	# The pose package reads one typed record. It is built with the handles the Act already has and
 	# filled as each later part appears; the pose session holds the same object, so the fill needs no
 	# copy, and `bind` re-points the engine's contact drivers once the record is whole.
-	_pose_bindings = PoseTypes.PoseBindings.new()
+	_pose_bindings = POSE_HOST.new()
 	_pose_bindings.body = _ctx.mare
 	_pose_bindings.player = _ctx.player
 	_pose_bindings.request = _ctx.request
 	_pose_bindings.mare_id = _ctx.mare_id
 	_pose_bindings.dialogue = _ctx.dialogue
 	# The body-bound parts take the current node; the body session re-points them on a body change.
-	_ctx.pose = PoseSession.new(_ctx.mare.node(), _pose_bindings, self)
+	_ctx.pose = _poses.begin(_ctx.mare.node(), _pose_bindings, self)
 	_ctx.pose_view = _ctx.pose.view()
 	_pose_bindings.pose_view = _ctx.pose_view
 	_ctx.hands = Hands.new(_ctx.mare, _ctx.player, _ctx.pose, _ctx.profile)
@@ -349,7 +351,6 @@ func _build_parts() -> void:
 	_pose_bindings.camera = _ctx.camera
 	# The camera drives the standing Anon body by phase; the body part gates itself to a standing
 	# family and leaves a bed act, an AnonPony or a headset alone.
-	_ctx.camera.standing_anon = StandingAnon.new(_pose_bindings)
 	_ctx.anatomy_stage = AnatomyStage.new()
 	_ctx.anatomy_stage.bind_anatomy(_anatomy)
 	_pose_bindings.anatomy_stage = _ctx.anatomy_stage
@@ -358,9 +359,6 @@ func _build_parts() -> void:
 	_pose_bindings.input = _ctx.input
 	_ctx.hold = Hold.new(_ctx.mare, _ctx.player)
 	_ctx.act_lock = _act_lock
-	_ctx.placement = Placement.new()
-	_ctx.placement.bind(_pose_bindings)
-	_pose_bindings.placement = _ctx.placement
 	_ctx.integrations = Integrations.new()
 	_ctx.readiness = Readiness.new()
 	_pose_bindings.readiness = _ctx.readiness
@@ -411,7 +409,6 @@ func _body_bindings(audio: AudioService.ActAudio) -> BodyTypes.BodyBindings:
 	bindings.anatomy_stage = _ctx.anatomy_stage
 	bindings.hold = _ctx.hold
 	bindings.stool = _ctx.stool
-	bindings.placement = _ctx.placement
 	bindings.integrations = _ctx.integrations
 	bindings.anatomy = _anatomy
 	bindings.audio = audio

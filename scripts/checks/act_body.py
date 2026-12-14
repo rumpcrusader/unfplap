@@ -21,7 +21,7 @@ BODY_PLAYER = "body/player_body.gd"
 BODY_SESSION = "act/body/session.gd"
 BODY_PRESENTATION = "act/body/presentation.gd"
 BODY_TYPES = "act/body/types.gd"
-POSE_SESSION = "act/pose/session.gd"
+POSE_SESSION = "poses/session.gd"
 BODY_SURFACE = (
     BODY_HANDLE,
     BODY_PHYSICAL,
@@ -42,7 +42,7 @@ BODY_PHYSICAL_READERS = (
 # The session-owned units. Player-bound internals belong to the pose facade/engine graph; their
 # manifest is the review boundary, not a construction claim.
 BODY_BOUND_UNITS = (
-    "act/pose/session.gd",
+    "poses/session.gd",
     "act/camera/camera.gd",
     "act/hands/hands.gd",
     "act/body/face.gd",
@@ -53,15 +53,14 @@ BODY_BOUND_UNITS = (
     "act/hold.gd",
     "act/stool.gd",
     "act/integrations.gd",
-    "act/pose/placement.gd",
     "audio/api.gd",
 )
 PLAYER_BOUND_UNITS = (
-    "act/pose/act_body_host.gd",
-    "act/pose/standing_anon.gd",
-    "act/pose/missionary_anon.gd",
-    "act/pose/anon_hip_thrust.gd",
-    "act/pose/anon_thrust.gd",
+    "poses/act_body_host.gd",
+    "poses/standing_anon.gd",
+    "poses/missionary_anon.gd",
+    "poses/anon_hip_thrust.gd",
+    "poses/anon_thrust.gd",
 )
 
 BODY_RECEIVER_VERBS = {
@@ -231,14 +230,14 @@ def handle_writer_failures(path: str, text: str) -> list[str]:
 
 def _own_file(receiver: str) -> str:
     return {
-        "ctx.pose": "act/pose/session.gd",
+        "ctx.pose": "poses/session.gd",
         "ctx.camera": "act/camera/camera.gd",
         "ctx.hands": "act/hands/hands.gd",
         "ctx.anatomy_stage": "act/anatomy_stage.gd",
         "ctx.hold": "act/hold.gd",
         "ctx.stool": "act/stool.gd",
         "ctx.integrations": "act/integrations.gd",
-        "ctx.placement": "act/pose/placement.gd",
+        "ctx.placement": "poses/placement.gd",
     }.get(receiver, "")
 
 
@@ -649,7 +648,7 @@ def check_act_body(failure: Failure) -> None:
             lambda unit: (ROOT / unit).is_file()))
         failure.extend(debug_manifest_failures(session_text))
     if not pose_text:
-        failure.add("missing act/pose/session.gd: it is the pose facade")
+        failure.add("missing poses/session.gd: it is the pose facade")
     else:
         failure.extend(manifest_failures(
             POSE_SESSION, pose_text, "PLAYER_PARTS", PLAYER_BOUND_UNITS,

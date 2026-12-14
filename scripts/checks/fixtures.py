@@ -104,7 +104,7 @@ from .wiring import (
 )
 
 ALLOWED = (
-    ("act/node.gd", "act/pose/session.gd"),
+    ("act/node.gd", "poses/session.gd"),
     ("act/states/progress.gd", "act/readiness/part.gd"),
     ("act/states/start.gd", "act/checks.gd"),
     ("act/node.gd", "act_lock/api.gd"),
@@ -150,9 +150,9 @@ FORBIDDEN = (
     ("world/api.gd", "config/api.gd"),
     ("act/states/start.gd", "res://world/life/player_form.gd"),
     ("stool/api.gd", "act/stool.gd"),
-    ("player_initiator/node.gd", "act/pose/session.gd"),
+    ("debug/host.gd", "poses/engine.gd"),
     ("main.gd", "act/types.gd"),
-    ("api.gd", "act/pose/session.gd"),
+    ("config/api.gd", "poses/engine.gd"),
     ("act/body/face.gd", "body/physical.gd"),
     ("body/body.gd", "act/types.gd"),
     ("anatomy/mare/coat/deform.gd", "body/physical.gd"),
@@ -461,7 +461,7 @@ CROSS_CASES = (
 )
 NODE_FACTORY_OWNERS = {"act/node.gd": {"main.gd"}, "heat/node.gd": {"mares/api.gd"}}
 IMPORT_CASES = (
-    ("relative parent", "act/pose/x.gd", 'const T := preload("../types.gd")\n',
+    ("relative parent", "act/states/x.gd", 'const T := preload("../types.gd")\n',
      ["act/types.gd"]),
     ("dot relative", "main.gd", 'const T := preload("./act/types.gd")\n',
      ["act/types.gd"]),
@@ -637,9 +637,9 @@ POSE_CASES = (
         "func idle() -> bool:\n\treturn true\n", ""), "missing idle()"),
 )
 PHASE_CASES = (
-    ("pose owns the phase", "act/pose/session.gd", "var _phase := PT.Phase.NONE\n", None),
+    ("pose owns the phase", "poses/session.gd", "var _phase := PT.Phase.NONE\n", None),
     ("act state names the pose phase", "act/states/progress.gd",
-     "var p := PT.Phase.NONE\n", "only act/pose/ reads it"),
+     "var p := PT.Phase.NONE\n", "only poses/ reads it"),
 )
 CALLBACK_CASES = (
     ("part has explicit calls", "act/hands/hands.gd",

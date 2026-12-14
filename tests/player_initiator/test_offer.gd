@@ -13,8 +13,8 @@ const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const MARE_ID := "offer_mare"

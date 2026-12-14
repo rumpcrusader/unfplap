@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 ## foreleg pin: it bows the front gently, then finishes the neck and head reach to the same mouth
 ## target. It eases in and out with the kiss and leaves an ordinary body untouched.
 
-const Rig := preload("../pose/pose_rig.gd")
+const Rig := preload("../../body/pose_rig.gd")
 const Body := preload("../../body/body.gd")
 const PERF := preload("../../shared/perf.gd")
 const EASE := 0.6

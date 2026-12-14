@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## The **scene** is the authoring source: `Pony`, `Bed` and one Anon rig are saved in it and you
 ## pose the skeletons with the editor's Skeleton3D bone gizmo. **Save pose** exports the pose as a
-## authored document under `act/pose/<id>_pose.json`, and that JSON is the only thing the game
+## authored document under `poses/<id>_pose.json`, and that JSON is the only thing the game
 ## reads. Never edit the JSON by hand; export it again instead.
 ##
 ## `Frame kind` selects a bed pose or a ground pose. Ground mode adds a floor and a `Contact`
@@ -26,9 +26,9 @@ const ANON_RIG := preload("res://player/anon_body.tscn")
 ## The game's own sitting posture clips. The Sit pony button samples the settled `sit` pose, so the
 ## lab starts from exactly the pose the game's posture system holds.
 const POSTURES := preload("res://world/characters/hybrid_mare/pony_postures.res")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const BAKE := preload("res://mods/unfplap/tools/pose_bake.gd")
-const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
+const RECIPE := preload("res://mods/unfplap/poses/defs/standing.gd")
 
 const DEFAULT_POSE_ID := "missionary"
 ## The authored camera transforms of the act's shot, node name -> shot key: the neutral start (lean
@@ -551,7 +551,7 @@ func _computed_contact() -> Vector3:
 func pose_path() -> String:
 	if not pose_path_override.is_empty():
 		return pose_path_override
-	return "res://mods/unfplap/act/pose/%s_pose.json" % pose_id
+	return "res://mods/unfplap/poses/%s_pose.json" % pose_id
 
 
 ## Dev preview: move the pony, the Anons and the shot cameras by the anchor/contact rule — their

@@ -7,10 +7,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_start.gd
 
 const START := preload("res://mods/unfplap/act/states/start.gd")
-const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
+const PLACEMENT := preload("res://mods/unfplap/poses/placement.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
+const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
@@ -199,12 +200,27 @@ class PonyForm extends Node:
 class StubPose extends FAKE_POSE.FakePose:
 	var neck := Vector3.INF
 	var snapped := 0
+	var placement: Variant = null
+	var log: Array[String] = []
 
 	func snapshot_bones() -> void:
 		snapped += 1
 
 	func stance_neck_point() -> Vector3:
 		return neck
+
+	func place() -> bool:
+		log.append("placement")
+		return placement.place() if placement != null else true
+
+	func refit_placement() -> bool:
+		log.append("placement")
+		return placement.refit() if placement != null else true
+
+	func release_placement() -> void:
+		log.append("placement")
+		if placement != null:
+			placement.release()
 
 	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
 		return PT.PoseResult.make("refused")
@@ -304,8 +320,7 @@ class ProbeStart extends START:
 			super._begin_presentation(ctx)
 			return
 		log.append("presentation")
-		if ctx.placement != null:
-			ctx.placement.place()
+		ctx.pose.place()
 
 
 var _world: Node
@@ -323,7 +338,7 @@ var _dialogue: StubDialogue
 ## The one real placement a case drives; released at the next case and at teardown.
 var _placement: PLACEMENT = null
 ## The bindings that placement holds, kept for the case because the placement holds them weakly.
-var _placement_bindings: PT.PoseBindings = null
+var _placement_bindings: BINDINGS = null
 var _stage: StubStage = null
 ## The camera the placement's typed look write lands on; its list is the case's look log.
 var _camera: RecordingCamera = null
@@ -399,6 +414,7 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	_stool = StubStool.new()
 	_view = FakeView.new()
 	_pose = StubPose.new()
+	_pose.log = _log
 	_pose.handle.family = "standing" if pose == CATALOG.STANDING else "bed"
 	_pose.handle.pose_config = {"gaps": {"same height": 0.5, "canon": 0.3}}
 	_pose.neck = Vector3(0.0, 1.9, 0.0)
@@ -433,7 +449,6 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	ctx.pose_view = _pose.view()
 	ctx.hold = _hold
 	ctx.stool = _stool
-	ctx.placement = placement
 	ctx.hands = HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
 	_camera = RecordingCamera.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view, _view)
 	ctx.camera = _camera
@@ -445,14 +460,13 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 
 
 ## The typed handles the pose package reads, as the Act node would fill them.
-func _pose_bindings(ctx: T.Context) -> PT.PoseBindings:
-	var bindings := PT.PoseBindings.new()
+func _pose_bindings(ctx: T.Context) -> BINDINGS:
+	var bindings := BINDINGS.new()
 	bindings.body = ctx.mare
 	bindings.player = ctx.player
 	bindings.camera = ctx.camera
 	bindings.pose = ctx.pose
 	bindings.pose_view = ctx.pose_view
-	bindings.placement = ctx.placement
 	bindings.stool = ctx.stool
 	bindings.anatomy_stage = ctx.anatomy_stage
 	bindings.readiness = ctx.readiness
@@ -474,7 +488,6 @@ func _session_bindings(ctx: T.Context) -> BODY_TYPES.BodyBindings:
 	bindings.anatomy_stage = ctx.anatomy_stage
 	bindings.hold = ctx.hold
 	bindings.stool = ctx.stool
-	bindings.placement = ctx.placement
 	bindings.mare = ctx.mare
 	bindings.player = ctx.player
 	bindings.mare_id = ctx.mare_id
@@ -663,9 +676,7 @@ func _check_stool_pose() -> void:
 func _check_presentation_placement() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
-	ctx.placement = _new_placement(ctx)
-	# The session takes its typed handles once, so the case re-points the one it swaps in.
-	ctx.body_session._placement = ctx.placement
+	_pose.placement = _new_placement(ctx)
 	_new_start(ctx, true)
 	check_eq(_view.order, ["reset", "facing", "prepare", "tick"],
 		"the camera's entry precedes the facing lock and the rebase")

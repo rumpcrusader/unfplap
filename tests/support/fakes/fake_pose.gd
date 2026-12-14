@@ -2,7 +2,9 @@ extends RefCounted
 ## The pose part a suite drives: one implementation of the whole `PT.Pose` surface, so a suite
 ## records only the calls its own subject makes instead of restating every pass-through.
 
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
+const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 
@@ -23,10 +25,10 @@ class FakePose extends PT.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: T.Tick) -> void:
+	func tick(_tick: STEP) -> void:
 		pass
 
-	func present(_tick: T.Tick) -> void:
+	func present(_tick: STEP) -> void:
 		pass
 
 	func steady() -> bool:
@@ -40,6 +42,15 @@ class FakePose extends PT.Pose:
 
 	func sway_offset() -> Vector3:
 		return Vector3.ZERO
+
+	func place() -> bool:
+		return true
+
+	func refit_placement() -> bool:
+		return true
+
+	func release_placement() -> void:
+		pass
 
 	func rebuild(_pose_id := "", _look := Vector3.ZERO, _camera_at := Vector3.INF) -> bool:
 		return false
@@ -62,7 +73,7 @@ class FakePose extends PT.Pose:
 	func pose_id() -> String:
 		return pose
 
-	func bind(_bindings: PT.PoseBindings) -> void:
+	func bind(_bindings: BINDINGS) -> void:
 		pass
 
 	func tail() -> PT.PoseTail:
@@ -80,8 +91,6 @@ class FakePose extends PT.Pose:
 	func request_pose(_target_id: String, _consent := "") -> PT.PoseResult:
 		return null
 
-	func request_command(_command_id: String) -> bool:
-		return false
 
 	func snapshot_bones() -> void:
 		pass

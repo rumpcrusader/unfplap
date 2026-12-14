@@ -13,7 +13,7 @@ const CONSENT := preload("res://mods/unfplap/act/consent.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
-const POSES := preload("res://mods/unfplap/act/pose/session.gd")
+const POSES := preload("res://mods/unfplap/poses/session.gd")
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 
 const MARE_ID := "finish_mare"

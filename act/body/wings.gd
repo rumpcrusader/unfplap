@@ -3,7 +3,7 @@ extends RefCounted
 ## presentation modules `BodyPresentation` owns; it drives the body's wing view, the standing wing
 ## pose modifier and the one integration whose own wing mesh it animates itself.
 
-const WingPose := preload("../pose/wing_pose.gd")
+const WingPose := preload("../../body/wing_pose.gd")
 const CustomWings := preload("../../integrations/changelings_wings.gd")
 const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")

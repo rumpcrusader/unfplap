@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
-const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
+const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")

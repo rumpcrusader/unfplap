@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## own it and presents nothing.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_vr.gd
 
+const STUB_POSES := preload("res://mods/unfplap/tests/support/fakes/stub_poses.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const VR := preload("res://mods/unfplap/act/vr.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
@@ -124,9 +125,10 @@ class Harness extends RefCounted:
 	var history: HISTORY
 	var hud: HUD
 	var dialogue: DIALOGUE
+	var poses := STUB_POSES.new()
 
 	func build(request: Types.ActStartRequest) -> Node:
-		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null)
+		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null, poses)
 
 
 class FakeWorld extends Node:
@@ -186,6 +188,8 @@ func before() -> void:
 func teardown() -> void:
 	# The suite's own factory cycle: the lock holds a Callable into the harness and the harness
 	# holds the lock.
+	if is_instance_valid(_harness.poses):
+		_harness.poses.free()
 	_harness.lock = null
 	_lock._act_factory = Callable()
 	WORLD.unbind()

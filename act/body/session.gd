@@ -9,18 +9,17 @@ extends RefCounted
 
 const BodyTypes := preload("types.gd")
 const Types := preload("../../shared/types.gd")
-const PoseSpecs := preload("../../shared/pose_specs.gd")
+const PoseSpecs := preload("../../poses/definitions.gd")
 const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
 const BodyForm := preload("../../body/form.gd")
 const BodyPresentation := preload("presentation.gd")
-const PoseTypes := preload("../pose/types.gd")
+const PoseTypes := preload("../../poses/types.gd")
 const Camera := preload("../camera/camera.gd")
 const Hands := preload("../hands/hands.gd")
 const AnatomyStage := preload("../anatomy_stage.gd")
 const Hold := preload("../hold.gd")
 const Stool := preload("../stool.gd")
-const Placement := preload("../pose/placement.gd")
 const Integrations := preload("../integrations.gd")
 const Anatomy := preload("../../anatomy/api.gd")
 const AudioService := preload("../../audio/api.gd")
@@ -30,7 +29,7 @@ const PoseView := preload("../../shared/pose_view.gd")
 ## The body-bound units this session drives. The static gate compares this list with its own
 ## manifest; a new unit adds its path here and the exact call in the plan method below.
 const BODY_PARTS: Array[String] = [
-	"act/pose/session.gd",
+	"poses/session.gd",
 	"act/camera/camera.gd",
 	"act/hands/hands.gd",
 	"act/body/face.gd",
@@ -41,7 +40,6 @@ const BODY_PARTS: Array[String] = [
 	"act/hold.gd",
 	"act/stool.gd",
 	"act/integrations.gd",
-	"act/pose/placement.gd",
 	"audio/api.gd",
 ]
 
@@ -57,7 +55,6 @@ var _hands: Hands = null
 var _stage: AnatomyStage = null
 var _hold: Hold = null
 var _stool: Stool = null
-var _placement: Placement = null
 var _integrations: Integrations = null
 ## The world anatomy locator the stool rebind reads through.
 var _anatomy: Anatomy = null
@@ -91,7 +88,6 @@ func _init(bindings: BodyTypes.BodyBindings, host: Node) -> void:
 	_stage = bindings.anatomy_stage
 	_hold = bindings.hold
 	_stool = bindings.stool
-	_placement = bindings.placement
 	_integrations = bindings.integrations
 	_anatomy = bindings.anatomy
 	_audio = bindings.audio
@@ -191,8 +187,8 @@ func enter_act() -> void:
 		_hands.enter()
 	if _camera != null:
 		_camera.enter(_pose_id)
-	if _placement != null:
-		_placement.place()
+	if _pose != null:
+		_pose.place()
 	# The initial start and the swap resume both re-arm the wings here.
 	_presentation.reset_wings()
 	if _audio != null:
@@ -280,8 +276,8 @@ func resume_after_swap() -> bool:
 		_camera.restore_lean()
 	# The retarget is already done. The view keeps the spot the start picked; only the eye, aim and
 	# camera follow the new form, so a shape change cannot walk him forward.
-	if _placement != null:
-		_placement.refit()
+	if _pose != null:
+		_pose.refit_placement()
 	elif _camera != null:
 		_camera.rebase_view()
 	_presentation.reset_wings()
@@ -334,8 +330,8 @@ func refresh_after_form() -> void:
 	_presentation.refresh_act()
 	if _camera != null and not is_equal_approx(scale, previous_scale):
 		_camera.reset_visual_for_form()
-	if _placement != null:
-		_placement.refit()
+	if _pose != null:
+		_pose.refit_placement()
 	_last_scale = scale
 	form_changed.emit(form)
 
@@ -352,8 +348,8 @@ func exit_parts() -> void:
 	_suspended = false
 	if _presentation == null:
 		return
-	if _placement != null:
-		_placement.release()
+	if _pose != null:
+		_pose.release_placement()
 	_presentation.release_modules()
 	if _camera != null and _camera.camera_owned:
 		_camera.exit()
@@ -383,7 +379,6 @@ func release_graph() -> void:
 	_stage = null
 	_hold = null
 	_stool = null
-	_placement = null
 	_integrations = null
 	_anatomy = null
 	_audio = null

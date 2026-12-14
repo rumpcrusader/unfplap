@@ -31,7 +31,7 @@ autoloads. The mod’s `assets/` and `shaders/` are free resource trees, not mod
 ## Modules
 
 A **module** is a collection of code at the top level: one directory or one file below the mod root.
-A **sub-module** is a collection at any deeper level: `act/pose/` is a sub-module of `act`.
+A **sub-module** is a collection at any deeper level: `act/body/` is a sub-module of `act`.
 
 **Kind** is the structural shape of a module:
 
@@ -83,6 +83,7 @@ human view.
 | `stool` | service | Feature | world |
 | `act_lock` | service | Feature | world |
 | `act` | node | Feature | act |
+| `poses` | service | Feature | process |
 | `player_initiator` | node | Feature | body |
 | `mare_initiator` | node | Feature | body |
 | `anatomy` | node | Feature | body |
@@ -110,6 +111,8 @@ world-lifetime.
 
 **Feature**
 
+- `poses` owns the pose definitions, authored documents, transition definitions and the per-act
+  pose runtime. It is the one pose boundary for the Act and the offer paths.
 - `audio` holds the cue pool and the outside-act smack.
 - `dialogue` holds the conversation bridge and the model transport.
 - `mares` is the live rosters, act readiness and the durable identity gate; it creates the per-mare
@@ -121,7 +124,8 @@ world-lifetime.
 
 Each service facade is `api.gd`. A node has `node.gd` and no facade. A component has neither: its
 public surface is the reviewed file list on its `architecture/modules.json` row, and the rest of
-its directory is private. The Act and its parts live under `act/`; the per-body nodes are
+its directory is private. The Act and its parts live under `act/`; the pose service and its definitions live under `poses/`;
+the per-body nodes are
 `player_initiator/`, `mare_initiator/`, `anatomy/mare/`, `anatomy/anon/` and `heat/`. The act’s
 anatomy adapter lives in `act/anatomy_stage.gd`.
 

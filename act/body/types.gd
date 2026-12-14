@@ -3,13 +3,12 @@ extends RefCounted
 ## Base types only; imported as `const BodyTypes := preload("types.gd")`.
 ## One stroke event's presentation values, reused per act so the impact fan-out allocates nothing.
 
-const PoseTypes := preload("../pose/types.gd")
+const PoseTypes := preload("../../poses/types.gd")
 const Camera := preload("../camera/camera.gd")
 const Hands := preload("../hands/hands.gd")
 const AnatomyStage := preload("../anatomy_stage.gd")
 const Hold := preload("../hold.gd")
 const Stool := preload("../stool.gd")
-const Placement := preload("../pose/placement.gd")
 const Integrations := preload("../integrations.gd")
 const Anatomy := preload("../../anatomy/api.gd")
 const AudioService := preload("../../audio/api.gd")
@@ -41,7 +40,6 @@ class BodyBindings extends RefCounted:
 	var anatomy_stage: AnatomyStage = null
 	var hold: Hold = null
 	var stool: Stool = null
-	var placement: Placement = null
 	var integrations: Integrations = null
 	var anatomy: Anatomy = null
 	var audio: AudioService.ActAudio = null

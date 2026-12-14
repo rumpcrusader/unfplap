@@ -52,7 +52,7 @@ The module table in `ARCHITECTURE.md` and `architecture/modules.json` classifies
 - **Shared** is `shared/` only: game-free and service-free.
 
 A module is a collection of code at the top level, a directory or a file. A sub-module is a nested
-collection: `act/pose/` is a sub-module of `act`. A **service** is a top-level module with `api.gd`;
+collection: `act/body/` is a sub-module of `act`. A **service** is a top-level module with `api.gd`;
 a **node** is a module with `node.gd`; a service or node module has one boundary file, `api.gd` or
 `node.gd`, never both. The anatomy module is the one locator exception: `anatomy/api.gd` is the
 module's public entry, not a service facade, and its per-body contracts are `node.gd`. A **component**

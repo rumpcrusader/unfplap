@@ -13,12 +13,11 @@ const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const STOOL := preload("res://mods/unfplap/act/stool.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
-const PLACEMENT := preload("res://mods/unfplap/act/pose/placement.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/act/integrations.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
@@ -64,6 +63,14 @@ class FakePose extends FAKE_POSE.FakePose:
 		log.append("pose.apply_live_settings")
 	func pose_changed() -> void:
 		log.append("pose.pose_changed")
+	func place() -> bool:
+		log.append("placement.place")
+		return true
+	func refit_placement() -> bool:
+		log.append("placement.refit")
+		return true
+	func release_placement() -> void:
+		log.append("placement.release")
 
 
 class FakeHold extends HOLD:
@@ -139,21 +146,6 @@ class FakeHands extends HANDS:
 		log.append("hands.exit")
 	func pose_changed(_view: PT.PoseView) -> void:
 		log.append("hands.pose_changed")
-
-
-class FakePlacement extends PLACEMENT:
-	var log: Array[String] = []
-
-	func _init() -> void:
-		pass
-	func place() -> bool:
-		log.append("placement.place")
-		return true
-	func refit() -> bool:
-		log.append("placement.refit")
-		return true
-	func release() -> void:
-		log.append("placement.release")
 
 
 class FakeStage extends STAGE:
@@ -265,7 +257,6 @@ var _hold: FakeHold
 var _stool: FakeStool
 var _camera: FakeCamera
 var _hands: FakeHands
-var _placement: FakePlacement
 var _stage: FakeStage
 var _integrations: FakeIntegrations
 var _audio: FakeAudio
@@ -331,7 +322,6 @@ func _fixture(with_stool := true) -> SESSION:
 	_stool = FakeStool.new() if with_stool else null
 	_camera = FakeCamera.new()
 	_hands = FakeHands.new()
-	_placement = FakePlacement.new()
 	_stage = FakeStage.new()
 	_integrations = FakeIntegrations.new()
 	_audio = FakeAudio.new()
@@ -351,12 +341,11 @@ func _fixture(with_stool := true) -> SESSION:
 	_ctx.stool = _stool
 	_ctx.camera = _camera
 	_ctx.hands = _hands
-	_ctx.placement = _placement
 	_ctx.anatomy_stage = _stage
 	_ctx.integrations = _integrations
 	_session = SESSION.new(_bindings(), _root)
 	_session._presentation = _presentation
-	for part: Variant in [_pose, _hold, _stool, _camera, _hands, _placement, _stage,
+	for part: Variant in [_pose, _hold, _stool, _camera, _hands, _stage,
 			_integrations, _audio, _presentation]:
 		if part != null:
 			part.log = _log
@@ -374,7 +363,6 @@ func _bindings() -> BODY_TYPES.BodyBindings:
 	bindings.anatomy_stage = _ctx.anatomy_stage
 	bindings.hold = _ctx.hold
 	bindings.stool = _ctx.stool
-	bindings.placement = _ctx.placement
 	bindings.integrations = _ctx.integrations
 	bindings.audio = _audio
 	bindings.mare = _ctx.mare

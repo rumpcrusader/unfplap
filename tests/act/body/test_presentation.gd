@@ -18,7 +18,7 @@ const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
-const PT := preload("res://mods/unfplap/act/pose/types.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

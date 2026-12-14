@@ -1,0 +1,124 @@
+extends "res://mods/unfplap/tests/support/suite.gd"
+## The typed pose spec: the shipped rows, the shared validator and the base/driver rule.
+##   godot --headless --xr-mode off --path <project> \
+##     --script res://mods/unfplap/tests/poses/definitions/test_spec.gd
+
+const SPECS := preload("res://mods/unfplap/poses/definitions.gd")
+const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
+
+
+
+func run() -> void:
+	_check_shipped()
+	_check_base_driver()
+	_check_errors()
+	if failures == 0:
+		print("POSE_SPEC_PASS")
+	finish()
+
+
+func _copy(id := SPECS.MISSIONARY) -> Dictionary:
+	return SPECS.spec(id).duplicate(true)
+
+
+## One spec row with its top-level keys replaced, checked as `id`.
+func _mutated(changes: Dictionary, id := SPECS.STANDING) -> Array[String]:
+	var data := _copy(id)
+	for key: String in changes.keys():
+		data[key] = changes[key]
+	return POSE_SPEC.errors(id, data, SPECS.table())
+
+
+## One spec row with one profile key removed.
+func _without(profile: String, key: String, id := SPECS.STANDING) -> Array[String]:
+	var data := _copy(id)
+	(data[profile] as Dictionary).erase(key)
+	return POSE_SPEC.errors(id, data, SPECS.table())
+
+
+func _check_shipped() -> void:
+	for id: String in SPECS.ids():
+		var row: Dictionary = SPECS.spec(id)
+		check(not row.is_empty(), "%s has a raw row" % id)
+		var found := POSE_SPEC.errors(id, row, SPECS.table())
+		check(found.is_empty(), "%s validates: %s" % [id, str(found)])
+		var spec: Variant = POSE_SPEC.from_dict(id, row, SPECS.table())
+		check(spec != null, "%s builds a typed spec" % id)
+		if spec == null:
+			continue
+		check(spec.id == id, "%s keeps its id" % id)
+		check(not spec.display_name.is_empty(), "%s has a display name" % id)
+
+
+## The driver rule: every pose names its own driver, and no row inherits one from another pose.
+func _check_base_driver() -> void:
+	var no_driver := _copy(SPECS.STANDING)
+	no_driver["driver"] = ""
+	check(not POSE_SPEC.errors(SPECS.STANDING, no_driver, SPECS.table()).is_empty(),
+		"an empty driver is rejected")
+	check(POSE_SPEC.errors(SPECS.STANDING_ORAL, _copy(SPECS.STANDING_ORAL),
+		SPECS.table()).is_empty(), "a declared driver validates without a base")
+	check(POSE_SPEC.from_dict(SPECS.STANDING_ORAL, _copy(SPECS.STANDING_ORAL),
+		SPECS.table()) != null, "a declared driver builds a typed spec")
+
+func _check_errors() -> void:
+	check(not _mutated({"family": "seat"}).is_empty(), "an unknown family is rejected")
+	check(not _mutated({"frame": "seat"}).is_empty(), "an unknown frame is rejected")
+	check(not _mutated({"settings_group": "missionary_alt"}).is_empty(),
+		"an unknown settings group is rejected")
+	check(not _mutated({"public": false, "offerable": true}).is_empty(),
+		"offerable without public is rejected")
+	check(not _mutated({"public": "yes"}).is_empty(), "a non-boolean public is rejected")
+	check(not _mutated({"offerable": "yes"}).is_empty(), "a non-boolean offerable is rejected")
+	check(not _mutated({"forms": ["unicorn"]}).is_empty(), "an unknown form is rejected")
+	check(not _mutated({"forms": ["human", 3]}).is_empty(), "a non-string form is rejected")
+	check(not _mutated({"views": []}).is_empty(), "an empty view list is rejected")
+	check(not _mutated({"views": ["desktop", "desktop"]}).is_empty(),
+		"a repeated view is rejected")
+	check(not _mutated({"display_name": ""}).is_empty(), "an empty display name is rejected")
+	check(not _mutated({"driver": ""}).is_empty(),
+		"an empty driver without a base is rejected")
+	check(not _mutated({"asset": "missions/pose.json"}).is_empty(),
+		"an asset outside poses/ is rejected")
+	check(not _mutated({"asset": "poses/pose.txt"}).is_empty(),
+		"a non-JSON asset is rejected")
+	check(_mutated({"asset": ""}).is_empty(), "an empty asset is valid")
+	check(not _mutated({"start": {}}).is_empty(), "a missing start block is rejected")
+	check(not _mutated({"start": {"setup": ""}}).is_empty(),
+		"an empty start setup is rejected")
+	check(not _mutated({"start": {"setup": "bench_place"}}).is_empty(),
+		"an unknown start setup is rejected")
+	check(_mutated({"start": {"setup": "standing_place", "why": "test"}}).is_empty(),
+		"an extra start key is additive")
+	check(not _without("camera", "eye").is_empty(), "a missing profile key is rejected")
+	check(not _without("afterglow", "close_window").is_empty(),
+		"a missing close window flag is rejected")
+	var bad_scene := _copy(SPECS.STANDING)
+	(bad_scene["scene"] as Dictionary)["requires_bed"] = "yes"
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.table()).is_empty(),
+		"a non-boolean scene flag is rejected")
+	bad_scene = _copy(SPECS.STANDING)
+	(bad_scene["scene"] as Dictionary)["frame"] = "seat"
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.table()).is_empty(),
+		"an unknown scene frame is rejected")
+	bad_scene = _copy(SPECS.STANDING)
+	(bad_scene["scene"] as Dictionary)["sources"] = [3]
+	check(not POSE_SPEC.errors(SPECS.STANDING, bad_scene, SPECS.table()).is_empty(),
+		"a non-string scene source is rejected")
+	check(not POSE_SPEC.errors("Standing", SPECS.spec(SPECS.STANDING), SPECS.table()).is_empty(),
+		"a non-snake id is rejected")
+	var wrong_id := _copy(SPECS.STANDING)
+	wrong_id["id"] = "missionary"
+	check(not POSE_SPEC.errors(SPECS.STANDING, wrong_id, SPECS.table()).is_empty(),
+		"a mismatched id field is rejected")
+	check(POSE_SPEC.from_dict("Standing", SPECS.spec(SPECS.STANDING), SPECS.table()) == null,
+		"from_dict refuses an invalid id")
+	var internal := _copy(SPECS.STANDING)
+	internal["id"] = "standing_oral"
+	internal["display_name"] = "Standing oral"
+	internal["public"] = false
+	internal["offerable"] = false
+	check(POSE_SPEC.errors("standing_oral", internal, SPECS.table()).is_empty(),
+		"an internal spec shape is valid")
+	check(POSE_SPEC.from_dict("standing_oral", internal, SPECS.table()) != null,
+		"an internal spec builds")

@@ -2,7 +2,7 @@ extends Node
 ## Short post-stop posture: a tucked tail for 20 seconds. It owns no navigator and no
 ## aftercare state, so the pony can stand, walk or talk normally while it fades.
 
-const TAIL := preload("res://mods/unfplap/act/pose/tail_pose.gd")
+const TAIL := preload("res://mods/unfplap/body/tail_pose.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const Body := preload("../../body/body.gd")
 const NODE_NAME := "UnfplapTailTuck"

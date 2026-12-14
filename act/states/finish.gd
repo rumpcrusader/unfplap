@@ -9,7 +9,7 @@ const Types := preload("../../shared/types.gd")
 const Summary := preload("../summary.gd")
 const Aftercare := preload("../aftercare.gd")
 const REJOIN := preload("../rejoin.gd")
-const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
+const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/states/finish")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -83,6 +83,8 @@ func flush(ctx: T.Context) -> void:
 	if ctx.body_session != null:
 		ctx.body_session.begin_exit()
 	if ctx.pose != null and not ctx.pose.idle():
+		ctx.pose.leave_pose_start()
+		ctx.pose.leave_pose_body()
 		ctx.pose.release_pose()
 		ctx.pose.restore_bones()
 	_release(ctx)

@@ -8,7 +8,6 @@ const PlayerBody := preload("../body/player_body.gd")
 const WORLD := preload("../world/api.gd")
 const ACT := preload("../act/node.gd")
 const TYPES := preload("../act/types.gd")
-const POSES := preload("../act/pose/session.gd")
 const Anatomy := preload("../anatomy/api.gd")
 const HEAT := preload("../heat/node.gd")
 const BODY_CHANGE_SERVICE := preload("../body_change/api.gd")
@@ -366,9 +365,8 @@ func request_pose(target: String) -> String:
 	if ctx == null or ctx.pose == null:
 		return "No act."
 	var result: Variant = ctx.pose.request_pose(target)
-	if not result is POSES.PoseResult:
+	if result == null:
 		return "Pose request failed."
-	var pose_result := result as POSES.PoseResult
-	if not pose_result.ok:
-		return "Pose refused: %s." % pose_result.reason
-	return "Pose %s: %s." % [target, pose_result.code]
+	if not bool(result.ok):
+		return "Pose refused: %s." % str(result.reason)
+	return "Pose %s: %s." % [target, str(result.code)]

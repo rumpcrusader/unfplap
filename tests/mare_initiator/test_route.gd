@@ -15,8 +15,8 @@ const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 

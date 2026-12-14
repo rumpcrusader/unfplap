@@ -8,13 +8,13 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
-const PoseSpecs := preload("res://mods/unfplap/shared/pose_specs.gd")
+const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const MOTION := preload("res://mods/unfplap/act/motion.gd")
+const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
-const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
+const PoseTypes := preload("res://mods/unfplap/poses/types.gd")
 const BodySession := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 

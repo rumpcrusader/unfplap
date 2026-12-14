@@ -25,7 +25,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 
 ## The attached services, in `_build` order; the broadcast order is the same list.
 const SERVICE_NAMES: Array[String] = [
-	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapHistory",
+	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapPoses", "UnfplapHistory",
 	"UnfplapAnatomy", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
 	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
 ]

@@ -1,59 +1,226 @@
 {
   "modules": [
-    {"id": "main.gd", "kind": "entry", "layer": "core", "lifetime": "process",
-     "public": []},
-    {"id": "api.gd", "kind": "contract", "layer": "core", "lifetime": "process",
-     "public": ["api.gd"]},
-    {"id": "config", "kind": "service", "layer": "core", "lifetime": "process",
-     "public": ["config/api.gd"]},
-    {"id": "world", "kind": "service", "layer": "core", "lifetime": "world",
-     "public": ["world/api.gd"]},
-    {"id": "body", "kind": "component", "layer": "core", "lifetime": "body",
-     "public": [
-       "body/body.gd",
-       "body/coat.gd",
-       "body/coat_surface.gd",
-       "body/face.gd",
-       "body/form.gd",
-       "body/player_body.gd",
-       "body/shape.gd",
-       "body/tail.gd",
-       "body/wing_tuck.gd",
-       "body/xr.gd"
-     ]},
-    {"id": "debug", "kind": "service", "layer": "core", "lifetime": "process",
-     "public": ["debug/api.gd"]},
-    {"id": "hud", "kind": "service", "layer": "core", "lifetime": "process",
-     "public": ["hud/api.gd"]},
-    {"id": "integrations", "kind": "service", "layer": "core", "lifetime": "world",
-     "public": ["integrations/api.gd"]},
-    {"id": "audio", "kind": "service", "layer": "feature", "lifetime": "process",
-     "public": ["audio/api.gd"]},
-    {"id": "dialogue", "kind": "service", "layer": "feature", "lifetime": "process",
-     "public": ["dialogue/api.gd"]},
-    {"id": "history", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["history/api.gd"]},
-    {"id": "mares", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["mares/api.gd"]},
-    {"id": "tails", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["tails/api.gd"]},
-    {"id": "body_change", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["body_change/api.gd", "body_change/source.gd"]},
-    {"id": "stool", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["stool/api.gd"]},
-    {"id": "act_lock", "kind": "service", "layer": "feature", "lifetime": "world",
-     "public": ["act_lock/api.gd"]},
-    {"id": "act", "kind": "node", "layer": "feature", "lifetime": "act",
-     "public": ["act/node.gd"]},
-    {"id": "player_initiator", "kind": "node", "layer": "feature", "lifetime": "body",
-     "public": ["player_initiator/node.gd"]},
-    {"id": "mare_initiator", "kind": "node", "layer": "feature", "lifetime": "body",
-     "public": ["mare_initiator/node.gd"]},
-    {"id": "anatomy", "kind": "node", "layer": "feature", "lifetime": "body",
-     "public": ["anatomy/api.gd", "anatomy/mare/node.gd", "anatomy/anon/node.gd"]},
-    {"id": "heat", "kind": "node", "layer": "feature", "lifetime": "body",
-     "public": ["heat/node.gd"]},
-    {"id": "shared", "kind": "shared", "layer": "shared", "lifetime": "process",
-     "public": []}
+    {
+      "id": "main.gd",
+      "kind": "entry",
+      "layer": "core",
+      "lifetime": "process",
+      "public": []
+    },
+    {
+      "id": "api.gd",
+      "kind": "contract",
+      "layer": "core",
+      "lifetime": "process",
+      "public": [
+        "api.gd"
+      ]
+    },
+    {
+      "id": "config",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "process",
+      "public": [
+        "config/api.gd"
+      ]
+    },
+    {
+      "id": "world",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "world",
+      "public": [
+        "world/api.gd"
+      ]
+    },
+    {
+      "id": "body",
+      "kind": "component",
+      "layer": "core",
+      "lifetime": "body",
+      "public": [
+        "body/body.gd",
+        "body/coat.gd",
+        "body/coat_surface.gd",
+        "body/face.gd",
+        "body/form.gd",
+        "body/player_body.gd",
+        "body/shape.gd",
+        "body/tail.gd",
+        "body/wing_tuck.gd",
+        "body/xr.gd",
+        "body/pose_rig.gd",
+        "body/wing_pose.gd",
+        "body/tail_pose.gd"
+      ]
+    },
+    {
+      "id": "debug",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "process",
+      "public": [
+        "debug/api.gd"
+      ]
+    },
+    {
+      "id": "hud",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "process",
+      "public": [
+        "hud/api.gd"
+      ]
+    },
+    {
+      "id": "integrations",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "world",
+      "public": [
+        "integrations/api.gd"
+      ]
+    },
+    {
+      "id": "audio",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "process",
+      "public": [
+        "audio/api.gd"
+      ]
+    },
+    {
+      "id": "dialogue",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "process",
+      "public": [
+        "dialogue/api.gd"
+      ]
+    },
+    {
+      "id": "history",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "history/api.gd"
+      ]
+    },
+    {
+      "id": "mares",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "mares/api.gd"
+      ]
+    },
+    {
+      "id": "tails",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "tails/api.gd"
+      ]
+    },
+    {
+      "id": "body_change",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "body_change/api.gd",
+        "body_change/source.gd"
+      ]
+    },
+    {
+      "id": "stool",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "stool/api.gd"
+      ]
+    },
+    {
+      "id": "act_lock",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "world",
+      "public": [
+        "act_lock/api.gd"
+      ]
+    },
+    {
+      "id": "act",
+      "kind": "node",
+      "layer": "feature",
+      "lifetime": "act",
+      "public": [
+        "act/node.gd",
+        "act/pose_host.gd"
+      ]
+    },
+    {
+      "id": "player_initiator",
+      "kind": "node",
+      "layer": "feature",
+      "lifetime": "body",
+      "public": [
+        "player_initiator/node.gd"
+      ]
+    },
+    {
+      "id": "mare_initiator",
+      "kind": "node",
+      "layer": "feature",
+      "lifetime": "body",
+      "public": [
+        "mare_initiator/node.gd"
+      ]
+    },
+    {
+      "id": "anatomy",
+      "kind": "node",
+      "layer": "feature",
+      "lifetime": "body",
+      "public": [
+        "anatomy/api.gd",
+        "anatomy/mare/node.gd",
+        "anatomy/anon/node.gd"
+      ]
+    },
+    {
+      "id": "heat",
+      "kind": "node",
+      "layer": "feature",
+      "lifetime": "body",
+      "public": [
+        "heat/node.gd"
+      ]
+    },
+    {
+      "id": "shared",
+      "kind": "shared",
+      "layer": "shared",
+      "lifetime": "process",
+      "public": []
+    },
+    {
+      "id": "poses",
+      "kind": "service",
+      "layer": "feature",
+      "lifetime": "process",
+      "public": [
+        "poses/api.gd",
+        "poses/types.gd",
+        "poses/authored_pose.gd",
+        "poses/definitions.gd"
+      ]
+    }
   ]
 }

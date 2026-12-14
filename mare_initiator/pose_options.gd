@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## An option is `(pose, source, bed)`; an empty list means no offer.
 
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 ## The act source of a missionary option offered from a bed she is already on.

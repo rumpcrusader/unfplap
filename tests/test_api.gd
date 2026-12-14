@@ -11,7 +11,7 @@ const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
+const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
 
 ## The public v1 surface. An addition or rename must update this list and docs/api.md together.

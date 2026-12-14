@@ -6,6 +6,12 @@ const HAND := preload("res://mods/unfplap/act/hands/palm.gd")
 const MISSIONARY_CARESS_PALM_ROLL_DEG := 30.0
 
 
+## The half of the authored chain a hand reads. The missionary anchors are written from Anon's
+## side, so the default keeps the hand's own chain; a pose that turns the pair around overrides it.
+func target_side(hand_side: MODEL.Side) -> MODEL.Side:
+	return hand_side
+
+
 func candidates(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	if _body() == null:
@@ -16,7 +22,7 @@ func candidates(hand_side: MODEL.Side,
 func _precise_candidates(hand_side: MODEL.Side,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	var path := _path_for(hand_side)
+	var path := _path_for(target_side(hand_side))
 	if path == null:
 		return out
 	var world := path.skinned()

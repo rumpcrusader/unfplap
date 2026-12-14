@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 ## the hooves would otherwise slide. This modifier runs last and CCDs the real foreleg chains
 ## back to the captured hoof positions.
 
-const Rig := preload("../pose/pose_rig.gd")
+const Rig := preload("../../body/pose_rig.gd")
 const Body := preload("../../body/body.gd")
 const PERF := preload("../../shared/perf.gd")
 const PASSES := 12

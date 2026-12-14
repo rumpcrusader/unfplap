@@ -4,12 +4,14 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## close window runs without a summary.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_afterglow.gd
 
+const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const AFTERGLOW_PRESENTATION := preload("res://mods/unfplap/act/afterglow_presentation.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
-const MODIFIERS := preload("res://mods/unfplap/act/pose/modifiers.gd")
-const TAIL_LAY := preload("res://mods/unfplap/act/pose/tail_lay.gd")
-const TAIL_POSE := preload("res://mods/unfplap/act/pose/tail_pose.gd")
-const POSE_TYPES := preload("res://mods/unfplap/act/pose/types.gd")
+const MODIFIERS := preload("res://mods/unfplap/poses/modifiers.gd")
+const TAIL_LAY := preload("res://mods/unfplap/poses/tail_lay.gd")
+const TAIL_POSE := preload("res://mods/unfplap/body/tail_pose.gd")
+const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
+const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -45,6 +47,15 @@ class FakePose extends POSE_TYPES.Pose:
 	var mouth_releases := 0
 	var handle: POSE_TYPES.PoseTail = null
 
+	func place() -> bool:
+		return true
+
+	func refit_placement() -> bool:
+		return true
+
+	func release_placement() -> void:
+		pass
+
 	func request(_pose_id: String) -> bool:
 		return true
 
@@ -54,10 +65,10 @@ class FakePose extends POSE_TYPES.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: POSE_TYPES.T.Tick) -> void:
+	func tick(_tick: POSE_TYPES.STEP) -> void:
 		pass
 
-	func present(_tick: POSE_TYPES.T.Tick) -> void:
+	func present(_tick: POSE_TYPES.STEP) -> void:
 		pass
 
 	func steady() -> bool:
@@ -93,7 +104,7 @@ class FakePose extends POSE_TYPES.Pose:
 	func pose_id() -> String:
 		return ""
 
-	func bind(_bindings: POSE_TYPES.PoseBindings) -> void:
+	func bind(_bindings: BINDINGS) -> void:
 		pass
 
 	func tail() -> POSE_TYPES.PoseTail:

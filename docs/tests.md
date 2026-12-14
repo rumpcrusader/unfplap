@@ -25,7 +25,9 @@ composition runs and releases on its one path. A detached free is a defect, not 
 The directory is the map: a suite under `tests/<id>/` exercises `<id>/`, a suite under
 `tests/act/<part>/` exercises `act/<part>/`, `tests/act/states/` mirrors `act/states/` and
 `tests/act/` covers the act's own top level, and a root-level suite crosses services or covers a
-shared pure module. One suite per file, named after the rule it pins;
+shared pure module. Each pose has one directory under `tests/poses/<id>/`; each transition has one
+under `tests/poses/transitions/<edge>/`; the shared definition/runtime/asset/contact suites sit
+beside them. One suite per file, named after the rule it pins;
 each rule has exactly one suite, and a small pure module folds its checks into the suite of the
 facade that owns it instead of adding a file of its own.
 

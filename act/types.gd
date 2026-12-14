@@ -5,7 +5,8 @@ extends RefCounted
 const Types := preload("../shared/types.gd")
 const Live := preload("../shared/act_live.gd")
 const PoseView := preload("../shared/pose_view.gd")
-const PoseTypes := preload("pose/types.gd")
+const PoseStep := preload("../shared/pose_step.gd")
+const PoseTypes := preload("../poses/types.gd")
 const Camera := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
 const ActInput := preload("input.gd")
@@ -13,7 +14,6 @@ const Consent := preload("consent.gd")
 const Hold := preload("hold.gd")
 const ActLock := preload("../act_lock/api.gd")
 const Stool := preload("stool.gd")
-const Placement := preload("pose/placement.gd")
 const AfterglowPresentation := preload("afterglow_presentation.gd")
 const Integrations := preload("integrations.gd")
 const Mares := preload("../mares/api.gd")
@@ -59,9 +59,9 @@ class AutoReadout extends RefCounted:
 ## physics_delta, body, player, heat, shaft_length.
 ## Input: input_*, frozen. Pose: pose_*. Readiness: meter_*. Camera: shot_*. Anatomy: anatomy_*.
 ## Hands: hand_*, and the reach latch every part reads between steps.
-class Tick extends RefCounted:
-	# The Act: one fixed step's time, the render delta, and the scene values every part reads.
-	var dt := 0.0
+class Tick extends PoseStep:
+	# The Act: the render delta and the scene values every part reads. The pose group and `dt`
+	# live on PoseStep.
 	var render_dt := 0.0
 	var clock := 0.0
 	var state := ""
@@ -94,16 +94,6 @@ class Tick extends RefCounted:
 	var input_auto: AutoReadout = null
 	var input_suspended := false
 	var frozen := false
-
-	# Pose: the live view's identity and its one per-step read. The view object itself belongs to
-	# the pose part; this group never writes it.
-	var pose_view: PoseView = null
-	var pose_id := ""
-	var pose_family := ""
-	var pose_contact := "none"
-	var pose_path := ""
-	var pose_state := 0
-	var pose_weight := 0.0
 
 	# Readiness: the meter's live values and its two edges. The cue and stop edges stay set until
 	# the meter's next tick rewrites them.
@@ -224,7 +214,6 @@ class Context extends RefCounted:
 	var act_lock: ActLock
 	var stool: Stool
 	## The standing start's placement of the player rig, and the eye line it gives back.
-	var placement: Placement
 	## The held afterglow's presentation and close window.
 	var afterglow: AfterglowPresentation
 	var integrations: Integrations

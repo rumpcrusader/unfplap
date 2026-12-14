@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## verdict with the presented forms, and the closing IDLE with no pose.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_events.gd
 
+const STUB_POSES := preload("res://mods/unfplap/tests/support/fakes/stub_poses.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
@@ -120,9 +121,10 @@ class Harness extends RefCounted:
 	var history: HISTORY
 	var hud: HUD
 	var dialogue: DIALOGUE
+	var poses := STUB_POSES.new()
 
 	func build(request: Types.ActStartRequest) -> Node:
-		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null)
+		return ACT.new(request, lock, mares, history, hud, dialogue, null, null, null, poses)
 
 
 class FakeWorld extends Node:
@@ -173,6 +175,8 @@ func before() -> void:
 
 
 func teardown() -> void:
+	if _harness != null and is_instance_valid(_harness.poses):
+		_harness.poses.free()
 	_harness.lock = null
 	_lock._act_factory = Callable()
 	WORLD.unbind()

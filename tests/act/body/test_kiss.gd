@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
-const MOTION := preload("res://mods/unfplap/act/motion.gd")
+const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 

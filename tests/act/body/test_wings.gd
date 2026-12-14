@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
-const WING_POSE := preload("res://mods/unfplap/act/pose/wing_pose.gd")
+const WING_POSE := preload("res://mods/unfplap/body/wing_pose.gd")
 const WING_TUCK := preload("../../../body/wing_tuck.gd")
 const EXCITEMENT := preload("res://world/characters/hybrid_mare/excitement.gd")
 const WING := preload("res://world/characters/hybrid_mare/hybrid_open_wings.gd")

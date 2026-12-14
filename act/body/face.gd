@@ -13,8 +13,8 @@ const MoodFace := preload("mood_face.gd")
 const Face := preload("../../body/face.gd")
 const Body := preload("../../body/body.gd")
 const Kiss := preload("kiss.gd")
-const PoseTypes := preload("../pose/types.gd")
-const PoseSpecs := preload("../../shared/pose_specs.gd")
+const PoseTypes := preload("../../poses/types.gd")
+const PoseSpecs := preload("../../poses/definitions.gd")
 
 ## The face's phase. The Act names it; the lids follow it. A held afterglow reads the close
 ## variant when the close window was rewarded.

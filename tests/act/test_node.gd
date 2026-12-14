@@ -4,6 +4,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## without resetting the state.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/test_node.gd
 
+const POSES := preload("res://mods/unfplap/poses/api.gd")
+const STUB_POSES := preload("res://mods/unfplap/tests/support/fakes/stub_poses.gd")
 const ACT := preload("res://mods/unfplap/act/node.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
@@ -169,11 +171,12 @@ class Harness extends RefCounted:
 	var hud: HUD
 	var dialogue: DIALOGUE
 	var stool_service: STOOL_SERVICE = null
+	var poses := POSES.new()
 	var builds := 0
 
 	func build(request: Types.ActStartRequest) -> Node:
 		builds += 1
-		return ACT.new(request, lock, mares, history, hud, dialogue, null, stool_service, null)
+		return ACT.new(request, lock, mares, history, hud, dialogue, null, stool_service, null, poses)
 
 
 ## Anon's body under the player rig: it carries the desktop driver the Act's facts answer.
@@ -343,6 +346,7 @@ func before() -> void:
 	_dialogue = StubDialogue.new()
 	_history = StubHistory.new()
 	_harness = Harness.new()
+	root.add_child(_harness.poses)
 	_harness.mares = _mares
 	_harness.history = _history
 	_harness.hud = _hud
@@ -359,6 +363,10 @@ func before() -> void:
 func teardown() -> void:
 	# The suite's own factory cycle: the lock holds a Callable into the harness and the harness
 	# holds the lock.
+	if is_instance_valid(_harness.poses):
+		if _harness.poses.is_inside_tree():
+			root.remove_child(_harness.poses)
+		_harness.poses.free()
 	_harness.lock = null
 	_lock._act_factory = Callable()
 	WORLD.unbind()

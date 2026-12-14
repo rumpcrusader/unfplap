@@ -38,7 +38,6 @@ var camera: Dictionary = {}
 ## The target camera block during an edge; `camera` stays the source block until the cut.
 var to_camera: Dictionary = {}
 var hands: Dictionary = {}
-var controls: Dictionary = {}
 var audio: Dictionary = {}
 ## The authored afterglow row; the `afterglow` flag beside it is the live phase.
 var afterglow_row: Dictionary = {}
@@ -89,7 +88,6 @@ func fill(spec: Variant, config: Dictionary) -> void:
 	camera = spec.camera
 	to_camera = spec.camera
 	hands = spec.hands
-	controls = spec.controls
 	audio = spec.audio
 	afterglow_row = spec.afterglow
 	presentation = spec.presentation
@@ -131,7 +129,6 @@ func clear() -> void:
 	camera = _empty_profile
 	to_camera = _empty_profile
 	hands = _empty_profile
-	controls = _empty_profile
 	audio = _empty_profile
 	afterglow_row = _empty_profile
 	presentation = _empty_profile

@@ -1,5 +1,5 @@
 extends SceneTree
-## Dev-only bake tool: turns the body rig's rest pose into the shipped `poses/standing_pose.json`
+## Dev-only bake tool: turns the body rig's rest pose into the shipped `poses/defs/standing_pose.json`
 ## with the reference recipe, and compares a baked asset with that recipe. The game's own settled
 ## standing pose is `pony_gait_profile.gd`'s `standing`, bound from the same rest, so rest plus the
 ## recipe is the act's old procedural stance. A live capture is never the input: at `begin()` the
@@ -12,12 +12,12 @@ extends SceneTree
 ##
 ## The static capture/compare functions are shared by the pose lab and the bake test.
 
-const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
-const RECIPE := preload("res://mods/unfplap/act/pose/standing_recipe.gd")
-const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const RECIPE := preload("res://mods/unfplap/poses/defs/standing.gd")
+const RIG := preload("res://mods/unfplap/body/pose_rig.gd")
 const BODY := preload("res://world/characters/hybrid_mare/body.glb")
 
-const STANDING_PATH := "res://mods/unfplap/act/pose/standing_pose.json"
+const STANDING_PATH := "res://mods/unfplap/poses/defs/standing_pose.json"
 const PONY_BONES := AUTHORED.PONY_BONES
 
 

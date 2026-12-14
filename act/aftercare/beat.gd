@@ -2,7 +2,7 @@ extends Node
 ## The ten-second aftercare beat. It is parented to the mare's body and driven by a tween, so it
 ## outlives the Act without an engine frame callback in this module.
 
-const TAIL := preload("../pose/tail_pose.gd")
+const TAIL := preload("../../body/tail_pose.gd")
 const Body := preload("../../body/body.gd")
 
 ## The node's name, so a second start does not stack a second beat on the body.

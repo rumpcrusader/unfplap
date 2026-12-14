@@ -1,8 +1,9 @@
 extends SkeletonModifier3D
-## The cowgirl ride. She drives the stroke: her pelvis travels the measured shaft while Anon holds
-## his place on the bed. Each leg bends so its hoof point stays put while the pelvis and spine move;
-## the authored pose lays the pair out, and this sway only adds the live ride, so a pose that never
-## becomes steady never gets a second motion on top of its blend.
+## The cowgirl ride. She takes the standing alignment vector: the part's aim asks for a Hips offset
+## and her pelvis moves by its negation while Anon holds his place on the bed. Each leg bends so its
+## hoof point stays put while the pelvis and spine move; the authored pose lays the pair out, and
+## this sway only adds the live ride, so a pose that never becomes steady never gets a second motion
+## on top of its blend.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
@@ -21,9 +22,6 @@ const RISE_GRADES: Array[float] = [0.4, 0.75, 1.0]
 ## a child of one of them, so the legs and tail ride with the pelvis instead of being pinned.
 const RESET_BONES: Array[String] = ["pony_hips", "pony_spine1", "pony_spine2", "pony_spine3"]
 const SPINE_BONES: Array[String] = ["pony_spine1", "pony_spine2", "pony_spine3"]
-## The nominal shaft length when the anatomy is off, matching the stroke scale's own fallback. The
-## ride then spans the same distance the stroke meter does, with no authored penetration to remove.
-const FALLBACK_STROKE_M := 0.2
 
 var mare: Node3D
 ## The pose bindings the session hands the live view and the anatomy offsets through. Held weakly,
@@ -52,29 +50,22 @@ var _cached := false
 ## and the measured segment lengths and end direction. Built once per pose, read every pass.
 var _plants: Array[Dictionary] = []
 ## The applied ride, smoothed by the spring: the pelvis pitch at depth, the torso rise at depth and
-## the seat travel along the shaft.
+## the standing alignment vector negated onto her pelvis.
 var _pitch := 0.0
 var _pitch_velocity := 0.0
 var _rise := 0.0
 var _rise_velocity := 0.0
-var _seat := 0.0
-var _seat_velocity := 0.0
-## The stroke measured off the live part when the ride first settles: its visible length and how
-## much of it the authored pose already has inside her. The ride lifts that authored penetration
-## away at the top and returns it at full depth, so full dive is fully seated.
-var _stroke_length := 0.0
-var _authored_penetration := 0.0
-var _measured := false
+var _shift := Vector3.ZERO
+var _shift_velocity := Vector3.ZERO
 ## The live anatomy values this pass read, kept for the debug rows.
 var _wanted := Vector3.ZERO
-var _seat_dir := Vector3.ZERO
 var _hook_family := ""
 var _hook_profile := ""
 var _hook_seen := false
 
 
-## The pose-change hook: a family or profile change drops the cached base, the measured stroke and
-## the springs, so the next pose never inherits the previous ride. A shared keep is a cheap no-op.
+## The pose-change hook: a family or profile change drops the cached base, the live wanted and the
+## springs, so the next pose never inherits the previous ride. A shared keep is a cheap no-op.
 func pose_changed(view: POSE_VIEW) -> void:
 	if view == null:
 		return
@@ -90,13 +81,9 @@ func pose_changed(view: POSE_VIEW) -> void:
 	_pitch_velocity = 0.0
 	_rise = 0.0
 	_rise_velocity = 0.0
-	_seat = 0.0
-	_seat_velocity = 0.0
-	_stroke_length = 0.0
-	_authored_penetration = 0.0
-	_measured = false
+	_shift = Vector3.ZERO
+	_shift_velocity = Vector3.ZERO
 	_wanted = Vector3.ZERO
-	_seat_dir = Vector3.ZERO
 
 
 ## Only a steady cowgirl act rides. The entrance and every authored edge belong to the pose blend,
@@ -137,22 +124,22 @@ func _tick(delta: float) -> void:
 	var bindings := _bindings()
 	if not is_instance_valid(mare) or bindings == null:
 		return
-	if not _measured:
-		_measure_stroke(bindings)
 	var depth := 0.0
 	if bindings.readiness != null:
 		depth = clampf(bindings.readiness.depth(), 0.0, 1.0)
 	var pitch_target := deg_to_rad(C.ride_pitch_deg) * depth
 	var rise_target := C.ride_torso_m * depth
-	var seat_target := 0.0
-	if _measured and _stroke_length > 0.001:
-		# Full depth is the whole shaft inside her, measured from the tip at the authored entrance.
-		# The authored pose may already seat part of him; lift exactly that part away at the top.
-		var seated := _stroke_length * depth
-		seat_target = clampf(seated - _authored_penetration,
-			-_authored_penetration, _stroke_length - _authored_penetration)
-	_wanted = _wanted_offset(bindings)
-	_seat_dir = _seat_direction(bindings)
+	# The part asks for the pelvis shift that would bring him to her opening. Anon stays placed,
+	# so her pelvis carries the negation and the pair meets.
+	var shift_target := Vector3.ZERO
+	var anon: Variant = _anon(bindings)
+	if anon != null:
+		var wanted: Vector3 = anon.hip_offset()
+		if wanted.is_finite():
+			_wanted = wanted
+			shift_target = -wanted
+		else:
+			_wanted = Vector3.ZERO
 	# A critically damped spring is the exact response of a mass on a dashpot; the analytic step is
 	# stable for any frame time, which a stiffness-times-delta integration is not at a small
 	# smoothing value. One decay per pass drives all three axes.
@@ -167,73 +154,10 @@ func _tick(delta: float) -> void:
 	var rise_speed := _rise_velocity + rise_error * rate
 	_rise = rise_target + (rise_error + rise_speed * step) * decay
 	_rise_velocity = (rise_speed - (rise_error + rise_speed * step) * rate) * decay
-	var seat_error := _seat - seat_target
-	var seat_speed := _seat_velocity + seat_error * rate
-	_seat = seat_target + (seat_error + seat_speed * step) * decay
-	_seat_velocity = (seat_speed - (seat_error + seat_speed * step) * rate) * decay
-
-
-## Measure the ride once from the authored pose: the visible shaft length and how much of it is
-## already inside her. The part is the authority; without a part the nominal stroke length stands
-## in, and an enabled part that is not showing yet is retried next pass.
-func _measure_stroke(bindings: BINDINGS) -> void:
-	var anon: Variant = _anon(bindings)
-	if anon == null:
-		_stroke_length = FALLBACK_STROKE_M
-		_authored_penetration = 0.0
-		_measured = true
-		return
-	if not anon.showing():
-		return
-	var root: Vector3 = anon.root_now()
-	var tip: Vector3 = anon.tip_world()
-	if not root.is_finite() or not tip.is_finite():
-		return
-	var shaft: Vector3 = tip - root
-	var length: float = shaft.length()
-	if length <= 0.001:
-		return
-	var opening := Vector3.INF
-	if bindings.anatomy_stage != null:
-		opening = bindings.anatomy_stage.opening()
-	if not opening.is_finite() or opening.length_squared() < 0.000001:
-		return
-	var along: float = (opening - root).dot(shaft / length)
-	_stroke_length = length
-	_authored_penetration = clampf(length - along, 0.0, length)
-	_measured = true
-
-
-## The wanted pelvis offset the anatomy would ask of Anon, or zero. The ride reads it only to
-## report and to fall back on for the seat direction; it never translates the pelvis with it.
-func _wanted_offset(bindings: BINDINGS) -> Vector3:
-	var anon: Variant = _anon(bindings)
-	if anon == null:
-		return Vector3.ZERO
-	var wanted: Vector3 = anon.hip_offset()
-	return wanted if wanted.is_finite() else Vector3.ZERO
-
-
-## The seat's world direction: down the live shaft, so she sinks onto Anon instead of traveling
-## across the mattress. A hidden or absent part falls back through the wanted offset to the body's
-## own down axis.
-func _seat_direction(bindings: BINDINGS) -> Vector3:
-	var anon: Variant = _anon(bindings)
-	if anon != null:
-		var root: Vector3 = anon.root_now()
-		var tip: Vector3 = anon.tip_world()
-		if root.is_finite() and tip.is_finite():
-			var shaft: Vector3 = tip - root
-			if shaft.length_squared() > 0.000001:
-				return -shaft.normalized()
-		var wanted: Vector3 = anon.hip_offset()
-		if wanted.length_squared() > 0.000001:
-			return -wanted.normalized()
-	if is_instance_valid(mare):
-		var down := -mare.global_basis.y.normalized()
-		if down.length_squared() > 0.5:
-			return down
-	return Vector3.DOWN
+	var shift_error := _shift - shift_target
+	var shift_speed := _shift_velocity + shift_error * rate
+	_shift = shift_target + (shift_error + shift_speed * step) * decay
+	_shift_velocity = (shift_speed - (shift_error + shift_speed * step) * rate) * decay
 
 
 ## The live Anon anatomy node, or null when the anatomy is off or absent.
@@ -304,15 +228,22 @@ func _write(sk: Skeleton3D) -> void:
 		return
 	# The skeleton pose persists between frames; restore every bone this sway touches before adding
 	# this frame's ride, or the offsets would accumulate on every pass and on every render replay.
+	# A live kiss leans the spine in the pose pass before this one; that pose is the base the ride
+	# must build on, so the leaned spine is kept instead of reset to the cached rest pose.
+	var bindings := _bindings()
+	var keep_spine := bindings != null and bindings.pose_view != null \
+		and float(bindings.pose_view.kiss_amount) > 0.001
 	for i: int in _reset.size():
+		if keep_spine and _reset[i] in _spine:
+			continue
 		sk.set_bone_pose(_reset[i], _reset_base[i])
 	# Setting a bone's global pose does not refresh its children, so the spine base globals are read
 	# before the pelvis moves.
 	for i: int in _spine.size():
 		_work[i] = sk.get_bone_global_pose(_spine[i]) if _spine[i] >= 0 else Transform3D.IDENTITY
 	var local := Vector3.ZERO
-	if absf(_seat) > 0.00001 and _seat_dir.length_squared() > 0.5:
-		local = sk.global_basis.inverse() * (_seat_dir * _seat)
+	if _shift.length_squared() > 0.0000000001:
+		local = sk.global_basis.inverse() * _shift
 	if local.length_squared() < 0.0000000001 and absf(_pitch) < 0.00001 and absf(_rise) < 0.00001:
 		return
 	var hip_pose := sk.get_bone_global_pose(_hips)
@@ -341,14 +272,6 @@ func _write(sk: Skeleton3D) -> void:
 	# Only the hooves are fixed; the pelvis and spine carry the rest of her, tail included. Each leg
 	# solve bends from the moving root to its authored point.
 	_solve_legs(sk)
-	# The anatomy part measures its wanted offset from Anon's pelvis. Reporting the seat as the
-	# effective pelvis travel keeps that request from growing as she rides; it never moves him.
-	if absf(_seat) > 0.00001 and _seat_dir.length_squared() > 0.5:
-		var bindings := _bindings()
-		if bindings != null:
-			var anon: Variant = _anon(bindings)
-			if anon != null:
-				anon.note_hip_offset(-_seat_dir * _seat)
 
 
 ## Hold each hoof at its authored point with a two-bone solve from the live root. The upper and
@@ -419,10 +342,11 @@ func _solve_legs(sk: Skeleton3D) -> void:
 ## Debug only: the measured stroke, the live seat and the cowgirl kiss gap for the show-data rows.
 func debug_rows() -> Array[String]:
 	var out: Array[String] = []
-	out.append("ride stroke=%.3f authored=%.3f seat=%.3f dir=%s wanted=%s" % [
-		_stroke_length, _authored_penetration, _seat, str(_seat_dir), str(_wanted)])
-	out.append("cowgirl vulva_drop=%.1fmm palm=%.1f°" % [
-		C.cowgirl_vulva_drop_mm, C.cowgirl_palm_angle_deg])
+	out.append("ride shift=%.3f wanted=%s" % [_shift.length(), str(_wanted)])
+	out.append("cowgirl vulva_drop=%.1fmm palm=%.1f° cock=%.1f°" % [
+		C.cowgirl_vulva_drop_mm, C.cowgirl_palm_angle_deg, C.cowgirl_cock_pitch_deg])
+	out.append("cowgirl anon_lift=%.1fmm kiss_lean=%.1f°" % [
+		C.cowgirl_anon_lift_mm, C.cowgirl_kiss_lean_deg])
 	var sk := get_skeleton()
 	if sk != null and not _plants.is_empty():
 		var worst := 0.0

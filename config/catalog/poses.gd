@@ -44,6 +44,12 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Turn the act shot where it stands, so the pose can be inspected. The mouse stops driving thrust.",
 		POSES, "Missionary").as_debug())
 
+	## Face-sit-only sit travel: how far she sinks onto his mouth at full depth.
+	out.append(TYPES.num("facesit_sit_mm", "presentation.missionary.facesit_sit_mm",
+		"Face-sit sit",
+		"How far she sits down onto his mouth at full thrust.",
+		POSES, "Missionary").with_unit("mm").with_step(1.0).as_debug())
+
 	## Chooses which preset the six geometry rows below edit; the act always reads the pony
 	## size the game is set to, not this row.
 	out.append(TYPES.choice("size_group", "presentation.missionary.size_group",
@@ -409,4 +415,25 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"How far Anon's head and neck reach toward her mouth at a full kiss. Unclamped centimetres.",
 		POSES, "Cowgirl") \
 		.with_unit("cm").with_step(0.5).as_debug())
+
+	## Cowgirl-only kiss lean: how far her torso leans toward his mouth at a full kiss. The gaze
+	## re-aims the neck and head after the torso hinge, so all three lean together.
+	out.append(TYPES.num("cowgirl_kiss_lean_deg", "presentation.cowgirl.kiss_lean_deg",
+		"Kiss lean",
+		"How far her torso leans toward Anon's mouth at a full kiss.",
+		POSES, "Cowgirl") \
+		.with_unit("°").with_step(1.0).with_range(0.0, 40.0).as_debug())
+
+	## Cowgirl-only Anon pelvis lift: a constant upward travel of his pelvis while the pose holds.
+	out.append(TYPES.num("cowgirl_anon_lift_mm", "presentation.cowgirl.anon_lift_mm",
+		"Anon pelvis lift",
+		"Raise Anon's pelvis by this much while the cowgirl pose holds. Zero leaves it still.",
+		POSES, "Cowgirl") \
+		.with_unit("mm").with_step(1.0).with_range(0.0, 100.0).as_debug())
+
+	## Cowgirl-only cock tilt toward Anon's head, around its base.
+	out.append(TYPES.num("cowgirl_cock_pitch_deg", "presentation.cowgirl.cock_pitch_deg",
+		"Cock angle",
+		"Tilt Anon's cock toward his head around its base in the cowgirl pose.",
+		POSES, "Cowgirl").with_unit("°").with_step(1.0).with_range(-45.0, 45.0).as_debug())
 	return out

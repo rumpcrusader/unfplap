@@ -67,6 +67,8 @@ var facing_amount := 0.0
 var glance_turn := 0.0
 ## The glance's face weight, 0..1. The camera writes it; the body's face reads it.
 var glance_face := 0.0
+## The bed kiss's eased weight, 0..1. The camera writes it; the cowgirl torso lean reads it.
+var kiss_amount := 0.0
 
 ## The live space the authored pose is rendered in, or null outside a pose.
 var bed_frame: Variant = null
@@ -148,5 +150,6 @@ func clear() -> void:
 	facing_amount = 0.0
 	glance_turn = 0.0
 	glance_face = 0.0
+	kiss_amount = 0.0
 	bed_frame = null
 	authored = null

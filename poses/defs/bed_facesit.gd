@@ -8,6 +8,10 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 var _bed := BED.new()
 
 
+func _init() -> void:
+	_bed.hold_head = true
+
+
 func splits_base() -> bool:
 	return _bed.splits_base()
 

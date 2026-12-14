@@ -21,7 +21,6 @@ const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
 const COWGIRL_PATH := preload("res://mods/unfplap/act/hands/paths/cowgirl.gd")
 const FACESIT_PATH := preload("res://mods/unfplap/act/hands/paths/facesit.gd")
 const ORAL_PATH := preload("res://mods/unfplap/act/hands/paths/oral.gd")
-const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const PoseTypes := preload("res://mods/unfplap/poses/types.gd")
@@ -263,10 +262,11 @@ func path(tick: T.Tick) -> PATH_BASE:
 		return _missionary
 	if tick.pose_path == "facesit":
 		return _facesit
+	# The cowgirl row names its own path; its mouth turn still reads the oral head area.
+	if tick.pose_path == "cowgirl":
+		return _oral if tick.pose_contact == "mouth" else _cowgirl
 	if tick.pose_path != "standing" and tick.pose_path != "oral":
 		return null
-	if tick.pose_id == CATALOG.COWGIRL and tick.pose_contact != "mouth":
-		return _cowgirl
 	return _oral if tick.pose_contact == "mouth" else _flank
 
 

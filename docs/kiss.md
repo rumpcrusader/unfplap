@@ -52,7 +52,8 @@ head across it. Her look instead slides from his eye to his mouth on the bed —
 on his standing rig — as the kiss amount rises, and the pose solves the gaze. The camera turns his eye
 onto her lips with the same amount while the authored shot keeps framing the lean. In the cowgirl a
 kiss reach moves his neck and head toward her mouth for the last distance; his hips and planted hands
-stay on the pose. The mouth shapes and the kiss's smile follow the same amount. There is no stock
+stay on the pose. Her own chest leans in toward his mouth with the kiss, so the gap closes from both
+sides. The mouth shapes and the kiss's smile follow the same amount. There is no stock
 affection to end or restore.
 
 ## The lean and the sound

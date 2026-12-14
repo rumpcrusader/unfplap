@@ -9,6 +9,8 @@ const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
 const DRIVER := preload("res://mods/unfplap/poses/pose_driver.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const MISSIONARY_DEF := preload("res://mods/unfplap/poses/defs/missionary.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const FAKE_A := "fake_a"
 const FAKE_B := "fake_b"
@@ -107,6 +109,7 @@ func run() -> void:
 	_check_render_order()
 	_check_shipped_driver()
 	_check_facesit_driver()
+	_check_cowgirl_kiss_lean()
 	_check_oral_delta()
 	if failures == 0:
 		print("POSE_BLEND_PASS")
@@ -528,8 +531,8 @@ func _check_shipped_driver() -> void:
 	_free_graph(made)
 
 
-## The face-sit recipe is a separate driver: it loads from its own path and shares the missionary
-## gaze/nuzzle overlay, so her face follows Anon instead of the game's idle attention.
+## The face-sit recipe is a separate driver: it loads from its own path and keeps her head on the
+## authored neck and neutral head instead of running the live gaze/nuzzle overlay.
 func _check_facesit_driver() -> void:
 	var made := _graph()
 	var sk: Skeleton3D = made["sk"]
@@ -544,8 +547,54 @@ func _check_facesit_driver() -> void:
 	var before := sk.get_bone_pose(neck)
 	driver.apply_overlay(pose_node._rig, sk, 1.0,
 		{"look_point": Vector3(1.0, 2.0, 3.0), "config": CATALOG.defaults(CATALOG.MISSIONARY)})
+	check(sk.get_bone_pose(neck).is_equal_approx(before),
+		"the face-sit overlay leaves her head steady")
+	var other: Variant = MISSIONARY_DEF.new()
+	other.apply_overlay(pose_node._rig, sk, 1.0,
+		{"look_point": Vector3(1.0, 2.0, 3.0), "config": CATALOG.defaults(CATALOG.MISSIONARY)})
 	check(not sk.get_bone_pose(neck).is_equal_approx(before),
-		"the face-sit overlay aims her head instead of leaving it alone")
+		"the missionary overlay still aims her head")
+	_free_graph(made)
+
+
+## The cowgirl kiss lean is a torso hinge before the gaze solve: a full kiss rotates the spine
+## toward Anon's mouth, zero leaves it alone, the debug setting zero disables it, and the
+## missionary driver never takes it.
+func _check_cowgirl_kiss_lean() -> void:
+	var made := _graph()
+	var sk: Skeleton3D = made["sk"]
+	var pose_node: Node = made["pose_node"]
+	pose_node.call("apply_render", sk)
+	pose_node.call("set_pose", POSE.COWGIRL_PATH, POSE.COWGIRL_PATH, "", "", {}, {})
+	var driver: Variant = pose_node.driver_objects.get(POSE.COWGIRL_PATH)
+	check(driver is DRIVER, "the cowgirl recipe loads from the driver table")
+	var spine := sk.find_bone("pony_spine1")
+	var config: Dictionary = CATALOG.defaults(CATALOG.MISSIONARY)
+	var state := {
+		"look_point": Vector3(0.0, 0.0, 1.0),
+		"kiss_amount": 0.0,
+		"bed_frame": Transform3D.IDENTITY,
+		"config": config,
+	}
+	var lean_before := float(C.cowgirl_kiss_lean_deg)
+	driver.apply_overlay(pose_node._rig, sk, 1.0, state)
+	var base := sk.get_bone_global_pose(spine).basis
+	state["kiss_amount"] = 1.0
+	driver.apply_overlay(pose_node._rig, sk, 1.0, state)
+	var leaned := sk.get_bone_global_pose(spine).basis
+	check(base.get_rotation_quaternion().angle_to(leaned.get_rotation_quaternion()) > 0.01,
+		"a full cowgirl kiss leans her torso toward Anon")
+	sk.set_bone_global_pose(spine, Transform3D(Basis.IDENTITY, sk.get_bone_global_pose(spine).origin))
+	C._set_value("cowgirl_kiss_lean_deg", 0.0)
+	driver.apply_overlay(pose_node._rig, sk, 1.0, state)
+	check(sk.get_bone_global_pose(spine).basis.is_equal_approx(Basis.IDENTITY),
+		"the cowgirl kiss lean setting zero leaves the spine alone")
+	C._set_value("cowgirl_kiss_lean_deg", lean_before)
+	sk.set_bone_global_pose(spine, Transform3D(Basis.IDENTITY, sk.get_bone_global_pose(spine).origin))
+	var other: Variant = MISSIONARY_DEF.new()
+	other.apply_overlay(pose_node._rig, sk, 1.0, state)
+	check(sk.get_bone_global_pose(spine).basis.is_equal_approx(Basis.IDENTITY),
+		"the missionary overlay never takes the cowgirl torso lean")
 	_free_graph(made)
 
 

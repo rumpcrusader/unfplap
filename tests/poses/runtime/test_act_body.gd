@@ -67,9 +67,21 @@ class FakeAnon extends ANON_NODE:
 ## The anatomy stage as the act body needs it: one live Anon node and nothing else.
 class FakeStage extends STAGE:
 	var body: ANON_NODE = null
+	var opening_at := Vector3.INF
 
 	func anon() -> ANON_NODE:
 		return body
+
+	func opening() -> Vector3:
+		return opening_at
+
+
+## The live meter depth the face-sit stroke reads.
+class FakeReadiness extends RefCounted:
+	var depth_value := 0.0
+
+	func depth() -> float:
+		return depth_value
 
 
 ## The adapter as the handle sees it: the cached eye and the authored points.
@@ -130,6 +142,7 @@ func run() -> void:
 	_check_bones()
 	_check_pair()
 	_check_cowgirl_anchor()
+	_check_face_sit_stroke()
 	_check_kiss_reach()
 	_check_handle()
 	_check_restore_ownership()
@@ -338,6 +351,91 @@ func _check_cowgirl_anchor() -> void:
 	check(anon.applied.is_equal_approx(full_expected),
 		"another profile keeps the whole wanted offset on Anon's body")
 
+	# The constant cowgirl lift is separate from the alignment: zero leaves the authored pelvis,
+	# and a positive setting raises only his Hips.
+	anon.offset = Vector3.ZERO
+	body.anon_profile = "cowgirl"
+	body.anon_weight = 1.0
+	var lift_before := float(C.cowgirl_anon_lift_mm)
+	C._set_value("cowgirl_anon_lift_mm", 0.0)
+	skeleton.reset_bone_poses()
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var hips := skeleton.find_bone(HIPS)
+	var hips_zero := skeleton.get_bone_global_pose(hips).origin
+	C._set_value("cowgirl_anon_lift_mm", 20.0)
+	skeleton.reset_bone_poses()
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var hips_lift := skeleton.get_bone_global_pose(hips).origin
+	check(near(hips_zero.y, 0.0, 0.001) and near(hips_lift.y - hips_zero.y, 0.02, 0.001),
+		"the cowgirl Anon lift raises his pelvis by the setting and zero leaves it still")
+	C._set_value("cowgirl_anon_lift_mm", lift_before)
+
+	body.remove()
+	body.free()
+	WORLD.unbind()
+	anon.free()
+	root.remove_child(player)
+	player.free()
+	root.remove_child(game)
+	game.free()
+
+
+## The face-sit stroke: her anatomy part is parked, so the meter drives his neck and head toward
+## her anus and leaves his pelvis alone. A pullback returns the authored head.
+func _check_face_sit_stroke() -> void:
+	var game := Node.new()
+	game.name = "FakeFaceGame"
+	root.add_child(game)
+	var player := Node3D.new()
+	player.name = "FakeFacePlayer"
+	root.add_child(player)
+	var avatar := FakeAvatar.new()
+	avatar.name = "AnonBody"
+	player.add_child(avatar)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	avatar.add_child(skeleton)
+	for i: int in ANON_BONES.size():
+		var bone := skeleton.add_bone(str(ANON_BONES[i]))
+		skeleton.set_bone_parent(bone, -1 if i == 0 else skeleton.find_bone(str(ANON_BONES[i - 1])))
+	skeleton.reset_bone_poses()
+	WORLD.bind_world(game)
+	WORLD.bind_player(player)
+	var anon := FakeAnon.new()
+	anon.offset = Vector3(0.03, 0.0, 0.01)
+	var stage := FakeStage.new()
+	stage.body = anon
+	var readiness := FakeReadiness.new()
+	var bindings := _bindings()
+	bindings.anatomy_stage = stage
+	bindings.readiness = readiness
+	var body := ACT_BODY.new()
+	check(body.install(bindings), "the act body installs for the face-sit stroke")
+	var asset := FakeAsset.new()
+	asset.available = true
+	body.set_pose_assets(asset, asset, 1.0)
+	body.anon_profile = "facesit"
+	body.anon_weight = 1.0
+	var head := skeleton.find_bone(HEAD)
+	var rest_head := skeleton.get_bone_global_pose(head).origin
+	stage.opening_at = rest_head + Vector3(0.0, 0.0, -1.0)
+	readiness.depth_value = 0.0
+	body.apply(Transform3D.IDENTITY, 1.0)
+	check(anon.applied.is_equal_approx(Vector3.ZERO),
+		"the face-sit never hands the parked part a pelvis offset")
+	check(skeleton.get_bone_global_pose(head).origin.is_equal_approx(rest_head),
+		"a face-sit pullback leaves his authored head alone")
+	readiness.depth_value = 1.0
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var stroked := skeleton.get_bone_global_pose(head).origin
+	var moved := stroked - rest_head
+	var expected := Vector3(0.0, ACT_BODY.FACE_STROKE_UP_M, -ACT_BODY.FACE_STROKE_M)
+	check(moved.distance_to(expected) < 0.004,
+		"a full face-sit stroke moves his head by the stroke travel")
+	check(moved.z < 0.0 and moved.y > 0.0,
+		"the face-sit stroke carries his head toward her anus and up")
+	check(anon.applied.is_equal_approx(Vector3.ZERO),
+		"the face-sit stroke leaves his pelvis on the authored pose")
 	body.remove()
 	body.free()
 	WORLD.unbind()

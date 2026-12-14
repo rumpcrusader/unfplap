@@ -170,6 +170,7 @@ func _sync_pose_live() -> void:
 	if is_instance_valid(_pose_node):
 		_pose_node.contact_kind = str(_view.contact_kind)
 		_pose_node.glance_turn = float(_view.glance_turn)
+		_pose_node.kiss_amount = float(_view.kiss_amount)
 		_pose_node.satisfaction = _satisfaction_level()
 		_pose_node.breath_clock = _breath_clock
 
@@ -337,6 +338,7 @@ func _reset_pose_scope() -> void:
 	_view.facing_amount = 0.0
 	_view.glance_turn = 0.0
 	_view.glance_face = 0.0
+	_view.kiss_amount = 0.0
 	_face_rebegin = false
 	if _face_driver != null:
 		_face_driver.reset()
@@ -702,8 +704,8 @@ func _face_follows() -> bool:
 	return bool(_view.contact.get("follow", true))
 
 
-## Advance the face driver from the live depth: it writes the pose node's frame-space offset and the
-## view's contact target, is a no-op outside a face contact, and allocates nothing.
+## Advance the face driver from the live mouth: it writes the pose node's frame-space offset and
+## the view's contact target, is a no-op outside a face contact, and allocates nothing.
 func _face_tick(delta: float) -> void:
 	if _face_driver == null or str(_view.contact_kind) != "face":
 		_face_rebegin = false
@@ -716,10 +718,7 @@ func _face_tick(delta: float) -> void:
 		return
 	if _face_rebegin:
 		_begin_face_contact()
-	var level := 0.0
-	if _bindings() != null and _bindings().readiness != null:
-		level = clampf(_bindings().readiness.depth(), 0.0, 1.0)
-	_face_driver.tick(maxf(delta, 0.0), _view, level, _space.frame(_view), _pose_node)
+	_face_driver.tick(maxf(delta, 0.0), _view, _space.frame(_view), _pose_node)
 
 
 func _switch_target(channel: String) -> String:

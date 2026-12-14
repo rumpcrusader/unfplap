@@ -60,6 +60,11 @@ const TOUCH_MARGIN_M := 0.02
 const PULLED_OUT_PHASE := 0.35
 ## The climax pulse train: three beats of the internal shell's wink.
 const CLIMAX_BEATS := 3
+## The face-sit's own wink cadence: single or double beats at irregular intervals.
+const FACE_WINK_MIN_S := 3.0
+const FACE_WINK_MAX_S := 5.0
+const FACE_WINK_BEATS_MIN := 1
+const FACE_WINK_BEATS_MAX := 2
 ## A replaced body's anatomy node can reach the roster after the act's resume grace. The stage
 ## re-asks the locator on this cadence, so an absent or half-bound pair costs one lookup per
 ## interval instead of a tree lookup every step.
@@ -85,12 +90,14 @@ var _anon: AnonNode = null
 ## The stage's own pose and frame records, copied from the act's live view.
 var _view := PoseView.new()
 var _stage := ActStage.new()
-## The live opening this stage owns; the pose layers and the shot read it instead of a record.
+## The live opening this stage owns; the pose layers read it instead of a record.
 var _opening := Vector3.ZERO
 var _opening_axis := Vector3.ZERO
 var _opening_finite := false
 var _hole_ready := false
 var _oral_ready := false
+## The vulva point published to the face-sit's kiss camera.
+var _vulva := Vector3.ZERO
 ## The live opening target; the mouth is a pose edge, not an anatomy hole.
 var _target := Target.VULVA
 ## True once this act's climax has fired. A per-act flag, not a node identity: a body swap
@@ -98,7 +105,8 @@ var _target := Target.VULVA
 var _climax_fired := false
 ## True while the face contact has parked the part.
 var _face_parted := false
-## The act's wink schedule; mode 0 is nothing, 1 touching, 2 pulled out after a climax.
+## The act's wink schedule; mode 0 is nothing, 1 touching, 2 pulled out after a climax, 3 the
+## face-sit's timed strong wink.
 var _act_wink_next := 0.0
 var _act_wink_mode := 0
 ## The countdown to the next locator re-ask; a fully bound pair keeps it at its interval.
@@ -147,6 +155,7 @@ func enter(family: String) -> void:
 	_opening = Vector3.ZERO
 	_opening_axis = Vector3.ZERO
 	_opening_finite = false
+	_vulva = Vector3.ZERO
 	_target = Target.VULVA
 	_hole_ready = false
 	_oral_ready = false
@@ -179,6 +188,7 @@ func exit(parts: bool) -> void:
 	_opening = Vector3.ZERO
 	_opening_axis = Vector3.ZERO
 	_opening_finite = false
+	_vulva = Vector3.ZERO
 	_face_parted = false
 	_act_wink_mode = 0
 	_act_wink_next = 0.0
@@ -280,15 +290,17 @@ func command(state: String, climax: bool) -> void:
 			_toggle_oral()
 
 
-## The live opening point for the pose layers and the shot; the zero sentinel without an anatomy.
+## The live opening point for the pose layers; the zero sentinel without an anatomy.
 func opening() -> Vector3:
 	return _opening
 
 
-## This step's stage values in the Act's frame record. The node calls it after `step`, the only
-## place the opening and the two gates move.
+## This step's two gates in the Act's frame record. The node calls it after `step`, the only place
+## the gates move.
 func fill_tick(tick: T.Tick) -> void:
-	tick.anatomy_opening = _opening
+	tick.anatomy_vulva = _vulva
+	tick.anatomy_anus = _opening if _contact_kind() == "face" else Vector3.ZERO
+	tick.anatomy_axis = _opening_axis if _contact_kind() == "face" else Vector3.ZERO
 	tick.anatomy_hole_ready = _hole_ready
 	tick.anatomy_oral_ready = _oral_ready
 
@@ -301,9 +313,17 @@ func oral_ready() -> bool:
 	return _oral_ready
 
 
-## The debug aim marker's hole target; the anus marker is orange, the vulva pink.
+## The debug aim marker's hole target; the anus marker is orange, the vulva pink. A face contact
+## targets her anus regardless of the held hole choice.
 func debug_targets_anus() -> bool:
-	return _target == Target.ANUS
+	return _target == Target.ANUS or _contact_kind() == "face"
+
+
+## Debug only: the live shell's clitoris shape weights for the show-data rows.
+func debug_shape_rows() -> Array[String]:
+	if not is_instance_valid(_mare):
+		return ["shell=absent"]
+	return _mare.debug_shape_rows()
 
 
 ## His live anatomy node, or null outside an act or with the player anatomy off.
@@ -462,10 +482,15 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	var normal := Vector3.ZERO if mouth else _opening_axis
 	var penetration := _stage.penetration_m if thrusting else 0.0
 	anon.track(target, rear, penetration, dt)
-	anon.set_aim(normal, target, 0.0)
+	# The cock angle belongs to the cowgirl's body contact; a mouth turn keeps the part neutral.
+	var pitch := 0.0
+	if not mouth and str(_view.trims) == "cowgirl":
+		pitch = C.cowgirl_cock_pitch_deg
+	anon.set_aim(normal, target, pitch)
 
 
-## Face contact: park the part once and hold the shell neutral; no aim or track write.
+## Face contact: park the part once, hold the shell neutral and target her anus; no aim or track
+## write.
 func _face_tick() -> void:
 	if not _face_parted:
 		_face_parted = true
@@ -474,11 +499,13 @@ func _face_tick() -> void:
 	if is_instance_valid(_mare):
 		_mare.thrust(MareNode.Opening.NONE, 0.0, 0.0)
 		_mare.clear_penetration_params()
-		var point := _mare.opening_point()
+		var point := _mare.anus_point()
+		var vulva := _mare.vulva_point()
 		var axis := _mare.opening_axis()
 		_opening_finite = point.is_finite()
 		_opening = point if _opening_finite else Vector3.ZERO
 		_opening_axis = axis if axis.is_finite() else Vector3.ZERO
+		_vulva = vulva if vulva.is_finite() else Vector3.ZERO
 	if is_instance_valid(_anon):
 		_anon.set_throb(0.0)
 
@@ -499,7 +526,8 @@ func _fire_climax() -> void:
 	_climax_fired = true
 	if not is_instance_valid(_mare):
 		return
-	var point := _mare.opening_point()
+	var face := _contact_kind() == "face"
+	var point := _mare.anus_point() if face else _mare.opening_point()
 	var axis := _mare.opening_axis()
 	_mare.wink(CLIMAX_BEATS)
 	_mare.clear_penetration_params()
@@ -507,11 +535,25 @@ func _fire_climax() -> void:
 		_mare.fluid_burst(point, axis)
 
 
-## Her own wink cadence: nothing while thrusting deeply, slow while touching, quick once the
-## climax has passed and he is out. The act owns the decision; the shell only plays the pulse.
+## Her own wink cadence: a face contact runs its timed strong pulse; otherwise nothing while
+## thrusting deeply, slow while touching and quick once the climax has passed and he is out. The
+## act owns the decision; the shell only plays the pulse.
 func _wink_tick(dt: float, contact: String) -> void:
-	if not is_instance_valid(_mare) or _stage.phase != Phase.ACTIVE \
-			or contact in ["mouth", "face"] or _target == Target.ANUS:
+	if not is_instance_valid(_mare) or _stage.phase != Phase.ACTIVE:
+		_act_wink_mode = 0
+		_act_wink_next = 0.0
+		return
+	if contact == "face":
+		if _act_wink_mode != 3:
+			_act_wink_mode = 3
+			_act_wink_next = _wink_interval(3)
+		_act_wink_next -= dt
+		if _act_wink_next > 0.0:
+			return
+		_act_wink_next = _wink_interval(3)
+		_mare.wink(randi_range(FACE_WINK_BEATS_MIN, FACE_WINK_BEATS_MAX))
+		return
+	if contact == "mouth" or _target == Target.ANUS:
 		_act_wink_mode = 0
 		_act_wink_next = 0.0
 		return
@@ -543,6 +585,8 @@ func _wink_mode(depth: float, touching: bool, climaxed: bool) -> int:
 
 
 func _wink_interval(mode: int) -> float:
+	if mode == 3:
+		return randf_range(FACE_WINK_MIN_S, FACE_WINK_MAX_S)
 	if mode == 2:
 		return randf_range(OUT_WINK_MIN_S, OUT_WINK_MAX_S)
 	return randf_range(TOUCH_WINK_MIN_S, TOUCH_WINK_MAX_S)

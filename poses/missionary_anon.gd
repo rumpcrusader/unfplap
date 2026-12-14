@@ -29,6 +29,10 @@ const MOUTH_OFFSET := Vector3(0.0, -0.07, -0.02)
 ## leaves the hand floating when the act ends.
 const HOLD_BLEND_S := 0.35
 const HOLD_RELEASE_S := 0.35
+## The face-sit stroke: her part is parked, so the meter drives his head and mouth toward her anus
+## instead of his pelvis. The camera gets its own matching offset in the view.
+const FACE_STROKE_M := 0.0125
+const FACE_STROKE_UP_M := 0.006
 
 ## The pose bindings. Every live value and callback comes through them; the runtime node is never
 ## read directly. They are held weakly, so the body never keeps the act graph alive.
@@ -263,7 +267,9 @@ func apply(bed_frame: Transform3D, body_scale: float) -> void:
 	_apply_hip_motion(offset)
 	_note_hip_offset(offset)
 	_apply_lean(placed)
+	_apply_face_sit_stroke()
 	_apply_kiss_reach()
+	_apply_cowgirl_lift(bed_frame)
 	_place_hands(plants, placed)
 	_cache_eye()
 
@@ -419,6 +425,43 @@ func _apply_lean(placed: Transform3D) -> void:
 	RIG.set_global(skeleton, bone, pose)
 
 
+## The face-sit stroke: the live meter depth carries his neck and head toward her anus, with a
+## small upward press, while the parked part leaves his pelvis on the authored pose. A pullback
+## returns him to the authored head, so the stroke reads like the other poses without a pelvis.
+func _apply_face_sit_stroke() -> void:
+	if anon_profile != "facesit" or anon_weight <= 0.001 or not is_instance_valid(skeleton):
+		return
+	var bindings := _bindings()
+	if bindings == null or bindings.readiness == null or bindings.anatomy_stage == null:
+		return
+	var depth := clampf(float(bindings.readiness.depth()), 0.0, 1.0)
+	if depth <= 0.0001:
+		return
+	var target: Vector3 = bindings.anatomy_stage.opening()
+	if not target.is_finite() or target.length_squared() < 0.000001:
+		return
+	var head := skeleton.find_bone("Head")
+	if head < 0:
+		return
+	var head_world := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	var to_target := target - head_world
+	if to_target.length_squared() < 0.000001:
+		return
+	var travel := minf(FACE_STROKE_M * depth, to_target.length() * 0.6)
+	var shift := to_target.normalized() * travel + Vector3.UP * (FACE_STROKE_UP_M * depth)
+	var local := skeleton.global_basis.inverse() * shift
+	var neck := skeleton.find_bone("Neck")
+	if neck >= 0:
+		var neck_pose: Transform3D = skeleton.get_bone_global_pose(neck)
+		neck_pose.origin += local * 0.5
+		RIG.set_global(skeleton, neck, neck_pose)
+		skeleton.force_update_bone_child_transform(neck)
+	# The neck share already carried the head halfway; the head's own half completes the travel.
+	var head_pose: Transform3D = skeleton.get_bone_global_pose(head)
+	head_pose.origin += local * 0.5
+	RIG.set_global(skeleton, head, head_pose)
+
+
 ## The cowgirl kiss reach: as the kiss amount rises, his neck and head travel toward her mouth by
 ## the configured distance. The hips, spine and planted hands stay on the authored pose, so the
 ## reach closes the mouth gap without disturbing the seat or the caress.
@@ -460,6 +503,22 @@ func _apply_kiss_reach() -> void:
 		skeleton.force_update_bone_child_transform(neck)
 	head_pose.origin += shift
 	RIG.set_global(skeleton, head, head_pose)
+
+
+## The cowgirl lift: his pelvis rises by the debug setting while the pose holds. It is a constant
+## travel, not a stroke; only Anon's pelvis and the chest above it move, so his head stays where the
+## kiss and camera read him. The value is applied, never noted, so the part measures the lifted
+## pose as his base and the ride's own alignment stays in charge.
+func _apply_cowgirl_lift(bed_frame: Transform3D) -> void:
+	if anon_profile != CATALOG.COWGIRL or anon_weight <= 0.001:
+		return
+	var lift_m := C.cowgirl_anon_lift_mm / 1000.0
+	if absf(lift_m) <= 0.00001:
+		return
+	var up := bed_frame.basis.y
+	if up.length_squared() < 0.000001:
+		up = Vector3.UP
+	_apply_hip_motion(up.normalized() * (lift_m * anon_weight))
 
 
 ## The caress controller drives one hand onto her chest/belly through this world-space hold. The
@@ -802,6 +861,11 @@ func _cache_eye() -> void:
 ## the rider owns the stroke, so his body takes only the share the edge has not yet handed over; at
 ## steady cowgirl that share is zero and his root, hips and eye stay placed on the bed.
 func _hip_offset() -> Vector3:
+	# The face-sit parks her anatomy part and moves his head instead of his pelvis. Skipping the
+	# handshake here also drops the stale offset captured before the part was parked, which is the
+	# one push the old path showed on entry.
+	if anon_profile == "facesit":
+		return Vector3.ZERO
 	var anon: Variant = _bindings().anatomy_stage.anon() if _bindings() != null and _bindings().anatomy_stage != null else null
 	if anon == null:
 		return Vector3.ZERO

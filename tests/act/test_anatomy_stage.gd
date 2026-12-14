@@ -160,6 +160,22 @@ func _check_step() -> void:
 	check(stage.hole_ready(), "the hole reads ready while the act may target it")
 	check(stage.oral_ready(), "the mouth reads ready while the standing pose allows it")
 
+	# The cowgirl's cock angle reaches the part; every other body contact keeps the aim neutral.
+	var cowgirl_view := _view()
+	cowgirl_view.contact = {"trims": "cowgirl"}
+	var pitch_before := C.cowgirl_cock_pitch_deg
+	C._set_value("cowgirl_cock_pitch_deg", 12.0)
+	stage.pose(cowgirl_view)
+	stage.step(0.02, cowgirl_view, "Progress", false)
+	var cowgirl_aim: Array = anon.aims[anon.aims.size() - 1]
+	check_approx(float(cowgirl_aim[2]), 12.0, "the cowgirl passes the cock angle")
+	cowgirl_view.contact = {"trims": "missionary"}
+	stage.pose(cowgirl_view)
+	stage.step(0.02, cowgirl_view, "Progress", false)
+	var body_aim: Array = anon.aims[anon.aims.size() - 1]
+	check_approx(float(body_aim[2]), 0.0, "a non-cowgirl body contact keeps the aim neutral")
+	C._set_value("cowgirl_cock_pitch_deg", pitch_before)
+
 	# The afterglow keeps the part at the entrance with no thrust, no mask and no beat.
 	var cleared := mare.clears
 	stage.step(0.02, _view(), "Afterglow", false)
@@ -215,6 +231,17 @@ func _check_face_contact() -> void:
 	check_eq(anon.throbs, [0.0], "the face contact silences the beat")
 	check_eq(int((mare.thrusts[0] as Array)[0]), MARE.Opening.NONE,
 		"the face contact relaxes the shell")
+	check(stage.opening().is_equal_approx(mare.anus_now),
+		"the face contact targets her anus instead of the vulva opening")
+	check(stage.debug_targets_anus(), "the face contact reports the anus target to debug")
+	var face_tick := T.Tick.new()
+	stage.fill_tick(face_tick)
+	check(face_tick.anatomy_vulva.is_equal_approx(mare.vulva_now),
+		"the face contact publishes her vulva point")
+	check(face_tick.anatomy_anus.is_equal_approx(mare.anus_now),
+		"the face contact publishes her anus target")
+	check(face_tick.anatomy_axis.is_equal_approx(mare.axis_now),
+		"the face contact publishes the opening axis")
 	stage.step(0.02, face, "Progress", false)
 	check_eq(anon.exits, 1, "a second face frame does not park the part again")
 	var cleared := mare.clears
@@ -413,6 +440,28 @@ func _check_wink_cadence() -> void:
 	deep_stage.step(0.02, _view(), "Progress", false)
 	deep_stage.step(7.0, _view(), "Progress", false)
 	check_eq(deep_mare.winks.size(), deep, "the anus target runs no stage wink")
+
+	# The face-sit has its own strong wink every three to five seconds.
+	var face_mare := FakeMare.new()
+	var face_stage := _stage(_context(), face_mare, FakeAnon.new())
+	var face := _view("bed", "bed", "face")
+	face_stage.step(0.02, face, "Progress", false)
+	check_eq(int(face_stage._act_wink_mode), 3, "the face contact selects the face wink cadence")
+	check(face_stage._act_wink_next >= STAGE.FACE_WINK_MIN_S - 0.02 \
+		and face_stage._act_wink_next <= STAGE.FACE_WINK_MAX_S,
+		"the first face wink waits three to five seconds")
+	check_empty(face_mare.winks, "no face wink fires before the first interval")
+	face_stage.step(STAGE.FACE_WINK_MAX_S, face, "Progress", false)
+	check_eq(face_mare.winks.size(), 1, "the face contact fires a wink")
+	if face_mare.winks.size() == 1:
+		check(face_mare.winks[0] >= STAGE.FACE_WINK_BEATS_MIN \
+			and face_mare.winks[0] <= STAGE.FACE_WINK_BEATS_MAX,
+			"the face wink is a single or double beat")
+	check(face_stage._act_wink_next >= STAGE.FACE_WINK_MIN_S \
+		and face_stage._act_wink_next <= STAGE.FACE_WINK_MAX_S,
+		"the next face wink waits three to five seconds")
+	face_stage.step(STAGE.FACE_WINK_MAX_S, face, "Progress", false)
+	check_eq(face_mare.winks.size(), 2, "the face contact repeats its wink")
 
 
 ## The part never ends the nodes itself and drops the body handles only on the release route.

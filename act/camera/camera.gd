@@ -60,8 +60,11 @@ var player_pony := false
 var headset := false
 ## The meter depth the view's speed read differences, written from the step's record.
 var _meter_depth := 0.0
-## The live vulva point the face-sit camera aims at, from the anatomy stage's frame.
-var anatomy_opening := Vector3.INF
+## Her live vulva point and the face-sit anus target with its axis, written from the step's
+## record; zero without a live anatomy.
+var anatomy_vulva := Vector3.ZERO
+var anatomy_anus := Vector3.ZERO
+var anatomy_axis := Vector3.ZERO
 
 ## The one act view. It owns the view node and every live offset; this facade owns the lean.
 var view: CameraView = null
@@ -250,7 +253,9 @@ func tick(tick: T.Tick) -> void:
 	player_pony = tick.player_pony
 	headset = tick.headset
 	_meter_depth = tick.meter_depth
-	anatomy_opening = tick.anatomy_opening
+	anatomy_vulva = tick.anatomy_vulva
+	anatomy_anus = tick.anatomy_anus
+	anatomy_axis = tick.anatomy_axis
 	update(tick)
 	_fill_tick(tick)
 
@@ -401,6 +406,10 @@ func write_look_target() -> void:
 				point = gaze.lerp(mouth, amount)
 			else:
 				point = gaze
+			# A close kiss target can sit inside her head; keep the aim a finite direction so
+			# the neck solve cannot flip around a near-zero vector.
+			if amount > 0.001 and view != null and view.has_method("head_look_point_at"):
+				point = view.head_look_point_at(point)
 		else:
 			point = eye.global_position
 	_look_point = point
@@ -486,6 +495,9 @@ func finish_act() -> void:
 
 ## Reset the smoothed shot and the afterglow back-off.
 func reset_shot() -> void:
+	anatomy_vulva = Vector3.ZERO
+	anatomy_anus = Vector3.ZERO
+	anatomy_axis = Vector3.ZERO
 	bob = 0.0
 	bob_velocity = 0.0
 	lean = 0.0
@@ -636,6 +648,8 @@ func _kiss_ramp(delta: float) -> void:
 	var amount := move_toward(session.kiss_amount(), 1.0 if active else 0.0,
 		delta / maxf(KISS_FADE_IN if active else KISS_FADE_OUT, 0.001))
 	session.kiss_set_amount(amount)
+	if _pose_view != null:
+		_pose_view.kiss_amount = amount
 	var drop := MOTION.KISS_LEAN_DROP_M
 	var forward := MOTION.KISS_LEAN_M
 	if pose_family() == "standing":
@@ -675,6 +689,11 @@ func tick_shot(delta: float, phase: int, speed: float, climax_progress: float) -
 	bob += bob_velocity * delta
 	var back_speed := AFTERGLOW_BACK_SPEED if phase == Shot.AFTERGLOW else RESTORE_BACK_SPEED
 	back = move_toward(back, back_target, back_speed * delta)
+
+
+## The live meter depth as a 0..1 share. The face-sit camera follows it for its licking motion.
+func depth_share() -> float:
+	return clampf(_meter_depth, 0.0, 1.0)
 
 
 ## The shot's forward lean: the displayed lean plus the idle-breathing offset, applied once.
@@ -769,6 +788,8 @@ func reset_lean_state() -> void:
 	var session := _session()
 	if session != null:
 		session.kiss_set_amount(0.0)
+	if _pose_view != null:
+		_pose_view.kiss_amount = 0.0
 	lean_drop_m = 0.0
 	lean_distance_m = 0.0
 	lean_action_spent = false

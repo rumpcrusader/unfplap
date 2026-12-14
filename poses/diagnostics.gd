@@ -4,6 +4,7 @@ extends RefCounted
 const BASE_INFO := preload("res://mods/unfplap/poses/pose_base_info.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const RIDE_SWAY := preload("res://mods/unfplap/poses/ride_sway.gd")
+const FACESIT_SWAY := preload("res://mods/unfplap/poses/facesit_sway.gd")
 
 var _session: Variant = null
 var _assets: Variant = null
@@ -99,6 +100,8 @@ func debug_rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 	for child: Node in skeleton.get_children():
 		if child is RIDE_SWAY:
 			out.append_array((child as RIDE_SWAY).debug_rows())
+		elif child is FACESIT_SWAY:
+			out.append_array((child as FACESIT_SWAY).debug_rows())
 	out.append("hips write check: after_write=%.2f° readback=%.2f° (%s)" % [
 		modifier.diag_after_write_deg if is_instance_valid(modifier) else 0.0,
 		modifier.diag_readback_deg if is_instance_valid(modifier) else 0.0,

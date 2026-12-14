@@ -125,6 +125,9 @@
 	"perf_mode": "none",
 	"presentation": {
 		"cowgirl": {
+			"anon_lift_mm": 20.0,
+			"cock_pitch_deg": 0.0,
+			"kiss_lean_deg": 12.0,
 			"kiss_reach_cm": 0.0,
 			"palm_angle_deg": 45.0,
 			"ride_pitch_deg": 0.0,
@@ -135,6 +138,7 @@
 		"missionary": {
 			"anon_size_match": 0.5,
 			"disable_fold_coloring": true,
+			"facesit_sit_mm": 25.0,
 			"free_look": false,
 			"size": {
 				"canon": {

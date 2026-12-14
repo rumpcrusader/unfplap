@@ -87,7 +87,7 @@ var _p_started := false
 ## frame asks for. The pelvis carries the part, so the two always move as one body.
 var hip_offset_applied := Vector3.ZERO
 var _hip_offset_wanted := Vector3.ZERO
-## Downward aim tilt for the anal hole, degrees; set by the act each frame.
+## Aim tilt in degrees around the shaft base; positive turns the shaft toward Anon's head.
 var aim_pitch_deg := 0.0
 ## Her opening's outward normal and the point itself, set by the act each frame.
 var aim_normal := Vector3.ZERO
@@ -392,9 +392,9 @@ func _aim_attached(target: Vector3, penetration_m: float) -> void:
 	var shaft_dir: Vector3 = (-aim_normal.normalized()) if on_normal else to_open.normalized()
 	var turn := Basis(Quaternion(to_tip.normalized(), shaft_dir))
 	if not is_zero_approx(aim_pitch_deg):
-		var right := Vector3.UP.cross(shaft_dir)
-		if right.length_squared() > 0.000001:
-			turn = Basis(right.normalized(), deg_to_rad(aim_pitch_deg)) * turn
+		# A positive pitch carries the shaft toward his head, whatever way the bed faces.
+		var axis := aim_pitch_axis(shaft_dir, _head_direction())
+		turn = Basis(axis, deg_to_rad(aim_pitch_deg)) * turn
 	var pivot := posed * PIVOT
 	var turned := Transform3D(turn * posed.basis, pivot + turn * (posed.origin - pivot))
 	_mesh.transform = parent.global_transform.affine_inverse() * turned
@@ -410,7 +410,34 @@ func _aim_attached(target: Vector3, penetration_m: float) -> void:
 		_hip_offset_wanted = to_open - aim_dir * (to_tip.length() - penetration_m)
 
 
-## The act's one aim write: her opening's outward normal and point, plus the anal tilt. The
+## The axis the aim pitch turns about: the shaft's lateral axis that carries a positive angle
+## toward Anon's head. A missing head direction keeps the world-up lateral axis.
+static func aim_pitch_axis(shaft_dir: Vector3, head_dir: Vector3) -> Vector3:
+	if head_dir.length_squared() > 0.000001:
+		var head_axis := shaft_dir.cross(head_dir)
+		if head_axis.length_squared() > 0.000001:
+			return head_axis.normalized()
+	var up_axis := Vector3.UP.cross(shaft_dir)
+	return up_axis.normalized() if up_axis.length_squared() > 0.000001 else Vector3.RIGHT
+
+
+## Anon's hips-to-head direction in world space, or zero when the rig cannot answer. The aim
+## pitch rotates the shaft toward this direction.
+func _head_direction() -> Vector3:
+	if not is_instance_valid(_skeleton):
+		return Vector3.ZERO
+	var hips := _skeleton.find_bone("Hips")
+	var head := _skeleton.find_bone("Head")
+	if hips < 0 or head < 0:
+		return Vector3.ZERO
+	var origin := _skeleton.global_transform
+	var hips_at := origin * _skeleton.get_bone_global_pose(hips).origin
+	var head_at := origin * _skeleton.get_bone_global_pose(head).origin
+	var direction := head_at - hips_at
+	return direction.normalized() if direction.length_squared() > 0.000001 else Vector3.ZERO
+
+
+## The act's one aim write: her opening's outward normal and point, plus the aim tilt. The
 ## fields stay the placement inputs; the act no longer sets them by property name.
 func set_aim(normal: Vector3, opening: Vector3, pitch := 0.0) -> void:
 	aim_normal = normal

@@ -493,8 +493,8 @@ func _check_facesit_camera() -> void:
 			+ _bone_world(mare_skel, "pony_neck1")) * 0.5,
 		"front": face,
 		"back": _bone_world(mare_skel, "pony_hips"),
-		"left": _bone_world(mare_skel, "pony_femur_L"),
-		"right": _bone_world(mare_skel, "pony_femur_R"),
+		"left": _bone_world(mare_skel, "pony_hoof_L"),
+		"right": _bone_world(mare_skel, "pony_hoof_R"),
 	}
 	var shots: Dictionary = pose.get("shots")
 	for key: String in ["start", "front", "back", "left", "right"]:

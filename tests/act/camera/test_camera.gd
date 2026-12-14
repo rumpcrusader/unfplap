@@ -288,7 +288,7 @@ func run() -> void:
 	_check_bed_rig()
 	_check_bed_eye()
 	_check_bed_look_path()
-	_check_face_target()
+	_check_face_shots()
 	_check_facing_clear()
 	_check_lean()
 	_check_lean_hold()
@@ -579,6 +579,7 @@ func _check_bed_rig() -> void:
 	var shots: Dictionary = asset.get("shots")
 	ctx.pose_view.authored = asset
 	ctx.pose_view.bed_frame = frame
+	ctx.pose_view.contact_kind = "opening"
 	ctx.camera.camera_owned = true
 	ctx.camera.camera = game_view
 	ctx.camera.free_camera_active = true
@@ -719,30 +720,114 @@ func _check_bed_eye() -> void:
 	_free_fixture(made)
 
 
-## The face-sit camera aim: the live vulva opening when the anatomy has written one, the face
-## driver's mouth contact as the fallback, and no face target at all for every other contact.
-func _check_face_target() -> void:
+## The face-sit uses the authored shot path too: the blended shot point places the camera and its
+## basis aims it, independent of the live act-body eye. Identical shot points therefore keep the
+## camera still while the lean still follows the authored bases.
+func _check_face_shots() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
+	var player: FakePlayer = made["player"]
+	var game_view: Camera3D = (made["main"] as FakeMain).view
 	var view: RefCounted = CAMERA_VIEW.new(ctx.camera, ctx.pose_view, ctx.player, ctx.pose,
 		ctx.mare)
+	var asset: Variant = AUTHORED.shared("res://mods/unfplap/poses/defs/bed_facesit_pose.json")
+	check(asset != null and bool(asset.get("has_shots")),
+		"the face-sit asset carries its authored shots")
+	if asset == null:
+		_free_fixture(made)
+		return
+	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
+	var shots: Dictionary = asset.get("shots")
+	var start_at: Vector3 = asset.call("place_origin",
+		frame * (shots["start"] as Transform3D).origin, frame, 1.0)
+	ctx.pose_view.authored = asset
+	ctx.pose_view.bed_frame = frame
 	ctx.pose_view.contact_kind = "face"
-	ctx.camera.anatomy_opening = Vector3(0.1, 0.2, 0.3)
-	var target: Vector3 = view.call("_face_target")
-	check(target.is_equal_approx(Vector3(0.1, 0.2, 0.3)),
-		"the face camera aims at the live opening first")
-	ctx.camera.anatomy_opening = Vector3.ZERO
-	ctx.pose_view.contact_target = Vector3(0.4, 0.5, 0.6)
-	target = view.call("_face_target")
-	check(not target.is_finite(),
-		"a missing opening holds the last face view instead of aiming at his mouth")
-	ctx.pose_view.contact_kind = "opening"
-	check(not (view.call("_face_target") as Vector3).is_finite(),
-		"another contact has no face camera target")
+	ctx.pose_view.camera = {"eye": "act_body"}
+	ctx.pose_view.pose_state = VIEW.STEADY
+	ctx.camera.camera_owned = true
+	ctx.camera.camera = game_view
+	ctx.camera.free_camera_active = true
+	ctx.camera.eye_line = 1.7
+	ctx.camera.shot_lean = 0.0
+	ctx.camera.lean_view_side = 0.0
+	ctx.camera.bob = 0.0
+	player.rotation.y = 0.0
+	game_view.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.7, 0.0))
+	view.call("capture_base")
+	var body := FakeActBody.new()
+	root.add_child(body)
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.9, 2.0))
+	var pose := FakePosePart.new()
+	pose.body = PT.PoseActBody.new(body)
+	ctx.pose = pose
+	view.call("bind", ctx.camera, ctx.pose_view, ctx.player, pose, ctx.mare)
+	ctx.pose_view.pose_state = VIEW.STEADY
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "start")),
+		"the face-sit camera uses the authored start shot")
+	check(game_view.global_position.is_equal_approx(start_at),
+		"the face-sit camera sits on the authored start point, not the live eye")
+	# The live act body moves as Anon leans; the authored shot point must not follow it.
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(-0.5, 0.6, -1.0))
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(start_at),
+		"a moving live Anon eye does not drag the face-sit camera")
+	ctx.camera.shot_lean = 1.0
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "front")),
+		"the face-sit forward lean takes the authored front shot")
+	check(game_view.global_position.is_equal_approx(start_at),
+		"identical shot origins leave the face-sit camera still on the forward lean")
+	ctx.camera.shot_lean = -1.0
+	view.call("tick")
+	check(game_view.global_basis.is_equal_approx(_shot_world(frame, shots, "back")),
+		"the face-sit backward lean takes the authored back shot")
+	check(game_view.global_position.is_equal_approx(start_at),
+		"identical shot origins leave the face-sit camera still on the backward lean")
+	ctx.camera.anatomy_anus = Vector3(2.0, 0.5, -1.0)
+	ctx.camera.anatomy_axis = Vector3(0.0, 0.0, 1.0)
+	var kiss_at := Vector3(2.0, 0.52, -1.02)
+	check((view.call("_kiss_target") as Vector3).is_equal_approx(kiss_at),
+		"the face-sit kiss aims past her anus, deeper and higher")
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(3.0, 0.2, 0.4))
+	check((view.call("_kiss_target") as Vector3).is_equal_approx(kiss_at),
+		"the face-sit kiss target does not follow the live eye")
+	# A face-sit easing out to a non-face target must use the live eye, not the authored face point.
+	ctx.camera.shot_lean = 0.0
+	ctx.camera.lean_view_side = 0.0
+	ctx.pose_view.contact = {"kind": "opening"}
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(-1.0, 0.5, -2.0))
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(body.eye.origin),
+		"a face-sit edge to a non-face target uses the live eye")
+	ctx.pose_view.contact = {}
+	body.eye = Transform3D(Basis.IDENTITY, Vector3(3.0, 0.2, 0.4))
+	# The face-sit thrust is a licking motion: slightly up and forward with an upward pitch.
+	ctx.camera.shot_lean = 0.0
+	ctx.camera.lean_view_side = 0.0
+	ctx.camera._meter_depth = 1.0
+	view.call("tick")
+	var licked_at := game_view.global_position
+	var nudge := licked_at - start_at
+	check(nudge.length() > 0.001 and nudge.length() < 0.05,
+		"a thrust gives the face-sit camera a slight licking nudge: %.3f m" % nudge.length())
+	check(nudge.dot(-_shot_world(frame, shots, "start").z) > 0.0,
+		"the face-sit licking nudge moves forward")
+	check(nudge.y > 0.0, "the face-sit licking nudge rises")
+	check((-game_view.global_basis.z).y > (-_shot_world(frame, shots, "start").z).y,
+		"the face-sit thrust pitches the view up")
+	ctx.camera._meter_depth = 0.0
+	view.call("tick")
+	check(game_view.global_position.is_equal_approx(start_at),
+		"the face-sit camera returns to the authored point on the pullback")
+	ctx.pose = null
+	root.remove_child(body)
+	body.free()
 	_free_fixture(made)
 
 
-## The authored look path against the pose's own bed space: the live frame's +Z carries her head, so
+# The authored look path against the pose's own bed space: the live frame's +Z carries her head, so
 ## every bed shot must look toward that side of the bed, not away down it.
 func _check_bed_look_path() -> void:
 	var asset: Variant = AUTHORED.shared()

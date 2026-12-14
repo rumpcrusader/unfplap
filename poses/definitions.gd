@@ -25,7 +25,7 @@ const NO_START := {"setup": ""}
 const MODIFIER_PROFILES := {
 	"missionary": ["prone_sway", "tail_lay"],
 	"standing": ["body_sway", "ear_twitch", "tail"],
-	"facesit": ["tail"],
+	"facesit": ["facesit_sway", "tail"],
 	"cowgirl": ["ride_sway", "tail"],
 }
 

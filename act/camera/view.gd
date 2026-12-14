@@ -17,10 +17,14 @@ const LOOK_YAW_LIMIT := 0.785398
 const CAM_SPEED_SMOOTH_S := 0.06
 ## The authored bed look path's five ends, in the order the blend weights index them.
 const SHOT_IDS := ["start", "back", "front", "left", "right"]
-## The closest a face-sit camera may sit to the live opening. His eye can end up inside her at full
-## lean; the view pulls back just enough to keep the near plane out of the vulva, not a
-## conversation-length gap.
-const FACE_CAMERA_MIN_M := 0.08
+## The face-sit thrust is a small licking motion from the authored shot: the view pitches up and
+## nudges forward and up at full inward stroke.
+const FACE_LICK_PITCH_DEG := 8.0
+const FACE_LICK_FORWARD_M := 0.011
+const FACE_LICK_UP_M := 0.007
+## The face-sit kiss aims past the anus, two centimetres deeper into her and two higher.
+const FACE_KISS_DEPTH_M := 0.02
+const FACE_KISS_UP_M := 0.02
 
 ## The camera part that owns this view, held weakly: the owner keeps this module alive, so a
 ## strong link back would make the pair an uncollectable cycle. The other handles are the Act's own
@@ -71,6 +75,9 @@ var _glance_face := 0.0
 ## in bed space, plus whether the live asset supplied a usable path this tick. The asset is read
 ## live, so a reload, a size variant or a moving bed owns the next tick.
 var _shot_weights := PackedFloat32Array()
+## The authored blend's absolute point and its travel from the start shot. The face-sit uses the
+## absolute point; the other bed poses start on Anon's live eye and add the travel.
+var _shot_origin_bed := Vector3.ZERO
 var _shot_offset_bed := Vector3.ZERO
 var _shot_valid := false
 
@@ -123,47 +130,40 @@ func tick() -> void:
 	apply_lean_look()
 
 
-## A bed lean drives the authored shot from the live eye: the blended row's origin travel carries
-## the lean-in and its basis carries the aim. The basis is global because the rig's yaw is his
-## facing rather than the shot's; the thrust bob is the additive dip on the eye.
+## A bed lean drives the authored shot: the blended row's origin places the camera, its basis
+## carries the aim. The basis is global because the rig's yaw is his facing rather than the shot's;
+## the thrust bob is the additive dip on the shot.
 func _bed_look() -> void:
 	if not _cam().free_camera_active:
-		return
-	# A face contact is a close-up of her opening, not the missionary look path: the authored shots
-	# aim up at her face/body and push into her at full lean. Keep the camera at his eye and aim it
-	# at the live vulva point (or his mouth while the anatomy is not live). The held source camera
-	# keeps the edge on its own shot; only the target cut's own act-body camera takes the face aim.
-	var face_contact := _pose_view != null and str(_pose_view.contact_kind) == "face" \
-		and str(_pose_view.camera.get("eye", "")) == "act_body" \
-		and int(_pose_view.pose_state) != POSE_VIEW.TRANSITIONING
-	var face_target := _face_target() if face_contact else Vector3.INF
-	if face_target.is_finite():
-		var eye := _bed_eye()
-		var frame_basis: Basis = camera.global_basis
-		if _pose_view != null and _pose_view.bed_frame is Transform3D:
-			frame_basis = (_pose_view.bed_frame as Transform3D).basis
-		var to_eye := eye - face_target
-		if to_eye.length() < FACE_CAMERA_MIN_M:
-			var back := to_eye.normalized() if to_eye.length_squared() > 0.000001 \
-				else -frame_basis.z
-			eye = face_target + back.normalized() * FACE_CAMERA_MIN_M
-		var basis := _aimed_basis(eye, face_target, frame_basis, camera.global_basis)
-		camera.global_transform = Transform3D(basis, eye)
-		return
-	if face_contact:
-		# Never fall through to the authored bed shot while a face contact owns the camera. A
-		# missing provider holds the last face view until the opening or her face answers.
 		return
 	var at := camera.global_position
 	var basis := _shot_basis(at, camera.global_basis)
 	if _base_saved:
-		at = _bed_eye()
-		if _shot_valid:
-			var frame: Transform3D = _pose_view.bed_frame
-			at += frame.basis * (_shot_offset_bed * _missionary_body_scale())
-		var bob := _cam().bob
-		at += basis.y.normalized() * bob
-		_applied_bob = bob
+		var asset: Variant = _pose_view.authored if _pose_view != null else null
+		var frame_value: Variant = _pose_view.bed_frame if _pose_view != null else null
+		var face := _face_contact()
+		if face and _shot_valid and asset != null and frame_value is Transform3D:
+			var frame: Transform3D = frame_value
+			var placed: Variant = asset.place_origin(frame * _shot_origin_bed, frame,
+				_missionary_body_scale())
+			at = placed if placed is Vector3 else _bed_eye()
+		else:
+			at = _bed_eye()
+			if _shot_valid and frame_value is Transform3D:
+				var frame: Transform3D = frame_value
+				at += frame.basis * (_shot_offset_bed * _missionary_body_scale())
+		if face:
+			var thrust := _cam().depth_share()
+			if thrust > 0.0001:
+				var pitch := deg_to_rad(FACE_LICK_PITCH_DEG) * thrust
+				basis = Basis(basis.x.normalized(), pitch) * basis
+				at += -basis.z.normalized() * (FACE_LICK_FORWARD_M * thrust)
+				at += basis.y.normalized() * (FACE_LICK_UP_M * thrust)
+			_applied_bob = 0.0
+		else:
+			var bob := _cam().bob
+			at += basis.y.normalized() * bob
+			_applied_bob = bob
 		# A bed kiss turns his eye onto her lips; the authored shot only frames the lean.
 		var kiss := clampf(_kiss_amount(), 0.0, 1.0)
 		if kiss > 0.001:
@@ -177,9 +177,31 @@ func _bed_look() -> void:
 	camera.global_transform = Transform3D(basis, at)
 
 
-## Her mouth on the bed, the kiss look's target; her face/head when the stock mouth cannot answer.
-## INF when the body is gone.
+## The face contact the camera may frame: the live contact kind and, while an edge runs, the target
+## contact too. A face-sit easing out to a non-face pose must use the live eye instead of the
+## authored face point.
+func _face_contact() -> bool:
+	if _pose_view == null or str(_pose_view.contact_kind) != "face":
+		return false
+	var contact: Variant = _pose_view.contact
+	if contact is Dictionary and not (contact as Dictionary).is_empty():
+		return str((contact as Dictionary).get("kind", "face")) == "face"
+	return true
+
+
+## The kiss look's target on the bed: the face-sit kisses her vulva; the other bed poses aim at
+## her mouth, or her face when the stock mouth cannot answer. INF when the target is unavailable.
 func _kiss_target() -> Vector3:
+	if _face_contact():
+		var cam := _cam()
+		var anus: Vector3 = cam.anatomy_anus if cam != null else Vector3.ZERO
+		var axis: Vector3 = cam.anatomy_axis if cam != null else Vector3.ZERO
+		if not anus.is_finite() or anus.length_squared() < 0.000001:
+			return Vector3.INF
+		var into := Vector3.ZERO
+		if axis.is_finite() and axis.length_squared() > 0.000001:
+			into = -axis.normalized() * FACE_KISS_DEPTH_M
+		return anus + into + Vector3.UP * FACE_KISS_UP_M
 	if _mare == null:
 		return Vector3.INF
 	var mouth := _mare.mouth_point()
@@ -188,20 +210,8 @@ func _kiss_target() -> Vector3:
 	return _mare.face_point(MOTION.FACE_FORWARD_SHARE)
 
 
-## The face-sit's aim: the provider's live opening, never a guessed head or mouth point. Until the
-## anatomy writes one, the previous frame is the safest view.
-func _face_target() -> Vector3:
-	if _pose_view == null or str(_pose_view.contact_kind) != "face":
-		return Vector3.INF
-	var cam := _cam()
-	if cam != null and cam.anatomy_opening.is_finite() \
-			and cam.anatomy_opening.length_squared() > 0.000001:
-		return cam.anatomy_opening
-	return Vector3.INF
-
-
 ## The eye the bed write starts from, chosen by the pose row's `camera.eye`. `act_body` reads the
-## live act body's cached eye once the pose settles, so the face-sit camera stays on his face; an
+## live act body's cached eye once the pose settles, so an act-body pose starts on his face; an
 ## edge keeps the rig base until the target cut. Other rows keep the rig the placement shaped.
 func _bed_eye() -> Vector3:
 	var mode := ""
@@ -220,11 +230,12 @@ func _bed_eye() -> Vector3:
 		_base_local.z)
 
 
-## Blend the authored look path for this lean: the bases and the travel from the start shot. A
-## missing asset or frame keeps the current aim and reports no path. Shots are read live through
-## `active_shots()`, so the live variant and a reload land on the next tick.
+## Blend the authored look path for this lean: the bases and the absolute shot point in bed
+## space. A missing asset or frame keeps the current aim and reports no path. Shots are read live
+## through `active_shots()`, so the live variant and a reload land on the next tick.
 func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 	_shot_valid = false
+	_shot_origin_bed = Vector3.ZERO
 	_shot_offset_bed = Vector3.ZERO
 	var pose_view: Variant = _pose_view
 	var asset: Variant = pose_view.authored if pose_view != null else null
@@ -260,6 +271,7 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 	var reference := Quaternion.IDENTITY
 	var have_reference := false
 	var qsum := Quaternion(0.0, 0.0, 0.0, 0.0)
+	var origin_sum := Vector3.ZERO
 	var offset_sum := Vector3.ZERO
 	var weight_sum := 0.0
 	for i in SHOT_IDS.size():
@@ -270,6 +282,7 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 		var basis: Basis
 		if shot is Transform3D:
 			basis = (frame_basis * (shot as Transform3D).basis).orthonormalized()
+			origin_sum += (shot as Transform3D).origin * weight
 			offset_sum += ((shot as Transform3D).origin - start_origin) * weight
 		else:
 			basis = _aimed_basis(at, aim, frame_basis, fallback)
@@ -284,6 +297,7 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 		weight_sum += weight
 	if weight_sum <= 0.0001 or qsum.length_squared() < 0.000001:
 		return fallback
+	_shot_origin_bed = origin_sum
 	_shot_offset_bed = offset_sum
 	_shot_valid = true
 	return Basis(qsum.normalized())
@@ -456,6 +470,7 @@ func reset_pose_scope() -> void:
 	_glance_face = 0.0
 	_publish_glance()
 	_shot_weights.clear()
+	_shot_origin_bed = Vector3.ZERO
 	_shot_offset_bed = Vector3.ZERO
 	_shot_valid = false
 	_depth_prev = 0.0
@@ -485,6 +500,7 @@ func reset() -> void:
 	_glance_face = 0.0
 	_publish_glance()
 	_shot_weights.clear()
+	_shot_origin_bed = Vector3.ZERO
 	_shot_offset_bed = Vector3.ZERO
 	_shot_valid = false
 

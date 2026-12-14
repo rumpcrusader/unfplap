@@ -55,6 +55,8 @@ var to_delta := ""
 var driver_objects: Dictionary = {}
 var look_point := Vector3.ZERO
 var head_back := 0.0
+## The bed kiss's eased weight from the camera view; the cowgirl torso lean reads it.
+var kiss_amount := 0.0
 ## The live overlay's contact gate, torso glance and satisfaction-scaled breath, synced from the
 ## engine before each write. The mouth contact holds the idle layer still, keeping the oral anchor
 ## in place.
@@ -257,6 +259,7 @@ func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 	var state := {
 		"look_point": look_point,
 		"head_back": head_back,
+		"kiss_amount": kiss_amount,
 		"contact_kind": contact_kind,
 		"glance_turn": glance_turn,
 		"satisfaction": satisfaction,

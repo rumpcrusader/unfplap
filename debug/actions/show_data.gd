@@ -158,6 +158,10 @@ func _act_rows(act: ACT) -> Array[String]:
 			rows.append("anon eye=%s mouth=%s body=%s" % [
 				str(act_body.eye_transform()), str(act_body.mouth_point()),
 				str(act_body.transform())])
+	if ctx.anatomy_stage != null:
+		rows.append("shell:")
+		for row: Variant in ctx.anatomy_stage.debug_shape_rows():
+			rows.append("  " + str(row))
 	return rows
 
 

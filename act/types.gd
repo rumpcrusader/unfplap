@@ -125,8 +125,10 @@ class Tick extends PoseStep:
 	var lean_drop_m := 0.0
 	var lean_distance_m := 0.0
 
-	# Anatomy: the stage's entrance point and its two gates.
-	var anatomy_opening := Vector3.ZERO
+	# Anatomy: her vulva point, the face-sit anus target and its axis, and the stage's two gates.
+	var anatomy_vulva := Vector3.ZERO
+	var anatomy_anus := Vector3.ZERO
+	var anatomy_axis := Vector3.ZERO
 	var anatomy_hole_ready := false
 	var anatomy_oral_ready := false
 

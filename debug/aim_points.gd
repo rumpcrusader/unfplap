@@ -44,7 +44,11 @@ func _tick() -> void:
 		_opening = _marker(VULVA_COLOR)
 	if not is_instance_valid(_tip):
 		_tip = _marker(TIP_COLOR)
-	var point := mare.opening_point() if is_instance_valid(mare) else Vector3.INF
+	var point := Vector3.INF
+	if is_instance_valid(ctx.anatomy_stage):
+		point = ctx.anatomy_stage.opening()
+	if (not point.is_finite() or point.length_squared() < 0.000001) and is_instance_valid(mare):
+		point = mare.opening_point()
 	_opening.visible = point.is_finite()
 	if point.is_finite():
 		_opening.global_position = point

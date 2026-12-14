@@ -52,25 +52,34 @@ first, the eye it lands at and the authored start shot's facing become the rig's
 eye line and forced aim, and the game camera he already carries becomes the shot. The rig is frozen
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
-mattress. The pose definition chooses the camera's base point: the face-sit reads the live act body's eye
-once it settles and aims at her live opening, keeping a short standoff so a full lean presses her
-without putting the camera inside her; a missing opening holds the last face view instead of turning
-the eye to her head or back to his mouth. An authored edge holds the source base until the target
-cut; the missionary keeps the rig the placement shaped. The authored start shot's origin is Anon's
-authored eye, so the rest camera sits where the live camera would with the Anon model exactly at
-its authored pose. The lean blends the pose's authored shot bases and their travel — start at
-rest, the front shot on W, the back shot on S and the side shots on Q/E — so the view follows the
-authored look path instead of holding the start aim, and the thrust bob dips it. The face-sit and the cowgirl take both W and S. Both keep their side shots and side
-lean off. The scene snapshot gives his spot and
-hers back at the exit; the view gives the camera's own local transform back, and the placement gives
-the eye line and the aim back before it.
+mattress. The pose definition chooses the camera's base point: an act-body pose reads the live act
+body's eye once it settles, and the missionary keeps the rig the placement shaped. An authored edge
+holds the source base until the target cut. The authored start shot's origin is Anon's authored
+eye, so the rest camera sits where the live camera would with the Anon model exactly at its
+authored pose. The lean blends the pose's authored shot points and bases — start at rest, the
+front shot on W, the back shot on S and the side shots on Q/E — so the view follows the authored
+look path instead of holding the start aim, and the thrust bob dips it. The face-sit uses the
+authored shots too, its face contact targets her anus instead of the vulva opening, and its
+thrust pitches the camera slightly up and forward in a licking motion while his head and neck
+follow the meter instead of his pelvis. Her head stays on the authored neck and neutral head
+instead of aiming the gaze, and a kiss turns the camera past her anus, two centimetres deeper and
+two higher. The face-sit winks once or twice at irregular three-to-five-second intervals. The face-sit
+also carries a light side sway and sinks onto his mouth at depth; the Face-sit sit debug setting
+controls that travel. The face-sit
+and the cowgirl take both W and S. Both keep their side shots and side lean off. The scene snapshot gives his spot and hers back at the exit; the view gives the
+camera's own local transform back, and the placement gives the eye line and the aim back before it.
 
 The internal cowgirl arrangement is a bed pose with its own file, authored asset and the shared
-bed helper. Anon is anchored on the bed; her pelvis rides the live shaft by the measured stroke length,
-from the tip at her entrance to fully seated. Only her front and hind hoof points stay planted: each
+bed helper. Anon is anchored on the bed; her pelvis takes the standing alignment vector with the
+opposite sign, so she meets his cock where the standing pose would have put his hips. The Cowgirl
+debug Cock angle tilts his cock toward his head around its base, and the seat follows the angled
+tip. The Cowgirl Anon pelvis lift debug setting raises his pelvis by a constant travel while the
+pose holds; zero leaves him still. Only her front and hind hoof points stay planted: each
 leg bends from the moving root so the hooves hold while the rest of her body rides, and the chest
 takes half the pelvis travel. The pose's bed modifier adds the pelvis pitch and a spine-only rise.
-It takes both W and S; the side lean and side shots are off. The kiss key still takes a centered
+It takes both W and S; the side lean and side shots are off. A kiss leans her torso toward his
+mouth before the gaze lands her neck and head; the Cowgirl Kiss lean debug setting controls that
+lean. The kiss key still takes a centered
 kiss. It is reached by the debug pair edge from missionary, not by an offer. While the act is in a
 bed pose, Z walks the internal cycle Missionary → Cowgirl → Face-sit → Missionary; the hold-X auto
 layer keeps Z for its shape row while that layer is open. The anatomy placement

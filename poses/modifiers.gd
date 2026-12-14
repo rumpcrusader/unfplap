@@ -1,12 +1,13 @@
 extends RefCounted
-## The act's extra scene modifiers: the tail, its lay, the body, prone and ride sways and the ear
-## twitch, with the authored profile table that decides which ones a pose change installs.
+## The act's extra scene modifiers: the tail, its lay, the body, prone, ride and face-sit sways
+## and the ear twitch, with the authored profile table that decides which ones a pose change installs.
 
 const TAIL := preload("res://mods/unfplap/body/tail_pose.gd")
 const TAIL_LAY := preload("res://mods/unfplap/poses/tail_lay.gd")
 const BODY_SWAY := preload("res://mods/unfplap/poses/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/poses/prone_sway.gd")
 const RIDE_SWAY := preload("res://mods/unfplap/poses/ride_sway.gd")
+const FACESIT_SWAY := preload("res://mods/unfplap/poses/facesit_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/poses/ear_twitch.gd")
 const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
@@ -14,7 +15,8 @@ const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
-const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "ear_twitch", "tail", "tail_lay"]
+const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "facesit_sway", "ear_twitch",
+	"tail", "tail_lay"]
 ## The pose evaluator runs at priority 5. A sway that caches a bone base or a hoof plant must see
 ## the authored pose, so it runs just after it; the hand scale (10) and tails (20) still follow.
 const AFTER_POSE_PRIORITY := 6
@@ -25,6 +27,7 @@ var _tail_lay: TAIL_LAY = null
 var _body_sway: BODY_SWAY = null
 var _prone_sway: PRONE_SWAY = null
 var _ride_sway: RIDE_SWAY = null
+var _facesit_sway: FACESIT_SWAY = null
 var _ear_twitch: EAR_TWITCH = null
 var _profiles: Dictionary = {}
 
@@ -76,6 +79,9 @@ func remove_extras() -> void:
 	if is_instance_valid(_ride_sway):
 		_session._drop(_ride_sway)
 	_ride_sway = null
+	if is_instance_valid(_facesit_sway):
+		_session._drop(_facesit_sway)
+	_facesit_sway = null
 	if is_instance_valid(_ear_twitch):
 		_session._drop(_ear_twitch)
 	_ear_twitch = null
@@ -97,8 +103,8 @@ func release() -> void:
 	_tail = null
 
 
-## Replay the family's sway on top of the render-time pose write. A bed pose uses the prone slide or
-## the cowgirl ride, whichever profile installed.
+## Replay the family's sway on top of the render-time pose write. A bed pose uses the prone slide,
+## the cowgirl ride or the face-sit sway, whichever profile installed.
 func apply_render(skeleton: Skeleton3D, family: String) -> void:
 	if is_instance_valid(_tail):
 		var ready: Variant = _session._bindings().readiness if _session._bindings() != null else null
@@ -111,6 +117,8 @@ func apply_render(skeleton: Skeleton3D, family: String) -> void:
 			_prone_sway.apply_render(skeleton)
 		if is_instance_valid(_ride_sway):
 			_ride_sway.apply_render(skeleton)
+		if is_instance_valid(_facesit_sway):
+			_facesit_sway.apply_render(skeleton)
 
 
 ## The tail handle's one write: the lift/flick weight the afterglow sets. A bed act's visible tail is
@@ -259,6 +267,16 @@ func install_ride_sway(skeleton: Skeleton3D) -> void:
 	skeleton.add_child(_ride_sway)
 
 
+func install_facesit_sway(skeleton: Skeleton3D) -> void:
+	var pony: Node3D = _session._pony()
+	_facesit_sway = FACESIT_SWAY.new()
+	_facesit_sway.name = "UnfplapFacesitSway"
+	_facesit_sway.process_priority = AFTER_POSE_PRIORITY
+	_facesit_sway.mare = pony
+	_facesit_sway.bind(_session._bindings())
+	skeleton.add_child(_facesit_sway)
+
+
 func install_ear_twitch() -> void:
 	var pony: Node3D = _session._pony()
 	if not _session._feature("thrust_ear_twitch"):
@@ -313,6 +331,16 @@ func _sync_owner(owner: String, wanted: bool, retarget: bool, skeleton: Skeleton
 			elif is_instance_valid(_ride_sway):
 				_session._drop(_ride_sway)
 				_ride_sway = null
+		"facesit_sway":
+			if keep:
+				if not is_instance_valid(_facesit_sway):
+					if skeleton != null:
+						install_facesit_sway(skeleton)
+				elif retarget:
+					_facesit_sway.pose_changed(_session._view)
+			elif is_instance_valid(_facesit_sway):
+				_session._drop(_facesit_sway)
+				_facesit_sway = null
 		"ear_twitch":
 			if keep:
 				if not is_instance_valid(_ear_twitch):

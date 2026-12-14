@@ -737,6 +737,13 @@ func run() -> void:
 	facesit_tick.pose_path = "facesit"
 	check(warm_hands.path(facesit_tick) is FACESIT,
 		"the face-sit view picks the face-sit caress path")
+	var cowgirl_tick := _tick(warm_ctx.mare, warm_ctx.player)
+	cowgirl_tick.pose_path = "cowgirl"
+	check(warm_hands.path(cowgirl_tick) is COWGIRL,
+		"the cowgirl view picks the cowgirl caress path")
+	cowgirl_tick.pose_contact = "mouth"
+	check(warm_hands.path(cowgirl_tick) is ORAL,
+		"a cowgirl mouth contact picks the oral head path")
 	check(not warm_hands.any_active(), "warming never latches a caress")
 	warm_hands.tick(warm_tick)
 	check(warm_provider is FLANK

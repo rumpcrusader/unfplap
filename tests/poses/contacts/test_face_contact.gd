@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The bed face-sit contact driver: the begin capture, the zero sentinel, the mouth follow, the
-## depth press, the moving-bed carry, the missing-provider hold, the pose-change re-capture and the
-## one restore. A node-less facade and fakes only.
+## lean press, the moving-bed carry, the missing-provider hold, the pose-change
+## re-capture and the one restore. A node-less facade and fakes only.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/poses/contacts/test_face_contact.gd
 
@@ -11,6 +11,7 @@ const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
+const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 
 
 
@@ -60,7 +61,7 @@ func run() -> void:
 	_check_capture()
 	_check_zero_opening()
 	_check_follow()
-	_check_press()
+	_check_lean()
 	_check_moving_bed()
 	_check_missing_provider()
 	_check_recapture()
@@ -143,7 +144,7 @@ func _check_zero_opening() -> void:
 	check(bool(driver.get("active")), "the zero opening keeps the driver live")
 	check(not bool(driver.get("captured")), "the zero opening captures no residual")
 	check(near_v(offset_of(driver), Vector3.ZERO), "the zero opening leaves the offset at zero")
-	driver.call("tick", 1.0, view, 1.0, frame, node)
+	driver.call("tick", 1.0, view, frame, node)
 	check(near_v(node.contact_offset, Vector3.ZERO),
 		"a missing opening leaves the authored pose in place")
 	check(near_v(view.get("contact_target") as Vector3, points.mouth),
@@ -162,38 +163,42 @@ func _check_follow() -> void:
 	driver.call("begin", view, frame)
 	check(near_v(offset_of(driver), Vector3.ZERO), "a zero residual starts at zero")
 	points.mouth = points.opening + Vector3(0.01, 0.0, 0.0)
-	driver.call("tick", 1.0, view, 0.0, frame, node)
+	driver.call("tick", 1.0, view, frame, node)
 	check(offset_of(driver).x > 0.009, "the offset follows the moved mouth")
 	check(near_v(node.contact_offset, offset_of(driver)), "the node gets the world offset")
 	check(near_v(view.get("contact_target") as Vector3, points.mouth),
 		"the view target tracks the mouth")
 	var held := offset_of(driver)
-	driver.call("tick", 1.0, view, 0.0, frame, node)
+	driver.call("tick", 0.0, view, frame, node)
 	check(near_v(offset_of(driver), held), "a settled follow does not overshoot")
 	node.free()
 
 
-func _check_press() -> void:
+func _check_lean() -> void:
 	var points := FakePoints.new()
 	points.opening = Vector3(0.01, 0.0, 0.0)
 	points.mouth = Vector3(0.06, 0.0, 0.0)
 	var driver: Variant = _make(points)
+	var bindings: BINDINGS = _bindings_keep[_bindings_keep.size() - 1]
+	var camera := CAMERA.new()
+	bindings.camera = camera
 	var view: Variant = _view()
 	var frame := Transform3D.IDENTITY
 	var node := FakePoseNode.new()
 	driver.call("begin", view, frame)
 	var base := offset_of(driver)
-	check(near_v(base, Vector3(0.05, 0.0, 0.0)), "the press starts from the captured residual")
-	driver.call("tick", 0.5, view, 1.0, frame, node)
+	check(near_v(base, Vector3(0.05, 0.0, 0.0)), "the follow starts from the captured residual")
+	camera.shot_lean = 1.0
+	driver.call("tick", 0.5, view, frame, node)
 	var pressed := offset_of(driver)
-	check(pressed.x > base.x + FACE.PRESS_M * 0.9,
-		"full depth presses her toward his mouth")
-	check(pressed.length() > base.length(), "the press adds a live correction")
+	check(pressed.x > base.x + FACE.LEAN_PRESS_M * 0.9,
+		"a full forward lean presses her toward his mouth")
+	camera.shot_lean = 0.0
 	var idle: Variant = _make(points)
 	idle.call("begin", _view(), frame)
 	var idle_node := FakePoseNode.new()
-	idle.call("tick", 0.5, _view(), 0.0, frame, idle_node)
-	check(offset_of(idle).x < pressed.x, "zero depth does not press")
+	idle.call("tick", 0.5, _view(), frame, idle_node)
+	check(near_v(offset_of(idle), base), "a zero lean keeps the captured follow")
 	node.free()
 	idle_node.free()
 
@@ -213,7 +218,7 @@ func _check_moving_bed() -> void:
 	points.mouth = frame_b * local_mouth
 	points.opening = frame_b * local_opening
 	var node := FakePoseNode.new()
-	driver.call("tick", 0.5, view, 0.0, frame_b, node)
+	driver.call("tick", 0.0, view, frame_b, node)
 	check(near_v(offset_of(driver), held, 0.00001),
 		"a moving bed changes the frame but not the frame-space residual")
 	check(near_v(node.contact_offset, frame_b.basis * held),
@@ -232,22 +237,22 @@ func _check_missing_provider() -> void:
 	var frame := Transform3D.IDENTITY
 	var node := FakePoseNode.new()
 	driver.call("begin", view, frame)
-	driver.call("tick", 0.2, view, 0.5, frame, node)
+	driver.call("tick", 0.2, view, frame, node)
 	var held := offset_of(driver)
 	var last_mouth := points.mouth
 	points.mouth = Vector3.INF
-	driver.call("tick", 0.2, view, 0.5, frame, node)
+	driver.call("tick", 0.2, view, frame, node)
 	check(near_v(offset_of(driver), held), "a missing provider holds the last offset")
 	check(near_v(node.contact_offset, frame.basis * held),
 		"a missing provider writes the last valid offset")
 	check(near_v(view.get("contact_target") as Vector3, last_mouth),
 		"a missing provider keeps the last target")
-	driver.call("tick", 0.2, view, 0.5, frame, node)
+	driver.call("tick", 0.2, view, frame, node)
 	points.mouth = Vector3(0.25, 0.3, -0.4)
-	driver.call("tick", 0.2, view, 0.5, frame, node)
+	driver.call("tick", 0.2, view, frame, node)
 	check(not near_v(offset_of(driver), held), "a valid provider resumes the follow")
 	points.mouth = Vector3.INF
-	driver.call("tick", 0.2, view, 0.5, frame, node)
+	driver.call("tick", 0.2, view, frame, node)
 	node.free()
 
 
@@ -277,7 +282,7 @@ func _check_restore() -> void:
 	var frame := Transform3D.IDENTITY
 	var node := FakePoseNode.new()
 	driver.call("begin", view, frame)
-	driver.call("tick", 0.5, view, 0.5, frame, node)
+	driver.call("tick", 0.5, view, frame, node)
 	check(node.contact_offset.length() > 0.0, "the node carries a live offset before restore")
 	driver.call("restore", view, node)
 	check(not bool(driver.get("active")), "restore deactivates the driver")

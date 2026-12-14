@@ -4,8 +4,15 @@ extends "res://mods/unfplap/poses/pose_driver.gd"
 
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var _config: Dictionary = {}
+## A pose that keeps her head steady disables the live nuzzle and gaze overlay; the bed base still
+## writes the authored neck and neutral head every pass.
+var hold_head := false
+## The cowgirl's kiss lean: her torso hinge follows the kiss amount before the gaze re-aims the
+## neck and head. Other bed poses keep it off.
+var kiss_lean := false
 
 
 ## This recipe splits its base from its overlays, so a pose with a delta keeps base, delta, overlay.
@@ -61,13 +68,54 @@ func _apply_contact_offset(sk: Skeleton3D, weight: float, state: Dictionary) -> 
 ## calls this after the blended base; the single path calls it from `apply()`.
 func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> void:
 	_config = state.get("config", {})
+	if hold_head:
+		return
 	var pulse := 1.0 if bool(state.get("climaxing", false)) else _nuzzle_pulse(float(state.get("clock", 0.0)))
 	if bool(state.get("climaxing", false)):
 		pulse = 0.75 + 0.25 * sin(float(state.get("clock", 0.0)) * 4.0)
 	var look_point: Vector3 = state.get("look_point", Vector3.ZERO)
 	if pulse > 0.001 and look_point.is_finite():
 		look_point = _nuzzle_look_point(rig, sk, look_point, pulse)
+	if kiss_lean:
+		_lean_into_kiss(rig, sk, weight, state, look_point)
 	_aim_gaze(rig, sk, weight, look_point)
+
+
+## The cowgirl's kiss lean: rotate the torso hinge toward Anon's mouth before the gaze solve, so
+## her chest, neck and head all lean in and the existing aim then lands her face on his mouth from
+## the leaned body instead of twisting her neck from the authored torso. The pelvis is untouched.
+func _lean_into_kiss(_rig, sk: Skeleton3D, weight: float, state: Dictionary,
+		look_point: Vector3) -> void:
+	var amount := clampf(float(state.get("kiss_amount", 0.0)), 0.0, 1.0) \
+		* clampf(weight, 0.0, 1.0)
+	if amount <= 0.0001 or not look_point.is_finite():
+		return
+	var max_deg := absf(C.cowgirl_kiss_lean_deg)
+	if max_deg <= 0.001:
+		return
+	var spine := sk.find_bone("pony_spine1")
+	if spine < 0:
+		return
+	var origin := (sk.global_transform * sk.get_bone_global_pose(spine)).origin
+	var to := look_point - origin
+	if to.length_squared() < 0.000001:
+		return
+	var up := Vector3.UP
+	var frame: Variant = state.get("bed_frame")
+	if frame is Transform3D:
+		var frame_up := (frame as Transform3D).basis.y.normalized()
+		if frame_up.length_squared() > 0.5:
+			up = frame_up
+	var direction := to.normalized()
+	var axis := up.cross(direction)
+	if axis.length_squared() < 0.000001:
+		return
+	var angle := minf(deg_to_rad(max_deg), up.angle_to(direction)) * amount
+	if angle <= 0.0001:
+		return
+	var pose := sk.get_bone_global_pose(spine)
+	pose.basis = Basis(axis.normalized(), angle) * pose.basis
+	sk.set_bone_global_pose(spine, pose)
 
 
 ## The head bone's own rotation comes from the game's lie animation and is not part of the authored
@@ -225,6 +273,10 @@ func _level_head(rig, sk: Skeleton3D, weight: float) -> void:
 		return
 	var forward: Vector3 = frame["forward"]
 	var up: Vector3 = frame.get("up", Vector3.UP)
+	# A face aimed nearly straight down or up has no stable roll reference; leaving the head on its
+	# neutral roll is steadier than chasing a collapsing up projection every frame.
+	if absf(forward.normalized().dot(Vector3.UP)) > 0.985:
+		return
 	var target_up := Vector3.UP - forward * Vector3.UP.dot(forward)
 	if target_up.length_squared() < 0.0001 or up.length_squared() < 0.000001:
 		return

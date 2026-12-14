@@ -1,10 +1,15 @@
 extends "res://mods/unfplap/act/hands/paths/standing.gd"
 ## Cowgirl caress path: the same marked areas as standing, with the palm's along-axis reversed.
 ## Anon lies under her facing up, so a palm pointed at her face reads back-to-front; the fingers
-## and the oval's across axis follow her body away from her face instead. The area side mapping
-## (his left hand to her right side) stays the standing path's.
+## and the oval's across axis follow her body away from her face instead. Facing him also puts his
+## left hand on her right side, so the half of the marked areas is the other one.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+
+
+## Anon is under her looking up, so his hand reaches her opposite side; standing keeps its own.
+func target_side(hand_side: MODEL.Side) -> MODEL.Side:
+	return MODEL.side_other(hand_side)
 
 
 func candidates(hand_side: MODEL.Side,

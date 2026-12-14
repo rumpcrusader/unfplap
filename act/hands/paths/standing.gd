@@ -24,13 +24,17 @@ func candidates(hand_side: MODEL.Side,
 	return out
 
 
+## The side of her body a hand reads. Standing has Anon behind her, so a hand keeps its own side;
+## a pose that puts them face to face overrides this.
+func target_side(hand_side: MODEL.Side) -> MODEL.Side:
+	return hand_side
+
+
 ## The marked-area path moves from the flank at no lean through the shoulder to the neck base.
 func _authored_candidates(hand_side: MODEL.Side, lean: float,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	# Anon faces her: his left hand reaches her right side, his right hand her left. The marked
-	# areas are written in her own sides, so read the opposite one.
-	var anchor_side := MODEL.side_other(hand_side)
+	var anchor_side := target_side(hand_side)
 	var path := _path_for(anchor_side)
 	if path == null:
 		return out
@@ -72,8 +76,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	var coat := _coat()
 	if coat == null or not coat.present():
 		return null
-	# The coat area is written in her own sides; Anon faces her, so his hand reads the other one.
-	var anchor_side := MODEL.side_other(hand_side)
+	var anchor_side := target_side(hand_side)
 	var centre_world := coat.cheek_centre(MODEL.side_key(anchor_side))
 	if not centre_world.is_finite():
 		return null

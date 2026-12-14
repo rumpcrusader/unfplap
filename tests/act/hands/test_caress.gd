@@ -577,7 +577,7 @@ func run() -> void:
 			"forward lean walks the standing path away from the flank")
 		check(end_point.y > start_point.y or end_point.z < start_point.z,
 			"forward lean walks toward the shoulder and neck")
-		check(end_point.x > 0.0, "the left hand reaches her right side")
+		check(end_point.x < 0.0, "the standing left hand reaches her left side")
 		var first_candidate: MODEL.Candidate = flank_start[0]
 		check(first_candidate.center.is_finite(),
 			"the area candidate carries its fitted sphere")
@@ -585,8 +585,8 @@ func run() -> void:
 		var right_flank: Array = standing_path.call("candidates", MODEL.Side.RIGHT,
 			stand_context)
 		check(right_flank.size() == 1
-			and (right_flank[0] as MODEL.Candidate).point.x < 0.0,
-			"the right hand reaches her left side")
+			and (right_flank[0] as MODEL.Candidate).point.x > 0.0,
+			"the standing right hand reaches her right side")
 		var debug_anchors: Array = standing_path.call("debug_world", MODEL.Side.LEFT)
 		check(debug_anchors.size() >= 3,
 			"the standing debug path shows the area chain")
@@ -603,11 +603,11 @@ func run() -> void:
 		"the area standing path returns one contact")
 	if area_start_candidates.size() == 1:
 		var area_candidate: MODEL.Candidate = area_start_candidates[0]
-		check(area_candidate.point.x > 0.0,
-			"the left area standing path reaches her right side")
+		check(area_candidate.point.x < 0.0,
+			"the left area standing path reaches her left side")
 		check(area_candidate.point.distance_to(
-			_json_position(area_areas, area_start, "right")) < 0.02,
-			"no lean starts the standing area path at her right JSON start")
+			_json_position(area_areas, area_start, "left")) < 0.02,
+			"no lean starts the standing area path at her left JSON start")
 	area_context.hover = 0.02
 	area_context.oval = Vector2.ZERO
 	area_context.phase = 0.0
@@ -617,36 +617,43 @@ func run() -> void:
 	var area_frame: Transform3D = area_engine.call("frame", stand_body, standing_path,
 		MODEL.Side.LEFT, area_context)
 	check(area_frame.is_finite(), "the area standing path builds a palm frame")
-	check(area_frame.origin.x > 0.0
+	check(area_frame.origin.x < 0.0
 		and area_frame.origin.distance_to(
-			_json_position(area_areas, area_start, "right")) < 0.05,
-		"the area standing palm sits on her right JSON start point")
+			_json_position(area_areas, area_start, "left")) < 0.05,
+		"the area standing palm sits on her left JSON start point")
 	area_context.lean = 1.0
 	var area_forward_candidates: Array = standing_path.call("candidates", MODEL.Side.LEFT,
 		area_context)
 	check(area_forward_candidates.size() == 1
-		and (area_forward_candidates[0] as MODEL.Candidate).point.x > 0.0,
-		"forward lean reaches the area neck on her right")
+		and (area_forward_candidates[0] as MODEL.Candidate).point.x < 0.0,
+		"forward lean reaches the area neck on her left")
 	area_context.lean = -1.0
 	var area_back_candidates: Array = standing_path.call("candidates", MODEL.Side.LEFT,
 		area_context)
 	check(area_back_candidates.size() == 1
-		and (area_back_candidates[0] as MODEL.Candidate).point.x > 0.0,
-		"backward lean reaches the area flank_back on her right")
+		and (area_back_candidates[0] as MODEL.Candidate).point.x < 0.0,
+		"backward lean reaches the area flank_back on her left")
 
-	# Cowgirl keeps the same area contact but turns the palm's along-axis away from her face.
+	# Cowgirl reads her other side because Anon is under her, and turns the palm's along-axis away
+	# from her face.
 	var cowgirl_path: Variant = COWGIRL.new()
 	cowgirl_path.call("setup", stand_body)
 	area_context.lean = 0.0
+	var standing_right_candidates: Array = standing_path.call("candidates", MODEL.Side.RIGHT,
+		area_context)
 	var cowgirl_candidates: Array = cowgirl_path.call("candidates", MODEL.Side.LEFT,
 		area_context)
 	check(cowgirl_candidates.size() == 1, "the cowgirl path returns one contact")
-	if cowgirl_candidates.size() == 1 and area_start_candidates.size() == 1:
+	if cowgirl_candidates.size() == 1 and area_start_candidates.size() == 1 \
+			and standing_right_candidates.size() == 1:
 		var cowgirl_candidate: MODEL.Candidate = cowgirl_candidates[0]
-		var standing_candidate: MODEL.Candidate = area_start_candidates[0]
-		check(cowgirl_candidate.point.distance_to(standing_candidate.point) < 0.02,
-			"the cowgirl path keeps the standing area contact")
-		check(cowgirl_candidate.finger.dot(standing_candidate.finger) < -0.5,
+		var standing_left: MODEL.Candidate = area_start_candidates[0]
+		var standing_right: MODEL.Candidate = standing_right_candidates[0]
+		check(cowgirl_candidate.point.distance_to(standing_right.point) < 0.02,
+			"the cowgirl left hand reads her right side like the standing right hand")
+		check(cowgirl_candidate.point.distance_to(standing_left.point) > 0.05,
+			"the cowgirl mapping differs from the standing same-side mapping")
+		check(cowgirl_candidate.finger.dot(standing_right.finger) < -0.5,
 			"the cowgirl palm still points away from her face")
 		var elevation := rad_to_deg(asin(clampf(cowgirl_candidate.finger.normalized().y, -1.0, 1.0)))
 		check(absf(elevation - float(C.cowgirl_palm_angle_deg)) < 1.0,
@@ -797,8 +804,8 @@ func run() -> void:
 		var flank_candidate: MODEL.Candidate = flank_candidates[0]
 		check(flank_candidate.point.is_finite() and flank_candidate.point.y > 0.15,
 			"the standing path lifts the rub above the flank centre")
-		check(flank_candidate.normal.dot(Vector3.LEFT) > 0.9,
-			"the standing path faces outward from her left side")
+		check(flank_candidate.normal.dot(Vector3.RIGHT) > 0.9,
+			"the standing path faces outward from her right side")
 		check(absf(flank_candidate.oval_x.dot(flank_candidate.oval_y)) < 0.001
 			and absf(flank_candidate.oval_x.dot(flank_candidate.normal)) < 0.001,
 			"the standing oval axes are tangent and orthogonal")

@@ -102,6 +102,7 @@ func _physics_process(dt: float) -> void:
 ## The outside edges that change the option list are read at the scan, before the reply it may
 ## consume; they only advance the serial, which nothing else reads before the scan.
 func _scan() -> void:
+	PERF.begin("mare_initiator_scan_edges")
 	if _lock.locked() != _was_locked:
 		_was_locked = _lock.locked()
 		_serial += 1
@@ -109,6 +110,7 @@ func _scan() -> void:
 	if pony_form != _player_pony:
 		_player_pony = pony_form
 		_serial += 1
+	PERF.end("mare_initiator_scan_edges")
 	_consider()
 
 
@@ -139,18 +141,61 @@ func _offer_options() -> Array[POSE_OPTIONS.Option]:
 ## one reasoning call's lane, all read before an option list is worth forming.
 func _gated_id() -> String:
 	PERF.begin("mare_initiator_scan_gates")
-	var id := _venue.pony_id(_mare)
-	var keep := not id.is_empty() and _body.available()
+	var id := _gate_body()
+	var keep := not id.is_empty()
 	if keep:
-		keep = _pace.ready(id, _in_heat()) and _pace.retry_ready(id)
+		var in_heat := _gate_heat()
+		keep = _gate_pace(id, in_heat)
 	if keep:
-		keep = _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S).is_empty()
+		keep = _gate_quiet()
 	if keep:
-		# The one call cannot take her question now; the option list would be thrown away.
-		keep = _dialogue.reason_open(_scope(id))
+		keep = _gate_lane(id)
 	var out: String = id if keep else ""
 	PERF.end("mare_initiator_scan_gates")
 	return out
+
+
+## The gate's identity half: no stable id or an unavailable body stops the scan before any read
+## that needs either.
+func _gate_body() -> String:
+	PERF.begin("mare_initiator_scan_gates_body")
+	var id := _venue.pony_id(_mare)
+	var keep := not id.is_empty() and _body.available()
+	var out: String = id if keep else ""
+	PERF.end("mare_initiator_scan_gates_body")
+	return out
+
+
+## Her heat phase for the pacing row; read once and handed to the pace check.
+func _gate_heat() -> bool:
+	PERF.begin("mare_initiator_scan_gates_heat")
+	var in_heat := _in_heat()
+	PERF.end("mare_initiator_scan_gates_heat")
+	return in_heat
+
+
+## The pacing gate: the durable offer wait and the short retry.
+func _gate_pace(id: String, in_heat: bool) -> bool:
+	PERF.begin("mare_initiator_scan_gates_pace")
+	var keep := _pace.ready(id, in_heat) and _pace.retry_ready(id)
+	PERF.end("mare_initiator_scan_gates_pace")
+	return keep
+
+
+## The quiet-window gate.
+func _gate_quiet() -> bool:
+	PERF.begin("mare_initiator_scan_gates_quiet")
+	var reason := _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S)
+	PERF.end("mare_initiator_scan_gates_quiet")
+	return reason.is_empty()
+
+
+## The one reasoning call's lane. The option list is thrown away if the call cannot take it now.
+func _gate_lane(id: String) -> bool:
+	PERF.begin("mare_initiator_scan_gates_lane")
+	var open := _dialogue.reason_open(_scope(id))
+	PERF.end("mare_initiator_scan_gates_lane")
+	return open
 
 
 ## The one reasoning call, with the privacy and context reads it needs: they are part of forming

@@ -78,7 +78,9 @@ func _physics_process(dt: float) -> void:
 	if not WORLD.ready() or not is_instance_valid(_mare):
 		_reset()
 	elif _route.active():
+		PERF.begin("mare_initiator_route")
 		var out := _route.step()
+		PERF.end("mare_initiator_route")
 		if out.done:
 			_finish(out)
 	else:
@@ -91,7 +93,9 @@ func _physics_process(dt: float) -> void:
 			_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
 			if _scan_left <= 0.0:
 				_scan_left = POLICY.SCAN_INTERVAL_S
+			PERF.begin("mare_initiator_scan")
 			_scan()
+			PERF.end("mare_initiator_scan")
 	PERF.end("mare_initiator_physics")
 
 
@@ -116,37 +120,59 @@ func _exit_tree() -> void:
 ## until the cuddle ends, matching the one-ask-per-session rule.
 func _offer_options() -> Array[POSE_OPTIONS.Option]:
 	var out: Array[POSE_OPTIONS.Option] = []
+	PERF.begin("mare_initiator_scan_placement")
 	var placement := _venue.placement_for(_mare)
+	PERF.end("mare_initiator_scan_placement")
 	if placement.cuddle and _cuddle_asked:
 		return out
 	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
+	PERF.begin("mare_initiator_scan_place")
 	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
 		if PLACE.ok(_body, _mare, option):
 			out.append(option)
+	PERF.end("mare_initiator_scan_place")
 	return out
 
 
-func _consider() -> void:
+## Why a scan stops early: her id, the body's availability, the pacing, the quiet window and the
+## one reasoning call's lane, all read before an option list is worth forming.
+func _gated_id() -> String:
+	PERF.begin("mare_initiator_scan_gates")
 	var id := _venue.pony_id(_mare)
-	if id.is_empty() or not _body.available():
-		return
-	if not _pace.ready(id, _in_heat()) or not _pace.retry_ready(id):
-		return
-	var quiet := _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S)
-	if not quiet.is_empty():
-		return
-	var scope := _scope(id)
-	if not _dialogue.reason_open(scope):
+	var keep := not id.is_empty() and _body.available()
+	if keep:
+		keep = _pace.ready(id, _in_heat()) and _pace.retry_ready(id)
+	if keep:
+		keep = _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S).is_empty()
+	if keep:
 		# The one call cannot take her question now; the option list would be thrown away.
+		keep = _dialogue.reason_open(_scope(id))
+	var out: String = id if keep else ""
+	PERF.end("mare_initiator_scan_gates")
+	return out
+
+
+## The one reasoning call, with the privacy and context reads it needs: they are part of forming
+## the question, so they share its measured block.
+func _reason(id: String, options: Array[POSE_OPTIONS.Option]) -> Dialogue.Reply:
+	PERF.begin("mare_initiator_scan_reason")
+	var private_now := WORLD.is_private(_mare)
+	var reply := _dialogue.reason(Dialogue.ReasonRequest.of(
+		REASONING.payload(id, _scope(id), options, _privacies(options, private_now),
+			_context(id, private_now))))
+	PERF.end("mare_initiator_scan_reason")
+	return reply
+
+
+func _consider() -> void:
+	var id := _gated_id()
+	if id.is_empty():
 		return
 	var options := _offer_options()
 	if options.is_empty():
 		return
-	var private_now := WORLD.is_private(_mare)
-	var reply := _dialogue.reason(Dialogue.ReasonRequest.of(
-		REASONING.payload(id, scope, options, _privacies(options, private_now),
-			_context(id, private_now))))
+	var reply := _reason(id, options)
 	if reply == null:
 		# The bounded call is still running, or the transport is unavailable; the next scan asks
 		# again and gets the finished decision once.

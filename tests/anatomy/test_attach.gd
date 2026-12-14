@@ -211,6 +211,34 @@ func run() -> void:
 	root.remove_child(swapped)
 	swapped.free()
 
+	# A body change replaces the presented body. The node built for the old body releases its part
+	# at once; the roster withdraws the node on its own cycle.
+	C._set_value("anatomy_mode", "always")
+	var replaced := _rigged_pony("anatomy_body_change")
+	var replacement := _rigged_pony("anatomy_body_change")
+	var replaced_handle := BODY_HANDLE.of(replaced)
+	var replaced_node := _node(replaced)
+	replaced_node._present(replaced_handle)
+	var replaced_controller := replaced_node._controller
+	check(is_instance_valid(replaced_controller) and replaced_controller.is_attached(),
+		"the replaced body starts with an attached controller")
+	if is_instance_valid(replaced_controller) and replaced_controller.is_attached():
+		var part: MeshInstance3D = replaced_controller.attach.mesh
+		check(part.visible, "the part is drawn on the body it was built for")
+		replaced_handle.commit_transform(replacement, BODY_FORM.default_form(replacement))
+		check(not replaced_controller.is_processing(),
+			"a replaced body stops the old part's work")
+		check(not part.visible, "a replaced body hides the old part at once")
+		check(replaced_node._handle == null, "the node forgets the replacement handle")
+	replaced.remove_child(replaced_node)
+	replaced_node.free()
+	await process_frame
+	C._set_value("anatomy_mode", anatomy_mode)
+	root.remove_child(replaced)
+	replaced.free()
+	root.remove_child(replacement)
+	replacement.free()
+
 	# The roster attaches together, so the poll clock starts at a spread phase: a shared one would
 	# poll every controller in the same frame.
 	var first := CONTROLLER.new()

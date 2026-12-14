@@ -80,7 +80,9 @@ and the provider assertion and participation block once for a body and settings 
 also keeps her applied Heat, Anatomy and initiator nodes, her tail seat and her row, so a steady
 visit only re-asks the relationship row. A body or form change, a settings or provider edit, or a
 player form change starts a new epoch; a veto or new allowance then takes effect as the scan reaches
-her, within one roster cycle. The Heat and Anatomy nodes read the estrus and anatomy-mode settings
+her, within one roster cycle. A replacement body also withdraws the nodes the replaced body carried,
+so Heat, Anatomy and the initiator never outlive the body they were built for while a provider keeps
+it in the tree but hidden. The Heat and Anatomy nodes read the estrus and anatomy-mode settings
 themselves, so changing either does not recreate them. Her love level is the world's cached bond row;
 when that row is missing, the base game's ladder is resolved once for that id and the game's row wins
 when it appears. The shape identities used for a body that is not spawned are cached for one world

@@ -320,6 +320,11 @@ static func _next_poll_phase() -> float:
 func _process(delta: float) -> void:
 	if coat == null or placement == null or coat_line == null or attach == null:
 		return
+	# The handle now presents a replacement body: this controller was built for the one it left,
+	# so a missed node signal still cannot keep the part drawn or ticking.
+	if is_instance_valid(pony) and _handle != null and not _handle.presented_is(pony):
+		withdraw()
+		return
 	PERF.begin("anatomy_process")
 	coat.tick()
 	coat.debug_tick()
@@ -447,6 +452,16 @@ func apply_part_visibility(show: bool, teats_on: bool, strip_on: bool) -> void:
 
 func is_attached() -> bool:
 	return attach != null and attach.is_attached()
+
+
+## The handle now presents a replacement body: hide this body's part and stop its per-frame work.
+## The node that owns this controller detaches and frees it with its own teardown.
+func withdraw() -> void:
+	if is_instance_valid(attach):
+		attach.apply_visibility(false)
+		if is_instance_valid(attach.mesh):
+			attach.mesh.visible = false
+	set_process(false)
 
 
 func body_coat_targets() -> Array:

@@ -172,6 +172,7 @@ func run() -> void:
 	_check_heat_wiring()
 	_check_freed_body_dropped()
 	_check_body_swap_rebuild()
+	_check_body_swap_without_copy()
 	_check_transform_forces_pass()
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
@@ -511,6 +512,38 @@ func _check_body_swap_rebuild() -> void:
 	check(tails.presented.has(swap), "the replacement's tail is presented")
 	roster.free()
 	tails.free()
+	first.free()
+	swap.free()
+
+
+## A body change replaces the body without moving its nodes across. The nodes the roster built
+## stay on the body they were built for, so that body's heat, anatomy and initiator must be
+## withdrawn with it, and the replacement gets fresh ones.
+func _check_body_swap_without_copy() -> void:
+	var roster := MARES.new(_make_initiator)
+	var first := _pony(MARE_ID)
+	_world.mares = [first]
+	_scan_roster(0.0, roster)
+	var heat := first.get_node_or_null(HEAT.NODE_NAME)
+	var anatomy := first.get_node_or_null(ANATOMY.NODE_NAME)
+	var initiator := first.get_node_or_null(MARES.INITIATOR_NAME)
+	check_not_null(heat, "the replaced body starts with a heat node")
+	check_not_null(anatomy, "the replaced body starts with an anatomy node")
+	check_not_null(initiator, "the replaced body starts with an initiator")
+	var swap := _pony(MARE_ID)
+	var handle := BODY.of(first)
+	handle.commit_transform(swap, BODY_FORM.default_form(swap))
+	_world.mares = [swap]
+	_scan_roster(1.1, roster)
+	check(heat.is_queued_for_deletion(), "the replaced body's heat node is withdrawn")
+	check(anatomy.is_queued_for_deletion(), "the replaced body's anatomy node is withdrawn")
+	check(initiator.is_queued_for_deletion(), "the replaced body's initiator is withdrawn")
+	check_not_null(swap.get_node_or_null(HEAT.NODE_NAME), "the replacement gets a fresh heat node")
+	check_not_null(swap.get_node_or_null(ANATOMY.NODE_NAME),
+		"the replacement gets a fresh anatomy node")
+	check_not_null(swap.get_node_or_null(MARES.INITIATOR_NAME),
+		"the replacement gets a fresh initiator")
+	roster.free()
 	first.free()
 	swap.free()
 

@@ -156,9 +156,13 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 		var previous: Variant = _bodies.get(id)
 		var token_changed := previous_token is int and int(previous_token) != token
 		# The previous body may already have been freed by the replacing body's change; only a
-		# live one can be handed back to the tail seat.
+		# live one can be handed back to the tail seat. Its per-mare nodes leave with it too: a
+		# provider can keep that body in the tree but hidden, and a marked anatomy part must not
+		# hang where the old body stood.
 		if token_changed and is_instance_valid(_tails) and is_instance_valid(previous):
 			_tails.withdraw(previous as Node3D)
+		if token_changed and is_instance_valid(previous) and previous != pony:
+			_withdraw_body_nodes(previous as Node3D)
 		_bodies[id] = pony
 		_handles[id] = handle
 		var identity := handle.identity()
@@ -344,7 +348,7 @@ func _handle(id: String) -> Body:
 ## initiator for an act-ready mare. A node that should not exist is collected for the publish. The
 ## heat outputs are wired to the anatomy node here because this is the one place that knows both.
 ## `token_changed` rebuilds every node under the replacement body, since a copied one still owns
-## the old body.
+## the old body; the replaced body's own nodes are withdrawn first.
 func _sync_nodes(handle: Body, pony: Node3D, adult: bool, anatomy_ok: bool, ready: bool,
 		token_changed := false) -> void:
 	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony),
@@ -354,6 +358,16 @@ func _sync_nodes(handle: Body, pony: Node3D, adult: bool, anatomy_ok: bool, read
 	_wire_heat(heat, anatomy)
 	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat), token_changed)
 	_watch(handle)
+
+
+## A body change replaced this body: every node the roster built for it leaves with it. The
+## replacement gets fresh nodes, so a heat push or a marked anatomy part cannot outlive the body
+## it was built for while a provider keeps that body in the tree but hidden.
+func _withdraw_body_nodes(previous: Node3D) -> void:
+	for node_name: String in [Anatomy.NODE_NAME, Heat.NODE_NAME, INITIATOR_NAME]:
+		var node := previous.get_node_or_null(node_name)
+		if is_instance_valid(node) and not _stale_nodes.has(node):
+			_stale_nodes.append(node)
 
 
 ## Apply only the initiator when the relationship readiness flips: the Heat/Anatomy nodes and the
@@ -393,8 +407,9 @@ func _sync(handle: Body, node_name: String, wanted: bool, maker: Callable,
 		token_changed := false) -> Node:
 	var existing: Node = null
 	if token_changed:
-		# The old body took its own nodes. A node still under the new body was copied across by
-		# the change, and its owner is the old body, so drop it and build a fresh one.
+		# The replaced body's own nodes were withdrawn with it. A node still under the new body
+		# was copied across by the change, and its owner is the old body, so drop it and build a
+		# fresh one.
 		var copied := handle.find_attachment(node_name)
 		if is_instance_valid(copied):
 			_stale_nodes.erase(copied)

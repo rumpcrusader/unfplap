@@ -94,9 +94,21 @@ func _ready() -> void:
 
 
 func _on_body_changed() -> void:
-	if _handle == null or not _handle.presented_is(_pony):
+	if _handle == null:
+		return
+	if not _handle.presented_is(_pony):
+		_withdraw()
 		return
 	_present(_handle)
+
+
+## The handle now presents a replacement body: this node's part belongs to the body it left, so
+## release it at once. The roster withdraws the node on its next cycle; until then a marked part
+## must not hang where that body stood.
+func _withdraw() -> void:
+	if is_instance_valid(_controller):
+		_controller.withdraw()
+	_handle = null
 
 
 ## A settings edit reaches every live mare: a Never mode detaches the mesh and Act or Always

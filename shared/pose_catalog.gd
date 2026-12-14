@@ -15,6 +15,10 @@ const BED_FACESIT := "bed_facesit"
 ## The internal bed cowgirl: its own authored bed asset, reached only by its edge pair.
 const COWGIRL := "cowgirl"
 
+## The Z cycle for the internal bed poses. Missionary is the default start; the engine's edge graph
+## supplies the authored transition for each adjacent pair.
+const BED_CYCLE: Array[String] = [MISSIONARY, COWGIRL, BED_FACESIT]
+
 const POSE_KEYS := {
 	MISSIONARY: ["nuzzle_scale", "nuzzle_period", "nuzzle_duration"],
 	STANDING: [
@@ -28,6 +32,14 @@ const GAP_KEYS := ["same height", "mounting", "canon", "hoers"]
 
 static func all() -> Array:
 	return [MISSIONARY, STANDING]
+
+
+## The next bed pose in the Z cycle, or "" when `id` is not one of the cycle poses.
+static func next_bed_cycle(id: String) -> String:
+	var index := BED_CYCLE.find(id)
+	if index < 0:
+		return ""
+	return BED_CYCLE[(index + 1) % BED_CYCLE.size()]
 
 
 ## The shipped defaults for one pose, or `{}` when the pose has none.

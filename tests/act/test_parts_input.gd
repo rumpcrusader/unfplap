@@ -169,7 +169,12 @@ func _check_input_verbs() -> void:
 	check_empty(input.take_command(), "a command is read once")
 	check(input.event(_key(KEY_N)), "the oral command key is the act's")
 	check_eq(input.take_command(), ACT_COMMANDS.ORAL, "N asks for the oral command")
+	check(input.event(_key(KEY_Z)), "the pose cycle key is the act's")
+	check(input.take_pose_cycle(), "Z asks for the next bed pose")
+	check(not input.take_pose_cycle(), "a pose cycle is read once")
 	input.set_phase("Afterglow")
+	check(input.event(_key(KEY_Z)), "the afterglow consumes the pose cycle key")
+	check(not input.take_pose_cycle(), "the afterglow queues no pose cycle")
 	check(input.event(_key(KEY_G)), "the afterglow still consumes the smack key")
 	check(not input.take_smack(), "the afterglow queues no smack")
 

@@ -16,6 +16,7 @@ const FACESIT_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/missionar
 const FACESIT_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/bed_facesit__missionary.json"
 const COWGIRL_FORWARD_PATH := "res://mods/unfplap/act/pose/transitions/missionary__cowgirl.json"
 const COWGIRL_REVERSE_PATH := "res://mods/unfplap/act/pose/transitions/cowgirl__missionary.json"
+const COWGIRL_FACESIT_PATH := "res://mods/unfplap/act/pose/transitions/cowgirl__bed_facesit.json"
 
 
 func run() -> void:
@@ -26,6 +27,7 @@ func run() -> void:
 	_check_facesit_runs()
 	_check_cowgirl_documents()
 	_check_cowgirl_runs()
+	_check_cowgirl_facesit()
 	_check_rejections()
 	_check_shapes()
 	if failures == 0:
@@ -431,6 +433,50 @@ func _check_cowgirl_runs() -> void:
 		"the cowgirl reverse reports the missionary status at the end")
 	back.tick(0.1)
 	check(back.events().is_empty(), "a completed cowgirl reverse fires no second event")
+
+
+
+
+## The Z cycle's middle edge: cowgirl to face-sit, with the opening contact switching to the face
+## at the same point the missionary edge uses.
+func _check_cowgirl_facesit() -> void:
+	var hop := _read(COWGIRL_FACESIT_PATH)
+	check(not hop.is_empty(), "the cowgirl face-sit edge reads")
+	check(_errors(hop, "cowgirl__bed_facesit").is_empty(),
+		"the cowgirl face-sit edge validates")
+	var requires: Dictionary = hop.get("requires", {})
+	check(requires.get("forms") == ["human"] and requires.get("views") == ["desktop"],
+		"the cowgirl face-sit edge asks for human Anon on desktop")
+	var channels: Dictionary = hop.get("channels", {})
+	check(str((channels.get("anon", {}) as Dictionary).get("profile", "")) == "facesit",
+		"the cowgirl face-sit edge blends to the face-sit act body")
+	check(str((channels.get("camera", {}) as Dictionary).get("kind", "")) == "hold",
+		"the cowgirl face-sit edge holds the source camera")
+	var contact: Dictionary = channels.get("contact", {})
+	check(str(contact.get("to", "")) == "face" and near(float(contact.get("at", 0.0)), 0.55),
+		"the cowgirl face-sit edge switches to the face contact at 0.55 s")
+	check(str((channels.get("presentation", {}) as Dictionary).get("to", "")) == "missionary",
+		"the cowgirl face-sit edge switches the presentation to the bed profile")
+	var run: Variant = STATE.start_edge(hop, SPECS.COWGIRL, SPECS.BED_FACESIT)
+	check(run != null, "the cowgirl face-sit edge starts")
+	if run == null:
+		return
+	run.tick(0.0)
+	check(run.switches() == ["presentation"],
+		"the cowgirl face-sit edge switches presentation at zero")
+	run.tick(0.54)
+	check(not run.switches().has("contact"),
+		"the cowgirl face-sit contact waits for the settled base")
+	run.tick(0.01)
+	check(run.switches().has("contact"), "the cowgirl face-sit contact switches at 0.55 s")
+	check(near(run.channel_weight("contact"), 1.0),
+		"the cowgirl face-sit contact switch has weight")
+	run.tick(0.45)
+	check(run.complete(), "the cowgirl face-sit edge completes at its duration")
+	check(run.events().size() == 1
+		and str(run.events()[0].get("kind", "")) == "status"
+		and str(run.events()[0].get("value", "")) == "facesit",
+		"the cowgirl face-sit edge reports the face-sit status")
 
 
 func _check_rejections() -> void:

@@ -35,6 +35,7 @@ class FakeAvatar extends Node3D:
 
 func run() -> void:
 	_check_transition_equals_fresh_face_sit()
+	_check_cowgirl_to_facesit()
 	_check_fresh_cowgirl_installs_target_only()
 	if failures == 0:
 		print("POSE_ISOLATION_PASS")
@@ -191,6 +192,28 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	C._set_value("anatomy_mode", anatomy_before)
 
 
+## The Z cycle's middle hop: the live cowgirl edge reaches the face-sit and settles on its contact.
+func _check_cowgirl_to_facesit() -> void:
+	var anatomy_before := C.anatomy_mode
+	C._set_value("anatomy_mode", "act")
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	check(session.request(CATALOG.COWGIRL), "the cycle hop enters the cowgirl")
+	session.update(0.2)
+	check(session.steady(), "the cowgirl settles before the face-sit hop")
+	check(session.request_pose(CATALOG.BED_FACESIT).ok,
+		"the cowgirl to face-sit edge starts")
+	var frame := T.Tick.new()
+	frame.dt = 1.1
+	session.tick(frame)
+	check_eq(session.pose_id(), CATALOG.BED_FACESIT,
+		"the cowgirl to face-sit edge settles on the face-sit")
+	check_eq(session.view().contact_kind, "face",
+		"the cowgirl to face-sit edge switches to the face contact")
+	_free_bed_session(made)
+	C._set_value("anatomy_mode", anatomy_before)
+
+
 ## A fresh cowgirl start installs only its own modifier profile; the family-wide bed install must
 ## not leave the prone sway or the bed tail lay behind.
 func _check_fresh_cowgirl_installs_target_only() -> void:
@@ -234,6 +257,14 @@ func _check_profile(session: POSES, profile: String, anon_profile: String, label
 	var prone: bool = is_instance_valid(mods._prone_sway)
 	var ride: bool = is_instance_valid(mods._ride_sway)
 	var body_sway: bool = is_instance_valid(mods._body_sway)
+	var pose_node: Variant = session._engine._pose_node
+	if is_instance_valid(pose_node):
+		for node_value: Variant in [mods._body_sway, mods._prone_sway, mods._ride_sway]:
+			if not is_instance_valid(node_value):
+				continue
+			var sway_node := node_value as Node
+			check(sway_node.process_priority > pose_node.process_priority,
+				label + " sway runs after the authored pose")
 	match profile:
 		"facesit":
 			check(not tail_lay and not prone and not ride and not body_sway, label)

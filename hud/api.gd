@@ -332,6 +332,7 @@ func _build_controls() -> void:
 	_add_hint_row("caress", [{"cap": "A"}, {"cap": "D"}], "", "Caress")
 	_add_hint_row("kiss", [{"cap": "F"}], "Hold", "Kiss")
 	_add_hint_row("smack", [{"cap": "RMB"}, {"cap": "G"}], "", "Smack")
+	_add_hint_row("pose", [{"cap": "Z"}], "", "Switch pose")
 	# integration: anatomy rows; hidden unless their feature and state allow them.
 	_add_hint_row("anatomy_hole", [{"cap": "V"}], "", "Switch hole")
 	_add_hint_row("anatomy_oral", [{"cap": "N"}], "", "Oral")
@@ -762,6 +763,9 @@ func _apply_control_visibility(state: String, view: RefCounted) -> void:
 		# The hold layer only exists while auto runs.
 		if key == "auto_settings" and not auto_on:
 			show = false
+		# Z is the bed pose cycle only in the live Progress state; the hold layer owns it otherwise.
+		if key == "pose":
+			show = missionary and state == "Progress"
 		# The hold-X layer replaces the whole card: its keys mean something else while it is open.
 		control.visible = show and not layer
 	for key: String in _layer_rows:

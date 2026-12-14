@@ -17,6 +17,7 @@ const Types := preload("../shared/types.gd")
 const Live := preload("../shared/act_live.gd")
 const ACT_EVENTS := preload("../shared/act_events.gd")
 const PoseView := preload("../shared/pose_view.gd")
+const CATALOG := preload("../shared/pose_catalog.gd")
 const PoseSession := preload("pose/session.gd")
 const PoseTypes := preload("pose/types.gd")
 const StandingAnon := preload("pose/standing_anon.gd")
@@ -249,10 +250,32 @@ func _input(event: InputEvent) -> void:
 	PERF.end("act_input")
 
 
-## The anatomy stage's one discrete command, read before the state consumes its own verbs.
+## The discrete commands read before the state consumes its own verbs: the Z pose cycle, then the
+## anatomy stage's hole/oral commands.
 func _anatomy_command() -> void:
+	if _ctx.input != null and _ctx.input.take_pose_cycle():
+		_cycle_pose()
 	if _ctx.anatomy_stage != null:
 		_ctx.anatomy_stage.command(_state_name(), _ctx.climax)
+
+
+## Advance the internal bed cycle on Z. A pose edge in flight, a non-bed family or an unavailable
+## target simply leaves the live pose where it is; the refusal reason goes to the anatomy status.
+func _cycle_pose() -> void:
+	if _ctx.pose == null:
+		return
+	var view := _ctx.pose.view()
+	if view == null or int(view.pose_state) != PoseView.STEADY:
+		return
+	if str(view.family) != "bed":
+		return
+	var target := CATALOG.next_bed_cycle(str(view.id))
+	if target.is_empty():
+		return
+	var result: PoseTypes.PoseResult = _ctx.pose.request_pose(target)
+	if result == null or result.ok or _ctx.hud == null:
+		return
+	_ctx.hud.anatomy_status(result.reason)
 
 
 ## The anatomy stage's fixed step, after the state update: this step's phase, stroke and shot size

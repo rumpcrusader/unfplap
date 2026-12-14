@@ -153,7 +153,7 @@ const SPECS := {
 		"afterglow": {"profile": "passive", "close_window": false},
 		"presentation": {
 			"profile": "missionary", "hud_label": "Face-sit", "tail": "pose",
-			"wings": "stock", "kiss": "missionary", "lean": "forward_only",
+			"wings": "stock", "kiss": "missionary", "lean": "forward",
 		},
 		"scene": {
 			"frame": "bed", "requires_bed": true, "sources": [],

@@ -16,6 +16,7 @@ const FACESIT_FORWARD := "missionary__bed_facesit"
 const FACESIT_REVERSE := "bed_facesit__missionary"
 const COWGIRL_FORWARD := "missionary__cowgirl"
 const COWGIRL_REVERSE := "cowgirl__missionary"
+const COWGIRL_FACESIT := "cowgirl__bed_facesit"
 
 
 
@@ -63,8 +64,8 @@ func _check_shipped() -> void:
 		"the bed face-sit uses the sitting anatomy trim")
 	check(facesit != null and str(facesit.modifiers.get("profile", "")) == "facesit",
 		"the bed face-sit uses the sitting modifier profile")
-	check(facesit != null and str(facesit.presentation.get("lean", "")) == "forward_only",
-		"the bed face-sit takes only the forward lean")
+	check(facesit != null and str(facesit.presentation.get("lean", "")) == "forward",
+		"the bed face-sit takes the forward lean pair")
 	check(cowgirl != null and not (cowgirl.public_pose or cowgirl.offerable),
 		"the bed cowgirl is internal")
 	check(cowgirl != null and cowgirl.family == "bed" and cowgirl.frame == "bed",
@@ -106,7 +107,7 @@ func _check_edges() -> void:
 	var registry: RefCounted = REGISTRY.new()
 	for edge_id: String in [
 		ORAL_FORWARD, ORAL_REVERSE, FACESIT_FORWARD, FACESIT_REVERSE,
-		COWGIRL_FORWARD, COWGIRL_REVERSE,
+		COWGIRL_FORWARD, COWGIRL_REVERSE, COWGIRL_FACESIT,
 	]:
 		var edge: Variant = registry.edge(edge_id)
 		check(edge != null, "%s is cached" % edge_id)
@@ -116,6 +117,14 @@ func _check_edges() -> void:
 
 
 func _check_catalog() -> void:
+	check_eq(CATALOG.next_bed_cycle(CATALOG.MISSIONARY), CATALOG.COWGIRL,
+		"the Z cycle enters the cowgirl from missionary")
+	check_eq(CATALOG.next_bed_cycle(CATALOG.COWGIRL), CATALOG.BED_FACESIT,
+		"the Z cycle enters the face-sit from the cowgirl")
+	check_eq(CATALOG.next_bed_cycle(CATALOG.BED_FACESIT), CATALOG.MISSIONARY,
+		"the Z cycle returns to missionary from the face-sit")
+	check_empty(CATALOG.next_bed_cycle(CATALOG.STANDING),
+		"the standing pose is outside the bed cycle")
 	check(CATALOG.all() == ["missionary", "standing"], "CATALOG.all() is unchanged")
 	var public_ids: Array = CATALOG.all().duplicate()
 	public_ids.sort()

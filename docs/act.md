@@ -59,8 +59,8 @@ the eye to her head or back to his mouth. An authored edge holds the source base
 cut; the missionary keeps the rig the placement shaped. The lean blends the pose's authored shot
 bases and their travel — start at rest, the front shot on W, the back shot on S and the side shots
 on Q/E — so the view follows the authored look path instead of holding the start aim, and the thrust
-bob dips it. The face-sit takes the forward press only; the cowgirl takes both W and S. Both keep
-their side shots and side lean off. The scene snapshot gives his spot and
+bob dips it. The face-sit and the cowgirl take both W and S. Both keep their side shots and side
+lean off. The scene snapshot gives his spot and
 hers back at the exit; the view gives the camera's own local transform back, and the placement gives
 the eye line and the aim back before it.
 
@@ -70,7 +70,9 @@ from the tip at her entrance to fully seated. Only her front and hind hoof point
 leg bends from the moving root so the hooves hold while the rest of her body rides, and the chest
 takes half the pelvis travel. The pose's bed modifier adds the pelvis pitch and a spine-only rise.
 It takes both W and S; the side lean and side shots are off. The kiss key still takes a centered
-kiss. It is reached by the debug pair edge from missionary, not by an offer. The anatomy placement
+kiss. It is reached by the debug pair edge from missionary, not by an offer. While the act is in a
+bed pose, Z walks the internal cycle Missionary → Cowgirl → Face-sit → Missionary; the hold-X auto
+layer keeps Z for its shape row while that layer is open. The anatomy placement
 trim follows the pose's `contact.trims`: the lying missionary trim, the cowgirl's own drop trim, or
 the sitting placement the face-sit uses. The bed fold colour stays on for the missionary and the
 cowgirl; the face-sit keeps the normal inner-fold and clitoris colours. The face-sit and cowgirl use

@@ -1010,8 +1010,7 @@ func _check_lean_locked() -> void:
 	_free_fixture(made)
 
 
-## The forward profile (cowgirl) takes the full W/S press and drops Q/E; the forward-only profile
-## (face-sit) adds no backward lean.
+## The forward profile (face-sit and cowgirl) takes the full W/S press and drops Q/E.
 func _check_forward_lean() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
@@ -1040,14 +1039,14 @@ func _check_forward_lean() -> void:
 	check(camera.lean_forward < 0.0, "the cowgirl takes S as a backward lean")
 
 	ctx.pose_view.id = CATALOG.BED_FACESIT
-	ctx.pose_view.presentation = {"lean": "forward_only"}
-	check(camera.lean_profile() == "forward_only", "the face-sit presents the forward-only lean")
+	ctx.pose_view.presentation = {"lean": "forward"}
+	check(camera.lean_profile() == "forward", "the face-sit presents the forward lean")
 	camera.lean_forward = 0.4
 	camera.lean_view_forward = 0.4
 	frame.input_lean = Vector2(0.0, 1.0)
-	camera.tick_lean(frame)
-	check(near(camera.lean_forward, 0.4),
-		"the face-sit holds its forward lean against a backward press")
+	for _i: int in 10:
+		camera.tick_lean(frame)
+	check(camera.lean_forward < 0.0, "the face-sit takes S as a backward lean")
 	_free_fixture(made)
 
 

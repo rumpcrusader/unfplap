@@ -317,6 +317,8 @@ var _smack := false
 var _cancel := false
 var _hold := false
 var _command := ""
+## One Z press advances the bed pose cycle; the state reads it once.
+var _pose_cycle := false
 var _kiss: T.KissIntent = null
 var _look := Vector2.ZERO
 
@@ -376,6 +378,7 @@ func start_act() -> void:
 	_cancel = false
 	_hold = false
 	_command = ""
+	_pose_cycle = false
 	_kiss = null
 	_look = Vector2.ZERO
 	_auto.on = false
@@ -552,6 +555,13 @@ func request_command(command_id: String) -> bool:
 func take_command() -> String:
 	var value := _command
 	_command = ""
+	return value
+
+
+## One Z press this step asked for the next bed pose.
+func take_pose_cycle() -> bool:
+	var value := _pose_cycle
+	_pose_cycle = false
 	return value
 
 
@@ -751,7 +761,7 @@ func _kiss_step(key_down: bool) -> void:
 	var side := _lean_view_side()
 	var forward := _shot_lean()
 	var lean_locked := _camera != null \
-		and _camera.lean_profile() in ["none", "forward", "forward_only"]
+		and _camera.lean_profile() in ["none", "forward"]
 	var wanted := allowed and family in ["bed", "standing"] and not _panel.open \
 		and not _mouth_contact() \
 		and MOTION.kiss_wanted(family, key_down, side, forward, lean_locked)
@@ -872,6 +882,12 @@ func _act_key(key: InputEventKey) -> bool:
 	if key.physical_keycode == KEY_N:
 		_command = ACT_COMMANDS.ORAL
 		return _consume_event(key)
+	# Z cycles Missionary -> Cowgirl -> Face-sit -> Missionary while the act is live. While the
+	# hold-X auto layer is open, the same key stays its shape control instead.
+	if key.physical_keycode == KEY_Z:
+		if _phase_name() == "Progress" and not _is_climax() and not _panel.open:
+			_pose_cycle = true
+		return _consume_event(key)
 	# Enter opens the act chat and then hands the keyboard to the text field. The opening press
 	# itself is taken: the field is focused by now, and the GUI would hand it the same press,
 	# whose empty submission closes the box again. Later presses reach the field through the
@@ -901,13 +917,13 @@ func _act_key(key: InputEventKey) -> bool:
 	# Afterglow: the act key, lean, caress and the standing kiss are live.
 	if phase == "Afterglow":
 		if _is_act_key(key) or key.is_action("stand_up") \
-				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_T, KEY_Z, KEY_C]:
+				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_T, KEY_C]:
 			return _consume_event(key)
 		return _consume_event(key) if _shield() else false
 	# Climax / Finish: only the polled act actions.
 	if phase.begins_with("Finish") or (phase == "Progress" and _is_climax()):
 		if _is_act_key(key) or key.is_action("stand_up") \
-				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_Z, KEY_C]:
+				or key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_C]:
 			return _consume_event(key)
 		return _consume_event(key) if _shield() else false
 	if key.is_action("stand_up"):
@@ -915,11 +931,11 @@ func _act_key(key: InputEventKey) -> bool:
 	if _is_act_key(key):
 		return _consume_event(key)
 	# Keep native world interactions from firing during the act. With the shield on every other
-	# key belongs to the act alone; Z is the auto layer's shape key and C stays swallowed so
-	# neither sits, lies or interacts during the act.
+	# key belongs to the act alone; Z is handled above, and C stays swallowed so neither sits,
+	# lies or interacts during the act.
 	if _shield():
 		return _consume_event(key)
-	if key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_G, KEY_K, KEY_Z, KEY_C]:
+	if key.physical_keycode in [KEY_Q, KEY_E, KEY_A, KEY_D, KEY_F, KEY_G, KEY_K, KEY_C]:
 		return _consume_event(key)
 	return false
 

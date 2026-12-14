@@ -134,6 +134,9 @@ func _check_controls() -> void:
 	check(controls != null and controls.visible, "control card shows while active")
 	check((hud.get("_hint_readiness") as Control).visible, "the readouts row shares the card")
 	var rows: Dictionary = hud.get("_control_rows")
+	var pose_row := rows.get("pose") as Control
+	check(pose_row != null and not pose_row.visible,
+		"standing hides the bed pose cycle row")
 	var kiss := rows.get("kiss") as Control
 	check(kiss != null and kiss.visible, "kiss row shows while active")
 	var row_box := kiss as HBoxContainer
@@ -223,9 +226,15 @@ func _check_controls() -> void:
 	check((rows.get("caress") as Control).visible, "missionary afterglow keeps the caress")
 	check_null(rows.get("caress_move"), "the caress movement toggle is gone")
 	check((rows.get("kiss") as Control).visible == false, "missionary afterglow hides the kiss")
+	check(not pose_row.visible, "bed afterglow hides the pose cycle row")
 	view.state = "Progress"
 	hud.call("update_from", view)
 	check((rows.get("kiss") as Control).visible, "missionary shows the kiss (front lean)")
+	check(pose_row.visible, "bed progress shows the pose cycle row")
+	var pose_box := pose_row as HBoxContainer
+	check(pose_box.get_child_count() == 2
+		and (pose_box.get_child(1) as Label).text == "Switch pose",
+		"the pose cycle row reads Switch pose on Z")
 	view.pose_view.family = "standing"
 	hud.call("update_from", view)
 	check((rows.get("kiss") as Control).visible, "standing shows the kiss")

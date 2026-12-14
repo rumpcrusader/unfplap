@@ -135,7 +135,8 @@ func _bed_look() -> void:
 	# at the live vulva point (or his mouth while the anatomy is not live). The held source camera
 	# keeps the edge on its own shot; only the target cut's own act-body camera takes the face aim.
 	var face_contact := _pose_view != null and str(_pose_view.contact_kind) == "face" \
-		and str(_pose_view.camera.get("eye", "")) == "act_body"
+		and str(_pose_view.camera.get("eye", "")) == "act_body" \
+		and int(_pose_view.pose_state) != POSE_VIEW.TRANSITIONING
 	var face_target := _face_target() if face_contact else Vector3.INF
 	if face_target.is_finite():
 		var eye := _bed_eye()

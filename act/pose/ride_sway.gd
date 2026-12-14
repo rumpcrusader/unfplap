@@ -422,6 +422,15 @@ func debug_rows() -> Array[String]:
 		_stroke_length, _authored_penetration, _seat, str(_seat_dir), str(_wanted)])
 	out.append("cowgirl vulva_drop=%.1fmm palm=%.1f°" % [
 		C.cowgirl_vulva_drop_mm, C.cowgirl_palm_angle_deg])
+	var sk := get_skeleton()
+	if sk != null and not _plants.is_empty():
+		var worst := 0.0
+		for entry: Dictionary in _plants:
+			var end := int(entry["end"])
+			if end >= 0:
+				worst = maxf(worst,
+					sk.get_bone_global_pose(end).origin.distance_to(entry["target"]))
+		out.append("hoof error=%.4f m" % worst)
 	var bindings := _bindings()
 	if bindings != null and bindings.body != null and bindings.pose != null:
 		var mouth := bindings.body.mouth_point()

@@ -14,6 +14,9 @@ const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
 const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "ear_twitch", "tail", "tail_lay"]
+## The pose evaluator runs at priority 5. A sway that caches a bone base or a hoof plant must see
+## the authored pose, so it runs just after it; the hand scale (10) and tails (20) still follow.
+const AFTER_POSE_PRIORITY := 6
 
 var _session: Variant = null
 var _tail: TAIL = null
@@ -226,6 +229,7 @@ func install_body_sway(skeleton: Skeleton3D) -> void:
 	var pony: Node3D = _session._pony()
 	_body_sway = BODY_SWAY.new()
 	_body_sway.name = "UnfplapBodySway"
+	_body_sway.process_priority = AFTER_POSE_PRIORITY
 	_body_sway.mare = pony
 	_body_sway.bind(_session._bindings())
 	skeleton.add_child(_body_sway)
@@ -236,6 +240,7 @@ func install_prone_sway(skeleton: Skeleton3D) -> void:
 	var pony: Node3D = _session._pony()
 	_prone_sway = PRONE_SWAY.new()
 	_prone_sway.name = "UnfplapProneSway"
+	_prone_sway.process_priority = AFTER_POSE_PRIORITY
 	_prone_sway.mare = pony
 	_prone_sway.bind(_session._bindings())
 	skeleton.add_child(_prone_sway)
@@ -245,6 +250,7 @@ func install_ride_sway(skeleton: Skeleton3D) -> void:
 	var pony: Node3D = _session._pony()
 	_ride_sway = RIDE_SWAY.new()
 	_ride_sway.name = "UnfplapRideSway"
+	_ride_sway.process_priority = AFTER_POSE_PRIORITY
 	_ride_sway.mare = pony
 	_ride_sway.bind(_session._bindings())
 	skeleton.add_child(_ride_sway)

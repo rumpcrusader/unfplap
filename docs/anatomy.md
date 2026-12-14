@@ -26,9 +26,12 @@ the roster withdraws the node with the body it left.
 
 Its behaviour is purpose-neutral: begin and end a presented act edge, thrust one opening with the
 depth and shaft radius the act measured, publish or clear the shaft mask the shell shapes against,
-read the live opening point and normal, play a wink train or the idle resting openness, fire the
-fluid burst, and answer her entrance point and her surface. No act type, phase, target or contact
-crosses that boundary, and the node reads no act and no heat.
+read the live opening point, her anus and vulva points and the opening normal, play a wink train
+or the idle resting openness, fire the fluid burst, and answer her entrance point and her surface.
+The shell keeps the clitoris hooded at the act's resting openness and, on a wink, pushes its glans
+out through the fold surface while the hood stays tucked, so it never sits half-retracted as a
+bulb. No act type, phase, target or contact crosses that boundary, and the node reads no act and no
+heat.
 
 The surface is the anatomy's own: the rest depth field, the coat-line frames, the transform, the mesh
 and whether it is shown. Its field resolution is the caller's, because the clothing integration owns

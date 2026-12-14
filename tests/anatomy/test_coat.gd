@@ -103,6 +103,112 @@ func run() -> void:
 		if anal_index >= 0:
 			check((ref_closed[anal_index] - ref_base[anal_index]).length() < 0.0001,
 				"the anal rim no longer winks")
+
+		# The clitoris island carries its own open and hood shapes, so the drive can keep it
+		# hooded apart from the lips. The shapes are the authored closed form, its inverse and the
+		# glans' outward travel; every other vertex stays on the base.
+		var open_index := -1
+		var hood_index := -1
+		var out_index := -1
+		for i in refined_mesh.get_blend_shape_count():
+			var name := str(refined_mesh.get_blend_shape_name(i))
+			if name == "clit_open":
+				open_index = i
+			elif name == "clit_hood":
+				hood_index = i
+			elif name == "clit_out":
+				out_index = i
+		check(open_index >= 0 and hood_index >= 0 and out_index >= 0,
+			"the clitoris gets its open, hood and out shapes")
+		if open_index >= 0 and hood_index >= 0 and out_index >= 0:
+			var ref_shapes: Array = refined_mesh.surface_get_blend_shape_arrays(0)
+			var ref_open: PackedVector3Array = ref_shapes[open_index][Mesh.ARRAY_VERTEX]
+			var ref_hood: PackedVector3Array = ref_shapes[hood_index][Mesh.ARRAY_VERTEX]
+			var ref_out: PackedVector3Array = ref_shapes[out_index][Mesh.ARRAY_VERTEX]
+			var ref_colors: Variant = refined_mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			var min_y := INF
+			var max_y := -INF
+			var clit := 0
+			var tip_i := -1
+			var tip_y := INF
+			if ref_colors is PackedColorArray:
+				for i in ref_base.size():
+					var alpha := (ref_colors as PackedColorArray)[i].a
+					if alpha > GEOMETRY.CLIT_ALPHA_MIN and alpha < GEOMETRY.CLIT_ALPHA_MAX:
+						clit += 1
+						min_y = minf(min_y, ref_base[i].y)
+						max_y = maxf(max_y, ref_base[i].y)
+						if ref_base[i].y < tip_y:
+							tip_y = ref_base[i].y
+							tip_i = i
+			var hood_ok := true
+			var open_ok := true
+			var rest_ok := true
+			var out_ok := true
+			var tip_out := 0.0
+			var hood_out := 0.0
+			if ref_colors is PackedColorArray and clit > 0:
+				for i in ref_base.size():
+					var alpha := (ref_colors as PackedColorArray)[i].a
+					if alpha > GEOMETRY.CLIT_ALPHA_MIN and alpha < GEOMETRY.CLIT_ALPHA_MAX:
+						hood_ok = hood_ok and ref_hood[i].distance_to(ref_closed[i]) < 0.00001
+						open_ok = open_ok and ref_open[i].distance_to(
+							ref_base[i] * 2.0 - ref_closed[i]) < 0.00001
+						out_ok = out_ok and ref_out[i].x == ref_base[i].x \
+							and ref_out[i].y == ref_base[i].y and ref_out[i].z <= ref_base[i].z
+						tip_out = maxf(tip_out, ref_base[i].z - ref_out[i].z)
+						if ref_base[i].y >= max_y - 0.0001:
+							hood_out = maxf(hood_out, ref_base[i].z - ref_out[i].z)
+					else:
+						rest_ok = rest_ok and ref_hood[i].is_equal_approx(ref_base[i]) \
+							and ref_open[i].is_equal_approx(ref_base[i]) \
+							and ref_out[i].is_equal_approx(ref_base[i])
+			check(clit > 200, "the clitoris island keeps its mask on all three shapes")
+			check(hood_ok, "the hood shape is the authored closed form on the clitoris")
+			check(open_ok, "the open shape is the authored open form on the clitoris")
+			check(out_ok and tip_out > 0.010 and hood_out < 0.001,
+				"the out shape pushes the glans outward and leaves the hood tucked")
+			check(rest_ok, "the clit shapes leave the rest of the mesh on the base")
+			# The out form has to clear the fold surface in front of the lower glans, not just move
+			# away from the base: local -Z is outward.
+			var fold_front := INF
+			if tip_i >= 0 and ref_colors is PackedColorArray:
+				var tip_x: float = absf(ref_base[tip_i].x) + 0.006
+				for i in ref_base.size():
+					var alpha := (ref_colors as PackedColorArray)[i].a
+					if alpha >= GEOMETRY.CLIT_ALPHA_MAX \
+							and absf(ref_base[i].y - tip_y) < 0.005 \
+							and absf(ref_base[i].x) <= tip_x:
+						fold_front = minf(fold_front, ref_base[i].z)
+			check(tip_i >= 0 and fold_front < INF and ref_out[tip_i].z < fold_front - 0.001,
+				"the out glans clears the fold surface")
+			var clit_mi := MeshInstance3D.new()
+			clit_mi.mesh = refined_mesh
+			root.add_child(clit_mi)
+			var clit_shapes: RefCounted = SHAPES.new()
+			clit_shapes.set_mesh(clit_mi)
+			clit_shapes.drive(1.0)
+			check(near(clit_mi.get_blend_shape_value(open_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(hood_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(out_index), 0.0),
+				"a resting shell leaves the clitoris on the authored closed shape")
+			clit_shapes.drive(0.6)
+			check(near(clit_mi.get_blend_shape_value(open_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(hood_index), 0.4)
+				and near(clit_mi.get_blend_shape_value(out_index), 0.0),
+				"the act's resting openness hoods the clitoris fully")
+			clit_shapes.drive(0.25)
+			check(near(clit_mi.get_blend_shape_value(open_index), 0.25)
+				and near(clit_mi.get_blend_shape_value(hood_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(out_index), 1.0),
+				"a wink pushes the clitoris fully out")
+			clit_shapes.drive(0.0)
+			check(near(clit_mi.get_blend_shape_value(open_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(hood_index), 0.0)
+				and near(clit_mi.get_blend_shape_value(out_index), 1.0),
+				"a fully open shell leaves the clitoris out")
+			root.remove_child(clit_mi)
+			clit_mi.free()
 	wink_root.free()
 
 	# The mare bits mesh owns the anal hole: the cup/ring are gone.

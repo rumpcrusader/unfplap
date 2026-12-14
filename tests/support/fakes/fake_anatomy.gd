@@ -22,6 +22,8 @@ class FakeMare extends MARE:
 	var reacts := 0
 	var pose_frames: Array = []
 	var point_now := Vector3(1.0, 2.0, 3.0)
+	var anus_now := Vector3(4.0, 5.0, 6.0)
+	var vulva_now := Vector3(7.0, 8.0, 9.0)
 	var axis_now := Vector3(0.0, 0.0, 1.0)
 
 	func _init() -> void:
@@ -45,6 +47,12 @@ class FakeMare extends MARE:
 
 	func opening_point() -> Vector3:
 		return point_now
+
+	func anus_point() -> Vector3:
+		return anus_now
+
+	func vulva_point() -> Vector3:
+		return vulva_now
 
 	func opening_axis() -> Vector3:
 		return axis_now

@@ -610,3 +610,10 @@ func clear_part() -> void:
 	_apply_body_coat()
 
 
+## Debug only: the shell's clitoris shape weights for the show-data rows.
+func debug_shape_rows() -> Array[String]:
+	if shapes == null:
+		return ["shell=absent"]
+	return shapes.debug_rows()
+
+

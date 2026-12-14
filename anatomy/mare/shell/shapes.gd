@@ -8,6 +8,9 @@ const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 
 const WINKING_CUT_DEPTH := 0.07
 const WINKING_CUT_FILLED := 0.9
+## The clitoris hood's own blend band: shut from the act's resting openness up, out below it.
+const CLIT_HOOD_FROM := 0.3
+const CLIT_HOOD_TO := 0.6
 ## The fixed idle-wink opening and timing; no settings row produces them.
 const WINK_OPEN := 0.9
 const WINK_TIMING := 1.3
@@ -33,6 +36,10 @@ var _fill := 0.0
 var _wide := 0.0
 var _hole_target := 0.0
 var _lip_radius := GEOMETRY.WINKING_LIP_RADIUS
+## The derived clitoris shapes, resolved with the mesh; -1 when it has none.
+var _clit_open_shape := -1
+var _clit_hood_shape := -1
+var _clit_out_shape := -1
 var _tween: Tween
 ## The grip and anal tuning, read on setup/live and never on the per-frame shape drive.
 var _vulva_hug_mm := 0.0
@@ -61,6 +68,9 @@ func set_mesh(mesh_node: MeshInstance3D) -> void:
 	_anal_mouth = GEOMETRY.V2_ANAL_RING_BASE
 	_anal_local = 0.0
 	_lip_radius = _measure_lip_radius()
+	_clit_open_shape = mesh.find_blend_shape_by_name("clit_open")
+	_clit_hood_shape = mesh.find_blend_shape_by_name("clit_hood")
+	_clit_out_shape = mesh.find_blend_shape_by_name("clit_out")
 	_apply_winking_shape()
 	_apply_anal_shape(0.0)
 
@@ -70,6 +80,9 @@ func clear_mesh() -> void:
 	_anal_local = 0.0
 	_anal_mouth = GEOMETRY.V2_ANAL_RING_BASE
 	_lip_radius = GEOMETRY.WINKING_LIP_RADIUS
+	_clit_open_shape = -1
+	_clit_hood_shape = -1
+	_clit_out_shape = -1
 	_closed = 1.0
 	_rest = 1.0
 	_wink_amount = 0.0
@@ -293,6 +306,16 @@ func _apply_winking_shape() -> void:
 	var wink_shape := mesh.find_blend_shape_by_name("wink")
 	if wink_shape >= 0:
 		mesh.set_blend_shape_value(wink_shape, _wink_amount)
+	# The lips read `closed` directly; the clitoris needs its own shapes so the shared weight cannot
+	# leave it half-tucked: the open form cancels the rest, the hood adds the tucked form, and the
+	# out shape clears the fold surface while it is out.
+	var hood := smoothstep(CLIT_HOOD_FROM, CLIT_HOOD_TO, _closed)
+	if _clit_open_shape >= 0:
+		mesh.set_blend_shape_value(_clit_open_shape, maxf(_closed - hood, 0.0))
+	if _clit_hood_shape >= 0:
+		mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - _closed, 0.0))
+	if _clit_out_shape >= 0:
+		mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	if material != null:
 		# The depth cut is the act's shaft opening only. The idle wink drives `closed` too, so
@@ -352,6 +375,19 @@ func clear_part() -> void:
 	set_anal_grip(0.0)
 	clear_shaft()
 	_apply_winking_shape()
+
+
+## Debug only: the clitoris shape weights and the closed drive the shell is rendering.
+func debug_rows() -> Array[String]:
+	if not is_instance_valid(mesh):
+		return ["shell=absent"]
+	return ["clit closed=%.2f open=%.2f hood=%.2f out=%.2f" % [
+		_closed, _shape_value(_clit_open_shape), _shape_value(_clit_hood_shape),
+		_shape_value(_clit_out_shape)]]
+
+
+func _shape_value(index: int) -> float:
+	return mesh.get_blend_shape_value(index) if index >= 0 else 0.0
 
 
 func _measure_lip_radius() -> float:

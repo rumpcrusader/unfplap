@@ -201,6 +201,22 @@ func opening_point() -> Vector3:
 	return value if value.is_finite() else Vector3.INF
 
 
+## The deformed anus point at the current shape; INF when the anatomy is absent or detached.
+func anus_point() -> Vector3:
+	if not is_instance_valid(_controller) or not _controller.is_attached():
+		return Vector3.INF
+	var value := _controller.hole_point(1.0)
+	return value if value.is_finite() else Vector3.INF
+
+
+## The deformed vulva point at the current shape; INF when the anatomy is absent or detached.
+func vulva_point() -> Vector3:
+	if not is_instance_valid(_controller) or not _controller.is_attached():
+		return Vector3.INF
+	var value := _controller.hole_point(0.0)
+	return value if value.is_finite() else Vector3.INF
+
+
 ## The opening's outward normal; ZERO when the anatomy is absent or detached.
 func opening_axis() -> Vector3:
 	if not is_instance_valid(_controller) or not _controller.is_attached():
@@ -308,3 +324,10 @@ func debug_body_fit_id() -> String:
 func debug_placement_refresh() -> void:
 	if is_instance_valid(_controller):
 		_controller.apply_live()
+
+
+## Debug only: the live shell's clitoris shape weights for the show-data rows.
+func debug_shape_rows() -> Array[String]:
+	if not is_instance_valid(_controller):
+		return ["shell=absent"]
+	return _controller.debug_shape_rows()

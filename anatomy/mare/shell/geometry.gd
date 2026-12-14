@@ -7,6 +7,13 @@ extends RefCounted
 const WINK_ANAL_FROM_Y := 0.020
 const WINK_ANAL_TO_Y := 0.050
 
+## The clitoris island is the band the mesh tags with mid alpha; the folds are 1 and the skin 0.
+const CLIT_ALPHA_MIN := 0.25
+const CLIT_ALPHA_MAX := 0.75
+## The clitoris' lower glans sits inside the fold shell; this graded outward travel clears it.
+## The mesh's outward direction is local -Z; the folds sit in front of the glans there.
+const CLIT_OUT_M := 0.016
+
 ## Authored lip band radius. The density walk is unreliable on the denser V2 mesh, which can
 ## collapse the measured value to the 4 mm floor and make the shader open a huge ring.
 const WINKING_LIP_RADIUS := 0.018
@@ -53,6 +60,13 @@ static func refined_winking_mesh(source: ArrayMesh) -> ArrayMesh:
 			closed_index = i
 		elif shape_name == &"wink":
 			wink_index = i
+	# The lips share `closed`; the clitoris needs its own hood so its half-retracted state never
+	# reads as a bulb. These shapes are the closed and open forms plus the glans' forward travel.
+	var clit_shapes := closed_index >= 0
+	if clit_shapes:
+		rebuilt.add_blend_shape(&"clit_open")
+		rebuilt.add_blend_shape(&"clit_hood")
+		rebuilt.add_blend_shape(&"clit_out")
 	for surface in source.get_surface_count():
 		var arrays: Array = source.surface_get_arrays(surface)
 		var shapes: Array = source.surface_get_blend_shape_arrays(surface)
@@ -69,12 +83,107 @@ static func refined_winking_mesh(source: ArrayMesh) -> ArrayMesh:
 					shape_verts[i] = p + delta * anal
 				shape[Mesh.ARRAY_VERTEX] = shape_verts
 			typed_shapes.append(shape)
+		if clit_shapes:
+			typed_shapes.append(_clit_shape(arrays, shapes[closed_index], true))
+			typed_shapes.append(_clit_shape(arrays, shapes[closed_index], false))
+			typed_shapes.append(_clit_out_shape(arrays))
 		rebuilt.add_surface_from_arrays(source.surface_get_primitive_type(surface),
 			arrays, typed_shapes, {}, 0)
 		rebuilt.surface_set_material(surface, source.surface_get_material(surface))
 		rebuilt.surface_set_name(surface, source.surface_get_name(surface))
 	_refined_winking_meshes[source] = rebuilt
 	return rebuilt
+
+
+## One derived clitoris shape from the masked `closed` shape. `open` inverts the delta, so the
+## same island carries both authored forms and the drive can pick either without a second asset.
+## Every other vertex stays on the base, so the shape moves only the clitoris.
+static func _clit_shape(arrays: Array, closed: Array, open: bool) -> Array:
+	var out: Array = closed.duplicate(true)
+	var base: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var source: PackedVector3Array = closed[Mesh.ARRAY_VERTEX]
+	out[Mesh.ARRAY_VERTEX] = base.duplicate()
+	var base_normals: Variant = arrays[Mesh.ARRAY_NORMAL]
+	var source_normals: Variant = closed[Mesh.ARRAY_NORMAL]
+	if base_normals is PackedVector3Array:
+		out[Mesh.ARRAY_NORMAL] = (base_normals as PackedVector3Array).duplicate()
+	var base_tangents: Variant = arrays[Mesh.ARRAY_TANGENT]
+	var source_tangents: Variant = closed[Mesh.ARRAY_TANGENT]
+	if base_tangents is PackedFloat32Array:
+		out[Mesh.ARRAY_TANGENT] = (base_tangents as PackedFloat32Array).duplicate()
+	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+	if not colors is PackedColorArray or (colors as PackedColorArray).size() != base.size() \
+			or source.size() != base.size():
+		return out
+	var moved: PackedVector3Array = base.duplicate()
+	var moved_normals := PackedVector3Array()
+	if base_normals is PackedVector3Array \
+			and (base_normals as PackedVector3Array).size() == base.size():
+		moved_normals = (base_normals as PackedVector3Array).duplicate()
+	var moved_tangents := PackedFloat32Array()
+	if base_tangents is PackedFloat32Array \
+			and (base_tangents as PackedFloat32Array).size() == base.size() * 4:
+		moved_tangents = (base_tangents as PackedFloat32Array).duplicate()
+	var normals_ok := source_normals is PackedVector3Array and not moved_normals.is_empty() \
+		and (source_normals as PackedVector3Array).size() == base.size()
+	var tangents_ok := source_tangents is PackedFloat32Array and not moved_tangents.is_empty() \
+		and (source_tangents as PackedFloat32Array).size() == base.size() * 4
+	var sign := -1.0 if open else 1.0
+	for i in base.size():
+		var c: Color = (colors as PackedColorArray)[i]
+		if c.a <= CLIT_ALPHA_MIN or c.a >= CLIT_ALPHA_MAX:
+			continue
+		moved[i] = base[i] + (source[i] - base[i]) * sign
+		if normals_ok:
+			var n: Vector3 = moved_normals[i]
+			moved_normals[i] = n + ((source_normals as PackedVector3Array)[i] - n) * sign
+		if tangents_ok:
+			for k in 4:
+				var t := moved_tangents[i * 4 + k]
+				moved_tangents[i * 4 + k] = t \
+					+ ((source_tangents as PackedFloat32Array)[i * 4 + k] - t) * sign
+	out[Mesh.ARRAY_VERTEX] = moved
+	if normals_ok:
+		out[Mesh.ARRAY_NORMAL] = moved_normals
+	if tangents_ok:
+		out[Mesh.ARRAY_TANGENT] = moved_tangents
+	return out
+
+
+## The clitoris' lower glans sits inside the fold shell in the authored open form. This derived
+## shape moves it outward in local -Z, graded from the hood end to the lower tip, so the glans
+## clears the folds while the hood stays tucked. Normals and tangents stay on the base: the
+## shape is a translation, not a new surface.
+static func _clit_out_shape(arrays: Array) -> Array:
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	var base: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var moved: PackedVector3Array = base.duplicate()
+	var normals: Variant = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: Variant = arrays[Mesh.ARRAY_TANGENT]
+	if normals is PackedVector3Array:
+		out[Mesh.ARRAY_NORMAL] = (normals as PackedVector3Array).duplicate()
+	if tangents is PackedFloat32Array:
+		out[Mesh.ARRAY_TANGENT] = (tangents as PackedFloat32Array).duplicate()
+	var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+	if colors is PackedColorArray and (colors as PackedColorArray).size() == base.size():
+		var min_y := INF
+		var max_y := -INF
+		for i in base.size():
+			var a: Color = (colors as PackedColorArray)[i]
+			if a.a <= CLIT_ALPHA_MIN or a.a >= CLIT_ALPHA_MAX:
+				continue
+			min_y = minf(min_y, base[i].y)
+			max_y = maxf(max_y, base[i].y)
+		var span := maxf(max_y - min_y, 0.000001)
+		for i in base.size():
+			var a: Color = (colors as PackedColorArray)[i]
+			if a.a <= CLIT_ALPHA_MIN or a.a >= CLIT_ALPHA_MAX:
+				continue
+			var share := clampf((max_y - base[i].y) / span, 0.0, 1.0)
+			moved[i] = base[i] - Vector3(0.0, 0.0, share * CLIT_OUT_M)
+	out[Mesh.ARRAY_VERTEX] = moved
+	return out
 
 
 ## The V2 mesh's inner folds/high-res patch can make the density walk pick the wrong inner bin.

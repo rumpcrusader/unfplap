@@ -220,6 +220,17 @@ func _check_normal_source() -> void:
 	anatomy.free()
 
 
+## A positive aim pitch turns the shaft toward his head; a rig without a head direction keeps the
+## old world-up lateral axis.
+func _check_pitch_axis() -> void:
+	var axis: Vector3 = PLAYER_PART.aim_pitch_axis(Vector3.UP, Vector3.FORWARD)
+	var turned := Basis(axis, 0.2) * Vector3.UP
+	check(turned.z < -0.001, "a positive aim pitch turns the shaft toward his head")
+	var fallback: Vector3 = PLAYER_PART.aim_pitch_axis(Vector3.UP, Vector3.ZERO)
+	check(fallback.is_equal_approx(Vector3.RIGHT),
+		"a missing head direction keeps the world-up lateral axis")
+
+
 ## A body swap clears the pelvis handshake without touching the act's mesh or throb state.
 func _check_pelvis_reset() -> void:
 	var part: Node = PLAYER_PART.new()
@@ -320,6 +331,7 @@ func _check_shell() -> void:
 
 func run() -> void:
 	_check_normal_source()
+	_check_pitch_axis()
 	_check_pelvis_reset()
 	_check_shaft_mask()
 	_check_hole_target()

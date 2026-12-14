@@ -61,6 +61,9 @@ class StubController extends CONTROLLER:
 	func opening_point() -> Vector3:
 		return Vector3(3.0, 2.0, 1.0)
 
+	func hole_point(mix := 0.0) -> Vector3:
+		return Vector3(0.25, 0.5, 0.75) if mix >= 1.0 else Vector3(0.5, 0.25, 0.125)
+
 	func opening_axis() -> Vector3:
 		return Vector3.BACK
 
@@ -189,6 +192,10 @@ func _check_act() -> void:
 	check_eq(stub.bursts, 1, "the fluid event reaches the controller")
 	check(node.opening_point().is_equal_approx(Vector3(3.0, 2.0, 1.0)),
 		"the opening point is the controller's")
+	check(node.anus_point().is_equal_approx(Vector3(0.25, 0.5, 0.75)),
+		"the anus point asks the controller for the anal mix")
+	check(node.vulva_point().is_equal_approx(Vector3(0.5, 0.25, 0.125)),
+		"the vulva point asks the controller for the vulva mix")
 	check(node.opening_axis().is_equal_approx(Vector3.BACK),
 		"the opening axis is the controller's")
 	check(node.entrance_point().is_equal_approx(Vector3(1.0, 2.0, 3.0)),
@@ -217,6 +224,8 @@ func _check_no_controller() -> void:
 	node.end_act()
 	check(node.entrance_point() == Vector3.INF, "a missing controller's entrance is infinite")
 	check(node.opening_point() == Vector3.INF, "a missing controller's opening is infinite")
+	check(node.anus_point() == Vector3.INF, "a missing controller's anus is infinite")
+	check(node.vulva_point() == Vector3.INF, "a missing controller's vulva is infinite")
 	check(node.opening_axis() == Vector3.ZERO, "a missing controller's axis is zero")
 	check(node.surface().field(8, 8, 0) == null, "a missing controller has no field")
 	node.free()

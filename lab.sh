@@ -18,6 +18,15 @@ fi
 
 python3 "$ROOT/scripts/asset_pack.py" verify --root "$ROOT"
 
+# A built pack in the game's mods folder is mounted with file replacement, so its res:// files
+# shadow the source. Warn before the session silently tests the old pack.
+for pack in "$HOME/.local/share/home-equestria-public/mods/unfplap.pck" \
+		"$HOME/.local/share/home-equestria-private/mods/unfplap.pck"; do
+	if [ -f "$pack" ]; then
+		printf 'warning: %s shadows the source; move it aside to test source edits.\n' "$pack"
+	fi
+done
+
 display="${DISPLAY_DRIVER:-}"
 if [[ -z "$display" ]]; then
 	if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then display=wayland; else display=x11; fi

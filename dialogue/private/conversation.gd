@@ -108,8 +108,6 @@ func quiet_reason(chat_gap_s: float) -> String:
 		return "paused"
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return "mouse"
-	if WORLD.menu_panel_open():
-		return "menu"
 	var player: Variant = WORLD.player_rig()
 	if not is_instance_valid(player):
 		return "no_player"
@@ -119,6 +117,8 @@ func quiet_reason(chat_gap_s: float) -> String:
 		return "flying"
 	if bool(player.get_meta("knocked_down", false)):
 		return "knocked"
+	if WORLD.menu_panel_open():
+		return "menu"
 	var node := director()
 	if node == null:
 		return "director_missing"

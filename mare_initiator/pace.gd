@@ -21,16 +21,25 @@ var _retry_at: Dictionary = {}
 func ready(id: String, in_heat: bool) -> bool:
 	if id.is_empty():
 		return false
+	var section := _section()
 	var now := Time.get_unix_time_from_system()
-	return now - _last(id) >= wait_seconds(id, in_heat)
+	return now - _last(section, id) >= _wait_seconds(section, id, in_heat)
+
+
+## True when even the shortest possible wait has passed. False lets the caller skip the heat phase
+## and the exact cooldown read; true only opens that check.
+func due(id: String) -> bool:
+	if id.is_empty():
+		return false
+	var section := _section()
+	var now := Time.get_unix_time_from_system()
+	var shortest := ACT_HISTORY.OFFER_MIN_S * minf(1.0, POLICY.HEAT_COOLDOWN)
+	return now - _last(section, id) >= shortest
 
 
 ## The effective wait: the history's offer cooldown, quartered in heat.
 func wait_seconds(id: String, in_heat: bool) -> float:
-	var section := _section()
-	var row := ACT_HISTORY.effective_row(section, id, ACT_HISTORY.day_now())
-	var wait := ACT_HISTORY.offer_cooldown(row)
-	return wait * POLICY.HEAT_COOLDOWN if in_heat else wait
+	return _wait_seconds(_section(), id, in_heat)
 
 
 ## Stamp the full wait for one mare and save.
@@ -75,8 +84,28 @@ func reset() -> void:
 	_retry_at.clear()
 
 
-func _last(id: String) -> float:
-	return float(_rows().get(id, NEVER))
+func _wait_seconds(section: Dictionary, id: String, in_heat: bool) -> float:
+	var wait := ACT_HISTORY.offer_cooldown_from_comfort(_comfort(section, id))
+	return wait * POLICY.HEAT_COOLDOWN if in_heat else wait
+
+
+## The stored comfort the offer cooldown reads. Hurt's day decay never touches it, so the raw row
+## is enough and the full history sanitize stays out of the gate.
+func _comfort(section: Dictionary, id: String) -> int:
+	var history: Variant = section.get(ACT_HISTORY.KEY, {})
+	if not history is Dictionary:
+		return 0
+	var row: Variant = (history as Dictionary).get(id, {})
+	if not row is Dictionary:
+		return 0
+	return int((row as Dictionary).get("comfort", 0))
+
+
+func _last(section: Dictionary, id: String) -> float:
+	var times: Variant = section.get(KEY, {})
+	if not times is Dictionary:
+		return NEVER
+	return float((times as Dictionary).get(id, NEVER))
 
 
 func _rows() -> Dictionary:

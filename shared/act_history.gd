@@ -218,10 +218,17 @@ static func tier_one_hint(row: Dictionary) -> bool:
 
 
 static func offer_cooldown(row: Dictionary, base_seconds := -1.0) -> float:
+	return offer_cooldown_from_comfort(int(row.get("comfort", 0)), base_seconds)
+
+
+## One stored comfort value's offer cooldown; the row wrapper and the pacing gate's raw read share
+## this formula. The value is clamped here, so a raw stored row reads the same as a sanitized one.
+static func offer_cooldown_from_comfort(comfort: int, base_seconds := -1.0) -> float:
 	var base := base_seconds if base_seconds >= 0.0 else OFFER_BASE_S
 	var scale := OFFER_COMFORT_SCALE
 	var floor_s := OFFER_MIN_S
-	return maxf(floor_s, base * (1.0 - float(int(row.get("comfort", 0))) * scale))
+	var value := mini(MAX_COMFORT, maxi(0, comfort))
+	return maxf(floor_s, base * (1.0 - float(value) * scale))
 
 
 ## The stored summary feeds the HUD. A normal-dialogue note keeps only the part after the opening

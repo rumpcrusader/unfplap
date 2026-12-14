@@ -12,6 +12,7 @@ const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
+const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/shared/pose_specs.gd")
@@ -263,6 +264,22 @@ func _check_pace() -> void:
 		"the stamp is the durable per-mare row")
 	pace.clear(MARE_ID)
 	check(pace.ready(MARE_ID, false), "a cleared row is ready again")
+	var due_id := "route_due_mare"
+	pace.stamp(due_id)
+	check(not pace.due(due_id), "a fresh stamp is inside even the shortest wait")
+	pace.clear(due_id)
+	check(pace.due(due_id), "a cleared stamp is due")
+	var comfort_id := "route_comfort_mare"
+	var section := _state()
+	var history: Variant = section.get(ACT_HISTORY.KEY, {})
+	if not history is Dictionary:
+		history = {}
+	(history as Dictionary)[comfort_id] = {"comfort": ACT_HISTORY.MAX_COMFORT}
+	section[ACT_HISTORY.KEY] = history
+	check_approx(pace.wait_seconds(comfort_id, false),
+		ACT_HISTORY.offer_cooldown_from_comfort(ACT_HISTORY.MAX_COMFORT),
+		"the raw comfort read is the row's offer wait")
+	(history as Dictionary).erase(comfort_id)
 	pace.set_retry(MARE_ID, POLICY.RETRY_S)
 	check(not pace.retry_ready(MARE_ID), "a failed route waits the short retry")
 	pace.clear_retry(MARE_ID)

@@ -25,6 +25,9 @@ const PROMPTS := preload("prompts.gd")
 const ROUTE := preload("route.gd")
 
 var _mare: Node3D
+## Her stable relationship id; the roster builds this node only when she is act-ready, and a body
+## swap rebuilds it.
+var _id := ""
 var _body: Body
 var _lock: ActLock
 var _dialogue: Dialogue
@@ -52,7 +55,8 @@ var _player_pony := false
 
 func _init(mare: Node3D, lock: ActLock, dialogue: Dialogue, heat: Heat) -> void:
 	_mare = mare
-	_body = Body.for_id(_venue.pony_id(mare), mare)
+	_id = _venue.pony_id(mare)
+	_body = Body.for_id(_id, mare)
 	_lock = lock
 	_dialogue = dialogue
 	_heat = heat
@@ -144,6 +148,8 @@ func _gated_id() -> String:
 	var id := _gate_body()
 	var keep := not id.is_empty()
 	if keep:
+		keep = _gate_pace_due(id)
+	if keep:
 		var in_heat := _gate_heat()
 		keep = _gate_pace(id, in_heat)
 	if keep:
@@ -159,11 +165,19 @@ func _gated_id() -> String:
 ## that needs either.
 func _gate_body() -> String:
 	PERF.begin("mare_initiator_scan_gates_body")
-	var id := _venue.pony_id(_mare)
-	var keep := not id.is_empty() and _body.available()
-	var out: String = id if keep else ""
+	var keep := not _id.is_empty() and _body.available()
+	var out: String = _id if keep else ""
 	PERF.end("mare_initiator_scan_gates_body")
 	return out
+
+
+## The cheap half of the pacing gate: whether the shortest possible wait has passed. False skips
+## the heat phase and the exact history read.
+func _gate_pace_due(id: String) -> bool:
+	PERF.begin("mare_initiator_scan_gates_pace_due")
+	var due := _pace.due(id)
+	PERF.end("mare_initiator_scan_gates_pace_due")
+	return due
 
 
 ## Her heat phase for the pacing row; read once and handed to the pace check.
@@ -301,7 +315,7 @@ func _retry(id: String) -> void:
 
 
 func _finish(out: ROUTE.Outcome) -> void:
-	var id := _venue.pony_id(_mare)
+	var id := _id
 	_serial += 1
 	if out.started:
 		if _pending_cuddle:
@@ -321,7 +335,7 @@ func _tick_cuddle() -> void:
 	var active := _venue.cuddle_active(_mare)
 	if active == _cuddle:
 		return
-	var id := _venue.pony_id(_mare)
+	var id := _id
 	if id.is_empty():
 		return
 	_cuddle = active

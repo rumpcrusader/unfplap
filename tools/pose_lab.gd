@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## The **scene** is the authoring source: `Pony`, `Bed` and one Anon rig are saved in it and you
 ## pose the skeletons with the editor's Skeleton3D bone gizmo. **Save pose** exports the pose as a
-## authored document under `poses/<id>_pose.json`, and that JSON is the only thing the game
+## authored document under `poses/defs/<id>_pose.json`, and that JSON is the only thing the game
 ## reads. Never edit the JSON by hand; export it again instead.
 ##
 ## `Frame kind` selects a bed pose or a ground pose. Ground mode adds a floor and a `Contact`
@@ -50,7 +50,7 @@ const ANON_EXPORT_NAME := "Anon3"
 @export_enum("bed", "ground") var frame_kind := "bed"
 ## `act_body` exports the saved Anon rig with the pose; `player_body` and `none` skip it.
 @export_enum("act_body", "player_body", "none") var anon_mode := "act_body"
-## Empty derives `poses/<pose_id>_pose.json`. The exporter sets it to a scratch path for `--out`.
+## Empty derives `poses/defs/<pose_id>_pose.json`. The exporter sets it to a scratch path for `--out`.
 @export var pose_path_override := ""
 @export var mattress_top := 0.65
 @export var bed_size := Vector3(1.6, 0.55, 2.2)
@@ -145,6 +145,7 @@ func _print_pose_help() -> void:
 	print("[poselab] 'Fit pony to bed' drops her onto the mattress after you move her.")
 	print("[poselab] 'Sit pony' applies the game's own settled sit clip to her skeleton.")
 	print("[poselab] 'Aim shots from Anon's eye' re-aims the five shot cameras at her body from his eye.")
+	print("[poselab] ShotStart is pinned to Anon's authored eye on load and save; drag it only to inspect.")
 	print("[poselab] 'Reset pony' / 'Reset Anon' restore that rig to the last loaded or saved pose.")
 	print("[poselab] 'Reset all' also restores the Contact marker and shot cameras.")
 	print("[poselab] 'Reset bones' rests every skeleton and leaves the rigs where they are.")
@@ -547,11 +548,11 @@ func _computed_contact() -> Vector3:
 	return BAKE.body_contact(_pony)
 
 
-## The derived `poses/<id>_pose.json` path, or the exporter's scratch override.
+## The derived `poses/defs/<id>_pose.json` path, or the exporter's scratch override.
 func pose_path() -> String:
 	if not pose_path_override.is_empty():
 		return pose_path_override
-	return "res://mods/unfplap/poses/%s_pose.json" % pose_id
+	return "res://mods/unfplap/poses/defs/%s_pose.json" % pose_id
 
 
 ## Dev preview: move the pony, the Anons and the shot cameras by the anchor/contact rule — their
@@ -616,6 +617,9 @@ func _add_shot_cameras() -> void:
 	# Her rump is the opposite way from the head: in the lab's bed space that is -Z.
 	var rump := Vector3(0.0, 0.0, -1.0)
 	var start := neck + Vector3.UP * 0.35 + rump * 0.75
+	var eye := _anon_eye()
+	if eye.is_finite():
+		start = eye
 	var guesses := {
 		"start": [start, neck],
 		"back": [hips + Vector3.UP * 0.35 + rump * 0.35, hips + Vector3.UP * 0.10],
@@ -694,6 +698,23 @@ func _anon_eye() -> Vector3:
 	return eye.origin if eye.origin.is_finite() else Vector3.INF
 
 
+## Keep ShotStart's origin at Anon's authored eye in the bed frame. Every act-body bed pose puts
+## the live camera at that eye, so a hand-moved or stale start would shift the authored look path
+## away from the in-game camera position. The authored aim basis is kept.
+func _pin_start_shot() -> void:
+	if _frame_kind() != "bed" or anon_mode != "act_body":
+		return
+	var eye := _anon_eye()
+	if not eye.is_finite():
+		return
+	var node := get_node_or_null("ShotStart") as Node3D
+	if node == null:
+		return
+	var current := _global_of(node)
+	if current.origin.distance_to(eye) > 0.00001:
+		_set_global(node, Transform3D(current.basis, eye))
+
+
 ## One click for a pose borrowed from another: the runtime puts the camera at his eye and only the
 ## shot bases aim it, so a look path saved from the old pose keeps pointing at the mattress. Re-aim
 ## all five from the eye at her neck, face, hips and legs; the user then saves the pose.
@@ -729,7 +750,7 @@ func _aim_shots_from_anon() -> void:
 
 
 ## At save time, name the borrowed-look-path trap instead of writing a camera that starts at his
-## eye and aims at the mattress. A deliberate off-body start is allowed, so this only warns.
+## eye and aims at the mattress. ShotStart's origin is pinned separately; this warns on a stale aim.
 func _warn_stale_start_shot() -> void:
 	if _frame_kind() != "bed" or anon_mode != "act_body" or _pony_skel == null:
 		return
@@ -753,6 +774,7 @@ func _save_pose() -> void:
 	if preview_size != 1.0:
 		print("[poselab] refusing to save while the preview is %.2f; set Preview size to 1" % preview_size)
 		return
+	_pin_start_shot()
 	var frame := _pose_frame()
 	var data := BAKE.capture_pose(_pony_skel, frame, _contact_point(), {}, "canon", 1.0,
 		pose_id, _frame_kind())
@@ -864,10 +886,17 @@ func _attach_scene_blocks(data: Dictionary, frame: Transform3D) -> void:
 	if kind == "bed":
 		data["bed"] = {"size": var_to_str(_bed_world_size()), "mattress_top": _mattress_y()}
 		var shots := {}
+		var eye := _anon_eye()
+		var eye_frame := Vector3.INF
+		if eye.is_finite():
+			eye_frame = frame.affine_inverse() * eye
 		for entry: Array in SHOT_NODES:
 			var node := get_node_or_null(str(entry[0])) as Node3D
 			if node != null:
-				shots[str(entry[1])] = var_to_str(frame.affine_inverse() * _global_of(node))
+				var shot := frame.affine_inverse() * _global_of(node)
+				if str(entry[1]) == "start" and eye_frame.is_finite():
+					shot = Transform3D(shot.basis, eye_frame)
+				shots[str(entry[1])] = var_to_str(shot)
 		if not shots.is_empty():
 			data["shots"] = shots
 	var rig := _export_anon()
@@ -946,6 +975,7 @@ func _load_pose_document(data: Dictionary) -> bool:
 				continue
 			var node := _ensure_shot_node(str(entry[0]))
 			_set_global(node, frame * (shot_data[key] as Transform3D))
+		_pin_start_shot()
 	# The anchor's authored contact is the marker the next save reads. A load must put it back, or a
 	# reset to the loaded arrangement would keep a later hand-moved contact.
 	var contact := _ensure_contact_marker()

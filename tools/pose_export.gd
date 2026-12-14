@@ -7,7 +7,7 @@ extends SceneTree
 ##   ... -- --out user://pose_export_check.json --check   # scratch file, do not touch the asset
 ##   ... -- --pose bed_facesit --check                    # check another shipped pose
 ##
-## The shipped `poses/missionary_pose.json` is only overwritten with `--out`; the check path
+## The shipped `poses/defs/missionary_pose.json` is only overwritten with `--out`; the check path
 ## writes a scratch file. This tool never ships: `tools/` is outside the pack.
 
 const LAB := preload("res://mods/unfplap/tools/pose_lab.gd")
@@ -23,7 +23,7 @@ func _initialize() -> void:
 func run() -> void:
 	var args := _args()
 	var pose_id := str(args.get("pose", "missionary"))
-	var pose_path := "res://mods/unfplap/poses/%s_pose.json" % pose_id
+	var pose_path := "res://mods/unfplap/poses/defs/%s_pose.json" % pose_id
 	var lab: Node = LAB.new()
 	lab.name = "PoseLab"
 	root.add_child(lab)

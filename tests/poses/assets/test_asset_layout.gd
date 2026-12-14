@@ -20,6 +20,7 @@ class FakePoseSession extends RefCounted:
 	var _pose_node: Variant = null
 
 const MISSIONARY_PATH := "res://mods/unfplap/poses/defs/missionary_pose.json"
+const ACT_BODY_BED_POSES := ["missionary", "bed_facesit", "cowgirl"]
 const SIZES := [1.0, 1.35, 1.7, 2.3]
 const PONY_BONES := AUTHORED.PONY_BONES
 
@@ -37,6 +38,7 @@ func run() -> void:
 	_check_resolution()
 	_check_facesit_asset()
 	_check_cowgirl_asset()
+	await _check_authored_start_shots()
 	await _check_facesit_camera()
 	await _check_bed_clearance()
 	if failures == 0:
@@ -403,6 +405,44 @@ func _check_cowgirl_asset() -> void:
 			"the cowgirl contact sits on the mattress at %.2f" % size)
 
 
+## Every act-body bed pose pins its start shot to Anon's authored eye: if his rig is placed exactly
+## as the asset authors it, ShotStart is his eye in bed space. The live bed camera starts at that
+## eye, so a stale start would shift the authored lean travel away from the in-game camera.
+func _check_authored_start_shots() -> void:
+	var anon_scene := _scene("res://player/anon_body.tscn")
+	anon_scene.set_process(false)
+	anon_scene.set_physics_process(false)
+	await process_frame
+	var anon_skel := _first_skeleton(anon_scene)
+	check(anon_skel != null, "the start-shot check has an Anon skeleton")
+	if anon_skel == null:
+		return
+	var frame := Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.0, 0.7, -2.0))
+	for id: String in ACT_BODY_BED_POSES:
+		var path := "res://mods/unfplap/poses/defs/%s_pose.json" % id
+		var pose: Variant = AUTHORED.shared(path)
+		check(pose != null and bool(pose.get("available")),
+			"the %s start-shot asset loads" % id)
+		if pose == null or not bool(pose.get("available")):
+			continue
+		var anon_world: Transform3D = frame * (pose.call("active_anon_transform") as Transform3D)
+		var anon_at: Vector3 = pose.call("place_origin", anon_world.origin, frame, 1.0)
+		anon_scene.global_transform = Transform3D(anon_world.basis, anon_at)
+		anon_skel.reset_bone_poses()
+		_apply_local_rest(anon_skel, pose.call("active_anon_bones") as Dictionary)
+		anon_skel.force_update_all_bone_transforms()
+		var eye := _authored_anon_eye(anon_scene, anon_skel)
+		var eye_frame := frame.affine_inverse() * eye.origin
+		var shots: Dictionary = pose.get("shots")
+		check(shots.has("start"), "%s authors a start shot" % id)
+		if not shots.has("start"):
+			continue
+		var start: Transform3D = shots["start"]
+		check(start.origin.distance_to(eye_frame) < 0.0005,
+			"the %s start shot is Anon's authored eye: %.6f m" % [
+				id, start.origin.distance_to(eye_frame)])
+
+
 ## The face-sit shots are authored for Anon's eye, not for an orbit around the pair: every shot
 ## origin is his eye in bed space and every shot frames her from there.
 func _check_facesit_camera() -> void:
@@ -432,7 +472,7 @@ func _check_facesit_camera() -> void:
 	anon_skel.reset_bone_poses()
 	_apply_local_rest(anon_skel, pose.call("active_anon_bones") as Dictionary)
 	anon_skel.force_update_all_bone_transforms()
-	var eye := _facesit_eye(anon_scene, anon_skel)
+	var eye := _authored_anon_eye(anon_scene, anon_skel)
 	check(eye.origin.is_finite(), "the face-sit camera reads Anon's eye")
 	if not eye.origin.is_finite():
 		return
@@ -459,8 +499,8 @@ func _check_facesit_camera() -> void:
 	var shots: Dictionary = pose.get("shots")
 	for key: String in ["start", "front", "back", "left", "right"]:
 		var shot: Transform3D = shots.get(key)
-		check(near_v(shot.origin, eye_frame, 0.01),
-			"the %s face-sit shot sits at Anon's eye: %.3f m" % [
+		check(near_v(shot.origin, eye_frame, 0.0005),
+			"the %s face-sit shot sits at Anon's eye: %.6f m" % [
 				key, shot.origin.distance_to(eye_frame)])
 		var target_point: Vector3 = targets[key]
 		var target := frame.affine_inverse() * target_point
@@ -506,7 +546,7 @@ func _apply_local_rest(sk: Skeleton3D, bones: Dictionary) -> void:
 
 ## Anon's eye in world space: the posed Head plus the game's eye offset, exactly the act body's
 ## cached eye rule.
-func _facesit_eye(rig: Node3D, sk: Skeleton3D) -> Transform3D:
+func _authored_anon_eye(rig: Node3D, sk: Skeleton3D) -> Transform3D:
 	var head := sk.find_bone("Head")
 	if head < 0:
 		return Transform3D.IDENTITY

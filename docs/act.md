@@ -56,10 +56,11 @@ mattress. The pose definition chooses the camera's base point: the face-sit read
 once it settles and aims at her live opening, keeping a short standoff so a full lean presses her
 without putting the camera inside her; a missing opening holds the last face view instead of turning
 the eye to her head or back to his mouth. An authored edge holds the source base until the target
-cut; the missionary keeps the rig the placement shaped. The lean blends the pose's authored shot
-bases and their travel — start at rest, the front shot on W, the back shot on S and the side shots
-on Q/E — so the view follows the authored look path instead of holding the start aim, and the thrust
-bob dips it. The face-sit and the cowgirl take both W and S. Both keep their side shots and side
+cut; the missionary keeps the rig the placement shaped. The authored start shot's origin is Anon's
+authored eye, so the rest camera sits where the live camera would with the Anon model exactly at
+its authored pose. The lean blends the pose's authored shot bases and their travel — start at
+rest, the front shot on W, the back shot on S and the side shots on Q/E — so the view follows the
+authored look path instead of holding the start aim, and the thrust bob dips it. The face-sit and the cowgirl take both W and S. Both keep their side shots and side
 lean off. The scene snapshot gives his spot and
 hers back at the exit; the view gives the camera's own local transform back, and the placement gives
 the eye line and the aim back before it.

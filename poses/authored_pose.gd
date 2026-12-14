@@ -59,7 +59,7 @@ var anon_transform := Transform3D.IDENTITY
 var anon_bones: Dictionary = {}
 ## Authored shot camera transforms in frame space, keyed `start`, `back`, `front`, `left`, `right`.
 ## The bed's look path blends their bases and their travel from the start shot; the placement takes
-## the start's direction.
+## the start's direction. A bed pose with an authored Anon pins `start` at his authored eye.
 var shots: Dictionary = {}
 var has_shots := false
 ## Bed reference metadata (`size`, `mattress_top`); placement uses the live mattress frame.

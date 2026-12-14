@@ -14,7 +14,8 @@ explicitly, so a pose file says which shared behaviour it runs.
 
 The authored document sits beside the pose file and is the only data the pose reads for geometry,
 shots, anchors and the act body. A pose that runs on another pose's document names that document
-explicitly.
+explicitly. A bed document with an authored Anon model pins its `start` shot's origin at that
+Anon's authored eye; the authored lean travel is measured from that point.
 
 ## Transitions
 

@@ -5,6 +5,8 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
+const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 
@@ -95,6 +97,7 @@ func run() -> void:
 	_check_stale()
 	_check_act_reset()
 	_check_act_clock()
+	_check_act_note()
 	_check_act_history()
 	_check_target_lost()
 	_check_reason_open()
@@ -174,6 +177,45 @@ func _check_act_reset() -> void:
 	_say("Wait for me.")
 	_dialogue.reset(0.0, 0.5)
 	check_eq(_dialogue.take_player_line(_near), "Wait for me.", "an act line reset keeps his line")
+
+
+## The live act note is a game prompt provider, not a stored world event: it names the pose for
+## the act's pony only and disappears with the act.
+func _check_act_note() -> void:
+	var live := ACT_LIVE.new()
+	live.state = "Progress"
+	live.pony_id = "near_mare"
+	var view := POSE_VIEW.new()
+	view.id = CATALOG.MISSIONARY
+	live.pose_view = view
+	_dialogue.begin_act(live, 0.0, 0.5)
+	var note: Node = _dialogue._act_note
+	check(note != null and note.is_in_group("pony_prompt_notes"),
+		"the act note joins the game's prompt-note group")
+	check_eq(note.call("prompt_note", "near_mare"),
+		"- You are on a bed with Anon, having sex; he is on top of you.",
+		"the missionary act names Anon on top")
+	check_eq(note.call("prompt_note", "far_mare"), "",
+		"another pony reads no act note")
+	view.id = CATALOG.BED_FACESIT
+	check_eq(note.call("prompt_note", "near_mare"),
+		"- You are on a bed with Anon, having sex; your hindquarters are on his face.",
+		"the face-sit act names her seat on his face")
+	view.id = CATALOG.COWGIRL
+	check_eq(note.call("prompt_note", "near_mare"),
+		"- You are on a bed with Anon, having sex; you are on top of him, riding him.",
+		"the cowgirl act names her riding him")
+	view.id = CATALOG.STANDING
+	check_eq(note.call("prompt_note", "near_mare"), "",
+		"a pose the note does not name adds no line")
+	view.id = CATALOG.MISSIONARY
+	live.state = "Afterglow"
+	check_eq(note.call("prompt_note", "near_mare"), "",
+		"the held afterglow drops the live pose note")
+	live.state = "Progress"
+	_dialogue.end_act("event")
+	check_eq(note.call("prompt_note", "near_mare"), "",
+		"the act end clears the live note")
 
 
 ## A bound act snapshot supplies the line channel's clock and director without host callables.

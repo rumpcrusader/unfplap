@@ -9,6 +9,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## systems that decide what to do with an invitation.
 
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
+const ACT_NOTE := preload("res://mods/unfplap/dialogue/private/act_note.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const PROMPTS := preload("res://mods/unfplap/dialogue/prompts.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
@@ -112,6 +113,8 @@ var _conversation := CONVERSATION.new()
 var _transport: TRANSPORT = null
 ## The act's line channel: one per live act, reset at every start.
 var _lines := ACT_LINES.new()
+## The live situation-note provider the game's prompt group reads for the act's pony.
+var _act_note: ACT_NOTE = null
 ## The history store the line channel and the reasoning read; the entry binds it once.
 var _history: HISTORY = null
 ## The one reasoning call, its serial and the parsed decisions waiting to be collected by id.
@@ -131,6 +134,9 @@ func _ready() -> void:
 	_transport = TRANSPORT.new()
 	_transport.name = "UnfplapModelTransport"
 	add_child(_transport)
+	_act_note = ACT_NOTE.new()
+	_act_note.name = "UnfplapActNote"
+	add_child(_act_note)
 
 
 func _process(delta: float) -> void:
@@ -159,6 +165,8 @@ func on_world_closed() -> void:
 	_conversation.reset()
 	_conversation.unhook()
 	_reset_reasoning()
+	if _act_note != null:
+		_act_note.live = null
 	if is_instance_valid(_transport):
 		_transport.reset()
 	_answer = ""
@@ -184,6 +192,8 @@ func shutdown() -> void:
 func begin_act(live: ACT_LIVE, now: float, gap: float) -> void:
 	_reset_reasoning()
 	_lines.bind(live, _history, now, gap)
+	if _act_note != null:
+		_act_note.live = live
 
 
 ## Start a fresh act's line state at `now`, with `gap` as the per-mare cue gap.
@@ -214,6 +224,8 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 ## Cancel the act's queued and generating lines; a line already speaking may finish.
 func end_act(event_id: String, keep_speaking := true) -> void:
 	_lines.end_act(event_id, keep_speaking)
+	if _act_note != null:
+		_act_note.live = null
 
 
 ## Queue one settings-driven reaction line. Returns the director key, or "" when it was not queued.

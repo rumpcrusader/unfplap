@@ -36,7 +36,9 @@ wake from the director's transcript signal and fall back to its player-text fiel
 
 The bridge also speaks the mod's authored lines: a greeting, a queued line with its own validity
 rule, one situation record, and the start's voice-cache preparation. A line the bridge queues is
-cancelled only through its key.
+cancelled only through its key. During a live act it also publishes a live prompt-note provider for
+the act's mare, so the game's own situation block names the current bed pose; the note is not a
+stored event and disappears when the act ends.
 
 ## The model transport
 

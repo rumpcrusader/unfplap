@@ -124,7 +124,7 @@ const VOCAL_DB := -34.0
 ## The plap cue for a stroke tier; an untiered stroke is no cue.
 static func cue_for_plap(tier: String) -> int:
 	match tier:
-		"firm":
+		"soft", "firm":
 			return Cue.PLAP_FIRM
 		"rough":
 			return Cue.PLAP_ROUGH

@@ -23,7 +23,11 @@ class BodyImpact extends RefCounted:
 	var tier := ""
 	var strength := 0.0
 	var gap := 0.0
+	var end_depth := 0.0
+	var impact_speed := 0.0
+	var plap := false
 	var quiet := false
+	var contact := ""
 
 
 ## The typed handles one act's body lifecycle drives. The Act fills it after the body-bound parts

@@ -58,12 +58,12 @@ func _check_shipped() -> void:
 	check(facesit != null and str(facesit.camera.get("eye", "")) == "act_body",
 		"the bed face-sit reads the live act body eye")
 	check(facesit != null and not bool(facesit.contact.get("follow", true)),
-		"the bed face-sit keeps the authored seat")
+		"the bed face-sit keeps the authored seat instead of chasing the live mouth")
 	check(facesit != null and str(facesit.contact.get("trims", "")) == "sitting",
 		"the bed face-sit uses the sitting anatomy trim")
 	check(facesit != null and str(facesit.modifiers.get("profile", "")) == "facesit",
 		"the bed face-sit uses the sitting modifier profile")
-	check(facesit != null and str(facesit.presentation.get("lean", "")) == "forward",
+	check(facesit != null and str(facesit.presentation.get("lean", "")) == "forward_only",
 		"the bed face-sit takes only the forward lean")
 	check(cowgirl != null and not (cowgirl.public_pose or cowgirl.offerable),
 		"the bed cowgirl is internal")
@@ -88,8 +88,8 @@ func _check_shipped() -> void:
 	check(not facesit_mods.has("prone_sway") and not facesit_mods.has("tail_lay"),
 		"the face-sit installs no lying sway or tail lay")
 	check(facesit_mods.has("tail"), "the face-sit keeps the game tail aside")
-	check(cowgirl != null and str(cowgirl.contact.get("trims", "")) == "sitting",
-		"the bed cowgirl uses the sitting anatomy trim")
+	check(cowgirl != null and str(cowgirl.contact.get("trims", "")) == "cowgirl",
+		"the bed cowgirl uses its own anatomy trim word")
 	var control_set := str(cowgirl.controls.get("set", "")) if cowgirl != null else ""
 	check(SPECS.CONTROL_SETS.has(control_set), "the bed cowgirl control set exists")
 	check(cowgirl != null and str(cowgirl.presentation.get("lean", "")) == "forward",

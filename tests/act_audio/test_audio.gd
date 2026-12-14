@@ -143,7 +143,11 @@ func run() -> void:
 	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) > 0.0, "true contact plays the plap")
 	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
 	audio.impact("", 0.7, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "a slow bottom emits no plap")
+	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "an untiered bottom emits no plap")
+	ready[CATALOGUE.Cue.PLAP_FIRM] = 0.0
+	audio.impact("soft", 0.15, Vector3.ZERO, 0.0, true)
+	check(float(ready.get(CATALOGUE.Cue.PLAP_FIRM, 0.0)) > 0.0,
+		"a soft full-depth bottom plays the firm cue")
 	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
 	ready[CATALOGUE.Cue.SLIDE_IN] = 0.0
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.0, false)

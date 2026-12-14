@@ -1,6 +1,6 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## The act-body adapter's authored pair: the placement blend, the local-rest bone blend, the
-## cowgirl hip share, the borrowed avatar state and the service-bound pair setter. A bare Anon
+## cowgirl anchor, the borrowed avatar state and the service-bound pair setter. A bare Anon
 ## skeleton keeps it off every game scene.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act/pose/test_act_body.gd
@@ -15,14 +15,16 @@ const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const HIPS := "Hips"
 const SPINE := "Spine"
+const NECK := "Neck"
 const HEAD := "Head"
 const LEFT_HAND := "LeftHand"
 const RIGHT_HAND := "RightHand"
-const ANON_BONES := [HIPS, SPINE, HEAD, LEFT_HAND, RIGHT_HAND]
+const ANON_BONES := [HIPS, SPINE, NECK, HEAD, LEFT_HAND, RIGHT_HAND]
 
 
 class FakeAvatar extends Node3D:
@@ -92,6 +94,28 @@ class BareNodeHost extends ACT_BODY_HOST:
 		return bare
 
 
+## A kiss camera that answers the one read the reach uses.
+class FakeKissCamera extends CAMERA:
+	var amount := 0.0
+
+	func _init() -> void:
+		pass
+
+	func kiss_amount() -> float:
+		return amount
+
+
+## Her mouth as the act body reads it.
+class FakeMouthBody extends BODY:
+	var mouth_at := Vector3.INF
+
+	func _init() -> void:
+		pass
+
+	func mouth_point() -> Vector3:
+		return mouth_at
+
+
 ## The pose bindings around an empty record: the body reads the act's player handle and height.
 func _bindings() -> PT.PoseBindings:
 	var bindings := PT.PoseBindings.new()
@@ -104,7 +128,8 @@ func run() -> void:
 	_check_placement()
 	_check_bones()
 	_check_pair()
-	_check_cowgirl_hip_share()
+	_check_cowgirl_anchor()
+	_check_kiss_reach()
 	_check_handle()
 	_check_restore_ownership()
 	if failures == 0:
@@ -252,9 +277,10 @@ func _check_pair() -> void:
 	body.free()
 
 
-## The cowgirl profile leaves the rider sway its share of the wanted pelvis offset: his body keeps
-## the rest and notes exactly the offset it applied, while another profile keeps the whole offset.
-func _check_cowgirl_hip_share() -> void:
+## The cowgirl profile anchors Anon on the bed: at steady the whole wanted pelvis offset is left
+## to the rider, and only an unfinished edge eases part of it back onto his body. Another profile
+## keeps the whole offset on Anon.
+func _check_cowgirl_anchor() -> void:
 	var game := Node.new()
 	game.name = "FakeGame"
 	root.add_child(game)
@@ -280,44 +306,33 @@ func _check_cowgirl_hip_share() -> void:
 	var bindings := _bindings()
 	bindings.anatomy_stage = stage
 	var body := ACT_BODY.new()
-	check(body.install(bindings), "the act body installs for the cowgirl hip share")
+	check(body.install(bindings), "the act body installs for the cowgirl anchor")
 	var asset := FakeAsset.new()
 	asset.available = true
 	body.set_pose_assets(asset, asset, 1.0)
-	var previous := float(C.ride_hip_share)
 	body.anon_profile = "cowgirl"
+	body.anon_weight = 1.0
 
-	C._set_value("ride_hip_share", 0.7)
 	body.apply(Transform3D.IDENTITY, 1.0)
-	var shared := anon.offset * 0.3
-	var expected := shared + Vector3.UP * (shared.length() * ACT_BODY.HIP_UP_SHARE)
-	check(anon.applied.is_equal_approx(expected),
-		"the cowgirl profile applies one minus the hip share of the wanted offset")
-	check(not anon.applied.is_equal_approx(anon.offset),
-		"the rider sway's share is not applied on his body as well")
+	check(anon.applied.is_equal_approx(Vector3.ZERO),
+		"a steady cowgirl leaves Anon no pelvis offset to apply")
 
 	body.anon_weight = 0.5
 	body.apply(Transform3D.IDENTITY, 1.0)
-	var half_share := anon.offset * (1.0 - 0.35)
+	var half_share := anon.offset * 0.5
 	var half_expected := half_share + Vector3.UP * (half_share.length() * ACT_BODY.HIP_UP_SHARE)
 	check(anon.applied.is_equal_approx(half_expected),
-		"the cowgirl share eases with the edge weight instead of snapping")
-	body.anon_weight = 1.0
+		"the cowgirl anchor eases with the edge weight instead of snapping")
 
-	C._set_value("ride_hip_share", 0.0)
+	body.anon_weight = 0.0
 	body.apply(Transform3D.IDENTITY, 1.0)
 	var full := anon.offset
 	var full_expected := full + Vector3.UP * (full.length() * ACT_BODY.HIP_UP_SHARE)
 	check(anon.applied.is_equal_approx(full_expected),
-		"a zero share leaves the whole offset on Anon's body")
+		"an edge start leaves the whole wanted offset on Anon's body")
 
-	C._set_value("ride_hip_share", 1.0)
-	body.apply(Transform3D.IDENTITY, 1.0)
-	check(anon.applied.is_equal_approx(Vector3.ZERO),
-		"a full share leaves Anon no offset to note")
-
-	C._set_value("ride_hip_share", previous)
 	body.anon_profile = "missionary"
+	body.anon_weight = 1.0
 	body.apply(Transform3D.IDENTITY, 1.0)
 	check(anon.applied.is_equal_approx(full_expected),
 		"another profile keeps the whole wanted offset on Anon's body")
@@ -326,6 +341,89 @@ func _check_cowgirl_hip_share() -> void:
 	body.free()
 	WORLD.unbind()
 	anon.free()
+	root.remove_child(player)
+	player.free()
+	root.remove_child(game)
+	game.free()
+
+
+## The cowgirl kiss reach: a full kiss moves his head and neck toward her mouth by the configured
+## distance; zero reach, a zero kiss or another profile leaves the authored pose alone.
+func _check_kiss_reach() -> void:
+	var game := Node.new()
+	game.name = "FakeKissGame"
+	root.add_child(game)
+	var player := Node3D.new()
+	player.name = "FakeKissPlayer"
+	root.add_child(player)
+	var avatar := FakeAvatar.new()
+	avatar.name = "AnonBody"
+	player.add_child(avatar)
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	avatar.add_child(skeleton)
+	for i: int in ANON_BONES.size():
+		var bone := skeleton.add_bone(str(ANON_BONES[i]))
+		skeleton.set_bone_parent(bone, -1 if i == 0 else skeleton.find_bone(str(ANON_BONES[i - 1])))
+	skeleton.reset_bone_poses()
+	WORLD.bind_world(game)
+	WORLD.bind_player(player)
+	var bindings := _bindings()
+	var camera := FakeKissCamera.new()
+	bindings.camera = camera
+	var mouth := FakeMouthBody.new()
+	bindings.body = mouth
+	var body := ACT_BODY.new()
+	check(body.install(bindings), "the act body installs for the kiss reach")
+	var asset := FakeAsset.new()
+	asset.available = true
+	body.set_pose_assets(asset, asset, 1.0)
+	body.anon_profile = "cowgirl"
+	body.anon_weight = 1.0
+	var reach_before := float(C.cowgirl_kiss_reach_cm)
+	var head := skeleton.find_bone(HEAD)
+
+	camera.amount = 0.0
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var at_zero := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	mouth.mouth_at = at_zero + Vector3(1.0, 0.0, 0.0)
+	C._set_value("cowgirl_kiss_reach_cm", 10.0)
+	camera.amount = 1.0
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var at_full := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	var moved := at_full - at_zero
+	check(near(moved.length(), 0.1, 0.002),
+		"a full cowgirl kiss moves his head by the configured reach")
+	check(moved.normalized().dot(Vector3.RIGHT) > 0.99,
+		"the reach travels along the line to her mouth")
+
+	skeleton.reset_bone_poses()
+	camera.amount = 1.0
+	C._set_value("cowgirl_kiss_reach_cm", 0.0)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var zero_start := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	mouth.mouth_at = zero_start + Vector3(0.0, 0.0, 1.0)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var zero_end := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	check(zero_end.is_equal_approx(zero_start),
+		"a zero reach leaves the authored head alone")
+
+	skeleton.reset_bone_poses()
+	body.anon_profile = "missionary"
+	C._set_value("cowgirl_kiss_reach_cm", 10.0)
+	camera.amount = 1.0
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var other_start := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	mouth.mouth_at = other_start + Vector3(1.0, 0.0, 0.0)
+	body.apply(Transform3D.IDENTITY, 1.0)
+	var other_end := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	check(other_end.is_equal_approx(other_start),
+		"the kiss reach never leaves the cowgirl profile")
+
+	C._set_value("cowgirl_kiss_reach_cm", reach_before)
+	body.remove()
+	body.free()
+	WORLD.unbind()
 	root.remove_child(player)
 	player.free()
 	root.remove_child(game)

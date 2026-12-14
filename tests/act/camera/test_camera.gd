@@ -690,12 +690,13 @@ func _check_bed_eye() -> void:
 	pose.body = PT.PoseActBody.new(body)
 	ctx.pose = pose
 	view.call("bind", ctx.camera, ctx.pose_view, ctx.player, pose, ctx.mare)
-	ctx.pose_view.camera = {"eye": "act_body"}
+	ctx.pose_view.camera = {"eye": "rig"}
 	body.eye = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.9, 2.0))
 	ctx.pose_view.pose_state = VIEW.TRANSITIONING
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(Vector3(5.0, 1.7, 5.0)),
-		"an authored edge holds the source eye on the rig")
+		"an authored edge holds the source rig eye")
+	ctx.pose_view.camera = {"eye": "act_body"}
 	ctx.pose_view.pose_state = VIEW.STEADY
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(body.eye.origin),
@@ -718,8 +719,8 @@ func _check_bed_eye() -> void:
 	_free_fixture(made)
 
 
-## The face-sit camera aim: the live vulva opening when the anatomy has written one, his mouth as
-## the fallback, and no face target at all for every other contact.
+## The face-sit camera aim: the live vulva opening when the anatomy has written one, the face
+## driver's mouth contact as the fallback, and no face target at all for every other contact.
 func _check_face_target() -> void:
 	var made := _fixture()
 	var ctx: T.Context = made["ctx"]
@@ -733,8 +734,8 @@ func _check_face_target() -> void:
 	ctx.camera.anatomy_opening = Vector3.ZERO
 	ctx.pose_view.contact_target = Vector3(0.4, 0.5, 0.6)
 	target = view.call("_face_target")
-	check(target.is_equal_approx(Vector3(0.4, 0.5, 0.6)),
-		"a missing opening falls back to the face contact's mouth")
+	check(not target.is_finite(),
+		"a missing opening holds the last face view instead of aiming at his mouth")
 	ctx.pose_view.contact_kind = "opening"
 	check(not (view.call("_face_target") as Vector3).is_finite(),
 		"another contact has no face camera target")
@@ -1009,8 +1010,8 @@ func _check_lean_locked() -> void:
 	_free_fixture(made)
 
 
-## The forward-only profile (face-sit and cowgirl) takes W and drops Q/E: the forward target moves
-## while a held side eases back to zero.
+## The forward profile (cowgirl) takes the full W/S press and drops Q/E; the forward-only profile
+## (face-sit) adds no backward lean.
 func _check_forward_lean() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
@@ -1030,9 +1031,23 @@ func _check_forward_lean() -> void:
 	frame.input_mouse_captured = true
 	frame.input_lean = Vector2(1.0, -1.0)
 	camera.tick_lean(frame)
-	check(camera.lean_forward > 0.0, "the forward profile takes W")
+	check(camera.lean_forward > 0.0, "the cowgirl takes W")
 	check(camera.lean_side < 0.6 and camera.lean_view_side < 0.6,
-		"the forward profile drops the held side lean")
+		"the cowgirl drops the held side lean")
+	frame.input_lean = Vector2(0.0, 1.0)
+	for _i: int in 10:
+		camera.tick_lean(frame)
+	check(camera.lean_forward < 0.0, "the cowgirl takes S as a backward lean")
+
+	ctx.pose_view.id = CATALOG.BED_FACESIT
+	ctx.pose_view.presentation = {"lean": "forward_only"}
+	check(camera.lean_profile() == "forward_only", "the face-sit presents the forward-only lean")
+	camera.lean_forward = 0.4
+	camera.lean_view_forward = 0.4
+	frame.input_lean = Vector2(0.0, 1.0)
+	camera.tick_lean(frame)
+	check(near(camera.lean_forward, 0.4),
+		"the face-sit holds its forward lean against a backward press")
 	_free_fixture(made)
 
 

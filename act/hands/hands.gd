@@ -18,7 +18,9 @@ const PLACEMENT := preload("res://mods/unfplap/act/hands/placement.gd")
 const PATH_BASE := preload("res://mods/unfplap/act/hands/path_base.gd")
 const MISSIONARY_PATH := preload("res://mods/unfplap/act/hands/paths/missionary.gd")
 const FLANK_PATH := preload("res://mods/unfplap/act/hands/paths/standing.gd")
+const COWGIRL_PATH := preload("res://mods/unfplap/act/hands/paths/cowgirl.gd")
 const ORAL_PATH := preload("res://mods/unfplap/act/hands/paths/oral.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const PoseTypes := preload("res://mods/unfplap/act/pose/types.gd")
@@ -48,6 +50,7 @@ var _smack: SMACK = null
 var _target: SMACK_TARGET = null
 var _missionary: MISSIONARY_PATH = null
 var _flank: FLANK_PATH = null
+var _cowgirl: COWGIRL_PATH = null
 var _oral: ORAL_PATH = null
 ## The body the path providers were bound to, so a retarget rebinds them once.
 var _paths_body: Body = null
@@ -73,6 +76,7 @@ func _init(body: Body = null, player: PlayerBody = null, pose: PoseTypes.Pose = 
 	_engine = PLACEMENT.new()
 	_missionary = MISSIONARY_PATH.new()
 	_flank = FLANK_PATH.new()
+	_cowgirl = COWGIRL_PATH.new()
 	_oral = ORAL_PATH.new()
 	_caress = CARESS.new(self, _arbiter, _engine)
 	_reach = REACH.new(self, _arbiter, _engine)
@@ -146,6 +150,7 @@ func exit() -> void:
 	_engine = null
 	_missionary = null
 	_flank = null
+	_cowgirl = null
 	_oral = null
 	_body = null
 	_player = null
@@ -254,6 +259,8 @@ func path(tick: T.Tick) -> PATH_BASE:
 		return _missionary
 	if tick.pose_path != "standing" and tick.pose_path != "oral":
 		return null
+	if tick.pose_id == CATALOG.COWGIRL and tick.pose_contact != "mouth":
+		return _cowgirl
 	return _oral if tick.pose_contact == "mouth" else _flank
 
 
@@ -342,6 +349,7 @@ func _bind_paths() -> void:
 	_paths_body = _body
 	_missionary.setup(_body)
 	_flank.setup(_body)
+	_cowgirl.setup(_body)
 	_oral.setup(_body)
 
 
@@ -351,6 +359,8 @@ func _reset_paths() -> void:
 		_missionary.reset()
 	if _flank != null:
 		_flank.reset()
+	if _cowgirl != null:
+		_cowgirl.reset()
 	if _oral != null:
 		_oral.reset()
 

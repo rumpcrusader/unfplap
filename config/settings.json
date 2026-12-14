@@ -125,10 +125,12 @@
 	"perf_mode": "none",
 	"presentation": {
 		"cowgirl": {
-			"ride_hip_share": 0.7,
-			"ride_pitch_deg": 4.0,
+			"kiss_reach_cm": 0.0,
+			"palm_angle_deg": 45.0,
+			"ride_pitch_deg": 0.0,
 			"ride_smoothing_s": 0.08,
-			"ride_torso_m": 0.015
+			"ride_torso_m": 0.0,
+			"vulva_drop_mm": 0.0
 		},
 		"missionary": {
 			"anon_size_match": 0.5,

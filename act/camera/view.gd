@@ -19,8 +19,9 @@ const CAM_SPEED_SMOOTH_S := 0.06
 ## The authored bed look path's five ends, in the order the blend weights index them.
 const SHOT_IDS := ["start", "back", "front", "left", "right"]
 ## The closest a face-sit camera may sit to the live opening. His eye can end up inside her at full
-## lean; the view pulls back along the eye-to-opening line instead of clipping through the vulva.
-const FACE_CAMERA_MIN_M := 0.22
+## lean; the view pulls back just enough to keep the near plane out of the vulva, not a
+## conversation-length gap.
+const FACE_CAMERA_MIN_M := 0.08
 
 ## The camera part that owns this view, held weakly: the owner keeps this module alive, so a
 ## strong link back would make the pair an uncollectable cycle. The other handles are the Act's own
@@ -131,8 +132,11 @@ func _bed_look() -> void:
 		return
 	# A face contact is a close-up of her opening, not the missionary look path: the authored shots
 	# aim up at her face/body and push into her at full lean. Keep the camera at his eye and aim it
-	# at the live vulva point (or his mouth while the anatomy is not live).
-	var face_target := _face_target()
+	# at the live vulva point (or his mouth while the anatomy is not live). The held source camera
+	# keeps the edge on its own shot; only the target cut's own act-body camera takes the face aim.
+	var face_contact := _pose_view != null and str(_pose_view.contact_kind) == "face" \
+		and str(_pose_view.camera.get("eye", "")) == "act_body"
+	var face_target := _face_target() if face_contact else Vector3.INF
 	if face_target.is_finite():
 		var eye := _bed_eye()
 		var frame_basis: Basis = camera.global_basis
@@ -146,6 +150,10 @@ func _bed_look() -> void:
 		var basis := _aimed_basis(eye, face_target, frame_basis, camera.global_basis)
 		camera.global_transform = Transform3D(basis, eye)
 		return
+	if face_contact:
+		# Never fall through to the authored bed shot while a face contact owns the camera. A
+		# missing provider holds the last face view until the opening or her face answers.
+		return
 	var at := camera.global_position
 	var basis := _shot_basis(at, camera.global_basis)
 	if _base_saved:
@@ -156,11 +164,32 @@ func _bed_look() -> void:
 		var bob := _cam().bob
 		at += basis.y.normalized() * bob
 		_applied_bob = bob
+		# A bed kiss turns his eye onto her lips; the authored shot only frames the lean.
+		var kiss := clampf(_kiss_amount(), 0.0, 1.0)
+		if kiss > 0.001:
+			var target := _kiss_target()
+			if target.is_finite():
+				var frame_basis := camera.global_basis
+				if _pose_view != null and _pose_view.bed_frame is Transform3D:
+					frame_basis = (_pose_view.bed_frame as Transform3D).basis
+				var kiss_basis := _aimed_basis(at, target, frame_basis, basis)
+				basis = basis.slerp(kiss_basis, kiss)
 	camera.global_transform = Transform3D(basis, at)
 
 
-## The face-sit's aim point: her live opening when the anatomy stage has written one, else his
-## mouth (the contact the face driver is pressing to). INF for every other contact.
+## Her mouth on the bed, the kiss look's target; her face/head when the stock mouth cannot answer.
+## INF when the body is gone.
+func _kiss_target() -> Vector3:
+	if _mare == null:
+		return Vector3.INF
+	var mouth := _mare.mouth_point()
+	if mouth.is_finite():
+		return mouth
+	return _mare.face_point(MOTION.FACE_FORWARD_SHARE)
+
+
+## The face-sit's aim: the provider's live opening, never a guessed head or mouth point. Until the
+## anatomy writes one, the previous frame is the safest view.
 func _face_target() -> Vector3:
 	if _pose_view == null or str(_pose_view.contact_kind) != "face":
 		return Vector3.INF
@@ -168,8 +197,7 @@ func _face_target() -> Vector3:
 	if cam != null and cam.anatomy_opening.is_finite() \
 			and cam.anatomy_opening.length_squared() > 0.000001:
 		return cam.anatomy_opening
-	var value: Variant = _pose_view.contact_target
-	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
+	return Vector3.INF
 
 
 ## The eye the bed write starts from, chosen by the pose row's `camera.eye`. `act_body` reads the
@@ -179,8 +207,7 @@ func _bed_eye() -> Vector3:
 	var mode := ""
 	if _pose_view != null:
 		mode = str(_pose_view.camera.get("eye", ""))
-	if mode == "act_body" \
-			and (_pose_view == null or int(_pose_view.pose_state) != POSE_VIEW.TRANSITIONING):
+	if mode == "act_body":
 		if _pose != null:
 			var body := _pose.act_body()
 			if body != null and body.live():
@@ -411,6 +438,28 @@ func sync_view_facing() -> void:
 		set_facing_override(Basis.IDENTITY, 0.0)
 		return
 	set_facing_override(_pose_view.facing, _pose_view.facing_amount)
+
+
+## The pose-scope reset at a pose boundary: the authored shot path, the facing lock and the glance
+## start clean, while the act's saved camera base and the live config stay. The applied offsets are
+## kept so the next standing tick can undo them; the bed write is absolute from the base.
+func reset_pose_scope() -> void:
+	_has_facing = false
+	_facing_override_on = false
+	_facing_override = Basis.IDENTITY
+	_glance_wait = 0.0
+	_glance_left = 0.0
+	_glance_back = false
+	_glance_sign_set = false
+	_glance_head_back = 0.0
+	_glance_turn = 0.0
+	_glance_face = 0.0
+	_publish_glance()
+	_shot_weights.clear()
+	_shot_offset_bed = Vector3.ZERO
+	_shot_valid = false
+	_depth_prev = 0.0
+	_depth_speed = 0.0
 
 
 func reset() -> void:

@@ -153,7 +153,7 @@ const SPECS := {
 		"afterglow": {"profile": "passive", "close_window": false},
 		"presentation": {
 			"profile": "missionary", "hud_label": "Face-sit", "tail": "pose",
-			"wings": "stock", "kiss": "missionary", "lean": "forward",
+			"wings": "stock", "kiss": "missionary", "lean": "forward_only",
 		},
 		"scene": {
 			"frame": "bed", "requires_bed": true, "sources": [],
@@ -179,7 +179,7 @@ const SPECS := {
 		"game_posture": "stand",
 		"drive_policy": "missionary",
 		"anon": {"mode": "act_body", "profile": "cowgirl"},
-		"contact": {"kind": "opening", "aim": "part", "trims": "sitting"},
+		"contact": {"kind": "opening", "aim": "part", "trims": "cowgirl"},
 		"camera": {"profile": "cowgirl_shots", "facing": "anon_eye", "eye": "act_body"},
 		"hands": {"path": "standing"},
 		"controls": {"set": "cowgirl"},

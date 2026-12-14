@@ -134,7 +134,8 @@ func _event(raw: Dictionary) -> StrokeEvent:
 	var reach_m := reach()
 	event.impact_speed = float(raw.get("impact_speed", 0.0))
 	event.gap = THRUST.skin_gap_m(event.end_depth * reach_m, reach_m)
-	event.tier = THRUST.plap_tier(event.impact_speed)
+	event.tier = THRUST.plap_tier(event.impact_speed, THRUST.PLAP_FIRM_SPEED,
+		THRUST.PLAP_ROUGH_SPEED, event.end_depth >= THRUST.PLAP_SOFT_DEPTH)
 	event.plap = THRUST.plap_touching(event.gap, CONTACT_GAP_M) and not event.tier.is_empty()
 	event.jiggle = THRUST.jiggle_amount(event.travel, event.strength)
 	return event

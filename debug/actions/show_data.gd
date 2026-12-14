@@ -140,14 +140,24 @@ func _act_rows(act: ACT) -> Array[String]:
 		rows.append("face:")
 		for row: Variant in ctx.body_session.debug_face_rows():
 			rows.append("  " + str(row))
+		for row: Variant in ctx.body_session.debug_impact_rows():
+			rows.append("  " + str(row))
 	if ctx.pose != null and view != null:
 		var diagnostics: Variant = ctx.pose.debug_diagnostics()
 		rows.append("pose state:")
 		for row: Variant in diagnostics.debug_state_rows(int(view.pose_state)):
 			rows.append("  " + str(row))
+		rows.append("contact:")
+		for row: Variant in diagnostics.debug_contact_rows():
+			rows.append("  " + str(row))
 		rows.append("gaze:")
 		for row: Variant in diagnostics.debug_gaze_rows():
 			rows.append("  " + str(row))
+		var act_body: Variant = ctx.pose.act_body()
+		if act_body != null and bool(act_body.live()):
+			rows.append("anon eye=%s mouth=%s body=%s" % [
+				str(act_body.eye_transform()), str(act_body.mouth_point()),
+				str(act_body.transform())])
 	return rows
 
 

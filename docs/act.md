@@ -40,8 +40,9 @@ spine and into the neck; the chest takes only a small share, and her head's own 
 look past it. Every glance throws her head back toward Anon and lifts her chin, split across the
 neck and head so no joint takes it all; a look-back takes the full lift and turns the chain much
 farther, while a side glance takes its share. Her eyes and the game's attention focus on Anon for
-the glance, and the bed pose holds that focus for the whole act. She wears the game's affectionate
-face while a spoken line still owns the expression. The glance first eases the neck and head back from the
+the glance, and the bed pose holds that focus for the whole act. The missionary and cowgirl poses
+wear the game's affectionate face while a spoken line still owns the expression; the face-sit keeps
+the act's own smile. The glance first eases the neck and head back from the
 standing curve, so the fresh throw-back and chin have room instead of clamping against the standing
 pose's used range. The standing oral contact holds the layer still, so the oral anchor is not
 dragged with it.
@@ -52,25 +53,33 @@ eye line and forced aim, and the game camera he already carries becomes the shot
 for the act so its capsule cannot resolve against the bed it stands in, and the bed pose's own look
 is what the forced pitch reproduces even while the entrance has her still standing beside the
 mattress. The pose row chooses the camera's base point: the face-sit reads the live act body's eye
-once it settles and aims the face contact at her live opening (his mouth until the anatomy writes
-one), keeping a short standoff so a full lean presses her without putting the camera inside her; an
-authored edge holds the source base until the target cut; the missionary keeps the rig the placement
-shaped. The lean blends the pose's authored shot bases and their travel — start at rest, the front
-shot on W, the back shot on S and the side shots on Q/E — so the view follows the authored look path
-instead of holding the start aim, and the thrust bob dips it. The face-sit and cowgirl take the
-forward press only; their side shots and side lean stay off. The scene snapshot gives his spot and
+once it settles and aims at her live opening, keeping a short standoff so a full lean presses her
+without putting the camera inside her; a missing opening holds the last face view instead of turning
+the eye to her head or back to his mouth. An authored edge holds the source base until the target
+cut; the missionary keeps the rig the placement shaped. The lean blends the pose's authored shot
+bases and their travel — start at rest, the front shot on W, the back shot on S and the side shots
+on Q/E — so the view follows the authored look path instead of holding the start aim, and the thrust
+bob dips it. The face-sit takes the forward press only; the cowgirl takes both W and S. Both keep
+their side shots and side lean off. The scene snapshot gives his spot and
 hers back at the exit; the view gives the camera's own local transform back, and the placement gives
 the eye line and the aim back before it.
 
 The internal cowgirl arrangement is a bed pose with its own authored asset and the missionary
-recipe. Her hips take a share of the anatomy adapter's wanted pelvis offset against that offset while
-his act body takes the rest, so the stroke closes from both sides and reads as her riding; the pose's
-bed modifier adds the pelvis pitch and a spine-only rise. It takes the forward lean only; the side
-lean and side shots are off. The kiss key still takes a centered kiss. It is reached by the debug
-pair edge from missionary, not by an offer. The anatomy placement trim follows the pose's
-`contact.trims`: the lying missionary trim, or the sitting placement the face-sit and cowgirl use;
-the bed fold colour stays on for all three. Those two poses use the standing tail aside/up instead
-of the lying tail lay, so the tail clears the bed and the rump.
+recipe. Anon is anchored on the bed; her pelvis rides the live shaft by the measured stroke length,
+from the tip at her entrance to fully seated. Only her front and hind hoof points stay planted: each
+leg bends from the moving root so the hooves hold while the rest of her body rides, and the chest
+takes half the pelvis travel. The pose's bed modifier adds the pelvis pitch and a spine-only rise.
+It takes both W and S; the side lean and side shots are off. The kiss key still takes a centered
+kiss. It is reached by the debug pair edge from missionary, not by an offer. The anatomy placement
+trim follows the pose's `contact.trims`: the lying missionary trim, the cowgirl's own drop trim, or
+the sitting placement the face-sit uses. The bed fold colour stays on for the missionary and the
+cowgirl; the face-sit keeps the normal inner-fold and clitoris colours. The face-sit and cowgirl use
+the standing tail aside/up instead of the lying tail lay, so the tail clears the bed and the rump.
+
+A pose change is isolated: the authored edge carries its channels, the live settings group and the
+target row, and every runtime owner the target does not name — the camera lean and shot, the face
+contact, the hands, the anatomy trim, the act-body profile, the modifiers and the pose-node overlay
+— starts clean at the target cut. A fresh pose starts the same way.
 
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or

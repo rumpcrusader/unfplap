@@ -141,7 +141,7 @@ func refresh_handle(value: Body) -> void:
 		return
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
 	if coat != null:
 		coat.set_mesh(mesh, attach.skeleton)
 	if coat_line != null:
@@ -186,8 +186,8 @@ func end_act() -> void:
 	_sync_fold_coloring()
 
 
-## The act stage's pose presentation for the placement trim and the grip padding. A family change
-## rebuilds the material once; a bed frame arriving later only moves the live trim.
+## The act stage's pose presentation for the placement trim and the grip padding. A family or trim
+## change rebuilds the material once; a bed frame arriving later only moves the live trim.
 func set_pose_frame(family: String, bed_frame: Variant = null, trim := "") -> void:
 	var changed := _pose_family != family or _pose_trim != trim
 	_pose_family = family
@@ -288,7 +288,7 @@ func _attach() -> void:
 	var current := handle()
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
 	shapes.set_mesh(mesh)
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
@@ -360,11 +360,16 @@ func _missionary_place() -> bool:
 	return act_presented and _pose_trim == "missionary"
 
 
-## The bed fold material: the missionary, face-sit and cowgirl all present the bed anatomy, but
-## only the lying missionary moves the mesh. The fold keeps the clitoris from reading through the
-## vulva; the sitting poses keep it while leaving the placement at rest.
+## The cowgirl's own trim: the shell drops by the debug distance without the missionary pitch or
+## depth travel, and no other pose reads it.
+func _cowgirl_place() -> bool:
+	return act_presented and _pose_trim == "cowgirl"
+
+
+## The outer-skin material trick is limited to the lying and riding poses, so the mesh cannot read
+## through the coat there; the face-sit keeps its real inner-fold and clitoris colours.
 func _missionary_fold() -> bool:
-	return act_presented and _pose_family == "bed"
+	return act_presented and _pose_trim in ["missionary", "cowgirl"]
 
 
 func _pose_depth() -> float:
@@ -377,7 +382,7 @@ func _bed_frame_value() -> Variant:
 
 func _apply_place() -> void:
 	if placement != null:
-		placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
+		placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
 
 
 func _apply_material() -> void:

@@ -183,6 +183,9 @@ class ActAudio extends RefCounted:
 		if not _open or _world == null:
 			return
 		var level := clampf(strength, 0.0, 1.0)
+		# A soft bottom is a gentle arrival, not a whisper; keep it audible at the same cue.
+		if tier == "soft":
+			level = maxf(level, 0.35)
 		var limit := CATALOGUE.CONTACT_GAP_M
 		var plap := CATALOGUE.cue_for_plap(tier)
 		if body_slap and plap != CATALOGUE.Cue.NONE and gap <= limit:

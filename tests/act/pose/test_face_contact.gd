@@ -119,6 +119,10 @@ func _check_capture() -> void:
 		"the view receives the mouth target")
 	check(points.mouth_calls == 1 and points.opening_calls == 1,
 		"begin reads the mouth and the opening once")
+	var rows: Array[String] = driver.call("debug_rows")
+	check(rows.size() == 1 and rows[0].contains("captured=true")
+		and rows[0].contains("base=") and rows[0].contains("offset="),
+		"the face-contact debug row carries the capture and both offsets")
 
 	var no_frame: Variant = _make(points)
 	check(not bool(no_frame.call("begin", _view(), null)), "begin without a frame refuses")

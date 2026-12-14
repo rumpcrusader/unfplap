@@ -131,6 +131,12 @@ func restore(view: POSE_VIEW, pose_node: POSE) -> void:
 	reset()
 
 
+## Debug only: the capture state and the applied/base offset lengths, for Show data.
+func debug_rows() -> Array[String]:
+	return ["face active=%s captured=%s base=%.3f offset=%.3f target=%s" % [
+		str(active), str(captured), _base_offset.length(), _offset.length(), str(_target)]]
+
+
 ## Clear the live state without touching the view or a node. `begin()` calls it before a fresh act.
 func reset() -> void:
 	active = false

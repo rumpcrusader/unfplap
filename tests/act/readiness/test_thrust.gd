@@ -3,6 +3,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/readiness/test_thrust.gd
 
 const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
+const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
 
 ## Only the events of one kind: `impact` is the bottom of a stroke, `stroke` its close.
@@ -182,6 +183,8 @@ func run() -> void:
 	check(THRUST.plap_tier(THRUST.PLAP_FIRM_SPEED) == "firm", "firm speed picks firm")
 	check(THRUST.plap_tier(THRUST.PLAP_ROUGH_SPEED - 0.01) == "firm", "the top of firm stays firm")
 	check(THRUST.plap_tier(THRUST.PLAP_ROUGH_SPEED) == "rough", "rough speed picks rough")
+	check(THRUST.plap_tier(1.0, THRUST.PLAP_FIRM_SPEED, THRUST.PLAP_ROUGH_SPEED, true) == "soft",
+		"a slow arrival at full depth picks the soft tier")
 
 	var slow_bottom: RefCounted = THRUST.new()
 	slow_bottom.move(0.25, 0.0)
@@ -215,6 +218,35 @@ func run() -> void:
 	events = dwelled.move(-0.30, 0.2)
 	var dwell_speed := float((_only(events, "impact")[0] as Dictionary).get("impact_speed", 0.0))
 	check(near(dwell_speed, fast), "a dwell at the bottom does not dilute the impact speed")
+
+	# The cowgirl reaches the same bottom through the bed depth scale: a normal full stroke is a
+	# firm plap at zero skin gap, and a slow arrival stays silent. This is the exact row the
+	# Show-data impact line prints.
+	var fast_bed := THRUST_STATE.new()
+	fast_bed.frame(0.2, "bed")
+	for i: int in 20:
+		fast_bed.move(0.05, 0.0125 * float(i + 1))
+	var bed_impacts: Array = []
+	for event: THRUST_STATE.StrokeEvent in fast_bed.move(-0.1, 0.26):
+		if event.kind == "impact":
+			bed_impacts.append(event)
+	check(bed_impacts.size() == 1 and (bed_impacts[0] as THRUST_STATE.StrokeEvent).plap,
+		"a full-depth cowgirl stroke at normal speed qualifies for a plap")
+	check(near((bed_impacts[0] as THRUST_STATE.StrokeEvent).gap, 0.0)
+		and (bed_impacts[0] as THRUST_STATE.StrokeEvent).tier == "firm",
+		"the full-depth cowgirl plap has no skin gap and a firm tier")
+	var slow_bed := THRUST_STATE.new()
+	slow_bed.frame(0.2, "bed")
+	for i: int in 20:
+		slow_bed.move(0.05, 0.05 * float(i + 1))
+	var slow_impacts: Array = []
+	for event: THRUST_STATE.StrokeEvent in slow_bed.move(-0.1, 1.01):
+		if event.kind == "impact":
+			slow_impacts.append(event)
+	check(slow_impacts.size() == 1
+		and (slow_impacts[0] as THRUST_STATE.StrokeEvent).plap
+		and (slow_impacts[0] as THRUST_STATE.StrokeEvent).tier == "soft",
+		"a slow full-depth arrival still plaps soft at the bottom")
 
 	if failures == 0:
 		print("THRUST_PASS")

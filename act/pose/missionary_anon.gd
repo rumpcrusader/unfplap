@@ -12,6 +12,7 @@ const RIG := preload("res://mods/unfplap/act/pose/pose_rig.gd")
 const REACH_PLAN := preload("res://mods/unfplap/act/pose/hands_reach_plan.gd")
 const PALM_SCALE := preload("res://mods/unfplap/act/pose/hands_scale.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
+const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The lean joint: everything above it follows as one, while the hips, thighs and legs keep the
@@ -261,6 +262,7 @@ func apply(bed_frame: Transform3D, body_scale: float) -> void:
 	_apply_hip_motion(offset)
 	_note_hip_offset(offset)
 	_apply_lean(placed)
+	_apply_kiss_reach()
 	_place_hands(plants, placed)
 	_cache_eye()
 
@@ -414,6 +416,49 @@ func _apply_lean(placed: Transform3D) -> void:
 	var pose: Transform3D = skeleton.get_bone_global_pose(bone)
 	pose.basis = Basis(nod, pitch) * Basis(turn, yaw) * pose.basis
 	RIG.set_global(skeleton, bone, pose)
+
+
+## The cowgirl kiss reach: as the kiss amount rises, his neck and head travel toward her mouth by
+## the configured distance. The hips, spine and planted hands stay on the authored pose, so the
+## reach closes the mouth gap without disturbing the seat or the caress.
+func _apply_kiss_reach() -> void:
+	if anon_profile != CATALOG.COWGIRL or anon_weight <= 0.001:
+		return
+	var bindings := _bindings()
+	if bindings == null or bindings.camera == null or bindings.body == null:
+		return
+	var amount := clampf(bindings.camera.kiss_amount(), 0.0, 1.0) * anon_weight
+	var reach_m := C.cowgirl_kiss_reach_cm / 100.0
+	if amount <= 0.001 or absf(reach_m) <= 0.00001 or not is_instance_valid(skeleton):
+		return
+	var mouth := bindings.body.mouth_point()
+	if not mouth.is_finite():
+		mouth = bindings.body.face_point(MOTION.FACE_FORWARD_SHARE)
+	if not mouth.is_finite():
+		return
+	var head := skeleton.find_bone("Head")
+	if head < 0:
+		return
+	var head_world := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+	var to_mouth := mouth - head_world
+	if to_mouth.length_squared() < 0.000001:
+		return
+	var limit := to_mouth.length() * 0.95
+	var wanted := clampf(reach_m * amount, -limit, limit)
+	if absf(wanted) <= 0.00001:
+		return
+	var shift := skeleton.global_basis.inverse() * (to_mouth.normalized() * wanted)
+	var neck := skeleton.find_bone("Neck")
+	var head_pose: Transform3D = skeleton.get_bone_global_pose(head)
+	if neck >= 0:
+		var neck_pose: Transform3D = skeleton.get_bone_global_pose(neck)
+		neck_pose.origin += shift * 0.5
+		RIG.set_global(skeleton, neck, neck_pose)
+		# Recompute the child's global from the moved neck, so the head's own target is the
+		# original point plus the full reach instead of the reach on top of the neck's half.
+		skeleton.force_update_bone_child_transform(neck)
+	head_pose.origin += shift
+	RIG.set_global(skeleton, head, head_pose)
 
 
 ## The caress controller drives one hand onto her chest/belly through this world-space hold. The
@@ -752,9 +797,9 @@ func _cache_eye() -> void:
 	_eye_cached = true
 
 
-## The pelvis offset the attached alignment asked for this frame, in world space. In the cowgirl the
-## ride sway owns the configured share of it on her hips, so his body takes only the rest and the
-## pair closes the gap from both sides.
+## The pelvis offset the attached alignment asked for this frame, in world space. In the cowgirl
+## the rider owns the stroke, so his body takes only the share the edge has not yet handed over; at
+## steady cowgirl that share is zero and his root, hips and eye stay placed on the bed.
 func _hip_offset() -> Vector3:
 	var anon := _bindings().anatomy_stage.anon() if _bindings() != null and _bindings().anatomy_stage != null else null
 	if anon == null:
@@ -763,13 +808,12 @@ func _hip_offset() -> Vector3:
 	return wanted * (1.0 - _ride_share())
 
 
-## The share of the wanted offset the cowgirl's ride sway applies on her hips; every other act body
-## keeps the whole offset. The edge's blend weight eases the share in and out, so his pelvis never
-## jumps when the cowgirl side takes over.
+## The cowgirl side's blend weight. A forward edge eases it from zero to one as the rider comes in;
+## a reverse edge takes it from one back to zero. Every other act body keeps the whole offset.
 func _ride_share() -> float:
 	if anon_profile != "cowgirl":
 		return 0.0
-	return clampf(C.ride_hip_share, 0.0, 1.0) * clampf(anon_weight, 0.0, 1.0)
+	return clampf(anon_weight, 0.0, 1.0)
 
 
 ## Tell the part the offset was applied, so next frame it measures from the moved body.

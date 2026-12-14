@@ -499,8 +499,9 @@ func run() -> void:
 	finish()
 
 
-## The fold hack is rebuilt at the act's family edge, not on every tick: the bed view builds with
-## it, a repeated read does nothing and the act end restores the authored colors.
+## The fold hack is rebuilt on the act's pose-trim edge, not on every tick: the lying missionary
+## builds with it, a repeated read does nothing, and the sitting bed poses rebuild with the normal
+## inner folds. The act end restores the authored colors.
 func _check_fold_coloring_act_edge() -> void:
 	var controller := ANATOMY.new()
 	var appearance := FakeFoldAppearance.new()
@@ -510,7 +511,7 @@ func _check_fold_coloring_act_edge() -> void:
 	controller.act_presented = true
 	controller.set_pose_frame(str(view.family), view.bed_frame, "missionary")
 	check(appearance.fold_builds.size() == 1 and appearance.fold_builds[0],
-		"the act's bed family rebuilds the material with the fold hack")
+		"the lying missionary rebuilds the material with the fold hack")
 	controller.set_pose_frame(str(view.family), view.bed_frame, "missionary")
 	check(appearance.fold_builds.size() == 1,
 		"a repeated family read never rebuilds the material")
@@ -518,3 +519,19 @@ func _check_fold_coloring_act_edge() -> void:
 	check(appearance.fold_builds.size() == 2 and not appearance.fold_builds[1],
 		"the act end rebuilds the material without the fold hack")
 	controller.free()
+
+	# The face-sit and cowgirl use the same bed material but must not inherit the missionary hack.
+	var sitting := ANATOMY.new()
+	var sitting_appearance := FakeFoldAppearance.new()
+	sitting.appearance = sitting_appearance
+	sitting.attach = FakeFoldAttach.new()
+	sitting.act_presented = true
+	sitting.set_pose_frame(str(view.family), view.bed_frame, "missionary")
+	sitting.set_pose_frame(str(view.family), view.bed_frame, "sitting")
+	check(sitting_appearance.fold_builds.size() == 2 and sitting_appearance.fold_builds[0]
+		and not sitting_appearance.fold_builds[1],
+		"a sitting bed pose keeps the normal inner folds")
+	sitting.set_pose_frame(str(view.family), view.bed_frame, "cowgirl")
+	check(sitting_appearance.fold_builds.size() == 3 and sitting_appearance.fold_builds[2],
+		"the cowgirl keeps the fold-coloring hack")
+	sitting.free()

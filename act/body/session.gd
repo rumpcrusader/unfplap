@@ -25,6 +25,7 @@ const Integrations := preload("../integrations.gd")
 const Anatomy := preload("../../anatomy/api.gd")
 const AudioService := preload("../../audio/api.gd")
 const World := preload("../../world/api.gd")
+const PoseView := preload("../../shared/pose_view.gd")
 
 ## The body-bound units this session drives. The static gate compares this list with its own
 ## manifest; a new unit adds its path here and the exact call in the plan method below.
@@ -116,6 +117,16 @@ func player() -> PlayerBody:
 ## The act's face, reactions, kiss and wings; the states call this for every presentation moment.
 func presentation() -> BodyPresentation:
 	return _presentation
+
+
+## The pose-boundary reset of the body-bound parts: the hands drop their holds and rebind to the
+## target path, and the kiss latch ends, so no source-pose hand or mouth state survives a cut.
+func reset_pose_scope(view: PoseView) -> void:
+	if _hands != null:
+		_hands.reset()
+		_hands.pose_changed(view)
+	if _presentation != null:
+		_presentation.kiss_end()
 
 
 ## Internal: true after prepare succeeded and before begin_exit. The act node only.
@@ -452,6 +463,11 @@ func kiss_set_amount(value: float) -> void:
 ## The debug panel's face preview rows.
 func debug_face_rows() -> Array[String]:
 	return _presentation.debug_face_rows() if _presentation != null else []
+
+
+## The last stroke's plap classification, for Show data.
+func debug_impact_rows() -> Array[String]:
+	return _presentation.debug_impact_rows() if _presentation != null else []
 
 
 ## The debug panel's forced face; a speaking line still wins.

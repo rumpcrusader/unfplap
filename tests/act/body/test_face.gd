@@ -255,6 +255,12 @@ func _check_pose_face() -> void:
 	_expressions.dialogue_face = ""
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
+	# The cowgirl inherits the same resting face as the lying missionary.
+	_pose.pose = "cowgirl"
+	var cowgirl := _face()
+	cowgirl.enter()
+	check_eq(_expressions.dialogue_set.back(), "affectionate",
+		"the cowgirl wears the heart eyes")
 	# The climax and the afterglow name their own faces.
 	face.climax()
 	var climaxed := _expressions.dialogue_set.size()

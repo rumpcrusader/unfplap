@@ -267,11 +267,19 @@ func debug_diagnostics() -> PT.PoseDiagnostics:
 	return _engine.debug_diagnostics()
 
 
-## One authored edge request, answered with a verdict; a refusal changes nothing at all.
+## One authored edge request, answered with a verdict; a refusal changes nothing at all. An accepted
+## edge moves the session into its transition phase exactly like `request()` does, so the published
+## pose id and family follow the engine instead of staying on the source row.
 func request_pose(target_id: String, consent := "") -> PT.PoseResult:
 	if _phase != PT.Phase.STEADY:
 		return PT.PoseResult.make("bad_phase", "the pose is not steady")
-	return _engine.request_pose(target_id, consent)
+	if target_id == str(_view.id):
+		return PT.PoseResult.make("same", "the pose is already live")
+	var result: PT.PoseResult = _engine.request_pose(target_id, consent)
+	if result != null and result.ok:
+		_pose_id = target_id
+		_phase = PT.Phase.TRANSITIONING
+	return result
 
 
 ## Whether the live control set and edge lock allow one command. It reports; it does not execute.

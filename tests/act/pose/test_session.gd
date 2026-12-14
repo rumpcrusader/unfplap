@@ -40,6 +40,7 @@ class FakeAvatar extends Node3D:
 
 func run() -> void:
 	_check_anon_pair()
+	_check_cowgirl_fanout()
 	_check_tick_present()
 	_check_bed_frame()
 	_check_config_snapshot()
@@ -141,6 +142,45 @@ func _check_anon_pair() -> void:
 	var pose: Variant = session._engine._pose_node
 	check_same(pose.body, bindings.body, "the evaluator carries her body handle")
 	check_same(pose._rig.body, pose.body, "the rig caches the evaluator's body handle")
+	_free_bed_session(made)
+
+
+## A pose edge must fan out by itself: when the cowgirl edge settles, the act body switches to the
+## cowgirl profile and the modifier profile swaps the prone sway for the ride, without an unrelated
+## settings edit to trigger it.
+func _check_cowgirl_fanout() -> void:
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	var before: Variant = session.act_body().node()
+	check(before != null and str(before.get("anon_profile")) == "missionary",
+		"the bed start installs the missionary act-body profile")
+	session.update(0.2)
+	check(session.steady(), "the bed start settles before the cowgirl edge")
+	check(session.request(CATALOG.COWGIRL), "the cowgirl edge starts from the live missionary act")
+	check_eq(str(session.view().camera.get("eye", "")), "rig",
+		"the cowgirl edge holds the source missionary camera")
+	var frame := T.Tick.new()
+	frame.dt = 1.1
+	session.tick(frame)
+	check_eq(session.pose_id(), CATALOG.COWGIRL, "the cowgirl edge settles on its target")
+	check_eq(str(session.view().camera.get("eye", "")), "act_body",
+		"the cowgirl cut adopts the act-body camera")
+	var after: Variant = session.act_body().node()
+	check(is_same(after, before), "the settled edge keeps the one act-body adapter")
+	check(after != null and str(after.get("anon_profile")) == "cowgirl",
+		"the settled edge moves the act body to the cowgirl profile")
+	check(session._engine._mods._ride_sway != null,
+		"the settled edge installs the cowgirl ride sway")
+	check(session._engine._mods._prone_sway == null,
+		"the settled edge removes the missionary prone sway")
+	check(session.request(CATALOG.MISSIONARY), "the reverse edge starts from the settled cowgirl")
+	check_eq(str(session.view().camera.get("eye", "")), "act_body",
+		"the reverse edge holds the source cowgirl camera")
+	frame.dt = 1.1
+	session.tick(frame)
+	check_eq(session.pose_id(), CATALOG.MISSIONARY, "the reverse edge settles on missionary")
+	check_eq(str(session.view().camera.get("eye", "")), "rig",
+		"the reverse cut adopts the missionary rig camera")
 	_free_bed_session(made)
 
 

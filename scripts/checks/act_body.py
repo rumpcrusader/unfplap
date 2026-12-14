@@ -114,7 +114,7 @@ BODY_RAW_WORLD_NAMES = tuple(
 NODE_CONSTRUCTION = "PlayerBody.new(World.player_rig(), World.player_body())"
 
 BODY_DEBUG_PREFIX = "debug_"
-BODY_DEBUG_VERBS = ("debug_face_rows", "debug_face_force")
+BODY_DEBUG_VERBS = ("debug_face_rows", "debug_face_force", "debug_impact_rows")
 BODY_FORBIDDEN_ACT = (
     "ctx.done", "ctx.verdict", "ctx.readiness", "ctx.consent", "ctx.dialogue",
     "ctx.hud", "ctx.input", "ctx.history",

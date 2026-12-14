@@ -3,6 +3,7 @@ extends RefCounted
 
 const BASE_INFO := preload("res://mods/unfplap/act/pose/pose_base_info.gd")
 const AUTHORED := preload("res://mods/unfplap/act/pose/authored_pose.gd")
+const RIDE_SWAY := preload("res://mods/unfplap/act/pose/ride_sway.gd")
 
 var _session: Variant = null
 var _assets: Variant = null
@@ -56,6 +57,21 @@ func debug_base_info() -> BASE_INFO:
 	return info
 
 
+## The live contact and face-driver rows: the contact kind and target, the root offset the driver
+## writes, and whether the capture has a mouth/opening pair.
+func debug_contact_rows() -> Array[String]:
+	if _session == null or _session._view == null:
+		return []
+	var view = _session._view
+	var out: Array[String] = ["kind=%s target=%s" % [
+		str(view.contact_kind), str(view.contact_target)]]
+	if is_instance_valid(_session._pose_node):
+		out.append("root offset=%.3f m" % ((_session._pose_node.contact_offset as Vector3).length()))
+	if _session._face_driver != null:
+		out.append_array(_session._face_driver.debug_rows())
+	return out
+
+
 ## Rig, modifier and posture diagnostics: which skeleton the modifier drives, which skeleton every
 ## mesh is actually bound to, whether the pose survives between frames, and who else is near the bed.
 func debug_rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
@@ -80,6 +96,9 @@ func debug_rows(skeleton: Skeleton3D, info: BASE_INFO) -> Array[String]:
 				(" active=%s" % str(active)) if active != null else "",
 				(" inf=%.2f" % float(influence)) if influence is float else ""])
 	out.append("skeleton modifiers=%d [%s]" % [modifiers.size(), ", ".join(modifiers)])
+	for child: Node in skeleton.get_children():
+		if child is RIDE_SWAY:
+			out.append_array((child as RIDE_SWAY).debug_rows())
 	out.append("hips write check: after_write=%.2f° readback=%.2f° (%s)" % [
 		modifier.diag_after_write_deg if is_instance_valid(modifier) else 0.0,
 		modifier.diag_readback_deg if is_instance_valid(modifier) else 0.0,

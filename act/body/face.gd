@@ -426,10 +426,11 @@ func _pose_id() -> String:
 	return pose.pose_id() if pose != null else ""
 
 
-## The face this pose wears between beats: the missionary act keeps the game's affection face;
-## every other pose keeps only the act's own smile.
+## The face this pose wears between beats: the lying and riding bed poses keep the game's affection
+## face; every other pose keeps only the act's own smile.
 func _pose_face_for() -> String:
-	return MISSIONARY_FACE if _pose_id() == PoseSpecs.MISSIONARY else ""
+	var id := _pose_id()
+	return MISSIONARY_FACE if id == PoseSpecs.MISSIONARY or id == PoseSpecs.COWGIRL else ""
 
 
 ## Hold the pose's resting face on the active act. A spoken line or a warning owns the expression

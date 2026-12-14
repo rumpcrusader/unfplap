@@ -240,6 +240,10 @@ func _impact(ctx: T.Context, event: Variant) -> void:
 	_hit.tier = str(event.tier)
 	_hit.strength = float(event.strength)
 	_hit.gap = float(event.gap)
+	_hit.end_depth = float(event.end_depth)
+	_hit.impact_speed = float(event.impact_speed)
+	_hit.plap = bool(event.plap)
+	_hit.contact = contact
 	_hit.quiet = contact == "mouth" or contact == "face"
 	ctx.body_session.presentation().impact(_hit)
 

@@ -751,7 +751,7 @@ func _kiss_step(key_down: bool) -> void:
 	var side := _lean_view_side()
 	var forward := _shot_lean()
 	var lean_locked := _camera != null \
-		and _camera.lean_profile() in ["none", "forward"]
+		and _camera.lean_profile() in ["none", "forward", "forward_only"]
 	var wanted := allowed and family in ["bed", "standing"] and not _panel.open \
 		and not _mouth_contact() \
 		and MOTION.kiss_wanted(family, key_down, side, forward, lean_locked)

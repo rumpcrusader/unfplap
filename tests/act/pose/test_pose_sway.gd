@@ -28,23 +28,42 @@ class FakeReadiness extends READINESS:
 		return depth_value
 
 
-## The live anatomy node as the ride reads it: the wanted pelvis offset without a shell behind it.
+## The live anatomy node as the ride reads it: a visible shaft and an opening without a shell
+## behind it, plus the wanted offset the ride must not translate with.
 class FakeAnon extends ANON_NODE:
 	var wanted := Vector3(0.0, 0.0, 0.02)
+	var root := Vector3.ZERO
+	var tip := Vector3(0.0, 0.2, 0.0)
 
 	func _init() -> void:
 		pass
+
+	func showing() -> bool:
+		return true
+
+	func shaft_length_m() -> float:
+		return root.distance_to(tip)
+
+	func root_now() -> Vector3:
+		return root
+
+	func tip_world() -> Vector3:
+		return tip
 
 	func hip_offset() -> Vector3:
 		return wanted
 
 
-## The anatomy stage as the ride needs it: one live Anon node and nothing else.
+## The anatomy stage as the ride needs it: one live Anon node and the live opening point.
 class FakeStage extends ACT_STAGE:
 	var body: ANON_NODE = null
+	var opening_point := Vector3(0.0, 0.2, 0.0)
 
 	func anon() -> ANON_NODE:
 		return body
+
+	func opening() -> Vector3:
+		return opening_point
 
 
 func run() -> void:
@@ -198,9 +217,11 @@ func _check_prone_sway() -> void:
 	mare.free()
 
 
-## The cowgirl ride: her share of the wanted offset moves the pelvis and fades up the spine, the
-## pitch and torso rise move the spine, the knees hold the mattress, and the render replay repeats
-## the write without accumulating it. Outside a steady cowgirl act nothing writes.
+## The cowgirl ride: the depth-driven seat sinks the pelvis and fades up the spine, the pitch and
+## torso rise move the spine, the fore hooves hold Anon's chest, the rest of her body rides with the
+## pelvis, and the render replay repeats the write without accumulating it. The anatomy's wanted
+## offset is not a body translation, so it never moves the pelvis by itself. Outside a steady
+## cowgirl act nothing writes.
 func _check_ride_sway() -> void:
 	var mare := Node3D.new()
 	var skeleton := Skeleton3D.new()
@@ -212,6 +233,15 @@ func _check_ride_sway() -> void:
 	_add_rest(skeleton, "pony_spine3", "pony_spine2", Vector3(0.0, 0.16, 0.0))
 	for side: String in ["L", "R"]:
 		var across := 0.12 if side == "L" else -0.12
+		_add_rest(skeleton, "pony_shoulder_" + side, "pony_spine3", Vector3(across, 0.02, 0.0))
+		_add_rest(skeleton, "pony_upperArm_" + side, "pony_shoulder_" + side,
+			Vector3(0.02, -0.02, 0.0))
+		_add_rest(skeleton, "pony_lowerArm_" + side, "pony_upperArm_" + side,
+			Vector3(0.08, -0.08, 0.04))
+		_add_rest(skeleton, "pony_wrist_" + side, "pony_lowerArm_" + side,
+			Vector3(-0.04, 0.02, 0.03))
+		_add_rest(skeleton, "pony_hand_" + side, "pony_wrist_" + side,
+			Vector3(-0.02, 0.02, 0.01))
 		_add_rest(skeleton, "pony_femur_" + side, "pony_hips", Vector3(across, -0.06, 0.02))
 		_add_rest(skeleton, "pony_tibia_" + side, "pony_femur_" + side,
 			Vector3(across * 0.5, -0.12, -0.06))
@@ -225,8 +255,10 @@ func _check_ride_sway() -> void:
 	var anon := FakeAnon.new()
 	var stage := FakeStage.new()
 	stage.body = anon
+	var readiness := FakeReadiness.new()
+	readiness.depth_value = 0.0
 	var bindings := PT.PoseBindings.new()
-	bindings.readiness = FakeReadiness.new()
+	bindings.readiness = readiness
 	bindings.anatomy_stage = stage
 	var view: RefCounted = VIEW.new()
 	view.id = CATALOG.COWGIRL
@@ -241,41 +273,59 @@ func _check_ride_sway() -> void:
 	skeleton.add_child(sway)
 	var base := _bone_poses(skeleton)
 	# The shipped values are tuned for the act; the check pins its own so the assertions read the
-	# share and not the defaults. Every value is restored before the suite ends.
-	var share_before := float(C.ride_hip_share)
+	# seat and not the defaults. Every value is restored before the suite ends.
 	var pitch_before := float(C.ride_pitch_deg)
 	var smoothing_before := float(C.ride_smoothing_s)
 	var rise_before := float(C.ride_torso_m)
-	C._set_value("ride_hip_share", 1.0)
 	C._set_value("ride_pitch_deg", 0.0)
 	C._set_value("ride_smoothing_s", 0.05)
 	C._set_value("ride_torso_m", 0.0)
 
 	var hips := skeleton.find_bone("pony_hips")
 	var spine := skeleton.find_bone("pony_spine1")
+	var upper := skeleton.find_bone("pony_upperArm_L")
+	var hand := skeleton.find_bone("pony_hand_L")
 	var femur := skeleton.find_bone("pony_femur_L")
 	var tibia := skeleton.find_bone("pony_tibia_L")
 	var hoof := skeleton.find_bone("pony_hoof_L")
 	var base_hips := skeleton.get_bone_global_pose(hips).origin
 	var base_spine := skeleton.get_bone_global_pose(spine).origin
 	var base_spine_basis := skeleton.get_bone_global_pose(spine).basis
+	var base_upper := skeleton.get_bone_global_pose(upper)
+	var base_hand := skeleton.get_bone_global_pose(hand)
 	var base_femur := skeleton.get_bone_global_pose(femur)
 	var base_tibia := skeleton.get_bone_global_pose(tibia).origin
 	var base_hoof := skeleton.get_bone_global_pose(hoof).origin
+	# At depth 0 the fake opening sits at the tip, so the authored pose is the top and the ride
+	# stays on it. The anatomy's wanted offset is a placement correction, not a stroke.
 	for _i: int in 8:
 		sway.call("_process_modification_with_delta", 0.05)
-	check(skeleton.get_bone_global_pose(hips).origin.distance_to(base_hips) > 0.0001,
-		"a full hip share rides her pelvis on the stroke")
+	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(base_hips)
+		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(base_spine),
+		"the anatomy's wanted offset never translates her pelvis on its own")
+
+	# Full depth is the whole measured shaft inside her: the seat travels the 0.2 m shaft down.
+	readiness.depth_value = 1.0
+	_restore_bones(skeleton, base)
+	for _i: int in 8:
+		sway.call("_process_modification_with_delta", 0.05)
+	check(skeleton.get_bone_global_pose(hips).origin.distance_to(base_hips) > 0.15,
+		"the depth-driven seat sinks her pelvis by the measured shaft length")
 	var hip_delta := skeleton.get_bone_global_pose(hips).origin - base_hips
-	check(hip_delta.dot(anon.wanted) < 0.0,
-		"her hips ride against his wanted offset so the pair closes from both sides")
+	var seat_down := (anon.root - anon.tip).normalized()
+	check(hip_delta.normalized().dot(seat_down) > 0.99,
+		"the seat travels down the shaft, from the top to fully seated")
 	check(skeleton.get_bone_global_pose(spine).origin.distance_to(base_spine) > 0.0001,
-		"the ride carries a graded share up her spine")
-	check(skeleton.get_bone_global_pose(tibia).origin.distance_to(base_tibia) < 0.0001
-		and skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.0001,
-		"the knees and hooves hold the mattress while the pelvis rides")
-	check(skeleton.get_bone_global_pose(femur).is_equal_approx(base_femur),
-		"the held hind-leg root keeps the whole leg plant at the hip")
+		"the seat carries a graded share up her spine")
+	check(skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.002,
+		"the hind hoof points stay planted while the pelvis sinks")
+	check(skeleton.get_bone_global_pose(femur).origin.distance_to(base_femur.origin) > 0.0001
+		and skeleton.get_bone_global_pose(tibia).origin.distance_to(base_tibia) > 0.0001,
+		"the hind legs bend with the pelvis around the planted hooves")
+	check(skeleton.get_bone_global_pose(hand).origin.distance_to(base_hand.origin) < 0.002,
+		"the foreleg solve keeps the front hooves on Anon's chest")
+	check(skeleton.get_bone_global_pose(upper).origin.distance_to(base_upper.origin) > 0.0001,
+		"the front upper arm bends as the chest rides with the pelvis")
 
 	# The pose evaluator rewrites the body bones after the modifier pass; the session replays the
 	# ride from the render write, so the pelvis and spine writes survive to the rendered frame.
@@ -284,23 +334,18 @@ func _check_ride_sway() -> void:
 	_restore_bones(skeleton, base)
 	sway.call("apply_render", skeleton)
 	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(replayed_hips)
-		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(replayed_spine),
-		"the render replay restores the ride after the pose write")
+		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(replayed_spine)
+		and skeleton.get_bone_global_pose(hand).origin.distance_to(base_hand.origin) < 0.002
+		and skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.002,
+		"the render replay restores the seat and both hoof plants after the pose write")
 	_restore_bones(skeleton, base)
 	sway.call("apply_render", skeleton)
 	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(replayed_hips)
 		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(replayed_spine),
-		"a repeated render replay does not accumulate the ride")
+		"a repeated render replay does not accumulate the seat")
 
-	C._set_value("ride_hip_share", 0.0)
-	_restore_bones(skeleton, base)
-	for _i: int in 4:
-		sway.call("_process_modification_with_delta", 0.05)
-	check(skeleton.get_bone_global_pose(hips).origin.is_equal_approx(base_hips)
-		and skeleton.get_bone_global_pose(spine).origin.is_equal_approx(base_spine),
-		"a zero hip share leaves the pelvis and spine to his body")
-
-	C._set_value("ride_pitch_deg", 20.0)
+	readiness.depth_value = 1.0
+	C._set_value("ride_pitch_deg", 5.0)
 	C._set_value("ride_torso_m", 0.02)
 	_restore_bones(skeleton, base)
 	for _i: int in 40:
@@ -311,6 +356,11 @@ func _check_ride_sway() -> void:
 	check(pitched.basis.get_rotation_quaternion().angle_to(
 		base_spine_basis.get_rotation_quaternion()) > 0.01,
 		"the pelvis pitch carries into her spine")
+	check(skeleton.get_bone_global_pose(hips).origin.distance_to(base_hips) > 0.15,
+		"the pitch and torso rise ride on the seated depth")
+	check(skeleton.get_bone_global_pose(hand).origin.distance_to(base_hand.origin) < 0.002
+		and skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.002,
+		"both hoof solves survive the pitch and torso rise")
 
 	view.id = "missionary"
 	_restore_bones(skeleton, base)
@@ -330,7 +380,6 @@ func _check_ride_sway() -> void:
 	check(_poses_equal(_bone_poses(skeleton), base),
 		"an inactive pose writes nothing")
 
-	C._set_value("ride_hip_share", share_before)
 	C._set_value("ride_pitch_deg", pitch_before)
 	C._set_value("ride_smoothing_s", smoothing_before)
 	C._set_value("ride_torso_m", rise_before)

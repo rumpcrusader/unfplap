@@ -48,10 +48,12 @@ her. Her lips come to his, so a taller form is met at his mouth instead of his e
 ## Bed
 
 The bed has no stock kiss: it is authored standing and would lift her off the mattress and turn her
-head across it. Her look instead slides from his eye to his authored mouth on the bed — never the
-game camera on his standing rig — as the kiss amount rises, and the pose solves the gaze. The mouth
-shapes and the kiss's smile follow the same amount. The view leans with the player's own lean on the
-rig camera the act shapes, not with the kiss. There is no stock affection to end or restore.
+head across it. Her look instead slides from his eye to his mouth on the bed — never the game camera
+on his standing rig — as the kiss amount rises, and the pose solves the gaze. The camera turns his eye
+onto her lips with the same amount while the authored shot keeps framing the lean. In the cowgirl a
+kiss reach moves his neck and head toward her mouth for the last distance; his hips and planted hands
+stay on the pose. The mouth shapes and the kiss's smile follow the same amount. There is no stock
+affection to end or restore.
 
 ## The lean and the sound
 

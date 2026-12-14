@@ -28,7 +28,10 @@ func candidates(hand_side: MODEL.Side,
 func _authored_candidates(hand_side: MODEL.Side, lean: float,
 		context: MODEL.CaressContext) -> Array[MODEL.Candidate]:
 	var out: Array[MODEL.Candidate] = []
-	var path := _path_for(hand_side)
+	# Anon faces her: his left hand reaches her right side, his right hand her left. The marked
+	# areas are written in her own sides, so read the opposite one.
+	var anchor_side := MODEL.side_other(hand_side)
+	var path := _path_for(anchor_side)
 	if path == null:
 		return out
 	var world := path.skinned()
@@ -69,13 +72,15 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	var coat := _coat()
 	if coat == null or not coat.present():
 		return null
-	var centre_world := coat.cheek_centre(MODEL.side_key(hand_side))
+	# The coat area is written in her own sides; Anon faces her, so his hand reads the other one.
+	var anchor_side := MODEL.side_other(hand_side)
+	var centre_world := coat.cheek_centre(MODEL.side_key(anchor_side))
 	if not centre_world.is_finite():
 		return null
-	var normal := coat.cheek_normal(MODEL.side_key(hand_side))
+	var normal := coat.cheek_normal(MODEL.side_key(anchor_side))
 	# Keep the offset on the outside of the body even if the stored normal is inverted.
 	var outward: Vector3 = _body().basis().x.normalized()
-	if hand_side == MODEL.Side.LEFT:
+	if anchor_side == MODEL.Side.LEFT:
 		outward = -outward
 	if normal.dot(outward) < 0.0:
 		normal = -normal
@@ -92,7 +97,7 @@ func _procedural_candidate(hand_side: MODEL.Side,
 		+ Vector3.UP * (up + CARESS_UP_BIAS_M) \
 		+ _body().basis().z.normalized() * back \
 		+ outward * out_m
-	var shoulder_info := shoulder_point(hand_side)
+	var shoulder_info := shoulder_point(anchor_side)
 	var shoulder_world: Vector3 = flank_world
 	if shoulder_info != null:
 		shoulder_world = shoulder_info.palm

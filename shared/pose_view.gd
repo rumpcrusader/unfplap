@@ -35,6 +35,8 @@ var edge_t := 0.0
 
 # The spec profiles, as references to the registry's dictionaries.
 var camera: Dictionary = {}
+## The target camera block during an edge; `camera` stays the source block until the cut.
+var to_camera: Dictionary = {}
 var hands: Dictionary = {}
 var controls: Dictionary = {}
 var audio: Dictionary = {}
@@ -85,6 +87,7 @@ func fill(spec: Variant, config: Dictionary) -> void:
 	frame = str(spec.frame)
 	settings_group = str(spec.settings_group)
 	camera = spec.camera
+	to_camera = spec.camera
 	hands = spec.hands
 	controls = spec.controls
 	audio = spec.audio
@@ -126,6 +129,7 @@ func clear() -> void:
 	edge_id = ""
 	edge_t = 0.0
 	camera = _empty_profile
+	to_camera = _empty_profile
 	hands = _empty_profile
 	controls = _empty_profile
 	audio = _empty_profile

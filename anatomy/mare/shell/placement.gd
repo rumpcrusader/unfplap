@@ -23,6 +23,7 @@ var _place_revision := -1
 var _vulva_shift_mm := 0.0
 var _depth_shift_mm := 0.0
 var _vulva_pitch_deg := 0.0
+var _cowgirl_drop_mm := 0.0
 
 
 func setup(pony_node: Node3D) -> void:
@@ -36,6 +37,7 @@ func read_settings() -> void:
 	_vulva_shift_mm = size.vulva_shift_mm
 	_depth_shift_mm = size.depth_shift_mm
 	_vulva_pitch_deg = size.pitch_deg
+	_cowgirl_drop_mm = C.cowgirl_vulva_drop_mm
 
 
 func set_mesh(mesh_node: MeshInstance3D, bind: Transform3D, rig_key: String) -> void:
@@ -61,12 +63,14 @@ func load(fit_id: String = "") -> void:
 	_place_revision = C.placement_revision
 
 
-func apply(missionary: bool, depth: float, bed_frame: Variant) -> void:
+func apply(missionary: bool, depth: float, bed_frame: Variant, cowgirl := false) -> void:
 	if not is_instance_valid(mesh):
 		return
 	var local := bone_inverse * base_place()
 	if missionary:
 		local = _missionary_trim(local, depth, bed_frame)
+	elif cowgirl:
+		local = _cowgirl_trim(local)
 	mesh.transform = local
 
 
@@ -117,6 +121,20 @@ func _missionary_trim(local: Transform3D, depth: float, bed_frame: Variant) -> T
 	var pivot := world.origin
 	world.basis = Basis(axis, pitch) * world.basis
 	world.origin = pivot + Vector3.UP * shift
+	return parent.global_transform.affine_inverse() * world
+
+
+## Move only the anatomy mesh for the cowgirl pose: a world-vertical drop with no pitch and no
+## depth travel, so her seat can settle onto the shell without dragging the lips with the stroke.
+func _cowgirl_trim(local: Transform3D) -> Transform3D:
+	var drop := _cowgirl_drop_mm / 1000.0
+	if absf(drop) < 0.00001:
+		return local
+	var parent := mesh.get_parent() as Node3D
+	if not is_instance_valid(parent) or not mesh.is_inside_tree():
+		return Transform3D(local.basis, local.origin - Vector3.UP * drop)
+	var world := parent.global_transform * local
+	world.origin -= Vector3.UP * drop
 	return parent.global_transform.affine_inverse() * world
 
 

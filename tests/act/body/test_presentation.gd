@@ -20,6 +20,7 @@ const T := preload("res://mods/unfplap/act/types.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/act/pose/types.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_ID := "presentation_mare"
 
@@ -309,8 +310,25 @@ func _check_impact() -> void:
 	_log.clear()
 	body.impact(null)
 	check_empty(_log, "a null impact writes nothing")
+	_log.clear()
 	body.impact(BODY_IMPACT.new())
 	check_eq(_log.size(), 6, "an empty impact still fans out its zeroes")
+	var debug_before := C.debug_mode
+	C._set_value("debug_mode", true)
+	event.quiet = false
+	event.contact = "opening"
+	event.end_depth = 1.0
+	event.gap = 0.0
+	event.impact_speed = 3.0
+	event.tier = "firm"
+	event.plap = true
+	body.impact(event)
+	var rows: Array[String] = body.debug_impact_rows()
+	check(rows.size() == 1 and rows[0].contains("contact=opening")
+		and rows[0].contains("depth=1.000") and rows[0].contains("plap=true")
+		and rows[0].contains("tier=firm"),
+		"the debug row carries the stroke's contact, depth, tier and plap verdict")
+	C._set_value("debug_mode", debug_before)
 
 
 ## The smack, the climax hearts and the close burst each reach their own reaction verb and drop

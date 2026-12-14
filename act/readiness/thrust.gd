@@ -32,6 +32,8 @@ const JIGGLE_SOFT_HIGH := 0.42
 ## strength reference must move these too.
 const PLAP_FIRM_SPEED := 2.5
 const PLAP_ROUGH_SPEED := 5.5
+## A bottom this deep still gets a soft plap even when the arrival was too slow for a speed tier.
+const PLAP_SOFT_DEPTH := 0.98
 const PLAP_SPEED_WINDOW := 0.10
 const PLAP_SPEED_MIN_WINDOW := 0.015
 ## Sub-frame intervals are not a speed measurement.
@@ -87,15 +89,17 @@ static func plap_touching(gap_m: float, eps_m: float) -> bool:
 	return gap_m <= maxf(eps_m, 0.0)
 
 
-## The sample bag for an impact, from its bottom speed: empty below firm, then firm or rough.
-## Speed is depth units per second, the same units as `STRENGTH_SPEED_REF`.
+## The sample bag for an impact, from its bottom speed: empty below firm, then firm or rough. A
+## stroke that reached the bottom slowly still returns soft when `full_depth` is true, so a full
+## press is never silent just because it arrived gently. Speed is depth units per second, the same
+## units as `STRENGTH_SPEED_REF`.
 static func plap_tier(speed: float, firm_speed := PLAP_FIRM_SPEED,
-		rough_speed := PLAP_ROUGH_SPEED) -> String:
-	if speed < firm_speed:
-		return ""
-	if speed < rough_speed:
+		rough_speed := PLAP_ROUGH_SPEED, full_depth := false) -> String:
+	if speed >= rough_speed:
+		return "rough"
+	if speed >= firm_speed:
 		return "firm"
-	return "rough"
+	return "soft" if full_depth else ""
 
 
 func reset() -> void:

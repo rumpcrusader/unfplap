@@ -567,11 +567,19 @@ func tick_lean(tick: T.Tick) -> void:
 		side_return_armed = false
 		end_lean_action()
 		return
+	var profile := lean_profile()
 	var targets := MOTION.lean_targets(
-		0.0 if lean_profile() == "forward" else tick.input_lean.x, tick.input_lean.y)
-	if lean_profile() == "forward":
-		# The pose takes the forward press only; Q/E and the side fold are dropped, and the held
-		# side returns to rest instead of waiting for another lean.
+		0.0 if profile == "forward" or profile == "forward_only" else tick.input_lean.x,
+		tick.input_lean.y)
+	if profile == "forward":
+		# The cowgirl takes the full W/S press but drops Q/E and the side fold; the held side
+		# returns to rest instead of waiting for another lean.
+		targets.y = 0.0
+		side_return_armed = true
+	elif profile == "forward_only":
+		# The face-sit adds no backward lean: S holds the current forward value instead of driving
+		# the body back into the mattress.
+		targets.x = maxf(targets.x, 0.0)
 		targets.y = 0.0
 		side_return_armed = true
 	if targets.y != 0.0:

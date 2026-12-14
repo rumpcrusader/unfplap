@@ -307,6 +307,9 @@ func _begin(start: PT.PoseStart) -> bool:
 	if family == "standing":
 		_tail_anchor = start.camera_at
 		_mods.install_tail()
+	# The pose boundary: whatever the previous act or pose left in the camera, the face, the
+	# hands, the anatomy trim and the pose node starts clean from this row.
+	_reset_pose_scope()
 	# A row whose base contact is already `face` starts the live mouth follow here, only to capture
 	# the residual: the authored asset is already on the bed.
 	if str(_view.contact_kind) == "face":
@@ -315,8 +318,39 @@ func _begin(start: PT.PoseStart) -> bool:
 	# The start's own install: the fan-out is the one edge that reaches the act body, and a fresh
 	# start has no later edge to wait for. Idempotent, so the swap and the settings paths still fan
 	# out on their own.
-	pose_changed()
+	_fan_out(true)
 	return true
+
+
+## The pose-scope reset: every runtime owner the target row does not define starts clean at a fresh
+## begin and again at the target cut. The edge keeps the source state until then; only the row's
+## profiles and the config cross the boundary.
+func _reset_pose_scope() -> void:
+	_view.contact_target = Vector3.INF
+	_view.facing = Basis.IDENTITY
+	_view.facing_amount = 0.0
+	_view.glance_turn = 0.0
+	_view.glance_face = 0.0
+	_face_rebegin = false
+	if _face_driver != null:
+		_face_driver.reset()
+	if is_instance_valid(_pose_node):
+		_pose_node.contact_offset = Vector3.ZERO
+		_pose_node.head_back = 0.0
+		_pose_node.glance_turn = 0.0
+	var bindings := _bindings()
+	if bindings == null:
+		return
+	if bindings.camera != null:
+		bindings.camera.pose_changed(_view)
+		bindings.camera.reset_lean_state()
+		bindings.camera.reset_shot()
+		if bindings.camera.view != null:
+			bindings.camera.view.reset_pose_scope()
+	if bindings.anatomy_stage != null:
+		bindings.anatomy_stage.pose(_view)
+	if bindings.body_session != null:
+		bindings.body_session.reset_pose_scope(_view)
 
 
 func _fill_view(spec: POSE_SPEC) -> void:
@@ -396,6 +430,10 @@ func request_pose(target_id: String, consent := "") -> PT.PoseResult:
 		_assets.effective_delta(from_spec), _assets.effective_delta(_target_spec),
 		_pose_config, _target_config, _from_asset, _target_asset)
 	_pose_node.set_weight(_run.weight)
+	# The edge owns the Anon channel from its first tick: the act body starts the blend off the
+	# source profile and eases the target share in. A pure pose toggle otherwise leaves the body on
+	# the source profile until a settings edit fans out.
+	_act_body_host.apply_channel(_view)
 	if _oral_pair(from_id, target_id):
 		_oral_turn.begin(target_id == CATALOG.STANDING_ORAL, _view)
 	return PT.PoseResult.make("ok")
@@ -514,6 +552,11 @@ func _reason(code: String, target_id: String) -> String:
 ## edge clock. The live config is the from side and the target snapshot the to side.
 func _fill_transition_view() -> void:
 	_view.fill(_target_spec, _pose_config)
+	# The edge holds the source camera block and shot asset; only the cut adopts the target camera.
+	var from_spec: POSE_SPEC = _registry.spec(_from_id)
+	if from_spec != null:
+		_view.camera = from_spec.camera
+	_view.to_camera = _target_spec.camera
 	_view.from_id = _from_id
 	_view.to_id = _target_id
 	_view.from_config = _pose_config
@@ -543,6 +586,9 @@ func tick(delta: float) -> void:
 	_view.weight = _run.weight
 	if is_instance_valid(_pose_node):
 		_pose_node.set_weight(_view.weight)
+	# The Anon channel follows the edge weight every tick, so his pelvis hands the stroke over to
+	# the rider smoothly instead of jumping when the edge settles.
+	_act_body_host.apply_channel(_view)
 	_oral_turn.tick(maxf(delta, 0.0), _view, _view.weight)
 	_absorb_switches()
 	_face_tick(delta)
@@ -555,6 +601,7 @@ func tick(delta: float) -> void:
 	var completed_driver := _assets.effective_driver(_target_spec)
 	var completed_delta := _assets.effective_delta(_target_spec)
 	var completed_asset: AUTHORED = _target_asset
+	var completed_camera: Dictionary = _target_spec.camera
 	_adopt_target_config()
 	if is_instance_valid(_pose_node):
 		_pose_node.authored = completed_asset
@@ -578,11 +625,20 @@ func tick(delta: float) -> void:
 	_view.edge_id = ""
 	_view.edge_t = 0.0
 	_view.weight = 1.0
+	_view.camera = completed_camera
+	_view.to_camera = completed_camera
 	# The forward edge keeps the turn; the reverse edge returns the captured root and facing and
 	# erases the oral keys once. Both run before the target snapshot is dropped.
 	if completed_target == CATALOG.STANDING:
 		_oral_turn.restore(_view)
 	_abort_target()
+	# The edge is settled on its target: every source-owned runtime value is dropped, then the
+	# target's profile and the act-body channel install fresh. The source owner must not survive
+	# into the new pose, and the target owner (the cowgirl ride) must exist before the next steady
+	# frame.
+	_reset_pose_scope()
+	_face_rebegin = _view.contact_kind == "face"
+	_fan_out(true)
 
 
 ## Drain the switches that fired since the last tick: the contact channel moves the view's contact,
@@ -635,8 +691,8 @@ func _begin_face_contact(target_view: POSE_VIEW = null) -> void:
 	_face_driver.begin(view, _space.frame(view))
 
 
-## Whether the live face contact may move her root. The internal face-sit keeps the authored
-## seat (`follow: false`); other face rows keep the live mouth correction.
+## Whether the live face contact may move her root. A row that keeps `follow: false` holds the
+## authored seat; the internal face-sit follows the live mouth so her opening stays on it.
 func _face_follows() -> bool:
 	return bool(_view.contact.get("follow", true))
 
@@ -1041,6 +1097,12 @@ func _release_graph() -> void:
 ## One pose-change fan-out: reconcile the modifier profile and apply the `act_body`/`anon` channel;
 ## the evaluator pair is already set. Idempotent, so a steady tick installs nothing.
 func pose_changed() -> void:
+	_fan_out(false)
+
+
+## The one pose fan-out. `fresh` forces every target modifier to install from empty instead of
+## keeping a shared owner's springs and cached bones across a pose boundary.
+func _fan_out(fresh: bool) -> void:
 	if not _started:
 		return
 	var to_spec: POSE_SPEC = _registry.spec(str(_view.to_id))
@@ -1049,7 +1111,8 @@ func pose_changed() -> void:
 	var from_spec: POSE_SPEC = _registry.spec(str(_view.from_id))
 	if from_spec == null:
 		from_spec = to_spec
-	_mods.reconcile(_mods.profile_of(from_spec), _mods.profile_of(to_spec))
+	var from_profile := "" if fresh else _mods.profile_of(from_spec)
+	_mods.reconcile(from_profile, _mods.profile_of(to_spec))
 	_act_body_host.apply_channel(_view)
 
 

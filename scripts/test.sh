@@ -80,7 +80,11 @@ run_self_test() {
 	local want='^suite=support/fixtures/watchdog_hang label=[A-Z0-9_]+ checks=[0-9]+ failures=1 seconds=[0-9.]+ end=watchdog$'
 	dir="$(mktemp -d "${TMPDIR:-/tmp}/unfplap-selftest.XXXXXX")"
 	log="$dir/watchdog.out"
-	UNFPLAP_SUITE_RESULT="$dir/watchdog.result" timeout 10 godot --headless --xr-mode off \
+	# The fixture boots the project's autoloads, so it needs its own user:// like every suite: a
+	# shared data dir leaves the mod loader's per-process merge folder behind for the next run.
+	XDG_DATA_HOME="$dir/data" mkdir -p "$dir/data"
+	XDG_DATA_HOME="$dir/data" UNFPLAP_SUITE_DATA="$dir/data" \
+		UNFPLAP_SUITE_RESULT="$dir/watchdog.result" timeout 10 godot --headless --xr-mode off \
 		--path "$PROJECT_ROOT" \
 		--script res://mods/unfplap/tests/support/fixtures/watchdog_hang.gd >"$log" 2>&1 || true
 	# The fixture exits 1 by design: the watchdog's line, its failure count and its result file are

@@ -655,7 +655,9 @@ func run() -> void:
 			"the cowgirl left hand reads her right side like the standing right hand")
 		check(cowgirl_candidate.point.distance_to(standing_left.point) > 0.05,
 			"the cowgirl mapping differs from the standing same-side mapping")
-		check(cowgirl_candidate.finger.dot(standing_right.finger) < -0.5,
+		var cowgirl_flat := Vector3(cowgirl_candidate.finger.x, 0.0, cowgirl_candidate.finger.z)
+		var standing_flat := Vector3(standing_right.finger.x, 0.0, standing_right.finger.z)
+		check(cowgirl_flat.normalized().dot(standing_flat.normalized()) < -0.5,
 			"the cowgirl palm still points away from her face")
 		var elevation := rad_to_deg(asin(clampf(cowgirl_candidate.finger.normalized().y, -1.0, 1.0)))
 		check(absf(elevation - float(C.cowgirl_palm_angle_deg)) < 1.0,

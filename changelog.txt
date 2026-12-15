@@ -1,3 +1,12 @@
+v0.8.0-rc.1
+- New: press Z in a bed act to switch poses — Missionary → Cowgirl → Face-sit → Missionary — and her dialogue names the pose she is in.
+- New: the cowgirl — she rides you
+- New: the face-sit — she sits on Anon's face
+- New: a carried mare can be laid on a bed and the offer can start from your carry
+- Reworked: standing — improved glances, she breathes and shifts her weight, and her near wing folds with the lean.
+- Changed: the estrus cycle is on by default, and her month is a week of heat then normal; the two quiet days are gone.
+- Lots of minor fixes & performance improvements
+
 v0.7.2
 - cross-mod API now exposes act's progress and result through signals
 - v0.3.2 compatibility updates

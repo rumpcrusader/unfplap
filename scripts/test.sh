@@ -100,17 +100,19 @@ run_self_test() {
 	return "$status"
 }
 
-# The source smoke: boot the real game from the mod source and fail on a script or parse error.
-# The game keeps running, so the timeout exit (124) is the expected success status.
+# The source smoke: boot the real game from the mod source in its own user:// and fail on a script
+# or parse error. The mod loader leaves a per-process merge folder behind, so a shared data dir
+# makes the next boot log an engine error; the timeout exit (124) is the expected success status.
 run_smoke() {
 	local seconds="${SMOKE_SECONDS:-20}"
 	if ! python3 "$MOD_DIR/scripts/asset_pack.py" verify --root "$MOD_DIR"; then
 		printf 'Run scripts/fetch_assets.sh once in this checkout.\n' >&2
 		return 1
 	fi
-	local log_file status=0
+	local log_file status=0 data_dir
+	data_dir="$(mktemp -d "${TMPDIR:-/tmp}/unfplap-smoke-data.XXXXXX")"
 	log_file="$(mktemp "${TMPDIR:-/tmp}/unfplap-smoke.XXXXXX")"
-	if timeout "$seconds" godot --headless --xr-mode off --path "$PROJECT_ROOT" \
+	if XDG_DATA_HOME="$data_dir" timeout "$seconds" godot --headless --xr-mode off --path "$PROJECT_ROOT" \
 			-- --mod-src unfplap --skip-title >"$log_file" 2>&1; then
 		status=0
 	else
@@ -119,15 +121,18 @@ run_smoke() {
 	if grep -qE 'SCRIPT ERROR|Parse Error|Invalid|ERROR' "$log_file"; then
 		printf 'SMOKE_FAIL\n'
 		grep -E 'SCRIPT ERROR|Parse Error|Invalid|ERROR' "$log_file" | head -n 20
+		rm -rf "$data_dir"
 		rm -f "$log_file"
 		return 1
 	fi
 	if [[ "$status" -ne 0 && "$status" -ne 124 ]]; then
 		printf 'SMOKE_FAIL exit=%s\n' "$status"
 		tail -n 20 "$log_file"
+		rm -rf "$data_dir"
 		rm -f "$log_file"
 		return 1
 	fi
+	rm -rf "$data_dir"
 	rm -f "$log_file"
 	printf 'SMOKE_PASS\n'
 }

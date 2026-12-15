@@ -187,14 +187,16 @@ func _cache(sk: Skeleton3D) -> void:
 	_plants.clear()
 	for side: String in ["L", "R"]:
 		_cache_plant(sk, "pony_upperArm_" + side, "pony_lowerArm_" + side,
-			"pony_hand_" + side)
-		_cache_plant(sk, "pony_femur_" + side, "pony_tibia_" + side, "pony_hoof_" + side)
+			"pony_hand_" + side, true)
+		_cache_plant(sk, "pony_femur_" + side, "pony_tibia_" + side, "pony_hoof_" + side,
+			false)
 
 
-## Cache one leg's planted end: the two bones the solve rotates, the hoof/hand point it holds, and
-## the end's direction in the lower bone. A missing or degenerate chain is skipped.
+## Cache one leg's planted end: the two bones the solve rotates, the hoof/hand point it holds, the
+## end's direction in the lower bone, and whether it is a forehoof the front pin can release. A
+## missing or degenerate chain is skipped.
 func _cache_plant(sk: Skeleton3D, upper_name: String, lower_name: String,
-		end_name: String) -> void:
+		end_name: String, front: bool) -> void:
 	var upper := sk.find_bone(upper_name)
 	var lower := sk.find_bone(lower_name)
 	var end := sk.find_bone(end_name)
@@ -216,6 +218,7 @@ func _cache_plant(sk: Skeleton3D, upper_name: String, lower_name: String,
 		"end_in_lower": lower_g.affine_inverse() * end_g.origin,
 		"end_basis": end_g.basis,
 		"target": end_g.origin,
+		"front": front,
 	})
 
 
@@ -269,20 +272,23 @@ func _write(sk: Skeleton3D) -> void:
 		pose.origin += lift * RISE_GRADES[i]
 		pose.basis = pitch_basis * pose.basis
 		sk.set_bone_global_pose(_spine[i], pose)
-	# Only the hooves are fixed; the pelvis and spine carry the rest of her, tail included. Each leg
-	# solve bends from the moving root to its authored point.
+	# Only the hooves whose pin is on are fixed; the pelvis and spine carry the rest of her, tail
+	# included. Each leg solve bends from the moving root to its authored point.
 	_solve_legs(sk)
 
 
-## Hold each hoof at its authored point with a two-bone solve from the live root. The upper and
-## lower bones rotate; the wrist/hand and lower-leg local poses stay authored, so the hoof point
-## stays planted while the pelvis rides.
+## Hold each planted hoof at its authored point with a two-bone solve from the live root. The upper
+## and lower bones rotate; the wrist/hand and lower-leg local poses stay authored, so the hoof point
+## stays planted while the pelvis rides. The front pin can release the forehooves so they follow
+## the moving chest; the hind hooves always stay planted.
 func _solve_legs(sk: Skeleton3D) -> void:
 	for entry: Dictionary in _plants:
 		var upper: int = int(entry["upper"])
 		var lower: int = int(entry["lower"])
 		var end: int = int(entry["end"])
 		if upper < 0 or lower < 0 or end < 0:
+			continue
+		if bool(entry.get("front", false)) and not C.cowgirl_pin_front_hooves:
 			continue
 		var upper_g := sk.get_bone_global_pose(upper)
 		var shoulder := upper_g.origin
@@ -351,6 +357,8 @@ func debug_rows() -> Array[String]:
 	if sk != null and not _plants.is_empty():
 		var worst := 0.0
 		for entry: Dictionary in _plants:
+			if bool(entry.get("front", false)) and not C.cowgirl_pin_front_hooves:
+				continue
 			var end := int(entry["end"])
 			if end >= 0:
 				worst = maxf(worst,

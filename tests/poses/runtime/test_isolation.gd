@@ -192,8 +192,8 @@ func _check_transition_equals_fresh_face_sit() -> void:
 		"the face contact does not survive into missionary")
 	check_eq(back_session.view().from_contact_kind, "none",
 		"the reverse cut clears the source-contact hold")
-	check_eq(str(back_session.view().camera.get("eye", "")), "act_body",
-		"missionary keeps reading the live act-body eye")
+	check_eq(str(back_session.view().camera.get("eye", "")), "rig",
+		"missionary restores its rig camera base")
 	_check_profile(back_session, "missionary", "missionary",
 		"the reverse cut installs the missionary profile")
 	_free_bed_session(back)

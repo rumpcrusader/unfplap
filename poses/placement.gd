@@ -129,6 +129,26 @@ func refit() -> bool:
 	return true
 
 
+## Re-place the frozen bed rig for a settled pose switch. The bed start places the rig once for the
+## source pose; a target bed pose has its own live act-body eye and authored look, so the camera
+## base must move with the cut instead of staying on the previous pose's spot.
+func rebase_pose() -> bool:
+	if _bindings() == null or _bindings().player == null or _bindings().pose == null:
+		return false
+	if _family() != "bed" or not _placed or _player_pony() or WORLD.headset_view():
+		return false
+	var body: Variant = _bindings().pose.act_body()
+	if body == null or not bool(body.live()):
+		return false
+	if not _place_bed():
+		return false
+	var camera: Variant = _bindings().camera
+	if camera != null and camera.view != null:
+		camera.view.reset_bed_base()
+		camera.rebase_view()
+	return true
+
+
 ## The view-only refit: the new form's eye line and aim reach the camera, while the rig stays on
 ## the start's spot and yaw. No rig transform or velocity write happens here; the old body's pelvis
 ## handshake is cleared before the new aim.

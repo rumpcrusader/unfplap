@@ -408,6 +408,16 @@ func capture_base() -> void:
 		_base_rotation_saved = true
 
 
+## Forget the act-start camera offset at a bed pose cut. The bed eye is rig-relative, so the old
+## local x/z would shift the camera off the rig the target pose just placed.
+func reset_bed_base() -> void:
+	_base_local.x = 0.0
+	_base_local.z = 0.0
+	_applied_bob = 0.0
+	_applied_lean = 0.0
+	_applied_side = 0.0
+
+
 ## The standing camera's own base state for a fresh act. The frame writes the base aim. A resume
 ## re-enters without the camera having left the act, so the first base survives every body change.
 func prepare() -> void:

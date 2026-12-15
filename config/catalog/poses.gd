@@ -395,6 +395,13 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Ride smoothing", "How softly her seat follows the stroke.", POSES, "Cowgirl") \
 		.with_unit("s").with_step(0.01).with_range(0.01, 0.5).as_debug())
 
+	## Whether the ride holds her forehooves at their authored plant or lets them ride with the
+	## moving chest. The hind hooves stay planted either way.
+	out.append(TYPES.flag("cowgirl_pin_front_hooves", "presentation.cowgirl.pin_front_hooves",
+		"Pin front hooves",
+		"Keep her forehooves at their authored spots while she rides. Off lets the forelegs follow her chest.",
+		POSES, "Cowgirl").as_debug())
+
 	## Cowgirl-only vulva drop: a world-vertical shift of the anatomy shell while the ride runs.
 	out.append(TYPES.num("cowgirl_vulva_drop_mm", "presentation.cowgirl.vulva_drop_mm",
 		"Vulva drop",

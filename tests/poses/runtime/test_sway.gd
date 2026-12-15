@@ -440,6 +440,19 @@ func _check_ride_sway() -> void:
 		and skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.002,
 		"both hoof solves survive the pitch and torso rise")
 
+	# The front pin is a live debug choice: off releases the forehooves to the moving chest while
+	# the hind hooves keep their authored plant.
+	var pin_before: bool = C.cowgirl_pin_front_hooves
+	C._set_value("cowgirl_pin_front_hooves", false)
+	_restore_bones(skeleton, base)
+	for _i: int in 40:
+		sway.call("_process_modification_with_delta", 0.05)
+	check(skeleton.get_bone_global_pose(hand).origin.distance_to(base_hand.origin) > 0.002,
+		"front pin off lets the forehooves follow the chest")
+	check(skeleton.get_bone_global_pose(hoof).origin.distance_to(base_hoof) < 0.002,
+		"the hind hooves stay planted with the front pin off")
+	C._set_value("cowgirl_pin_front_hooves", pin_before)
+
 	# A live kiss leans the spine in the pose pass; the ride builds on that leaned base instead of
 	# resetting it, and a zero kiss lets the normal reset return.
 	_restore_bones(skeleton, base)

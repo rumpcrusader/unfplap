@@ -128,6 +128,7 @@
 			"kiss_lean_deg": 12.0,
 			"kiss_reach_cm": 0.0,
 			"palm_angle_deg": 45.0,
+			"pin_front_hooves": true,
 			"ride_pitch_deg": 0.0,
 			"ride_smoothing_s": 0.08,
 			"ride_torso_m": 0.0,

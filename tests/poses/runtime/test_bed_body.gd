@@ -475,6 +475,23 @@ func _check_bed_framing() -> void:
 	look_view.call("clamp_look")
 	check(cam.global_basis.is_equal_approx(_shot_world(frame, look_shots, "start")),
 		"the bed clamp leaves the authored look alone")
+	# A settled pose cut re-places the frozen rig on the target's live act-body eye. A stale rig
+	# spot must not survive the cut or the camera would keep the previous pose's base.
+	var floor_y := player.transform.origin.y
+	player.transform = Transform3D(player.transform.basis,
+		player.transform.origin + Vector3(0.8, 0.0, 0.8))
+	ctx.camera.view = look_view
+	check(placement.rebase_pose(), "a settled bed pose cut rebases the rig")
+	var after_eye: Variant = body.eye_transform()
+	check(after_eye is Transform3D, "the rebased bed pose has a live act-body eye")
+	if after_eye is Transform3D:
+		var target_eye := (after_eye as Transform3D).origin
+		check(near(player.global_position.x, target_eye.x)
+			and near(player.global_position.y, floor_y)
+			and near(player.global_position.z, target_eye.z),
+			"the rebased rig lands on the target eye and floor")
+		check(cam.global_position.distance_to(target_eye) < 0.01,
+			"the camera resets onto the rebased eye")
 	# The release gives the eye line back; the scene snapshot owns the spot, and the act body's own
 	# release is what puts the rig back under physics.
 	var rig_placed := player.transform

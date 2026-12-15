@@ -158,7 +158,7 @@ func _check_cowgirl_fanout() -> void:
 	session.update(0.2)
 	check(session.steady(), "the bed start settles before the cowgirl edge")
 	check(session.request(CATALOG.COWGIRL), "the cowgirl edge starts from the live missionary act")
-	check_eq(str(session.view().camera.get("eye", "")), "act_body",
+	check_eq(str(session.view().camera.get("eye", "")), "rig",
 		"the cowgirl edge holds the source missionary camera")
 	var frame := T.Tick.new()
 	frame.dt = 1.1
@@ -180,8 +180,8 @@ func _check_cowgirl_fanout() -> void:
 	frame.dt = 1.1
 	session.tick(frame)
 	check_eq(session.pose_id(), CATALOG.MISSIONARY, "the reverse edge settles on missionary")
-	check_eq(str(session.view().camera.get("eye", "")), "act_body",
-		"the reverse cut adopts the missionary act-body camera")
+	check_eq(str(session.view().camera.get("eye", "")), "rig",
+		"the reverse cut adopts the missionary rig camera")
 	_free_bed_session(made)
 
 

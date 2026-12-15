@@ -217,6 +217,10 @@ func update(dt: float) -> void:
 				_pose_id = str(_view.id)
 				_family = str(_view.family)
 				_phase = PT.Phase.STEADY
+				# The bed rig was placed for the source pose. Re-place it once on the target's
+				# own eye so the camera cut resets completely instead of keeping the old base.
+				if _placement != null:
+					_placement.rebase_pose()
 		PT.Phase.EXITING:
 			_phase_left -= maxf(dt, 0.0)
 			_tick(dt)

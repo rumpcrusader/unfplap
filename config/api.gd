@@ -65,6 +65,7 @@ var cowgirl_kiss_reach_cm: float = 0.0
 var cowgirl_kiss_lean_deg: float = 0.0
 var cowgirl_anon_lift_mm: float = 0.0
 var cowgirl_cock_pitch_deg: float = 0.0
+var cowgirl_pin_front_hooves: bool = true
 var size_group: String = ""
 var vulva_shift_mm_canon: float = 0.0
 var vulva_shift_mm_mounting: float = 0.0

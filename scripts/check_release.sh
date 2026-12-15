@@ -129,6 +129,9 @@ SUM="$PCK.sha256"
 [ -f "$PCK" ] || fail "build did not produce $PCK"
 [ -f "$SUM" ] || fail "build did not write $SUM"
 
+echo "Verifying the preflight pack matches the tree..."
+python3 scripts/pack_report.py --pck "$PCK" --strict || fail "the preflight pack does not match the tree"
+
 HASH="$(git rev-parse HEAD)"
 DEFAULT_BRANCH="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
 DEFAULT_BRANCH="${DEFAULT_BRANCH#origin/}"

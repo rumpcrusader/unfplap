@@ -68,6 +68,11 @@ jobs:
       - name: Build
         run: ./build.sh
 
+      - name: Verify pack matches the tree
+        run: |
+          pck="$(ls -1 dist/*.pck)"
+          python3 scripts/pack_report.py --pck "$pck" --strict
+
       - name: Pack report
         run: |
           pck="$(ls -1 dist/*.pck)"

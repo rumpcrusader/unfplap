@@ -3,8 +3,9 @@ extends SceneTree
 ##
 ## build.sh stages the tracked and fetched runtime tree, writes the expected file list from
 ## scripts/build_manifest.py, runs --import, then copies this script into the staging project.
-## The packer requires the packed runtime files to equal that list plus mod.built.json, rejects
-## broken import sidecars, and writes a .sha256 beside the pack. A failed check removes the pack.
+## The packer requires the packed runtime files to equal that list plus mod.built.json, carries
+## each import sidecar's `.godot/imported/` artifact at the path the sidecar names, rejects missing
+## or unreadable import data, and writes a .sha256 beside the pack. A failed check removes the pack.
 ##
 ##   godot --headless --path <stage> --script res://pack.gd -- --out FILE.pck
 
@@ -16,6 +17,9 @@ var _root_key := ""
 var _out_path := ""
 var _expected := {}
 var _packed := {}
+## The imported artifacts the sidecars declare, and those the pack actually carries.
+var _declared_imports := {}
+var _packed_imports := {}
 
 
 func _initialize() -> void:
@@ -154,6 +158,10 @@ func run() -> void:
 
 
 func _verify_manifest() -> void:
+	for rel: String in _declared_imports:
+		if not _packed_imports.has(rel):
+			fail("imported data missing from pack: %s" % rel)
+			return
 	for rel: String in _expected:
 		if not _packed.has(rel):
 			fail("required file missing from pack: %s" % rel)
@@ -199,6 +207,7 @@ func _add_import(packer: PCKPacker, logical: String, absolute: String) -> void:
 			fail("imported data is empty for %s: %s" % [logical, logical_dest])
 			return
 		imported.close()
+		_declared_imports[logical_dest.trim_prefix("res://")] = true
 		_add(packer, logical_dest, absolute_dest)
 		if _failed: return
 
@@ -226,7 +235,12 @@ func _add(packer: PCKPacker, logical: String, absolute: String) -> void:
 	if _failed: return
 	var key := logical.trim_prefix("res://")
 	if key.begins_with(".godot/"):
-		return
+		# A mounted pack reaches an imported source through this project-root cache path, so it
+		# is the one location outside the mod folder that ships; the rest of the cache does not.
+		if not key.begins_with(".godot/imported/"):
+			fail("project cache path outside .godot/imported: %s" % logical)
+			return
+		_packed_imports[key] = true
 	elif key.begins_with(_root_key + "/"):
 		_packed[key.trim_prefix(_root_key + "/")] = true
 	else:

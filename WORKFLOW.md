@@ -84,8 +84,8 @@ scripts/pack_report.py --pck dist/unfplap-<version>.pck
 ```
 
 With no argument the same tool reports the source tree, `--scope` picks `shipped`, `non-shipped` or
-`total`, and `--format markdown` is for a job summary. The report is not a gate; see
-`docs/quality.md`.
+`total`, and `--format markdown` is for a job summary. `--strict` turns the diff into a failure; the
+release check and the CI build both run it, and `docs/quality.md` has the rule.
 
 - `res://tools/modding/build_mod.gd` is not a release path: it ignores `.pckignore` and recurses
   the whole mod folder. Use `build.sh` for anything you ship.

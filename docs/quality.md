@@ -105,17 +105,18 @@ prompt, not a gate.
 
 ## Pack report
 
-The pack report says what ships and how big it is. It is a report, not a gate: no gate script runs
-it, and only its strict mode turns a pack diff into a failure. A tree report counts source bytes, a
-pack report counts packed bytes, where imported textures and audio appear as their imported
-artifacts.
+The pack report says what ships and how big it is. Its strict mode is what turns a pack diff into a
+failure, and the release check and the CI build both run that mode before a pack can ship; the
+default report stays advisory. A tree report counts source bytes, a pack report counts packed bytes,
+where imported textures and audio appear as their imported artifacts.
 
 Code lines still carry code after a comment is removed, so blank lines and comment blocks do not
 count, and the stripping is string-aware. Sizes are printed per language family, with a binary and
 sidecar split, and no other section repeats a size.
 
-The report's own self-test runs in the source-checks CI job, and the build job appends the report to
-the run's summary, so every run shows the composition of the pack it produced.
+The report's own self-test runs in the source-checks CI job. The build job requires a clean strict
+diff and appends the report to the run's summary, so every run shows the composition of the pack it
+produced and a pack that drifts from the tree fails before release.
 
 ## Perf report
 

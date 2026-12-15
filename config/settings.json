@@ -96,7 +96,7 @@
 		"act_speech_feel": false,
 		"anatomy_fluid": true,
 		"anatomy_holes": true,
-		"anatomy_oral": false,
+		"anatomy_oral": true,
 		"body_coat_deform": true,
 		"captions_on_top": true,
 		"caress_debug": false,
@@ -123,15 +123,15 @@
 	"perf_mode": "none",
 	"presentation": {
 		"cowgirl": {
-			"anon_lift_mm": 20.0,
-			"cock_pitch_deg": 0.0,
-			"kiss_lean_deg": 12.0,
+			"anon_lift_mm": 2.0,
+			"cock_pitch_deg": 15.0,
+			"kiss_lean_deg": 5.0,
 			"kiss_reach_cm": 0.0,
-			"palm_angle_deg": 45.0,
+			"palm_angle_deg": 60.0,
 			"pin_front_hooves": true,
 			"ride_pitch_deg": 0.0,
 			"ride_smoothing_s": 0.08,
-			"ride_torso_m": 0.0,
+			"ride_torso_m": 0.02,
 			"vulva_drop_mm": 0.0
 		},
 		"missionary": {
@@ -183,7 +183,7 @@
 				"royal": 1.06,
 				"same height": 1.0
 			},
-			"camera_forward_m": 0.0,
+			"camera_forward_m": 0.05,
 			"camera_pitch_deg": -6.0,
 			"chin_up_deg": 30.0,
 			"gap_offset_m": 0.15,

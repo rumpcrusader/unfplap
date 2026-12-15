@@ -53,8 +53,8 @@ func _check_shipped() -> void:
 		"the bed face-sit keeps the bed placement")
 	check(facesit != null and facesit.driver == "poses/defs/bed_facesit.gd",
 		"the bed face-sit owns its head recipe")
-	check(missionary != null and str(missionary.camera.get("eye", "")) == "rig",
-		"missionary keeps the placed rig camera base")
+	check(missionary != null and str(missionary.camera.get("eye", "")) == "act_body",
+		"missionary reads the live act body eye")
 	check(facesit != null and str(facesit.camera.get("eye", "")) == "act_body",
 		"the bed face-sit reads the live act body eye")
 	check(facesit != null and not bool(facesit.contact.get("follow", true)),

@@ -12,6 +12,11 @@ func _init() -> void:
 	_bed.kiss_lean = true
 
 
+## Debug only: the torso-lean angle the last overlay pass applied.
+func debug_kiss_lean_deg() -> float:
+	return _bed.debug_lean_deg
+
+
 func splits_base() -> bool:
 	return _bed.splits_base()
 

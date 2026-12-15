@@ -242,27 +242,12 @@ static func declarations() -> Array[TYPES.Declaration]:
 		.with_unit("×").with_step(0.05) \
 		.as_debug())
 
-	## Lateral radius of the coat cut behind the opening, as a share of the lip radius; keep it
-	## at or below one so the cut stays under the lips, and zero turns the cut off.
-	out.append(TYPES.num("coat_hole", "anatomy.coat_hole",
-		"Coat hole width",
-		"Lateral radius of the ellipse cut out of the body coat behind the vulva opening, as a share of the measured lip radius. Keep it at or below 1 so the cut stays under the lips; 0 turns the cut off.", ANATOMY, "Holes") \
-		.with_unit("×").with_step(0.01) \
-		.as_debug())
-
-	## Vertical radius of the coat cut, as a share of the lip radius.
-	out.append(TYPES.num("coat_hole_height", "anatomy.coat_hole_height",
-		"Coat hole height",
-		"Vertical radius of the coat cut, as a share of the measured lip radius. The lips reach further up and down than they do sideways, so this sits above the width; matching the width makes the cut round.", ANATOMY, "Holes") \
-		.with_unit("×").with_step(0.01) \
-		.as_debug())
-
-	## How far behind the opening the cut reaches; keep it shorter than the inner cavity.
-	## The coat reads it into its ring field with no code default.
-	out.append(TYPES.num("coat_hole_depth_mm", "anatomy.coat_hole_depth_mm",
-		"Coat hole depth",
-		"How far behind the vulva opening the coat cut reaches. Keep it shorter than the anatomy's inner cavity.", ANATOMY, "Holes") \
-		.with_unit("mm").with_step(1.0) \
+	## The computed cut follows the lip band's own rim. The margin nudges the coat edge in or out
+	## under the lips without changing the opening's shape.
+	out.append(TYPES.num("coat_cut_margin_mm", "anatomy.coat_cut_margin_mm",
+		"Coat cut margin",
+		"How far the computed coat cut extends past the lip band. Positive keeps the coat edge under the lip, negative shrinks it.", ANATOMY, "Holes") \
+		.with_unit("mm").with_step(0.1).with_range(-2.0, 3.0) \
 		.as_debug())
 
 	## Scales the no-jiggle zone around the vulva; zero turns the zone off and the coat wobbles

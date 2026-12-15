@@ -37,7 +37,7 @@ func spec() -> Dictionary:
 		"settings_group": "missionary",
 		"anon": {"mode": "act_body", "profile": "missionary"},
 		"contact": {"kind": "opening", "trims": "missionary"},
-		"camera": {"eye": "rig"},
+		"camera": {"eye": "act_body"},
 		"hands": {"path": "missionary"},
 		"afterglow": {"close_window": false},
 		"presentation": {"lean": "missionary"},

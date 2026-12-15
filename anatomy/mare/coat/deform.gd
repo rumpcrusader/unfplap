@@ -212,6 +212,13 @@ func tick() -> void:
 			body_to_anatomy.affine_inverse())
 
 
+## Re-publish the cut profile during a shape tween. The visibility poll is too coarse for a wink:
+## the lips can open past a cut that is still on its closed shape, which leaves the body showing
+## through the pink interior.
+func refresh_cut() -> void:
+	_apply_uniforms()
+
+
 ## Debug-only rings for the still zone.
 func debug_tick() -> void:
 	if not is_instance_valid(_zone_debug):
@@ -415,13 +422,19 @@ func _apply_uniforms() -> void:
 	spread = 1.0 + (spread - 1.0) * C.coat_spread
 	var reach := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.1, 0.02 / scale)
 	var depth := (spread - 1.0) * VULVA_RELIEF_M / scale
-	var hole: float = maxf(C.coat_hole, 0.0)
-	var hole_height: float = maxf(C.coat_hole_height, 0.0)
-	var hole_radius: float = lip * hole
-	var hole_vertical: float = lip * hole_height
-	var hole_depth: float = maxf(C.coat_hole_depth_mm, 0.0) / 1000.0 / scale
-	var hole_front: float = 0.01 / scale
-	var hole_open: float = 1.0 if mesh.is_visible_in_tree() else 0.0
+	var hole_target := float(shapes.hole_target())
+	var margin := C.coat_cut_margin_mm / 1000.0 / scale
+	var hull := GEOMETRY.vulva_lip_hull(mesh.mesh as ArrayMesh,
+		float(shapes.closed_amount()), float(shapes.wink_amount()))
+	var profile := GEOMETRY.vulva_rim_profile(hull,
+		Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
+		lip, hole_target, C.lip_vertical, margin)
+	var profile_ok := not profile.is_empty()
+	if not profile_ok:
+		# A mesh without the band tags still has to give the fixed-size uniform a valid array;
+		# the open gate stays off so nothing is cut.
+		profile.resize(GEOMETRY.COAT_PROFILE_BINS)
+	var hole_open: float = 1.0 if mesh.is_visible_in_tree() and profile_ok else 0.0
 	var still_centre := GEOMETRY.WINKING_OPENING \
 		+ Vector3.UP * (C.still_height_mm / 1000.0 / scale)
 	var still_radius := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.3,
@@ -444,7 +457,7 @@ func _apply_uniforms() -> void:
 	# Every material takes the same values, so the set is compared once. A poll that did not move
 	# the shape, the pose scale or the visibility writes no parameter at all.
 	var values := _uniform_values
-	values.resize(23)
+	values.resize(20)
 	values[0] = anal_centre
 	values[1] = anal_scale
 	values[2] = BODY_ANAL_REACH / scale
@@ -456,18 +469,15 @@ func _apply_uniforms() -> void:
 	values[8] = spread
 	values[9] = reach
 	values[10] = depth
-	values[11] = hole_radius
-	values[12] = hole_vertical
-	values[13] = Vector3.UP
-	values[14] = hole_depth
-	values[15] = hole_front
-	values[16] = hole_open
-	values[17] = still_centre
-	values[18] = still_radius
-	values[19] = Vector3.RIGHT
-	values[20] = Vector3.UP
-	values[21] = still_oval
-	values[22] = still_fade
+	values[11] = profile
+	values[12] = margin
+	values[13] = hole_open
+	values[14] = still_centre
+	values[15] = still_radius
+	values[16] = Vector3.RIGHT
+	values[17] = Vector3.UP
+	values[18] = still_oval
+	values[19] = still_fade
 	if _uniforms_valid and values == _last_uniforms:
 		return
 	_last_uniforms = values.duplicate()
@@ -487,11 +497,8 @@ func _apply_uniforms() -> void:
 		material.set_shader_parameter("body_coat_vulva_scale", spread)
 		material.set_shader_parameter("body_coat_vulva_reach", reach)
 		material.set_shader_parameter("body_coat_vulva_depth", depth)
-		material.set_shader_parameter("body_coat_vulva_hole", hole_radius)
-		material.set_shader_parameter("body_coat_vulva_hole_height", hole_vertical)
-		material.set_shader_parameter("body_coat_vulva_hole_up", Vector3.UP)
-		material.set_shader_parameter("body_coat_vulva_hole_depth", hole_depth)
-		material.set_shader_parameter("body_coat_vulva_hole_front", hole_front)
+		material.set_shader_parameter("body_coat_vulva_rim", profile)
+		material.set_shader_parameter("body_coat_vulva_rim_margin", margin)
 		material.set_shader_parameter("body_coat_vulva_hole_open", hole_open)
 		material.set_shader_parameter("body_coat_still_centre", still_centre)
 		material.set_shader_parameter("body_coat_still_radius", still_radius)

@@ -242,6 +242,11 @@ func _apply(delta: float) -> void:
 	_write(sk, weight, true)
 
 
+## Debug only: the cowgirl torso-lean angle the last driver pass applied.
+func debug_kiss_lean_deg() -> float:
+	return _from_driver_obj.debug_kiss_lean_deg() if _from_driver_obj != null else 0.0
+
+
 ## Re-apply the pose outside the modifier pass, after every other writer of the frame. The
 ## renderer sees this write; `amount` still advances only in the modifier pass.
 func apply_render(sk: Skeleton3D) -> void:

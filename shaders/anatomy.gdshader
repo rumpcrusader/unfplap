@@ -190,7 +190,13 @@ void fragment() {
 	// The shaft already fills the opening. Pulling the inner wall toward the camera while the cock
 	// is present drew the pink interior over the shaft; the pull belongs to the empty opening only.
 	float shaft_in = step(0.0001, shaft_length);
-	vec3 pulled = VERTEX + VIEW * (cut_depth * inside * rear_face * (1.0 - shaft_in));
+	// The depth pull belongs to the recessed inner wall only. The folds (alpha 1) and the clit
+	// (alpha 0.5) are real surfaces: pulling them by the same 7 cm put them through the outer skin
+	// and each other. They keep the rasterizer's true depth. Write DEPTH every fragment: a
+	// conditional write leaves the other surfaces with an undefined depth and hides the mesh.
+	float cut_weight = 1.0 - step(0.25, COLOR.a);
+	float cut = cut_depth * inside * rear_face * (1.0 - shaft_in) * cut_weight;
+	vec3 pulled = VERTEX + VIEW * cut;
 	vec4 clip = PROJECTION_MATRIX * vec4(pulled, 1.0);
 	DEPTH = clip.z / clip.w;
 

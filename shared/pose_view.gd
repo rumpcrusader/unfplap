@@ -58,8 +58,10 @@ var public_pose := false
 var offerable := false
 
 # The only values that change per tick: the contact kind, its target, the facing basis and the
-# glance's torso turn.
+# glance's torso turn. `from_contact_kind` holds the source contact through a pose edge, so the
+# camera does not adopt the target's face/opening rule before the cut.
 var contact_kind := "none"
+var from_contact_kind := "none"
 var contact_target := Vector3.INF
 var facing := Basis.IDENTITY
 var facing_amount := 0.0
@@ -69,6 +71,8 @@ var glance_turn := 0.0
 var glance_face := 0.0
 ## The bed kiss's eased weight, 0..1. The camera writes it; the cowgirl torso lean reads it.
 var kiss_amount := 0.0
+## Debug only: the torso-lean angle the last pose pass applied; the Show data row reads it.
+var debug_kiss_lean_deg := 0.0
 
 ## The live space the authored pose is rendered in, or null outside a pose.
 var bed_frame: Variant = null
@@ -110,6 +114,7 @@ func fill(spec: Variant, config: Dictionary) -> void:
 	edge_id = ""
 	edge_t = 0.0
 	pose_state = STEADY
+	from_contact_kind = "none"
 
 
 ## Reset every field without allocating a new dictionary and without touching the live config's
@@ -145,11 +150,13 @@ func clear() -> void:
 	public_pose = false
 	offerable = false
 	contact_kind = "none"
+	from_contact_kind = "none"
 	contact_target = Vector3.INF
 	facing = Basis.IDENTITY
 	facing_amount = 0.0
 	glance_turn = 0.0
 	glance_face = 0.0
 	kiss_amount = 0.0
+	debug_kiss_lean_deg = 0.0
 	bed_frame = null
 	authored = null

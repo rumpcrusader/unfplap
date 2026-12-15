@@ -171,6 +171,7 @@ func _sync_pose_live() -> void:
 		_pose_node.contact_kind = str(_view.contact_kind)
 		_pose_node.glance_turn = float(_view.glance_turn)
 		_pose_node.kiss_amount = float(_view.kiss_amount)
+		_view.debug_kiss_lean_deg = _pose_node.debug_kiss_lean_deg()
 		_pose_node.satisfaction = _satisfaction_level()
 		_pose_node.breath_clock = _breath_clock
 
@@ -334,6 +335,7 @@ func _begin(start: PT.PoseStart) -> bool:
 ## profiles and the config cross the boundary.
 func _reset_pose_scope() -> void:
 	_view.contact_target = Vector3.INF
+	_view.from_contact_kind = "none"
 	_view.facing = Basis.IDENTITY
 	_view.facing_amount = 0.0
 	_view.glance_turn = 0.0
@@ -558,8 +560,12 @@ func _reason(code: String, target_id: String) -> String:
 ## The transition view: target identity and profiles from `fill()`, the from/to sides and the live
 ## edge clock. The live config is the from side and the target snapshot the to side.
 func _fill_transition_view() -> void:
+	var from_contact := str(_view.contact_kind)
 	_view.fill(_target_spec, _pose_config)
-	# The edge holds the source camera block and shot asset; only the cut adopts the target camera.
+	# The edge holds the source camera block, shot asset and contact rule; only the cut adopts
+	# the target camera. Without the source contact, a face-sit edge would flip its camera path
+	# before the pose itself cut.
+	_view.from_contact_kind = from_contact
 	var from_spec: POSE_SPEC = _registry.spec(_from_id)
 	if from_spec != null:
 		_view.camera = from_spec.camera

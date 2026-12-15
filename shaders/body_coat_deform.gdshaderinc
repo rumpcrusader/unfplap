@@ -22,9 +22,10 @@ uniform vec3 body_coat_anal_out = vec3(0.0, 0.0, 1.0);
 uniform float body_coat_anal_depth = 0.0;
 uniform float body_coat_anal_hole_reach = 0.0;
 
-// Anatomy-local fragment position, written before the deform. The fragment `VERTEX` built-in is
-// view space, so the vulva cut tests this instead.
+// Anatomy-local fragment position and normal, written before the deform. The fragment `VERTEX`
+// built-in is view space, so the vulva cut tests these instead.
 varying vec3 body_coat_vertex;
+varying vec3 body_coat_normal;
 
 uniform vec3 body_coat_vulva_centre = vec3(0.0, 0.548, 0.292);
 uniform vec3 body_coat_vulva_out = vec3(0.0, 0.0, 1.0);
@@ -32,18 +33,12 @@ uniform float body_coat_vulva_scale = 1.0;
 uniform float body_coat_vulva_reach = 0.04;
 uniform float body_coat_vulva_depth = 0.0;
 // The anatomy shell is pushed slightly into the coat, so the closed lips would otherwise show the
-// body surface behind them. Cut the coat away inside the lip ring, down to the anatomy's closed
-// inner cavity. The cut is an ellipse in the anatomy-local frame: `hole` is its lateral radius and
-// `hole_height` its vertical one, so the lips stay covered top and bottom. `hole_open` is 0 while
-// the anatomy mesh is hidden.
-uniform float body_coat_vulva_hole = 0.0;
-uniform float body_coat_vulva_hole_height = 0.0;
-uniform vec3 body_coat_vulva_hole_up = vec3(0.0, 1.0, 0.0);
-uniform float body_coat_vulva_hole_depth = 0.025;
-uniform float body_coat_vulva_hole_front = 0.01;
+// body surface behind them. Cut the coat away inside the lip band's own rim, whose 64 radial
+// samples come from the mesh rather than an ellipse. The profile follows the opening solve, and
+// `margin` keeps the edge just under the outer lip. `hole_open` is 0 while the mesh is hidden.
+uniform float body_coat_vulva_rim[64];
+uniform float body_coat_vulva_rim_margin = 0.0;
 uniform float body_coat_vulva_hole_open = 0.0;
-// The coat may bulge a little in front of the opening plane; keep a small front margin. The depth
-// limit keeps the cut from reaching the far side of the body.
 uniform vec3 body_coat_still_centre = vec3(0.0);
 uniform float body_coat_still_radius = 0.0;
 // The still zone is an ellipsoid in the anatomy-local frame. `oval` is the vertical half-axis as
@@ -67,29 +62,31 @@ float body_coat_still_mask(vec3 vertex, vec3 centre, float radius) {
 	return smoothstep(1.0 - fade, 1.0, length(q));
 }
 
-// True when the coat fragment is inside the vulva opening's cavity: inside the lip ring's ellipse,
-// from a small margin in front of the opening plane to the configured depth behind it. The two
-// radii are the lateral and the vertical half-axes; the vertical axis of `body_coat_vulva_hole_up`
-// is projected into the opening plane, and the lateral one completes the frame.
-bool body_coat_vulva_cut(vec3 vertex) {
-	if (body_coat_vulva_hole_open < 0.5 || body_coat_vulva_hole <= 0.0
-			|| body_coat_vulva_hole_height <= 0.0) {
+// True when a front-facing coat fragment falls inside the vulva lip band's rim profile. Her far
+// side is kept by facing, not by a depth plane: the open band reaches further up and down than
+// any fixed depth window covered, so the body surface behind it used to survive and show through.
+bool body_coat_vulva_cut(vec3 vertex, vec3 normal) {
+	if (body_coat_vulva_hole_open < 0.5) {
 		return false;
 	}
 	vec3 d = vertex - body_coat_vulva_centre;
 	vec3 out_axis = normalize(body_coat_vulva_out);
-	float depth = dot(d, out_axis);
-	if (depth > body_coat_vulva_hole_front || depth < -body_coat_vulva_hole_depth) {
+	if (dot(normalize(normal), out_axis) <= 0.05) {
 		return false;
 	}
-	vec3 lateral = d - out_axis * depth;
-	vec3 up_projected = body_coat_vulva_hole_up
-		- out_axis * dot(body_coat_vulva_hole_up, out_axis);
+	vec3 lateral = d - out_axis * dot(d, out_axis);
+	vec3 up_projected = vec3(0.0, 1.0, 0.0)
+		- out_axis * dot(vec3(0.0, 1.0, 0.0), out_axis);
 	vec3 up_axis = normalize(up_projected);
 	vec3 right_axis = normalize(cross(up_axis, out_axis));
-	vec2 q = vec2(dot(lateral, right_axis) / body_coat_vulva_hole,
-		dot(lateral, up_axis) / body_coat_vulva_hole_height);
-	return dot(q, q) < 1.0;
+	vec2 q = vec2(dot(lateral, right_axis), dot(lateral, up_axis));
+	float angle = atan(q.y, q.x);
+	float slot = mod((angle + PI) * (64.0 / 6.28318530718), 64.0);
+	int i = int(floor(slot));
+	int j = (i + 1) % 64;
+	float rim = mix(body_coat_vulva_rim[i], body_coat_vulva_rim[j], fract(slot))
+		+ body_coat_vulva_rim_margin;
+	return length(q) < rim;
 }
 
 vec3 body_coat_deform(vec3 posed) {

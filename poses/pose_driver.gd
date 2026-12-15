@@ -27,3 +27,8 @@ func apply_overlay(_rig, _sk: Skeleton3D, _weight: float, _state: Dictionary) ->
 ## The procedural delta that follows a base; only a delta driver overrides it.
 func apply_delta(_rig, _sk: Skeleton3D, _weight: float, _state: Dictionary) -> void:
 	pass
+
+
+## Debug only: the last torso-lean angle this driver applied; zero for drivers without one.
+func debug_kiss_lean_deg() -> float:
+	return 0.0

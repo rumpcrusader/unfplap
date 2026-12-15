@@ -559,31 +559,37 @@ func _check_facesit_driver() -> void:
 
 ## The cowgirl kiss lean is a torso hinge before the gaze solve: a full kiss rotates the spine
 ## toward Anon's mouth, zero leaves it alone, the debug setting zero disables it, and the
-## missionary driver never takes it.
+## missionary driver never takes it. The skeleton is yawed like her bed placement, so the hinge
+## proves it maps the bed-space axis into her skeleton instead of rotating around a world axis.
 func _check_cowgirl_kiss_lean() -> void:
 	var made := _graph()
 	var sk: Skeleton3D = made["sk"]
 	var pose_node: Node = made["pose_node"]
+	sk.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
 	pose_node.call("apply_render", sk)
 	pose_node.call("set_pose", POSE.COWGIRL_PATH, POSE.COWGIRL_PATH, "", "", {}, {})
 	var driver: Variant = pose_node.driver_objects.get(POSE.COWGIRL_PATH)
 	check(driver is DRIVER, "the cowgirl recipe loads from the driver table")
 	var spine := sk.find_bone("pony_spine1")
 	var config: Dictionary = CATALOG.defaults(CATALOG.MISSIONARY)
+	var look_point := Vector3(0.0, 0.0, 1.0)
 	var state := {
-		"look_point": Vector3(0.0, 0.0, 1.0),
+		"look_point": look_point,
 		"kiss_amount": 0.0,
 		"bed_frame": Transform3D.IDENTITY,
 		"config": config,
 	}
 	var lean_before := float(C.cowgirl_kiss_lean_deg)
 	driver.apply_overlay(pose_node._rig, sk, 1.0, state)
-	var base := sk.get_bone_global_pose(spine).basis
+	var before := sk.global_transform * sk.get_bone_global_pose(spine)
 	state["kiss_amount"] = 1.0
 	driver.apply_overlay(pose_node._rig, sk, 1.0, state)
-	var leaned := sk.get_bone_global_pose(spine).basis
-	check(base.get_rotation_quaternion().angle_to(leaned.get_rotation_quaternion()) > 0.01,
-		"a full cowgirl kiss leans her torso toward Anon")
+	var after := sk.global_transform * sk.get_bone_global_pose(spine)
+	var delta := (after.basis * before.basis.inverse()).get_rotation_quaternion()
+	var expected := Vector3.UP.cross((look_point - before.origin).normalized()).normalized()
+	check(delta.get_angle() > 0.01, "a full cowgirl kiss leans her torso toward Anon")
+	check(absf(delta.get_axis().dot(expected)) > 0.99,
+		"the kiss hinge stays on the bed-space axis after the skeleton is yawed")
 	sk.set_bone_global_pose(spine, Transform3D(Basis.IDENTITY, sk.get_bone_global_pose(spine).origin))
 	C._set_value("cowgirl_kiss_lean_deg", 0.0)
 	driver.apply_overlay(pose_node._rig, sk, 1.0, state)

@@ -200,6 +200,9 @@ func debug_gaze_rows() -> Array[String]:
 	if node != null:
 		look = node.look_point
 	out.append("look_point=%s" % str(look))
+	if node != null and view != null:
+		out.append("pose kiss=%.2f kiss_lean=%.1f°" % [
+			float(node.kiss_amount), float(view.debug_kiss_lean_deg)])
 	var eye := Vector3.INF
 	if _session != null and _session._act_body_host != null:
 		var value: Variant = _session._act_body_host.eye_transform()

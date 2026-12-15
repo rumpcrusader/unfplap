@@ -821,6 +821,22 @@ func _check_face_shots() -> void:
 	view.call("tick")
 	check(game_view.global_position.is_equal_approx(start_at),
 		"the face-sit camera returns to the authored point on the pullback")
+	# An edge keeps the source face rule: a face-sit leaving for a bed pose does not adopt the
+	# target opening path before the cut, and a bed pose entering the face-sit does not pre-flip.
+	ctx.pose_view.pose_state = VIEW.TRANSITIONING
+	ctx.pose_view.from_contact_kind = "face"
+	ctx.pose_view.contact_kind = "opening"
+	ctx.pose_view.contact = {"kind": "opening"}
+	check(bool(view.call("_face_contact")),
+		"a face-sit edge holds its source face camera rule")
+	ctx.pose_view.from_contact_kind = "opening"
+	ctx.pose_view.contact_kind = "face"
+	ctx.pose_view.contact = {"kind": "face"}
+	check(not bool(view.call("_face_contact")),
+		"a bed edge holds its source non-face camera rule")
+	ctx.pose_view.pose_state = VIEW.STEADY
+	check(bool(view.call("_face_contact")),
+		"the cut adopts the target face contact")
 	ctx.pose = null
 	root.remove_child(body)
 	body.free()

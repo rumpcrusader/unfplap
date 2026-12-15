@@ -13,6 +13,8 @@ var hold_head := false
 ## The cowgirl's kiss lean: her torso hinge follows the kiss amount before the gaze re-aims the
 ## neck and head. Other bed poses keep it off.
 var kiss_lean := false
+## Debug only: the last torso-lean angle this overlay applied.
+var debug_lean_deg := 0.0
 
 
 ## This recipe splits its base from its overlays, so a pose with a delta keeps base, delta, overlay.
@@ -68,6 +70,7 @@ func _apply_contact_offset(sk: Skeleton3D, weight: float, state: Dictionary) -> 
 ## calls this after the blended base; the single path calls it from `apply()`.
 func apply_overlay(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> void:
 	_config = state.get("config", {})
+	debug_lean_deg = 0.0
 	if hold_head:
 		return
 	var pulse := 1.0 if bool(state.get("climaxing", false)) else _nuzzle_pulse(float(state.get("clock", 0.0)))
@@ -107,14 +110,19 @@ func _lean_into_kiss(_rig, sk: Skeleton3D, weight: float, state: Dictionary,
 		if frame_up.length_squared() > 0.5:
 			up = frame_up
 	var direction := to.normalized()
-	var axis := up.cross(direction)
-	if axis.length_squared() < 0.000001:
+	# The hinge axis is built from world/bed vectors, but the global bone pose is in skeleton
+	# space. Without this inverse, a posed or yawed mare hinges around the bed's axis as if it were
+	# her own and leans sideways instead of toward the mouth.
+	var axis_world := up.cross(direction)
+	if axis_world.length_squared() < 0.000001:
 		return
+	var axis := (sk.global_basis.inverse() * axis_world).normalized()
 	var angle := minf(deg_to_rad(max_deg), up.angle_to(direction)) * amount
 	if angle <= 0.0001:
 		return
+	debug_lean_deg = rad_to_deg(angle)
 	var pose := sk.get_bone_global_pose(spine)
-	pose.basis = Basis(axis.normalized(), angle) * pose.basis
+	pose.basis = Basis(axis, angle) * pose.basis
 	sk.set_bone_global_pose(spine, pose)
 
 

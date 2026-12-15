@@ -75,6 +75,36 @@ func run() -> void:
 	check(is_equal_approx(GEOMETRY.stable_lip_radius(0.030), 0.030),
 		"a nearby measured lip radius is kept")
 
+	# The coat cut follows the lip band's own contour. The synthetic band is a long teardrop with
+	# one off-band point and one anal-ring point; both must stay out of the hull, and the live
+	# opening must widen the rim instead of leaving a fixed oval behind.
+	var profile_mesh := _profile_mesh()
+	var profile_hull := GEOMETRY.vulva_lip_hull(profile_mesh)
+	check(profile_hull.size() >= 3, "the lip band yields a closed cut hull")
+	var hull_min := Vector2(INF, INF)
+	var hull_max := Vector2(-INF, -INF)
+	for point: Vector2 in profile_hull:
+		hull_min.x = minf(hull_min.x, point.x)
+		hull_min.y = minf(hull_min.y, point.y)
+		hull_max.x = maxf(hull_max.x, point.x)
+		hull_max.y = maxf(hull_max.y, point.y)
+	check(hull_max.y < GEOMETRY.VULVA_TOP_Y, "the hull leaves the anal ring out")
+	check(hull_min.x >= -0.0142 and hull_max.x <= 0.0142,
+		"the hull leaves off-band vertices out")
+	var centre := Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y)
+	var rest_profile := GEOMETRY.vulva_rim_profile(profile_hull, centre, 0.018, 0.0, 1.0, 0.0)
+	check(rest_profile.size() == GEOMETRY.COAT_PROFILE_BINS,
+		"the cut profile has one radius per bin")
+	check(rest_profile[32] > 0.012 and rest_profile[32] < 0.016,
+		"the side rim follows the lip band")
+	check(rest_profile[47] > 0.04, "the top rim reaches the lip band's long axis")
+	var opened_profile := GEOMETRY.vulva_rim_profile(profile_hull, centre, 0.018, 0.030, 1.0, 0.0)
+	check(opened_profile[32] > rest_profile[32], "the cut widens with the act's opening")
+	check(opened_profile[47] > rest_profile[47], "the cut follows the vertical band solve")
+	var margined := GEOMETRY.vulva_rim_profile(profile_hull, centre, 0.018, 0.0, 1.0, 0.001)
+	check(margined[32] > rest_profile[32] + 0.0008,
+		"the cut margin moves the rim under the lip")
+
 	# The refined mare bits mesh leaves the default resting mesh alone and masks the anal rim out
 	# of the authored `closed` shape.
 	var wink_scene: PackedScene = load(ANATOMY.MARE_BITS_PATH)
@@ -103,6 +133,24 @@ func run() -> void:
 		if anal_index >= 0:
 			check((ref_closed[anal_index] - ref_base[anal_index]).length() < 0.0001,
 				"the anal rim no longer winks")
+
+		# The live coat cut follows the authored closed shape at rest and the wider open band
+		# during a wink or act, so the closed cut does not expose the anatomy's outer skin.
+		var open_hull := GEOMETRY.vulva_lip_hull(refined_mesh, 0.0)
+		var closed_hull := GEOMETRY.vulva_lip_hull(refined_mesh, 1.0)
+		var open_x := 0.0
+		var open_y := -INF
+		var closed_x := 0.0
+		var closed_y := -INF
+		for point: Vector2 in open_hull:
+			open_x = maxf(open_x, point.x)
+			open_y = maxf(open_y, point.y)
+		for point: Vector2 in closed_hull:
+			closed_x = maxf(closed_x, point.x)
+			closed_y = maxf(closed_y, point.y)
+		check(open_x > closed_x + 0.002, "the closed cut is narrower than the open band")
+		check(open_y > closed_y + 0.002, "the closed cut is shorter than the open band")
+		check(closed_y < GEOMETRY.VULVA_TOP_Y, "the closed cut leaves the anal ring out")
 
 		# The clitoris island carries its own open and hood shapes, so the drive can keep it
 		# hooded apart from the lips. The shapes are the authored closed form, its inverse and the
@@ -378,7 +426,11 @@ func run() -> void:
 		check(patched.code.contains(
 			"body_coat_vertex = (body_coat_anatomy_inverse * vec4(VERTEX, 1.0)).xyz;"),
 			"the patch records the anatomy-local coat position")
-		check(patched.code.contains("body_coat_vulva_cut(body_coat_vertex)"),
+		check(patched.code.contains(
+			"body_coat_normal = mat3(body_coat_anatomy_inverse) * NORMAL;"),
+			"the patch records the anatomy-local coat normal")
+		check(patched.code.contains(
+			"body_coat_vulva_cut(body_coat_vertex, body_coat_normal)"),
 			"the patch cuts the coat inside the vulva opening")
 		check(patched.code.contains("res://addons/cel-shader/includes/base-cel-shader.gdshaderinc"),
 			"the patch makes the cel includes absolute")
@@ -406,10 +458,11 @@ func run() -> void:
 			"the near patch adds the body entry mask")
 		check(near_patched.code.contains("body_coat_deform(body_coat_posed)"),
 			"the near patch swaps in the coat deform")
-		check(near_patched.code.contains("body_coat_vulva_cut(body_coat_vertex)"),
+		check(near_patched.code.contains(
+			"body_coat_vulva_cut(body_coat_vertex, body_coat_normal)"),
 			"the near patch cuts the body entry")
 		check(near_patched.code.contains(
-			"body_coat_entry[pal] > 0.5 && body_coat_vulva_cut(body_coat_vertex)"),
+			"body_coat_entry[pal] > 0.5 && body_coat_vulva_cut(body_coat_vertex, body_coat_normal)"),
 			"the near cut is gated on the body palette entry")
 	var unpatched := Shader.new()
 	unpatched.code = "shader_type spatial;"
@@ -434,7 +487,8 @@ func run() -> void:
 		var real_patch := COAT_PATCH.patched(source)
 		check(real_patch != null, "the real coat shader compiles")
 		if real_patch != null:
-			check(real_patch.code.contains("body_coat_vulva_cut(body_coat_vertex)"),
+			check(real_patch.code.contains(
+				"body_coat_vulva_cut(body_coat_vertex, body_coat_normal)"),
 				"the real coat shader carries the vulva cut")
 			compiled.shader = real_patch
 	var near_pony := NearCoatPony.new()
@@ -499,6 +553,17 @@ func run() -> void:
 	near_coat.call("_apply_uniforms")
 	check(not is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
 		"a changed shape is rewritten on the next poll")
+	near_mesh.mesh = _profile_mesh()
+	coat_shapes.set_mesh(near_mesh)
+	near_coat.call("_apply_uniforms")
+	var rim: Variant = palette.get_shader_parameter("body_coat_vulva_rim")
+	check(rim is PackedFloat32Array
+		and (rim as PackedFloat32Array).size() == GEOMETRY.COAT_PROFILE_BINS,
+		"the poll publishes the mesh-derived cut profile")
+	check(float(palette.get_shader_parameter("body_coat_vulva_hole_open")) > 0.5,
+		"a visible anatomy mesh opens the computed coat cut")
+	check(is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_rim_margin")),
+		0.0005), "the cut margin is published in anatomy-local metres")
 	var palette2 := ShaderMaterial.new()
 	palette2.shader = near_coat_source
 	near_pony._near = {"groups": [{"mi": near_mesh,
@@ -641,3 +706,33 @@ func _check_fold_coloring_act_edge() -> void:
 	check(sitting_appearance.fold_builds.size() == 3 and sitting_appearance.fold_builds[2],
 		"the cowgirl keeps the fold-coloring hack")
 	sitting.free()
+
+
+## A synthetic long lip band for the coat profile: six tagged ring points, one off-band point and
+## one tagged anal point above the vulva split. Geometry alone is enough; the hull never needs a
+## valid triangulation of the ring.
+func _profile_mesh() -> ArrayMesh:
+	var verts := PackedVector3Array([
+		Vector3(0.0, 0.033, 0.0),
+		Vector3(0.014, 0.0, 0.0),
+		Vector3(0.014, -0.04, 0.0),
+		Vector3(0.0, -0.055, 0.0),
+		Vector3(-0.014, -0.04, 0.0),
+		Vector3(-0.014, 0.0, 0.0),
+		Vector3(0.05, 0.0, 0.0),
+		Vector3(0.0, 0.06, 0.0),
+		Vector3(0.0, 0.0, 0.0),
+	])
+	var colors := PackedColorArray()
+	colors.resize(verts.size())
+	for i in verts.size():
+		var tag := 0.0 if i == 6 else 1.0
+		colors[i] = Color(0.5, tag, 0.0, 0.0)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

@@ -181,8 +181,17 @@ func _bed_look() -> void:
 ## contact too. A face-sit easing out to a non-face pose must use the live eye instead of the
 ## authored face point.
 func _face_contact() -> bool:
-	if _pose_view == null or str(_pose_view.contact_kind) != "face":
+	if _pose_view == null:
 		return false
+	# An edge keeps the source contact's camera path until the cut. Adopting the target contact
+	# at request made a face-sit edge leave its authored shot before the pose changed.
+	var transitioning := int(_pose_view.pose_state) == POSE_VIEW.TRANSITIONING
+	var kind := str(_pose_view.from_contact_kind) if transitioning \
+		else str(_pose_view.contact_kind)
+	if kind != "face":
+		return false
+	if transitioning:
+		return true
 	var contact: Variant = _pose_view.contact
 	if contact is Dictionary and not (contact as Dictionary).is_empty():
 		return str((contact as Dictionary).get("kind", "face")) == "face"

@@ -116,6 +116,8 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	check(session.request_pose(CATALOG.BED_FACESIT).ok, "the face-sit edge starts")
 	check_eq(session.pose_id(), CATALOG.BED_FACESIT,
 		"the accepted edge publishes its target id at once")
+	check_eq(session.view().from_contact_kind, "opening",
+		"the face-sit edge holds the source contact for the camera")
 	var frame := T.Tick.new()
 	frame.dt = 1.1
 	session.tick(frame)
@@ -127,6 +129,8 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	fresh_session.update(0.2)
 
 	check_eq(session.view().contact_kind, "face", "the settled face-sit owns the face contact")
+	check_eq(session.view().from_contact_kind, "none",
+		"the face-sit cut clears the source-contact hold")
 	check_eq(fresh_session.view().contact_kind, "face",
 		"the fresh face-sit owns the same face contact")
 	check(session.view().contact_target == Vector3.INF
@@ -167,8 +171,8 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	_free_bed_session(source)
 	_free_bed_session(fresh)
 
-	# And back: the missionary target must not inherit the face-sit contact, its act-body eye or
-	# its depth-driven prone sway springs.
+	# And back: the missionary target must not inherit the face-sit contact or its depth-driven
+	# prone sway springs; it keeps its own live act-body eye.
 	var back := _bed_session()
 	var back_session: POSES = back["session"]
 	check(back_session.request(CATALOG.MISSIONARY), "the reverse source enters missionary")
@@ -178,14 +182,18 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	back_session.tick(frame)
 	_dirty(back_session, back)
 	check(back_session.request_pose(CATALOG.MISSIONARY).ok, "the reverse edge starts")
+	check_eq(back_session.view().from_contact_kind, "face",
+		"the reverse edge holds the face-sit camera contact")
 	frame.dt = 1.1
 	back_session.tick(frame)
 	check_eq(back_session.pose_id(), CATALOG.MISSIONARY,
 		"the reverse edge settles on missionary")
 	check_eq(back_session.view().contact_kind, "opening",
 		"the face contact does not survive into missionary")
-	check_eq(str(back_session.view().camera.get("eye", "")), "rig",
-		"the act-body eye does not survive into missionary")
+	check_eq(back_session.view().from_contact_kind, "none",
+		"the reverse cut clears the source-contact hold")
+	check_eq(str(back_session.view().camera.get("eye", "")), "act_body",
+		"missionary keeps reading the live act-body eye")
 	_check_profile(back_session, "missionary", "missionary",
 		"the reverse cut installs the missionary profile")
 	_free_bed_session(back)

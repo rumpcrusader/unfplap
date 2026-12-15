@@ -40,6 +40,8 @@ var _lip_radius := GEOMETRY.WINKING_LIP_RADIUS
 var _clit_open_shape := -1
 var _clit_hood_shape := -1
 var _clit_out_shape := -1
+## The live depth-cut value applied to the inner wall; the clit/folds keep true raster depth.
+var _cut := 0.0
 var _tween: Tween
 ## The grip and anal tuning, read on setup/live and never on the per-frame shape drive.
 var _vulva_hug_mm := 0.0
@@ -83,6 +85,7 @@ func clear_mesh() -> void:
 	_clit_open_shape = -1
 	_clit_hood_shape = -1
 	_clit_out_shape = -1
+	_cut = 0.0
 	_closed = 1.0
 	_rest = 1.0
 	_wink_amount = 0.0
@@ -121,6 +124,11 @@ func hole_target() -> float:
 
 func wink_amount() -> float:
 	return _wink_amount
+
+
+## The authored closed weight driving the coat cut, so the hole follows the live lip band.
+func closed_amount() -> float:
+	return _closed
 
 
 func wide() -> float:
@@ -317,13 +325,15 @@ func _apply_winking_shape() -> void:
 	if _clit_out_shape >= 0:
 		mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
+	_cut = 0.0
 	if material != null:
 		# The depth cut is the act's shaft opening only. The idle wink drives `closed` too, so
-		# keep the cut fully off while the idle crossfade owns the shapes.
+		# keep the cut fully off while the idle crossfade owns the shapes. The shader applies it
+		# only to the recessed inner wall; the clit and folds keep their true depth.
 		var open := 0.0 if _idle_wink else smoothstep(0.0, 0.4, 1.0 - _closed)
 		var filled := lerpf(1.0, WINKING_CUT_FILLED, smoothstep(0.5, 1.0, _fill))
-		material.set_shader_parameter("cut_depth", WINKING_CUT_DEPTH * open * filled
-			* mesh.global_transform.basis.get_scale().x)
+		_cut = WINKING_CUT_DEPTH * open * filled * mesh.global_transform.basis.get_scale().x
+		material.set_shader_parameter("cut_depth", _cut)
 
 
 ## Drive the anal blend shapes from the real shaft radius. Each key starts where the
@@ -381,9 +391,9 @@ func clear_part() -> void:
 func debug_rows() -> Array[String]:
 	if not is_instance_valid(mesh):
 		return ["shell=absent"]
-	return ["clit closed=%.2f open=%.2f hood=%.2f out=%.2f" % [
+	return ["clit closed=%.2f open=%.2f hood=%.2f out=%.2f cut=%.3f" % [
 		_closed, _shape_value(_clit_open_shape), _shape_value(_clit_hood_shape),
-		_shape_value(_clit_out_shape)]]
+		_shape_value(_clit_out_shape), _cut]]
 
 
 func _shape_value(index: int) -> float:

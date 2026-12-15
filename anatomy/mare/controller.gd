@@ -327,6 +327,8 @@ func _process(delta: float) -> void:
 		return
 	PERF.begin("anatomy_process")
 	coat.tick()
+	if shapes.tween_running():
+		coat.refresh_cut()
 	coat.debug_tick()
 	placement.tick(_missionary_place(), _pose_depth(), _bed_frame_value())
 	coat_line.set_enabled(_coat_line_on)

@@ -16,7 +16,7 @@ func run() -> void:
 		"contact": "opening",
 		"trims": "missionary",
 		"follow": true,
-		"eye": "rig",
+		"eye": "act_body",
 		"hands": "missionary",
 		"modifiers": "missionary",
 		"lean": "missionary",

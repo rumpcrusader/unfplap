@@ -22,6 +22,13 @@ const WINKING_LIP_RADIUS := 0.018
 const WINKING_OPENING := Vector3(0.0, -0.012, 0.02)
 const LIP_OUTER_FACTOR := 3.0
 
+## The coat cut's rim profile: the lip band's own outer contour, not a fixed ellipse. The band
+## tag is the shader's `lip` threshold; the top cut keeps the vulva separate from the anal ring.
+const VULVA_LIP_TAG := 0.84
+const VULVA_TOP_Y := 0.05
+const COAT_PROFILE_BINS := 64
+static var _vulva_lip_hulls := {}
+
 ## The authored anal centre the shader reads. The V2 ring below owns the act's live opening.
 const ANAL_SHADER_CENTRE := Vector3(0.0, 0.071, 0.019)
 
@@ -184,6 +191,163 @@ static func _clit_out_shape(arrays: Array) -> Array:
 			moved[i] = base[i] - Vector3(0.0, 0.0, share * CLIT_OUT_M)
 	out[Mesh.ARRAY_VERTEX] = moved
 	return out
+
+
+## The vulva lip band's outer contour in mesh-local X/Y. The coat cut follows the accepted band's
+## own silhouette, so it grows with the act instead of guessing an ellipse; the anal ring sits
+## above the vulva split and keeps its existing body deform. The two authored weights bend the
+## band to the live shape, so the cut stays under the closed lips instead of exposing the skin.
+static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
+		wink := 0.0) -> PackedVector2Array:
+	if source == null:
+		return PackedVector2Array()
+	var closed_weight := clampf(closed, 0.0, 1.0)
+	var wink_weight := clampf(wink, 0.0, 1.0)
+	var bucket := "%d:%d" % [roundi(closed_weight * 20.0), roundi(wink_weight * 20.0)]
+	var key := "%d:%s" % [source.get_instance_id(), bucket]
+	if _vulva_lip_hulls.has(key):
+		return (_vulva_lip_hulls[key] as PackedVector2Array).duplicate()
+	var closed_index := -1
+	var wink_index := -1
+	for i in source.get_blend_shape_count():
+		var name := source.get_blend_shape_name(i)
+		if name == &"closed":
+			closed_index = i
+		elif name == &"wink":
+			wink_index = i
+	var points: Array[Vector2] = []
+	for surface in source.get_surface_count():
+		var arrays := source.surface_get_arrays(surface)
+		if arrays.is_empty():
+			continue
+		var verts_value: Variant = arrays[Mesh.ARRAY_VERTEX]
+		var colors_value: Variant = arrays[Mesh.ARRAY_COLOR]
+		if not verts_value is PackedVector3Array or not colors_value is PackedColorArray:
+			continue
+		var verts := verts_value as PackedVector3Array
+		var colors := colors_value as PackedColorArray
+		if colors.size() != verts.size():
+			continue
+		var shape_arrays := source.surface_get_blend_shape_arrays(surface)
+		var closed_verts := _shape_verts(shape_arrays, closed_index, verts.size())
+		var wink_verts := _shape_verts(shape_arrays, wink_index, verts.size())
+		for i in verts.size():
+			var point := verts[i]
+			if not closed_verts.is_empty():
+				point += (closed_verts[i] - verts[i]) * closed_weight
+			if not wink_verts.is_empty():
+				point += (wink_verts[i] - verts[i]) * wink_weight
+			if point.y >= VULVA_TOP_Y or colors[i].g <= VULVA_LIP_TAG:
+				continue
+			points.append(Vector2(point.x, point.y))
+	var hull := _convex_hull(points)
+	_vulva_lip_hulls[key] = hull
+	return hull.duplicate()
+
+
+static func _shape_verts(shape_arrays: Array, index: int,
+		count: int) -> PackedVector3Array:
+	if index < 0 or index >= shape_arrays.size():
+		return PackedVector3Array()
+	var shape_value: Variant = shape_arrays[index]
+	if not shape_value is Array:
+		return PackedVector3Array()
+	var vertex_value: Variant = (shape_value as Array).get(Mesh.ARRAY_VERTEX)
+	if not vertex_value is PackedVector3Array:
+		return PackedVector3Array()
+	var verts := vertex_value as PackedVector3Array
+	return verts if verts.size() == count else PackedVector3Array()
+
+
+## The live coat cut's rim radii, one per angle bin around the opening. The lip band scales by
+## the shader's own radial solve, so scaling the hull by the same amount keeps the cut under the
+## band at every opening, including the act's widest shaft.
+static func vulva_rim_profile(hull: PackedVector2Array, centre: Vector2,
+		lip_radius: float, hole_target: float, lip_vertical: float,
+		margin: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if hull.size() < 3 or lip_radius <= 0.00001:
+		return out
+	var amount := maxf(hole_target / lip_radius - 1.0, 0.0)
+	var reach := maxf(lip_radius * LIP_OUTER_FACTOR, hole_target * 1.15)
+	var spread := clampf(lip_vertical, 0.0, 1.0)
+	var scaled := PackedVector2Array()
+	scaled.resize(hull.size())
+	for i in hull.size():
+		var point := hull[i]
+		var radius := point.distance_to(centre)
+		var weight := 0.0
+		if amount > 0.0 and reach > lip_radius:
+			weight = 1.0 - smoothstep(lip_radius, reach, radius)
+		var local := amount * weight
+		scaled[i] = centre + Vector2((point.x - centre.x) * (1.0 + local),
+			(point.y - centre.y) * (1.0 + local * spread))
+	out.resize(COAT_PROFILE_BINS)
+	for i in COAT_PROFILE_BINS:
+		var angle := -PI + (float(i) + 0.5) * TAU / COAT_PROFILE_BINS
+		var direction := Vector2(cos(angle), sin(angle))
+		var radius := _hull_ray_radius(scaled, centre, direction)
+		out[i] = maxf(radius + margin, 0.0)
+	return out
+
+
+## The convex hull of the projected lip band, so a sparse band ring still yields a closed cut.
+static func _convex_hull(points: Array[Vector2]) -> PackedVector2Array:
+	var unique: Array[Vector2] = []
+	var seen := {}
+	for point: Vector2 in points:
+		var key := "%d:%d" % [roundi(point.x * 1000000.0), roundi(point.y * 1000000.0)]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		unique.append(point)
+	if unique.size() < 3:
+		return PackedVector2Array()
+	unique.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		return a.x < b.x or (a.x == b.x and a.y < b.y)
+	)
+	var lower: Array[Vector2] = []
+	for point: Vector2 in unique:
+		while lower.size() >= 2 and _cross(lower[lower.size() - 2], lower[-1], point) <= 0.0:
+			lower.pop_back()
+		lower.append(point)
+	var upper: Array[Vector2] = []
+	for i in range(unique.size() - 1, -1, -1):
+		var point := unique[i]
+		while upper.size() >= 2 and _cross(upper[upper.size() - 2], upper[-1], point) <= 0.0:
+			upper.pop_back()
+		upper.append(point)
+	var hull := PackedVector2Array()
+	for point: Vector2 in lower.slice(0, lower.size() - 1):
+		hull.append(point)
+	for point: Vector2 in upper.slice(0, upper.size() - 1):
+		hull.append(point)
+	return hull
+
+
+static func _cross(origin: Vector2, a: Vector2, b: Vector2) -> float:
+	return (a - origin).cross(b - origin)
+
+
+## The distance from an interior origin to the hull along `direction`, or zero for a degenerate ray.
+static func _hull_ray_radius(hull: PackedVector2Array, origin: Vector2,
+		direction: Vector2) -> float:
+	var best := INF
+	for i in hull.size():
+		var a := hull[i]
+		var b := hull[(i + 1) % hull.size()]
+		var edge := b - a
+		var denominator := direction.cross(edge)
+		if absf(denominator) < 0.0000001:
+			continue
+		var offset := a - origin
+		var distance := offset.cross(edge) / denominator
+		var along := offset.cross(direction) / denominator
+		if distance > 0.0 and along >= -0.0001 and along <= 1.0001:
+			best = minf(best, distance)
+	if best == INF:
+		return 0.0
+	return best
 
 
 ## The V2 mesh's inner folds/high-res patch can make the density walk pick the wrong inner bin.

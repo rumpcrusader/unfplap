@@ -87,6 +87,7 @@
     <label><input type="checkbox" data-layer="extends" checked> inheritance <span class="swatch extends"></span></label>
     <label><input type="checkbox" data-layer="preload" checked> preload dependency <span class="swatch preload"></span></label>
     <label><input type="checkbox" data-layer="load" checked> runtime load <span class="swatch load"></span></label>
+    <label><input type="checkbox" data-layer="runtime" checked> runtime mod dependency <span class="swatch runtime"></span></label>
     <label><input type="checkbox" data-layer="type" checked> member types <span class="swatch type"></span></label>
     <hr>
     <label><input type="checkbox" data-layer="static" checked> static imports (<code>C</code>, <code>L</code>)</label>
@@ -97,14 +98,14 @@
       <span title="the selected class depends on this one"><i class="swatch dep-out"></i>outgoing</span>
       <span title="the dependency goes both ways"><i class="swatch dep-both"></i>both</span>
     </div>
-    <label title="Uncheck to hide the base-game package"><input type="checkbox" data-layer="basegame" checked> base-game package</label>
+    <label title="Uncheck to hide the base-game and external-mod packages"><input type="checkbox" data-layer="basegame" checked> base-game + external mods</label>
     <label><input type="checkbox" data-layer="game" checked> game reference edges</label>
     <div class="flag-legend">
       <span><b>❗</b> reach-in from another package (non-shared)</span>
       <span><b>⚠️</b> shared class reached from one module</span>
       <span><b>💀</b> no incoming or outgoing edges</span>
     </div>
-    <div class="panel-note"><code>shared/</code> has its own fixed top layer. The feature layer is one horizontal row of the mod's own rules and presentation. Then the core row (<code>entry</code>, <code>config</code>, <code>world</code>, <code>body</code>, <code>debug</code>, <code>hud</code>, <code>integrations</code>), then the base game, then the dashed free-resource box (<code>assets/</code> and <code>shaders/</code>, open to every layer). Dotted lines mark the zones.</div>
+    <div class="panel-note"><code>shared/</code> has its own fixed top layer. The feature layer is one horizontal row of the mod's own rules and presentation. Then the core row (<code>entry</code>, <code>config</code>, <code>world</code>, <code>body</code>, <code>debug</code>, <code>hud</code>, <code>integrations</code>), then the base game and each external mod package, then the dashed free-resource box (<code>assets/</code> and <code>shaders/</code>, open to every layer). Dotted lines mark the zones.</div>
   </div>
 
   <div id="help-panel" class="panel wide" hidden>
@@ -132,8 +133,8 @@
       and every member of the class is always present.
     </div>
     <div class="panel-note">
-      Dotted lines separate the shared layer, feature layer, core row, base game and the free-resource
-      box; the feature layer is one row, not two columns. ❗ marks a non-shared
+      Dotted lines separate the shared layer, feature layer, core row, base game and external mods, and
+      the free-resource box; the feature layer is one row, not two columns. ❗ marks a non-shared
       class another package reaches into directly; ⚠️ marks a shared class reached from one module;
       💀 marks a class with no edges at all. Use a name node's <b>+</b> button to show its members and
       member-level dependencies.

@@ -12,6 +12,7 @@
   --extends: #e0b060;
   --preload: #7f93b5;
   --load: #63c9d9;
+  --runtime: #c792ea;
   --type: #b58cff;
   --incoming: #e06c75;
   --outgoing: #61c878;
@@ -366,6 +367,7 @@ body[data-lod="section"] .section { background: transparent; border-color: trans
 .edge { fill: none; stroke: var(--preload); stroke-width: calc(1.1px * var(--edge-scale, 1)); opacity: .48; }
 .edge.extends { stroke: var(--extends); stroke-width: calc(1.45px * var(--edge-scale, 1)); opacity: .68; }
 .edge.load { stroke: var(--load); stroke-dasharray: 2 3; }
+.edge.runtime { stroke: var(--runtime); stroke-dasharray: 5 3; }
 .edge.type-edge { stroke: var(--type); stroke-dasharray: 1 3; opacity: .32; }
 .edge.dep-in { stroke: var(--incoming); }
 .edge.dep-out { stroke: var(--outgoing); }
@@ -382,6 +384,7 @@ body[data-lod="section"] .edge.hot, body[data-lod="class"] .edge.hot { opacity: 
 body.hide-extends .edge.extends { display: none; }
 body.hide-preload .edge.preload { display: none; }
 body.hide-load .edge.load { display: none; }
+body.hide-runtime .edge.runtime { display: none; }
 body.hide-type #class-type-edges { display: none; }
 body.hide-static .edge.static { display: none; }
 body.hide-basegame .section[data-kind="game"], body.hide-basegame .section[data-kind="other"],
@@ -514,6 +517,7 @@ body.class-map .edge.hot { opacity: .9; }
 .swatch { width: 18px; height: 0; border-top: 2px solid var(--preload); margin-left: auto; }
 .swatch.extends { border-color: var(--extends); border-top-width: 3px; }
 .swatch.load { border-color: var(--load); border-top-style: dotted; }
+.swatch.runtime { border-color: var(--runtime); border-top-style: dashed; }
 .swatch.type { border-color: var(--type); border-top-style: dotted; }
 .swatch.dep-in, .swatch.dep-out, .swatch.dep-both { width: 16px; height: 9px; border: 0; border-radius: 2px; }
 .swatch.dep-in { background: var(--incoming); }

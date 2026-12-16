@@ -90,7 +90,7 @@ const state = {
   focus: false,
   inspectorOpen: false,
   initialized: false,
-  layers: { extends: true, preload: true, load: true, type: true, static: true, game: true, basegame: true, special: false, edgesOnSelection: true },
+  layers: { extends: true, preload: true, load: true, runtime: true, type: true, static: true, game: true, basegame: true, special: false, edgesOnSelection: true },
   search: [],
   searchSel: -1,
   searchTimer: 0,
@@ -136,6 +136,7 @@ function displayName(file) {
 }
 
 function groupColor(key) {
+  if (String(key).startsWith('external:')) return 'hsl(215 32% 52%)';
   const top = key.split('/')[0];
   const hue = GROUP_HUES[top] ?? 210;
   return `hsl(${hue} 58% 60%)`;
@@ -327,6 +328,17 @@ const PACKAGE_PAD = 16;
 const ZONE_GAP = 140;
 const BASE_PACKAGES = ['game', 'other'];
 const RESOURCE_BOX_W = 380;
+
+function isBaseKey(key) {
+  return BASE_PACKAGES.includes(String(key).split('/')[0]) || String(key).startsWith('external:');
+}
+
+function baseRank(item) {
+  const key = String(item.key);
+  if (key === 'game') return 0;
+  if (key.startsWith('external:')) return 1;
+  return 2;
+}
 const RESOURCE_BOX_H = 58;
 
 function moduleFor(key) {
@@ -389,22 +401,23 @@ function layoutPackageMode() {
 
   let items = [...state.packageGroups, ...standalone];
   if (!state.layers.basegame) {
-    items = items.filter((item) => !BASE_PACKAGES.includes(item.key.split('/')[0]));
-    state.packageGroups = state.packageGroups.filter((group) => !BASE_PACKAGES.includes(group.key));
-    state.sections = state.sections.filter((section) => !BASE_PACKAGES.includes(section.key.split('/')[0]));
+    items = items.filter((item) => !isBaseKey(item.key));
+    state.packageGroups = state.packageGroups.filter((group) => !isBaseKey(group.key));
+    state.sections = state.sections.filter((section) => !isBaseKey(section.key));
   }
   const zones = { shared: [], feature: [], core: [], base: [] };
   for (const item of items) {
     const key = item.key.split('/')[0];
     const layer = layerFor(key);
     if (key === 'shared' || layer === 'shared') zones.shared.push(item);
-    else if (BASE_PACKAGES.includes(key)) zones.base.push(item);
+    else if (isBaseKey(key)) zones.base.push(item);
     else if (layer === 'core') zones.core.push(item);
     else zones.feature.push(item);
   }
   zones.feature.sort((a, b) => moduleRank(a) - moduleRank(b) || (a.order ?? 0) - (b.order ?? 0));
   zones.core.sort((a, b) => moduleRank(a) - moduleRank(b) || (a.order ?? 0) - (b.order ?? 0));
-  zones.base.sort((a, b) => BASE_PACKAGES.indexOf(a.key) - BASE_PACKAGES.indexOf(b.key));
+  zones.base.sort((a, b) => baseRank(a) - baseRank(b)
+    || String(a.key).localeCompare(String(b.key)));
 
   const sharedWidth = rowExtent(zones.shared);
   const featureWidth = rowExtent(zones.feature);
@@ -697,7 +710,8 @@ function layoutSection(section) {
 /* ----------------------------------------------------------------- edges */
 
 function isBaseCard(card) {
-  return card.file.scope === 'game' || card.file.scope === 'other';
+  return card.file.scope === 'game' || card.file.scope === 'other'
+    || card.file.scope === 'external';
 }
 
 function edgePairKey(first, second) {
@@ -705,7 +719,7 @@ function edgePairKey(first, second) {
 }
 
 function primaryKind(kinds) {
-  for (const kind of ['extends', 'preload', 'load', 'type']) {
+  for (const kind of ['extends', 'preload', 'load', 'runtime', 'type']) {
     if (kinds.has(kind)) return kind;
   }
   return 'preload';
@@ -809,7 +823,8 @@ function buildEdges() {
           el: null, member: true, isType: !item.structural, both: false,
         };
       }
-      out.game = isBaseCard(out.source) || isBaseCard(out.target);
+      out.game = out.k !== 'runtime'
+        && (isBaseCard(out.source) || isBaseCard(out.target));
       (out.isType ? state.typeEdges : state.edges).push(out);
     }
   }
@@ -2289,7 +2304,7 @@ function renderStats() {
   const stats = state.graph?.stats;
   if (!stats) return;
   dom.stats.textContent = `${stats.files} files · ${stats.members} members · ${stats.edges} edges · ${stats.type_edges} types · ${state.graph.commit || '?'}`;
-  dom.stats.title = `scope ${state.scope} · ${stats.components} components · ${stats.reach_in} reach-ins · ${stats.single_module} single-module · ${stats.isolated} isolated · scanned in ${state.graph.scan_ms} ms · ${state.graph.warnings.length} outline warnings · bounds ${Math.round(state.bounds.w)}×${Math.round(state.bounds.h)}`;
+  dom.stats.title = `scope ${state.scope} · ${stats.modules} modules · ${stats.components} components · ${stats.reach_in} reach-ins · ${stats.single_module} single-module · ${stats.isolated} isolated · scanned in ${state.graph.scan_ms} ms · ${state.graph.warnings.length} outline warnings · bounds ${Math.round(state.bounds.w)}×${Math.round(state.bounds.h)}`;
 }
 
 function updateScopeButtons() {
@@ -2414,6 +2429,7 @@ function applyLayers() {
   body.classList.toggle('hide-extends', !state.layers.extends);
   body.classList.toggle('hide-preload', !state.layers.preload);
   body.classList.toggle('hide-load', !state.layers.load);
+  body.classList.toggle('hide-runtime', !state.layers.runtime);
   body.classList.toggle('hide-type', !state.layers.type);
   body.classList.toggle('hide-static', !state.layers.static);
   body.classList.toggle('hide-game', !state.layers.game);

@@ -22,6 +22,7 @@ from checks.context import (
 )
 from checks.imports import (
     import_literals,
+    is_external_import,
     is_game_import,
     is_mod_import,
     preload_aliases,
@@ -120,7 +121,7 @@ def _compute_flags(files: list[dict], edges: list[dict], type_edges: list[dict])
             continue
         if src["section"] == tgt["section"]:
             continue
-        if tgt["scope"] in ("game", "other"):
+        if tgt["scope"] in ("game", "other", "external"):
             continue
         if posixpath.basename(target).removesuffix(".gd") in ENTRY_POINTS:
             continue
@@ -187,6 +188,8 @@ def _section_of(rel: str) -> str:
 
 def _section_order(key: str) -> tuple:
     base = key.split("/")[0]
+    if key.startswith(EXTERNAL_PREFIX):
+        return (SECTION_ORDER.index("game"), 1, key)
     try:
         index = SECTION_ORDER.index(base)
     except ValueError:
@@ -322,6 +325,26 @@ def _component_of(rel: str, components: dict[str, dict]) -> str:
     return ""
 
 
+EXTERNAL_PREFIX = "external:"
+_MOD_ID = re.compile(r'^const MOD_ID := "([a-z][a-z0-9_]*)"', re.MULTILINE)
+_EXTERNAL_MOD = re.compile(r"^res://mods/([^/]+)(?:/|$)")
+
+
+def external_mod_section(target: str) -> tuple[str, str]:
+    """The base-level box for an external target, and its mod id when it is one."""
+    match = _EXTERNAL_MOD.match(target)
+    if match and match.group(1) != "unfplap":
+        ident = match.group(1)
+        return EXTERNAL_PREFIX + ident, ident
+    return "game", "game"
+
+
+def integration_mod_id(text: str) -> str:
+    """The pack id an integration adapter serves, from its `const MOD_ID := "..."`."""
+    match = _MOD_ID.search(text)
+    return match.group(1) if match else ""
+
+
 def _build(scope: str) -> dict:
     started = time.perf_counter()
     paths = _source_paths(scope)
@@ -391,7 +414,8 @@ def _build(scope: str) -> dict:
             aliases_for_target.setdefault(target, []).append(alias)
         for offset, literal in import_literals(text):
             target = resolve_import(rel, literal)
-            if not (is_mod_import(target) or is_game_import(target)):
+            if not (is_mod_import(target) or is_game_import(target)
+                    or is_external_import(target)):
                 continue
             segment = code[offset:offset + 24]
             if segment.startswith("extends"):
@@ -404,6 +428,13 @@ def _build(scope: str) -> dict:
             row = raw_edges.setdefault(key, {"s": rel, "t": target, "k": kind, "aliases": set(), "count": 0})
             row["count"] += 1
             row["aliases"].update(aliases_for_target.get(target, []))
+        if rel.startswith("integrations/"):
+            mod_id = integration_mod_id(text)
+            if mod_id:
+                target = "res://mods/" + mod_id
+                raw_edges[(rel, target, "runtime")] = {
+                    "s": rel, "t": target, "k": "runtime", "aliases": set(), "count": 1,
+                }
         for member, member_path in _walk(members):
             for type_text, role in _member_types(member):
                 for ident in MEMBER_IDENT.findall(type_text):
@@ -423,16 +454,20 @@ def _build(scope: str) -> dict:
     for key in [key for key in raw_edges if key[1] not in wanted]:
         target = key[1]
         if target.startswith("res://"):
+            section, ident = external_mod_section(target)
+            mod_card = section != "game" and target == "res://mods/" + ident
             by_id.setdefault(target, {
                 "id": target,
                 "path": target,
-                "label": posixpath.basename(target).removesuffix(".gd"),
-                "scope": "game",
-                "section": "game",
+                "label": ident if mod_card else posixpath.basename(target).removesuffix(".gd"),
+                "scope": "external" if section != "game" else "game",
+                "section": section,
                 "owner": "",
-                "kind": "game",
+                "kind": "mod" if mod_card else ("external" if section != "game" else "game"),
                 "private": False,
-                "stereotype": "game reference",
+                "stereotype": ("external mod" if mod_card
+                               else ("external mod class" if section != "game"
+                                     else "game reference")),
                 "facade": False,
                 "base": "",
                 "extends": "",
@@ -518,11 +553,13 @@ def _build(scope: str) -> dict:
     sections: dict[str, dict] = {}
     for row in files:
         key = row["section"]
+        external = key.startswith(EXTERNAL_PREFIX)
         section = sections.setdefault(key, {
             "key": key,
-            "label": key.replace("/", " / "),
+            "label": key[len(EXTERNAL_PREFIX):] if external else key.replace("/", " / "),
             "order": _section_order(key),
             "kind": key.split("/")[0],
+            "external": external,
             "files": 0,
             "members": 0,
         })
@@ -561,6 +598,7 @@ def _build(scope: str) -> dict:
             "type_edges": len(type_edges),
             "member_edges": len(member_edges),
             "components": len(components),
+            "modules": len(modules),
             "reach_in": sum(1 for row in files if row["reach_in"]),
             "single_module": sum(1 for row in files if row["single_module"]),
             "isolated": sum(1 for row in files if row["isolated"]),

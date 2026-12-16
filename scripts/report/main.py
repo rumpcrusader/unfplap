@@ -92,6 +92,7 @@ def self_test(root: Path) -> int:
 
 	# 2. The outline parser fixtures the class map depends on.
 	import outline
+	import scan
 	source = '''extends "res://mods/unfplap/shared/service.gd"
 ## Counted field.
 @export var count: int = 3
@@ -113,6 +114,10 @@ class Inner extends Node:
 	assert parsed["members"][0]["doc"] == "Counted field.", parsed
 	assert parsed["members"][1]["ret"] == "bool", parsed
 	assert parsed["members"][2]["members"][0]["n"] == "value", parsed
+	assert scan.external_mod_section("res://mods/changelings/api.gd") == (
+		"external:changelings", "changelings")
+	assert scan.external_mod_section("res://world/ai/pony_awareness.gd") == ("game", "game")
+	assert scan.integration_mod_id('const MOD_ID := "kissing"\n') == "kissing"
 
 	# 3. The shell and the perf page render from the same frame.
 	report = server.Report(root, repo.Growth(root), root / "dist" / "perf")

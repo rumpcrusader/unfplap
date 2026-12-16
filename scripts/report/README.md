@@ -35,9 +35,11 @@ The interactive class map, unchanged from its own tool:
 
 - packages and classes on an unbounded canvas; wheel zooms, drag or arrows pan, `0`/`F` fits;
 - `shipped`/`all scripts` scope; a card shows its name until its `+` expands its members;
-- edges are `extends`, `preload`, runtime `load` and toggleable member-type associations, drawn once
-  per class pair and coloured by kind; a pair that runs both ways is one line with arrows at both
-  ends;
+- edges are `extends`, `preload`, runtime `load`, integration `runtime` dependencies and toggleable
+  member-type associations, drawn once per class pair and coloured by kind; a pair that runs both
+  ways is one line with arrows at both ends;
+- the base row carries the base game and each external mod package; an integration adapter’s
+  runtime reach to its pack is a package-level mod card, not a scanned class;
 - selecting a class keeps its relations, hides the rest and dims unrelated classes; its neighbours
   and the edges they share are coloured by dependency direction: incoming red (they depend on the
   selection), outgoing green (the selection depends on them), both blue. Selecting a package name

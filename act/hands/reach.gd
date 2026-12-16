@@ -1,7 +1,7 @@
 extends RefCounted
 ## The standing shoulder reach: hold, release blend and the smack hand cancellation.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const HT := preload("res://mods/unfplap/act/hands/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
@@ -43,7 +43,7 @@ func _hands() -> HANDS:
 
 
 ## Start or hold the shoulder reach on one hand.
-func start(side: MODEL.Side, tick: T.Tick) -> void:
+func start(side: MODEL.Side, frame: HT.Frame) -> void:
 	var hands := _hands()
 	if hands == null or side == MODEL.Side.NONE:
 		return
@@ -57,7 +57,7 @@ func start(side: MODEL.Side, tick: T.Tick) -> void:
 	_holding = true
 	_hand_started = 0
 	_arbiter.set_reach(side)
-	_hold(tick)
+	_hold(frame)
 
 
 ## Release the hold and ease the hand home.
@@ -86,12 +86,12 @@ func settle() -> void:
 
 
 ## One tick: ease a released reach home, then hold a live one on the shoulder.
-func tick(tick: T.Tick) -> void:
+func tick(frame: HT.Frame) -> void:
 	if _returning:
-		_return_tick(tick)
+		_return_tick(frame)
 		return
 	if _holding:
-		_hold(tick)
+		_hold(frame)
 
 
 func active() -> bool:
@@ -119,26 +119,26 @@ func reset() -> void:
 	_holding = false
 
 
-func _hold(tick: T.Tick) -> void:
+func _hold(frame: HT.Frame) -> void:
 	if _shoulder == MODEL.Side.NONE:
 		return
 	var hands := _hands()
 	if hands == null:
 		return
-	var body := tick.body
+	var body := frame.body
 	if body == null or not body.live():
 		return
-	var shoulder := _shoulder_point(hands, tick, _shoulder)
+	var shoulder := _shoulder_point(hands, frame, _shoulder)
 	if shoulder == null:
 		return
 	var side := _shoulder
 	var reach_key := "reach:" + MODEL.side_key(side)
-	var delta := tick.dt if tick.dt > 0.0 else 0.016
+	var delta := frame.dt if frame.dt > 0.0 else 0.016
 	if _engine == null:
 		return
 	if _hand_started <= 0:
 		_engine.reset_hand(side, reach_key)
-	var clearance := PLACEMENT.palm_clearance_for(tick.hand_scale, C.hover_m)
+	var clearance := PLACEMENT.palm_clearance_for(frame.scale, C.hover_m)
 	var context := _coat_context(reach_key, delta)
 	# Palm flat on the shoulder coat: the shared hull frame keeps the fingers forward with the
 	# palm inward.
@@ -152,15 +152,15 @@ func _hold(tick: T.Tick) -> void:
 			_hand_from = from_frame
 		_hand_rest = _hand_from
 		_hand_rest_valid = _hand_from.is_finite()
-	var frame := target
+	var target_frame := target
 	if _hand_started > 0 and _hand_from.is_finite():
 		var t := clampf(float(Time.get_ticks_msec() - _hand_started)
 			/ (REACH_HAND_BLEND_S * 1000.0), 0.0, 1.0)
-		frame = _hand_from.interpolate_with(target, smoothstep(0.0, 1.0, t))
-	hands.hold(side, frame)
+		target_frame = _hand_from.interpolate_with(target, smoothstep(0.0, 1.0, t))
+	hands.hold(side, target_frame)
 
 
-func _return_tick(_tick: T.Tick) -> void:
+func _return_tick(_frame: HT.Frame) -> void:
 	if _return_side == MODEL.Side.NONE:
 		_returning = false
 		return
@@ -200,10 +200,10 @@ func _clear_hand() -> void:
 		hands.release_hold(side)
 
 
-func _shoulder_point(hands: HANDS, tick: T.Tick, side: MODEL.Side) -> MODEL.ShoulderPoint:
+func _shoulder_point(hands: HANDS, _frame: HT.Frame, side: MODEL.Side) -> MODEL.ShoulderPoint:
 	if side == MODEL.Side.NONE:
 		return null
-	var path := hands.path(tick)
+	var path := hands.path()
 	if path == null or not (path is FLANK_PATH):
 		return null
 	return (path as FLANK_PATH).shoulder_point(side)

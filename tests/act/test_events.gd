@@ -101,16 +101,16 @@ class Counter extends T.State:
 	func name() -> String:
 		return "Counter"
 
-	func enter(_ctx: T.Context) -> void:
+	func enter(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
+	func present(_dt: float, _act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
+	func update(_dt: float, _act: T.Act, _parts: T.Parts) -> T.State:
 		return Counter.new()
 
-	func exit(_ctx: T.Context) -> void:
+	func exit(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
 
@@ -278,8 +278,8 @@ func _check_aborted_progress() -> void:
 	var act := _acquire()
 	if act == null:
 		return
-	var ctx: T.Context = act.context()
-	var serial := ctx.metrics.serial
+	var data: T.Act = act._act
+	var serial := data.metrics.serial
 	act._physics_process(0.016)
 	check_eq(_states(), ["Start", "Finish(ABORTED)"],
 		"the start and Finish report one progress record each")
@@ -302,13 +302,13 @@ func _check_skipped_result() -> void:
 	var act := _acquire()
 	if act == null:
 		return
-	var ctx: T.Context = act.context()
+	var data: T.Act = act._act
 	act._state = Counter.new()
 	act._physics_process(0.016)
 	check_empty(_results, "a live act emits no result before its verdict")
 	_detach(_mare)
 	act._physics_process(0.016)
-	check(ctx.verdict != null and ctx.verdict.skipped, "the early end grades as skipped")
+	check(data.verdict != null and data.verdict.skipped, "the early end grades as skipped")
 	check_empty(_results, "a skipped act emits no result")
 	check_eq(_states()[-1], "IDLE", "the skipped act still closes with IDLE")
 	check_eq(_history.commits, 0, "a skipped act writes no history")
@@ -325,30 +325,30 @@ func _check_committed_result() -> void:
 	var act := _acquire()
 	if act == null:
 		return
-	var ctx: T.Context = act.context()
+	var data: T.Act = act._act
 	act._state = Counter.new()
 	act._physics_process(0.016)
-	check_eq(ctx.metrics.forms, ["shape_a"], "the start notes the presented form")
+	check_eq(data.metrics.forms, ["shape_a"], "the start notes the presented form")
 	_mares.swap_to = _new_mare
 	handle.begin_transform()
 	handle.commit_transform(_new_mare, _form("shape_b"))
 	act._physics_process(0.016)
-	check_eq(ctx.metrics.forms, ["shape_a", "shape_b"],
+	check_eq(data.metrics.forms, ["shape_a", "shape_b"],
 		"a retarget onto a new form extends the sequence")
 	_mares.swap_to = _third_mare
 	handle.begin_transform()
 	handle.commit_transform(_third_mare, _form("shape_b"))
 	act._physics_process(0.016)
-	check_eq(ctx.metrics.forms, ["shape_a", "shape_b"],
+	check_eq(data.metrics.forms, ["shape_a", "shape_b"],
 		"a retarget onto the same form does not repeat it")
-	ctx.clock = 400.0
-	ctx.metrics.meter.thrusts = 60
+	data.clock = 400.0
+	data.metrics.meter.thrusts = 60
 	_detach(_third_mare)
 	act._physics_process(0.016)
 	check_eq(_results.size(), 1, "a committed verdict emits one result")
 	if _results.size() == 1:
 		var result: ACT_EVENTS.Result = _results[0]
-		check_eq(result.act_id, ctx.metrics.serial, "the result carries the act's serial")
+		check_eq(result.act_id, data.metrics.serial, "the result carries the act's serial")
 		check_eq(result.pony_id, MARE_ID, "the result carries the identity")
 		check_eq(result.form_id, "shape_b", "the result carries the final form")
 		check_eq(result.forms, ["shape_a", "shape_b"], "the result keeps the forms sequence")

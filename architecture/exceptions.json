@@ -1,12 +1,3 @@
 {
-  "exceptions": [
-    {
-      "from": "debug/host.gd",
-      "to": "act/types.gd",
-      "kind": "act-private",
-      "owner": "debug",
-      "reason": "The debug host is the one typed read surface every action shares. The Act contract answers context() but the Context type it returns lives in the act's own types module, so the read cannot be typed without naming it. Waits for a typed inspection view on act/node.gd so debug reads the plan and not the parts.",
-      "expires": "next-review"
-    }
-  ]
+  "exceptions": []
 }

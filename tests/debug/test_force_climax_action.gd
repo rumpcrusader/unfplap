@@ -15,13 +15,9 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 ## The Act node the debug host returns: a real Act type, kept out of the tree, with the typed
 ## context the action reads.
 class FakeAct extends "res://mods/unfplap/act/node.gd":
-	var ctx := TYPES.Context.new()
-
 	func _init() -> void:
-		pass
-
-	func context() -> TYPES.Context:
-		return ctx
+		_act = TYPES.Act.new()
+		_parts = TYPES.Parts.new()
 
 
 func run() -> void:
@@ -37,7 +33,7 @@ func _check_action() -> void:
 	var act := FakeAct.new()
 	var body := Node3D.new()
 	body.name = "Rarity"
-	act.ctx.mare = BODY.new(body, "test_mare", null)
+	act._act.mare = BODY.new(body, "test_mare", null)
 	executor.host = HOST.new()
 	executor.host.act = func() -> Node: return act
 
@@ -46,10 +42,10 @@ func _check_action() -> void:
 
 	var readiness := READINESS.new()
 	check(not readiness.debug_force_climax(), "a meter at rest refuses the forced climax")
-	readiness.start("test_mare", act.ctx.metrics)
+	readiness.start("test_mare", act._act.metrics)
 	check(not readiness.debug_force_climax(), "a closed scoring window refuses the forced climax")
 	readiness.activate()
-	act.ctx.readiness = readiness
+	act._parts.readiness = readiness
 
 	var started := TABLE.run("force_climax", executor)
 	check(started == "Climax triggered for Rarity.", "the live act takes the forced climax")
@@ -59,13 +55,13 @@ func _check_action() -> void:
 	check_eq(readiness.climaxes(), 0, "the action leaves the count to Progress")
 
 	readiness.begin_climax(5.0)
-	act.ctx.climax = true
+	act._act.climax = true
 	var during := TABLE.run("force_climax", executor)
 	check(during == "She is already climaxing.", "the climax phase is refused")
 	check_eq(readiness.climaxes(), 1, "the phase owns the one climax")
 
 	readiness.end_climax()
-	act.ctx.climax = false
+	act._act.climax = false
 	var again := TABLE.run("force_climax", executor)
 	check(again == "Climax triggered for Rarity.", "the next stretch takes another")
 	check(readiness.climaxed(), "the next stretch raises the signal again")
@@ -74,7 +70,7 @@ func _check_action() -> void:
 	var ended := TABLE.run("force_climax", executor)
 	check(ended == "She cannot climax now.", "an ended act refuses the force")
 
-	act.ctx.mare = null
+	act._act.mare = null
 	body.free()
 	act.free()
 	root.remove_child(executor)

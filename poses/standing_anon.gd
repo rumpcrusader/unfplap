@@ -3,7 +3,7 @@ extends RefCounted
 ## owns readiness and scoring; this controller only poses the player rig.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ANON_THRUST := preload("res://mods/unfplap/poses/anon_thrust.gd")
@@ -112,14 +112,16 @@ func apply_anon_lean(hip: Node3D, facing: Basis) -> void:
 		var forward_shift: float = MOTION.lean_distance(maxf(float(camera.shot_lean), 0.0), lean_scale) \
 			+ float(camera.lean_distance_m) + float(camera.torso_forward)
 		hip.global_position -= forward * forward_shift
+		# The standing kiss is the game's own; the pose service has no live kiss read, so the
+		# lateral shift is the camera lean alone.
 		var side_shift: float = MOTION.kiss_lateral_offset(float(camera.lean_view_side),
-			_kiss_side(), _kiss_amount(), lean_scale, _kiss_side_m())
+			0.0, 0.0, lean_scale, _kiss_side_m())
 		hip.global_position -= side * side_shift
 		# The kiss and torso angle drop the camera/head; keep the pelvis planted through the hinge.
 		hip.global_position.y += float(camera.lean_drop_m) + float(camera.torso_drop)
 		hip.global_position += _sway_offset()
 		# Keep the game's stepping feet and only pin the lower body while leaning.
-		if forward_shift > 0.001 or absf(side_shift) > 0.001 or _kiss_amount() > 0.001:
+		if forward_shift > 0.001 or absf(side_shift) > 0.001:
 			if not _lower_captured and left is Node3D and right is Node3D:
 				_lower_left = (left as Node3D).global_transform
 				_lower_right = (right as Node3D).global_transform
@@ -245,16 +247,6 @@ func _desktop_pose_driver(player: PlayerBody) -> Node:
 		return _anon_thrust_driver
 	return player.pose_driver() if player != null else null
 
-
-## The body session's kiss reads; zero and inactive outside an act.
-func _kiss_amount() -> float:
-	var session: Variant = _bindings().body_session if _bindings() != null else null
-	return session.kiss_amount() if session != null else 0.0
-
-
-func _kiss_side() -> float:
-	var session: Variant = _bindings().body_session if _bindings() != null else null
-	return session.kiss_side() if session != null else 0.0
 
 
 ## The act's live depth, or zero while no readiness part is bound.

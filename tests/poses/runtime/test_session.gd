@@ -7,7 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const POSES := preload("res://mods/unfplap/poses/session.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -160,9 +160,7 @@ func _check_cowgirl_fanout() -> void:
 	check(session.request(CATALOG.COWGIRL), "the cowgirl edge starts from the live missionary act")
 	check_eq(str(session.view().camera.get("eye", "")), "rig",
 		"the cowgirl edge holds the source missionary camera")
-	var frame := T.Tick.new()
-	frame.dt = 1.1
-	session.tick(frame)
+	session.tick(1.1)
 	check_eq(session.pose_id(), CATALOG.COWGIRL, "the cowgirl edge settles on its target")
 	check_eq(str(session.view().camera.get("eye", "")), "act_body",
 		"the cowgirl cut adopts the act-body camera")
@@ -177,31 +175,25 @@ func _check_cowgirl_fanout() -> void:
 	check(session.request(CATALOG.MISSIONARY), "the reverse edge starts from the settled cowgirl")
 	check_eq(str(session.view().camera.get("eye", "")), "act_body",
 		"the reverse edge holds the source cowgirl camera")
-	frame.dt = 1.1
-	session.tick(frame)
+	session.tick(1.1)
 	check_eq(session.pose_id(), CATALOG.MISSIONARY, "the reverse edge settles on missionary")
 	check_eq(str(session.view().camera.get("eye", "")), "rig",
 		"the reverse cut adopts the missionary rig camera")
 	_free_bed_session(made)
 
 
-## The Act's fixed step and render pass: `tick` fills the frame's pose group from the live view,
-## and `present` reads that view without rewriting the record.
+## The Act's fixed step and render pass: `tick` advances the live view, and `present` writes the
+## render frame from it without rewriting the step's values.
 func _check_tick_present() -> void:
 	var made := _bed_session()
 	var session: POSES = made["session"]
-	var frame := T.Tick.new()
-	frame.dt = 0.016
-	session.tick(frame)
-	check_same(frame.pose_view, session.view(), "the fixed step publishes the live view")
-	check_eq(frame.pose_id, CATALOG.MISSIONARY, "the fixed step publishes the pose id")
-	check_eq(frame.pose_family, "bed", "the fixed step publishes the pose family")
-	check_approx(frame.pose_weight, float(session.view().weight),
-		"the fixed step publishes the live weight")
-	var published := frame.pose_weight
-	session.present(frame)
-	check_approx(frame.pose_weight, published,
-		"the render pass reads the live view, not the record")
+	session.tick(0.016)
+	check_eq(str(session.view().id), CATALOG.MISSIONARY, "the fixed step keeps the live pose id")
+	check_eq(str(session.view().family), "bed", "the fixed step keeps the pose family")
+	var published := float(session.view().weight)
+	session.present()
+	check_approx(float(session.view().weight), published,
+		"the render pass reads the live view, not a copy")
 	_free_bed_session(made)
 
 

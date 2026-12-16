@@ -40,10 +40,10 @@ func _act_target(host: HOST) -> Node:
 	var act := host.live_act() as ACT
 	if not is_instance_valid(act):
 		return null
-	var ctx: Variant = act.context()
-	if ctx == null or ctx.mare == null:
+	var mare := act.debug_mare()
+	if mare == null:
 		return null
-	return (ctx.mare as BODY).debug_node()
+	return (mare as BODY).debug_node()
 
 
 ## The structured per-mare collector; its `ACT` section exists only for the live act's target.
@@ -57,7 +57,7 @@ func _data(host: HOST, target: Node) -> Dictionary:
 	sections.append(_section("CYCLE", _cycle_rows(host, target)))
 	sections.append(_section("GATE", _gate_rows(host, target)))
 	var act := host.live_act()
-	if is_instance_valid(act) and host.context_id() == id:
+	if is_instance_valid(act) and host.act_mare_id() == id:
 		sections.append(_section("ACT", _act_rows(act)))
 	sections.append(_section("STOOL", _stool_rows(host, id)))
 	sections.append(_section("HISTORY", _history_rows(host, target)))
@@ -75,7 +75,7 @@ func _section(title: String, rows: Array) -> Dictionary:
 
 func _target_rows(host: HOST, target: Node, id: String) -> Array[String]:
 	var state := "none"
-	if host.context_id() == id and not id.is_empty():
+	if host.act_mare_id() == id and not id.is_empty():
 		state = "live"
 	elif host.has_body(target):
 		state = "idle"
@@ -126,53 +126,16 @@ func _gate_rows(host: HOST, target: Node) -> Array[String]:
 
 
 func _act_rows(act: ACT) -> Array[String]:
-	var ctx := act.context()
-	if ctx == null:
-		return ["no context"]
-	var view: Variant = ctx.pose.view() if ctx.pose != null else null
-	var rows: Array[String] = ["state=%s pose=%s" % [
-		str(ctx.live.state), str(view.id) if view != null else ""]]
-	var readiness := ctx.readiness
-	if readiness != null:
-		rows.append("climaxes=%d satisfaction=%.2f" % [
-			readiness.climaxes(), readiness.satisfaction()])
-	if ctx.body_session != null:
-		rows.append("face:")
-		for row: Variant in ctx.body_session.debug_face_rows():
-			rows.append("  " + str(row))
-		for row: Variant in ctx.body_session.debug_impact_rows():
-			rows.append("  " + str(row))
-	if ctx.pose != null and view != null:
-		var diagnostics: Variant = ctx.pose.debug_diagnostics()
-		rows.append("pose state:")
-		for row: Variant in diagnostics.debug_state_rows(int(view.pose_state)):
-			rows.append("  " + str(row))
-		rows.append("contact:")
-		for row: Variant in diagnostics.debug_contact_rows():
-			rows.append("  " + str(row))
-		rows.append("gaze:")
-		for row: Variant in diagnostics.debug_gaze_rows():
-			rows.append("  " + str(row))
-		var act_body: Variant = ctx.pose.act_body()
-		if act_body != null and bool(act_body.live()):
-			rows.append("anon eye=%s mouth=%s body=%s" % [
-				str(act_body.eye_transform()), str(act_body.mouth_point()),
-				str(act_body.transform())])
-	if ctx.anatomy_stage != null:
-		rows.append("shell:")
-		for row: Variant in ctx.anatomy_stage.debug_shape_rows():
-			rows.append("  " + str(row))
-	return rows
+	return act.debug_act_rows()
 
 
 ## The live act's stool part, else the supply counts the footstool service answers.
 func _stool_rows(host: HOST, id: String) -> Array[String]:
-	if host.context_id() == id and not id.is_empty():
-		var ctx := host.context()
-		var part := ctx.stool if ctx != null else null
-		if part == null:
+	if host.act_mare_id() == id and not id.is_empty():
+		var act := host.live_act()
+		if not is_instance_valid(act):
 			return ["stool part not built"]
-		return [part.debug_state_text()]
+		return [act.debug_stool_text()]
 	var stool := host.stool_service()
 	if not is_instance_valid(stool):
 		return ["stool unavailable"]

@@ -580,38 +580,38 @@ START_GATE_CASES = (
      "must enter Finish(ABORTED)"),
 )
 FINISH_OK = (
-    "func enter(ctx: T.Context) -> void:\n"
-    "\t_grade_and_commit(ctx)\n"
-    "\tctx.pose.exit()\n\n"
-    "func update(dt: float, ctx: T.Context) -> T.State:\n"
-    "\tctx.pose.update(dt)\n\tif not ctx.pose.idle():\n\t\treturn null\n"
-    "\t_release(ctx)\n\tctx.done = true\n\treturn null\n\n"
-    "func _grade_and_commit(ctx: T.Context) -> void:\n"
+    "func enter(act: T.Act, parts: T.Parts) -> void:\n"
+    "\t_grade_and_commit(act, parts)\n"
+    "\tparts.pose.exit()\n\n"
+    "func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:\n"
+    "\tparts.pose.update(dt)\n\tif not parts.pose.idle():\n\t\treturn null\n"
+    "\t_release(act, parts)\n\tact.done = true\n\treturn null\n\n"
+    "func _grade_and_commit(act: T.Act, parts: T.Parts) -> void:\n"
     "\tif _reason == Types.FinishReason.ABORTED:\n\t\treturn\n"
-    "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"
-    "\tctx.history.commit_summary(ctx.verdict)\n"
+    "\tif act.verdict == null:\n\t\tact.verdict = grade(act, parts)\n"
+    "\tparts.history.commit_summary(act.verdict)\n"
 )
 FINISH_ORDER_CASES = (
     ("the finish order", FINISH_OK, None),
     ("commit before grade", FINISH_OK.replace(
-        "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"
-        "\tctx.history.commit_summary(ctx.verdict)\n",
-        "\tctx.history.commit_summary(ctx.verdict)\n"
-        "\tif ctx.verdict == null:\n\t\tctx.verdict = grade(ctx)\n"),
+        "\tif act.verdict == null:\n\t\tact.verdict = grade(act, parts)\n"
+        "\tparts.history.commit_summary(act.verdict)\n",
+        "\tparts.history.commit_summary(act.verdict)\n"
+        "\tif act.verdict == null:\n\t\tact.verdict = grade(act, parts)\n"),
      "grade before it commits"),
     ("pose exit before the grade", FINISH_OK.replace(
-        "\t_grade_and_commit(ctx)\n\tctx.pose.exit()\n",
-        "\tctx.pose.exit()\n\t_grade_and_commit(ctx)\n"),
-     "must keep ctx.pose.exit("),
+        "\t_grade_and_commit(act, parts)\n\tparts.pose.exit()\n",
+        "\tparts.pose.exit()\n\t_grade_and_commit(act, parts)\n"),
+     "must keep parts.pose.exit("),
     ("done before release", FINISH_OK.replace(
-        "\t_release(ctx)\n\tctx.done = true\n",
-        "\tctx.done = true\n\t_release(ctx)\n"),
+        "\t_release(act, parts)\n\tact.done = true\n",
+        "\tact.done = true\n\t_release(act, parts)\n"),
      "release the parts before done"),
     ("aborted act commits", FINISH_OK.replace(
         "\tif _reason == Types.FinishReason.ABORTED:\n\t\treturn\n", ""),
      "skip history for an aborted act"),
     ("finish skips the pose idle", FINISH_OK.replace(
-        "\tif not ctx.pose.idle():\n\t\treturn null\n", ""), "wait for the pose"),
+        "\tif not parts.pose.idle():\n\t\treturn null\n", ""), "wait for the pose"),
 )
 LOCK_OK_TEXT = "func _exit_tree() -> void:\n\t_act_lock.release(self)\n"
 LOCK_RELEASE_CASES = (
@@ -852,7 +852,7 @@ BODY_SWAP_CASES = (
     ("body resume hook", "act/body/legacy.gd",
      "func resume_body(body: Body) -> void:\n\tpass\n", "body-shaped resume_body"),
     ("state resume hook", "act/states/progress.gd",
-     "func resume_body(ctx: Context) -> void:\n\tpass\n", None),
+     "func resume_body(act: Act, parts: Parts) -> void:\n\tpass\n", None),
 )
 BODY_RESUME_CASES = (
     ("no second act resume", "act/node.gd",
@@ -1047,54 +1047,48 @@ BODY_PHYSICAL_INSTANCE_CASES = (
 BODY_TICK_CASES = (
     ("fixed step order", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_frame()\n"
+     "\t_sync_scene()\n"
      "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_ctx.input.set_phase(_state_name())\n"
-     "\t_ctx.input.set_climaxes(0)\n"
-     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\t_parts.input.set_phase(_state_name())\n"
+     "\t_parts.input.set_climaxes(0)\n"
+     "\t_parts.input.set_suspended(_act.suspended)\n"
      "\tvar spent := _take_body_change(dt)\n"
      "\t_vr_step()\n"
-     "\tvar look := _ctx.input.take_look()\n"
-     "\t_ctx.camera.look_input(look)\n"
+     "\tvar look := _parts.input.take_look()\n"
+     "\t_parts.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
-     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
-     "\t_ctx.input.tick(_tick)\n"
-     "\tvar next := _state.update(dt, _ctx, _tick)\n"
-     "\t_sync_tick_phase()\n"
+     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
+     "\tvar next := _state.update(dt, _act, _parts)\n"
      "\t_anatomy_step(dt)\n", None),
     ("body step after vr", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_frame()\n"
+     "\t_sync_scene()\n"
      "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_ctx.input.set_phase(_state_name())\n"
-     "\t_ctx.input.set_climaxes(0)\n"
-     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\t_parts.input.set_phase(_state_name())\n"
+     "\t_parts.input.set_climaxes(0)\n"
+     "\t_parts.input.set_suspended(_act.suspended)\n"
      "\t_vr_step()\n"
      "\tvar spent := _take_body_change(dt)\n"
-     "\tvar look := _ctx.input.take_look()\n"
-     "\t_ctx.camera.look_input(look)\n"
+     "\tvar look := _parts.input.take_look()\n"
+     "\t_parts.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
-     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
-     "\t_ctx.input.tick(_tick)\n"
-     "\tvar next := _state.update(dt, _ctx, _tick)\n"
-     "\t_sync_tick_phase()\n"
+     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
+     "\tvar next := _state.update(dt, _act, _parts)\n"
      "\t_anatomy_step(dt)\n", "out of order"),
     ("input polled after the state", "act/node.gd",
      "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_frame()\n"
+     "\t_sync_scene()\n"
      "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_ctx.input.set_phase(_state_name())\n"
-     "\t_ctx.input.set_climaxes(0)\n"
-     "\t_ctx.input.set_suspended(_ctx.suspended)\n"
+     "\t_parts.input.set_phase(_state_name())\n"
+     "\t_parts.input.set_climaxes(0)\n"
+     "\t_parts.input.set_suspended(_act.suspended)\n"
      "\tvar spent := _take_body_change(dt)\n"
      "\t_vr_step()\n"
-     "\tvar look := _ctx.input.take_look()\n"
-     "\t_ctx.camera.look_input(look)\n"
+     "\tvar look := _parts.input.take_look()\n"
+     "\t_parts.camera.look_input(look)\n"
      "\t_anatomy_command()\n"
-     "\t_tick.begin(dt, _ctx.clock, _state_name())\n"
-     "\tvar next := _state.update(dt, _ctx, _tick)\n"
-     "\t_ctx.input.tick(_tick)\n"
-     "\t_sync_tick_phase()\n"
+     "\tvar next := _state.update(dt, _act, _parts)\n"
+     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
      "\t_anatomy_step(dt)\n", "out of order"),
     ("fixed step elsewhere", "act/states/progress.gd",
      "func _physics_process(dt: float) -> void:\n\tpass\n", None),

@@ -5,7 +5,6 @@ extends RefCounted
 ## Every entry here is a call the Act makes; nothing declares an engine callback. The Act owns the
 ## write order too, so `present` lands last and a stock aim cannot take the framing back.
 
-const T := preload("res://mods/unfplap/act/types.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
 const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
@@ -54,6 +53,14 @@ var _pose_view: POSE_VIEW = null
 ## would keep the act's graph alive after the node is freed. The Act builds the body after the
 ## parts, so the handle lands later.
 var _session_ref: WeakRef = null
+## The live handles the camera reads at use. They are late-bound because the camera is built before
+## the meter and the anatomy stage; the classes stay untyped so the act's part graph never preloads
+## in a cycle. The three that hold the camera back are weak, so the camera never keeps the hands,
+## the input or the anatomy alive in a reference cycle.
+var _hands_ref: WeakRef = null
+var _input_ref: WeakRef = null
+var _readiness: Variant = null
+var _anatomy_ref: WeakRef = null
 ## The frame's two scene answers, read by the view's own gates. They are taken once at the bind so
 ## the start's placement already sees the act it is entering, then follow the step's record.
 var player_pony := false
@@ -249,49 +256,60 @@ func afterglow() -> void:
 ## One fixed step for the Act: the camera mode, the lean, the facing, the glance and the standing
 ## view. The camera's tick, then the shot group this part owns. The Act's state owns the hands'
 ## verdict; this part only publishes the shot values they read.
-func tick(tick: T.Tick) -> void:
-	player_pony = tick.player_pony
-	headset = tick.headset
-	_meter_depth = tick.meter_depth
-	anatomy_vulva = tick.anatomy_vulva
-	anatomy_anus = tick.anatomy_anus
-	anatomy_axis = tick.anatomy_axis
-	update(tick)
-	_fill_tick(tick)
+## The weak handles, resolved at use.
+func _hands_part() -> Variant:
+	return _hands_ref.get_ref() if _hands_ref != null else null
+
+
+func _input_part() -> Variant:
+	return _input_ref.get_ref() if _input_ref != null else null
+
+
+func _anatomy_part() -> Variant:
+	return _anatomy_ref.get_ref() if _anatomy_ref != null else null
+
+
+func tick(dt: float) -> void:
+	_meter_depth = _readiness.depth() if _readiness != null else 0.0
+	var anatomy: Variant = _anatomy_part()
+	anatomy_vulva = anatomy.vulva_point() if anatomy != null else Vector3.ZERO
+	anatomy_anus = anatomy.anus_point() if anatomy != null else Vector3.ZERO
+	anatomy_axis = anatomy.anus_axis() if anatomy != null else Vector3.ZERO
+	update(dt)
 
 
 ## One fixed step: the free look and the lean, then her facing, the glance and the standing view.
-func update(tick: T.Tick) -> void:
+func update(dt: float) -> void:
 	if not camera_owned:
 		return
 	tick_free_look()
-	tick_lean(tick)
+	tick_lean(dt)
 	_refresh()
 	if view == null:
 		return
 	view.lock_facing()
-	view.drive_glance(tick.dt)
+	view.drive_glance(dt)
 	view.clamp_look()
-	view.tick_depth(tick.dt, _meter_depth)
+	view.tick_depth(dt, _meter_depth)
 	if standing_anon != null:
-		standing_anon.tick_phase(tick.dt)
+		standing_anon.tick_phase(dt)
 	if motion_ready():
 		apply_motion()
 
 
 ## One render frame: the values this part owns, the look clamp, her look at this frame's point and
-## then the shot, in the live order and after the game's own camera writers.
-func present(tick: T.Tick) -> void:
+## then the shot, in the live order and after the game's own camera writers. The render delta is
+## the caller's, so the shot smoothing runs on the frame it is drawn.
+func present(dt: float) -> void:
 	if not camera_owned or view == null:
 		return
 	_refresh()
 	view.clamp_look()
 	view.focus_act_eyes()
 	write_look_target()
-	var render_dt := tick.render_dt if tick.render_dt > 0.0 else tick.dt
 	if shot == Shot.CLIMAX:
-		_climax_elapsed += render_dt
-	tick_shot(render_dt, shot, view.speed(), _climax_progress())
+		_climax_elapsed += dt
+	tick_shot(dt, shot, view.speed(), _climax_progress())
 
 
 ## Leave the act: drop the facing, then give the view and the player camera back.
@@ -325,21 +343,13 @@ func _refresh() -> void:
 	torso_drop = _torso_drop_now()
 
 
-## The shot group the frame carries: the derived shot and every scale the pose, face and hands read,
-## written from the one snapshot the refresh just took.
-func _fill_tick(tick: T.Tick) -> void:
-	tick.shot = shot
-	tick.shot_lean = shot_lean
-	tick.lean_side = lean_side
-	tick.lean_view_side = lean_view_side
-	tick.size_scale = size_scale
-	tick.same_height_scale = same_height_scale
-	tick.anon_height_scale = anon_height_scale
-	tick.palm_scale = palm_scale_factor
-	tick.lean_action_active = lean_action_active
-	tick.lean_action_side = lean_action_side
-	tick.lean_drop_m = lean_drop_m
-	tick.lean_distance_m = lean_distance_m
+## Point the camera at the late-built parts it reads: the hands' reach latch, the step's input
+## verbs, the meter's depth and the anatomy's live points. The Act binds once, after all four exist.
+func bind_frame(hands: Variant, input: Variant, readiness: Variant, anatomy: Variant) -> void:
+	_hands_ref = weakref(hands) if hands != null else null
+	_input_ref = weakref(input) if input != null else null
+	_readiness = readiness
+	_anatomy_ref = weakref(anatomy) if anatomy != null else null
 
 
 ## The standing placement measured the eye line this frame; the view places the camera at it.
@@ -560,19 +570,19 @@ func at_actions_allowed() -> bool:
 
 ## The lean input: the frame's (side, forward) pair, with Q/E also firing the pose reaction once the
 ## smoothed side lean crosses MOTION.LEAN_FIRE. The open auto layer freezes the shot in place.
-func tick_lean(tick: T.Tick) -> void:
-	_kiss_ramp(tick.dt)
+func tick_lean(dt: float) -> void:
+	_kiss_ramp(dt)
 	if not at_actions_allowed():
 		lean_idle()
 		return
 	if not free_camera_active or player_pony or headset \
-			or tick.paused or not tick.input_mouse_captured:
+			or WORLD.paused() or not bool(_input_part().mouse_captured()):
 		lean_idle()
 		return
 	if mouth_contact() or lean_profile() == "none":
-		neutral_lean_tick(tick.dt)
+		neutral_lean_tick(dt)
 		return
-	if tick.frozen:
+	if bool(_input_part().frozen()):
 		# Hold-X auto settings: hold the shot exactly where it is. Do not write `lean_view_*`
 		# here: the idle sway leaves it ahead of `lean_forward`, so copying the base value in
 		# snapped the camera by about a sway step. Freezing both values leaves nothing to jump.
@@ -581,7 +591,7 @@ func tick_lean(tick: T.Tick) -> void:
 		return
 	var profile := lean_profile()
 	var targets := MOTION.lean_targets(
-		0.0 if profile == "forward" else tick.input_lean.x, tick.input_lean.y)
+		0.0 if profile == "forward" else _input_part().lean().x, _input_part().lean().y)
 	if profile == "forward":
 		# The bed face-sit and cowgirl take the full W/S press but drop Q/E and the side fold; the
 		# held side returns to rest instead of waiting for another lean.
@@ -593,18 +603,18 @@ func tick_lean(tick: T.Tick) -> void:
 		# Pulling back also recentres the shoulder roll instead of leaving it locked until a
 		# lean to the other side.
 		side_return_armed = true
-	lean_forward = MOTION.lean_step(lean_forward, targets.x, tick.dt)
-	lean_side = MOTION.lean_step(lean_side, targets.y, tick.dt, side_return_armed)
+	lean_forward = MOTION.lean_step(lean_forward, targets.x, dt)
+	lean_side = MOTION.lean_step(lean_side, targets.y, dt, side_return_armed)
 	if side_return_armed and is_zero_approx(targets.y) and absf(lean_side) <= 0.001:
 		side_return_armed = false
-	var alpha := 1.0 - exp(-CAMERA_INERTIA_SMOOTH * tick.dt)
+	var alpha := 1.0 - exp(-CAMERA_INERTIA_SMOOTH * dt)
 	lean_view_forward = lerpf(lean_view_forward, lean_forward, alpha)
 	lean_view_side = lerpf(lean_view_side, lean_side, alpha)
 	# Keep idle breathing as an offset: folded into the displayed lean, the smoother multiplied it
 	# roughly twelvefold and the shot crept with nobody leaning.
-	hold_rock_clock += tick.dt
+	hold_rock_clock += dt
 	lean_sway = sin(hold_rock_clock * HOLD_SWAY_HZ) * MOTION.HOLD_SWAY_FORWARD
-	tick_lean_action(tick)
+	tick_lean_action()
 
 
 ## Oral and every pose whose presentation lean is `none` hold the shot neutral: no reach and no
@@ -738,7 +748,7 @@ static func jiggle_size_scale_for(preset: String, anon_height: float) -> float:
 ## The pose reaction a full side lean fires. The hand reach and the over-the-shoulder glance are
 ## the presentation; this owns the latch, and the frame's previous reach latch is how a smack that
 ## took the hand ends it.
-func tick_lean_action(frame: T.Tick) -> void:
+func tick_lean_action() -> void:
 	if not at_actions_allowed():
 		end_lean_action()
 		return
@@ -749,7 +759,7 @@ func tick_lean_action(frame: T.Tick) -> void:
 		if absf(side) >= MOTION.LEAN_FIRE and not lean_action_spent:
 			start_lean_action(side)
 		return
-	if lean_action_kind == "reach" and not frame.hand_reach_active:
+	if lean_action_kind == "reach" and not bool(_hands_part().reach_active()):
 		# The hands dropped the shoulder hold (a smack took that hand): the glance goes with it.
 		lean_action_spent = true
 		end_lean_action()

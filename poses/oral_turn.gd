@@ -3,7 +3,7 @@ extends RefCounted
 
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 ## Her mouth anchor sits this far under her nose at the player's own size, scaled per act.
 const ORAL_BELOW_NOSE_M := 0.03
 const ORAL_ANCHOR_RATE := 0.8
@@ -245,8 +245,9 @@ func _kiss_tick(delta: float) -> void:
 	if _kiss_left > 0.0:
 		return
 	_kiss_left = randf_range(ORAL_KISS_IDLE_MIN_S, ORAL_KISS_IDLE_MAX_S)
-	if _bindings() != null and _bindings().body_session != null:
-		_bindings().body_session.presentation().mouth_kiss()
+	var bindings := _bindings()
+	if bindings != null and bindings.mouth_kiss.is_valid():
+		bindings.mouth_kiss.call()
 
 
 func _write_keys(view: Variant) -> void:

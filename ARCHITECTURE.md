@@ -164,9 +164,10 @@ stool, the held afterglow presentation, aftercare, the shape conversation, integ
 optional VR module. The body session is the body seam: the stable handles and the ordered
 lifecycle, with face, reactions, kiss, wings and the per-act voice behind one presentation handle.
 The summary is a plain grader Finish calls, not a part; the aftercare beat is a short-lived node
-that outlives the Act. The Act node runs the fixed step and the render pass and hands one reused
-`T.Tick` down to the state and its parts; a part writes only its own group and exposes the tick and
-present entry points it needs, and none declares an engine frame callback.
+that outlives the Act. The Act node runs the fixed step and the render pass. `T.Act` is its own data — the identity, the
+clock, the phase words, the step's scene reads and the one verdict — and `T.Parts` is the live
+handle record it fills once. The states drive both; a part takes the values it reads as arguments
+and returns its own one-shot result, and none declares an engine frame callback.
 
 ## Proposals
 

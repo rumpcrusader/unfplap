@@ -79,7 +79,9 @@
       "layer": "core",
       "lifetime": "world",
       "public": [
-        "integrations/api.gd"
+        "integrations/api.gd",
+        "integrations/changelings_wings.gd",
+        "integrations/kissing.gd"
       ]
     },
     {
@@ -143,7 +145,8 @@
       "layer": "feature",
       "lifetime": "world",
       "public": [
-        "stool/api.gd"
+        "stool/api.gd",
+        "stool/prop.gd"
       ]
     },
     {
@@ -161,8 +164,7 @@
       "layer": "feature",
       "lifetime": "act",
       "public": [
-        "act/node.gd",
-        "act/pose_host.gd"
+        "act/node.gd"
       ]
     },
     {
@@ -217,9 +219,10 @@
       "lifetime": "process",
       "public": [
         "poses/api.gd",
-        "poses/types.gd",
         "poses/authored_pose.gd",
-        "poses/definitions.gd"
+        "poses/definitions.gd",
+        "poses/host.gd",
+        "poses/types.gd"
       ]
     }
   ]

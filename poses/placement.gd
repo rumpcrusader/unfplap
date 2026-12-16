@@ -5,7 +5,7 @@ extends RefCounted
 ## scene snapshot.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")

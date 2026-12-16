@@ -5,7 +5,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## transitions, assets and the runtime stay private to `poses/`.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const SESSION := preload("res://mods/unfplap/poses/session.gd")
 
 var _sessions: Dictionary[int, PT.Pose] = {}

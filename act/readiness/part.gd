@@ -63,9 +63,7 @@ var _satisfaction := 0.0
 var _mood := "warming"
 var _cue_text := ""
 var _cue_override := false
-var _overwhelmed := false
 var _distress := 0.0
-var _last_dislike := ""
 var _seeks_touch := false
 var _seeks_talk := false
 var _last_intensity := ""
@@ -75,7 +73,6 @@ var _last_talk := ""
 var _depth := 0.0
 var _penetration_m := 0.0
 var _reach_m := 0.0
-var _shaft_m := 0.0
 var _rate := 0.0
 var _seconds_since_stroke := 0.0
 var _drain_rate := 0.0
@@ -125,9 +122,7 @@ func start(id: String, metrics: Types.ActMetrics) -> void:
 	_mood = "warming"
 	_cue_text = ""
 	_cue_override = false
-	_overwhelmed = false
 	_distress = 0.0
-	_last_dislike = ""
 	_last_intensity = ""
 	_last_pattern = ""
 	_last_touch = ""
@@ -215,7 +210,6 @@ func touch(kind: String) -> void:
 		_meter.dislikes += 1
 		heat(-TOUCH_HEAT)
 		_overwhelmed_left = OVERWHELMED_CUE_S
-		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She doesn't like that.", CUE_OVERRIDE_SECONDS)
 	# A neutral touch sets no override; the live base cue stays on screen.
 
@@ -253,7 +247,6 @@ func talk(text: String) -> void:
 		_meter.dislikes += 1
 		heat(-TALK_HEAT)
 		_overwhelmed_left = OVERWHELMED_CUE_S
-		_overwhelmed = _overwhelmed_left > 0.0
 		_write_cue("She didn't like that.", CUE_OVERRIDE_SECONDS)
 	else:
 		_write_cue("She listens.", CUE_OVERRIDE_SECONDS)
@@ -302,7 +295,6 @@ func end_climax() -> void:
 	_mood = "warming"
 	_cue_text = ""
 	_cue_override = false
-	_overwhelmed = false
 	_last_intensity = ""
 	_last_pattern = ""
 	_overwhelmed_left = 0.0
@@ -325,22 +317,19 @@ func end_act() -> void:
 	_drain_rate = maxf(0.0, _satisfaction) / DRAIN_SECONDS
 	_cue_text = ""
 	_cue_override = false
-	_overwhelmed = false
 	_overwhelmed_left = 0.0
 	_cue_until = 0.0
 	_thrust.reset()
 	_sync_scale()
 
 
-## The fixed step. Takes this step's own reads from the Act's frame, advances the part's clock, runs
-## the tolerance decay and the drain, and returns the strokes an idle tick closed so the Act fans
-## them out like an input stroke. The frame's meter group is written before this returns.
-func tick(tick: T.Tick) -> Array[THRUST_STATE.StrokeEvent]:
-	_thrust.frame(tick.shaft_length, tick.pose_family)
-	_heat = tick.heat
-	var events := _advance(maxf(0.0, tick.dt))
-	_fill_tick(tick)
-	return events
+## The fixed step. Takes this step's own scene reads, advances the part's clock, runs the tolerance
+## decay and the drain, and returns the strokes an idle tick closed so the Act fans them out like
+## an input stroke.
+func tick(dt: float, shaft_length: float, family: String, heat_now: bool) -> Array[THRUST_STATE.StrokeEvent]:
+	_thrust.frame(shaft_length, family)
+	_heat = heat_now
+	return _advance(maxf(0.0, dt))
 
 
 ## The step's own work: the clock, the tolerance decay, the run-down and any stroke an idle step
@@ -366,8 +355,7 @@ func _advance(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
 			_stroke_window.clear()
 		if _overwhelmed_left > 0.0:
 			_overwhelmed_left = maxf(0.0, _overwhelmed_left - dt)
-			_overwhelmed = _overwhelmed_left > 0.0
-	_sync_scale()
+		_sync_scale()
 	if _in_climax:
 		return events
 	events = _flush_tracker()
@@ -375,24 +363,6 @@ func _advance(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
 	if not _climax_signalled and _satisfaction >= PONY_CLIMAX_AT:
 		_signal_climax()
 	return events
-
-
-## The frame's meter group: this step's values and its two edges. The cue edge is one-shot, so this
-## is the step's one read of it; a later consumer takes the value from the frame.
-func _fill_tick(tick: T.Tick) -> void:
-	tick.meter_depth = _depth
-	tick.meter_penetration = _penetration_m
-	tick.meter_satisfaction = _satisfaction
-	tick.meter_rate = _rate
-	tick.meter_climaxes = _meter.pony_climaxes
-	tick.meter_mood = _mood
-	tick.meter_cue = _cue_text
-	tick.meter_cue_changed = cue_changed()
-	tick.meter_stopped = _stopped
-	tick.meter_last_intensity = _last_intensity
-	tick.meter_last_pattern = _last_pattern
-	tick.meter_last_touch = _last_touch
-	tick.meter_last_talk = _last_talk
 
 
 ## Her satisfaction from zero to full.
@@ -442,11 +412,6 @@ func climaxes() -> int:
 ## The tolerance meter's distress level, 0 when nothing she dislikes has happened.
 func distress() -> float:
 	return _distress
-
-
-## The last disliked touch or talk category, or "" before any.
-func last_dislike() -> String:
-	return _last_dislike
 
 
 ## The highest warning stage the tier issued, 0 before any. One-shot per act, so a rise is one
@@ -636,10 +601,10 @@ func _signal_climax() -> void:
 
 
 func _write_satisfaction(value: float) -> void:
-	var before := int(_satisfaction)
 	_satisfaction = clampf(value, 0.0, READINESS_MAX)
 	if _satisfaction > _meter.peak_satisfaction:
 		_meter.peak_satisfaction = _satisfaction
+
 
 ## Her mood and cue from the meter and the live axes; the Act hears it only when it changes.
 func _publish_cue() -> void:
@@ -683,7 +648,6 @@ func _observe_like() -> void:
 ## after the input and presents each warning stage once.
 func _sync_tolerance() -> void:
 	_distress = float(_tolerance.distress)
-	_last_dislike = _tolerance.last_dislike
 	if _tolerance.stopped:
 		_stopped = true
 	if _tolerance.warning_stage > _warning_stage:
@@ -692,7 +656,6 @@ func _sync_tolerance() -> void:
 
 ## The depth scale, read at use so a live settings edit lands on the next sample.
 func _sync_scale() -> void:
-	_shaft_m = _thrust.shaft_length_m()
 	_reach_m = _thrust.reach()
 	_depth = _thrust.depth
 	_penetration_m = _thrust.penetration_m

@@ -254,35 +254,29 @@ func _fixture(family := "bed") -> PRESENTATION:
 	return _presentation
 
 
-func _tick(family := "", afterglow := false) -> T.Tick:
-	var tick := T.Tick.new()
-	tick.dt = 0.016
-	tick.clock = 4.0
-	tick.pose_family = family
-	tick.afterglow = afterglow
-	tick.meter_satisfaction = 40.0
-	tick.lean_view_side = 0.25
-	return tick
+## One fixed step at the suite's known values.
+func _step(body: PRESENTATION, family := "", afterglow := false) -> void:
+	body.tick(0.016, 4.0, afterglow, family, 40.0, 0.25)
 
 
 ## The live step keeps the reaction, kiss and wing order; the held close decays the blush and
 ## skips the wings, and the family falls back to the live pose before the request's own.
 func _check_tick() -> void:
 	var body := _fixture("bed")
-	body.tick(_tick())
+	_step(body)
 	check_eq(_log, ["reactions.update", "kiss.tick", "wings.tick(bed,40.00,4,0.25)"],
 		"the live tick runs the reaction, kiss and wing order")
 	_log.clear()
-	body.tick(_tick("standing", true))
+	_step(body, "standing", true)
 	check_eq(_log, ["reactions.blush_tick", "kiss.tick"],
 		"the held close decays the blush, ticks the kiss and skips the wings")
 	_log.clear()
 	_pose.set("family_name", "")
-	body.tick(_tick())
+	_step(body)
 	check_eq(_log.size(), 3, "an empty live family still ticks the presentation")
 	check_contains(_log[2], "wings.tick(bed,", "an empty live family falls back to the act's request")
 	_log.clear()
-	body.present(_tick())
+	body.present(0.016, 4.0)
 	check_eq(_log, ["face.update"], "the render frame writes the face once")
 
 
@@ -444,8 +438,8 @@ func _check_null_body() -> void:
 	_audio = FakeAudio.new()
 	_stage = FakeStage.new()
 	var body := PRESENTATION.new(null, null, null, null, root, _audio, _stage, PONY_ID, "bed")
-	body.tick(_tick())
-	body.present(_tick())
+	_step(body)
+	body.present(0.016, 4.0)
 	body.impact(BODY_IMPACT.new())
 	body.smack()
 	body.reactions_climax()

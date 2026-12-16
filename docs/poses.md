@@ -25,8 +25,8 @@ with no live effect is not authored.
 
 ## Runtime
 
-The service exposes one facade and a typed live handle. The Act starts a session with its
-act-owned host record, drives the fixed step and render pass through the handle, and asks the
+The service exposes one facade and a typed live handle. The Act starts a session with the
+pose service's host record, drives the fixed step and render pass through the handle, and asks the
 service for the published frame. Starting a pose constructs that pose's scope; the scope owns its
 pose node, modifiers, contact driver, act-body adapter, space and placement, and its disposal is
 the one exit path.

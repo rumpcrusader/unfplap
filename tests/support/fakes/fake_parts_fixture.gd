@@ -42,9 +42,6 @@ class StubReadiness extends READINESS:
 	func touch(kind: String) -> void:
 		touches.append(kind)
 
-	func last_dislike() -> String:
-		return "ear"
-
 
 ## One input part per case; the part is plain session state and frees with its local.
 static func new_input() -> RefCounted:

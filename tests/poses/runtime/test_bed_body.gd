@@ -12,7 +12,8 @@ const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
+const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_act_fixture.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
@@ -139,7 +140,7 @@ func _check_placement_leaves_the_rig() -> void:
 	player.rotation = Vector3(0.0, 0.4, 0.0)
 	var mare := Node3D.new()
 	root.add_child(mare)
-	var ctx := T.Context.new()
+	var ctx := FIXTURE.Fixture.new()
 	ctx.request = Types.ActStartRequest.new()
 	ctx.metrics = Types.ActMetrics.new()
 	ctx.request.pose = CATALOG.MISSIONARY
@@ -202,7 +203,7 @@ func _bed_body(fan_out := true) -> Dictionary:
 	pony.skeleton = pony_skeleton
 	var bed := Node3D.new()
 	root.add_child(bed)
-	var ctx: T.Context = T.Context.new()
+	var ctx := FIXTURE.Fixture.new()
 	ctx.camera = CAMERA.new()
 	ctx.mare = BODY.new(pony, "", null)
 	ctx.player = PLAYER_BODY.new(player, player)
@@ -239,7 +240,7 @@ func _bed_body(fan_out := true) -> Dictionary:
 
 
 ## The pose bindings the Act would hand the pose package, projected from the suite's context.
-func _bindings_of(ctx: T.Context) -> BINDINGS:
+func _bindings_of(ctx: FIXTURE.Fixture) -> BINDINGS:
 	var bindings := BINDINGS.new()
 	bindings.body = ctx.mare
 	bindings.player = ctx.player
@@ -360,7 +361,7 @@ func _check_bed_framing() -> void:
 	var bed := Node3D.new()
 	root.add_child(bed)
 	bed.set_meta("mattress_top", BED_TOP)
-	var ctx: T.Context = T.Context.new()
+	var ctx := FIXTURE.Fixture.new()
 	ctx.camera = CAMERA.new()
 	ctx.mare = BODY.new(pony, "", null)
 	ctx.player = PLAYER_BODY.new(player, player)

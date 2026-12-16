@@ -26,6 +26,20 @@ const FakeAnon := FAKE_ANATOMY.FakeAnon
 const FakeAnatomy := FAKE_ANATOMY.FakeAnatomy
 const Metered := FAKE_ANATOMY.Metered
 
+
+## The stage's own case bag: the handles it is bound with, without the state machine.
+class Fixture extends RefCounted:
+	var camera: CAMERA = null
+	var readiness: Metered = null
+	var input: ACT_INPUT = null
+	var pose: Variant = null
+	var consent: Variant = null
+	var mare: BODY = null
+	var player: PLAYER_BODY = null
+	var hud: Variant = null
+	var anatomy_stage: Variant = null
+
+
 ## The fake nodes this suite creates; the stage never owns or frees the real roster's nodes.
 var _owned: Array[Node] = []
 var _oral_default := false
@@ -234,13 +248,11 @@ func _check_face_contact() -> void:
 	check(stage.opening().is_equal_approx(mare.anus_now),
 		"the face contact targets her anus instead of the vulva opening")
 	check(stage.debug_targets_anus(), "the face contact reports the anus target to debug")
-	var face_tick := T.Tick.new()
-	stage.fill_tick(face_tick)
-	check(face_tick.anatomy_vulva.is_equal_approx(mare.vulva_now),
+	check(stage.vulva_point().is_equal_approx(mare.vulva_now),
 		"the face contact publishes her vulva point")
-	check(face_tick.anatomy_anus.is_equal_approx(mare.anus_now),
+	check(stage.anus_point().is_equal_approx(mare.anus_now),
 		"the face contact publishes her anus target")
-	check(face_tick.anatomy_axis.is_equal_approx(mare.axis_now),
+	check(stage.anus_axis().is_equal_approx(mare.axis_now),
 		"the face contact publishes the opening axis")
 	stage.step(0.02, face, "Progress", false)
 	check_eq(anon.exits, 1, "a second face frame does not park the part again")
@@ -539,12 +551,12 @@ func _check_phases() -> void:
 
 
 ## The one refusal line a command writes, named by the body the stage was bound with.
-func _refusal(ctx: T.Context) -> String:
+func _refusal(ctx: Fixture) -> String:
 	return "%s is not into that" % ctx.mare.display_name()
 
 
-func _context() -> T.Context:
-	var ctx := T.Context.new()
+func _context() -> Fixture:
+	var ctx := Fixture.new()
 	ctx.camera = CAMERA.new(null, null)
 	ctx.readiness = Metered.new()
 	ctx.input = ACT_INPUT.new()
@@ -564,12 +576,12 @@ func _context() -> T.Context:
 
 
 ## The typed handles the Act binds once the body parts exist.
-func _bind(stage: STAGE, ctx: T.Context) -> void:
+func _bind(stage: STAGE, ctx: Fixture) -> void:
 	stage.bind_act(ctx.mare, ctx.player, ctx.pose, ctx.readiness, ctx.camera, ctx.input,
 		ctx.consent, ctx.hud)
 
 
-func _stage(ctx: T.Context, mare: FakeMare = null, anon: FakeAnon = null) -> STAGE:
+func _stage(ctx: Fixture, mare: FakeMare = null, anon: FakeAnon = null) -> STAGE:
 	var anatomy := FakeAnatomy.new()
 	anatomy.mare_value = mare
 	anatomy.player_value = anon

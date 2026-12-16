@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 ## of rocking her chest forward and back over planted hooves.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 

@@ -5,11 +5,7 @@ const HOST := preload("res://mods/unfplap/debug/host.gd")
 
 
 func run(host: HOST) -> String:
-	var ctx := host.context()
-	if ctx == null or ctx.readiness == null:
+	var live := host.live_act()
+	if not is_instance_valid(live):
 		return "No act is active."
-	if ctx.climax:
-		return "She is already climaxing."
-	if not ctx.readiness.debug_force_climax():
-		return "She cannot climax now."
-	return "Climax triggered for %s." % ctx.display_name()
+	return live.debug_force_climax()

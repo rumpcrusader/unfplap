@@ -1,10 +1,9 @@
 extends RefCounted
-## The Act-owned record the pose service reads. It is the one boundary between the live Act and
-## `poses/`: the service never preloads an act part, and the Act never hands out its context.
+## The pose service's host record: the live act fills it and the pose drivers read it, so the
+## service never preloads an act file. It is the one boundary between the Act and `poses/`.
 ##
-## The part fields are `Variant` on purpose. Naming the act part classes here would make the act
-## parts and the pose types preload each other; the host is the one place where the service sees
-## them as opaque shared references.
+## The act-part fields are `Variant` because naming their classes here would make the two modules
+## preload each other; the host is the one place where the service sees them as shared references.
 
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
@@ -20,7 +19,6 @@ var camera: Variant = null
 var anatomy_stage: Variant = null
 var readiness: Variant = null
 var input: Variant = null
-var body_session: Variant = null
 var dialogue: Dialogue = null
 var stool: Variant = null
 ## The start request's bed, source and identity values.
@@ -32,3 +30,7 @@ var pose_view: PoseView = null
 ## The pose service's own runtime and placement. They are service views, never act state.
 var pose: Variant = null
 var placement: Variant = null
+## The Act's pose-scope reset: the hands drop their holds and the kiss latch ends at a pose cut.
+var pose_scope_reset := Callable()
+## The Act's soft kiss for the oral turn's idle timer; the pose never names the audio.
+var mouth_kiss := Callable()

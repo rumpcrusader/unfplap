@@ -71,12 +71,9 @@ class ActMetrics extends RefCounted:
 	var seconds := 0.0
 	var act_spoken_at := 0.0
 	var meter: ActMeter
-	var last_line := ""
-	var last_line_at := 0.0
 	var form_id := ""
 	var forms: Array[String] = []
 	var player_pony := false
-	var heat := false
 	var aftercare_min := 0
 	var cue_gap := 0.0
 

@@ -84,11 +84,11 @@ BODY_RECEIVER_VERBS = {
 # second rebind path.
 HOLD_SCENE_LEASE = ("claim_nav", "pause_face_turn", "release_nav", "restore_face_turn")
 
-# The fixed step's one order: the body step and its report, the input setters, the body events,
-# the optional VR step, the camera look, the anatomy command, the frame record and the input
-# tick that fills it, the state update, the phase words the step ended on, and the anatomy step.
+# The fixed step's one order: the scene sync and its report, the input setters, the body events,
+# the optional VR step, the camera look and the anatomy command, the input step, the state update
+# and the anatomy step that closes it.
 TICK_ORDER = (
-    ("_sync_frame", "_sync_frame"),
+    ("_sync_scene", "_sync_scene"),
     ("_emit_progress", "_emit_progress"),
     (".set_phase(", "input.set_phase"),
     (".set_climaxes(", "input.set_climaxes"),
@@ -98,9 +98,8 @@ TICK_ORDER = (
     (".take_look(", "take_look"),
     (".look_input(", "camera.look_input"),
     ("_anatomy_command", "_anatomy_command"),
-    (".tick(_tick)", "input.tick"),
+    (".input.step(", "input.step"),
     ("_state.update(", "_state.update"),
-    ("_sync_tick_phase", "_sync_tick_phase"),
     ("_anatomy_step", "_anatomy_step"),
 )
 
@@ -275,8 +274,8 @@ def swap_seam_failures(path: str, text: str) -> list[str]:
             out.append("%s defines %s(); one body retarget path" % (path, name))
     for match in re.finditer(r"^func resume_body\(([^)]*)\)", code, re.MULTILINE):
         params = match.group(1)
-        if "Context" not in params:
-            out.append("%s:%d defines a body-shaped resume_body(); the state hook takes a Context"
+        if "Parts" not in params:
+            out.append("%s:%d defines a body-shaped resume_body(); the state hook takes an Act and its Parts"
                        % (path, line_of(code, match.start())))
     if path.startswith(BODY_ROOT):
         for name in BODY_FORWARD_NAMES:

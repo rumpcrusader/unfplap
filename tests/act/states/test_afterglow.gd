@@ -4,14 +4,13 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ## close window runs without a summary.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/act/states/test_afterglow.gd
 
-const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const AFTERGLOW_PRESENTATION := preload("res://mods/unfplap/act/afterglow_presentation.gd")
 const AFTERGLOW := preload("res://mods/unfplap/act/states/afterglow.gd")
 const MODIFIERS := preload("res://mods/unfplap/poses/modifiers.gd")
 const TAIL_LAY := preload("res://mods/unfplap/poses/tail_lay.gd")
 const TAIL_POSE := preload("res://mods/unfplap/body/tail_pose.gd")
 const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const WINGS := preload("res://mods/unfplap/act/body/wings.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
@@ -65,10 +64,10 @@ class FakePose extends POSE_TYPES.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: POSE_TYPES.STEP) -> void:
+	func tick(_dt: float) -> void:
 		pass
 
-	func present(_tick: POSE_TYPES.STEP) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -219,12 +218,12 @@ func _check_state_apply() -> void:
 	_presentation.bind_view(view)
 	var pose := FakePose.new()
 	pose.handle = _tail
-	var ctx := T.Context.new()
-	ctx.pose = pose
-	ctx.pose_view = pose.view()
-	ctx.afterglow = _presentation
+	var parts := T.Parts.new()
+	parts.pose = pose
+	parts.pose_view = pose.view()
+	parts.afterglow = _presentation
 	var state := AFTERGLOW.new()
-	state.call("_apply_presentation", ctx, _presentation)
+	state.call("_apply_presentation", parts)
 	var row := _presentation.presentation()
 	check_eq(pose.mouth_releases, 1, "the afterglow releases the mouth contact once")
 	check_eq(pose.settles, 1, "the afterglow settles the pose once")

@@ -131,11 +131,9 @@ func _new_input() -> RefCounted:
 	return FIXTURE.new_input()
 
 
-## One fixed step through the part's tick entry, the same one the Act node calls.
+## One fixed step through the part's step entry, the same one the Act node calls.
 func _tick(input: RefCounted, dt: float) -> void:
-	var tick := T.Tick.new()
-	tick.dt = dt
-	input.tick(tick)
+	input.step(dt, false, 0.0, "")
 
 
 ## G/RMB are the smack, V/N the anatomy commands, and none of them queue in the afterglow.
@@ -235,18 +233,16 @@ func _check_kiss_trigger() -> void:
 
 ## One kiss decision at a known leaned view and key state; the returned intent is the queue's.
 func _kiss_trigger(family: String, side: float, forward: float, key_down: bool) -> Variant:
-	var ctx: T.Context = T.Context.new()
-	ctx.metrics = T.Types.ActMetrics.new()
-	ctx.camera = CAMERA.new()
-	ctx.camera.lean_side = side
-	ctx.camera.lean_forward = forward
-	ctx.camera.lean_view_side = side
-	ctx.camera.shot_lean = forward
+	var camera := CAMERA.new()
+	camera.lean_side = side
+	camera.lean_forward = forward
+	camera.lean_view_side = side
+	camera.shot_lean = forward
 	var view: RefCounted = POSE_VIEW.new()
 	view.family = family
 	view.contact_kind = "opening"
 	var input: RefCounted = INPUT.new()
-	input.bind(view, ctx.camera)
+	input.bind(view, camera)
 	input.set_phase("Progress")
 	input.call("_kiss_step", key_down)
 	return input.take_kiss()

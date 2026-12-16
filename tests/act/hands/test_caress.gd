@@ -16,6 +16,8 @@ const ORAL := preload("res://mods/unfplap/act/hands/paths/oral.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
+const HANDS_SUPPORT := preload("res://mods/unfplap/tests/support/fakes/fake_hands_frame.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -717,37 +719,38 @@ func run() -> void:
 		prefetched += 1
 	check(not PATH.prefit_pending(fit_body), "the background coat fit drains its queue")
 	check(prefetched >= 19, "the background fit covers every authored area")
-	var warm_ctx := T.Context.new()
-	warm_ctx.mare = BODY.new(stand_pony, "", null)
+	var warm_body := BODY.new(stand_pony, "", null)
 	var warm_driver := Driver.new()
 	root.add_child(warm_driver)
 	var warm_player := FakePlayer.new()
 	warm_player.driver = warm_driver
-	warm_ctx.player = warm_player
-	var warm_hands := HANDS.new(warm_ctx.mare, warm_ctx.player, warm_ctx.pose, warm_ctx.profile)
-	var warm_tick := _tick(warm_ctx.mare, warm_ctx.player)
-	warm_hands.tick(warm_tick)
-	var warm_provider: Variant = warm_hands.path(warm_tick)
+	var warm_pose := FAKE_POSE.FakePose.new()
+	warm_pose.family_name = "standing"
+	warm_pose.handle.family = "standing"
+	warm_pose.handle.hands = {"path": "standing"}
+	warm_pose.handle.contact_kind = "opening"
+	var warm_hands := HANDS.new(warm_body, warm_player, warm_pose, {})
+	HANDS_SUPPORT.bind(warm_hands)
+	warm_hands.tick(0.016, false)
+	var warm_provider: Variant = warm_hands.path()
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 1,
 		"the first warm tick builds only its own hand's path")
-	warm_hands.tick(warm_tick)
+	warm_hands.tick(0.016, false)
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"the second warm tick builds the other hand's path")
-	var facesit_tick := _tick(warm_ctx.mare, warm_ctx.player)
-	facesit_tick.pose_path = "facesit"
-	check(warm_hands.path(facesit_tick) is FACESIT,
+	warm_pose.handle.hands = {"path": "facesit"}
+	check(warm_hands.path() is FACESIT,
 		"the face-sit view picks the face-sit caress path")
-	var cowgirl_tick := _tick(warm_ctx.mare, warm_ctx.player)
-	cowgirl_tick.pose_path = "cowgirl"
-	check(warm_hands.path(cowgirl_tick) is COWGIRL,
+	warm_pose.handle.hands = {"path": "cowgirl"}
+	check(warm_hands.path() is COWGIRL,
 		"the cowgirl view picks the cowgirl caress path")
-	cowgirl_tick.pose_contact = "mouth"
-	check(warm_hands.path(cowgirl_tick) is ORAL,
+	warm_pose.handle.contact_kind = "mouth"
+	check(warm_hands.path() is ORAL,
 		"a cowgirl mouth contact picks the oral head path")
 	check(not warm_hands.any_active(), "warming never latches a caress")
-	warm_hands.tick(warm_tick)
+	warm_hands.tick(0.016, false)
 	check(warm_provider is FLANK
 		and ((warm_provider as FLANK).get("_paths") as Dictionary).size() == 2,
 		"a third warm tick does no work")
@@ -907,21 +910,6 @@ func _check_anchor_remap() -> void:
 	pony.free()
 
 
-## One fixed-step frame for the hands part, with the standing pose's own values.
-func _tick(body: BODY = null, player = null) -> T.Tick:
-	var tick := T.Tick.new()
-	tick.begin(0.016, 0.0, "Progress")
-	tick.body = body
-	tick.player = player
-	tick.pose_family = "standing"
-	tick.pose_path = "standing"
-	tick.pose_contact = "opening"
-	tick.actionable = true
-	tick.size_scale = 1.0
-	tick.same_height_scale = 1.0
-	return tick
-
-
 ## One mare body node with the flank patch and one player handle with a recording driver; the part
 ## binds the driver on its first tick.
 func _caress_fixture() -> Dictionary:
@@ -936,13 +924,20 @@ func _caress_fixture() -> Dictionary:
 	root.add_child(driver)
 	var player := FakePlayer.new()
 	player.driver = driver
-	var ctx := T.Context.new()
-	ctx.mare = _body_for(pony)
-	ctx.player = player
+	var body := _body_for(pony)
+	var pose := FAKE_POSE.FakePose.new()
+	pose.family_name = "standing"
+	pose.handle.family = "standing"
+	pose.handle.hands = {"path": "standing"}
+	pose.handle.contact_kind = "opening"
 	var arbiter := ARBITER.new()
-	return {"pony": pony, "driver": driver, "body": ctx.mare, "player": ctx.player,
-		"arbiter": arbiter,
-		"hands": HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile, arbiter)}
+	var hands := HANDS.new(body, player, pose, {}, arbiter)
+	var camera_stub := HANDS_SUPPORT.StubCamera.new()
+	var input_stub := HANDS_SUPPORT.StubInput.new()
+	hands.bind_frame(camera_stub, input_stub)
+	return {"pony": pony, "driver": driver, "body": body, "player": player,
+		"arbiter": arbiter, "hands": hands, "camera_stub": camera_stub,
+		"input_stub": input_stub}
 
 
 func _free_fixture(made: Dictionary) -> void:
@@ -988,7 +983,7 @@ func _check_hold_release() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	hands.tick(_tick(made["body"], made["player"]))
+	hands.tick(0.016, false)
 	check_empty(driver.released, "a fresh tick clears no hold nobody wrote")
 	hands.enter()
 	check_eq(driver.released, ["left", "right"],
@@ -1013,25 +1008,25 @@ func _check_reach_owner() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var frame := _tick(made["body"], made["player"])
-	hands.tick(frame)
-	check(not frame.hand_reach_active, "no reach is live on a fresh part")
+	var camera := made["camera_stub"] as HANDS_SUPPORT.StubCamera
+	hands.tick(0.016, false)
+	check(not hands.reach_active(), "no reach is live on a fresh part")
 	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.LEFT), "no reach owns no hand")
-	frame.lean_action_active = true
-	frame.lean_action_side = -1.0
-	hands.tick(frame)
-	check(frame.hand_reach_active, "a started reach is live")
+	camera.lean_action_active = true
+	camera.lean_action_side = -1.0
+	hands.tick(0.016, false)
+	check(hands.reach_active(), "a started reach is live")
 	check((made["arbiter"] as ARBITER).reach_owns(MODEL.Side.LEFT), "the reach owns its hand")
 	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "the other hand stays free")
-	hands.tick(frame)
+	hands.tick(0.016, false)
 	check_empty(driver.released, "a held reach is not released on its own side")
-	frame.lean_action_side = 1.0
-	hands.tick(frame)
+	camera.lean_action_side = 1.0
+	hands.tick(0.016, false)
 	check((made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "a side flip moves the ownership")
 	check_eq(driver.released, ["left"], "a side flip releases the old reaching hand")
-	frame.lean_action_active = false
-	hands.tick(frame)
-	check(not frame.hand_reach_active, "a released reach is no longer live")
+	camera.lean_action_active = false
+	hands.tick(0.016, false)
+	check(not hands.reach_active(), "a released reach is no longer live")
 	check(not (made["arbiter"] as ARBITER).reach_owns(MODEL.Side.RIGHT), "releasing the reach frees the hand")
 	check_eq(driver.released, ["left", "right"], "releasing the reach clears the held hand")
 	_free_fixture(made)
@@ -1044,32 +1039,33 @@ func _check_render_hold() -> void:
 	var made := _caress_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var press := _tick(made["body"], made["player"])
-	press.input_caress_left = true
-	hands.tick(press)
+	var input := made["input_stub"] as HANDS_SUPPORT.StubInput
+	var camera := made["camera_stub"] as HANDS_SUPPORT.StubCamera
+	input.right = false
+	input.left = true
+	hands.tick(0.016, false)
 	check(hands.any_active(), "a held caress key latches the hand")
 	check_empty(driver.sides, "the fixed step writes no palm target")
 	# The key released; the caress stays latched through the following fixed step.
-	var held := _tick(made["body"], made["player"])
-	hands.tick(held)
-	hands.present(held)
+	input.left = false
+	hands.tick(0.016, false)
+	hands.present()
 	check_eq(driver.sides, ["left"], "the render frame writes the palm target")
 	check_eq(driver.kinds, ["rub"], "the palm target is the caress's rub hold")
-	hands.present(held)
+	hands.present()
 	check_eq(driver.sides.size(), 1, "an unchanged palm target is not written again")
-	held.lean_action_active = true
-	held.lean_action_side = -1.0
-	hands.tick(held)
-	hands.present(held)
+	camera.lean_action_active = true
+	camera.lean_action_side = -1.0
+	hands.tick(0.016, false)
+	hands.present()
 	check_eq(driver.sides.size(), 1, "a reach-owned hand is not written by the caress")
-	held.lean_action_active = false
-	hands.tick(held)
-	hands.present(held)
+	camera.lean_action_active = false
+	hands.tick(0.016, false)
+	hands.present()
 	check_eq(driver.sides.size(), 2, "a latched caress resumes after the reach lets go")
 	driver.released.clear()
-	var release := _tick(made["body"], made["player"])
-	release.input_caress_left = true
-	hands.tick(release)
+	input.left = true
+	hands.tick(0.016, false)
 	check(not hands.any_active(), "a second press ends the latched caress")
 	check_eq(driver.released, ["left"], "ending the caress releases the hold")
 	driver.released.clear()

@@ -24,7 +24,9 @@ The Beat hold belongs to the act: the seam takes the shared act-level excitement
 bridge starts and gives it back on stop or reset, so the kiss and the act can hold it together and
 only the last release restores the original pause. The bridge only says that it wants the hold.
 
-A future per-act integration is another bridge and one call in the same seam, not a catalog row.
+The Kissing bridge and the changeling wing helper are the service's public per-act extension:
+the act composes them, while their own field names, node lookups and restores stay private. A future
+per-act integration is another bridge and one call in the same seam, not a catalog row.
 
 ## Kissing
 

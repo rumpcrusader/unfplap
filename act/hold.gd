@@ -115,10 +115,8 @@ func restore_scene() -> void:
 	if body == null or not body.live() or player == null or not player.live():
 		return
 	var delta := Transform3D.IDENTITY
-	var bed_shift := 0.0
 	if is_instance_valid(scene_bed) and scene.bed_saved:
 		delta = scene_bed.global_transform * scene.bed.affine_inverse()
-		bed_shift = scene_bed.global_position.distance_to(scene.bed.origin)
 	player.set_rig_transform(delta * scene.player)
 	body.reset_motion(delta * scene.pony)
 	body.reset_physics_interpolation()

@@ -9,7 +9,7 @@ const FACE := preload("res://mods/unfplap/poses/face_contact.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 

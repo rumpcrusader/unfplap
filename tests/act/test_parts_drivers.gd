@@ -7,7 +7,8 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const KISS := preload("res://mods/unfplap/act/body/kiss.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
+const HANDS_SUPPORT := preload("res://mods/unfplap/tests/support/fakes/fake_hands_frame.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -145,31 +146,23 @@ func run() -> void:
 ## The stroke path with one pose family and the standing act's mouse strokes: the input part's
 ## depth tracker, its read into readiness and the meter's own readout.
 func _stroke_run(family: String) -> Dictionary:
-	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new()
-	ctx.metrics = Types.ActMetrics.new()
+	var camera := CAMERA.new()
+	var metrics := Types.ActMetrics.new()
 	var part := FakeAnonPart.new()
 	var stage := FakeStage.new()
 	stage.part = part
-	ctx.anatomy_stage = stage
 	var view: RefCounted = POSE_VIEW.new()
 	view.family = family
 	var input: RefCounted = INPUT.new()
-	input.bind(view, ctx.camera, stage)
+	input.bind(view, camera, stage)
 	input.set_phase("Progress")
 	var readiness := READINESS.new()
-	readiness.start(PONY, ctx.metrics)
+	readiness.start(PONY, metrics)
 	readiness.activate()
-	var tick := T.Tick.new()
-	# The Act's frame carries his visible shaft and the live family; a detached frame writes them
-	# once, since `begin` only clears the step's events.
-	tick.shaft_length = part.shaft_length_m()
-	tick.pose_family = family
 	for _i in 40:
-		tick.begin(0.05, 0.0, "Progress")
 		input.call("_mouse_thrust", -12.0)
 		readiness.thrust(input.take_stroke())
-		readiness.tick(tick)
+		readiness.tick(0.05, part.shaft_length_m(), family, false)
 	var out := {
 		"depth": readiness.depth(),
 		"penetration": readiness.penetration_m(),
@@ -221,13 +214,10 @@ func _check_hand_driver() -> void:
 	var driver := Driver.new()
 	avatar.add_child(driver)
 	avatar.desktop_pose_driver = driver
-	var ctx: T.Context = T.Context.new()
-	ctx.player = PLAYER_BODY.new(rig, avatar)
-	var tick := T.Tick.new()
-	tick.begin(0.0, 0.0, "Progress")
-	tick.pose_family = "standing"
-	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
-	hands.tick(tick)
+	var player := PLAYER_BODY.new(rig, avatar)
+	var hands := HANDS.new(null, player, null, {})
+	HANDS_SUPPORT.bind(hands)
+	hands.tick(0.0, false)
 	check(hands.can_hold(), "the hands can hold through the player's live pose driver")
 	check(hands.hand_frame(MODEL.Side.LEFT).is_finite(),
 		"the hands read a hand frame through the player's driver")
@@ -250,7 +240,7 @@ func _check_hand_driver() -> void:
 	hands.hold(MODEL.Side.LEFT, frame)
 	check_eq(driver.holds.size(), 3, "a released hold is written again rather than latched")
 	avatar.desktop_pose_driver = null
-	hands.tick(tick)
+	hands.tick(0.0, false)
 	hands.hold(MODEL.Side.RIGHT, frame)
 	check_eq(driver.holds.size(), 3, "an unbound pose driver takes no hold")
 	check(not hands.can_hold(), "an unbound pose driver leaves the hands no hold target")
@@ -272,19 +262,17 @@ func _check_standing_driver() -> void:
 	var original := Driver.new()
 	avatar.add_child(original)
 	avatar.desktop_pose_driver = original
-	var ctx: T.Context = T.Context.new()
-	ctx.camera = CAMERA.new()
+	var camera := CAMERA.new()
 	var view := POSE_VIEW.new()
 	view.family = "standing"
-	ctx.pose_view = view
-	ctx.player = PLAYER_BODY.new(rig, avatar)
+	var player := PLAYER_BODY.new(rig, avatar)
 	var bindings := BINDINGS.new()
 	bindings.pose_view = view
-	bindings.camera = ctx.camera
-	bindings.player = ctx.player
+	bindings.camera = camera
+	bindings.player = player
 	var part := ProbeStanding.new(bindings)
 	part.install()
-	var wrapper := ctx.player.pose_driver()
+	var wrapper := player.pose_driver()
 	check(wrapper is ANON_THRUST, "the standing part installs its pose wrapper")
 	check(wrapper != null and wrapper.get("session") == part,
 		"the wrapper answers the standing part")
@@ -293,16 +281,16 @@ func _check_standing_driver() -> void:
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(part.thrusts, 1, "the wrapper runs the act's hip thrust")
 	check_eq(part.leans, 1, "the wrapper runs the act's lean")
-	check(wrapper.player == ctx.player, "the wrapper carries the act's player handle")
+	check(wrapper.player == player, "the wrapper carries the act's player handle")
 	check_eq(original.torso, 1, "the wrapper writes his torso pose through the player's driver")
 	wrapper.player = null
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(original.torso, 1, "a wrapper without a player handle writes nothing")
-	wrapper.player = ctx.player
+	wrapper.player = player
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(original.torso, 2, "the wrapper's player handle is the one it writes through")
 	part.remove()
-	check(ctx.player.pose_driver() == original, "the part gives the player's driver back")
+	check(player.pose_driver() == original, "the part gives the player's driver back")
 	# The wrapper is queue-freed by the part; the frame lets its deletion land before the rig goes.
 	await process_frame
 	WORLD.unbind()
@@ -317,19 +305,15 @@ func _check_standing_driver() -> void:
 ## carries. An upward ask keeps the whole bone offset, a hidden part relaxes the stance, and a new
 ## phase or the part's removal puts the placed line back.
 func _check_standing_alignment() -> void:
-	var ctx: T.Context = T.Context.new()
 	var view := POSE_VIEW.new()
 	view.family = "standing"
-	ctx.pose_view = view
-	ctx.physics_delta = 0.05
 	var placement := FakePlacement.new()
 	var handle := FakeAnonHandle.new()
 	var stage := FakeStage.new()
 	stage.part = handle
-	ctx.anatomy_stage = stage
 	var bindings := BINDINGS.new()
 	bindings.pose_view = view
-	bindings.physics_delta = ctx.physics_delta
+	bindings.physics_delta = 0.05
 	bindings.placement = placement
 	bindings.anatomy_stage = stage
 	var part := STANDING.new(bindings)

@@ -12,7 +12,8 @@ a world. Its host reads the game's player, world root, inventory, mods registry,
 impressions directly, and the sex-ready helper reads and writes her bond row and mood directly; the
 scene rules it must not duplicate — bed/rest, the
 navigator lease, camera, interactor and the menu gate — stay with `world`. It reads a live act
-through `act_lock` and the Act context; the old offer, initiation and negotiation actions are gone.
+through `act_lock` and that act's typed `debug_*` commands; the old offer, initiation and negotiation
+actions are gone.
 A settings edit closes an open wheel when debug goes off, and both a world enter and a world close
 drop an open wheel.
 

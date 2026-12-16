@@ -26,8 +26,6 @@ var cycle_heat := false
 var max_pony_climaxes := 0
 ## The `features.hud_readouts` setting, which the card's readout rows follow.
 var hud_readouts := true
-## The form beat's hint; the shape conversation owns it.
-var form_hint := ""
 
 # Her cue and the touch/talk the line channel reads.
 var cue := ""

@@ -4,7 +4,7 @@ extends RefCounted
 ## never holds it and never sees its phase.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
@@ -359,8 +359,6 @@ func _reset_pose_scope() -> void:
 			bindings.camera.view.reset_pose_scope()
 	if bindings.anatomy_stage != null:
 		bindings.anatomy_stage.pose(_view)
-	if bindings.body_session != null:
-		bindings.body_session.reset_pose_scope(_view)
 
 
 func _fill_view(spec: POSE_SPEC) -> void:
@@ -471,9 +469,6 @@ func _face_ready() -> String:
 	var anatomy_body: Variant = act_body() if _bindings() != null else null
 	if anatomy_body == null or not bool(anatomy_body.live()):
 		return "the anatomy is not available"
-	if _bindings() != null and _bindings().body_session != null \
-			and (_bindings().body_session.kiss_shown() or _bindings().body_session.kiss_active()):
-		return "a kiss is running"
 	return ""
 
 

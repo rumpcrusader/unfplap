@@ -66,7 +66,6 @@ func run() -> void:
 	_check_style()
 	_check_anatomy_rows()
 	_check_controls()
-	_check_form_hint()
 	_check_offer_hint()
 	_check_inventory()
 	_check_card()
@@ -100,26 +99,6 @@ func _check_style() -> void:
 	check(capped_text != null and capped_text.text == "Make love", "the capped row keeps its words")
 	for node: Node in [cap, wide_cap, icon, row, capped]:
 		node.free()
-
-
-func _check_form_hint() -> void:
-	var hud: CanvasLayer = HUD.new()
-	root.add_child(hud)
-	var form := hud.get("_hint_form") as Label
-	check(form != null, "the act card builds the form hint row")
-	var view := _view()
-	hud.call("update_from", view)
-	check(form != null and not form.visible, "no form hint without a source state")
-	view.form_hint = "Say to her: ask to see the real her."
-	hud.call("update_from", view)
-	check(form != null and form.visible, "the form hint shows in the act")
-	check(form != null and form.text == "Say to her: ask to see the real her.",
-		"the form hint keeps its words")
-	view.form_hint = ""
-	view.state = "Afterglow"
-	hud.call("update_from", view)
-	check(form != null and not form.visible, "afterglow hides the form hint")
-	hud.queue_free()
 
 
 func _check_anatomy_rows() -> void:

@@ -7,12 +7,7 @@ const HOST := preload("host.gd")
 
 ## Queue one neglect warning or stop on the live act; only a started act can take it.
 static func force_tolerance(host: HOST, kind: String) -> String:
-	var ctx := host.context()
-	if ctx == null:
+	var live := host.live_act()
+	if not is_instance_valid(live):
 		return "No act is active."
-	var consent := ctx.consent
-	if consent == null:
-		return "The act cannot force a neglect warning."
-	if not consent.debug_force(kind):
-		return "Neglect forcing is only available during a live act."
-	return "Neglect %s queued." % kind
+	return live.debug_force_tolerance(kind)

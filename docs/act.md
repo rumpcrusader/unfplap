@@ -1,8 +1,9 @@
 # Act
 
-One Act node runs one act. It is constructed by `act_lock` from a start request, lives under the
-entry, and owns exactly one mare and the player. It holds her id and a stable body handle, so a body
-change lets the body session release and rebuild its parts without restarting the act.
+One Act node runs one act. `act_lock` asks the entry's act factory for it from a start request; it
+lives under the entry, and owns exactly one mare and the player. It holds her id and a stable body
+handle, so a body change lets the body session release and rebuild its parts without restarting the
+act.
 
 ## States
 
@@ -122,10 +123,9 @@ out of the seat's reach the rejoin gives up quietly and the scene restore is the
 The Act node owns the frame: one fixed step and one render pass, the state transitions and the one
 teardown. Its parts are typed modules, not services. `pose` holds the authored pose session and the
 render-time write. `camera` and `hands` are presentation. `readiness` is the meter: Progress owns
-its scoring window, and the afterglow runs the ended meter down on the same frame group. The
-summary is a plain grader Finish calls; it is not a part. `input` is the raw input owner and fills
-the frame's input group; the auto stroke reaches the meter through the same verb a player's stroke
-does. `consent`, `hold`, `stool`, `aftercare`, `shape_talk`, `integrations` and `vr` are per-act
+its scoring window, and the afterglow runs the ended meter down on the same meter. The
+summary is a plain grader Finish calls; it is not a part. `input` is the raw input owner and holds
+the act's verbs; the auto stroke reaches the meter through the same verb a player's stroke does. `consent`, `hold`, `stool`, `aftercare`, `shape_talk`, `integrations` and `vr` are per-act
 modules; the pose service owns the placement and the per-pose scope. The body session is the Act's
 body seam: it holds the stable body handles and
 the ordered lifecycle, and the body's presentation — face, reactions, kiss, wings and the per-act
@@ -174,17 +174,17 @@ the cheek without the swing.
 
 ## Values and lifetime
 
-The Act node owns the frame record. One reused `T.Tick` carries the step's time, its phase and
-scene values and the group each ticking part fills; a group has exactly one writer. The fixed step
-fills the record top-down, from the Act's header through the input verbs to the state and its
-parts, and the render pass hands the same record to the render-time writes. `Context` is the Act's
-private graph of handles, services and parts: the Act fills it and the states read their handles
-from it. A part receives its typed handles at construction or bind; the pose service gets its own bounded
-`PoseHost` record of those handles and never reads `Context`. It is not the per-frame
-data. A consumer reads another part's values through the owner's typed reads, never through a
-shared record. Consumers outside the act read `shared/act_live.gd`, the snapshot the Act publishes
-at the render boundary from the parts that own each value; nothing outside the act writes it and
-no part reads it back.
+The Act node owns the frame. `T.Act` is its own data: the request, the identity, the clock, the
+phase words, this step's scene reads and the one verdict. `T.Parts` is the live handle record the
+Act fills once and the states drive; a part receives its typed handles at construction or bind.
+The fixed step gives the state both, and the render pass runs the pose write, then the camera, then
+the state's own present. A part takes the values it reads as arguments and returns its own one-shot
+result; another part's values are read through the owner's typed reads, never a shared record. The
+hands package keeps its own step record for its caress, reach and smack controllers. The pose
+service gets its own bounded host record, owned by `poses`, and never reads the Act's data.
+Consumers outside the act read `shared/act_live.gd`, the snapshot the Act publishes at the render
+boundary from the parts that own each value; nothing outside the act writes it and no part reads it
+back.
 
 The body step runs before the state update. The Act node queues the handle's
 `will_transform`, `transformed`, `form_revised`, `transform_failed` and `lost` events and applies

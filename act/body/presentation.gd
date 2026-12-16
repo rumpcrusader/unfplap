@@ -4,10 +4,9 @@ extends RefCounted
 ## ordered lifecycle calls that put the modules on the body and take them off again.
 ##
 ## One per act, built from the typed handles the body seam already holds. Nothing here reads the
-## Act's context: the live frame arrives as the shared `Tick`, and the session-only entry points
-## below are the only way the modules learn about a prepare, a retarget or an exit.
+## Act's data: the step arrives as plain values, and the session-only entry points below are the
+## only way the modules learn about a prepare, a retarget or an exit.
 
-const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
@@ -75,30 +74,31 @@ func _init(mare: Body, player: PlayerBody, pose: PoseTypes.Pose, hold: Hold, hos
 
 ## One fixed step of the live or held body: the reaction surfaces, the kiss state and the wings.
 ## The held close only decays its blush; its wing fold has its own verb below.
-func tick(tick: T.Tick) -> void:
-	_clock.seconds = tick.clock
+func tick(dt: float, clock: float, afterglow: bool, family: String, satisfaction: float,
+		lean_view_side: float) -> void:
+	_clock.seconds = clock
 	if _mare == null:
 		return
 	if _reactions != null:
-		if tick.afterglow:
-			_reactions.blush_tick(tick.dt)
+		if afterglow:
+			_reactions.blush_tick(dt)
 		else:
-			_reactions.update(tick.dt)
+			_reactions.update(dt)
 	if _kiss != null:
-		_kiss.tick(tick.dt)
-	if _wings != null and not tick.afterglow:
-		var family := tick.pose_family
-		if family.is_empty():
-			family = _family()
-		_wings.tick(tick.dt, family, tick.meter_satisfaction, tick.clock, tick.lean_view_side)
+		_kiss.tick(dt)
+	if _wings != null and not afterglow:
+		var pose_family := family
+		if pose_family.is_empty():
+			pose_family = _family()
+		_wings.tick(dt, pose_family, satisfaction, clock, lean_view_side)
 
 
 ## The frame's face write. It runs after the camera's own writers, so the act's lids, the resting
 ## face and the kiss layer keep the expression.
-func present(tick: T.Tick) -> void:
-	_clock.seconds = tick.clock
+func present(dt: float, clock: float) -> void:
+	_clock.seconds = clock
 	if _face != null:
-		_face.update(tick.dt)
+		_face.update(dt)
 
 
 # ----------------------------------------------------------------------------- session plan
@@ -357,6 +357,12 @@ func voice_climax() -> void:
 func mouth_kiss() -> void:
 	if _audio != null:
 		_audio.mouth_kiss()
+
+
+## The oral turn's idle soft kiss, through the game's own director.
+func oral_kiss() -> void:
+	if _audio != null:
+		_audio.oral_kiss()
 
 
 ## The readiness-touch anatomy react; the command and step policy stays in the stage.

@@ -9,7 +9,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const POSES := preload("res://mods/unfplap/poses/session.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -118,9 +118,7 @@ func _check_transition_equals_fresh_face_sit() -> void:
 		"the accepted edge publishes its target id at once")
 	check_eq(session.view().from_contact_kind, "opening",
 		"the face-sit edge holds the source contact for the camera")
-	var frame := T.Tick.new()
-	frame.dt = 1.1
-	session.tick(frame)
+	session.tick(1.1)
 	check_eq(session.pose_id(), CATALOG.BED_FACESIT, "the face-sit edge settles on its target")
 
 	var fresh := _bed_session()
@@ -178,14 +176,12 @@ func _check_transition_equals_fresh_face_sit() -> void:
 	check(back_session.request(CATALOG.MISSIONARY), "the reverse source enters missionary")
 	back_session.update(0.2)
 	check(back_session.request_pose(CATALOG.BED_FACESIT).ok, "the face-sit leg starts")
-	frame.dt = 1.1
-	back_session.tick(frame)
+	back_session.tick(1.1)
 	_dirty(back_session, back)
 	check(back_session.request_pose(CATALOG.MISSIONARY).ok, "the reverse edge starts")
 	check_eq(back_session.view().from_contact_kind, "face",
 		"the reverse edge holds the face-sit camera contact")
-	frame.dt = 1.1
-	back_session.tick(frame)
+	back_session.tick(1.1)
 	check_eq(back_session.pose_id(), CATALOG.MISSIONARY,
 		"the reverse edge settles on missionary")
 	check_eq(back_session.view().contact_kind, "opening",
@@ -211,9 +207,7 @@ func _check_cowgirl_to_facesit() -> void:
 	check(session.steady(), "the cowgirl settles before the face-sit hop")
 	check(session.request_pose(CATALOG.BED_FACESIT).ok,
 		"the cowgirl to face-sit edge starts")
-	var frame := T.Tick.new()
-	frame.dt = 1.1
-	session.tick(frame)
+	session.tick(1.1)
 	check_eq(session.pose_id(), CATALOG.BED_FACESIT,
 		"the cowgirl to face-sit edge settles on the face-sit")
 	check_eq(session.view().contact_kind, "face",

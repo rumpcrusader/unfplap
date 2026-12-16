@@ -26,12 +26,12 @@ PLAYER_METHODS = ("node", "rig", "visible_body", "affection")
 
 # The act context fields and the body-session reads that always mean a body handle.
 BODY_RECEIVERS = {
-    "ctx.mare", "_ctx.mare", "_ctx().mare", "context.mare",
+    "ctx.mare", "_ctx.mare", "_ctx().mare", "context.mare", "act.mare", "_act.mare",
     "session.mare()", "body_session.mare()", "ctx.body_session.mare()",
     "_ctx.body_session.mare()", "context.body_session.mare()",
 }
 PLAYER_RECEIVERS = {
-    "ctx.player", "_ctx.player", "_ctx().player", "context.player",
+    "ctx.player", "_ctx.player", "_ctx().player", "context.player", "act.player", "_act.player",
     "session.player()", "body_session.player()", "ctx.body_session.player()",
     "_ctx.body_session.player()", "context.body_session.player()",
 }

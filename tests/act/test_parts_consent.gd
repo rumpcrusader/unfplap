@@ -31,14 +31,10 @@ func run() -> void:
 ## The consent part's one body surface: a session over a bare presented body. A null pony is a part
 ## with no body, which is the ended and key-only cases.
 func _session(pony: Node3D) -> SESSION:
-	var ctx := T.Context.new()
-	ctx.mare_id = PONY
-	ctx.mare = BODY.new(pony, PONY, null)
-	ctx.player = PLAYER_BODY.new()
 	var bindings := BODY_TYPES.BodyBindings.new()
-	bindings.mare = ctx.mare
-	bindings.player = ctx.player
-	bindings.mare_id = ctx.mare_id
+	bindings.mare = BODY.new(pony, PONY, null)
+	bindings.player = PLAYER_BODY.new()
+	bindings.mare_id = PONY
 	return SESSION.new(bindings, root)
 
 

@@ -2,8 +2,8 @@
 
 The footstool service handles the standing reach case: a mare whose bits sit higher than Anon can
 reach from the ground, so he stands on one or more stacked case footstools. It owns the reach rule,
-the case loan, the act stack and the world supply; the act start, the pose and the inventory belong
-to their own systems.
+the case loan, the world supply and the stack prop the act composes; the act start, the pose and the
+inventory belong to their own systems.
 
 ## When a stool is needed
 

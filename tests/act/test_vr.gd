@@ -48,16 +48,16 @@ class NamedState extends T.State:
 	func name() -> String:
 		return label
 
-	func enter(_ctx: T.Context) -> void:
+	func enter(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
+	func present(_dt: float, _act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
+	func update(_dt: float, _act: T.Act, _parts: T.Parts) -> T.State:
 		return null
 
-	func exit(_ctx: T.Context) -> void:
+	func exit(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
 
@@ -218,10 +218,11 @@ func run() -> void:
 func _check_desktop_no_part() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check_null(ctx.vr, "a desktop act builds no VR part")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check_null(act._vr, "a desktop act builds no VR part")
 	act._release_vr()
-	check_null(ctx.vr, "the release keeps an absent VR handle null")
+	check_null(act._vr, "the release keeps an absent VR handle null")
 	_drop_act(act)
 
 
@@ -267,18 +268,19 @@ func _check_attach() -> void:
 func _check_forward() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
 	_mare.rotation_degrees = Vector3(40.0, -90.0, 0.0)
 	var forward: Vector3 = act._vr_forward()
 	check_approx(forward.y, 0.0, "the axis lies on the floor")
 	check_approx(forward.length(), 1.0, "the axis is normalized")
 	check_approx(forward.x, 1.0, "the axis follows her facing, not the world")
 	check_approx(forward.z, 0.0, "a pitched body does not tilt the axis")
-	var body := ctx.mare
-	ctx.mare = null
+	var body := data.mare
+	data.mare = null
 	check(act._vr_forward().is_equal_approx(Vector3.FORWARD),
 		"no live body falls back to the world's forward")
-	ctx.mare = body
+	data.mare = body
 	_drop_act(act)
 
 
@@ -287,10 +289,11 @@ func _check_forward() -> void:
 func _check_depth() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	var readiness: READINESS = ctx.readiness
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	var readiness: READINESS = parts.readiness
 	check_not_null(readiness, "the act builds its readiness part")
-	readiness.start(MARE_ID, ctx.metrics)
+	readiness.start(MARE_ID, data.metrics)
 	readiness.activate()
 	var reach := readiness.reach_m()
 	check(reach > 0.0, "a detached readiness still has a reach")

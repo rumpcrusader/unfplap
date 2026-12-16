@@ -251,7 +251,8 @@ class FakePresentation extends PRESENTATION:
 var _root: Node3D
 var _mare_node: Node3D
 var _other_node: Node3D
-var _ctx: T.Context
+var _act: T.Act
+var _parts: T.Parts
 var _pose: FakePose
 var _hold: FakeHold
 var _stool: FakeStool
@@ -326,23 +327,24 @@ func _fixture(with_stool := true) -> SESSION:
 	_integrations = FakeIntegrations.new()
 	_audio = FakeAudio.new()
 	_presentation = FakePresentation.new()
-	_ctx = T.Context.new()
-	_ctx.request = Types.ActStartRequest.new()
-	_ctx.request.mare = _mare_node
-	_ctx.request.mare_id = PONY_ID
-	_ctx.request.pose = CATALOG.STANDING
-	_ctx.mare_id = PONY_ID
-	_ctx.metrics = Types.ActMetrics.new()
-	_ctx.mare = BODY.new(_mare_node, PONY_ID, null)
-	_ctx.player = PLAYER_BODY.new()
-	_ctx.pose = _pose
-	_ctx.pose_view = _pose.view()
-	_ctx.hold = _hold
-	_ctx.stool = _stool
-	_ctx.camera = _camera
-	_ctx.hands = _hands
-	_ctx.anatomy_stage = _stage
-	_ctx.integrations = _integrations
+	_act = T.Act.new()
+	_parts = T.Parts.new()
+	_act.request = Types.ActStartRequest.new()
+	_act.request.mare = _mare_node
+	_act.request.mare_id = PONY_ID
+	_act.request.pose = CATALOG.STANDING
+	_act.mare_id = PONY_ID
+	_act.metrics = Types.ActMetrics.new()
+	_act.mare = BODY.new(_mare_node, PONY_ID, null)
+	_act.player = PLAYER_BODY.new()
+	_parts.pose = _pose
+	_parts.pose_view = _pose.view()
+	_parts.hold = _hold
+	_parts.stool = _stool
+	_parts.camera = _camera
+	_parts.hands = _hands
+	_stage = _stage
+	_parts.integrations = _integrations
 	_session = SESSION.new(_bindings(), _root)
 	_session._presentation = _presentation
 	for part: Variant in [_pose, _hold, _stool, _camera, _hands, _stage,
@@ -357,27 +359,27 @@ func _fixture(with_stool := true) -> SESSION:
 ## reads the context.
 func _bindings() -> BODY_TYPES.BodyBindings:
 	var bindings := BODY_TYPES.BodyBindings.new()
-	bindings.pose = _ctx.pose
-	bindings.camera = _ctx.camera
-	bindings.hands = _ctx.hands
-	bindings.anatomy_stage = _ctx.anatomy_stage
-	bindings.hold = _ctx.hold
-	bindings.stool = _ctx.stool
-	bindings.integrations = _ctx.integrations
+	bindings.pose = _parts.pose
+	bindings.camera = _parts.camera
+	bindings.hands = _parts.hands
+	bindings.anatomy_stage = _stage
+	bindings.hold = _parts.hold
+	bindings.stool = _parts.stool
+	bindings.integrations = _parts.integrations
 	bindings.audio = _audio
-	bindings.mare = _ctx.mare
-	bindings.player = _ctx.player
-	bindings.mare_id = _ctx.mare_id
-	bindings.pose_id = _ctx.request.pose
-	bindings.bed = _ctx.request.bed
+	bindings.mare = _act.mare
+	bindings.player = _act.player
+	bindings.mare_id = _act.mare_id
+	bindings.pose_id = _act.request.pose
+	bindings.bed = _act.request.bed
 	return bindings
 
 
 func _check_wiring() -> void:
 	var session := _fixture()
 	check(not session._is_live(), "a fresh session is not live")
-	check_same(session.mare(), _ctx.mare, "the mare handle is the context's")
-	check_same(session.player(), _ctx.player, "the player handle is the context's")
+	check_same(session.mare(), _act.mare, "the mare handle is the context's")
+	check_same(session.player(), _act.player, "the player handle is the context's")
 	check_same(session.presentation(), _presentation, "the presentation is the injected handle")
 	session.enter_act()
 	check_empty(_log, "an unprepared session enters nothing")
@@ -427,8 +429,8 @@ func _check_suspend_resume() -> void:
 		"camera.suspend_act", "audio.end_act"], "suspend runs the release plan's order")
 	_log.clear()
 	var form := BODY_FORM.default_form(_other_node)
-	_ctx.mare.begin_transform()
-	_ctx.mare.commit_transform(_other_node, form)
+	_act.mare.begin_transform()
+	_act.mare.commit_transform(_other_node, form)
 	_pose.handle.contact_kind = "face"
 	_log.clear()
 	check(session.resume_after_swap(), "the new body resumes")
@@ -477,8 +479,8 @@ func _check_refused_rebuild() -> void:
 	session.enter_act()
 	session.suspend_for_swap()
 	var form := BODY_FORM.default_form(_other_node)
-	_ctx.mare.begin_transform()
-	_ctx.mare.commit_transform(_other_node, form)
+	_act.mare.begin_transform()
+	_act.mare.commit_transform(_other_node, form)
 	_log.clear()
 	_pose.rebuild_ok = false
 	check(not session.resume_after_swap(), "a refused rebuild fails the resume")
@@ -491,9 +493,9 @@ func _check_refused_rebuild() -> void:
 func _check_refresh() -> void:
 	var session := _fixture()
 	session.prepare_act(5.0)
-	var form := _ctx.mare.form()
+	var form := _act.mare.form()
 	form.body_scale = 1.35
-	_ctx.mare._set_form(form)
+	_act.mare._set_form(form)
 	_log.clear()
 	session.refresh_after_form()
 	check_eq(_log, ["pose.apply_live_settings", "hands.reset", "hands.pose_changed",
@@ -509,7 +511,7 @@ func _check_refresh() -> void:
 	_log.clear()
 	var later := BODY_FORM.default_form(_mare_node)
 	later.body_scale = 1.5
-	_ctx.mare.apply_form(later)
+	_act.mare.apply_form(later)
 	session.refresh_after_form()
 	check_empty(_log, "a suspended session takes no refresh")
 

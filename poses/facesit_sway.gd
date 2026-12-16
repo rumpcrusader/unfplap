@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## bed on the thrust; the contact driver keeps her anus on his mouth. Anon stays placed, so this is
 ## a body motion inside the contact offset, not a second slide of the whole pair.
 
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")

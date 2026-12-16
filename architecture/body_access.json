@@ -17,12 +17,6 @@
       "access": "body.node",
       "reason": "The body node is still handed to a stock scene API; waits for a typed body action.",
       "expires": "next-review"
-    },
-    {
-      "from": "debug/host.gd",
-      "access": "body.node",
-      "reason": "The debug tools hand the act's mare to the game's own idle API; waits for a typed action.",
-      "expires": "next-review"
     }
   ]
 }

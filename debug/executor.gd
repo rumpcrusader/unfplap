@@ -238,8 +238,7 @@ func debug_wheel_allowed() -> bool:
 ## The wheel's target: the active act's mare while an act runs, else the aimed mare.
 func debug_wheel_context() -> WheelTarget:
 	var out := WheelTarget.new()
-	var ctx := host.context() if is_instance_valid(host) else null
-	if ctx != null:
+	if is_instance_valid(host) and host.act_live():
 		out.act = true
 		var mare := host.act_mare_node()
 		if is_instance_valid(mare):

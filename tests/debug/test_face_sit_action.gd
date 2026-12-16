@@ -5,12 +5,11 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/debug/test_face_sit_action.gd
 
-const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const HOST := preload("res://mods/unfplap/debug/host.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const TYPES := preload("res://mods/unfplap/act/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -74,10 +73,10 @@ class FakePose extends "res://mods/unfplap/poses/types.gd".Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: STEP) -> void:
+	func tick(_dt: float) -> void:
 		pass
 
-	func present(_tick: STEP) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:
@@ -181,13 +180,9 @@ class FakePose extends "res://mods/unfplap/poses/types.gd".Pose:
 ## read casts to it, and it stays out of the tree so `_ready` never starts an act; only the typed
 ## context is its own, with the pose part the button reads.
 class FakeAct extends "res://mods/unfplap/act/node.gd":
-	var ctx := TYPES.Context.new()
-
 	func _init() -> void:
-		pass
-
-	func context() -> TYPES.Context:
-		return ctx
+		_act = TYPES.Act.new()
+		_parts = TYPES.Parts.new()
 
 
 func run() -> void:
@@ -203,7 +198,7 @@ func _check_gate() -> void:
 	root.add_child(executor)
 	var act := FakeAct.new()
 	var pose := FakePose.new()
-	act.ctx.pose = pose
+	act._parts.pose = pose
 	executor.host = HOST.new()
 	check(not executor.facesit_available(), "no live act closes the face-sit gate")
 	check(not executor.cowgirl_available(), "no live act closes the cowgirl gate")
@@ -220,12 +215,12 @@ func _check_gate() -> void:
 	pose.view_id = CATALOG.COWGIRL
 	check(executor.cowgirl_available(), "a cowgirl view keeps its gate open")
 	pose.view_id = CATALOG.MISSIONARY
-	act.ctx.metrics.player_pony = true
+	act._act.metrics.player_pony = true
 	check(not executor.cowgirl_available(), "a pony player closes the cowgirl gate")
-	act.ctx.metrics.player_pony = false
-	act.ctx.headset_view = true
+	act._act.metrics.player_pony = false
+	act._headset_view = true
 	check(not executor.cowgirl_available(), "a headset eye closes the cowgirl gate")
-	act.ctx.headset_view = false
+	act._headset_view = false
 	pose.readiness_value = null
 	check(not executor.cowgirl_available(), "a released readiness closes the cowgirl gate")
 	pose.view_id = CATALOG.BED_FACESIT
@@ -240,8 +235,8 @@ func _check_action() -> void:
 	root.add_child(executor)
 	var act := FakeAct.new()
 	var pose := FakePose.new()
-	act.ctx.pose = pose
-	act.ctx.pose_view = pose.view()
+	act._parts.pose = pose
+	act._parts.pose_view = pose.view()
 	executor.host = HOST.new()
 	executor.host.act = func() -> Node: return act
 

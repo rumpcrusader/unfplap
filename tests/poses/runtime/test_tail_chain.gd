@@ -9,7 +9,7 @@ const TAIL_LAY := preload("res://mods/unfplap/poses/tail_lay.gd")
 const TAIL_TUCK := preload("res://mods/unfplap/act/aftercare/tail_tuck.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 
 

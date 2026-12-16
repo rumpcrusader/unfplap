@@ -48,7 +48,6 @@ class Reads extends RefCounted:
 ## One form request's typed answer.
 class Answer extends RefCounted:
 	var ok := false
-	var reason := ""
 	var message := ""
 
 
@@ -79,12 +78,6 @@ func end_act() -> void:
 	_pending_target = ""
 	_pending_by_player = false
 	_pending_own = false
-
-
-## The HUD's form hint. It is always empty: the reveal and the gift are for the player to
-## discover, so the dialogue channel never becomes a HUD row.
-func form_hint() -> String:
-	return ""
 
 
 ## The game's talk turn is the one interaction channel: no new key and no picker. Readiness
@@ -171,26 +164,26 @@ func offer_tick() -> void:
 ## which is the only exceptional beat and the only one that spends the offer.
 func request(true_form: bool, shape_id: String, by_player: bool) -> Answer:
 	if not reads.active:
-		return _answer(false, "no live act", "No live act.")
+		return _answer(false, "No live act.")
 	var shape := _shape()
 	if shape == null or not shape.active():
-		return _answer(false, "no shape-changing source", "No shape-changing mare.")
+		return _answer(false, "No shape-changing mare.")
 	if body == null or not body.live():
-		return _answer(false, "no body", "No body to change.")
+		return _answer(false, "No body to change.")
 	if body.is_held():
-		return _answer(false, "she is held", "She is being held right now.")
+		return _answer(false, "She is being held right now.")
 	if shape.change() != null:
-		return _answer(false, "the source is already changing", "She is already changing.")
+		return _answer(false, "She is already changing.")
 	var started := shape.request_own_form(by_player) if true_form \
 		else shape.request_form(shape_id, by_player)
 	if not started:
-		return _answer(false, "the source refused", "She cannot take that form now.")
+		return _answer(false, "She cannot take that form now.")
 	_pending_target = shape_id
 	_pending_own = true_form
 	_pending_by_player = by_player
 	_pending_change = shape.change()
 	var label := "her true form" if true_form else C.char(shape_id).name
-	return _answer(true, "", "Changing to %s." % label)
+	return _answer(true, "Changing to %s." % label)
 
 
 ## The presented body's form, through the one handle.
@@ -352,9 +345,8 @@ func _status(text: String) -> void:
 		reads.set_status.call(text)
 
 
-func _answer(ok: bool, reason: String, message: String) -> Answer:
+func _answer(ok: bool, message: String) -> Answer:
 	var out := Answer.new()
 	out.ok = ok
-	out.reason = reason
 	out.message = message
 	return out

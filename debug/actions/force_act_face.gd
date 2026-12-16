@@ -19,10 +19,9 @@ func run(host: HOST) -> String:
 	_face_index = (_face_index + 1) % faces.size()
 	var face := str(faces[_face_index])
 	var shown := false
-	var ctx := host.context()
-	if ctx != null and ctx.body_session != null \
-			and host.context_id() == host.pony_id(aimed.pony):
-		shown = ctx.body_session.debug_face_force(face)
+	var live := host.live_act()
+	if is_instance_valid(live) and host.act_mare_id() == host.pony_id(aimed.pony):
+		shown = live.debug_force_act_face(face)
 	if not shown:
 		shown = FACE.react(aimed.pony, face, 3.0)
 	return "Act face %s: %s%s." % [str(aimed.pony.name), face,

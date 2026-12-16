@@ -9,9 +9,10 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const START := preload("res://mods/unfplap/act/states/start.gd")
 const PLACEMENT := preload("res://mods/unfplap/poses/placement.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
+const ACT_INPUT := preload("res://mods/unfplap/act/input.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
@@ -304,30 +305,31 @@ class ProbeStart extends START:
 	var log: Array[String] = []
 	var full_presentation := false
 
-	func _read_profile(_ctx: T.Context) -> void:
+	func _read_profile(_act: T.Act) -> void:
 		log.append("profile")
 
-	func _build_pose(_ctx: T.Context) -> bool:
+	func _build_pose(_parts: T.Parts) -> bool:
 		log.append("pose")
 		return true
 
-	func _run_setup(ctx: T.Context) -> bool:
+	func _run_setup(act: T.Act, parts: T.Parts) -> bool:
 		log.append("setup")
-		return super._run_setup(ctx)
+		return super._run_setup(act, parts)
 
-	func _begin_presentation(ctx: T.Context) -> void:
+	func _begin_presentation(act: T.Act, parts: T.Parts) -> void:
 		if full_presentation:
-			super._begin_presentation(ctx)
+			super._begin_presentation(act, parts)
 			return
 		log.append("presentation")
-		ctx.pose.place()
+		parts.pose.place()
 
 
 var _world: Node
 var _mare: FakeMare
 var _rig: FakeRig
 var _mares: StubMares
-var _ctx: T.Context
+var _act: T.Act
+var _parts: T.Parts
 var _stool: StubStool
 var _view: FakeView
 var _pose: StubPose
@@ -359,7 +361,8 @@ func before() -> void:
 	_rig = FakeRig.new()
 	root.add_child(_rig)
 	_mares = StubMares.new()
-	_ctx = T.Context.new()
+	_act = T.Act.new()
+	_parts = T.Parts.new()
 	_hud = StubHud.new()
 	_dialogue = StubDialogue.new()
 	WORLD.bind_world(_world)
@@ -371,9 +374,9 @@ func teardown() -> void:
 	_release_placement()
 	if _stage != null and is_instance_valid(_stage.anon_node):
 		_stage.anon_node.free()
-	if _ctx != null and _ctx.body_session != null:
-		_ctx.body_session.release_graph()
-		_ctx.body_session = null
+	if _parts != null and _parts.body_session != null:
+		_parts.body_session.release_graph()
+		_parts.body_session = null
 	WORLD.unbind()
 	for node: Node in [_mare, _rig, _world, _mares, _hud, _dialogue]:
 		if is_instance_valid(node):
@@ -409,7 +412,7 @@ func run() -> void:
 
 ## The one context every case reads: the request, the parts the ledger touches and the pose view the
 ## placement measures from.
-func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Context:
+func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Parts:
 	_log.clear()
 	_stool = StubStool.new()
 	_view = FakeView.new()
@@ -432,67 +435,67 @@ func _context(pose: String, bed: Node3D = null, source := "bed_side") -> T.Conte
 	request.source = source
 	request.bed = bed
 	request.is_private = true
-	var ctx: T.Context = _ctx
-	if ctx.body_session != null:
-		ctx.body_session.release_graph()
-		ctx.body_session = null
-	ctx.request = request
-	ctx.mare = BODY.new(_mare, MARE_ID, null)
-	ctx.player = PLAYER_BODY.new(_rig, _rig)
-	_hold = StubHold.new(ctx.mare, ctx.player)
+	var parts: T.Parts = _parts
+	if parts.body_session != null:
+		parts.body_session.release_graph()
+		parts.body_session = null
+	_act.request = request
+	_act.mare = BODY.new(_mare, MARE_ID, null)
+	_act.player = PLAYER_BODY.new(_rig, _rig)
+	_hold = StubHold.new(_act.mare, _act.player)
 	_hold.log = _log
-	ctx.mare_id = MARE_ID
-	ctx.metrics = Types.ActMetrics.new()
-	ctx.metrics.pony_id = MARE_ID
-	ctx.mares = _mares
-	ctx.pose = _pose
-	ctx.pose_view = _pose.view()
-	ctx.hold = _hold
-	ctx.stool = _stool
-	ctx.hands = HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile)
-	_camera = RecordingCamera.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view, _view)
-	ctx.camera = _camera
-	ctx.anatomy_stage = _stage
-	ctx.hud = _hud
-	ctx.dialogue = _dialogue
-	ctx.body_session = SESSION.new(_session_bindings(ctx), root)
-	return ctx
+	_act.mare_id = MARE_ID
+	_act.metrics = Types.ActMetrics.new()
+	_act.metrics.pony_id = MARE_ID
+	parts.mares = _mares
+	parts.pose = _pose
+	parts.pose_view = _pose.view()
+	parts.hold = _hold
+	parts.stool = _stool
+	parts.hands = HANDS.new(_act.mare, _act.player, _pose, {})
+	parts.input = ACT_INPUT.new()
+	parts.input.bind()
+	_camera = RecordingCamera.new(_act.player, _act.mare, _pose, parts.pose_view, _view)
+	parts.camera = _camera
+	parts.hud = _hud
+	parts.dialogue = _dialogue
+	parts.body_session = SESSION.new(_session_bindings(parts), root)
+	return parts
 
 
 ## The typed handles the pose package reads, as the Act node would fill them.
-func _pose_bindings(ctx: T.Context) -> BINDINGS:
+func _pose_bindings(parts: T.Parts) -> BINDINGS:
 	var bindings := BINDINGS.new()
-	bindings.body = ctx.mare
-	bindings.player = ctx.player
-	bindings.camera = ctx.camera
-	bindings.pose = ctx.pose
-	bindings.pose_view = ctx.pose_view
-	bindings.stool = ctx.stool
-	bindings.anatomy_stage = ctx.anatomy_stage
-	bindings.readiness = ctx.readiness
-	bindings.input = ctx.input
-	bindings.body_session = ctx.body_session
-	bindings.dialogue = ctx.dialogue
-	bindings.mare_id = ctx.mare_id
-	bindings.request = ctx.request
-	bindings.physics_delta = ctx.physics_delta
+	bindings.body = _act.mare
+	bindings.player = _act.player
+	bindings.camera = parts.camera
+	bindings.pose = parts.pose
+	bindings.pose_view = parts.pose_view
+	bindings.stool = parts.stool
+	bindings.anatomy_stage = _stage
+	bindings.readiness = parts.readiness
+	bindings.input = parts.input
+	bindings.dialogue = parts.dialogue
+	bindings.mare_id = _act.mare_id
+	bindings.request = _act.request
+	bindings.physics_delta = 0.0
 	return bindings
 
 
 ## The typed handles the body session drives, as the Act node would fill them.
-func _session_bindings(ctx: T.Context) -> BODY_TYPES.BodyBindings:
+func _session_bindings(parts: T.Parts) -> BODY_TYPES.BodyBindings:
 	var bindings := BODY_TYPES.BodyBindings.new()
-	bindings.pose = ctx.pose
-	bindings.camera = ctx.camera
-	bindings.hands = ctx.hands
-	bindings.anatomy_stage = ctx.anatomy_stage
-	bindings.hold = ctx.hold
-	bindings.stool = ctx.stool
-	bindings.mare = ctx.mare
-	bindings.player = ctx.player
-	bindings.mare_id = ctx.mare_id
-	bindings.pose_id = ctx.request.pose
-	bindings.bed = ctx.request.bed
+	bindings.pose = parts.pose
+	bindings.camera = parts.camera
+	bindings.hands = parts.hands
+	bindings.anatomy_stage = _stage
+	bindings.hold = parts.hold
+	bindings.stool = parts.stool
+	bindings.mare = _act.mare
+	bindings.player = _act.player
+	bindings.mare_id = _act.mare_id
+	bindings.pose_id = _act.request.pose
+	bindings.bed = _act.request.bed
 	return bindings
 
 
@@ -542,10 +545,10 @@ func _prepare_rig() -> void:
 
 ## The one real placement, bound to this case's typed handles. The previous one gives them back
 ## first, so the part's own reference never outlives the case.
-func _new_placement(ctx: T.Context) -> PLACEMENT:
+func _new_placement(parts: T.Parts) -> PLACEMENT:
 	_release_placement()
 	_placement = PLACEMENT.new()
-	_placement_bindings = _pose_bindings(ctx)
+	_placement_bindings = _pose_bindings(parts)
 	_placement.bind(_placement_bindings)
 	return _placement
 
@@ -556,13 +559,13 @@ func _release_placement() -> void:
 	_placement = null
 
 
-func _new_start(ctx: T.Context, full := false) -> ProbeStart:
+func _new_start(parts: T.Parts, full := false) -> ProbeStart:
 	var start := ProbeStart.new()
 	start.log = _log
 	start.full_presentation = full
-	if full and ctx.body_session != null:
-		ctx.body_session.prepare_act(0.0)
-	start.enter(ctx)
+	if full and parts.body_session != null:
+		parts.body_session.prepare_act(0.0)
+	start.enter(_act, parts)
 	return start
 
 
@@ -691,9 +694,9 @@ func _check_placement_form() -> void:
 	_prepare_rig()
 	var placement := _new_placement(ctx)
 	var ordinary: float = placement.call("_gap")
-	var form := ctx.mare.form()
+	var form := _act.mare.form()
 	form.rig_id = "celestia"
-	ctx.mare._set_form(form)
+	_act.mare._set_form(form)
 	var revised: float = placement.call("_gap")
 	check_approx(revised - ordinary,
 		(BODY_RIG.rear_of("celestia").z - BODY_RIG.MARE_REAR_Z) * form.body_scale,
@@ -749,10 +752,10 @@ func _check_eye_scale() -> void:
 		check(placement.place(), "the %s placement writes" % preset)
 		check_approx(_rig._stand_eye, 1.65 * scale,
 			"the %s value scales Anon's own eye" % preset, 0.0001)
-	var form := ctx.mare.form()
+	var form := _act.mare.form()
 	form.rig_id = "celestia"
 	form.body_scale = 1.35
-	ctx.mare._set_form(form)
+	_act.mare._set_form(form)
 	C.pony_size = "canon"
 	ctx.camera.enter(CATALOG.STANDING)
 	check(placement.place(), "the royal placement writes")
@@ -772,9 +775,9 @@ func _check_pose_in() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	var start := _new_start(ctx)
-	check(start.update(0.05, ctx, T.Tick.new()) == null,
+	check(start.update(0.05, _act, ctx) == null,
 		"the shortened pose-in still holds at half its span")
-	var next: Variant = start.update(0.06, ctx, T.Tick.new())
+	var next: Variant = start.update(0.06, _act, ctx)
 	check(next != null and str(next.name()) == "Progress",
 		"the start hands over after the shortened pose-in")
 
@@ -810,11 +813,11 @@ func _check_placement_writes() -> void:
 	check(_rig._pitch > 0.0, "the aim lifts to her neck above his eye")
 	check_eq(_looks.size(), 1, "the look is written once")
 	check_eq(_looks[0], Vector2(_rig.rotation.y, _rig._pitch), "the look carries his yaw and aim")
-	check_eq(_ctx.camera.eye_line, _rig._stand_eye,
+	check_eq(_parts.camera.eye_line, _rig._stand_eye,
 		"the camera carries the standing eye line")
-	check_eq(_ctx.camera.look_yaw, _rig.rotation.y,
+	check_eq(_parts.camera.look_yaw, _rig.rotation.y,
 		"the camera's typed look entry carries his yaw")
-	check_eq(_ctx.camera.look_pitch, _rig._pitch,
+	check_eq(_parts.camera.look_pitch, _rig._pitch,
 		"the camera's typed look entry carries his aim")
 	check_eq(_view.facings, 1, "the facing lock starts from the placement")
 	check(_view.facing.origin.is_equal_approx(_rig.global_position),
@@ -846,10 +849,10 @@ func _check_refit() -> void:
 	_view.reset_facing()
 	check(not _view._has_facing, "the suspension clears the facing latch")
 	_pose.neck = Vector3(0.0, 2.4, 0.0)
-	var form := ctx.mare.form()
+	var form := _act.mare.form()
 	form.body_scale = 1.2
 	form.rig_id = "celestia"
-	ctx.mare._set_form(form)
+	_act.mare._set_form(form)
 	_stage.anon_node.resets = 0
 	check(placement.refit(), "the body change re-solves the presented form")
 	check_eq(_stage.anon_node.resets, 1,
@@ -1016,9 +1019,9 @@ func _check_stand_trim_restore() -> void:
 ## The gap the fixture solves: the pose's size-row gap, his height scale for that preset and the
 ## configured placement offset. Both fixture rows are known here, so the expected value is the
 ## fixture's own arithmetic rather than a second copy of the shipped row.
-func _expected_gap(ctx: T.Context) -> float:
-	var size := ctx.camera.size_name
+func _expected_gap(parts: T.Parts) -> float:
+	var size := parts.camera.size_name
 	var gap := 0.3 if size == "canon" else 0.5
 	if size == "same height":
-		gap *= ctx.camera.same_height_scale
+		gap *= parts.camera.same_height_scale
 	return gap + C.gap_offset_m

@@ -462,26 +462,35 @@ func poll(dt: float) -> void:
 	_auto_advance(dt)
 
 
-## The fixed step's verbs, written into the Act's frame record after the Act has cleared it. The
-## caress keys stay raw physical state and the auto layer freezes them, so the hands read them off
-## the frame instead of polling; the rest of the step is still `poll`, the one owner of the act's
-## own keys. The kiss and the auto readout are the part's own records, so the frame carries them
-## for a consumer that reads the step instead of the part.
-func tick(tick: T.Tick) -> void:
-	_climax = tick.climax
-	_thrust.frame(tick.shaft_length, _pose_family())
-	poll(tick.dt)
-	tick.input_caress_left = Input.is_physical_key_pressed(KEY_A)
-	tick.input_caress_right = Input.is_physical_key_pressed(KEY_D)
-	tick.input_lean = _lean_vector()
-	tick.input_mouse_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	tick.frozen = auto_panel_open()
-	tick.input_suspended = _suspended
-	tick.input_auto = _auto
-	if _kiss != null:
-		tick.input_kiss.start = _kiss.start
-		tick.input_kiss.stop = _kiss.stop
-		tick.input_kiss.side = _kiss.side
+## The fixed step: the scene facts the verbs gate on, then the one poll that owns the act's keys.
+## The caress keys, lean, mouse capture and auto freeze stay live reads for the parts that need
+## them; nothing is copied into another record.
+func step(dt: float, climax: bool, shaft_length: float, family: String) -> void:
+	_climax = climax
+	_thrust.frame(shaft_length, family)
+	poll(dt)
+
+
+## The raw caress keys, read by the hands on their own tick.
+func caress_left() -> bool:
+	return Input.is_physical_key_pressed(KEY_A)
+
+
+func caress_right() -> bool:
+	return Input.is_physical_key_pressed(KEY_D)
+
+
+## The raw lean pair, the mouse capture and the auto layer's key freeze.
+func lean() -> Vector2:
+	return _lean_vector()
+
+
+func mouse_captured() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func frozen() -> bool:
+	return auto_panel_open()
 
 
 ## One raw input event while the act is live. Returns true when the act consumed it; the caller may

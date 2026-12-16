@@ -300,7 +300,6 @@ func hearts_tick(delta: float) -> void:
 	_heart_elapsed += delta
 	while _heart_index < _heart_times.size() and _heart_elapsed >= _heart_times[_heart_index]:
 		var count := _heart_counts[_heart_index] if _heart_index < _heart_counts.size() else 1
-		var at := _heart_times[_heart_index]
 		_heart_index += 1
 		for i: int in count:
 			hearts_burst()

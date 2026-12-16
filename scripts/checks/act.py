@@ -48,9 +48,9 @@ ENGINE_FRAME_ALLOWED = {
 }
 # The one teardown order: grade and commit, start the pose exit, release the parts, set done. The
 # grade lives in the helper so the flush route shares it; the helper commits after it grades.
-FINISH_ENTER_ORDER = ("_grade_and_commit(ctx)", "ctx.pose.exit(")
+FINISH_ENTER_ORDER = ("_grade_and_commit(act, parts)", "parts.pose.exit(")
 FINISH_GRADE_ORDER = ("grade(", "commit_summary(")
-FINISH_DONE = "ctx.done = true"
+FINISH_DONE = "act.done = true"
 # The only functions that may assign `_state`: the first state and the one transition.
 STATE_WRITERS = ("_transition", "_ready", "_init")
 STATE_ASSIGN = re.compile(r"^\s*_state\s*=(?!=)", re.MULTILINE)
@@ -117,7 +117,7 @@ def finish_order_failures(text: str) -> list[str]:
     if grade_at < 0 or commit_at < 0 or commit_at < grade_at:
         out.append("act/states/finish.gd:_grade_and_commit() must grade before it commits")
     update = function_body(text, "update")
-    if "ctx.pose.idle(" not in update:
+    if "parts.pose.idle(" not in update:
         out.append("act/states/finish.gd:update() must wait for the pose to reach idle")
     bodies = (update, function_body(text, "flush"))
     if not any(FINISH_DONE in body for body in bodies):

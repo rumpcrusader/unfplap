@@ -11,7 +11,6 @@ extends RefCounted
 ## the Act's context.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const T := preload("res://mods/unfplap/act/types.gd")
 const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
@@ -220,25 +219,18 @@ func pose(view: Variant) -> void:
 		_target = Target.VULVA
 
 
-## One fixed step: the phase, the stroke and the shot size, then the contact's own drive. A frame
-## carries the live meter and shot values, so the caller holding the Act's tick passes it; without
-## one the stage reads the meter and the shot it was bound with.
-func step(dt: float, view: Variant, state: String, climax: bool,
-		frame: T.Tick = null) -> void:
+## One fixed step: the phase, the stroke and the shot size, then the contact's own drive. The meter
+## and the camera are the handles the Act bound, so the stage reads them at use.
+func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	if _body == null:
 		return
 	_fill(view)
 	_stage.phase = phase_of(state, climax)
-	if frame != null:
-		_stage.depth = frame.meter_depth
-		_stage.penetration_m = frame.meter_penetration
-		_stage.size_scale = frame.size_scale
-	else:
-		if _readiness != null:
-			_stage.depth = _readiness.depth()
-			_stage.penetration_m = _readiness.penetration_m()
-		if _camera != null:
-			_stage.size_scale = _camera.size_scale
+	if _readiness != null:
+		_stage.depth = _readiness.depth()
+		_stage.penetration_m = _readiness.penetration_m()
+	if _camera != null:
+		_stage.size_scale = _camera.size_scale
 	_sync_pose_frame()
 	_late_attach(dt)
 	var contact := _contact_kind()
@@ -251,14 +243,6 @@ func step(dt: float, view: Variant, state: String, climax: bool,
 	_oral_ready = can_target_mouth()
 	_fire_climax()
 	_wink_tick(dt, contact)
-
-
-## One fixed step from the Act's frame: this step's pose, phase and stroke drive the stage, and its
-## own anatomy group goes back into the frame. The Act calls it after the state update, the only
-## place the opening and the two gates move.
-func tick(tick: T.Tick) -> void:
-	step(tick.dt, _step_view(tick), tick.state, tick.climax, tick)
-	fill_tick(tick)
 
 
 ## A same-body form revision re-reads the act's live view, so the placement trim and the grip
@@ -295,14 +279,18 @@ func opening() -> Vector3:
 	return _opening
 
 
-## This step's two gates in the Act's frame record. The node calls it after `step`, the only place
-## the gates move.
-func fill_tick(tick: T.Tick) -> void:
-	tick.anatomy_vulva = _vulva
-	tick.anatomy_anus = _opening if _contact_kind() == "face" else Vector3.ZERO
-	tick.anatomy_axis = _opening_axis if _contact_kind() == "face" else Vector3.ZERO
-	tick.anatomy_hole_ready = _hole_ready
-	tick.anatomy_oral_ready = _oral_ready
+## Her live vulva point, the face contact's anus target and its axis. The camera reads them at its
+## own step; the values are the last anatomy step's, the same pair the pose contact drives.
+func vulva_point() -> Vector3:
+	return _vulva
+
+
+func anus_point() -> Vector3:
+	return _opening if _contact_kind() == "face" else Vector3.ZERO
+
+
+func anus_axis() -> Vector3:
+	return _opening_axis if _contact_kind() == "face" else Vector3.ZERO
 
 
 func hole_ready() -> bool:
@@ -669,13 +657,6 @@ func _late_attach(dt: float) -> void:
 			_anon.enter_act()
 			# The late node missed the act's start handshake; clear the stale pelvis once.
 			_anon.reset_pelvis()
-
-
-## The step's pose read: the frame's own view, or the act's while a state has not ticked the pose.
-func _step_view(tick: T.Tick) -> Variant:
-	if tick.pose_view != null:
-		return tick.pose_view
-	return _pose.view() if _pose != null else null
 
 
 ## Copy the act's live pose read into the stage's own record.

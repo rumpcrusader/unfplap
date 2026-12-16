@@ -8,6 +8,8 @@ const SMACK := preload("res://mods/unfplap/act/hands/smack.gd")
 const TARGET := preload("res://mods/unfplap/act/hands/smack_target.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
+const HT := preload("res://mods/unfplap/act/hands/types.gd")
+const HANDS_SUPPORT := preload("res://mods/unfplap/tests/support/fakes/fake_hands_frame.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
@@ -162,7 +164,7 @@ func _check_blends() -> void:
 func _check_cooldown() -> void:
 	var smack := SMACK.new(null)
 	check(smack.can_start(Time.get_ticks_msec()), "a fresh smack can start")
-	smack.instant(T.Tick.new(), 0, Vector3.ZERO)
+	smack.instant(HT.Frame.new(), 0, Vector3.ZERO)
 	var after := Time.get_ticks_msec()
 	check(not smack.can_start(after + 10), "the fallback impact starts the cooldown")
 	check(smack.can_start(after + 250), "the cooldown clears after its window")
@@ -176,7 +178,7 @@ func _check_swing() -> void:
 	var driver: Driver = made["driver"]
 	var smack := SMACK.new(hands, made["arbiter"])
 	var now := Time.get_ticks_msec()
-	smack.begin(made["tick"], MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY,
+	smack.begin(made["frame"], MODEL.Side.LEFT, 0, Vector3.ZERO, Transform3D.IDENTITY,
 		Transform3D.IDENTITY, Vector3.UP, false, false, MODEL.SmackPresentation.new(), now)
 	check((made["arbiter"] as ARBITER).smack_owns(MODEL.Side.LEFT), "the started swing owns its hand")
 	check(not (made["arbiter"] as ARBITER).smack_owns(MODEL.Side.RIGHT), "the other hand stays free")
@@ -195,25 +197,26 @@ func _check_bed_swing() -> void:
 	var made := _hand_fixture()
 	var hands: HANDS = made["hands"]
 	var driver: Driver = made["driver"]
-	var tick: T.Tick = made["tick"]
+	var frame: HT.Frame = made["frame"]
 	var flank: FakeFlank = made["flank"]
 	var smack := SMACK.new(hands, made["arbiter"])
 	var from := Transform3D(Basis.IDENTITY, Vector3.ZERO)
 	var target := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 1.0))
-	smack.begin(made["tick"], MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP,
+	smack.begin(made["frame"], MODEL.Side.LEFT, 0, Vector3.ZERO, from, target, Vector3.UP,
 		false, false, MODEL.SmackPresentation.new(), Time.get_ticks_msec())
 	smack.set("_started", Time.get_ticks_msec() - 50)
-	smack.tick(tick)
+	smack.tick(frame)
 	check_eq(driver.sides, ["left"], "the bed swing writes its one held frame")
 	if driver.sides.size() == 1:
 		check(driver.frames[0].origin.z > 0.5,
 			"the bed swing moves toward its target, not the identity frame")
-	check(not tick.hand_impact, "the swing before contact writes no impact")
+	check(not frame.impact, "the swing before contact writes no impact")
 	smack.set("_started", Time.get_ticks_msec() - 120)
-	tick.begin(0.016, 0.0, "Progress")
-	smack.tick(tick)
-	check(tick.hand_impact, "the contact frame writes the impact one-shot")
-	check_eq(tick.hand_touch_kind, "smack", "the contact frame names the smack touch")
+	frame.impact = false
+	frame.touch_kind = ""
+	smack.tick(frame)
+	check(frame.impact, "the contact frame writes the impact one-shot")
+	check_eq(frame.touch_kind, "smack", "the contact frame names the smack touch")
 	check_eq(flank.impacts, 1, "the contact jiggles the flank patch once")
 	smack.cancel()
 	_free_fixture(made)
@@ -234,19 +237,18 @@ func _hand_fixture() -> Dictionary:
 	root.add_child(driver)
 	var player := FakePlayer.new()
 	player.driver = driver
-	var ctx := T.Context.new()
-	ctx.mare = BODY.new(pony, "", null)
-	ctx.player = player
-	var tick := T.Tick.new()
-	tick.begin(0.016, 0.0, "Progress")
-	tick.body = ctx.mare
-	tick.player = ctx.player
-	tick.pose_family = "standing"
-	tick.actionable = true
+	var body := BODY.new(pony, "", null)
+	var frame := HT.Frame.new()
+	frame.dt = 0.016
+	frame.body = body
+	frame.player = player
+	frame.pose_family = "standing"
+	frame.actionable = true
 	var arbiter := ARBITER.new()
-	var hands := HANDS.new(ctx.mare, ctx.player, ctx.pose, ctx.profile, arbiter)
-	hands.tick(tick)
-	return {"pony": pony, "flank": flank, "driver": driver, "hands": hands, "tick": tick,
+	var hands := HANDS.new(body, player, null, {}, arbiter)
+	hands.bind_frame(HANDS_SUPPORT.StubCamera.new(), HANDS_SUPPORT.StubInput.new())
+	hands.tick(0.016, false)
+	return {"pony": pony, "flank": flank, "driver": driver, "hands": hands, "frame": frame,
 		"arbiter": arbiter}
 
 

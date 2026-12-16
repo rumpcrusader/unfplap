@@ -15,28 +15,28 @@ const CRADLE := "cradle"
 
 
 ## The world gate, the roster's durable readiness and her body's availability right now.
-static func can_start(ctx: T.Context) -> bool:
+static func can_start(act: T.Act, parts: T.Parts) -> bool:
 	if not World.ready() or not World.can_interact():
 		return false
 	# A young player form is a hard no for every act, the same adult gate every mare passes.
-	if ctx.player != null and ctx.player.is_young():
+	if act.player != null and act.player.is_young():
 		return false
-	if ctx.mare == null or not ctx.mare.live():
+	if act.mare == null or not act.mare.live():
 		return false
-	if not ctx.mares.act_ready(ctx.mare_id):
+	if not parts.mares.act_ready(act.mare_id):
 		return false
-	if str(ctx.request.source) != CRADLE:
-		return ctx.mare.available()
-	var carried := ctx.mare.carried_by(World.interactor())
-	return CRADLE_RULES.ready(carried, ctx.mare.sleeping(), ctx.mare.cradle_drowse())
+	if str(act.request.source) != CRADLE:
+		return act.mare.available()
+	var carried := act.mare.carried_by(World.interactor())
+	return CRADLE_RULES.ready(carried, act.mare.sleeping(), act.mare.cradle_drowse())
 
 
 ## The request's pose and place: a pose the part can enter, and the bed the scene row requires.
 ## The initiator resolved both; this is the Act's own read, not a second decision.
-static func can_place(ctx: T.Context) -> bool:
-	if not PoseSpecs.spec(ctx.request.pose).has("id"):
+static func can_place(act: T.Act) -> bool:
+	if not PoseSpecs.spec(act.request.pose).has("id"):
 		return false
-	if bool(PoseSpecs.scene(ctx.request.pose).get("requires_bed", false)) \
-			and not is_instance_valid(ctx.request.bed as Node3D):
+	if bool(PoseSpecs.scene(act.request.pose).get("requires_bed", false)) \
+			and not is_instance_valid(act.request.bed as Node3D):
 		return false
 	return true

@@ -8,10 +8,9 @@ extends RefCounted
 
 ## The read model the presentation parts read; the session fills it.
 const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
-const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 ## The Act-owned boundary record. The service names it here so the moved pose helpers keep one
 ## host type; the Act never sees this alias.
-const HOST := preload("res://mods/unfplap/act/pose_host.gd")
+const HOST := preload("res://mods/unfplap/poses/host.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const DIAG := preload("res://mods/unfplap/poses/diagnostics.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
@@ -250,13 +249,13 @@ class Pose extends RefCounted:
 	@abstract
 	func update(dt: float) -> void
 
-	## One fixed step with the frame's record: the update work, then the pose group this part owns.
+	## One fixed step: the update work, then the live view the readers share.
 	@abstract
-	func tick(tick: STEP) -> void
+	func tick(dt: float) -> void
 
-	## One render frame. It reads the live view the tick settled, not the record.
+	## One render frame. It reads the live view the tick settled.
 	@abstract
-	func present(tick: STEP) -> void
+	func present() -> void
 
 	## The entrance or transition blend is done.
 	@abstract

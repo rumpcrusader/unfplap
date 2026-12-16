@@ -2,11 +2,9 @@ extends RefCounted
 ## The pose part a suite drives: one implementation of the whole `PT.Pose` surface, so a suite
 ## records only the calls its own subject makes instead of restating every pass-through.
 
-const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const T := preload("res://mods/unfplap/act/types.gd")
 
 
 ## The neutral part: no pose, no verdicts, an empty view. A suite subclasses it and overrides only
@@ -25,10 +23,10 @@ class FakePose extends PT.Pose:
 	func update(_dt: float) -> void:
 		pass
 
-	func tick(_tick: STEP) -> void:
+	func tick(_dt: float) -> void:
 		pass
 
-	func present(_tick: STEP) -> void:
+	func present() -> void:
 		pass
 
 	func steady() -> bool:

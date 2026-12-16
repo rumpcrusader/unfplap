@@ -130,16 +130,16 @@ class NamedState extends T.State:
 	func name() -> String:
 		return label
 
-	func enter(_ctx: T.Context) -> void:
+	func enter(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
+	func present(_dt: float, _act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
+	func update(_dt: float, _act: T.Act, _parts: T.Parts) -> T.State:
 		return null
 
-	func exit(_ctx: T.Context) -> void:
+	func exit(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
 
@@ -150,16 +150,16 @@ class Counter extends T.State:
 	func name() -> String:
 		return "Counter"
 
-	func enter(_ctx: T.Context) -> void:
+	func enter(_act: T.Act, _parts: T.Parts) -> void:
 		enters += 1
 
-	func present(_dt: float, _ctx: T.Context, _tick: T.Tick) -> void:
+	func present(_dt: float, _act: T.Act, _parts: T.Parts) -> void:
 		pass
 
-	func update(_dt: float, _ctx: T.Context, _tick: T.Tick) -> T.State:
+	func update(_dt: float, _act: T.Act, _parts: T.Parts) -> T.State:
 		return Counter.new()
 
-	func exit(_ctx: T.Context) -> void:
+	func exit(_act: T.Act, _parts: T.Parts) -> void:
 		pass
 
 
@@ -256,7 +256,7 @@ class CommittedStart extends START:
 	func _init() -> void:
 		pass
 
-	func enter(_ctx: T.Context) -> void:
+	func enter(_act: T.Act, _parts: T.Parts) -> void:
 		_committed = true
 
 
@@ -267,7 +267,7 @@ class ResumeState extends NamedState:
 	func _init(value: String) -> void:
 		super(value)
 
-	func resume_body(_ctx: T.Context) -> void:
+	func resume_body(_act: T.Act, _parts: T.Parts) -> void:
 		resumes += 1
 
 
@@ -446,16 +446,16 @@ func _check_ready_starts() -> void:
 	var announced: Array = []
 	act.started.connect(func(body: BODY) -> void: announced.append(body))
 	root.add_child(act)
-	check_eq(act.context().live.state, "Start", "the Act publishes the start on ready")
+	check_eq(act._parts.live.state, "Start", "the Act publishes the start on ready")
 	check_eq(str(act._state.name()), "Start", "the first state is Start")
 	check_eq(_harness.builds, 1, "one act is built per press")
 	check_empty(announced, "a start held in Start announces nothing")
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "a failed start jumps once to Finish")
-	check(not act.context().done, "the state enters on this step and finishes on the next")
+	check(not act._act.done, "the state enters on this step and finishes on the next")
 	check_empty(announced, "an aborted start announces nothing")
 	act._physics_process(0.016)
-	check(act.context().done, "the aborted act is done")
+	check(act._act.done, "the aborted act is done")
 	check(act.is_queued_for_deletion(), "a done act frees itself")
 	_drop_act(act)
 	check(not is_instance_valid(act), "a dropped act is gone")
@@ -467,19 +467,20 @@ func _check_ready_starts() -> void:
 func _check_state_fact() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check_eq(ctx.live.state, "Start", "the snapshot carries the start name")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check_eq(parts.live.state, "Start", "the snapshot carries the start name")
 	act._state = Counter.new()
 	act._physics_process(0.016)
 	act._process(0.016)
-	check_eq(ctx.live.state, "Counter", "the snapshot follows the state name")
-	check(not ctx.live.climax, "a state without a climax phase reports none")
+	check_eq(parts.live.state, "Counter", "the snapshot follows the state name")
+	check(not parts.live.climax, "a state without a climax phase reports none")
 	act._state = NamedState.new("Progress")
-	ctx.climax = true
+	data.climax = true
 	act._physics_process(0.016)
 	act._process(0.016)
-	check_eq(ctx.live.state, "Progress", "the live state keeps its own name")
-	check(ctx.live.climax, "the snapshot carries the climax phase")
+	check_eq(parts.live.state, "Progress", "the live state keeps its own name")
+	check(parts.live.climax, "the snapshot carries the climax phase")
 	_drop_act(act)
 
 
@@ -505,7 +506,7 @@ func _check_exit_tree_releases() -> void:
 	root.remove_child(act)
 	check(not _lock.locked(), "removing the act released the lock")
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "an unfinished start exits as aborted")
-	check(act.context().done, "the exit ran the one teardown")
+	check(act._act.done, "the exit ran the one teardown")
 	_drop_act(act)
 
 
@@ -517,7 +518,7 @@ func _check_lost_body_at_start() -> void:
 	var commits := _history.commits
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "a lost body at the start is an abort")
-	check(act.context().done, "a lost body runs the teardown at once")
+	check(act._act.done, "a lost body runs the teardown at once")
 	check_eq(_history.commits, commits, "an aborted start writes no history")
 	_drop_act(act)
 	_mare = _ensure_mare()
@@ -532,9 +533,9 @@ func _check_lost_body_live() -> void:
 	var commits := _history.commits
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(EARLY)", "a lost body mid-act is an early end")
-	check_eq(act.context().metrics.ending, Types.FinishReason.EARLY,
+	check_eq(act._act.metrics.ending, Types.FinishReason.EARLY,
 		"the metrics carry the early end")
-	check(act.context().done, "the early end runs the teardown")
+	check(act._act.done, "the early end runs the teardown")
 	check_eq(_history.commits, commits, "a too-short act writes no history")
 	_drop_act(act)
 	_mare = _ensure_mare()
@@ -550,7 +551,7 @@ func _check_world_less_exit_aborts() -> void:
 	check(not WORLD.ready(), "the facade is not ready without its rig")
 	root.remove_child(act)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "a world-less exit aborts")
-	check_eq(act.context().metrics.ending, Types.FinishReason.ABORTED,
+	check_eq(act._act.metrics.ending, Types.FinishReason.ABORTED,
 		"a world-less exit stays ungraded")
 	check_eq(_history.commits, commits, "a world-less exit writes no history")
 	_drop_act(act)
@@ -561,22 +562,22 @@ func _check_world_less_exit_aborts() -> void:
 func _check_body_swap() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var before: T.Context = act.context()
-	var handle := before.mare
+	var before: T.Parts = act._parts
+	var handle: BODY = act._act.mare
 	var swap := _new_mare()
 	_mares.swap_to = swap
 	handle.begin_transform()
 	handle.commit_transform(swap, BODY_FORM.default_form(swap))
 	act._physics_process(0.016)
-	check_same(act.context(), before, "the act keeps its one context")
-	check_same(act.context().mare, handle, "the body handle is stable across the retarget")
-	check_same(act.context().mare.node(), swap, "the act re-points at the new body")
-	check(not act.context().suspended, "the act is not left suspended after the re-bind")
-	check_eq(act.context().live.state, "Start", "the re-bind does not reset the state")
+	check_same(act._parts, before, "the act keeps its one context")
+	check_same(act._act.mare, handle, "the body handle is stable across the retarget")
+	check_same(act._act.mare.node(), swap, "the act re-points at the new body")
+	check(not act._act.suspended, "the act is not left suspended after the re-bind")
+	check_eq(act._parts.live.state, "Start", "the re-bind does not reset the state")
 	check_eq(str(act._state.name()), "Start", "the state survives the body swap")
-	check_same(act.context().body_session.mare(), handle,
+	check_same(act._parts.body_session.mare(), handle,
 		"the session keeps the one stable handle")
-	check_eq(act.context().metrics.forms, [MARE_ID],
+	check_eq(act._act.metrics.forms, [MARE_ID],
 		"a retarget onto the same own form does not repeat the sequence")
 	act._physics_process(0.016)
 	check_eq(str(act._state.name()), "Finish(ABORTED)", "the pending start still ends the act")
@@ -591,20 +592,21 @@ func _check_body_swap() -> void:
 func _check_body_composition() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check_not_null(ctx.body_session, "the Act builds its one body session")
-	check_not_null(ctx.body_session.presentation(), "the session owns one presentation")
-	check_same(ctx.body_session.presentation()._mare, ctx.mare,
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check_not_null(parts.body_session, "the Act builds its one body session")
+	check_not_null(parts.body_session.presentation(), "the session owns one presentation")
+	check_same(parts.body_session.presentation()._mare, data.mare,
 		"the presentation writes the act's stable body")
-	check_same(ctx.consent.session, ctx.body_session, "consent holds the act's session")
-	check_same(ctx.afterglow.session, ctx.body_session, "the afterglow holds the act's session")
-	check_not_null(ctx.shape_talk, "the Act builds its shape conversation")
-	check_same(ctx.shape_talk.body, ctx.mare, "the shape conversation reads the act's handle")
+	check_same(parts.consent.session, parts.body_session, "consent holds the act's session")
+	check_same(parts.afterglow.session, parts.body_session, "the afterglow holds the act's session")
+	check_not_null(parts.shape_talk, "the Act builds its shape conversation")
+	check_same(parts.shape_talk.body, data.mare, "the shape conversation reads the act's handle")
 	var anatomy := FakeReactMare.new()
-	ctx.anatomy_stage._mare = anatomy
-	ctx.body_session.presentation().anatomy_react()
+	act._anatomy_stage._mare = anatomy
+	parts.body_session.presentation().anatomy_react()
 	check_eq(anatomy.reacts, 1, "the presentation's anatomy react reaches the stage once")
-	ctx.anatomy_stage._mare = null
+	act._anatomy_stage._mare = null
 	anatomy.free()
 	_drop_act(act)
 
@@ -614,19 +616,19 @@ func _check_body_composition() -> void:
 func _check_body_form_refresh() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	var session: T.BodySession = ctx.body_session
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	var session: T.BodySession = parts.body_session
 	var form := BODY_FORM.default_form(_mares.current)
 	form.form_id = "shape_b"
 	form.revision = 1
-	ctx.mare.apply_form(form)
+	data.mare.apply_form(form)
 	session.refresh_after_form()
-	check_eq(ctx.metrics.form_id, "shape_b", "the Act notes the adopted form")
-	check_eq(ctx.metrics.forms.size(), 2, "the adopted form extends the sequence once")
-	ctx.mare.apply_form(form)
+	check_eq(data.metrics.form_id, "shape_b", "the Act notes the adopted form")
+	check_eq(data.metrics.forms.size(), 2, "the adopted form extends the sequence once")
+	data.mare.apply_form(form)
 	session.refresh_after_form()
-	check_eq(ctx.metrics.forms.size(), 2, "the same form does not repeat the sequence")
-	check_eq(ctx.live.form_hint, "", "the form stays out of the HUD")
+	check_eq(data.metrics.forms.size(), 2, "the same form does not repeat the sequence")
 	_drop_act(act)
 
 
@@ -664,8 +666,8 @@ func _beat_of(mare: FakeMare) -> Timer:
 
 ## The act's body presentation, where the module caches a body change re-points live; a suite
 ## reaches it to swap one stub in and to read those caches.
-func _presentation(ctx: T.Context) -> PRESENTATION:
-	return ctx.body_session.presentation()
+func _presentation(parts: T.Parts) -> PRESENTATION:
+	return parts.body_session.presentation()
 
 
 ## A body adopted before Start prepares has no pose yet: Start still builds it on the replacement,
@@ -678,29 +680,30 @@ func _check_prepare_adoption_caches() -> void:
 	var swap := _live_mare("AdoptedMare")
 	var act: Node = _lock.acquire(_request(old, bed))
 	root.add_child(act)
-	var ctx: T.Context = act.context()
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
 	_mares.swap_to = swap
-	ctx.mare.begin_transform()
-	ctx.mare.commit_transform(swap, BODY_FORM.default_form(swap))
+	data.mare.begin_transform()
+	data.mare.commit_transform(swap, BODY_FORM.default_form(swap))
 	act._take_body_change(0.016)
-	check(ctx.mare.presented_is(swap), "the handle retargets before the pose build")
-	check_same(_presentation(ctx)._kiss.body, ctx.mare, "the kiss keeps the stable body handle")
-	check(ctx.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
-	check(_presentation(ctx)._reactions.body.node() == swap,
+	check(data.mare.presented_is(swap), "the handle retargets before the pose build")
+	check_same(_presentation(parts)._kiss.body, data.mare, "the kiss keeps the stable body handle")
+	check(parts.hold.body.node() == swap, "the hold follows the retargeted handle before prepare")
+	check(_presentation(parts)._reactions.body.node() == swap,
 		"the reaction surfaces read the retargeted handle")
-	check(ctx.body_session.prepare_act(5.0), "the adopted body builds its pose")
-	check(ctx.pose._engine._started, "the pose starts on the adopted body")
-	check(ctx.pose._engine._pose_node.get_parent() == swap.skeleton,
+	check(parts.body_session.prepare_act(5.0), "the adopted body builds its pose")
+	check(parts.pose._engine._started, "the pose starts on the adopted body")
+	check(parts.pose._engine._pose_node.get_parent() == swap.skeleton,
 		"the pose node lands under the adopted skeleton")
-	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
+	check_same(parts.pose._engine._saved_skeleton, swap.skeleton,
 		"the adopted body has its own bone snapshot")
-	check(_presentation(ctx)._kiss.body.presented_is(swap), "prepare re-points the kiss at the adopted body")
-	check(_presentation(ctx)._face.body.node() == swap, "prepare re-points the face at the adopted body")
-	check(_presentation(ctx)._reactions.body.node() == swap,
+	check(_presentation(parts)._kiss.body.presented_is(swap), "prepare re-points the kiss at the adopted body")
+	check(_presentation(parts)._face.body.node() == swap, "prepare re-points the face at the adopted body")
+	check(_presentation(parts)._reactions.body.node() == swap,
 		"prepare re-points the reactions at the adopted body")
-	check(ctx.hold.body.node() == swap, "prepare re-points the hold at the adopted body")
-	ctx.hands.present(T.Tick.new())
-	check(ctx.mare.presented_is(swap), "prepare re-points the act body at the adopted body")
+	check(parts.hold.body.node() == swap, "prepare re-points the hold at the adopted body")
+	parts.hands.present()
+	check(data.mare.presented_is(swap), "prepare re-points the act body at the adopted body")
 	_drop_act(act)
 	_mares.swap_to = null
 	swap.free()
@@ -721,56 +724,57 @@ func _check_live_swap() -> void:
 	_harness.stool_service = service
 	var act: Node = _lock.acquire(_request(old, bed))
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	_presentation(ctx)._wings = FakeWings.new()
-	check(ctx.body_session.prepare_act(5.0), "the swap fixture builds its pose")
-	check_not_null(ctx.stool, "the swap fixture builds the stool handle")
-	check(ctx.stool.body.node() == old, "the stool starts on the old body")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	_presentation(parts)._wings = FakeWings.new()
+	check(parts.body_session.prepare_act(5.0), "the swap fixture builds its pose")
+	check_not_null(parts.stool, "the swap fixture builds the stool handle")
+	check(parts.stool.body.node() == old, "the stool starts on the old body")
 	var old_beat := _beat_of(old)
-	ctx.hold.hold_beat("test")
+	parts.hold.hold_beat("test")
 	check(old_beat.paused, "the hold pauses the old body's Beat")
 	var kisser := Node.new()
 	kisser.name = "SwapKisser"
 	root.add_child(kisser)
 	kisser.set_physics_process(false)
-	ctx.hold.kisser = kisser
-	ctx.hold.kisser_processing = true
-	ctx.anatomy_stage._climax_fired = true
-	ctx.camera.climax(3.0)
-	ctx.camera.view.begin_facing(Transform3D.IDENTITY)
-	check(ctx.camera.view._has_facing, "the swap fixture sets the facing latch")
+	parts.hold.kisser = kisser
+	parts.hold.kisser_processing = true
+	act._anatomy_stage._climax_fired = true
+	parts.camera.climax(3.0)
+	parts.camera.view.begin_facing(Transform3D.IDENTITY)
+	check(parts.camera.view._has_facing, "the swap fixture sets the facing latch")
 	_mares.swap_to = swap
-	ctx.mare.begin_transform()
-	ctx.mare.commit_transform(swap, BODY_FORM.default_form(swap))
+	data.mare.begin_transform()
+	data.mare.commit_transform(swap, BODY_FORM.default_form(swap))
 	act._take_body_change(0.016)
-	check(ctx.mare.presented_is(swap), "the live handle retargets once")
-	check(not ctx.suspended, "the live roster fallback is not left suspended")
-	check(ctx.body_session._is_live(), "the session stays live after the resume")
-	check(ctx.pose._engine._started, "the pose rebuilds on the new body")
-	check(ctx.pose._engine._pose_node.get_parent() == swap.skeleton,
+	check(data.mare.presented_is(swap), "the live handle retargets once")
+	check(not data.suspended, "the live roster fallback is not left suspended")
+	check(parts.body_session._is_live(), "the session stays live after the resume")
+	check(parts.pose._engine._started, "the pose rebuilds on the new body")
+	check(parts.pose._engine._pose_node.get_parent() == swap.skeleton,
 		"the rebuilt pose node lands under the new skeleton")
-	check_same(ctx.pose._engine._saved_skeleton, swap.skeleton,
+	check_same(parts.pose._engine._saved_skeleton, swap.skeleton,
 		"the new body's snapshot is taken before the rebuild")
-	check(_presentation(ctx)._kiss.body.presented_is(swap), "the kiss follows the new body")
-	check(_presentation(ctx)._face.body.node() == swap, "the face follows the new body")
-	check(_presentation(ctx)._reactions.body.node() == swap, "the reactions follow the new body")
-	check(ctx.hold.body.node() == swap, "the hold follows the new body")
-	ctx.hands.present(T.Tick.new())
-	check(ctx.mare.presented_is(swap), "the act body is the new body's own handle")
-	check(ctx.stool.body.node() == swap, "the stool follows the new body")
-	check_same(ctx.consent.session, ctx.body_session, "consent keeps the one session")
-	check(ctx.consent.session.mare().node() == swap, "consent reads the new body through it")
-	check(ctx.consent.live, "the resume reopens consent")
-	check(ctx.anatomy_stage._climax_fired, "the per-act climax flag survives the swap")
-	check_eq((_presentation(ctx)._wings as FakeWings).releases, 1, "the swap releases the wings once")
-	check_eq((_presentation(ctx)._wings as FakeWings).resets, 1, "the resume re-arms the wings once")
-	check(not ctx.camera.view._has_facing, "the swap release cleared the old facing latch")
-	check_eq(ctx.camera.shot, CAMERA.Shot.CLIMAX, "the resume restores the climax shot")
-	check_eq(ctx.metrics.forms, [MARE_ID], "a same-form swap does not repeat the sequence")
+	check(_presentation(parts)._kiss.body.presented_is(swap), "the kiss follows the new body")
+	check(_presentation(parts)._face.body.node() == swap, "the face follows the new body")
+	check(_presentation(parts)._reactions.body.node() == swap, "the reactions follow the new body")
+	check(parts.hold.body.node() == swap, "the hold follows the new body")
+	parts.hands.present()
+	check(data.mare.presented_is(swap), "the act body is the new body's own handle")
+	check(parts.stool.body.node() == swap, "the stool follows the new body")
+	check_same(parts.consent.session, parts.body_session, "consent keeps the one session")
+	check(parts.consent.session.mare().node() == swap, "consent reads the new body through it")
+	check(parts.consent.live, "the resume reopens consent")
+	check(act._anatomy_stage._climax_fired, "the per-act climax flag survives the swap")
+	check_eq((_presentation(parts)._wings as FakeWings).releases, 1, "the swap releases the wings once")
+	check_eq((_presentation(parts)._wings as FakeWings).resets, 1, "the resume re-arms the wings once")
+	check(not parts.camera.view._has_facing, "the swap release cleared the old facing latch")
+	check_eq(parts.camera.shot, CAMERA.Shot.CLIMAX, "the resume restores the climax shot")
+	check_eq(data.metrics.forms, [MARE_ID], "a same-form swap does not repeat the sequence")
 	check(not old_beat.paused, "the old Beat gets its save state back")
 	check(kisser.is_physics_processing(), "the old kisser's processing is restored")
-	check_null(ctx.hold.kisser, "the release forgets the old kisser")
-	check_same(ctx.hold._beat, _beat_of(swap), "the hold resolves the new body's Beat")
+	check_null(parts.hold.kisser, "the release forgets the old kisser")
+	check_same(parts.hold._beat, _beat_of(swap), "the hold resolves the new body's Beat")
 	check(_beat_of(swap).paused, "the surviving hold pauses the new Beat")
 	_drop_act(act)
 	_mares.swap_to = null
@@ -814,9 +818,10 @@ func _check_controls_restored_on_exit() -> void:
 		player.controls_locked = was_locked
 		var act: Node = _lock.acquire(_request())
 		root.add_child(act)
-		var ctx: T.Context = act.context()
-		ctx.hold = HOLD.new(ctx.mare, ctx.player)
-		ctx.hold.lock_player()
+		var data: T.Act = act._act
+		var parts: T.Parts = act._parts
+		parts.hold = HOLD.new(data.mare, data.player)
+		parts.hold.lock_player()
 		check(player.controls_locked, "the act holds his controls while it lives")
 		root.remove_child(act)
 		check_eq(player.controls_locked, was_locked, "the aborted exit restores the game's value")
@@ -835,18 +840,19 @@ func _check_consent_order() -> void:
 	var swap := _live_mare("ConsentNewMare")
 	var act: Node = _lock.acquire(_request(old, bed))
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check(ctx.body_session.prepare_act(5.0), "the consent fixture builds its pose")
-	ctx.consent.start("normal")
-	check(ctx.consent.live, "the live phase opens consent")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check(parts.body_session.prepare_act(5.0), "the consent fixture builds its pose")
+	parts.consent.start("normal")
+	check(parts.consent.live, "the live phase opens consent")
 	act.call("_suspend_for_body_change")
-	check(not ctx.consent.live, "the body change closes consent before the parts are released")
-	check(ctx.suspended, "the body change suspends the act")
+	check(not parts.consent.live, "the body change closes consent before the parts are released")
+	check(data.suspended, "the body change suspends the act")
 	_mares.swap_to = swap
-	ctx.mare.begin_transform()
-	ctx.mare.commit_transform(swap, BODY_FORM.default_form(swap))
+	data.mare.begin_transform()
+	data.mare.commit_transform(swap, BODY_FORM.default_form(swap))
 	check(act.call("_resume_body"), "the new body's parts come back")
-	check(ctx.consent.live, "the resume reopens consent after the body parts are back")
+	check(parts.consent.live, "the resume reopens consent after the body parts are back")
 	_drop_act(act)
 	_mares.swap_to = null
 	swap.free()
@@ -860,9 +866,10 @@ func _check_consent_order() -> void:
 func _check_pose_driver() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check(ctx.player.pose_driver() == _driver, "the player handle reads the rig's pose driver")
-	check(ctx.anatomy_stage != null, "the Act builds its anatomy part")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check(data.player.pose_driver() == _driver, "the player handle reads the rig's pose driver")
+	check(act._anatomy_stage != null, "the Act builds its anatomy part")
 	_drop_act(act)
 
 
@@ -873,13 +880,14 @@ func _check_started_signal() -> void:
 	root.add_child(act)
 	var announced: Array = []
 	act.started.connect(func(body: BODY) -> void: announced.append(body))
-	var ctx: T.Context = act.context()
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
 	act._emit_started()
 	check_empty(announced, "a failed start announces nothing")
 	act._state = CommittedStart.new()
-	act._state.enter(ctx)
+	act._state.enter(act._act, act._parts)
 	act._emit_started()
-	check_eq(announced, [ctx.mare], "a committed start announces the mare's stable body")
+	check_eq(announced, [data.mare], "a committed start announces the mare's stable body")
 	_drop_act(act)
 
 
@@ -889,28 +897,29 @@ func _check_started_signal() -> void:
 func _check_typed_handles() -> void:
 	var act: Node = _lock.acquire(_request())
 	root.add_child(act)
-	var ctx: T.Context = act.context()
-	check_not_null(ctx.pose, "the Act builds its pose part")
-	check_same(ctx.pose_view, ctx.pose.view(), "the context carries the pose's one read model")
-	check_not_null(ctx.camera, "the Act builds its camera part")
-	check_not_null(ctx.camera.view_controller(), "the camera owns the act view")
-	check_not_null(ctx.hands, "the Act builds its hands part")
-	check_not_null(ctx.hold, "the Act builds its scene lease")
-	check_same(ctx.hold.body, ctx.mare, "the scene lease reads the act's stable body")
-	check_not_null(ctx.input, "the Act builds its input part")
-	check_not_null(ctx.input.auto_readout(), "the input part owns its live auto readout")
-	check_not_null(ctx.readiness, "the Act builds its readiness part")
-	check_not_null(ctx.anatomy_stage, "the Act builds its anatomy stage")
-	check_not_null(ctx.dialogue, "the Act keeps the dialogue handle")
-	check_not_null(ctx.hud, "the Act keeps the HUD handle")
-	check_not_null(ctx.afterglow, "the Act builds its afterglow presentation")
-	check(ctx.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
-	check(ctx.camera.pose_family() == "", "a start before the pose build reports no family")
-	var body := _presentation(ctx)
-	check_same(body._mare, ctx.mare, "the presentation writes the act's stable body")
-	check_same(body._face.body, ctx.mare, "the face is bound to the stable body")
-	check_same(body._kiss.body, ctx.mare, "the kiss is bound to the stable body")
-	check_same(body._reactions.body, ctx.mare, "the reaction surfaces are bound to the stable body")
+	var data: T.Act = act._act
+	var parts: T.Parts = act._parts
+	check_not_null(parts.pose, "the Act builds its pose part")
+	check_same(parts.pose_view, parts.pose.view(), "the context carries the pose's one read model")
+	check_not_null(parts.camera, "the Act builds its camera part")
+	check_not_null(parts.camera.view_controller(), "the camera owns the act view")
+	check_not_null(parts.hands, "the Act builds its hands part")
+	check_not_null(parts.hold, "the Act builds its scene lease")
+	check_same(parts.hold.body, data.mare, "the scene lease reads the act's stable body")
+	check_not_null(parts.input, "the Act builds its input part")
+	check_not_null(parts.input.auto_readout(), "the input part owns its live auto readout")
+	check_not_null(parts.readiness, "the Act builds its readiness part")
+	check_not_null(act._anatomy_stage, "the Act builds its anatomy stage")
+	check_not_null(parts.dialogue, "the Act keeps the dialogue handle")
+	check_not_null(parts.hud, "the Act keeps the HUD handle")
+	check_not_null(parts.afterglow, "the Act builds its afterglow presentation")
+	check(parts.afterglow.caress_active.is_valid(), "the close window reads the hands' caress state")
+	check(parts.camera.pose_family() == "", "a start before the pose build reports no family")
+	var body := _presentation(parts)
+	check_same(body._mare, data.mare, "the presentation writes the act's stable body")
+	check_same(body._face.body, data.mare, "the face is bound to the stable body")
+	check_same(body._kiss.body, data.mare, "the kiss is bound to the stable body")
+	check_same(body._reactions.body, data.mare, "the reaction surfaces are bound to the stable body")
 	check(body._face.clock.is_valid(), "the face reads the act's processed clock")
-	check(not ctx.body_session.kiss_shown(), "the kiss shown latch starts clear")
+	check(not parts.body_session.kiss_shown(), "the kiss shown latch starts clear")
 	_drop_act(act)

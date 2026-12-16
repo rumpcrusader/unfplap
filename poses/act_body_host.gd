@@ -3,7 +3,7 @@ extends RefCounted
 ## asset pair and the placement the render frame applies.
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const MISSIONARY_ANON := preload("res://mods/unfplap/poses/missionary_anon.gd")
 const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")

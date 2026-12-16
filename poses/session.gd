@@ -7,9 +7,8 @@ extends "types.gd".Pose
 ## order is the engine's too: the space, the act body, the skeleton and the sway, written after the
 ## game's own writers so the authored pose survives to the renderer.
 
-const STEP := preload("res://mods/unfplap/shared/pose_step.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const ENGINE := preload("res://mods/unfplap/poses/engine.gd")
 const PLACEMENT := preload("res://mods/unfplap/poses/placement.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -192,12 +191,10 @@ func exit() -> bool:
 	return true
 
 
-## One fixed step for the Act: the engine's ordered tick, then the pose group this part owns into
-## the frame's record. The hands and the presentation read the family, contact and path from the
-## same step the engine just ticked.
-func tick(tick: STEP) -> void:
-	update(tick.dt)
-	_fill_tick(tick)
+## One fixed step for the Act: the engine's ordered tick. The hands and the presentation read the
+## family, contact and path from the live view this part owns.
+func tick(dt: float) -> void:
+	update(dt)
 
 
 func update(dt: float) -> void:
@@ -228,7 +225,7 @@ func update(dt: float) -> void:
 				_release()
 
 
-func present(_tick: STEP) -> void:
+func present() -> void:
 	if _phase == PT.Phase.NONE:
 		return
 	_engine.follow_space(str(_view.family))
@@ -404,20 +401,6 @@ func release_pose() -> void:
 ## before the pose write.
 func _tick(dt: float) -> void:
 	_engine.tick(dt)
-
-
-## The frame's pose group, written from the read model this part owns. The view is the one object
-## `view()` hands a consumer, so the record points at it rather than copying it.
-func _fill_tick(tick: STEP) -> void:
-	tick.pose_view = _view
-	if _view == null:
-		return
-	tick.pose_id = _view.id
-	tick.pose_family = _view.family
-	tick.pose_contact = _view.contact_kind
-	tick.pose_path = str(_view.hands.get("path", ""))
-	tick.pose_state = _view.pose_state
-	tick.pose_weight = _view.weight
 
 
 ## The settled exit: the pose-scope steps, the final clear and the bone snapshot restore, in the

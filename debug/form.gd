@@ -7,12 +7,7 @@ const HOST := preload("host.gd")
 
 ## Ask the live act's shape conversation for one form change; the returned line is the action's.
 static func change(host: HOST, true_form: bool, shape_id: String) -> String:
-	var ctx := host.context()
-	if ctx == null:
+	var live := host.live_act()
+	if not is_instance_valid(live):
 		return "Form: no live act."
-	var shape_talk := ctx.shape_talk
-	if shape_talk == null:
-		return "Form: the act holds no shape conversation."
-	var answer := shape_talk.request(true_form, shape_id, true)
-	var message := str(answer.message)
-	return message if not message.is_empty() else "Form change refused."
+	return live.debug_form_change(true_form, shape_id)

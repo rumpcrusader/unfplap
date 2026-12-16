@@ -34,25 +34,23 @@ func _process(_delta: float) -> void:
 
 
 func _tick() -> void:
-	var ctx := host.context() if host != null else null
-	if ctx == null or host.anatomy == null:
+	var live := host.live_act() if host != null else null
+	if not is_instance_valid(live) or host.anatomy == null:
 		_clear()
 		return
-	var mare := host.anatomy.mare(ctx.mare)
-	var anon := host.anatomy.player(ctx.player)
+	var mare := host.anatomy.mare(live.debug_mare())
+	var anon := host.anatomy.player(live.debug_player())
 	if not is_instance_valid(_opening):
 		_opening = _marker(VULVA_COLOR)
 	if not is_instance_valid(_tip):
 		_tip = _marker(TIP_COLOR)
-	var point := Vector3.INF
-	if is_instance_valid(ctx.anatomy_stage):
-		point = ctx.anatomy_stage.opening()
+	var point := live.debug_aim_opening()
 	if (not point.is_finite() or point.length_squared() < 0.000001) and is_instance_valid(mare):
 		point = mare.opening_point()
 	_opening.visible = point.is_finite()
 	if point.is_finite():
 		_opening.global_position = point
-		var anal := is_instance_valid(ctx.anatomy_stage) and ctx.anatomy_stage.debug_targets_anus()
+		var anal := live.debug_aim_targets_anus()
 		_tint(_opening, ANUS_COLOR if anal else VULVA_COLOR)
 	var tip := anon.tip_world() if is_instance_valid(anon) and anon.showing() else Vector3.INF
 	_tip.visible = tip.is_finite()

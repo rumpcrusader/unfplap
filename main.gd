@@ -71,9 +71,9 @@ var _live_act: Node = null
 
 func prompt_note(pony: String) -> String:
 	var live := _live()
-	if not is_instance_valid(live):
+	if not is_instance_valid(live) or live.mare_id() != pony:
 		return ""
-	return live.prompt_note(pony)
+	return dialogue.history_note(pony)
 
 
 func _ready() -> void:
@@ -277,7 +277,7 @@ func _live() -> ACT:
 func _caption_name(live: ACT) -> String:
 	if not is_instance_valid(live):
 		return "IDLE"
-	return str(live.context().live.state)
+	return str(live.state_label())
 
 
 func _exit_tree() -> void:

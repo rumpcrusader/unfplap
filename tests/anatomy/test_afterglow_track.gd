@@ -57,6 +57,12 @@ func teardown() -> void:
 	_owned.clear()
 
 
+## The afterglow case bag: the meter and the stage the tracker reads.
+class Fixture extends RefCounted:
+	var readiness: Metered = null
+	var anatomy_stage: Variant = null
+
+
 ## One afterglow tick on a fresh stage and its recording nodes.
 func _staged(pose_id: String, contact: String) -> Array:
 	var mare := FakeMare.new()
@@ -68,7 +74,7 @@ func _staged(pose_id: String, contact: String) -> Array:
 	anatomy.mare_value = mare
 	anatomy.player_value = anon
 	_owned.append(anatomy)
-	var ctx := T.Context.new()
+	var ctx := Fixture.new()
 	ctx.readiness = readiness
 	var stage := STAGE.new()
 	_bind(stage, readiness)
@@ -127,7 +133,7 @@ func _check_mouth(rig: Array) -> void:
 	var mare: FakeMare = rig[1]
 	var anon: FakeAnon = rig[2]
 	var view: STAGE.PoseView = rig[3]
-	var ctx: T.Context = rig[4]
+	var ctx: Fixture = rig[4]
 	view.contact_target = Vector3(0.3, 0.9, 1.1)
 	(rig[0] as STAGE).step(0.25, view, "Afterglow", false)
 	check_not_null(ctx.readiness, "the mouth afterglow keeps the stage bound")
@@ -152,7 +158,7 @@ func _check_face() -> void:
 	anatomy.mare_value = mare
 	anatomy.player_value = anon
 	_owned.append(anatomy)
-	var ctx := T.Context.new()
+	var ctx := Fixture.new()
 	ctx.readiness = readiness
 	var stage := STAGE.new()
 	_bind(stage, readiness)

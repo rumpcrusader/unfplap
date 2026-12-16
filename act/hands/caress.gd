@@ -1,7 +1,7 @@
 extends RefCounted
 ## Latch, stroke phase and contact credit for both palms.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const HT := preload("res://mods/unfplap/act/hands/types.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
 const ARBITER := preload("res://mods/unfplap/act/hands/arbiter.gd")
@@ -63,24 +63,24 @@ func _hands() -> HANDS:
 
 ## One fixed step: latch and stroke both palms, then credit the caress's contact time. The keys
 ## arrive on the frame, so this module has no raw input read of its own.
-func tick(tick: T.Tick) -> void:
+func tick(frame: HT.Frame) -> void:
 	var hands := _hands()
 	if hands == null:
 		return
-	var body := tick.body
-	if body == null or tick.pose_family not in ["bed", "standing"]:
+	var body := frame.body
+	if body == null or frame.pose_family not in ["bed", "standing"]:
 		end()
 		_oral_was_active = false
 		return
 	ANCHORS.prefit_tick(body, body.coat())
-	_measure(tick)
+	_measure(frame)
 	_oral_tick(hands)
-	warm(tick)
+	warm(frame)
 	# Hold-X auto settings owns A/D, so the keys freeze while the layer is open.
-	var keys: Array[bool] = [tick.input_caress_left, tick.input_caress_right]
+	var keys: Array[bool] = [frame.caress_left, frame.caress_right]
 	for index in 2:
 		var side := MODEL.side_at(index)
-		if not tick.frozen:
+		if not frame.frozen:
 			var held: bool = keys[index]
 			var pressed := held and not _key_down[index]
 			_key_down[index] = held
@@ -93,20 +93,20 @@ func tick(tick: T.Tick) -> void:
 		if _latched[index]:
 			if not _active[index]:
 				start(side)
-			_phase[index] = MODEL.caress_phase_step(_phase[index], tick.dt)
+			_phase[index] = MODEL.caress_phase_step(_phase[index], frame.dt)
 		elif _active[index]:
 			end_side(side)
-	_touch_tick(tick)
+	_touch_tick(frame)
 
 
 ## The render-time palm write. The caress target is read from her posed bones, so it belongs after
 ## the pose write: written on the fixed step, the hand stepped at the physics rate against a body
 ## and a camera drawn at the render rate, and it shimmered on the coat whenever the two differ.
-func present(tick: T.Tick) -> void:
+func present(frame: HT.Frame) -> void:
 	var hands := _hands()
 	if hands == null:
 		return
-	_measure(tick)
+	_measure(frame)
 	for index in 2:
 		if not _active[index]:
 			continue
@@ -115,7 +115,7 @@ func present(tick: T.Tick) -> void:
 		# while its shoulder hold is live.
 		if not _arbiter.caress_allowed(side):
 			continue
-		_set_hand(tick, side, true)
+		_set_hand(frame, side, true)
 
 
 ## Capture the live hand frame when the oral turn starts or ends, so the hand eases, not snaps.
@@ -134,11 +134,11 @@ func _oral_tick(hands: HANDS) -> void:
 
 
 ## Count a held caress as one touch per `CARESS_TOUCH_SECONDS` of contact.
-func _touch_tick(tick: T.Tick) -> void:
-	MODEL.caress_touch_step(_touch_seconds, any_active(), tick.dt, _touch)
+func _touch_tick(frame: HT.Frame) -> void:
+	MODEL.caress_touch_step(_touch_seconds, any_active(), frame.dt, _touch)
 	_touch_seconds = _touch.seconds
 	if _touch.events > 0:
-		tick.hand_touch_kind = "caress"
+		frame.touch_kind = "caress"
 
 
 ## Begin a held caress on one hand.
@@ -190,17 +190,17 @@ func any_active() -> bool:
 
 
 ## Warm one contact path per tick, so the first A/D of an act does not build it.
-func warm(tick: T.Tick) -> void:
+func warm(frame: HT.Frame) -> void:
 	if _warm_sides.is_empty():
 		return
-	if tick.pose_family not in ["bed", "standing"]:
+	if frame.pose_family not in ["bed", "standing"]:
 		return
 	# The background fit fills the cache one area per tick; build each hand only when it is ready.
-	var body := tick.body
+	var body := frame.body
 	if body == null or ANCHORS.prefit_pending(body):
 		return
 	var side: MODEL.Side = _warm_sides.pop_front()
-	_set_hand(tick, side, false)
+	_set_hand(frame, side, false)
 
 
 ## Re-arm the warm-up queue for both hands after a path change.
@@ -230,14 +230,14 @@ func reset() -> void:
 
 ## Warm or write one hand's palm frame. The oral blend and the hold write stay on this one path,
 ## so a warmed hand and a live one place through the same code.
-func _set_hand(tick: T.Tick, side: MODEL.Side, apply: bool) -> void:
+func _set_hand(frame: HT.Frame, side: MODEL.Side, apply: bool) -> void:
 	var hands := _hands()
 	if hands == null:
 		return
-	var body := tick.body
+	var body := frame.body
 	if body == null or not body.live():
 		return
-	var path := hands.path(tick)
+	var path := hands.path()
 	if path == null:
 		return
 	var target := _engine.frame(body, path, side, _context(side))
@@ -264,16 +264,16 @@ func _set_hand(tick: T.Tick, side: MODEL.Side, apply: bool) -> void:
 
 ## Measure the frame both hands read. The fallback delta keeps a caller that has no fixed-step
 ## frame on the act's own step instead of a stale frame length.
-func _measure(tick: T.Tick) -> void:
-	_frame_scale = tick.hand_scale
-	_frame_lean = clampf(tick.shot_lean, -1.0, 1.0)
-	_frame_size = tick.size_scale
+func _measure(frame: HT.Frame) -> void:
+	_frame_scale = frame.scale
+	_frame_lean = clampf(frame.shot_lean, -1.0, 1.0)
+	_frame_size = frame.size_scale
 	_frame_oval = Vector2(C.oval_across_m, C.oval_up_m) * _frame_scale
 	_frame_hover = PLACEMENT.palm_clearance_for(_frame_scale, C.hover_m)
-	_frame_profile = _caress_profile(tick)
+	_frame_profile = _caress_profile(frame)
 	_frame_debug = C.caress_debug
-	_frame_delta = tick.dt if tick.dt > 0.0 else 0.016
-	_frame_contact = tick.pose_contact
+	_frame_delta = frame.dt if frame.dt > 0.0 else 0.016
+	_frame_contact = frame.pose_contact
 	_reaches[0] = null
 	_reaches[1] = null
 	_reach_measured[0] = false
@@ -311,9 +311,9 @@ func _reach(index: int) -> MODEL.ReachInfo:
 	return _reaches[index]
 
 
-func _caress_profile(tick: T.Tick) -> MODEL.CaressProfile:
+func _caress_profile(frame: HT.Frame) -> MODEL.CaressProfile:
 	var size := C.pony_size
-	var height := tick.same_height_scale
+	var height := frame.same_height_scale
 	if _profile == null or _profile_size != size or not is_equal_approx(_profile_scale, height):
 		_profile = MODEL.caress_profile_for(size)
 		if size == "same height":

@@ -132,7 +132,7 @@ func _score(metrics: Types.ActMetrics, preferences: Dictionary, seeks_talk: bool
 	out.wants = _wants(out.reasons)
 	out.text = _text(out.grade, ended_early, out.reasons)
 	out.thought = _thought(out.grade, ended_early)
-	_peak(metrics, out, meter)
+	_peak(out, meter)
 
 
 ## One weighted check into the summary; returns its weight when it passed.
@@ -191,24 +191,17 @@ func _touch_total(meter: Types.ActMeter) -> int:
 
 ## The peak is the strongest clean act, kept with the exchange that carries why she liked it. A
 ## later cue can infer the feeling from the words without any name-specific instruction.
-func _peak(metrics: Types.ActMetrics, out: Types.ActSummary, meter: Types.ActMeter) -> void:
+func _peak(out: Types.ActSummary, meter: Types.ActMeter) -> void:
 	if not out.positive:
 		return
 	if not RELATIONSHIP_CUE.peak_eligible(meter.peak_satisfaction, meter.both_matches,
 			meter.dislikes):
 		return
 	var player := meter.player_talk.strip_edges()
-	var her := ""
-	if not metrics.last_line.is_empty() and metrics.last_line_at > metrics.act_spoken_at:
-		her = metrics.last_line.strip_edges()
 	if player.length() > 160:
 		player = player.left(160).strip_edges()
-	if her.length() > 160:
-		her = her.left(160).strip_edges()
 	if not player.is_empty():
 		out.peak_text = "Anon said: \"%s\"." % player
-		if not her.is_empty():
-			out.peak_text += " You answered: \"%s\"." % her
 	else:
 		out.peak_text = "Anon made you feel completely wanted."
 	out.peak_score = RELATIONSHIP_CUE.peak_score(meter.peak_satisfaction, meter.both_matches,

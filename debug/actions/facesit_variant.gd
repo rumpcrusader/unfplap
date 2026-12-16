@@ -6,11 +6,10 @@ const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 
 
 func run(host: HOST) -> String:
-	var ctx := host.context()
-	if ctx == null or ctx.pose == null:
+	var live := host.live_act()
+	if not is_instance_valid(live):
 		return "No act."
-	var view: Variant = ctx.pose.view()
-	var active := str(view.id) if view != null else ""
+	var active := live.debug_pose_id()
 	if active.is_empty():
 		return "No act."
 	if active != CATALOG.MISSIONARY and active != CATALOG.BED_FACESIT:

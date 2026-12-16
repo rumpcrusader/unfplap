@@ -10,7 +10,7 @@ const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
@@ -39,30 +39,6 @@ class FakeStage extends STAGE:
 		return opening_at
 
 
-## The presentation the soft kiss reaches; only the audio beat is counted.
-class FakePresentation extends PRESENTATION:
-	var kisses: Array = []
-
-	func _init(kisses_in: Array) -> void:
-		kisses = kisses_in
-		super(null, null, null, null, null, null, null, "", "bed")
-
-	func mouth_kiss() -> void:
-		kisses.append(true)
-
-
-## The body part the oral turn reaches for the kiss; the presentation is the suite's own.
-class FakeBodySession extends SESSION:
-	var _presentation_fake: PRESENTATION = null
-
-	func _init(presentation: PRESENTATION) -> void:
-		_presentation_fake = presentation
-		super(BODY_TYPES.BodyBindings.new(), null)
-
-	func presentation() -> PRESENTATION:
-		return _presentation_fake
-
-
 func _live(scale := 1.0) -> Dictionary:
 	var pony := FakePony.new()
 	pony.position = Vector3(1.0, 0.0, 2.0)
@@ -82,7 +58,6 @@ func _live(scale := 1.0) -> Dictionary:
 	view.from_config = {"marker": 1}
 	view.to_config = {"marker": 2}
 	view.contact_kind = "opening"
-	var kisses: Array = []
 	var stage := FakeStage.new()
 	var camera := CAMERA.new(null, null)
 	camera.size_scale = scale
@@ -90,11 +65,12 @@ func _live(scale := 1.0) -> Dictionary:
 	bindings.body = BODY.new(pony, "", null)
 	bindings.camera = camera
 	bindings.anatomy_stage = stage
-	bindings.body_session = FakeBodySession.new(FakePresentation.new(kisses))
+	var kisses: Array = []
+	bindings.mouth_kiss = func() -> void: kisses.append(true)
 	var turn: RefCounted = TURN.new()
 	turn.bind(bindings)
-	var made := {"pony": pony, "view": view, "turn": turn, "kisses": kisses, "stage": stage,
-		"boop": boop, "scale": scale, "bindings": bindings}
+	var made := {"pony": pony, "view": view, "turn": turn, "stage": stage,
+		"boop": boop, "scale": scale, "bindings": bindings, "kisses": kisses}
 	_aim_boop(made)
 	return made
 
@@ -129,7 +105,6 @@ func _check_forward() -> void:
 	var pony: FakePony = made["pony"]
 	var view: RefCounted = made["view"]
 	var turn: RefCounted = made["turn"]
-	var kisses: Array = made["kisses"]
 	var from: Vector3 = pony.global_position
 	var from_basis: Basis = pony.global_transform.basis.orthonormalized()
 	check(turn.begin(true, view), "the forward turn captures the pony")
@@ -166,6 +141,7 @@ func _check_forward() -> void:
 		< opening_distance, "a settled mouth contact follows the live mouth")
 	check((view.contact_target as Vector3).is_finite(), "the mouth anchor is finite")
 
+	var kisses: Array = made["kisses"]
 	check(kisses.is_empty(), "the kiss timer waits before the first beat")
 	turn.tick(5.0, view, 1.0)
 	check(kisses.size() == 1, "the soft kiss fires after the idle interval")

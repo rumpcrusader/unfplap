@@ -145,8 +145,8 @@ their own.
 
 `Hold` and `Stool` hold the body handle and resolve the node through it. `PoseSession` is the one
 body-bound part that keeps the presented body node, because the game's pose API writes it; the
-body session re-points it at the suspend/resume seam. `Hands` keeps no body node: it reads the
-stable handle off the frame and re-resolves the player's hand driver and her coat paths at use,
+body session re-points it at the suspend/resume seam. `Hands` keeps no body node: it is built with the
+stable handle and re-resolves the player's hand driver and her coat paths at use,
 and the body session clears its game holds at that seam and at the part exit. The act body
 package's presentation modules cache nothing: they read `Body.node()`, `Body.wings()` or
 `BodyPhysical` at use. The kept node is the same presented body the handle resolves, never a

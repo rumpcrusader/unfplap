@@ -1,7 +1,7 @@
 extends RefCounted
 ## The smack swing, impact and pack-sound swap; the target comes from `smack_target.gd`.
 
-const T := preload("res://mods/unfplap/act/types.gd")
+const HT := preload("res://mods/unfplap/act/hands/types.gd")
 const SMACK_AUDIO := preload("res://mods/unfplap/shared/smack_cues.gd")
 const MODEL := preload("res://mods/unfplap/act/hands/model.gd")
 const HANDS := preload("res://mods/unfplap/act/hands/hands.gd")
@@ -135,7 +135,7 @@ func can_start(now: int) -> bool:
 	return not _active and now - _last_ms >= SMACK_COOLDOWN_MS
 
 
-func begin(tick: T.Tick, side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
+func begin(frame: HT.Frame, side: MODEL.Side, index: int, at: Vector3, from_frame: Transform3D,
 		target: Transform3D, outward: Vector3, from_coat: bool, standing: bool,
 		presentation: MODEL.SmackPresentation, now: int) -> void:
 	_presentation = presentation if presentation != null else MODEL.SmackPresentation.new()
@@ -153,16 +153,16 @@ func begin(tick: T.Tick, side: MODEL.Side, index: int, at: Vector3, from_frame: 
 	_last_ms = now
 	_impact_done = false
 	_active = true
-	_body = tick.body
+	_body = frame.body
 	_arbiter.set_smack(side)
 	if standing:
-		_start_standing(tick)
+		_start_standing(frame)
 	else:
 		_phase = SMACK_PHASE_NONE
 
 
 ## One fixed step of the swing; the impact's one-shot output lands on the frame it happens on.
-func tick(tick: T.Tick) -> void:
+func tick(frame: HT.Frame) -> void:
 	if not _active:
 		return
 	if _side == MODEL.Side.NONE:
@@ -172,29 +172,29 @@ func tick(tick: T.Tick) -> void:
 	if hands == null or not hands.can_hold():
 		_end_swing()
 		return
-	if tick.body != null:
-		_body = tick.body
+	if frame.body != null:
+		_body = frame.body
 	if _standing:
-		_phase_tick(tick)
+		_phase_tick(frame)
 		return
 	var phase := clampf(float(Time.get_ticks_msec() - _started)
 		/ (SMACK_SWING_SECONDS * 1000.0), 0.0, 1.0)
 	var arc := sin(phase * PI)
-	var frame := _from.interpolate_with(_to, arc)
-	hands.hold(_side, frame)
+	var blend := _from.interpolate_with(_to, arc)
+	hands.hold(_side, blend)
 	if not _impact_done and phase >= SMACK_CONTACT_PHASE:
 		_impact_done = true
-		_impact(tick)
+		_impact(frame)
 	if phase >= 1.0:
 		_end_swing()
 
 
 ## A targetless fallback still starts the cooldown, so a refused target cannot be spammed.
-func instant(tick: T.Tick, index: int, at: Vector3) -> void:
+func instant(frame: HT.Frame, index: int, at: Vector3) -> void:
 	_last_ms = Time.get_ticks_msec()
-	if tick.body != null:
-		_body = tick.body
-	_impact_at(tick, index, at)
+	if frame.body != null:
+		_body = frame.body
+	_impact_at(frame, index, at)
 
 
 func cancel() -> void:
@@ -206,13 +206,13 @@ func reset() -> void:
 	_restore_sound()
 
 
-func _start_standing(tick: T.Tick) -> void:
+func _start_standing(frame: HT.Frame) -> void:
 	_rest = _from
 	if _from_coat:
-		_raised = raise_frame(_contact, _outward, _raise_m(tick),
-			SMACK_RAISE_BACK_M * tick.hand_scale, _back_dir(tick), _pitch_deg())
+		_raised = raise_frame(_contact, _outward, _raise_m(frame),
+			SMACK_RAISE_BACK_M * frame.scale, _back_dir(frame), _pitch_deg())
 	else:
-		_raised = swing_raise_frame(_contact, _outward, _back_dir(tick), _raise_m(tick),
+		_raised = swing_raise_frame(_contact, _outward, _back_dir(frame), _raise_m(frame),
 			_pitch_deg())
 	var distance := _from.origin.distance_to(_raised.origin)
 	_raise_seconds = clampf(distance / _raise_speed(), SMACK_RAISE_MIN_S, SMACK_RAISE_MAX_S)
@@ -223,25 +223,25 @@ func _start_standing(tick: T.Tick) -> void:
 	_phase_started = Time.get_ticks_msec()
 
 
-func _phase_tick(tick: T.Tick) -> void:
+func _phase_tick(frame: HT.Frame) -> void:
 	var now := Time.get_ticks_msec()
 	var elapsed := float(now - _phase_started) / 1000.0
 	var hands := _hands()
 	match _phase:
 		SMACK_PHASE_RAISE:
 			var t := clampf(elapsed / maxf(_raise_seconds, 0.001), 0.0, 1.0)
-			var frame := raise_blend(_from, _raised, _back_dir(tick), t)
-			hands.hold(_side, frame)
+			var blend := raise_blend(_from, _raised, _back_dir(frame), t)
+			hands.hold(_side, blend)
 			if t >= 1.0:
 				_phase = SMACK_PHASE_STRIKE
 				_phase_started = now
 		SMACK_PHASE_STRIKE:
 			var t := clampf(elapsed / maxf(_strike_seconds, 0.001), 0.0, 1.0)
-			var frame := strike_blend(_raised, _contact, t)
-			hands.hold(_side, frame)
+			var blend := strike_blend(_raised, _contact, t)
+			hands.hold(_side, blend)
 			if t >= 1.0:
 				hands.hold(_side, _contact)
-				_impact(tick)
+				_impact(frame)
 				_phase = SMACK_PHASE_CONTACT
 				_phase_started = now
 		SMACK_PHASE_CONTACT:
@@ -251,8 +251,8 @@ func _phase_tick(tick: T.Tick) -> void:
 				_phase_started = now
 		SMACK_PHASE_RECOVER:
 			var t := clampf(elapsed / maxf(SMACK_REST_RETURN_SECONDS, 0.001), 0.0, 1.0)
-			var frame := recover_blend(_contact, _rest, t)
-			hands.hold(_side, frame)
+			var blend := recover_blend(_contact, _rest, t)
+			hands.hold(_side, blend)
 			if t >= 1.0:
 				_end_swing()
 
@@ -288,18 +288,18 @@ func _clear_state() -> void:
 	_arbiter.set_smack(MODEL.Side.NONE)
 
 
-func _impact(tick: T.Tick) -> void:
-	_impact_at(tick, _index, _at)
+func _impact(frame: HT.Frame) -> void:
+	_impact_at(frame, _index, _at)
 
 
-func _impact_at(tick: T.Tick, index: int, at: Vector3) -> void:
+func _impact_at(frame: HT.Frame, index: int, at: Vector3) -> void:
 	var view: Variant = _flank_view()
 	if view == null or not view.impact_ready():
 		return
 	_install_sound()
 	view.impact_quiet(index, at, SMACK_IMPACT_STRENGTH)
-	tick.hand_impact = true
-	tick.hand_touch_kind = "smack"
+	frame.impact = true
+	frame.touch_kind = "smack"
 
 
 ## The stock flank view of the presented body, or null outside an act.
@@ -307,8 +307,8 @@ func _flank_view() -> Variant:
 	return _body.physical().flank() if _body != null else null
 
 
-func _back_dir(tick: T.Tick) -> Vector3:
-	var body := tick.body
+func _back_dir(frame: HT.Frame) -> Vector3:
+	var body := frame.body
 	if body == null or not body.live():
 		return Vector3.BACK
 	var back: Vector3 = body.basis().z.normalized()
@@ -318,8 +318,8 @@ func _back_dir(tick: T.Tick) -> Vector3:
 	return back.normalized()
 
 
-func _raise_m(tick: T.Tick) -> float:
-	return maxf(0.0, _presentation.raise_m) * tick.hand_scale
+func _raise_m(frame: HT.Frame) -> float:
+	return maxf(0.0, _presentation.raise_m) * frame.scale
 
 
 func _pitch_deg() -> float:

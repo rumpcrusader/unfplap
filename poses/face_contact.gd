@@ -1,7 +1,7 @@
 extends RefCounted
 ## The bed face-sit contact driver: her seat follows his live mouth, targeting her anus.
 
-const BINDINGS := preload("res://mods/unfplap/act/pose_host.gd")
+const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
 

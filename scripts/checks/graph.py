@@ -148,9 +148,11 @@ def is_allowed(src: str, tgt: str) -> tuple[bool, str, Owner | None, Owner | Non
             if so.id == "world" and to.id == "config":
                 return False, "layer", so, to
             return True, kind, so, to
-        # A service names a node contract or the Act node as a typed handle; it never reads a
-        # part or an act internal.
-        if kind in ("node", "act"):
+        # A service names a node contract as a typed handle; it never reads the act, which is
+        # reachable only from the entry and the debug contract.
+        if kind == "node":
+            return True, kind, so, to
+        if kind == "act" and so.id == "debug":
             return True, kind, so, to
         return False, kind, so, to
     return True, kind, so, to

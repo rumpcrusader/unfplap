@@ -252,7 +252,3 @@ func _body_live() -> bool:
 
 func _distress() -> float:
 	return readiness.distress() if readiness != null else 0.0
-
-
-func _last_dislike() -> String:
-	return readiness.last_dislike() if readiness != null else ""

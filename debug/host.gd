@@ -7,7 +7,6 @@ const BODY := preload("../body/body.gd")
 const PlayerBody := preload("../body/player_body.gd")
 const WORLD := preload("../world/api.gd")
 const ACT := preload("../act/node.gd")
-const TYPES := preload("../act/types.gd")
 const Anatomy := preload("../anatomy/api.gd")
 const HEAT := preload("../heat/node.gd")
 const BODY_CHANGE_SERVICE := preload("../body_change/api.gd")
@@ -17,7 +16,6 @@ const TAILS := preload("../tails/api.gd")
 const DIALOGUE := preload("../dialogue/api.gd")
 const HUD := preload("../hud/api.gd")
 const STOOL := preload("../stool/api.gd")
-const CATALOG := preload("../shared/pose_catalog.gd")
 const PLACEMENT := preload("placement.gd")
 const DEBUG_PONY := preload("pony.gd")
 ## The aimed mare: the mare closest to the camera's aim ray, inside this tube and range.
@@ -194,22 +192,14 @@ func act_live() -> bool:
 
 ## The live act's mare node, for the stock idle API and the wheel's act target.
 func act_mare_node() -> Node3D:
-	var ctx := context()
-	if ctx == null or ctx.mare == null or not ctx.mare.live():
-		return null
-	return ctx.mare.node()
-
-
-## The Act's typed context, or null when no act is live or the node has none.
-func context() -> TYPES.Context:
 	var live := live_act()
-	return live.context() if is_instance_valid(live) else null
+	return live.debug_mare_node() if is_instance_valid(live) else null
 
 
 ## The Act's mare id, or "" without a live act.
-func context_id() -> String:
-	var ctx := context()
-	return ctx.mare_id if ctx != null else ""
+func act_mare_id() -> String:
+	var live := live_act()
+	return live.mare_id() if is_instance_valid(live) else ""
 
 
 ## The live mare bodies the aim and Show data walk. A swap can briefly leave a staging or departing
@@ -324,49 +314,32 @@ func shape_source_active() -> bool:
 	return is_instance_valid(body_change) and body_change.debug_active()
 
 
+## The live act's pose id, or "" without a live act.
+func pose_id() -> String:
+	var live := live_act()
+	return live.debug_pose_id() if is_instance_valid(live) else ""
+
+
 ## The face-sit toggle's wheel gate: the live view is one side of the pair.
 func facesit_available() -> bool:
-	var ctx := context()
-	if ctx == null or ctx.pose == null:
-		return false
-	var view: Variant = ctx.pose.view()
-	var id := str(view.id) if view != null else ""
-	return id == CATALOG.MISSIONARY or id == CATALOG.BED_FACESIT
+	var live := live_act()
+	return is_instance_valid(live) and live.debug_facesit_available()
 
 
 ## The cowgirl toggle's wheel gate: its pair is live on a desktop human act and the authored pose
 ## and the rig both answer ready. A released readiness keeps the slot off, as does a missing asset.
 func cowgirl_available() -> bool:
-	var ctx := context()
-	if ctx == null or ctx.pose == null:
-		return false
-	if ctx.metrics.player_pony or ctx.headset_view:
-		return false
-	var view: Variant = ctx.pose.view()
-	var id := str(view.id) if view != null else ""
-	if id != CATALOG.MISSIONARY and id != CATALOG.COWGIRL:
-		return false
-	var readiness := ctx.pose.readiness()
-	if readiness == null:
-		return false
-	return readiness.asset_verdict(CATALOG.COWGIRL).ok \
-		and readiness.rig_verdict(CATALOG.COWGIRL).ok
+	var live := live_act()
+	return is_instance_valid(live) and live.debug_cowgirl_available()
 
 
 ## The glance toggle's wheel gate: the live view is the standing family.
 func glance_available() -> bool:
-	var ctx := context()
-	return ctx != null and ctx.camera != null and ctx.camera.pose_family() == "standing"
+	var live := live_act()
+	return is_instance_valid(live) and live.debug_glance_available()
 
 
 ## One pose edge request, answered as the human result the action returns.
 func request_pose(target: String) -> String:
-	var ctx := context()
-	if ctx == null or ctx.pose == null:
-		return "No act."
-	var result: Variant = ctx.pose.request_pose(target)
-	if result == null:
-		return "Pose request failed."
-	if not bool(result.ok):
-		return "Pose refused: %s." % str(result.reason)
-	return "Pose %s: %s." % [target, str(result.code)]
+	var live := live_act()
+	return live.debug_request_pose(target) if is_instance_valid(live) else "No act."

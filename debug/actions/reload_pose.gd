@@ -4,11 +4,10 @@ const HOST := preload("res://mods/unfplap/debug/host.gd")
 
 
 func run(host: HOST) -> String:
-	var ctx := host.context()
-	if ctx == null or ctx.pose == null:
+	var live := host.live_act()
+	if not is_instance_valid(live):
 		return "Reload needs a live act."
-	var view: Variant = ctx.pose.view()
-	var error := ctx.pose.debug_reload_authored(str(view.id) if view != null else "")
+	var error := live.debug_reload_pose()
 	if not error.is_empty():
 		return "Pose reload failed: %s" % error
 	return "Reloaded the active posed base."

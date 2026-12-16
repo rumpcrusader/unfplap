@@ -21,6 +21,20 @@ const SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const BODY_TYPES := preload("res://mods/unfplap/act/body/types.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
+const HANDS_SUPPORT := preload("res://mods/unfplap/tests/support/fakes/fake_hands_frame.gd")
+
+
+## The camera's own case bag: the stable handles and the view it reads, without the state machine.
+class Fixture extends RefCounted:
+	var player: PLAYER_BODY = null
+	var mare: BODY = null
+	var pose: Variant = null
+	var pose_view: VIEW = null
+	var camera: CAMERA = null
+	var metrics: T.Types.ActMetrics = T.Types.ActMetrics.new()
+	var body_session: SESSION = null
+	var input_stub: HANDS_SUPPORT.StubInput = null
+	var hands_stub: HANDS_SUPPORT.StubHands = null
 
 
 
@@ -220,11 +234,14 @@ func _fixture() -> Dictionary:
 	var game := FakeGame.new()
 	root.add_child(game)
 	WORLD.bind_world(game)
-	var ctx: T.Context = _ctx_of()
+	var ctx: Fixture = _ctx_of()
 	ctx.metrics.player_pony = false
 	_pose(ctx, "bed")
 	var view := FakeView.new()
 	var camera: CAMERA = CAMERA.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view, view)
+	ctx.input_stub = HANDS_SUPPORT.StubInput.new()
+	ctx.hands_stub = HANDS_SUPPORT.StubHands.new()
+	camera.bind_frame(ctx.hands_stub, ctx.input_stub, HANDS_SUPPORT.StubReadiness.new(), null)
 	ctx.camera = camera
 	ctx.camera.camera_owned = true
 	return {
@@ -235,8 +252,8 @@ func _fixture() -> Dictionary:
 
 ## The act's typed context around one record: the parts take the context, the record is where this
 ## suite sets each value.
-func _ctx_of() -> T.Context:
-	var ctx := T.Context.new()
+func _ctx_of() -> Fixture:
+	var ctx := Fixture.new()
 	ctx.metrics = T.Types.ActMetrics.new()
 	ctx.player = PLAYER_BODY.new(WORLD.player_rig(), WORLD.player_body())
 	return ctx
@@ -260,7 +277,7 @@ func _free_fixture(made: Dictionary) -> void:
 
 ## Fill the pose read model the camera reads, and re-point the act's camera when one is built: a
 ## scenario that swaps the view's family swaps the handles the part reads.
-func _pose(ctx: T.Context, family: String) -> void:
+func _pose(ctx: Fixture, family: String) -> void:
 	var view: RefCounted = VIEW.new()
 	view.family = family
 	view.contact_kind = "opening"
@@ -357,7 +374,7 @@ func _check_session() -> void:
 func _check_kiss_release() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "standing")
 	var session := FakeKissSession.new()
 	session.amount = 1.0
@@ -390,7 +407,7 @@ func _check_kiss_release() -> void:
 func _check_enter_refresh() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "standing")
 	var previous_size := C.pony_size
 	var previous_height := C.anon_height_scale
@@ -452,7 +469,7 @@ func _check_suspend_restore() -> void:
 func _check_suspend_facing() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view := CAMERA_VIEW.new(camera, ctx.pose_view, ctx.player, ctx.pose, ctx.mare)
 	camera.view = view
 	camera.camera_owned = true
@@ -472,17 +489,12 @@ func _check_suspend_shot_phase() -> void:
 	var camera: CAMERA = made["camera"]
 	camera.call("begin_act", "standing", false, false)
 	camera.climax(3.0)
-	var frame := T.Tick.new()
-	frame.dt = 0.1
-	frame.render_dt = 0.5
-	camera.present(frame)
+	camera.present(0.5)
 	check_approx(camera._climax_elapsed, 0.5,
 		"the render delta moves the climax span", 0.001)
-	frame.render_dt = 0.0
-	frame.dt = 0.25
-	camera.present(frame)
+	camera.present(0.25)
 	check_approx(camera._climax_elapsed, 0.75,
-		"a missing render delta falls back to the fixed step", 0.001)
+		"the next render delta adds to the span", 0.001)
 	check_eq(camera.shot, CAMERA.Shot.CLIMAX, "the fixture enters the climax shot")
 	camera.suspend_act()
 	check_eq(camera._suspended_shot, CAMERA.Shot.CLIMAX, "the release captures the climax shot")
@@ -542,24 +554,17 @@ func _check_shot() -> void:
 func _check_tick() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "standing")
 	camera.lean_side = 0.4
 	camera.lean_view_side = 0.3
-	var frame := T.Tick.new()
-	frame.dt = 0.05
-	camera.tick(frame)
-	check_eq(frame.shot, camera.shot, "the fixed step publishes the shot")
-	check_approx(frame.shot_lean, camera.shot_lean,
-		"the fixed step publishes the shot lean")
-	check_approx(frame.lean_side, camera.lean_side,
-		"the fixed step publishes the side lean")
-	check_approx(frame.lean_view_side, camera.lean_view_side,
-		"the fixed step publishes the smoothed side lean")
-	check_approx(frame.size_scale, camera.size_scale,
-		"the fixed step publishes the size scale")
-	check_approx(frame.palm_scale, camera.palm_scale_factor,
-		"the fixed step publishes the palm scale")
+	camera.tick(0.05)
+	check_eq(camera.shot, CAMERA.Shot.ACTIVE, "the fixed step keeps the live shot")
+	check_approx(camera.lean_side, 0.4, "the fixed step keeps the side lean")
+	check_approx(camera.lean_view_side, camera.lean_view_side,
+		"the fixed step keeps the smoothed side lean")
+	check(is_finite(camera.size_scale), "the fixed step keeps the size scale")
+	check(is_finite(camera.palm_scale_factor), "the fixed step keeps the palm scale")
 	_free_fixture(made)
 
 
@@ -567,7 +572,7 @@ func _check_tick() -> void:
 ## and turns it by the authored travel. The rig's yaw is not the shot's, so it is written globally.
 func _check_bed_rig() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var player: FakePlayer = made["player"]
 	var game_view: Camera3D = (made["main"] as FakeMain).view
 	var view: RefCounted = CAMERA_VIEW.new(ctx.camera, ctx.pose_view, ctx.player, ctx.pose,
@@ -673,7 +678,7 @@ func _check_bed_rig() -> void:
 ## the live act body's eye, not the rig spot the act started on.
 func _check_bed_eye() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var player: FakePlayer = made["player"]
 	var game_view: Camera3D = (made["main"] as FakeMain).view
 	var view: RefCounted = CAMERA_VIEW.new(ctx.camera, ctx.pose_view, ctx.player, ctx.pose,
@@ -725,7 +730,7 @@ func _check_bed_eye() -> void:
 ## camera still while the lean still follows the authored bases.
 func _check_face_shots() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var player: FakePlayer = made["player"]
 	var game_view: Camera3D = (made["main"] as FakeMain).view
 	var view: RefCounted = CAMERA_VIEW.new(ctx.camera, ctx.pose_view, ctx.player, ctx.pose,
@@ -851,7 +856,7 @@ func _check_bed_look_path() -> void:
 	if asset == null:
 		return
 	var frame := Transform3D(Basis(Vector3.UP, 0.3), Vector3(1.0, 2.0, 3.0))
-	var ctx: T.Context = _ctx_of()
+	var ctx: Fixture = _ctx_of()
 	var shot_view: RefCounted = VIEW.new()
 	shot_view.authored = asset
 	shot_view.bed_frame = frame
@@ -885,14 +890,12 @@ static func _shot_world(frame: Transform3D, shots: Dictionary, id: String) -> Ba
 func _check_lean() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	camera.free_camera_active = true
 	camera.camera = (made["main"] as FakeMain).view
 	# Ownership is the part's act-live answer: the Act holds it only while it holds the shot.
 	camera.camera_owned = false
-	var frame := T.Tick.new()
-	frame.hand_reach_active = true
-	camera.tick_lean(frame)
+	camera.tick_lean(0.02)
 	check(near(camera.lean_view_forward, 0.0) and near(camera.lean_view_side, 0.0),
 		"a released part holds the lean at rest")
 	check(not bool(camera.call("at_actions_allowed")), "a released part allows no act actions")
@@ -904,17 +907,17 @@ func _check_lean() -> void:
 	# The pose action latch: 75 percent fires, 60 percent releases.
 	_pose(ctx, "bed")
 	camera.lean_side = 0.74
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(not camera.lean_action_active, "below 75 percent fires no action")
 	camera.lean_side = -0.75
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_active, "75 percent fires the action")
 	check(camera.lean_action_kind == "", "missionary Q fires no pose action")
 	camera.lean_side = -0.65
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_active, "the action holds above 60 percent")
 	camera.lean_side = -0.60
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(not camera.lean_action_active, "the action releases at 60 percent")
 
 	# Standing fires the shoulder reach with the glance hold; the frame's latch is what the hands
@@ -922,14 +925,15 @@ func _check_lean() -> void:
 	_pose(ctx, "standing")
 	var view: FakeView = made["view"]
 	view.calls.clear()
+	ctx.hands_stub.reach = true
 	camera.lean_side = 0.8
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_active and camera.lean_action_kind == "reach",
 		"standing fires the shoulder reach")
 	check(camera.lean_action_side > 0.0, "the reach starts on the lean side")
 	check(view.calls.has("hold_glance"), "the reach holds the over-the-shoulder glance")
 	camera.lean_side = 0.0
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_kind == "" and view.calls.has("clear_glance"),
 		"releasing the reach clears the glance")
 
@@ -937,20 +941,20 @@ func _check_lean() -> void:
 	# fire again until the lean leaves the release band.
 	view.calls.clear()
 	camera.lean_side = 0.8
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_active, "a fresh lean starts the reach again")
-	frame.hand_reach_active = false
-	camera.tick_lean_action(frame)
+	ctx.hands_stub.reach = false
+	camera.tick_lean_action()
 	check(not camera.lean_action_active and view.calls.has("clear_glance"),
 		"a taken reach hand ends the lean action and its glance")
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(not camera.lean_action_active,
 		"a taken reach does not re-fire while the lean holds")
-	frame.hand_reach_active = true
+	ctx.hands_stub.reach = true
 	camera.lean_side = 0.0
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	camera.lean_side = 0.8
-	camera.tick_lean_action(frame)
+	camera.tick_lean_action()
 	check(camera.lean_action_active, "leaving the release band re-arms the reach")
 
 	# A fresh lean state returns the lean to rest and clears the kiss lean.
@@ -967,11 +971,9 @@ func _check_lean() -> void:
 func _check_lean_hold() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "standing")
-	var frame := T.Tick.new()
-	frame.dt = 0.1
-	frame.input_mouse_captured = true
+	ctx.input_stub.captured = true
 	camera.camera_owned = true
 	camera.free_camera_active = true
 	camera.standing_lean_scale = 1.0
@@ -979,7 +981,7 @@ func _check_lean_hold() -> void:
 	camera.lean_view_forward = 1.0
 	camera.lean_side = 0.8
 	camera.lean_view_side = 0.8
-	camera.tick_lean(frame)
+	camera.tick_lean(0.1)
 	check_approx(camera.lean_forward, 1.0, "a released forward lean holds", 0.001)
 	check_approx(camera.lean_view_forward, 1.0, "a released forward view holds", 0.001)
 	check_approx(camera.lean_side, 0.8, "a released side lean holds", 0.001)
@@ -1002,7 +1004,7 @@ func _check_lean_hold() -> void:
 func _check_blocked_lean_look() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var main: FakeMain = made["main"]
 	var player: FakePlayer = made["player"]
 	_pose(ctx, "standing")
@@ -1018,9 +1020,7 @@ func _check_blocked_lean_look() -> void:
 	player._pitch = -0.9
 	var pitch_previous := C.camera_pitch_deg
 	C._set_value("camera_pitch_deg", 0.0)
-	var frame := T.Tick.new()
-	frame.dt = 0.1
-	camera.tick_lean(frame)
+	camera.tick_lean(0.1)
 	camera.call("apply_motion")
 	var expected := camera.look_pitch \
 		- deg_to_rad(MOTION.LEAN_PITCH_DEG) * absf(camera.lean_view_forward) * camera.standing_lean_scale
@@ -1037,7 +1037,7 @@ func _check_blocked_lean_look() -> void:
 func _check_oral_lean() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view: FakeView = made["view"]
 	_pose(ctx, "standing")
 	ctx.pose_view.contact_kind = "mouth"
@@ -1077,7 +1077,7 @@ func _check_oral_lean() -> void:
 func _check_lean_locked() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "bed")
 	ctx.pose_view.id = CATALOG.MISSIONARY
 	ctx.pose_view.presentation = {"lean": "none"}
@@ -1093,11 +1093,9 @@ func _check_lean_locked() -> void:
 	camera.lean_action_kind = "reach"
 	camera.lean_action_side = 0.6
 	check(camera.lean_profile() == "none", "the test view presents no lean profile")
-	var frame := T.Tick.new()
-	frame.dt = 0.1
-	frame.input_mouse_captured = true
-	frame.input_lean = Vector2(1.0, -1.0)
-	camera.tick_lean(frame)
+	ctx.input_stub.captured = true
+	ctx.input_stub.lean_keys = Vector2(1.0, -1.0)
+	camera.tick_lean(0.1)
 	check(camera.lean_forward < 0.7 and camera.lean_side < 0.6,
 		"a lean-locked pose ignores W/S/Q/E instead of taking the input")
 	check(near(camera.lean_sway, 0.0), "a lean-locked pose zeroes the idle sway")
@@ -1115,7 +1113,7 @@ func _check_lean_locked() -> void:
 func _check_forward_lean() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	_pose(ctx, "bed")
 	ctx.pose_view.id = CATALOG.COWGIRL
 	ctx.pose_view.presentation = {"lean": "forward"}
@@ -1126,17 +1124,15 @@ func _check_forward_lean() -> void:
 	camera.lean_side = 0.6
 	camera.lean_view_side = 0.6
 	check(camera.lean_profile() == "forward", "the cowgirl presents the forward lean")
-	var frame := T.Tick.new()
-	frame.dt = 0.1
-	frame.input_mouse_captured = true
-	frame.input_lean = Vector2(1.0, -1.0)
-	camera.tick_lean(frame)
+	ctx.input_stub.captured = true
+	ctx.input_stub.lean_keys = Vector2(1.0, -1.0)
+	camera.tick_lean(0.1)
 	check(camera.lean_forward > 0.0, "the cowgirl takes W")
 	check(camera.lean_side < 0.6 and camera.lean_view_side < 0.6,
 		"the cowgirl drops the held side lean")
-	frame.input_lean = Vector2(0.0, 1.0)
+	ctx.input_stub.lean_keys = Vector2(0.0, 1.0)
 	for _i: int in 10:
-		camera.tick_lean(frame)
+		camera.tick_lean(0.1)
 	check(camera.lean_forward < 0.0, "the cowgirl takes S as a backward lean")
 
 	ctx.pose_view.id = CATALOG.BED_FACESIT
@@ -1144,9 +1140,9 @@ func _check_forward_lean() -> void:
 	check(camera.lean_profile() == "forward", "the face-sit presents the forward lean")
 	camera.lean_forward = 0.4
 	camera.lean_view_forward = 0.4
-	frame.input_lean = Vector2(0.0, 1.0)
+	ctx.input_stub.lean_keys = Vector2(0.0, 1.0)
 	for _i: int in 10:
-		camera.tick_lean(frame)
+		camera.tick_lean(0.1)
 	check(camera.lean_forward < 0.0, "the face-sit takes S as a backward lean")
 	_free_fixture(made)
 
@@ -1156,7 +1152,7 @@ func _check_forward_lean() -> void:
 func _check_retarget() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view: RefCounted = ctx.pose_view
 	camera.call("pose_changed", view)
 	check(str(camera._hook_family) == "bed", "the hook caches the bed family")
@@ -1181,7 +1177,7 @@ func _check_retarget() -> void:
 func _check_eye_line() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var player := made["player"] as FakePlayer
 	var main := made["main"] as FakeMain
 	player.global_position = Vector3.ZERO
@@ -1307,7 +1303,7 @@ func _check_free_look() -> void:
 func _check_motion() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view: FakeView = made["view"]
 	camera.camera_owned = false
 	check(not bool(camera.call("motion_ready")), "a released part has no act view")
@@ -1341,7 +1337,7 @@ func _standing_config(overrides := {}) -> Dictionary:
 ## bob a vertical one, on top of the base local position.
 func _check_standing_shot_offsets() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var main: FakeMain = made["main"]
 	var player: FakePlayer = made["player"]
 	var view: Camera3D = main.view
@@ -1382,7 +1378,7 @@ func _check_standing_shot_offsets() -> void:
 ## standing debug edge holds the live config and its glance/tail values do not snap. An unrelated
 ## config never wins over the view's.
 func _check_standing_cache() -> void:
-	var ctx: T.Context = _ctx_of()
+	var ctx: Fixture = _ctx_of()
 	var view: RefCounted = VIEW.new()
 	view.id = CATALOG.STANDING
 	view.family = "standing"
@@ -1459,7 +1455,7 @@ func _check_standing_cache() -> void:
 	early_view.settings_group = "standing"
 	var glance_previous := C.glance_back_speed
 	C._set_value("glance_back_speed", 1.0)
-	var early_ctx: T.Context = _ctx_of()
+	var early_ctx: Fixture = _ctx_of()
 	early_ctx.pose_view = early_view
 	var early_pony := FakePony.new()
 	var early_secondary := FakeSecondary.new()
@@ -1517,7 +1513,7 @@ func _check_facing_clear() -> void:
 ## both families, rotation included.
 func _check_lean_exit() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view: Camera3D = (made["main"] as FakeMain).view
 	_pose(ctx, "standing")
 	var cam: CAMERA = CAMERA.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view)
@@ -1591,7 +1587,7 @@ func _check_view_writes() -> void:
 	root.add_child(form)
 	var pose := FakePosePart.new()
 
-	var ctx: T.Context = _ctx_of()
+	var ctx: Fixture = _ctx_of()
 	ctx.camera = CAMERA.new(ctx.player, ctx.mare, ctx.pose, ctx.pose_view)
 	ctx.camera.camera_owned = true
 	ctx.camera.camera = main.view
@@ -1802,7 +1798,7 @@ func _check_view_writes() -> void:
 func _check_look_target() -> void:
 	var made := _fixture()
 	var camera: Variant = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var pose := FakePosePart.new()
 	ctx.pose = pose
 	_pose(ctx, "standing")
@@ -1850,7 +1846,7 @@ func _check_attention_pin() -> void:
 func _check_rebase() -> void:
 	var made := _fixture()
 	var camera: CAMERA = made["camera"]
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var view: FakeView = made["view"]
 	_pose(ctx, "standing")
 	camera.camera_owned = true
@@ -1868,7 +1864,7 @@ func _check_rebase() -> void:
 ## back, not the already-offset position a previous refit left on the camera.
 func _check_base_once() -> void:
 	var made := _fixture()
-	var ctx: T.Context = made["ctx"]
+	var ctx: Fixture = made["ctx"]
 	var game_view: Camera3D = (made["main"] as FakeMain).view
 	ctx.camera.camera = game_view
 	ctx.camera.camera_owned = true

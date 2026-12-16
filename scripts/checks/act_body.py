@@ -5,12 +5,11 @@ tree wrapper only feeds the real tree into them.
 """
 from __future__ import annotations
 
-import posixpath
 import re
 
 from .context import ACT_ROOT, ROOT, all_sources, component_ids, read_text
 from .failure import Failure, rel
-from .imports import MOD_PREFIX, is_game_import, preload_aliases, resolve_import
+from .imports import is_game_import, preload_aliases, project_target, resolve_import
 from .text import enclosing_function, function_body, function_offsets, line_of, mask_comments
 from .typing import weak_signature
 
@@ -408,18 +407,6 @@ def preload_alias_failures(path: str, text: str) -> list[str]:
     return out
 
 
-MOD_PATH = MOD_PREFIX.removeprefix("res://").rstrip("/")
-
-
-def import_target(path: str, literal: str) -> str:
-    """A preload literal resolved as a res:// path, so a `..` escape out of the mod is visible."""
-    if literal.startswith(("res://", "user://")):
-        return literal
-    joined = posixpath.normpath(posixpath.join(posixpath.dirname(path), literal))
-    rooted = posixpath.normpath(posixpath.join("res:/" + MOD_PATH, joined))
-    return "res://" + rooted[len("res:/"):] if rooted.startswith("res:/") else rooted
-
-
 def relative_preload_failures(path: str, text: str,
                               normalized: tuple[str, ...] = BODY_NORMALIZED) -> list[str]:
     """A normalized body module preloads mod scripts relative to itself and a base-game resource by
@@ -432,7 +419,7 @@ def relative_preload_failures(path: str, text: str,
         literal = match.group(1)
         if not literal.endswith(".gd"):
             continue
-        target = import_target(path, literal)
+        target = project_target(path, literal)
         if is_game_import(target):
             if not literal.startswith(("res://world/", "res://player/")):
                 out.append("%s:%d game resources use their full path: %s" % (

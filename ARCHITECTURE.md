@@ -148,9 +148,8 @@ body-access ledger with every other consumer, and the ledger may only shrink.
 
 The body component is Core. Its presented-body reads go to the base game directly and do not route
 through the world facade; the navigator view, the scene rest release, the bound player resolution and
-the camera read still use the world service. A base-game resource is preloaded by its full
-`res://world/…` or `res://player/…` path; a mod-to-mod preload stays relative to the file that names
-it.
+the camera read still use the world service. A base-game or another mod’s resource is preloaded by
+its full `res://…` path; a file inside this mod stays relative to the file that names it.
 
 ## The act
 

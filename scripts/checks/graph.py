@@ -20,6 +20,7 @@ from .context import (
 from .failure import Failure
 from .imports import (
     import_literals,
+    is_external_import,
     is_game_import,
     is_mod_import,
     preload_aliases,
@@ -49,7 +50,7 @@ def scan_edges() -> set[tuple[str, str]]:
         src = path.relative_to(ROOT).as_posix()
         for _offset, literal in import_literals(text):
             target = resolve_import(src, literal)
-            if is_mod_import(target) or is_game_import(target):
+            if is_mod_import(target) or is_game_import(target) or is_external_import(target):
                 edges.add((src, target))
     return edges
 

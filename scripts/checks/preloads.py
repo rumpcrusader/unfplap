@@ -5,7 +5,8 @@ import re
 
 from .context import all_sources, read_text
 from .failure import Failure, rel
-from .text import GD_CONST, GD_LITERAL, LOAD_CALL, PRELOAD_CALL, _bracket_delta, _code_part
+from .imports import MOD_PREFIX, import_literals, project_target
+from .text import GD_CONST, GD_LITERAL, LOAD_CALL, PRELOAD_CALL, _bracket_delta, _code_part, line_of
 
 
 def _top_level_const_lines(lines: list[str]) -> set[int]:
@@ -123,7 +124,27 @@ def preload_block_problems(text: str) -> list[tuple[int, str]]:
     return out
 
 
+def external_import_problems(path: str, text: str) -> list[tuple[int, str]]:
+    """An import outside this mod is named by its full path; everything else is internal.
+
+    The test is the resolved target, not a list of allowed prefixes: `res://mods/unfplap/` is the
+    whole inside, and the base game, another mod or an addon are all outside it.
+    """
+    out: list[tuple[int, str]] = []
+    for offset, literal in import_literals(text):
+        if literal.startswith(("res://", "user://")):
+            continue
+        if project_target(path, literal).startswith(MOD_PREFIX):
+            continue
+        out.append((line_of(text, offset),
+                    "a preload outside the mod uses its full path: %s" % literal))
+    return out
+
+
 def check_preloads(failure: Failure) -> None:
     for path in all_sources():
-        for number, message in preload_block_problems(read_text(str(path))):
+        text = read_text(str(path))
+        problems = [(number, message) for number, message in preload_block_problems(text)]
+        problems += external_import_problems(rel(path), text)
+        for number, message in problems:
             failure.add("%s:%d %s" % (rel(path), number, message))

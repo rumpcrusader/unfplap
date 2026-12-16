@@ -12,6 +12,7 @@ from .text import line_of, mask_comments
 
 MOD_PREFIX = "res://mods/unfplap/"
 GAME_PREFIXES = ("res://world/", "res://player/")
+MOD_PATH = MOD_PREFIX.removeprefix("res://").rstrip("/")
 
 _CALL = re.compile(
     r"(?<![\w.])(?:preload|load|ResourceLoader\s*\.\s*load)\s*\(\s*"
@@ -52,12 +53,27 @@ def resolve_import(src: str, literal: str) -> str:
     return posixpath.normpath(posixpath.join(posixpath.dirname(src), literal))
 
 
+def project_target(src: str, literal: str) -> str:
+    """A literal resolved as a res:// path, so a `..` escape out of the mod is visible."""
+    if literal.startswith(("res://", "user://")):
+        return literal
+    joined = posixpath.normpath(posixpath.join(posixpath.dirname(src), literal))
+    rooted = posixpath.normpath(posixpath.join("res:/" + MOD_PATH, joined))
+    return "res://" + rooted[len("res:/"):] if rooted.startswith("res:/") else rooted
+
+
 def is_mod_import(target: str) -> bool:
     return not target.startswith(("res://", "user://")) and target.endswith(".gd")
 
 
 def is_game_import(target: str) -> bool:
     return target.startswith(GAME_PREFIXES) and target.endswith(".gd")
+
+
+def is_external_import(target: str) -> bool:
+    """A project script outside this mod: the base game, another mod or an addon."""
+    return (target.startswith("res://") and target.endswith(".gd")
+            and not target.startswith(MOD_PREFIX))
 
 
 def dynamic_act_loads(text: str) -> list[int]:

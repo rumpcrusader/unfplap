@@ -70,7 +70,7 @@ from .failure import Failure
 from .game_access import autoload_problems, check_game_accessors
 from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
-from .preloads import preload_block_problems
+from .preloads import external_import_problems, preload_block_problems
 from .modules import (
     act_lock_failures,
     attach_failures,
@@ -1153,6 +1153,20 @@ PRELOAD_CASES = (
     ("asset preload in a function", "extends RefCounted\n## Header.\n\nfunc make():\n"
      "\treturn preload(\"res://a.wav\")\n", 1),
 )
+EXTERNAL_IMPORT_CASES = (
+    ("internal relative", "act/x.gd", 'const T := preload("../shared/x.gd")\n', None),
+    ("internal absolute", "act/x.gd",
+     'const T := preload("res://mods/unfplap/shared/x.gd")\n', None),
+    ("base game absolute", "act/x.gd", 'const T := preload("res://world/x.gd")\n', None),
+    ("other mod absolute", "integrations/x.gd",
+     'const T := preload("res://mods/changelings/x.gd")\n', None),
+    ("other mod relative", "act/x.gd", 'const T := preload("../../changelings/x.gd")\n',
+     "full path"),
+    ("external extends relative", "act/x.gd", 'extends "../../changelings/x.gd"\n',
+     "full path"),
+    ("external asset relative", "act/x.gd",
+     'const T := preload("../../world/tex.png")\n', "full path"),
+)
 INLINE_CASE_COUNT = len(DOC_CASES)
 # The two loops below run a fixed number of checks and are not table-backed.
 REEXPORT_CASE_COUNT = 3
@@ -1312,6 +1326,9 @@ def preload_cases() -> int:
         if actual != wanted:
             print("FAIL preload %s: wanted %d findings, got %d" % (label, wanted, actual))
             failures += 1
+    for label, path, text, wanted in EXTERNAL_IMPORT_CASES:
+        found = [message for _line, message in external_import_problems(path, text)]
+        failures += expect(label, found, wanted)
     return failures
 
 
@@ -1718,7 +1735,8 @@ def main() -> int:
         len(ALLOWED) + len(FORBIDDEN) + len(GAME_ALLOWED) + len(REEXPORTS)
         + len(NOTE_CASES) + len(MEMBER_CASES) + len(SUITE_RESULT_CASES) + len(FILE_READ_CASES)
         + len(IMPORT_CASES) + len(DYNAMIC_LOAD_CASES)
-        + len(PRELOAD_CASES) + INLINE_CASE_COUNT + module_case_count() + wiring_case_count()
+        + len(PRELOAD_CASES) + len(EXTERNAL_IMPORT_CASES) + INLINE_CASE_COUNT
+        + module_case_count() + wiring_case_count()
         + act_case_count() + body_case_count() + component_case_count()
         + body_access_case_count() + entry_case_count() + len(LOGGER_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)

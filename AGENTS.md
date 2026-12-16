@@ -258,8 +258,7 @@ it fixes no file name. Its public surface is the reviewed file list on its
 - **Comments state what the code cannot.** A comment carries the rationale, trap, ordering
   constraint or game quirk the code cannot, and no size cap applies. Do not restate a doc sentence,
   a member name, a count, an ordinal or a numeric value the code owns; a rename must never force a
-  comment edit. The comment gate checks private names, doc pointers and copied doc prose, in
-  `scripts/lint.sh`.
+  comment edit. The comment gate checks private names and doc pointers, in `scripts/lint.sh`.
 - **A description says why, not what.** A file or class description states the reason it exists; it
   never lists its members, restates a function's own comment or repeats the docs. One sentence of
   what a component does is allowed only when the why cannot stand alone. This binds a file when it

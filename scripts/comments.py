@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gate comment shape: block size, private names, doc pointers, copied doc prose.
+"""Gate comment shape: private names and doc pointers.
 
 The rules live in ``checks/comments.py``; this module keeps the command line.
 

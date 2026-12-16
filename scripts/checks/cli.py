@@ -11,7 +11,6 @@ from .config import check_config
 from .context import ROOT, SERVICES, TYPING_DEBT, component_ids, load_json
 from .docs import (
     audit_surface,
-    check_api_docs,
     check_docs,
     check_facade_notes,
 )
@@ -32,7 +31,6 @@ from .modules import (
     check_act_lock,
     check_cross_side,
     check_facade_bases,
-    check_facade_names,
     check_module_attachment,
     check_module_construction,
     check_module_table,
@@ -55,11 +53,9 @@ def _graph_group(failure: Failure) -> int:
 def _docs_group(failure: Failure) -> None:
     check_docs(failure, component_docs=component_ids())
     check_facade_notes(failure)
-    check_api_docs(failure)
 
 
 def _module_group(failure: Failure) -> None:
-    check_facade_names(failure)
     check_module_table(failure)
     check_facade_bases(failure)
     check_module_construction(failure)

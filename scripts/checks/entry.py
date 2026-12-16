@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .context import ROOT, all_sources, owner_of, read_text, shipped_sources
+from .context import ROOT, SERVICES, all_sources, facade_for, owner_of, read_text, shipped_sources
 from .failure import Failure, rel
 from .text import (
     CALLABLE_TARGET,
@@ -29,8 +29,7 @@ WORLD_ALLOWED = ("res://world/", "res://player/", "res://mods/unfplap/shared/",
                  "res://mods/unfplap/world/")
 WORLD_IMPORT = re.compile(r'(?:preload|load)\("(res://[^"]+\.gd)"\)')
 WORLD_EXTENDS = re.compile(r'^extends\s+"(res://[^"]+)"', re.MULTILINE)
-# The lifecycle base is a no-behaviour contract; the HUD is the one non-base Node service.
-SERVICE_BASE = "shared/service.gd"
+# The HUD is the one non-base Node service; the act lock is the one plain object.
 HUD_FACADE = "hud/api.gd"
 ACT_LOCK_FACADE = "act_lock/api.gd"
 API_FACADE = "api.gd"
@@ -174,8 +173,7 @@ def check_boundaries(failure: Failure) -> None:
 
 
 def entry_shape_failures(path: str, text: str) -> list[str]:
-    """The entry constructs and binds; it never builds a runtime, dispatches by string or owns an
-    action handler."""
+    """The entry constructs and binds; it never dispatches by string or owns an action handler."""
     out: list[str] = []
     text = _code_lines(text)
     for needle in (".call(", '.get("', '.set("'):
@@ -187,10 +185,6 @@ def entry_shape_failures(path: str, text: str) -> list[str]:
         out.append(
             "%s:%d registers an action handler; the debug service owns its actions"
             % (path, line_of(text, match.start())))
-    for match in re.finditer(r"\b_new_runtime\b|runtime\.gd|(?<![\w.])runtime\.", text):
-        out.append(
-            "%s:%d names the removed runtime (%s); the Act node and the nodes replaced it"
-            % (path, line_of(text, match.start()), match.group(0).strip()))
     return out
 
 
@@ -224,8 +218,9 @@ def check_entry_lifecycle(failure: Failure) -> None:
 
 
 def check_service_bases(failure: Failure) -> None:
-    """Every Node service the world root constructs is a `shared/service.gd` descendant; the HUD
-    is the one `CanvasLayer`, the act lock the one plain object."""
+    """Every Node service the world root constructs is a service facade; the HUD is the one
+    `CanvasLayer`, the act lock the one plain object. The facade base itself is
+    `check_facade_bases`'s rule."""
     main_path = ROOT / "main.gd"
     if not main_path.is_file():
         return
@@ -234,17 +229,7 @@ def check_service_bases(failure: Failure) -> None:
         match.group(1): match.group(2).replace("res://mods/unfplap/", "")
         for match in MAIN_CONST.finditer(text)
     }
-
-    def chain(name: str) -> set[str]:
-        seen: set[str] = set()
-        while name and name not in seen:
-            seen.add(name)
-            current = ROOT / name
-            if not current.is_file():
-                break
-            match = MOD_EXTENDS.search(read_text(str(current)))
-            name = match.group(1).replace("res://mods/unfplap/", "") if match else ""
-        return seen
+    facades = {f"{sid}/{facade_for(sid)}" for sid in SERVICES}
 
     world = MAIN_WORLD.search(text)
     if world is None:
@@ -257,10 +242,10 @@ def check_service_bases(failure: Failure) -> None:
             failure.add("_build() builds %s but no preloaded const resolves it" % const)
         elif name in (HUD_FACADE, ACT_LOCK_FACADE, API_FACADE):
             continue
-        elif SERVICE_BASE not in chain(name):
+        elif name not in facades:
             failure.add(
-                "_build() builds %s, which does not extend %s; the world root constructs "
-                "only services" % (name, SERVICE_BASE))
+                "_build() builds %s, which is not a service facade; the world root constructs "
+                "only services" % name)
     hud_path = ROOT / HUD_FACADE
     if hud_path.is_file():
         hud_text = read_text(str(hud_path))

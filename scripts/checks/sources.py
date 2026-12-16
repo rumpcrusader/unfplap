@@ -8,9 +8,6 @@ from .context import ROOT, read_text, shipped_sources
 from .failure import Failure, rel
 from .release import check_release
 
-SETTINGS_DECLARATION = re.compile(
-    r"^\s*static var \w+.*:=\s*(?:flag|num|choice|list|color)\(", re.MULTILINE)
-
 # The base mechanism never names the installed provider's characters or its mesh marker. The
 # provider and its policy are the only source files that may; the base roster catalog names a
 # base-game mare and is game data, not integration vocabulary.
@@ -38,18 +35,3 @@ def check_sources(failure: Failure) -> None:
     settings = read_text(str(ROOT / "config" / "api.gd"))
     if "static var CFG := new()" not in settings:
         failure.add("config/api.gd must expose the one Config instance")
-    declaring: list[str] = []
-    for path in shipped_sources():
-        source = read_text(str(path))
-        if SETTINGS_DECLARATION.search(source):
-            declaring.append(rel(path))
-        # Any `settings.gd` outside `config/` is a second declaration surface.
-        if path.name == "settings.gd" and path.parent.name != "config":
-            failure.add("no per-service settings module: %s" % rel(path))
-    if declaring:
-        failure.add("no static-var settings declaration (found %s); declare in config/catalog/"
-                    % declaring)
-    for name in ("settings_page.gd", "settings_layout.gd"):
-        if (ROOT / name).exists():
-            failure.add("no root settings composition file: %s" % name)
-

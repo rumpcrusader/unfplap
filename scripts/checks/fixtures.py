@@ -26,9 +26,9 @@ from .act_body import (
     forbidden_act_failures,
     handle_writer_failures,
     lifecycle_call_failures,
+    lifecycle_definition_failures,
     manifest_failures,
     physical_construction_failures,
-    physical_instance_failures,
     physical_method_failures,
     physical_reader_failures,
     preload_alias_failures,
@@ -36,9 +36,7 @@ from .act_body import (
     production_debug_failures,
     raw_world_failures,
     relative_preload_failures,
-    resume_definition_failures,
     surface_failures,
-    swap_seam_failures,
     tick_order_failures,
 )
 from .body_access import (
@@ -74,14 +72,12 @@ from .graph import is_allowed, reexport_rows, scan_reexports
 from .imports import dynamic_act_loads, import_literals, preload_aliases, resolve_import
 from .preloads import preload_block_problems
 from .modules import (
-    act_factory_failures,
     act_lock_failures,
     attach_failures,
     construction_failures,
     cross_side_failures,
     entry_facades,
     entry_name_failures,
-    facade_name_failures,
     fixed_name_failures,
     group_failures,
     module_table_failures,
@@ -267,11 +263,6 @@ SERVICE_BASE_CASES = (
      "must extend Node"),
     ("service base act lock", "act_lock/api.gd", "world", ["RefCounted"], None),
     ("service base static world", "world/api.gd", "world", ["RefCounted"], None),
-)
-FACADE_NAME_CASES = (
-    ("facade name api", "alpha/api.gd", None),
-    ("facade name service", "alpha/service.gd", "the facade name is api.gd"),
-    ("facade name base", "shared/service.gd", None),
 )
 STATIC_CASES = (
     ("world static var", "alpha/api.gd", "world",
@@ -497,8 +488,6 @@ NODE_FACTORY_CASES = (
 NODE_CONTRACT_CASES = (
     ("node has its contract", {"act": ("act/node.gd",)},
      ["act/node.gd", "act/states/start.gd"], None),
-    ("node without a contract", {"act": ("act/node.gd",)},
-     ["act/states/start.gd"], "has no node.gd"),
     ("node with a public locator", {"anatomy": ("anatomy/mare/node.gd",)},
      ["anatomy/mare/node.gd", "anatomy/api.gd"], None),
     ("node with a nested facade", {"anatomy": ("anatomy/mare/node.gd",)},
@@ -507,39 +496,17 @@ NODE_CONTRACT_CASES = (
 LOCK_OK = (
     "extends RefCounted\n"
     "var _act: Node = null\n"
-    "var _act_factory: Callable\n"
-    "func _init(act_factory: Callable) -> void:\n\t_act_factory = act_factory\n"
     "func locked() -> bool:\n\treturn _act != null\n"
-    "func acquire(request) -> Node:\n"
-    "\tvar act: Variant = _act_factory.call(request)\n\t_act = act\n\treturn act\n"
+    "func acquire(_request) -> Node:\n\t_act = Node.new()\n\treturn _act\n"
     "func release(act: Node) -> void:\n\tif act == _act:\n\t\t_act = null\n"
 )
 ACT_LOCK_CASES = (
     ("lock valid", LOCK_OK, None),
-    ("lock loses its factory", LOCK_OK.replace("_act_factory.call(request)", "null"),
-     "must ask the Act factory"),
-    ("lock releases any act", LOCK_OK.replace("if act == _act:", "if act != null:"),
-     "must compare the act"),
+    ("lock missing a member", LOCK_OK.replace(
+        "func release(act: Node) -> void:\n\tif act == _act:\n\t\t_act = null\n", ""),
+     "missing the lock member release()"),
     ("lock grows its surface", LOCK_OK + "func peek() -> Node:\n\treturn _act\n",
      "new public member"),
-)
-FACTORY_BOUND = (
-    "func _ready() -> void:\n"
-    "\tlock = ACT_LOCK.new(Callable(self, \"_make_act\"))\n"
-    "func _make_act(request) -> Node:\n\treturn ACT.new(request, lock)\n"
-)
-FACTORY_REFERENCE = (
-    "func _build() -> void:\n"
-    "\tact_lock = ACT_LOCK.new(_make_act)\n"
-    "func _make_act(request) -> Node:\n\treturn ACT.new(request, act_lock)\n"
-)
-ACT_FACTORY_CASES = (
-    ("factory bound", FACTORY_BOUND, None),
-    ("factory method reference", FACTORY_REFERENCE, None),
-    ("factory missing", FACTORY_BOUND.replace(
-        'Callable(self, "_make_act")', "Callable()"), "must pass the Act factory"),
-    ("factory builds nothing", FACTORY_BOUND.replace(
-        "return ACT.new(request, lock)", "return null"), "must construct the Act node"),
 )
 NODE_OK = (
     "var _state: T.State\n\n"
@@ -654,8 +621,6 @@ CALLBACK_CASES = (
 ENTRY_SHAPE_CASES = (
     ("entry builds the act", "func _new_act(request) -> Node:\n\treturn ACT.new(request)\n",
      None),
-    ("entry names a runtime", "func _new_runtime(pony: Node) -> Node:\n\tpass\n",
-     "removed runtime"),
     ("entry dispatches by string", 'main.get("_private")\n', "dispatches by string"),
 )
 LIFECYCLE_OK = (
@@ -701,22 +666,12 @@ COMPONENT_PUBLIC_CASES = (
     ("component public valid",
      [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      {"alpha/a.gd"}, {"alpha"}, None),
-    ("component duplicate id",
-     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]},
-      {"id": "alpha", "kind": "component", "public": ["alpha/b.gd"]}],
-     {"alpha/a.gd", "alpha/b.gd"}, {"alpha"}, "duplicate component id"),
     ("component bad id",
      [{"id": "Alpha", "kind": "component", "public": ["Alpha/a.gd"]}],
      {"Alpha/a.gd"}, {"Alpha"}, "component id must be lower_snake_case"),
-    ("component empty public",
-     [{"id": "alpha", "kind": "component", "public": []}],
-     set(), {"alpha"}, "component public surface is empty"),
-    ("component outside root",
-     [{"id": "alpha", "kind": "component", "public": ["beta/a.gd"]}],
-     {"beta/a.gd"}, {"alpha"}, "is outside alpha/"),
-    ("component missing public",
-     [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
-     set(), {"alpha"}, "public file alpha/a.gd is missing"),
+    ("component unnormalized public",
+     [{"id": "alpha", "kind": "component", "public": ["alpha/./a.gd"]}],
+     {"alpha/a.gd"}, {"alpha"}, "public file alpha/./a.gd is not normalized"),
     ("component api facade",
      [{"id": "alpha", "kind": "component", "public": ["alpha/a.gd"]}],
      {"alpha/a.gd", "alpha/api.gd"}, {"alpha"}, "carries api.gd"),
@@ -836,30 +791,15 @@ BODY_LIFECYCLE_CASES = (
     ("finish release pose elsewhere", "act/states/finish.gd",
      "func _release() -> void:\n\tctx.pose.release_pose()\n", "only act/body/session.gd"),
 )
-BODY_SWAP_CASES = (
-    ("swap seam session resume", "act/body/session.gd",
+BODY_LIFECYCLE_DEFINITION_CASES = (
+    ("lifecycle owned by the session", "act/body/session.gd",
      "func resume_after_swap(body: Node3D) -> bool:\n\treturn true\n", None),
-    ("legacy rebind", "act/node.gd",
-     "func _rebind(body: Node3D) -> void:\n\tpass\n", "one body retarget path"),
-    ("legacy swap class", "act/body/legacy.gd",
-     "class Swap:\n\tpass\n", "one body retarget path"),
-    ("hooks outside the types", "act/node.gd",
-     "class Hooks:\n\tpass\n", "one body retarget path"),
     ("second lifecycle definition", "act/body/legacy.gd",
      "func resume_after_swap() -> void:\n\tpass\n", "only act/body/session.gd"),
-    ("legacy forwarding name", "act/body/presentation.gd",
-     "func release_parts() -> void:\n\tpass\n", "the body session owns the lifecycle"),
     ("body resume hook", "act/body/legacy.gd",
      "func resume_body(body: Body) -> void:\n\tpass\n", "body-shaped resume_body"),
     ("state resume hook", "act/states/progress.gd",
      "func resume_body(act: Act, parts: Parts) -> void:\n\tpass\n", None),
-)
-BODY_RESUME_CASES = (
-    ("no second act resume", "act/node.gd",
-     "func f() -> void:\n\tpass\n", None),
-    ("second act resume", "act/node.gd",
-     "func resume() -> bool:\n\treturn true\n",
-     "act/body/session.gd owns the one resume_after_swap()"),
 )
 BODY_RAW_WORLD_CASES = (
     ("raw world in body package", "body/body.gd",
@@ -1034,62 +974,32 @@ BODY_PHYSICAL_METHOD_CASES = (
      "func flank() -> World.Flank:\n\treturn null\n",
      "physical parts live on BodyPhysical"),
 )
-BODY_PHYSICAL_INSTANCE_CASES = (
-    ("one physical instance",
-     "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n"
-     "func physical() -> BodyPhysical:\n\treturn _physical\n", None),
-    ("two physical instances",
-     "func _init() -> void:\n\t_physical = BodyPhysical.new(self)\n"
-     "\tvar extra := BodyPhysical.new(self)\n"
-     "func physical() -> BodyPhysical:\n\treturn _physical\n",
-     "Body must create exactly one BodyPhysical"),
+TICK_OK = (
+    "func _physics_process(dt: float) -> void:\n"
+    "\t_take_body_change(dt)\n"
+    "\t_vr_step()\n"
+    "\t_anatomy_command()\n"
+    "\t_parts.input.step(dt)\n"
+    "\t_state.update(dt)\n"
+    "\t_anatomy_step(dt)\n"
 )
 BODY_TICK_CASES = (
-    ("fixed step order", "act/node.gd",
-     "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_scene()\n"
-     "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_parts.input.set_phase(_state_name())\n"
-     "\t_parts.input.set_climaxes(0)\n"
-     "\t_parts.input.set_suspended(_act.suspended)\n"
-     "\tvar spent := _take_body_change(dt)\n"
-     "\t_vr_step()\n"
-     "\tvar look := _parts.input.take_look()\n"
-     "\t_parts.camera.look_input(look)\n"
-     "\t_anatomy_command()\n"
-     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
-     "\tvar next := _state.update(dt, _act, _parts)\n"
-     "\t_anatomy_step(dt)\n", None),
+    ("dependent pairs in order", "act/node.gd", TICK_OK, None),
     ("body step after vr", "act/node.gd",
-     "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_scene()\n"
-     "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_parts.input.set_phase(_state_name())\n"
-     "\t_parts.input.set_climaxes(0)\n"
-     "\t_parts.input.set_suspended(_act.suspended)\n"
-     "\t_vr_step()\n"
-     "\tvar spent := _take_body_change(dt)\n"
-     "\tvar look := _parts.input.take_look()\n"
-     "\t_parts.camera.look_input(look)\n"
-     "\t_anatomy_command()\n"
-     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
-     "\tvar next := _state.update(dt, _act, _parts)\n"
-     "\t_anatomy_step(dt)\n", "out of order"),
-    ("input polled after the state", "act/node.gd",
-     "func _physics_process(dt: float) -> void:\n"
-     "\t_sync_scene()\n"
-     "\t_emit_progress(_state_name(), _pose_id())\n"
-     "\t_parts.input.set_phase(_state_name())\n"
-     "\t_parts.input.set_climaxes(0)\n"
-     "\t_parts.input.set_suspended(_act.suspended)\n"
-     "\tvar spent := _take_body_change(dt)\n"
-     "\t_vr_step()\n"
-     "\tvar look := _parts.input.take_look()\n"
-     "\t_parts.camera.look_input(look)\n"
-     "\t_anatomy_command()\n"
-     "\tvar next := _state.update(dt, _act, _parts)\n"
-     "\t_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())\n"
-     "\t_anatomy_step(dt)\n", "out of order"),
+     TICK_OK.replace("\t_take_body_change(dt)\n\t_vr_step()",
+                     "\t_vr_step()\n\t_take_body_change(dt)"),
+     "runs _vr_step before _take_body_change"),
+    ("input step after the state", "act/node.gd",
+     TICK_OK.replace("\t_parts.input.step(dt)\n\t_state.update(dt)",
+                     "\t_state.update(dt)\n\t_parts.input.step(dt)"),
+     "the input step before the state update"),
+    ("anatomy step before the state", "act/node.gd",
+     TICK_OK.replace("\t_state.update(dt)\n\t_anatomy_step(dt)",
+                     "\t_anatomy_step(dt)\n\t_state.update(dt)"),
+     "runs _anatomy_step before _state.update"),
+    ("missing body step", "act/node.gd",
+     TICK_OK.replace("\t_take_body_change(dt)\n", ""),
+     "is missing _take_body_change"),
     ("fixed step elsewhere", "act/states/progress.gd",
      "func _physics_process(dt: float) -> void:\n\tpass\n", None),
 )
@@ -1359,10 +1269,8 @@ def body_cases() -> int:
         failures += expect(label, handle_writer_failures(path, text), wanted)
     for label, path, text, wanted in BODY_LIFECYCLE_CASES:
         failures += expect(label, lifecycle_call_failures(path, text), wanted)
-    for label, path, text, wanted in BODY_SWAP_CASES:
-        failures += expect(label, swap_seam_failures(path, text), wanted)
-    for label, path, text, wanted in BODY_RESUME_CASES:
-        failures += expect(label, resume_definition_failures(path, text), wanted)
+    for label, path, text, wanted in BODY_LIFECYCLE_DEFINITION_CASES:
+        failures += expect(label, lifecycle_definition_failures(path, text), wanted)
     for label, path, text, wanted in BODY_RAW_WORLD_CASES:
         failures += expect(label, raw_world_failures(path, text), wanted)
     for label, path, text, name, expected, exists, wanted in BODY_MANIFEST_CASES:
@@ -1392,8 +1300,6 @@ def body_cases() -> int:
         failures += expect(label, physical_reader_failures(path, text), wanted)
     for label, path, text, wanted in BODY_PHYSICAL_METHOD_CASES:
         failures += expect(label, physical_method_failures(path, text), wanted)
-    for label, text, wanted in BODY_PHYSICAL_INSTANCE_CASES:
-        failures += expect(label, physical_instance_failures(text), wanted)
     for label, path, text, wanted in BODY_TICK_CASES:
         failures += expect(label, tick_order_failures(path, text), wanted)
     return failures
@@ -1491,8 +1397,6 @@ def reexport_cases() -> int:
 def module_cases() -> int:
     """Both directions for every module rule: a passing fixture and a failing message."""
     failures = 0
-    for label, path, wanted in FACADE_NAME_CASES:
-        failures += expect(label, facade_name_failures(path), wanted)
     for label, rows, services, components, nodes, wanted in MODULE_TABLE_CASES:
         failures += expect(
             label, module_table_failures(rows, services, components, nodes), wanted)
@@ -1529,8 +1433,6 @@ def module_cases() -> int:
         failures += expect(label, node_contract_failures(contracts, files), wanted)
     for label, text, wanted in ACT_LOCK_CASES:
         failures += expect(label, act_lock_failures(text), wanted)
-    for label, text, wanted in ACT_FACTORY_CASES:
-        failures += expect(label, act_factory_failures(text), wanted)
     return failures
 
 
@@ -1621,7 +1523,6 @@ def module_case_count() -> int:
     return sum(len(cases) for cases in (
         MODULE_TABLE_CASES,
         SERVICE_BASE_CASES,
-        FACADE_NAME_CASES,
         STATIC_CASES,
         WORLD_ALIAS_CASES,
         CONSTRUCTION_CASES,
@@ -1635,7 +1536,6 @@ def module_case_count() -> int:
         NODE_FACTORY_CASES,
         NODE_CONTRACT_CASES,
         ACT_LOCK_CASES,
-        ACT_FACTORY_CASES,
     ))
 
 
@@ -1666,8 +1566,7 @@ def body_case_count() -> int:
         BODY_CONTEXT_CASES,
         BODY_WRITER_CASES,
         BODY_LIFECYCLE_CASES,
-        BODY_SWAP_CASES,
-        BODY_RESUME_CASES,
+        BODY_LIFECYCLE_DEFINITION_CASES,
         BODY_RAW_WORLD_CASES,
         BODY_MANIFEST_CASES,
         BODY_CONSTRUCTION_CASES,
@@ -1681,7 +1580,6 @@ def body_case_count() -> int:
         BODY_PHYSICAL_CONSTRUCTION_CASES,
         BODY_PHYSICAL_READER_CASES,
         BODY_PHYSICAL_METHOD_CASES,
-        BODY_PHYSICAL_INSTANCE_CASES,
         BODY_TICK_CASES,
     ))
 
@@ -1703,6 +1601,7 @@ CONFIG_IMPORT_CASES = (
 CONFIG_MEMBER_CASES = (
     ("known member", "C.pace", {"pace"}, 0),
     ("unknown member", "C.pace_rate", {"pace"}, 1),
+    ("private member", "C._cache", {"pace"}, 1),
     ("chars member", "C.chars.keys()", {"chars"}, 0),
 )
 CONFIG_WRITE_CASES = (

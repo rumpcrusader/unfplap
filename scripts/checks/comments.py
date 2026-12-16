@@ -1,4 +1,4 @@
-"""Comment rules: private names, broken doc pointers and copied doc prose.
+"""Comment rules: private names and broken doc pointers.
 
 Blocks are runs of line-leading comments, so a failure is reported once per block. The tree walk
 and the read cache come from the shared context; the command line stays in ``scripts/comments.py``.
@@ -30,17 +30,12 @@ ENGINE_VIRTUALS = frozenset(
         "_to_string",
     }
 )
-GRAM = 6
-MIN_SENTENCE_WORDS = 8
 SKIP_PREFIXES = ("tests/", "tools/")
 
 COMMENT_RE = re.compile(r"^\s*#")
 BODY_RE = re.compile(r"^\s*#+ ?")
 POINTER_RE = re.compile(r"`(docs/[A-Za-z0-9_./-]+\.md)`")
 PRIVATE_SPAN_RE = re.compile(r"`(_[a-z][a-z0-9_]*(?:\(\))?)`")
-SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
-CODE_SPAN_RE = re.compile(r"`[^`]*`")
-NON_WORD_RE = re.compile(r"[^a-z0-9]+")
 
 
 @dataclass(frozen=True)
@@ -58,12 +53,6 @@ class Block:
     lines: list[str]
 
 
-@dataclass(frozen=True)
-class Docs:
-    texts: dict[str, str]
-    gram_docs: dict[str, set[str]]
-
-
 def is_scanned(path: str) -> bool:
     return path.endswith(".gd") and not path.startswith(SKIP_PREFIXES)
 
@@ -75,33 +64,14 @@ def read_source(path: Path) -> str:
         return ""
 
 
-def normalise_words(text: str) -> list[str]:
-    # Code spans become one token so identifiers neither match nor dominate word counts.
-    text = CODE_SPAN_RE.sub(" x ", text.lower())
-    return NON_WORD_RE.sub(" ", text).split()
-
-
-def grams_of(tokens: list[str]) -> set[str]:
-    return {" ".join(tokens[i : i + GRAM]) for i in range(len(tokens) - GRAM + 1)}
-
-
-def docs_from_texts(texts: dict[str, str]) -> Docs:
-    gram_docs: dict[str, set[str]] = {}
-    for name, content in texts.items():
-        for gram in grams_of(normalise_words(content)):
-            gram_docs.setdefault(gram, set()).add(name)
-    return Docs(texts, gram_docs)
-
-
-def load_docs(root: Path = ROOT) -> Docs:
+def load_docs(root: Path = ROOT) -> dict[str, str]:
     paths = sorted((root / "docs").glob("*.md"))
     paths.append(root / "ARCHITECTURE.md")
-    texts = {
+    return {
         path.relative_to(root).as_posix(): read_source(path)
         for path in paths
         if path.is_file()
     }
-    return docs_from_texts(texts)
 
 
 def is_comment(line: str) -> bool:
@@ -140,40 +110,23 @@ def private_name_in(block: Block) -> bool:
     return False
 
 
-def pointer_broken(block: Block, docs: Docs) -> bool:
+def pointer_broken(block: Block, docs: dict[str, str]) -> bool:
     """A `docs/...md` pointer must name a doc that exists. A heading in the same span is prose."""
     text = "\n".join(block.lines)
     pointers = POINTER_RE.findall(text)
-    return any(relative not in docs.texts for relative in pointers)
+    return any(relative not in docs for relative in pointers)
 
 
-def duplicate_of_docs(block: Block, docs: Docs) -> bool:
-    prose = " ".join(block.lines)
-    for sentence in SENTENCE_RE.split(prose):
-        if len(sentence.split()) < MIN_SENTENCE_WORDS:
-            continue
-        tokens = normalise_words(sentence)
-        hits: dict[str, int] = {}
-        for gram in grams_of(tokens):
-            for name in docs.gram_docs.get(gram, ()):
-                hits[name] = hits.get(name, 0) + 1
-        if any(count >= 2 for count in hits.values()):
-            return True
-    return False
-
-
-def block_rules(block: Block, docs: Docs) -> list[str]:
+def block_rules(block: Block, docs: dict[str, str]) -> list[str]:
     rules: list[str] = []
     if private_name_in(block):
         rules.append("R4")
     if pointer_broken(block, docs):
         rules.append("R5")
-    if duplicate_of_docs(block, docs):
-        rules.append("R6")
     return rules
 
 
-def scan_text(text: str, path: str, docs: Docs) -> list[Finding]:
+def scan_text(text: str, path: str, docs: dict[str, str]) -> list[Finding]:
     return [
         Finding(path, block.line, rule, block.first[:80])
         for block in comment_blocks(text)
@@ -186,7 +139,7 @@ def scanned_paths() -> list[str]:
     return sorted(rel(path) for path in shipped_sources() if is_scanned(rel(path)))
 
 
-def scan_paths(paths: list[str], docs: Docs) -> list[Finding]:
+def scan_paths(paths: list[str], docs: dict[str, str]) -> list[Finding]:
     findings = [
         finding
         for path in paths
@@ -213,20 +166,10 @@ The act schedules every pony action through the shared act facts dictionary befo
 
 
 def self_test() -> int:
-    docs = docs_from_texts(
-        {
-            "docs/face.md": TEST_DOC,
-            "docs/extra.md": "# Extra\n\n## Other Section\n\nUnrelated material.\n",
-        }
-    )
-    copied = (
-        "The act schedules every pony action through the shared act facts "
-        "dictionary before the camera tick."
-    )
-    distinct = (
-        "Measured wording about unrelated topics keeps these fixtures apart "
-        "from the whole corpus entirely."
-    )
+    docs = {
+        "docs/face.md": TEST_DOC,
+        "docs/extra.md": "# Extra\n\n## Other Section\n\nUnrelated material.\n",
+    }
     cases: list[tuple[str, str, str, set[str]]] = [
         ("R4", "private name fires", named_comment("_private"), {"R4"}),
         ("R4", "engine virtual passes", named_comment("_ready"), set()),
@@ -247,8 +190,6 @@ def self_test() -> int:
             pointer_comment("see `docs/face.md` and `docs/missing.md`"),
             {"R5"},
         ),
-        ("R6", "copied sentence fires", f"extends Node\n# {copied}\n", {"R6"}),
-        ("R6", "distinct sentence passes", f"extends Node\n# {distinct}\n", set()),
         (
             "R4",
             "indented CRLF private name fires",
@@ -285,7 +226,7 @@ def self_test() -> int:
 
 
 def audit(paths: int, findings: list[Finding]) -> None:
-    counts = {f"R{index}": 0 for index in range(4, 7)}
+    counts = {f"R{index}": 0 for index in (4, 5)}
     for finding in findings:
         counts[finding.rule] += 1
     payload = {

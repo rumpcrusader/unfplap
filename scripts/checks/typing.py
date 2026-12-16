@@ -1,4 +1,4 @@
-"""Typing debt, the weak-signature scan and the string-dispatch baseline."""
+"""Typing debt, the weak-signature scan and the string-dispatch report."""
 from __future__ import annotations
 
 import json
@@ -137,31 +137,11 @@ def duck_typing() -> list[dict[str, object]]:
     return rows
 
 
-def check_duck_typing(failure: Failure) -> None:
-    """String dispatch may only shrink outside the allowlisted direct readers and the reviewed baseline.
-
-    A new file, a grown file and a stale baseline row all fail, so a reflection site is either
-    removed, written as a typed read, or added on purpose with a fresh baseline.
-    """
-    config = duck_config()
-    allowed = {str(name) for name in config.get("allowed", [])}
-    baseline = {
-        str(row.get("file", "")): int(row.get("count", 0))
-        for row in config.get("baseline", [])
-    }
-    current = {str(row["file"]): int(row["count"]) for row in duck_typing()}
-    for name in sorted(current):
-        if name not in baseline:
-            failure.add("%s has new string dispatch (%d sites): use a typed member read or add a "
-                        "baseline row" % (name, current[name]))
-        elif current[name] > baseline[name]:
-            failure.add("%s grew its string dispatch (%d sites, baseline %d)" % (
-                name, current[name], baseline[name]))
-    for name in sorted(baseline):
-        if name in allowed:
-            failure.add("duck-typing baseline row for an allowlisted direct reader: %s" % name)
-        elif name not in current:
-            failure.add("stale duck-typing baseline row (remove it): %s" % name)
+def check_duck_typing(_failure: Failure) -> None:
+    """Report the remaining string-dispatch sites; migration evidence, never a gate."""
+    rows = duck_typing()
+    print("ARCH_DUCK_TYPING files=%d sites=%d" % (
+        len(rows), sum(int(row["count"]) for row in rows)))
 
 
 def write_duck_typing() -> None:

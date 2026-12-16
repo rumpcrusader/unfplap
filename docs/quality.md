@@ -41,10 +41,9 @@ size cap. The comment checker runs inside the lint gate and in the source-checks
 - **R4, private names.** No backticked private member, Godot engine virtuals excepted.
 - **R5, doc pointers.** Every backticked doc pointer names a doc that exists; heading anchors are
   not resolved, so a heading rename never edits a comment.
-- **R6, copied prose.** A comment sentence may not copy a sentence from a doc.
 
 `--audit` prints the findings as JSON and `--self-test` runs the fixtures. The gate checks
-rename-safety and copied prose only; whether a comment earns its place is review.
+rename-safety only; whether a comment earns its place is review.
 
 ## Complexity
 
@@ -87,7 +86,7 @@ directory, non-empty; every `docs/*.md` is a service doc, a component doc named 
 one of the act and node docs (`act`, `anatomy`, `heat`, `player_initiator`, `mare_initiator`) or
 one of the project docs (`api`, `component`, `kiss`, `tests`, `quality`, `vr`); every required doc
 exists; and no index exists, because the path is the name. A facade's public types carry a `##`
-note, and the cross-mod surface's public functions are named in `docs/api.md`.
+note, and the cross-mod surface's public members carry one too.
 
 The gate never judges a doc's content: what a doc owes its reader, that it does not inventory the
 code and that comments do not copy it are contracts in `AGENTS.md` and `ARCHITECTURE.md`.

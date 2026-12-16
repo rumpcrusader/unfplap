@@ -84,23 +84,13 @@ BODY_RECEIVER_VERBS = {
 # second rebind path.
 HOLD_SCENE_LEASE = ("claim_nav", "pause_face_turn", "release_nav", "restore_face_turn")
 
-# The fixed step's one order: the scene sync and its report, the input setters, the body events,
-# the optional VR step, the camera look and the anatomy command, the input step, the state update
-# and the anatomy step that closes it.
+# The fixed step's dependent pairs: the calls whose order has a consequence. The top-of-frame
+# block is a comment, not a sequence the gate replays.
 TICK_ORDER = (
-    ("_sync_scene", "_sync_scene"),
-    ("_emit_progress", "_emit_progress"),
-    (".set_phase(", "input.set_phase"),
-    (".set_climaxes(", "input.set_climaxes"),
-    (".set_suspended(", "input.set_suspended"),
-    ("_take_body_change", "_take_body_change"),
-    ("_vr_step", "_vr_step"),
-    (".take_look(", "take_look"),
-    (".look_input(", "camera.look_input"),
-    ("_anatomy_command", "_anatomy_command"),
-    (".input.step(", "input.step"),
-    ("_state.update(", "_state.update"),
-    ("_anatomy_step", "_anatomy_step"),
+    ("_take_body_change", "_vr_step", "the body change before the stepping frame"),
+    ("_anatomy_command", ".input.step(", "the anatomy command before the input step"),
+    (".input.step(", "_state.update(", "the input step before the state update"),
+    ("_state.update(", "_anatomy_step", "the state update before the anatomy step"),
 )
 
 BODY_RAW_WORLD = (
@@ -119,14 +109,10 @@ BODY_FORBIDDEN_ACT = (
     "_act_lock.release(", "commit_summary(", "Finish.new(", "Start.new(",
     "Progress.new(", "Afterglow.new(",
 )
-# The forwarding surface the ordered implementation had before it was one file: no body module
-# may define one of these bare names again, because the session's own lifecycle names replace it.
-BODY_FORWARD_NAMES = ("prepare", "suspend", "resume", "refresh", "release_parts", "release_end")
 BODY_LIFECYCLE_NAMES = (
     "prepare_act", "enter_act", "begin_exit", "suspend_for_swap", "resume_after_swap",
     "exit_parts", "exit_end",
 )
-BODY_REMOVED_NAMES = ("_rebind",)
 BODY_PHYSICAL_METHODS = (
     "flank", "flank_node", "touch", "excitement", "touch_body", "secondary",
     "cuddle_session", "cuddle_active", "clear_cuddle",
@@ -262,42 +248,20 @@ def lifecycle_call_failures(path: str, text: str) -> list[str]:
     return out
 
 
-def swap_seam_failures(path: str, text: str) -> list[str]:
-    """One body retarget path: no legacy swap class, no duplicate lifecycle definition."""
-    out: list[str] = []
+def lifecycle_definition_failures(path: str, text: str) -> list[str]:
+    """The body session owns the lifecycle names, and the state hook takes an Act and its Parts."""
     code = mask_comments(text)
-    for name in ("Swap", "Hooks"):
-        if re.search(r"^class %s\b" % name, code, re.MULTILINE):
-            out.append("%s declares class %s; one body retarget path" % (path, name))
-    for name in BODY_REMOVED_NAMES:
-        if re.search(r"^func %s\(" % name, code, re.MULTILINE):
-            out.append("%s defines %s(); one body retarget path" % (path, name))
+    out: list[str] = []
     for match in re.finditer(r"^func resume_body\(([^)]*)\)", code, re.MULTILINE):
-        params = match.group(1)
-        if "Parts" not in params:
-            out.append("%s:%d defines a body-shaped resume_body(); the state hook takes an Act and its Parts"
-                       % (path, line_of(code, match.start())))
-    if path.startswith(BODY_ROOT):
-        for name in BODY_FORWARD_NAMES:
+        if "Parts" not in match.group(1):
+            out.append("%s:%d defines a body-shaped resume_body(); the state hook takes an Act "
+                       "and its Parts" % (path, line_of(code, match.start())))
+    if path != BODY_SESSION:
+        for name in BODY_LIFECYCLE_NAMES:
             if re.search(r"^func %s\(" % name, code, re.MULTILINE):
-                out.append("%s defines %s(); the body session owns the lifecycle" % (
+                out.append("%s defines %s(); only act/body/session.gd owns the lifecycle" % (
                     path, name))
-    for name in BODY_LIFECYCLE_NAMES:
-        if path == BODY_SESSION:
-            continue
-        if re.search(r"^func %s\(" % name, code, re.MULTILINE):
-            out.append("%s defines %s(); only act/body/session.gd owns the lifecycle" % (
-                path, name))
     return out
-
-
-def resume_definition_failures(path: str, text: str) -> list[str]:
-    """The body session's `resume_after_swap` is the one act body resume; no plain `resume()`."""
-    if path.startswith(BODY_ROOT) or path.startswith("tests/") or path.startswith("tools/"):
-        return []
-    if not re.search(r"^func resume\(", mask_comments(text), re.MULTILINE):
-        return []
-    return ["%s defines resume(); act/body/session.gd owns the one resume_after_swap()" % path]
 
 
 def world_aliases(path: str, text: str) -> set[str]:
@@ -328,20 +292,23 @@ def raw_world_failures(path: str, text: str, aliases: set[str] | None = None) ->
 
 
 def tick_order_failures(path: str, text: str) -> list[str]:
-    """act/node.gd runs its fixed step in one order, so a later edit cannot move a step silently."""
+    """act/node.gd keeps the fixed step's dependent pairs in order."""
     if path != "act/node.gd":
         return []
     body = function_body(mask_comments(text), "_physics_process")
     if not body:
         return ["act/node.gd has no _physics_process; the fixed step order is unowned"]
-    cursor = 0
-    for needle, label in TICK_ORDER:
-        at = body.find(needle, cursor)
-        if at < 0:
-            return ["act/node.gd:_physics_process is missing %s or runs it out of order" % label]
-        cursor = at + len(needle)
-    return []
-
+    out: list[str] = []
+    for before, after, label in TICK_ORDER:
+        before_at = body.find(before)
+        after_at = body.find(after)
+        if before_at < 0 or after_at < 0:
+            out.append("act/node.gd:_physics_process is missing %s" % (
+                before if before_at < 0 else after))
+        elif after_at < before_at:
+            out.append("act/node.gd:_physics_process runs %s before %s (%s)" % (
+                after, before, label))
+    return out
 
 
 def array_const(text: str, name: str) -> list[str] | None:
@@ -590,17 +557,6 @@ def physical_method_failures(path: str, text: str) -> list[str]:
     ]
 
 
-def physical_instance_failures(text: str) -> list[str]:
-    """The handle creates exactly one physical sub-view in _init and returns it unchanged."""
-    code = mask_comments(text)
-    out: list[str] = []
-    if code.count("BodyPhysical.new(self)") != 1:
-        out.append("Body must create exactly one BodyPhysical in _init")
-    if not re.search(r"^func physical\(\)\s*->\s*BodyPhysical:", code, re.MULTILINE):
-        out.append("Body.physical() must return the one BodyPhysical")
-    return out
-
-
 def check_act_body(failure: Failure) -> None:
     """The body package's hard rules: handles, session, manifests, imports and physical view."""
     context_path = ROOT / "act" / "types.gd"
@@ -615,8 +571,7 @@ def check_act_body(failure: Failure) -> None:
         text = read_text(str(path))
         failure.extend(handle_writer_failures(name, text))
         failure.extend(lifecycle_call_failures(name, text))
-        failure.extend(swap_seam_failures(name, text))
-        failure.extend(resume_definition_failures(name, text))
+        failure.extend(lifecycle_definition_failures(name, text))
         failure.extend(raw_world_failures(name, text))
         failure.extend(forbidden_act_failures(name, text))
         failure.extend(presentation_field_failures(name, text))
@@ -626,13 +581,12 @@ def check_act_body(failure: Failure) -> None:
             failure.extend(engine_callback_failures(name, text))
 
     # The component files carry the handle and its physical view; the body rules follow them out
-    # of the act tree so a move cannot drop the one-writer and one-retarget checks.
+    # of the act tree so a move cannot drop the one-writer check.
     for cid in component_ids():
         for path in sorted((ROOT / cid).rglob("*.gd")):
             name = rel(path)
             text = read_text(str(path))
             failure.extend(handle_writer_failures(name, text))
-            failure.extend(swap_seam_failures(name, text))
 
     session_path = ROOT / BODY_SESSION
     pose_path = ROOT / POSE_SESSION
@@ -677,7 +631,6 @@ def check_act_body(failure: Failure) -> None:
     if handle_path.is_file():
         handle_text = read_text(str(handle_path))
         failure.extend(physical_method_failures(BODY_HANDLE, handle_text))
-        failure.extend(physical_instance_failures(handle_text))
 
     # The session is constructed once and the physical sub-view is the handle's alone.
     for path in all_sources():

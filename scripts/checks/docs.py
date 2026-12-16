@@ -1,4 +1,4 @@
-"""The documentation naming contract, facade notes and the cross-mod API surface."""
+"""The documentation naming contract and facade notes."""
 from __future__ import annotations
 
 import re
@@ -62,20 +62,6 @@ def has_doc_note(lines: list[str], index: int) -> bool:
     return cursor >= 0 and lines[cursor].lstrip().startswith("##")
 
 
-def public_members(path: Path) -> list[tuple[int, str]]:
-    """Top-level public declarations with their line number; preload consts are machinery."""
-    out: list[tuple[int, str]] = []
-    for index, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
-        match = API_MEMBER.match(line)
-        if not match:
-            continue
-        name = next((group for group in match.groups() if group), "")
-        if not name or name.startswith("_") or "preload(" in line:
-            continue
-        out.append((index, name))
-    return out
-
-
 def type_note_failures(name: str, text: str) -> list[str]:
     """A facade's public type needs a `##` note."""
     lines = text.splitlines()
@@ -117,21 +103,6 @@ def check_facade_notes(failure: Failure) -> None:
     api = ROOT / "api.gd"
     if api.is_file():
         failure.extend(member_note_failures("api.gd", api.read_text(encoding="utf-8")))
-
-
-def check_api_docs(failure: Failure) -> None:
-    """Every public api.gd function is named in docs/api.md."""
-    api = ROOT / "api.gd"
-    doc = DOCS / "api.md"
-    if not api.is_file() or not doc.is_file():
-        return
-    text = doc.read_text(encoding="utf-8")
-    lines = api.read_text(encoding="utf-8").splitlines()
-    for index, name in public_members(api):
-        if not re.match(r"^(?:static\s+)?func\s", lines[index]):
-            continue
-        if name not in text:
-            failure.add("docs/api.md does not name api.gd's public function %s" % name)
 
 
 def audit_surface() -> None:

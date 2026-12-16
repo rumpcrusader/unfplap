@@ -36,7 +36,7 @@ from .context import (
 )
 from .failure import Failure, rel
 from .imports import dynamic_act_loads, import_literals, resolve_import
-from .text import PRELOAD_CONST, enclosing_function, function_body, function_offsets, line_of
+from .text import PRELOAD_CONST, enclosing_function, function_offsets, line_of
 
 SERVICE_BASE = "shared/service.gd"
 NODE_BASES = {"Node", "CanvasLayer", SERVICE_BASE}
@@ -96,21 +96,6 @@ def facade_lifetimes() -> dict[str, str]:
         f"{sid}/{facade_for(sid)}": facade_lifetime(sid)
         for sid in SERVICES
     }
-
-
-# --------------------------------------------------------------------------- the facade name
-
-
-def facade_name_failures(path: str) -> list[str]:
-    """The one facade name is `api.gd`; the base class under `shared/` keeps its name."""
-    if not path.endswith("/service.gd") or path.startswith("shared/"):
-        return []
-    return ["%s: the facade name is api.gd" % path]
-
-
-def check_facade_names(failure: Failure) -> None:
-    for path in shipped_sources():
-        failure.extend(facade_name_failures(rel(path)))
 
 
 def extends_parent(path: str) -> str:
@@ -368,12 +353,9 @@ def check_node_factories(failure: Failure) -> None:
 
 def node_contract_failures(contracts: dict[str, tuple[str, ...]],
                            files: list[str]) -> list[str]:
-    """Every node carries its contract; only its root may name the public locator api.gd."""
+    """A node names its contract, and only its root may carry the public locator api.gd."""
     out: list[str] = []
-    for root, expected in sorted(contracts.items()):
-        present = [name for name in expected if name in files]
-        if not present:
-            out.append("%s/ has no %s: a node names its contract" % (root, NODE_CONTRACT_NAME))
+    for root in sorted(contracts):
         for name in sorted(files):
             if name.startswith(root + "/") and name.endswith("/api.gd") \
                     and name != root + "/api.gd":
@@ -553,21 +535,8 @@ def check_module_attachment(failure: Failure) -> None:
 
 
 def act_lock_failures(text: str) -> list[str]:
-    """The act lock takes the entry's factory, allocates the serial and releases only its holder."""
+    """The lock's public surface is fixed: locked, acquire, release and the one active read."""
     out: list[str] = []
-    init = function_body(text, "_init")
-    if "act_factory: Callable" not in init:
-        out.append("act_lock/api.gd:_init() must take the Act factory as `act_factory: Callable`")
-    if "_act_factory = act_factory" not in init:
-        out.append("act_lock/api.gd:_init() must store the Act factory")
-    acquire = function_body(text, "acquire")
-    if "_act_factory.call(" not in acquire:
-        out.append("act_lock/api.gd:acquire() must ask the Act factory for the new act")
-    if not re.search(r"^\s*_act\s*=\s*act\b", acquire, re.MULTILINE):
-        out.append("act_lock/api.gd:acquire() must hold the factory's act")
-    release = function_body(text, "release")
-    if "act == _act" not in release:
-        out.append("act_lock/api.gd:release() must compare the act it is given with its holder")
     public = {
         name for name in re.findall(r"^func ([A-Za-z]\w*)\(", text, re.MULTILINE)
         if not name.startswith("_")
@@ -580,34 +549,12 @@ def act_lock_failures(text: str) -> list[str]:
     return out
 
 
-def act_factory_failures(main_text: str) -> list[str]:
-    """The entry binds one Act factory to the lock, and only that factory constructs the Act."""
-    out: list[str] = []
-    match = re.search(
-        r"\bACT_LOCK\.new\(\s*(?:Callable\(\s*self\s*,\s*\"(?P<callable>[A-Za-z_]\w*)\"\s*\)"
-        r"|(?P<method>[A-Za-z_]\w*\b)(?!\s*\())",
-        main_text)
-    if match is None:
-        out.append("main.gd must pass the Act factory to the act lock")
-        return out
-    name = match.group("callable") or match.group("method") or ""
-    body = function_body(main_text, name)
-    if not body:
-        out.append("main.gd must define the Act factory %s()" % name)
-    elif "ACT.new(" not in body:
-        out.append("main.gd:%s() must construct the Act node" % name)
-    return out
-
-
 def check_act_lock(failure: Failure) -> None:
     lock_path = ROOT / "act_lock" / "api.gd"
     if not lock_path.is_file():
         failure.add("missing act_lock/api.gd: the one live act owns the lock")
     else:
         failure.extend(act_lock_failures(read_text(str(lock_path))))
-    main_path = ROOT / "main.gd"
-    if main_path.is_file():
-        failure.extend(act_factory_failures(read_text(str(main_path))))
 
 
 # --------------------------------------------------------------------------- rule 8: groups

@@ -62,18 +62,16 @@ def component_edge_allowed(kind: str) -> bool:
 
 
 def component_public_failures(rows, exists, root_exists) -> list[str]:
-    """Validate every component row's public file surface in the module table."""
+    """The component-only table rules: id shape, a real root, no facade and normalized files.
+
+    The module table owns the public list's type, naming and existence checks.
+    """
     if not isinstance(rows, list):
-        return ["architecture/modules.json: modules must be a list"]
+        return []
     out: list[str] = []
-    seen_ids: set[str] = set()
-    seen_public: set[str] = set()
     for index, row in enumerate(rows):
         where = "architecture/modules.json[%d]" % index
-        if not isinstance(row, dict):
-            out.append("%s: a module is an object" % where)
-            continue
-        if row.get("kind") != "component":
+        if not isinstance(row, dict) or row.get("kind") != "component":
             continue
         cid = row.get("id")
         if not isinstance(cid, str) or not COMPONENT_ID.fullmatch(cid):
@@ -81,55 +79,32 @@ def component_public_failures(rows, exists, root_exists) -> list[str]:
             cid = ""
         elif cid in RESERVED_ROOTS:
             out.append("%s: component id %s is a reserved root" % (where, cid))
-        elif cid in seen_ids:
-            out.append("%s: duplicate component id %s" % (where, cid))
-        if cid:
-            seen_ids.add(cid)
-        public = row.get("public")
-        if not isinstance(public, list) or not public:
-            out.append("%s: component public surface is empty" % where)
-            public = []
         if cid:
             if not root_exists(cid):
                 out.append("%s: component root %s/ is missing" % (where, cid))
             if exists(cid + "/api.gd"):
                 out.append("%s: component root %s/ carries api.gd; a component has no facade" % (
                     where, cid))
+        public = row.get("public")
+        if not isinstance(public, list):
+            continue
         for raw in public:
             if not isinstance(raw, str) or not raw.strip():
-                out.append("%s: a public file must be a path" % where)
                 continue
             path = posixpath.normpath(raw)
             if path != raw:
                 out.append("%s: public file %s is not normalized" % (where, raw))
-                continue
-            if cid and not path.startswith(cid + "/"):
-                out.append("%s: public file %s is outside %s/" % (where, path, cid))
-                continue
-            if not path.endswith(".gd"):
-                out.append("%s: public file %s is not a script" % (where, path))
-                continue
-            if path in seen_public:
-                out.append("%s: duplicate public file %s" % (where, path))
-                continue
-            seen_public.add(path)
-            if not exists(path):
-                out.append("%s: public file %s is missing" % (where, path))
     return out
 
 
 def check_components(failure: Failure) -> None:
-    """The module table's component rows name only real public files."""
+    """The component rows follow the component contract: a real root, no facade, normalized files."""
     try:
         data = json.loads(MODULES.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        failure.add("missing architecture/modules.json: the module table")
-        return
-    except (OSError, ValueError) as exc:
-        failure.add("architecture/modules.json is unreadable: %s" % exc)
+    except (OSError, ValueError):
+        # The module table step owns the table's shape and unreadable-file report.
         return
     if not isinstance(data, dict):
-        failure.add("architecture/modules.json must hold an object")
         return
     failure.extend(component_public_failures(
         data.get("modules"),

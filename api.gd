@@ -8,6 +8,7 @@ extends Node
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("api")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
 
@@ -82,7 +83,7 @@ func register_mare(owner: Node, descriptor: Dictionary) -> Dictionary:
 ## Remove one provider layer owned by `owner`. Returns {ok, id, removed}; an invalid owner adds
 ## `errors`.
 func unregister_mare(owner: Node, id: String) -> Dictionary:
-	var mare_id := id.strip_edges()
+	var mare_id := PONY_ID.original_id(id.strip_edges())
 	if not is_instance_valid(owner):
 		return {"ok": false, "id": mare_id, "removed": false,
 			"errors": ["owner: must be a valid Node"]}
@@ -93,7 +94,7 @@ func unregister_mare(owner: Node, id: String) -> Dictionary:
 ## Everything static unfplap resolves for a mare, never live act, history, relationship or anatomy
 ## state. Always complete; an unknown id gets global defaults with `known: false`.
 func describe_mare(id: String) -> Dictionary:
-	var mare_id := id.strip_edges()
+	var mare_id := PONY_ID.original_id(id.strip_edges())
 	var record := C.char(mare_id)
 	var poses: Dictionary = {}
 	for pose_key: String in CATALOG.all():

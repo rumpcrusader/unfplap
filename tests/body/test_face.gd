@@ -241,6 +241,9 @@ func _check_relationship_id() -> void:
 	check_eq(body.relationship_id(), "", "a body without the metadata has no relationship id")
 	pony.set_meta("relationship_id", "twilight_sparkle")
 	check_eq(body.relationship_id(), "twilight_sparkle", "the presented metadata is the id")
+	pony.set_meta("relationship_id", "purple_smart")
+	check_eq(body.relationship_id(), "twilight_sparkle",
+		"the game spelling returns to the stable id")
 	check_eq(body.id(), "caller_key", "the caller's identity key stays separate")
 	pony.set_meta("relationship_id", 7)
 	check_eq(body.relationship_id(), "", "a non-string relationship id reads empty")

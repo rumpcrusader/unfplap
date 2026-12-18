@@ -124,8 +124,9 @@ func _check_facade() -> void:
 	WORLD.bind_world(game)
 	game.population = FakePopulation.new()
 	game.population.available = {
-		"rarity": "res://world/characters/mane6/rarity.tscn",
-		"scootaloo": "res://world/characters/background/scootaloo.tscn",
+		"charity": "res://world/characters/mane6/charity.tscn",
+		"skataloo": "res://world/characters/background/skataloo.tscn",
+		"apple_bloom": "res://world/characters/background/apple_bloom.tscn",
 	}
 	var player := FakePony.new()
 	player.identity = FakeIdentity.new()
@@ -210,31 +211,31 @@ func _check_facade() -> void:
 
 	# The named-shape read uses the population identity and the provider assertion.
 	check(service.eligible_id("rarity"), "a non-live adult shape is a character target")
-	check(not service.eligible_id("scootaloo"),
+	check(not service.eligible_id("apple_bloom"),
 		"a non-live filly shape is no character target without an assertion")
 	check(not service.eligible_id("not_a_pony"), "an unknown shape is no character target")
 	check(not service.eligible_id(""), "an empty shape id is no character target")
 
 	# A provider eligible assertion opens a filly the game never registered as an adult.
 	var filly := FakePony.new()
-	filly.name = "Scootaloo"
-	var scootaloo := FakeIdentity.new()
-	scootaloo.id = "scootaloo"
-	scootaloo.display_name = "Scootaloo"
-	scootaloo.filly = true
-	filly.identity = scootaloo
-	filly.set_meta("relationship_id", "scootaloo")
+	filly.name = "Apple Bloom"
+	var apple_bloom := FakeIdentity.new()
+	apple_bloom.id = "apple_bloom"
+	apple_bloom.display_name = "Apple Bloom"
+	apple_bloom.filly = true
+	filly.identity = apple_bloom
+	filly.set_meta("relationship_id", "apple_bloom")
 	root.add_child(filly)
 	check(not service.eligible(filly, MARES.Target.ACT),
 		"a filly is not an act target without an assertion")
 	var filly_layer := PROVIDERS.Identity.new()
 	filly_layer.has_eligible = true
 	filly_layer.eligible = true
-	check(PROVIDERS.set_profile(owner_id, "identity_test", "scootaloo", filly_layer).ok,
+	check(PROVIDERS.set_profile(owner_id, "identity_test", "apple_bloom", filly_layer).ok,
 		"the registry writes the filly provider layer")
 	check(service.eligible(filly, MARES.Target.ACT),
 		"the provider eligible assertion opens the filly")
-	check(service.eligible_id("scootaloo"),
+	check(service.eligible_id("apple_bloom"),
 		"the named shape reads the same provider assertion")
 
 	# A provider not-eligible assertion overrides a base-game adult.

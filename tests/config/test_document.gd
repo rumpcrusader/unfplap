@@ -27,6 +27,7 @@ func run() -> void:
 	_check_player_file_recovery()
 	_check_player_split()
 	_check_player_recovery()
+	_check_id_migration()
 	if failures == 0:
 		print("CONFIG_DOCUMENT_PASS")
 	finish()
@@ -118,7 +119,7 @@ func _check_load_pipeline() -> void:
 
 	var split_paths := _pair(root.path_join("split"))
 	_write_json(split_paths["settings"], {
-		"version": DOCUMENT.SCHEMA_VERSION - 1,
+		"version": 10,
 		"debug_mode": true,
 		"default": {"preferences": {"intensity": "rough"},
 			"act_prompts": {"cue": ["old"]}},
@@ -485,7 +486,7 @@ func _check_player_split() -> void:
 	if FileAccess.file_exists(characters_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(characters_path))
 	var old := {
-		"version": DOCUMENT.SCHEMA_VERSION - 1,
+		"version": 10,
 		"debug_mode": true,
 		"default": {
 			"preferences": {"intensity": "rough"},
@@ -569,6 +570,117 @@ func _check_player_recovery() -> void:
 	var profile: Dictionary = (roster.get("fluttershy", {}) as Dictionary).get("preferences", {})
 	check(str(profile.get("intensity", "")) == "soft",
 		"the recovered character document is kept")
+
+
+## A schema-12 pair written under the game's spellings comes back to the stable ids, keeps every
+## value and the retired resident, and the reload writes the stable keys. An older schema that
+## already carries stable keys passes through.
+func _check_id_migration() -> void:
+	var root := "user://config_id_migration"
+	var paths := _pair(root.path_join("canonical"))
+	var settings := {
+		"version": 12,
+		"debug_mode": true,
+		"anatomy": {"placement": {
+			"default": {"offset_x": 0.01},
+			"anon": {"scale": 1.2},
+			"applesack": {"tail_y": 0.04},
+			"rarity": {"dock_y": 0.01},
+			"charity": {"dock_y": 0.02},
+		}},
+	}
+	var characters := {
+		"version": 12,
+		"characters": {
+			"flustershy": {"preferences": {"intensity": "soft", "notes": "kept"},
+				"consent": {"public": true}},
+			"charity": {"cue_gap": 22.0},
+			"rarity": {"cue_gap": 21.0},
+			"applejack": {"cue_gap": 23.0},
+			"sunset_shimmer": {"cue_gap": 24.0},
+		},
+		"anatomy": {"placement": {
+			"flustershy": {"tail_y": 0.02},
+			"fluttershy": {"tail_y": 0.06},
+			"sunset_shimmer": {"tail_y": 0.03},
+		}},
+	}
+	_write_json(paths["settings"], settings)
+	_write_json(paths["characters"], characters)
+	var loaded := DOCUMENT.load(paths, C._decl_order)
+	var data: Dictionary = loaded["data"]
+	var roster: Dictionary = data.get("characters", {})
+	var placement: Dictionary = (data.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(int(data.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
+		"a schema-12 pair stamps the current schema")
+	check(roster.has("fluttershy") and not roster.has("flustershy"),
+		"a character game spelling becomes the stable id")
+	check(roster.get("fluttershy") == characters["characters"]["flustershy"],
+		"the migrated character keeps its value")
+	check(not roster.has("charity") and roster.get("rarity") == characters["characters"]["rarity"],
+		"a stable character key wins beside the game spelling")
+	check(roster.get("applejack") == characters["characters"]["applejack"],
+		"a stable character key passes through")
+	check(roster.get("sunset_shimmer") == characters["characters"]["sunset_shimmer"],
+		"the retired resident keeps her character row")
+	check(placement.has("applejack") and not placement.has("applesack"),
+		"a settings placement row returns to the stable id")
+	check(placement.get("applejack") == settings["anatomy"]["placement"]["applesack"],
+		"the migrated settings row keeps its value")
+	check(placement.has("fluttershy") and not placement.has("flustershy")
+		and placement.get("fluttershy") == characters["anatomy"]["placement"]["fluttershy"],
+		"a stable placement key wins beside the game spelling")
+	check(placement.has("rarity") and not placement.has("charity")
+		and placement.get("rarity") == settings["anatomy"]["placement"]["rarity"],
+		"a stable placement key beats the settings game spelling")
+	check(placement.get("sunset_shimmer") == characters["anatomy"]["placement"]["sunset_shimmer"],
+		"the retired resident keeps her placement row")
+	var split_roster: Dictionary = DOCUMENT.characters_document(data).get("characters", {})
+	check(split_roster.has("fluttershy") and not split_roster.has("flustershy"),
+		"the split character document writes stable keys")
+
+	# An older schema with stable keys is already in the player's stored shape.
+	var old_paths := _pair(root.path_join("old"))
+	_write_json(old_paths["settings"], {"version": 11, "debug_mode": true})
+	_write_json(old_paths["characters"], {"version": 11,
+		"characters": {"rarity": {"cue_gap": 19.0}},
+		"anatomy": {"placement": {"rarity": {"dock_y": 0.02}}}})
+	var old := DOCUMENT.load(old_paths, C._decl_order)["data"] as Dictionary
+	var old_roster: Dictionary = old.get("characters", {})
+	var old_placement: Dictionary = (old.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(old_roster.get("rarity") == {"cue_gap": 19.0}
+		and not old_roster.has("charity"), "an old schema keeps its stable character key")
+	check(old_placement.get("rarity") == {"dock_y": 0.02}
+		and not old_placement.has("charity"), "an old schema keeps its stable placement key")
+
+	# The live reload writes the stable keys back and resolves the migrated values.
+	var folder := "user://mods/data/unfplap"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var path := folder.path_join("settings.json")
+	var characters_path := folder.path_join("characters.json")
+	_clear_character_backups(folder)
+	_write_json(path, {"version": 12, "debug_mode": true})
+	_write_json(characters_path, {"version": 12,
+		"characters": {"flustershy": {"preferences": {"intensity": "soft"}},
+			"sunset_shimmer": {"cue_gap": 18.0}},
+		"anatomy": {"placement": {"flustershy": {"tail_y": 0.021},
+			"sunset_shimmer": {"tail_y": 0.03}}}})
+	C._reload()
+	var wrote := _read_json(characters_path)
+	var wrote_roster: Dictionary = wrote.get("characters", {})
+	var wrote_placement: Dictionary = (wrote.get("anatomy", {}) as Dictionary).get("placement", {})
+	check(int(wrote.get("version", 0)) == DOCUMENT.SCHEMA_VERSION,
+		"the reload writes a current character document")
+	check(wrote_roster.has("fluttershy") and not wrote_roster.has("flustershy"),
+		"the reload persists the stable character key")
+	check(wrote_placement.has("fluttershy") and not wrote_placement.has("flustershy"),
+		"the reload persists the stable placement key")
+	check(str(C.char("fluttershy").preferences.get("intensity", "")) == "soft",
+		"the migrated profile is live after reload")
+	check(near(float(C.char("fluttershy").placement_for("").get("tail_y", 0.0)), 0.021),
+		"the migrated placement is live after reload")
+	check(wrote_roster.has("sunset_shimmer") and wrote_placement.has("sunset_shimmer"),
+		"the retired resident survives the reload")
 
 
 func _write_json(path: String, data: Dictionary) -> void:

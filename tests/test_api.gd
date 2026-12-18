@@ -133,6 +133,10 @@ func _check_docs() -> void:
 	for key: String in ["act_id", "stop_reasons", "forms", "outcome"]:
 		check(text.contains(key), "docs mention signal field " + key)
 	check(text.contains("1.4"), "docs carry the current API version")
+	check(text.contains('"id": "fluttershy"'), "the provider example uses the stable id")
+	check(text.contains('"source": "softer_fluttershy"'),
+		"the provider example uses the stable source")
+	check(not text.contains("flustershy"), "the provider example carries no game spelling")
 
 
 func _check_base_description() -> void:
@@ -144,7 +148,8 @@ func _check_base_description() -> void:
 	expected_keys.sort()
 	check(description_keys == expected_keys, "description key surface")
 	check(int(data.get("schema", 0)) == 1, "description schema")
-	check(str(data.get("name", "")) == "Fluttershy", "built-in display name")
+	check(str(data.get("name", "")) == PROFILE.pony_display_name("fluttershy"),
+		"built-in display name")
 	check(bool(data.get("known", false)) and not bool(data.get("registered", true)),
 		"a base mare is known and unregistered")
 	check((data.get("sources", []) as Array).is_empty(), "no provider sources")
@@ -305,8 +310,10 @@ func _check_base_provider() -> void:
 		"cue_gap": 14.0,
 	})
 	check(bool(result.get("ok", false)), "a base-roster provider registers")
+	check(str(result.get("id", "")) == "fluttershy", "the registration reports the stable id")
 	var data: Dictionary = api.describe_mare("fluttershy")
-	check(str(data.get("name", "")) == "Fluttershy", "a provider cannot rename a base mare")
+	check(str(data.get("name", "")) == PROFILE.pony_display_name("fluttershy"),
+		"a provider cannot rename a base mare")
 	check(bool(data.get("registered", false)), "base mare reports the provider")
 	check(str((data.get("preferences", {}) as Dictionary).get("intensity", "")) == "rough",
 		"an existing player edit still wins over a base provider")
@@ -320,8 +327,23 @@ func _check_base_provider() -> void:
 	check(str((api.describe_mare("fluttershy").get("preferences", {}) as Dictionary)
 		.get("intensity", "")) == "soft", "reset returns to the base provider")
 
-	check(bool(api.unregister_mare(owner, "fluttershy").get("removed", false)),
-		"base provider unregisters")
+	# A provider may send the game's spelling; the registry stores and reports the stable id.
+	var canonical: Dictionary = api.register_mare(owner, {
+		"id": "flustershy",
+		"source": "base_pack",
+		"preferences": {"intensity": "soft", "notes": "Base pack note."},
+		"placement": {"tail_tilt_deg": 3.0},
+		"cue_gap": 14.0,
+	})
+	check(bool(canonical.get("ok", false)), "a game spelling registers")
+	check(str(canonical.get("id", "")) == "fluttershy", "the registry normalizes the id")
+	check(str((api.describe_mare("flustershy").get("id", ""))) == "fluttershy",
+		"a read under the game spelling reports the stable id")
+	check(bool(api.describe_mare("flustershy").get("registered", false)),
+		"the game spelling finds the base provider")
+
+	check(bool(api.unregister_mare(owner, "flustershy").get("removed", false)),
+		"base provider unregisters under the game spelling")
 	data = api.describe_mare("fluttershy")
 	check(not bool(data.get("registered", true)), "base mare is unregistered")
 	check(str((data.get("preferences", {}) as Dictionary).get("intensity", "")) == "firm",

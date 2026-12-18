@@ -11,6 +11,7 @@ const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const STOCK := preload("res://mods/unfplap/audio/stock_smack.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const SELF := preload("res://mods/unfplap/audio/api.gd")
 
 ## The process-lifetime cue players, the base-game sound child and the outside-act smack layer.
@@ -312,12 +313,13 @@ class ActAudio extends RefCounted:
 	func _prune_freed_vocal(vocal: Node) -> void:
 		if not is_instance_valid(vocal):
 			return
+		var key := PONY_ID.game_id(_id)
 		var players: Variant = vocal.get("_players")
 		if not players is Dictionary:
 			return
-		if not (players as Dictionary).has(_id):
+		if not (players as Dictionary).has(key):
 			return
 		# An untyped read of a freed object normalizes to null; the game's typed read is what errors.
-		var cached: Variant = (players as Dictionary).get(_id)
+		var cached: Variant = (players as Dictionary).get(key)
 		if cached == null or not is_instance_valid(cached):
-			(players as Dictionary).erase(_id)
+			(players as Dictionary).erase(key)

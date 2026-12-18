@@ -21,6 +21,7 @@ extends Node
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const GAME_IDS := preload("res://world/names/id_alias.gd")
 const PANEL := preload("res://mods/unfplap/tools/lab_panel.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab")
@@ -229,15 +230,16 @@ func _restrict_population() -> void:
 		return
 	var added: Array[String] = []
 	for id: String in TEST_IDS:
-		if (assignments as Dictionary).has(id):
+		var game_id := PONY_ID.game_id(id)
+		if (assignments as Dictionary).has(game_id):
 			continue
-		(assignments as Dictionary)[id] = "ponyville"
+		(assignments as Dictionary)[game_id] = GAME_IDS.canon_id("ponyville")
 		added.append(id)
 	if not added.is_empty():
 		print("[unfplap test] population assigned %s to ponyville" % ", ".join(PackedStringArray(added)))
 	var removed: Array[String] = []
 	for id: Variant in (assignments as Dictionary).keys():
-		if TEST_IDS.has(str(id)):
+		if TEST_IDS.has(PONY_ID.original_id(str(id))):
 			continue
 		removed.append(str(id))
 		(assignments as Dictionary).erase(id)
@@ -267,17 +269,18 @@ func _place_missing_test_spawns(population: Variant) -> void:
 		return
 	var origin: Vector3 = (anchor as Node3D).global_position
 	for id: String in TEST_IDS:
-		if live is Dictionary and (live as Dictionary).has(id):
+		var game_id := PONY_ID.game_id(id)
+		if live is Dictionary and (live as Dictionary).has(game_id):
 			continue
-		if (saved as Dictionary).has(id) and (saved as Dictionary)[id] is Dictionary \
-				and ((saved as Dictionary)[id] as Dictionary).has("resume"):
+		if (saved as Dictionary).has(game_id) and (saved as Dictionary)[game_id] is Dictionary \
+				and ((saved as Dictionary)[game_id] as Dictionary).has("resume"):
 			continue
-		var where: Vector3 = population.call("candidate_position", id)
-		var reach := float(population.call("activate_distance", id))
+		var where: Vector3 = population.call("candidate_position", game_id)
+		var reach := float(population.call("activate_distance", game_id))
 		var distance := _flat_distance(where, origin) if where.is_finite() else INF
 		if distance < reach - 5.0:
 			continue
-		(saved as Dictionary)[id] = {"region": "ponyville", "position": at,
+		(saved as Dictionary)[game_id] = {"region": GAME_IDS.canon_id("ponyville"), "position": at,
 			"rotation": Vector3.ZERO, "resume": {}}
 		print("[unfplap test] %s spawn placed at the library; her home was %.0f m away" % [
 			id, distance])
@@ -342,7 +345,7 @@ func _prune_population() -> void:
 	if not live is Dictionary:
 		return
 	for id: Variant in (live as Dictionary).keys():
-		if TEST_IDS.has(str(id)):
+		if TEST_IDS.has(PONY_ID.original_id(str(id))):
 			continue
 		var entry: Variant = (live as Dictionary)[id]
 		var actor: Variant = (entry as Dictionary).get("actor") if entry is Dictionary else null
@@ -452,7 +455,8 @@ func _setup_ponies(ponies: Array) -> void:
 		var stranger := TEST_STRANGERS.has(id)
 		var friendship_xp := 0
 		if is_instance_valid(impressions):
-			var row: Dictionary = xp.get(id, impressions.call("xp_for", id))
+			var game_id := PONY_ID.game_id(id)
+			var row: Dictionary = xp.get(game_id, impressions.call("xp_for", game_id))
 			if stranger:
 				row["friendship"] = 0
 				if not young:
@@ -462,7 +466,7 @@ func _setup_ponies(ponies: Array) -> void:
 				if not young:
 					row["romance"] = int(TEST_ROMANCE.get(id, 150))
 			friendship_xp = int(row["friendship"])
-			xp[id] = row
+			xp[game_id] = row
 		if not young and not stranger:
 			_set_dating_record(pony)
 		if stranger:
@@ -847,7 +851,7 @@ func _set_dating_record(pony: Node3D) -> String:
 	var bonds: Variant = rel.get("bonds")
 	if bonds == null or not is_instance_valid(bonds) or not bonds.has_method("record_for"):
 		return "no bonds"
-	var row: Dictionary = bonds.call("record_for", id)
+	var row: Dictionary = bonds.call("record_for", PONY_ID.game_id(id))
 	var before := str(row.get("stage", "?"))
 	row["stage"] = "dating"
 	row["familiarity"] = maxf(float(row.get("familiarity", 0.0)), 80.0)
@@ -862,9 +866,9 @@ func _set_dating_record(pony: Node3D) -> String:
 	cooldowns.erase("boundary")
 	cooldowns.erase("dating")
 	row["cooldowns"] = cooldowns
-	bonds.call("_save", id, row)
+	bonds.call("_save", PONY_ID.game_id(id), row)
 	if bonds.has_method("mark_met"):
-		bonds.call("mark_met", id)
+		bonds.call("mark_met", PONY_ID.game_id(id))
 	return "stage %s -> dating" % before
 
 
@@ -885,9 +889,10 @@ func _forget_meeting(pony: Node3D) -> String:
 	if not knowledge is Dictionary:
 		return "no knowledge"
 	var known: Dictionary = knowledge as Dictionary
-	if not known.has(id):
+	var game_id := PONY_ID.game_id(id)
+	if not known.has(game_id):
 		return "already unknown"
-	known.erase(id)
+	known.erase(game_id)
 	(data as Dictionary)["knowledge"] = known
 	var context: Node = game.get("world_context") if is_instance_valid(game) else null
 	if context == null:
@@ -902,10 +907,10 @@ func _set_mood(pony: Node3D, mood: String) -> String:
 	var impressions := _impressions()
 	if not is_instance_valid(impressions):
 		return "no impressions"
-	var before := str(impressions.call("profile", id).get("mood", "neutral"))
-	impressions.call("commit", id, {"mood": mood},
+	var before := str(impressions.call("profile", PONY_ID.game_id(id)).get("mood", "neutral"))
+	impressions.call("commit", PONY_ID.game_id(id), {"mood": mood},
 		"unfplap-lab-mood:%s:%d" % [id, Time.get_ticks_usec()])
-	var after := str(impressions.call("profile", id).get("mood", "neutral"))
+	var after := str(impressions.call("profile", PONY_ID.game_id(id)).get("mood", "neutral"))
 	return "%s -> %s" % [before, after]
 
 

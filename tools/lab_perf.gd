@@ -19,6 +19,7 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const GAME_IDS := preload("res://world/names/id_alias.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const TEST_IDS := ["twilight_sparkle", "fluttershy", "derpy_hooves", "applejack",
 	"tempest_shadow", "lily_valley", "minuette"]
@@ -822,11 +823,12 @@ func _prepare_act_mare(pony: Node3D) -> void:
 		var xp: Dictionary = stored if stored is Dictionary else {}
 		if not stored is Dictionary:
 			impressions.set("xp", xp)
-		var row: Dictionary = xp.get(id, impressions.call("xp_for", id))
+		var game_id := PONY_ID.game_id(id)
+		var row: Dictionary = xp.get(game_id, impressions.call("xp_for", game_id))
 		row["friendship"] = maxi(int(row.get("friendship", 0)), 500)
 		if not _is_young(pony):
 			row["romance"] = 900
-		xp[id] = row
+		xp[game_id] = row
 		impressions.set("xp", xp)
 	if not _is_young(pony):
 		_set_dating_record(pony)
@@ -1233,7 +1235,7 @@ func _set_dating_record(pony: Node3D) -> String:
 	var bonds: Variant = rel.get("bonds")
 	if bonds == null or not is_instance_valid(bonds) or not bonds.has_method("record_for"):
 		return "no bonds"
-	var row: Dictionary = bonds.call("record_for", id)
+	var row: Dictionary = bonds.call("record_for", PONY_ID.game_id(id))
 	var before := str(row.get("stage", "?"))
 	row["stage"] = "dating"
 	row["familiarity"] = maxf(float(row.get("familiarity", 0.0)), 80.0)
@@ -1248,9 +1250,9 @@ func _set_dating_record(pony: Node3D) -> String:
 	cooldowns.erase("boundary")
 	cooldowns.erase("dating")
 	row["cooldowns"] = cooldowns
-	bonds.call("_save", id, row)
+	bonds.call("_save", PONY_ID.game_id(id), row)
 	if bonds.has_method("mark_met"):
-		bonds.call("mark_met", id)
+		bonds.call("mark_met", PONY_ID.game_id(id))
 	return "stage %s -> dating" % before
 
 
@@ -1350,12 +1352,13 @@ func _spawn_lab_mare(id: String) -> Node3D:
 	var assignments: Variant = config.get("assignments") if config != null else null
 	if not assignments is Dictionary:
 		return null
-	(assignments as Dictionary)[id] = "ponyville"
+	var game_id := PONY_ID.game_id(id)
+	(assignments as Dictionary)[game_id] = GAME_IDS.canon_id("ponyville")
 	var saved: Variant = population.get("saved")
 	if saved is Dictionary:
-		(saved as Dictionary)[id] = {"region": "ponyville", "position": at,
+		(saved as Dictionary)[game_id] = {"region": GAME_IDS.canon_id("ponyville"), "position": at,
 			"rotation": Vector3.ZERO, "resume": {}}
-	_clear_population_blockers(population, id)
+	_clear_population_blockers(population, game_id)
 	_sync_life_roster(population)
 	_lift_nearby_cap()
 	var deadline := Time.get_ticks_msec() + 60000

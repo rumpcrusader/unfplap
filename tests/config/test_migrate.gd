@@ -16,6 +16,7 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 
 func run() -> void:
 	_check_migration()
+	_check_id_migration()
 	_check_moves()
 	_check_perf_migration()
 	_check_placement_migration()
@@ -87,12 +88,13 @@ func _check_migration() -> void:
 		"a live caress value survives the sweep")
 
 	# The schema-11 step drops the prompt overrides a pre-0.7 file still carries.
+	var older_version := 10
 	var older: Dictionary = MIGRATIONS.migrate({
-		"version": DOCUMENT.SCHEMA_VERSION - 1,
+		"version": older_version,
 		"default": {"act_prompts": {"cue": ["old"]}, "event_prompts": {"climax": "old"}},
 		"characters": {"fluttershy": {"act_prompts": {"cue": ["old"]},
 			"event_prompts": {"climax": "old"}}},
-	}, DOCUMENT.SCHEMA_VERSION - 1, C._decl_order)
+	}, older_version, C._decl_order)
 	var prompt_paths: Array = []
 	for path: String in _flatten_paths(older):
 		if path.ends_with("act_prompts") or path.ends_with("event_prompts"):
@@ -103,6 +105,84 @@ func _check_migration() -> void:
 		"characters": {"fluttershy": {"cue_gap": 16.0}}}
 	check(MIGRATIONS.migrate(unchanged.duplicate(true), DOCUMENT.SCHEMA_VERSION,
 		C._decl_order) == unchanged, "a current file runs no migration step")
+
+
+## Schema 13 returns a player file written under the game's spellings to the stable ids, preserving
+## every value, letting a stable key beside a game spelling win, and leaving the retired resident.
+func _check_id_migration() -> void:
+	var old_characters := {
+		"applesack": {"cue_gap": 11.0},
+		"celeste": {"cue_gap": 12.0},
+		"teacherlee": {"cue_gap": 13.0},
+		"flustershy": {"preferences": {"intensity": "soft", "notes": "kept"},
+			"consent": {"public": true}},
+		"ponka_po": {"cue_gap": 15.0},
+		"blue_fast": {"cue_gap": 16.0},
+		"charity": {"cue_gap": 17.0},
+		"rarity": {"cue_gap": 18.0},
+		"purple_smart": {"cue_gap": 19.0},
+		"sunset_shimmer": {"cue_gap": 20.0},
+	}
+	var old_placement := {
+		"default": {"offset_x": 0.01},
+		"anon": {"scale": 1.0},
+		"flustershy": {"tail_y": 0.02},
+		"fluttershy": {"tail_y": 0.06},
+		"charity": {"dock_y": 0.03},
+		"rarity": {"dock_y": 0.05},
+		"celeste": {"pitch_deg": 4.0},
+		"sunset_shimmer": {"tail_y": 0.04},
+		"luna": {"tail_y": 0.01},
+	}
+	var migrated: Dictionary = MIGRATIONS.migrate({
+		"version": 12,
+		"characters": old_characters.duplicate(true),
+		"anatomy": {"placement": old_placement.duplicate(true)},
+	}, 12, C._decl_order)
+	var roster: Dictionary = migrated.get("characters", {})
+	var placement: Dictionary = (migrated.get("anatomy", {}) as Dictionary).get("placement", {})
+	var char_pairs := {
+		"applesack": "applejack",
+		"celeste": "celestia",
+		"teacherlee": "cheerilee",
+		"flustershy": "fluttershy",
+		"ponka_po": "pinkie_pie",
+		"blue_fast": "rainbow_dash",
+		"charity": "rarity",
+		"purple_smart": "twilight_sparkle",
+	}
+	var bad: Array[String] = []
+	for game: String in char_pairs:
+		var stable := str(char_pairs[game])
+		if roster.has(game):
+			bad.append("game character " + game)
+		var expected: Variant = old_characters[stable] if old_characters.has(stable) \
+			else old_characters[game]
+		if roster.get(stable) != expected:
+			bad.append("character value " + stable)
+	if roster.get("rarity") != old_characters["rarity"]:
+		bad.append("stable character wins beside the game spelling")
+	if roster.get("sunset_shimmer") != old_characters["sunset_shimmer"]:
+		bad.append("retired character row")
+	if placement.has("flustershy"):
+		bad.append("game placement key")
+	if placement.get("fluttershy") != old_placement["fluttershy"]:
+		bad.append("stable placement wins beside the game spelling")
+	if placement.has("charity"):
+		bad.append("game placement charity")
+	if placement.get("rarity") != old_placement["rarity"]:
+		bad.append("stable placement rarity")
+	if placement.get("celestia") != old_placement["celeste"]:
+		bad.append("placement value celestia")
+	if placement.get("sunset_shimmer") != old_placement["sunset_shimmer"]:
+		bad.append("retired placement row")
+	if placement.get("luna") != old_placement["luna"]:
+		bad.append("unrelated placement row")
+	check(bad.is_empty(), "schema-12 game spellings return to stable ids: %s" % str(bad))
+	check_size(roster, 9, "the character map keeps one entry per stable id")
+	check_size(placement, 7, "the placement map keeps one row per stable id")
+	var again: Dictionary = MIGRATIONS.migrate(migrated.duplicate(true), 13, C._decl_order)
+	check(again == migrated, "the id migration is idempotent")
 
 
 ## A move lands on a live setting or on another move's old path, so the sweep cannot swallow the

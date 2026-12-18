@@ -81,7 +81,7 @@ func run() -> void:
 	root.add_child(tts)
 	var director := FakeDirector.new()
 	director.tts = tts
-	director.characters = {"fluttershy": {"profile": generated_profile}}
+	director.characters = {"flustershy": {"profile": generated_profile}}
 	director.add_to_group("conversation_director")
 	root.add_child(director)
 	var live: VOICE.Facts = WORLD.director().voice_facts("fluttershy", true)

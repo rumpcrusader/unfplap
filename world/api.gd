@@ -15,6 +15,7 @@ const RELATIONSHIP_VIEW := preload("res://mods/unfplap/world/views/relationship.
 const MODS_VIEW := preload("res://mods/unfplap/world/views/mods.gd")
 const AFFECTION_VIEW := preload("res://mods/unfplap/world/views/affection.gd")
 const PRIVACY_RULES := preload("res://mods/unfplap/world/privacy_rules.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const INTERACTOR_PATH := "res://player/interactor.gd"
 
 ## One pony's navigator leases, travel and facing, bound to her node.
@@ -439,18 +440,23 @@ static func shop_item(id: String) -> PackedScene:
 
 
 ## The shape ids the changelings note and the offline identity lookup walk; a copy, never the
-## game's own map.
+## game's own map, under the mod's stable spelling.
 static func shape_ids() -> Array[String]:
 	if not is_instance_valid(_game):
 		return []
-	return _shape_ids()
+	var out: Array[String] = []
+	for id: String in _shape_ids():
+		var stable := PONY_ID.original_id(id)
+		if not out.has(stable):
+			out.append(stable)
+	return out
 
 
 ## Loads the catalogue's scene for one shape id; null when it has no entry.
 static func shape_scene(id: String) -> PackedScene:
 	if not is_instance_valid(_game):
 		return null
-	return _shape_scene(id)
+	return _shape_scene(PONY_ID.game_id(id))
 
 
 ## True while a menu or panel owns the mouse: the tree paused or a known panel open.
@@ -506,7 +512,7 @@ static func headset_view() -> bool:
 static func bond_level(id: String) -> BondLevel:
 	if not is_instance_valid(_game):
 		return BondLevel.new()
-	return _bond_level(id)
+	return _bond_level(PONY_ID.game_id(id))
 
 
 ## The dock rump height for one body name and vertex height; NAN for an unknown body name.

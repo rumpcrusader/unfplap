@@ -9,6 +9,15 @@ const TYPES := preload("res://mods/unfplap/config/types.gd")
 const DOCUMENT := preload("res://mods/unfplap/config/document.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const PONY_CONFIG := preload("res://world/population/pony_population_config.gd")
+
+## The mod's own roster keys, and the game spellings they must not leak into shipped data.
+const STABLE_CAST := ["applejack", "celestia", "cheerilee", "fluttershy", "pinkie_pie",
+	"rainbow_dash", "rarity", "twilight_sparkle"]
+const GAME_CAST := ["applesack", "celeste", "teacherlee", "flustershy", "ponka_po",
+	"blue_fast", "charity", "purple_smart"]
 
 
 func run() -> void:
@@ -20,6 +29,7 @@ func run() -> void:
 	_check_track()
 	_check_provider_mare()
 	_check_record()
+	_check_stable_ids()
 	if failures == 0:
 		print("CONFIG_CHARACTERS_PASS")
 	finish()
@@ -125,8 +135,9 @@ func _check_provider_mare() -> void:
 
 func _check_record() -> void:
 	var record := C.char("fluttershy")
-	check(record.id == "fluttershy", "the record carries its id")
-	check(record.name == "Fluttershy", "the record carries her name")
+	check(record.id == "fluttershy", "the record carries its stable id")
+	check(record.name == PROFILE.pony_display_name("fluttershy"),
+		"the record carries the game's display label")
 	check(record.known, "a base mare is known")
 	check(record.sources.is_empty(), "a base mare has no provider source")
 	check(not record.preferences.is_empty(), "the preference block resolves")
@@ -138,3 +149,61 @@ func _check_record() -> void:
 		"the public poses are in the record")
 	check(not record.placement.is_empty(), "the placement block resolves")
 	check(not record.raw().is_empty(), "the merged template is available")
+
+
+## The shipped roster and every lookup stay under the mod's stable ids without the game's legacy
+## alias layer; the display label is the game's own, not a copy in the mod.
+func _check_stable_ids() -> void:
+	var order := PROFILE.character_order()
+	var placement: Dictionary = SHIPPED_DATA.characters_block("anatomy.placement")
+	var missing: Array[String] = []
+	var leaked: Array[String] = []
+	for index: int in STABLE_CAST.size():
+		var stable: String = STABLE_CAST[index]
+		var game: String = GAME_CAST[index]
+		if not PROFILE.TEMPLATES.has(stable):
+			missing.append("template " + stable)
+		if not stable in order:
+			missing.append("order " + stable)
+		if not placement.has(stable):
+			missing.append("placement " + stable)
+		if C.char(stable).id != stable:
+			missing.append("record " + stable)
+		if C.char(game).id != stable:
+			missing.append("game spelling " + game)
+		var label := PROFILE.pony_display_name(stable)
+		if label.is_empty() or label != _game_label(stable):
+			missing.append("label " + stable)
+		if C.char(stable).name != label:
+			missing.append("record label " + stable)
+		if PROFILE.TEMPLATES.has(game) or game in order or placement.has(game):
+			leaked.append(game)
+	check(missing.is_empty(), "stable ids resolve templates, cast, placement and labels: %s"
+		% str(missing))
+	check(leaked.is_empty(), "game spellings are not shipped roster keys: %s" % str(leaked))
+	check_size(PROFILE.TEMPLATES, 103, "the shipped roster keeps all templates")
+	check_size(placement, 73, "the shipped placement keeps all rows")
+	check(PROFILE.TEMPLATES.has("sunset_shimmer") and placement.has("sunset_shimmer"),
+		"the retired resident keeps her template and placement rows")
+
+
+## The label the game itself would show for a pony: its Names table, else its scene identity.
+func _game_label(id: String) -> String:
+	var names := root.get_node_or_null("Names")
+	if names != null and names.has_method("display_name"):
+		var value := str(names.call("display_name", PONY_ID.game_id(id))).strip_edges()
+		if not value.is_empty():
+			return value
+	var path := str(PONY_CONFIG.catalogue().get(PONY_ID.game_id(id), ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return ""
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return ""
+	var state := scene.get_state()
+	for index: int in state.get_node_property_count(0):
+		if state.get_node_property_name(0, index) == &"identity":
+			var identity: Variant = state.get_node_property_value(0, index)
+			if identity != null:
+				return str(identity.get("display_name")).strip_edges()
+	return ""

@@ -1,5 +1,8 @@
 extends RefCounted
-## The scene's relationship runtime and its bond store, with the runtime already bound.
+## The scene's relationship runtime and its bond store, with the runtime already bound. The mod's
+## stable ids cross into the game's own spellings here, at the runtime calls.
+
+const PONY_ID := preload("../../shared/pony_id.gd")
 
 var _runtime: Node
 
@@ -106,7 +109,7 @@ func ladder(id: String) -> Ladder:
 	var runtime := _runtime_node()
 	if not is_instance_valid(runtime) or not runtime.has_method("ladder"):
 		return Ladder.new()
-	var row: Variant = runtime.call("ladder", id)
+	var row: Variant = runtime.call("ladder", PONY_ID.game_id(id))
 	return Ladder.from_dict(row if row is Dictionary else {})
 
 
@@ -117,7 +120,7 @@ func love_name(pony: Node, id: String) -> String:
 	var rel: Variant = pony.get_meta("relationship_runtime")
 	if not is_instance_valid(rel) or not rel.has_method("ladder"):
 		return "?"
-	var ladder: Variant = rel.call("ladder", id)
+	var ladder: Variant = rel.call("ladder", PONY_ID.game_id(id))
 	if not ladder is Dictionary:
 		return "?"
 	var love: Variant = (ladder as Dictionary).get("love", {})
@@ -140,10 +143,11 @@ func record(store: Object, id: String) -> BondRecord:
 	var out := BondRecord.new()
 	if not is_instance_valid(store) or not store.has_method("record_for"):
 		return out
-	var row: Variant = store.call("record_for", id)
+	var game_id := PONY_ID.game_id(id)
+	var row: Variant = store.call("record_for", game_id)
 	if row is Dictionary:
 		out.read(row)
-	out.anger = _anger(store, id)
+	out.anger = _anger(store, game_id)
 	return out
 
 
@@ -151,21 +155,21 @@ func record(store: Object, id: String) -> BondRecord:
 func eligible_for_romance(store: Object, id: String) -> bool:
 	if not is_instance_valid(store) or not store.has_method("eligible_for_romance"):
 		return false
-	return bool(store.call("eligible_for_romance", id))
+	return bool(store.call("eligible_for_romance", PONY_ID.game_id(id)))
 
 
 ## Whether the store accepts one kind of advance from her; false without its op.
 func welcomes(store: Object, id: String, kind: String) -> bool:
 	if not is_instance_valid(store) or not store.has_method("welcomes"):
 		return false
-	return bool(store.call("welcomes", id, kind))
+	return bool(store.call("welcomes", PONY_ID.game_id(id), kind))
 
 
 ## Her live anger from the store's own impression read; zero without the op.
 func _anger(store: Object, id: String) -> float:
 	if not is_instance_valid(store) or not store.has_method("anger"):
 		return 0.0
-	return float(store.call("anger", id))
+	return float(store.call("anger", PONY_ID.game_id(id)))
 
 
 ## The store's world day; NAN when it keeps no clock.
@@ -180,7 +184,7 @@ func day(store: Object) -> float:
 func mark_met(store: Object, id: String) -> bool:
 	if not is_instance_valid(store) or not store.has_method("mark_met"):
 		return false
-	store.call("mark_met", id)
+	store.call("mark_met", PONY_ID.game_id(id))
 	return true
 
 
@@ -188,12 +192,12 @@ func mark_met(store: Object, id: String) -> bool:
 func request_space(id: String) -> void:
 	var store := bonds()
 	if is_instance_valid(store) and store.has_method("request_space"):
-		store.call("request_space", id)
+		store.call("request_space", PONY_ID.game_id(id))
 
 
 ## Write a bond record back through the store's own save; false without the store's op.
 func save_record(store: Object, id: String, record: BondRecord) -> bool:
 	if not is_instance_valid(store) or not store.has_method("_save"):
 		return false
-	store.call("_save", id, record.to_row())
+	store.call("_save", PONY_ID.game_id(id), record.to_row())
 	return true

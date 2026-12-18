@@ -10,6 +10,7 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("integrations/chan
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 
 const MOD_ID := "changelings"
 const GROUP := "changelings_mod"
@@ -224,7 +225,7 @@ func presented_form_id(body: Node3D) -> String:
 		return ""
 	var actor: Variant = mod.get("actor")
 	if actor is Node and is_instance_valid(actor) and actor == body:
-		return str(mod.get("disguised_as")).strip_edges()
+		return PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
 	return ""
 
 
@@ -241,7 +242,7 @@ func current_shape() -> String:
 			return worn
 		if _is_own_body(actor as Node):
 			return ""
-	return str(mod.get("disguised_as")).strip_edges()
+	return PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
 
 
 ## Ask for a borrowed or custom form. The pack owns whether that shape is available.
@@ -305,7 +306,7 @@ func poll() -> void:
 			if _change_target.is_empty() and _is_disguise(_change_new):
 				var shape := _shape_of(_change_new)
 				if shape.is_empty():
-					shape = str(mod.get("disguised_as")).strip_edges()
+					shape = PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
 				if not shape.is_empty():
 					_change_target = shape
 					if _change != null:
@@ -735,14 +736,15 @@ func _pack_shape(pony: Node, mod: Node) -> String:
 		return ""
 	var actor: Variant = mod.get("actor")
 	if actor is Node and is_instance_valid(actor) and pony == actor:
-		return str(mod.get("disguised_as")).strip_edges()
+		return PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
 	return ""
 
 
 ## The copied pony's id from the pack's own geometry variant, or "".
 func _shape_of(pony: Node) -> String:
 	var variant := str(pony.get_meta("geometry_variant", ""))
-	return variant.trim_prefix(SHAPE_PREFIX).strip_edges() if variant.begins_with(SHAPE_PREFIX) else ""
+	return PONY_ID.original_id(variant.trim_prefix(SHAPE_PREFIX).strip_edges()) \
+		if variant.begins_with(SHAPE_PREFIX) else ""
 
 
 ## The body the pack is acting through, by its identity. "" while she has no body.
@@ -762,7 +764,7 @@ func _identity_id(pony: Node) -> String:
 	var identity: Variant = pony.get("identity")
 	if identity == null:
 		return ""
-	return str(identity.get("id")).strip_edges()
+	return PONY_ID.original_id(str(identity.get("id")).strip_edges())
 
 
 ## True when the pack's actor is the act pony, or the same identity after a body swap.

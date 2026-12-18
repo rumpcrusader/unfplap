@@ -23,6 +23,9 @@ Non-code tasks: a release is `.opencode/skills/release/SKILL.md`; syncing shippe
 
 - Mod id `unfplap`; the current version and target game are in `mod.json`. Adult mares only; human
   Anon and AnonPony.
+- Character ids are split: the original show ids (`applejack`, `fluttershy`, `rarity`) are the
+  mod's **canonical** ids (also called stable ids); the game's reworked spellings are game ids that
+  belong only in `shared/pony_id.gd` and at game-facing calls.
 - All eligibility, consent and relationship-level gates are in `docs/mares.md`. Two
   **offerable** poses: `missionary` on a bed/couch and `standing` standing; internal poses are not
   offers.

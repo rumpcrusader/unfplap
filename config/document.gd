@@ -14,7 +14,7 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("config/document")
 
 ## The player data schema version. Bump it when a one-time migration step is added, so an old
 ## file runs that step exactly once.
-const SCHEMA_VERSION := 11
+const SCHEMA_VERSION := 13
 
 ## Whether the shipped documents can be used at all, the first problem found and how many were
 ## logged. A shipped-data fault is not a player-file fault: it stops the load instead of resetting.

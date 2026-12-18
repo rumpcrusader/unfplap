@@ -5,6 +5,7 @@ const AI_CONFIG := preload("res://world/ai/ai_config.gd")
 const CHATTER := preload("res://world/ai/chatter_voice.gd")
 const LLM_CLIENT := preload("res://world/ai/llm_client.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
+const PONY_ID := preload("../../shared/pony_id.gd")
 
 var _director: Node
 ## The scene the director belongs to: the world context and its impressions are that scene's reads.
@@ -29,23 +30,23 @@ class DirectorLines:
 	func greet(id: String, context: String) -> bool:
 		if not is_instance_valid(director) or not director.has_method("begin_player_greeting"):
 			return false
-		return bool(director.call("begin_player_greeting", id, context))
+		return bool(director.call("begin_player_greeting", PONY_ID.game_id(id), context))
 
 	## Queue one authored line with the game's own validity callback; false when it refuses.
 	func queue(id: String, purpose: String, key: String, valid: Callable,
 			priority: bool) -> bool:
 		if not is_instance_valid(director) or not director.has_method("queue_generated_intent"):
 			return false
-		return bool(director.call("queue_generated_intent", id, purpose, key, valid,
-			Callable(), priority))
+		return bool(director.call("queue_generated_intent", PONY_ID.game_id(id), purpose, key,
+			valid, Callable(), priority))
 
 	## Queue one authored line that also reports when it finishes; false when it refuses.
 	func queue_finished(id: String, purpose: String, key: String, valid: Callable,
 			finished: Callable, once: bool, firm: bool) -> bool:
 		if not is_instance_valid(director) or not director.has_method("queue_generated_intent"):
 			return false
-		return bool(director.call("queue_generated_intent", id, purpose, key, valid,
-			finished, once, firm))
+		return bool(director.call("queue_generated_intent", PONY_ID.game_id(id), purpose, key,
+			valid, finished, once, firm))
 
 	## Cancel one authored line the queue still holds; false when it has no op.
 	func cancel(key: String) -> bool:
@@ -143,7 +144,7 @@ func prepare_vocal(pony_id: String) -> void:
 		return
 	var vocal: Variant = _director.get("vocal")
 	if vocal is Node and is_instance_valid(vocal) and vocal.has_method("prepare"):
-		vocal.call("prepare", pony_id)
+		vocal.call("prepare", PONY_ID.game_id(pony_id))
 
 
 ## Record one world-context event with its kind and text; `place` is empty for an unwitnessed one.
@@ -152,10 +153,12 @@ func record_event(kind: String, text: String, witnesses: Array[String], subjects
 	var context := world_context()
 	if not is_instance_valid(context) or not context.has_method("record"):
 		return
+	var game_witnesses := _game_ids(witnesses)
+	var game_subjects := _game_ids(subjects)
 	if place.is_empty():
-		context.call("record", kind, text, witnesses, subjects, event_id)
+		context.call("record", kind, text, game_witnesses, game_subjects, event_id)
 	else:
-		context.call("record", kind, text, witnesses, subjects, event_id, place)
+		context.call("record", kind, text, game_witnesses, game_subjects, event_id, place)
 
 
 ## Record one replaceable situation event; `ids` is the subject list and `key` the event key.
@@ -163,7 +166,8 @@ func record_situation(text: String, ids: Array[String], key: String) -> void:
 	var context := world_context()
 	if not is_instance_valid(context) or not context.has_method("record"):
 		return
-	context.call("record", "situation", text, ids, ids, key)
+	var game_ids := _game_ids(ids)
+	context.call("record", "situation", text, game_ids, game_ids, key)
 
 
 ## The director's TTS node; null when it has none.
@@ -185,7 +189,7 @@ func tts_running(tts: Node) -> bool:
 func play_vocal(vocal: Node, id: String, gender: String, pony: Node3D, db: float) -> bool:
 	if not is_instance_valid(vocal) or not vocal.has_method("play"):
 		return false
-	return bool(vocal.call("play", id, gender, pony, db))
+	return bool(vocal.call("play", PONY_ID.game_id(id), gender, pony, db))
 
 
 ## One kiss sound through her own boop node; false without the op.
@@ -223,7 +227,7 @@ func impression_mood(id: String, absent: String = "neutral") -> String:
 	var store := impressions()
 	if not is_instance_valid(store) or not store.has_method("profile"):
 		return ""
-	var profile: Variant = store.call("profile", id)
+	var profile: Variant = store.call("profile", PONY_ID.game_id(id))
 	if not profile is Dictionary:
 		return ""
 	return str((profile as Dictionary).get("mood", absent))
@@ -234,7 +238,7 @@ func set_impression_mood(id: String, mood: String, key: String) -> bool:
 	var store := impressions()
 	if not is_instance_valid(store) or not store.has_method("commit"):
 		return false
-	store.call("commit", id, {"mood": mood}, key)
+	store.call("commit", PONY_ID.game_id(id), {"mood": mood}, key)
 	return true
 
 
@@ -251,7 +255,7 @@ func commit_impression(id: String, mood: String, romance: int, thought: String,
 		data["romance"] = romance
 	if not thought.is_empty():
 		data["thought"] = thought.left(240)
-	store.call("commit", id, data, event_id)
+	store.call("commit", PONY_ID.game_id(id), data, event_id)
 	return true
 
 
@@ -260,7 +264,7 @@ func standing_line(id: String) -> String:
 	var store := impressions()
 	if not is_instance_valid(store) or not store.has_method("standing_line"):
 		return ""
-	return str(store.call("standing_line", id))
+	return str(store.call("standing_line", PONY_ID.game_id(id)))
 
 
 ## The voice mode the TTS node reports; an absent node answers the Ponese default.
@@ -276,9 +280,10 @@ func _voice_route(id: String) -> VoiceRoute:
 	if not is_instance_valid(_director):
 		return out
 	var characters: Variant = _director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(id):
+	var key := PONY_ID.game_id(id)
+	if not characters is Dictionary or not (characters as Dictionary).has(key):
 		return out
-	var entry: Variant = (characters as Dictionary)[id]
+	var entry: Variant = (characters as Dictionary)[key]
 	if not entry is Dictionary:
 		return out
 	var profile: Variant = (entry as Dictionary).get("profile", {})
@@ -303,4 +308,12 @@ func voice_facts(id: String, tts_enabled: bool) -> VOICE.Facts:
 	out.tts_enabled = tts_enabled
 	out.ponese = route.ponese
 	out.chatter = route.chatter
+	return out
+
+
+## Stable ids in the game's spelling, preserving order and unknown values.
+static func _game_ids(ids: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in ids:
+		out.append(PONY_ID.game_id(id))
 	return out

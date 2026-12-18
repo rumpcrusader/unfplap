@@ -11,6 +11,7 @@ const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const SKIN_TONES := preload("res://mods/unfplap/shared/skin_tones.gd")
 const DOCK := preload("res://mods/unfplap/tails/dock.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The anatomy shell's shader is reused as a pure resource, so the cuff keeps the exact material
@@ -446,9 +447,7 @@ func _prepare(pony: Node, handle: Body) -> SeatRow:
 	if fit == null:
 		return null
 	var identity := body.identity()
-	var id := str(pony.get_meta("relationship_id", ""))
-	if id.is_empty():
-		id = str(identity.get("id"))
+	var id := PONY_ID.of(pony)
 	var fit_id := _fit_id(handle)
 	var placement := C.char(id).placement_for(fit_id)
 	var hair := body.hair_skeleton()

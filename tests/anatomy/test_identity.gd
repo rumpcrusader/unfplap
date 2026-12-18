@@ -30,6 +30,8 @@ func run() -> void:
 		"a modded Celestia copy uses the princess body shape")
 	check_eq(BODY_FORM.identity_key(_identity("luna")), "luna",
 		"the canon id selects the body shape")
+	check_eq(BODY_FORM.identity_key(_identity("custom_celeste", "celeste")), "celestia",
+		"a game-spelled princess copy uses the stable body shape")
 	check(BODY_RIG.is_ordinary(BODY_FORM.identity_key(_identity("not_a_base_mare"))),
 		"an ordinary modded mare uses the normal body shape")
 	check(BODY_RIG.is_ordinary(BODY_FORM.identity_key(null)), "no identity has no body shape")
@@ -43,6 +45,13 @@ func run() -> void:
 	check(BODY_FORM.body_fit_id(pony) == "celestia", "character_id is the body fit fallback")
 	pony.identity = _identity("fluttershy")
 	check(BODY_FORM.body_fit_id(pony) == "fluttershy", "the identity id is the last fallback")
+	pony.identity = _identity("flustershy")
+	check(BODY_FORM.body_fit_id(pony) == "fluttershy",
+		"a game-spelled identity returns to the stable body fit")
+	pony.set_meta("body_fit_id", "charity")
+	check(BODY_FORM.body_fit_id(pony) == "rarity",
+		"a game-spelled integration fit returns to the stable row")
+	pony.remove_meta("body_fit_id")
 	pony.identity = null
 	check(BODY_FORM.body_fit_id(pony).is_empty(), "no identity has no body fit")
 	check(BODY_FORM.body_fit_id(null).is_empty(), "no pony has no body fit")

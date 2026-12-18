@@ -90,15 +90,12 @@ static func witnesses(game: Node, service: MARES, partner_id: String,
 		var sense := FACTS.Sense.SIGHT if seen else FACTS.Sense.SOUND
 		var text := TEXT.witness_text(partner_name, young, indoors, serial, sense)
 		var event_id := "witness_%s_%s_%d" % [observer_id, partner_id, serial]
-		var ctx: Variant = game.get("world_context")
-		if ctx is Node and is_instance_valid(ctx):
-			ctx.record(TEXT.witness_kind(young), text, [observer_id], [partner_id, "player"],
-				event_id, place)
-			var impressions: Variant = ctx.get("impressions")
-			if impressions is Node and is_instance_valid(impressions):
-				impressions.commit(observer_id,
-					TEXT.witness_impression(partner_name, young, sense),
-					event_id + ":gain")
+		var director := WORLD.director()
+		director.record_event(TEXT.witness_kind(young), text, [observer_id],
+			[partner_id, "player"], event_id, place)
+		var impression := TEXT.witness_impression(partner_name, young, sense)
+		director.commit_impression(observer_id, str(impression.get("mood", "")), 0,
+			str(impression.get("thought", "")), event_id + ":gain")
 		var row := FACTS.Witness.new()
 		row.id = observer_id
 		row.young = young

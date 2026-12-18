@@ -248,8 +248,7 @@ func _teat_size() -> float:
 	if look is Dictionary and (look as Dictionary).has("size"):
 		return clampf(float((look as Dictionary)["size"]), 0.0, 1.0)
 	# From her name, in quarter steps: a town of mares then shares a handful of built shapes.
-	var name_id := str(identity.get("id")) if identity != null else ""
-	return snappedf(float(absi(name_id.hash()) % 101) / 100.0, 0.25)
+	return snappedf(float(absi(id.hash()) % 101) / 100.0, 0.25)
 
 
 ## A mesh modelled on the shared mare body and skinned with her own weights.

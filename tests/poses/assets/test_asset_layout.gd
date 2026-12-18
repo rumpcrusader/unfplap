@@ -587,7 +587,7 @@ func _check_bed_clearance() -> void:
 		check(near(float(asset.call("bed_clearance", mare)), 0.0),
 			"the mare body sits on the mattress with no lift")
 
-	var celestia := await _body("res://world/characters/princesses/celestia_body.glb")
+	var celestia := await _body("res://world/characters/princesses/celeste_body.glb")
 	check(celestia != null, "the princess body has a skeleton")
 	if celestia != null:
 		var before := AUTHORED._clearance.size()

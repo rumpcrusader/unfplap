@@ -9,6 +9,7 @@ const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 
 const DIRECTOR_GROUP := "conversation_director"
 
@@ -26,14 +27,19 @@ class FakeHistory extends HISTORY:
 		return facts
 
 
-## The game's director: the idle state, the two player-text fields the line watch reads and the
-## transcript signal the bridge connects.
+## The game's director surface the dialogue bridges: turn ownership, the player's next line and the
+## transcript signal.
 class FakeDirector extends Node:
 	signal transcript(text: String)
 
 	var state := "idle"
 	var _player_text := ""
 	var _held_text := ""
+	var _current := ""
+	var interrupts := 0
+
+	func interrupt() -> void:
+		interrupts += 1
 
 
 ## The world root the mares hang off; the game reads its `mares` property.
@@ -97,6 +103,7 @@ func run() -> void:
 	_check_stale()
 	_check_act_reset()
 	_check_act_clock()
+	_check_stop_oral_turn()
 	_check_act_note()
 	_check_act_history()
 	_check_target_lost()
@@ -230,6 +237,20 @@ func _check_act_clock() -> void:
 	check_same(_dialogue._lines._director_node(), _director,
 		"the director resolves through the world group when the snapshot carries none")
 	_dialogue._lines.clear()
+
+
+## The oral-turn guard converts the stable id before comparing it with the game director's own
+## current spelling, and still leaves another mare's turn alone.
+func _check_stop_oral_turn() -> void:
+	_director.state = "speaking"
+	_director._current = PONY_ID.game_id("fluttershy")
+	_dialogue._lines.stop_oral_turn("fluttershy")
+	check_eq(_director.interrupts, 1, "the game's spelling still names this mare's turn")
+	_director._current = PONY_ID.game_id("rarity")
+	_dialogue._lines.stop_oral_turn("fluttershy")
+	check_eq(_director.interrupts, 1, "another mare's turn is not interrupted")
+	_director.state = "idle"
+	_director._current = ""
 
 
 ## The act line channel and the facade read the history's current `cue_facts`; a stale call name

@@ -148,11 +148,11 @@ func _check_menu_and_headset() -> void:
 	game.desktop_presentation = presentation
 	check(WORLD.presentation() == presentation, "the game's desktop presentation is read")
 	var population := FakePopulation.new()
-	population.available = {"rarity": "res://rarity.tscn", "": "res://skip.tscn"}
+	population.available = {"charity": "res://charity.tscn", "": "res://skip.tscn"}
 	root.add_child(population)
 	game.population = population
 	check(WORLD.shape_ids() == ["rarity"],
-		"the population catalogue is copied by non-empty shape id")
+		"the population catalogue is copied by stable shape id")
 	check(WORLD.shape_scene("missing") == null, "a shape the catalogue does not hold has no scene")
 	game.queue_free()
 	inventory.queue_free()

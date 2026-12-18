@@ -59,7 +59,7 @@ static func body_fit_id(pony: Variant) -> String:
 		return ""
 	var meta := str(pony.get_meta("body_fit_id", "")).strip_edges()
 	if not meta.is_empty():
-		return meta
+		return PonyId.original_id(meta)
 	return identity_key(pony.get("identity"))
 
 
@@ -72,4 +72,4 @@ static func identity_key(identity: Variant) -> String:
 	if key.is_empty():
 		var identity_id: Variant = identity.get("id")
 		key = str(identity_id) if identity_id != null else ""
-	return key
+	return PonyId.original_id(key)

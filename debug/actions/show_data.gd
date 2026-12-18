@@ -235,21 +235,15 @@ func _prompt_rows(host: HOST, target: Node) -> Array[String]:
 		rows.append("relationship_note: " + (relationship if not relationship.is_empty() else "none"))
 	var context := host.world_context()
 	if context != null:
-		var events: Array = []
-		if context.has_method("events_for"):
-			var raw_events: Variant = context.call("events_for", id, 10)
-			if raw_events is Array:
-				events = raw_events
+		var events: Array = WORLD.story().events(id, 10)
 		rows.append("recent events:")
 		for event: Variant in events:
 			if event is Dictionary:
 				var item: Dictionary = event
 				rows.append("  %s: %s" % [str(item.get("kind", "")), str(item.get("text", ""))])
-		var impressions := host.impressions()
-		if impressions != null and impressions.has_method("standing_line"):
-			var standing := str(impressions.call("standing_line", id))
-			if not standing.is_empty():
-				rows.append("standing_line: " + standing)
+		var standing := WORLD.director().standing_line(id)
+		if not standing.is_empty():
+			rows.append("standing_line: " + standing)
 	return rows
 
 

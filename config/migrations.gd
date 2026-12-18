@@ -8,6 +8,7 @@ const DEPRECATIONS := preload("res://mods/unfplap/config/deprecations.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const SHIPPED_DATA := preload("res://mods/unfplap/shared/shipped_data.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PROFILE := preload("res://mods/unfplap/config/profile.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("config/migrations")
 
@@ -17,8 +18,8 @@ const PLACEMENT_BLOCK := "anatomy.placement"
 
 
 ## The defined moves first, then the sweep: every value-carrying rename, the schema-gated structural
-## step, and only then the removal of every key no declaration owns. Retiring a setting is deleting
-## its declaration; no list names it.
+## steps, and only then the removal of every key no declaration owns. Retiring a setting is
+## deleting its declaration; no list names it.
 static func migrate(data: Dictionary, version: int,
 		declarations: Array[TYPES.Declaration]) -> Dictionary:
 	for rule: DEPRECATIONS.Rule in DEPRECATIONS.rules():
@@ -30,7 +31,11 @@ static func migrate(data: Dictionary, version: int,
 		var mapped := rule.apply(value)
 		for key: Variant in mapped.keys():
 			DOCUMENT.write_path(data, str(key), mapped[key])
-	if version < DOCUMENT.SCHEMA_VERSION:
+	# The id step runs before the profile normalization so an override under a game spelling is
+	# normalized against the template of the stable id it belongs to.
+	if version < 13:
+		data = migrate_to_13(data)
+	if version < 11:
 		data = migrate_to_11(data)
 	return drop_undeclared(data, declarations)
 
@@ -62,6 +67,43 @@ static func _keep(block: Dictionary, prefix: String, known: Dictionary) -> Dicti
 			var kept := _keep(value, path, known)
 			if not kept.is_empty():
 				out[name] = kept
+	return out
+
+
+## Schema 13: a player file written under the game's 0.4 spellings comes back to the mod's stable
+## ids, leaving every value and a stable key in place. Older files already carry stable keys and
+## pass through unchanged.
+static func migrate_to_13(data: Dictionary) -> Dictionary:
+	var roster: Variant = data.get("characters")
+	if roster is Dictionary:
+		data["characters"] = _rekey_ids(roster)
+	_rekey_placement(data)
+	return data
+
+
+## The anatomy placement map of a player document, keyed by stable pony id.
+static func _rekey_placement(data: Dictionary) -> void:
+	var anatomy: Variant = data.get("anatomy")
+	if not anatomy is Dictionary:
+		return
+	var placement: Variant = (anatomy as Dictionary).get("placement")
+	if placement is Dictionary:
+		(anatomy as Dictionary)["placement"] = _rekey_ids(placement)
+
+
+## Rename only the keys that map, preserving every value. A map that already carries the stable
+## spelling keeps that entry and drops the game spelling.
+static func _rekey_ids(block: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: Variant in block.keys():
+		if not key is String:
+			out[key] = block[key]
+			continue
+		var name := str(key)
+		var renamed := PONY_ID.original_id(name)
+		if renamed != name and block.has(renamed):
+			continue
+		out[renamed] = block[key]
 	return out
 
 
@@ -140,7 +182,7 @@ static func normalize_anatomy_placement(data: Dictionary, folder: String,
 	if FileAccess.file_exists(mare_path):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(mare_path))
 		if parsed is Dictionary:
-			var legacy := PLACEMENT.migrate_legacy(parsed)
+			var legacy := _rekey_ids(PLACEMENT.migrate_legacy(parsed))
 			var base := legacy_placement_default(data, "anatomy.placement.default", default_block)
 			for id: Variant in legacy.keys():
 				var name := str(id)

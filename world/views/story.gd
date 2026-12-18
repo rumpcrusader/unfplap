@@ -1,5 +1,9 @@
 extends RefCounted
 ## The world context's story journal, its line store and its event list, bound to the context node.
+## The journal keys rows by the game's spelling, so the view converts the stable id at each call
+## and converts a row's speakers back.
+
+const PONY_ID := preload("../../shared/pony_id.gd")
 
 var _context: Node
 
@@ -19,8 +23,8 @@ class StoryRow:
 		out.id = str(row.get("id", ""))
 		out.kind = str(row.get("kind", ""))
 		out.text = str(row.get("text", ""))
-		out.speaker = str(row.get("speaker", ""))
-		out.listener = str(row.get("listener", ""))
+		out.speaker = PONY_ID.original_id(str(row.get("speaker", "")))
+		out.listener = PONY_ID.original_id(str(row.get("listener", "")))
 		return out
 
 
@@ -71,7 +75,7 @@ func search(pony: String, words: Array[String], before: int, limit: int) -> Arra
 	var line_store := store()
 	if not is_instance_valid(line_store) or not line_store.has_method("search"):
 		return out
-	var rows: Variant = line_store.call("search", pony, words, before, limit)
+	var rows: Variant = line_store.call("search", PONY_ID.game_id(pony), words, before, limit)
 	if not rows is Array:
 		return out
 	for row: Variant in rows:
@@ -86,7 +90,7 @@ func witnessed(pony: String, limit: int, before: int, kinds: Array[String]) -> A
 	var line_store := store()
 	if not is_instance_valid(line_store) or not line_store.has_method("witnessed"):
 		return out
-	var rows: Variant = line_store.call("witnessed", pony, limit, before, kinds)
+	var rows: Variant = line_store.call("witnessed", PONY_ID.game_id(pony), limit, before, kinds)
 	if not rows is Array:
 		return out
 	for row: Variant in rows:
@@ -102,7 +106,7 @@ func line_text(row: StoryRow, pony: String, with_day: bool) -> String:
 		return ""
 	if row == null:
 		return ""
-	return str(story.call("line_text", row.raw, pony, with_day))
+	return str(story.call("line_text", row.raw, PONY_ID.game_id(pony), with_day))
 
 
 ## The context's recent events for one pony; empty without the reader.
@@ -110,7 +114,7 @@ func events(id: String, limit: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not is_instance_valid(_context) or not _context.has_method("events_for"):
 		return out
-	var events: Variant = _context.call("events_for", id, limit)
+	var events: Variant = _context.call("events_for", PONY_ID.game_id(id), limit)
 	if not events is Array:
 		return out
 	for event: Variant in events:

@@ -151,7 +151,8 @@ static func _write_record(pony: Node3D, id: String) -> Array[String]:
 	var bonds := _bonds(pony)
 	if not is_instance_valid(bonds):
 		return ["record=refused: no bonds"]
-	var row: Variant = bonds.call("record_for", id)
+	var key := PONY_ID.game_id(id)
+	var row: Variant = bonds.call("record_for", key)
 	if not row is Dictionary:
 		return ["record=refused: no row"]
 	var record: Dictionary = row
@@ -173,9 +174,9 @@ static func _write_record(pony: Node3D, id: String) -> Array[String]:
 		record["cooldowns"] = cooldowns
 	else:
 		record["cooldowns"] = {}
-	bonds.call("_save", id, record)
+	bonds.call("_save", key, record)
 	if bonds.has_method("mark_met"):
-		bonds.call("mark_met", id)
+		bonds.call("mark_met", key)
 	return out
 
 
@@ -195,12 +196,13 @@ static func _neutral_mood(host: Object, pony: Node3D, id: String) -> String:
 	var impressions := store as Node
 	if not impressions.has_method("profile") or not impressions.has_method("commit"):
 		return "no impressions"
-	var before := _mood(impressions, id)
+	var key := PONY_ID.game_id(id)
+	var before := _mood(impressions, key)
 	if before.is_empty():
 		before = "neutral"
-	impressions.call("commit", id, {"mood": "neutral"},
+	impressions.call("commit", key, {"mood": "neutral"},
 		"unfplap-debug-mood:%s:%d" % [id, Time.get_ticks_usec()])
-	var after := _mood(impressions, id)
+	var after := _mood(impressions, key)
 	if after.is_empty():
 		after = "neutral"
 	return "%s -> %s" % [before, after]

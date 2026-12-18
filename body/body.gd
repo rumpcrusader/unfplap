@@ -113,10 +113,11 @@ static func set_shape_factory(factory: Callable) -> void:
 ## form on the body already bound. A replacement while a change is in progress is the change's own
 ## commit, so a consumer ask never retargets underneath it.
 static func for_id(id: String, node: Node3D, form: BodyForm.BodyForm = null) -> Self:
-	var ref: WeakRef = _by_id.get(id)
+	var key := PonyId.original_id(id.strip_edges())
+	var ref: WeakRef = _by_id.get(key)
 	var body: Self = ref.get_ref() as Self if ref != null else null
 	if body == null:
-		return Self.new(node, id, form)
+		return Self.new(node, key, form)
 	if node != null and body.presented_is(node):
 		if form != null:
 			body.apply_form(form)
@@ -282,7 +283,9 @@ func relationship_id() -> String:
 	if not is_instance_valid(_node):
 		return ""
 	var value: Variant = _node.get_meta("relationship_id", "")
-	return value if value is String else ""
+	if not value is String:
+		return ""
+	return PonyId.original_id(value)
 
 
 ## The current form; never null while the handle is constructed.

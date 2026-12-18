@@ -183,10 +183,10 @@ func run() -> void:
 	var director := FakeDirector.new()
 	var tts := FakeTts.new()
 	director.tts = tts
-	director.characters = {"rarity": {"profile": {
+	director.characters = {"charity": {"profile": {
 		"voice_status": "Ponese; no approved voice bank", "tts_speaker_id": -1}}}
 	var vocal := FakeVocal.new()
-	vocal._players = {"rarity": null, "applejack": "kept"}
+	vocal._players = {"charity": null, "applesack": "kept"}
 	director.vocal = vocal
 	director.add_child(vocal)
 	director.add_to_group("conversation_director")
@@ -199,9 +199,9 @@ func run() -> void:
 	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, "Progress", 0.0)
 	audio.vocal()
 	check(vocal.plays == 2, "the cooldown releases the next vocal")
-	check(not (vocal._players as Dictionary).has("rarity"),
+	check(not (vocal._players as Dictionary).has("charity"),
 		"the stale vocal cache slot for this act is dropped")
-	check((vocal._players as Dictionary).has("applejack"),
+	check((vocal._players as Dictionary).has("applesack"),
 		"another pony's vocal cache slot is untouched")
 	director.state = "speaking"
 	audio.tick(CATALOGUE.VOCAL_COOLDOWN_S, "Progress", 0.0)
@@ -228,7 +228,7 @@ func run() -> void:
 		"unmuting Ponese restores the voice player")
 
 	# A generated character voice is not a Ponese voice and is left alone.
-	director.characters = {"rarity": {"profile": {
+	director.characters = {"charity": {"profile": {
 		"voice_status": "character voice", "tts_speaker_id": 5}}}
 	C._set_value("mute_ponese_audio", true)
 	CHANGE.notify()

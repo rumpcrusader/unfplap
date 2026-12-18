@@ -158,7 +158,7 @@ Result:
 | Key | Meaning |
 |---|---|
 | `ok` | Whether the layer was written. |
-| `id` | The trimmed id the call used. |
+| `id` | The stable id the layer is keyed by. |
 | `source` | The trimmed provider id. |
 | `replaced` | True when this owner already had a layer for the id. |
 | `warnings` | Unknown keys and unknown list values; they still register. |
@@ -188,7 +188,8 @@ the base game's own gates still apply. A custom mare still needs the game's pony
 hybrid rig, a stable id, `pony_hips`, `MareBody`, and a hair skeleton plus `OpenPonyDock` for tail
 seating.
 
-A provider pack may register a base-game id to update defaults for everyone:
+A provider pack may register a base-game id to update defaults for everyone. Provider ids are the
+mod's stable ids; a game spelling is accepted and normalized:
 
 ```gdscript
 api.register_mare(self, {
@@ -219,7 +220,7 @@ Removes one layer this owner registered.
 | Key | Meaning |
 |---|---|
 | `ok` | False only for an invalid owner. |
-| `id` | The trimmed id the call used. |
+| `id` | The stable id the call resolved. |
 | `removed` | False when this owner had no layer for the id. |
 | `errors` | Present on an invalid owner. |
 
@@ -239,7 +240,7 @@ state.
 | Key | Meaning |
 |---|---|
 | `schema` | Description shape. |
-| `id` | The trimmed id the call used. |
+| `id` | The stable id the call resolved. |
 | `name` | The resolved display name. |
 | `known` | Built-in or registered. |
 | `registered` | At least one provider layer. |
@@ -253,6 +254,9 @@ state.
 | `cue_gap` | The effective cue gap, clamped. |
 | `aftercare_min` | The effective aftercare threshold, clamped. |
 | `smack_zone_radius` | The effective radius, non-negative. |
+
+`name` is the display label the game gives the id (a player's own Names label wins); the example
+keeps the original name and id for readability.
 
 ```gdscript
 {

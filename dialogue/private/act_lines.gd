@@ -5,6 +5,7 @@ extends RefCounted
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
 const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
 const UTTERANCE := preload("res://mods/unfplap/dialogue/utterance.gd")
@@ -395,7 +396,7 @@ func stop_oral_turn(pony_id: String) -> void:
 		return
 	if str(director.get("state")) == "idle":
 		return
-	if str(director.get("_current")) != pony_id:
+	if str(director.get("_current")) != PONY_ID.game_id(pony_id):
 		return
 	WORLD.director().interrupt()
 
@@ -430,9 +431,10 @@ func recent_lines() -> String:
 	if director == null or _live == null or not is_instance_valid(_live.pony):
 		return ""
 	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(_live.pony_id):
+	var game_id := PONY_ID.game_id(_live.pony_id)
+	if not characters is Dictionary or not (characters as Dictionary).has(game_id):
 		return ""
-	var entry: Variant = (characters as Dictionary)[_live.pony_id]
+	var entry: Variant = (characters as Dictionary)[game_id]
 	if not entry is Dictionary:
 		return ""
 	var spoken: Variant = (entry as Dictionary).get("spoken", [])
@@ -460,9 +462,10 @@ func last_spoken_at() -> float:
 	if director == null or _live == null:
 		return -1e9
 	var characters: Variant = director.get("characters")
-	if not characters is Dictionary or not (characters as Dictionary).has(_live.pony_id):
+	var game_id := PONY_ID.game_id(_live.pony_id)
+	if not characters is Dictionary or not (characters as Dictionary).has(game_id):
 		return -1e9
-	var entry: Variant = (characters as Dictionary)[_live.pony_id]
+	var entry: Variant = (characters as Dictionary)[game_id]
 	if not entry is Dictionary:
 		return -1e9
 	return float((entry as Dictionary).get("last_spoken_at", -1e9))

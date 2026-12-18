@@ -7,6 +7,7 @@ const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 
 ## The descriptor shape this build understands. A provider asking for a newer schema is rejected
@@ -156,7 +157,7 @@ static func register(owner_id: int, descriptor: Descriptor) -> TYPES.ProviderRes
 	var source := ""
 	var raw_id: Variant = block.get("id", "")
 	if raw_id is String:
-		id = str(raw_id).strip_edges()
+		id = PONY_ID.original_id(str(raw_id).strip_edges())
 		_check_id(id, errors)
 	else:
 		errors.append("id: expected a string")
@@ -259,7 +260,7 @@ static func set_profile(owner_id: int, source: String, id: String,
 		identity: Identity) -> TYPES.ProviderResult:
 	var warnings: Array[String] = []
 	var errors: Array[String] = []
-	var key := id.strip_edges()
+	var key := PONY_ID.original_id(id.strip_edges())
 	_check_id(key, errors)
 	_check_source(source, errors)
 	if owner_id == 0:
@@ -317,7 +318,7 @@ static func set_profile(owner_id: int, source: String, id: String,
 
 ## Remove only this owner's layer. Returns true when a layer was present.
 static func unregister(owner_id: int, id: String) -> bool:
-	var key := id.strip_edges()
+	var key := PONY_ID.original_id(id.strip_edges())
 	var list: Array = _layers.get(key, [])
 	for index: int in list.size():
 		var existing: Variant = list[index]
@@ -357,7 +358,7 @@ static func unregister_owner(owner_id: int) -> int:
 ## outranks this one and stays after a provider leaves.
 static func template_for(id: String) -> Profile:
 	var out: Dictionary = {}
-	var list: Array = _layers.get(id, [])
+	var list: Array = _layers.get(PONY_ID.original_id(id), [])
 	for layer: Variant in list:
 		if not layer is Dictionary:
 			continue
@@ -372,7 +373,7 @@ static func template_for(id: String) -> Profile:
 ## The merged provider placement block for one id, or an empty record.
 static func placement(id: String) -> Placement:
 	var out := Placement.new()
-	var list: Array = _layers.get(id, [])
+	var list: Array = _layers.get(PONY_ID.original_id(id), [])
 	for layer: Variant in list:
 		if not layer is Dictionary:
 			continue
@@ -388,7 +389,7 @@ static func placement(id: String) -> Placement:
 ## Provider display name for an id, preferring the most recently registered non-empty name.
 static func name_for(id: String) -> String:
 	var out := ""
-	var list: Array = _layers.get(id, [])
+	var list: Array = _layers.get(PONY_ID.original_id(id), [])
 	for layer: Variant in list:
 		if not layer is Dictionary:
 			continue
@@ -399,7 +400,8 @@ static func name_for(id: String) -> String:
 
 
 static func has(id: String) -> bool:
-	return _layers.has(id) and not (_layers[id] as Array).is_empty()
+	var key := PONY_ID.original_id(id)
+	return _layers.has(key) and not (_layers[key] as Array).is_empty()
 
 
 static func ids() -> Array[String]:
@@ -413,7 +415,7 @@ static func ids() -> Array[String]:
 ## Provider mod ids for one mare, in resolution order. One source appears once.
 static func sources(id: String) -> Array[String]:
 	var out: Array[String] = []
-	var list: Array = _layers.get(id, [])
+	var list: Array = _layers.get(PONY_ID.original_id(id), [])
 	for layer: Variant in list:
 		if not layer is Dictionary:
 			continue

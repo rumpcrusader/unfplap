@@ -13,6 +13,8 @@ static var L := preload("res://mods/unfplap/shared/log.gd").L("config/api")
 const UI := preload("res://mods/unfplap/config/ui/page.gd")
 const PLACEMENT := preload("res://mods/unfplap/config/placement.gd")
 const SIZES := preload("res://mods/unfplap/config/sizes.gd")
+## The stable-id boundary every configured id passes before it becomes a cast key.
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 ## Cross-mod provider layers, merged over the shipped roster.
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
@@ -594,39 +596,41 @@ func _load() -> void:
 ## kept for this generation and provider revision so a repeated lookup does not build a template
 ## again. An unknown id still does not join the cast.
 func char(id: String) -> TYPES.CharacterConfiguration:
+	var key := PONY_ID.original_id(id.strip_edges())
 	var stamp := _stamp()
-	var existing: Variant = _chars.get(id)
+	var existing: Variant = _chars.get(key)
 	if existing is TYPES.CharacterConfiguration:
 		var c := existing as TYPES.CharacterConfiguration
-		if int(_char_stamp.get(id, -1)) != stamp:
+		if int(_char_stamp.get(key, -1)) != stamp:
 			PROFILE.refresh_character(c, _read(), generation, PROVIDERS.revision, true)
-			_char_stamp[id] = stamp
+			_char_stamp[key] = stamp
 		return c
 	if _lookup_stamp != stamp:
 		_lookup.clear()
 		_lookup_stamp = stamp
-	var memo: Variant = _lookup.get(id)
+	var memo: Variant = _lookup.get(key)
 	if memo is TYPES.CharacterConfiguration:
 		return memo as TYPES.CharacterConfiguration
-	var made := PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
-		_placement_for(id), PROFILE.is_known(id), _placement_override_for(id))
-	_lookup[id] = made
+	var made := PROFILE.build_character(key, _read(), generation, PROVIDERS.revision,
+		_placement_for(key), PROFILE.is_known(key), _placement_override_for(key))
+	_lookup[key] = made
 	return made
 
 
 ## Add or refresh a live adult mare in the merged cast, then notify.
 func track(id: String) -> void:
-	if id.is_empty() or id == "anon" or id == "default":
+	var key := PONY_ID.original_id(id.strip_edges())
+	if key.is_empty() or key == "anon" or key == "default":
 		return
-	var existing: Variant = _chars.get(id)
+	var existing: Variant = _chars.get(key)
 	if existing is TYPES.CharacterConfiguration:
 		PROFILE.refresh_character(existing as TYPES.CharacterConfiguration, _read(), generation,
 			PROVIDERS.revision, true)
 	else:
-		_chars[id] = PROFILE.build_character(id, _read(), generation, PROVIDERS.revision,
-			_placement_for(id), true)
-	_char_stamp[id] = _stamp()
-	_lookup.erase(id)
+		_chars[key] = PROFILE.build_character(key, _read(), generation, PROVIDERS.revision,
+			_placement_for(key), true)
+	_char_stamp[key] = _stamp()
+	_lookup.erase(key)
 	CHANGE.notify()
 
 
@@ -701,7 +705,7 @@ func _placement_override_for(id: String) -> Callable:
 ## Register or replace one provider template for `owner`; the cross-mod API's one mutating call.
 func register_provider(owner: Node, descriptor: Dictionary) -> TYPES.ProviderResult:
 	var out := TYPES.ProviderResult.new()
-	out.id = str(descriptor.get("id", "")).strip_edges()
+	out.id = PONY_ID.original_id(str(descriptor.get("id", "")).strip_edges())
 	out.source = str(descriptor.get("source", "")).strip_edges()
 	if not is_instance_valid(owner) or not owner.is_inside_tree():
 		out.errors.append("owner: must be a valid Node inside the scene tree")
@@ -715,7 +719,7 @@ func register_provider(owner: Node, descriptor: Dictionary) -> TYPES.ProviderRes
 
 ## Remove one provider layer owned by `owner_id`.
 func unregister_provider(owner_id: int, id: String) -> bool:
-	var removed := PROVIDERS.unregister(owner_id, id)
+	var removed := PROVIDERS.unregister(owner_id, PONY_ID.original_id(id.strip_edges()))
 	if removed:
 		_on_providers_changed()
 	return removed
@@ -797,19 +801,21 @@ func _ui_context(debug_builder: Callable) -> Dictionary:
 ## One mare's staged form: the sparse preference, consent and participation blocks.
 func _save_character(id: String, preferences: Dictionary, consent: Dictionary,
 		participation: Dictionary) -> void:
+	var key := PONY_ID.original_id(id.strip_edges())
 	var data := _draft()
-	if PROFILE.preferences_match(preferences, PROFILE.default_preferences(id, data)):
-		data = PROFILE.reset_preferences(id, data)
+	if PROFILE.preferences_match(preferences, PROFILE.default_preferences(key, data)):
+		data = PROFILE.reset_preferences(key, data)
 	else:
-		data = PROFILE.save_preferences(id, preferences, data)
-	data = PROFILE.save_consent(id, consent, data)
-	data = PROFILE.save_participation(id, participation, data)
+		data = PROFILE.save_preferences(key, preferences, data)
+	data = PROFILE.save_consent(key, consent, data)
+	data = PROFILE.save_participation(key, participation, data)
 	_commit(data)
 
 
 ## Reset one mare's preference and participation overrides; consent stays a player choice.
 func _reset_character(id: String) -> void:
+	var key := PONY_ID.original_id(id.strip_edges())
 	var data := _draft()
-	data = PROFILE.reset_preferences(id, data)
-	data = PROFILE.reset_participation(id, data)
+	data = PROFILE.reset_preferences(key, data)
+	data = PROFILE.reset_participation(key, data)
 	_commit(data)

@@ -11,6 +11,7 @@ const CONSENT := preload("res://mods/unfplap/config/consent.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PONY_CONFIG := preload("res://world/population/pony_population_config.gd")
 const PROVIDERS := preload("res://mods/unfplap/config/providers.gd")
 
@@ -38,32 +39,48 @@ static var _identities: Dictionary = {}
 
 
 # ---------------------------------------------------------------- the base cast
-## Every id the base game's catalogue can spawn, in catalogue order.
+## Every id the base game's catalogue can spawn, in catalogue order and under the mod's stable
+## spelling.
 static func catalogue_ids() -> Array[String]:
 	var out: Array[String] = []
 	for key: Variant in _game_catalogue().keys():
-		out.append(str(key))
+		var id := PONY_ID.original_id(str(key))
+		if not out.has(id):
+			out.append(id)
 	return out
 
 
-## The display name the base game gives a pony: her scene identity's own name, or the game's
-## fallback. The mod never renames a base mare.
+## The display name the base game gives a pony: the game's Names table (a player's own label wins
+## there) over her scene identity's name, then the game's fallback. The mod never renames a base
+## mare.
 static func pony_display_name(id: String) -> String:
-	var identity := _scene_identity(id)
+	var key := PONY_ID.game_id(id)
+	var names := _names_node()
+	if names != null and names.has_method("display_name"):
+		var label := str(names.call("display_name", key)).strip_edges()
+		if not label.is_empty():
+			return label
+	var identity := _scene_identity(key)
 	if identity != null:
 		var name := str(identity.get("display_name")).strip_edges()
 		if not name.is_empty():
 			return name
-	return PONY_CONFIG.pony_name(id)
+	return PONY_CONFIG.pony_name(key)
 
 
 ## Whether the base game marks the id as an adult mare: an identity is present, she is not a filly
 ## and not a stallion. A provider id outside the catalogue is never a base mare.
 static func pony_is_adult_mare(id: String) -> bool:
-	var identity := _scene_identity(id)
+	var identity := _scene_identity(PONY_ID.game_id(id))
 	if identity == null or identity.get("race") == null:
 		return false
 	return not bool(identity.get("filly")) and not bool(identity.get("stallion"))
+
+
+## The game's Names autoload, or null before the tree exists.
+static func _names_node() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Names") if tree != null else null
 
 
 ## The identity resource a pony's scene carries, read from the scene state so the scene is never
@@ -93,7 +110,8 @@ static func _game_catalogue() -> Dictionary:
 
 ## Whether the mod knows the id: a base adult mare, a shipped template or a provider mare.
 static func is_known(id: String) -> bool:
-	return pony_is_adult_mare(id) or TEMPLATES.has(id) or PROVIDERS.has(id)
+	var key := PONY_ID.original_id(id)
+	return pony_is_adult_mare(key) or TEMPLATES.has(key) or PROVIDERS.has(key)
 
 
 ## The base cast: every adult mare in the game's catalogue with a shipped profile, in alphabetical
@@ -130,17 +148,18 @@ static func template_for(id: String, data: Dictionary) -> Dictionary:
 ## Merge for `template_for`: the built-in template, then provider layers, then the saved player
 ## differences. Provider layers are process state, so tests that register one reset it.
 static func merge_chain(base: Dictionary, characters: Dictionary, id: String) -> Dictionary:
+	var key := PONY_ID.original_id(id)
 	var selected: Dictionary = base.duplicate(true)
 	# A known mare's whole template is the base for provider and player layers, so removing a
 	# saved override returns to her shipped template instead of the global default.
-	var character_default: Variant = TEMPLATES.get(id, {})
+	var character_default: Variant = TEMPLATES.get(key, {})
 	if character_default is Dictionary and not (character_default as Dictionary).is_empty():
 		selected = DOCUMENT.merge(selected, character_default)
-	var provided := PROVIDERS.template_for(id)
+	var provided := PROVIDERS.template_for(key)
 	if not provided.is_empty():
 		selected = DOCUMENT.merge(selected, provided.to_dict())
-	if characters.has(id):
-		var over: Variant = characters[id]
+	if characters.has(key):
+		var over: Variant = characters[key]
 		if over is Dictionary:
 			selected = DOCUMENT.merge(selected, over)
 	selected["preferences"] = PREFERENCES.resolve(selected.get("preferences", {}))
@@ -539,7 +558,7 @@ static func pose(id: String, pose_id: String, data: Dictionary) -> Dictionary:
 ## player override; `fit_id` picks the body-fit row, and an empty value falls back to `id`.
 static func placement_default(id: String, fit_id: String, values: Dictionary,
 		declared: Dictionary) -> Dictionary:
-	var key := fit_id if not fit_id.is_empty() else id
+	var key := PONY_ID.original_id(fit_id if not fit_id.is_empty() else id)
 	var base := PLACEMENT.sanitize(values, declared)
 	# The id is an opaque key, not a path segment: a provider id may contain a dot.
 	var shipped_block: Dictionary = SHIPPED_DATA.characters_block("anatomy.placement")
@@ -555,29 +574,31 @@ static func placement_default(id: String, fit_id: String, values: Dictionary,
 ## the global default. The override is keyed by her stable id, so a changed body keeps her edit.
 static func placement(id: String, fit_id: String, data: Dictionary, values: Dictionary,
 		declared: Dictionary) -> Dictionary:
-	var base := placement_default(id, fit_id, values, declared)
+	var key := PONY_ID.original_id(id)
+	var base := placement_default(key, fit_id, values, declared)
 	var anatomy: Variant = data.get("anatomy", {})
 	if not anatomy is Dictionary:
 		return base
 	var placement_block: Variant = (anatomy as Dictionary).get("placement", {})
 	if not placement_block is Dictionary:
 		return base
-	var over: Variant = (placement_block as Dictionary).get(id, {})
+	var over: Variant = (placement_block as Dictionary).get(key, {})
 	return PLACEMENT.merge(base, over)
 
 
 static func placement_has_override(id: String, fit_id: String, data: Dictionary,
 		values: Dictionary, declared: Dictionary) -> bool:
+	var key := PONY_ID.original_id(id)
 	var anatomy: Variant = data.get("anatomy", {})
 	if not anatomy is Dictionary:
 		return false
 	var placement_block: Variant = (anatomy as Dictionary).get("placement", {})
 	if not placement_block is Dictionary:
 		return false
-	var over: Variant = (placement_block as Dictionary).get(id, {})
+	var over: Variant = (placement_block as Dictionary).get(key, {})
 	if not over is Dictionary or (over as Dictionary).is_empty():
 		return false
-	var base := placement_default(id, fit_id, values, declared)
+	var base := placement_default(key, fit_id, values, declared)
 	return not PLACEMENT.same(PLACEMENT.merge(base, over), base)
 
 
@@ -589,9 +610,10 @@ static func anon_placement(values: Dictionary, declared: Dictionary) -> Dictiona
 ## Store only the keys that differ from the mare's default. An empty diff removes the override.
 static func save_placement(id: String, placement_values: Dictionary, fit_id: String,
 		data: Dictionary, values: Dictionary, declared: Dictionary) -> Dictionary:
-	if id.is_empty() or id == "default" or id == "anon":
+	var key := PONY_ID.original_id(id)
+	if key.is_empty() or key == "default" or key == "anon":
 		return data
-	var base := placement_default(id, fit_id, values, declared)
+	var base := placement_default(key, fit_id, values, declared)
 	var current := PLACEMENT.sanitize(placement_values, base)
 	var over := PLACEMENT.diff(current, base)
 	var anatomy: Variant = data.get("anatomy", {})
@@ -599,9 +621,9 @@ static func save_placement(id: String, placement_values: Dictionary, fit_id: Str
 	var placement_block: Variant = block.get("placement", {})
 	var rows: Dictionary = placement_block if placement_block is Dictionary else {}
 	if over.is_empty():
-		rows.erase(id)
+		rows.erase(key)
 	else:
-		rows[id] = over
+		rows[key] = over
 	if rows.is_empty():
 		block.erase("placement")
 	else:
@@ -650,18 +672,19 @@ static func refresh_character(c: TYPES.CharacterConfiguration, data: Dictionary,
 
 static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Dictionary,
 		generation: int, revision: int, known: bool) -> void:
-	var template := template_for(id, data)
-	var identity := profile_identity(id, data, generation, revision)
+	var key := PONY_ID.original_id(id)
+	var template := template_for(key, data)
+	var identity := profile_identity(key, data, generation, revision)
 	var poses: Dictionary = template.get("poses", {})
-	c._id = id
-	c._name = character_name(id)
+	c._id = key
+	c._name = character_name(key)
 	c._known = known
-	c._default = id == "default"
-	c._sources = PROVIDERS.sources(id)
+	c._default = key == "default"
+	c._sources = PROVIDERS.sources(key)
 	c._has_assertion = identity.has("eligible")
 	c._eligible = bool(identity.get("eligible", false))
 	c._preferences = PREFERENCES.resolve(template.get("preferences", {}))
-	c._consent = consent(id, data, generation, revision)
+	c._consent = consent(key, data, generation, revision)
 	c._identity = identity
 	c._participation = identity.get("participation", {})
 	var built: Dictionary[String, Dictionary] = {}
@@ -670,8 +693,8 @@ static func fill_character(c: TYPES.CharacterConfiguration, id: String, data: Di
 		built[pose_id] = row if row is Dictionary else {}
 	c._poses = built
 	c._placement = c.placement_for("")
-	c._cue_gap = cue_gap(id, data)
-	c._aftercare_min = aftercare_min(id, data)
+	c._cue_gap = cue_gap(key, data)
+	c._aftercare_min = aftercare_min(key, data)
 	c._smack_zone_radius = maxf(0.0, float(template.get("smack_zone_radius", 0.035)))
 	c._raw = template
 

@@ -37,6 +37,7 @@ SHIPPED_DOCUMENT_NAME = re.compile(
 TEST_FILE_READS = {
     "tests/config/test_document.gd": "the two player files it writes",
     "tests/config/test_file.gd": "the player file it writes",
+    "tests/config/test_identity_boundary.gd": "the shipped tree it guards for game ids",
     "tests/test_api.gd": "docs/api.md",
     "tests/poses/assets/test_bake.gd": "the shipped standing asset bytes",
     "tests/poses/transitions/test_edges.gd": "the pose edge JSON fixtures",

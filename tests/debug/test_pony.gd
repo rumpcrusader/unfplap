@@ -173,7 +173,7 @@ func _fixture(pony_name: String, stage := "acquaintance") -> Fixture:
 	fixture.relation.bonds = fixture.bonds
 	fixture.pony.set_meta("relationship_runtime", fixture.relation)
 	root.add_child(fixture.relation)
-	(fixture.bonds as FakeBonds).records["applejack"] = {
+	(fixture.bonds as FakeBonds).records["applesack"] = {
 		"stage": stage, "familiarity": 10.0, "trust": 5.0, "together_s": 30.0,
 		"plan": {"kind": "date"}, "offer": {"kind": "dating"},
 		"cooldowns": {"boundary": 10.0, "dating": 20.0, "outing": 30.0},
@@ -271,7 +271,7 @@ func _check_sex_ready() -> void:
 	var stranger := _fixture("Applejack", "acquaintance")
 	var toast := DEBUG_PONY.sex_ready(stranger.host, stranger.pony)
 	check(toast == "Sex ready for Applejack.", "a raised stranger toasts the qualifying line")
-	var row: Dictionary = (stranger.bonds as FakeBonds).records["applejack"]
+	var row: Dictionary = (stranger.bonds as FakeBonds).records["applesack"]
 	check(str(row.get("stage", "")) == "dating", "the saved record is dating")
 	check((stranger.bonds as FakeBonds).saves == 1, "the record is written once")
 	check((stranger.bonds as FakeBonds).met == 1, "the record marks her met")
@@ -286,7 +286,7 @@ func _check_sex_ready_kept() -> void:
 	for stage: String in ["dating", "engaged", "married"]:
 		var fixture := _fixture("Applejack", stage)
 		var toast := DEBUG_PONY.sex_ready(fixture.host, fixture.pony)
-		check(str((fixture.bonds as FakeBonds).records["applejack"].get("stage", "")) == stage,
+		check(str((fixture.bonds as FakeBonds).records["applesack"].get("stage", "")) == stage,
 			"%s stays in the saved record" % stage)
 		check(toast == "Sex ready for Applejack.", "%s still toasts ready" % stage)
 		fixture.clear()
@@ -295,10 +295,10 @@ func _check_sex_ready_kept() -> void:
 func _check_sex_ready_floors() -> void:
 	var fixture := _fixture("Applejack", "acquaintance")
 	var bonds := fixture.bonds as FakeBonds
-	bonds.records["applejack"]["familiarity"] = 200.0
-	fixture.impressions.moods["applejack"] = "annoyed"
+	bonds.records["applesack"]["familiarity"] = 200.0
+	fixture.impressions.moods["applesack"] = "annoyed"
 	DEBUG_PONY.sex_ready(fixture.host, fixture.pony)
-	var row: Dictionary = bonds.records["applejack"]
+	var row: Dictionary = bonds.records["applesack"]
 	check(float(row.get("familiarity", 0.0)) == 200.0, "a familiarity above the floor is kept")
 	check(float(row.get("trust", 0.0)) == DEBUG_PONY.TRUST_FLOOR, "the trust floor is applied")
 	check(float(row.get("together_s", 0.0)) == DEBUG_PONY.TOGETHER_FLOOR_S,
@@ -310,7 +310,7 @@ func _check_sex_ready_floors() -> void:
 	check(not cooldowns.has("dating"), "the dating cooldown is erased")
 	check(cooldowns.has("outing"), "other cooldowns are kept")
 	check(fixture.impressions.commits.size() == 1, "one neutral impression is committed")
-	check(str(fixture.impressions.moods["applejack"]) == "neutral", "the mood is neutral")
+	check(str(fixture.impressions.moods["applesack"]) == "neutral", "the mood is neutral")
 	fixture.clear()
 
 

@@ -475,18 +475,18 @@ func _check_director_and_story() -> void:
 	WORLD.unbind()
 	var context := FakeContext.new()
 	var impressions := FakeImpressions.new()
-	impressions.profiles["rarity"] = {"mood": "happy"}
+	impressions.profiles["charity"] = {"mood": "happy"}
 	var journal := FakeStory.new()
 	var store := FakeStoryStore.new()
 	store.rows = [{"id": "1", "kind": "say", "text": "hello", "speaker": "player",
-		"listener": "rarity"}]
-	store.seen = [{"id": "2", "kind": "say", "text": "again", "speaker": "rarity",
+		"listener": "charity"}]
+	store.seen = [{"id": "2", "kind": "say", "text": "again", "speaker": "charity",
 		"listener": "player"}]
 	journal.store = store
 	context.story = journal
 	context.impressions = impressions
 	context.events = [{"id": "e1", "kind": "intimacy", "text": "one"}]
-	context.state = {"bond_levels": {"rarity": {"friendship": 3, "love": 0}}}
+	context.state = {"bond_levels": {"charity": {"friendship": 3, "love": 0}}}
 	root.add_child(context)
 	root.add_child(impressions)
 
@@ -494,7 +494,7 @@ func _check_director_and_story() -> void:
 	game.world_context = context
 	root.add_child(game)
 	var director := FakeDirector.new()
-	director.characters = {"fluttershy": {"profile": {
+	director.characters = {"flustershy": {"profile": {
 		"voice_status": "character voice", "tts_speaker_id": 5}}}
 	director.add_to_group("conversation_director")
 	root.add_child(director)
@@ -541,7 +541,7 @@ func _check_director_and_story() -> void:
 		"the model config is the director's own section")
 	check(model.status_path == "user://llm.json", "the model status path is the director's")
 	view.prepare_vocal("rarity")
-	check(vocal.prepared == ["rarity"], "the vocal cache prepares for her id")
+	check(vocal.prepared == ["charity"], "the vocal cache prepares in the game's spelling")
 
 	check(view.world_context() == context, "the view reads the bound world's context")
 	view.record_event("intimacy", "a line", ["rarity"], ["rarity"], "e2", "town")
@@ -569,7 +569,7 @@ func _check_director_and_story() -> void:
 
 	tts.live = true
 	var facts: VOICE.Facts = view.voice_facts("fluttershy", true)
-	check(facts.profile == director.characters["fluttershy"]["profile"],
+	check(facts.profile == director.characters["flustershy"]["profile"],
 		"the voice facts carry the director's profile")
 	check(facts.server and facts.tts_enabled and facts.global_mode == "auto",
 		"the voice facts carry the server, the switch and the TTS mode")
@@ -588,7 +588,7 @@ func _check_director_and_story() -> void:
 	check(found.size() == 1 and found[0].text == "hello", "a stored line is a typed row")
 	var seen := story.witnessed("rarity", 24, 0, ["say"])
 	check(seen.size() == 1 and seen[0].id == "2", "a witnessed line is a typed row")
-	check(story.line_text(found[0], "rarity", true) == "1:rarity:true",
+	check(story.line_text(found[0], "rarity", true) == "1:charity:true",
 		"the line text is the journal's own")
 	check(story.events("rarity", 10).size() == 1, "the context's events are read")
 
@@ -627,10 +627,10 @@ func _check_relationship_mods_affection() -> void:
 	var runtime := FakeRelationRuntime.new()
 	var bonds := FakeBonds.new()
 	runtime.bonds = bonds
-	runtime.ladders["rarity"] = {"friendship": {"name": "close", "level": 3},
+	runtime.ladders["charity"] = {"friendship": {"name": "close", "level": 3},
 		"love": {"name": "dating", "level": 2}}
 	root.add_child(runtime)
-	bonds.rows["rarity"] = {"stage": "dating", "experiences": {"first": 1}, "affection": 7}
+	bonds.rows["charity"] = {"stage": "dating", "experiences": {"first": 1}, "affection": 7}
 	bonds.anger_now = 40.0
 	var pony := FIXTURE.FakeBody.new()
 	root.add_child(pony)
@@ -667,10 +667,10 @@ func _check_relationship_mods_affection() -> void:
 	check(relations.welcomes(bonds, "rarity", "kiss"), "the store's welcome answers")
 	check(not relations.welcomes(bonds, "rarity", "smack"), "another kind is not welcomed")
 	check(is_equal_approx(relations.day(bonds), 12.5), "the store's day is read")
-	check(relations.mark_met(bonds, "rarity") and bonds.met == ["rarity"],
+	check(relations.mark_met(bonds, "rarity") and bonds.met == ["charity"],
 		"the met mark reaches the store")
 	relations.request_space("rarity")
-	check(bonds.spaces == ["rarity"], "the space request reaches the store")
+	check(bonds.spaces == ["charity"], "the space request reaches the store")
 
 	var existing: Node = root.get_node_or_null("Mods")
 	if existing != null:

@@ -56,6 +56,16 @@ func _check_registration() -> void:
 		"the replacement wins")
 	check(C.char("layer_mare").sources == ["pack_a"], "the source is not duplicated")
 
+	# A provider may name the game's spelling; the layer and its reported id are the stable id.
+	var alias := C.register_provider(_owner, {"id": "charity", "source": "alias_pack",
+		"preferences": {"intensity": "soft"}})
+	check(alias.ok and alias.id == "rarity", "a game spelling registers under the stable id")
+	check(C.char("rarity").sources == ["alias_pack"],
+		"the stable id finds the alias layer")
+	check(C.unregister_provider(_owner.get_instance_id(), "charity"),
+		"a game spelling unregisters the stable layer")
+	check(not PROVIDERS.has("rarity"), "the alias layer is gone")
+
 
 func _check_stacking() -> void:
 	var second := Node.new()

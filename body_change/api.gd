@@ -121,7 +121,7 @@ func installed_character_ids() -> Array[String]:
 		if not is_instance_valid(source) or not source.is_active():
 			continue
 		for raw: String in source.installed_character_ids():
-			var id := raw.strip_edges()
+			var id := PONY_ID.original_id(raw.strip_edges())
 			if not id.is_empty() and not out.has(id):
 				out.append(id)
 	return out

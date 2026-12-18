@@ -18,6 +18,13 @@ const STYLE := preload("res://world/ui/menu_style.gd")
 ## sections.
 const GENERAL_TAIL := ["debug_mode"]
 
+## Native pages the injected tab hides and watches, including the Names page and the Mods warning
+## card outside the scroll; any native tab can show one without a sidebar press reaching the mod.
+const NATIVE_PAGES := [
+	"_scroll", "provider", "prompts", "names_page", "feedback_notes", "controls_map",
+	"_mods_warning",
+]
+
 ## The page's builder requires a live callback; the caller connects the handler it switches with.
 static var _unbound := func() -> void: pass
 
@@ -513,11 +520,7 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 	for tab: Variant in tabs:
 		if tab is Button:
 			(tab as Button).pressed.connect(func() -> void: _hide_settings_tab(page))
-	for key: String in ["_scroll", "provider", "prompts", "feedback_notes", "controls_map"]:
-		var native_page: Variant = page.get(key)
-		if native_page is CanvasItem:
-			(native_page as CanvasItem).visibility_changed.connect(
-				func() -> void: _native_settings_shown(page))
+	_watch_native_pages(page)
 	page.set_meta("unfplap_tab", true)
 	page.set_meta("unfplap_ui", ui)
 	page.set_meta("unfplap_button", button)
@@ -617,7 +620,7 @@ static func _show_settings_tab(page: Node) -> void:
 			if tab is Button:
 				(tab as Button).set_pressed_no_signal(false)
 	(button as Button).set_pressed_no_signal(true)
-	_settings_page_redraw(page)
+	WIDGETS.redraw(page)
 	_switch_guard = false
 
 
@@ -632,23 +635,33 @@ static func _hide_settings_tab(page: Node) -> void:
 		(button as Button).set_pressed_no_signal(false)
 
 
+## Watch every native page: the game can show one from its own tab handler or a direct show call,
+## and the injected panel must drop whenever any of them appears.
+static func _watch_native_pages(page: Node) -> void:
+	for key: String in NATIVE_PAGES:
+		var native_page: Variant = page.get(key)
+		if native_page is CanvasItem:
+			(native_page as CanvasItem).visibility_changed.connect(
+				func() -> void: _native_settings_shown(page))
+
+
 static func _native_settings_shown(page: Node) -> void:
 	if _switch_guard or not is_instance_valid(page):
 		return
 	var ui: Variant = page.get_meta("unfplap_ui")
 	if not ui is Control or not (ui as Control).visible:
 		return
-	for key: String in ["_scroll", "provider", "prompts", "feedback_notes", "controls_map"]:
+	for key: String in NATIVE_PAGES:
 		var native_page: Variant = page.get(key)
 		if native_page is CanvasItem and (native_page as CanvasItem).visible:
 			_hide_settings_tab(page)
 			return
 
 
-## The game's Mods warning card sits in the content column outside the scroll, so it hides with the
-## native pages rather than staying above the injected tab.
+## The game's native pages, the Mods warning card included, share the injected tab's visibility
+## switch so no native content can stay above it.
 static func _set_native_settings_visible(page: Node, value: bool) -> void:
-	for key: String in ["_scroll", "provider", "prompts", "feedback_notes", "controls_map", "_mods_warning"]:
+	for key: String in NATIVE_PAGES:
 		var native_page: Variant = page.get(key)
 		if native_page is CanvasItem:
 			(native_page as CanvasItem).visible = value
@@ -717,12 +730,6 @@ static func _settings_page_icon(page: Node, kind: String) -> Texture2D:
 	if icon is Texture2D:
 		return icon
 	return null
-
-
-## Ask the game's settings page to repaint; nothing happens without its own redraw.
-static func _settings_page_redraw(page: Node) -> void:
-	if is_instance_valid(page) and page.has_method("_redraw"):
-		page.call("_redraw")
 
 
 ## Set the picture on one of the game's menu icons; a control without the field is left alone.

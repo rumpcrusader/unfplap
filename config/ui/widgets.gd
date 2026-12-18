@@ -290,7 +290,7 @@ static func store(ctx: Dictionary, setting: TYPES.Declaration, value: Variant,
 
 ## Canvas hosts (the title screen, the pause menu) draw on demand, so an edit asks for a repaint.
 static func redraw(page: Node) -> void:
-	if is_instance_valid(page) and page.has_method("redraw"):
+	if is_instance_valid(page):
 		_settings_page_redraw(page)
 
 

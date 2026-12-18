@@ -7,23 +7,47 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const SETTINGS_UI := preload("res://mods/unfplap/config/ui/page.gd")
+const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
 const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const TABLE := preload("res://mods/unfplap/debug/table.gd")
 
 
-## The native pages the injected tab hides. The Mods warning card is the one outside the scroll.
+## A stand-in for the game's menu icon, which carries a kind field.
+class FakeIcon extends Control:
+	var kind := ""
+
+
+## The native pages the injected tab hides. The Mods warning card is the one outside the scroll;
+## the title, icon, tabs and repaint stand in for the game page's own switch controls.
 class FakeNativePage extends Node:
 	var _scroll := Control.new()
 	var provider := Control.new()
 	var prompts := Control.new()
+	var names_page := Control.new()
 	var feedback_notes := Control.new()
 	var controls_map := Control.new()
 	var _mods_warning := Control.new()
+	var _tab_title := Label.new()
+	var _tab_icon := FakeIcon.new()
+	var _tabs: Array = []
+	var _redraws := 0
 
 	func _init() -> void:
-		for control: Control in [_scroll, provider, prompts, feedback_notes, controls_map, _mods_warning]:
+		for control: Control in [_scroll, provider, prompts, names_page, feedback_notes, controls_map, _mods_warning, _tab_title, _tab_icon]:
 			add_child(control)
+
+	func _redraw() -> void:
+		_redraws += 1
+
+	func show_native_names() -> void:
+		_scroll.visible = false
+		provider.visible = false
+		prompts.visible = false
+		feedback_notes.visible = false
+		controls_map.visible = false
+		_mods_warning.visible = false
+		names_page.visible = true
 
 
 func run() -> void:
@@ -34,21 +58,70 @@ func run() -> void:
 	_check_anatomy_gate()
 	_check_section_folding()
 	_check_native_pages_hidden()
+	_check_settings_tab_switch()
+	_check_redraw()
 	if failures == 0:
 		print("CONFIG_UI_PASS")
 	finish()
 
 
-## The Unfplap tab hides every native page, the game's Mods warning card included; showing the
-## native pages brings them all back together.
+## The Unfplap tab hides every native page, the game's Names page and Mods warning card included;
+## showing the native pages brings them all back together.
 func _check_native_pages_hidden() -> void:
 	var page := FakeNativePage.new()
 	SETTINGS_UI._set_native_settings_visible(page, false)
 	check(not page._scroll.visible and not page.provider.visible and not page.prompts.visible \
-		and not page.feedback_notes.visible and not page.controls_map.visible \
-		and not page._mods_warning.visible, "the unfplap tab hides every native page")
+		and not page.names_page.visible and not page.feedback_notes.visible \
+		and not page.controls_map.visible and not page._mods_warning.visible,
+		"the unfplap tab hides every native page")
 	SETTINGS_UI._set_native_settings_visible(page, true)
-	check(page._scroll.visible and page._mods_warning.visible, "native pages come back together")
+	check(page._scroll.visible and page.provider.visible and page.prompts.visible \
+		and page.names_page.visible and page.feedback_notes.visible \
+		and page.controls_map.visible and page._mods_warning.visible,
+		"native pages come back together")
+	page.free()
+
+
+## The injected tab and the native Names tab hand the page over in both directions: Unfplap hides
+## the Names page, and showing Names drops the injected panel instead of overlapping it.
+func _check_settings_tab_switch() -> void:
+	var page := FakeNativePage.new()
+	root.add_child(page)
+	var ui := Control.new()
+	var button := Button.new()
+	ui.visible = false
+	button.toggle_mode = true
+	page.add_child(ui)
+	page.add_child(button)
+	page.set_meta("unfplap_ui", ui)
+	page.set_meta("unfplap_button", button)
+	page.show_native_names()
+	SETTINGS_UI._watch_native_pages(page)
+	button.pressed.connect(func() -> void: SETTINGS_UI._show_settings_tab(page))
+	button.pressed.emit()
+	check(ui.visible and button.button_pressed and not page.names_page.visible,
+		"the unfplap tab hides the native Names page")
+	check(page._tab_title.text == "Unfplap" and page._tab_icon.kind == "heart",
+		"the unfplap tab takes the page title and icon")
+	check(page._redraws == 1, "switching to unfplap asks the page to repaint")
+	page.names_page.visible = true
+	check(not ui.visible and not button.button_pressed and page.names_page.visible,
+		"showing the native Names page drops the unfplap tab")
+	button.pressed.emit()
+	check(ui.visible and button.button_pressed and not page.names_page.visible,
+		"the unfplap tab can be opened again after Names")
+	check(page._redraws == 2, "switching back to unfplap repaints again")
+	page.free()
+
+
+## The shared repaint helper asks the game page's own private redraw method, which exists even
+## though the page exposes its repaint callback as a property rather than a method of that name.
+func _check_redraw() -> void:
+	var page := FakeNativePage.new()
+	WIDGETS.redraw(page)
+	check(page._redraws == 1, "the shared redraw calls the page's own repaint")
+	WIDGETS.redraw(null)
+	check(page._redraws == 1, "the shared redraw ignores a missing page")
 	page.free()
 
 

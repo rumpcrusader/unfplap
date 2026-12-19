@@ -558,6 +558,19 @@ func run() -> void:
 		MODEL.Side.RIGHT)
 	check(left_shoulder != null and right_shoulder != null,
 		"the standing path resolves both shoulder bones")
+	var shoulder_candidate: MODEL.Candidate = standing_path.call("shoulder_candidate",
+		MODEL.Side.LEFT)
+	check(shoulder_candidate != null and shoulder_candidate.radius > 0.0,
+		"the standing reach uses the fitted shoulder sphere")
+	if shoulder_candidate != null:
+		check(shoulder_candidate.center.is_finite()
+			and shoulder_candidate.normal.length() > 0.99,
+			"the shoulder reach sphere carries a posed centre and normal")
+		check(shoulder_candidate.point.distance_to(shoulder_candidate.center
+			+ shoulder_candidate.normal * shoulder_candidate.radius) < 0.001,
+			"the shoulder reach target sits on its fitted sphere")
+		check(shoulder_candidate.finger.dot(-stand_pony.basis.z.normalized()) > 0.99,
+			"the shoulder reach fingers keep pointing forward")
 	if left_shoulder != null and right_shoulder != null:
 		check(left_shoulder.palm.x < 0.0 and right_shoulder.palm.x > 0.0,
 			"the standing shoulder points sit on their own sides")
@@ -803,6 +816,19 @@ func run() -> void:
 	check(sphere_frame.is_finite(), "the engine frames a fitted sphere candidate")
 	check(near((sphere_frame.origin - sphere_path.center).length(), 0.22, 0.006),
 		"the palm sits one hover above the fitted sphere")
+	var anchor_candidate := MODEL.Candidate.new()
+	anchor_candidate.point = sphere_path.point
+	anchor_candidate.center = sphere_path.center
+	anchor_candidate.radius = sphere_path.radius
+	anchor_candidate.normal = Vector3.UP
+	anchor_candidate.finger = Vector3.FORWARD
+	anchor_candidate.mode = "palm"
+	anchor_candidate.roll = 0.0
+	var anchor_frame: Transform3D = engine.call("anchor_frame", MODEL.Side.LEFT,
+		anchor_candidate, 0.02, 0.016, "reach:left")
+	check(anchor_frame.is_finite(), "the reach anchor frame builds from a fitted sphere")
+	check(near((anchor_frame.origin - sphere_path.center).length(), 0.22, 0.006),
+		"the reach anchor palm sits one clearance above the fitted sphere")
 	var state := MODEL.ContactState.new()
 	var first_smooth: MODEL.ContactState = engine.call("_smooth_precise", state,
 		Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.01, 0.0), Vector3.UP, 0.016, context)

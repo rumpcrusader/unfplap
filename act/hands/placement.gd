@@ -13,6 +13,7 @@ const PALM_CONTACT_SOURCE_HITS := 2
 var _states: Dictionary[String, MODEL.ContactState] = {}
 var _last: Dictionary[String, Transform3D] = {}
 var _debug: Dictionary[String, MODEL.DebugState] = {}
+var _anchor_context := MODEL.CaressContext.new()
 
 
 ## Pure palm clearance: the setting distance scaled by the pony's body scale.
@@ -61,6 +62,33 @@ func coat_frame(body: Body, side: MODEL.Side, point: Vector3, outward_hint: Vect
 		maxf(context.delta, 0.001), context)
 	return HAND.place(smoothed.point, smoothed.normal, finger, MODEL.side_key(side), "palm", 0.0,
 		clearance)
+
+
+## Sphere-anchored palm placement for the shoulder reach: no coat surface or hull query. `key`
+## names its smoothing state so the reach and the caress never share one hand's contact record.
+func anchor_frame(side: MODEL.Side, candidate: MODEL.Candidate, clearance: float, delta: float,
+		key := "") -> Transform3D:
+	if candidate == null or not candidate.point.is_finite():
+		return _last_or_invalid(side)
+	var point := candidate.point
+	var normal := candidate.normal
+	if normal.length_squared() < 0.5:
+		normal = Vector3.UP
+	normal = normal.normalized()
+	var contact := point
+	if candidate.center.is_finite() and candidate.radius > 0.0:
+		var direction := point - candidate.center
+		if direction.length_squared() > 0.000001:
+			contact = candidate.center + direction.normalized() * candidate.radius
+	var state_key := key if not key.is_empty() else MODEL.side_key(side)
+	var smooth_delta := maxf(delta, 0.001)
+	_anchor_context.delta = smooth_delta
+	_anchor_context.contact_smooth = MODEL.CONTACT_SMOOTH_S
+	_anchor_context.normal_deg_s = MODEL.PALM_NORMAL_DEG_S
+	var smoothed := _smooth_precise(_state(state_key), point, contact, normal,
+		smooth_delta, _anchor_context)
+	return HAND.place(smoothed.point, smoothed.normal, candidate.finger,
+		MODEL.side_key(side), candidate.mode, candidate.roll, clearance)
 
 
 func debug_state(side: MODEL.Side) -> MODEL.DebugState:

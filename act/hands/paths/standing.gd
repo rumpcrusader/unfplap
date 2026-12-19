@@ -7,6 +7,9 @@ const CARESS_RUMP_LEAN := 0.5
 
 var _last_centres: Dictionary = {}
 var _last_normals: Dictionary = {}
+## One reusable reach target per hand, refreshed from the fitted shoulder sphere each tick.
+var _shoulder_candidates: Dictionary = {}
+var _shoulder_skinned := Coat.SkinnedPrimitive.new()
 
 
 func candidates(hand_side: MODEL.Side,
@@ -143,6 +146,46 @@ func _procedural_candidate(hand_side: MODEL.Side,
 	return candidate
 
 
+## The reach hand's shoulder contact: the fitted shoulder sphere on the marked-area chain, or
+## the shoulder bone point without a mesh scan when a remapped coat rejects the fit.
+func shoulder_candidate(side: MODEL.Side) -> MODEL.Candidate:
+	if side == MODEL.Side.NONE:
+		return null
+	var body := _body()
+	if body == null:
+		return null
+	var key := MODEL.side_key(side)
+	var out: MODEL.Candidate = _shoulder_candidates.get(key)
+	if out == null:
+		out = MODEL.Candidate.new()
+		_shoulder_candidates[key] = out
+	out.mode = "palm"
+	out.finger = -body.basis().z.normalized()
+	out.oval_x = Vector3.RIGHT
+	out.oval_y = Vector3.UP
+	out.exact = false
+	var path := _path_for(side)
+	var anchor: PATH.Anchor = path.anchor_by_id("shoulder") if path != null else null
+	if anchor != null:
+		Coat.skin_primitive_into(anchor.bound, _shoulder_skinned)
+		if _shoulder_skinned.position.is_finite() and _shoulder_skinned.radius > 0.0:
+			out.point = _shoulder_skinned.position
+			out.center = _shoulder_skinned.center
+			out.radius = _shoulder_skinned.radius
+			out.normal = _shoulder_skinned.normal
+			out.roll = 0.0
+			return out
+	var fallback := shoulder_point(side)
+	if fallback == null:
+		return null
+	out.point = fallback.palm
+	out.center = fallback.palm
+	out.radius = 0.0
+	out.normal = fallback.outward
+	out.roll = 0.0
+	return out
+
+
 func shoulder_point(side: MODEL.Side) -> MODEL.ShoulderPoint:
 	if side == MODEL.Side.NONE or _body() == null:
 		return null
@@ -182,3 +225,4 @@ func reset() -> void:
 	super()
 	_last_centres.clear()
 	_last_normals.clear()
+	_shoulder_candidates.clear()

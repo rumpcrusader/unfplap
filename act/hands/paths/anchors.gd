@@ -100,6 +100,14 @@ func build_areas(body: Body, coat: Coat, hand_side: MODEL.Side,
 	return true
 
 
+## One named anchor from the built chain, or null when this body's chain lacks it.
+func anchor_by_id(id: String) -> Anchor:
+	for anchor: Anchor in anchors:
+		if anchor.id == id:
+			return anchor
+	return null
+
+
 ## One fixed area, for paths that hold a single node: no chain, start or lean sampling.
 func build_single_area(body: Body, coat: Coat, hand_side: MODEL.Side,
 		area_name: String) -> bool:

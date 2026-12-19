@@ -368,15 +368,20 @@ static func bind_primitive(primitive: CoatPrimitive, skeleton: Skeleton3D) -> Bo
 	return out
 
 
-## Skin one bound primitive: every influence moves the rest sphere through its bone's current pose
-## and the weighted results are combined, so the sphere follows a bend instead of a rigid parent.
-## The skeleton's world basis supplies the presented scale, which keeps a body shown smaller than
-## its rig on the coat it is wearing. The surface point the palm rides is the answer; a record with
-## nothing to skin answers position INF.
-static func skin_primitive(bound: BoundPrimitive) -> SkinnedPrimitive:
-	var out := SkinnedPrimitive.new()
+## Skin one bound primitive into `out`: every influence moves the rest sphere through its bone's
+## current pose and the weighted results are combined, so the sphere follows a bend instead of a
+## rigid parent. The skeleton's world basis supplies the presented scale, which keeps a body shown
+## smaller than its rig on the coat it is wearing. The surface point the palm rides is the answer;
+## a record with nothing to skin answers position INF.
+static func skin_primitive_into(bound: BoundPrimitive, out: SkinnedPrimitive) -> void:
+	if out == null:
+		return
+	out.position = Vector3.INF
+	out.center = Vector3.ZERO
+	out.radius = 0.0
+	out.normal = Vector3.UP
 	if bound == null or not is_instance_valid(bound.skeleton) or bound.bones.is_empty():
-		return out
+		return
 	var base := bound.skeleton.global_transform
 	var center := Vector3.ZERO
 	var normal := Vector3.ZERO
@@ -397,6 +402,12 @@ static func skin_primitive(bound: BoundPrimitive) -> SkinnedPrimitive:
 	out.normal = normal
 	out.radius = bound.radius * size
 	out.position = center + normal * out.radius
+
+
+## Skin one bound primitive, allocating the answer record.
+static func skin_primitive(bound: BoundPrimitive) -> SkinnedPrimitive:
+	var out := SkinnedPrimitive.new()
+	skin_primitive_into(bound, out)
 	return out
 
 

@@ -28,7 +28,6 @@ var _returning := false
 var _return_from := Transform3D.IDENTITY
 var _return_started := 0
 var _return_side: MODEL.Side = MODEL.Side.NONE
-var _coat := MODEL.CoatContext.new()
 
 
 func _init(hands: HANDS, arbiter: ARBITER, engine: PLACEMENT) -> void:
@@ -128,8 +127,8 @@ func _hold(frame: HT.Frame) -> void:
 	var body := frame.body
 	if body == null or not body.live():
 		return
-	var shoulder := _shoulder_point(hands, frame, _shoulder)
-	if shoulder == null:
+	var candidate := _shoulder_candidate(hands, _shoulder)
+	if candidate == null:
 		return
 	var side := _shoulder
 	var reach_key := "reach:" + MODEL.side_key(side)
@@ -139,11 +138,9 @@ func _hold(frame: HT.Frame) -> void:
 	if _hand_started <= 0:
 		_engine.reset_hand(side, reach_key)
 	var clearance := PLACEMENT.palm_clearance_for(frame.scale, C.hover_m)
-	var context := _coat_context(reach_key, delta)
-	# Palm flat on the shoulder coat: the shared hull frame keeps the fingers forward with the
-	# palm inward.
-	var target := _engine.coat_frame(body, side, shoulder.palm, shoulder.outward,
-		-body.basis().z, clearance, context)
+	# Palm flat on the fitted shoulder sphere; the fingers keep pointing forward, and the sphere
+	# moves with the shoulder instead of rescanning the coat's surface or hulls each tick.
+	var target := _engine.anchor_frame(side, candidate, clearance, delta, reach_key)
 	if _hand_started <= 0:
 		_hand_started = Time.get_ticks_msec()
 		_hand_from = Transform3D.IDENTITY
@@ -200,19 +197,10 @@ func _clear_hand() -> void:
 		hands.release_hold(side)
 
 
-func _shoulder_point(hands: HANDS, _frame: HT.Frame, side: MODEL.Side) -> MODEL.ShoulderPoint:
+func _shoulder_candidate(hands: HANDS, side: MODEL.Side) -> MODEL.Candidate:
 	if side == MODEL.Side.NONE:
 		return null
 	var path := hands.path()
 	if path == null or not (path is FLANK_PATH):
 		return null
-	return (path as FLANK_PATH).shoulder_point(side)
-
-
-func _coat_context(key: String, delta: float) -> MODEL.CoatContext:
-	_coat.contact_smooth = MODEL.CONTACT_SMOOTH_S
-	_coat.normal_deg_s = MODEL.PALM_NORMAL_DEG_S
-	_coat.ignore.clear()
-	_coat.state_key = key
-	_coat.delta = delta
-	return _coat
+	return (path as FLANK_PATH).shoulder_candidate(side)

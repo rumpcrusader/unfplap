@@ -13,6 +13,7 @@ const GRAVITY := 3.4
 const DRAG := 0.5
 const CREEP := 0.035
 const POOL_SECONDS := 16.0
+const SPREAD_SECONDS := 3.0
 const FADE_SECONDS := 4.0
 const LET_GO := -0.72
 ## integration: her rear half in the shared body's rest space, scaled by the pony's body_scale.
@@ -30,6 +31,10 @@ var _hips := -1
 var _drops: Array[Dictionary] = []
 var _leaks: Array[Dictionary] = []
 var _multi: MultiMesh
+## True when every visible instance must be written: an index shifted or the first draw runs.
+var _full_redraw := true
+## The instance writes of the last draw, for the suite's quiet-tail check.
+var _writes := 0
 
 
 func _ready() -> void:
@@ -93,6 +98,7 @@ func drip(source: Callable, seconds: float, per_second: float, size: float, colo
 func clear() -> void:
 	_drops.clear()
 	_leaks.clear()
+	_full_redraw = true
 	if is_instance_valid(_multi):
 		_multi.visible_instance_count = 0
 	set_physics_process(false)
@@ -105,6 +111,7 @@ func _add(at: Vector3, velocity: Vector3, size: float, color: Color,
 		return
 	if _drops.size() >= MAX_DROPS:
 		_drops.remove_at(0)
+		_full_redraw = true
 	_drops.append({"at": at, "velocity": velocity, "size": size, "color": color, "state": FLYING,
 		"local": Vector3.ZERO, "age": 0.0, "clear": clear_seconds})
 
@@ -134,12 +141,19 @@ func _physics_process(delta: float) -> void:
 			var point: Vector3 = (leak.source as Callable).call()
 			_add(point, Vector3(randf_range(-0.03, 0.03), -0.05, randf_range(-0.03, 0.03)),
 				float(leak.size) * randf_range(0.8, 1.25), leak.color)
-	_leaks = _leaks.filter(func(leak: Dictionary) -> bool:
-		return leak.left > 0.0 and (leak.source as Callable).is_valid())
+	var leak_write := 0
+	for read in _leaks.size():
+		var leak: Dictionary = _leaks[read]
+		if float(leak.left) > 0.0 and (leak.source as Callable).is_valid():
+			_leaks[leak_write] = leak
+			leak_write += 1
+	if leak_write != _leaks.size():
+		_leaks.resize(leak_write)
 	var frame := _body_frame()
 	var inverse := frame.affine_inverse()
-	var kept: Array[Dictionary] = []
-	for drop: Dictionary in _drops:
+	var write := 0
+	for read in _drops.size():
+		var drop: Dictionary = _drops[read]
 		drop.age += delta
 		match int(drop.state):
 			FLYING:
@@ -147,9 +161,12 @@ func _physics_process(delta: float) -> void:
 			STUCK:
 				_creep(drop, frame, inverse, delta)
 		if int(drop.state) != POOLED or float(drop.age) < POOL_SECONDS + FADE_SECONDS:
-			kept.append(drop)
-	_drops = kept
-	_draw_drops()
+			_drops[write] = drop
+			write += 1
+	if write != _drops.size():
+		_drops.resize(write)
+		_full_redraw = true
+	_draw_drops(delta)
 	if _drops.is_empty() and _leaks.is_empty():
 		set_physics_process(false)
 	PERF.end("climax_fluid")
@@ -192,14 +209,28 @@ func _creep(drop: Dictionary, frame: Transform3D, inverse: Transform3D, delta: f
 		drop.velocity = Vector3.DOWN * 0.1
 
 
-func _draw_drops() -> void:
-	_multi.visible_instance_count = _drops.size()
-	for i in _drops.size():
+func _draw_drops(delta: float) -> void:
+	var count := _drops.size()
+	if _multi.visible_instance_count != count:
+		_multi.visible_instance_count = count
+	var full := _full_redraw
+	_full_redraw = false
+	_writes = 0
+	for i in count:
 		var drop: Dictionary = _drops[i]
+		var state := int(drop.state)
+		var age := float(drop.age)
+		var write_transform := full or state != POOLED
+		var write_color := full or state != POOLED
+		if state == POOLED:
+			# The spread settles at SPREAD_SECONDS and the fade starts at POOL_SECONDS; between
+			# them the transform and color are constant.
+			write_transform = full or age < SPREAD_SECONDS + delta
+			write_color = full or age >= POOL_SECONDS
 		var size: float = drop.size
 		var shape := Basis.IDENTITY.scaled(Vector3.ONE * size)
 		var color: Color = drop.color
-		match int(drop.state):
+		match state:
 			FLYING:
 				var velocity: Vector3 = drop.velocity
 				if velocity.length() > 0.2:
@@ -208,10 +239,13 @@ func _draw_drops() -> void:
 					shape = Basis(side, along.cross(side), along) * Basis.IDENTITY.scaled(
 						Vector3(size, size, size * (1.0 + minf(velocity.length(), 2.0))))
 			POOLED:
-				var fade := clampf((POOL_SECONDS + FADE_SECONDS - float(drop.age)) / FADE_SECONDS,
-					0.0, 1.0)
-				var spread := size * (1.8 + minf(float(drop.age), 3.0) * 0.4)
+				var fade := clampf((POOL_SECONDS + FADE_SECONDS - age) / FADE_SECONDS, 0.0, 1.0)
+				var spread := size * (1.8 + minf(age, SPREAD_SECONDS) * 0.4)
 				shape = Basis.IDENTITY.scaled(Vector3(spread, size * 0.25, spread))
 				color.a *= fade
-		_multi.set_instance_transform(i, Transform3D(shape, drop.at))
-		_multi.set_instance_color(i, color)
+		if write_transform:
+			_multi.set_instance_transform(i, Transform3D(shape, drop.at))
+			_writes += 1
+		if write_color:
+			_multi.set_instance_color(i, color)
+			_writes += 1

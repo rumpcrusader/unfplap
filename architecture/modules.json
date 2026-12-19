@@ -177,15 +177,6 @@
       ]
     },
     {
-      "id": "mare_initiator",
-      "kind": "node",
-      "layer": "feature",
-      "lifetime": "body",
-      "public": [
-        "mare_initiator/node.gd"
-      ]
-    },
-    {
       "id": "anatomy",
       "kind": "node",
       "layer": "feature",

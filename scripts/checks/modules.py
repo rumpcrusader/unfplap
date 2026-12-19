@@ -55,12 +55,11 @@ LOGGER_HANDLE = re.compile(
 WORLD_FACADE = "res://mods/unfplap/world/api.gd"
 
 # The node each node module's contract may be constructed by. A node is a scene object owned by one
-# creator: the entry for the player body and the mare initiator, the roster for the mare body.
+# creator: the entry for the player body, the roster for the mare body.
 NODE_FACTORY_OWNERS = {
     "act/node.gd": {"main.gd"},
     "player_initiator/node.gd": {"main.gd"},
     "anatomy/anon/node.gd": {"anatomy/api.gd"},
-    "mare_initiator/node.gd": {"main.gd"},
     "anatomy/mare/node.gd": {"mares/api.gd"},
     "heat/node.gd": {"mares/api.gd"},
 }

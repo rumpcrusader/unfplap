@@ -25,13 +25,10 @@ class ActStartRequest extends RefCounted:
 	var agreed := false
 
 
-## One act-ready mare: her id, her live body and the per-mare node handles.
+## One act-ready mare: her stable id and her live body.
 class ActReady extends RefCounted:
 	var id := ""
 	var body: Node3D
-	var initiator: Node
-	var anatomy: Node
-	var heat: Node
 
 
 ## What one act's readiness counted, taken once when the act produces its verdict. Readiness is the

@@ -29,7 +29,6 @@ RESERVED_ROOTS = {
     "heat",
     "kiss",
     "main",
-    "mare_initiator",
     "player_initiator",
     "quality",
     "scripts",

@@ -16,9 +16,9 @@ The player's own freedom comes from one shared player-body busy read rather than
 conditions: it covers the base desktop interaction gates and the mod's flight, swim, menu, carry and
 held-item or case rules. The cradle lifts only the carry hold, because its own carry is the source.
 
-The act-ready row's initiator node carries the body handle the place read asks for. The hint is the
-HUD corner card, with the blocked footstool note as its own reason. The act key is one input claim
-on the mod's own action: a text field refuses it through the router, a rebind reuses the same
+The act-ready row carries her live body; the place read resolves her body handle from it. The hint
+is the HUD corner card, with the blocked footstool note as its own reason. The act key is one input
+claim on the mod's own action: a text field refuses it through the router, a rebind reuses the same
 registration, and a false answer leaves the press to the game. The press reads the target fresh,
 builds the same request and clears the hint on success.
 

@@ -122,7 +122,6 @@ const GROUP_HUES = {
   act: 270,
   heat: 15,
   player_initiator: 205,
-  mare_initiator: 330,
   shared: 180,
   game: 215,
   tests: 200,

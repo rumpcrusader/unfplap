@@ -193,10 +193,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Smack intensity", "Act-smack amount of the rump wobble.", GENERAL, "Thrust jiggle") \
 		.with_unit("×").with_step(0.05).as_debug())
 
-	## The roster's steady love read is the expensive part of the scan; this row tunes how far
-	## behind Anon it follows before a mare's last level stands.
+	## The roster's one proximity gate: far mares are not evaluated for offers or act-ready rows,
+	## while their bodies, nodes and seats stay live.
 	out.append(TYPES.num("roster_range_m", "roster.range_m", "Roster range",
-		"Mares farther than this from Anon keep their last love level instead of re-reading it. "
-		+ "0 re-reads every mare each cycle.", GENERAL, "") \
+		"Mares farther than this from Anon are not evaluated for offers or act-ready rows. "
+		+ "0 evaluates every mare each cycle.", GENERAL, "") \
 		.with_unit("m").with_step(5.0).with_range(0.0, 200.0).as_debug())
 	return out

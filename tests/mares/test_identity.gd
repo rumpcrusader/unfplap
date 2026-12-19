@@ -46,7 +46,7 @@ func run() -> void:
 
 ## The pure predicates: adults, the mare target and the witness age categories.
 func _check_predicates() -> void:
-	var service := MARES.new(Callable())
+	var service := MARES.new(null, null)
 	service.on_world(null)
 	check(service._adult_pony(true, false, false, null), "an identified adult pony")
 	check(service._adult_mare(true, false, false, false, null), "an adult mare")
@@ -105,7 +105,7 @@ func _check_body_facts() -> void:
 ## The capability targets: an adult mare plus the named participation veto, with the character
 ## target taking none.
 func _check_targets() -> void:
-	var service := MARES.new(Callable())
+	var service := MARES.new(null, null)
 	service.on_world(null)
 	for target: Variant in MARES._TARGET_KEYS:
 		var key := str(MARES._TARGET_KEYS[target])
@@ -140,7 +140,7 @@ func _check_facade() -> void:
 	root.add_child(player)
 	root.add_child(owner)
 
-	var service := MARES.new(Callable())
+	var service := MARES.new(null, null)
 	service.on_world(null)
 
 	var pony := FakePony.new()

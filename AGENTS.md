@@ -9,7 +9,7 @@ the working knowledge for `unfplap` only. It holds the project rules; the concep
 The directory is the name: a service's directory `<id>/` is its doc `docs/<id>.md`, and its facade
 is always `<id>/api.gd`. A component's directory `<id>/` is its doc `docs/<id>.md`, and its public
 surface is the `public` list on its row in `architecture/modules.json`. A file under
-`act/`, `body/`, `player_initiator/`, `mare_initiator/`, `anatomy/`, `heat/`, `shared/` or
+`act/`, `body/`, `player_initiator/`, `mares/`, `anatomy/`, `heat/`, `shared/` or
 `main.gd` belongs to the system that owns it,
 or to its own frozen header. `docs/api.md` is the frozen cross-mod API contract; the project docs
 are named after their subject. There is no index, and a new service or component ships

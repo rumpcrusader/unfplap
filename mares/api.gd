@@ -1,8 +1,8 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## The one roster over live mares: the scan and its published act-ready
-## rows, the durable readiness predicate, the per-mare nodes MareInitiator, Heat and Anatomy, the
-## identity gate they share, and the heat-to-anatomy wiring that keeps those two unaware of each
-## other.
+## rows, the durable readiness predicate, the per-mare Heat and Anatomy nodes, the near-gated
+## initiative that owns the proactive offer path, the identity gate they share, and the
+## heat-to-anatomy wiring that keeps those two unaware of each other.
 ##
 ## Readiness splits in two. The durable half is her identity and the relationship row, safe to ask
 ## again at any time; the transient half is whether she is awake and unheld, which the body handle
@@ -16,13 +16,15 @@ const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
 const Tails := preload("res://mods/unfplap/tails/api.gd")
+const Stool := preload("res://mods/unfplap/stool/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
+const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
+const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
+const INITIATIVE := preload("initiative/initiative.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
-## The act-ready mare's initiator node, created through the entry's factory.
-const INITIATOR_NAME := "UnfplapMareInitiator"
 ## The Promiscuity setting, pickiest first. `any` skips the love-level check entirely.
 const LEVELS := {
 	"soulmates": 4,
@@ -55,8 +57,6 @@ class _MareState extends RefCounted:
 	var acts := false
 	var anatomy := false
 	var applied := false
-	var ready := false
-	var relationship_checked := false
 	var audio_token := 0
 
 
@@ -76,24 +76,33 @@ var _scan_cursor := 0
 ## Nodes the scan decided to remove. They stay valid until the next cycle, because a still-published
 ## row may carry one of them until that mare is reached.
 var _stale_nodes: Array[Node] = []
-## The entry's initiator factory: called with (pony, heat), returns the node.
-var _initiator_factory: Callable
+## Id -> her proactive initiative; created only for a near act-ready mare.
+var _initiatives: Dictionary[String, INITIATIVE] = {}
+## The one route allowed to be live at a time.
+var _active: INITIATIVE = null
+## The act lock and dialogue the initiative asks through; null in a bare roster.
+var _lock: ActLock = null
+var _dialogue: Dialogue = null
+## The lock edge last observed, so entering an act invalidates every open reasoning epoch once.
+var _was_locked := false
 ## The tail-seat service; null in a bare roster, which simply seats no tails.
 var _tails: Tails = null
+## The footstool service the initiative asks for the standing reach; null in a bare roster.
+var _stool: Stool = null
 ## The audio service that owns the outside-act pack smack; null until `wire()`.
 var _audio: AUDIO = null
 ## False once the entry shuts the service down: every roster read answers no.
 var _live := true
 ## Shape id -> its population identity, for one world. A null entry is a shape with none.
 var _shape_identities: Dictionary[String, Resource] = {}
-## Id -> the last love level resolved from the game's bond ladder, used while she is beyond the
-## debug roster range. A fresh read always replaces it.
-var _love_memo: Dictionary[String, int] = {}
 
 
-func _init(initiator_factory: Callable, tails: Tails = null) -> void:
-	_initiator_factory = initiator_factory
+func _init(lock: ActLock, dialogue: Dialogue, tails: Tails = null,
+		stool: Stool = null) -> void:
+	_lock = lock
+	_dialogue = dialogue
 	_tails = tails
+	_stool = stool
 
 
 ## Injects the peer that owns the outside-act pack smack; only the composition root calls this,
@@ -116,6 +125,14 @@ func _physics_process(_dt: float) -> void:
 	if not WORLD.ready():
 		_clear()
 	else:
+		var locked := _lock != null and _lock.locked()
+		if locked != _was_locked:
+			_was_locked = locked
+			if locked:
+				_invalidate_initiatives()
+		if _active != null and not locked:
+			if _active.step():
+				_active = null
 		_scan()
 	PERF.end("mares_physics")
 
@@ -139,7 +156,8 @@ func _scan() -> void:
 
 
 ## Reconcile one presented mare: her identity gate, relationship row, per-mare nodes, tail and
-## audio handoff, then her published row. The same body is visited once per roster cycle.
+## audio handoff, her published row and her initiative. The same body is visited once per roster
+## cycle.
 func _scan_one(pony: Node3D, player_id: int) -> void:
 	# A swap can leave a staging body beside the real one for the same id. The identity handle is
 	# the authority; skip any body it does not present so a prop cannot replace her row. A handle
@@ -173,17 +191,17 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 			var profile := _profile(id)
 			_refresh_facts(state, token, identity, profile, player_id)
 			state.applied = false
+		var near := _near_player(pony)
 		var ready := false
-		if state.acts:
-			var near := _in_roster_range(pony)
+		if state.acts and near:
 			PERF.begin("mares_relationship")
-			ready = _relationship_ok(pony, id, near or not state.relationship_checked)
+			ready = _relationship_ok(pony, id)
 			PERF.end("mares_relationship")
-			state.relationship_checked = true
 		var nodes_work := false
 		if not state.applied:
 			PERF.begin("mares_nodes")
-			_sync_nodes(handle, pony, state.adult, state.anatomy, ready, token_changed)
+			var anatomy_ok := state.anatomy and C.anatomy_mode != "never"
+			_sync_nodes(handle, pony, state.adult, anatomy_ok, token_changed)
 			PERF.end("mares_nodes")
 			if state.adult:
 				if is_instance_valid(_tails):
@@ -198,24 +216,78 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 				_tails.withdraw(pony)
 				PERF.end("mares_tail")
 			state.applied = true
-			state.ready = ready
-			nodes_work = true
-		elif state.ready != ready:
-			_sync_initiator(handle, pony, ready)
-			state.ready = ready
 			nodes_work = true
 		_synced[id] = token
 		if ready:
 			if nodes_work or not _row_by_id.has(id):
-				_row_by_id[id] = _row(handle, pony, id)
+				_row_by_id[id] = _row(pony, id)
 				_publish_rows()
 		elif _row_by_id.erase(id):
 			_publish_rows()
+		if not ready or not near:
+			_drop_initiative(id)
+		elif _lock == null or not _lock.locked():
+			_tick_initiative(handle, pony, id)
 
 
 ## Keep the one published array in place; the id map is the authority for its members.
 func _publish_rows() -> void:
 	_rows.assign(_row_by_id.values())
+
+
+## One initiative evaluation for the mare this tick reached. `allowed` keeps a second route from
+## starting while one is already live.
+func _tick_initiative(handle: Body, pony: Node3D, id: String) -> void:
+	if _lock == null or _dialogue == null:
+		return
+	var found: Variant = _initiatives.get(id)
+	var initiative := found as INITIATIVE
+	var heat := handle.find_attachment(Heat.NODE_NAME) as Heat
+	if initiative == null:
+		initiative = INITIATIVE.new(pony, handle, _lock, _dialogue, heat, _stool)
+		_initiatives[id] = initiative
+	var allowed := _active == null or _active == initiative
+	initiative.visit(pony, handle, heat, _now(), allowed)
+	if _active == null and initiative.active():
+		_active = initiative
+
+
+## Release one mare's initiative and its route. A far mare, a lost readiness or a lost body all
+## land here; the durable pace row stays in the mod state.
+func _drop_initiative(id: String) -> void:
+	var found: Variant = _initiatives.get(id)
+	if found == null:
+		return
+	_initiatives.erase(id)
+	var initiative := found as INITIATIVE
+	if initiative == null:
+		return
+	if _active == initiative:
+		_active = null
+	initiative.close()
+
+
+## Entering an act invalidates every open reasoning epoch and closes the one live route.
+func _invalidate_initiatives() -> void:
+	for value: Variant in _initiatives.values():
+		var initiative := value as INITIATIVE
+		if initiative != null:
+			initiative.invalidate()
+	_active = null
+
+
+func _clear_initiatives() -> void:
+	for value: Variant in _initiatives.values():
+		var initiative := value as INITIATIVE
+		if initiative != null:
+			initiative.close()
+	_initiatives.clear()
+	_active = null
+	_was_locked = false
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 ## Drop the bodies the fresh roster no longer holds. This runs once per cycle, after every index
@@ -229,17 +301,17 @@ func _prune(roster: Array[Node3D]) -> void:
 	_free_stale()
 
 
-## Release one id: her seat, her body-change watch, her maps and her published row.
+## Release one id: her seat, her body-change watch, her initiative, her maps and her published row.
 func _drop(id: String) -> void:
 	var body: Variant = _bodies.get(id)
 	if is_instance_valid(body) and is_instance_valid(_tails):
 		_tails.withdraw(body as Node3D)
+	_drop_initiative(id)
 	_unwatch(_handle(id))
 	_bodies.erase(id)
 	_handles.erase(id)
 	_synced.erase(id)
 	_states.erase(id)
-	_love_memo.erase(id)
 	if _row_by_id.erase(id):
 		_publish_rows()
 
@@ -336,7 +408,7 @@ func reconciled(handle: Body) -> bool:
 	return token is int and int(token) == handle.presented_id()
 
 
-## Every act-ready mare. The same array every call; iterate it, never write it.
+## Every act-ready mare near Anon. The same array every call; iterate it, never write it.
 func all_act_ready() -> Array[Types.ActReady]:
 	return _rows
 
@@ -355,19 +427,18 @@ func _handle(id: String) -> Body:
 	return null
 
 
-## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target, the
-## initiator for an act-ready mare. A node that should not exist is collected for the publish. The
-## heat outputs are wired to the anatomy node here because this is the one place that knows both.
-## `token_changed` rebuilds every node under the replacement body, since a copied one still owns
-## the old body; the replaced body's own nodes are withdrawn first.
-func _sync_nodes(handle: Body, pony: Node3D, adult: bool, anatomy_ok: bool, ready: bool,
+## Reconcile the per-mare nodes: Heat for every adult mare, Anatomy for an anatomy target. A node
+## that should not exist is collected for the publish. The heat outputs are wired to the anatomy
+## node here because this is the one place that knows both. `token_changed` rebuilds every node
+## under the replacement body, since a copied one still owns the old body; the replaced body's own
+## nodes are withdrawn first.
+func _sync_nodes(handle: Body, pony: Node3D, adult: bool, anatomy_ok: bool,
 		token_changed := false) -> void:
 	var heat := _sync(handle, Heat.NODE_NAME, adult, _make_heat.bind(pony),
 		token_changed) as Heat
 	var anatomy := _sync(handle, Anatomy.NODE_NAME, anatomy_ok,
 		_make_anatomy.bind(pony), token_changed) as Anatomy
 	_wire_heat(heat, anatomy)
-	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat), token_changed)
 	_watch(handle)
 
 
@@ -375,17 +446,10 @@ func _sync_nodes(handle: Body, pony: Node3D, adult: bool, anatomy_ok: bool, read
 ## replacement gets fresh nodes, so a heat push or a marked anatomy part cannot outlive the body
 ## it was built for while a provider keeps that body in the tree but hidden.
 func _withdraw_body_nodes(previous: Node3D) -> void:
-	for node_name: String in [Anatomy.NODE_NAME, Heat.NODE_NAME, INITIATOR_NAME]:
+	for node_name: String in [Anatomy.NODE_NAME, Heat.NODE_NAME]:
 		var node := previous.get_node_or_null(node_name)
 		if is_instance_valid(node) and not _stale_nodes.has(node):
 			_stale_nodes.append(node)
-
-
-## Apply only the initiator when the relationship readiness flips: the Heat/Anatomy nodes and the
-## tail belong to the identity and stay as they are.
-func _sync_initiator(handle: Body, pony: Node3D, ready: bool) -> void:
-	var heat := handle.find_attachment(Heat.NODE_NAME) as Heat
-	_sync(handle, INITIATOR_NAME, ready, _make_initiator.bind(pony, heat), false)
 
 
 func _make_heat(pony: Node3D) -> Node:
@@ -394,13 +458,6 @@ func _make_heat(pony: Node3D) -> Node:
 
 func _make_anatomy(pony: Node3D) -> Node:
 	return Anatomy.new(pony)
-
-
-func _make_initiator(pony: Node3D, heat: Heat) -> Node:
-	if not _initiator_factory.is_valid():
-		return null
-	var made: Variant = _initiator_factory.call(pony, heat)
-	return made as Node
 
 
 ## Point the heat outputs at the anatomy node now attached. A repeated visit reuses both nodes, so
@@ -470,22 +527,22 @@ func _unwatch(handle: Body) -> void:
 
 
 ## A body change or a revised form: start a fresh cycle so every gate and node state is re-read.
+## An open route belongs to the body it walked with, so it closes with that body.
 func _on_body_transition() -> void:
+	_invalidate_initiatives()
 	_invalidate_states()
 	_scan_cursor = 0
 
 
-func _row(handle: Body, pony: Node3D, id: String) -> Types.ActReady:
+func _row(pony: Node3D, id: String) -> Types.ActReady:
 	var row := Types.ActReady.new()
 	row.id = id
 	row.body = pony
-	row.initiator = handle.find_attachment(INITIATOR_NAME)
-	row.anatomy = handle.find_attachment(Anatomy.NODE_NAME)
-	row.heat = handle.find_attachment(Heat.NODE_NAME)
 	return row
 
 
 func _clear() -> void:
+	_clear_initiatives()
 	if is_instance_valid(_tails):
 		for value: Variant in _bodies.values():
 			var pony := value as Node3D
@@ -500,7 +557,6 @@ func _clear() -> void:
 	_synced.clear()
 	_states.clear()
 	_shape_identities.clear()
-	_love_memo.clear()
 	_scan_cursor = 0
 	_free_stale()
 
@@ -529,7 +585,6 @@ func _invalidate_states() -> void:
 		if state != null:
 			state.facts = false
 			state.applied = false
-			state.relationship_checked = false
 
 
 ## Read the body's identity facts and every capability once for this token, identity and player.
@@ -546,7 +601,6 @@ func _refresh_facts(state: _MareState, token: int, identity: Resource,
 	state.adult = _adult_mare(has_identity, is_player, filly, stallion, assertion)
 	state.acts = state.adult and _allows(profile, "acts")
 	state.anatomy = state.adult and _allows(profile, "anatomy")
-	state.relationship_checked = false
 	state.facts = true
 
 
@@ -629,21 +683,20 @@ func _shape_identity(id: String) -> Resource:
 
 
 ## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,
-## history, cycle, player form and consent are the Act's rows, not readiness's. The eligibility
-## pair is cheap; only the love level follows the roster range.
-func _relationship_ok(pony: Node3D, id: String, fresh_love: bool = true) -> bool:
+## history, cycle, player form and consent are the Act's rows, not readiness's.
+func _relationship_ok(pony: Node3D, id: String) -> bool:
 	var relations := WORLD.relationship()
 	var bonds: Object = relations.bonds_of(pony)
 	if bonds == null:
 		return false
 	if not relations.eligible_for_romance(bonds, id):
 		return false
-	return _level_ok(str(C.promiscuity), _love_level(id, fresh_love))
+	return _level_ok(str(C.promiscuity), _love_level(id))
 
 
-## True while the roster should re-resolve her love level: inside the debug roster range of the
-## player rig, or with no rig or no configured range to measure against.
-func _in_roster_range(pony: Node3D) -> bool:
+## True while the roster evaluates her for opens and act-ready rows: inside the debug roster range
+## of the player rig, or with no rig or no configured range to measure against.
+func _near_player(pony: Node3D) -> bool:
 	var range_m: float = C.roster_range_m
 	if range_m <= 0.0:
 		return true
@@ -653,18 +706,12 @@ func _in_roster_range(pony: Node3D) -> bool:
 	return pony.global_position.distance_squared_to(player.global_position) <= range_m * range_m
 
 
-## Her love level from the game's bond ladder. Farther than the roster range, the last resolved
-## level stands; a fresh read always asks the ladder and replaces it. An absent row answers -1 and
-## is remembered too, so a far scan cannot keep rebuilding a ladder that does not exist yet.
-func _love_level(id: String, fresh: bool = true) -> int:
-	if not fresh and _love_memo.has(id):
-		return _love_memo[id]
+## Her love level from the game's bond ladder, read fresh for every evaluation.
+func _love_level(id: String) -> int:
 	var ladder := WORLD.relationship().ladder(id)
-	var love := -1
-	if ladder.found:
-		love = ladder.love_level if ladder.love_found else -1
-	_love_memo[id] = love
-	return love
+	if not ladder.found:
+		return -1
+	return ladder.love_level if ladder.love_found else -1
 
 
 ## True when the love level meets the selected Promiscuity floor.

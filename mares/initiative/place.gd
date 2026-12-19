@@ -6,18 +6,17 @@ extends RefCounted
 ## The rows are the live scene-only set minus the transient ones, so a bed she will walk to and a
 ## player who is not yet in position do not refuse the offer.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("../body/body.gd")
-const PlayerBody := preload("../body/player_body.gd")
-const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
-const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
-const MEASURE := preload("res://mods/unfplap/stool/measure.gd")
-const ITEM := preload("res://mods/unfplap/stool/item.gd")
-const MARE_ANATOMY := preload("res://mods/unfplap/anatomy/mare/node.gd")
-const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const WORLD := preload("../../world/api.gd")
+const Body := preload("../../body/body.gd")
+const PlayerBody := preload("../../body/player_body.gd")
+const POSE_SPECS := preload("../../poses/definitions.gd")
+const POSE_OPTIONS := preload("pose_options.gd")
+const AUTHORED := preload("../../poses/authored_pose.gd")
+const Stool := preload("../../stool/api.gd")
+const MARE_ANATOMY := preload("../../anatomy/mare/node.gd")
+const ANON_ANATOMY := preload("../../anatomy/anon/node.gd")
 
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+static var C := preload("../../config/api.gd").CFG
 
 const STILL_SPEED := 0.06
 const REQUEST_OWNER := "unfplap:request:"
@@ -30,7 +29,8 @@ static var _rig_missing: Array[String] = []
 
 
 ## True when every hard row passes for this option.
-static func ok(body: Body, pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
+static func ok(body: Body, pony: Node3D, option: POSE_OPTIONS.Option,
+		stool: Stool = null) -> bool:
 	if option == null or not is_instance_valid(pony) or not WORLD.ready():
 		return false
 	if body == null or not awake(body, pony) or not conversation_ok(pony) \
@@ -46,7 +46,7 @@ static func ok(body: Body, pony: Node3D, option: POSE_OPTIONS.Option) -> bool:
 		var bed := WORLD.real_bed(option.bed) if is_instance_valid(option.bed) else null
 		if not is_instance_valid(bed) or WORLD.bed_occupied(bed, pony):
 			return false
-	return stool_ok(option.pose, pony)
+	return stool_ok(option.pose, pony, stool)
 
 
 ## Awake and not in another act or held by an affection.
@@ -132,15 +132,15 @@ static func posture_ok(body: Body, pony: Node3D, pose: String) -> bool:
 
 
 ## The footstool row: she needs the case to cover the reach, or she cannot offer standing.
-static func stool_ok(pose: String, pony: Node3D) -> bool:
+static func stool_ok(pose: String, pony: Node3D, stool: Stool = null) -> bool:
 	if not bool(POSE_SPECS.scene(pose).get("stool", false)):
 		return true
-	var pair := stool_pair(pony)
+	var pair := stool_pair(pony, stool)
 	return pair.x <= 0 or pair.y >= pair.x
 
 
-static func stool_pair(pony: Node3D) -> Vector2i:
-	if not C.standing_stool or C.anatomy_mode == "never":
+static func stool_pair(pony: Node3D, stool: Stool = null) -> Vector2i:
+	if stool == null or not stool.enabled() or C.anatomy_mode == "never":
 		return Vector2i.ZERO
 	if PlayerBody.bound().is_pony() or WORLD.headset_view():
 		return Vector2i.ZERO
@@ -159,10 +159,10 @@ static func stool_pair(pony: Node3D) -> Vector2i:
 	var opening: Vector3 = mare_anatomy.entrance_point()
 	if not part.is_finite() or not opening.is_finite():
 		return Vector2i.ZERO
-	var gap := MEASURE.gap(opening.y, pony.global_position.y, part.y, rig.global_position.y)
-	var need := MEASURE.count(gap, C.stool_gap_m, C.stool_height_m)
+	var gap := stool.gap(opening.y, pony.global_position.y, part.y, rig.global_position.y)
+	var need := stool.needed_count(gap)
 	var store := WORLD.inventory().store()
-	var have := ITEM.case_count(store) if ITEM.writable(store) else 0
+	var have := stool.case_count(store) if stool.writable(store) else 0
 	return Vector2i(need, have)
 
 

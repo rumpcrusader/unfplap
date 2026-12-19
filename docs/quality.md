@@ -85,7 +85,7 @@ churn it. The ledger may only shrink. `--audit-body-access` prints every current
 
 The docs gate checks naming and existence only. A service's doc is `docs/<id>.md`, named after its
 directory, non-empty; every `docs/*.md` is a service doc, a component doc named for its directory,
-one of the act and node docs (`act`, `anatomy`, `heat`, `player_initiator`, `mare_initiator`) or
+one of the act and node docs (`act`, `anatomy`, `heat`, `player_initiator`) or
 one of the project docs (`api`, `component`, `kiss`, `tests`, `quality`, `vr`); every required doc
 exists; and no index exists, because the path is the name. A facade's public types carry a `##`
 note, and the cross-mod surface's public members carry one too.

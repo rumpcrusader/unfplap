@@ -37,7 +37,7 @@ ORCHESTRATORS = {"main.gd", "api.gd"}
 ACT_ROOT = "act"
 # The per-body nodes: a node contract and its private modules, no service facade. The roster
 # creates the mare nodes on her body and the entry creates the player ones.
-NODE_ROOTS = ("player_initiator", "mare_initiator", "anatomy", "heat")
+NODE_ROOTS = ("player_initiator", "anatomy", "heat")
 NODE_CONTRACT_NAME = "node.gd"
 
 # The one World facade that is not a Node: the static scene read surface. The header cannot say

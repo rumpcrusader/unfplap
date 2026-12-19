@@ -3,12 +3,12 @@ extends RefCounted
 ## privacy branch and the heat line. Notes arrive as strings, so this file reads no settings,
 ## scene or game state.
 
-const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const PROMPTS_DATA := preload("res://mods/unfplap/shared/prompts_data.gd")
-const PROMPT_TEXT := preload("res://mods/unfplap/shared/prompt_text.gd")
+const CATALOG := preload("../../shared/pose_catalog.gd")
+const PROMPTS_DATA := preload("../../shared/prompts_data.gd")
+const PROMPT_TEXT := preload("../../shared/prompt_text.gd")
 
 
-## The plain facts one ask is built from. The node fills it once per route.
+## The plain facts one ask is built from. The initiative fills it once per route.
 class Ask extends RefCounted:
 	var pose := ""
 	var cuddle := false

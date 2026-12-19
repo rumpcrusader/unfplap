@@ -1,20 +1,17 @@
-extends Node
-## The mare's proactive path: whether to offer, the
-## reasoning, the walk and the ask.
-##
-## One route per mare, and an act already running only bars the final step — the scan, the reasoning
-## and the walk keep going. What this node keeps is her pacing, the walk and the exchange; the
-## dialogue service carries the reasoning and speaks the ask, and neither an act nor the player's
-## hint is ever its own.
+extends RefCounted
+## One near act-ready mare's proactive path: the scan, her pacing, the walk and the ask. The mares
+## service walks the roster and owns when this object is visited; the object never runs a frame
+## callback. What it keeps is her pacing, the walk and the exchange; the dialogue service carries
+## the reasoning and speaks the ask, and neither an act nor the player's hint is ever its own.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Body := preload("../body/body.gd")
-const PlayerBody := preload("../body/player_body.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const CYCLE := preload("res://mods/unfplap/shared/cycle.gd")
-const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
-const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
-const Heat := preload("res://mods/unfplap/heat/node.gd")
+const WORLD := preload("../../world/api.gd")
+const Body := preload("../../body/body.gd")
+const PlayerBody := preload("../../body/player_body.gd")
+const CYCLE := preload("../../shared/cycle.gd")
+const ActLock := preload("../../act_lock/api.gd")
+const Dialogue := preload("../../dialogue/api.gd")
+const Heat := preload("../../heat/node.gd")
+const Stool := preload("../../stool/api.gd")
 const POLICY := preload("policy.gd")
 const PACE := preload("pace.gd")
 const VENUE := preload("venue.gd")
@@ -25,98 +22,84 @@ const PROMPTS := preload("prompts.gd")
 const ROUTE := preload("route.gd")
 
 var _mare: Node3D
-## Her stable relationship id; the roster builds this node only when she is act-ready, and a body
-## swap rebuilds it.
+## Her stable relationship id; the service keeps this object only while she is act-ready and near.
 var _id := ""
 var _body: Body
 var _lock: ActLock
 var _dialogue: Dialogue
 var _heat: Heat
+var _stool: Stool
 var _pace: PACE = PACE.new()
 var _venue: VENUE = VENUE.new()
 var _route: ROUTE
-## The creation order that feeds the scan phase.
-static var _scan_phase_seq := 0
-## The scan clock starts at a phase spread across the interval; the roster is created together, so
-## a shared phase would scan every initiator in the same frame.
-var _scan_phase := 0.0
-var _scan_left := 0.0
 ## The route epoch: every close or begin advances it, so a reply that arrives for an old scan can
 ## never form an offer.
 var _serial := 0
 var _cuddle := false
 var _cuddle_asked := false
 var _pending_cuddle := false
-## The two outside edges that change the option list: a live act and the player's form. Crossing
-## either orphans a reasoning reply that was asked under the old list.
-var _was_locked := false
+## The one outside edge the initiative still reads itself: a player form change rewrites the option
+## list, so it orphans a reasoning reply asked under the old list.
 var _player_pony := false
+## The next scan this mare may run; the roster walks her no faster than this.
+var _next_scan := 0.0
 
 
-func _init(mare: Node3D, lock: ActLock, dialogue: Dialogue, heat: Heat) -> void:
+func _init(mare: Node3D, body: Body, lock: ActLock, dialogue: Dialogue, heat: Heat,
+		stool: Stool = null) -> void:
 	_mare = mare
-	_id = _venue.pony_id(mare)
-	_body = Body.for_id(_id, mare)
+	_body = body
 	_lock = lock
 	_dialogue = dialogue
 	_heat = heat
-	_route = ROUTE.new(_mare, _body, _lock, _dialogue, _venue)
-	_scan_phase = POLICY.SCAN_INTERVAL_S * _next_scan_phase()
-	_scan_left = _scan_phase
+	_stool = stool
+	_id = _venue.pony_id(mare)
+	_route = ROUTE.new(_mare, _body, _lock, _dialogue, _venue, _stool)
 
 
-## The presented body this mare's initiator owns; the route and the place rows read it.
-func body() -> Body:
-	return _body
+## The service's one visit: refresh the live handles, take the cuddle edge, then scan when this
+## mare's interval has passed and no other route owns the offer lane.
+func visit(pony: Node3D, body: Body, heat: Heat, now: float, allowed: bool) -> void:
+	_mare = pony
+	_body = body
+	_heat = heat
+	if not is_instance_valid(_mare) or _body == null or _id.is_empty():
+		return
+	if _route.active():
+		return
+	_tick_cuddle()
+	if not allowed or now < _next_scan:
+		return
+	_next_scan = now + POLICY.SCAN_INTERVAL_S
+	_scan()
 
 
-## The golden-ratio step spreads the roster's scans across the interval instead of having every
-## initiator cross on the same frame.
-static func _next_scan_phase() -> float:
-	_scan_phase_seq += 1
-	return fposmod(float(_scan_phase_seq) * 0.618033988749895, 1.0)
+## One route step. True when the route ended and the service should drop its active reference.
+func step() -> bool:
+	if not _route.active():
+		return true
+	var out := _route.step()
+	if out.done:
+		_finish(out)
+	return not _route.active()
 
 
-func _physics_process(dt: float) -> void:
-	PERF.begin("mare_initiator_physics")
-	if not WORLD.ready() or not is_instance_valid(_mare):
-		_reset()
-	elif _route.active():
-		PERF.begin("mare_initiator_route")
-		var out := _route.step()
-		PERF.end("mare_initiator_route")
-		if out.done:
-			_finish(out)
-	else:
-		_tick_cuddle()
-		_scan_left -= dt
-		if _scan_left <= 0.0:
-			# The modulo keeps each initiator's phase across an oversized frame: the load frame
-			# the roster shares would otherwise drive them all past zero and reset them to the
-			# same phase.
-			_scan_left = fposmod(_scan_left, POLICY.SCAN_INTERVAL_S)
-			if _scan_left <= 0.0:
-				_scan_left = POLICY.SCAN_INTERVAL_S
-			PERF.begin("mare_initiator_scan")
-			_scan()
-			PERF.end("mare_initiator_scan")
-	PERF.end("mare_initiator_physics")
+func active() -> bool:
+	return _route.active()
 
 
-## The outside edges that change the option list are read at the scan, before the reply it may
-## consume; they only advance the serial, which nothing else reads before the scan.
-func _scan() -> void:
-	if _lock.locked() != _was_locked:
-		_was_locked = _lock.locked()
-		_serial += 1
-	var pony_form := PlayerBody.bound().is_pony()
-	if pony_form != _player_pony:
-		_player_pony = pony_form
-		_serial += 1
-	_consider()
+## The service's forced close: a far mare, a lost body, a live act or the world close. It never
+## stamps pacing; a forced close is not an answer.
+func close() -> void:
+	_serial += 1
+	_pending_cuddle = false
+	_route.close()
 
 
-func _exit_tree() -> void:
+## A lock edge: a reasoning reply asked before it must not form an offer.
+func invalidate() -> void:
+	_serial += 1
+	_pending_cuddle = false
 	_route.close()
 
 
@@ -124,15 +107,13 @@ func _exit_tree() -> void:
 ## until the cuddle ends, matching the one-ask-per-session rule.
 func _offer_options() -> Array[POSE_OPTIONS.Option]:
 	var out: Array[POSE_OPTIONS.Option] = []
-	PERF.begin("mare_initiator_scan_placement")
 	var placement := _venue.placement_for(_mare)
-	PERF.end("mare_initiator_scan_placement")
 	if placement.cuddle and _cuddle_asked:
 		return out
 	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
 	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
-		if PLACE.ok(_body, _mare, option):
+		if PLACE.ok(_body, _mare, option, _stool):
 			out.append(option)
 	return out
 
@@ -140,7 +121,6 @@ func _offer_options() -> Array[POSE_OPTIONS.Option]:
 ## Why a scan stops early: her id, the body's availability, the pacing, the quiet window and the
 ## one reasoning call's lane, all read before an option list is worth forming.
 func _gated_id() -> String:
-	PERF.begin("mare_initiator_scan_gates")
 	var id := _gate_body()
 	var keep := not id.is_empty()
 	if keep:
@@ -153,7 +133,6 @@ func _gated_id() -> String:
 	if keep:
 		keep = _gate_lane(id)
 	var out: String = id if keep else ""
-	PERF.end("mare_initiator_scan_gates")
 	return out
 
 
@@ -168,9 +147,7 @@ func _gate_body() -> String:
 ## The cheap half of the pacing gate: whether the shortest possible wait has passed. False skips
 ## the heat phase and the exact history read.
 func _gate_pace_due(id: String) -> bool:
-	PERF.begin("mare_initiator_scan_gates_pace_due")
 	var due := _pace.due(id)
-	PERF.end("mare_initiator_scan_gates_pace_due")
 	return due
 
 
@@ -182,17 +159,13 @@ func _gate_heat() -> bool:
 
 ## The pacing gate: the durable offer wait and the short retry.
 func _gate_pace(id: String, in_heat: bool) -> bool:
-	PERF.begin("mare_initiator_scan_gates_pace")
 	var keep := _pace.ready(id, in_heat) and _pace.retry_ready(id)
-	PERF.end("mare_initiator_scan_gates_pace")
 	return keep
 
 
 ## The quiet-window gate.
 func _gate_quiet() -> bool:
-	PERF.begin("mare_initiator_scan_gates_quiet")
 	var reason := _dialogue.quiet_reason(POLICY.QUIET_CHAT_GAP_S)
-	PERF.end("mare_initiator_scan_gates_quiet")
 	return reason.is_empty()
 
 
@@ -205,13 +178,28 @@ func _gate_lane(id: String) -> bool:
 ## The one reasoning call, with the privacy and context reads it needs: they are part of forming
 ## the question, so they share its measured block.
 func _reason(id: String, options: Array[POSE_OPTIONS.Option]) -> Dialogue.Reply:
-	PERF.begin("mare_initiator_scan_reason")
 	var private_now := WORLD.is_private(_mare)
 	var reply := _dialogue.reason(Dialogue.ReasonRequest.of(
 		REASONING.payload(id, _scope(id), options, _privacies(options, private_now),
 			_context(id, private_now))))
-	PERF.end("mare_initiator_scan_reason")
 	return reply
+
+
+func _scan() -> void:
+	var pony_form := PlayerBody.bound().is_pony()
+	if pony_form != _player_pony:
+		_player_pony = pony_form
+		_serial += 1
+	_consider()
+
+
+## The option a pose names, for a reply whose list changed while the question was in flight.
+func _find_pose(options: Array[POSE_OPTIONS.Option],
+		pose: String) -> POSE_OPTIONS.Option:
+	for option: POSE_OPTIONS.Option in options:
+		if option.pose == pose:
+			return option
+	return null
 
 
 func _consider() -> void:
@@ -252,17 +240,8 @@ func _consider() -> void:
 	_pending_cuddle = option.cuddle
 
 
-## The option a pose names, for a reply whose list changed while the question was in flight.
-func _find_pose(options: Array[POSE_OPTIONS.Option],
-		pose: String) -> POSE_OPTIONS.Option:
-	for option: POSE_OPTIONS.Option in options:
-		if option.pose == pose:
-			return option
-	return null
-
-
 ## The scope that names this scan's epoch. A reply that outlives its epoch is filed under a scope
-## this node never reads again.
+## this object never reads again.
 func _scope(id: String) -> String:
 	return "reason:%s:%d" % [id, _serial]
 
@@ -325,14 +304,13 @@ func _tick_cuddle() -> void:
 	var active := _venue.cuddle_active(_mare)
 	if active == _cuddle:
 		return
-	var id := _id
-	if id.is_empty():
+	if _id.is_empty():
 		return
 	_cuddle = active
 	_cuddle_asked = false
 	_serial += 1
 	if active:
-		_pace.clear(id)
+		_pace.clear(_id)
 
 
 ## The wording facts for one option. The ask line and the recorded situation read the same pass.
@@ -357,13 +335,3 @@ func _record_situation(facts: PROMPTS.Ask, id: String) -> void:
 
 func _in_heat() -> bool:
 	return is_instance_valid(_heat) and _heat.phase() == CYCLE.HEAT
-
-
-func _reset() -> void:
-	_route.close()
-	_serial += 1
-	_scan_left = _scan_phase
-	_cuddle = false
-	_cuddle_asked = false
-	_pending_cuddle = false
-	_pace.reset()

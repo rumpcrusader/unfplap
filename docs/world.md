@@ -37,7 +37,7 @@ offer, a pose, an act start or a gate verdict, and it preloads no other service.
 
 `is_private(target, cuddle)` is the one visibility read. It samples the live house and the other
 mares around Anon, excludes the target from the other-mare count, and applies the offer or the
-stricter cuddle rule. It answers a fact; the offer, the initiator and the Act decide what to do
+stricter cuddle rule. It answers a fact; the offer, the initiative and the Act decide what to do
 with it.
 
 ## The pony record

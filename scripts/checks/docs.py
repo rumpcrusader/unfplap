@@ -13,7 +13,7 @@ PROJECT_DOCS = ("api", "component", "kiss", "tests", "quality", "vr")
 # Every project doc is required; unlike the allowed set, this list cannot grow or shrink silently.
 REQUIRED_PROJECT_DOCS = PROJECT_DOCS
 # The act and nodes: no facade, but each ships its doc at the node's name.
-NODE_DOCS = ("act", "anatomy", "heat", "player_initiator", "mare_initiator")
+NODE_DOCS = ("act", "anatomy", "heat", "player_initiator")
 # A facade's public types carry a `##` note; api.gd's public members are the strict surface.
 PUBLIC_TYPE = re.compile(r"^(?:class|enum)\s+([A-Za-z_]\w*)\b", re.MULTILINE)
 API_MEMBER = re.compile(

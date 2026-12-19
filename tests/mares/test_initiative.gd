@@ -1,17 +1,18 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The mare's own path: her pacing (with heat shortening), the walk and the ask, the handoff to the
-## lock, the retry after a refused start, and a reasoning reply that lands after its epoch.
-##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mare_initiator/test_route.gd
+## The initiative's own path: the visit cadence, her pacing (with heat shortening), the walk and
+## the ask, the handoff to the lock, the retry after a refused start, and a reasoning reply that
+## lands after its epoch.
+##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mares/test_initiative.gd
 
-const NODE := preload("res://mods/unfplap/mare_initiator/node.gd")
-const ROUTE := preload("res://mods/unfplap/mare_initiator/route.gd")
-const PACE := preload("res://mods/unfplap/mare_initiator/pace.gd")
-const POLICY := preload("res://mods/unfplap/mare_initiator/policy.gd")
-const VENUE := preload("res://mods/unfplap/mare_initiator/venue.gd")
+const INITIATIVE := preload("res://mods/unfplap/mares/initiative/initiative.gd")
+const ROUTE := preload("res://mods/unfplap/mares/initiative/route.gd")
+const PACE := preload("res://mods/unfplap/mares/initiative/pace.gd")
+const POLICY := preload("res://mods/unfplap/mares/initiative/policy.gd")
+const VENUE := preload("res://mods/unfplap/mares/initiative/venue.gd")
 const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const HISTORY := preload("res://mods/unfplap/history/api.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
+const POSE_OPTIONS := preload("res://mods/unfplap/mares/initiative/pose_options.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
@@ -210,13 +211,13 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_pace()
-	_check_scan_phase()
+	_check_visit_scan()
 	await _check_walk()
 	await _check_ask_yes()
 	_check_refused_start()
 	_check_reason_gate()
 	if failures == 0:
-		print("MARE_ROUTE_PASS")
+		print("MARE_INITIATIVE_PASS")
 	finish()
 
 
@@ -286,44 +287,25 @@ func _check_pace() -> void:
 	check(pace.retry_ready(MARE_ID), "a cleared retry is ready")
 
 
-## The roster is created together, so the scan clock starts at a spread phase and a shared long
-## frame must not drive every initiator back onto the same frame.
-func _check_scan_phase() -> void:
+## The service visits one mare per tick; the initiative caps her own cadence and a blocked visit
+## (another route live) does not consume the interval.
+func _check_visit_scan() -> void:
 	_dialogue.quiet_now = "test"
-	var first := NODE.new(_mare, _lock, _dialogue, null)
-	var second := NODE.new(_mare, _lock, _dialogue, null)
-	var first_clock: float = first.get("_scan_left")
-	var second_clock: float = second.get("_scan_left")
-	check(first_clock > 0.0 and second_clock > 0.0 \
-		and first_clock <= POLICY.SCAN_INTERVAL_S \
-		and second_clock <= POLICY.SCAN_INTERVAL_S,
-		"the scan starts inside its first interval")
-	check(absf(first_clock - second_clock) >= POLICY.SCAN_INTERVAL_S * 0.1,
-		"consecutive initiators start at different scan phases")
-	# The load frame is seconds long and every initiator shares it: the phase has to survive it or
-	# the whole roster crosses together again.
-	first._physics_process(2.9)
-	second._physics_process(2.9)
-	var first_scans: Array[int] = []
-	var second_scans: Array[int] = []
-	for frame: int in 60:
-		var before: float = first.get("_scan_left")
-		first._physics_process(1.0 / 60.0)
-		if float(first.get("_scan_left")) > before:
-			first_scans.append(frame)
-		before = float(second.get("_scan_left"))
-		second._physics_process(1.0 / 60.0)
-		if float(second.get("_scan_left")) > before:
-			second_scans.append(frame)
-	var shared := 0
-	for frame: int in first_scans:
-		if second_scans.has(frame):
-			shared += 1
-	check(not first_scans.is_empty() and not second_scans.is_empty(),
-		"the phased initiators scan")
-	check(shared == 0, "a long frame does not synchronise the scan phases")
-	first.free()
-	second.free()
+	var initiative := INITIATIVE.new(_mare, _body, _lock, _dialogue, null)
+	check_approx(float(initiative.get("_next_scan")), 0.0,
+		"a fresh initiative is due on its first visit")
+	initiative.visit(_mare, _body, null, 10.0, true)
+	check_approx(float(initiative.get("_next_scan")), 10.0 + POLICY.SCAN_INTERVAL_S,
+		"a visit spends the scan interval")
+	initiative.visit(_mare, _body, null, 10.1, true)
+	check_approx(float(initiative.get("_next_scan")), 10.0 + POLICY.SCAN_INTERVAL_S,
+		"a visit inside the interval does not scan")
+	initiative.visit(_mare, _body, null, 10.6, true)
+	check_approx(float(initiative.get("_next_scan")), 10.6 + POLICY.SCAN_INTERVAL_S,
+		"the next interval scans")
+	initiative.visit(_mare, _body, null, 20.0, false)
+	check_approx(float(initiative.get("_next_scan")), 10.6 + POLICY.SCAN_INTERVAL_S,
+		"a blocked visit does not consume the interval")
 	_dialogue.quiet_now = ""
 
 
@@ -391,7 +373,7 @@ func _check_ask_yes() -> void:
 	check_empty(_mare.command_owner, "the handoff gave the navigator back before the lock")
 
 
-## A lock that refuses the handoff closes the route as a refused start, and the node retries
+## A lock that refuses the handoff closes the route as a refused start, and the initiative retries
 ## instead of spending her whole offer wait.
 func _check_refused_start() -> void:
 	_pose_skeleton()
@@ -409,10 +391,9 @@ func _check_refused_start() -> void:
 	check(not outcome.started, "a refused handoff did not start an act")
 	_harness.fail = false
 
-	var node := NODE.new(_mare, _lock, _dialogue, null)
-	node._finish(outcome)
-	check(not node._pace.retry_ready(MARE_ID), "a refused start schedules the short retry")
-	node.free()
+	var initiative := INITIATIVE.new(_mare, _body, _lock, _dialogue, null)
+	initiative._finish(outcome)
+	check(not initiative._pace.retry_ready(MARE_ID), "a refused start schedules the short retry")
 
 
 ## A busy reasoning call is asked before the option list is formed; the same scan asks once the
@@ -429,14 +410,13 @@ func _check_reason_gate() -> void:
 	_dialogue.reply_index = 0
 	var pace := PACE.new()
 	pace.clear(MARE_ID)
-	var node := NODE.new(_mare, _lock, _dialogue, null)
-	node._consider()
+	var initiative := INITIATIVE.new(_mare, _body, _lock, _dialogue, null)
+	initiative._consider()
 	check_eq(_dialogue.reasons, 0, "a busy call forms no question")
-	check(not node._route.active(), "a busy call begins no route")
+	check(not initiative._route.active(), "a busy call begins no route")
 	_dialogue.reason_free = true
-	node._consider()
+	initiative._consider()
 	check_eq(_dialogue.reasons, 1, "an open call asks once")
-	check(node._route.active(), "an open call forms the route")
-	node._route.close()
+	check(initiative._route.active(), "an open call forms the route")
+	initiative._route.close()
 	_dialogue.reason_free = true
-	node.free()

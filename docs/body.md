@@ -30,7 +30,7 @@ fan-out; a subscriber never sees a provider record or the old node.
 `Body` is the mare's handle and `PlayerBody` the player's; both are the body component. Each
 answers the current node, form, scale, transform, collision body and identity, and answers her
 presented-body game reads directly. The mare handle also answers her identity flags, her identity
-id and whether she is available — awake and not held — for an offer gate or an initiator. The
+id and whether she is available — awake and not held — for the initiative and the Act. The
 player handle answers whether an opaque presented token is his own body, so a mare-side gate can
 exclude him without a node. It also answers the shared world-action busy read — the desktop
 interaction gates together with the mod's flight, swim, menu, carry and inventory holds — so

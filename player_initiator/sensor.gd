@@ -103,13 +103,11 @@ static func carried() -> Node3D:
 	return WORLD.affection().carried(WORLD.interactor())
 
 
-## The body handle an act-ready row's initiator node holds, or null.
+## The body handle an act-ready row's body resolves, or null.
 static func handle(row: Types.ActReady) -> Body:
-	if row == null or not is_instance_valid(row.initiator):
+	if row == null or not is_instance_valid(row.body):
 		return null
-	if not row.initiator.has_method("body"):
-		return null
-	return row.initiator.body() as Body
+	return Body.of(row.body)
 
 
 ## Her requested posture; a body that keeps none answers "".

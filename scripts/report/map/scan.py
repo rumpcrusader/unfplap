@@ -151,7 +151,7 @@ def _compute_usage(files: list[dict], edges: list[dict], type_edges: list[dict])
 SECTION_ORDER = [
     "entry", "config", "world", "hud", "body", "dialogue", "audio", "mares", "history",
     "anatomy", "body_change", "integrations", "stool", "debug", "act_lock", "act",
-    "heat", "player_initiator", "mare_initiator", "shared", "game", "tests", "tools", "pose",
+    "heat", "player_initiator", "shared", "game", "tests", "tools", "pose",
 ]
 
 

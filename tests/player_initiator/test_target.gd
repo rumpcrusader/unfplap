@@ -151,20 +151,11 @@ class FakeCradleRest extends Node:
 	var drowse := 0.0
 
 
-## The per-mare node the row carries; the player read asks it for her body handle.
-class FakeInitiator extends Node:
-	var handle: BODY = null
-
-	func body() -> BODY:
-		return handle
-
-
 var _world: FakeWorld
 var _context: FakeContext
 var _player: FakePlayer
 var _mare: FakeMare
 var _body: BODY
-var _initiator_node: FakeInitiator
 var _bed: Node3D
 var _seat: Node
 var _couch: FakeCouch
@@ -196,9 +187,6 @@ func before() -> void:
 	_mare = FakeMare.new()
 	root.add_child(_mare)
 	_body = BODY.new(_mare, MARE_ID)
-	_initiator_node = FakeInitiator.new()
-	_initiator_node.handle = _body
-	root.add_child(_initiator_node)
 	_mare.set_meta("relationship_id", MARE_ID)
 	_couch.partner_node = _mare
 	var camera := Camera3D.new()
@@ -273,7 +261,6 @@ func _rows() -> void:
 	var row := Types.ActReady.new()
 	row.id = MARE_ID
 	row.body = _mare
-	row.initiator = _initiator_node
 	_mares.rows.append(row)
 
 

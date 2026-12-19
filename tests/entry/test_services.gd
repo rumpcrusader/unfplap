@@ -237,7 +237,7 @@ func _check_player_nodes() -> void:
 	var entry: Variant = MAIN.new()
 	var anatomy := Anatomy.new()
 	var hud := HUD.new()
-	var mares := MARES.new(_no_initiator)
+	var mares := MARES.new(null, null)
 	# The core is a broadcast member, so the entry's `on_player` reaches it; it builds its own
 	# player node from the body the entry just bound.
 	entry.call("_attach", anatomy, "UnfplapAnatomy")
@@ -344,8 +344,4 @@ func _check_build_stamp() -> void:
 
 ## The bare entry's factories are never called by this suite; they only have to be valid.
 func _no_act(_request: Types.ActStartRequest) -> Node:
-	return null
-
-
-func _no_initiator(_pony: Node3D, _heat: Node) -> Node:
 	return null

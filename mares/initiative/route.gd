@@ -1,20 +1,21 @@
 extends RefCounted
 ## One mare's live route: walk, arrive, the bed front, the ask and the handoff to the lock. The
-## node owns the pacing and decides whether a route begins; this file owns its steps and its one
-## navigator claim.
+## initiative owns the pacing and decides whether a route begins; this file owns its steps and its
+## one navigator claim.
 ##
 ## One route is live at a time. The route releases the navigator on every exit path, including a
-## failed ask, so a recreated initiator never inherits a stale lease.
+## failed ask, so a recreated initiative never inherits a stale lease.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const Types := preload("res://mods/unfplap/shared/types.gd")
-const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
-const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
-const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
+const WORLD := preload("../../world/api.gd")
+const Types := preload("../../shared/types.gd")
+const CATALOG := preload("../../shared/pose_catalog.gd")
+const POSE_OPTIONS := preload("pose_options.gd")
+const ActLock := preload("../../act_lock/api.gd")
+const Dialogue := preload("../../dialogue/api.gd")
+const Stool := preload("../../stool/api.gd")
 const VENUE := preload("venue.gd")
-const Body := preload("../body/body.gd")
-const PlayerBody := preload("../body/player_body.gd")
+const Body := preload("../../body/body.gd")
+const PlayerBody := preload("../../body/player_body.gd")
 const PLACE := preload("place.gd")
 const POLICY := preload("policy.gd")
 
@@ -43,6 +44,7 @@ var _body: Body
 var _lock: ActLock
 var _dialogue: Dialogue
 var _venue: VENUE
+var _stool: Stool
 
 var _phase := Phase.NONE
 var _option: POSE_OPTIONS.Option
@@ -69,12 +71,14 @@ var _now := 0.0
 var _out := Outcome.new()
 
 
-func _init(pony: Node3D, body: Body, lock: ActLock, dialogue: Dialogue, venue: VENUE) -> void:
+func _init(pony: Node3D, body: Body, lock: ActLock, dialogue: Dialogue, venue: VENUE,
+		stool: Stool = null) -> void:
 	_pony = pony
 	_body = body
 	_lock = lock
 	_dialogue = dialogue
 	_venue = venue
+	_stool = stool
 
 
 func active() -> bool:
@@ -272,7 +276,7 @@ func _ask(out: Outcome) -> void:
 			_venue.ensure_stand(_body)
 	# The place can have changed on the walk; only a hard row closes the ask. The player's
 	# position and the bed's live condition are the Act's, not the formation's.
-	if not PLACE.ok(_body, _pony, _option):
+	if not PLACE.ok(_body, _pony, _option, _stool):
 		_fail_into(out)
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():
@@ -332,7 +336,7 @@ func _handoff(out: Outcome) -> void:
 		_fail_into(out)
 		return
 	# The place can have changed while they talked; only a hard row closes the handoff.
-	if not PLACE.ok(_body, _pony, _option):
+	if not PLACE.ok(_body, _pony, _option, _stool):
 		_fail_into(out)
 		return
 	if _option.pose == CATALOG.STANDING and not _standing_player_free():

@@ -1,12 +1,12 @@
 extends RefCounted
 ## The scene adapter behind her proposal: it alone reads navigators, posture and beds, and it
-## returns plain values. The node owns the reasons, the pacing and the wording.
+## returns plain values. The initiative owns the reasons, the pacing and the wording.
 
-const Body := preload("../body/body.gd")
-const PlayerBody := preload("../body/player_body.gd")
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const POSE_OPTIONS := preload("res://mods/unfplap/mare_initiator/pose_options.gd")
+const Body := preload("../../body/body.gd")
+const PlayerBody := preload("../../body/player_body.gd")
+const WORLD := preload("../../world/api.gd")
+const PONY_ID := preload("../../shared/pony_id.gd")
+const POSE_OPTIONS := preload("pose_options.gd")
 const POLICY := preload("policy.gd")
 
 
@@ -17,7 +17,7 @@ func pony_id(pony: Node) -> String:
 
 
 func region_of(at: Vector3) -> String:
-	return str(WorldLayout.nearest(at).get("id", ""))
+	return WORLD.place_at(at)
 
 
 ## The flat direction Anon faces: the view first, his body as the fallback.

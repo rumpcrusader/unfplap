@@ -3,10 +3,10 @@ extends RefCounted
 ## clock after a failed route. The cooldown is the act history's offer wait, so a hurt or a fresh
 ## memory already lengthens it; heat quarters it.
 ##
-## A recreated initiator (a body swap) reads the same stored row, so pacing survives the swap.
+## A recreated initiative (a body swap) reads the same stored row, so pacing survives the swap.
 
-const WORLD := preload("res://mods/unfplap/world/api.gd")
-const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
+const WORLD := preload("../../world/api.gd")
+const ACT_HISTORY := preload("../../shared/act_history.gd")
 const POLICY := preload("policy.gd")
 
 const MOD_ID := "unfplap"

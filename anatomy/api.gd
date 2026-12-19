@@ -1,7 +1,8 @@
 extends "res://mods/unfplap/shared/service.gd"
 ## The anatomy locator: one typed mare node per body and the one player-node lifecycle. It is
 ## stateless per mare and gate-free: a node exists only where the roster put one, and that
-## existence is the membership. It knows no act, pose, phase or target.
+## existence is the membership. The roster gives a mare node only while the anatomy mode is on. It
+## knows no act, pose, phase or target.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("res://mods/unfplap/body/body.gd")

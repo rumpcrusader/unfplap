@@ -1,5 +1,5 @@
 extends Node
-## unfplap mod entry: the ordered service list, the two factories and the one release.
+## unfplap mod entry: the ordered service list, the act factory and the one release.
 ##
 ## A service joins a broadcast by being in the list and naming the hook; the world close and the
 ## process exit run the same release, so a service cannot be released on one path and forgotten.
@@ -16,8 +16,6 @@ const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const ANON_ANATOMY := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const PLAYER_INITIATOR := preload("res://mods/unfplap/player_initiator/node.gd")
-const MARE_INITIATOR := preload("res://mods/unfplap/mare_initiator/node.gd")
-const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const BODY_CHANGE := preload("res://mods/unfplap/body_change/api.gd")
 const INTEGRATIONS := preload("res://mods/unfplap/integrations/api.gd")
@@ -135,7 +133,7 @@ func _build() -> void:
 	stool = STOOL.new()
 	debug = DEBUG.new()
 	act_lock = ACT_LOCK.new(_make_act)
-	mares = MARES.new(_make_initiator, tails)
+	mares = MARES.new(act_lock, dialogue, tails, stool)
 	mares.wire(audio)
 	integrations.wire(anatomy, body_change, mares, api)
 	stool.wire(act_lock)
@@ -235,10 +233,6 @@ func _make_act(request: Types.ActStartRequest) -> Node:
 func _on_act_exited(act: Node) -> void:
 	if act == _live_act:
 		_live_act = null
-
-
-func _make_initiator(pony: Node3D, heat: HEAT) -> Node:
-	return MARE_INITIATOR.new(pony, act_lock, dialogue, heat)
 
 
 func _on_settings_page(page: Node) -> void:

@@ -2,29 +2,32 @@
 
 The optional anatomy layer is a per-body presentation leaf: a locator over two node contracts. It
 never replaces a pony's body or rig, and it owns no act, heat, tail or garment concept. A vetoed
-anatomy target has no node and no part; the visibility mode only decides whether her mesh is attached
-and shown.
+anatomy target has no node and no part; the mode decides whether a target gets a node at all and,
+when it does, whether her mesh is attached and shown.
 
 ## The locator
 
 The locator answers the typed mare node for one body and the typed player node for one player body.
 It holds no per-mare state and no gate of its own: the roster's node is the membership, so a mare has
-anatomy exactly when the roster attached her node, and freeing that node withdraws her part. It caches
-no mare node; a hot consumer caches the node it resolved and drops it with the body change. The one
-lifecycle it owns is the player node, created with his body and freed with it; a mode that turns the
-feature off drops his part while the node stays.
+anatomy exactly when the roster attached her node, and freeing that node withdraws her part. The
+roster attaches one only while the anatomy mode is on, so a Never mode leaves her without a node,
+a controller or a fitted part. The locator caches no mare node; a hot consumer caches the node it
+resolved and drops it with the body change. The one lifecycle it owns is the player node, created
+with his body and freed with it; a mode that turns the feature off drops his part while the node
+stays.
 
 ## The mare node
 
 The mare node is attached to every adult anatomy target with `pony_hips`, including mares added by
-other mods. It owns her one controller and the Surface handle the clothing reads, fits against her
-current form, and revises that fit in place when the same body takes a new form. The identity handle
-it is presented with is the one whose form her part measures, so a provider form that arrives before
-or after the node still lands on her first appearance; a body with no provider form keeps its own
-default. The controller works only while her part is shown or an act is presented: a hidden mare
-keeps a slow visibility probe, so the far LOD and act-only mode stop her coat, placement and
-coat-line work as well as the drawing. A body that a change replaces ends the node built for it: the
-part is released at once and the roster withdraws the node with the body it left.
+other mods, while the anatomy mode is on. It owns her one controller and the Surface handle the
+clothing reads, fits against her current form, and revises that fit in place when the same body
+takes a new form. The identity handle it is presented with is the one whose form her part measures,
+so a provider form that arrives before or after the node still lands on her first appearance; a
+body with no provider form keeps its own default. The controller works only while her part is shown
+or an act is presented: a hidden mare keeps a slow visibility probe, so the far LOD and act-only
+mode stop her coat, placement and coat-line work as well as the drawing. A body that a change
+replaces ends the node built for it: the part is released at once and the roster withdraws the node
+with the body it left.
 
 Its behaviour is purpose-neutral: begin and end a presented act edge, thrust one opening with the
 depth and shaft radius the act measured, publish or clear the shaft mask the shell shapes against,

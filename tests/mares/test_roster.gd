@@ -1,7 +1,7 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The roster: durable act readiness, the reconciled body, the reused row array, the per-mare nodes
-## it creates and removes, and the heat outputs it wires to her anatomy node. A fake world stands in
-## for the scene; the identity gate reads the real config defaults.
+## The roster: durable act readiness, the near gate, the reconciled body, the reused row array, the
+## per-mare nodes it creates and removes, and the heat outputs it wires to her anatomy node. A fake
+## world stands in for the scene; the identity gate reads the real config defaults.
 ##   godot --headless --xr-mode off --path <project> --script res://mods/unfplap/tests/mares/test_roster.gd
 
 const MARES := preload("res://mods/unfplap/mares/api.gd")
@@ -10,6 +10,8 @@ const HEAT := preload("res://mods/unfplap/heat/node.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const TAILS := preload("res://mods/unfplap/tails/api.gd")
+const LOCK := preload("res://mods/unfplap/act_lock/api.gd")
+const DIALOGUE := preload("res://mods/unfplap/dialogue/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
@@ -17,6 +19,28 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"
+const OTHER_ID := "roster_other"
+
+
+## The lock's one read for the initiative edge.
+class StubLock extends LOCK:
+	var held := false
+
+	func _init() -> void:
+		pass
+
+	func locked() -> bool:
+		return held
+
+
+## The dialogue's quiet gate; non-empty holds every scan before an option list.
+class StubDialogue extends DIALOGUE:
+	func _init() -> void:
+		pass
+
+	func quiet_reason(_chat_gap_s: float) -> String:
+		return "quiet"
+
 
 
 ## The audio facade the roster hands adult mares to; it records the handoff instead of playing.
@@ -125,7 +149,6 @@ var _runtime: FakeRuntime
 var _player: Node3D
 var _mares: MARES
 var _audio: StubAudio
-var _made := 0
 
 
 func before() -> void:
@@ -135,7 +158,6 @@ func before() -> void:
 	_world.add_child(_context)
 	_runtime = FakeRuntime.new()
 	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
-	_runtime.ladders["memo_mare"] = {"friendship": {}, "love": {"level": 2}}
 	_world.relationship_runtime = _runtime
 	_world.add_child(_runtime)
 	root.add_child(_world)
@@ -146,7 +168,7 @@ func before() -> void:
 		mods.set("game", _world)
 	WORLD.bind_world(_world)
 	WORLD.bind_player(_player)
-	_mares = MARES.new(_make_initiator)
+	_mares = MARES.new(null, null)
 	_audio = StubAudio.new()
 	root.add_child(_mares)
 	_mares.wire(_audio)
@@ -168,7 +190,8 @@ func teardown() -> void:
 func run() -> void:
 	_check_durable_readiness()
 	_check_love_ladder()
-	_check_roster_range()
+	_check_near_gate()
+	_check_initiative_lifecycle()
 	_check_reconciled()
 	_check_row_array_reused()
 	_check_nodes_created()
@@ -185,11 +208,6 @@ func run() -> void:
 	if failures == 0:
 		print("MARES_ROSTER_PASS")
 	finish()
-
-
-func _make_initiator(_pony: Node, _heat: Node) -> Node:
-	_made += 1
-	return Node.new()
 
 
 ## One adult act-ready mare with her runtime metadata; a young pony carries no runtime.
@@ -236,75 +254,104 @@ func _check_durable_readiness() -> void:
 	pony.free()
 
 
-## The game's bond ladder is the roster's only love source: a fresh read asks it and updates the
-## memo, a steady read reuses the memo, and a world close drops it. The full bond state is never
-## built for readiness.
+## The game's bond ladder is the roster's only love source: every evaluation reads it fresh. The
+## full bond state is never built for readiness.
 func _check_love_ladder() -> void:
 	var calls := _runtime.ladder_total
 	var bonds := _runtime.bond_total
 	check_eq(int(_mares.call("_love_level", MARE_ID)), 4, "the bond ladder answers the love level")
-	check_eq(_runtime.ladder_total, calls + 1, "a fresh read asks the ladder")
+	check_eq(_runtime.ladder_total, calls + 1, "a read asks the ladder")
 	check_eq(_runtime.bond_total, bonds, "readiness never builds the full bond state")
-	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 4, "a steady read reuses the memo")
-	check_eq(_runtime.ladder_total, calls + 1, "the memo avoids a second ladder")
+	check_eq(int(_mares.call("_love_level", MARE_ID)), 4, "a second read asks again")
+	check_eq(_runtime.ladder_total, calls + 2, "there is no love memo")
 	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
-	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 4,
-		"the memo still answers while steady")
-	check_eq(int(_mares.call("_love_level", MARE_ID)), 0, "a fresh read picks up the new level")
-	check_eq(_runtime.ladder_total, calls + 2, "the fresh read asks again")
+	check_eq(int(_mares.call("_love_level", MARE_ID)), 0, "a read picks up the new level")
 	var empty_calls := _runtime.ladder_total
 	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
 		"an empty ladder is not a level")
-	check_eq(_runtime.ladder_total, empty_calls + 1, "a fresh empty ladder asks once")
-	check_eq(int(_mares.call("_love_level", "empty_ladder_mare", false)), -1,
-		"the empty answer is memoised")
-	check_eq(_runtime.ladder_total, empty_calls + 1, "a steady empty ladder stops at the memo")
-	_mares.on_world_closed()
-	var after := _runtime.ladder_total
-	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 0,
-		"a world close drops the memo and the next read resolves again")
-	check_eq(_runtime.ladder_total, after + 1, "the memo is resolved again after a world close")
+	check_eq(_runtime.ladder_total, empty_calls + 1, "an empty ladder asks once")
 	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
 
 
-## The roster resolves the love level fresh inside the debug roster range and keeps the memo
-## beyond it; act_ready always asks fresh. A zero range turns the gate off.
-func _check_roster_range() -> void:
+## The roster addresses readiness and offers only inside the debug roster range: a far mare keeps
+## her body and nodes but loses her row, and the durable `act_ready` read stays fresh at any range.
+func _check_near_gate() -> void:
 	var saved := C.roster_range_m
-	C._set_value("roster_range_m", 50.0)
+	C._set_value("roster_range_m", 30.0)
 	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster()
-	check(_mares.act_ready(MARE_ID), "the first scan resolves the love level")
-	check_eq(_mares.all_act_ready().size(), 1, "an act-ready mare is published")
+	check_eq(_mares.all_act_ready().size(), 1, "a near act-ready mare is published")
 	var calls := _runtime.ladder_total
 	pony.global_position = Vector3(100.0, 0.0, 0.0)
-	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
 	_scan_roster()
-	check_eq(_runtime.ladder_total, calls, "a far cycle keeps the memo")
-	check_eq(_mares.all_act_ready().size(), 1, "a far row stays published")
-	check(not _mares.act_ready(MARE_ID), "act_ready reads the current level on demand")
+	check_eq(_runtime.ladder_total, calls, "a far cycle does not read the ladder")
+	check(_mares.all_act_ready().is_empty(), "a far mare loses her published row")
+	check(_mares.act_ready(MARE_ID), "act_ready still reads the current level on demand")
 	calls = _runtime.ladder_total
 	pony.global_position = Vector3.ZERO
 	_scan_roster()
-	check_eq(_runtime.ladder_total, calls + 1, "a near cycle asks the ladder again")
-	check(_mares.all_act_ready().is_empty(), "a near cycle drops the stale row")
-	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
-	_scan_roster()
+	check_eq(_runtime.ladder_total, calls + 1, "a near cycle reads the ladder fresh")
 	check_eq(_mares.all_act_ready().size(), 1, "a near cycle republishes the row")
 	pony.global_position = Vector3(100.0, 0.0, 0.0)
-	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
-	C._set_value("roster_range_m", 0.0)
 	calls = _runtime.ladder_total
+	C._set_value("roster_range_m", 0.0)
 	_scan_roster()
-	check_eq(_runtime.ladder_total, calls + 1, "a zero range re-reads a far mare")
-	check(_mares.all_act_ready().is_empty(), "a zero-range far cycle applies the new level")
+	check_eq(_runtime.ladder_total, calls + 1, "a zero range evaluates a far mare")
+	check_eq(_mares.all_act_ready().size(), 1, "a zero-range far mare is published")
 	C._set_value("roster_range_m", saved)
-	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
 	_world.mares = []
 	pony.free()
 	_mares.on_world_closed()
+
+
+## The service owns the initiative: a near act-ready mare gets one, a blocked visit waits for the
+## live route, a far cycle drops it, and the act lock edge invalidates every offer.
+func _check_initiative_lifecycle() -> void:
+	var lock := StubLock.new()
+	var dialogue := StubDialogue.new()
+	var roster := MARES.new(lock, dialogue)
+	_runtime.ladders[OTHER_ID] = {"friendship": {}, "love": {"level": 4}}
+	var first := _pony(MARE_ID)
+	var second := _pony(OTHER_ID)
+	_world.mares = [first, second]
+	_scan_roster(0.0, roster)
+	var initiatives: Dictionary = roster.get("_initiatives")
+	check(initiatives.has(MARE_ID) and initiatives.has(OTHER_ID),
+		"each near act-ready mare gets an initiative")
+	var first_initiative: Variant = initiatives.get(MARE_ID)
+	var second_initiative: Variant = initiatives.get(OTHER_ID)
+	check(float(first_initiative.get("_next_scan")) > 0.0,
+		"her visit spends one scan interval")
+	check(roster.get("_active") == null, "a quiet scan starts no route")
+	roster.set("_active", first_initiative)
+	second_initiative.set("_next_scan", 0.0)
+	roster.call("_tick_initiative", BODY.of(second), second, OTHER_ID)
+	check_approx(float(second_initiative.get("_next_scan")), 0.0,
+		"a second mare cannot start while a route is live")
+	roster.set("_active", null)
+	roster.call("_tick_initiative", BODY.of(second), second, OTHER_ID)
+	check(float(second_initiative.get("_next_scan")) > 0.0, "the freed lane scans again")
+	first.global_position = Vector3(100.0, 0.0, 0.0)
+	second.global_position = Vector3(100.0, 0.0, 0.0)
+	_scan_roster(0.0, roster)
+	check_empty(roster.get("_initiatives") as Dictionary, "a far cycle drops every initiative")
+	first.global_position = Vector3.ZERO
+	second.global_position = Vector3.ZERO
+	_scan_roster(0.0, roster)
+	lock.held = true
+	_scan_roster(0.0, roster)
+	check(bool(roster.get("_was_locked")), "the act lock edge is observed")
+	check(roster.get("_active") == null, "no route survives a live act")
+	lock.held = false
+	_scan_roster(0.0, roster)
+	check(not bool(roster.get("_was_locked")), "the lock edge clears when the act ends")
+	_world.mares = []
+	roster.free()
+	first.free()
+	second.free()
+	dialogue.free()
 
 
 ## The reconciled read: a new presented body is not the roster's answer until the scan reaches it.
@@ -337,9 +384,6 @@ func _check_row_array_reused() -> void:
 	var row := rows[0]
 	check_eq(row.id, MARE_ID, "the row names her id")
 	check_same(row.body, pony, "the row carries her live body")
-	check_not_null(row.heat, "the row carries her heat node")
-	check_not_null(row.anatomy, "the row carries her anatomy node")
-	check_not_null(row.initiator, "the row carries her initiator")
 	check_same(_mares.all_act_ready(), rows, "the roster reuses the one row array")
 	_scan_roster()
 	check_same(_mares.all_act_ready()[0], row, "a stable cycle reuses the row object")
@@ -349,48 +393,67 @@ func _check_row_array_reused() -> void:
 	pony.free()
 
 
-## A scan creates the three per-mare nodes once, under the names the Act finds them by.
+## A scan creates Heat for every adult mare and Anatomy only while the anatomy mode is on. No
+## per-mare initiator node exists any more.
 func _check_nodes_created() -> void:
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "never")
 	var pony := _pony(MARE_ID)
-	var made := _made
 	_world.mares = [pony]
 	_scan_roster()
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "an adult mare gets a heat node")
-	check_not_null(pony.get_node_or_null(ANATOMY.NODE_NAME), "an anatomy target gets an anatomy node")
-	check_not_null(pony.get_node_or_null(MARES.INITIATOR_NAME), "an act-ready mare gets an initiator")
-	check_eq(_made, made + 1, "the initiator factory ran once")
+	check_null(pony.get_node_or_null(ANATOMY.NODE_NAME),
+		"the default Never mode creates no anatomy node")
+	check_null(pony.get_node_or_null("UnfplapMareInitiator"), "no initiator node is created")
+	C._set_value("anatomy_mode", "always")
+	_mares.call("_on_config_changed")
 	_scan_roster()
-	check_eq(_made, made + 1, "a second scan reuses the initiator")
+	var anatomy := pony.get_node_or_null(ANATOMY.NODE_NAME)
+	check_not_null(anatomy, "an enabled anatomy target gets an anatomy node")
+	_scan_roster()
+	check_same(pony.get_node_or_null(ANATOMY.NODE_NAME), anatomy, "a second scan reuses the node")
+	C._set_value("anatomy_mode", saved)
+	_mares.call("_on_config_changed")
+	_scan_roster()
+	check(anatomy == null or anatomy.is_queued_for_deletion(),
+		"switching the mode off removes her anatomy node")
 	pony.free()
 
 
-## A body that stops answering queues its node for removal; the rest stay.
+## A body that stops answering readiness loses its row; Heat and Anatomy belong to adulthood and
+## stay, and no initiator node exists to remove.
 func _check_nodes_removed() -> void:
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster()
+	check_eq(_mares.all_act_ready().size(), 1, "the act-ready mare is published")
 	WRITE.save_participation(MARE_ID, {"acts": false})
 	_scan_roster()
-	var initiator := pony.get_node_or_null(MARES.INITIATOR_NAME)
-	check(initiator != null and initiator.is_queued_for_deletion(),
-		"a body that stops being act-ready loses its initiator")
+	check(_mares.all_act_ready().is_empty(), "a body that stops being act-ready loses its row")
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "her heat node stays while she is an adult")
+	check_not_null(pony.get_node_or_null(ANATOMY.NODE_NAME),
+		"her anatomy node stays while she is an anatomy target")
 	WRITE.reset_participation(MARE_ID)
+	C._set_value("anatomy_mode", saved)
 	pony.free()
 
 
 ## A target answer that is false creates no anatomy node, even for an adult act-ready mare.
 func _check_non_target() -> void:
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
 	var pony := _pony(MARE_ID)
 	WRITE.save_participation(MARE_ID, {"anatomy": false})
 	_world.mares = [pony]
 	_scan_roster()
 	check_not_null(pony.get_node_or_null(HEAT.NODE_NAME), "an adult always gets a heat node")
 	check_null(pony.get_node_or_null(ANATOMY.NODE_NAME), "a non-target gets no anatomy node")
-	check_not_null(pony.get_node_or_null(MARES.INITIATOR_NAME), "she can still be act-ready")
 	check(_audio.handed.has(pony),
 		"a vetoed anatomy target is still an adult mare the smack layer may take")
 	WRITE.reset_participation(MARE_ID)
+	C._set_value("anatomy_mode", saved)
 	pony.free()
 
 
@@ -473,7 +536,9 @@ func _check_smack_feed() -> void:
 ## The roster is the one place that knows both nodes, so it wires the heat schedule to the anatomy
 ## node: once per pair on every full sync, and again for a rebuilt anatomy node.
 func _check_heat_wiring() -> void:
-	var roster := FakeAnatomyRoster.new(_make_initiator)
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
+	var roster := FakeAnatomyRoster.new(null, null)
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster(0.0, roster)
@@ -508,13 +573,14 @@ func _check_heat_wiring() -> void:
 	check_eq(fresh.winks, [3], "the rebuilt anatomy node receives the wink")
 	roster.free()
 	pony.free()
+	C._set_value("anatomy_mode", saved)
 
 
 ## A body the scan lost before its seat was withdrawn is erased from the live map without a typed
 ## call on the freed node, and the wrap still publishes.
 func _check_freed_body_dropped() -> void:
 	var tails := StubTails.new()
-	var roster := MARES.new(_make_initiator, tails)
+	var roster := MARES.new(null, null, tails)
 	var pony := _pony(MARE_ID)
 	_world.mares = [pony]
 	_scan_roster(0.0, roster)
@@ -533,20 +599,20 @@ func _check_freed_body_dropped() -> void:
 ## A body swap under one handle rebuilds every per-mare node: the game can copy the old body's
 ## children onto the replacement, and a node still owned by the old body must not survive.
 func _check_body_swap_rebuild() -> void:
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
 	var tails := StubTails.new()
-	var roster := MARES.new(_make_initiator, tails)
+	var roster := MARES.new(null, null, tails)
 	var first := _pony(MARE_ID)
 	_world.mares = [first]
 	_scan_roster(0.0, roster)
 	var heat := first.get_node_or_null(HEAT.NODE_NAME)
 	var anatomy := first.get_node_or_null(ANATOMY.NODE_NAME)
-	var initiator := first.get_node_or_null(MARES.INITIATOR_NAME)
 	check_not_null(heat, "the first body gets a heat node")
 	check_not_null(anatomy, "the first body gets an anatomy node")
-	check_not_null(initiator, "the first body gets an initiator")
 	check(tails.presented.has(first), "the first body's tail is presented")
 	var swap := _pony(MARE_ID)
-	for node: Node in [heat, anatomy, initiator]:
+	for node: Node in [heat, anatomy]:
 		first.remove_child(node)
 		swap.add_child(node)
 	var handle := BODY.of(first)
@@ -556,8 +622,6 @@ func _check_body_swap_rebuild() -> void:
 	check_ne(swap.get_node_or_null(HEAT.NODE_NAME), heat, "the swapped body gets a fresh heat node")
 	check_ne(swap.get_node_or_null(ANATOMY.NODE_NAME), anatomy,
 		"the swapped body gets a fresh anatomy node")
-	check_ne(swap.get_node_or_null(MARES.INITIATOR_NAME), initiator,
-		"the swapped body gets a fresh initiator")
 	check(heat.is_queued_for_deletion(), "the copied heat node is queued for removal")
 	check(tails.withdrawn.has(first), "the old body's tail is withdrawn")
 	check(tails.presented.has(swap), "the replacement's tail is presented")
@@ -565,22 +629,23 @@ func _check_body_swap_rebuild() -> void:
 	tails.free()
 	first.free()
 	swap.free()
+	C._set_value("anatomy_mode", saved)
 
 
 ## A body change replaces the body without moving its nodes across. The nodes the roster built
-## stay on the body they were built for, so that body's heat, anatomy and initiator must be
-## withdrawn with it, and the replacement gets fresh ones.
+## stay on the body they were built for, so that body's heat and anatomy must be withdrawn with it,
+## and the replacement gets fresh ones.
 func _check_body_swap_without_copy() -> void:
-	var roster := MARES.new(_make_initiator)
+	var saved := C.anatomy_mode
+	C._set_value("anatomy_mode", "always")
+	var roster := MARES.new(null, null)
 	var first := _pony(MARE_ID)
 	_world.mares = [first]
 	_scan_roster(0.0, roster)
 	var heat := first.get_node_or_null(HEAT.NODE_NAME)
 	var anatomy := first.get_node_or_null(ANATOMY.NODE_NAME)
-	var initiator := first.get_node_or_null(MARES.INITIATOR_NAME)
 	check_not_null(heat, "the replaced body starts with a heat node")
 	check_not_null(anatomy, "the replaced body starts with an anatomy node")
-	check_not_null(initiator, "the replaced body starts with an initiator")
 	var swap := _pony(MARE_ID)
 	var handle := BODY.of(first)
 	handle.commit_transform(swap, BODY_FORM.default_form(swap))
@@ -588,22 +653,20 @@ func _check_body_swap_without_copy() -> void:
 	_scan_roster(1.1, roster)
 	check(heat.is_queued_for_deletion(), "the replaced body's heat node is withdrawn")
 	check(anatomy.is_queued_for_deletion(), "the replaced body's anatomy node is withdrawn")
-	check(initiator.is_queued_for_deletion(), "the replaced body's initiator is withdrawn")
 	check_not_null(swap.get_node_or_null(HEAT.NODE_NAME), "the replacement gets a fresh heat node")
 	check_not_null(swap.get_node_or_null(ANATOMY.NODE_NAME),
 		"the replacement gets a fresh anatomy node")
-	check_not_null(swap.get_node_or_null(MARES.INITIATOR_NAME),
-		"the replacement gets a fresh initiator")
 	roster.free()
 	first.free()
 	swap.free()
+	C._set_value("anatomy_mode", saved)
 
 
 ## A body-change signal forces the next physics tick to re-run the cycle instead of waiting for the
 ## cursor to reach her, so the replacement's nodes land inside the Act's resume grace.
 func _check_transform_forces_pass() -> void:
 	var tails := StubTails.new()
-	var roster := MARES.new(_make_initiator, tails)
+	var roster := MARES.new(null, null, tails)
 	var first := _pony(MARE_ID)
 	_world.mares = [first]
 	_scan_roster(0.0, roster)

@@ -5,8 +5,8 @@
 ## Roots
 
 `main.gd` is the only composition root. It constructs the Core and Feature services in one ordered
-list, wires them, binds the act factory to `act_lock` and the initiator factory to `mares`, creates
-the player nodes, and runs the lifecycle broadcasts. It owns no offer, act or presentation rule.
+list, wires them, binds the act factory to `act_lock`, creates the player nodes, and runs the
+lifecycle broadcasts. It owns no offer, act or presentation rule.
 
 `act_lock` is a plain owned object, not a Node. `act/node.gd` is constructed by its factory and
 parented to the entry; the roster parents the per-mare nodes to the mare bodies.
@@ -85,7 +85,6 @@ human view.
 | `act` | node | Feature | act |
 | `poses` | service | Feature | process |
 | `player_initiator` | node | Feature | body |
-| `mare_initiator` | node | Feature | body |
 | `anatomy` | node | Feature | body |
 | `heat` | node | Feature | body |
 | `shared/` | shared | Shared | process |
@@ -115,8 +114,8 @@ world-lifetime.
   pose runtime. It is the one pose boundary for the Act and the offer paths.
 - `audio` holds the cue pool and the outside-act smack.
 - `dialogue` holds the conversation bridge and the model transport.
-- `mares` is the live rosters, act readiness and the durable identity gate; it creates the per-mare
-  nodes.
+- `mares` is the live rosters, act readiness, the durable identity gate and the proactive initiative;
+  it creates the per-mare Heat and Anatomy nodes.
 - `history` is the lasting record and the memory.
 - `tails` owns tail seating, dock rebuild and dock visibility, independent of the anatomy.
 - `body_change` and `stool` are the feature services.
@@ -126,8 +125,8 @@ Each service facade is `api.gd`. A node has `node.gd` and no facade. A component
 public surface is the reviewed file list on its `architecture/modules.json` row, and the rest of
 its directory is private. The Act and its parts live under `act/`; the pose service and its definitions live under `poses/`;
 the per-body nodes are
-`player_initiator/`, `mare_initiator/`, `anatomy/mare/`, `anatomy/anon/` and `heat/`. The act’s
-anatomy adapter lives in `act/anatomy_stage.gd`.
+`player_initiator/`, `anatomy/mare/`, `anatomy/anon/` and `heat/`. The mares service's initiative
+lives under `mares/initiative/`. The act’s anatomy adapter lives in `act/anatomy_stage.gd`.
 
 ## Components
 
@@ -170,9 +169,10 @@ and returns its own one-shot result, and none declares an engine frame callback.
 
 ## Proposals
 
-`PlayerInitiator` owns the player’s target filter, hint and press. `MareInitiator` owns one mare’s
-pacing, reasoning, walk and ask. Both build the same typed start request and call `act_lock`. There
-is no offer, initiation, negotiation or venue service.
+`PlayerInitiator` owns the player’s target filter, hint and press. The mares service’s initiative
+owns one near act-ready mare’s pacing, reasoning, walk and ask; the service walks the roster one
+mare per tick and steps the one live route. Both build the same typed start request and call
+`act_lock`. There is no offer, initiation, negotiation or venue service.
 
 ## Data and gates
 

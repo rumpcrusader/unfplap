@@ -74,6 +74,9 @@ static var _rows: Array = []
 static var _frames := 0
 static var _physics := -1
 static var _started := 0
+## The current interval's summed root time and the window's worst complete interval.
+static var _frame_usec := 0
+static var _frame_peak_usec := 0
 
 
 ## Store the entry node the panel hangs under. Idempotent.
@@ -95,6 +98,8 @@ static func start_frame() -> void:
 		return
 	if not _showing:
 		_hide()
+	_frame_peak_usec = maxi(_frame_peak_usec, _frame_usec)
+	_frame_usec = 0
 	if _keys.size() == 0:
 		_keys.resize(STACK)
 		_stamps.resize(STACK)
@@ -160,6 +165,9 @@ static func _record(id: String, usec: int, parent: String) -> void:
 	_peak[id] = maxi(int(_peak.get(id, 0)), usec)
 	if not _parent.has(id):
 		_parent[id] = parent
+	# The roots are disjoint callbacks, so their sum is one interval's mod cost.
+	if parent.is_empty():
+		_frame_usec += usec
 
 
 ## A frame out of order is a caller bug: one error, and the window it belonged to is dropped.
@@ -178,6 +186,8 @@ static func _reset() -> void:
 	_physics = -1
 	_started = 0
 	_open = 0
+	_frame_usec = 0
+	_frame_peak_usec = 0
 
 
 ## Print the window when the console output is on, hand its rows to the panel when the panel is on,
@@ -195,6 +205,7 @@ static func _print_window(now: int, physics: int) -> void:
 		"prims": RenderingServer.get_rendering_info(
 			RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		"frames": frames,
+		"frame_peak_ms": float(maxi(_frame_peak_usec, _frame_usec)) / 1000.0,
 	}
 	var rows := _layout()
 	_rows = rows
@@ -430,16 +441,13 @@ class View extends CanvasLayer:
 	static func height(entries: Array) -> float:
 		return float(entries.size() + 1) * ROW_H
 
-	## The permanent top row: the roots' summed total and the window's worst call.
-	static func totals(entries: Array) -> Dictionary:
+	## The permanent top row: the roots' summed total and the window's worst frame total.
+	static func totals(entries: Array, info: Dictionary) -> Dictionary:
 		var average := 0.0
-		var peak := 0.0
 		for entry: Dictionary in entries:
 			if int(entry["depth"]) == 0:
 				average += float(entry["total"])
-			if not bool(entry["self"]):
-				peak = maxf(peak, float(entry.get("max", 0.0)))
-		return {"avg": average, "max": peak}
+		return {"avg": average, "max": float(info.get("frame_peak_ms", 0.0))}
 
 	## Green at zero, amber at half the target, red at the target and beyond.
 	static func heat(value: float, limit: float) -> Color:
@@ -477,7 +485,7 @@ class View extends CanvasLayer:
 		var pad_top := (ROW_H - font.get_height(FONT_SIZE)) * 0.5
 		var ascent := font.get_ascent(FONT_SIZE)
 		var first_baseline := pad_top + ascent
-		var summary := totals(_entries)
+		var summary := totals(_entries, _info)
 		canvas.draw_string(font, Vector2(NAME_GAP, first_baseline), TOTAL_LABEL,
 			HORIZONTAL_ALIGNMENT_LEFT, name_limit - NAME_GAP, FONT_SIZE, ACCENT)
 		canvas.draw_string(font, Vector2(avg_x, first_baseline), "%.2fms/s" % float(summary["avg"]),

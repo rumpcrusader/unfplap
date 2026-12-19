@@ -42,6 +42,7 @@ func run() -> void:
 	await _check_window()
 	await _check_tree()
 	await _check_discard()
+	_check_frame_peak()
 	_check_panel()
 	PERF.perf_enabled(false)
 	PERF.perf_view_enabled(false)
@@ -175,9 +176,30 @@ func _check_discard() -> void:
 	PERF.end_frame()
 
 
+## The frame total sums roots only; a child inside a root belongs to that root's row.
+func _check_frame_peak() -> void:
+	PERF.perf_enabled(true)
+	PERF.perf_view_enabled(false)
+	PERF._reset()
+	PERF._record("peak_a", 1000, "")
+	PERF._record("peak_child", 4000, "peak_a")
+	PERF._record("peak_b", 1500, "")
+	check_eq(PERF._frame_usec, 2500, "the frame total sums only the roots")
+	PERF.start_frame()
+	check(PERF._frame_peak_usec >= 2500, "the next frame folds the interval into the peak")
+	PERF.end_frame()
+	PERF._frame_usec = 500
+	PERF.start_frame()
+	check(PERF._frame_peak_usec >= 2500, "a smaller interval does not lower the peak")
+	PERF.end_frame()
+	PERF._reset()
+	check_eq(PERF._frame_peak_usec, 0, "a reset clears the frame peak")
+
+
 ## The panel's helpers: the caption, the row height and the window totals.
 func _check_panel() -> void:
-	var info := {"fps": 60, "frame_ms": 12.5, "phys_ms": 1.5, "tick": 1.0, "draws": 40}
+	var info := {"fps": 60, "frame_ms": 12.5, "phys_ms": 1.5, "tick": 1.0, "draws": 40,
+		"frame_peak_ms": 1.8}
 	var caption := PERF.View.caption(info)
 	check(caption.begins_with("perf"), "the caption names the panel")
 	check(caption.contains("60 fps") and caption.contains("12.5ms"), "the caption carries the frame")
@@ -189,9 +211,11 @@ func _check_panel() -> void:
 		{"key": "a", "depth": 0, "prefix": "", "self": false, "total": 2.0, "calls": 1, "max": 1.5},
 		{"key": "b", "depth": 1, "prefix": "├─ ", "self": false, "total": 1.0, "calls": 4, "max": 0.5},
 	]
-	var totals := PERF.View.totals(rows)
+	var totals := PERF.View.totals(rows, info)
 	check(is_equal_approx(float(totals["avg"]), 2.0), "the total row sums the roots")
-	check(is_equal_approx(float(totals["max"]), 1.5), "the total row keeps the worst call")
+	check(is_equal_approx(float(totals["max"]), 1.8), "the total row keeps the worst frame")
+	check(not is_equal_approx(float(totals["max"]), 1.5),
+		"the total row does not reuse a chunk's worst call")
 	check(is_equal_approx(PERF.View.per_frame(4, 2), 2.0), "calls divide by the frame count")
 	check(is_equal_approx(PERF.View.per_frame(4, 0), 0.0), "a window with no frames reports none")
 

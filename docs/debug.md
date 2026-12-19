@@ -112,7 +112,7 @@ Every node the mod owns opens one chunk at each process, physics, input or skele
 callback it runs; helper work inside a callback stays in that callback's row, so the rows are the
 disjoint callback roots and the total is the mod's whole cost. The per-mare rows aggregate and report
 the live body count in the call column. A permanent first row gives the mod's whole cost in one line
-and keeps the window's worst single call, and the caption carries the engine frame numbers and the
+and keeps the window's worst frame total, and the caption carries the engine frame numbers and the
 measured refresh rate once a second window exists. The panel ignores the mouse and never blocks
 the act view or the wheel.
 

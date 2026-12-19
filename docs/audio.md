@@ -1,23 +1,23 @@
 # Act audio
 
-The act audio service is the one authority on what an act sounds like: the pack foley layer, the
+The act audio service is the one authority on what an act sounds like: the act cue catalogue, the
 game's own breath and climax voice, and the policy that mutes her Ponese audio. It is a Feature
-service with process lifetime. It owns the
-process-lifetime playback pools and the per-act handle that every act module calls. The outside-act
-flank smack is an audio cue too, folded in as a private module rather than a second sound service.
+service with process lifetime. It registers its cue catalogue on the game's bounded
+interaction-sound mixer and owns only the per-act handle every act module calls, the breath policy
+and the outside-act flank smack.
 
-## The pool and the handle
+## Playback and the handle
 
-The pools and the base-game sound players exist for the process, so an act pays no player build and
-no stream load. The handle binds the body node, the stable body handle, the stable id and the bed
-when the act opens, and every
-call without it is a quiet no-op, which is how a suite constructs one. Ending the act restores her
-voice and silences the cues and the breath but leaves the players for the next act. A world close
-silences the same players; shutting the service down is the only path that unsubscribes and frees
-them.
+The game's bounded interaction-sound mixer owns the voices, cooldowns and world bus. The service
+registers every foley cue, the breath samples and the squee once for the process; an act cue, a
+breath beat and her climax are then spatial events on that mixer. The handle binds the body node,
+the stable body handle, the stable id and the bed when the act opens, and every call without it is
+a quiet no-op, which is how a suite constructs one. Ending the act restores her voice and resets the
+breath cadence, leaving the registered catalogue for the next act. A world close resets the same
+breath state; shutting the service down unsubscribes the settings channel and drops its streams.
 
-A single pool serves a single act at a time, so the act asserts one owner. The handle is per act:
-simultaneous acts would need a pool per handle, and no consumer would change.
+The handle is per act: simultaneous acts would share the game mixer's bounded voice pool and need
+no per-handle player.
 
 ## Strokes and the bed
 
@@ -57,7 +57,7 @@ of its own.
 
 The rendered tick runs the vocal cooldown down and drives the breath from the act state and the live
 thrust rate: posing in and restore are silent, the active act breathes, the climax peaks and the
-afterglow fades. A body swap cuts the breath and the resume restarts it under the new body.
+afterglow fades. A body swap resets the breath clock and the resume restarts it under the new body.
 
 ## The game's vocal cache
 
@@ -65,7 +65,9 @@ The game caches one vocal player per pony id and parents it to her body. A body 
 body and leaves a freed instance in the cache, and the game's typed read at play time fails before
 its own validity guard. The service clears only the bound pony's id before the next play, guarded
 against a changed or missing cache, so the game builds a fresh player under the presented body; it
-never touches another pony's entry.
+never touches another pony's entry. The base game exposes no public vocal-occupancy/clear-one call or
+pony voice-player getter yet; one isolated adapter holds both private reads and the upstream request
+stays open.
 
 ## The outside-act smack
 
@@ -86,4 +88,6 @@ the switch and the act's start and end.
 
 The service follows two settings: the Ponese mute for her voice inside an act and the pack smack
 switch for her flank outside one. The base-game breath and climax are always on. The foley streams
-belong to the external resource pack, so a checkout without the pack cannot run the act.
+belong to the external resource pack, so a checkout without the pack cannot run the act. The native
+flank player is reached through its public sound field with a child-name fallback, isolated in the
+smack layer until the base exposes a play-without-swapping hook.

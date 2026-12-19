@@ -1,15 +1,18 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The world audio facade and its per-act handle: the process-lifetime cue pool, the base-game
-## breath and squee, the Ponese mute, her own generated vocal and the act identity it binds.
+## The world audio facade and its per-act handle: the interaction-sound catalogue registration,
+## event playback and cooldown, the base-game breath and squee, the Ponese mute, her own generated
+## vocal and the act identity it binds.
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/act_audio/test_audio.gd
 
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
+const POOL := preload("res://mods/unfplap/audio/pool.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
+const INTERACTION_SOUNDS := preload("res://world/audio/interaction_sounds.gd")
 
 
 
@@ -59,24 +62,28 @@ class FakeDirector extends Node:
 	var vocal: Node = null
 
 
+func _played(mixer: Node) -> Dictionary:
+	return mixer.call("diagnostics") as Dictionary
+
+
 func run() -> void:
 	var before := C.mute_ponese_audio
 	C._set_value("mute_ponese_audio", false)
+	# Make the game mixer first so the service's catalogue addition is measurable.
+	INTERACTION_SOUNDS.register_catalogue(root, {})
+	var mixer := root.get_node_or_null("InteractionSounds")
+	check(mixer != null, "the game interaction-sound mixer exists")
+	var base_catalogue := int(_played(mixer).get("catalogue", 0))
 	var service: Node = AUDIO.new()
 	root.add_child(service)
-	var audio: AUDIO.ActAudio = AUDIO.ActAudio.new(service)
-	## The service's pool and sound children are its private cache; this pins them on purpose.
-	var pool: Node = service.get("_pool")
-	var sound: Node = service.get("_sound")
-	check(is_instance_valid(pool), "the world audio service builds its cue pool")
-	check(is_instance_valid(sound), "the world audio service builds its sound child")
-	check(sound.get_parent() == service, "the sound child rides the audio service")
-	check((pool.get("_pools") as Dictionary).has(CATALOGUE.Cue.PLAP_FIRM),
-		"the foley layer is ready before the first act")
-	var breath := sound.find_child("UnfplapBreath", true, false)
-	check(breath != null, "the breath player is built once")
-	check(sound.find_child("UnfplapClimax", true, false) != null,
-		"the squee player is built once")
+	var sound: RefCounted = service.get("_sound")
+	check(service.get("_pool") == null, "the audio service owns no parallel pool")
+	check(service.get_child_count() == 0, "the audio service owns no player nodes")
+	check(sound != null, "the audio service builds its breath policy")
+	check(int(_played(mixer).get("catalogue", 0)) == base_catalogue + 8,
+		"the service registers its six foley cues, breath and squee once")
+	check(POOL.event_name(CATALOGUE.Cue.PLAP_FIRM) == "unfplap_plap_firm",
+		"a foley cue has one catalogue event name")
 
 	check(SOUND.phase_for_state("Progress") == "active", "the active act breathes")
 	check(SOUND.phase_for_state("Progress", true) == "climax", "the climax peaks the breath")
@@ -102,6 +109,7 @@ func run() -> void:
 	var couch := Node3D.new()
 	couch.name = "Couch"
 	root.add_child(couch)
+	var audio: AUDIO.ActAudio = AUDIO.ActAudio.new(service)
 	audio.begin_act(pony, body, "rarity", couch)
 	## The act handle's bed profile is a private cache; this pins it on purpose.
 	check(audio.get("_bed_soft"), "a couch is a soft bed")
@@ -117,51 +125,71 @@ func run() -> void:
 		"a boop without a nose point falls back to her head position")
 	pony.boop_node = boop
 
-	# The bound bed decides the fabric: a bed-less (standing) act plays none.
-	## The pool's cue cooldown clock is a private cache; this pins it on purpose.
-	var ready: Dictionary = pool.get("_ready_at")
-	ready[CATALOGUE.Cue.FABRIC] = 0.0
+	# The bound bed decides the fabric: a bed-less (standing) act plays none. Each check clears
+	# the mixer's cooldowns first so the event counts are the impact's own.
+	mixer.call("reset_world")
+	var mark := int(_played(mixer).get("played", 0))
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) > 0.0, "the bound soft bed plays the fabric layer")
+	check(int(_played(mixer).get("played", 0)) - mark == 3,
+		"the bound soft bed plays the plap, fabric and slide events")
 	audio.rebind_body(pony, body, "rarity", null)
 	check(audio.get("_impact_profile") == "", "a bed-less act has no bed profile")
-	ready[CATALOGUE.Cue.FABRIC] = 0.0
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("rough", 0.9, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.FABRIC, 0.0)) == 0.0, "a standing act plays no bed fabric")
+	check(int(_played(mixer).get("played", 0)) - mark == 2,
+		"a standing act plays no bed fabric")
 	audio.rebind_body(pony, body, "rarity", couch)
 
 	# The body slap needs his skin to reach her coat; the slide is never gated.
-	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.03, true)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "a stroke short of contact has no plap")
-	ready[CATALOGUE.Cue.SLIDE_IN] = 0.0
-	audio.impact("rough", 0.7, Vector3.ZERO, 0.03, true)
-	check(float(ready.get(CATALOGUE.Cue.SLIDE_IN, 0.0)) > 0.0,
-		"a stroke short of contact keeps the slide")
-	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
+	check(int(_played(mixer).get("played", 0)) - mark == 2,
+		"a stroke short of contact has no plap but keeps the bed and slide")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) > 0.0, "true contact plays the plap")
-	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
+	check(int(_played(mixer).get("played", 0)) - mark == 3, "true contact plays the plap")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("", 0.7, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "an untiered bottom emits no plap")
-	ready[CATALOGUE.Cue.PLAP_FIRM] = 0.0
+	check(int(_played(mixer).get("played", 0)) - mark == 2, "an untiered bottom emits no plap")
+	check(CATALOGUE.cue_for_plap("soft") == CATALOGUE.Cue.PLAP_FIRM,
+		"a soft full-depth bottom maps to the firm cue")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("soft", 0.15, Vector3.ZERO, 0.0, true)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_FIRM, 0.0)) > 0.0,
+	check(int(_played(mixer).get("played", 0)) - mark == 3,
 		"a soft full-depth bottom plays the firm cue")
-	ready[CATALOGUE.Cue.PLAP_ROUGH] = 0.0
-	ready[CATALOGUE.Cue.SLIDE_IN] = 0.0
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("rough", 0.7, Vector3.ZERO, 0.0, false)
-	check(float(ready.get(CATALOGUE.Cue.PLAP_ROUGH, 0.0)) == 0.0, "an oral impact skips the plap")
-	check(float(ready.get(CATALOGUE.Cue.SLIDE_IN, 0.0)) > 0.0, "an oral impact keeps the slide")
+	check(int(_played(mixer).get("played", 0)) - mark == 2, "an oral impact skips the plap")
 
 	check(audio.crossing_out(0.5, 0.1), "an outward crossing is a withdraw")
 	check(not audio.crossing_out(0.1, 0.5), "an inward move is not a withdraw")
-	ready[CATALOGUE.Cue.SLIDE_OUT] = 0.0
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.slide_out(0.5, 0.1, 0.6, Vector3.ZERO)
-	check(float(ready.get(CATALOGUE.Cue.SLIDE_OUT, 0.0)) > 0.0, "the outward slide fires")
-	ready[CATALOGUE.Cue.MOUTH_KISS] = 0.0
+	check(int(_played(mixer).get("played", 0)) - mark == 2, "the outward slide fires with the bed layer")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
+	audio.slide_out(0.1, 0.5, 0.6, Vector3.ZERO)
+	check(int(_played(mixer).get("played", 0)) == mark, "an inward move plays no outward slide")
+
+	# The mixer's own cooldown drops a repeated mouth kiss; no parallel pool is involved.
+	mixer.call("reset_world")
+	var before_kiss := _played(mixer)
 	audio.mouth_kiss()
-	check(float(ready.get(CATALOGUE.Cue.MOUTH_KISS, 0.0)) > 0.0, "the mouth kiss plays at her snout")
+	var after_kiss := _played(mixer)
+	check(int(after_kiss.get("played", 0)) - int(before_kiss.get("played", 0)) == 1,
+		"the mouth kiss plays at her snout")
+	audio.mouth_kiss()
+	var dropped_kiss := _played(mixer)
+	check(int(dropped_kiss.get("played", 0)) == int(after_kiss.get("played", 0))
+		and int(dropped_kiss.get("cooldown_drops", 0)) > int(after_kiss.get("cooldown_drops", 0)),
+		"a second kiss inside the cue cooldown is dropped")
 	pony.boop_node = plain_boop
 	audio.oral_kiss()
 	check(boop.kisses == 0, "a boop without a kiss op makes the soft kiss a no-op")
@@ -173,9 +201,17 @@ func run() -> void:
 		"the soft kiss uses the stock soft volume")
 	check(boop.softs.size() == 1 and bool(boop.softs[0]), "the soft kiss is the soft variant")
 
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.tick(0.1, "Progress", 2.0)
+	check(int(_played(mixer).get("played", 0)) - mark == 1, "the active act emits a breath event")
+	mark = int(_played(mixer).get("played", 0))
 	audio.tick(0.1, "Start", 0.0)
+	check(int(_played(mixer).get("played", 0)) == mark, "the start beat plays no breath")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.climax()
+	check(int(_played(mixer).get("played", 0)) - mark == 1, "the climax plays the squee event")
 	audio.silence_breath()
 
 	# Her own generated vocal: the director's idle vocal plays once per cooldown, and a stale
@@ -256,17 +292,16 @@ func run() -> void:
 	C._game_settings = saved_settings
 	C._refresh_game()
 
-	# The act's end silences it and the next act reuses the same pool and players.
-	## The process pool is a private cache; this pins its reuse on purpose.
-	var first_plap: AudioStreamPlayer3D = (pool.get("_pools") as Dictionary)[CATALOGUE.Cue.PLAP_FIRM][0]
+	# The act's end silences the handle and a new act can play the same catalogue events.
 	audio.end_act()
-	check(not (pool.get("_pools") as Dictionary).is_empty(),
-		"the cue pool survives the act")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
+	audio.mouth_kiss()
+	check(int(_played(mixer).get("played", 0)) == mark, "an ended act plays no cue")
 	audio.begin_act(pony, body, "rarity", couch)
-	check((pool.get("_pools") as Dictionary)[CATALOGUE.Cue.PLAP_FIRM][0] == first_plap,
-		"a new act reuses the process pool")
-	check(sound.find_child("UnfplapBreath", true, false) == breath,
-		"a new act reuses the breath child")
+	mixer.call("reset_world")
+	audio.mouth_kiss()
+	check(int(_played(mixer).get("played", 0)) > mark, "a new act reuses the registered catalogue")
 	audio.end_act()
 
 	C._set_value("mute_ponese_audio", before)
@@ -281,6 +316,9 @@ func run() -> void:
 	tts.free()
 	root.remove_child(service)
 	service.free()
+	if is_instance_valid(mixer):
+		root.remove_child(mixer)
+		mixer.free()
 
 	if failures == 0:
 		print("AUDIO_PASS")

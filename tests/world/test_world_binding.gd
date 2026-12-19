@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_world_fixture.gd")
+const PLAYER_VIEW := preload("res://world/player_view.gd")
 
 
 class FakeForm extends RefCounted:
@@ -138,25 +139,49 @@ func _check_camera() -> void:
 	WORLD.bind_player(player)
 	check(WORLD.camera() == direct, "Anon's own camera wins")
 
+	# The desktop view's current camera is the fallback, and the old scene camera hook is not read.
 	player.camera = null
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var desktop := Camera3D.new()
+	holder.add_child(desktop)
+	desktop.make_current()
 	var game := FIXTURE.FakeGame.new()
+	var old_hook := Camera3D.new()
+	holder.add_child(old_hook)
+	game.found_camera = old_hook
 	root.add_child(game)
 	WORLD.bind_world(game)
-	WORLD.camera()
-	WORLD.camera()
-	check(game.find_calls == 1, "the found camera is cached for a second")
+	check(WORLD.camera() == desktop, "no player camera reads the active player view camera")
+	check(game.find_calls == 0, "the old scene camera search is never called")
+	var other := Camera3D.new()
+	holder.add_child(other)
+	other.make_current()
+	check(WORLD.camera() == other, "the player view camera is read live, not cached")
+	desktop.make_current()
 
-	var bare := FIXTURE.BareGame.new()
-	root.add_child(bare)
-	WORLD.bind_world(bare)
-	check(WORLD.camera() == root.get_camera_3d(),
-		"no player camera and no find hook read the viewport camera")
+	# Embedded spectator/headset: the headset's SubViewport camera is the gameplay view even while
+	# the root window shows another camera, unless the rig carries its own viewer camera.
+	var xr_viewport := SubViewport.new()
+	root.add_child(xr_viewport)
+	var headset := Camera3D.new()
+	xr_viewport.add_child(headset)
+	headset.make_current()
+	PLAYER_VIEW.xr_viewport = xr_viewport
+	check(WORLD.camera() == headset, "an embedded XR viewport's camera is the player view")
+	player.camera = direct
+	check(WORLD.camera() == direct, "the rig's own viewer camera still wins over the XR viewport")
+	player.camera = null
+	PLAYER_VIEW.xr_viewport = null
+	check(WORLD.camera() == desktop, "without the XR viewport the desktop camera returns")
 
 	WORLD.bind_player(null)
 	check(WORLD.camera() == null, "no player is no camera")
-	player.queue_free()
-	game.queue_free()
-	bare.queue_free()
+	PLAYER_VIEW.xr_viewport = null
+	xr_viewport.free()
+	holder.free()
+	player.free()
+	game.free()
 	WORLD.unbind()
 
 

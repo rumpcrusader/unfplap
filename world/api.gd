@@ -5,11 +5,13 @@ const HOUSE := preload("res://world/buildings/house_interior.gd")
 const AWARENESS := preload("res://world/ai/pony_awareness.gd")
 const MATTRESS := preload("res://world/life/couch/mattress.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
+const PLAYER_VIEW := preload("res://world/player_view.gd")
 const NAVIGATOR_VIEW := preload("res://mods/unfplap/world/views/navigator.gd")
 const BED_VIEW := preload("res://mods/unfplap/world/views/bed.gd")
 const DIRECTOR_VIEW := preload("res://mods/unfplap/world/views/director.gd")
 const STORY_VIEW := preload("res://mods/unfplap/world/views/story.gd")
 const INVENTORY_VIEW := preload("res://mods/unfplap/world/views/inventory.gd")
+const SOUND_VIEW := preload("res://mods/unfplap/world/views/sound.gd")
 const MENU_VIEW := preload("res://mods/unfplap/world/views/menu.gd")
 const RELATIONSHIP_VIEW := preload("res://mods/unfplap/world/views/relationship.gd")
 const MODS_VIEW := preload("res://mods/unfplap/world/views/mods.gd")
@@ -49,6 +51,11 @@ class Menu extends MENU_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
 
+## The game's bounded interaction-sound mixer: one owner's catalogue and spatial event playback.
+class Sound extends SOUND_VIEW:
+	func _init() -> void:
+		pass
+
 ## The scene's relationship runtime and bond store, bound by the facade; the pony-keyed members
 ## still take her node because the store she carries is not the receiver.
 class Relationship extends RELATIONSHIP_VIEW:
@@ -79,8 +86,8 @@ static var _player: Node3D = null
 ## Handles resolved once for the current world and player.
 static var _interactor: Node = null
 static var _desktop: Node = null
-static var _camera_cache: Camera3D = null
-static var _camera_cache_at := 0.0
+## The game mixer handle has no bound receiver and survives every world bind.
+static var _sound_view: Sound = null
 ## One view per bound node, dropped by every bind so no old body survives.
 static var _navigators: Dictionary = {}
 static var _beds: Dictionary = {}
@@ -122,8 +129,6 @@ static func ready() -> bool:
 static func _clear_handles() -> void:
 	_interactor = null
 	_desktop = null
-	_camera_cache = null
-	_camera_cache_at = 0.0
 	_navigators.clear()
 	_beds.clear()
 	_directors.clear()
@@ -139,32 +144,16 @@ static func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
-static func _root_viewport() -> Viewport:
-	var tree := _tree()
-	return tree.root if tree != null else null
-
-
-## Anon's view camera: his own handle, else the game's found camera (cached for a second), else the
-## active 3D camera. Every scan and frame reads it, so the lookup is cached.
+## Anon's view camera: his rig's own camera while it is the viewer, else the player view's active
+## camera, so a headset's embedded viewport keeps the gameplay camera when a spectator camera
+## draws the window.
 static func camera() -> Camera3D:
 	if not is_instance_valid(_player):
 		return null
 	var direct := _player_camera()
 	if direct != null:
 		return direct
-	var now := Time.get_ticks_msec() * 0.001
-	if is_instance_valid(_camera_cache) and now - _camera_cache_at < 1.0:
-		return _camera_cache
-	var found := _find_camera() if is_instance_valid(_game) else null
-	if found != null:
-		_camera_cache = found
-		_camera_cache_at = now
-		return found
-	var viewport := _root_viewport()
-	var current: Camera3D = viewport.get_camera_3d() if viewport != null else null
-	_camera_cache = current
-	_camera_cache_at = now
-	return current
+	return PLAYER_VIEW.camera(_player)
 
 
 ## The rig's reach node, cached per body.
@@ -289,7 +278,7 @@ static func bed_under(point: Vector3, exclude: RID = RID()) -> Node3D:
 	if is_instance_valid(_player):
 		world = _player.get_world_3d()
 	if world == null:
-		var viewport := _root_viewport()
+		var viewport := PLAYER_VIEW.viewport(_game if is_instance_valid(_game) else _player)
 		world = viewport.world_3d if viewport != null else null
 	if world == null:
 		return null
@@ -588,6 +577,13 @@ static func inventory() -> Inventory:
 	return _inventory_view
 
 
+## The game's bounded interaction-sound mixer, with no bound receiver; one handle serves the process.
+static func sound() -> Sound:
+	if _sound_view == null:
+		_sound_view = Sound.new()
+	return _sound_view
+
+
 ## The bound world root's menu and toast surface, cached for that root.
 static func menu() -> Menu:
 	var live := is_instance_valid(_game)
@@ -634,18 +630,6 @@ static func _player_camera() -> Camera3D:
 	var view: Variant = _player.get("camera")
 	if view is Camera3D and is_instance_valid(view):
 		return view
-	return null
-
-
-## The scene's own camera search, read only while the scene still exposes it.
-static func _find_camera() -> Camera3D:
-	if not is_instance_valid(_game) or not is_instance_valid(_player):
-		return null
-	if not _game.has_method("_find_camera"):
-		return null
-	var found: Variant = _game.call("_find_camera", _player)
-	if found is Camera3D and is_instance_valid(found):
-		return found
 	return null
 
 

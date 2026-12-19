@@ -22,8 +22,11 @@ func run() -> void:
 	var player := _player(pony)
 	var stock_stream := player.stream
 	service.pony_ready(pony)
+	service.pony_ready(pony)
 	var randomizer := player.stream as AudioStreamRandomizer
 	check(randomizer != null, "a ready pony gets the pack stream")
+	check(pony.get_node("FlankTouch").get_child_count() == 1,
+		"a repeated handoff swaps the native player without adding a second one")
 	if randomizer != null:
 		check(randomizer.streams_count == CUES.PATHS.size(),
 			"every pack smack variant is in the pool")
@@ -72,14 +75,21 @@ func run() -> void:
 	var handle := AUDIO.ActAudio.new(service)
 	handle.begin_act(pony, BODY.new(pony, "rarity"), "rarity", null)
 	check(player.stream == stock_stream, "an act pony gives its player back to the stock act path")
+	check(pony.get_node("FlankTouch").get_child_count() == 1,
+		"the act swap keeps the one native player")
+	handle.end_act()
 	handle.end_act()
 	check(player.stream is AudioStreamRandomizer, "the pack stream returns after the act")
+	check(pony.get_node("FlankTouch").get_child_count() == 1,
+		"a repeated act end adds no duplicate playback player")
 
 	service.on_world_closed()
 	check(player.stream == stock_stream and other_player.stream == other_stock
 		and late_player.stream == late_stock, "a world close puts every stock player back")
-
 	service.shutdown()
+	check(player.stream == stock_stream, "shutdown restores without a second restore")
+	check(pony.get_node("FlankTouch").get_child_count() == 1,
+		"shutdown leaves the one native player")
 	root.remove_child(service)
 	service.free()
 

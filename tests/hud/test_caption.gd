@@ -7,19 +7,32 @@ const HUD := preload("res://mods/unfplap/hud/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
+const SPEECH_CAPTION := preload("res://world/ui/speech_caption.gd")
 
 ## Where the suite leaves the caption card before a move: any place but the top margin.
 const BOTTOM_Y := 640.0
 
 
 
-## The game's settings autoload: one speech setting and the change signal the settings bridge reads.
+## The game's settings autoload: the speech setting, the caption settings and the change signal.
 class FakeGameSettings extends Node:
 	signal changed(key: String)
 	var speech := "caption"
+	var subtitle_scale := 100
 
 	func get_value(path: String) -> Variant:
-		return speech if path == "access/speech_text" else null
+		match path:
+			"access/speech_text":
+				return speech
+			"access/subtitle_scale":
+				return subtitle_scale
+			"access/reduced_motion":
+				return false
+			"access/caption_card":
+				return false
+			"access/caption_opacity":
+				return 65
+		return null
 
 
 ## The game's mods host: which packs are on.
@@ -69,6 +82,7 @@ class NoticeHud extends "res://mods/unfplap/hud/api.gd":
 func run() -> void:
 	_check_caption_conditions()
 	_check_caption_scale()
+	_check_caption_clearance()
 	_check_toast_duration()
 	await _check_toast_line()
 	_check_dance_notice()
@@ -218,6 +232,41 @@ func _check_caption_scale() -> void:
 	caption.free()
 	root.remove_child(hud)
 	hud.free()
+	root.remove_child(game)
+	game.free()
+	_restore(real_settings, "Settings")
+
+
+## The real game caption reserves space above a visible caption-clearance control, while the HUD
+## registers its own bottom controls in that group.
+func _check_caption_clearance() -> void:
+	var real_settings := _hide("Settings")
+	var game := FakeGameSettings.new()
+	game.name = "Settings"
+	root.add_child(game)
+	var caption := SPEECH_CAPTION.new()
+	root.add_child(caption)
+	var palette := {"fill": Color.WHITE, "outline": Color.BLACK, "shadow": Color.BLACK}
+	caption.show_line("Rarity", palette, "Clearance check line.")
+	caption.call("_process", 0.5)
+	var card := caption.get("_card") as Control
+	check(card != null, "the real caption builds its card")
+	if card != null:
+		var free_bottom := card.position.y + card.size.y
+		var reserve := Control.new()
+		reserve.position = Vector2(0.0, maxf(free_bottom - 120.0, 40.0))
+		reserve.size = Vector2(root.size.x, 40.0)
+		root.add_child(reserve)
+		reserve.add_to_group("caption_clearance")
+		caption.call("_process", 0.5)
+		check(card.position.y + card.size.y <= reserve.position.y,
+			"a caption-clearance control lifts the bottom caption above it")
+		check(card.position.y + card.size.y < free_bottom,
+			"the clearance control lowers the caption's bottom from the screen edge")
+		root.remove_child(reserve)
+		reserve.free()
+	root.remove_child(caption)
+	caption.free()
 	root.remove_child(game)
 	game.free()
 	_restore(real_settings, "Settings")

@@ -1,79 +1,93 @@
-extends Node
-## Base-game act sounds: breath and the climax squeak, built once for the audio service.
-## The service resets the clocks per act and silences them at the act's end.
+extends RefCounted
+## The base-game act sounds: breath cadence, gain and climax squee, played as events on the game's
+## bounded interaction-sound mixer. The service resets the clocks per act and this module owns no
+## players or bus of its own.
 
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+const BREATH_EVENT := "unfplap_breath"
+const CLIMAX_EVENT := "unfplap_climax"
 const BREATH_BASE_INTERVAL_S := 0.9
 const BREATH_MIN_INTERVAL_S := 0.2
 const BREATH_CLIMAX_INTERVAL_S := 0.85
 const BREATH_RATE_CAP := 10.0
 const BREATH_FADE_S := 2.5
 const AFTERGLOW_BREATH_FADE_S := 5.0
+## Full-strength breath level; the tick passes the gain's delta from it to the mixer.
+const BREATH_TOP_DB := -18.0
 
-var _breath: AudioStreamPlayer3D
 var _breath_streams: Array[AudioStream] = []
+var _climax_streams: Array[AudioStream] = []
 var _breath_clock := 0.0
 var _breath_gain := 0.0
-var _climax_sound: AudioStreamPlayer3D
-var _climax_streams: Array[AudioStream] = []
 
 
-## Load the base-game streams and create the players. Idempotent, so the audio service builds it
-## once; the per-act cost is the clock reset, not a load.
+## Load the base-game streams once for the catalogue. Idempotent, so the audio service builds it
+## once; the per-act cost is the clock reset.
 func build() -> void:
-	if is_instance_valid(_breath) and is_instance_valid(_climax_sound):
+	if not _breath_streams.is_empty():
 		return
-	if _breath_streams.is_empty():
-		for i: int in range(1, 15):
-			var path := "res://world/audio/pony/breath_%02d.wav" % i
-			if ResourceLoader.exists(path):
-				var stream: Resource = load(path)
-				if stream is AudioStream:
-					_breath_streams.append(stream)
-	if _climax_streams.is_empty():
-		for path: String in ["res://world/audio/pony/squee_1.ogg",
-				"res://world/audio/pony/squee_2.ogg"]:
-			if ResourceLoader.exists(path):
-				var stream: Resource = load(path)
-				if stream is AudioStream:
-					_climax_streams.append(stream)
-	_breath = AudioStreamPlayer3D.new()
-	_breath.name = "UnfplapBreath"
-	_breath.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-	_breath.unit_size = 1.0
-	_breath.max_distance = 8.0
-	add_child(_breath)
-	_climax_sound = AudioStreamPlayer3D.new()
-	_climax_sound.name = "UnfplapClimax"
-	_climax_sound.bus = _breath.bus
-	_climax_sound.unit_size = 1.0
-	_climax_sound.max_distance = 10.0
-	add_child(_climax_sound)
-	reset_act()
+	for i: int in range(1, 15):
+		var path := "res://world/audio/pony/breath_%02d.wav" % i
+		if ResourceLoader.exists(path):
+			var stream: Resource = load(path)
+			if stream is AudioStream:
+				_breath_streams.append(stream)
+	for path: String in ["res://world/audio/pony/squee_1.ogg",
+			"res://world/audio/pony/squee_2.ogg"]:
+		if ResourceLoader.exists(path):
+			var stream: Resource = load(path)
+			if stream is AudioStream:
+				_climax_streams.append(stream)
 
 
-## A new act: the breath starts quiet and both clocks restart.
+## The breath and squee specs for the game's interaction-sound catalogue.
+func event_specs() -> Dictionary:
+	build()
+	return {
+		BREATH_EVENT: {
+			"streams": _breath_streams,
+			"volume_db": BREATH_TOP_DB,
+			"distance": 8.0,
+			"cooldown": 0.0,
+			"pitch_min": 1.0,
+			"pitch_max": 1.0,
+			"priority": 0,
+			"concurrency": 1,
+			"spatial": true,
+			"world_audio": true,
+			"bus": "SFX",
+		},
+		CLIMAX_EVENT: {
+			"streams": _climax_streams,
+			"volume_db": 0.0,
+			"distance": 10.0,
+			"cooldown": 0.5,
+			"pitch_min": 0.95,
+			"pitch_max": 1.05,
+			"priority": 2,
+			"concurrency": 1,
+			"spatial": true,
+			"world_audio": true,
+			"bus": "SFX",
+		},
+	}
+
+
+## A new act: the breath starts quiet and its clock restarts.
 func reset_act() -> void:
 	_breath_clock = 0.0
 	_breath_gain = 0.0
-	silence()
 
 
-## Stop both players without freeing them.
+## Stop the breath cadence; an already-playing short sample finishes on the mixer.
 func silence() -> void:
-	if is_instance_valid(_breath):
-		_breath.stop()
-	if is_instance_valid(_climax_sound):
-		_climax_sound.stop()
+	_breath_clock = 0.0
 
 
-## Free both players and the loaded streams. Only the service's shutdown calls this.
+## Drop the loaded streams. Only the service's shutdown calls this.
 func stop() -> void:
-	silence()
-	for player: AudioStreamPlayer3D in [_breath, _climax_sound]:
-		if is_instance_valid(player):
-			player.queue_free()
-	_breath = null
-	_climax_sound = null
+	reset_act()
 	_breath_streams.clear()
 	_climax_streams.clear()
 
@@ -89,23 +103,18 @@ static func phase_for_state(state: String, climax := false) -> String:
 
 
 func stop_breath() -> void:
-	if is_instance_valid(_breath):
-		_breath.stop()
+	_breath_clock = 0.0
 
 
-func play_climax(at: Vector3) -> void:
-	if not _climax_streams.is_empty() and is_instance_valid(_climax_sound):
-		_climax_sound.stream = _climax_streams[randi() % _climax_streams.size()]
-		_climax_sound.global_position = at
-		_climax_sound.pitch_scale = randf_range(0.95, 1.05)
-		_climax_sound.play()
+func play_climax(source: Node3D, at: Vector3) -> void:
+	WORLD.sound().play(source, CLIMAX_EVENT, {}, at)
 
 
 ## Gain follows the plap rate, jumps loud at climax, and fades out over 5 s in afterglow.
-func breath_tick(delta: float, phase: String, rate_raw: float, at: Vector3) -> void:
+func breath_tick(source: Node3D, delta: float, phase: String, rate_raw: float, at: Vector3) -> void:
 	if phase.is_empty():
 		return
-	if _breath_streams.is_empty() or not is_instance_valid(_breath):
+	if _breath_streams.is_empty():
 		return
 	var rate := clampf(rate_raw / BREATH_RATE_CAP, 0.0, 1.0)
 	var target := 0.0
@@ -122,8 +131,6 @@ func breath_tick(delta: float, phase: String, rate_raw: float, at: Vector3) -> v
 	# Climax volume matches the kiss/plap level, not a shout.
 	var max_db := -22.0 if phase == "climax" else -18.0
 	var db := lerpf(-42.0, max_db, _breath_gain)
-	if _breath.playing:
-		_breath.volume_db = db
 	_breath_clock -= delta
 	if _breath_clock > 0.0:
 		return
@@ -136,8 +143,7 @@ func breath_tick(delta: float, phase: String, rate_raw: float, at: Vector3) -> v
 	elif phase == "afterglow":
 		interval = 1.4
 	_breath_clock = interval
-	_breath.stream = _breath_streams[randi() % _breath_streams.size()]
-	_breath.global_position = at
-	_breath.volume_db = db
-	_breath.pitch_scale = 1.0 + rate * 0.2
-	_breath.play()
+	WORLD.sound().play(source, BREATH_EVENT, {
+		"volume_db": db - BREATH_TOP_DB,
+		"pitch": 1.0 + rate * 0.2,
+	}, at)

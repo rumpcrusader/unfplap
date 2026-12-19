@@ -8,10 +8,13 @@ const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const HUD_LINES := preload("res://mods/unfplap/hud/lines.gd")
 const CONTROL_CARD := preload("res://world/ui/control_card.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const ICON_PATH := "res://world/ui/prompts/%s.png"
 ## The game's own speech caption; the entry forwards every one to `caption_node()`.
 const CAPTION_PATH := "res://world/ui/speech_caption.gd"
+## The game's clearance group: visible controls here reserve the space above them for the caption.
+const CAPTION_CLEARANCE := "caption_clearance"
 ## The game's own bottom-caption margin; the mod keeps its card at this distance from the top.
 const CAPTION_TOP_MARGIN := 26.0
 ## The offer words are the mod's pink accent, like the control card's earned-caress `End`.
@@ -75,7 +78,6 @@ var _dance_hint_shown := false
 var _inventory_hidden := false
 var _inventory_hud_saved := false
 var _inventory_hotbar_visible := true
-var _inventory_hud_layer_visible := true
 
 
 ## The game's corner card, held as the script's own type so every call into it is typed.
@@ -165,6 +167,9 @@ func _ready() -> void:
 	_hint.move_child(_hint_readiness, 1)
 	_hint.move_child(_hint_auto, 2)
 	_hint.move_child(_hint_gap, 3)
+	# Reserve the mod's visible bottom controls in the game caption's clearance layout.
+	for control: Control in [_prompt, _hint_status, _hint_readiness, _hint_auto, _controls]:
+		control.add_to_group(CAPTION_CLEARANCE)
 	# Every edit, and every game setting change, emits the one `updated` signal; the HUD re-reads
 	# the two values it caches.
 	CHANGE.on_changed(Callable(self, "apply_settings"))
@@ -542,7 +547,9 @@ func _caption_preview(node: Node) -> bool:
 	return is_instance_valid(node) and node.get("preview") == true
 
 
-## The caption's card, the control the move places; null without one.
+## The caption's card, the control the fallback moves; null without one. The base clearance layout
+## is bottom-anchored and clamps the card's top, so placing a multi-line caption at the top margin
+## stays a narrow position write on the base card.
 func _caption_card(node: Node) -> Control:
 	if not is_instance_valid(node):
 		return null
@@ -552,7 +559,7 @@ func _caption_card(node: Node) -> Control:
 	return null
 
 
-## The caption's own UI scale, which the move multiplies the margin by; 1.0 without the field.
+## The caption's own UI scale, which the fallback multiplies the margin by; 1.0 without the field.
 func _caption_scale(node: Node) -> float:
 	if not is_instance_valid(node):
 		return 1.0
@@ -560,7 +567,7 @@ func _caption_scale(node: Node) -> float:
 	return float(value) if value != null else 1.0
 
 
-## Place the card at the top margin, rounded, at the caption's own scale.
+## Place the fallback card at the top margin, rounded, at the caption's own scale.
 func _place_caption(card: Control, top_margin: float, scale: float) -> void:
 	if not is_instance_valid(card):
 		return
@@ -626,22 +633,6 @@ func _headset() -> bool:
 	return is_instance_valid(_game) and _game.get("headset_view") == true
 
 
-## The game's inventory node; null when the world has none.
-func _inventory() -> Node:
-	if not is_instance_valid(_game):
-		return null
-	var node: Variant = _game.get("inventory")
-	return node as Node if node is Node and is_instance_valid(node) else null
-
-
-## The canvas layer a quick-slot bar draws on; null without one.
-func _hotbar_layer(bar: Node) -> CanvasLayer:
-	if not is_instance_valid(bar):
-		return null
-	var layer: Variant = bar.get("_hud")
-	return layer as CanvasLayer if layer is CanvasLayer and is_instance_valid(layer) else null
-
-
 ## The auto shape's display label, from the raw generator value in the act view.
 func _auto_shape_label(value: String) -> String:
 	return C.auto_shape_label(value)
@@ -703,52 +694,28 @@ func act_inventory(hidden: bool) -> void:
 ## Hide or restore the game's quick-slot card for the act. Idempotent, and it gives back exactly
 ## the state it found, so a start that failed early runs the same call.
 func set_inventory_hidden(hidden: bool) -> void:
-	var inventory := _inventory()
+	var inventory := WORLD.inventory()
 	if hidden:
 		if _inventory_hidden:
 			return
 		_inventory_hidden = true
-		if not is_instance_valid(inventory):
-			return
-		var bar := _hotbar(inventory)
-		_inventory_hud_saved = inventory.get("hud_hidden") == true
-		if inventory.get("hud_hidden") != null:
-			inventory.set("hud_hidden", true)
+		_inventory_hud_saved = inventory.hud_hidden()
+		inventory.set_hud_hidden(true)
+		var bar := inventory.hotbar()
 		if is_instance_valid(bar):
-			_inventory_hotbar_visible = bar.get("visible") == true
-			var layer := _hotbar_layer(bar)
-			if layer != null:
-				_inventory_hud_layer_visible = layer.visible
-			if bar.has_method("set_hud_visible"):
-				bar.call("set_hud_visible", false)
-			if bar.get("visible") != null:
-				bar.set("visible", false)
+			_inventory_hotbar_visible = inventory.hotbar_visible(bar)
+			inventory.set_hotbar_visible(bar, false)
 		return
 	if not _inventory_hidden:
 		return
-	if is_instance_valid(inventory):
-		var bar := _hotbar(inventory)
-		if inventory.get("hud_hidden") != null:
-			inventory.set("hud_hidden", _inventory_hud_saved)
-		if is_instance_valid(bar):
-			if bar.get("visible") != null:
-				bar.set("visible", _inventory_hotbar_visible)
-			var layer := _hotbar_layer(bar)
-			if layer != null:
-				layer.visible = _inventory_hud_layer_visible
-		# Let the inventory re-evaluate its own HUD state after restoring `hud_hidden`: a stale
-		# saved layer flag from a bed/menu start must not keep the quick slots hidden.
-		if inventory.has_method("_place_hotbar"):
-			inventory.call("_place_hotbar")
+	inventory.set_hud_hidden(_inventory_hud_saved)
+	var bar := inventory.hotbar()
+	if is_instance_valid(bar):
+		inventory.set_hotbar_visible(bar, _inventory_hotbar_visible)
+	# Let the inventory re-evaluate its own HUD state after restoring the hidden flag: a stale
+	# saved layer flag from a bed/menu start must not keep the quick slots hidden.
+	inventory.place_hotbar()
 	_inventory_hidden = false
-
-
-## The inventory's quick-slot bar; null without one.
-func _hotbar(inventory: Node) -> Node:
-	if not is_instance_valid(inventory):
-		return null
-	var bar: Variant = inventory.get("hotbar")
-	return bar as Node if bar is Node and is_instance_valid(bar) else null
 
 
 ## True while the act has the quick-slot card hidden.

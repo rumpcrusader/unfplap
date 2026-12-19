@@ -1,21 +1,21 @@
 extends "res://mods/unfplap/shared/service.gd"
-## The act's sound and the outside-act flank smack: the process playback pool, the base-game breath
-## and her voice policy, plus the pack layer on the native FlankTouch player.
+## The act's sound and the outside-act flank smack: the catalogue on the game's interaction-sound
+## mixer, the base-game breath and her voice policy, plus the pack layer on the native FlankTouch
+## player.
 
 const CATALOGUE := preload("res://mods/unfplap/audio/cues.gd")
+const POOL := preload("res://mods/unfplap/audio/pool.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("../body/body.gd")
-const POOL := preload("res://mods/unfplap/audio/pool.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const SOUND := preload("res://mods/unfplap/audio/sound.gd")
 const STOCK := preload("res://mods/unfplap/audio/stock_smack.gd")
+const VOCAL := preload("res://mods/unfplap/audio/vocal_cache.gd")
 const VOICE := preload("res://mods/unfplap/shared/voice_status.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
-const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const SELF := preload("res://mods/unfplap/audio/api.gd")
 
-## The process-lifetime cue players, the base-game sound child and the outside-act smack layer.
-var _pool: POOL = null
+## The act breath/climax policy and the outside-act smack layer; voices belong to the game mixer.
 var _sound: SOUND = null
 var _stock: STOCK = null
 ## The live Ponese mute the open handles receive on every change.
@@ -27,14 +27,9 @@ var _handles: Array[ActAudio] = []
 
 
 func _ready() -> void:
-	_pool = POOL.new()
-	_pool.name = "UnfplapCuePool"
-	add_child(_pool)
-	_pool.open()
 	_sound = SOUND.new()
-	_sound.name = "UnfplapActSound"
-	add_child(_sound)
 	_sound.build()
+	_register_catalogue()
 	_stock = STOCK.new()
 	_stock.apply_settings(C.pack_smack_sound)
 	_muted = C.mute_ponese_audio
@@ -42,14 +37,21 @@ func _ready() -> void:
 	CHANGE.on_changed(Callable(self, "_on_config_changed"))
 
 
+## Register every act cue, breath sample and squee once with the game's bounded sound mixer.
+func _register_catalogue() -> void:
+	if _sound == null:
+		return
+	var events := POOL.event_specs()
+	events.merge(_sound.event_specs(), true)
+	WORLD.sound().register(events)
+
+
 func on_world_closed() -> void:
 	_handles.clear()
 	if is_instance_valid(_stock):
 		_stock.clear()
-	if is_instance_valid(_pool):
-		_pool.silence()
-	if is_instance_valid(_sound):
-		_sound.silence()
+	if _sound != null:
+		_sound.reset_act()
 
 
 func shutdown() -> void:
@@ -59,9 +61,7 @@ func shutdown() -> void:
 	_handles.clear()
 	if is_instance_valid(_stock):
 		_stock.clear()
-	if is_instance_valid(_pool):
-		_pool.stop()
-	if is_instance_valid(_sound):
+	if _sound != null:
 		_sound.stop()
 
 
@@ -128,10 +128,9 @@ class ActAudio extends RefCounted:
 	func _init(world: SELF = null) -> void:
 		_world = world
 
-	## Open the act's sound on this body and bed. The pool and the breath players already exist.
+	## Open the act's sound on this body and bed. The catalogue is registered at service start.
 	func begin_act(pony: Node, body: Body, id: String, bed: Node3D) -> void:
-		if _world == null or not is_instance_valid(_world._pool) \
-				or not is_instance_valid(_world._sound):
+		if _world == null or _world._sound == null:
 			return
 		_bind(pony, body, id, bed)
 		# The hands' first impact saves whatever stream the player holds; the pack layer must be
@@ -141,11 +140,10 @@ class ActAudio extends RefCounted:
 		_open = true
 		if not _world._handles.has(self):
 			_world._handles.append(self)
-		_world._pool.open()
 		_world._sound.reset_act()
 		_apply_voice()
 
-	## End the act's sound and give her voice back. The pool and the sound child stay for the next act.
+	## End the act's sound and give her voice back. The breath clock resets for the next act.
 	func end_act() -> void:
 		_restore_voice()
 		var pony := _pony
@@ -155,8 +153,8 @@ class ActAudio extends RefCounted:
 		if _world == null:
 			return
 		_world._handles.erase(self)
-		_world._pool.silence()
-		_world._sound.silence()
+		if _world._sound != null:
+			_world._sound.silence()
 		# The hands put their saved stream back before this close, so the pack layer can take the
 		# player again; the exclusion ends with the act's hold on her.
 		_world.act_end(pony)
@@ -173,10 +171,10 @@ class ActAudio extends RefCounted:
 
 	## One rendered frame: the vocal cooldown and the breath loop follow the act state and rate.
 	func tick(delta: float, state: String, rate: float, climax := false) -> void:
-		if not _open or _world == null:
+		if not _open or _world == null or _world._sound == null:
 			return
 		_vocal_cooldown = maxf(0.0, _vocal_cooldown - delta)
-		_world._sound.breath_tick(delta, SOUND.phase_for_state(state, climax), rate, _snout())
+		_world._sound.breath_tick(_pony, delta, SOUND.phase_for_state(state, climax), rate, _snout())
 
 	func impact(tier: String, strength: float, rump: Vector3, gap: float,
 			body_slap: bool) -> void:
@@ -191,12 +189,12 @@ class ActAudio extends RefCounted:
 		if body_slap and plap != CATALOGUE.Cue.NONE and gap <= limit:
 			var contact := 1.0 if limit <= 0.0 and gap <= 0.0 \
 				else 1.0 - clampf(gap / maxf(limit, 0.001), 0.0, 1.0)
-			_world._pool.play(plap, rump, 1.0,
+			_play(plap, rump, 1.0,
 				CATALOGUE.plap_volume_db(level) + CATALOGUE.plap_contact_db(contact),
 				CATALOGUE.pitch_for(level))
 		if CATALOGUE.uses_bed(_impact_profile):
 			_play_bed(level, _bed_point(rump))
-		_world._pool.play(CATALOGUE.Cue.SLIDE_IN, rump, level, -12.0)
+		_play(CATALOGUE.Cue.SLIDE_IN, rump, level, -12.0)
 
 	## True only on the frames that will fire the outward slide. The caller hands in the depth pair;
 	## keeping a local cursor would leave it behind whenever the tracker skips a frame.
@@ -208,7 +206,7 @@ class ActAudio extends RefCounted:
 		if not _open or _world == null or not crossing_out(before, now):
 			return
 		var level := clampf(strength, 0.0, 1.0)
-		_world._pool.play(CATALOGUE.Cue.SLIDE_OUT, rump, level, -4.0)
+		_play(CATALOGUE.Cue.SLIDE_OUT, rump, level, -4.0)
 		if CATALOGUE.uses_bed(_impact_profile):
 			_play_bed(level, _bed_point(rump))
 
@@ -222,7 +220,7 @@ class ActAudio extends RefCounted:
 		var vocal_node: Variant = director.get("vocal")
 		if not vocal_node is Node:
 			return
-		_prune_freed_vocal(vocal_node)
+		VOCAL.prune_freed(vocal_node, _id)
 		if WORLD.director().play_vocal(vocal_node, _id, "m", _pony, CATALOGUE.VOCAL_DB):
 			_vocal_cooldown = CATALOGUE.VOCAL_COOLDOWN_S
 
@@ -235,16 +233,16 @@ class ActAudio extends RefCounted:
 	func mouth_kiss() -> void:
 		if not _open or _world == null:
 			return
-		_world._pool.play(CATALOGUE.Cue.MOUTH_KISS, _snout(), 0.55)
+		_play(CATALOGUE.Cue.MOUTH_KISS, _snout(), 0.55)
 
 	## The base-game squee at her snout.
 	func climax() -> void:
-		if not _open or _world == null:
+		if not _open or _world == null or _world._sound == null:
 			return
-		_world._sound.play_climax(_snout())
+		_world._sound.play_climax(_pony, _snout())
 
 	func silence_breath() -> void:
-		if _world != null:
+		if _world != null and _world._sound != null:
 			_world._sound.stop_breath()
 
 	func _on_voice_setting() -> void:
@@ -273,9 +271,20 @@ class ActAudio extends RefCounted:
 			return _bed.global_position + Vector3.UP * 0.35
 		return rump
 
+	func _play(cue: int, at: Vector3, strength := 1.0, extra_db := 0.0, pitch := 1.0) -> void:
+		if not _open or _world == null or not is_instance_valid(_pony) or not at.is_finite():
+			return
+		var event := POOL.event_name(cue)
+		if event.is_empty():
+			return
+		WORLD.sound().play(_pony, event, {
+			"volume_db": POOL.play_volume_db(strength, extra_db),
+			"pitch": clampf(pitch, 0.5, 2.0),
+		}, at)
+
 	func _play_bed(level: float, at: Vector3) -> void:
 		if _bed_soft:
-			_world._pool.play(CATALOGUE.Cue.FABRIC, at, level)
+			_play(CATALOGUE.Cue.FABRIC, at, level)
 
 	## `mute_ponese_audio`: keep the generated line and text HUD, but silence the Ponese audio for
 	## this act. A generated-voice pony is left alone.
@@ -286,7 +295,7 @@ class ActAudio extends RefCounted:
 		var info: Dictionary = VOICE.classify(WORLD.director().voice_facts(_id, tts))
 		if not bool(info.get("effective_ponese", false)):
 			return
-		_voice_player = _find_voice_player(_pony)
+		_voice_player = VOCAL.voice_player(_pony)
 		if not is_instance_valid(_voice_player):
 			return
 		_voice_volume_saved = _voice_player.volume_db
@@ -297,29 +306,3 @@ class ActAudio extends RefCounted:
 			_voice_player.volume_db = _voice_volume_saved
 		_voice_player = null
 		_voice_volume_saved = 0.0
-
-	func _find_voice_player(pony_node: Node3D) -> AudioStreamPlayer3D:
-		if not is_instance_valid(pony_node):
-			return null
-		var head: Variant = pony_node.get("head")
-		var voice: Variant = head.get("voice") if head != null else null
-		if voice is AudioStreamPlayer3D:
-			return voice
-		var found: Variant = pony_node.find_child("Voice", true, false)
-		return found as AudioStreamPlayer3D if found is AudioStreamPlayer3D else null
-
-	## A body swap leaves a freed player in the game's vocal cache; drop only this id so the typed
-	## read at `play()` cannot error. Guarded for a changed cache.
-	func _prune_freed_vocal(vocal: Node) -> void:
-		if not is_instance_valid(vocal):
-			return
-		var key := PONY_ID.game_id(_id)
-		var players: Variant = vocal.get("_players")
-		if not players is Dictionary:
-			return
-		if not (players as Dictionary).has(key):
-			return
-		# An untyped read of a freed object normalizes to null; the game's typed read is what errors.
-		var cached: Variant = (players as Dictionary).get(key)
-		if cached == null or not is_instance_valid(cached):
-			(players as Dictionary).erase(key)

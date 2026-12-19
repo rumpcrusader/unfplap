@@ -125,6 +125,9 @@ func _restore_all() -> void:
 	_applied.clear()
 
 
+## The native flank player: the public sound field first, then the child-name fallback for an older
+## or reshaped FlankTouch. The base exposes no play-without-swapping hook, so this read stays the
+## one current-contract fallback.
 func _player_for(pony: Variant) -> AudioStreamPlayer3D:
 	if not is_instance_valid(pony):
 		return null

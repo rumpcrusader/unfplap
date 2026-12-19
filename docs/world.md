@@ -23,7 +23,11 @@ real bed behind a mattress hit, the bed a cradle looks at, occupancy and Anon's 
 the pony Anon holds in his bridal carry and how far she has dozed off there; a house's bed
 through its own builder; the shop's item scene and the population's shape catalogue;
 the menu and panel gates and the headset test; her stable bond level with a found flag that is
-false while the relationship runtime answers nothing. A handful of scene writes belong here because
+false while the relationship runtime answers nothing. The camera read follows the player's own
+viewer: the rig's direct camera while it is the viewer, else the active view's camera, so an
+embedded spectator or headset viewport keeps the gameplay camera while the window draws another.
+The service also registers the mod's stream catalogue with the game's bounded interaction-sound
+mixer and plays its spatial events there. A handful of scene writes belong here because
 they are shared scene rules: opening the chat past the act's controls lock, a body's velocity, and
 the managed bed
 or couch rest release that ends a rest without standing her. It never answers an
@@ -70,7 +74,9 @@ through here, with no claim, reassignment or release of its own.
 The director view is the one view bound to two nodes: the director itself and the bound world's
 context, which answers the impressions and the journal. The inventory view binds the inventory node,
 while the store a slot row reads and the bar a visibility call asks about are passed. The menu view
-binds the world root for the named panels. The relationship view binds the relationship runtime; it
+binds the world root for the named panels. The sound view has no bound receiver: it passes an
+owner's catalogue and spatial event playback to the game's bounded interaction-sound mixer. The
+relationship view binds the relationship runtime; it
 reads her stable bond state for Feature callers and reports a completed act through the runtime's
 own intimacy note, while the older record copy is kept for the debug writer. The store-keyed members
 take the store because the pony or the store is not the receiver. The

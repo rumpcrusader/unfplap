@@ -128,20 +128,29 @@ func hotbar() -> Node:
 	return null
 
 
-## Whether a quick-slot bar is on screen.
+## Whether a quick-slot bar is on screen: its HUD layer when it has one, else the bar itself.
 func hotbar_visible(bar: Node) -> bool:
 	if not is_instance_valid(bar):
 		return false
+	var layer := hotbar_layer(bar)
+	if layer != null:
+		return layer.visible
 	return bar.get("visible") == true
 
 
-## Show or hide a quick-slot bar.
+## Show or hide a quick-slot bar. The wrist hotbar's own public switch drives its HUD layer; a
+## bar without one (the VR strip) keeps the node's visibility as its only switch.
 func set_hotbar_visible(bar: Node, visible: bool) -> void:
-	if is_instance_valid(bar) and bar.get("visible") != null:
+	if not is_instance_valid(bar):
+		return
+	if hotbar_layer(bar) != null and bar.has_method("set_hud_visible"):
+		bar.call("set_hud_visible", visible)
+	elif bar.get("visible") != null:
 		bar.set("visible", visible)
 
 
-## The canvas layer a quick-slot bar draws on; null without one.
+## The canvas layer a quick-slot bar draws on; null without one. The base hotbar exposes no public
+## getter for the layer, so this read stays the view's own adapter for saved visibility.
 func hotbar_layer(bar: Node) -> CanvasLayer:
 	if not is_instance_valid(bar):
 		return null
@@ -153,11 +162,11 @@ func hotbar_layer(bar: Node) -> CanvasLayer:
 
 ## Show or hide a quick-slot bar's own HUD layer.
 func set_hotbar_layer_visible(bar: Node, visible: bool) -> void:
-	if is_instance_valid(bar) and bar.has_method("set_hud_visible"):
-		bar.call("set_hud_visible", visible)
+	set_hotbar_visible(bar, visible)
 
 
-## Re-place the inventory's quick slots after its HUD flag changes.
+## Re-place the inventory's quick slots after its HUD flag changes. The base inventory has no
+## public HUD refresh, so this call stays the view's adapter for its own placement pass.
 func place_hotbar() -> void:
 	if is_instance_valid(_inventory) and _inventory.has_method("_place_hotbar"):
 		_inventory.call("_place_hotbar")

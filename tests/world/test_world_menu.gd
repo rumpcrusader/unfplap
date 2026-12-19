@@ -80,6 +80,8 @@ class FakeHotbar extends Control:
 
 	func set_hud_visible(on: bool) -> void:
 		hud_calls.append(on)
+		if _hud != null:
+			_hud.visible = on
 
 
 class FakeChat extends Node:
@@ -258,10 +260,18 @@ func _check_inventory_and_menu() -> void:
 	check(view.hotbar() == bar, "the view reads the inventory's quick-slot bar")
 	check(view.hotbar_visible(bar), "the bar reads visible")
 	view.set_hotbar_visible(bar, false)
-	check(not bar.visible, "the visible write reaches the bar")
+	check(bar.hud_calls == [false] and not layer.visible,
+		"the visible write uses the bar's own HUD switch")
+	check(not view.hotbar_visible(bar), "the bar's HUD layer reads hidden")
 	check(view.hotbar_layer(bar) == layer, "the view reads the bar's HUD layer")
 	view.set_hotbar_layer_visible(bar, false)
-	check(bar.hud_calls == [false], "the bar's own HUD switch is called")
+	check(bar.hud_calls == [false, false], "the bar's own HUD switch is called")
+	var strip := FakeHotbar.new()
+	root.add_child(strip)
+	view.set_hotbar_visible(strip, false)
+	check(not strip.visible, "a bar without a HUD layer falls back to its node visibility")
+	root.remove_child(strip)
+	strip.free()
 	check(not view.hud_hidden(), "a fresh inventory's card is not hidden")
 	view.set_hud_hidden(true)
 	check(inventory.hud_hidden, "the hidden flag reaches the inventory")

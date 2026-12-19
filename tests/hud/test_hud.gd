@@ -5,6 +5,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const HUD := preload("res://mods/unfplap/hud/api.gd")
 const ACT_LIVE := preload("res://mods/unfplap/shared/act_live.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 
 ## A bound scene whose eye is in a headset, which has no corner card.
@@ -259,6 +260,10 @@ func _check_controls() -> void:
 func _check_offer_hint() -> void:
 	var hud := HUD.new()
 	root.add_child(hud)
+	check((hud.get("_controls") as Control).is_in_group("caption_clearance")
+		and (hud.get("_hint_status") as Control).is_in_group("caption_clearance")
+		and (hud.get("_prompt") as Control).is_in_group("caption_clearance"),
+		"the mod's visible bottom controls reserve caption clearance")
 	hud.call("offer_hint", "Make love", "6", 0.2)
 	var handle: Variant = hud.get("_card")
 	check(handle != null and bool(handle.valid()), "the offer hint resolves the game's control card")
@@ -282,8 +287,8 @@ func _check_offer_hint() -> void:
 	hud.queue_free()
 
 
-## The quick-slot borrow reads the game's inventory directly: hide, idempotent hide, restore, and
-## the world-close restore.
+## The quick-slot borrow works through the inventory view: hide, idempotent hide, restore, and the
+## world-close restore. The bar's public HUD switch owns the visibility write.
 func _check_inventory() -> void:
 	var hud := HUD.new()
 	root.add_child(hud)
@@ -298,21 +303,26 @@ func _check_inventory() -> void:
 	bar._hud = layer
 	inventory.hotbar = bar
 	game.inventory = inventory
+	WORLD.bind_world(game)
 	hud.call("on_world", game)
 	hud.set_inventory_hidden(true)
 	check(inventory.hud_hidden, "the direct hide sets the inventory flag")
-	check(not bar.visible, "the direct hide hides the quick-slot bar")
-	check(not layer.visible, "the direct hide hides the bar's layer")
+	check(not layer.visible, "the direct hide hides the bar's HUD through its own switch")
 	check(bar.hud_calls == [false], "the bar's own HUD call runs")
 	hud.set_inventory_hidden(true)
 	check(inventory.placed == 0, "a second hide is idempotent")
+	check(bar.hud_calls == [false], "a second hide does not call the HUD switch again")
 	hud.set_inventory_hidden(false)
 	check(not inventory.hud_hidden, "the restore gives back the inventory flag")
-	check(bar.visible and layer.visible, "the restore gives back the bar and its layer")
+	check(layer.visible, "the restore gives back the bar's HUD layer")
 	check(inventory.placed == 1, "the restore lets the inventory re-place its slots")
+	hud.set_inventory_hidden(false)
+	check(inventory.placed == 1 and bar.hud_calls == [false, true],
+		"a second restore is idempotent")
 	hud.set_inventory_hidden(true)
 	hud.call("on_world_closed")
-	check(not inventory.hud_hidden and bar.visible, "a world close restores the quick slots")
+	check(not inventory.hud_hidden and layer.visible, "a world close restores the quick slots")
+	WORLD.unbind()
 	hud.call("on_world", null)
 	hud.set_inventory_hidden(true)
 	check(hud.inventory_hidden(), "a hide without a world is recorded")

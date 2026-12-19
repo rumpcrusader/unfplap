@@ -29,12 +29,13 @@ class FakeGame extends Node:
 	var desktop_presentation: Variant = null
 	var population: Variant = null
 
+	## The old private hook stays here so the camera suite can pin that the facade ignores it.
 	func _find_camera(_body: Variant) -> Variant:
 		find_calls += 1
 		return found_camera
 
 
-## The same world without `_find_camera`: the viewport camera is the fallback.
+## The same world without the old scene camera hook: the player view camera is the fallback.
 class BareGame extends Node:
 	var mares: Array = []
 	var headset_view := false

@@ -45,6 +45,11 @@ the `captions_on_top` option is on, and only when the game's own speech setting 
 bottom caption; the afterglow puts it back. Every caption the game builds is tracked, a caption
 created while the act runs is positioned immediately, and the settings-page preview is never moved.
 
+The mod's visible bottom controls join the game caption's clearance group, so the ordinary bottom
+caption reserves the space above them. Moving the caption to the top stays a narrow position
+fallback: the base clearance layout is bottom-anchored and clamps the card's top, so it cannot place
+a multi-line caption at the top margin.
+
 The move lands after the caption's own layout pass because the entry that reports the live act state
 runs later in the frame. The HUD never subscribes to the game autoload; it listens on the settings
 service's game channel and re-applies the mode only when the speech setting changes.
@@ -65,4 +70,5 @@ key is not its Y.
 
 The act borrows the game's quick-slot card and hides it, saving exactly what it found so the same
 call can put it back. The start takes it, the one end sequence gives it back, and a world close
-restores it as a last resort.
+restores it as a last resort. Hiding drives the hotbar's public HUD visibility switch; the
+inventory's own HUD flag and its slot-placement refresh stay behind the world inventory view.

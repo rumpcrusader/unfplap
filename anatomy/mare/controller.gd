@@ -667,7 +667,8 @@ func wink_burst(count: int) -> void:
 func set_grip(shaft_radius: float) -> void:
 	shapes.set_grip(shaft_radius)
 	PERF.begin("act_shell_grip_coat")
-	_apply_body_coat()
+	if coat != null:
+		coat.refresh_shape()
 	PERF.end("act_shell_grip_coat")
 
 

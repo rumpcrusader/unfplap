@@ -577,6 +577,14 @@ func run() -> void:
 	near_coat.call("_apply_uniforms")
 	check(not is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
 		"a changed shape is rewritten on the next poll")
+	var deform_was := C.body_coat_deform
+	C._set_value("body_coat_deform", true)
+	palette.set_shader_parameter("body_coat_vulva_scale", 42.0)
+	coat_shapes.set_grip(0.06)
+	near_coat.call("refresh_shape")
+	check(not is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
+		"a live grip shape refreshes the patched coat without a full apply")
+	C._set_value("body_coat_deform", deform_was)
 	near_mesh.mesh = _profile_mesh()
 	coat_shapes.set_mesh(near_mesh)
 	near_coat.call("_apply_uniforms")

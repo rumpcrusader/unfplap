@@ -219,6 +219,18 @@ func refresh_cut() -> void:
 	_apply_uniforms()
 
 
+## Publish the live grip values into an already-patched coat. The full apply resolves the body,
+## rebuilds the material set and refreshes the zone debug; none of that changes on a thrust tick.
+func refresh_shape() -> void:
+	if not _body_patched:
+		apply()
+		return
+	if not C.body_coat_deform:
+		apply()
+		return
+	_apply_uniforms()
+
+
 ## Debug-only rings for the still zone.
 func debug_tick() -> void:
 	if not is_instance_valid(_zone_debug):

@@ -449,11 +449,15 @@ func _apply_uniforms() -> void:
 	var hole_target := float(shapes.hole_target())
 	var margin := C.coat_cut_margin_mm / 1000.0 / scale
 	PERF.begin("coat_cut_profile")
+	PERF.begin("coat_lip_hull")
 	var hull := GEOMETRY.vulva_lip_hull(mesh.mesh as ArrayMesh,
 		float(shapes.closed_amount()), float(shapes.wink_amount()))
+	PERF.end("coat_lip_hull")
+	PERF.begin("coat_rim_profile")
 	var profile := GEOMETRY.vulva_rim_profile(hull,
 		Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
 		lip, hole_target, C.lip_vertical, margin)
+	PERF.end("coat_rim_profile")
 	PERF.end("coat_cut_profile")
 	var profile_ok := not profile.is_empty()
 	if not profile_ok:

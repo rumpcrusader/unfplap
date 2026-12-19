@@ -54,14 +54,18 @@ controller creates the open-wing node the shiver needs.
 ## Pantyhose and Panties
 
 The garment module is world-side: it lifts a worn piece over the anatomy and carries the coat's own
-rump wobble into the cloth. The lift samples a shared depth field of the anatomy at rest. It follows
+rump wobble into the cloth. Her wobble follows the coat whenever she is near, even while an act-only
+anatomy is hidden; only the lift needs the shown anatomy. The lift samples a shared depth field of
+the anatomy at rest. It follows
 the coat line the anatomy follows: the cloth's live point is mapped back through the line's frames,
 the field is sampled there, and the lift is mapped forward on the same line, so a moving coat takes
 the cloth with it. The field covers the closed body only, so the opened shapes would show through
-the cloth; the piece is gone by then because the act takes it off. The adapter updates the hull
-transform, the line and every per-node uniform each frame, re-discovers the worn nodes on a slower
-fallback, and overrides only the worn node, so two mares never share a transform or a line. When
-neither the lift nor the wobble needs the copied shader, the original material comes back.
+the cloth; the piece is gone by then because the act takes it off. While the pony is within the
+game's far LOD, the adapter updates the hull transform, the line and every per-node uniform each
+frame; a farther piece rests with its original material, and the per-frame pass stops while the pack
+is inactive. It re-discovers the worn nodes on a slower fallback, and overrides only the worn node,
+so two mares never share a transform or a line. When neither the lift nor the wobble needs the
+copied shader, the original material comes back.
 
 Cloth jiggle follows the game's own wobble rather than running a second simulator. It reads the
 live field from the first reference pair that carries one and whose mesh is visible, otherwise from

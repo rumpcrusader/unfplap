@@ -879,18 +879,6 @@ func refresh_dock() -> void:
 	mesh_node.mesh = HybridDock.dock_mesh(_node, HybridDock.read_fit())
 
 
-## Where the tail mount sits on the dock; INF when she has no measurable mount.
-func dock_anchor() -> Vector3:
-	if not is_instance_valid(_node):
-		return Vector3.INF
-	var measured: Dictionary = DockTailMount.measure(_node)
-	var raw: Variant = measured.get("anchor")
-	if not raw is Array or (raw as Array).size() != 3:
-		return Vector3.INF
-	var anchor := Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-	return anchor if anchor.is_finite() else Vector3.INF
-
-
 ## The live dock fit; null when the body is gone or the fit is empty.
 func dock_fit() -> DockFit:
 	if not is_instance_valid(_node):

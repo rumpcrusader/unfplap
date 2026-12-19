@@ -41,6 +41,7 @@ var min_depth: float = 0.0
 var pace: float = 0.0
 var curve: String = ""
 var perf_mode: String = ""
+var roster_range_m: float = 0.0
 var caress_debug: bool = false
 var hover_m: float = 0.0
 var ignore: Array[String]

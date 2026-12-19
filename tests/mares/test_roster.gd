@@ -13,6 +13,7 @@ const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const WRITE := preload("res://mods/unfplap/tests/support/config_write.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MARE_ID := "roster_mare"
 const YOUNG_ID := "roster_filly"
@@ -43,12 +44,14 @@ class FakeRuntime extends Node:
 	var ladders: Dictionary = {}
 	var states: Dictionary = {}
 	var ladder_total := 0
+	var bond_total := 0
 
 	func ladder(id: String) -> Dictionary:
 		ladder_total += 1
 		return ladders.get(id, {})
 
 	func bond_state(id: String) -> Dictionary:
+		bond_total += 1
 		return states.get(id, {})
 
 
@@ -131,8 +134,8 @@ func before() -> void:
 	_world.world_context = _context
 	_world.add_child(_context)
 	_runtime = FakeRuntime.new()
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
 	_runtime.ladders["memo_mare"] = {"friendship": {}, "love": {"level": 2}}
-	_runtime.states[MARE_ID] = {"love_level": 4}
 	_world.relationship_runtime = _runtime
 	_world.add_child(_runtime)
 	root.add_child(_world)
@@ -164,7 +167,8 @@ func teardown() -> void:
 
 func run() -> void:
 	_check_durable_readiness()
-	_check_love_memo()
+	_check_love_ladder()
+	_check_roster_range()
 	_check_reconciled()
 	_check_row_array_reused()
 	_check_nodes_created()
@@ -232,35 +236,75 @@ func _check_durable_readiness() -> void:
 	pony.free()
 
 
-## The stable bond state wins when the runtime answers; without one, the base game's ladder is
-## resolved once, the game's own row then wins, and a world close drops the memo.
-func _check_love_memo() -> void:
+## The game's bond ladder is the roster's only love source: a fresh read asks it and updates the
+## memo, a steady read reuses the memo, and a world close drops it. The full bond state is never
+## built for readiness.
+func _check_love_ladder() -> void:
 	var calls := _runtime.ladder_total
-	check_eq(int(_mares.call("_love_level", MARE_ID)), 4,
-		"the stable bond state answers the love level")
-	check_eq(_runtime.ladder_total, calls, "a bond state never calls the ladder")
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
-		"a pony without a bond state resolves the base game's ladder")
-	calls = _runtime.ladder_total
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 2, "the memo repeats the same level")
-	check_eq(_runtime.ladder_total, calls, "a repeated lookup stops at the memo")
-	_runtime.states["memo_mare"] = {"love_level": 4}
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 4, "the stable bond state wins")
-	check_eq(_runtime.ladder_total, calls, "a bond state never calls the ladder")
-	_runtime.states.erase("memo_mare")
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
-		"the memo answers while no bond state exists")
-	check_eq(_runtime.ladder_total, calls, "the memo is still the only source")
+	var bonds := _runtime.bond_total
+	check_eq(int(_mares.call("_love_level", MARE_ID)), 4, "the bond ladder answers the love level")
+	check_eq(_runtime.ladder_total, calls + 1, "a fresh read asks the ladder")
+	check_eq(_runtime.bond_total, bonds, "readiness never builds the full bond state")
+	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 4, "a steady read reuses the memo")
+	check_eq(_runtime.ladder_total, calls + 1, "the memo avoids a second ladder")
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
+	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 4,
+		"the memo still answers while steady")
+	check_eq(int(_mares.call("_love_level", MARE_ID)), 0, "a fresh read picks up the new level")
+	check_eq(_runtime.ladder_total, calls + 2, "the fresh read asks again")
+	var empty_calls := _runtime.ladder_total
 	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
 		"an empty ladder is not a level")
-	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
-		"an empty ladder stays unresolved")
-	check_eq(_runtime.ladder_total, calls + 2, "an empty ladder is not memoised")
+	check_eq(_runtime.ladder_total, empty_calls + 1, "a fresh empty ladder asks once")
+	check_eq(int(_mares.call("_love_level", "empty_ladder_mare", false)), -1,
+		"the empty answer is memoised")
+	check_eq(_runtime.ladder_total, empty_calls + 1, "a steady empty ladder stops at the memo")
 	_mares.on_world_closed()
-	var before := _runtime.ladder_total
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
-		"the memo is resolved again after a world close")
-	check_eq(_runtime.ladder_total, before + 1, "a world close drops the memo")
+	var after := _runtime.ladder_total
+	check_eq(int(_mares.call("_love_level", MARE_ID, false)), 0,
+		"a world close drops the memo and the next read resolves again")
+	check_eq(_runtime.ladder_total, after + 1, "the memo is resolved again after a world close")
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
+
+
+## The roster resolves the love level fresh inside the debug roster range and keeps the memo
+## beyond it; act_ready always asks fresh. A zero range turns the gate off.
+func _check_roster_range() -> void:
+	var saved := C.roster_range_m
+	C._set_value("roster_range_m", 50.0)
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
+	var pony := _pony(MARE_ID)
+	_world.mares = [pony]
+	_scan_roster()
+	check(_mares.act_ready(MARE_ID), "the first scan resolves the love level")
+	check_eq(_mares.all_act_ready().size(), 1, "an act-ready mare is published")
+	var calls := _runtime.ladder_total
+	pony.global_position = Vector3(100.0, 0.0, 0.0)
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
+	_scan_roster()
+	check_eq(_runtime.ladder_total, calls, "a far cycle keeps the memo")
+	check_eq(_mares.all_act_ready().size(), 1, "a far row stays published")
+	check(not _mares.act_ready(MARE_ID), "act_ready reads the current level on demand")
+	calls = _runtime.ladder_total
+	pony.global_position = Vector3.ZERO
+	_scan_roster()
+	check_eq(_runtime.ladder_total, calls + 1, "a near cycle asks the ladder again")
+	check(_mares.all_act_ready().is_empty(), "a near cycle drops the stale row")
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
+	_scan_roster()
+	check_eq(_mares.all_act_ready().size(), 1, "a near cycle republishes the row")
+	pony.global_position = Vector3(100.0, 0.0, 0.0)
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 0}}
+	C._set_value("roster_range_m", 0.0)
+	calls = _runtime.ladder_total
+	_scan_roster()
+	check_eq(_runtime.ladder_total, calls + 1, "a zero range re-reads a far mare")
+	check(_mares.all_act_ready().is_empty(), "a zero-range far cycle applies the new level")
+	C._set_value("roster_range_m", saved)
+	_runtime.ladders[MARE_ID] = {"friendship": {}, "love": {"level": 4}}
+	_world.mares = []
+	pony.free()
+	_mares.on_world_closed()
 
 
 ## The reconciled read: a new presented body is not the roster's answer until the scan reaches it.
@@ -360,7 +404,7 @@ func _check_one_mare_per_tick() -> void:
 	var fresh: Array[FakePony] = []
 	for i: int in 6:
 		var id := "slice_%d" % i
-		_runtime.states[id] = {"love_level": 4}
+		_runtime.ladders[id] = {"friendship": {}, "love": {"level": 4}}
 		fresh.append(_pony(id))
 	_world.mares = fresh
 	_mares._physics_process(1.0 / 60.0)

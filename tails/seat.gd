@@ -124,10 +124,18 @@ func _prune() -> void:
 	if not dead:
 		return
 	var live_rows: Dictionary[Node, SeatRow] = {}
-	for key: Variant in _rows.keys():
+	# A freed key cannot index the typed dictionary, so walk the parallel key/value arrays.
+	var row_keys: Array = _rows.keys()
+	var row_values: Array = _rows.values()
+	for i in row_keys.size():
+		var key: Variant = row_keys[i]
+		var row: SeatRow = row_values[i]
 		if is_instance_valid(key):
 			var pony := key as Node
-			live_rows[pony] = _rows[pony]
+			live_rows[pony] = row
+		else:
+			# A row whose pony is gone can outlive it through its own bound watch Callable.
+			_disconnect_visibility_watch(row)
 	_rows.clear()
 	for pony: Node in live_rows.keys():
 		_rows[pony] = live_rows[pony]
@@ -188,13 +196,30 @@ func attach(pony: Node, handle: Body) -> void:
 		_queue_retry(pony, handle)
 		return
 	_pending.erase(pony)
+	PERF.begin("tail_attach")
+	_attach_row(pony, handle)
+	PERF.end("tail_attach")
+
+
+## The row build and its first write, inside the attach chunk. Early exits stay inside the callee
+## so the profiler pair never spans a return.
+func _attach_row(pony: Node, handle: Body) -> void:
+	PERF.begin("tail_prepare")
 	var row := _prepare(pony, handle)
+	PERF.end("tail_prepare")
 	if row == null:
 		return
 	_rows[pony] = row
 	pony.tree_exiting.connect(func() -> void: _forget(pony))
-	if _apply_tail(row):
-		_apply_dock(row)
+	PERF.begin("tail_tail")
+	var dock_stale := _apply_tail(row)
+	PERF.end("tail_tail")
+	_style_dock(row)
+	row.attached = true
+	# The first dock rebuild is deferred to the same settle pass a slider edit uses: it is the
+	# game's full mesh build and would otherwise land on the attach frame.
+	if dock_stale:
+		_mark_dirty(row)
 
 
 ## Release one body's seat now, for a body whose fit was dropped while it stayed put.
@@ -310,7 +335,9 @@ func _sync_placement(row: SeatRow, placement: Dictionary, settle: bool) -> void:
 		if settle:
 			_mark_dirty(row)
 		else:
+			PERF.begin("tail_dock")
 			_apply_dock(row)
+			PERF.end("tail_dock")
 
 
 ## Report every live mare's seat and the resolved placement; return a short summary.
@@ -467,7 +494,10 @@ func _prepare(pony: Node, handle: Body) -> SeatRow:
 	if not seat.seated:
 		return null
 	var hips := skeleton.find_bone("pony_hips")
-	var anchor := body.dock_anchor()
+	# The game measured her hair asset once before seating her; the seat meta carries the result,
+	# so the current anchor is the reference plus that shift and needs no second mesh scan.
+	var reference := body.tail().dock_reference()
+	var anchor := reference + seat.shift
 	if hips < 0 or not anchor.is_finite():
 		return null
 	var id := PONY_ID.of(pony)
@@ -531,7 +561,8 @@ static func _set_row_value(row: SeatRow, key: String, value: float) -> void:
 
 
 ## Write the mod placement's tail pose and seat values to the game handle. The dock mesh is rebuilt
-## separately from the game builder; a zero delta and unchanged chair leave the game's write alone.
+## separately from the game builder; true when that mesh is stale and needs the settle pass, which
+## is only when the link moved or the seat values changed.
 func _apply_tail(row: SeatRow) -> bool:
 	var pony := row.pony
 	if not _bound_to(pony, row.handle) or not pony.is_inside_tree():
@@ -555,10 +586,10 @@ func _apply_tail(row: SeatRow) -> bool:
 		row.handle.set_hair_link_pelvis(next)
 		row.handle.notify_hair_link()
 		moved = true
-	_apply_seat_values(row)
+	var seat_changed := _apply_seat_values(row)
 	if moved:
 		row.handle.refresh_lod()
-	return true
+	return moved or seat_changed
 
 
 ## Update the game's seat trims after a dock-only placement change or as part of the tail write.
@@ -615,7 +646,9 @@ func _flush_dirty() -> void:
 		var pony: Node = row.pony
 		if not is_instance_valid(pony) or not _rows.has(pony) or not is_same(_rows[pony], row):
 			continue
+		PERF.begin("tail_dock")
 		_apply_dock(row)
+		PERF.end("tail_dock")
 
 
 func _restore(row: SeatRow) -> void:
@@ -661,11 +694,13 @@ func _restore(row: SeatRow) -> void:
 
 
 func _disconnect_visibility_watch(row: SeatRow) -> void:
-	if row == null or not row.visibility_watch.is_valid():
+	if row == null:
 		return
-	if is_instance_valid(row.dock) \
+	if row.visibility_watch.is_valid() and is_instance_valid(row.dock) \
 			and row.dock.visibility_changed.is_connected(row.visibility_watch):
 		row.dock.visibility_changed.disconnect(row.visibility_watch)
+	# The Callable is bound to the row; clearing it breaks the row's reference to itself.
+	row.visibility_watch = Callable()
 
 
 ## Keep a hidden dock style hidden when the game's far pass restores its own visibility.

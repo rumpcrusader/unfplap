@@ -3,6 +3,7 @@ extends RefCounted
 ## coat's own weights. The shader bends every cross-section of the anatomy to follow it, so a
 ## stretched or fidgeting coat carries the shell instead of leaving it behind.
 
+const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
 const LINE_MATH := preload("res://mods/unfplap/anatomy/mare/coat/line_math.gd")
 const LINE_SAMPLE := preload("res://mods/unfplap/anatomy/mare/coat/line_sample.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
@@ -253,11 +254,16 @@ func rebuild() -> bool:
 	if not base_value is Transform3D:
 		return false
 	var base := base_value as Transform3D
-	var sample := _builder.build(pony, mesh, skeleton, base, _sample, LINE_SAMPLES)
+	var sample := _builder.build(pony, mesh, skeleton, base, LINE_SAMPLES)
 	if sample == null:
 		return false
 	_sample = sample
 	_apply_sample(sample, base)
+	# A shared sample carries the first pony's body mesh; the line itself follows this body.
+	var found := BODY_COAT.resolve(pony, false)
+	if found != null and is_instance_valid(found.mesh):
+		_body_mesh = found.mesh
+		_body_mesh_id = found.mesh.mesh.get_instance_id() if found.mesh.mesh != null else 0
 	_built = true
 	_retry_at_msec = 0
 	_reset_frames()

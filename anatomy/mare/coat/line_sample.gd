@@ -39,13 +39,16 @@ class Sample extends RefCounted:
 ## The scan behind one line. It keeps the bone-slot lookup between scans, so a resample reuses
 ## the slot numbers of the line it belongs to.
 class Builder extends RefCounted:
+	## Shared static half: the midline scan depends on the body mesh, skin, anatomy mesh and rest
+	## placement, not on the skeleton instance, so mares of the same body/fit reuse one sample.
+	static var _shared: Dictionary = {}
 	var _bone_slot := {}
 
-	## The sample for the current body, anatomy mesh and rest placement: `cached` when its key
-	## still matches, otherwise a fresh coat scan. Null when the body coat or the anatomy mesh
-	## cannot supply one.
+	## The sample for the current body, anatomy mesh and rest placement: a shared sample when the
+	## body, skin, anatomy mesh and placement match, otherwise a fresh coat scan. Null when the
+	## body coat or the anatomy mesh cannot supply one.
 	func build(pony: Node3D, anatomy: MeshInstance3D, skeleton: Skeleton3D, base: Transform3D,
-			cached: Sample, sample_count: int) -> Sample:
+			sample_count: int) -> Sample:
 		_bone_slot.clear()
 		var source := anatomy.mesh as ArrayMesh
 		if source == null or source.get_surface_count() != 1:
@@ -61,11 +64,13 @@ class Builder extends RefCounted:
 		if not is_instance_valid(body) or body.mesh == null or surface < 0 \
 				or surface >= body.mesh.get_surface_count() or body.skin == null:
 			return null
-		var key := "%d|%d|%d|%s" % [body.mesh.get_instance_id(), source.get_instance_id(),
-			skeleton.get_instance_id(), var_to_str(base)]
-		if cached != null and cached.key == key and is_instance_valid(cached.body_mesh) \
-				and cached.body_mesh.mesh != null:
-			return cached
+		var hips_rest := skeleton.get_bone_global_rest(hips_index)
+		var key := "%d|%d|%d|%s|%s|%d" % [body.mesh.get_instance_id(),
+			source.get_instance_id(), body.skin.get_instance_id(), var_to_str(base),
+			var_to_str(hips_rest), sample_count]
+		var shared: Variant = _shared.get(key)
+		if shared is Sample:
+			return shared as Sample
 		var arrays: Array = source.surface_get_arrays(0)
 		if arrays.size() != Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
 			return null
@@ -108,7 +113,7 @@ class Builder extends RefCounted:
 		sample.key = key
 		sample.rest_body = points
 		sample.hips_index = hips_index
-		sample.hips_rest = skeleton.get_bone_global_rest(hips_index)
+		sample.hips_rest = hips_rest
 		sample.base = base
 		sample.body_mesh = body
 		sample.body_mesh_id = body.mesh.get_instance_id()
@@ -142,6 +147,7 @@ class Builder extends RefCounted:
 			sample.bone_slots.append(slots)
 			sample.weights.append(weights)
 		sample.line_count = sample.rest_body.size()
+		_shared[key] = sample
 		return sample
 
 	## The coat skin's bind pose for `bone_name`, or identity when the skin has no bind for it.

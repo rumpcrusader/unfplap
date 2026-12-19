@@ -69,6 +69,7 @@ func _rigged_pony(id: String) -> FakePony:
 
 func run() -> void:
 	_check_seat()
+	_check_seat_anchor()
 	_check_no_double_seat()
 	_check_fit_stamp()
 	_check_freed_keys()
@@ -135,6 +136,31 @@ func _check_seat() -> void:
 	seat.free()
 
 
+## The anchor the game already seated her at: the reference plus the seat's own shift. The game
+## measured her hair asset before seating her, so the row needs no second scan of the tail mesh.
+func _check_seat_anchor() -> void:
+	var seat := TAIL_SEAT.new()
+	root.add_child(seat)
+	seat.set_process(false)
+	var pony := _rigged_pony("anchor_mare")
+	root.add_child(pony)
+	pony.skeleton.add_bone("pony_hips")
+	var base_shift := Vector3(0.0, -0.01, -0.02)
+	pony.set_meta("tail_seated", {
+		"collar": 0.60, "shift": base_shift, "dock_y": 0.01, "dock_scale": 1.2})
+	var handle := BODY_HANDLE.for_id("anchor_mare", pony)
+	var reference := handle.tail().dock_reference()
+	check(reference.is_finite(), "the game's reference collar is readable")
+	var row: Variant = seat.call("_prepare", pony, handle)
+	check(row != null, "a game-seated body prepares a row")
+	if row != null:
+		check((row as TAIL_SEAT.SeatRow).anchor.is_equal_approx(reference + base_shift),
+			"the row anchors at the game's seat shift, not a new mesh scan")
+		seat.call("_disconnect_visibility_watch", row)
+	pony.free()
+	seat.free()
+
+
 ## The seat overlays the game's already-seated tail: it moves the hair link from the game seat to
 ## the mod target once, updates the game's seat values without adding the two shifts together, and
 ## restores the game values on release.
@@ -174,7 +200,8 @@ func _check_no_double_seat() -> void:
 	row.tail_tilt_deg = float(placement.get("tail_tilt_deg", 0.0))
 	var target := reference + Vector3(0.0, row.tail_y, row.tail_z)
 	var delta := target - row.anchor
-	seat.call("_apply_tail", row)
+	check(bool(seat.call("_apply_tail", row)),
+		"the first tail write marks the dock mesh stale")
 	var expected_pelvis := base_pelvis
 	expected_pelvis.origin += row.hips_rest.basis.inverse() * delta
 	check(link.pelvis_offset.is_equal_approx(expected_pelvis),
@@ -189,9 +216,10 @@ func _check_no_double_seat() -> void:
 		"the game seat carries the mod dock height")
 	check(near(float(values.get("dock_scale", 1.0)), row.dock_scale),
 		"the game seat carries the mod dock scale")
-	# A repeated apply is a no-op: no second hair write and no doubled offset.
+	# A repeated apply is a no-op: no second hair write, no doubled offset, no stale dock.
 	var settled_pelvis := link.pelvis_offset
-	seat.call("_apply_tail", row)
+	check(not bool(seat.call("_apply_tail", row)),
+		"a repeated apply leaves the dock mesh alone")
 	check_eq(link.updates, 1, "a repeated apply does not seat the tail again")
 	check(link.pelvis_offset.is_equal_approx(settled_pelvis),
 		"a repeated apply keeps the seated pose")

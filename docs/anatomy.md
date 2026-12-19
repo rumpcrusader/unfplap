@@ -21,8 +21,10 @@ other mods. It owns her one controller and the Surface handle the clothing reads
 current form, and revises that fit in place when the same body takes a new form. The identity handle
 it is presented with is the one whose form her part measures, so a provider form that arrives before
 or after the node still lands on her first appearance; a body with no provider form keeps its own
-default. A body that a change replaces ends the node built for it: the part is released at once and
-the roster withdraws the node with the body it left.
+default. The controller works only while her part is shown or an act is presented: a hidden mare
+keeps a slow visibility probe, so the far LOD and act-only mode stop her coat, placement and
+coat-line work as well as the drawing. A body that a change replaces ends the node built for it: the
+part is released at once and the roster withdraws the node with the body it left.
 
 Its behaviour is purpose-neutral: begin and end a presented act edge, thrust one opening with the
 depth and shaft radius the act measured, publish or clear the shaft mask the shell shapes against,

@@ -87,6 +87,10 @@ class FakeGame extends Node:
 	var mares: Array = []
 
 
+class FakePony extends Node3D:
+	var far_mesh: MeshInstance3D
+
+
 var _ponies: Array[Node] = []
 
 
@@ -113,6 +117,11 @@ func run() -> void:
 	check(finer != null and finer.resolution_x == 4 and finer.resolution_y == 8,
 		"the field builds at the resolution it is passed")
 	check(finer != hull, "a different resolution is a different field")
+	var repeated := SURFACE_FIELD.build(fixture, 8, 8, 0)
+	check(repeated == hull, "the shared field cache answers a repeated build")
+	SURFACE_FIELD.clear_cache()
+	var rebuilt := SURFACE_FIELD.build(fixture, 8, 8, 0)
+	check(rebuilt != hull, "an explicit clear rebuilds the field")
 	var first_line := _line(0.01)
 	var second_line := _line(0.02)
 	anatomy.by_body[BODY_HANDLE.of(first).presented_id()] = _source(hull, first_line)
@@ -149,6 +158,10 @@ func run() -> void:
 		check(bool(sheer_material.get_shader_parameter("hull_line_on")),
 			"the sheer copy carries the pony's line")
 
+	integration.scan()
+	check(first_node.get_surface_override_material(0) == first_material,
+		"a steady pass reuses the copied material")
+
 	# A precision rebuild reaches each tracked pony's own mare node, not one shared service cache.
 	check_eq(str(integration.rebuild_hull()), "Garment hull rebuilt.",
 		"the rebuild action answers")
@@ -166,13 +179,36 @@ func run() -> void:
 		check(bool(second_material.get_shader_parameter("hull_line_on")),
 			"one pony's inactive line leaves the other's on")
 
+	# A garment beyond the game's far LOD rests with its original material; the same piece takes
+	# the lift again when the body comes back.
+	var far := MeshInstance3D.new()
+	far.name = "FarMesh"
+	second.far_mesh = far
+	second.add_child(far)
+	far.visible = true
+	integration.scan()
+	check_null(second_node.get_surface_override_material(0),
+		"a far garment returns to its original material")
+	far.visible = false
+	integration.scan()
+	check_not_null(second_node.get_surface_override_material(0),
+		"a near garment takes the lift again")
+
+	# A garment restore is not a field clear: the shared rest field survives the attach cycle.
+	integration.call("_restore_all")
+	check(SURFACE_FIELD.build(fixture, 8, 8, 0) == rebuilt,
+		"a garment restore keeps the shared field cache")
+
 	_free_world(scene)
 
 	scene = _make_world()
 	_check_scan_slicing(scene)
 	_check_pass_drop(scene)
 	_check_roster_retire(scene)
+	_check_inactive(scene)
 	_free_world(scene)
+	# The fixture's RID key must not survive its mesh into a later suite.
+	SURFACE_FIELD.clear_cache()
 	finish()
 
 
@@ -210,8 +246,8 @@ func _free_world(scene: Dictionary) -> void:
 	_ponies.clear()
 
 
-func _pony(pony_name: String) -> Node3D:
-	var pony := Node3D.new()
+func _pony(pony_name: String) -> FakePony:
+	var pony := FakePony.new()
 	pony.name = pony_name
 	root.add_child(pony)
 	_ponies.append(pony)
@@ -268,6 +304,19 @@ func _check_roster_retire(scene: Dictionary) -> void:
 		"a pony dropped from the roster loses her tracked garment")
 	check_null(node.get_surface_override_material(0),
 		"her garment gets its original material back")
+
+
+## An inactive pack restores the garments once and drops the pass; the active switch wakes it.
+func _check_inactive(scene: Dictionary) -> void:
+	var integration: INTEGRATION = scene["integration"]
+	integration.mod_active = func() -> bool: return false
+	integration.apply_live_settings()
+	check(bool(integration.get("_inactive")), "an inactive pack rests the adapter")
+	check_size(integration.get("_tracked") as Dictionary, 0,
+		"the inactive pass drops the tracked garments")
+	integration.mod_active = func() -> bool: return true
+	integration.apply_live_settings()
+	check(not bool(integration.get("_inactive")), "an active pack wakes the adapter")
 
 
 ## Drive frames until the active discovery pass completes.

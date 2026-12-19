@@ -694,15 +694,11 @@ func _season_name() -> String:
 func _state_now() -> String:
 	if not is_instance_valid(_act):
 		return _api_state
-	var ctx: Variant = _act.call("context")
-	if ctx == null:
-		return _api_state
-	var live: Variant = ctx.get("live")
-	var name := str(live.get("state")) if live != null else ""
+	var name := str(_act.call("state_label")) if _act.has_method("state_label") else _api_state
 	if name == "Start":
 		return "POSING_IN"
 	if name == "Progress":
-		return "CLIMAX" if bool(ctx.get("climax")) else "ACTIVE"
+		return "ACTIVE"
 	if name == "Afterglow":
 		return "AFTERGLOW"
 	if name.begins_with("Finish"):
@@ -731,18 +727,15 @@ func _wait_gone(timeout_s: float) -> bool:
 func _auto_on() -> void:
 	if not is_instance_valid(_act):
 		return
-	var ctx: Variant = _act.call("context")
-	if ctx != null and ctx.get("input") != null:
-		ctx.get("input").call("toggle_auto")
+	var parts: Variant = _act.get("_parts")
+	if parts != null and parts.get("input") != null:
+		parts.get("input").call("toggle_auto")
 
 
 func _force_climax() -> bool:
-	if not is_instance_valid(_act):
+	if not is_instance_valid(_act) or not _act.has_method("debug_force_climax"):
 		return false
-	var ctx: Variant = _act.call("context")
-	if ctx == null or ctx.get("readiness") == null:
-		return false
-	return bool(ctx.get("readiness").call("debug_force_climax"))
+	return str(_act.call("debug_force_climax")).begins_with("Climax triggered")
 
 
 func _hold_act_key(seconds: float) -> void:

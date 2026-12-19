@@ -67,6 +67,11 @@ static var _poll_phase_seq := 0
 ## clock starts at a phase spread across the interval; the roster attaches together, so a shared
 ## phase would poll every controller in the same frame.
 var _visibility_clock := 0.0
+## True while the part is hidden and no act is presented. `_process` then runs only the slow
+## visibility probe: the coat, placement and coat-line work stop without losing the wake path.
+var _dormant := false
+## Seconds left before the next dormant probe; the shown path keeps its own spread clock.
+var _dormant_clock := 0.0
 ## The frame-path toggles, read on setup/refresh/apply_live. A live edit applies there.
 var _coat_line_on := false
 var _draw_coat_line := false
@@ -159,8 +164,7 @@ func refresh_handle(value: Body) -> void:
 	_built_fit_id = current.fit_id()
 	attach.mark_owned()
 	_apply_material()
-	_apply_place()
-	_apply_body_coat()
+	_wake_and_probe()
 
 
 ## Create the internal shell, owned here until `end_act()`.
@@ -172,9 +176,11 @@ func begin_act() -> void:
 	_act.setup(self)
 	act_presented = true
 	_sync_fold_coloring()
+	_wake_and_probe()
 
 
 func end_act() -> void:
+	var was_presented := act_presented
 	act_presented = false
 	if is_instance_valid(_act):
 		_act.end()
@@ -184,6 +190,10 @@ func end_act() -> void:
 	_pose_family = ""
 	_pose_bed_frame = null
 	_sync_fold_coloring()
+	# Detach and a fresh begin both call this with no act presented; only a real act exit needs
+	# the visibility pass.
+	if was_presented:
+		_wake_and_probe()
 
 
 ## The act stage's pose presentation for the placement trim and the grip padding. A family or trim
@@ -278,18 +288,35 @@ func _attach() -> void:
 		return
 	if not is_instance_valid(pony):
 		return
-	if not attach.attach(MARE_BITS_PATH):
+	PERF.begin("anatomy_attach")
+	_attach_stages()
+	PERF.end("anatomy_attach")
+
+
+## The synchronous attach body: the mesh and anchor, the fitted parts, the coat line and the
+## material/coat work. The chunk pair stays around the call so an early stage failure is timed too.
+func _attach_stages() -> void:
+	PERF.begin("anatomy_mesh")
+	var attached := attach.attach(MARE_BITS_PATH)
+	if attached:
+		var fresh: MeshInstance3D = attach.mesh
+		var refined := GEOMETRY.refined_winking_mesh(fresh.mesh as ArrayMesh)
+		if refined != null:
+			fresh.mesh = refined
+	PERF.end("anatomy_mesh")
+	if not attached:
 		return
 	var mesh: MeshInstance3D = attach.mesh
-	var refined := GEOMETRY.refined_winking_mesh(mesh.mesh as ArrayMesh)
-	if refined != null:
-		mesh.mesh = refined
-		surface_field_clear()
 	var current := handle()
+	PERF.begin("anatomy_placement")
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
 	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
+	PERF.end("anatomy_placement")
+	PERF.begin("anatomy_shapes")
 	shapes.set_mesh(mesh)
+	PERF.end("anatomy_shapes")
+	PERF.begin("anatomy_setup")
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
 	coat_line.set_mesh(mesh, attach.skeleton)
@@ -298,15 +325,23 @@ func _attach() -> void:
 	appearance.set_mesh(mesh)
 	teats.set_handle(current)
 	teats.set_mesh(mesh, attach.skeleton)
-	teats.attach_parts()
 	_built_rig_id = current.rig_id()
 	_built_fit_id = current.fit_id()
 	attach.mark_owned()
+	PERF.end("anatomy_setup")
+	PERF.begin("anatomy_parts")
+	teats.attach_parts()
+	PERF.end("anatomy_parts")
+	PERF.begin("anatomy_material")
 	_apply_material()
+	PERF.end("anatomy_material")
+	PERF.begin("anatomy_line")
 	coat_line.rebuild()
+	PERF.end("anatomy_line")
 	set_process(true)
-	attach.apply_visibility(_act_visible())
-	_apply_body_coat()
+	PERF.begin("anatomy_coat")
+	_wake_and_probe()
+	PERF.end("anatomy_coat")
 	invalidate_entrance()
 
 
@@ -324,6 +359,14 @@ func _process(delta: float) -> void:
 	# so a missed node signal still cannot keep the part drawn or ticking.
 	if is_instance_valid(pony) and _handle != null and not _handle.presented_is(pony):
 		withdraw()
+		return
+	if _dormant:
+		_dormant_clock -= delta
+		if _dormant_clock > 0.0:
+			return
+		_dormant_clock = ATTACH.VISIBILITY_POLL_S
+		# The probe did the full apply; resume the per-frame path next frame.
+		_probe()
 		return
 	PERF.begin("anatomy_process")
 	coat.tick()
@@ -343,12 +386,61 @@ func _process(delta: float) -> void:
 	_visibility_clock = fposmod(_visibility_clock, ATTACH.VISIBILITY_POLL_S)
 	if _visibility_clock <= 0.0:
 		_visibility_clock = ATTACH.VISIBILITY_POLL_S
+	_probe()
+	PERF.end("anatomy_process")
+
+
+## One visibility pass. Hiding her enters dormancy; showing her applies the placement, shape and
+## body coat once. False when the pass left the controller dormant.
+func _probe() -> bool:
+	# A controller with no attachment has nothing to hide; its process is already off in a
+	# shipped path, and the poll stays awake so a test or a late attach keeps its phase.
+	if not is_attached():
+		return true
+	var was_shown := attach.visible()
+	attach.apply_visibility(_act_visible())
+	if not attach.visible():
+		# The first hidden pass patches the coat with the cut closed; a dormant probe leaves it
+		# alone. A shown mare going far closes the cut in the same poll.
+		if was_shown or not _dormant:
+			_apply_body_coat()
+		_enter_dormant()
+		return false
 	_apply_place()
 	shapes.refresh_anal()
-	attach.apply_visibility(_act_visible())
+	coat_line.set_enabled(_coat_line_on)
 	# After visibility, so the vulva coat cut opens and closes with the mesh in the same poll.
 	_apply_body_coat()
-	PERF.end("anatomy_process")
+	if _dormant:
+		_leave_dormant()
+	return true
+
+
+## Stop the per-frame coat, placement and line work while keeping the cheap probe alive.
+func _enter_dormant() -> void:
+	if _dormant:
+		return
+	_dormant = true
+	_dormant_clock = ATTACH.VISIBILITY_POLL_S
+	coat_line.tick(false)
+	_debug_line_tick(0.0)
+
+
+func _leave_dormant() -> void:
+	_dormant = false
+	_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
+
+
+## The act edges and a live apply must not wait for the dormant probe. The settled phase keeps a
+## roster-wide settings pass from syncing every shown controller onto one poll frame.
+func _wake_and_probe() -> void:
+	if coat == null or placement == null or coat_line == null or attach == null:
+		return
+	_dormant = false
+	_dormant_clock = ATTACH.VISIBILITY_POLL_S
+	if _visibility_clock <= 0.0:
+		_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
+	_probe()
 
 
 ## integration: the visibility pill. `always` shows while the roster presents her; `act` keeps the
@@ -483,12 +575,8 @@ func apply_live() -> void:
 	shapes.read_settings()
 	if C.placement_revision != placement.revision():
 		placement.load()
-	surface_field_clear()
 	_apply_material()
-	_apply_place()
-	shapes.refresh_anal()
-	attach.apply_visibility(_act_visible())
-	_apply_body_coat()
+	_wake_and_probe()
 
 
 func detach() -> void:
@@ -512,7 +600,6 @@ func detach() -> void:
 		attach.detach()
 	if _surface != null:
 		_surface.invalidate_body()
-	surface_field_clear()
 	set_process(false)
 
 
@@ -521,12 +608,6 @@ func detach() -> void:
 ## The surface model the node's view binds to; null before `setup()`.
 func surface() -> SURFACE:
 	return _surface
-
-
-## Drop the shared field cache so the next read rebuilds with the current shape scale.
-func surface_field_clear() -> void:
-	if _surface != null:
-		_surface.clear_field_cache()
 
 
 func winking_mesh() -> MeshInstance3D:

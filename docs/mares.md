@@ -79,15 +79,17 @@ belong to the Act consent part, which reads the block through `config`.
 Anything stored here is process memory, never a file. The gate reads a live body's identity facts
 and the provider assertion and participation block once for a body and settings epoch. That epoch
 also keeps her applied Heat, Anatomy and initiator nodes, her tail seat and her row, so a steady
-visit only re-asks the relationship row. A body or form change, a settings or provider edit, or a
-player form change starts a new epoch; a veto or new allowance then takes effect as the scan reaches
-her, within one roster cycle. A replacement body also withdraws the nodes the replaced body carried,
-so Heat, Anatomy and the initiator never outlive the body they were built for while a provider keeps
-it in the tree but hidden. The Heat and Anatomy nodes read the estrus and anatomy-mode settings
-themselves, so changing either does not recreate them. Her love level is the world's stable bond
-state; when the runtime answers no state, the base game's ladder is resolved once for that id and
-the stable state wins when it appears. The shape identities used for a body that is not spawned are
-cached for one world and cleared with it.
+visit only re-asks the cheap relationship row. A body or form change, a settings or provider edit,
+or a player form change starts a new epoch; a veto or new allowance then takes effect as the scan
+reaches her, within one roster cycle. A replacement body also withdraws the nodes the replaced body
+carried, so Heat, Anatomy and the initiator never outlive the body they were built for while a
+provider keeps it in the tree but hidden. The Heat and Anatomy nodes read the estrus and
+anatomy-mode settings themselves, so changing either does not recreate them. Her love level is the
+game's bond ladder. The roster re-resolves it while she is within the debug roster range of Anon;
+farther mares keep the level last read, and a coming-near visit or a new epoch replaces it. The
+durable `act_ready` read always asks the ladder on demand, so a stale far row never decides an act.
+The shape identities used for a body that is not spawned are cached for one world and cleared with
+it.
 
 ## Boundary
 

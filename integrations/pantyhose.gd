@@ -25,6 +25,8 @@ const KIND_PREFIXES := ["panties-", "pantyhose-"]
 ## frame. The hull transform and instance uniforms update every frame; the pass only catches a
 ## new or removed garment.
 const DISCOVER_PONIES_PER_FRAME := 1
+## An inactive pack keeps only this wake check; the garment pass itself is off.
+const INACTIVE_POLL_S := 0.5
 ## A precision edit waits for the drag to settle before the one-time rebuild.
 const REBUILD_DELAY_S := 0.3
 ## Runs after the coat's own `FlankTouch` pass, so the cloth reads this frame's wobble. A game
@@ -41,6 +43,19 @@ class Applied:
 	var mesh_id := 0
 	var count := 0
 	var originals: Array = []
+	## Per surface: the compatibility material, the source material it was built from and the
+	## override this adapter last set. Reusing them keeps the steady pass off the string key and
+	## the override getter.
+	var compat: Array = []
+	var sources := PackedInt64Array()
+	var overrides: Array = []
+	## The hull field the material uniforms were written for, and the scale/margin epoch that
+	## last wrote the two instance margins.
+	var hull_id := 0
+	var scale := -1.0
+	var margin_revision := -1
+	## True while the hull uniforms say the lift is on.
+	var hull_on := false
 	## True while the six cloth-jiggle uniforms are this adapter's, so every restore clears them.
 	var jiggling := false
 
@@ -56,6 +71,9 @@ var _version_checked := false
 var _version_ok := false
 ## The per-node cloth follower every worn node reads; it caches one pony's coat sample per pass.
 var _jiggle := GARMENT_JIGGLE.new()
+## True once the first field build has been warmed; the static field cache is kept across
+## settings/attach/detach, so this only moves the one-time build to the first tracked garment.
+var _field_warmed := false
 var _hull_width: int
 var _hull_height: int
 var _hull_smoothing: int
@@ -63,6 +81,13 @@ var _hull_margin_mm: float
 var _hull_min_margin_mm: float
 var _show_hull: bool
 var _rebuild_at := -1.0
+## Bumped whenever a garment margin setting changes, so a steady pass re-writes only the two
+## instance margins instead of every frame.
+var _margin_revision := 0
+## True while the pack is inactive: the garment pass is restored once and only the wake check
+## remains.
+var _inactive := false
+var _inactive_clock := 0.0
 
 ## The active discovery pass. Its roster snapshot is the index the cursor walks; the nodes it
 ## found are tracked as it goes, and a node the pass did not see is restored when it finishes.
@@ -73,8 +98,15 @@ var _scanning := false
 
 ## garment node -> the pony it belongs to
 var _tracked: Dictionary = {}
+## The tracked nodes in discovery order, kept beside the map so the every-frame pass allocates no
+## key array.
+var _tracked_nodes: Array[MeshInstance3D] = []
 ## garment node -> Applied
 var _applied: Dictionary = {}
+## garment nodes already rested at the game's far LOD or while hidden.
+var _resting: Dictionary = {}
+## pony -> {token, surface}; the anatomy surface handle is stable for a presented body token.
+var _surfaces: Dictionary = {}
 ## original material instance id + variant + pony -> compatibility material
 var _materials: Dictionary = {}
 ## The debug heatmap. It is top-level and copies the anatomy transform, so a hidden anatomy
@@ -107,9 +139,12 @@ func on_world(host: Node) -> void:
 	_game = host
 	_cancel_pass()
 	_rebuild_at = -1.0
+	_inactive = false
+	_inactive_clock = 0.0
 	set_process(true)
 	apply_live_settings()
-	scan()
+	if not _inactive:
+		scan()
 
 
 ## The host's world close. Restore every override before the game and its ponies go away.
@@ -121,6 +156,8 @@ func on_world_closed() -> void:
 	_game = null
 	_cancel_pass()
 	_rebuild_at = -1.0
+	_inactive = false
+	_inactive_clock = 0.0
 	set_process(false)
 
 
@@ -138,8 +175,16 @@ func _exit_tree() -> void:
 ## Cache every setting this adapter reads. The settings change notification calls this on every
 ## edit; there is no per-frame settings read.
 func apply_live_settings() -> void:
-	_hull_margin_mm = C.pantyhose_hull_margin_mm
-	_hull_min_margin_mm = C.pantyhose_hull_min_margin_mm
+	# A settings edit can attach or withdraw a mare's anatomy node without changing her body, so
+	# the surface handles are re-asked on the next garment frame.
+	_surfaces.clear()
+	var margin_mm := C.pantyhose_hull_margin_mm
+	var min_margin_mm := C.pantyhose_hull_min_margin_mm
+	if not is_equal_approx(margin_mm, _hull_margin_mm) \
+			or not is_equal_approx(min_margin_mm, _hull_min_margin_mm):
+		_margin_revision += 1
+	_hull_margin_mm = margin_mm
+	_hull_min_margin_mm = min_margin_mm
 	_show_hull = C.pantyhose_hull_show
 	var width := int(C.pantyhose_hull_width)
 	var height := int(C.pantyhose_hull_height)
@@ -148,39 +193,74 @@ func apply_live_settings() -> void:
 		_hull_width = width
 		_hull_height = height
 		_hull_smoothing = smoothing
+		_field_warmed = false
 		_queue_rebuild()
 	if not _mod_active_now():
-		_restore_all()
+		_go_inactive()
+		return
+	_inactive = false
+	_inactive_clock = 0.0
 	if not _show_hull:
 		_free_overlay()
 	if is_instance_valid(_game):
 		_update_garments()
 
 
+## While the pack is inactive the garment pass is off: one restore, then only the slow wake
+## check. A mid-world pack switch has no signal, so the check is the wake path.
+func _go_inactive() -> void:
+	if _inactive:
+		return
+	_inactive = true
+	_inactive_clock = INACTIVE_POLL_S
+	_restore_all()
+	_hide_overlay()
+	_free_overlay()
+	_cancel_pass()
+	_rebuild_at = -1.0
+
+
 ## The hull transform and every per-instance uniform update every frame. The worn nodes are
 ## re-discovered by a spread pass, not by a user setting.
 func _process(delta: float) -> void:
+	if not is_instance_valid(_game):
+		return
+	if _inactive:
+		_inactive_clock -= delta
+		if _inactive_clock > 0.0:
+			return
+		_inactive_clock = INACTIVE_POLL_S
+		if not _mod_active_now():
+			return
+		_inactive = false
+		apply_live_settings()
+		scan()
+		return
+	if not _mod_active_now():
+		_go_inactive()
+		return
 	PERF.begin("pantyhose_process")
-	if is_instance_valid(_game):
-		if _rebuild_at >= 0.0:
-			_rebuild_at -= delta
-			if _rebuild_at < 0.0:
-				rebuild_hull()
-		_update_overlay_transform()
-		_update_garments()
-		var anatomy := _anatomy()
-		if _scanning:
-			_discover_slice()
-		elif _mod_active_now():
-			_start_pass()
-			_discover_slice()
-		var mares: Variant = _game.get("mares")
-		if _show_hull and anatomy != null and mares is Array:
-			_scan_overlay(mares, anatomy)
-		elif _show_hull:
-			_hide_overlay()
-		else:
-			_free_overlay()
+	if _rebuild_at >= 0.0:
+		_rebuild_at -= delta
+		if _rebuild_at < 0.0:
+			rebuild_hull()
+	_update_overlay_transform()
+	PERF.begin("pantyhose_garments")
+	_update_garments()
+	PERF.end("pantyhose_garments")
+	var anatomy := _anatomy()
+	if _scanning:
+		_discover_slice()
+	else:
+		_start_pass()
+		_discover_slice()
+	var mares: Variant = _game.get("mares")
+	if _show_hull and anatomy != null and mares is Array:
+		_scan_overlay(mares, anatomy)
+	elif _show_hull:
+		_hide_overlay()
+	else:
+		_free_overlay()
 	PERF.end("pantyhose_process")
 
 
@@ -283,29 +363,50 @@ func _discover_pony(pony: Node3D, seen: Dictionary) -> void:
 				continue
 			var mesh_node := node as MeshInstance3D
 			seen[mesh_node] = true
+			if _tracked.has(mesh_node) and _tracked[mesh_node] != pony:
+				_restore_if_applied(mesh_node)
+				_resting.erase(mesh_node)
+			if not _tracked.has(mesh_node):
+				_tracked_nodes.append(mesh_node)
 			_tracked[mesh_node] = pony
 
 
 ## The every-frame pass: the hull transform and every instance uniform follow the anatomy, and a
-## worn piece carries its pony's live flank wobble.
+## worn piece carries its pony's live flank wobble. A far or hidden piece rests entirely; a near
+## piece whose anatomy is act-hidden still carries the wobble, only the lift is skipped.
 func _update_garments() -> void:
-	if not is_instance_valid(_game) or not _mod_active_now():
+	if not is_instance_valid(_game):
 		_restore_all()
 		return
 	var anatomy := _anatomy()
 	_jiggle.begin_frame()
-	var nodes: Array = _tracked.keys()
-	for node: Variant in nodes:
-		if not is_instance_valid(node) or not node is MeshInstance3D:
-			_tracked.erase(node)
-			continue
-		var mesh_node := node as MeshInstance3D
-		var pony: Variant = _tracked.get(mesh_node)
-		if not is_instance_valid(pony) or not (pony is Node3D):
+	for i: int in range(_tracked_nodes.size() - 1, -1, -1):
+		var mesh_node := _tracked_nodes[i]
+		if not is_instance_valid(mesh_node):
 			_tracked.erase(mesh_node)
+			_resting.erase(mesh_node)
+			_tracked_nodes.remove_at(i)
+			continue
+		var pony_value: Variant = _tracked.get(mesh_node)
+		if not pony_value is Node3D or not is_instance_valid(pony_value):
+			_tracked.erase(mesh_node)
+			_resting.erase(mesh_node)
+			_tracked_nodes.remove_at(i)
 			_restore_if_applied(mesh_node)
 			continue
-		var surface: Variant = _surface(anatomy, pony) if anatomy != null else null
+		var pony := pony_value as Node3D
+		var handle := Body.of(pony)
+		if handle.far_mesh_shown() or not mesh_node.is_visible_in_tree():
+			if not _resting.has(mesh_node):
+				_restore_if_applied(mesh_node)
+				_resting[mesh_node] = true
+			continue
+		_resting.erase(mesh_node)
+		var surface: Variant = _surface(anatomy, handle, pony) if anatomy != null else null
+		# Warm the shared field at the first tracked garment even while the anatomy is hidden:
+		# the build is one-time and the field cache survives every later attach and settings pass.
+		if surface != null and not _field_warmed:
+			_field_warmed = surface.field(_hull_width, _hull_height, _hull_smoothing) != null
 		var visible: bool = surface != null and bool(surface.visible())
 		var hull: Variant = null
 		var xform := Transform3D.IDENTITY
@@ -315,7 +416,7 @@ func _update_garments() -> void:
 			if hull != null:
 				xform = surface.transform()
 				line = surface.coat_line()
-		_apply_node(mesh_node, pony as Node3D, hull, xform, line)
+		_apply_node(mesh_node, pony, hull, xform, line)
 
 
 ## Gives the surfaces the compatibility override plus the lift values and the pony's wobble.
@@ -338,6 +439,9 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		fresh.mesh_id = mesh_id
 		fresh.count = count
 		fresh.originals.resize(count)
+		fresh.compat.resize(count)
+		fresh.sources.resize(count)
+		fresh.overrides.resize(count)
 		for i in count:
 			fresh.originals[i] = node.get_surface_override_material(i)
 		_applied[node] = fresh
@@ -351,24 +455,44 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		texture = hull.texture
 		domain_vec = Vector4(domain.position.x, domain.position.y, domain.size.x, domain.size.y)
 		z_range = Vector2(float(hull.z_min), float(hull.z_max))
+	var hull_id: int = hull.get_instance_id() if hull != null else 0
+	var hull_changed := applied.hull_id != hull_id
 	var any := false
 	for i in count:
 		var original := mesh.surface_get_material(i)
-		var compat := _compat_material(original, pony)
+		var source_id := 0
+		if original != null:
+			source_id = original.get_instance_id()
+		var compat: ShaderMaterial = null
+		if i < applied.compat.size() and applied.sources[i] == source_id:
+			compat = applied.compat[i] as ShaderMaterial
+		else:
+			compat = _compat_material(original, pony)
+			applied.compat[i] = compat
+			applied.sources[i] = source_id
+			hull_changed = true
 		if compat == null:
 			var saved: Variant = applied.originals[i] if i < applied.originals.size() else null
 			var fallback: Material = saved if saved is Material else null
-			if node.get_surface_override_material(i) != fallback:
-				node.set_surface_override_material(i, fallback)
+			if i < applied.overrides.size() and applied.overrides[i] == fallback:
+				continue
+			node.set_surface_override_material(i, fallback)
+			if i < applied.overrides.size():
+				applied.overrides[i] = fallback
 			continue
-		if hull != null:
+		if hull != null and hull_changed:
 			compat.set_shader_parameter("hull_texture", texture)
 			compat.set_shader_parameter("hull_domain", domain_vec)
 			compat.set_shader_parameter("hull_z_range", z_range)
-			_apply_line(compat, line)
-		if node.get_surface_override_material(i) != compat:
-			node.set_surface_override_material(i, compat)
+		_apply_line(compat, line)
+		if i < applied.overrides.size() and applied.overrides[i] == compat:
+			any = true
+			continue
+		node.set_surface_override_material(i, compat)
+		if i < applied.overrides.size():
+			applied.overrides[i] = compat
 		any = true
+	applied.hull_id = hull_id
 	if not any:
 		_restore_node(node, applied)
 		return
@@ -377,7 +501,9 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		var inverse := Basis.IDENTITY
 		if absf(basis.determinant()) > 0.0000001:
 			inverse = basis.inverse()
-		node.set_instance_shader_parameter("hull_on", 1.0)
+		if not applied.hull_on:
+			node.set_instance_shader_parameter("hull_on", 1.0)
+			applied.hull_on = true
 		node.set_instance_shader_parameter("hull_origin", xform.origin)
 		node.set_instance_shader_parameter("hull_basis_x", basis.x)
 		node.set_instance_shader_parameter("hull_basis_y", basis.y)
@@ -385,11 +511,21 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		node.set_instance_shader_parameter("hull_basis_inv_x", inverse.x)
 		node.set_instance_shader_parameter("hull_basis_inv_y", inverse.y)
 		node.set_instance_shader_parameter("hull_basis_inv_z", inverse.z)
-		node.set_instance_shader_parameter("hull_margin", _margin_local(xform, _hull_margin_mm))
-		node.set_instance_shader_parameter("hull_min_margin",
-			_margin_local(xform, _hull_min_margin_mm))
+		var scale := (basis * Vector3(0.0, 0.0, 1.0)).length()
+		if not is_equal_approx(scale, applied.scale) \
+				or applied.margin_revision != _margin_revision:
+			applied.scale = scale
+			applied.margin_revision = _margin_revision
+			node.set_instance_shader_parameter("hull_margin",
+				_margin_local(xform, _hull_margin_mm))
+			node.set_instance_shader_parameter("hull_min_margin",
+				_margin_local(xform, _hull_min_margin_mm))
 	else:
-		node.set_instance_shader_parameter("hull_on", 0.0)
+		if applied.hull_on:
+			node.set_instance_shader_parameter("hull_on", 0.0)
+			applied.hull_on = false
+		applied.scale = -1.0
+		applied.margin_revision = -1
 	if _jiggle.sample(pony):
 		_jiggle.apply(node)
 		applied.jiggling = true
@@ -427,6 +563,7 @@ func _restore_if_applied(node: MeshInstance3D) -> void:
 
 func _restore_node(node: Node, applied: Applied) -> void:
 	_applied.erase(node)
+	_resting.erase(node)
 	if not is_instance_valid(node) or not node is MeshInstance3D:
 		return
 	var mesh_node := node as MeshInstance3D
@@ -451,6 +588,8 @@ func _drop_missing(seen: Dictionary) -> void:
 			missing.append(node)
 	for node: Variant in missing:
 		_tracked.erase(node)
+		_resting.erase(node)
+		_tracked_nodes.erase(node)
 		var applied: Variant = _applied.get(node)
 		if applied is Applied:
 			_restore_node(node, applied)
@@ -462,7 +601,11 @@ func _drop_missing(seen: Dictionary) -> void:
 ## path.
 func _restore_all() -> void:
 	_jiggle.reset()
+	_field_warmed = false
 	_tracked.clear()
+	_tracked_nodes.clear()
+	_resting.clear()
+	_surfaces.clear()
 	var nodes: Array = _applied.keys()
 	for node: Variant in nodes:
 		var applied: Variant = _applied.get(node)
@@ -576,7 +719,8 @@ func _scan_overlay(mares: Array, anatomy: Anatomy) -> void:
 			continue
 		# The anatomy may be hidden (far mesh or act mode); the field still exists, and the
 		# heatmap is the debug way to inspect it. Only a detached anatomy has no mesh or field.
-		var surface: Variant = _surface(anatomy, pony as Node3D)
+		var at := pony as Node3D
+		var surface: Variant = _surface(anatomy, Body.of(at), at)
 		var parent_value: Variant = surface.mesh() if surface != null else null
 		if not parent_value is Node3D:
 			continue
@@ -726,12 +870,24 @@ func _anatomy() -> Anatomy:
 	return _anatomy_service
 
 
-## One pony's surface view from her own mare node; null when the mare node is absent.
-func _surface(anatomy: Anatomy, pony: Node3D) -> Variant:
-	if anatomy == null or not is_instance_valid(pony):
+## One pony's surface view from her own mare node, cached for a presented body token. A body swap
+## changes the token and resolves the replacement node; null when the mare node is absent.
+func _surface(anatomy: Anatomy, handle: Body, pony: Node3D) -> Variant:
+	if anatomy == null or handle == null or not is_instance_valid(pony):
 		return null
-	var mare := anatomy.mare(Body.of(pony))
-	return mare.surface() if mare != null else null
+	var token := handle.presented_id()
+	var row: Variant = _surfaces.get(pony)
+	if row is Dictionary and int(row.get("token", 0)) == token:
+		return row.get("surface")
+	var mare := anatomy.mare(handle)
+	var surface: Variant = mare.surface() if mare != null else null
+	# A null surface means the roster has not attached her node yet; re-ask next frame instead
+	# of caching the gap. A non-null handle is reused until the presented body changes.
+	if surface == null:
+		_surfaces.erase(pony)
+		return null
+	_surfaces[pony] = {"token": token, "surface": surface}
+	return surface
 
 
 ## True when the active pack is the verified generation or newer.

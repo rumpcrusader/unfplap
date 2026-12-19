@@ -56,6 +56,7 @@ class _MareState extends RefCounted:
 	var anatomy := false
 	var applied := false
 	var ready := false
+	var relationship_checked := false
 	var audio_token := 0
 
 
@@ -85,9 +86,8 @@ var _audio: AUDIO = null
 var _live := true
 ## Shape id -> its population identity, for one world. A null entry is a shape with none.
 var _shape_identities: Dictionary[String, Resource] = {}
-## Id -> the love level resolved from the base game's ladder while its own level cache has no row.
-## The game's row wins whenever it exists; this only keeps a repeated lookup from rebuilding the
-## full ladder on every roster visit.
+## Id -> the last love level resolved from the game's bond ladder, used while she is beyond the
+## debug roster range. A fresh read always replaces it.
 var _love_memo: Dictionary[String, int] = {}
 
 
@@ -170,23 +170,39 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 		var state := _state(id)
 		if not state.facts or state.token != token or state.identity != identity_id \
 				or state.player != player_id:
+			PERF.begin("mares_profile")
 			var profile := _profile(id)
+			PERF.end("mares_profile")
+			PERF.begin("mares_gate")
 			_refresh_facts(state, token, identity, profile, player_id)
+			PERF.end("mares_gate")
 			state.applied = false
 		var ready := false
 		if state.acts:
-			ready = _relationship_ok(pony, id)
+			var near := _in_roster_range(pony)
+			PERF.begin("mares_relationship")
+			ready = _relationship_ok(pony, id, near or not state.relationship_checked)
+			PERF.end("mares_relationship")
+			state.relationship_checked = true
 		var nodes_work := false
 		if not state.applied:
+			PERF.begin("mares_nodes")
 			_sync_nodes(handle, pony, state.adult, state.anatomy, ready, token_changed)
+			PERF.end("mares_nodes")
 			if state.adult:
 				if is_instance_valid(_tails):
+					PERF.begin("mares_tail")
 					_tails.present(handle, pony)
+					PERF.end("mares_tail")
 				if state.audio_token != token and is_instance_valid(_audio):
+					PERF.begin("mares_audio")
 					_audio.pony_ready(pony)
+					PERF.end("mares_audio")
 					state.audio_token = token
 			elif is_instance_valid(_tails):
+				PERF.begin("mares_tail")
 				_tails.withdraw(pony)
+				PERF.end("mares_tail")
 			state.applied = true
 			state.ready = ready
 			nodes_work = true
@@ -195,12 +211,14 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 			state.ready = ready
 			nodes_work = true
 		_synced[id] = token
+		PERF.begin("mares_row")
 		if ready:
 			if nodes_work or not _row_by_id.has(id):
 				_row_by_id[id] = _row(handle, pony, id)
 				_publish_rows()
 		elif _row_by_id.erase(id):
 			_publish_rows()
+		PERF.end("mares_row")
 
 
 ## Keep the one published array in place; the id map is the authority for its members.
@@ -229,6 +247,7 @@ func _drop(id: String) -> void:
 	_handles.erase(id)
 	_synced.erase(id)
 	_states.erase(id)
+	_love_memo.erase(id)
 	if _row_by_id.erase(id):
 		_publish_rows()
 
@@ -518,6 +537,7 @@ func _invalidate_states() -> void:
 		if state != null:
 			state.facts = false
 			state.applied = false
+			state.relationship_checked = false
 
 
 ## Read the body's identity facts and every capability once for this token, identity and player.
@@ -534,6 +554,7 @@ func _refresh_facts(state: _MareState, token: int, identity: Resource,
 	state.adult = _adult_mare(has_identity, is_player, filly, stallion, assertion)
 	state.acts = state.adult and _allows(profile, "acts")
 	state.anatomy = state.adult and _allows(profile, "anatomy")
+	state.relationship_checked = false
 	state.facts = true
 
 
@@ -616,30 +637,40 @@ func _shape_identity(id: String) -> Resource:
 
 
 ## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,
-## history, cycle, player form and consent are the Act's rows, not readiness's.
-func _relationship_ok(pony: Node3D, id: String) -> bool:
+## history, cycle, player form and consent are the Act's rows, not readiness's. The eligibility
+## pair is cheap; only the love level follows the roster range.
+func _relationship_ok(pony: Node3D, id: String, fresh_love: bool = true) -> bool:
 	var relations := WORLD.relationship()
 	var bonds: Object = relations.bonds_of(pony)
 	if bonds == null:
 		return false
 	if not relations.eligible_for_romance(bonds, id):
 		return false
-	return _level_ok(str(C.promiscuity), _love_level(id))
+	return _level_ok(str(C.promiscuity), _love_level(id, fresh_love))
 
 
-## Her love level from the world's stable bond state. A runtime with no state is resolved once
-## from the base game's ladder and kept until the state appears; the state always wins, so a
-## relationship change needs no separate invalidation here.
-func _love_level(id: String) -> int:
-	var state := WORLD.bond_level(id)
-	if state.found:
-		return state.love
-	if _love_memo.has(id):
+## True while the roster should re-resolve her love level: inside the debug roster range of the
+## player rig, or with no rig or no configured range to measure against.
+func _in_roster_range(pony: Node3D) -> bool:
+	var range_m: float = C.roster_range_m
+	if range_m <= 0.0:
+		return true
+	var player := WORLD.player_rig()
+	if not is_instance_valid(player):
+		return true
+	return pony.global_position.distance_squared_to(player.global_position) <= range_m * range_m
+
+
+## Her love level from the game's bond ladder. Farther than the roster range, the last resolved
+## level stands; a fresh read always asks the ladder and replaces it. An absent row answers -1 and
+## is remembered too, so a far scan cannot keep rebuilding a ladder that does not exist yet.
+func _love_level(id: String, fresh: bool = true) -> int:
+	if not fresh and _love_memo.has(id):
 		return _love_memo[id]
 	var ladder := WORLD.relationship().ladder(id)
-	if not ladder.found:
-		return -1
-	var love: int = -1 if not ladder.love_found else ladder.love_level
+	var love := -1
+	if ladder.found:
+		love = ladder.love_level if ladder.love_found else -1
 	_love_memo[id] = love
 	return love
 

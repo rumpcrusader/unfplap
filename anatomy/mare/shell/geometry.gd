@@ -28,6 +28,8 @@ const VULVA_LIP_TAG := 0.84
 const VULVA_TOP_Y := 0.05
 const COAT_PROFILE_BINS := 64
 static var _vulva_lip_hulls := {}
+## Mesh resource key -> its measured rest lip radius; the refined winking mesh is shared by mares.
+static var _ring_radii := {}
 
 ## The authored anal centre the shader reads. The V2 ring below owns the act's live opening.
 const ANAL_SHADER_CENTRE := Vector3(0.0, 0.071, 0.019)
@@ -365,6 +367,10 @@ static func measure_ring_radius(target: MeshInstance3D, centre: Vector3,
 		fallback: float) -> float:
 	if not is_instance_valid(target) or target.mesh == null:
 		return fallback
+	var key := "%d|%s|%.6f" % [target.mesh.get_rid().get_id(), var_to_str(centre), fallback]
+	var cached: Variant = _ring_radii.get(key)
+	if cached is float:
+		return cached as float
 	var arrays := target.mesh.surface_get_arrays(0)
 	if arrays.is_empty():
 		return fallback
@@ -392,7 +398,9 @@ static func measure_ring_radius(target: MeshInstance3D, centre: Vector3,
 		if bin_counts[bin] >= dense:
 			rim_bin = bin
 			break
-	return maxf(float(rim_bin) * STEP, 0.004)
+	var radius := maxf(float(rim_bin) * STEP, 0.004)
+	_ring_radii[key] = radius
+	return radius
 
 
 ## The additive anal key weights for a local penetration radius.

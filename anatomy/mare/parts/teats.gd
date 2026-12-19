@@ -88,14 +88,23 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 
 
 func attach_parts() -> void:
-	_attach_teats()
-	_attach_skin_strip()
-	if is_instance_valid(mesh) and mesh.get_surface_override_material(0) is ShaderMaterial:
+	# The udder build is the heavy part of an anatomy attach; both parts are optional settings.
+	if not C.teats and not C.skin_strip:
+		return
+	if C.teats:
+		_attach_teats()
+	if C.skin_strip:
+		_attach_skin_strip()
+	if is_instance_valid(mesh) and mesh.get_surface_override_material(0) is ShaderMaterial \
+			and (is_instance_valid(teats_mesh) or is_instance_valid(skin_strip)):
 		apply_teats_material(mesh.get_surface_override_material(0) as ShaderMaterial)
 
 
 ## Show or hide the teats and strip with the anatomy and their own switches.
 func apply_visibility(show: bool, teats_on: bool, strip_on: bool) -> void:
+	# A setting turned on after the attach builds its parts on the first shown poll.
+	if show and (teats_on or strip_on):
+		attach_parts()
 	if is_instance_valid(teats_mesh):
 		teats_mesh.visible = show and teats_on
 	if is_instance_valid(skin_strip):

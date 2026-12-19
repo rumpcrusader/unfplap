@@ -204,6 +204,9 @@
 	"relationship": {
 		"promiscuity": "marefriend"
 	},
+	"roster": {
+		"range_m": 50.0
+	},
 	"thrust": {
 		"max_pony_climaxes": 3.0,
 		"orientation": "up",

@@ -6,6 +6,8 @@ extends RefCounted
 ## appearance, not the act envelope: the cloth is normally removed before an act, and with the
 ## undress off the act's opened or stretched shapes may poke through as the player's own choice.
 
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
+
 ## Extra room around the rest mesh so the shader's edge fade has a border.
 ## Y needs more room than X: the ponut and vulva bounds sit where the fade would cut the lift.
 const DOMAIN_MARGIN_X := 0.004
@@ -45,7 +47,9 @@ static func build(mesh: ArrayMesh, resolution_x: int, resolution_y: int, smoothi
 	var cached: Variant = _cache.get(key)
 	if cached is Field:
 		return cached as Field
+	PERF.begin("surface_field_build")
 	var built := _build(mesh, res_x, res_y, smooth, ponut_scale)
+	PERF.end("surface_field_build")
 	if built != null:
 		_cache[key] = built
 	return built

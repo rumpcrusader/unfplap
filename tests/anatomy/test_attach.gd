@@ -27,6 +27,7 @@ class FakePony extends Node3D:
 	var identity: Resource
 	var skeleton: Skeleton3D
 	var _model: Node3D
+	var far_mesh: MeshInstance3D
 
 
 func _pony(id: String) -> FakePony:
@@ -238,6 +239,39 @@ func run() -> void:
 	replaced.free()
 	root.remove_child(replacement)
 	replacement.free()
+
+	# A hidden part goes dormant: the game's far LOD and act-only hiding stop the coat, placement
+	# and line work while the slow visibility probe remains the wake path.
+	C._set_value("anatomy_mode", "always")
+	var sleeping := _rigged_pony("anatomy_dormant")
+	var far := MeshInstance3D.new()
+	far.name = "FarMesh"
+	sleeping.far_mesh = far
+	sleeping.add_child(far)
+	far.visible = true
+	var sleeping_node := _node(sleeping)
+	var sleeping_controller := sleeping_node._controller
+	check(is_instance_valid(sleeping_controller) and sleeping_controller.is_attached(),
+		"the dormant test starts from an attached controller")
+	if is_instance_valid(sleeping_controller):
+		check(not sleeping_controller.attach.visible(), "the far presentation hides the part")
+		sleeping_controller._process(ATTACH.VISIBILITY_POLL_S * 2.0)
+		check(bool(sleeping_controller.get("_dormant")), "a hidden part goes dormant")
+		far.visible = false
+		sleeping_controller._process(ATTACH.VISIBILITY_POLL_S * 2.0)
+		check(not bool(sleeping_controller.get("_dormant")),
+			"a near part wakes the dormant controller")
+		check(sleeping_controller.attach.visible(), "the near part shows the mesh")
+		sleeping_controller.begin_act()
+		check(not bool(sleeping_controller.get("_dormant")),
+			"the act edge wakes a dormant controller")
+		sleeping_controller.end_act()
+	sleeping.remove_child(sleeping_node)
+	sleeping_node.free()
+	await process_frame
+	C._set_value("anatomy_mode", anatomy_mode)
+	root.remove_child(sleeping)
+	sleeping.free()
 
 	# The roster attaches together, so the poll clock starts at a spread phase: a shared one would
 	# poll every controller in the same frame.

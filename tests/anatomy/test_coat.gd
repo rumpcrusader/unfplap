@@ -67,6 +67,22 @@ class FakeFoldAppearance extends "res://mods/unfplap/anatomy/mare/shell/appearan
 	func apply_material(missionary: bool) -> void:
 		fold_builds.append(missionary)
 
+
+## Counts the optional part builds without touching the assets or a body skin.
+class CountingTeats extends "res://mods/unfplap/anatomy/mare/parts/teats.gd":
+	var builds := 0
+
+	func _attach_teats() -> void:
+		if is_instance_valid(teats_mesh):
+			return
+		builds += 1
+		teats_mesh = MeshInstance3D.new()
+		if is_instance_valid(pony):
+			pony.add_child(teats_mesh)
+
+	func _attach_skin_strip() -> void:
+		builds += 1
+
 func run() -> void:
 	# The V2 mesh's density walk can collapse to the 4 mm floor; keep the authored band.
 	check(is_equal_approx(GEOMETRY.stable_lip_radius(0.004), GEOMETRY.WINKING_LIP_RADIUS),
@@ -676,6 +692,23 @@ func run() -> void:
 			"the old teats asset keeps the vertex-alpha sway")
 	teats.teats_mesh = null
 	teats_mesh.queue_free()
+	# Both part switches off skip the build entirely; a switch turned on builds its part lazily on
+	# the first shown pass, and a repeated pass does not build it again.
+	var counting := CountingTeats.new()
+	counting.setup(appearance_pony)
+	var saved_teats := C.teats
+	var saved_strip := C.skin_strip
+	C._set_value("teats", false)
+	C._set_value("skin_strip", false)
+	counting.attach_parts()
+	check_eq(counting.builds, 0, "both part switches off skip the part build")
+	C._set_value("teats", true)
+	counting.apply_visibility(true, true, false)
+	check_eq(counting.builds, 1, "a part switch turned on builds on the first shown pass")
+	counting.apply_visibility(true, true, false)
+	check_eq(counting.builds, 1, "a repeated shown pass does not rebuild the part")
+	C._set_value("teats", saved_teats)
+	C._set_value("skin_strip", saved_strip)
 	appearance_pony.queue_free()
 	near_pony.free()
 

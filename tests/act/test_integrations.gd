@@ -9,7 +9,6 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
-const MOD_LOADER := preload("res://world/modding/mod_loader.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
@@ -64,14 +63,37 @@ class FakeView extends RefCounted:
 	var family := "bed"
 
 
+## The game's registry autoload: the one row the version gate reads and the active pack switch.
+class FakeModsHost extends Node:
+	var rows: Array[Dictionary] = []
+	var active := false
+
+	func pack_rows() -> Array[Dictionary]:
+		return rows
+
+	func is_active(id: String) -> bool:
+		return active and id == KISSING.MOD_ID
+
+	func api_of(_id: String) -> int:
+		return 1
+
+
 var _scene: Dictionary = {}
 var _hold: FakeHold
 var _kissing_previous := true
+var _host: FakeModsHost
+var _real_mods: Node
 
 
 func before() -> void:
 	_kissing_previous = C.kissing_reactions
 	C._set_value("kissing_reactions", true)
+	_real_mods = root.get_node_or_null("Mods")
+	if _real_mods != null:
+		_real_mods.name = "ModsTestHidden"
+	_host = FakeModsHost.new()
+	_host.name = "Mods"
+	root.add_child(_host)
 	_set_mod_active(true)
 
 
@@ -79,16 +101,24 @@ func teardown() -> void:
 	C._set_value("kissing_reactions", _kissing_previous)
 	_set_mod_active(false)
 	_free_scene()
+	if is_instance_valid(_host):
+		root.remove_child(_host)
+		_host.free()
+	if is_instance_valid(_real_mods):
+		_real_mods.name = "Mods"
 
 
 ## The game's registry is the bridge's one enable read: the suite installs the row the loader
 ## would carry for an installed and enabled Kissing pack.
-func _set_mod_active(active: bool) -> void:
-	var kept: Array = MOD_LOADER.mods.filter(
-		func(mod: Dictionary) -> bool: return mod.get("id") != KISSING.MOD_ID)
-	if active:
-		kept.append({"id": KISSING.MOD_ID, "enabled": true, "errors": []})
-	MOD_LOADER.mods = kept
+func _set_mod_active(active: bool, version := "1.2.18") -> void:
+	_host.active = active
+	_host.rows = []
+	if version.is_empty():
+		return
+	_host.rows.append({
+		"ids": ["kissing"], "version": version, "mounted": true,
+		"declared": {"kissing": {"version": version}},
+	})
 
 
 func run() -> void:
@@ -97,6 +127,7 @@ func run() -> void:
 	_check_missing_required()
 	_check_peak_cap()
 	_check_mod_inactive()
+	_check_mod_old_version()
 	_check_feature_off()
 	if failures == 0:
 		print("INTEGRATIONS_SERVICE_PASS")
@@ -297,6 +328,24 @@ func _check_mod_inactive() -> void:
 	check(_hold.held.has("kissing"), "a live enable takes the hold")
 	part.reset()
 	check_empty(_hold.held, "reset after a live enable gives the hold back")
+
+
+## A readable but older pack is the same quiet no-op as a switched-off one; a live upgrade at the
+## verified version starts the bridge.
+func _check_mod_old_version() -> void:
+	var scene := _build()
+	var excitement: FakeExcitement = scene["excitement"]
+	_set_mod_active(true, "1.2.17")
+	var part := _part(scene)
+	part.begin()
+	check_approx(excitement._until, 1.25, "an older mod writes nothing")
+	check_empty(_hold.held, "an older mod takes no hold")
+	_set_mod_active(true, "1.2.18")
+	part.apply_live_settings()
+	check_approx(excitement._until, 0.0, "the verified version starts the bridge")
+	check(_hold.held.has("kissing"), "the verified version takes the hold")
+	part.reset()
+	check_empty(_hold.held, "reset after the verified version gives the hold back")
 
 
 ## The feature flag gates the start the same way.

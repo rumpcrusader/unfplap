@@ -36,8 +36,9 @@ redistribute this subset as a standalone sound pack.
 **mitty** — the look shaders under `integrations/shaders/` are adapted from Pantyhose & Panties
 0.1.1's `hosiery_common.gdshaderinc`, `hosiery_cut.gdshader` and `hosiery_sheer.gdshader`, copied
 as `pantyhose_common.gdshaderinc`, `pantyhose_cut.gdshader` and `pantyhose_sheer.gdshader`. The
-depth-field hull block and its integration are Unfplap's. The pantyhose pack itself is not bundled;
-the copy is pinned to 0.1.1 by `config/catalog/integrations.gd`'s `verified_version`.
+depth-field hull block and its integration are Unfplap's. The pantyhose pack itself is not bundled.
+These copied shaders are from 0.1.1; the catalog's `verified_version` tracks the integration's test
+target and is not the version this copy was taken from.
 
 ## Adding a credit
 

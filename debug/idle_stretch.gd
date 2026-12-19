@@ -2,9 +2,19 @@ extends RefCounted
 ## Debug-only deep-stretch preview through the installed Idle Life mod; it calls the entry's play
 ## and end callbacks and lets the pose own everything else.
 
-## The Idle Life entry script this bridge was written against (1.4.2) and the idle id.
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+## The Idle Life entry script this bridge was written against and the idle id.
 const ENTRY_PATH := "res://mods/idle_life/main.gd"
+const MOD_ID := "idle_life"
+## The pack version this bridge runs with; an older or unreadable pack stays unbound.
+const VERIFIED_VERSION := "1.5.1"
 const IDLE := "stretch_deep"
+
+
+## True when Idle Life is active at a readable version this bridge was built for.
+static func compatible() -> bool:
+	return WORLD.mods().compatible(MOD_ID, VERIFIED_VERSION)
 
 
 ## Play the deep stretch on `pony`, forced to the end. Returns the action's toast/log line.

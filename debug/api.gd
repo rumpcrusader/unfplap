@@ -11,6 +11,11 @@ const TAILS := preload("res://mods/unfplap/tails/api.gd")
 const EXECUTOR := preload("res://mods/unfplap/debug/executor.gd")
 const DEBUG_UI := preload("res://mods/unfplap/debug/ui.gd")
 const IDLE_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+## This mod's registry id, for the hook claims the service owns.
+const MOD_ID := "unfplap"
+const WHEEL_CLAIM := "mouse:middle"
 
 ## The private executor child: built in `wire()`, parented in `_ready()`, forwarded here.
 var _executor: EXECUTOR = null
@@ -40,9 +45,9 @@ func wheel_event(event: InputEvent) -> bool:
 	return _executor.debug_wheel_input(event)
 
 
-## The installed Idle Life entry node, for the deep-stretch action.
+## The installed Idle Life entry node, for the deep-stretch action; an older pack stays unbound.
 func on_idle_life(node: Node) -> void:
-	if is_instance_valid(_executor):
+	if is_instance_valid(_executor) and IDLE_STRETCH.compatible():
 		_executor.on_idle_life(node)
 
 
@@ -55,6 +60,16 @@ func _ready() -> void:
 	var mods: Variant = get_node_or_null("/root/Mods")
 	if mods != null and mods.has_method("on_node"):
 		mods.on_node(IDLE_STRETCH.ENTRY_PATH, Callable(self, "on_idle_life"))
+	WORLD.mods().claim_input(MOD_ID, WHEEL_CLAIM, Callable(self, "_on_wheel_claim"), 0,
+		"debug wheel")
+
+
+## The wheel's middle press is one claim; the callback answers false whenever the gate refuses, so
+## a refused press keeps its normal game route.
+func _on_wheel_claim(event: InputEvent) -> bool:
+	if not is_instance_valid(_executor):
+		return false
+	return _executor.debug_wheel_open(event)
 
 
 ## A world enter drops a wheel that was opened on the world being replaced.
@@ -76,5 +91,10 @@ func on_world_closed() -> void:
 
 ## The process exit: the executor restores the private tail hide and drops it with the service.
 func shutdown() -> void:
+	WORLD.mods().release_input(MOD_ID, WHEEL_CLAIM)
 	if is_instance_valid(_executor):
 		_executor.shutdown()
+
+
+func _exit_tree() -> void:
+	WORLD.mods().release_input(MOD_ID, WHEEL_CLAIM)

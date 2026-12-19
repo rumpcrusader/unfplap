@@ -6,9 +6,12 @@ extends RefCounted
 ## her hips. The bridge owns Kissing's field names, its node lookups and the originals it puts back.
 
 const Body := preload("res://mods/unfplap/body/body.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MOD_ID := "kissing"
+## The pack version this bridge was built against; an older pack stays off.
+const VERIFIED_VERSION := "1.2.18"
 
 ## The act's "she is close" cue, matching the shared cue table's `CLOSE_AT`.
 const CLOSE_AT := 65.0
@@ -57,6 +60,11 @@ var _root_saved := false
 var _saved_root: Variant = null
 var _tap_saved := false
 var _saved_tap: Variant = null
+
+
+## True when Kissing is active at a readable version this bridge was built for.
+static func compatible() -> bool:
+	return WORLD.mods().compatible(MOD_ID, VERIFIED_VERSION)
 
 
 ## Whether the bridge can run: the feature flag is on and the required Kissing nodes are present.

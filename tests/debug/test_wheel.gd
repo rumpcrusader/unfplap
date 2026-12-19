@@ -69,8 +69,7 @@ func _check_passthrough() -> void:
 	root.add_child(fake)
 	wheel.actions = fake
 	await process_frame
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
-		"the middle press opens the wheel")
+	check(wheel.open(), "the wheel opens")
 	var motion := InputEventMouseMotion.new()
 	motion.relative = Vector2(4.0, -4.0)
 	check(wheel.handle_input(motion), "motion while open is consumed")
@@ -88,7 +87,7 @@ func _check_passthrough() -> void:
 
 ## A dev key closes the open wheel and is not consumed, so the game still sees it.
 func _check_dev_key(wheel: DEBUG_WHEEL, code: Key) -> void:
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)), "the wheel reopens")
+	check(wheel.open(), "the wheel reopens")
 	check(not wheel.handle_input(_key(code)), "the dev key %s passes through" % code)
 	check(not wheel.is_open(), "the dev key %s closes the wheel" % code)
 
@@ -101,27 +100,25 @@ func _check_node() -> void:
 	check(not wheel.is_open(), "the wheel starts closed")
 	check(not wheel.handle_input(InputEventMouseButton.new()),
 		"the wheel ignores an unhandled button while closed")
+	check(not wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
+		"a middle press is the input claim's path, not the wheel's closed path")
 	var fake := WheelActions.new()
 	root.add_child(fake)
 	wheel.actions = fake
 	await process_frame
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
-		"the middle press is consumed")
-	check(wheel.is_open(), "the middle press opens the wheel")
+	check(wheel.open(), "the wheel opens")
 	_hover_top(wheel)
 	check(wheel.handle_input(_button(MOUSE_BUTTON_LEFT, true)),
 		"the left press is consumed")
 	check(fake.last_action == "show_data", "the left click runs the top slot")
 	check(not wheel.is_open(), "the left click closes the wheel")
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
-		"the wheel reopens on a middle press")
+	check(wheel.open(), "the wheel reopens after the left click")
 	fake.last_action = ""
 	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, false)),
 		"the centre release is consumed")
 	check(not wheel.is_open(), "the centre release closes the wheel")
 	check(fake.last_action.is_empty(), "the centre release does not run a slot")
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
-		"the wheel reopens after a centre release")
+	check(wheel.open(), "the wheel reopens after a centre release")
 	_hover_top(wheel)
 	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, false)),
 		"the slot release is consumed")
@@ -142,22 +139,21 @@ func _check_stay() -> void:
 	root.add_child(target)
 	fake.target = target
 	await process_frame
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)), "the wheel opens")
+	check(wheel.open(), "the wheel opens")
 	check(wheel._can_stay(), "an open wheel stays while its facts hold")
 	fake.allowed = false
 	wheel._process(0.0)
 	check(not wheel.is_open(), "a closed gate closes the open wheel")
 
 	fake.allowed = true
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)), "the wheel reopens")
+	check(wheel.open(), "the wheel reopens")
 	target.free()
 	check(not wheel._can_stay(), "a freed target stops the open wheel")
 	wheel._process(0.0)
 	check(not wheel.is_open(), "the freed target closes the wheel")
 
 	fake.target = null
-	check(wheel.handle_input(_button(MOUSE_BUTTON_MIDDLE, true)),
-		"the wheel reopens with no target")
+	check(wheel.open(), "the wheel reopens with no target")
 	fake.act_live = true
 	check(not wheel._can_stay(), "a changed act context stops the open wheel")
 	wheel._process(0.0)

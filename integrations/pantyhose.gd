@@ -15,6 +15,8 @@ const GARMENT_JIGGLE := preload("res://mods/unfplap/integrations/garment_jiggle.
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 const MOD_ID := "pantyhose"
+## The pack version this adapter was built against; an older pack stays off.
+const VERIFIED_VERSION := "0.1.2"
 ## The garment nodes are children of the body's parent, next to `MareBody`.
 const PREFIXES := ["Wear_panties-", "Wear_pantyhose-"]
 ## The same two families as item kinds, so `wanted()` names the pieces to take off.
@@ -49,6 +51,9 @@ var mod_active := Callable()
 var _anatomy_service: Anatomy = null
 
 var _game: Node
+## The pack's version is fixed for a launch, so the readable-version check runs once while active.
+var _version_checked := false
+var _version_ok := false
 var _undress: bool
 var _bulge: bool
 ## The per-node cloth follower every worn node reads; it caches one pony's coat sample per pass.
@@ -510,7 +515,7 @@ func _compat_material(original: Material, pony: Node3D) -> ShaderMaterial:
 	return compat
 
 
-## Which copied shader the original material needs. The 0.1.1 paths are the contract; the
+## Which copied shader the original material needs. The pack's shader paths are the contract; the
 ## `edge_alpha` fallback keeps a renamed copy working.
 static func _variant_of(shader: Shader) -> String:
 	var path := shader.resource_path
@@ -752,8 +757,20 @@ func _surface(anatomy: Anatomy, pony: Node3D) -> Variant:
 	return mare.surface() if mare != null else null
 
 
+## True when the active pack is the verified generation or newer.
+func compatible() -> bool:
+	return _mod_active_now()
+
+
 func _mod_active() -> bool:
-	return WORLD.mods().active(MOD_ID)
+	if not WORLD.mods().active(MOD_ID):
+		_version_checked = false
+		_version_ok = false
+		return false
+	if not _version_checked:
+		_version_checked = true
+		_version_ok = WORLD.mods().at_least(MOD_ID, VERIFIED_VERSION)
+	return _version_ok
 
 
 func _mod_active_now() -> bool:

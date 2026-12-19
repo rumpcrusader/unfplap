@@ -48,11 +48,12 @@ read Force or Clear without a second entry.
 ## The wheel
 
 Nothing exists until someone holds the middle button with debug on, so a pack with debug off never
-builds it. The centre names the target and whether it was aimed or came from the live act. Holding
-the middle button opens it and releasing on a slot runs that action; a release in the centre just
-closes. A left click over a slot runs it, a right click or Escape closes, and the game's developer
-keys close it and pass through. While open it consumes mouse motion, mouse buttons and keys, so the
-act neither thrusts nor free-looks.
+builds it. The middle press is one input claim: when the gate refuses, the claim answers false and
+the press keeps its normal game route. The centre names the target and whether it was aimed or came
+from the live act. Holding the middle button opens it and releasing on a slot runs that action; a
+release in the centre just closes. A left click over a slot runs it, a right click or Escape
+closes, and the game's developer keys close it and pass through. While open it consumes mouse
+motion, mouse buttons and keys, so the act neither thrusts nor free-looks.
 
 The wheel's open gate is one decision over the frame's facts: debug on, a desktop build, a live
 world, an unpaused tree, the desktop view, a focused window, a captured cursor, no open menu, no
@@ -75,6 +76,9 @@ The proactive ask is no longer a debug action; it belongs to the mare. Bed cuddl
 bed invite, and its result goes to the log. Make sex-ready clears her busy state and writes the
 game's bond record, raising her only as far as dating and leaving the romance tier untouched; a
 missing bond store refuses before anything changes.
+
+The deep stretch runs through the Idle Life pack only when that pack is active at its verified
+version; an older, switched-off or unreadable pack leaves the entry unbound.
 
 The remaining actions change the live game state through the service that owns it, or edit whichever
 placement the placement editor selects, which shares the aimed-mare rule with every other action. The

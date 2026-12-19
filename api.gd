@@ -196,7 +196,4 @@ func _on_owner_tree_exiting(owner_id: int) -> void:
 
 
 func _mod_version() -> String:
-	for mod: Dictionary in WORLD.mods().list():
-		if str(mod.get("id", "")) == "unfplap":
-			return str(mod.get("version", ""))
-	return ""
+	return WORLD.mods().version_of("unfplap")

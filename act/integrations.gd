@@ -6,7 +6,6 @@ extends RefCounted
 ## scene lease whose Beat the bridge takes. The part never sees the Act's context.
 
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
-const World := preload("res://mods/unfplap/world/api.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
@@ -39,7 +38,7 @@ func begin() -> void:
 		return
 	_begun = true
 	_afterglow = false
-	if _mare == null or not World.mods().active(KISSING.MOD_ID):
+	if _mare == null or not KISSING.compatible():
 		return
 	_start()
 
@@ -71,7 +70,7 @@ func apply_live_settings() -> void:
 		return
 	if _mare == null:
 		return
-	var wanted := World.mods().active(KISSING.MOD_ID)
+	var wanted := KISSING.compatible()
 	if _active and (not wanted or not _bridge.available()):
 		_stop()
 	elif not _active and wanted:

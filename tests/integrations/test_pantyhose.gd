@@ -126,7 +126,7 @@ func run() -> void:
 			int(C.pantyhose_hull_smoothing)),
 		"the integration asks the surface for the configured resolution")
 	check(first_material != null and second_material != null,
-		"the worn nodes copy the verified pack shader")
+		"the worn nodes copy the pinned pack-look shader")
 	check(first_material != second_material,
 		"one shared source material becomes a copy per pony")
 	if first_material != null:

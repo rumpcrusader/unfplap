@@ -12,7 +12,7 @@ const ENTRIES := {
 		"mod_id": "kissing",
 		"mod_name": "Kissing",
 		"author": "modChad",
-		"verified_version": "1.2.9",
+		"verified_version": "1.2.18",
 		"features": ["kissing_reactions"],
 	},
 	## The Pantyhose & Panties adapter is a world integration: no per-act bridge, its own
@@ -21,7 +21,7 @@ const ENTRIES := {
 		"mod_id": "pantyhose",
 		"mod_name": "Pantyhose & Panties",
 		"author": "mitty",
-		"verified_version": "0.1.1",
+		"verified_version": "0.1.2",
 		"features": ["pantyhose_undress", "pantyhose_bulge", "pantyhose_jiggle"],
 	},
 }

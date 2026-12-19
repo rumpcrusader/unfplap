@@ -87,10 +87,6 @@ func close() -> void:
 ## close, and the dev F-keys pass through.
 func handle_input(event: InputEvent) -> bool:
 	if not _open:
-		if event is InputEventMouseButton:
-			var middle := event as InputEventMouseButton
-			if middle.button_index == MOUSE_BUTTON_MIDDLE and middle.pressed:
-				return open()
 		return false
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion

@@ -13,6 +13,8 @@ const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 
 const MOD_ID := "changelings"
+## The pack version this body-change provider was built against; an older pack stays off.
+const VERIFIED_VERSION := "0.2.12"
 const GROUP := "changelings_mod"
 const ID := "chrysalis"
 ## Her hair script puts one attachment per part on the game rig; the visible tail root is the
@@ -22,7 +24,7 @@ const TAIL_CHAIN := "Chain"
 ## The adapter-owned placement node above the chain. Act modifiers rotate the chain itself, not
 ## this wrapper.
 const TAIL_WRAPPER := "UnfplapTailPlacement"
-## A disguise marks its body with this geometry variant (`changeling=<pony id>` in 0.2.12).
+## A disguise marks its body with this geometry variant (`changeling=<pony id>`).
 const SHAPE_PREFIX := "changeling="
 ## Her hide pass needs this marker on the anatomy: without it the anatomy is hidden and the poll
 ## stores that state, so no later state change re-shows it.
@@ -83,6 +85,9 @@ const DESCRIPTOR := {
 var mod_active := Callable()
 
 var _registered := false
+## The pack's version is fixed for a launch, so the readable-version check runs once while active.
+var _version_checked := false
+var _version_ok := false
 ## The typed change the runtime reads through the source methods below; it never sees the pack's
 ## own fields.
 var _change: BODY_CHANGE = null
@@ -135,7 +140,7 @@ func _ready() -> void:
 	refresh()
 
 
-## True while the Queen Chrysalis pack is loaded this launch.
+## True while the supported Queen Chrysalis pack is loaded this launch.
 func active() -> bool:
 	return not mod_active.is_null() and bool(mod_active.call())
 
@@ -1001,6 +1006,13 @@ func _api() -> Node:
 
 
 func _mod_active() -> bool:
-	return WORLD.mods().active(MOD_ID)
+	if not WORLD.mods().active(MOD_ID):
+		_version_checked = false
+		_version_ok = false
+		return false
+	if not _version_checked:
+		_version_checked = true
+		_version_ok = WORLD.mods().at_least(MOD_ID, VERIFIED_VERSION)
+	return _version_ok
 
 

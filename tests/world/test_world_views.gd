@@ -282,6 +282,11 @@ class FakeBonds extends RefCounted:
 class FakeModsHost extends Node:
 	var data: Dictionary = {}
 	var rows: Array = []
+	var pack_data: Array[Dictionary] = []
+	var active_ids: Array = ["dance_mod"]
+	var api := 1
+	var claims: Array = []
+	var releases: Array = []
 	var saves := 0
 
 	func state(id: String) -> Dictionary:
@@ -290,13 +295,26 @@ class FakeModsHost extends Node:
 		return data[id]
 
 	func is_active(id: String) -> bool:
-		return id == "dance_mod"
+		return active_ids.has(id)
 
 	func save_changed() -> void:
 		saves += 1
 
 	func list() -> Array:
 		return rows
+
+	func pack_rows() -> Array[Dictionary]:
+		return pack_data
+
+	func api_of(id: String) -> int:
+		return api if id == "unfplap" else 0
+
+	func claim_input(mod_id: String, input: String, callback: Callable,
+			priority: int = 0, reason := "") -> void:
+		claims.append([mod_id, input, callback, priority, reason])
+
+	func release_input(mod_id: String, input: String) -> void:
+		releases.append([mod_id, input])
 
 
 ## The stock cuddle session the act ends before it takes the pose.
@@ -701,6 +719,12 @@ func _check_relationship_mods_affection() -> void:
 	var host := FakeModsHost.new()
 	host.name = "Mods"
 	host.rows = [{"id": "unfplap", "version": "1.0.0"}]
+	host.pack_data = [
+		{"ids": ["unfplap"], "version": "1.0.0", "mounted": true,
+			"declared": {"unfplap": {"version": "1.0.0"}}},
+		{"ids": ["dance_mod"], "version": "2.0.0", "mounted": true,
+			"declared": {"dance_mod": {"version": "2.0.0"}}},
+	]
 	root.add_child(host)
 	var mods := WORLD.mods()
 	check(mods == WORLD.mods(), "a mods view is cached for the registry")
@@ -712,6 +736,28 @@ func _check_relationship_mods_affection() -> void:
 		"the registry answers which pack is on")
 	check(mods.list().size() == 1 and str(mods.list()[0].get("id", "")) == "unfplap",
 		"the installed rows are a typed copy")
+	var rows: Array[Dictionary] = mods.pack_rows()
+	check(rows.get_typed_builtin() == TYPE_DICTIONARY, "the pack rows are typed dictionaries")
+	check(rows.size() == 2 and str(rows[0].get("version", "")) == "1.0.0",
+		"the stable pack rows keep their version")
+	check(mods.api_of("unfplap") == 1 and mods.api_of("missing") == 0,
+		"the hook API number is read by mod id")
+	check(mods.version_of("unfplap") == "1.0.0" and mods.version_of("missing").is_empty(),
+		"the declared version is read by mod id")
+	check(mods.at_least("unfplap", "0.9.0") and mods.at_least("unfplap", "1.0.0"),
+		"an equal or newer version satisfies the minimum")
+	check(not mods.at_least("unfplap", "1.0.1"), "an older version fails the minimum")
+	check(not mods.compatible("unfplap", "1.0.0"),
+		"an installed but switched-off pack is not compatible")
+	check(mods.compatible("dance_mod", "2.0.0"),
+		"an active pack at the minimum version is compatible")
+	var claim := Callable(self, "_noop_event")
+	mods.claim_input("unfplap", "unfplap_act", claim, 3, "test")
+	check(host.claims.size() == 1 and host.claims[0][1] == "unfplap_act",
+		"an input claim reaches the registry")
+	mods.release_input("unfplap", "unfplap_act")
+	check(host.releases.size() == 1 and host.releases[0][1] == "unfplap_act",
+		"an input release reaches the registry")
 	mods.save()
 	check(host.saves == 1, "the save reaches the registry")
 	root.remove_child(host)
@@ -720,6 +766,10 @@ func _check_relationship_mods_affection() -> void:
 	check(orphan.state("unfplap").rows.is_empty(), "no registry answers empty rows")
 	check(not orphan.active("dance_mod"), "no registry reports no pack active")
 	check(orphan.list().is_empty(), "no registry lists no pack")
+	check(orphan.pack_rows().is_empty() and orphan.api_of("unfplap") == 0,
+		"no registry answers no rows and no API")
+	check(orphan.version_of("unfplap").is_empty() and not orphan.compatible("unfplap", "1.0.0"),
+		"no registry answers no version and no compatibility")
 
 	var affection_view := WORLD.affection()
 	check(affection_view == WORLD.affection(), "an affection view is cached for the kisser")
@@ -854,3 +904,7 @@ func _check_relationship_mods_affection() -> void:
 	game.queue_free()
 	if existing != null and is_instance_valid(existing):
 		existing.name = "Mods"
+
+
+func _noop_event(_event: InputEvent) -> bool:
+	return false

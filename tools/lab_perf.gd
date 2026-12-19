@@ -1495,7 +1495,4 @@ func _report() -> Dictionary:
 
 
 static func _mod_version() -> String:
-	for row: Dictionary in WORLD.mods().list():
-		if str(row.get("id", "")) == "unfplap":
-			return str(row.get("version", ""))
-	return ""
+	return WORLD.mods().version_of("unfplap")

@@ -33,6 +33,8 @@ const OFFER := preload("offer.gd")
 
 ## The name the entry parents it under.
 const NODE_NAME := "UnfplapPlayerInitiator"
+## This mod's registry id, for the act key's input claim.
+const MOD_ID := "unfplap"
 ## The idle hint's cadence. A press reads the target fresh, so this only bounds the hint work.
 const HINT_POLL_S := 0.1
 ## The words the idle hint shows beside the act key.
@@ -73,10 +75,13 @@ func _ready() -> void:
 	PLACE.warm()
 	_install_action()
 	CHANGE.on_changed(_install_action)
+	WORLD.mods().claim_input(MOD_ID, String(ACT_KEYS.ACTION), Callable(self, "_on_start_claim"),
+		0, "act key")
 
 
 func _exit_tree() -> void:
 	CHANGE.off_changed(_install_action)
+	WORLD.mods().release_input(MOD_ID, String(ACT_KEYS.ACTION))
 	if InputMap.has_action(ACT_KEYS.ACTION):
 		InputMap.erase_action(ACT_KEYS.ACTION)
 	# The forming offer dies with the node; its epoch advances here too, so a reply already asked
@@ -87,8 +92,8 @@ func _exit_tree() -> void:
 
 
 ## The act key is one mod-owned action, rebuilt from the captured keycode. Making it a real action
-## is what lets the game's typing guard stash it in a text field; the press reads the keycode so a
-## missing action still works.
+## is what lets the game's typing guard stash it in a text field; the claim stays keyed to the
+## action name, so a rebind needs no new registration.
 func _install_action() -> void:
 	if InputMap.has_action(ACT_KEYS.ACTION):
 		InputMap.action_erase_events(ACT_KEYS.ACTION)
@@ -119,17 +124,13 @@ func _physics_process(dt: float) -> void:
 	PERF.end("player_physics")
 
 
-func _input(event: InputEvent) -> void:
+## The act key's one press route. The registry asks it only for a press matching the action and
+## never while a text field has focus; true means the press became the start, so it is consumed.
+func _on_start_claim(_event: InputEvent) -> bool:
 	PERF.begin("player_input")
-	if event is InputEventKey:
-		var key := event as InputEventKey
-		if key.pressed and not key.echo \
-				and key.physical_keycode == ACT_KEYS.code(int(C.act_key)):
-			var focus := get_viewport().gui_get_focus_owner()
-			if not (focus is LineEdit or focus is TextEdit):
-				if try_start():
-					get_viewport().set_input_as_handled()
+	var started := try_start()
 	PERF.end("player_input")
+	return started
 
 
 ## The act key's one press entry: a fresh target read, the blocked note, or the start request.

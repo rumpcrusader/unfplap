@@ -8,9 +8,15 @@ and owns the shipped changelings body-change layer.
 ## Catalog and tab
 
 The catalog is the single source for the tab: a mod's identity, the version it was verified with
-and its feature names. A verified version says what this mod was tested with, not a compatibility
-promise; the tab reports neither the installed version nor a mismatch. Each section is collapsible,
-and the tab's one Debug block carries the garment field rows and the queen's wing flutter switch.
+and its feature names. A verified version is the oldest installed version its bridge runs with; a
+newer version of the same pack runs as well, and the tab still reports neither the installed
+version nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the
+garment field rows and the queen's wing flutter switch.
+
+Every optional bridge reads the registry's stable pack rows and runs only while its pack is active
+at a readable version no older than the verified one. A missing, switched-off, older or unreadable
+pack leaves that bridge off without a partial apply; the act, the world adapter and the body-change
+provider each check before their first write.
 
 ## Direct bridge
 
@@ -76,9 +82,10 @@ never edited.
 
 ## Queen Chrysalis
 
-The changelings module is a body-change provider for the pack's queen. It registers one provider
-layer with her profile and placement, without a settings row or a tab section, and reports her as
-an installed mare so the Characters selector can show her even while she is away. Her own body gets
+The changelings module is a body-change provider for the pack's queen under the same version gate.
+It registers one provider layer with her profile and placement, without a settings row or a tab
+section, and reports her as an installed mare so the Characters selector can show her even while
+she is away. Her own body gets
 a princess-profile fit, the pack's ownership marker and the spring tail chain; a disguise borrows
 the copied pony's fit and keeps the marker. The marker matters because her hide pass removes every
 mesh that lacks it, and the anatomy's visibility poll stores the hidden state, so nothing re-shows
@@ -108,6 +115,7 @@ pony keeps the stock wing presentation.
 ## Failure
 
 An absent pack, a renamed node or a missing field is a quiet no-op, so a pack update cannot crash
-the integration. The compatibility shaders are a pinned copy of the verified pack look; a changed
-or renamed pack shader is left alone. The module never edits the pack and needs no new signal or
-rebuilt pack.
+the integration. An older pack is refused by the same version gate before any write, and a newer
+one keeps working. The compatibility shaders are a copy of the pack look they were adapted from; a
+changed or renamed pack shader is left alone. The module never edits the pack and needs no new
+signal or rebuilt pack.

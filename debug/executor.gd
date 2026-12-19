@@ -166,21 +166,30 @@ func debug_wheel_act_live() -> bool:
 	return debug_act_live()
 
 
-## The debug wheel is created lazily on the first middle press. The gate here keeps a pack with
-## debug off from creating the node at all.
-func debug_wheel_input(event: InputEvent) -> bool:
+## The wheel's one open path: its input claim asks here, and false leaves the press to the game.
+## The gate is read before the lazy node exists, so a pack with debug off never builds it.
+func debug_wheel_open(event: InputEvent) -> bool:
+	if not event is InputEventMouseButton:
+		return false
+	var button := event as InputEventMouseButton
+	if button.button_index != MOUSE_BUTTON_MIDDLE or not button.pressed:
+		return false
+	if is_instance_valid(_debug_wheel) and _debug_wheel.is_open():
+		return false
+	if not debug_wheel_allowed():
+		return false
 	if not is_instance_valid(_debug_wheel):
-		if not L.enabled:
-			return false
-		if not event is InputEventMouseButton:
-			return false
-		var button := event as InputEventMouseButton
-		if button.button_index != MOUSE_BUTTON_MIDDLE or not button.pressed:
-			return false
 		_debug_wheel = DEBUG_WHEEL.new()
 		_debug_wheel.name = "UnfplapDebugWheel"
 		_debug_wheel.actions = self
 		add_child(_debug_wheel)
+	return _debug_wheel.open()
+
+
+## The open wheel's own input path: motion, release and the close/select buttons.
+func debug_wheel_input(event: InputEvent) -> bool:
+	if not is_instance_valid(_debug_wheel):
+		return false
 	return _debug_wheel.handle_input(event)
 
 

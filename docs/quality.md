@@ -60,11 +60,11 @@ owner, the entry is the one composition root for the process and world lifetimes
 one row in `architecture/modules.json`, game access is direct in the Core layer by the documented
 rule (the gate still permits any service or component until the migration tightens it), while the
 act and the nodes keep their contracts and `shared/` stays game-free, no `game.gd` accessor exists,
-the top preload block is the dependency manifest, a
-service owns its state behind one typed facade and no file reaches through it, a per-body node is a
-`node.gd` contract plus private modules, a pure table two systems share lives in `shared/`,
-and the act keeps its one state, its one transition per physics step, its finish order and its one
-lock release. File size is reported as a smell, never as a cap.
+the top preload block is the dependency manifest, every shipped process callback opens one profiler
+chunk, a service owns its state behind one typed facade and no file reaches through it, a per-body
+node is a `node.gd` contract plus private modules, a pure table two systems share lives in
+`shared/`, and the act keeps its one state, its one transition per physics step, its finish order
+and its one lock release. File size is reported as a smell, never as a cap.
 
 The checker owns the rule roster: read it before changing the tree it guards. Every rule with a
 fixture has both directions in its self-test; the live-tree rules are checked against the current

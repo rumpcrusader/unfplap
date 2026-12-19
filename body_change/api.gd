@@ -8,6 +8,7 @@ const BODY_CHANGE_SOURCE := preload("res://mods/unfplap/body_change/source.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const SHAPE := preload("res://mods/unfplap/body_change/shape.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("body_change/api")
@@ -54,11 +55,12 @@ func _make_shape(_handle: BODY_HANDLE) -> SHAPE:
 
 
 func _process(delta: float) -> void:
+	PERF.begin("body_change_watch")
 	_poll += delta
-	if _poll < BODY_SWAP_POLL_S:
-		return
-	_poll = 0.0
-	_watch_changes()
+	if _poll >= BODY_SWAP_POLL_S:
+		_poll = 0.0
+		_watch_changes()
+	PERF.end("body_change_watch")
 
 
 ## A settings edit can change the re-seat toggle or a saved tail: the handling source applies its

@@ -4,6 +4,7 @@ extends Node
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const ACT_LOCK := preload("res://mods/unfplap/act_lock/api.gd")
 const ITEM := preload("res://mods/unfplap/stool/item.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const SERVICE := preload("res://mods/unfplap/stool/api.gd")
 const SPAWN_COUNT := 3
 const RANGE_M := 80.0
@@ -37,11 +38,13 @@ func world_changed(_host: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	PERF.begin("stool_supply")
 	if is_instance_valid(system) and system.enabled():
 		_clock += delta
 		if _clock >= RETRY_S:
 			_clock = 0.0
 			_tick()
+	PERF.end("stool_supply")
 
 
 func _tick() -> void:

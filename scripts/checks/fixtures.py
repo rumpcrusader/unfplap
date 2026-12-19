@@ -88,6 +88,7 @@ from .modules import (
     static_lifetime_failures,
     world_alias_failures,
 )
+from .perf import perf_coverage_failures
 from .tests_rules import file_read_row_failures, suite_result_failures
 from .wiring import (
     injection_failures,
@@ -396,6 +397,26 @@ LOGGER_CASES = (
     ("logger old declaration only", "act/x.gd",
      'const LOG := preload("res://mods/unfplap/shared/log.gd")\n', "removed LOG handle"),
     ("logger sink exempt", "shared/log.gd", "var _gate: Variant = L.enabled\n", None),
+)
+PERF_OK = ('func _process(delta: float) -> void:\n'
+           '\tPERF.begin("fixture_process")\n\tpass\n\tPERF.end("fixture_process")\n')
+PERF_CASES = (
+    ("callback in a chunk", "fixture.gd", PERF_OK, None),
+    ("callback without a chunk", "fixture.gd", "func _process(delta: float) -> void:\n\tpass\n",
+     "opens no perf chunk"),
+    ("physics callback without a chunk", "fixture.gd",
+     "func _physics_process(delta: float) -> void:\n\tpass\n", "opens no perf chunk"),
+    ("chunk never closed", "fixture.gd",
+     'func _process(delta: float) -> void:\n\tPERF.begin("fixture_process")\n',
+     "opens fixture_process and never closes it"),
+    ("chunk never opened", "fixture.gd",
+     'func _process(delta: float) -> void:\n\tPERF.begin("fixture_other")\n'
+     '\tPERF.end("fixture_process")\n',
+     "closes fixture_process without opening it"),
+    ("commented pair is not coverage", "fixture.gd",
+     'func _process(delta: float) -> void:\n\t# PERF.begin("fixture_process")\n'
+     '\t# PERF.end("fixture_process")\n\tpass\n', "opens no perf chunk"),
+    ("entry owns the frame", "main.gd", "func _process(delta: float) -> void:\n\tpass\n", None),
 )
 GROUP_CASES = (
     ("group in the helper", 'const GROUP := "unfplap_world"\n'
@@ -1523,6 +1544,14 @@ def logger_cases() -> int:
     )
 
 
+def perf_cases() -> int:
+    """Both directions for the process-callback coverage rule."""
+    return sum(
+        expect(label, perf_coverage_failures(path, text), wanted)
+        for label, path, text, wanted in PERF_CASES
+    )
+
+
 def wiring_case_count() -> int:
     return sum(len(cases) for cases in (
         WIRE_CALL_CASES,
@@ -1727,6 +1756,7 @@ def main() -> int:
     failures += body_cases()
     failures += entry_cases()
     failures += logger_cases()
+    failures += perf_cases()
     failures += config_cases()
     if failures:
         print("ARCH_RULES_FAIL %d" % failures)
@@ -1739,6 +1769,7 @@ def main() -> int:
         + module_case_count() + wiring_case_count()
         + act_case_count() + body_case_count() + component_case_count()
         + body_access_case_count() + entry_case_count() + len(LOGGER_CASES)
+        + len(PERF_CASES)
         + len(CONFIG_IMPORT_CASES) + len(CONFIG_MEMBER_CASES) + len(CONFIG_WRITE_CASES)
         + len(CONFIG_FIELD_CASES) + len(CONFIG_FACADE_CASES)
         + REEXPORT_CASE_COUNT + GAME_ACCESS_CASE_COUNT))

@@ -39,6 +39,7 @@ from .modules import (
     check_static_lifetime,
     check_world_group,
 )
+from .perf import check_perf_coverage
 from .preloads import check_preloads
 from .sources import check_sources
 from .tests_rules import check_tests, test_suites
@@ -79,6 +80,10 @@ def _entry_group(failure: Failure) -> None:
     check_service_bases(failure)
 
 
+def _perf_group(failure: Failure) -> None:
+    check_perf_coverage(failure)
+
+
 def _preloads_group(failure: Failure) -> None:
     check_preloads(failure)
     check_game_accessors(failure)
@@ -94,6 +99,7 @@ STEPS = (
     ("boundaries", check_boundaries),
     ("entry", _entry_group),
     ("sink", check_log_bleed),
+    ("perf", _perf_group),
     ("act", check_act),
     ("owners", check_owners),
     ("components", check_components),

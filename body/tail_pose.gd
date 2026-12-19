@@ -6,7 +6,6 @@ extends SkeletonModifier3D
 ## The side is chosen per act by `choose_side()` so the tail does not always sweep the same way.
 
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 const ASIDE_ANGLE := 0.55
@@ -167,9 +166,7 @@ func _flick_angle(delta: float) -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	PERF.begin("tail_pose")
 	_apply(delta)
-	PERF.end("tail_pose")
 
 
 func _apply(delta: float) -> void:

@@ -408,6 +408,8 @@ func stop() -> void:
 
 ## The Act's state name; the hold policy and the key consumption read it.
 func set_phase(name: String) -> void:
+	if _phase_set and _phase == name:
+		return
 	_phase = name
 	_phase_set = true
 
@@ -415,11 +417,15 @@ func set_phase(name: String) -> void:
 ## Her climax count, so the act-key hold knows afterglow from cancel. It is the live count, not the
 ## limit, and the Act pushes it every step.
 func set_climaxes(count: int) -> void:
+	if _climaxes == count:
+		return
 	_climaxes = count
 
 
 ## A body swap suspends the act; the hold, the layer, the kiss and the stroke stop until resume.
 func set_suspended(value: bool) -> void:
+	if _suspended == value:
+		return
 	_suspended = value
 	if value:
 		_reset_hold()
@@ -450,11 +456,9 @@ func poll(dt: float) -> void:
 	if not _started:
 		start_act()
 	_clock += maxf(0.0, dt)
-	PERF.begin("act_input_holds")
 	_hold_seated_q()
 	_hold_movement()
 	_keep_mouse_captured()
-	PERF.end("act_input_holds")
 	if _paused():
 		return
 	PERF.begin("act_input_act_hold")
@@ -462,15 +466,11 @@ func poll(dt: float) -> void:
 	PERF.end("act_input_act_hold")
 	if _suspended:
 		return
-	PERF.begin("act_input_auto_layer")
 	_auto_layer_tick(dt)
-	PERF.end("act_input_auto_layer")
 	PERF.begin("act_input_kiss")
 	_kiss_tick()
 	PERF.end("act_input_kiss")
-	PERF.begin("act_input_auto_stroke")
 	_auto_advance(dt)
-	PERF.end("act_input_auto_stroke")
 
 
 ## The fixed step: the scene facts the verbs gate on, then the one poll that owns the act's keys.

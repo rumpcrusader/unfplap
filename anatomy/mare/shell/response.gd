@@ -165,9 +165,7 @@ func _active_tick(delta: float, shaft_radius: float, mesh: MeshInstance3D) -> vo
 	PERF.begin("act_shell_grip")
 	anatomy.set_grip(grip_world * front)
 	PERF.end("act_shell_grip")
-	PERF.begin("act_shell_anal")
 	anatomy.set_anal_grip(grip_world * _hole_mix)
-	PERF.end("act_shell_anal")
 
 
 ## A relaxed shell: no fill, no grip, no shaft shaping; the resting lips stay as they are.

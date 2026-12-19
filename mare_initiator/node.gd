@@ -106,7 +106,6 @@ func _physics_process(dt: float) -> void:
 ## The outside edges that change the option list are read at the scan, before the reply it may
 ## consume; they only advance the serial, which nothing else reads before the scan.
 func _scan() -> void:
-	PERF.begin("mare_initiator_scan_edges")
 	if _lock.locked() != _was_locked:
 		_was_locked = _lock.locked()
 		_serial += 1
@@ -114,7 +113,6 @@ func _scan() -> void:
 	if pony_form != _player_pony:
 		_player_pony = pony_form
 		_serial += 1
-	PERF.end("mare_initiator_scan_edges")
 	_consider()
 
 
@@ -133,11 +131,9 @@ func _offer_options() -> Array[POSE_OPTIONS.Option]:
 		return out
 	var form := "pony" if PlayerBody.bound().is_pony() else "human"
 	var view := "vr" if WORLD.headset_view() else "desktop"
-	PERF.begin("mare_initiator_scan_place")
 	for option: POSE_OPTIONS.Option in POSE_OPTIONS.build(form, view, placement):
 		if PLACE.ok(_body, _mare, option):
 			out.append(option)
-	PERF.end("mare_initiator_scan_place")
 	return out
 
 
@@ -164,10 +160,8 @@ func _gated_id() -> String:
 ## The gate's identity half: no stable id or an unavailable body stops the scan before any read
 ## that needs either.
 func _gate_body() -> String:
-	PERF.begin("mare_initiator_scan_gates_body")
 	var keep := not _id.is_empty() and _body.available()
 	var out: String = _id if keep else ""
-	PERF.end("mare_initiator_scan_gates_body")
 	return out
 
 
@@ -182,9 +176,7 @@ func _gate_pace_due(id: String) -> bool:
 
 ## Her heat phase for the pacing row; read once and handed to the pace check.
 func _gate_heat() -> bool:
-	PERF.begin("mare_initiator_scan_gates_heat")
 	var in_heat := _in_heat()
-	PERF.end("mare_initiator_scan_gates_heat")
 	return in_heat
 
 
@@ -206,9 +198,7 @@ func _gate_quiet() -> bool:
 
 ## The one reasoning call's lane. The option list is thrown away if the call cannot take it now.
 func _gate_lane(id: String) -> bool:
-	PERF.begin("mare_initiator_scan_gates_lane")
 	var open := _dialogue.reason_open(_scope(id))
-	PERF.end("mare_initiator_scan_gates_lane")
 	return open
 
 

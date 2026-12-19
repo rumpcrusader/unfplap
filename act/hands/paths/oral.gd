@@ -15,7 +15,7 @@ func candidates(hand_side: MODEL.Side,
 	var path := _path_for(anchor_side)
 	if path == null:
 		return out
-	var world := path.skinned()
+	var world := path.skinned_live()
 	if world.size() != 1:
 		return out
 	var anchor := world[0]

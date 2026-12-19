@@ -78,6 +78,8 @@ var _dance_hint_shown := false
 var _inventory_hidden := false
 var _inventory_hud_saved := false
 var _inventory_hotbar_visible := true
+## The act view fields the card last rendered; an unchanged frame writes nothing.
+var _act_view_key := ""
 
 
 ## The game's corner card, held as the script's own type so every call into it is typed.
@@ -482,6 +484,7 @@ func show_act(act_live: ACT_LIVE) -> void:
 
 
 func hide_act() -> void:
+	_act_view_key = ""
 	if _hint != null:
 		_hint.visible = false
 	if _hint_status != null:
@@ -643,6 +646,10 @@ func _auto_shape_label(value: String) -> String:
 func update_from(view: RefCounted) -> void:
 	if _hint == null or view == null:
 		return
+	var key := _act_view_key_for(view)
+	if key == _act_view_key:
+		return
+	_act_view_key = key
 	var state := str(view.state)
 	var climaxes := int(view.pony_climaxes)
 	var readouts := bool(view.hud_readouts)
@@ -721,6 +728,25 @@ func set_inventory_hidden(hidden: bool) -> void:
 ## True while the act has the quick-slot card hidden.
 func inventory_hidden() -> bool:
 	return _inventory_hidden
+
+
+## Every field the card renders, packed so a steady render frame skips the labels and controls.
+func _act_view_key_for(view: RefCounted) -> String:
+	var pose_view: Variant = view.pose_view
+	var family := str(pose_view.family) if pose_view != null else ""
+	var prefs: Variant = view.preferences
+	var want_intensity := ""
+	var want_pattern := ""
+	if prefs is Dictionary:
+		want_intensity = str((prefs as Dictionary).get("intensity", "firm"))
+		want_pattern = str((prefs as Dictionary).get("pattern", "steady"))
+	return "%s|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		str(view.state), int(view.pony_climaxes), int(view.max_pony_climaxes),
+		str(view.hud_readouts), str(view.cue), str(view.close_hint), str(view.close_earned),
+		str(view.climax), str(view.last_intensity), str(view.last_pattern), want_intensity,
+		want_pattern, str(view.cycle_heat), family, str(view.hole_ready), str(view.oral_ready),
+		str(view.auto_shape), str(view.auto_on), str(view.auto_layer_open),
+		str(view.auto_min_depth), str(view.auto_max_depth), str(view.auto_pace)]
 
 
 ## Afterglow is mostly passive: hide controls that cannot do anything in that state. Missionary

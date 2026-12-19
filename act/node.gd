@@ -59,6 +59,8 @@ static var L := preload("../shared/log.gd").L("act/node")
 const PERF := preload("../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
+## The shape conversation's slow poll: its offer and director turn are not frame deadlines.
+const SHAPE_TALK_POLL_S := 0.25
 ## Presentation priority; see the header.
 const PRESENT_PRIORITY := 100
 
@@ -90,9 +92,10 @@ var _anatomy: Anatomy
 ## frame's scene values. No state reads them.
 var _anatomy_stage: AnatomyStage
 var _vr: Vr
-var _profile: Dictionary = {}
-var _physics_delta := 0.0
+## Debug test override; production reads the world's live headset state at the debug gate.
 var _headset_view := false
+## The shape conversation's slow poll countdown.
+var _shape_talk_left := 0.0
 var _lock_released := false
 ## The last emitted progress change key, so an unchanged frame emits nothing.
 var _progress_primed := false
@@ -191,12 +194,20 @@ func _process(dt: float) -> void:
 	PERF.begin("act_render")
 	# The snapshot is a product of the render boundary: it is taken before the pose and the camera
 	# present, so a consumer outside the act reads this frame's values, not the last physics step's.
+	PERF.begin("act_render_publish")
 	_publish_live()
+	PERF.end("act_render_publish")
 	# The render-order prefix exists once: the pose bone write, then the camera shot, then the
 	# state's own render work.
+	PERF.begin("act_render_pose")
 	_parts.pose.present()
+	PERF.end("act_render_pose")
+	PERF.begin("act_render_camera")
 	_parts.camera.present(dt)
+	PERF.end("act_render_camera")
+	PERF.begin("act_render_state")
 	_state.present(dt, _act, _parts)
+	PERF.end("act_render_state")
 	PERF.end("act_render")
 
 
@@ -205,16 +216,16 @@ func _physics_process(dt: float) -> void:
 		return
 	PERF.begin("act_physics")
 	_act.clock += dt
+	if _pose_bindings != null:
+		_pose_bindings.physics_delta = dt
 	PERF.begin("act_fixed_prelude")
 	PERF.begin("act_scene_sync")
 	_sync_scene()
 	PERF.end("act_scene_sync")
-	PERF.begin("act_progress_pre")
 	_emit_progress(_state_name(), _pose_id())
 	_parts.input.set_phase(_state_name())
 	_parts.input.set_climaxes(_parts.readiness.climaxes())
 	_parts.input.set_suspended(_act.suspended)
-	PERF.end("act_progress_pre")
 	PERF.begin("act_body_change_step")
 	var spent := _take_body_change(dt)
 	PERF.end("act_body_change_step")
@@ -241,7 +252,6 @@ func _physics_process(dt: float) -> void:
 		PERF.end("act_anatomy_step")
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
-	PERF.begin("act_fixed_tail")
 	if spent or stepping:
 		if _act.verdict != null and not _result_sent:
 			_result_sent = true
@@ -250,16 +260,13 @@ func _physics_process(dt: float) -> void:
 		# reported here as well as after a state update.
 		_emit_progress(_state_name(), _pose_id())
 		_finish_if_done()
-	PERF.end("act_fixed_tail")
 	PERF.end("act_physics")
 
 
 func _input(event: InputEvent) -> void:
 	if _act.done or _act.suspended or not World.ready():
 		return
-	PERF.begin("act_input")
 	_parts.input.event(event)
-	PERF.end("act_input")
 
 
 ## The discrete commands read before the state consumes its own verbs: the Z pose cycle, then the
@@ -438,7 +445,7 @@ func debug_facesit_available() -> bool:
 
 
 func debug_cowgirl_available() -> bool:
-	if bool(_act.metrics.player_pony) or _headset_view:
+	if bool(_act.metrics.player_pony) or _headset_view or World.headset_view():
 		return false
 	var view: PoseView = _parts.pose.view()
 	var id := str(view.id) if view != null else ""
@@ -514,7 +521,7 @@ func _build_parts() -> void:
 	_parts.pose = _poses.begin(_act.mare.node(), _pose_bindings, self)
 	_parts.pose_view = _parts.pose.view()
 	_pose_bindings.pose_view = _parts.pose_view
-	_parts.hands = Hands.new(_act.mare, _act.player, _parts.pose, _profile)
+	_parts.hands = Hands.new(_act.mare, _act.player, _parts.pose, {})
 	_parts.camera = CameraPart.new(_act.player, _act.mare, _parts.pose, _parts.pose_view)
 	_pose_bindings.camera = _parts.camera
 	# The camera drives the standing Anon body by phase; the body part gates itself to a standing
@@ -709,8 +716,11 @@ func _take_body_change(dt: float) -> bool:
 		return false
 	if _state_name() == "Progress" and not _act.climax:
 		_fill_shape_talk()
-		_parts.shape_talk.player_line_tick(World.director())
-		_parts.shape_talk.offer_tick()
+		_shape_talk_left -= dt
+		if _shape_talk_left <= 0.0:
+			_shape_talk_left = SHAPE_TALK_POLL_S
+			_parts.shape_talk.player_line_tick(World.director())
+			_parts.shape_talk.offer_tick()
 	return false
 
 
@@ -956,22 +966,14 @@ func _form_status(text: String) -> void:
 	_parts.hud.anatomy_status(text)
 
 
-## The scene values the node owns and the parts read at use: her character rows, the fixed step,
-## the headset answer, the visible shaft length and whether she is in heat.
+## The scene values the node owns and the parts read at use: the visible shaft length and whether
+## she is in heat.
 func _sync_scene() -> void:
-	PERF.begin("act_scene_char")
-	_profile = C.char(_act.mare_id).raw()
-	_physics_delta = get_physics_process_delta_time()
-	if _pose_bindings != null:
-		_pose_bindings.physics_delta = _physics_delta
-	PERF.end("act_scene_char")
 	PERF.begin("act_scene_state")
-	_headset_view = World.headset_view()
 	_act.heat = _in_heat()
 	_act.shaft_length = _shaft_length()
 	PERF.end("act_scene_state")
 	PERF.begin("act_scene_kiss")
-	_parts.hands.set_profile(_profile)
 	_sync_kiss()
 	PERF.end("act_scene_kiss")
 

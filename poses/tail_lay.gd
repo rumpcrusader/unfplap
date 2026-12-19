@@ -8,7 +8,6 @@ const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const RIG := preload("res://mods/unfplap/body/pose_rig.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 
 const FADE_SECONDS := 0.25
@@ -122,9 +121,7 @@ func _flick_angle(delta: float) -> float:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	PERF.begin("tail_lay")
 	_apply(delta)
-	PERF.end("tail_lay")
 
 
 func _apply(delta: float) -> void:

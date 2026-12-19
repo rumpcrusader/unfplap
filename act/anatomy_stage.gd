@@ -111,6 +111,11 @@ var _act_wink_next := 0.0
 var _act_wink_mode := 0
 ## The countdown to the next locator re-ask; a fully bound pair keeps it at its interval.
 var _late_attach_wait := 0.0
+## The pose frame last pushed to the mare controller; unchanged frames skip the call.
+var _pose_frame_valid := false
+var _pose_frame_family := ""
+var _pose_frame_trim := ""
+var _pose_frame_bed: Variant = null
 
 
 ## Bind the act's typed handles once, after the body-bound parts exist. `body` and `player` are the
@@ -148,6 +153,7 @@ func enter(family: String) -> void:
 	_view.contact.clear()
 	_view.trims = ""
 	_view.bed_frame = null
+	_pose_frame_valid = false
 	_stage.phase = Phase.POSING_IN
 	_stage.depth = 0.0
 	_stage.penetration_m = 0.0
@@ -190,6 +196,7 @@ func exit(parts: bool) -> void:
 	_opening_finite = false
 	_vulva = Vector3.ZERO
 	_face_parted = false
+	_pose_frame_valid = false
 	_act_wink_mode = 0
 	_act_wink_next = 0.0
 	if parts:
@@ -225,7 +232,6 @@ func pose(view: Variant) -> void:
 func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	if _body == null:
 		return
-	PERF.begin("act_anatomy_setup")
 	_fill(view)
 	_stage.phase = phase_of(state, climax)
 	if _readiness != null:
@@ -235,7 +241,6 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 		_stage.size_scale = _camera.size_scale
 	_sync_pose_frame()
 	_late_attach(dt)
-	PERF.end("act_anatomy_setup")
 	var contact := _contact_kind()
 	if contact == "face":
 		_face_tick()
@@ -478,12 +483,10 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	anon.track(target, rear, penetration, dt)
 	PERF.end("act_anatomy_track")
 	# The cock angle belongs to the cowgirl's body contact; a mouth turn keeps the part neutral.
-	PERF.begin("act_anatomy_aim")
 	var pitch := 0.0
 	if not mouth and str(_view.trims) == "cowgirl":
 		pitch = C.cowgirl_cock_pitch_deg
 	anon.set_aim(normal, target, pitch)
-	PERF.end("act_anatomy_aim")
 
 
 ## Face contact: park the part once, hold the shell neutral and target her anus; no aim or track
@@ -637,8 +640,25 @@ func _contact_kind() -> String:
 
 ## The pose frame the controller's placement trim follows.
 func _sync_pose_frame() -> void:
-	if is_instance_valid(_mare):
-		_mare.set_pose_frame(str(_view.family), _view.bed_frame, str(_view.trims))
+	if not is_instance_valid(_mare):
+		return
+	var family := str(_view.family)
+	var trim := str(_view.trims)
+	var bed: Variant = _view.bed_frame
+	if _pose_frame_valid and family == _pose_frame_family and trim == _pose_frame_trim \
+			and _same_bed_frame(bed, _pose_frame_bed):
+		return
+	_pose_frame_valid = true
+	_pose_frame_family = family
+	_pose_frame_trim = trim
+	_pose_frame_bed = bed
+	_mare.set_pose_frame(family, bed, trim)
+
+
+static func _same_bed_frame(a: Variant, b: Variant) -> bool:
+	if a is Transform3D and b is Transform3D:
+		return (a as Transform3D).is_equal_approx(b as Transform3D)
+	return a == b
 
 
 ## A body swap can replace the body between the act's suspend and resume, and the roster may place
@@ -658,6 +678,7 @@ func _late_attach(dt: float) -> void:
 	if not is_instance_valid(_mare):
 		_mare = _anatomy.mare(_body)
 		if is_instance_valid(_mare):
+			_pose_frame_valid = false
 			_mare.begin_act()
 			_mare.set_pose_frame(str(_view.family), _view.bed_frame)
 	if not is_instance_valid(_anon):

@@ -170,12 +170,8 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 		var state := _state(id)
 		if not state.facts or state.token != token or state.identity != identity_id \
 				or state.player != player_id:
-			PERF.begin("mares_profile")
 			var profile := _profile(id)
-			PERF.end("mares_profile")
-			PERF.begin("mares_gate")
 			_refresh_facts(state, token, identity, profile, player_id)
-			PERF.end("mares_gate")
 			state.applied = false
 		var ready := false
 		if state.acts:
@@ -195,9 +191,7 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 					_tails.present(handle, pony)
 					PERF.end("mares_tail")
 				if state.audio_token != token and is_instance_valid(_audio):
-					PERF.begin("mares_audio")
 					_audio.pony_ready(pony)
-					PERF.end("mares_audio")
 					state.audio_token = token
 			elif is_instance_valid(_tails):
 				PERF.begin("mares_tail")
@@ -211,14 +205,12 @@ func _scan_one(pony: Node3D, player_id: int) -> void:
 			state.ready = ready
 			nodes_work = true
 		_synced[id] = token
-		PERF.begin("mares_row")
 		if ready:
 			if nodes_work or not _row_by_id.has(id):
 				_row_by_id[id] = _row(handle, pony, id)
 				_publish_rows()
 		elif _row_by_id.erase(id):
 			_publish_rows()
-		PERF.end("mares_row")
 
 
 ## Keep the one published array in place; the id map is the authority for its members.

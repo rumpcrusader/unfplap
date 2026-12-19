@@ -2,7 +2,6 @@ extends SkeletonModifier3D
 ## The standing wing pose: the small two-wing sweep and the near wing's own tuck at her side while
 ## she leans. Runs after the game's WingTuck modifier, which owns the base wing pose.
 
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const WingTuck := preload("../body/wing_tuck.gd")
 
 var amount := 0.0
@@ -53,11 +52,9 @@ func setup(skeleton: Skeleton3D, degrees: float, rows: WingTuck) -> void:
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	PERF.begin("wing_pose")
 	var skeleton := get_skeleton()
 	if skeleton != null:
 		_apply(skeleton)
-	PERF.end("wing_pose")
 
 
 ## The sweep and the tuck in one pass, the tuck on top of the sweep. The suites call this without

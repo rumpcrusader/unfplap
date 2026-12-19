@@ -18,6 +18,7 @@ const JIGGLE_DECAL_OFFSET_M := 0.015
 var _node: Node
 ## The materials this view has given the caller's radius, cleared on restore.
 var _radius_materials: Array = []
+var _radius_value: float = NAN
 ## The stock sound player and the values it had before the caller replaced them.
 var _sound_player: AudioStreamPlayer3D = null
 var _sound_stream: AudioStream = null
@@ -148,8 +149,16 @@ func jiggle_at(at: Vector3, weight: float, intensity: float, size_scale: float) 
 		Basis(across, back, across.cross(back)).orthonormalized(),
 		at + back * JIGGLE_DECAL_OFFSET_M)
 	mark.visible = false
-	# A full impulse goes in so a small weight wobbles almost not at all after the scale.
-	flank._start_jiggle(0, 1.0)
+	# A live wobble already owns its material targets and owned materials; a new impulse only
+	# restarts its clock instead of rebuilding that target table every impact.
+	if flank._jiggle_index < 0 or flank._jiggle_targets.is_empty():
+		# A full impulse goes in so a small weight wobbles almost not at all after the scale.
+		flank._start_jiggle(0, 1.0)
+	else:
+		flank._jiggle_index = 0
+		flank._jiggle_age = 0.0
+		flank._jiggle_amount = GameFlank.JIGGLE_MAX
+		flank.set_process(true)
 	var amount := jiggle_amount()
 	if not is_nan(amount):
 		set_jiggle_amount(amount * clampf(weight, 0.0, 1.0) * JIGGLE_RUMP_SCALE \
@@ -157,12 +166,13 @@ func jiggle_at(at: Vector3, weight: float, intensity: float, size_scale: float) 
 	return true
 
 
-## Set the shared rump wobble radius on every active jiggle target material. The stock patch keeps
-## its target table private, so this isolated read reaches the active materials until one is public.
+## Set the shared rump wobble radius on every active jiggle target material.
 func set_jiggle_radius(radius: float) -> void:
 	var flank := _flank()
 	if flank == null:
 		return
+	var changed := is_nan(_radius_value) or not is_equal_approx(radius, _radius_value)
+	_radius_value = radius
 	for target_v: Variant in flank._jiggle_targets:
 		if not target_v is Array or (target_v as Array).is_empty():
 			continue
@@ -170,8 +180,10 @@ func set_jiggle_radius(radius: float) -> void:
 		if not mat_v is ShaderMaterial:
 			continue
 		var mat := mat_v as ShaderMaterial
-		mat.set_shader_parameter("jiggle_radius", radius)
-		if not _radius_materials.has(mat):
+		var known := _radius_materials.has(mat)
+		if changed or not known:
+			mat.set_shader_parameter("jiggle_radius", radius)
+		if not known:
 			_radius_materials.append(mat)
 
 
@@ -181,6 +193,7 @@ func clear_jiggle_radius() -> void:
 		if mat_v is ShaderMaterial and is_instance_valid(mat_v):
 			(mat_v as ShaderMaterial).set_shader_parameter("jiggle_radius", null)
 	_radius_materials.clear()
+	_radius_value = NAN
 
 
 ## Clear the stock redness marks so a caller can draw its own.

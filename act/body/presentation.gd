@@ -88,9 +88,7 @@ func tick(dt: float, clock: float, afterglow: bool, family: String, satisfaction
 			_reactions.update(dt)
 		PERF.end("act_body_reactions")
 	if _kiss != null:
-		PERF.begin("act_body_kiss")
 		_kiss.tick(dt)
-		PERF.end("act_body_kiss")
 	if _wings != null and not afterglow:
 		var pose_family := family
 		if pose_family.is_empty():
@@ -235,15 +233,21 @@ func impact(event: BodyImpact) -> void:
 		return
 	var quiet := event.quiet
 	if not quiet and _reactions != null:
+		PERF.begin("act_impact_reactions")
 		_reactions.thrust(event.jiggle)
 		_reactions.tail_thrust(event.jiggle)
+		PERF.end("act_impact_reactions")
 	if _reactions != null:
 		_reactions.add_blush(event.visual)
 	if _wings != null:
 		_wings.on_thrust(event.visual)
 	if _audio != null:
+		PERF.begin("act_impact_audio")
 		_audio.impact(event.tier, event.strength, _mare.rump_point(), event.gap, not quiet)
+		PERF.end("act_impact_audio")
+		PERF.begin("act_impact_vocal")
 		_audio.vocal()
+		PERF.end("act_impact_vocal")
 	if C.debug_mode:
 		_impact_rows = ["contact=%s depth=%.3f gap=%.4f speed=%.2f tier=%s plap=%s quiet=%s slap=%s strength=%.2f" % [
 			event.contact, event.end_depth, event.gap, event.impact_speed, event.tier,

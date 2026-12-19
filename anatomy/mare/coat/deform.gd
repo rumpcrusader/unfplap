@@ -514,7 +514,6 @@ func _apply_uniforms() -> void:
 	var write_all := not _uniforms_valid or _last_uniforms.size() != values.size()
 	if _last_uniforms.size() != values.size():
 		_last_uniforms.resize(values.size())
-	PERF.begin("coat_uniform_write")
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		if not is_instance_valid(material):
@@ -523,7 +522,6 @@ func _apply_uniforms() -> void:
 			if not write_all and _last_uniforms[i] == values[i]:
 				continue
 			material.set_shader_parameter(str(UNIFORM_NAMES[i]), values[i])
-	PERF.end("coat_uniform_write")
 	for i: int in values.size():
 		_last_uniforms[i] = values[i]
 	_uniforms_valid = true

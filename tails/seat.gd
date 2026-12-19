@@ -211,9 +211,7 @@ func _attach_row(pony: Node, handle: Body) -> void:
 		return
 	_rows[pony] = row
 	pony.tree_exiting.connect(func() -> void: _forget(pony))
-	PERF.begin("tail_tail")
 	var dock_stale := _apply_tail(row)
-	PERF.end("tail_tail")
 	_style_dock(row)
 	row.attached = true
 	# The first dock rebuild is deferred to the same settle pass a slider edit uses: it is the

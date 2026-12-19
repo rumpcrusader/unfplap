@@ -73,9 +73,11 @@ func tick(frame: HT.Frame) -> void:
 		_oral_was_active = false
 		return
 	ANCHORS.prefit_tick(body, body.coat())
-	_measure(frame)
+	_frame_contact = frame.pose_contact
 	_oral_tick(hands)
-	warm(frame)
+	if not _warm_sides.is_empty():
+		_measure(frame)
+		warm(frame)
 	# Hold-X auto settings owns A/D, so the keys freeze while the layer is open.
 	var keys: Array[bool] = [frame.caress_left, frame.caress_right]
 	for index in 2:

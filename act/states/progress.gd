@@ -66,10 +66,16 @@ func enter(act: T.Act, parts: T.Parts) -> void:
 
 
 func present(dt: float, _act: T.Act, parts: T.Parts) -> void:
+	PERF.begin("act_render_hands")
 	parts.hands.present()
+	PERF.end("act_render_hands")
+	PERF.begin("act_render_hud")
 	parts.hud.card(parts.live)
+	PERF.end("act_render_hud")
+	PERF.begin("act_render_voice")
 	parts.body_session.presentation().voice_tick(dt, name(), _readiness.rate(),
 		_phase == Phase.CLIMAX)
+	PERF.end("act_render_voice")
 
 
 func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
@@ -85,6 +91,8 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 		return Finish.new(Types.FinishReason.STOPPED)
 	PERF.begin("act_stroke_step")
 	_smack_requested = _take_input(parts)
+	if _smack_requested:
+		parts.hands.set_profile(C.char(act.mare_id).raw())
 	PERF.end("act_stroke_step")
 	PERF.begin("act_kiss_step")
 	_take_kiss(parts)
@@ -117,9 +125,7 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 			return Afterglow.new()
 	elif _advance_climax(act, parts, dt):
 		return Afterglow.new()
-	PERF.begin("act_scene_check")
 	var scene_ok := _scene_step(act, parts, dt)
-	PERF.end("act_scene_check")
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
@@ -164,7 +170,10 @@ func _begin_consent(act: T.Act, parts: T.Parts) -> void:
 func _take_input(parts: T.Parts) -> bool:
 	var stroke := parts.input.take_stroke()
 	if not is_zero_approx(stroke):
-		_dispatch(parts, _readiness.thrust(stroke))
+		var events := _readiness.thrust(stroke)
+		PERF.begin("act_stroke_dispatch")
+		_dispatch(parts, events)
+		PERF.end("act_stroke_dispatch")
 	return parts.input.take_smack()
 
 
@@ -181,7 +190,8 @@ func _take_kiss(parts: T.Parts) -> void:
 			_end_kiss(parts)
 		elif intent.start:
 			_begin_kiss(parts, intent.side)
-	body.kiss_set_shown(_kiss_on)
+	if body.kiss_shown() != _kiss_on:
+		body.kiss_set_shown(_kiss_on)
 
 
 ## A kiss the act asked for. The standing pose takes the game's own kiss, which can refuse; the bed

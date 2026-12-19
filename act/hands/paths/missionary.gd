@@ -25,7 +25,7 @@ func _precise_candidates(hand_side: MODEL.Side,
 	var path := _path_for(target_side(hand_side))
 	if path == null:
 		return out
-	var world := path.skinned()
+	var world := path.skinned_live()
 	if world.size() < 3:
 		return out
 	if context.debug:

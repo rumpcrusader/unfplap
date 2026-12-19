@@ -28,6 +28,9 @@ var anchors: Array[Anchor] = []
 var valid := false
 var single_mode := "palm"
 var belly_u := BELLY_U
+## Reusable per-path runtime anchors, so the render caress does not allocate records per frame.
+var _live_world: Array[MODEL.AnchorWorld] = []
+var _skin_scratch := Coat.SkinnedPrimitive.new()
 
 
 ## The authored slot chain in `anchors.json`: the flank-to-neck walk both offerable poses share.
@@ -209,6 +212,29 @@ static func sample_world(world: Array[MODEL.AnchorWorld], u: float, hand_side: M
 	out.side = lateral
 	out.roll = lerpf(a1.roll, a2.roll, t)
 	return out
+
+
+## Skin the anchors into the path's reusable records: same answer as `skinned()` without the
+## per-frame array and record churn. An invalid anchor clears the returned array.
+func skinned_live() -> Array[MODEL.AnchorWorld]:
+	while _live_world.size() < anchors.size():
+		_live_world.append(MODEL.AnchorWorld.new())
+	if _live_world.size() > anchors.size():
+		_live_world.resize(anchors.size())
+	for i in anchors.size():
+		var anchor := anchors[i]
+		Coat.skin_primitive_into(anchor.bound, _skin_scratch)
+		var out := _live_world[i]
+		out.id = anchor.id
+		out.position = _skin_scratch.position
+		if not out.position.is_finite():
+			_live_world.clear()
+			return _live_world
+		out.center = _skin_scratch.center
+		out.radius = _skin_scratch.radius
+		out.normal = _skin_scratch.normal
+		out.roll = anchor.roll
+	return _live_world
 
 
 ## Skin the anchors: each sphere centre and normal, with the coat point derived from them.

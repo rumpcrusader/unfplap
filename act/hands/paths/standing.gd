@@ -41,7 +41,7 @@ func _authored_candidates(hand_side: MODEL.Side, lean: float,
 	var path := _path_for(anchor_side)
 	if path == null:
 		return out
-	var world := path.skinned()
+	var world := path.skinned_live()
 	if world.size() < 3:
 		return out
 	var body_right: Vector3 = _body().basis().x.normalized()

@@ -2,7 +2,6 @@ extends SkeletonModifier3D
 ## An eased ear twitch on a thrust, on top of the act's pinned ears. It rotates the two ear
 ## roots and leaves the face weights alone.
 
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 const TWITCH_CHANCE := 0.22
@@ -69,9 +68,7 @@ func try_trigger(strength: float) -> void:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	PERF.begin("ear_twitch")
 	_apply(delta)
-	PERF.end("ear_twitch")
 
 
 func _apply(delta: float) -> void:

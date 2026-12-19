@@ -5,7 +5,6 @@ extends SkeletonModifier3D
 
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
-const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 
 const SLIDE_M := 0.022
@@ -70,9 +69,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var view: Variant = _bindings().pose_view if _bindings() != null else null
 	if not is_instance_valid(mare) or view == null or not view.active:
 		return
-	PERF.begin("pose_prone")
 	_apply(delta)
-	PERF.end("pose_prone")
 
 
 ## The session's render-time replay: the body bones are rewritten after the modifier pass, so

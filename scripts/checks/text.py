@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 PRELOAD_CALL = re.compile(r"(?<![\w.])preload\(")
 LOAD_CALL = re.compile(r"(?<![\w.])load\(")
@@ -77,6 +78,7 @@ def _bracket_delta(line: str) -> int:
     return depth
 
 
+@lru_cache(maxsize=None)
 def _code_lines(text: str) -> str:
     """Source with comment lines and end-of-line comments removed, so a doc example is not a
     binding."""
@@ -89,8 +91,13 @@ def _code_lines(text: str) -> str:
     return "\n".join(out)
 
 
+@lru_cache(maxsize=None)
 def mask_comments(text: str) -> str:
-    """Comments blanked with the line structure kept, so offsets and line numbers stay valid."""
+    """Comments blanked with the line structure kept, so offsets and line numbers stay valid.
+
+    Cached: every rule group reads the same files, and the per-character scan is the gate's
+    dominant cost when it runs once per group.
+    """
     out: list[str] = []
     for line in text.splitlines():
         cut = comment_index(line)

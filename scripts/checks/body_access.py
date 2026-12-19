@@ -128,28 +128,42 @@ def access_rows(path: str, text: str) -> list[dict[str, object]]:
     code = mask_comments(text)
     lines = text.splitlines()
     body_names, player_names = _receiver_names(path, text)
-    receivers = sorted(body_names | player_names, key=len, reverse=True)
+    owners: dict[str, tuple[str, tuple[str, ...]]] = {}
+    for receiver in body_names | player_names:
+        if receiver in player_names:
+            owners[receiver] = ("player", PLAYER_METHODS)
+        else:
+            owners[receiver] = ("body", BODY_METHODS)
+    if not owners:
+        return []
+    # One scan per method with the receivers as alternatives, instead of a scan per receiver and
+    # method: the receiver order keeps a longer name from being cut short, and a shared prefix
+    # cannot match twice because the method must follow the whole name.
+    receivers = sorted(owners, key=len, reverse=True)
+    methods = sorted({method for _owner, allowed in owners.values() for method in allowed})
     rows: list[dict[str, object]] = []
     seen: set[tuple[str, int, str]] = set()
-    for receiver in receivers:
-        methods = PLAYER_METHODS if receiver in player_names else BODY_METHODS
-        owner = "player" if receiver in player_names else "body"
-        for method in methods:
-            pattern = re.compile(
-                r"(?<![\w.])%s\.%s\s*\(" % (re.escape(receiver), re.escape(method)))
-            for match in pattern.finditer(code):
-                line = line_of(code, match.start())
-                access = "%s.%s" % (owner, method)
-                key = (path, line, access)
-                if key in seen:
-                    continue
-                seen.add(key)
-                rows.append({
-                    "from": path,
-                    "line": line,
-                    "access": access,
-                    "sample": lines[line - 1].strip() if 0 < line <= len(lines) else "",
-                })
+    for method in methods:
+        pattern = re.compile(
+            r"(?<![\w.])(?P<receiver>%s)\.%s\s*\(" % (
+                "|".join(re.escape(name) for name in receivers), re.escape(method)))
+        for match in pattern.finditer(code):
+            receiver = match.group("receiver")
+            owner, allowed = owners[receiver]
+            if method not in allowed:
+                continue
+            line = line_of(code, match.start())
+            access = "%s.%s" % (owner, method)
+            key = (path, line, access)
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append({
+                "from": path,
+                "line": line,
+                "access": access,
+                "sample": lines[line - 1].strip() if 0 < line <= len(lines) else "",
+            })
     return sorted(rows, key=lambda row: (str(row["from"]), int(row["line"]),
                                          str(row["access"])))
 

@@ -205,7 +205,10 @@ func _physics_process(dt: float) -> void:
 		return
 	PERF.begin("act_physics")
 	_act.clock += dt
+	PERF.begin("act_fixed_prelude")
+	PERF.begin("act_scene_sync")
 	_sync_scene()
+	PERF.end("act_scene_sync")
 	_emit_progress(_state_name(), _pose_id())
 	_parts.input.set_phase(_state_name())
 	_parts.input.set_climaxes(_parts.readiness.climaxes())
@@ -213,6 +216,7 @@ func _physics_process(dt: float) -> void:
 	# A body change is its own step: the act is suspended for it and no state work runs on a
 	# handle that still points at the old body.
 	var spent := _take_body_change(dt)
+	PERF.end("act_fixed_prelude")
 	var stepping := not spent and not _act.suspended and World.ready()
 	if stepping:
 		_vr_step()
@@ -220,15 +224,22 @@ func _physics_process(dt: float) -> void:
 		if look != Vector2.ZERO:
 			_parts.camera.look_input(look)
 		_anatomy_command()
+		PERF.begin("act_input_step")
 		_parts.input.step(dt, _act.climax, _act.shaft_length, _pose_family())
+		PERF.end("act_input_step")
+		PERF.begin("act_state_update")
 		var next: T.State = _state.update(dt, _act, _parts)
+		PERF.end("act_state_update")
 		if next != null:
 			_transition(next)
 			# The step that changes the word reports it, so a short exit still reports Finish.
 			_emit_progress(_state_name(), _pose_id())
+		PERF.begin("act_anatomy_step")
 		_anatomy_step(dt)
+		PERF.end("act_anatomy_step")
 	# A spent frame and a live frame each reach the one end check; the suspended and not-ready
 	# frames fall through to the chunk close without one.
+	PERF.begin("act_fixed_tail")
 	if spent or stepping:
 		if _act.verdict != null and not _result_sent:
 			_result_sent = true
@@ -237,6 +248,7 @@ func _physics_process(dt: float) -> void:
 		# reported here as well as after a state update.
 		_emit_progress(_state_name(), _pose_id())
 		_finish_if_done()
+	PERF.end("act_fixed_tail")
 	PERF.end("act_physics")
 
 

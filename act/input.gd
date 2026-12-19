@@ -740,6 +740,12 @@ func _reset_hold() -> void:
 func _auto_layer_tick(delta: float) -> void:
 	if not _active():
 		return
+	var x_down := Input.is_physical_key_pressed(KEY_X)
+	if not x_down and not _panel.open:
+		# Closed and X up: the layer ignores the seven action keys, so do not sample them.
+		_panel.tick(delta, false, _panel_keys, _auto.on)
+		_sync_auto()
+		return
 	_panel_keys[0] = Input.is_physical_key_pressed(KEY_Q)
 	_panel_keys[1] = Input.is_physical_key_pressed(KEY_A)
 	_panel_keys[2] = Input.is_physical_key_pressed(KEY_W)
@@ -747,7 +753,7 @@ func _auto_layer_tick(delta: float) -> void:
 	_panel_keys[4] = Input.is_physical_key_pressed(KEY_E)
 	_panel_keys[5] = Input.is_physical_key_pressed(KEY_D)
 	_panel_keys[6] = Input.is_physical_key_pressed(KEY_Z)
-	var actions := _panel.tick(delta, Input.is_physical_key_pressed(KEY_X), _panel_keys, _auto.on)
+	var actions := _panel.tick(delta, x_down, _panel_keys, _auto.on)
 	for action: String in actions:
 		match action:
 			"toggle":
@@ -1003,14 +1009,14 @@ func _shield() -> bool:
 ## Recapture the cursor during an act unless a menu panel owns it, since the game's own
 ## click-to-recapture is skipped while the act holds control.
 func _keep_mouse_captured() -> bool:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return false
 	if DisplayServer.get_name() == "headless":
 		return false
 	# A headset session has no usable cursor; grabbing it would only fight the desktop window.
 	if WORLD.headset_view():
 		return false
 	if not DisplayServer.window_is_focused():
-		return false
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return false
 	if WORLD.menu_panel_open():
 		return false

@@ -86,15 +86,21 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	PERF.begin("act_stroke_step")
 	_smack_requested = _take_input(parts)
 	PERF.end("act_stroke_step")
+	PERF.begin("act_kiss_step")
 	_take_kiss(parts)
+	PERF.end("act_kiss_step")
 	PERF.begin("act_meter_step")
 	var events := _readiness.tick(dt, act.shaft_length, _family(parts), act.heat)
 	_dispatch(parts, events)
 	PERF.end("act_meter_step")
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("act_hold_step")
 	_hold_frame(parts)
+	PERF.end("act_hold_step")
+	PERF.begin("act_consent_step")
 	var consent_stop := _consent_stop(parts)
+	PERF.end("act_consent_step")
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
 	_camera_frame(parts, dt)
@@ -111,7 +117,9 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 			return Afterglow.new()
 	elif _advance_climax(act, parts, dt):
 		return Afterglow.new()
+	PERF.begin("act_scene_check")
 	var scene_ok := _scene_step(act, parts, dt)
+	PERF.end("act_scene_check")
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.

@@ -209,13 +209,15 @@ func _physics_process(dt: float) -> void:
 	PERF.begin("act_scene_sync")
 	_sync_scene()
 	PERF.end("act_scene_sync")
+	PERF.begin("act_progress_pre")
 	_emit_progress(_state_name(), _pose_id())
 	_parts.input.set_phase(_state_name())
 	_parts.input.set_climaxes(_parts.readiness.climaxes())
 	_parts.input.set_suspended(_act.suspended)
-	# A body change is its own step: the act is suspended for it and no state work runs on a
-	# handle that still points at the old body.
+	PERF.end("act_progress_pre")
+	PERF.begin("act_body_change_step")
 	var spent := _take_body_change(dt)
+	PERF.end("act_body_change_step")
 	PERF.end("act_fixed_prelude")
 	var stepping := not spent and not _act.suspended and World.ready()
 	if stepping:
@@ -957,15 +959,21 @@ func _form_status(text: String) -> void:
 ## The scene values the node owns and the parts read at use: her character rows, the fixed step,
 ## the headset answer, the visible shaft length and whether she is in heat.
 func _sync_scene() -> void:
+	PERF.begin("act_scene_char")
 	_profile = C.char(_act.mare_id).raw()
 	_physics_delta = get_physics_process_delta_time()
 	if _pose_bindings != null:
 		_pose_bindings.physics_delta = _physics_delta
+	PERF.end("act_scene_char")
+	PERF.begin("act_scene_state")
 	_headset_view = World.headset_view()
 	_act.heat = _in_heat()
 	_act.shaft_length = _shaft_length()
+	PERF.end("act_scene_state")
+	PERF.begin("act_scene_kiss")
 	_parts.hands.set_profile(_profile)
 	_sync_kiss()
+	PERF.end("act_scene_kiss")
 
 
 ## Fill the outward view after the fixed-step owners have settled and before the render pass reads

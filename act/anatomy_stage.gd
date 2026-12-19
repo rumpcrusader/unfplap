@@ -11,6 +11,7 @@ extends RefCounted
 ## the Act's context.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const POSE_TYPES := preload("res://mods/unfplap/poses/types.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
@@ -224,6 +225,7 @@ func pose(view: Variant) -> void:
 func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 	if _body == null:
 		return
+	PERF.begin("act_anatomy_setup")
 	_fill(view)
 	_stage.phase = phase_of(state, climax)
 	if _readiness != null:
@@ -233,6 +235,7 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 		_stage.size_scale = _camera.size_scale
 	_sync_pose_frame()
 	_late_attach(dt)
+	PERF.end("act_anatomy_setup")
 	var contact := _contact_kind()
 	if contact == "face":
 		_face_tick()
@@ -241,8 +244,10 @@ func step(dt: float, view: Variant, state: String, climax: bool) -> void:
 		_body_tick(dt, contact == "mouth")
 	_hole_ready = can_target_vulva()
 	_oral_ready = can_target_mouth()
+	PERF.begin("act_anatomy_wink")
 	_fire_climax()
 	_wink_tick(dt, contact)
+	PERF.end("act_anatomy_wink")
 
 
 ## A same-body form revision re-reads the act's live view, so the placement trim and the grip
@@ -435,6 +440,7 @@ func _body_tick(dt: float, mouth: bool) -> void:
 		_opening_axis = Vector3.ZERO
 		_opening_finite = false
 		return
+	PERF.begin("act_anatomy_mare")
 	var point := mare.opening_point()
 	var axis := mare.opening_axis()
 	var shaft_radius := 0.0
@@ -443,8 +449,12 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	var active := _stage.phase in [Phase.ACTIVE, Phase.CLIMAX]
 	var thrusting := active and not mouth and anon != null and anon.showing()
 	if thrusting:
+		PERF.begin("act_anatomy_mask")
 		_set_shaft(anon, axis)
+		PERF.end("act_anatomy_mask")
+		PERF.begin("act_anatomy_thrust")
 		mare.thrust(_opening_for(true), _stage.depth, shaft_radius)
+		PERF.end("act_anatomy_thrust")
 	else:
 		mare.thrust(MareNode.Opening.NONE, 0.0, 0.0)
 		mare.clear_penetration_params()
@@ -454,6 +464,7 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	_opening_finite = point.is_finite()
 	_opening = point if _opening_finite else Vector3.ZERO
 	_opening_axis = axis if axis.is_finite() else Vector3.ZERO
+	PERF.end("act_anatomy_mare")
 	if anon == null:
 		return
 	anon.set_throb(_throb_level(thrusting, mouth))
@@ -463,12 +474,16 @@ func _body_tick(dt: float, mouth: bool) -> void:
 	var rear := Vector3.ZERO if mouth else _opening_axis
 	var normal := Vector3.ZERO if mouth else _opening_axis
 	var penetration := _stage.penetration_m if thrusting else 0.0
+	PERF.begin("act_anatomy_track")
 	anon.track(target, rear, penetration, dt)
+	PERF.end("act_anatomy_track")
 	# The cock angle belongs to the cowgirl's body contact; a mouth turn keeps the part neutral.
+	PERF.begin("act_anatomy_aim")
 	var pitch := 0.0
 	if not mouth and str(_view.trims) == "cowgirl":
 		pitch = C.cowgirl_cock_pitch_deg
 	anon.set_aim(normal, target, pitch)
+	PERF.end("act_anatomy_aim")
 
 
 ## Face contact: park the part once, hold the shell neutral and target her anus; no aim or track

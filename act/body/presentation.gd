@@ -21,6 +21,7 @@ const BodyImpact := preload("types.gd").BodyImpact
 const AudioService := preload("../../audio/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/presentation")
+const PERF := preload("../../shared/perf.gd")
 
 ## The stable mare body the modules write to.
 var _mare: Body = null
@@ -80,17 +81,23 @@ func tick(dt: float, clock: float, afterglow: bool, family: String, satisfaction
 	if _mare == null:
 		return
 	if _reactions != null:
+		PERF.begin("act_body_reactions")
 		if afterglow:
 			_reactions.blush_tick(dt)
 		else:
 			_reactions.update(dt)
+		PERF.end("act_body_reactions")
 	if _kiss != null:
+		PERF.begin("act_body_kiss")
 		_kiss.tick(dt)
+		PERF.end("act_body_kiss")
 	if _wings != null and not afterglow:
 		var pose_family := family
 		if pose_family.is_empty():
 			pose_family = _family()
+		PERF.begin("act_body_wings")
 		_wings.tick(dt, pose_family, satisfaction, clock, lean_view_side)
+		PERF.end("act_body_wings")
 
 
 ## The frame's face write. It runs after the camera's own writers, so the act's lids, the resting

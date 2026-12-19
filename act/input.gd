@@ -18,6 +18,7 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ANATOMY_STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const BODY_SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const PERF := preload("../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
@@ -449,17 +450,27 @@ func poll(dt: float) -> void:
 	if not _started:
 		start_act()
 	_clock += maxf(0.0, dt)
+	PERF.begin("act_input_holds")
 	_hold_seated_q()
 	_hold_movement()
 	_keep_mouse_captured()
+	PERF.end("act_input_holds")
 	if _paused():
 		return
+	PERF.begin("act_input_act_hold")
 	_hold_act_tick(dt)
+	PERF.end("act_input_act_hold")
 	if _suspended:
 		return
+	PERF.begin("act_input_auto_layer")
 	_auto_layer_tick(dt)
+	PERF.end("act_input_auto_layer")
+	PERF.begin("act_input_kiss")
 	_kiss_tick()
+	PERF.end("act_input_kiss")
+	PERF.begin("act_input_auto_stroke")
 	_auto_advance(dt)
+	PERF.end("act_input_auto_stroke")
 
 
 ## The fixed step: the scene facts the verbs gate on, then the one poll that owns the act's keys.

@@ -111,9 +111,7 @@ function windowColor(s,keys,k){
 function windowLegend(s,keys){
   const box=$('windowLegend');if(!box)return;
   box.innerHTML='';
-  const totals=keys.map(k=>[k,s.windows.reduce((sum,win)=>sum+(win.roots[k]||0),0)]);
-  totals.sort((a,b)=>b[1]-a[1]);
-  for(const [k] of totals){
+  for(const k of keys){
     const span=document.createElement('span');
     span.style.color=windowColor(s,keys,k);
     span.className=state.windowHidden.has(k)?'off':'';
@@ -208,8 +206,7 @@ function detail(){
   if($('cardsTitle'))$('cardsTitle').textContent=total?`${total.label||'All acts'} · total`:'Selected scenario';
   add('frames',st.frames);add('mean wall',fmt(st.wall.mean,2)+' ms');add('p95 wall',fmt(st.wall.p95,2)+' ms');add('p99 wall',fmt(st.wall.p99,2)+' ms');add('mod share',pct(st.mod_share));add('mod mean / target',modValue,targetClass);
   const legends=$('legend');legends.innerHTML='';
-  const legendOrder=active.keys.map((k,i)=>i).filter(i=>active.keys[i]!=='other')
-    .sort((a,b)=>(active.mean[b]||0)-(active.mean[a]||0));
+  const legendOrder=active.keys.map((k,i)=>i).filter(i=>active.keys[i]!=='other');
   const other=active.keys.indexOf('other');if(other>=0)legendOrder.push(other);
   legendOrder.forEach((i)=>{const k=active.keys[i];const sp=document.createElement('span');sp.className=active.hidden.has(k)?'off':'';sp.style.color=COLORS[i%COLORS.length];sp.textContent=k;
     sp.onclick=()=>{if(active.hidden.has(k))active.hidden.delete(k);else active.hidden.add(k);detail();draw();};legends.appendChild(sp);});

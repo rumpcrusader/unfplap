@@ -268,12 +268,12 @@ static func _layout() -> Array:
 		siblings.append(key)
 		children[parent] = siblings
 	var rows: Array = []
-	for key: String in _largest(roots):
+	for key: String in roots:
 		_emit(key, "", "", 0, false, children, rows)
 	return rows
 
 
-## One measured chunk, then its children and the parent's own residual, largest first.
+## One measured chunk, then its children in the order they opened and the parent's own residual.
 static func _emit(key: String, lead: String, marker: String, depth: int, more: bool,
 		children: Dictionary, rows: Array) -> void:
 	rows.append({
@@ -296,22 +296,12 @@ static func _emit(key: String, lead: String, marker: String, depth: int, more: b
 	var residual := int(_total[key]) - child_total
 	if float(residual) / 1000.0 >= MIN_SELF_MS:
 		entries.append([residual, ""])
-	var order := PackedInt32Array()
-	for index in entries.size():
-		order.append(index)
-	for index in range(1, order.size()):
-		var at := index
-		while at > 0 and int(entries[order[at - 1]][0]) < int(entries[order[at]][0]):
-			var held := order[at]
-			order[at] = order[at - 1]
-			order[at - 1] = held
-			at -= 1
 	var child_lead := lead
 	if not marker.is_empty():
 		child_lead += BAR if more else GAP
-	for position in order.size():
-		var entry: Array = entries[order[position]]
-		var last := position == order.size() - 1
+	for position in entries.size():
+		var entry: Array = entries[position]
+		var last := position == entries.size() - 1
 		var branch := LAST if last else BRANCH
 		if str(entry[1]).is_empty():
 			rows.append({
@@ -325,19 +315,6 @@ static func _emit(key: String, lead: String, marker: String, depth: int, more: b
 			})
 			continue
 		_emit(str(entry[1]), child_lead, branch, depth + 1, not last, children, rows)
-
-
-## `keys` largest first; the insertion sort keeps equal totals in the order they opened.
-static func _largest(keys: PackedStringArray) -> PackedStringArray:
-	var out := keys.duplicate()
-	for index in range(1, out.size()):
-		var key: String = out[index]
-		var at := index - 1
-		while at >= 0 and int(_total[out[at]]) < int(_total[key]):
-			out[at + 1] = out[at]
-			at -= 1
-		out[at + 1] = key
-	return out
 
 
 ## The in-game panel: one window as the tree the log printed, coloured against the targets.

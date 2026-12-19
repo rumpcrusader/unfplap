@@ -185,7 +185,7 @@ def aggregate_chunks(scenario: dict) -> dict:
         row["calls_per_frame"] = float(row["calls"]) / float(total_frames) if total_frames else 0.0
         row["share"] = (float(row["total_ms"]) / mod_total * 100.0) if mod_total > 0.0 else 0.0
     return {
-        "rows": sorted(chunks.values(), key=lambda item: item["ms_per_s"], reverse=True),
+        "rows": list(chunks.values()),
         "mod_total_ms": mod_total,
         "frames": total_frames,
         "seconds": seconds,
@@ -226,11 +226,9 @@ def root_rollup(frames: list[dict], keys: list[str], chunks: list[dict]) -> dict
             series.append(sum(float(frame_roots[index]) for index in indexes
                               if index < len(frame_roots)))
         values[key] = series
-    # A spike-only root keeps its place; `other` stays the last row, as in the stacked root order.
-    order = sorted(members, key=lambda key: (
-        key == "other",
-        -(mean(values[key]) + 0.25 * max(values[key])) if values[key] else 0.0,
-    ))
+    # The stack follows the order the roots first opened; `other` is appended last by
+    # `reduce_roots`, so it stays last without a sort.
+    order = list(members)
     group = {key: index for index, key in enumerate(order)}
     return {
         "keys": order,
@@ -271,7 +269,7 @@ def reduce_roots(scenario: dict, other_share: float = OTHER_SHARE) -> tuple[list
                   if index < len(frame.get("root_ms", []))]
         means.append(mean(values) if values else 0.0)
         maxes.append(max(values) if values else 0.0)
-    # A spike-only row has a low mean and a high peak; rank by both so the rebuild row survives.
+    # Rank only decides which cheap tail folds into `other`; the output keeps the root order.
     order = sorted(range(len(raw_keys)), key=lambda index: means[index] + maxes[index] * 0.25,
                    reverse=True)
     total = sum(value for value in means if value > 0.0)
@@ -284,7 +282,8 @@ def reduce_roots(scenario: dict, other_share: float = OTHER_SHARE) -> tuple[list
             break
         folded.add(index)
         folded_mean += means[index]
-    keep = [index for index in order if means[index] > 0.0 and index not in folded]
+    keep = [index for index in range(len(raw_keys))
+            if means[index] > 0.0 and index not in folded]
     other = [index for index in order if index in folded]
     keys = [raw_keys[index] for index in keep]
     if other:
@@ -541,7 +540,15 @@ def write_markdown(view: dict, path: Path) -> None:
     lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|")
     for scenario in view["scenarios"]:
         stats = scenario["stats"]
-        top = next((key for key in scenario["root_keys"] if key != "other"), "-")
+        top = "-"
+        best = -1.0
+        for index, key in enumerate(scenario["root_keys"]):
+            if key == "other":
+                continue
+            value = float(scenario["root_mean"][index])
+            if value > best:
+                best = value
+                top = key
         lines.append("| %s | %d | %.2f | %.2f | %.2f | %.2f | %.0f | %.3f | %.1f%% | %s | %s |" % (
             scenario["label"], stats["frames"], stats["wall"]["p50"], stats["wall"]["p95"],
             stats["wall"]["p99"], stats["wall"]["max"], stats["fps"],

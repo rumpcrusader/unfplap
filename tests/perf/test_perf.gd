@@ -41,6 +41,7 @@ func run() -> void:
 	_check_gate()
 	await _check_window()
 	await _check_tree()
+	_check_layout_order()
 	await _check_discard()
 	_check_frame_peak()
 	_check_panel()
@@ -149,12 +150,22 @@ func _check_tree() -> void:
 		"the child row is indented past its parent")
 	check(_has(rows, "self"), "an outer chunk with children reports its own residual")
 	check(not bool(inner.get("self", true)), "a measured chunk is not a residual")
-	var ordered := true
-	for index in range(1, rows.size()):
-		if int(rows[index - 1]["depth"]) == int(rows[index]["depth"]) \
-				and float(rows[index - 1]["total"]) < float(rows[index]["total"]):
-			ordered = false
-	check(ordered, "siblings print largest first")
+
+
+## The profiler keeps the order chunks opened; a larger later chunk does not move first.
+func _check_layout_order() -> void:
+	PERF._reset()
+	PERF._total["outer"] = 3000
+	PERF._total["first"] = 1000
+	PERF._total["second"] = 5000
+	PERF._parent["outer"] = ""
+	PERF._parent["first"] = "outer"
+	PERF._parent["second"] = "outer"
+	var rows := PERF._layout()
+	check_eq(str(rows[0]["key"]), "outer", "the root stays first")
+	check_eq(str(rows[1]["key"]), "first", "the first child stays before a larger later one")
+	check_eq(str(rows[2]["key"]), "second", "the later child keeps its open position")
+	PERF._reset()
 
 
 ## A chunk that never closed, or closed out of order, drops the window it belonged to.

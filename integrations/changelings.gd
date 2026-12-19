@@ -190,7 +190,11 @@ func claims_body(pony: Node3D) -> bool:
 	if _change_target.is_empty():
 		if _is_disguise(pony):
 			# Her own AI may begin a shape change before `disguised_as` names it. Claim the body
-			# by the identity it keeps, not by a shape the pack has not written yet.
+			# by the identity it keeps, not by a shape the pack has not written yet. The old body
+			# can already be freed while the pack reports the new one; the typed check would then
+			# fail on the freed argument instead of answering.
+			if not is_instance_valid(_change_old):
+				return false
 			return _same_identity(pony, _change_old) or _same_relationship(pony, _change_old)
 		if _is_own_body(pony):
 			return true
@@ -783,10 +787,14 @@ func _same_actor(actor: Node) -> bool:
 		return false
 	if is_instance_valid(_act_pony) and actor == _act_pony:
 		return true
+	if not is_instance_valid(_act_pony):
+		return false
 	return _same_identity(actor, _act_pony)
 
 
 func _same_identity(a: Node, b: Node) -> bool:
+	if not is_instance_valid(a) or not is_instance_valid(b):
+		return false
 	var id := _identity_id(a)
 	return not id.is_empty() and id == _identity_id(b)
 

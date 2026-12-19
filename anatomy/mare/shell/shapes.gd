@@ -40,6 +40,19 @@ var _lip_radius := GEOMETRY.WINKING_LIP_RADIUS
 var _clit_open_shape := -1
 var _clit_hood_shape := -1
 var _clit_out_shape := -1
+## The remaining blend-shape indices resolved with the mesh; -1 when a shape is absent. Looking
+## them up by name each step was the shell's hottest fixed-step work.
+var _closed_shape := -1
+var _wink_shape := -1
+var _stretch_shape := -1
+var _anal_open_shape := -1
+var _anal_stretch_shape := -1
+var _anal_over_shape := -1
+var _anal_extreme_shape := -1
+var _ponut_scale_shape := -1
+var _stretch_cleared := false
+## The last anal radius applied to the mesh; a repeated radius writes nothing.
+var _anal_local_valid := false
 ## The live depth-cut value applied to the inner wall; the clit/folds keep true raster depth.
 var _cut := 0.0
 var _tween: Tween
@@ -71,8 +84,19 @@ func set_mesh(mesh_node: MeshInstance3D) -> void:
 	_clit_open_shape = mesh.find_blend_shape_by_name("clit_open")
 	_clit_hood_shape = mesh.find_blend_shape_by_name("clit_hood")
 	_clit_out_shape = mesh.find_blend_shape_by_name("clit_out")
+	_closed_shape = mesh.find_blend_shape_by_name("closed")
+	_wink_shape = mesh.find_blend_shape_by_name("wink")
+	_stretch_shape = mesh.find_blend_shape_by_name("stretch")
+	_anal_open_shape = mesh.find_blend_shape_by_name("anal_open")
+	_anal_stretch_shape = mesh.find_blend_shape_by_name("anal_stretch")
+	_anal_over_shape = mesh.find_blend_shape_by_name("anal_overstretch")
+	_anal_extreme_shape = mesh.find_blend_shape_by_name("anal_extreme")
+	_ponut_scale_shape = mesh.find_blend_shape_by_name("ponut_scale")
+	_stretch_cleared = false
+	_anal_local_valid = false
 	_apply_winking_shape()
 	_apply_anal_shape(0.0)
+	_anal_local_valid = true
 
 
 func clear_mesh() -> void:
@@ -83,6 +107,16 @@ func clear_mesh() -> void:
 	_clit_open_shape = -1
 	_clit_hood_shape = -1
 	_clit_out_shape = -1
+	_closed_shape = -1
+	_wink_shape = -1
+	_stretch_shape = -1
+	_anal_open_shape = -1
+	_anal_stretch_shape = -1
+	_anal_over_shape = -1
+	_anal_extreme_shape = -1
+	_ponut_scale_shape = -1
+	_stretch_cleared = false
+	_anal_local_valid = false
 	_cut = 0.0
 	_closed = 1.0
 	_rest = 1.0
@@ -263,14 +297,14 @@ func set_grip(shaft_radius: float) -> void:
 	var local := maxf(shaft_radius + hug, 0.0) / scale
 	# The coat spread reads this, so it clears even when the material is not there yet.
 	_hole_target = local
+	# No blend shape at all: it scales the whole mesh. The shader opens the hole by translating
+	# the rim band outward to the measured shaft radius.
+	if _stretch_shape >= 0 and not _stretch_cleared:
+		mesh.set_blend_shape_value(_stretch_shape, 0.0)
+		_stretch_cleared = true
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	if material == null:
 		return
-	# No blend shape at all: it scales the whole mesh. The shader opens the hole by translating
-	# the rim band outward to the measured shaft radius.
-	var shape := mesh.find_blend_shape_by_name("stretch")
-	if shape >= 0:
-		mesh.set_blend_shape_value(shape, 0.0)
 	material.set_shader_parameter("hole_target", local)
 
 
@@ -299,18 +333,17 @@ func clear_shaft() -> void:
 
 func set_fill(fill: float) -> void:
 	_fill = clampf(fill, 0.0, 1.0)
-	_apply_winking_shape()
+	# The blend shapes read the closed/wink values; only the shader cut reads the fill.
+	_apply_winking_cut()
 
 
 func _apply_winking_shape() -> void:
 	if not is_instance_valid(mesh):
 		return
-	var shape := mesh.find_blend_shape_by_name("closed")
-	if shape >= 0:
-		mesh.set_blend_shape_value(shape, _closed)
-	var wink_shape := mesh.find_blend_shape_by_name("wink")
-	if wink_shape >= 0:
-		mesh.set_blend_shape_value(wink_shape, _wink_amount)
+	if _closed_shape >= 0:
+		mesh.set_blend_shape_value(_closed_shape, _closed)
+	if _wink_shape >= 0:
+		mesh.set_blend_shape_value(_wink_shape, _wink_amount)
 	# The lips read `closed` directly; the clitoris needs its own shapes so the shared weight cannot
 	# leave it half-tucked: the open form cancels the rest, the hood adds the tucked form, and the
 	# out shape clears the fold surface while it is out.
@@ -321,6 +354,13 @@ func _apply_winking_shape() -> void:
 		mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - _closed, 0.0))
 	if _clit_out_shape >= 0:
 		mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
+	_apply_winking_cut()
+
+
+## The depth cut depends on the live fill and the mesh scale, not on the blend-shape writes.
+func _apply_winking_cut() -> void:
+	if not is_instance_valid(mesh):
+		return
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	_cut = 0.0
 	if material != null:
@@ -340,7 +380,11 @@ func set_anal_grip(shaft_radius: float) -> void:
 		return
 	var scale := maxf(mesh.global_transform.basis.get_scale().x, 0.0001)
 	var hug := _anal_hug_mm / 1000.0 if shaft_radius > 0.0 else 0.0
-	_anal_local = maxf(shaft_radius + hug, 0.0) / scale
+	var next := maxf(shaft_radius + hug, 0.0) / scale
+	if _anal_local_valid and is_equal_approx(next, _anal_local):
+		return
+	_anal_local = next
+	_anal_local_valid = true
 	_apply_anal_shape(_anal_local)
 
 
@@ -350,12 +394,16 @@ func _apply_anal_shape(local: float) -> void:
 		return
 	var weights := GEOMETRY.anal_ring_weights(local, _anal_scale)
 	_anal_mouth = GEOMETRY.anal_ring_centre(weights)
-	for pair: Array in [["anal_open", "open"], ["anal_stretch", "stretch"],
-			["anal_overstretch", "over"], ["anal_extreme", "extreme"],
-			["ponut_scale", "ponut"]]:
-		var index := mesh.find_blend_shape_by_name(str(pair[0]))
-		if index >= 0:
-			mesh.set_blend_shape_value(index, float(weights.get(str(pair[1]), 0.0)))
+	if _anal_open_shape >= 0:
+		mesh.set_blend_shape_value(_anal_open_shape, float(weights.get("open", 0.0)))
+	if _anal_stretch_shape >= 0:
+		mesh.set_blend_shape_value(_anal_stretch_shape, float(weights.get("stretch", 0.0)))
+	if _anal_over_shape >= 0:
+		mesh.set_blend_shape_value(_anal_over_shape, float(weights.get("over", 0.0)))
+	if _anal_extreme_shape >= 0:
+		mesh.set_blend_shape_value(_anal_extreme_shape, float(weights.get("extreme", 0.0)))
+	if _ponut_scale_shape >= 0:
+		mesh.set_blend_shape_value(_ponut_scale_shape, float(weights.get("ponut", 0.0)))
 
 
 ## The soft touch reaction: two quick pecks on the persistent mesh, outside the act's state.

@@ -1,5 +1,5 @@
 extends RefCounted
-## One size preset's resolved missionary numbers, read together from the size mirror and the seven
+## One size preset's resolved missionary numbers, read together from the size mirror and the
 ## tuning rows. The service passes itself in; no config module preloads the facade.
 
 ## One preset's numbers, in the units their consumers read: millimetres, degrees and a factor.
@@ -7,7 +7,6 @@ class MissionarySize extends RefCounted:
 	var vulva_shift_mm := 0.0
 	var pitch_deg := 0.0
 	var depth_shift_mm := 0.0
-	var hug_mm := 0.0
 	var head_clearance_mm := 0.0
 	var gaze_offset_mm := 0.0
 	var palm_scale := 1.0
@@ -24,9 +23,6 @@ static func missionary_size(config) -> MissionarySize:
 	out.depth_shift_mm = _pick(config.vulva_depth_shift_mm_canon,
 		config.vulva_depth_shift_mm_mounting, config.vulva_depth_shift_mm_same_height,
 		config.vulva_depth_shift_mm_hoers, size)
-	out.hug_mm = _pick(config.missionary_vulva_hug_mm_canon,
-		config.missionary_vulva_hug_mm_mounting, config.missionary_vulva_hug_mm_same_height,
-		config.missionary_vulva_hug_mm_hoers, size)
 	out.head_clearance_mm = _pick(config.head_clearance_mm_canon,
 		config.head_clearance_mm_mounting, config.head_clearance_mm_same_height,
 		config.head_clearance_mm_hoers, size)

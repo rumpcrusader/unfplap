@@ -77,13 +77,13 @@ static func build(list: VBoxContainer, font_size: int, ctx: Dictionary) -> void:
 		var label := "Dirty talk" if action == "dirty" else action.capitalize()
 		talk[action] = _preference_pills(form, label, PREFERENCE_STATES, font_size,
 			PREFERENCE_STATE_LABELS)
-	# integration: per-mare consent for the optional anatomy actions.
-	var consent_buttons := _check_row(form, "Okay with", "consent", CONSENT.KEYS,
-		CONSENT.LABELS, font_size)
-	# integration: per-mare participation. A subtractive capability layer; a provider's `eligible`
-	# assertion is read-only and only shown when the provider overrides it.
-	var participation_buttons := _check_row(form, "Takes part in", "participation",
-		PARTICIPATION.KEYS, PARTICIPATION.LABELS, font_size)
+	# integration: per-mare consent and participation share one row. Consent is opt-in; the
+	# participation capability is subtractive, and a provider's `eligible` assertion is read-only
+	# and only shown when the provider overrides it.
+	var permission_buttons := _check_row(form, "Okay with", [
+		{"prefix": "consent", "keys": CONSENT.KEYS, "labels": CONSENT.LABELS},
+		{"prefix": "participation", "keys": PARTICIPATION.KEYS, "labels": PARTICIPATION.LABELS},
+	], font_size)
 	var participation_hint := STYLE.label("", "Faint", font_size - 6)
 	participation_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	participation_hint.visible = false
@@ -121,8 +121,7 @@ static func build(list: VBoxContainer, font_size: int, ctx: Dictionary) -> void:
 		"refreshing": false,
 		"ctx": ctx,
 	}
-	refs.merge(consent_buttons)
-	refs.merge(participation_buttons)
+	refs.merge(permission_buttons)
 	selector.item_selected.connect(func(index: int) -> void:
 		_refresh_preference_form(refs)
 		_show_selector_name(selector))
@@ -136,9 +135,7 @@ static func build(list: VBoxContainer, font_size: int, ctx: Dictionary) -> void:
 			for pill: Node in pills.get_children():
 				(pill as Button).pressed.connect(_choose_preference_pill.bind(
 					pills, str(pill.get_meta("value")), refs))
-	for button: CheckButton in consent_buttons.values():
-		button.toggled.connect(func(_on: bool) -> void: _mark_preference_dirty(refs))
-	for button: CheckButton in participation_buttons.values():
+	for button: CheckButton in permission_buttons.values():
 		button.toggled.connect(func(_on: bool) -> void: _mark_preference_dirty(refs))
 	notes.text_changed.connect(func() -> void: _mark_preference_dirty(refs))
 	notes.focus_exited.connect(func() -> void: _mark_preference_dirty(refs))
@@ -191,21 +188,27 @@ static func _form_label(text: String, font_size: int) -> Label:
 	return label
 
 
-## One form row of per-key checks. The refs are `<prefix>_<key>`, so the refresh and save code
-## follows the shared key table instead of a copied list.
-static func _check_row(form: GridContainer, label_text: String, prefix: String, keys: Array,
-		labels: Dictionary, font_size: int) -> Dictionary:
+## One form row of per-key checks. Each group carries its own prefix, so the refs stay
+## `<prefix>_<key>` and the refresh and save code follows the shared key tables instead of a
+## copied list. Consent and participation share this one row.
+static func _check_row(form: GridContainer, label_text: String, groups: Array,
+		font_size: int) -> Dictionary:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var out: Dictionary = {}
-	for key: Variant in keys:
-		var name := str(key)
-		var button := CheckButton.new()
-		button.text = str(labels.get(name, name.capitalize()))
-		button.add_theme_font_size_override("font_size", font_size - 3)
-		row.add_child(button)
-		out[prefix + "_" + name] = button
+	for group: Variant in groups:
+		var spec: Dictionary = group
+		var prefix := str(spec.get("prefix", ""))
+		var keys: Array = spec.get("keys", [])
+		var labels: Dictionary = spec.get("labels", {})
+		for key: Variant in keys:
+			var name := str(key)
+			var button := CheckButton.new()
+			button.text = str(labels.get(name, name.capitalize()))
+			button.add_theme_font_size_override("font_size", font_size - 3)
+			row.add_child(button)
+			out[prefix + "_" + name] = button
 	form.add_child(_form_label(label_text, font_size))
 	form.add_child(row)
 	return out

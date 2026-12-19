@@ -45,7 +45,6 @@ var _cut := 0.0
 var _tween: Tween
 ## The grip and anal tuning, read on setup/live and never on the per-frame shape drive.
 var _vulva_hug_mm := 0.0
-var _vulva_hug_mm_missionary := 0.0
 var _anal_hug_mm := 0.0
 var _anal_aim_mm := 0.0
 var _anal_scale := 1.0
@@ -58,7 +57,6 @@ func setup(host_node: Node) -> void:
 ## Read the shape tuning once; a live edit applies on the next refresh.
 func read_settings() -> void:
 	_vulva_hug_mm = C.vulva_hug_mm
-	_vulva_hug_mm_missionary = C.missionary_size().hug_mm
 	_anal_hug_mm = C.anal_hug_mm
 	_anal_aim_mm = C.anal_aim_mm
 	_anal_scale = C.anal_scale
@@ -255,14 +253,13 @@ func wink_burst(count: int, on_peak: Callable) -> void:
 
 ## Open the lips to the shaft's actual radius: world metres in, solved against the measured lip
 ## radius so the opening reaches it while the outer silhouette keeps its shape.
-func set_grip(shaft_radius: float, missionary: bool) -> void:
+func set_grip(shaft_radius: float) -> void:
 	_wide = maxf(shaft_radius, 0.0)
 	if not is_instance_valid(mesh):
 		_hole_target = 0.0
 		return
 	var scale := maxf(mesh.global_transform.basis.get_scale().x, 0.0001)
-	var hug := (_vulva_hug_mm_missionary if missionary else _vulva_hug_mm) / 1000.0 \
-		if shaft_radius > 0.0 else 0.0
+	var hug := _vulva_hug_mm / 1000.0 if shaft_radius > 0.0 else 0.0
 	var local := maxf(shaft_radius + hug, 0.0) / scale
 	# The coat spread reads this, so it clears even when the material is not there yet.
 	_hole_target = local
@@ -381,7 +378,7 @@ func react() -> void:
 ## Clear every act-driven part state, the shaft mask included.
 func clear_part() -> void:
 	set_fill(0.0)
-	set_grip(0.0, false)
+	set_grip(0.0)
 	set_anal_grip(0.0)
 	clear_shaft()
 	_apply_winking_shape()

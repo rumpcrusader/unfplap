@@ -131,6 +131,9 @@ func _check_tab_placement() -> void:
 	check(not_in_poses.is_empty(), "every pose row is in Poses: %s" % str(not_in_poses))
 	check(not_debug.is_empty(), "every pose row is debug-only in Poses: %s" % str(not_debug))
 	check(misrouted.is_empty(), "every pose feature follows its section to Poses: %s" % str(misrouted))
+	var facesit := C._decl("facesit_sit_mm")
+	check(facesit != null and str(facesit.group) == "Face-sit" and bool(facesit.debug),
+		"the face-sit sit row keeps its own debug section")
 	# Auto Thrust is a player section, not part of the Debug block.
 	var misplaced_thrust: Array = []
 	for name: String in ["min_depth", "max_depth", "pace", "curve"]:
@@ -146,7 +149,11 @@ func _check_tab_placement() -> void:
 
 ## A group needs at least three related settings. Fewer, and the setting belongs directly in the
 ## tab (or its Debug block) with no heading; a subgroup that small merges into its parent. A pose
-## feature flag moved to Poses keeps its pose section.
+## feature flag moved to Poses keeps its pose section. The internal face-sit pose has one tuning
+## row and keeps its own section so the row is not read as a missionary setting.
+const ONE_ROW_SECTIONS := ["Face-sit"]
+
+
 func _check_groups() -> void:
 	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
 		for debug: bool in [false, true]:
@@ -164,6 +171,10 @@ func _check_groups() -> void:
 				if parts.size() > 1:
 					subs[group] = int(subs.get(group, 0)) + 1
 			for name: String in sections:
+				if tab == TYPES.POSES and debug and name in ONE_ROW_SECTIONS:
+					check(int(sections[name]) == 1,
+						"the %s section keeps its one row" % name)
+					continue
 				check(int(sections[name]) >= 3,
 					"%s %s section %s has at least 3 settings (%d)" % [
 						tab, "debug" if debug else "player", name, int(sections[name])])

@@ -356,7 +356,7 @@ func _check_afterglow_rearm() -> void:
 	check(bool(wings.get("_wing_returning")), "the afterglow re-arms after a reset")
 
 
-## A standing Chrysalis body takes the own-mesh flutter; a bed body keeps the stock game hold.
+## A standing Chrysalis body takes the own-mesh wings; a bed body keeps the stock game hold.
 func _check_chrysalis() -> void:
 	var wings := WINGS.new(BODY.new(_chrysalis_pony, "chrysalis", null), Callable(self, "_clock"))
 	wings.reset()

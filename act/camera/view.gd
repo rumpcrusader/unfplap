@@ -645,10 +645,6 @@ func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> 
 	_applied_side = side
 
 
-func _glance_back_fade() -> float:
-	return MOTION.glance_back_fade_for(C.glance_back_speed)
-
-
 ## Every few seconds she turns her head back toward Anon. The game's secondary gaze owns the turn;
 ## standing adds the optional `head_back` throw-back and a small torso turn, both eased so they do
 ## not snap. The mouth contact and the kiss hold the torso still.
@@ -662,7 +658,7 @@ func drive_glance(delta: float) -> void:
 	# forced over-the-shoulder look so the two head poses do not fight and clip.
 	if _kiss_active():
 		if _pose_live() and _pose != null:
-			_glance_head_back = move_toward(_glance_head_back, 0.0, delta / _glance_back_fade())
+			_glance_head_back = move_toward(_glance_head_back, 0.0, delta / MOTION.GLANCE_BACK_FADE)
 			_pose.set_head_back(_glance_head_back)
 		_ease_glance_turn(delta, 0.0)
 		_ease_glance_face(delta, 0.0)
@@ -683,7 +679,8 @@ func drive_glance(delta: float) -> void:
 	if glancing:
 		throw_target = 1.0 if look_back else 0.75
 	if _pose_live() and _pose != null:
-		_glance_head_back = move_toward(_glance_head_back, throw_target, delta / _glance_back_fade())
+		_glance_head_back = move_toward(_glance_head_back, throw_target,
+			delta / MOTION.GLANCE_BACK_FADE)
 		_pose.set_head_back(_glance_head_back)
 	var turn_locked := _mouth_contact()
 	_ease_glance_face(delta, 0.0 if turn_locked or not glancing else 1.0)
@@ -739,7 +736,7 @@ func drive_glance(delta: float) -> void:
 ## the spine write; this only publishes the signed value it reads.
 func _ease_glance_turn(delta: float, target: float) -> void:
 	_glance_turn = move_toward(_glance_turn, clampf(target, -1.0, 1.0),
-		delta / _glance_back_fade())
+		delta / MOTION.GLANCE_BACK_FADE)
 	_publish_glance()
 
 
@@ -747,7 +744,7 @@ func _ease_glance_turn(delta: float, target: float) -> void:
 ## camera never writes an expression.
 func _ease_glance_face(delta: float, target: float) -> void:
 	_glance_face = move_toward(_glance_face, clampf(target, 0.0, 1.0),
-		delta / _glance_back_fade())
+		delta / MOTION.GLANCE_BACK_FADE)
 	_publish_glance()
 
 

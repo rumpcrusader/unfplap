@@ -23,11 +23,6 @@ bone chains that draw every loaded pony's tail, so a hidden rig tail cannot show
 mesh. It changes only the bone poses: the seat and dock rows stay in place, though a dock skinned
 to the hidden chain collapses with it, and a world close restores every chain.
 
-The debug aim points are the service's own view too: two small unshaded spheres mark the live
-opening and the player tip while their switch is on, resolved through the anatomy locator every
-frame, and the Act publishes only the hole target so the anus marker reads orange instead of the
-vulva's pink.
-
 ## The table
 
 One entry describes one operation: its label and help, the action id the registry runs, the settings

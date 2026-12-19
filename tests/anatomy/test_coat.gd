@@ -552,7 +552,7 @@ func run() -> void:
 	near_coat.call("_apply_uniforms")
 	check(is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
 		"an unchanged value set is not rewritten")
-	coat_shapes.set_grip(0.03, false)
+	coat_shapes.set_grip(0.03)
 	near_coat.call("_apply_uniforms")
 	check(not is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),
 		"a changed shape is rewritten on the next poll")

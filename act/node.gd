@@ -335,15 +335,6 @@ func state_label() -> String:
 	return _state_name()
 
 
-## The anatomy stage's live opening and whether its target is the anus.
-func debug_aim_opening() -> Vector3:
-	return _anatomy_stage.opening()
-
-
-func debug_aim_targets_anus() -> bool:
-	return _anatomy_stage.debug_targets_anus()
-
-
 ## The readiness part's own climax force; the part refuses outside its scoring window.
 func debug_force_climax() -> String:
 	if _parts.readiness == null:

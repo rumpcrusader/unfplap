@@ -301,12 +301,6 @@ func oral_ready() -> bool:
 	return _oral_ready
 
 
-## The debug aim marker's hole target; the anus marker is orange, the vulva pink. A face contact
-## targets her anus regardless of the held hole choice.
-func debug_targets_anus() -> bool:
-	return _target == Target.ANUS or _contact_kind() == "face"
-
-
 ## Debug only: the live shell's clitoris shape weights for the show-data rows.
 func debug_shape_rows() -> Array[String]:
 	if not is_instance_valid(_mare):

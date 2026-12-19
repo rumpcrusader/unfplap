@@ -11,7 +11,7 @@ The catalog is the single source for the tab: a mod's identity, the version it w
 and its feature names. A verified version is the oldest installed version its bridge runs with; a
 newer version of the same pack runs as well, and the tab still reports neither the installed
 version nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the
-garment field rows and the queen's wing flutter switch.
+garment field rows.
 
 Every optional bridge reads the registry's stable pack rows and runs only while its pack is active
 at a readable version no older than the verified one. A missing, switched-off, older or unreadable
@@ -57,12 +57,11 @@ The garment module is world-side: it lifts a worn piece over the anatomy and car
 rump wobble into the cloth. The lift samples a shared depth field of the anatomy at rest. It follows
 the coat line the anatomy follows: the cloth's live point is mapped back through the line's frames,
 the field is sampled there, and the lift is mapped forward on the same line, so a moving coat takes
-the cloth with it. The field covers the closed body only, so a player who keeps the undress off
-during an act can see the opened shapes through the cloth; normally the piece is gone by then. The
-adapter updates the hull transform, the line and every per-node uniform each frame, re-discovers the
-worn nodes on a slower fallback, and overrides only the worn node, so two mares never share a
-transform or a line. When neither the lift nor the wobble needs the copied shader, the original
-material comes back.
+the cloth with it. The field covers the closed body only, so the opened shapes would show through
+the cloth; the piece is gone by then because the act takes it off. The adapter updates the hull
+transform, the line and every per-node uniform each frame, re-discovers the worn nodes on a slower
+fallback, and overrides only the worn node, so two mares never share a transform or a line. When
+neither the lift nor the wobble needs the copied shader, the original material comes back.
 
 Cloth jiggle follows the game's own wobble rather than running a second simulator. It reads the
 live field from the first reference pair that carries one and whose mesh is visible, otherwise from
@@ -106,11 +105,9 @@ already wears, herself, an ambiguous tie and a body it cannot copy, and answers 
 those; ordinary talk gets no note.
 
 In a standing act her own body's wings are the act's one special wing shape. The act lowers them
-from the folded rest pose out to her sides and flutters them, quickening as she climbs and fastest
-while she climaxes; the afterglow settles them back to folded. The Debug block's Queen wing flutter
-switch holds them still at that lowered angle; the lower and the afterglow settle are unchanged.
-The act drives the insect wings her own body already presents, and a borrowed shape or any other
-pony keeps the stock wing presentation.
+from the folded rest pose out to her sides; the afterglow settles them back to folded. The act
+drives the insect wings her own body already presents, and a borrowed shape or any other pony
+keeps the stock wing presentation.
 
 ## Failure
 

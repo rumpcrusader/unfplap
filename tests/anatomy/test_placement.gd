@@ -153,23 +153,6 @@ func run() -> void:
 	check(near(dock_on.origin.y, place_pos.y + float(ANATOMY_PLACEMENT.LIFT)),
 		"placement uses the calibrated lift")
 
-	# The cowgirl trim is its own world-vertical drop; no other pose reads it.
-	var cowgirl_before: Transform3D = place_mesh.transform
-	C._set_value("cowgirl_vulva_drop_mm", 40.0)
-	place.placement.load()
-	place.placement.apply(false, 0.0, null, true)
-	var cowgirl_dropped: Transform3D = place_mesh.transform
-	check(near(cowgirl_dropped.origin.y, cowgirl_before.origin.y - 0.04)
-		and near(cowgirl_dropped.origin.x, cowgirl_before.origin.x)
-		and near(cowgirl_dropped.origin.z, cowgirl_before.origin.z),
-		"the cowgirl trim drops the anatomy shell by its debug distance")
-	place.placement.load()
-	place.placement.apply(false, 0.0, null)
-	check(place_mesh.transform.is_equal_approx(cowgirl_before),
-		"the cowgirl drop never reaches another pose")
-	C._set_value("cowgirl_vulva_drop_mm", 0.0)
-	place.placement.load()
-
 	# The ordinary typed rig maps exactly to the empty array the pre-form callers passed.
 	place.placement.set_mesh(place_mesh, Transform3D.IDENTITY, "")
 	place.placement.load()

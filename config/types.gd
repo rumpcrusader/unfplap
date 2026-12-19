@@ -12,7 +12,7 @@ const INTEGRATIONS := "integrations"
 ## The missionary size rows are one group the page draws as a size picker, one preset at a time.
 const MISSIONARY_SIZE_GROUP := "Missionary › Size"
 const MISSIONARY_SIZE_BASES: Array[String] = ["vulva_shift_mm", "vulva_pitch_deg",
-	"vulva_depth_shift_mm", "vulva_hug_mm", "head_clearance_mm", "gaze_offset_mm"]
+	"vulva_depth_shift_mm", "head_clearance_mm", "gaze_offset_mm"]
 
 ## The declaration kinds. A kind fixes the stored JSON shape and the typed read.
 const KIND_FLAG := 0

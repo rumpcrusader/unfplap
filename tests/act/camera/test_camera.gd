@@ -1454,8 +1454,6 @@ func _check_standing_cache() -> void:
 	early_view.id = CATALOG.STANDING
 	early_view.family = "standing"
 	early_view.settings_group = "standing"
-	var glance_previous := C.glance_back_speed
-	C._set_value("glance_back_speed", 1.0)
 	var early_ctx: Fixture = _ctx_of()
 	early_ctx.pose_view = early_view
 	var early_pony := FakePony.new()
@@ -1479,7 +1477,6 @@ func _check_standing_cache() -> void:
 		"the first wait stays armed until the pose config exists")
 	early_pony.free()
 	early_secondary.free()
-	C._set_value("glance_back_speed", glance_previous)
 
 
 ## The facing clear the view writes: the live answer and the typed zero when the member is gone.
@@ -1601,9 +1598,7 @@ func _check_view_writes() -> void:
 	ctx.camera.look_pitch = 0.1
 	ctx.camera.eye_line = 1.7
 	var pitch_previous := C.camera_pitch_deg
-	var glance_previous := C.glance_back_speed
 	C._set_value("camera_pitch_deg", 0.0)
-	C._set_value("glance_back_speed", 1.0)
 	ctx.pose = pose
 	var pose_view: RefCounted = VIEW.new()
 	pose_view.id = CATALOG.STANDING
@@ -1776,8 +1771,6 @@ func _check_view_writes() -> void:
 	check(near(float(player._pitch), 0.1, 0.0001),
 		"no kiss keeps the standing look pitch")
 	C._set_value("camera_pitch_deg", pitch_previous)
-	C._set_value("glance_back_speed", glance_previous)
-
 	root.remove_child(pony)
 	pony.free()
 	eyes.free()

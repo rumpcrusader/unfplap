@@ -153,11 +153,6 @@ static func kiss_lateral_offset(lean_side: float, kiss_side: float, amount: floa
 	return lerpf(lean, kiss, blend)
 
 
-## Multiplier-based glance-back speed. Higher speed means a shorter fade.
-static func glance_back_fade_for(speed: float) -> float:
-	return GLANCE_BACK_FADE / clampf(speed, 0.25, 3.0)
-
-
 ## Pure hip smoothing for tests: depth is the input, this only removes single-frame steps.
 static func hip_phase_step(current: float, depth_value: float, delta: float) -> float:
 	var alpha := 1.0 - exp(-delta / maxf(HIP_SMOOTH_S, 0.001))

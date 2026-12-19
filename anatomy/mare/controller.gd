@@ -141,7 +141,7 @@ func refresh_handle(value: Body) -> void:
 		return
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 	if coat != null:
 		coat.set_mesh(mesh, attach.skeleton)
 	if coat_line != null:
@@ -288,7 +288,7 @@ func _attach() -> void:
 	var current := handle()
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
-	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
+	placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 	shapes.set_mesh(mesh)
 	coat.set_mesh(mesh, attach.skeleton)
 	coat_line.setup(pony, placement)
@@ -367,12 +367,6 @@ func _missionary_place() -> bool:
 	return act_presented and _pose_trim == "missionary"
 
 
-## The cowgirl's own trim: the shell drops by the debug distance without the missionary pitch or
-## depth travel, and no other pose reads it.
-func _cowgirl_place() -> bool:
-	return act_presented and _pose_trim == "cowgirl"
-
-
 ## The outer-skin material trick is limited to the lying and riding poses, so the mesh cannot read
 ## through the coat there; the face-sit keeps its real inner-fold and clitoris colours.
 func _missionary_fold() -> bool:
@@ -389,7 +383,7 @@ func _bed_frame_value() -> Variant:
 
 func _apply_place() -> void:
 	if placement != null:
-		placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value(), _cowgirl_place())
+		placement.apply(_missionary_place(), _pose_depth(), _bed_frame_value())
 
 
 func _apply_material() -> void:
@@ -590,7 +584,7 @@ func wink_burst(count: int) -> void:
 ## Open the lips to the shaft's actual radius. The shape module converts world metres to mesh
 ## units and applies the hug padding.
 func set_grip(shaft_radius: float) -> void:
-	shapes.set_grip(shaft_radius, _missionary_place())
+	shapes.set_grip(shaft_radius)
 	_apply_body_coat()
 
 

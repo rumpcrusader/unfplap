@@ -1,26 +1,17 @@
 extends RefCounted
 ## The changelings queen's own wings in a standing act: her single insect-wing mesh is split into
-## a left and right clone so each side can lower to her sides and flutter, quickening through the
-## act and fastest at her climax. The clones share the original skin and material; the original is
-## hidden for the act and restored on release. The wing is skinned to her spine, so the hinge is
-## the mesh-space rest root and the skin carries the rotated wing with the body. A borrowed shape,
-## another body or a missing pack mesh is a quiet no-op.
-
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
+## a left and right clone so each side can lower to her sides. The clones share the original skin
+## and material; the original is hidden for the act and restored on release. The wing is skinned
+## to her spine, so the hinge is the mesh-space rest root and the skin carries the rotated wing
+## with the body. A borrowed shape, another body or a missing pack mesh is a quiet no-op.
 
 const ID := "chrysalis"
 const WING_SURFACE := "cq_Wings"
 const SPINE := "pony_spine3"
 ## The band around the innermost wing vertices that counts as the root.
 const ROOT_BAND := 0.01
-const READINESS_MAX := 100.0
-const CLIMAX_LEVEL := 0.999
 const LOWER_DEG := 40.0
-const FLUTTER_DEG := 2.45
 const LOWER_SECONDS := 1.6
-const HZ_LOW := 14.0
-const HZ_PEAK := 20.0
-const HZ_CLIMAX := 32.0
 const AXIS := Vector3(0.0, 0.0, 1.0)
 
 
@@ -42,7 +33,6 @@ var _root_positive := Vector3.ZERO
 var _rest_visible := true
 var _active := false
 var _entering := 0.0
-var _phase := 0.0
 ## The afterglow settle's duration, or a negative value while none is running.
 var _settle := -1.0
 var _settle_progress := 0.0
@@ -97,7 +87,6 @@ func attach(skeleton: Skeleton3D, identity_id: String) -> bool:
 	_rest_visible = was_visible
 	_active = true
 	_entering = 0.0
-	_phase = 0.0
 	_settle = -1.0
 	_settle_progress = 0.0
 	return true
@@ -108,9 +97,8 @@ func active() -> bool:
 	return _active
 
 
-## Lower and flutter the wings. `satisfaction` is the act's readiness on its own 0..100 scale; the
-## readiness part pins it at the maximum through the climax phase.
-func tick(delta: float, satisfaction: float) -> void:
+## Lower the wings to her sides.
+func tick(delta: float) -> void:
 	if not _active:
 		return
 	if not _live():
@@ -119,11 +107,7 @@ func tick(delta: float, satisfaction: float) -> void:
 	var step := maxf(delta, 0.0)
 	_entering = minf(1.0, _entering + step / LOWER_SECONDS)
 	var amount := smoothstep(0.0, 1.0, _entering)
-	var level := clampf(satisfaction / READINESS_MAX, 0.0, 1.0)
-	var hz := HZ_CLIMAX if level >= CLIMAX_LEVEL else lerpf(HZ_LOW, HZ_PEAK, level)
-	_phase += TAU * hz * step
-	var base := deg_to_rad(LOWER_DEG) * amount
-	_apply(base + _flutter(amount))
+	_apply(deg_to_rad(LOWER_DEG) * amount)
 
 
 ## Start the afterglow's return to the folded rest pose over `seconds`. Safe to repeat.
@@ -144,8 +128,7 @@ func afterglow_tick(delta: float) -> void:
 	_settle_progress = minf(1.0, _settle_progress + maxf(delta, 0.0) / _settle)
 	var remain := 1.0 - smoothstep(0.0, 1.0, _settle_progress)
 	var amount := smoothstep(0.0, 1.0, _entering)
-	var base := deg_to_rad(LOWER_DEG) * amount * remain
-	_apply(base + _flutter(amount * remain))
+	_apply(deg_to_rad(LOWER_DEG) * amount * remain)
 	if _settle_progress >= 1.0:
 		_restore()
 
@@ -250,13 +233,6 @@ func _clone(original: MeshInstance3D, side_mesh: ArrayMesh, material: Material,
 	clone.set_surface_override_material(0, material)
 	original.get_parent().add_child(clone)
 	return clone
-
-
-## The oscillation at its eased share of the lower; the switch leaves the lower without it.
-func _flutter(scale: float) -> float:
-	if not C.queen_wing_flutter:
-		return 0.0
-	return deg_to_rad(FLUTTER_DEG) * scale * sin(_phase)
 
 
 ## Rotate both clones around their own rest roots. Positive opens both wings down and out; the

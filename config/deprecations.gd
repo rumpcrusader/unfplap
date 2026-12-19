@@ -86,8 +86,6 @@ static var _rules: Array[Rule] = [
 		return {"presentation.missionary.size.canon.vulva_pitch_deg": float(value)}),
 	deprecated("presentation.missionary.vulva_depth_shift_mm").mapped(func(value: Variant) -> Dictionary:
 		return {"presentation.missionary.size.canon.vulva_depth_shift_mm": float(value)}),
-	deprecated("presentation.missionary.vulva_hug_mm").mapped(func(value: Variant) -> Dictionary:
-		return {"presentation.missionary.size.canon.vulva_hug_mm": float(value)}),
 	deprecated("presentation.missionary.head_clearance_mm").mapped(func(value: Variant) -> Dictionary:
 		return {"presentation.missionary.size.canon.head_clearance_mm": float(value)}),
 	deprecated("presentation.missionary.gaze_offset_mm").mapped(func(value: Variant) -> Dictionary:

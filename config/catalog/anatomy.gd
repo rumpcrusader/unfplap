@@ -187,11 +187,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		.with_unit("cm").with_step(0.5).with_scale(100.0).with_range(0.0, 10.0) \
 		.as_debug())
 
-	## Shows the vulva, anus and cock-tip markers during an act; it is a debug overlay.
-	out.append(TYPES.flag("debug_aim_points", "features.debug_aim_points",
-		"Show aim points", "Show the vulva, anus and cock-tip markers during an act.", ANATOMY, "") \
-		.as_debug())
-
 	## Collapses every loaded pony's tail; the small root cap pinned to her pelvis may remain.
 	out.append(TYPES.flag("debug_hide_tails", "debug_hide_tails", "Hide tails",
 		"Collapse every loaded pony's tail for debugging. The small tail root cap pinned to her pelvis may remain.", ANATOMY, "") \

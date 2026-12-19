@@ -64,11 +64,12 @@ authored shots too, its face contact targets her anus instead of the vulva openi
 thrust pitches the camera slightly up and forward in a licking motion while his head and neck
 follow the meter instead of his pelvis. Her head stays on the authored neck and neutral head
 instead of aiming the gaze, and a kiss turns the camera past her anus, two centimetres deeper and
-two higher. The face-sit winks once or twice at irregular three-to-five-second intervals. The face-sit
-also carries a light side sway and sinks onto his mouth at depth; the Face-sit sit debug setting
-controls that travel. The face-sit
-and the cowgirl take both W and S. Both keep their side shots and side lean off. The scene snapshot gives his spot and hers back at the exit; the view gives the
-camera's own local transform back, and the placement gives the eye line and the aim back before it.
+two higher. The face-sit winks once or twice at irregular three-to-five-second intervals. The
+face-sit also carries a light side sway and sinks onto his mouth at depth; the Face-sit section's
+Face-sit sit debug row controls that travel. The face-sit and the cowgirl take both W and S. Both
+keep their side shots and side lean off. The scene snapshot gives his spot and hers back at the
+exit; the view gives the camera's own local transform back, and the placement gives the eye line
+and the aim back before it.
 
 The internal cowgirl arrangement is a bed pose with its own file, authored asset and the shared
 bed helper. Anon is anchored on the bed; her pelvis takes the standing alignment vector with the
@@ -83,10 +84,10 @@ mouth before the gaze lands her neck and head; the Cowgirl Kiss lean debug setti
 lean. The kiss key still takes a centered
 kiss. It is reached by the debug pair edge from missionary, not by an offer. While the act is in a
 bed pose, Z walks the internal cycle Missionary → Cowgirl → Face-sit → Missionary; the hold-X auto
-layer keeps Z for its shape row while that layer is open. The anatomy placement
-trim follows the pose's `contact.trims`: the lying missionary trim, the cowgirl's own drop trim, or
-the sitting placement the face-sit uses. The bed fold colour stays on for the missionary and the
-cowgirl; the face-sit keeps the normal inner-fold and clitoris colours. The face-sit and cowgirl use
+layer keeps Z for its shape row while that layer is open. The anatomy placement trim follows the
+pose's `contact.trims`: the lying missionary trim or the sitting placement the face-sit uses. The
+bed fold colour stays on for the missionary and the cowgirl; the face-sit keeps the normal inner-fold
+and clitoris colours. The face-sit and cowgirl use
 the standing tail aside/up instead of the lying tail lay, so the tail clears the bed and the rump.
 
 A pose change is isolated: the authored transition carries its channels and the live settings

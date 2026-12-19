@@ -42,9 +42,9 @@ while the same foreleg pin keeps the hooves. An ordinary body keeps the stock po
 rear and hoof kiss rows are zeroed for the run and put back after; the act-level Beat is held for
 the whole kiss, so no unicorn sparkle reads as a spell. The game's kisser is inactive for the act's
 length, so the act feeds it his live mouth and face itself. The target is his lips, not his eye:
-the game's own mouth offset below the camera, moved by the presentation's extra mouth offsets. His
-view keeps the standing lean angle at the kiss; only the kiss's own yaw and travel move him toward
-her. Her lips come to his, so a taller form is met at his mouth instead of his eye.
+the game's own mouth offset below the camera. His view keeps the standing lean angle at the kiss;
+only the kiss's own yaw and travel move him toward her. Her lips come to his, so a taller form is met
+at his mouth instead of his eye.
 
 ## Bed
 

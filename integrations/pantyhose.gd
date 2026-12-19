@@ -54,11 +54,8 @@ var _game: Node
 ## The pack's version is fixed for a launch, so the readable-version check runs once while active.
 var _version_checked := false
 var _version_ok := false
-var _undress: bool
-var _bulge: bool
 ## The per-node cloth follower every worn node reads; it caches one pony's coat sample per pass.
 var _jiggle := GARMENT_JIGGLE.new()
-var _jiggle_enabled: bool
 var _hull_width: int
 var _hull_height: int
 var _hull_smoothing: int
@@ -141,9 +138,6 @@ func _exit_tree() -> void:
 ## Cache every setting this adapter reads. The settings change notification calls this on every
 ## edit; there is no per-frame settings read.
 func apply_live_settings() -> void:
-	_undress = C.pantyhose_undress
-	_bulge = C.pantyhose_bulge
-	_jiggle_enabled = C.pantyhose_jiggle
 	_hull_margin_mm = C.pantyhose_hull_margin_mm
 	_hull_min_margin_mm = C.pantyhose_hull_min_margin_mm
 	_show_hull = C.pantyhose_hull_show
@@ -155,7 +149,7 @@ func apply_live_settings() -> void:
 		_hull_height = height
 		_hull_smoothing = smoothing
 		_queue_rebuild()
-	if (not _bulge and not _jiggle_enabled) or not _mod_active_now():
+	if not _mod_active_now():
 		_restore_all()
 	if not _show_hull:
 		_free_overlay()
@@ -177,7 +171,7 @@ func _process(delta: float) -> void:
 		var anatomy := _anatomy()
 		if _scanning:
 			_discover_slice()
-		elif _mod_active_now() and (anatomy != null or _jiggle_enabled):
+		elif _mod_active_now():
 			_start_pass()
 			_discover_slice()
 		var mares: Variant = _game.get("mares")
@@ -198,10 +192,9 @@ func scan() -> void:
 		_hide_overlay()
 		return
 	var anatomy := _anatomy()
-	if anatomy != null or _jiggle_enabled:
-		_start_pass()
-		while _scanning:
-			_discover_slice()
+	_start_pass()
+	while _scanning:
+		_discover_slice()
 	_update_garments()
 	var mares: Variant = _game.get("mares")
 	if _show_hull and anatomy != null and mares is Array:
@@ -294,12 +287,9 @@ func _discover_pony(pony: Node3D, seen: Dictionary) -> void:
 
 
 ## The every-frame pass: the hull transform and every instance uniform follow the anatomy, and a
-## worn piece carries its pony's live flank wobble while the cloth-jiggle flag is on.
+## worn piece carries its pony's live flank wobble.
 func _update_garments() -> void:
 	if not is_instance_valid(_game) or not _mod_active_now():
-		_restore_all()
-		return
-	if not _bulge and not _jiggle_enabled:
 		_restore_all()
 		return
 	var anatomy := _anatomy()
@@ -316,7 +306,7 @@ func _update_garments() -> void:
 			_restore_if_applied(mesh_node)
 			continue
 		var surface: Variant = _surface(anatomy, pony) if anatomy != null else null
-		var visible: bool = _bulge and surface != null and bool(surface.visible())
+		var visible: bool = surface != null and bool(surface.visible())
 		var hull: Variant = null
 		var xform := Transform3D.IDENTITY
 		var line: COAT_FRAMES = null
@@ -328,13 +318,10 @@ func _update_garments() -> void:
 		_apply_node(mesh_node, pony as Node3D, hull, xform, line)
 
 
-## Gives the surfaces the compatibility override plus the lift values and, with the flag on, the
-## pony's wobble. Restores the node when neither is needed.
+## Gives the surfaces the compatibility override plus the lift values and the pony's wobble.
+## Restores the node when it cannot take the copied shader.
 func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Transform3D,
 		line: COAT_FRAMES) -> void:
-	if hull == null and not _jiggle_enabled:
-		_restore_if_applied(node)
-		return
 	var mesh := node.mesh
 	if mesh == null:
 		_restore_if_applied(node)
@@ -403,7 +390,7 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 			_margin_local(xform, _hull_min_margin_mm))
 	else:
 		node.set_instance_shader_parameter("hull_on", 0.0)
-	if _jiggle_enabled and _jiggle.sample(pony):
+	if _jiggle.sample(pony):
 		_jiggle.apply(node)
 		applied.jiggling = true
 	elif applied.jiggling:
@@ -535,7 +522,7 @@ static func _variant_of(shader: Shader) -> String:
 ## The act start: one `take_off` per worn kind, so dialogue records the undress; the body takes the
 ## kinds off through the wardrobe when that path cannot run.
 func act_started(body: Body) -> void:
-	if not _undress or not _mod_active_now():
+	if not _mod_active_now():
 		return
 	if not is_instance_valid(_game) or body == null or not body.live():
 		return

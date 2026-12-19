@@ -166,7 +166,7 @@ func _check_hole_target() -> void:
 	var shapes := SHAPES.new()
 	shapes.setup(host)
 	shapes.set_mesh(mesh)
-	shapes.set_grip(0.02, false)
+	shapes.set_grip(0.02)
 	check(shapes.hole_target() > 0.0, "the grip solves the hole target with no material")
 	shapes.clear_part()
 	check(is_zero_approx(shapes.hole_target()), "the part reset clears the hole target")

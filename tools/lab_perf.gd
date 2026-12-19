@@ -1493,8 +1493,6 @@ func _report() -> Dictionary:
 				"anatomy_oral": C.anatomy_oral,
 				"anatomy_holes": C.anatomy_holes,
 				"anatomy_fluid": C.anatomy_fluid,
-				"pantyhose_undress": C.pantyhose_undress,
-				"pantyhose_bulge": C.pantyhose_bulge,
 				"kissing_reactions": C.kissing_reactions,
 				"max_pony_climaxes": C.max_pony_climaxes,
 				"perf_mode": C.perf_mode,

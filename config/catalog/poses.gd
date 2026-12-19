@@ -44,13 +44,7 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Turn the act shot where it stands, so the pose can be inspected. The mouse stops driving thrust.",
 		POSES, "Missionary").as_debug())
 
-	## Face-sit-only sit travel: how far she sinks onto his mouth at full depth.
-	out.append(TYPES.num("facesit_sit_mm", "presentation.missionary.facesit_sit_mm",
-		"Face-sit sit",
-		"How far she sits down onto his mouth at full thrust.",
-		POSES, "Missionary").with_unit("mm").with_step(1.0).as_debug())
-
-	## Chooses which preset the six geometry rows below edit; the act always reads the pony
+	## Chooses which preset the geometry rows below edit; the act always reads the pony
 	## size the game is set to, not this row.
 	out.append(TYPES.choice("size_group", "presentation.missionary.size_group",
 		MISSIONARY_SIZES, MISSIONARY_SIZE_LABELS, "Size",
@@ -128,31 +122,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.num("vulva_depth_shift_mm_hoers",
 		"presentation.missionary.size.hoers.vulva_depth_shift_mm", "Vulva depth shift",
 		"Move the vulva vertically with the thrust: millimetres at 100% depth, easing in after 20%. Negative pushes it down.",
-		POSES, MISSIONARY_SIZE_GROUP).with_unit("mm").with_step(0.5).as_debug())
-
-	## Missionary-only cock-to-lip pad for the Canon preset, added on top of the global Vulva
-	## hug.
-	out.append(TYPES.num("missionary_vulva_hug_mm_canon",
-		"presentation.missionary.size.canon.vulva_hug_mm", "Hack: Vulva hug",
-		"Missionary-only pad between the cock and the vulva lips. Positive opens, negative grips; unclamped millimetres.",
-		POSES, MISSIONARY_SIZE_GROUP).with_unit("mm").with_step(0.5).as_debug())
-
-	## Missionary-only cock-to-lip pad for the mounting preset.
-	out.append(TYPES.num("missionary_vulva_hug_mm_mounting",
-		"presentation.missionary.size.mounting.vulva_hug_mm", "Hack: Vulva hug",
-		"Missionary-only pad between the cock and the vulva lips. Positive opens, negative grips; unclamped millimetres.",
-		POSES, MISSIONARY_SIZE_GROUP).with_unit("mm").with_step(0.5).as_debug())
-
-	## Missionary-only cock-to-lip pad for the same-height preset.
-	out.append(TYPES.num("missionary_vulva_hug_mm_same_height",
-		"presentation.missionary.size.same height.vulva_hug_mm", "Hack: Vulva hug",
-		"Missionary-only pad between the cock and the vulva lips. Positive opens, negative grips; unclamped millimetres.",
-		POSES, MISSIONARY_SIZE_GROUP).with_unit("mm").with_step(0.5).as_debug())
-
-	## Missionary-only cock-to-lip pad for the Hoers preset.
-	out.append(TYPES.num("missionary_vulva_hug_mm_hoers",
-		"presentation.missionary.size.hoers.vulva_hug_mm", "Hack: Vulva hug",
-		"Missionary-only pad between the cock and the vulva lips. Positive opens, negative grips; unclamped millimetres.",
 		POSES, MISSIONARY_SIZE_GROUP).with_unit("mm").with_step(0.5).as_debug())
 
 	## Camera clearance outside her live skull and muzzle for the Canon preset; zero turns the
@@ -302,12 +271,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		POSES, "Standing › Motion") \
 		.with_unit("cm").with_step(5.0).with_scale(100.0).as_debug())
 
-	## How fast a look-back glance eases in and out; it scales the standing camera blend.
-	out.append(TYPES.num("glance_back_speed",
-		"presentation.standing.glance_back_speed", "Glance-back speed",
-		"How fast a look-back glance eases in and out.", POSES, "Standing › Motion") \
-		.with_unit("×").with_step(0.05).with_range(0.25, 3.0).as_debug())
-
 	## Hinges his upper body at the hips; the pose reads its typed setting.
 	out.append(TYPES.num("torso_angle_deg", "presentation.standing.torso_angle_deg", "Anon torso lean",
 		"Hinge Anon's upper body forward over her; the lower body stays planted.", POSES,
@@ -332,21 +295,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	## Sideways kiss lean toward the shoulder side; the bed family uses its own constant instead.
 	out.append(TYPES.num("lean_side", "presentation.standing.kiss.lean_side",
 		"Kiss side lean", "Sideways kiss lean toward the shoulder side.", POSES, "Standing › Kiss") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
-
-	## Drop of Anon's mouth target at the kiss, in his body's frame.
-	out.append(TYPES.num("mouth_drop", "presentation.standing.kiss.mouth_drop",
-		"Kiss mouth down", "Anon's mouth target drop at the kiss.", POSES, "Standing › Kiss") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
-
-	## Forward offset of Anon's mouth target at the kiss.
-	out.append(TYPES.num("mouth_forward", "presentation.standing.kiss.mouth_forward", "Kiss mouth forward", "Anon's mouth target forward at the kiss.", POSES,
-		"Standing › Kiss") \
-		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
-
-	## Sideways offset of Anon's mouth target at the kiss.
-	out.append(TYPES.num("mouth_right", "presentation.standing.kiss.mouth_right",
-		"Kiss mouth right", "Anon's mouth target sideways at the kiss.", POSES, "Standing › Kiss") \
 		.with_unit("cm").with_step(0.5).with_scale(100.0).as_debug())
 
 	## Moves the smack contact up or down her cheek; negative goes lower.
@@ -402,13 +350,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Keep her forehooves at their authored spots while she rides. Off lets the forelegs follow her chest.",
 		POSES, "Cowgirl").as_debug())
 
-	## Cowgirl-only vulva drop: a world-vertical shift of the anatomy shell while the ride runs.
-	out.append(TYPES.num("cowgirl_vulva_drop_mm", "presentation.cowgirl.vulva_drop_mm",
-		"Vulva drop",
-		"Lower or raise the vulva mesh only while the cowgirl act runs. Signed, unclamped millimetres.",
-		POSES, "Cowgirl") \
-		.with_unit("mm").with_step(1.0).as_debug())
-
 	## Cowgirl-only palm elevation: the fingers rest this far up from the horizontal.
 	out.append(TYPES.num("cowgirl_palm_angle_deg", "presentation.cowgirl.palm_angle_deg",
 		"Palm angle",
@@ -443,4 +384,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Cock angle",
 		"Tilt Anon's cock toward his head around its base in the cowgirl pose.",
 		POSES, "Cowgirl").with_unit("°").with_step(1.0).with_range(-45.0, 45.0).as_debug())
+
+	## Face-sit-only sit travel: how far she sinks onto his mouth at full depth.
+	out.append(TYPES.num("facesit_sit_mm", "presentation.missionary.facesit_sit_mm",
+		"Face-sit sit",
+		"How far she sits down onto his mouth at full thrust.",
+		POSES, "Face-sit").with_unit("mm").with_step(1.0).as_debug())
 	return out

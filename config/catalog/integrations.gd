@@ -22,7 +22,7 @@ const ENTRIES := {
 		"mod_name": "Pantyhose & Panties",
 		"author": "mitty",
 		"verified_version": "0.1.2",
-		"features": ["pantyhose_undress", "pantyhose_bulge", "pantyhose_jiggle"],
+		"features": [],
 	},
 }
 
@@ -35,33 +35,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 	out.append(TYPES.flag("kissing_reactions", "features.kissing_reactions",
 		"Use Kissing reactions",
 		"Play the Kissing mod's horn, wing and earth-pony reactions during the act.",
-		INTEGRATIONS, ""))
-
-	## Holds the changelings queen's lowered own wings still when off; the lower and the
-	## afterglow settle stay.
-	out.append(TYPES.flag("queen_wing_flutter", "features.queen_wing_flutter",
-		"Queen wing flutter",
-		"Flutter the changelings queen's lowered wings during the standing act. Off lowers them without the tremble.",
-		INTEGRATIONS, "").as_debug())
-
-	## Takes her panties and pantyhose off when an act starts and leaves her undressed
-	## afterwards.
-	out.append(TYPES.flag("pantyhose_undress", "features.pantyhose_undress",
-		"Take them off for acts",
-		"Remove her panties and pantyhose when an act starts; she stays undressed afterwards.",
-		INTEGRATIONS, ""))
-
-	## Lifts the worn cloth over the anatomy instead of letting it poke through; the world
-	## adapter caches it on a settings edit.
-	out.append(TYPES.flag("pantyhose_bulge", "features.pantyhose_bulge",
-		"Lift the cloth over the anatomy",
-		"Lift the worn panties and pantyhose over the anatomy instead of letting it poke through.",
-		INTEGRATIONS, ""))
-
-	## Carries a smack's rump wobble into her worn panties and pantyhose.
-	out.append(TYPES.flag("pantyhose_jiggle", "features.pantyhose_jiggle",
-		"Jiggle the cloth",
-		"Carry a smack's rump wobble into her worn panties and pantyhose.",
 		INTEGRATIONS, ""))
 
 	## Depth-field cells across the anatomy width; more is smoother and costs a one-time

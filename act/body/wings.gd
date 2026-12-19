@@ -64,7 +64,7 @@ var _wing_return_done := false
 var _wing_return_progress := 0.0
 var _wing_return_from_tuck := 0.0
 var _wing_return_from_half := 0.0
-## The integration's own-mesh flutter; null while the act drives the game wing node.
+## The integration's own-mesh wings; null while the act drives the game wing node.
 var _custom: CustomWings = null
 var _custom_tried := false
 
@@ -105,7 +105,7 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float,
 	if body == null or not body.live():
 		return
 	if family == "standing" and _ensure_custom():
-		_custom.tick(delta, satisfaction)
+		_custom.tick(delta)
 		return
 	if not _winged:
 		return

@@ -247,7 +247,6 @@ func _check_face_contact() -> void:
 		"the face contact relaxes the shell")
 	check(stage.opening().is_equal_approx(mare.anus_now),
 		"the face contact targets her anus instead of the vulva opening")
-	check(stage.debug_targets_anus(), "the face contact reports the anus target to debug")
 	check(stage.vulva_point().is_equal_approx(mare.vulva_now),
 		"the face contact publishes her vulva point")
 	check(stage.anus_point().is_equal_approx(mare.anus_now),

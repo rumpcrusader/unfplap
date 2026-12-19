@@ -1,5 +1,5 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
-## The Characters form: the teat-size row in its approved place.
+## The Characters form: the teat-size row in its approved place and the one permission row.
 ##
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/config/test_ui_characters.gd
@@ -36,6 +36,10 @@ func _check_characters_form() -> void:
 		"Teat size follows Neglect tolerance")
 	check(touch_index >= 0 and teat_index < touch_index,
 		"Teat size comes before the touch rows")
+	check(labels.has("Okay with"), "the form draws the permission row")
+	check(not labels.has("Takes part in"), "consent and participation share one row")
+	for option: String in ["Public", "Anal", "Oral", "Acts", "Anatomy"]:
+		check(labels.has(option), "the permission row offers %s" % option)
 	list.free()
 
 

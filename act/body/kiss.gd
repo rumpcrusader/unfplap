@@ -12,10 +12,7 @@ const PoseTypes := preload("../../poses/types.gd")
 const Hold := preload("../hold.gd")
 const Body := preload("../../body/body.gd")
 const PlayerBody := preload("../../body/player_body.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
-
-## The stock kisser's lip offset under his eye, at the reference height. The standing settings add
-## to it.
+## The stock kisser's lip offset under his eye, at the reference height.
 const KISS_MOUTH_DROP_M := 0.07
 const KISS_MOUTH_FORWARD_M := 0.02
 ## The stock pose's side hold: effectively forever, so its own side switch cannot fire mid-kiss.
@@ -72,12 +69,6 @@ func _init(body_in: Body, pony_id_in: String, pose: PoseTypes.Pose, hold: Hold,
 	_pose = pose
 	_hold = hold
 	_player = player
-
-
-## The live pose family from the pose view; empty outside a built pose.
-func _pose_family() -> String:
-	var pose_view: Variant = _pose.view() if _pose != null else null
-	return str(pose_view.family) if pose_view != null else ""
 
 
 ## The session calls this at the retarget seam. The active kiss, the shown latch and the stock rows
@@ -201,18 +192,9 @@ func _kiss_height_scale() -> float:
 	return reads.anon_height_scale
 
 
-## Anon's lips: the base game's own mouth offset from the camera origin, plus the standing
-## presentation's additional offsets. The shipped zeros therefore mean "no extra offset", not
-## "aim at his eye".
+## Anon's lips: the base game's own mouth offset from the camera origin, not his eye.
 func _kiss_mouth_offset() -> Vector3:
-	var drop := KISS_MOUTH_DROP_M
-	var forward := KISS_MOUTH_FORWARD_M
-	var right := 0.0
-	if _pose_family() == "standing":
-		drop += C.mouth_drop
-		forward += C.mouth_forward
-		right = C.mouth_right
-	return Vector3(right, -drop, -forward) * _kiss_height_scale()
+	return Vector3(0.0, -KISS_MOUTH_DROP_M, -KISS_MOUTH_FORWARD_M) * _kiss_height_scale()
 
 
 func _apply_kiss_forelegs() -> void:

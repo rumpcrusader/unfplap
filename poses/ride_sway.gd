@@ -349,8 +349,8 @@ func _solve_legs(sk: Skeleton3D) -> void:
 func debug_rows() -> Array[String]:
 	var out: Array[String] = []
 	out.append("ride shift=%.3f wanted=%s" % [_shift.length(), str(_wanted)])
-	out.append("cowgirl vulva_drop=%.1fmm palm=%.1f° cock=%.1f°" % [
-		C.cowgirl_vulva_drop_mm, C.cowgirl_palm_angle_deg, C.cowgirl_cock_pitch_deg])
+	out.append("cowgirl palm=%.1f° cock=%.1f°" % [
+		C.cowgirl_palm_angle_deg, C.cowgirl_cock_pitch_deg])
 	out.append("cowgirl anon_lift=%.1fmm kiss_lean=%.1f°" % [
 		C.cowgirl_anon_lift_mm, C.cowgirl_kiss_lean_deg])
 	var sk := get_skeleton()

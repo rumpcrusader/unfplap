@@ -9,7 +9,6 @@ const BODY := preload("res://mods/unfplap/body/body.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const MOTION := preload("res://mods/unfplap/shared/motion.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
-static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const PONY_ID := "kiss_mare"
 
@@ -33,23 +32,17 @@ func run() -> void:
 	finish()
 
 
-## The stock kiss is fed Anon's lips: the game's own offset below the camera plus the standing
-## presentation's extra offsets. The shipped zeros must not turn the target back into his eye.
+## The stock kiss is fed Anon's lips: the game's own offset below the camera. The fixed offset
+## must not turn the target back into his eye.
 func _check_mouth_offset() -> void:
 	var pose := FAKE_POSE.FakePose.new()
 	var kiss := KISS.new(null, PONY_ID, null, null, null)
 	kiss.set("_pose", pose)
 	kiss.reads.anon_height_scale = 1.2
-	var drop_previous := C.mouth_drop
-	var forward_previous := C.mouth_forward
-	var right_previous := C.mouth_right
-	C._set_value("mouth_drop", 0.03)
-	C._set_value("mouth_forward", 0.01)
-	C._set_value("mouth_right", 0.04)
 	pose.handle.family = "standing"
 	var standing: Vector3 = kiss.call("_kiss_mouth_offset")
-	check(standing.is_equal_approx(Vector3(0.04, -(0.07 + 0.03), -(0.02 + 0.01)) * 1.2),
-		"the standing kiss targets the lips plus the presentation offsets")
+	check(standing.is_equal_approx(Vector3(0.0, -0.07, -0.02) * 1.2),
+		"the standing kiss targets the fixed mouth offset")
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(1.0, 2.0, 3.0)
@@ -58,12 +51,8 @@ func _check_mouth_offset() -> void:
 	check(target.is_equal_approx(camera.global_position + camera.global_basis * standing),
 		"the stock kiss target is his mouth, not the camera origin")
 	pose.handle.family = "bed"
-	check((kiss.call("_kiss_mouth_offset") as Vector3).is_equal_approx(
-		Vector3(0.0, -0.07, -0.02) * 1.2),
-		"a non-standing kiss keeps the fixed mouth offset")
-	C._set_value("mouth_drop", drop_previous)
-	C._set_value("mouth_forward", forward_previous)
-	C._set_value("mouth_right", right_previous)
+	check((kiss.call("_kiss_mouth_offset") as Vector3).is_equal_approx(standing),
+		"a non-standing kiss keeps the same fixed mouth offset")
 	root.remove_child(camera)
 	camera.free()
 

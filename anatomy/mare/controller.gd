@@ -666,7 +666,9 @@ func wink_burst(count: int) -> void:
 ## units and applies the hug padding.
 func set_grip(shaft_radius: float) -> void:
 	shapes.set_grip(shaft_radius)
+	PERF.begin("act_shell_grip_coat")
 	_apply_body_coat()
+	PERF.end("act_shell_grip_coat")
 
 
 func set_fill(fill: float) -> void:

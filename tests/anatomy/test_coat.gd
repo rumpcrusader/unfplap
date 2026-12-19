@@ -10,6 +10,7 @@ const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
 const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
 const BODY_RIG := preload("res://mods/unfplap/shared/body_rig.gd")
 const COAT := preload("res://mods/unfplap/anatomy/mare/coat/deform.gd")
+const COAT_DEFORM := preload("res://mods/unfplap/shaders/body_coat_deform.gdshaderinc")
 const COAT_PATCH := preload("res://mods/unfplap/anatomy/mare/coat/patch.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -437,6 +438,8 @@ func run() -> void:
 			"the patch cuts the coat inside the vulva opening")
 		check(patched.code.contains("res://addons/cel-shader/includes/base-cel-shader.gdshaderinc"),
 			"the patch makes the cel includes absolute")
+	check(COAT_DEFORM.code.contains("abs(depth) > body_coat_vulva_reach"),
+		"the vulva cut is bounded along the opening axis")
 	var no_fragment := Shader.new()
 	no_fragment.code = "shader_type spatial;\n" \
 		+ "#include \"res://world/characters/hybrid_mare/flank_jiggle.gdshaderinc\"\n" \
@@ -548,6 +551,8 @@ func run() -> void:
 	near_coat.call("_apply_uniforms")
 	check(palette.get_shader_parameter("body_coat_vulva_scale") is float,
 		"the poll publishes the vulva scale")
+	check(palette.get_shader_parameter("body_coat_vulva_reach") is float,
+		"the poll publishes the vulva deform reach the cut bounds against")
 	palette.set_shader_parameter("body_coat_vulva_scale", 42.0)
 	near_coat.call("_apply_uniforms")
 	check(is_equal_approx(float(palette.get_shader_parameter("body_coat_vulva_scale")), 42.0),

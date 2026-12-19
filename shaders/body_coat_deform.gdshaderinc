@@ -62,19 +62,24 @@ float body_coat_still_mask(vec3 vertex, vec3 centre, float radius) {
 	return smoothstep(1.0 - fade, 1.0, length(q));
 }
 
-// True when a front-facing coat fragment falls inside the vulva lip band's rim profile. Her far
-// side is kept by facing, not by a depth plane: the open band reaches further up and down than
-// any fixed depth window covered, so the body surface behind it used to survive and show through.
+// True when a front-facing coat fragment falls inside the vulva lip band's rim profile. The rim
+// is a projection, so without a bound along the opening axis any rear-facing surface lined up
+// with it (a lowered neck) is cut too; the cut stays inside the deform's reach around the opening
+// plane, which still spans the coat behind the open band. Her far side is kept by facing.
 bool body_coat_vulva_cut(vec3 vertex, vec3 normal) {
 	if (body_coat_vulva_hole_open < 0.5) {
 		return false;
 	}
 	vec3 d = vertex - body_coat_vulva_centre;
 	vec3 out_axis = normalize(body_coat_vulva_out);
+	float depth = dot(d, out_axis);
+	if (abs(depth) > body_coat_vulva_reach) {
+		return false;
+	}
 	if (dot(normalize(normal), out_axis) <= 0.05) {
 		return false;
 	}
-	vec3 lateral = d - out_axis * dot(d, out_axis);
+	vec3 lateral = d - out_axis * depth;
 	vec3 up_projected = vec3(0.0, 1.0, 0.0)
 		- out_axis * dot(vec3(0.0, 1.0, 0.0), out_axis);
 	vec3 up_axis = normalize(up_projected);

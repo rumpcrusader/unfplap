@@ -82,26 +82,19 @@ func end_act() -> void:
 
 ## The game's talk turn is the one interaction channel: no new key and no picker. Readiness
 ## scores the same turn; this reads it for the source's own words.
-func player_line_tick(director: Node) -> void:
-	if not reads.active or director == null:
+func player_line_tick(director: WORLD.Director) -> void:
+	if not reads.active or director == null or not director.present():
 		return
-	var turn := _talk_turn(director)
+	var turn := director.turn_id()
 	if turn == talk_turn:
 		return
 	talk_turn = turn
-	var text := str(director.get("_player_text")).strip_edges()
+	var text := director.player_text()
 	if text.is_empty():
 		return
 	if reads.score_talk.is_valid():
 		reads.score_talk.call(text)
 	_on_player_line(text)
-
-
-func _talk_turn(director: Node) -> int:
-	if director == null:
-		return -1
-	var value: Variant = director.get("_turn_id")
-	return int(value) if value != null else -1
 
 
 ## One player line during a live act. A pending shape offer consumes a named adult mare; a

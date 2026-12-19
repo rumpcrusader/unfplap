@@ -206,47 +206,29 @@ static func posture_ok(body: Node3D, handle: Body, pose: String) -> bool:
 
 
 ## Anon's side: free to act, and for a bed pose, beside the same bed with the source's own seat
-## condition. The cradle's condition is his carry. A visible cursor reads as a menu owning the input,
-## exactly as the rest of the mod.
+## condition. The cradle's condition is his carry. The shared player busy read covers the desktop
+## action gates and the mod-side flight, swim, menu, carry and case rules; the cradle lifts only
+## the carry hold because its own carry is the source.
 static func player_ok(body: Node3D, handle: Body, pose: String, source: String, bed: Node3D) -> bool:
 	if not WORLD.ready():
 		return false
-	var rig := WORLD.player_rig()
-	if not is_instance_valid(rig):
+	var player := PlayerBody.bound()
+	if not is_instance_valid(player.rig()):
 		return false
-	if rig.get("controls_locked") == true:
-		return false
-	if rig.get("flying") == true:
-		return false
-	var wing: Variant = rig.get("wing_flight")
-	if wing != null and bool(wing.get("active")):
-		return false
-	if bool(rig.get_meta("knocked_down", false)):
-		return false
-	var swimming: Variant = rig.get("swimming")
-	if swimming != null and bool(swimming.get("active")):
-		return false
-	if DisplayServer.get_name() != "headless" and not WORLD.headset_view() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		return false
-	var inventory := WORLD.inventory()
-	if inventory.held_count() > 0:
-		return false
-	if not inventory.holding_case().is_empty():
+	if not player.busy_reason(source == CRADLE).is_empty():
 		return false
 	if not pose_ok(pose, source):
 		return false
-	var seat: Variant = rig.get("seat")
 	if _is_standing(pose):
-		return seat == null
+		return player.seat() == null
 	if source == CRADLE:
 		# He stands with her in his arms; the start lays her on the bed and frees the carry.
-		return not PlayerBody.bound().is_pony() and carried_ok(body, handle)
+		return not player.is_pony() and carried_ok(body, handle)
 	if source == "bed_side":
-		if seat == null:
+		if player.seat() == null:
 			return false
-		var rest: Variant = rig.get("_couch_rest")
-		if rest != null and is_instance_valid(rest) and float(rest.get("amount")) < 0.99:
+		var rest_amount := player.couch_rest_amount()
+		if not is_nan(rest_amount) and rest_amount < 0.99:
 			return false
 		return WORLD.player_beside_bed(bed)
 	if source == "already_lying":
@@ -324,17 +306,9 @@ static func conversation_ok(body: Node3D) -> bool:
 
 ## True while the body reports an active cuddle marker or a live session.
 static func cuddle_active(body: Node3D) -> bool:
-	if body.has_meta("cuddle_active"):
-		return true
-	if not body.has_meta("cuddle_session"):
+	if not is_instance_valid(body):
 		return false
-	var session: Variant = body.get_meta("cuddle_session")
-	if session == null or not is_instance_valid(session):
-		return false
-	if bool(session.get("enabled")):
-		return true
-	var blend: Variant = session.get("blend")
-	return blend != null and float(blend) > 0.01
+	return Body.of(body).cuddling()
 
 
 static func source_allowed(pose: String, source: String) -> bool:

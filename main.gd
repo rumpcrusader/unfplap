@@ -25,6 +25,7 @@ const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const DEBUG := preload("res://mods/unfplap/debug/api.gd")
 const API := preload("res://mods/unfplap/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("main")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -112,10 +113,10 @@ func _ready() -> void:
 
 
 ## The provider form must be stored before the roster's scan creates the anatomy node. The anatomy
-## node presents the identity handle itself when it is ready. The game's player body is named
-## PlayerPony and is never a mare.
+## node presents the identity handle itself when it is ready. The player's own pony belongs to the
+## live PonyForm, never a mare.
 func _on_pony(pony: Node) -> void:
-	if not is_instance_valid(pony) or pony.name == "PlayerPony":
+	if not is_instance_valid(pony) or PLAYER_BODY.is_player_pony(pony):
 		return
 	body_change.notify_body_ready(pony as Node3D)
 

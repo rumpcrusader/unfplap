@@ -748,8 +748,13 @@ func _pack_shape(pony: Node, mod: Node) -> String:
 ## The copied pony's id from the pack's own geometry variant, or "".
 func _shape_of(pony: Node) -> String:
 	var variant := str(pony.get_meta("geometry_variant", ""))
-	return PONY_ID.original_id(variant.trim_prefix(SHAPE_PREFIX).strip_edges()) \
-		if variant.begins_with(SHAPE_PREFIX) else ""
+	if not variant.begins_with(SHAPE_PREFIX):
+		return ""
+	var shape := variant.trim_prefix(SHAPE_PREFIX).strip_edges()
+	var separator := shape.find("|")
+	if separator >= 0:
+		shape = shape.substr(0, separator).strip_edges()
+	return PONY_ID.original_id(shape)
 
 
 ## The body the pack is acting through, by its identity. "" while she has no body.

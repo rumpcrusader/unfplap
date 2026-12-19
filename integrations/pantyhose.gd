@@ -561,25 +561,15 @@ static func _worn_hosiery(worn: Array[String]) -> Array[String]:
 ## The `take_off` action her own reply would use, so its outcome reaches her prompt. False when
 ## it cannot run or the pieces survive, and the caller then takes the direct path.
 func _take_off_action(body: Body, kinds: Array[String]) -> bool:
-	var tree := get_tree()
-	if tree == null:
+	if not is_inside_tree():
 		return false
-	var director: Node = tree.get_first_node_in_group("conversation_director")
-	if director == null:
+	var director := WORLD.director()
+	if not director.present() or not director.has_action_executor(body.id()):
 		return false
-	var coordinator: Variant = director.get("actions")
-	if not coordinator is Node or not is_instance_valid(coordinator) \
-			or not (coordinator as Node).has_method("commit"):
-		return false
-	var executors: Variant = coordinator.get("executors")
-	if not executors is Dictionary or not (executors as Dictionary).has(body.id()):
-		return false
-	var turn_value: Variant = director.get("_turn_id")
-	var turn: int = int(turn_value) if turn_value is int else 0
 	var actions: Array = []
 	for kind: String in kinds:
 		actions.append({"id": "undress_" + kind, "type": "take_off", "kind": kind})
-	var error := str(coordinator.call("commit", body.id(), actions, {}, turn))
+	var error := director.commit_action(body.id(), actions, director.action_turn())
 	if not error.is_empty():
 		return false
 	return _worn_hosiery(body.worn()).is_empty()

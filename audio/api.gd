@@ -100,12 +100,6 @@ func _on_config_changed() -> void:
 		handle._on_voice_setting()
 
 
-func _director() -> Node:
-	if not is_inside_tree():
-		return null
-	return get_tree().get_first_node_in_group("conversation_director")
-
-
 ## The per-act handle the act modules call: her cues, her breath and the Ponese mute. It no-ops
 ## without the audio service, which is a suite's construction.
 class ActAudio extends RefCounted:
@@ -214,14 +208,14 @@ class ActAudio extends RefCounted:
 	func vocal() -> void:
 		if not _open or _world == null or _vocal_cooldown > 0.0:
 			return
-		var director := _world._director()
-		if director == null or WORLD.director().speaking() or not is_instance_valid(_pony):
+		var director := WORLD.director()
+		if not director.present() or director.speaking() or not is_instance_valid(_pony):
 			return
-		var vocal_node: Variant = director.get("vocal")
-		if not vocal_node is Node:
+		var vocal_node := director.vocal()
+		if vocal_node == null:
 			return
 		VOCAL.prune_freed(vocal_node, _id)
-		if WORLD.director().play_vocal(vocal_node, _id, "m", _pony, CATALOGUE.VOCAL_DB):
+		if director.play_vocal(vocal_node, _id, "m", _pony, CATALOGUE.VOCAL_DB):
 			_vocal_cooldown = CATALOGUE.VOCAL_COOLDOWN_S
 
 	## The base game's soft kiss at her snout, for the oral turn's idle timer.

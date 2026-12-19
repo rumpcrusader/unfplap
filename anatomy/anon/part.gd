@@ -184,7 +184,6 @@ func _apply_material() -> void:
 	mat.set_shader_parameter("normal_texture", load(NRM_PATH))
 	_mesh.set_surface_override_material(0, mat)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	PlayerBody.bound().exclude_from_outline(_mesh)
 
 
 func _apply_ready() -> void:

@@ -62,7 +62,9 @@ A bed view binds whichever rest-family node holds the row a member reads: the be
 bedding and the stock rest, the couch or rest it belongs to for the seats and guest entries, one of
 its seats for the exit floor, and the seating system for a pony's seating phase. Each call passes
 the other nodes it needs — the seat it asks about, the pony, the body stepping off — because they
-are not the receiver.
+are not the receiver. The managed rest release asks the seating system's public phase before it
+takes a rest, and keeps the base calls that have no public release or finish-guest entry point in
+isolated adapters.
 
 A navigator view binds her navigator child, or the navigator itself when a caller recorded it, so
 the ledger that took a lease at claim time keeps its reads and writes even after the pony read is
@@ -72,7 +74,11 @@ through here, with no claim, reassignment or release of its own.
 ## The other views
 
 The director view is the one view bound to two nodes: the director itself and the bound world's
-context, which answers the impressions and the journal. The inventory view binds the inventory node,
+context, which answers the impressions and the journal. It carries the director's public
+conversation surface — its transcript and reply signals, floor and participant state, authored-line
+delivery and cancellation, and action commits — and keeps every polled field the base exposes no
+public getter for behind the view, so callers never poll the director node themselves. Every
+pony-keyed call translates the mod's stable ids to the game's spelling. The inventory view binds the inventory node,
 while the store a slot row reads and the bar a visibility call asks about are passed. The menu view
 binds the world root for the named panels. The sound view has no bound receiver: it passes an
 owner's catalogue and spatial event playback to the game's bounded interaction-sound mixer. The

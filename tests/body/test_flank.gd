@@ -39,6 +39,7 @@ class FakeFlankTouch extends FLANK_TOUCH:
 ## The touch body's hull sync and its live entry table.
 class FakeTouchBody extends TOUCH_BODY:
 	var synced: Array[int] = []
+	var entry_calls := 0
 
 	func _ready() -> void:
 		set_process(false)
@@ -46,6 +47,10 @@ class FakeTouchBody extends TOUCH_BODY:
 
 	func _unprofiled_sync(rig: int, _all: bool) -> void:
 		synced.append(rig)
+
+	func entries() -> Array:
+		entry_calls += 1
+		return _entries
 
 	func nearest(point: Vector3) -> Dictionary:
 		return {"point": point}
@@ -133,6 +138,7 @@ func _check_touch() -> void:
 	view.sync(2)
 	check_eq(touch.synced, [2], "the hull sync reaches the touch body")
 	check_eq(view.touch_entries(), touch._entries, "the live hull table is read")
+	check_eq(touch.entry_calls, 1, "the hull table is read through the public entries op")
 	var near := view.touch_nearest(Vector3.ONE)
 	check_eq(near.get("point"), Vector3.ONE, "the nearest hull read reaches the touch body")
 	touch.free()

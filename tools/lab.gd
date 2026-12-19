@@ -21,7 +21,6 @@ extends Node
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
-const GAME_IDS := preload("res://world/names/id_alias.gd")
 const PANEL := preload("res://mods/unfplap/tools/lab_panel.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tools/lab")
@@ -76,7 +75,7 @@ const SETUP_ACTIONS := [
 	"skip the arrival tutorial when it is active",
 	"skip generated house furnishing before the loading wait",
 	"restrict population to the eight test ponies (memory only)",
-	"assign any missing test pony to Ponyville before spawning",
+	"assign any missing test pony to Horseville before spawning",
 	"lift Max nearby ponies to Unlimited for the loading screen, then restore it",
 	"place any far-off test pony's spawn at the library",
 	"despawn any other resident already live in the world",
@@ -184,10 +183,10 @@ func _skip_arrival_tutorial() -> void:
 	if stage not in ["wake", "tutorial", "found"]:
 		return
 	print("[unfplap test] skipping arrival stage=%s" % stage)
-	if arrival.has_method("_skip_opening"):
-		await arrival.call("_skip_opening")
-	else:
-		arrival.call("_finish")
+	if arrival.has_method("skip_to_free_home"):
+		await arrival.call("skip_to_free_home")
+	elif arrival.has_method("end_opening"):
+		arrival.call("end_opening")
 
 
 ## The player's "Max nearby ponies" setting caps the loading screen too, so a value of four leaves
@@ -199,25 +198,33 @@ func _lift_nearby_cap() -> void:
 	_old_nearby = int(_settings.get_value("ponies/max_nearby"))
 	if _old_nearby == 0:
 		return
-	var values: Variant = _settings.get("_values")
-	if values is Dictionary:
-		(values as Dictionary)["ponies/max_nearby"] = 0
+	if _set_nearby_cap_in_memory(0):
 		print("[unfplap test] nearby cap lifted from %d to unlimited for the loading screen" % _old_nearby)
 
 
 func _restore_nearby_cap() -> void:
 	if _old_nearby < 0 or not is_instance_valid(_settings):
 		return
-	var values: Variant = _settings.get("_values")
-	if values is Dictionary:
-		(values as Dictionary)["ponies/max_nearby"] = _old_nearby
+	_set_nearby_cap_in_memory(_old_nearby)
 	_old_nearby = -1
+
+
+## Adapter over Settings' private in-memory map: the public set_value persists the choice to
+## settings.cfg, and the game has no public in-memory-only setter (upstream gap). The lab lifts
+## and restores the cap for this session without overwriting the player's saved value.
+func _set_nearby_cap_in_memory(value: int) -> bool:
+	var values: Variant = _settings.get("_values")
+	if not values is Dictionary:
+		return false
+	(values as Dictionary)["ponies/max_nearby"] = value
+	return true
 
 
 ## Keep only the test ponies in this session's population config, before the loading screen
 ## starts spawning the rest. A test pony that the world's config does not list is assigned to
-## Ponyville here, because membership in TEST_IDS alone never spawns anybody. The edit is in
-## memory only; population.json is not saved.
+## Horseville here, because membership in TEST_IDS alone never spawns anybody. The edit is in
+## memory only; population.json is not saved. Adapter over the population config's private
+## `config.assignments`: the game exposes no public assignment setter (upstream gap).
 func _restrict_population() -> void:
 	if _population_restricted or not is_instance_valid(game):
 		return
@@ -233,10 +240,10 @@ func _restrict_population() -> void:
 		var game_id := PONY_ID.game_id(id)
 		if (assignments as Dictionary).has(game_id):
 			continue
-		(assignments as Dictionary)[game_id] = GAME_IDS.canon_id("ponyville")
+		(assignments as Dictionary)[game_id] = "horseville"
 		added.append(id)
 	if not added.is_empty():
-		print("[unfplap test] population assigned %s to ponyville" % ", ".join(PackedStringArray(added)))
+		print("[unfplap test] population assigned %s to horseville" % ", ".join(PackedStringArray(added)))
 	var removed: Array[String] = []
 	for id: Variant in (assignments as Dictionary).keys():
 		if TEST_IDS.has(PONY_ID.original_id(str(id))):
@@ -253,7 +260,8 @@ func _restrict_population() -> void:
 ## A test pony whose home point sits outside the 240 m activation radius never spawns, because
 ## the loading screen only brings out nearby candidates. Put her saved row at the library front
 ## with a fresh resume marker so the game's own spawn path places her there; the lab moves her
-## into the row afterwards.
+## into the row afterwards. Adapter over the population's private spawn rows: the game exposes no
+## public spawn-row write (upstream gap); memory only.
 func _place_missing_test_spawns(population: Variant) -> void:
 	if not is_instance_valid(population):
 		return
@@ -280,7 +288,7 @@ func _place_missing_test_spawns(population: Variant) -> void:
 		var distance := _flat_distance(where, origin) if where.is_finite() else INF
 		if distance < reach - 5.0:
 			continue
-		(saved as Dictionary)[game_id] = {"region": GAME_IDS.canon_id("ponyville"), "position": at,
+		(saved as Dictionary)[game_id] = {"region": "horseville", "position": at,
 			"rotation": Vector3.ZERO, "resume": {}}
 		print("[unfplap test] %s spawn placed at the library; her home was %.0f m away" % [
 			id, distance])
@@ -337,6 +345,8 @@ func _trim_generated_furnishing() -> void:
 
 ## A late filter can still leave a non-test pony already out. Retire those through the game's
 ## own despawn path after loading, then pause population so the streamer cannot bring them back.
+## Adapter over `game._despawn_resident` and the population live map: the game exposes no public
+## despawn hook (upstream gap).
 func _prune_population() -> void:
 	var population: Variant = game.get("population") if is_instance_valid(game) else null
 	if not is_instance_valid(population):

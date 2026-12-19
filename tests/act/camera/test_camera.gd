@@ -191,6 +191,7 @@ class FakeKissSession extends SESSION:
 
 ## A form driver with its own view limit.
 class FakeForm extends Node:
+	var rig: Variant = null
 	var clamps := 0
 
 	func clamp_view() -> void:
@@ -1584,6 +1585,7 @@ func _check_view_writes() -> void:
 	var secondary := FakeSecondary.new()
 	pony.secondary = secondary
 	var form := FakeForm.new()
+	form.rig = player
 	root.add_child(form)
 	var pose := FakePosePart.new()
 
@@ -1629,10 +1631,10 @@ func _check_view_writes() -> void:
 	view.call("clamp_look")
 	check(player._pitch == null, "a rig without a pitch takes no look clamp")
 	player._pitch = 0.0
-	player.form_driver = form
+	form.add_to_group("player_pony_form")
 	view.call("clamp_look")
 	check(form.clamps == 1, "the view asks the form for its own view limit")
-	player.form_driver = null
+	form.remove_from_group("player_pony_form")
 
 	# The facing lock clears her navigator and holds the act's basis.
 	view.call("begin_facing", Transform3D(Basis(Vector3.UP, 0.5), Vector3.ZERO))
@@ -1743,11 +1745,11 @@ func _check_view_writes() -> void:
 	check(near(player.rotation.y, 0.0) and near(float(player._pitch), 0.1),
 		"the standing lean writes the rig pitch")
 	check(near(main.view.rotation.x, 0.1), "a plain rig aims the player camera")
-	player.form_driver = form
 	main.view.rotation.x = 0.0
+	form.add_to_group("player_pony_form")
 	view.call("apply_lean_look")
 	check(near(main.view.rotation.x, 0.0), "her form driver keeps the camera pitch")
-	player.form_driver = null
+	form.remove_from_group("player_pony_form")
 	# A standing kiss keeps the pose's own pitch, as in v0.7.2: the view does not tilt to follow
 	# her mouth, and the render clamp never puts a second pitch on the rig or the camera.
 	var session: FakeKissSession = ctx.body_session

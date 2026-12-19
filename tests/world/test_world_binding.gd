@@ -8,7 +8,8 @@ const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_world_fixt
 const PLAYER_VIEW := preload("res://world/player_view.gd")
 
 
-class FakeForm extends RefCounted:
+class FakeForm extends Node:
+	var rig: Variant = null
 	var avatar: Variant = null
 
 
@@ -198,9 +199,16 @@ func _check_player_body() -> void:
 	avatar.name = "AnonBody"
 	player.add_child(avatar)
 	var form := FakeForm.new()
+	form.rig = player
 	form.avatar = avatar
-	player.form_driver = form
+	form.add_to_group("player_pony_form")
+	root.add_child(form)
 	check(WORLD.player_body() == avatar, "the AnonPony avatar wins")
+	form.rig = null
+	check(WORLD.player_body() == body, "another rig's form does not hand over its avatar")
+	form.remove_from_group("player_pony_form")
+	root.remove_child(form)
+	form.free()
 	player.queue_free()
 	WORLD.unbind()
 

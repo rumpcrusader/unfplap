@@ -32,7 +32,11 @@ answers the current node, form, scale, transform, collision body and identity, a
 presented-body game reads directly. The mare handle also answers her identity flags, her identity
 id and whether she is available — awake and not held — for an offer gate or an initiator. The
 player handle answers whether an opaque presented token is his own body, so a mare-side gate can
-exclude him without a node. The handle also carries the wing view:
+exclude him without a node. It also answers the shared world-action busy read — the desktop
+interaction gates together with the mod's flight, swim, menu, carry and inventory holds — so
+player-side routes share one answer. The live player form and the player's own pony are resolved
+through the game's form boundary, not a node name or a private driver field on the rig. The
+handle also carries the wing view:
 `Body.wings()` resolves her game wing node and the excitement Beat that owns the stock spread, and
 drives both directly. The player handle carries the XR rig view: the standing VR act resolves the
 avatar, headset camera, rig origin and tracked hands through it instead of searching the rig. It
@@ -104,7 +108,9 @@ Camera, hands and the pose stay Act parts with their own surfaces.
 
 The body's physical parts are a separate passive sub-view: `BodyPhysical` resolves the body's node
 each time it is asked and keeps no reference of its own, and it answers the passive raw game parts:
-flank, touch, excitement, secondary and the cuddle markers. The wing view stands beside it: it
+flank, touch, excitement, secondary and cuddling — the active marker and the live cuddle session's
+enabled or blending state. The body handle answers the same cuddle question, so a world-side
+consumer asks her body instead of peeking at metadata. The wing view stands beside it: it
 drives her wing node and the excitement Beat that owns the stock spread directly, and a node of
 another script reads as absent. It also returns the authored tuck rows the standing wing pose
 composes. The flank and touch answers are the body's own typed view of the patch and the touch
@@ -131,8 +137,9 @@ devkit hair tail or a fitted body tail — its root-first bones, the root an int
 the direction that root points, her dock, the dock's reference anchor and the vertical centre of
 its cuff. It reads her body at use and follows a retarget, so a pose modifier asks the body for the
 chain and the tails service asks it where the dock belongs instead of resolving a skeleton or a node
-of its own. The view is passive: the tails service owns where her tail and dock are seated and
-whether the dock is visible, and follows adulthood rather than the anatomy feature.
+of its own. The view is passive: the game seats the tail and builds the dock, the tails service
+overlays the mod's tail and dock placement and owns whether the dock is visible, and the seat
+follows adulthood rather than the anatomy feature.
 
 Which mesh and surface is her drawn coat is the coat module's other answer, and it is the one
 place the coat looks inside the game's node tree. A source body may hide the game's `MareBody` and

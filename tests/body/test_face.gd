@@ -143,6 +143,7 @@ func _check_body_view() -> void:
 	check(not kept.apply_face("shy"), "a freed body holds no dialogue face")
 	check_eq(kept.dialogue_face(), "", "a freed body answers no dialogue face")
 	check(not kept.celebrate(), "a freed body has no heart burst")
+	check(not kept.celebrate_at(Vector3.ONE), "a freed body has no moved heart burst")
 	kept.sustain_blush(0.5)
 	check(not kept.apply_face("shy"), "a freed body's blush write still holds no face")
 
@@ -177,6 +178,22 @@ func _check_methods() -> void:
 	check_approx(boop.amount, 0.5, "the blush reaches the sustainer")
 	check(view.celebrate(), "a sustainer with celebrate answers true")
 	check_eq(boop.bursts, 1, "the celebrate op fires once")
+	var heart_sprite := Node3D.new()
+	pony.add_child(heart_sprite)
+	boop.heart_sprite = heart_sprite
+	boop.heart_origin = Vector3(0.2, 1.1, 0.3)
+	var hearts_before := boop._hearts.size()
+	check(view.celebrate_at(Vector3(2.0, 1.0, 4.0)), "a burst moves to the authored origin")
+	check_eq(boop._hearts.size(), hearts_before + 1, "the authored-origin burst adds one heart")
+	var moved: Dictionary = boop._hearts[hearts_before]
+	check((moved.get("origin") as Vector3).is_equal_approx(Vector3(2.0, 1.0, 4.0)),
+		"the new heart's origin moves to the authored point")
+	check(heart_sprite.global_position.is_equal_approx(Vector3(2.0, 1.0, 4.0)),
+		"the new heart sprite moves to the authored point")
+	check(not view.celebrate_at(Vector3.INF), "a non-finite origin is refused")
+	boop.spawn_hearts = false
+	check(not view.celebrate_at(Vector3.ONE), "a burst that spawns no hearts has nothing to move")
+	boop.spawn_hearts = true
 	view.set_expression("pout", 0.2)
 	check_eq(mouth.writes, ["pout=0.20"], "the mouth expression reaches the rig")
 	view.set_viseme("D")
@@ -203,6 +220,7 @@ func _check_methods() -> void:
 	check(not bare.apply_face("shy"), "an absent body holds no face")
 	check_eq(bare.dialogue_face(), "", "an absent body has no dialogue face")
 	check(not bare.celebrate(), "an absent body has no heart burst")
+	check(not bare.celebrate_at(Vector3.ONE), "an absent body has no moved heart burst")
 	bare.touch("unfplap", 0.1, 0.0)
 	bare.release_touch("unfplap")
 	bare.stare(true)

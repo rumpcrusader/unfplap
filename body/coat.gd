@@ -536,7 +536,12 @@ func refresh_targets() -> bool:
 	var flank := _flank()
 	if flank == null:
 		return false
-	var targets: Variant = flank.get("_jiggle_targets")
+	# The stock patch exposes no public jiggle-target registration, so reading its private target
+	# table stays isolated here until one exists.
+	var typed := flank as GameFlank
+	if typed == null:
+		return false
+	var targets: Variant = typed._jiggle_targets
 	if not targets is Array:
 		return false
 	for target: Target in _targets:

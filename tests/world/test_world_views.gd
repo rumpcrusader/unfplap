@@ -92,8 +92,10 @@ class FakeNavigator extends Node:
 
 ## The director's model config: the game's own AI gate reads its usage mode.
 class FakeConfig extends Node:
-	func get_value(_key: String, fallback: Variant = null) -> Variant:
-		return fallback
+	var values: Dictionary = {}
+
+	func get_value(key: String, fallback: Variant = null) -> Variant:
+		return values.get(key, fallback)
 
 
 ## The director's model client: the status path the classifier shows.
@@ -118,6 +120,34 @@ class FakeSubsystem extends RefCounted:
 		return live
 
 
+## The director's speech input: whether it is hearing the player.
+class FakeSpeech extends RefCounted:
+	var state := "idle"
+
+
+## The director's action coordinator: one executor per game id and the commit record.
+class FakeActionCoordinator extends Node:
+	var executors: Dictionary = {}
+	var commits: Array = []
+	var answer := ""
+
+	func commit(id: String, actions: Array, targets: Dictionary, turn: int) -> String:
+		commits.append({"id": id, "actions": actions, "targets": targets, "turn": turn})
+		return answer
+
+
+## A listener for the director's public transcript and reply signals.
+class SignalSink extends RefCounted:
+	var transcripts: Array[String] = []
+	var replies: Array[String] = []
+
+	func on_transcript(text: String) -> void:
+		transcripts.append(text)
+
+	func on_reply(character_id: String, text: String) -> void:
+		replies.append(character_id + ":" + text)
+
+
 ## Her generated vocal node: the cache prepare and the play.
 class FakeVocal extends Node:
 	var prepared: Array = []
@@ -139,15 +169,34 @@ class FakeKissBoop extends Node:
 
 ## The conversation director: the live routing fields and the authored-line host.
 class FakeDirector extends Node:
+	signal transcript(text: String)
+	signal reply(character_id: String, text: String)
+
 	var state := "idle"
 	var characters: Dictionary = {}
 	var tts: Variant = null
 	var vocal: Variant = null
 	var config: Variant = null
 	var llm: Variant = null
+	var actions: Variant = null
+	var player_approaches: Variant = null
+	var group: Variant = null
+	var speech: Variant = null
 	var interrupts := 0
 	var cancelled: Array = []
 	var _section: Dictionary = {}
+	var _player_text := ""
+	var _held_text := ""
+	var _turn_id := 0
+	var _current := ""
+	var _authored_lines: Dictionary = {}
+	var _authored_active := ""
+	var floor := false
+	var busy_ids: Array[String] = []
+	var busy_seen: Array[String] = []
+	var engaged_ids: Array[String] = []
+	var engaged_seen: Array[String] = []
+	var speech_committed_now := false
 
 	func interrupt() -> void:
 		interrupts += 1
@@ -167,6 +216,21 @@ class FakeDirector extends Node:
 
 	func cancel_authored_line(key: String) -> void:
 		cancelled.append(key)
+		_authored_lines.erase(key)
+
+	func floor_held() -> bool:
+		return floor
+
+	func participant_busy(id: String) -> bool:
+		busy_seen.append(id)
+		return busy_ids.has(id)
+
+	func engaged(id: String) -> bool:
+		engaged_seen.append(id)
+		return engaged_ids.has(id)
+
+	func speech_committed() -> bool:
+		return speech_committed_now
 
 
 ## The world context: the story journal, the impressions store and the event list.
@@ -588,6 +652,7 @@ func _check_director_and_story() -> void:
 	check(not view.tts_running(null), "no TTS node reports no server")
 	check(view.play_vocal(vocal, "rarity", "m", null, -6.0), "the generated vocal plays")
 	check(view.play_kiss(boop, -22.0, true) and boop.kisses == 1, "the stock kiss plays")
+	_check_director_adapters(view, director, vocal)
 
 	tts.live = true
 	var facts: VOICE.Facts = view.voice_facts("fluttershy", true)
@@ -614,6 +679,7 @@ func _check_director_and_story() -> void:
 		"the line text is the journal's own")
 	check(story.events("rarity", 10).size() == 1, "the context's events are read")
 
+	director.remove_from_group("conversation_director")
 	WORLD.unbind()
 	check(WORLD.director() != view, "an unbind drops the cached director view")
 	var gone := WORLD.director()
@@ -622,6 +688,18 @@ func _check_director_and_story() -> void:
 	check(gone.impression_mood("rarity") == "" and gone.standing_line("rarity") == "",
 		"an unbound director answers no mood")
 	check(not gone.play_kiss(null, -20.0, true), "an unbound director plays no kiss")
+	check(not gone.present() and not gone.idle() and not gone.floor_held(),
+		"an unbound director is absent, not idle and holds no floor")
+	check(not gone.participant_busy("rarity") and not gone.engaged("rarity")
+		and not gone.speech_committed(), "an unbound director reports no participant state")
+	check(gone.authored_state("k") == "unknown" and gone.spoken_lines("rarity", 2).is_empty()
+		and gone.last_spoken_at("rarity") == -1e9,
+		"an unbound director holds no authored or spoken lines")
+	check(gone.player_text() == "" and gone.held_text() == "" and gone.turn_id() == -1
+		and gone.turn_owner() == "", "an unbound director has no player or turn reads")
+	check(not gone.has_action_executor("rarity")
+		and gone.commit_action("rarity", [], 0) == "action unavailable",
+		"an unbound director commits no action")
 	var gone_story := WORLD.story()
 	check(gone_story != story, "an unbind drops the cached story view")
 	check(gone_story.journal() == null and gone_story.store() == null,
@@ -641,6 +719,141 @@ func _check_director_and_story() -> void:
 	boop.queue_free()
 	llm.queue_free()
 	game.queue_free()
+
+
+## The director view's public conversation surface, its isolated private-field adapters and the
+## stable-to-game id translation every pony-keyed call owns.
+func _check_director_adapters(view: WORLD.Director, director: FakeDirector,
+		vocal: FakeVocal) -> void:
+	check(view.present() and view.idle() and not view.speaking(),
+		"a bound idle director reports present and idle")
+	director.state = "speaking"
+	check(not view.idle() and view.speaking(), "a speaking director is not idle")
+	director.state = "idle"
+	check(view.can_greet(), "a director with a greeting entry point can greet")
+	director.floor = true
+	check(view.floor_held(), "a firm authored floor reports held")
+	director.floor = false
+	check(not view.floor_held(), "a released floor is not held")
+	director._player_text = "  hello  "
+	director._held_text = "  wait  "
+	director._turn_id = 7
+	check(view.player_text() == "hello" and view.held_text() == "wait",
+		"the player line and held words are read stripped")
+	check(view.turn_id() == 7 and view.action_turn() == 7, "the turn serial is read")
+	director._current = "charity"
+	check(view.turn_owner() == "charity", "the turn owner is the game spelling")
+	director.busy_ids = ["charity"]
+	check(view.participant_busy("rarity") and director.busy_seen == ["charity"],
+		"participant_busy translates the stable id")
+	check(not view.participant_busy(""), "an empty id is never busy")
+	director.engaged_ids = ["charity"]
+	check(view.engaged("rarity") and director.engaged_seen == ["charity"],
+		"engaged translates the stable id")
+	director.speech_committed_now = true
+	check(view.speech_committed(), "a committed speech reports through the director view")
+	director.speech_committed_now = false
+	var approaches := FakeSubsystem.new()
+	approaches.live = true
+	director.player_approaches = approaches
+	check(view.approach_active(), "an active approach reports through the view")
+	approaches.live = false
+	check(not view.approach_active(), "an idle approach is not active")
+	var group := FakeSubsystem.new()
+	group.live = true
+	director.group = group
+	check(view.group_active(), "an active group exchange reports through the view")
+	group.live = false
+	var speech := FakeSpeech.new()
+	speech.state = "hearing"
+	director.speech = speech
+	check(view.hearing(), "a hearing speech input is read")
+	speech.state = "idle"
+	check(not view.hearing(), "an idle speech input is not hearing")
+	var config: FakeConfig = director.config
+	config.values["ai_usage"] = "talk"
+	check(not view.ai_usage_allowed(), "a talk-only usage refuses background calls")
+	config.values["ai_usage"] = "full"
+	check(view.ai_usage_allowed(), "a full usage allows background calls")
+	director.characters["charity"] = {"profile": {}, "spoken": ["one", "two", "three"],
+		"last_spoken_at": 12.5, "chat_last": 41.0}
+	check(view.spoken_lines("rarity", 2) == ["two", "three"],
+		"the recent spoken lines translate the stable id and keep the newest")
+	check(view.spoken_lines("rarity", 0).is_empty(), "a zero limit reads no spoken lines")
+	check(is_equal_approx(view.last_spoken_at("rarity"), 12.5),
+		"the last spoken time translates the stable id")
+	check(view.last_spoken_at("unknown") == -1e9, "an unknown id has no spoken time")
+	check(view.chat_recent(2.0), "recent chat is read from the game record")
+	check(not view.chat_recent(0.5), "chat older than the gap is not recent")
+
+	director._authored_lines = {
+		"queued": {"started": false},
+		"delivered": {"delivered": true},
+		"speaking": {"started": true},
+	}
+	director._authored_active = "speaking"
+	director.state = "speaking"
+	check(view.authored_supported(), "the director reports authored-line support")
+	check(view.authored_active() == "speaking", "the active authored key is read")
+	check(view.authored_keys().has("queued") and view.authored_keys().size() == 3,
+		"the held authored keys are read")
+	check(view.authored_state("") == "unknown", "an empty key has unknown authored state")
+	check(view.authored_state("missing") == "absent", "a missing key is absent")
+	check(view.authored_state("delivered") == "delivered", "a delivered line is delivered")
+	check(view.authored_state("queued") == "queued", "a not-started line is queued")
+	check(view.authored_state("speaking") == "speaking", "the active spoken line is speaking")
+	director.state = "rendering"
+	check(view.authored_state("speaking") == "generating",
+		"an active line without heard audio is generating")
+	director._authored_lines["speaking"]["heard"] = ["beat"]
+	check(view.authored_state("speaking") == "speaking",
+		"a multi-sentence line between beats stays speaking")
+	director.state = "idle"
+	director._authored_active = ""
+	director._authored_lines.clear()
+
+	var sink := SignalSink.new()
+	var on_transcript := Callable(sink, "on_transcript")
+	var on_reply := Callable(sink, "on_reply")
+	check(view.connect_transcript(on_transcript), "the transcript signal connects")
+	check(view.connect_transcript(on_transcript), "connecting twice stays connected once")
+	director.transcript.emit("hi")
+	check(sink.transcripts == ["hi"], "the transcript reaches its listener once")
+	view.disconnect_transcript(on_transcript)
+	director.transcript.emit("ignored")
+	check(sink.transcripts == ["hi"], "a disconnected transcript listener hears no more")
+	check(view.connect_reply(on_reply), "the reply signal connects")
+	director.reply.emit("charity", "yes")
+	check(sink.replies == ["charity:yes"], "the reply reaches its listener")
+	view.disconnect_reply(on_reply)
+	director.reply.emit("charity", "no")
+	check(sink.replies == ["charity:yes"], "a disconnected reply listener hears no more")
+	check(not view.connect_transcript(Callable()), "an invalid callback does not connect")
+
+	var actions := FakeActionCoordinator.new()
+	root.add_child(actions)
+	actions.executors["charity"] = true
+	director.actions = actions
+	director._turn_id = 9
+	check(view.has_action_executor("rarity"),
+		"the action executor translates the stable id")
+	check(not view.has_action_executor("fluttershy"),
+		"an actor without an executor is absent")
+	check(view.commit_action("rarity", [{"type": "take_off"}], view.action_turn()).is_empty(),
+		"the action commit reaches the coordinator")
+	check(actions.commits.size() == 1 and str(actions.commits[0]["id"]) == "charity"
+		and int(actions.commits[0]["turn"]) == 9,
+		"the commit carries the game id and the turn serial")
+	actions.answer = "not now"
+	check(view.commit_action("rarity", [], 9) == "not now",
+		"a coordinator error is returned")
+	director.actions = null
+	check(not view.has_action_executor("rarity"), "a missing coordinator has no executor")
+	check(view.commit_action("rarity", [], 9) == "action unavailable",
+		"a missing coordinator refuses the commit")
+	check(view.vocal() == vocal, "the director's vocal node is read through the view")
+	root.remove_child(actions)
+	actions.free()
 
 
 ## The relationship, mods and affection views: their receivers, members, typed zeroes and cache.

@@ -14,6 +14,7 @@ const ActLock := preload("res://mods/unfplap/act_lock/api.gd")
 const Dialogue := preload("res://mods/unfplap/dialogue/api.gd")
 const VENUE := preload("venue.gd")
 const Body := preload("../body/body.gd")
+const PlayerBody := preload("../body/player_body.gd")
 const PLACE := preload("place.gd")
 const POLICY := preload("policy.gd")
 
@@ -367,17 +368,15 @@ func _decision_request() -> Dictionary:
 	}
 
 
-## A standing act needs Anon on his feet and free of carried items; a seated or flying player
-## cannot take her from behind. Bed poses are placed by the Act and are not read here.
+## A standing act needs Anon on his feet and free; the shared player busy read decides the rest.
+## Bed poses are placed by the Act and are not read here.
 func _standing_player_free() -> bool:
-	var rig := WORLD.player_rig()
-	if not is_instance_valid(rig):
+	if not is_instance_valid(WORLD.player_rig()):
 		return false
-	if rig.get("seat") != null or rig.get("controls_locked") == true:
+	var player := PlayerBody.bound()
+	if player.seat() != null:
 		return false
-	if rig.get("flying") == true:
-		return false
-	return WORLD.inventory().held_count() <= 0
+	return player.busy_reason().is_empty()
 
 
 # --------------------------------------------------------------------------- claim and close

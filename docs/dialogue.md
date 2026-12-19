@@ -25,19 +25,26 @@ conversation.
 
 The quiet gate answers whether an automatic scan may begin now and, when it may not, gives a stable
 reason name. It reads the game's own state rather than a mod setting: pause, menu and mouse state,
-whether the player is free, whether the director is idle and clear of an approach, a group exchange
-or a hearing, and finally the game's own background-AI policy and its recent-chat window.
+whether the player is free through the shared player-body busy read, whether the director is idle
+and clear of an approach, a group exchange or a hearing, and finally the game's own background-AI
+policy and its recent-chat window.
 
 The watches read the player's side of a conversation. One answer watch waits for the target's next
 spoken line and is cancelled by its scope. The line watch keeps the first new thing he says together
 with the mare the director is talking to, until that mare's own read asks for it; an answer watch has
 first claim while her own question is pending, so her answer never returns as his invitation. Both
-wake from the director's transcript signal and fall back to its player-text fields.
+wake from the director's public transcript signal and fall back to its player-text fields; a line
+held on a firm authored floor counts only while that floor is held. The bridge and the line channel
+reach the director through the world's director view: the public signals, floor and participant
+reads, and authored-line surface stay there, and a polled field the base exposes no getter for is
+never read from the director node itself.
 
 The bridge also speaks the mod's authored lines: a greeting, a queued line with its own validity
 rule, one situation record, and the start's voice-cache preparation. A line the bridge queues is
-cancelled only through its key. During a live act it also publishes a live prompt-note provider for
-the act's mare, so the game's own situation block names the current bed pose; the note is not a
+cancelled only through its key. Its held and delivered state, and its cancellation, come from the
+director's authored-line surface through the world's director view, and a line already speaking may
+finish where a boundary keeps it. During a live act it also publishes a live prompt-note provider
+for the act's mare, so the game's own situation block names the current bed pose; the note is not a
 stored event and disappears when the act ends.
 
 ## The model transport

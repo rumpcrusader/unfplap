@@ -1,14 +1,26 @@
 extends "res://mods/unfplap/tests/support/suite.gd"
 ## Dock base seat: both the reference fit and the common +40 mm visibility fit must end with every
-## base-ring vertex at or inside `rump_z - EMBED`. The outer dock must not move.
+## base-ring vertex at or inside `rump_z - EMBED`. The outer dock must not move. The mod asks the
+## game's dock builder for the seated mesh instead of carrying its own ring snap.
 ##
 ##   godot --headless --xr-mode off --path <project> \
 ##     --script res://mods/unfplap/tests/tails/test_dock_seat.gd
 
-const DOCK := preload("res://mods/unfplap/tails/dock.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const HYBRID_DOCK := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
+const TAIL_MOUNT := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
 const APPROVED_FIT := "res://world/characters/hybrid_mare/dock_fit.json"
 
+
+class FakeIdentity extends Resource:
+	var id := "dock_seat_test"
+	var filly := false
+	var stallion := false
+
+
+class FakePony extends Node3D:
+	var identity: Resource
+	var dock: MeshInstance3D
 
 
 func run() -> void:
@@ -19,6 +31,7 @@ func run() -> void:
 	position[2] = float(position[2]) + 0.04
 	offset["position"] = position
 	_check_fit(offset, "+40 mm visibility")
+	_check_game_refresh()
 	if failures == 0:
 		print("DOCK_SEAT_PASS")
 	finish()
@@ -33,12 +46,12 @@ func _check_fit(fit: Dictionary, label: String) -> void:
 	var ring: PackedInt32Array = reached.get_meta("base_indices", PackedInt32Array())
 	var tip_index := _tip_index(base, ring)
 	var tip_before: Vector3 = (base[Mesh.ARRAY_VERTEX] as PackedVector3Array)[tip_index]
-	var snapped: ArrayMesh = DOCK.snap_base(reached, "mare")
+	var snapped: ArrayMesh = HYBRID_DOCK.snap_base(reached, "mare")
 	check(snapped != null, "%s produces a snapped mesh" % label)
 	if snapped == null:
 		return
 	var after := _max_gap(snapped)
-	check(after <= -DOCK.EMBED + 0.0005,
+	check(after <= -HYBRID_DOCK.RUMP_EMBED + 0.0005,
 		"%s seats every base-ring vertex (%.1f mm)" % [label, after * 1000.0])
 	var arrays: Array = snapped.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -62,6 +75,31 @@ func _check_fit(fit: Dictionary, label: String) -> void:
 			finite_normals = false
 			break
 	check(finite_normals, "%s rebuilds finite normals" % label)
+
+
+## The mod's dock refresh asks the game builder for its seated mesh and leaves the dock node's
+## parent and skin as the game made them.
+func _check_game_refresh() -> void:
+	var pony := FakePony.new()
+	var identity := FakeIdentity.new()
+	pony.identity = identity
+	var dock := MeshInstance3D.new()
+	dock.name = "OpenPonyDock"
+	pony.add_child(dock)
+	root.add_child(pony)
+	pony.set_meta(TAIL_MOUNT.SEATED, {
+		"collar": 0.62, "shift": Vector3(0.0, 0.015, -0.02),
+		"dock_y": 0.01, "dock_scale": 1.2})
+	var body := BODY.new(pony, identity.id)
+	body.refresh_dock()
+	var expected: ArrayMesh = HYBRID_DOCK.dock_mesh(pony, HYBRID_DOCK.read_fit())
+	check(dock.mesh is ArrayMesh and dock.mesh == expected,
+		"the dock refresh uses the game's seated dock mesh")
+	if dock.mesh is ArrayMesh:
+		check(_max_gap(dock.mesh as ArrayMesh) <= -HYBRID_DOCK.RUMP_EMBED + 0.0005,
+			"the game dock mesh seats every base-ring vertex")
+	check_same(dock.get_parent(), pony, "the game dock keeps its parent")
+	pony.free()
 
 
 func _max_gap(mesh: ArrayMesh) -> float:

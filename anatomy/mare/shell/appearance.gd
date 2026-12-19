@@ -30,11 +30,6 @@ func _identity() -> Resource:
 	return _handle.identity() if _handle != null else null
 
 
-func _exclude_from_outline(mesh: MeshInstance3D) -> void:
-	if _handle != null:
-		_handle.exclude_from_outline(mesh)
-
-
 func set_mesh(mesh_node: MeshInstance3D) -> void:
 	mesh = mesh_node
 
@@ -84,7 +79,6 @@ func apply_material(missionary: bool) -> void:
 	material.set_shader_parameter("hole_target", shapes.wide() / world_scale)
 	mesh.set_surface_override_material(0, material)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_exclude_from_outline(mesh)
 	shapes.refresh_winking()
 
 

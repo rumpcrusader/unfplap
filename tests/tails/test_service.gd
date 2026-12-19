@@ -20,7 +20,6 @@ class FakePony extends Node3D:
 	var skeleton: Skeleton3D
 	var hair_skeleton: Skeleton3D
 	var hair_link: Node
-	var _far_mesh_shown := false
 
 
 class FakeHairLink extends Node:

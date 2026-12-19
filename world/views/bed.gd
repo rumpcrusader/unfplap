@@ -96,17 +96,35 @@ func refresh() -> void:
 		_bed.call("refresh")
 
 
-## Whether the rest measured that this mare fits; false without the member.
+## Whether the rest measured that this mare fits; false without the member. The base shared bed
+## exposes no public fit getter, so this view keeps the isolated field read.
 func fits() -> bool:
 	return is_instance_valid(_bed) and _bed.get("_mare_fits") == true
 
 
-## Whether the rest already holds a guest row; false without the member.
+## Whether the rest already holds a guest row; false without the member. The base shared bed has
+## no public guest getter, so this view keeps the isolated field read.
 func has_guest() -> bool:
 	if not is_instance_valid(_bed):
 		return false
 	var guest: Variant = _bed.get("_guest")
 	return guest is Dictionary and not (guest as Dictionary).is_empty()
+
+
+## The guest row's state word, or "none" without a guest row.
+func guest_state() -> String:
+	if not has_guest():
+		return "none"
+	var guest: Variant = _bed.get("_guest")
+	return str((guest as Dictionary).get("state", "?"))
+
+
+## The rest's fallback stand point when its measured front point is unavailable; INF without one.
+func fallback_front() -> Vector3:
+	if not is_instance_valid(_bed):
+		return Vector3.INF
+	var value: Variant = _bed.get("_exit")
+	return value if value is Vector3 and (value as Vector3).is_finite() else Vector3.INF
 
 
 ## The rest's current sleeper; null when the bed is free or the member is absent.
@@ -119,7 +137,8 @@ func sleeper() -> Node3D:
 	return null
 
 
-## The rest's front stand point for one pony; `Vector3.INF` when it cannot report one.
+## The rest's front stand point for one pony; `Vector3.INF` when it cannot report one. The base
+## shared bed has no public per-actor front getter, so the adapter stays here.
 func front(pony: Node3D) -> Vector3:
 	if not is_instance_valid(_bed) or not _bed.has_method("_front_for"):
 		return Vector3.INF

@@ -22,11 +22,14 @@ class FakePony extends Node3D:
 	var hair_link: Node
 	var head_width := 1.0
 	var head_width_factor := 1.0
-	var _far_mesh_shown := false
 
 
 class FakeHairLink extends Node:
 	var pelvis_offset := Transform3D.IDENTITY
+	var updates := 0
+
+	func _body_updated() -> void:
+		updates += 1
 
 
 ## A seat that counts placement resolutions; the fit-stamp test needs to see the early-out.
@@ -66,6 +69,7 @@ func _rigged_pony(id: String) -> FakePony:
 
 func run() -> void:
 	_check_seat()
+	_check_no_double_seat()
 	_check_fit_stamp()
 	_check_freed_keys()
 	if failures == 0:
@@ -128,6 +132,79 @@ func _check_seat() -> void:
 	late.free()
 	seat.set_process(true)
 	rigged.free()
+	seat.free()
+
+
+## The seat overlays the game's already-seated tail: it moves the hair link from the game seat to
+## the mod target once, updates the game's seat values without adding the two shifts together, and
+## restores the game values on release.
+func _check_no_double_seat() -> void:
+	var seat := TAIL_SEAT.new()
+	root.add_child(seat)
+	seat.set_process(false)
+	var pony := _rigged_pony("applejack")
+	root.add_child(pony)
+	var link := pony.hair_link as FakeHairLink
+	var base_shift := Vector3(0.0, -0.01, -0.02)
+	var base_pelvis := Transform3D(Basis.IDENTITY, Vector3(0.02, 0.10, 0.0))
+	link.pelvis_offset = base_pelvis
+	pony.set_meta("tail_seated", {
+		"collar": 0.60, "shift": base_shift, "dock_y": 0.01, "dock_scale": 1.2})
+	var handle := BODY_HANDLE.for_id("applejack", pony)
+	var placement := C.char("applejack").placement_for("applejack")
+	var reference := handle.tail().dock_reference()
+	var row := TAIL_SEAT.SeatRow.new()
+	row.pony = pony
+	row.id = "applejack"
+	row.fit_id = "applejack"
+	row.revision = 0
+	row.handle = handle
+	row.dock = handle.dock()
+	row.original_pelvis = base_pelvis
+	row.original_seat = handle.dock_seat()
+	row.original_dock = row.dock.mesh
+	row.original_material = null
+	row.original_visible = true
+	row.hips_rest = Transform3D.IDENTITY
+	row.anchor = reference + base_shift
+	row.tail_y = float(placement.get("tail_y", 0.0))
+	row.tail_z = float(placement.get("tail_z", 0.0))
+	row.dock_y = float(placement.get("dock_y", 0.0))
+	row.dock_scale = float(placement.get("dock_scale", 1.0))
+	row.tail_tilt_deg = float(placement.get("tail_tilt_deg", 0.0))
+	var target := reference + Vector3(0.0, row.tail_y, row.tail_z)
+	var delta := target - row.anchor
+	seat.call("_apply_tail", row)
+	var expected_pelvis := base_pelvis
+	expected_pelvis.origin += row.hips_rest.basis.inverse() * delta
+	check(link.pelvis_offset.is_equal_approx(expected_pelvis),
+		"the tail moves once from the game's seated pose to the mod target")
+	check_eq(link.updates, 1, "the hair link is notified once")
+	var values: Dictionary = pony.get_meta("tail_seated")
+	check((values.get("shift") as Vector3).is_equal_approx(Vector3(0.0, row.tail_y, row.tail_z)),
+		"the game seat shift is the mod target, not the base and mod shifts added")
+	check(near(float(values.get("collar", 0.0)), 0.60 + delta.y),
+		"the game seat collar follows the tail move")
+	check(near(float(values.get("dock_y", 0.0)), row.dock_y),
+		"the game seat carries the mod dock height")
+	check(near(float(values.get("dock_scale", 1.0)), row.dock_scale),
+		"the game seat carries the mod dock scale")
+	# A repeated apply is a no-op: no second hair write and no doubled offset.
+	var settled_pelvis := link.pelvis_offset
+	seat.call("_apply_tail", row)
+	check_eq(link.updates, 1, "a repeated apply does not seat the tail again")
+	check(link.pelvis_offset.is_equal_approx(settled_pelvis),
+		"a repeated apply keeps the seated pose")
+	# Releasing hands back the game's seated pose and seat values.
+	seat.call("_restore", row)
+	check(link.pelvis_offset.is_equal_approx(base_pelvis),
+		"release restores the game's seated tail pose")
+	var restored: Dictionary = pony.get_meta("tail_seated")
+	check((restored.get("shift") as Vector3).is_equal_approx(base_shift),
+		"release restores the game's seat shift")
+	check(near(float(restored.get("collar", 0.0)), 0.60),
+		"release restores the game's seat collar")
+	pony.free()
 	seat.free()
 
 

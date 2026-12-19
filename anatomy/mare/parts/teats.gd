@@ -66,11 +66,6 @@ func _dock() -> MeshInstance3D:
 	return _handle.dock() if _handle != null else null
 
 
-func _exclude_from_outline(mesh: MeshInstance3D) -> void:
-	if _handle != null:
-		_handle.exclude_from_outline(mesh)
-
-
 ## The placement fit id the body's teats and strip follow.
 func _fit_id() -> String:
 	return _handle.fit_id() if _handle != null else ""
@@ -174,7 +169,6 @@ func _attach_teats() -> void:
 			teats_mesh.skin = body.skin
 			teats_mesh.skeleton = teats_mesh.get_path_to(skeleton)
 			teats_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_exclude_from_outline(teats_mesh)
 			generated_teats = true
 	if not generated_teats:
 		teats_mesh = _skinned_part(TEATS_PATH, "UnfplapAnatomyTeats")
@@ -288,5 +282,4 @@ func _skinned_part(path: String, part_name: String) -> MeshInstance3D:
 	mesh_node.skin = skin
 	mesh_node.skeleton = mesh_node.get_path_to(skeleton)
 	mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_exclude_from_outline(mesh_node)
 	return mesh_node

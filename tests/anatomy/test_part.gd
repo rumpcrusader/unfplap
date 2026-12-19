@@ -25,7 +25,6 @@ class FakePony extends Node3D:
 	var hair_link: Node
 	var head_width := 1.0
 	var head_width_factor := 1.0
-	var _far_mesh_shown := false
 
 
 ## The shell's host: records the shape calls and returns a live winking mesh. The opening is

@@ -1,15 +1,12 @@
 extends Node
-## Per-mare tail seat: each adult mare's hair tail moves to the game's reference dock, and the
-## dock comes with it. One private controller under the tails facade; its writes stay on the hair
-## link and dock, never the body mesh or rig. Originals are cached up front, so a restore returns
-## the game tail and dock.
+## Per-mare tail placement over the game's automatic tail seat and dock. The game seats the tail
+## and builds the body-skinned dock at body ready; this controller overlays the mod's placement
+## rows, tail tilt and dock colour/visibility, and restores the game's seated values on release.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("tails/seat")
 const Body := preload("res://mods/unfplap/body/body.gd")
-const DOCK_FIT := preload("res://mods/unfplap/shared/dock_fit.gd")
 const SKIN_TONES := preload("res://mods/unfplap/shared/skin_tones.gd")
-const DOCK := preload("res://mods/unfplap/tails/dock.gd")
 const ANATOMY_PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
@@ -18,7 +15,7 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 ## parity it had when it copied the live anatomy material. The shader-folder pass moves the asset
 ## and this path; no anatomy node is read.
 const DOCK_SHADER_PATH := "res://mods/unfplap/shaders/anatomy.gdshader"
-## Settle delay before the one dock rebuild a placement edit needs: only the base-ring snap does.
+## Settle delay before the one dock mesh refresh a placement edit needs.
 const DOCK_SETTLE_S := 0.12
 ## A freshly presented body's hair link and dock can arrive a few frames after the body. The seat
 ## retries for this window instead of waiting for the next settings or roster pass.
@@ -28,7 +25,7 @@ const SEAT_RETRY_TRIES := 15
 const PLACEMENT_KEYS := [["tail_y", 0.0], ["tail_z", 0.0], ["dock_y", 0.0],
 	["dock_scale", 1.0], ["tail_tilt_deg", 0.0]]
 
-## One mare's seat: the measured anchor and cap, the cached originals and the live placement.
+## One mare's seat: the measured anchor, the cached game state and the live placement.
 class SeatRow:
 	var pony: Node
 	var id := ""
@@ -38,30 +35,23 @@ class SeatRow:
 	var revision := 0
 	## The presented body's shared handle this row was fitted for; null on a legacy row.
 	var handle: Body = null
-	var body := "mare"
 	var dock: MeshInstance3D
-	var body_sk: Skeleton3D
-	var hair_sk: Skeleton3D
 	var original_pelvis := Transform3D.IDENTITY
+	var original_seat: Body.DockSeat = null
 	var original_dock: Mesh
-	var original_skin: Skin
 	var original_material: Material
-	var original_parent: Node
-	var original_transform := Transform3D.IDENTITY
-	var original_skeleton := NodePath()
 	## Whether the game had the dock shown before this seat took it; a restore puts this back.
 	var original_visible := true
+	## The dock visibility listener that keeps a hidden style hidden across the game's far pass.
+	var visibility_watch: Callable = Callable()
 	var hips_rest := Transform3D.IDENTITY
 	var anchor := Vector3.ZERO
-	var cap_centre := NAN
-	var fit: DOCK_FIT = null
 	var tail_y := 0.0
 	var tail_z := 0.0
 	var dock_y := 0.0
 	var dock_scale := 1.0
 	var tail_tilt_deg := 0.0
 	var attached := false
-	var drop := 0.0
 	var applied := Vector3.ZERO
 
 	## The target seat: the reference anchor plus the row's own tail trims.
@@ -75,6 +65,11 @@ var _rows: Dictionary[Node, SeatRow] = {}
 var _dock_style := ""
 ## Rows whose dock mesh is stale after a placement edit; rebuilt when the settle timer fires.
 var _dirty: Array[SeatRow] = []
+## Rows whose dock style became visible while the game's far pass was showing.
+var _show_when_near: Array[SeatRow] = []
+## Restored rows whose dock was still visible before their style was removed while the game's far
+## pass was showing; their docks return to the game's visibility once the far pass ends.
+var _restored_when_near: Array[SeatRow] = []
 ## Pending seat retries: pony -> {handle, tries, clock}.
 var _pending: Dictionary[Node, Dictionary] = {}
 var _settle: Timer
@@ -93,12 +88,13 @@ func _process(delta: float) -> void:
 	PERF.begin("tail_seat_process")
 	_prune()
 	_retry_pending(delta)
+	_show_pending()
 	PERF.end("tail_seat_process")
 
 
 ## Drop a pony whose node was freed from the row and retry maps, and the stale rows that keyed it
-## from the settle list. A typed dictionary cannot erase a freed object key, so the maps are
-## emptied and refilled with the keys that still exist instead.
+## from the settle and visibility lists. A typed dictionary cannot erase a freed object key, so
+## the maps are emptied and refilled with the keys that still exist instead.
 func _prune() -> void:
 	var dead := false
 	for key: Variant in _rows.keys():
@@ -112,8 +108,17 @@ func _prune() -> void:
 				break
 	if not dead:
 		for row in _dirty:
-			if row == null or not is_instance_valid(row.pony) or not _rows.has(row.pony) \
-					or not is_same(_rows[row.pony], row):
+			if not _row_live(row):
+				dead = true
+				break
+	if not dead:
+		for row in _show_when_near:
+			if not _row_live(row):
+				dead = true
+				break
+	if not dead:
+		for row in _restored_when_near:
+			if not _restore_row_live(row):
 				dead = true
 				break
 	if not dead:
@@ -135,10 +140,24 @@ func _prune() -> void:
 	for pony: Node in live_pending.keys():
 		_pending[pony] = live_pending[pony]
 	for index in range(_dirty.size() - 1, -1, -1):
-		var row := _dirty[index]
-		if row == null or not is_instance_valid(row.pony) or not _rows.has(row.pony) \
-				or not is_same(_rows[row.pony], row):
+		if not _row_live(_dirty[index]):
 			_dirty.remove_at(index)
+	for index in range(_show_when_near.size() - 1, -1, -1):
+		if not _row_live(_show_when_near[index]):
+			_show_when_near.remove_at(index)
+	for index in range(_restored_when_near.size() - 1, -1, -1):
+		if not _restore_row_live(_restored_when_near[index]):
+			_restored_when_near.remove_at(index)
+
+
+func _row_live(row: SeatRow) -> bool:
+	return row != null and is_instance_valid(row.pony) and _rows.has(row.pony) \
+		and is_same(_rows[row.pony], row)
+
+
+func _restore_row_live(row: SeatRow) -> bool:
+	return row != null and is_instance_valid(row.pony) and is_instance_valid(row.dock) \
+		and not _rows.has(row.pony)
 
 
 ## Called by the tails service when the roster presents a pony. Idempotent; a later call for the
@@ -156,9 +175,9 @@ func present(pony: Node, handle: Body) -> void:
 	attach(pony, handle)
 
 
-## Seat one pony for the first time. Idempotent. `handle` is the presented body's shared handle, so
-## a borrowed shape seats its own fit and a source-owned tail is left to its provider. A late hair
-## link or dock queues a short retry instead of waiting for a settings pass.
+## Seat one pony for the first time. Idempotent. The game has already seated her tail and built
+## the dock; this overlays only the mod placement. A late hair link or dock queues a short retry
+## instead of waiting for a settings pass.
 func attach(pony: Node, handle: Body) -> void:
 	if not is_instance_valid(pony) or _rows.has(pony):
 		return
@@ -259,13 +278,13 @@ func refresh_all() -> void:
 				_refresh_dock(pony)
 
 
-## Apply a row's saved placement. `settle` batches the dock rebuild after a slider pass; the
-## handle refresh applies it at once. A dock_y-only change still needs its instance lift.
+## Apply a row's saved placement. `settle` batches the dock mesh rebuild after a slider pass; the
+## handle refresh applies it at once. A tail tilt moves only the hair pose; the dock mesh follows
+## tail height/depth and the dock trims.
 func _sync_placement(row: SeatRow, placement: Dictionary, settle: bool) -> void:
 	var changed := false
 	var tail_moved := false
 	var dock_stale := false
-	var lift_needed := false
 	for pair: Array in PLACEMENT_KEYS:
 		var key := str(pair[0])
 		var value := float(placement.get(key, float(pair[1])))
@@ -274,26 +293,24 @@ func _sync_placement(row: SeatRow, placement: Dictionary, settle: bool) -> void:
 		_set_row_value(row, key, value)
 		changed = true
 		match key:
-			"dock_y":
-				# No rebuild: the offset rides the instance transform after skinning.
-				lift_needed = true
-			"dock_scale":
+			"dock_y", "dock_scale":
 				dock_stale = true
+			"tail_tilt_deg":
+				tail_moved = true
 			_:
-				# The tail moved, and the base-ring snap follows it.
 				tail_moved = true
 				dock_stale = true
 	if not changed:
 		return
 	if tail_moved:
 		_apply_tail(row)
+	elif dock_stale:
+		_apply_seat_values(row)
 	if dock_stale:
 		if settle:
 			_mark_dirty(row)
 		else:
 			_apply_dock(row)
-	elif tail_moved or lift_needed:
-		_apply_lift(row)
 
 
 ## Report every live mare's seat and the resolved placement; return a short summary.
@@ -328,6 +345,11 @@ func clear() -> void:
 		_restore(_rows[pony])
 	_rows.clear()
 	_dirty.clear()
+	_show_when_near.clear()
+	for row: SeatRow in _restored_when_near:
+		if row != null and is_instance_valid(row.dock):
+			row.dock.visible = row.original_visible
+	_restored_when_near.clear()
 	_pending.clear()
 
 
@@ -335,17 +357,21 @@ func _exit_tree() -> void:
 	clear()
 
 
-## Drop a pony from the row set and from the pending settle pass. A freed pony is dropped by the
-## prune instead, because erasing its key would read the dead object.
+## Drop a pony from the row set and from the pending lists. A freed pony is dropped by the prune
+## instead, because erasing its key would read the dead object.
 func _forget(pony: Node) -> void:
 	if not is_instance_valid(pony):
 		_prune()
 		return
+	var row: SeatRow = _rows.get(pony) as SeatRow
+	if row != null:
+		_disconnect_visibility_watch(row)
 	_rows.erase(pony)
 	_pending.erase(pony)
+	_show_when_near.erase(row)
 	for index in range(_dirty.size() - 1, -1, -1):
-		var row := _dirty[index]
-		if row != null and row.pony == pony:
+		var dirty := _dirty[index]
+		if dirty != null and dirty.pony == pony:
 			_dirty.remove_at(index)
 
 
@@ -426,8 +452,8 @@ func can_dock(pony: Node) -> bool:
 	return dock != null and dock.mesh != null
 
 
-## Cache every value the controller needs before its first write. Null when the pony cannot be
-## measured; the controller then leaves her alone.
+## Cache every value the controller needs before its first write. Null when the game has not
+## seated her tail or the seat cannot be measured; the controller then leaves her alone.
 func _prepare(pony: Node, handle: Body) -> SeatRow:
 	if not _bound_to(pony, handle):
 		return null
@@ -437,57 +463,41 @@ func _prepare(pony: Node, handle: Body) -> SeatRow:
 	var dock := body.dock()
 	if link == null or skeleton == null or dock == null:
 		return null
+	var seat := body.dock_seat()
+	if not seat.seated:
+		return null
 	var hips := skeleton.find_bone("pony_hips")
 	var anchor := body.dock_anchor()
 	if hips < 0 or not anchor.is_finite():
 		return null
-	# `effective_fit()` adds the game's seat shift for a seated tail; the seat delta below cancels
-	# it, so the dock keeps the player's fit.
-	var fit: DOCK_FIT = body.dock_fit()
-	if fit == null:
-		return null
-	var identity := body.identity()
 	var id := PONY_ID.of(pony)
 	var fit_id := _fit_id(handle)
 	var placement := C.char(id).placement_for(fit_id)
-	var hair := body.hair_skeleton()
-	var original_skin: Skin = dock.skin
-	# Far ponies' docks may be parked with an empty skeleton path and the real one in
-	# `parked_skeleton`; cache the resolved path so the restore always puts it back.
-	var original_skeleton: NodePath = dock.skeleton
-	if original_skeleton.is_empty() and dock.has_meta(&"parked_skeleton"):
-		original_skeleton = dock.get_meta(&"parked_skeleton")
 	var row := SeatRow.new()
 	row.pony = pony
 	row.id = id
 	row.fit_id = fit_id
 	row.revision = handle.form().revision
 	row.handle = handle
-	row.body = "stallion" if bool(identity.get("stallion")) else "mare"
 	row.dock = dock
-	row.body_sk = skeleton
-	row.hair_sk = hair
 	row.original_pelvis = body.hair_link_pelvis()
+	row.original_seat = seat
 	row.original_dock = dock.mesh
-	row.original_skin = original_skin
 	row.original_material = dock.get_surface_override_material(0)
-	row.original_parent = dock.get_parent()
-	row.original_transform = dock.transform
-	row.original_skeleton = original_skeleton
 	# A far-hidden dock is still the game's shown dock: the far pass, not the body art, set that.
-	row.original_visible = dock.visible or dock.has_meta(&"far_hidden")
+	row.original_visible = dock.visible or handle.far_mesh_shown()
 	row.hips_rest = skeleton.get_bone_global_rest(hips)
 	row.anchor = anchor
-	row.cap_centre = body.tail().dock_cap_centre()
-	row.fit = fit
 	row.tail_y = float(placement.get("tail_y", 0.0))
 	row.tail_z = float(placement.get("tail_z", 0.0))
 	row.dock_y = float(placement.get("dock_y", 0.0))
 	row.dock_scale = float(placement.get("dock_scale", 1.0))
 	row.tail_tilt_deg = float(placement.get("tail_tilt_deg", 0.0))
 	row.attached = false
-	row.drop = 0.0
 	row.applied = Vector3.ZERO
+	row.visibility_watch = Callable(self, "_on_dock_visibility").bind(row)
+	if not dock.visibility_changed.is_connected(row.visibility_watch):
+		dock.visibility_changed.connect(row.visibility_watch)
 	return row
 
 
@@ -520,7 +530,8 @@ static func _set_row_value(row: SeatRow, key: String, value: float) -> void:
 			row.tail_tilt_deg = value
 
 
-## Write the seat to the hair link; the skinned dock follows without a rebuild.
+## Write the mod placement's tail pose and seat values to the game handle. The dock mesh is rebuilt
+## separately from the game builder; a zero delta and unchanged chair leave the game's write alone.
 func _apply_tail(row: SeatRow) -> bool:
 	var pony := row.pony
 	if not _bound_to(pony, row.handle) or not pony.is_inside_tree():
@@ -538,33 +549,51 @@ func _apply_tail(row: SeatRow) -> bool:
 	var tilt := deg_to_rad(row.tail_tilt_deg)
 	if absf(tilt) > 0.000001:
 		next.basis = Basis(Vector3.BACK, tilt) * next.basis
-	row.handle.set_hair_link_pelvis(next)
-	row.handle.notify_hair_link()
 	row.applied = delta
-	_invalidate_far(row)
+	var moved := false
+	if not row.handle.hair_link_pelvis().is_equal_approx(next):
+		row.handle.set_hair_link_pelvis(next)
+		row.handle.notify_hair_link()
+		moved = true
+	_apply_seat_values(row)
+	if moved:
+		row.handle.refresh_lod()
 	return true
 
 
-## Rebuild the dock mesh for the current fit and seat delta. Expensive: attach and one pass per
-## settled placement edit only.
+## Update the game's seat trims after a dock-only placement change or as part of the tail write.
+func _apply_seat_values(row: SeatRow) -> bool:
+	if row == null or not _bound_to(row.pony, row.handle):
+		return false
+	var seat := row.original_seat
+	if seat == null or not seat.seated:
+		return false
+	var shift := Vector3(0.0, row.tail_y, row.tail_z)
+	var collar := seat.collar + row.applied.y
+	var current := row.handle.dock_seat()
+	if current.seated and current.shift.is_equal_approx(shift) \
+			and _same_float(current.collar, collar) \
+			and is_equal_approx(current.dock_y, row.dock_y) \
+			and is_equal_approx(current.dock_scale, row.dock_scale):
+		return false
+	return row.handle.set_dock_seat(shift, collar, row.dock_y, row.dock_scale)
+
+
+static func _same_float(a: float, b: float) -> bool:
+	return (is_nan(a) and is_nan(b)) or is_equal_approx(a, b)
+
+
+## Rebuild the game dock mesh and reapply the mod's material and visibility. Expensive: attach and
+## one settled placement edit only.
 func _apply_dock(row: SeatRow) -> void:
+	if row == null:
+		return
 	var pony := row.pony
 	if not _bound_to(pony, row.handle) or not pony.is_inside_tree():
 		return
-	_move_dock(row)
-
-
-## The dock offset is a post-skin lift on the instance transform, so a `dock_y` edit needs no
-## mesh rebuild.
-func _apply_lift(row: SeatRow) -> void:
-	if not row.attached:
-		return
-	var dock := row.dock
-	var hair := row.hair_sk
-	var body := row.body_sk
-	if not is_instance_valid(dock) or not is_instance_valid(hair) or not is_instance_valid(body):
-		return
-	dock.transform = DOCK.lift_transform(body, hair, row.drop + row.dock_y)
+	row.handle.refresh_dock()
+	_style_dock(row)
+	row.attached = true
 
 
 ## Queue her dock for the settle pass. A slider drag rewrites the tail every tick; the dock mesh
@@ -595,121 +624,56 @@ func _restore(row: SeatRow) -> void:
 	var pony := row.pony
 	if not is_instance_valid(pony) or not pony.is_inside_tree():
 		return
+	_disconnect_visibility_watch(row)
+	_show_when_near.erase(row)
+	var settled_visible := row.original_visible
 	var bound := _bound_to(pony, row.handle)
 	var link := row.handle.hair_link() if bound else null
 	if link != null and link.is_inside_tree():
-		row.handle.set_hair_link_pelvis(row.original_pelvis)
-		row.handle.notify_hair_link()
+		var current := row.handle.hair_link_pelvis()
+		if not current.is_equal_approx(row.original_pelvis):
+			row.handle.set_hair_link_pelvis(row.original_pelvis)
+			row.handle.notify_hair_link()
+			row.handle.refresh_lod()
+	if bound and row.original_seat != null and row.original_seat.seated:
+		var seat := row.original_seat
+		var current_seat := row.handle.dock_seat()
+		if not current_seat.seated or not current_seat.shift.is_equal_approx(seat.shift) \
+				or not _same_float(current_seat.collar, seat.collar) \
+				or not is_equal_approx(current_seat.dock_y, seat.dock_y) \
+				or not is_equal_approx(current_seat.dock_scale, seat.dock_scale):
+			row.handle.set_dock_seat(seat.shift, seat.collar, seat.dock_y, seat.dock_scale)
 	row.attached = false
 	var dock := row.dock
 	if is_instance_valid(dock):
-		# Same relative-path hazard as the skin install: detach first, then move the node.
-		dock.skeleton = NodePath()
-		dock.skin = null
-		var original_parent := row.original_parent
-		if is_instance_valid(original_parent) and dock.get_parent() != original_parent:
-			var current: Node = dock.get_parent()
-			if is_instance_valid(current):
-				current.remove_child(dock)
-			original_parent.add_child(dock)
-		# The dock is watched by the game's rig parking; a stale parked path would make the next
-		# unpark restore our hair binding instead of the body one.
-		dock.remove_meta(&"parked_skeleton")
 		dock.mesh = row.original_dock
-		dock.skin = row.original_skin
-		dock.skeleton = row.original_skeleton
-		dock.transform = row.original_transform
-		dock.visible = row.original_visible
+		if row.original_dock != null and row.original_dock.get_surface_count() > 0:
+			dock.set_surface_override_material(0, row.original_material)
 		# Back under the body model; re-hide if the pony is far, so the far-end restore takes it too.
-		if bound and row.handle.far_mesh_shown() and dock.visible:
-			dock.set_meta(&"far_hidden", true)
+		if bound and row.handle.far_mesh_shown() and settled_visible:
 			dock.visible = false
-		dock.set_surface_override_material(0, row.original_material)
+			if not _restored_when_near.has(row):
+				_restored_when_near.append(row)
+		else:
+			dock.visible = settled_visible
+			_restored_when_near.erase(row)
 	row.applied = Vector3.ZERO
-	row.drop = 0.0
-	_invalidate_far(row)
 
 
-## Place the dock in its fitted position and install the hair-bound two-bone skin.
-## The fit is captured before the first write, so repeated nudges rebuild from the original.
-func _move_dock(row: SeatRow) -> void:
-	if not _bound_to(row.pony, row.handle):
+func _disconnect_visibility_watch(row: SeatRow) -> void:
+	if row == null or not row.visibility_watch.is_valid():
 		return
-	var dock := row.dock
-	var delta := row.applied
-	if not is_instance_valid(dock):
-		return
-	var fit: Dictionary = row.fit.data.duplicate(true)
-	var dock_scale := maxf(row.dock_scale, 0.05)
-	if not is_equal_approx(dock_scale, 1.0):
-		fit["scale"] = float(fit.get("scale", 1.0)) * dock_scale
-	var position: Variant = fit.get("position")
-	if not position is Array or (position as Array).size() != 3:
-		return
-	fit["position"] = [
-		float(position[0]) + delta.x,
-		float(position[1]) + delta.y,
-		float(position[2]) + delta.z,
-	]
-	var nudged := DOCK_FIT.new()
-	nudged.data = fit
-	var fitted: ArrayMesh = row.handle.dock_fitted_mesh(nudged)
-	var mesh: ArrayMesh = row.handle.dock_reach(fitted)
-	if mesh == null:
-		return
-	mesh = DOCK.snap_base(mesh, row.body)
-	if mesh != null:
-		_install_skin(row, mesh)
+	if is_instance_valid(row.dock) \
+			and row.dock.visibility_changed.is_connected(row.visibility_watch):
+		row.dock.visibility_changed.disconnect(row.visibility_watch)
 
 
-func _install_skin(row: SeatRow, mesh: ArrayMesh) -> void:
-	var dock := row.dock
-	var delta := row.applied
-	var hair := row.hair_sk
-	var body := row.body_sk
-	if not is_instance_valid(dock) or not is_instance_valid(hair) or not is_instance_valid(body):
+## Keep a hidden dock style hidden when the game's far pass restores its own visibility.
+func _on_dock_visibility(row: SeatRow) -> void:
+	if row == null or not is_instance_valid(row.dock):
 		return
-	# Seat the dock's outer opening on the tail cap's centre line. `mesh` is already moved by the
-	# seat delta, so subtract that delta before comparing it with the cap measured in the mare's
-	# own pre-seat frame. The Anatomy Dock offset trims it from there.
-	var top := mesh.get_aabb().end.y - delta.y
-	var drop := row.cap_centre - top
-	if not is_finite(drop):
-		drop = 0.0
-	# The lift is cached so a later `dock_y` edit can rewrite the instance transform alone.
-	row.drop = drop
-	var parts := DOCK.build(mesh, body, hair, drop + row.dock_y)
-	if parts.is_empty():
-		return
-	row.attached = false
-	# Drop the old binding before the node moves: `skeleton` is a relative path, and an old skin
-	# must not resolve against the new parent while the node is re-entering the tree.
-	dock.skeleton = NodePath()
-	dock.skin = null
-	# The hair-bound skin must live under the hair skeleton: the far bake would remap it onto body
-	# bones, and under the hair the far-mesh pass hides the cuff with it.
-	var parent: Node = dock.get_parent()
-	if parent != hair:
-		if is_instance_valid(parent):
-			parent.remove_child(dock)
-		hair.add_child(dock)
-	var placement: Transform3D = parts.get("transform")
-	var skinned: ArrayMesh = parts.get("mesh")
-	var skin: Skin = parts.get("skin")
-	dock.remove_meta(&"parked_skeleton")
-	dock.transform = placement
-	dock.mesh = skinned
-	# Set the skin while the skeleton path is empty, then resolve it once: setting the path with
-	# no skin would make Godot register a temporary rest skin for the whole hair rig.
-	dock.skin = skin
-	dock.skeleton = dock.get_path_to(hair)
-	# The dock left the body model, so the far-mesh pass cannot undo the mark it set: hand it back.
-	if dock.has_meta(&"far_hidden"):
-		dock.remove_meta(&"far_hidden")
-	# The tails service owns the dock visibility now: the game's own shown flag and the style.
-	dock.visible = row.original_visible and C.dock_style != "hide"
-	dock.set_surface_override_material(0, _dock_material(row))
-	row.attached = true
+	if C.dock_style == "hide" and row.dock.visible:
+		row.dock.visible = false
 
 
 ## The dock's chosen colour. Genitals builds a copy of her coat tone so the cuff matches her genital
@@ -732,7 +696,7 @@ func _dock_material(row: SeatRow) -> Material:
 		dock.set_shader_parameter("coat_shadow", tones[1])
 		dock.set_shader_parameter("fold_coloring", 0.0)
 		dock.set_shader_parameter("contour_amount", 0.0)
-		# The dock rides the hair skeleton, not the body coat line.
+		# The dock rides the body coat line, not the anatomy line.
 		dock.set_shader_parameter("line_count", 0)
 		return dock
 	var original := row.original_material
@@ -756,27 +720,78 @@ func _refresh_dock(pony: Node) -> void:
 	var row: SeatRow = _rows[pony]
 	if not _bound_to(pony, row.handle):
 		return
+	_style_dock(row)
+
+
+func _style_dock(row: SeatRow) -> void:
+	if row == null or not is_instance_valid(row.dock):
+		return
 	var dock := row.dock
-	if not is_instance_valid(dock) or dock.is_queued_for_deletion():
+	if dock.mesh != null and dock.mesh.get_surface_count() > 0:
+		dock.set_surface_override_material(0, _dock_material(row))
+	if not _dock_desired_visible(row):
+		_show_when_near.erase(row)
+		if dock.visible:
+			dock.visible = false
 		return
-	var mesh: Mesh = dock.mesh
-	if mesh == null or mesh.get_surface_count() == 0:
+	if row.handle != null and row.handle.far_mesh_shown():
+		if not dock.visible:
+			if not _show_when_near.has(row):
+				_show_when_near.append(row)
+		else:
+			_show_when_near.erase(row)
 		return
-	dock.visible = row.original_visible and C.dock_style != "hide"
-	dock.set_surface_override_material(0, _dock_material(row))
+	_show_when_near.erase(row)
+	if not dock.visible:
+		dock.visible = true
 
 
-func _invalidate_far(row: SeatRow) -> void:
-	if row == null or not _bound_to(row.pony, row.handle):
+func _dock_desired_visible(row: SeatRow) -> bool:
+	return row.original_visible and C.dock_style != "hide"
+
+
+## Show a dock whose style became visible or whose seat was restored while the far pass owned the
+## model's visibility, once the far mesh is gone.
+func _show_pending() -> void:
+	_show_pending_rows()
+	_show_pending_restored()
+
+
+func _show_pending_rows() -> void:
+	if _show_when_near.is_empty():
 		return
-	row.handle.forget_far_mesh()
-	if row.handle.far_mesh_shown() and row.pony.is_inside_tree():
-		row.handle.set_near_mesh(true)
+	for index in range(_show_when_near.size() - 1, -1, -1):
+		var row: SeatRow = _show_when_near[index]
+		if not _row_live(row) or not is_instance_valid(row.dock) \
+				or not _bound_to(row.pony, row.handle):
+			_show_when_near.remove_at(index)
+			continue
+		if not _dock_desired_visible(row):
+			_show_when_near.remove_at(index)
+			continue
+		if row.handle.far_mesh_shown():
+			continue
+		if not row.dock.visible:
+			row.dock.visible = true
+		_show_when_near.remove_at(index)
+
+
+func _show_pending_restored() -> void:
+	if _restored_when_near.is_empty():
+		return
+	for index in range(_restored_when_near.size() - 1, -1, -1):
+		var row: SeatRow = _restored_when_near[index]
+		if not _restore_row_live(row):
+			_restored_when_near.remove_at(index)
+			continue
+		if _bound_to(row.pony, row.handle) and row.handle.far_mesh_shown():
+			continue
+		if row.dock.visible != row.original_visible:
+			row.dock.visible = row.original_visible
+		_restored_when_near.remove_at(index)
 
 
 func _source(row: SeatRow) -> String:
 	if C.char(row.id).has_placement_override(row.fit_id):
 		return "override"
 	return "auto"
-
-

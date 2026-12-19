@@ -19,6 +19,7 @@ const AFFECTION_VIEW := preload("res://mods/unfplap/world/views/affection.gd")
 const PRIVACY_RULES := preload("res://mods/unfplap/world/privacy_rules.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 const INTERACTOR_PATH := "res://player/interactor.gd"
+const PONY_FORM := preload("res://player/pony_form.gd")
 
 ## One pony's navigator leases, travel and facing, bound to her node.
 class Navigator extends NAVIGATOR_VIEW:
@@ -407,11 +408,14 @@ static func release_rest(pony: Node3D) -> bool:
 		return false
 	var id := pony.get_instance_id()
 	var seating: Node = tree.get_first_node_in_group("pony_seating")
-	if _seating_has_entry(seating, id):
-		var phase := _seating_phase(seating, id)
+	if is_instance_valid(seating) and seating.has_method("phase"):
+		var phase := str(seating.call("phase", pony))
 		if phase == "climbing" or phase == "approach":
 			return false
-		_seating_release_entry(seating, id)
+		if not phase.is_empty():
+			# The seating system has no public release-without-standing call; the adapter below
+			# takes the entry it already identified through the public phase read.
+			_seating_release_entry(seating, id)
 	for node: Node in _couches(tree):
 		if _couch_guest_is(node, pony):
 			_couch_finish_guest(node)
@@ -633,12 +637,12 @@ static func _player_camera() -> Camera3D:
 	return null
 
 
-## The AnonPony avatar the form driver shows; null for a rig without one.
+## The AnonPony avatar the live form shows; null for a rig without one.
 static func _player_avatar() -> Node3D:
 	if not is_instance_valid(_player):
 		return null
-	var form: Variant = _player.get("form_driver")
-	if form == null or not is_instance_valid(form):
+	var form: Node = PONY_FORM.find(_tree())
+	if not is_instance_valid(form) or form.get("rig") != _player:
 		return null
 	var avatar: Variant = form.get("avatar")
 	if avatar is Node3D and is_instance_valid(avatar):
@@ -746,28 +750,8 @@ static func _in_sleep_rest(pony: Node) -> bool:
 	return rest != null and rest.get("asleep") == true
 
 
-## Whether the seating system holds a seating entry for this pony id.
-static func _seating_has_entry(seating: Node, id: int) -> bool:
-	if not is_instance_valid(seating):
-		return false
-	var users: Variant = seating.get("_users")
-	return users is Dictionary and (users as Dictionary).has(id)
-
-
-## The seating system's phase for this pony; empty when it has no entry.
-static func _seating_phase(seating: Node, id: int) -> String:
-	if not is_instance_valid(seating):
-		return ""
-	var users: Variant = seating.get("_users")
-	if not users is Dictionary:
-		return ""
-	var entry: Variant = (users as Dictionary).get(id)
-	if not entry is Dictionary:
-		return ""
-	return str((entry as Dictionary).get("phase", ""))
-
-
-## Release this pony's seating entry; nothing happens without one.
+## Release this pony's seating entry through the private entry and release calls; the base seating
+## system has no public release-without-standing API, so this adapter stays isolated here.
 static func _seating_release_entry(seating: Node, id: int) -> void:
 	if not is_instance_valid(seating) or not seating.has_method("_release"):
 		return
@@ -790,7 +774,8 @@ static func _couches(tree: SceneTree) -> Array[Node]:
 	return out
 
 
-## Whether this couch's guest row is this pony, by the row's own actor.
+## Whether this couch's guest row is this pony, by the row's own actor. The shared-bed guest row
+## has no public getter; this adapter stays isolated here.
 static func _couch_guest_is(couch: Node, pony: Node3D) -> bool:
 	if not is_instance_valid(couch) or not is_instance_valid(pony):
 		return false
@@ -800,7 +785,8 @@ static func _couch_guest_is(couch: Node, pony: Node3D) -> bool:
 	return (guest as Dictionary).get("actor") == pony
 
 
-## Whether this couch's occupant list holds this pony id.
+## Whether this couch's occupant list holds this pony id. The couch has no public occupant test;
+## this adapter stays isolated here.
 static func _couch_has_pony(couch: Node, id: int) -> bool:
 	if not is_instance_valid(couch):
 		return false
@@ -808,13 +794,15 @@ static func _couch_has_pony(couch: Node, id: int) -> bool:
 	return ponies is Dictionary and (ponies as Dictionary).has(id)
 
 
-## End a couch's guest stay; a rest without the private op is left alone.
+## End a couch's guest stay; the base bed has no public finish-guest API, so this adapter stays
+## isolated here.
 static func _couch_finish_guest(node: Node3D) -> void:
 	if is_instance_valid(node) and node.has_method("_finish_guest"):
 		node.call("_finish_guest")
 
 
-## Release a pony from a couch's occupant list.
+## Release a pony from a couch's occupant list; the base couch has no public release call, so this
+## adapter stays isolated here.
 static func _couch_release_pony(node: Node3D, id: int) -> void:
 	if is_instance_valid(node) and node.has_method("_release_pony"):
 		node.call("_release_pony", id, false)

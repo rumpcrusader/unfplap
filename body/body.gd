@@ -16,9 +16,6 @@ const HybridDock := preload("res://world/characters/hybrid_mare/hybrid_dock.gd")
 const HybridMare := preload("res://world/characters/hybrid_mare/hybrid_mare.gd")
 const HybridBoop := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 const DockTailMount := preload("res://world/characters/hybrid_mare/dock_tail_mount.gd")
-const HybridNearMesh := preload("res://world/characters/hybrid_mare/hybrid_near_mesh.gd")
-const HybridFarMesh := preload("res://world/characters/hybrid_mare/hybrid_far_mesh.gd")
-const OutlineExclusion := preload("res://world/post_outline_exclusion.gd")
 const Awareness := preload("res://world/ai/pony_awareness.gd")
 const Face := preload("face.gd")
 const BodyPhysical := preload("physical.gd")
@@ -51,6 +48,9 @@ const RUMP_CENTER_BACK_M := 0.10
 ## The game collision profile's fallbacks when the presented body carries none.
 const DEFAULT_CAPSULE_CLEARANCE_M := 1.2
 const DEFAULT_CAPSULE_RADIUS_M := 0.25
+## The geometry-variant segment this body adds so the game's merged LOD caches key the mod's
+## geometry state separately from foreign variants.
+const _GEOMETRY_TAG := "unfplap="
 
 ## The current body; null while unbound, cleared, or bound to a node that was freed.
 var _node: Node3D = null
@@ -632,6 +632,17 @@ class FaceFrame extends RefCounted:
 	var up := Vector3.UP
 
 
+## The game's tail-seat values for one body in body mesh space; seated is false until the game has
+## seated her tail. The collar is the cap centre after the tail move, the shift is the tail trim
+## from the reference and the two dock values are the dock trims.
+class DockSeat extends RefCounted:
+	var seated := false
+	var collar := NAN
+	var shift := Vector3.ZERO
+	var dock_y := 0.0
+	var dock_scale := 1.0
+
+
 ## Debug only: the presented game node for a debug action's target rows. The shipped path never
 ## calls this; consumers use the typed body reads.
 func debug_node() -> Node3D:
@@ -688,6 +699,12 @@ func navigator() -> World.Navigator:
 ## caches it; only the physical consumers in the plan are allowed to call this.
 func physical() -> BodyPhysical:
 	return _physical
+
+
+## True while her body reports an active cuddle marker or a live cuddle session still enabled or
+## blending. The physical sub-view owns the read; this is the world-side question without it.
+func cuddling() -> bool:
+	return _physical.cuddle_active()
 
 ## The coat query and the flank patch it reads. It reads the current node at use and follows a
 ## retarget; this is how a hand asks her body where the coat is.
@@ -812,6 +829,56 @@ func dock() -> MeshInstance3D:
 	return value if value is MeshInstance3D and is_instance_valid(value) else null
 
 
+## The game's tail-seat values for her body, copied; unseated when the game has not seated her.
+func dock_seat() -> DockSeat:
+	var out := DockSeat.new()
+	if not is_instance_valid(_node) or not _node.has_meta(DockTailMount.SEATED):
+		return out
+	var value: Variant = _node.get_meta(DockTailMount.SEATED)
+	if not value is Dictionary:
+		return out
+	var seat := value as Dictionary
+	out.seated = true
+	var collar: Variant = seat.get("collar", NAN)
+	out.collar = float(collar) if collar is float or collar is int else NAN
+	var shift: Variant = seat.get("shift")
+	if shift is Vector3:
+		out.shift = shift
+	var dock_y: Variant = seat.get("dock_y", 0.0)
+	out.dock_y = float(dock_y) if dock_y is float or dock_y is int else 0.0
+	var dock_scale: Variant = seat.get("dock_scale", 1.0)
+	out.dock_scale = float(dock_scale) if dock_scale is float or dock_scale is int else 1.0
+	return out
+
+
+## Replace the game's tail-seat values after a placement edit; false when the game has not seated
+## her, so the mod never creates a seat of its own.
+func set_dock_seat(shift: Vector3, collar: float, dock_y: float, dock_scale: float) -> bool:
+	if not is_instance_valid(_node) or not _node.has_meta(DockTailMount.SEATED):
+		return false
+	var seat: Dictionary = {}
+	var value: Variant = _node.get_meta(DockTailMount.SEATED)
+	if value is Dictionary:
+		seat = (value as Dictionary).duplicate(true)
+	seat["collar"] = collar
+	seat["shift"] = shift
+	seat["dock_y"] = dock_y
+	seat["dock_scale"] = dock_scale
+	_node.set_meta(DockTailMount.SEATED, seat)
+	return true
+
+
+## Rebuild the game dock mesh from its fit and the current seat values. The game owns the dock's
+## body skin, parent, ring snapping and lift.
+func refresh_dock() -> void:
+	if not is_instance_valid(_node):
+		return
+	var mesh_node := dock()
+	if mesh_node == null:
+		return
+	mesh_node.mesh = HybridDock.dock_mesh(_node, HybridDock.read_fit())
+
+
 ## Where the tail mount sits on the dock; INF when she has no measurable mount.
 func dock_anchor() -> Vector3:
 	if not is_instance_valid(_node):
@@ -894,9 +961,17 @@ func notify_hair_link() -> void:
 		link._body_updated()
 
 
-## True while the far LOD mesh is shown.
+## True while the far LOD mesh or its impostor is shown. The game has no public getter for its
+## far-mesh flag, so the public far-mesh nodes' visibility is the observable.
 func far_mesh_shown() -> bool:
-	return is_instance_valid(_node) and _node.get("_far_mesh_shown") == true
+	if not is_instance_valid(_node):
+		return false
+	var far: Variant = _node.get("far_mesh")
+	if far is MeshInstance3D and is_instance_valid(far) and (far as MeshInstance3D).visible:
+		return true
+	var impostor: Variant = _node.get("impostor")
+	return impostor is MeshInstance3D and is_instance_valid(impostor) \
+		and (impostor as MeshInstance3D).visible
 
 
 ## Switch the near/far LOD; a body without the switch is left alone.
@@ -906,29 +981,71 @@ func set_near_mesh(on: bool) -> void:
 	_node.set_near_mesh(on)
 
 
-## Drop her merged far-mesh caches so the next gather rebuilds from the current rig.
+## Rebuild the merged LOD after geometry changed through the game's public variant hook.
 func forget_far_mesh() -> void:
-	if not is_instance_valid(_node):
-		return
-	var key := HybridFarMesh._id(_node)
-	HybridFarMesh.cache.erase(key)
-	HybridFarMesh.shadow_cache.erase(key)
-	HybridFarMesh.eyes_cache.erase(key)
+	refresh_lod()
 
 
-## Drop the merged LOD caches for a body whose shape changed and re-arm its near mesh, so the
-## visible body is rebuilt from the new rig instead of the old shape's gather. A body without the
-## game's near-mesh switch is left alone; a synthetic or test body has no LOD to rebuild.
+## Rebuild the merged LOD for the body's current geometry through the game's public geometry
+## variant hook. The variant token is deterministic, so a geometry move gets a new near/far cache
+## id (including its disk entry), an unchanged body is a no-op and foreign variant segments stay.
 func refresh_lod() -> void:
-	if not live() or not _node.has_method("set_near_mesh"):
+	if not live() or not _node.has_method("refresh_geometry_variant"):
 		return
-	HybridNearMesh.cache.erase(HybridNearMesh.key(_node))
-	forget_far_mesh()
-	var enabled: Variant = _node.get("near_mesh_enabled")
-	if enabled != null and not bool(enabled):
-		return
-	set_near_mesh(false)
-	set_near_mesh(true)
+	var current := str(_node.get_meta(&"geometry_variant", ""))
+	_node.refresh_geometry_variant(_compose_geometry_variant(current))
+
+
+## Put this body's geometry token into the game's variant string, keeping every foreign segment.
+func _compose_geometry_variant(current: String) -> String:
+	var own := _GEOMETRY_TAG + _geometry_token()
+	var parts := PackedStringArray()
+	var replaced := false
+	for part: String in current.split("|", false):
+		if part.begins_with(_GEOMETRY_TAG):
+			if not replaced:
+				parts.append(own)
+				replaced = true
+			continue
+		parts.append(part)
+	if not replaced:
+		parts.append(own)
+	return "|".join(parts)
+
+
+## A deterministic digest of the mod-owned geometry inputs: the carried form, the live scale, the
+## hair link's pelvis pose and any source-owned tail placement.
+func _geometry_token() -> String:
+	var parts := PackedStringArray(["lod-v1"])
+	if _form != null:
+		parts.append(_form.form_id)
+		parts.append(_form.fit_id)
+		parts.append(_form.rig_id)
+		parts.append(_form.owned_mesh_meta)
+		parts.append("form_scale=%.5f" % _form.body_scale)
+		parts.append("revision=%d" % _form.revision)
+	if is_instance_valid(_node):
+		var live_scale: Variant = _node.get("body_scale")
+		if live_scale is float or live_scale is int:
+			parts.append("scale=%.5f" % float(live_scale))
+		var link := hair_link()
+		if link != null:
+			parts.append("pelvis=" + _transform_text(hair_link_pelvis()))
+		if _form != null and is_instance_valid(_form.tail_root):
+			var root: Node3D = _form.tail_root
+			var parent := root.get_parent() as Node3D
+			if parent != null:
+				parts.append("root_parent=" + _transform_text(parent.transform))
+			parts.append("root=" + _transform_text(root.transform))
+	return "|".join(parts).sha256_text().substr(0, 16)
+
+
+## One transform in a stable, compact text form for the geometry digest.
+static func _transform_text(value: Transform3D) -> String:
+	var b := value.basis
+	return "%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f" % [
+		b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z,
+		value.origin.x, value.origin.y, value.origin.z]
 
 
 ## Her native eye modifier; null when the body has none.
@@ -1004,7 +1121,9 @@ func look_toward(secondary: Object, angles: Vector3, weight: float) -> bool:
 
 
 ## Aim the eyes and the game's attention together, so the eye update cannot replace the glance's
-## target with a stray attention point.
+## target with a stray attention point. The game's attention object exposes no public eye-target or
+## interest write, and the action-gaze path also turns her neck and holds a latch, so these two
+## writes stay one isolated adapter until a direct focus write exists.
 func focus_eyes(target: Vector3) -> void:
 	if not is_instance_valid(_node):
 		return
@@ -1020,8 +1139,9 @@ func focus_eyes(target: Vector3) -> void:
 
 ## Pin the game's own attention listener to `target` while the act's pose owns her head. The
 ## listener is what `hybrid_attention.advance` turns her secondary head look toward, so leaving it
-## on the navigator's point makes the pose gaze and the game fight over the neck. False when the
-## body has no game attention.
+## on the navigator's point makes the pose gaze and the game fight over the neck. The exported
+## attention target is public, so the pin sets no action-gaze latch. False when the body has no
+## game attention.
 func pin_attention(target: Node3D) -> bool:
 	if not is_instance_valid(_node) or not is_instance_valid(target):
 		return false
@@ -1047,12 +1167,15 @@ func restore_attention() -> void:
 	_attention_pinned = false
 
 
-## Keep one of her meshes out of the game's outline pass.
-func exclude_from_outline(mesh: MeshInstance3D) -> void:
-	OutlineExclusion.apply_to(mesh)
+## Kept for callers, but a no-op: the game disables world ink globally, so there is no outline
+## pass to mask her meshes out of.
+func exclude_from_outline(_mesh: MeshInstance3D) -> void:
+	pass
 
 
-## Her cradle doze while Anon carries her; 0 when the body has no carry rest.
+## Her cradle doze while Anon carries her; 0 when the body has no carry rest. The stock carry rest
+## reports only a coarse situation string, which cannot express this threshold, so reading its
+## doze value directly stays one isolated adapter until a public numeric read exists.
 func cradle_drowse() -> float:
 	if not is_instance_valid(_node):
 		return 0.0
@@ -1211,7 +1334,7 @@ func worn() -> Array[String]:
 	var wardrobe := _wardrobe()
 	if wardrobe == null or _id.is_empty():
 		return kinds
-	for kind: Variant in wardrobe.wanted(_id, wardrobe._season()).keys():
+	for kind: Variant in wardrobe.wanted(_id, _season(wardrobe)).keys():
 		kinds.append(str(kind))
 	return kinds
 
@@ -1226,8 +1349,14 @@ func undress(kinds: Array[String]) -> bool:
 		return false
 	for kind: String in kinds:
 		wardrobe.set_worn(_id, kind, false)
-	wardrobe.dress(_node, _id, wardrobe._season())
+	wardrobe.dress(_node, _id, _season(wardrobe))
 	return true
+
+
+## The stock wardrobe reads its season only through a private helper; this isolated adapter keeps
+## the handle's own reads on one call until the game exposes a public season getter.
+func _season(wardrobe: Wardrobe) -> String:
+	return wardrobe._season()
 
 
 ## The game's one wardrobe node, or null when it is missing. The group is how every game-side

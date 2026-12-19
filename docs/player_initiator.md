@@ -12,6 +12,10 @@ reach, privacy and the pose profile in the decision. Being held vetoes a candida
 except the cradle, whose hold is the carry itself; there the carry's own sleep and doze rows decide
 whether she may be laid on the bed.
 
+The player's own freedom comes from one shared player-body busy read rather than per-route
+conditions: it covers the base desktop interaction gates and the mod's flight, swim, menu, carry and
+held-item or case rules. The cradle lifts only the carry hold, because its own carry is the source.
+
 The act-ready row's initiator node carries the body handle the place read asks for. The hint is the
 HUD corner card, with the blocked footstool note as its own reason. The act key is one input claim
 on the mod's own action: a text field refuses it through the router, a rebind reuses the same

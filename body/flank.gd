@@ -35,7 +35,8 @@ func node() -> Node:
 	return _node if is_instance_valid(_node) else null
 
 
-## Re-sync one of her touch body's rigs after the caller moved the hulls.
+## Re-sync one of her touch body's rigs after the caller moved the hulls. The stock touch body
+## exposes no public hull-sync call, so this isolated adapter waits for one.
 func sync(rig: int) -> void:
 	var touch := _touch()
 	if touch != null:
@@ -64,7 +65,7 @@ func touch_nearest(point: Vector3) -> Dictionary:
 ## It is the body's live table: read it while filtering, never write it.
 func touch_entries() -> Array:
 	var touch := _touch()
-	return touch._entries if touch != null else []
+	return touch.entries() if touch != null else []
 
 
 ## True while the stock patch can take an impact.
@@ -80,6 +81,7 @@ func impact(index: int, at: Vector3, strength: float) -> void:
 
 
 ## Impact without feeding the stock reaction listeners, so the caller's own mark is the only one.
+## The stock patch has no quiet-impact hook, so the signal mute stays this one adapter.
 func impact_quiet(index: int, at: Vector3, strength: float) -> void:
 	var pony := _pony()
 	if pony == null or not pony.has_signal("physical_reaction"):
@@ -106,17 +108,21 @@ func wake_tick() -> void:
 		flank.wake_tick()
 
 
+## The stock patch has no public frame-step entry; this adapter advances its marked jiggle directly.
 func process(delta: float) -> void:
 	var flank := _flank()
 	if flank != null:
 		flank._process(delta)
 
 
+## The stock patch's current jiggle amount; NAN when absent or another script. The patch exposes
+## no public amount getter, so this isolated read stays until it does.
 func jiggle_amount() -> float:
 	var flank := _flank()
 	return flank._jiggle_amount if flank != null else NAN
 
 
+## Write the stock jiggle amount; the patch exposes no public setter, so this isolated write stays.
 func set_jiggle_amount(amount: float) -> void:
 	var flank := _flank()
 	if flank != null:
@@ -124,7 +130,8 @@ func set_jiggle_amount(amount: float) -> void:
 
 
 ## One stock rump wobble: place and hide the stock mark, start the patch jiggle and scale the
-## resolved amount. The caller re-adds its coat targets and processes the frame.
+## resolved amount. The caller re-adds its coat targets and processes the frame. The stock patch
+## exposes no play-without-swapping hook, so the private start stays isolated here.
 func jiggle_at(at: Vector3, weight: float, intensity: float, size_scale: float) -> bool:
 	var flank := _flank()
 	var pony := _pony()
@@ -143,14 +150,15 @@ func jiggle_at(at: Vector3, weight: float, intensity: float, size_scale: float) 
 	mark.visible = false
 	# A full impulse goes in so a small weight wobbles almost not at all after the scale.
 	flank._start_jiggle(0, 1.0)
-	var amount := flank._jiggle_amount
+	var amount := jiggle_amount()
 	if not is_nan(amount):
-		flank._jiggle_amount = amount * clampf(weight, 0.0, 1.0) * JIGGLE_RUMP_SCALE \
-			* size_scale * intensity
+		set_jiggle_amount(amount * clampf(weight, 0.0, 1.0) * JIGGLE_RUMP_SCALE \
+			* size_scale * intensity)
 	return true
 
 
-## Set the shared rump wobble radius on every active jiggle target material.
+## Set the shared rump wobble radius on every active jiggle target material. The stock patch keeps
+## its target table private, so this isolated read reaches the active materials until one is public.
 func set_jiggle_radius(radius: float) -> void:
 	var flank := _flank()
 	if flank == null:

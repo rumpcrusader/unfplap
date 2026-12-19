@@ -102,7 +102,8 @@ func release_side(pose: SkeletonModifier3D) -> void:
 		pose.set("_side_wait", 0.0)
 
 
-## Settle the excitement Beat's hold so the stock horn sparkle does not fire.
+## Settle the excitement Beat's hold so the stock horn sparkle does not fire. The Beat exposes no
+## public hold or clear setter, so this isolated private write stays until one exists.
 func settle_excitement(excitement: Node) -> void:
 	if is_instance_valid(excitement):
 		excitement.set("_until", 0.0)

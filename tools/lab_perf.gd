@@ -19,7 +19,6 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const GAME_IDS := preload("res://world/names/id_alias.gd")
 const ACT_HISTORY := preload("res://mods/unfplap/shared/act_history.gd")
 const TEST_IDS := ["twilight_sparkle", "fluttershy", "derpy_hooves", "applejack",
 	"tempest_shadow", "lily_valley", "minuette"]
@@ -270,12 +269,14 @@ func _dress_for_profile() -> void:
 		var pony := _pony(id)
 		if not is_instance_valid(pony):
 			continue
+		# The base wardrobe keys its gifts and dressing by the game's identity spelling.
+		var game_id := PONY_ID.game_id(id)
 		var gifts: Dictionary = wardrobe.call("gifts")
-		var list: Array = gifts.get(id, [])
-		if not list.has(PANTY_ITEM) and not bool(wardrobe.call("give", id, PANTY_ITEM, pony)):
+		var list: Array = gifts.get(game_id, [])
+		if not list.has(PANTY_ITEM) and not bool(wardrobe.call("give", game_id, PANTY_ITEM, pony)):
 			refused.append(id)
 			continue
-		wardrobe.call("dress", pony, id, season)
+		wardrobe.call("dress", pony, game_id, season)
 		_panties.append(id)
 	print("[unfplap perf] PERF_PANTIES ids=%s worn=%d refused=%s" % [
 		",".join(_panties), _panties.size(), ",".join(refused)])
@@ -478,7 +479,9 @@ func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 	var mod := _changelings()
 	if mod == null:
 		return null
-	var want := TRANSFORM_ID if into else ""
+	# The changelings pack exposes game-spelled shape ids in `disguised_as` and `disguise`.
+	var want := PONY_ID.game_id(TRANSFORM_ID) if into else ""
+	var wanted_label := TRANSFORM_ID if into else "self"
 	_begin_capture(tag + ("_transform_in" if into else "_transform_out"),
 		label + (" · transform in" if into else " · transform out"), true)
 	if into:
@@ -495,10 +498,10 @@ func _transform_chrysalis(tag: String, label: String, into: bool) -> Node3D:
 			changed = true
 			break
 	if not changed:
-		_errors.append("%s did not reach form %s" % [tag, want if not want.is_empty() else "self"])
-		_end_capture(false, "form timeout=%s" % str(mod.get("disguised_as")))
+		_errors.append("%s did not reach form %s" % [tag, wanted_label])
+		_end_capture(false, "form timeout=%s" % PONY_ID.original_id(str(mod.get("disguised_as"))))
 		return null
-	_end_capture(true, "form=%s" % str(mod.get("disguised_as")))
+	_end_capture(true, "form=%s" % PONY_ID.original_id(str(mod.get("disguised_as"))))
 	return _pony("chrysalis")
 
 
@@ -952,6 +955,8 @@ func _leave_venue(mare: Node3D) -> void:
 	_make_idle(mare, true)
 
 
+## `BED_ID` stays canonical: the library's `ensure_bed` picks Twilight's loft bed by its
+## "twilight" substring, not by the game's identity spelling.
 func _library_bed() -> Node3D:
 	var home := _library_home()
 	if not is_instance_valid(home) or not home.has_method("ensure_bed"):
@@ -993,6 +998,10 @@ func _yaw_toward(from: Vector3, to: Vector3) -> float:
 	return atan2(-delta.x, -delta.z)
 
 
+## Adapter rather than `game.arrival.place_player()`: the public hook snaps feet to the terrain
+## height, which would drop the player from the library loft to the ground floor for the bed act,
+## and it does not reset physics interpolation. This keeps the supplied floor point, its 0.15 m
+## lift, the facing heading, zeroed velocity and interpolation reset.
 func _place_player(at: Vector3, facing: Vector3) -> void:
 	var body := game.get("player") as Node3D
 	if not is_instance_valid(body) or not body.is_inside_tree():
@@ -1138,10 +1147,10 @@ func _skip_arrival_tutorial() -> void:
 	if stage not in ["wake", "tutorial", "found"]:
 		return
 	print("[unfplap test] skipping arrival stage=%s" % stage)
-	if arrival.has_method("_skip_opening"):
-		await arrival.call("_skip_opening")
-	else:
-		arrival.call("_finish")
+	if arrival.has_method("skip_to_free_home"):
+		await arrival.call("skip_to_free_home")
+	elif arrival.has_method("end_opening"):
+		arrival.call("end_opening")
 
 
 ## The player's "Max nearby ponies" setting caps the loading screen too, so a value of four leaves
@@ -1153,24 +1162,26 @@ func _lift_nearby_cap() -> void:
 	_old_nearby = int(_settings.get_value("ponies/max_nearby"))
 	if _old_nearby == 0:
 		return
-	var values: Variant = _settings.get("_values")
-	if values is Dictionary:
-		(values as Dictionary)["ponies/max_nearby"] = 0
+	if _set_nearby_cap_in_memory(0):
 		print("[unfplap test] nearby cap lifted from %d to unlimited for the loading screen" % _old_nearby)
 
 func _restore_nearby_cap() -> void:
 	if _old_nearby < 0 or not is_instance_valid(_settings):
 		return
-	var values: Variant = _settings.get("_values")
-	if values is Dictionary:
-		(values as Dictionary)["ponies/max_nearby"] = _old_nearby
+	_set_nearby_cap_in_memory(_old_nearby)
 	_old_nearby = -1
 
 
-## Keep only the test ponies in this session's population config, before the loading screen
-## starts spawning the rest. A test pony that the world's config does not list is assigned to
-## Ponyville here, because membership in TEST_IDS alone never spawns anybody. The edit is in
-## memory only; population.json is not saved.
+## Adapter over Settings' private in-memory map: the public set_value persists the choice to
+## settings.cfg, and the game has no public in-memory-only setter (upstream gap). The lab lifts
+## and restores the cap for this session without overwriting the player's saved value.
+func _set_nearby_cap_in_memory(value: int) -> bool:
+	var values: Variant = _settings.get("_values")
+	if not values is Dictionary:
+		return false
+	(values as Dictionary)["ponies/max_nearby"] = value
+	return true
+
 
 func _test_spawn_point() -> Vector3:
 	var home := _library_home()
@@ -1196,12 +1207,16 @@ func _population() -> Node:
 	var found: Variant = game.get("population")
 	return found as Node if is_instance_valid(found) else null
 
+## Adapter over the population's private blocker maps: the game exposes no public way to clear a
+## failed or visiting resident before a lab spawn (upstream gap).
 func _clear_population_blockers(population: Node, id: String) -> void:
 	for key: String in ["visiting", "retry_at", "_startup_failures", "status"]:
 		var block: Variant = population.get(key)
 		if block is Dictionary:
 			(block as Dictionary).erase(id)
 
+## Adapter over the LivingWorld's private `_sync_roster`: the game exposes no public roster-sync
+## hook (upstream gap).
 func _sync_life_roster(population: Node) -> void:
 	var life: Variant = population.get("life")
 	if is_instance_valid(life) and (life as Node).has_method("_sync_roster"):
@@ -1341,6 +1356,9 @@ func _impressions() -> Node:
 
 ## Spawn one mare through the game's own streamer; the normal world is already reconciling, so
 ## the loop only waits for her actor. The lab writes her readiness and idles her afterwards.
+## Adapter over the population config's private assignments/saved maps: the game exposes no
+## public assignment or spawn-row write (upstream gap). The edit is memory only;
+## population.json is not saved.
 func _spawn_lab_mare(id: String) -> Node3D:
 	var population := _population()
 	if not is_instance_valid(population):
@@ -1353,10 +1371,10 @@ func _spawn_lab_mare(id: String) -> Node3D:
 	if not assignments is Dictionary:
 		return null
 	var game_id := PONY_ID.game_id(id)
-	(assignments as Dictionary)[game_id] = GAME_IDS.canon_id("ponyville")
+	(assignments as Dictionary)[game_id] = "horseville"
 	var saved: Variant = population.get("saved")
 	if saved is Dictionary:
-		(saved as Dictionary)[game_id] = {"region": GAME_IDS.canon_id("ponyville"), "position": at,
+		(saved as Dictionary)[game_id] = {"region": "horseville", "position": at,
 			"rotation": Vector3.ZERO, "resume": {}}
 	_clear_population_blockers(population, game_id)
 	_sync_life_roster(population)

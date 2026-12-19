@@ -704,7 +704,7 @@ func _take_body_change(dt: float) -> bool:
 		return false
 	if _state_name() == "Progress" and not _act.climax:
 		_fill_shape_talk()
-		_parts.shape_talk.player_line_tick(_director())
+		_parts.shape_talk.player_line_tick(World.director())
 		_parts.shape_talk.offer_tick()
 	return false
 
@@ -1174,8 +1174,3 @@ func _mare_heat() -> Heat:
 		_heat_token = token
 		_heat_node = _act.mare.find_attachment(Heat.NODE_NAME) as Heat
 	return _heat_node
-
-
-## The live conversation director, or null outside a scene; the shape talk's player line ticks on it.
-func _director() -> Node:
-	return get_tree().get_first_node_in_group("conversation_director") if is_inside_tree() else null

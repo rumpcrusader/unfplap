@@ -101,12 +101,14 @@ func celebrate() -> bool:
 	return true
 
 
-## Fire her heart burst and move its new entries to `origin`; false without the op or a burst.
+## Fire her heart burst and move its new entries to `origin`; false without the op or a burst. The
+## stock sustainer has no burst-at-origin call, so rewriting its new entries after the public burst
+## stays one isolated adapter until the game exposes one.
 func celebrate_at(origin: Vector3) -> bool:
 	var boop := _boop()
 	if boop == null or not origin.is_finite():
 		return false
-	var stored: Variant = boop.get("_hearts")
+	var stored: Variant = boop._hearts
 	if not stored is Array:
 		return false
 	var hearts: Array = stored

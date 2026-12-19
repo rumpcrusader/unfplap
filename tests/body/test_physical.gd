@@ -29,6 +29,12 @@ class FakeFlank extends GameFlank:
 		set_physics_process(false)
 
 
+## The live cuddle session the physical view reads with its active flag and blend weight.
+class FakeCuddleSession extends Node:
+	var enabled := false
+	var blend := 0.0
+
+
 func _make_pony() -> FakePony:
 	var pony := FakePony.new()
 	root.add_child(pony)
@@ -175,10 +181,37 @@ func _check_cuddle() -> void:
 	check(not view.cuddle_active(), "a fresh body has no cuddle marker")
 	pony.set_meta("cuddle_active", true)
 	check(view.cuddle_active(), "the marker is read off the current body")
+	check(body.cuddling(), "the body reports the marker")
 	view.clear_cuddle()
 	check(not pony.has_meta("cuddle_active"), "the clear drops the marker")
 	check(not view.cuddle_active(), "the cleared body reads no cuddle")
+	var session := FakeCuddleSession.new()
+	session.name = "CuddleSession"
+	pony.add_child(session)
+	check_same(view.cuddle_session(), session, "the cuddle session child is read")
+	check(not view.cuddle_active() and not body.cuddling(), "an idle cuddle session reads inactive")
+	session.enabled = true
+	check(view.cuddle_active() and body.cuddling(), "an enabled cuddle session reads active")
+	session.enabled = false
+	session.blend = 0.5
+	check(view.cuddle_active(), "a blending cuddle session reads active")
+	session.blend = 0.0
+	check(not view.cuddle_active(), "a stopped cuddle session reads inactive")
 	pony.free()
+
+	var meta_pony := _make_pony()
+	var meta_body := BODY.new(meta_pony, "cuddle_meta")
+	var meta_view := meta_body.physical()
+	var meta_session := FakeCuddleSession.new()
+	meta_session.enabled = true
+	meta_pony.set_meta("cuddle_session", meta_session)
+	check_same(meta_view.cuddle_session(), meta_session, "the meta cuddle session is read without a child")
+	check(meta_view.cuddle_active(), "the meta session's enabled flag reads active")
+	meta_session.enabled = false
+	meta_session.blend = 0.5
+	check(meta_view.cuddle_active(), "the meta session's blend reads active")
+	meta_pony.free()
+	meta_session.free()
 
 
 func _check_petting_beat() -> void:

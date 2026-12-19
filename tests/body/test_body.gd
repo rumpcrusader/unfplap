@@ -45,8 +45,16 @@ class FakePony extends Node3D:
 	var reference_face_enabled := false
 	var shading_version := 0
 	var near_calls: Array[bool] = []
-	var near_mesh_enabled := true
-	var _far_mesh_shown := false
+	var far_mesh: MeshInstance3D = null
+	var impostor: MeshInstance3D = null
+	var variant_calls: Array[String] = []
+
+	func refresh_geometry_variant(variant: String) -> void:
+		var previous := str(get_meta("geometry_variant", ""))
+		if previous == variant:
+			return
+		set_meta("geometry_variant", variant)
+		variant_calls.append(variant)
 
 	func is_held() -> bool:
 		return held
@@ -167,6 +175,11 @@ class FakeAffection extends Node:
 	var kind := "kiss"
 
 
+## Her carry rest: the doze the game tracks while Anon holds her.
+class FakeCradleRest extends Node:
+	var drowse := 0.0
+
+
 ## The game's own wardrobe node with its answers scripted, so the handle's reads and calls are
 ## observable without the game's scene.
 class FakeWardrobe extends PONY_WARDROBE:
@@ -230,6 +243,7 @@ func run() -> void:
 	_check_form()
 	_check_clear()
 	_check_direct_reads()
+	_check_dock_seat()
 	_check_lod()
 	_check_state()
 	_check_awareness_query()
@@ -240,6 +254,8 @@ func run() -> void:
 	_check_velocity()
 	_check_attach_node()
 	_check_wardrobe()
+	_check_outline_noop()
+	_check_cradle_drowse()
 	if failures == 0:
 		print("ACT_BODY_HANDLE_PASS")
 	finish()
@@ -393,29 +409,148 @@ func _check_direct_reads() -> void:
 	pony.free()
 
 
+func _check_dock_seat() -> void:
+	var pony := _make_pony()
+	var identity := FakeIdentity.new()
+	identity.id = "dock_seat_body"
+	pony.identity = identity
+	var dock := MeshInstance3D.new()
+	dock.name = "OpenPonyDock"
+	pony.add_child(dock)
+	var body := BODY.new(pony, "dock_seat_body")
+	check(not body.dock_seat().seated, "an unseated body has no game seat")
+	check(not body.set_dock_seat(Vector3.UP, 0.2, 0.01, 1.2),
+		"the seat write never creates a missing game seat")
+	pony.set_meta("tail_seated", {"collar": 0.65, "shift": Vector3(0.0, 0.02, -0.01),
+		"dock_y": 0.01, "dock_scale": 1.2})
+	var seat := body.dock_seat()
+	check(seat.seated, "the game seat is read")
+	check(seat.shift.is_equal_approx(Vector3(0.0, 0.02, -0.01)), "the seat shift is read")
+	check_approx(seat.collar, 0.65, "the seat collar is read")
+	check_approx(seat.dock_y, 0.01, "the seat dock trim is read")
+	check_approx(seat.dock_scale, 1.2, "the seat dock scale is read")
+	check(body.set_dock_seat(Vector3(0.0, 0.03, -0.02), 0.67, 0.02, 1.3),
+		"a seated body accepts the placement overlay")
+	var updated := body.dock_seat()
+	check(updated.shift.is_equal_approx(Vector3(0.0, 0.03, -0.02)), "the seat shift is updated")
+	check_approx(updated.collar, 0.67, "the seat collar is updated")
+	check_approx(updated.dock_y, 0.02, "the seat dock trim is updated")
+	check_approx(updated.dock_scale, 1.3, "the seat dock scale is updated")
+	body.refresh_dock()
+	check(dock.mesh != null, "the game dock builder refreshes the dock mesh")
+	pony.free()
+
+
 func _check_lod() -> void:
 	var pony := _make_pony()
 	var identity := FakeIdentity.new()
-	identity.id = "lod_fake"
+	identity.id = "lod_fake_%d" % Time.get_ticks_usec()
 	pony.identity = identity
-	var body := BODY.new(pony, "lod")
-	var near_key: String = HYBRID_NEAR_MESH.key(pony)
-	var far_key: String = HYBRID_FAR_MESH._id(pony)
-	HYBRID_NEAR_MESH.cache[near_key] = true
-	HYBRID_FAR_MESH.cache[far_key] = true
-	HYBRID_FAR_MESH.shadow_cache[far_key] = true
-	HYBRID_FAR_MESH.eyes_cache[far_key] = true
+	pony.set_meta("geometry_variant", "changeling=applejack|wardrobe-hat")
+	var form := BODY_FORM.default_form(pony)
+	form.fit_id = "shape_a"
+	form.rig_id = "shape_a"
+	var body := BODY.new(pony, "lod", form)
 	body.refresh_lod()
-	check(not HYBRID_NEAR_MESH.cache.has(near_key), "the near LOD cache entry is dropped")
-	check(not HYBRID_FAR_MESH.cache.has(far_key), "the far LOD cache entry is dropped")
-	check(not HYBRID_FAR_MESH.shadow_cache.has(far_key), "the shadow cache entry is dropped")
-	check(not HYBRID_FAR_MESH.eyes_cache.has(far_key), "the eyes cache entry is dropped")
-	check_eq(pony.near_calls, [false, true], "the near mesh is re-armed off then on")
-	pony.near_calls.clear()
-	pony.near_mesh_enabled = false
+	var first_variant := str(pony.get_meta("geometry_variant", ""))
+	check(first_variant.begins_with("changeling=applejack|wardrobe-hat|unfplap="),
+		"the geometry variant keeps foreign tokens and adds the mod token")
+	check_eq(pony.variant_calls.size(), 1, "the refresh goes through the game's variant hook")
+	var calls_after_first := pony.variant_calls.size()
 	body.refresh_lod()
-	check(pony.near_calls.is_empty(), "a body with the near mesh disabled is not re-armed")
+	check_eq(pony.variant_calls.size(), calls_after_first,
+		"an unchanged geometry is a steady-state no-op")
+	var first_far_key: String = HYBRID_FAR_MESH._id(pony)
+	var first_near_key: String = HYBRID_NEAR_MESH.key(pony)
+	var stale := _test_mesh()
+	HYBRID_FAR_MESH.cache[first_far_key] = stale
+	HYBRID_FAR_MESH.shadow_cache[first_far_key] = stale
+	HYBRID_FAR_MESH.eyes_cache[first_far_key] = null
+	HYBRID_NEAR_MESH.cache[first_near_key] = {"stale": true}
+	var disk_paths := PackedStringArray()
+	if HYBRID_FAR_MESH._disk_on:
+		DirAccess.make_dir_recursive_absolute(HYBRID_FAR_MESH.DISK_DIR)
+		for part: String in ["far", "shadow", "eyes"]:
+			var path: String = HYBRID_FAR_MESH._disk_path(first_far_key, part)
+			disk_paths.append(path)
+			ResourceSaver.save(stale, path)
+	# A form change moves the geometry and refreshes through the public variant hook.
+	form.fit_id = "shape_b"
+	form.rig_id = "shape_b"
+	body.apply_form(form)
+	var second_variant := str(pony.get_meta("geometry_variant", ""))
+	check(second_variant != first_variant, "a geometry change gets a new variant")
+	check(second_variant.contains("changeling=applejack|wardrobe-hat"),
+		"the geometry change keeps the foreign variant tokens")
+	var second_far_key: String = HYBRID_FAR_MESH._id(pony)
+	var second_near_key: String = HYBRID_NEAR_MESH.key(pony)
+	check(second_far_key != first_far_key, "the far cache id changes with the geometry")
+	check(second_near_key != first_near_key, "the near cache key changes with the geometry")
+	check(HYBRID_FAR_MESH.cache.get(first_far_key) == stale,
+		"the old geometry's far cache entry is left untouched")
+	check(HYBRID_NEAR_MESH.cache.has(first_near_key),
+		"the old geometry's near cache entry is left untouched")
+	check(not HYBRID_FAR_MESH.cache.has(second_far_key), "no far entry exists for the new geometry")
+	check(not HYBRID_NEAR_MESH.cache.has(second_near_key), "no near entry exists for the new geometry")
+	if HYBRID_FAR_MESH._disk_on:
+		HYBRID_FAR_MESH._disk_missing.erase(second_far_key)
+		HYBRID_FAR_MESH.cache.erase(second_far_key)
+		check_null(HYBRID_FAR_MESH.cached(pony),
+			"the disk cache cannot resurrect the old geometry's far mesh")
+		for path: String in disk_paths:
+			check(FileAccess.file_exists(path),
+				"the old geometry's disk cache file is left untouched")
+	# The hair link pose is part of the geometry digest.
+	var link := FakeHairLink.new()
+	pony.add_child(link)
+	pony.hair_link = link
+	body.refresh_lod()
+	var third_variant := str(pony.get_meta("geometry_variant", ""))
+	check(third_variant != second_variant, "a hair link change gets a new variant")
+	link.pelvis_offset = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.01, 0.0))
+	body.refresh_lod()
+	var fourth_variant := str(pony.get_meta("geometry_variant", ""))
+	check(fourth_variant != third_variant, "a hair pose change gets a new variant")
+	link.pelvis_offset = Transform3D.IDENTITY
+	body.refresh_lod()
+	check_eq(str(pony.get_meta("geometry_variant", "")), third_variant,
+		"returning to the same geometry returns to its cached variant")
+	# The far presentation is read from the game's public nodes.
+	var far := MeshInstance3D.new()
+	pony.far_mesh = far
+	far.visible = true
+	check(body.far_mesh_shown(), "a visible far mesh answers shown")
+	far.visible = false
+	var impostor := MeshInstance3D.new()
+	pony.impostor = impostor
+	impostor.visible = true
+	check(body.far_mesh_shown(), "a visible impostor answers shown")
+	impostor.visible = false
+	check(not body.far_mesh_shown(), "a hidden far presentation answers not shown")
+	# Clean up the cache entries and disk files this test seeded.
+	HYBRID_FAR_MESH.cache.erase(first_far_key)
+	HYBRID_FAR_MESH.shadow_cache.erase(first_far_key)
+	HYBRID_FAR_MESH.eyes_cache.erase(first_far_key)
+	HYBRID_FAR_MESH._disk_missing.erase(second_far_key)
+	HYBRID_NEAR_MESH.cache.erase(first_near_key)
+	for path: String in disk_paths:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	far.free()
+	impostor.free()
 	pony.free()
+
+
+func _test_mesh() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([
+		Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func _check_form() -> void:
@@ -688,4 +823,31 @@ func _check_wardrobe() -> void:
 	gone.free()
 	check(dead.worn().is_empty(), "a dead body reports nothing worn")
 	check(not dead.undress(["pantyhose_sheer"]), "a dead body takes nothing off")
+	pony.free()
+
+
+func _check_outline_noop() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "outline")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	pony.add_child(mesh)
+	body.exclude_from_outline(mesh)
+	check(mesh.material_overlay == null, "the outline exclusion leaves no material overlay")
+	check(not mesh.has_meta("post_outline_exclusion"),
+		"the outline exclusion adds no outline-mask metadata")
+	pony.free()
+
+
+func _check_cradle_drowse() -> void:
+	var pony := _make_pony()
+	var body := BODY.new(pony, "cradle")
+	check_approx(body.cradle_drowse(), 0.0, "a body without a carry rest has no doze")
+	var rest := FakeCradleRest.new()
+	rest.name = "CradleRest"
+	rest.drowse = 0.4
+	pony.add_child(rest)
+	check_approx(body.cradle_drowse(), 0.4, "the carry rest's doze value is read")
+	rest.drowse = 0.7
+	check_approx(body.cradle_drowse(), 0.7, "the full numeric doze is preserved")
 	pony.free()

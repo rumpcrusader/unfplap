@@ -30,8 +30,6 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 var _live: ACT_LIVE = null
 var _history: HISTORY = null
-## The director node this channel last resolved, for a facts record whose host callable is absent.
-var _director_cache: Node = null
 
 var _scheduler: UTTERANCE_SCHEDULER = null
 var _serial := 0
@@ -57,7 +55,6 @@ func bind(live: ACT_LIVE, history: HISTORY, now: float, gap: float) -> void:
 func clear() -> void:
 	_live = null
 	_history = null
-	_director_cache = null
 	reset(0.0, 0.0)
 	_history_turn = -1
 	_history_scan = 0.0
@@ -195,15 +192,15 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 		return
 	if _paused():
 		return
-	var director := _director_node()
-	if director == null:
+	var director := WORLD.director()
+	if not director.present():
 		return
-	var turn := int(director.get("_turn_id"))
+	var turn := director.turn_id()
 	if _history_turn < 0:
 		_history_turn = turn
 	elif turn != _history_turn:
 		_history_turn = turn
-		var text := str(director.get("_player_text")).strip_edges()
+		var text := director.player_text()
 		var body: Variant = WORLD.player_body()
 		var target: Variant = pony.get("conversation_target")
 		if not text.is_empty() and PREFERENCES.apology_intent(text) \
@@ -219,7 +216,7 @@ func history_tick(delta: float, pony: Node3D, pony_id: String, event_id: String,
 	_history_scan = 0.0
 	if now - _history_reminder_at < 15.0 or _speech_busy():
 		return
-	if str(director.get("state")) != "idle":
+	if not director.idle():
 		return
 	if WORLD.player_rig().global_position.distance_to(pony.global_position) > 5.0:
 		return
@@ -253,7 +250,7 @@ func _queue_utterance(kind: String, prompt_key: String, key_suffix: String) -> S
 	# contact, so that pose still queues and speaks.
 	if _live.pose_view != null and str(_live.pose_view.contact_kind) == "mouth":
 		return ""
-	if _director_node() == null:
+	if not WORLD.director().present():
 		return ""
 	var prompt: Variant = _prompt_node(prompt_key)
 	if prompt == null:
@@ -391,14 +388,14 @@ func note_reaction(key: String, cue_text: String, until: float) -> void:
 
 ## Interrupt the director only if this mare owns its turn, so a bystander's line is not cut.
 func stop_oral_turn(pony_id: String) -> void:
-	var director := _director_node()
-	if director == null or not director.has_method("interrupt"):
+	var director := WORLD.director()
+	if not director.present() or director.idle():
 		return
-	if str(director.get("state")) == "idle":
+	if not director.participant_busy(pony_id):
 		return
-	if str(director.get("_current")) != PONY_ID.game_id(pony_id):
+	if director.turn_owner() != PONY_ID.game_id(pony_id):
 		return
-	WORLD.director().interrupt()
+	director.interrupt()
 
 
 ## The stored-history note for a hurt pony.
@@ -427,25 +424,10 @@ func channel_free() -> bool:
 
 
 func recent_lines() -> String:
-	var director := _director_node()
-	if director == null or _live == null or not is_instance_valid(_live.pony):
+	if _live == null or not is_instance_valid(_live.pony):
 		return ""
-	var characters: Variant = director.get("characters")
-	var game_id := PONY_ID.game_id(_live.pony_id)
-	if not characters is Dictionary or not (characters as Dictionary).has(game_id):
-		return ""
-	var entry: Variant = (characters as Dictionary)[game_id]
-	if not entry is Dictionary:
-		return ""
-	var spoken: Variant = (entry as Dictionary).get("spoken", [])
-	if not spoken is Array or (spoken as Array).is_empty():
-		return ""
-	var recent: Array[String] = []
-	var limit := RECENT_LINES
-	var start := maxi(0, (spoken as Array).size() - limit)
-	for index in range(start, (spoken as Array).size()):
-		recent.append(str((spoken as Array)[index]))
-	return " | ".join(recent)
+	var spoken := WORLD.director().spoken_lines(_live.pony_id, RECENT_LINES)
+	return " | ".join(spoken) if not spoken.is_empty() else ""
 
 
 func last_spoken_line() -> String:
@@ -458,17 +440,9 @@ func last_spoken_line() -> String:
 
 ## When she last actually spoke, so a peak memory does not quote a pre-act line as an answer.
 func last_spoken_at() -> float:
-	var director := _director_node()
-	if director == null or _live == null:
+	if _live == null:
 		return -1e9
-	var characters: Variant = director.get("characters")
-	var game_id := PONY_ID.game_id(_live.pony_id)
-	if not characters is Dictionary or not (characters as Dictionary).has(game_id):
-		return -1e9
-	var entry: Variant = (characters as Dictionary)[game_id]
-	if not entry is Dictionary:
-		return -1e9
-	return float((entry as Dictionary).get("last_spoken_at", -1e9))
+	return WORLD.director().last_spoken_at(_live.pony_id)
 
 
 ## The start's generated-vocal preparation: the director prepares her voice cache for the act.
@@ -553,16 +527,6 @@ func _speech_feel_note() -> String:
 		"frequency": str(bands.get(band, "")),
 	})
 	return "" if text.is_empty() else " " + text
-
-
-func _director_node() -> Node:
-	if is_instance_valid(_director_cache):
-		return _director_cache
-	var game := WORLD.world_root()
-	if not is_instance_valid(game) or not game.is_inside_tree():
-		return null
-	_director_cache = game.get_tree().get_first_node_in_group("conversation_director")
-	return _director_cache
 
 
 func _speech_busy() -> bool:

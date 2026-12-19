@@ -73,11 +73,135 @@ func _bound() -> Node:
 	return _director
 
 
+## True while a live director node is bound.
+func present() -> bool:
+	return is_instance_valid(_director)
+
+
+## True while the director is idle; a missing director is not idle.
+func idle() -> bool:
+	return is_instance_valid(_director) and str(_director.get("state")) == "idle"
+
+
 ## True while the director is doing anything but idling.
 func speaking() -> bool:
+	return is_instance_valid(_director) and str(_director.get("state")) != "idle"
+
+
+## True when the director has its own greeting-line entry point.
+func can_greet() -> bool:
+	return is_instance_valid(_director) and _director.has_method("begin_player_greeting")
+
+
+## True while a firm authored line holds the floor and the player's words wait for its end.
+func floor_held() -> bool:
+	if not is_instance_valid(_director) or not _director.has_method("floor_held"):
+		return false
+	return bool(_director.call("floor_held"))
+
+
+## True while the director reports this stable id busy in the current turn or group exchange.
+func participant_busy(id: String) -> bool:
+	if id.is_empty() or not is_instance_valid(_director) \
+			or not _director.has_method("participant_busy"):
+		return false
+	return bool(_director.call("participant_busy", PONY_ID.game_id(id)))
+
+
+## True while the director reports this stable id engaged with the player.
+func engaged(id: String) -> bool:
+	if id.is_empty() or not is_instance_valid(_director) \
+			or not _director.has_method("engaged"):
+		return false
+	return bool(_director.call("engaged", PONY_ID.game_id(id)))
+
+
+## True while the director reports a committed spoken line in progress.
+func speech_committed() -> bool:
+	if not is_instance_valid(_director) or not _director.has_method("speech_committed"):
+		return false
+	return bool(_director.call("speech_committed"))
+
+
+## True while an approach subsystem reports itself active on the live director.
+func approach_active() -> bool:
 	if not is_instance_valid(_director):
 		return false
-	return str(_director.get("state")) != "idle"
+	return subsystem_active(_director.get("player_approaches"))
+
+
+## True while a group exchange reports itself active on the live director.
+func group_active() -> bool:
+	if not is_instance_valid(_director):
+		return false
+	return subsystem_active(_director.get("group"))
+
+
+## True while the director's speech input is hearing the player.
+func hearing() -> bool:
+	if not is_instance_valid(_director):
+		return false
+	var speech: Variant = _director.get("speech")
+	return is_instance_valid(speech) and str(speech.get("state")) == "hearing"
+
+
+## True while the game's background-AI policy allows a model call; an absent config is allowed.
+func ai_usage_allowed() -> bool:
+	if not is_instance_valid(_director):
+		return false
+	var config: Variant = _director.get("config")
+	return config == null or AI_CONFIG.background_allowed(config)
+
+
+## True while any character's recent chat is inside the pacing window.
+func chat_recent(gap_s: float) -> bool:
+	if not is_instance_valid(_director):
+		return false
+	var characters: Variant = _director.get("characters")
+	if not characters is Dictionary:
+		return false
+	var now := clock()
+	for entry: Variant in (characters as Dictionary).values():
+		if entry is Dictionary \
+				and now - float((entry as Dictionary).get("chat_last", -1e9)) < gap_s:
+			return true
+	return false
+
+
+## Connect a callable to the director's public transcript signal; false without the signal.
+func connect_transcript(callback: Callable) -> bool:
+	return _connect_signal(&"transcript", callback)
+
+
+## Disconnect a callable from the director's public transcript signal.
+func disconnect_transcript(callback: Callable) -> void:
+	_disconnect_signal(&"transcript", callback)
+
+
+## Connect a callable to the director's public reply signal; false without the signal.
+func connect_reply(callback: Callable) -> bool:
+	return _connect_signal(&"reply", callback)
+
+
+## Disconnect a callable from the director's public reply signal.
+func disconnect_reply(callback: Callable) -> void:
+	_disconnect_signal(&"reply", callback)
+
+
+func _connect_signal(signal_name: StringName, callback: Callable) -> bool:
+	if not is_instance_valid(_director) or not callback.is_valid() \
+			or not _director.has_signal(signal_name):
+		return false
+	if not _director.is_connected(signal_name, callback):
+		_director.connect(signal_name, callback)
+	return true
+
+
+func _disconnect_signal(signal_name: StringName, callback: Callable) -> void:
+	if not is_instance_valid(_director) or not callback.is_valid():
+		return
+	if _director.is_connected(signal_name, callback):
+		_director.disconnect(signal_name, callback)
 
 
 ## Cut the director's current line; a director without the op is left alone.
@@ -87,7 +211,7 @@ func interrupt() -> void:
 	_director.call("interrupt")
 
 
-## The director's own clock in seconds; NAN when it has none.
+## The director's own clock in seconds; NAN when it has none. The base exposes no public clock.
 func clock() -> float:
 	if not is_instance_valid(_director) or not _director.has_method("_now"):
 		return NAN
@@ -140,10 +264,8 @@ func llm_config() -> LlmConfig:
 
 ## Prepare her generated voice cache for the act; absent when the director has no voice loop.
 func prepare_vocal(pony_id: String) -> void:
-	if not is_instance_valid(_director):
-		return
-	var vocal: Variant = _director.get("vocal")
-	if vocal is Node and is_instance_valid(vocal) and vocal.has_method("prepare"):
+	var vocal := self.vocal()
+	if vocal != null and vocal.has_method("prepare"):
 		vocal.call("prepare", PONY_ID.game_id(pony_id))
 
 
@@ -168,6 +290,14 @@ func record_situation(text: String, ids: Array[String], key: String) -> void:
 		return
 	var game_ids := _game_ids(ids)
 	context.call("record", "situation", text, game_ids, game_ids, key)
+
+
+## The director's generated-vocal node; null when it has none.
+func vocal() -> Node:
+	if not is_instance_valid(_director):
+		return null
+	var node: Variant = _director.get("vocal")
+	return node as Node if node is Node and is_instance_valid(node) else null
 
 
 ## The director's TTS node; null when it has none.
@@ -272,6 +402,168 @@ func _voice_mode(tts: Node) -> String:
 	if not is_instance_valid(tts):
 		return "ponese"
 	return str(tts.get("voice_mode"))
+
+
+# --------------------------------------------------------------- private director reads
+# The game exposes no public getters yet for the polled director fields read here (the player's
+# last line and held words, authored-line delivery state, turn serial and current speaker, clock,
+# model section, subsystem, speech and chat state, and per-name spoken records). Every such poll
+# lives here; callers use the methods above and never read the director's fields directly.
+
+## The player's latest line, stripped; empty without a live director.
+func player_text() -> String:
+	if not is_instance_valid(_director):
+		return ""
+	var value: Variant = _director.get("_player_text")
+	return str(value).strip_edges() if value != null else ""
+
+
+## The player's line held during a firm authored floor, stripped; empty without one.
+func held_text() -> String:
+	if not is_instance_valid(_director):
+		return ""
+	var value: Variant = _director.get("_held_text")
+	return str(value).strip_edges() if value != null else ""
+
+
+## The director's turn serial, or -1 when it has none.
+func turn_id() -> int:
+	if not is_instance_valid(_director):
+		return -1
+	var value: Variant = _director.get("_turn_id")
+	return int(value) if value is int or value is float else -1
+
+
+## The character id whose turn the director currently owns, in the game's spelling.
+func turn_owner() -> String:
+	if not is_instance_valid(_director):
+		return ""
+	var value: Variant = _director.get("_current")
+	return str(value) if value != null else ""
+
+
+## True while the director has the public authored-line cancellation op.
+func authored_supported() -> bool:
+	return is_instance_valid(_director) and _director.has_method("cancel_authored_line")
+
+
+## The authored line currently active, or "" when none is.
+func authored_active() -> String:
+	if not is_instance_valid(_director):
+		return ""
+	var value: Variant = _director.get("_authored_active")
+	return str(value) if value != null else ""
+
+
+## The authored-line keys the director currently holds.
+func authored_keys() -> Array[String]:
+	var out: Array[String] = []
+	if not is_instance_valid(_director):
+		return out
+	var raw: Variant = _director.get("_authored_lines")
+	if not raw is Dictionary:
+		return out
+	for key: Variant in (raw as Dictionary).keys():
+		out.append(str(key))
+	return out
+
+
+## One authored line's delivery state: unknown, absent, delivered, queued, speaking or generating.
+func authored_state(key_value: String) -> String:
+	if key_value.is_empty() or not authored_supported():
+		return "unknown"
+	var raw: Variant = _director.get("_authored_lines")
+	if not raw is Dictionary:
+		return "unknown"
+	var lines: Dictionary = raw
+	if not lines.has(key_value):
+		return "absent"
+	var value: Variant = lines[key_value]
+	if not value is Dictionary:
+		return "absent"
+	var row: Dictionary = value
+	if bool(row.get("delivered", false)):
+		return "delivered"
+	if not bool(row.get("started", false)):
+		return "queued"
+	if authored_active() != key_value:
+		return "queued"
+	var current := str(_director.get("state"))
+	if current == "speaking":
+		return "speaking"
+	var heard: Variant = row.get("heard", [])
+	if heard is Array and not (heard as Array).is_empty() and current == "rendering":
+		# A multi-sentence line between beats: it already played audio, so do not cut the rest.
+		return "speaking"
+	return "generating"
+
+
+## Her last `limit` spoken lines from the director's character record, oldest first.
+func spoken_lines(id: String, limit: int) -> Array[String]:
+	var out: Array[String] = []
+	if limit <= 0 or id.is_empty() or not is_instance_valid(_director):
+		return out
+	var characters: Variant = _director.get("characters")
+	var key := PONY_ID.game_id(id)
+	if not characters is Dictionary or not (characters as Dictionary).has(key):
+		return out
+	var entry: Variant = (characters as Dictionary)[key]
+	if not entry is Dictionary:
+		return out
+	var spoken: Variant = (entry as Dictionary).get("spoken", [])
+	if not spoken is Array:
+		return out
+	var rows: Array = spoken
+	var start := maxi(0, rows.size() - limit)
+	for index in range(start, rows.size()):
+		out.append(str(rows[index]))
+	return out
+
+
+## When she last actually spoke, so a peak memory does not quote a pre-act line as an answer.
+func last_spoken_at(id: String) -> float:
+	if id.is_empty() or not is_instance_valid(_director):
+		return -1e9
+	var characters: Variant = _director.get("characters")
+	var key := PONY_ID.game_id(id)
+	if not characters is Dictionary or not (characters as Dictionary).has(key):
+		return -1e9
+	var entry: Variant = (characters as Dictionary)[key]
+	if not entry is Dictionary:
+		return -1e9
+	return float((entry as Dictionary).get("last_spoken_at", -1e9))
+
+
+## The director's turn serial for an action commit; zero when it has none.
+func action_turn() -> int:
+	if not is_instance_valid(_director):
+		return 0
+	var value: Variant = _director.get("_turn_id")
+	return int(value) if value is int or value is float else 0
+
+
+func _action_coordinator() -> Node:
+	if not is_instance_valid(_director):
+		return null
+	var coordinator: Variant = _director.get("actions")
+	return coordinator as Node if coordinator is Node and is_instance_valid(coordinator) else null
+
+
+## True when the director's action coordinator can commit for this actor id.
+func has_action_executor(id: String) -> bool:
+	var coordinator := _action_coordinator()
+	if coordinator == null or id.is_empty() or not coordinator.has_method("commit"):
+		return false
+	var executors: Variant = coordinator.get("executors")
+	return executors is Dictionary and (executors as Dictionary).has(PONY_ID.game_id(id))
+
+
+## Commit one action list through the director's own coordinator; empty on success or an error word.
+func commit_action(id: String, actions: Array, turn: int) -> String:
+	var coordinator := _action_coordinator()
+	if coordinator == null or id.is_empty() or not coordinator.has_method("commit"):
+		return "action unavailable"
+	return str(coordinator.call("commit", PONY_ID.game_id(id), actions, {}, turn))
 
 
 ## The routing the game applies to one pony's profile; every answer defaults as if absent.

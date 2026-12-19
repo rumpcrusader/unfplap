@@ -4,6 +4,7 @@ extends "body.gd"
 ## `bound()`, which is re-pointed when the world binds another rig or shows another body.
 
 const XrView := preload("xr.gd")
+const PonyForm := preload("res://player/pony_form.gd")
 const PlayerForm := preload("res://world/life/player_form.gd")
 const PlayerHandle := preload("player_body.gd")
 
@@ -62,9 +63,105 @@ func _bind_player(rig: Node3D, body: Node3D) -> void:
 		transformed.emit()
 
 
+## True when this node is the avatar of the live player form. The form's rig and the pony's rig
+## are both set before the pony enters the tree; the form's avatar field is assigned only after
+## that, so the shared rig is the public relation that holds at the ready callback.
+static func is_player_pony(pony: Node) -> bool:
+	if not is_instance_valid(pony):
+		return false
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return false
+	var form: Node = PonyForm.find(tree)
+	if not is_instance_valid(form):
+		return false
+	var rig: Variant = pony.get("rig")
+	return rig != null and rig == form.get("rig")
+
+
 ## The player rig the game moves, seats and controls.
 func rig() -> Node3D:
 	return _rig if is_instance_valid(_rig) else null
+
+
+## Why the player cannot take a world action now, or "" when he can. The base desktop node
+## answers its public refusal and busy gates; the mod adds the gaps the base surface does not
+## cover, such as the rig's flight and swim modes, any held item or case, the menu panels and
+## the headset/headless cursor exception. `allow_carry` lifts only the desktop carry/action hold
+## for the cradle, whose own carry is the source.
+func busy_reason(allow_carry: bool = false) -> String:
+	var tree := _tree()
+	if tree == null:
+		return "unavailable"
+	if tree.paused:
+		return "paused"
+	if not World.headset_view() and DisplayServer.get_name() != "headless" \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return "mouse"
+	if not is_instance_valid(_rig) or not _rig.is_inside_tree():
+		return "no_player"
+	if _rig.get("controls_locked") == true:
+		return "controls"
+	if _rig.get("flying") == true:
+		return "flying"
+	var wing: Variant = _rig.get("wing_flight")
+	if wing != null and is_instance_valid(wing) and bool(wing.get("active")):
+		return "flying"
+	if bool(_rig.get_meta("knocked_down", false)):
+		return "knocked"
+	if World.menu_panel_open():
+		return "menu"
+	var swimming: Variant = _rig.get("swimming")
+	if swimming != null and is_instance_valid(swimming) and bool(swimming.get("active")):
+		return "swimming"
+	var desktop := World.desktop()
+	if is_instance_valid(desktop):
+		if not allow_carry and desktop.has_method("busy") \
+				and bool(desktop.call("busy")):
+			return "busy"
+		var refused := false
+		if desktop.has_method("can_accept_world_action"):
+			refused = not bool(desktop.call("can_accept_world_action"))
+		elif desktop.has_method("refusal"):
+			refused = str(desktop.call("refusal")) != "none"
+		if refused and desktop.has_method("refusal"):
+			var reason := _desktop_refusal(str(desktop.call("refusal")))
+			if not reason.is_empty():
+				return reason
+	var inventory := World.inventory()
+	if inventory.held_count() > 0:
+		return "held"
+	if not inventory.holding_case().is_empty():
+		return "case"
+	return ""
+
+
+## Map the base desktop node's public refusal words onto the mod's stable busy reasons. The
+## base's human-form and mouse refusals do not apply to a pony-form or headset/headless action;
+## those conditions are already handled here.
+static func _desktop_refusal(why: String) -> String:
+	match why:
+		"none", "not in human form", "mouse not captured":
+			return ""
+		"paused":
+			return "paused"
+		"controls locked":
+			return "controls"
+		"knocked down":
+			return "knocked"
+		"flying":
+			return "flying"
+		"no camera/body/inventory":
+			return "unavailable"
+	if why.begins_with("hand holds"):
+		return "held"
+	if why.begins_with("holding the case"):
+		return "case"
+	if why.begins_with("typing in"):
+		return "typing"
+	if why.begins_with("desktop owned by"):
+		return "busy"
+	return "busy"
 
 
 ## The player is the rig and the body it shows: a named attachment may sit on either. The shown
@@ -298,13 +395,15 @@ func set_controls_locked(locked: bool) -> void:
 		_rig.set("controls_locked", locked)
 
 
-## The form driver the rig shows; null for a plain body. This is the driver, not the `BodyForm`
-## record `form()` answers.
+## The form driver the live player rig shows; null for a plain body or another rig's form. This
+## is the driver, not the `BodyForm` record `form()` answers.
 func form_driver() -> Node:
 	if not is_instance_valid(_rig):
 		return null
-	var value: Variant = _rig.get("form_driver")
-	return value if value is Node and is_instance_valid(value) else null
+	var driver: Node = PonyForm.find(_tree())
+	if not is_instance_valid(driver):
+		return null
+	return driver if driver.get("rig") == _rig else null
 
 
 ## Let the live form driver apply its own view limit; a plain body keeps the camera as it is.
@@ -448,6 +547,20 @@ func set_pose_driver(driver: Node) -> void:
 	var shown := avatar()
 	if is_instance_valid(shown):
 		shown.set("desktop_pose_driver", driver)
+
+
+## How far into a couch rest the rig is; NAN when it has no couch rest. The base rig exposes no
+## public read for this field.
+func couch_rest_amount() -> float:
+	if not is_instance_valid(_rig):
+		return NAN
+	var rest: Variant = _rig.get("_couch_rest")
+	if rest == null or not is_instance_valid(rest):
+		return NAN
+	var value: Variant = rest.get("amount")
+	if value is float or value is int:
+		return float(value)
+	return NAN
 
 
 func seat() -> Node:

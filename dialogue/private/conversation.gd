@@ -3,6 +3,7 @@ extends RefCounted
 ## module and gives it the node whose tree it reads.
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 
 ## The dialogue service: the tree, the inside-tree test and the scene read's owner.
 var owner: Node = null
@@ -49,27 +50,13 @@ func process(delta: float) -> void:
 		done.call(text, "")
 
 
-func director() -> Node:
-	if not is_instance_valid(owner) or not owner.is_inside_tree():
-		return null
-	return owner.get_tree().get_first_node_in_group("conversation_director")
-
-
 func hook() -> void:
 	watch_player()
-	var node := director()
-	if node == null or not node.has_signal("transcript"):
-		return
-	if not node.transcript.is_connected(_relay_transcript):
-		node.transcript.connect(_relay_transcript)
+	WORLD.director().connect_transcript(_relay_transcript)
 
 
 func unhook() -> void:
-	var node := director()
-	if node == null or not node.has_signal("transcript"):
-		return
-	if node.transcript.is_connected(_relay_transcript):
-		node.transcript.disconnect(_relay_transcript)
+	WORLD.director().disconnect_transcript(_relay_transcript)
 
 
 ## A world close or enter: no watch, no held line and no baseline of the world that is gone.
@@ -88,8 +75,7 @@ func _relay_transcript(text: String) -> void:
 
 
 func idle() -> bool:
-	var node := director()
-	return node != null and str(node.get("state")) == "idle"
+	return WORLD.director().idle()
 
 
 ## The scan's quiet gate: not paused, no menu, captured input, a free player, an idle director with
@@ -104,49 +90,26 @@ func quiet(chat_gap_s: float) -> bool:
 func quiet_reason(chat_gap_s: float) -> String:
 	if not is_instance_valid(owner) or not owner.is_inside_tree():
 		return "unavailable"
-	if owner.get_tree().paused:
-		return "paused"
-	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		return "mouse"
-	var player: Variant = WORLD.player_rig()
-	if not is_instance_valid(player):
-		return "no_player"
-	if player.get("controls_locked") == true:
-		return "controls"
-	if player.get("flying") == true:
-		return "flying"
-	if bool(player.get_meta("knocked_down", false)):
-		return "knocked"
-	if WORLD.menu_panel_open():
-		return "menu"
-	var node := director()
-	if node == null:
+	var busy := PLAYER_BODY.bound().busy_reason()
+	if not busy.is_empty():
+		return busy
+	var director := WORLD.director()
+	if not director.present():
 		return "director_missing"
-	if not node.has_method("begin_player_greeting"):
+	if not director.can_greet():
 		return "director_api"
-	if str(node.get("state")) != "idle":
+	if not director.idle():
 		return "director_state"
-	var approaches: Variant = node.get("player_approaches")
-	if approaches != null and approaches.has_method("active") \
-			and WORLD.director().subsystem_active(approaches):
+	if director.approach_active():
 		return "approach"
-	var group: Variant = node.get("group")
-	if group != null and group.has_method("active") \
-			and WORLD.director().subsystem_active(group):
+	if director.group_active():
 		return "group"
-	var speech: Variant = node.get("speech")
-	if speech != null and is_instance_valid(speech) and str(speech.get("state")) == "hearing":
+	if director.hearing():
 		return "hearing"
-	var config: Variant = node.get("config")
-	if config != null and not WORLD.director().background_allowed(config):
+	if not director.ai_usage_allowed():
 		return "ai_usage"
-	var now := WORLD.director().clock()
-	var characters: Variant = node.get("characters")
-	if characters is Dictionary:
-		for entry: Variant in (characters as Dictionary).values():
-			if entry is Dictionary \
-					and now - float((entry as Dictionary).get("chat_last", -1e9)) < chat_gap_s:
-				return "chat"
+	if director.chat_recent(chat_gap_s):
+		return "chat"
 	return ""
 
 
@@ -157,11 +120,11 @@ func begin_turn() -> void:
 	_baseline_held = ""
 	_last_text = ""
 	_seen = false
-	var node := director()
-	if node == null:
+	var director := WORLD.director()
+	if not director.present():
 		return
-	_baseline_text = str(node.get("_player_text")).strip_edges()
-	_baseline_held = str(node.get("_held_text")).strip_edges()
+	_baseline_text = director.player_text()
+	_baseline_held = director.held_text()
 
 
 ## True once a new player line has arrived: the transcript signal, or a changed director field
@@ -182,18 +145,18 @@ func last_player_text() -> String:
 
 
 func _changed_text() -> String:
-	var node := director()
-	if node == null:
+	var director := WORLD.director()
+	if not director.present():
 		return ""
-	var text := str(node.get("_player_text")).strip_edges()
+	var text := director.player_text()
 	return "" if text == _baseline_text else text
 
 
 func _changed_held() -> String:
-	var node := director()
-	if node == null:
+	var director := WORLD.director()
+	if not director.present() or not director.floor_held():
 		return ""
-	var text := str(node.get("_held_text")).strip_edges()
+	var text := director.held_text()
 	return "" if text == _baseline_held else text
 
 

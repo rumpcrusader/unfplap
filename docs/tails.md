@@ -1,15 +1,18 @@
 # Tails
 
 The tail seat is the base-game tail and dock presentation, independent of the optional anatomy. The
-tails service owns it for every adult mare the roster presents; anatomy neither calls it nor knows
-its rows, and a provider-owned tail root stays with its provider.
+game seats an adult mare's tail and builds her body-skinned dock; the tails service overlays the
+mod's placement rows, tail tilt, dock trims, colour and visibility for every adult mare the roster
+presents. Anatomy neither calls it nor knows its rows, and a provider-owned tail root stays with its
+provider.
 
-When her body has both skeletons, the hair link and a built dock, the service moves her tail to the
-game's reference collar and rebuilds the dock as a two-bone skinned mesh on the hair skeleton. The
-dock's base ring is seated into the rump, so the cuff meets the tail base instead of floating behind
-it. A body whose dock or hair link arrives late is retried briefly; a body that lacks either is left
-alone. Releasing a mare gives the game tail, dock, skin and materials back, and a world close or the
-process exit restores every row it still holds.
+When her body has both skeletons, the hair link and a game-seated built dock, the service moves her
+tail from the game's seated pose to the mod placement and asks the game's dock builder to rebuild
+the body-skinned dock for that seat. The game keeps the dock's base ring seated in the rump and its
+body skin and parent; the service never seats an already seated tail again. A body whose dock or
+hair link arrives late is retried briefly; a body the game has not seated or that lacks either is
+left alone. Releasing a mare gives the game's seated tail, dock mesh and materials back, and a world
+close or the process exit restores every row it still holds.
 
 The service owns dock visibility and the Dock colour setting. The colour comes from the setting, her
 identity's coat tones and the shared skin-tone rule, so the cuff reads as her skin rather than a copy

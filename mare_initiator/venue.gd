@@ -125,17 +125,7 @@ func bed_under(pony: Node3D) -> Node3D:
 func cuddle_active(pony: Node3D) -> bool:
 	if not is_instance_valid(pony):
 		return false
-	if pony.has_meta("cuddle_active"):
-		return true
-	if not pony.has_meta("cuddle_session"):
-		return false
-	var session: Variant = pony.get_meta("cuddle_session")
-	if session == null or not is_instance_valid(session):
-		return false
-	if bool(session.get("enabled")):
-		return true
-	var blend: Variant = session.get("blend")
-	return blend != null and float(blend) > 0.01
+	return Body.of(pony).cuddling()
 
 
 ## The nearest free bed within reach, as `{bed, rest, front, distance}` or `{}`.

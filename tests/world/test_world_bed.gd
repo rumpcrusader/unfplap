@@ -58,6 +58,7 @@ class FakeRest extends Node:
 	var _guest := {}
 	var _sleeper: Variant = null
 	var _front := Vector3.ONE
+	var _exit: Variant = null
 	var refreshes := 0
 
 	func refresh() -> void:
@@ -80,6 +81,15 @@ class FakeRest extends Node:
 class FakeSeating extends Node:
 	var _users := {}
 	var released: Array = []
+	var phase_calls := 0
+	var reported_phase := ""
+
+	func phase(actor: Node) -> String:
+		phase_calls += 1
+		if not reported_phase.is_empty():
+			return reported_phase
+		var entry: Variant = _users.get(actor.get_instance_id())
+		return str((entry as Dictionary).get("phase", "")) if entry is Dictionary else ""
 
 	func _release(entry: Dictionary) -> void:
 		released.append(entry.get("id"))
@@ -225,12 +235,21 @@ func _check_bed_view() -> void:
 	check(rest.refreshes == 1, "the refresh reaches the stock rest")
 	check(not rest_view.fits() and not rest_view.has_guest() and rest_view.sleeper() == null,
 		"a free rest fits nobody and holds no guest")
+	check(rest_view.guest_state() == "none" and not rest_view.fallback_front().is_finite(),
+		"a free rest names no guest and no fallback front")
+	rest._exit = Vector3(5.0, 0.0, 1.0)
+	check(rest_view.fallback_front() == Vector3(5.0, 0.0, 1.0),
+		"the fallback front is the rest's own exit point")
 	rest._mare_fits = true
 	rest._guest = {"state": "resting"}
 	rest._sleeper = pony
 	check(rest_view.fits() and rest_view.has_guest() and rest_view.sleeper() == pony,
 		"the view reads the rest's fit, guest row and sleeper")
 	check(rest_view.front(pony) == Vector3.ONE, "the front point is the rest's own")
+	check(rest_view.guest_state() == "resting", "the guest state word is read")
+	rest._guest = {"actor": pony}
+	check(rest_view.guest_state() == "?", "a guest row without a state answers ?")
+	rest._guest = {"state": "resting"}
 	check(rest_view.accepts(pony) and rest_view.willing(pony) and rest_view.eligible(pony),
 		"the rest's own gates answer through the view")
 	check(not rest_view.seat_free_for(player_seat, pony), "a seat held by nobody is not his")
@@ -249,6 +268,8 @@ func _check_bed_view() -> void:
 	check(not WORLD.bed(null).couch_open(), "no bed opens nothing")
 	check(WORLD.bed(null).rest_word() == "" and WORLD.bed(null).rest_bed() == null,
 		"no node resolves to no bed")
+	check(WORLD.bed(null).guest_state() == "none" and not WORLD.bed(null).fallback_front().is_finite(),
+		"no rest has no guest or fallback front")
 	check(not WORLD.bed(null).fits() and not WORLD.bed(null).has_guest()
 		and WORLD.bed(null).sleeper() == null, "no rest fits nobody and holds no guest")
 	check(not WORLD.bed(null).accepts(pony) and not WORLD.bed(null).willing(pony)
@@ -302,11 +323,22 @@ func _check_release_rest() -> void:
 	seating._users[id]["phase"] = "approach"
 	check(not WORLD.release_rest(pony), "a pony still walking to the seat keeps it")
 	seating._users[id]["phase"] = "seated"
+	seating.reported_phase = "climbing"
+	check(not WORLD.release_rest(pony), "the public seating phase decides a climb")
+	seating.reported_phase = ""
+	seating._users.clear()
+	var other := FakeSleeper.new()
+	root.add_child(other)
+	couch._guest = {"actor": other}
+	check(WORLD.release_rest(pony), "another pony's guest row is not hers to end")
+	check_eq(couch.finishes, 0, "another pony's guest stay is untouched")
 	couch._guest = {"actor": pony}
+	seating._users[id] = {"phase": "seated", "id": 7}
 	check(WORLD.release_rest(pony), "a seated guest is released")
-	check(seating.released == [7], "the seating entry goes first")
+	check_eq(seating.released, [7], "the seating entry goes first")
 	check(couch.finishes == 1, "the couch guest stay ends next")
 	check_empty(couch.releases, "the occupant list is untouched once the guest ended")
+	check(seating.phase_calls >= 5, "the release reads the seating system's public phase")
 	couch._guest = {}
 	couch._ponies[id] = {}
 	check(WORLD.release_rest(pony), "a couch occupant is released")
@@ -314,6 +346,7 @@ func _check_release_rest() -> void:
 	couch._ponies.clear()
 	seating._users.clear()
 	check(WORLD.release_rest(pony), "a cleared couch has nothing left to release")
+	other.free()
 	pony.remove_child(rest)
 	rest.free()
 	couch.queue_free()

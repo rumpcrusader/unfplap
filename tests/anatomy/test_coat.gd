@@ -34,7 +34,7 @@ class FakeCoatLine extends "res://mods/unfplap/anatomy/mare/coat/line.gd":
 
 class FakeCoatPony extends Node3D:
 	var _model: Node3D
-	var _far_mesh_shown := false
+	var far_mesh: MeshInstance3D = null
 
 
 class FakeAppearanceIdentity extends Resource:
@@ -397,14 +397,17 @@ func run() -> void:
 	view_model.hide()
 	check(not bool(view_coat.call("_body_drawn")), "a culled model is not drawn")
 	view_model.show()
-	view_pony._far_mesh_shown = true
+	var far_mesh := MeshInstance3D.new()
+	far_mesh.visible = true
+	view_pony.far_mesh = far_mesh
 	check(not bool(view_coat.call("_body_drawn")), "the far LOD is not the rig coat")
-	view_pony._far_mesh_shown = false
+	far_mesh.visible = false
 	var saved_deform := C.body_coat_deform
 	C._set_value("body_coat_deform", true)
 	view_model.hide()
 	view_coat.apply()
 	C._set_value("body_coat_deform", saved_deform)
+	far_mesh.free()
 	view_pony.free()
 	view_model.queue_free()
 
@@ -593,6 +596,10 @@ func run() -> void:
 	appearance.apply_material(false)
 	var initial_material := appearance_mesh.get_surface_override_material(0) as ShaderMaterial
 	check(initial_material != null, "the anatomy mesh gets an override material")
+	check(appearance_mesh.material_overlay == null,
+		"the anatomy shell adds no outline exclusion overlay")
+	check(not appearance_mesh.has_meta("post_outline_exclusion"),
+		"the anatomy shell adds no outline exclusion mask")
 	if initial_material != null:
 		check(initial_material.shader != null, "the anatomy shader loads")
 		check(initial_material.get_shader_parameter("skin_color") is Color,

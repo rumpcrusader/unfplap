@@ -120,13 +120,30 @@ func cuddle_session() -> Node:
 	var body := _node()
 	if body == null:
 		return null
-	return body.get_node_or_null("CuddleSession")
+	var child := body.get_node_or_null("CuddleSession")
+	if child != null:
+		return child
+	if not body.has_meta("cuddle_session"):
+		return null
+	var session: Variant = body.get_meta("cuddle_session")
+	return session as Node if session is Node and is_instance_valid(session) else null
 
 
-## True while the game marks the cuddle active on the current body.
+## True while the game marks the cuddle active on the current body, or the live cuddle session
+## reports itself enabled or still blending in or out.
 func cuddle_active() -> bool:
 	var body := _node()
-	return body != null and body.has_meta("cuddle_active")
+	if body == null:
+		return false
+	if body.has_meta("cuddle_active"):
+		return true
+	var session := cuddle_session()
+	if session == null:
+		return false
+	if bool(session.get("enabled")):
+		return true
+	var blend: Variant = session.get("blend")
+	return blend != null and float(blend) > 0.01
 
 
 ## Clear the cuddle marker on the current body; the Hold owns the session end.

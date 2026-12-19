@@ -27,6 +27,8 @@ class BuckingAffection extends PONY_AFFECTION:
 
 class FakeGame extends Node:
 	var headset_view := false
+	var inventory: Variant = null
+	var save_menu: Variant = null
 
 
 ## Anon's visible body under the rig: it carries the desktop driver the act parks.
@@ -42,6 +44,9 @@ class FakeRig extends CharacterBody3D:
 	var mouse_sensitivity := 0.0025
 	var invert_y := true
 	var controls_locked := false
+	var flying := false
+	var wing_flight: Variant = null
+	var swimming: Variant = null
 	var _stand_eye := 1.7
 	var _eye_height := 1.7
 	var _pitch := 0.2
@@ -113,9 +118,48 @@ class FakeKnockdown extends Node:
 		starts += 1
 
 
+## The base desktop-interactions node: its public busy, acceptance and refusal gates.
+class FakeDesktop extends Node:
+	var is_busy := false
+	var accepts := true
+	var refusal_word := "none"
+
+	func busy() -> bool:
+		return is_busy
+
+	func can_accept_world_action() -> bool:
+		return accepts
+
+	func refusal() -> String:
+		return refusal_word
+
+
+## The inventory node: held item rows and the case id the view reads.
+class FakeInventory extends Node:
+	var held: Dictionary = {}
+	var holding_case := ""
+	var case: Variant = null
+
+
+## A menu panel that reports itself open to the scene's menu gate.
+class FakePanel extends Node:
+	var opened := false
+
+
+## A rig flag whose `active` member the busy predicate reads.
+class FakeActive extends RefCounted:
+	var active := false
+
+
+## A pony node an unclaimed form may or may not own.
+class FakePony extends Node3D:
+	var rig: Variant = null
+
+
 ## The live player form the game's own reader sees; the group is the game's.
 class FakeForm extends Node:
 	var form: Dictionary = {}
+	var rig: Variant = null
 	var clamps := 0
 
 	func clamp_view() -> void:
@@ -131,11 +175,19 @@ var _rest_left: Node3D
 var _rest_right: Node3D
 var _driver: Driver
 var _form: FakeForm
+var _desktop: FakeDesktop
+var _inventory: FakeInventory
 
 
 func before() -> void:
 	_game = FakeGame.new()
 	root.add_child(_game)
+	_inventory = FakeInventory.new()
+	_game.add_child(_inventory)
+	_game.inventory = _inventory
+	_desktop = FakeDesktop.new()
+	_desktop.add_to_group("desktop_interactions")
+	root.add_child(_desktop)
 	_rig = FakeRig.new()
 	root.add_child(_rig)
 	_avatar = FakeAvatar.new()
@@ -160,8 +212,9 @@ func teardown() -> void:
 	WORLD.unbind()
 	if is_instance_valid(_form):
 		_form.free()
-	for node: Node in [_space_pose, _rest_left, _rest_right, _rig, _game]:
+	for node: Node in [_space_pose, _rest_left, _rest_right, _rig, _desktop, _game]:
 		if is_instance_valid(node):
+			root.remove_child(node)
 			node.free()
 
 
@@ -173,6 +226,7 @@ func run() -> void:
 	_check_camera()
 	_check_player_view()
 	_check_controls()
+	_check_busy_reason()
 	_check_eye_line()
 	_check_knockdown()
 	_check_pose_and_hand_targets()
@@ -291,24 +345,118 @@ func _check_player_view() -> void:
 	check_null(player.form_driver(), "a plain rig has no form driver")
 	check(not player.is_pony(), "a plain human rig is not a pony")
 	check(not player.is_young(), "a plain human rig is not young")
+	var pony := FakePony.new()
+	root.add_child(pony)
+	pony.rig = _rig
+	check(not PLAYER_BODY.is_player_pony(pony),
+		"a pony with no live player form is not the player's own")
 	_form.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "young", "eyes": "blue"}
 	_form.add_to_group("player_pony_form")
 	check(player.is_pony(), "the live pony form answers the player predicate")
 	check(player.is_young(), "the live young form answers the age predicate")
 	_form.form = {"kind": "pony", "race": "earth", "sex": "mare", "age": "adult", "eyes": "blue"}
 	check(not player.is_young(), "the adult form is not young")
-	var form := Node.new()
-	_rig.form_driver = form
-	check_same(player.form_driver(), form, "the form driver is the rig's own")
-	player.clamp_view()
-	check_eq(_form.clamps, 0, "a form without the view limit takes no call")
-	_rig.form_driver = _form
+	check_null(player.form_driver(), "a form for another rig is not this rig's driver")
+	_form.rig = _rig
+	check_same(player.form_driver(), _form, "the form driver is the live rig's own form")
+	check(PLAYER_BODY.is_player_pony(pony),
+		"the live form's shared rig names the player's own pony")
+	pony.rig = null
+	check(not PLAYER_BODY.is_player_pony(pony),
+		"a pony outside the live form's rig is not the player's own")
+	check(not PLAYER_BODY.is_player_pony(null), "no pony is not the player's own")
 	player.clamp_view()
 	check_eq(_form.clamps, 1, "the form's own view limit takes the call")
-	_rig.form_driver = null
-	form.free()
+	_form.rig = null
+	player.clamp_view()
+	check_eq(_form.clamps, 1, "a form for another rig takes no lock call")
 	_form.remove_from_group("player_pony_form")
 	check(not player.is_pony(), "a removed form is not a pony")
+	root.remove_child(pony)
+	pony.free()
+
+
+func _check_busy_reason() -> void:
+	var player := PLAYER_BODY.new(_rig, _avatar)
+	_rig.controls_locked = false
+	_rig.flying = false
+	_rig.wing_flight = null
+	_rig.swimming = null
+	_inventory.held = {}
+	_inventory.holding_case = ""
+	_desktop.is_busy = false
+	_desktop.accepts = true
+	_desktop.refusal_word = "none"
+	check_eq(player.busy_reason(), "", "a free player has no busy reason")
+	check_eq(PLAYER_BODY.new().busy_reason(), "no_player", "a handle with no rig has no player")
+	_rig.controls_locked = true
+	check_eq(player.busy_reason(), "controls", "a locked rig reports controls")
+	_rig.controls_locked = false
+	_rig.flying = true
+	check_eq(player.busy_reason(), "flying", "a flying rig reports flying")
+	_rig.flying = false
+	var active := FakeActive.new()
+	active.active = true
+	_rig.wing_flight = active
+	check_eq(player.busy_reason(), "flying", "an active wing flight reports flying")
+	_rig.wing_flight = null
+	_rig.swimming = active
+	check_eq(player.busy_reason(), "swimming", "an active swim reports swimming")
+	_rig.swimming = null
+	_rig.set_meta("knocked_down", true)
+	check_eq(player.busy_reason(), "knocked", "a knocked-down rig reports knocked")
+	_rig.remove_meta("knocked_down")
+	paused = true
+	check_eq(player.busy_reason(), "paused", "a paused tree reports paused")
+	paused = false
+	var panel := FakePanel.new()
+	_game.add_child(panel)
+	panel.opened = true
+	_game.save_menu = panel
+	check_eq(player.busy_reason(), "menu", "an open menu panel reports menu")
+	_game.save_menu = null
+	_game.remove_child(panel)
+	panel.free()
+	var previous_mouse := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	check_eq(player.busy_reason(), "",
+		"the headless display server skips the desktop mouse gate")
+	Input.mouse_mode = previous_mouse
+	_desktop.is_busy = true
+	check_eq(player.busy_reason(), "busy", "the desktop node's busy read blocks the player")
+	check_eq(player.busy_reason(true), "",
+		"the cradle's allow_carry lifts only the carry hold")
+	_desktop.is_busy = false
+	_desktop.accepts = false
+	var mapping := {
+		"paused": "paused",
+		"controls locked": "controls",
+		"knocked down": "knocked",
+		"flying": "flying",
+		"no camera/body/inventory": "unavailable",
+		"hand holds apple": "held",
+		"holding the case": "case",
+		"typing in chat": "typing",
+		"desktop owned by /x": "busy",
+		"not in human form": "",
+		"mouse not captured": "",
+		"none": "",
+	}
+	for word: String in mapping:
+		_desktop.refusal_word = word
+		check_eq(player.busy_reason(), str(mapping[word]),
+			"the desktop refusal word %s maps to its stable reason" % word)
+	_desktop.accepts = true
+	_desktop.refusal_word = "hand holds apple"
+	check_eq(player.busy_reason(), "",
+		"an accepting desktop ignores its refusal word")
+	_desktop.refusal_word = "none"
+	_inventory.held = {"desktop": "apple"}
+	check_eq(player.busy_reason(), "held", "a held inventory item reports held")
+	_inventory.held = {}
+	_inventory.holding_case = "desktop"
+	check_eq(player.busy_reason(), "case", "a held case reports case")
+	_inventory.holding_case = ""
 
 
 func _check_controls() -> void:

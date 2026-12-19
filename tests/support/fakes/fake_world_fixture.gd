@@ -69,7 +69,6 @@ class FakeBody extends Node3D:
 	var hair: Node3D
 	var _model: Node
 	var hair_link: Node
-	var _far_mesh_shown := false
 	var eye_motion: Node
 
 	func set_near_mesh(enabled: bool) -> void:

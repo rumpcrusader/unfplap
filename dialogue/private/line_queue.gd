@@ -35,10 +35,9 @@ static func queue(id: String, purpose: String, key_value: String, valid: Callabl
 
 
 static func cancel(key_value: String) -> void:
-	if key_value.is_empty():
+	if key_value.is_empty() or not _world_ready():
 		return
-	var director := _line_director()
-	if director != null:
+	if WORLD.director().authored_supported():
 		WORLD.director().lines().cancel(key_value)
 
 
@@ -46,55 +45,36 @@ static func cancel(key_value: String) -> void:
 static func state(key_value: String) -> int:
 	if key_value.is_empty():
 		return HISTORY.LineState.UNKNOWN
-	var director := _line_director()
-	if director == null:
-		return HISTORY.LineState.UNKNOWN
-	var raw: Variant = director.get("_authored_lines")
-	if not raw is Dictionary:
-		return HISTORY.LineState.UNKNOWN
-	var lines: Dictionary = raw
-	if not lines.has(key_value):
-		return HISTORY.LineState.ABSENT
-	var value: Variant = lines[key_value]
-	if not value is Dictionary:
-		return HISTORY.LineState.ABSENT
-	var row: Dictionary = value
-	if bool(row.get("delivered", false)):
-		return HISTORY.LineState.DELIVERED
-	if not bool(row.get("started", false)):
-		return HISTORY.LineState.QUEUED
-	if str(director.get("_authored_active")) != key_value:
-		return HISTORY.LineState.QUEUED
-	if str(director.get("state")) == "speaking":
-		return HISTORY.LineState.SPEAKING
-	var heard: Variant = row.get("heard", [])
-	if heard is Array and not (heard as Array).is_empty() \
-			and str(director.get("state")) == "rendering":
-		# A multi-sentence line between beats: it already played audio, so do not cut the rest.
-		return HISTORY.LineState.SPEAKING
-	return HISTORY.LineState.GENERATING
+	match WORLD.director().authored_state(key_value):
+		"absent":
+			return HISTORY.LineState.ABSENT
+		"delivered":
+			return HISTORY.LineState.DELIVERED
+		"queued":
+			return HISTORY.LineState.QUEUED
+		"speaking":
+			return HISTORY.LineState.SPEAKING
+		"generating":
+			return HISTORY.LineState.GENERATING
+		_:
+			return HISTORY.LineState.UNKNOWN
 
 
 ## Cancel every mod-owned line under one prefix, keeping a line that has started speaking.
 static func cancel_prefix(prefix: String, keep_speaking: bool) -> int:
-	if prefix.is_empty():
+	if prefix.is_empty() or not _world_ready():
 		return 0
-	var director := _line_director()
-	if director == null:
+	var director := WORLD.director()
+	if not director.authored_supported():
 		return 0
-	var raw: Variant = director.get("_authored_lines")
-	if not raw is Dictionary:
-		return 0
-	var lines: Dictionary = raw
-	var active := str(director.get("_authored_active"))
+	var active := director.authored_active()
 	var cancelled := 0
-	for key_value: Variant in lines.keys():
-		var row_key := str(key_value)
-		if not row_key.begins_with(prefix):
+	for key_value: String in director.authored_keys():
+		if not key_value.begins_with(prefix):
 			continue
-		if _keep_active(state(row_key), row_key, active, keep_speaking):
+		if _keep_active(state(key_value), key_value, active, keep_speaking):
 			continue
-		WORLD.director().lines().cancel(row_key)
+		director.lines().cancel(key_value)
 		cancelled += 1
 	return cancelled
 
@@ -172,12 +152,3 @@ static func _reaction_base(reaction: int) -> String:
 static func _world_ready() -> bool:
 	var game: Node = WORLD.world_root()
 	return is_instance_valid(game) and game.is_inside_tree()
-
-
-static func _line_director() -> Node:
-	if not _world_ready():
-		return null
-	var found: Node = WORLD.world_root().get_tree().get_first_node_in_group("conversation_director")
-	if found == null or not found.has_method("cancel_authored_line"):
-		return null
-	return found

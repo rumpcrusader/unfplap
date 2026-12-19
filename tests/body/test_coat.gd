@@ -38,10 +38,14 @@ class FakeSurface extends GameSurface:
 ## A touch body with the nearest answer and the hull table the filtered walk reads.
 class FakeTouch extends GameTouch:
 	var answer: Dictionary = {}
+	var table: Array = []
 
 	func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
+
+	func entries() -> Array:
+		return table
 
 	func nearest(_point: Vector3) -> Dictionary:
 		return answer
@@ -250,7 +254,7 @@ func _check_hull_contact() -> void:
 func _check_filtered_hull() -> void:
 	var pony := _make_pony()
 	var touch := _add_touch(pony)
-	touch._entries = [_entry("head_snout", 0.1), _entry("torso", 0.5)]
+	touch.table = [_entry("head_snout", 0.1), _entry("torso", 0.5)]
 	var body := BODY.new(pony, "coat")
 	var view := body.coat()
 	var near := view.contact(Vector3(1.0, 0.0, 0.0), Vector3.RIGHT, ["head"])

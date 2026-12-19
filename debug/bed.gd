@@ -104,11 +104,9 @@ static func _bed_from_seat(seat: Variant) -> Node3D:
 	var couch: Variant = (seat as Node).get_meta("couch") if (seat as Node).has_meta("couch") \
 		else null
 	if is_instance_valid(couch):
-		var bound: Variant = couch.get("_bed")
-		if not is_instance_valid(bound):
-			bound = couch.get("bed_node")
-		if bound is Node3D and is_instance_valid(bound):
-			return bound as Node3D
+		var bound: Node3D = WORLD.bed(couch).rest_bed()
+		if is_instance_valid(bound):
+			return bound
 	var real: Variant = WORLD.real_bed(seat)
 	return real as Node3D if real is Node3D and is_instance_valid(real) else null
 
@@ -136,16 +134,16 @@ static func _ensure_player_lying(rest: Node3D, player: Node3D) -> String:
 		return "already lying"
 	if not is_instance_valid(player):
 		return "no player"
-	var seats: Variant = rest.get("seats") if rest != null else null
-	if not seats is Array or (seats as Array).is_empty():
+	var seats := WORLD.bed(rest).couch_seats()
+	if seats.is_empty():
 		return "bed has no player seat"
-	var seat: Variant = (seats as Array)[0]
-	if not seat is Node3D or not is_instance_valid(seat):
+	var seat := seats[0]
+	if not is_instance_valid(seat):
 		return "bed player seat invalid"
 	if player.get("seat") != seat:
 		if not player.has_method("sit_on"):
 			return "player cannot sit"
-		if not PlayerBody.bound().sit_on(seat as Node3D):
+		if not PlayerBody.bound().sit_on(seat):
 			return "sit failed: move within 3 m of the bed"
 	if not player.has_method("toggle_couch_sleep"):
 		return "player cannot lie down"
@@ -163,11 +161,10 @@ static func _needs_transport(pony: Node3D, bed: Node3D) -> bool:
 ## Move her to the bed approach and clear her navigator command, matching the lab's old Mouse4
 ## transport. Her capsule still owns the floor ray; this is a debug teleport, not a game path.
 static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
-	var front := WORLD.bed(rest).front(pony)
+	var view := WORLD.bed(rest)
+	var front := view.front(pony)
 	if not front.is_finite():
-		var exit_at: Variant = rest.get("_exit")
-		if exit_at is Vector3:
-			front = exit_at
+		front = view.fallback_front()
 	if not front.is_finite():
 		return "no floor beside the bed"
 	pony.global_position = front
@@ -193,15 +190,15 @@ static func _bring_to_bed(pony: Node3D, rest: Node3D) -> String:
 ## navigator lease and the player's recline state, one line.
 static func state_text(player: Node3D, pony: Node3D, rest: Node3D) -> String:
 	var id := PONY.id(pony)
-	var bed: Variant = rest.get("_bed") if rest != null else null
+	var view := WORLD.bed(rest)
+	var bed: Variant = view.rest_bed()
 	var lease := WORLD.navigator(pony)
-	var guest: Variant = rest.get("_guest") if rest != null else null
-	var sleeper: Variant = rest.get("_sleeper") if rest != null else null
-	var seats: Variant = rest.get("seats") if rest != null else null
+	var guest := view.guest_state()
+	var sleeper: Node3D = view.sleeper()
+	var seats := view.couch_seats()
 	var seat_free := false
-	if seats is Array and (seats as Array).size() > 1:
-		var seat: Variant = (seats as Array)[1]
-		seat_free = WORLD.bed(rest).seat_free_for(seat, pony)
+	if seats.size() > 1:
+		seat_free = view.seat_free_for(seats[1], pony)
 	var dist := -1.0
 	if is_instance_valid(bed):
 		dist = pony.global_position.distance_to((bed as Node3D).global_position)
@@ -242,15 +239,16 @@ static func state_text(player: Node3D, pony: Node3D, rest: Node3D) -> String:
 			reasons.append("nav_target")
 		if not routine:
 			reasons.append("nav_owner=" + owner)
-	var willing := WORLD.bed(rest).willing(pony)
+	var willing := view.willing(pony)
+	var fits := view.fits()
 	if not willing:
 		reasons.append("unwilling")
-	if not WORLD.bed(rest).fits():
+	if not fits:
 		reasons.append("mare_fits")
 	if is_instance_valid(sleeper):
 		reasons.append("sleeper=" + str((sleeper as Node).name))
-	if guest is Dictionary and not (guest as Dictionary).is_empty():
-		reasons.append("guest=" + str((guest as Dictionary).get("state", "?")))
+	if guest != "none":
+		reasons.append("guest=" + guest)
 	if not seat_free:
 		reasons.append("seat_busy")
 	if not _player_lying(player):
@@ -258,12 +256,11 @@ static func state_text(player: Node3D, pony: Node3D, rest: Node3D) -> String:
 	return ("pony=%s bed=%s dist=%.2f eligible=%s player_lying=%s willing=%s mare_fits=%s "
 		+ "seat_free=%s guest=%s sleeper=%s | nav owner=%s target=%s reserved=%s | reasons=%s") % [
 		id, _node_name(bed), dist,
-		str(WORLD.bed(rest).eligible(pony)) if rest != null else "no_rest",
+		str(view.eligible(pony)) if rest != null else "no_rest",
 		str(_player_lying(player)), str(willing),
-		str(rest.get("_mare_fits")) if rest != null else "?",
+		str(fits) if rest != null else "?",
 		str(seat_free),
-		str((guest as Dictionary).get("state", "?")) if guest is Dictionary \
-			and not (guest as Dictionary).is_empty() else "none",
+		guest,
 		_node_name(sleeper),
 		lease.owner() if lease.present() else "?",
 		str(lease.has_target()) if lease.present() else "?",

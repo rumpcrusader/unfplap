@@ -46,7 +46,8 @@ witness age is the only age-shaped answer the mod gives, and it exists for witne
 ## Adults
 
 An adult is an identified character who is neither a filly nor a colt, and never the player's own
-pony. A stallion counts as an adult for witness wording, but he is not a mare, so he is never an act
+pony; the player's own pony is the one presented by the live player form's rig, not a fixed node
+name. A stallion counts as an adult for witness wording, but he is not a mare, so he is never an act
 or anatomy target.
 
 A provider's `eligible` assertion is a tri-state override. True or false replaces the age flag, and

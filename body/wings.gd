@@ -39,7 +39,8 @@ func _beat_now() -> GameBeat:
 	return _beat
 
 
-## Her wing node, read through the typed Beat; null until it exists or for another script.
+## Her wing node, read through the typed Beat; null until it exists or for another script. The
+## stock Beat has no public wing-node accessor, so this private call stays isolated here.
 func _wing_now() -> GameWing:
 	var beat := _beat_now()
 	if beat == null:

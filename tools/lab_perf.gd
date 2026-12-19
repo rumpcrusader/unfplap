@@ -6,12 +6,12 @@ extends Node
 ##   ./lab-perf.sh
 ##
 ## A plain script on the game's own world, not `lab.sh`'s manual lab: it runs top to bottom with
-## population, life, needs and background AI as the game runs them, pins the clock at 09:11 and
-## the pony size at JRHNBR, and runs three act blocks: twilight · missionary on her bed,
-## fluttershy · standing outside her door, and chrysalis · standing there on her own rig, changing
-## shape inside her act and changing back. Every act runs the caress, both hands, slap, lean,
-## kiss, leaning caress and lean-back stages as their own scenarios. The run writes one JSON
-## under user:// and quits; the shell records the display for its video.
+## population, life, needs and background AI as the game runs them, keeps every resident awake,
+## pins the clock at 09:11 and the pony size at JRHNBR, and runs three act blocks: twilight ·
+## missionary on her bed, fluttershy · standing outside her door, and chrysalis · standing there
+## on her own rig, changing shape inside her act and changing back. Every act runs the caress,
+## both hands, slap, lean, kiss, leaning caress and lean-back stages as their own scenarios. The
+## run writes one JSON under user:// and quits; the shell records the display for its video.
 
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
@@ -249,6 +249,7 @@ func run() -> void:
 	_api = _entry.get("api")
 	_connect_api()
 	_pin_clock()
+	_keep_awake()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -608,6 +609,40 @@ func _pin_clock() -> void:
 		return
 	clock.set("hours", 9.0 + 11.0 / 60.0)
 	clock.set("paused", true)
+
+
+## The pinned 09:11 catches late sleepers in their night, and the bedtime pass would put every
+## resident back to sleep. Wake the live actors, clear the unloaded residents' record and stop
+## the pass for the run, so the world rows and act starts measure an awake population.
+func _keep_awake() -> void:
+	var rest: Node = get_tree().get_first_node_in_group("night_rest")
+	var population := _population()
+	if is_instance_valid(population):
+		var live: Variant = population.get("live")
+		if live is Dictionary:
+			for raw: Variant in (live as Dictionary).keys():
+				var id := str(raw)
+				if is_instance_valid(rest) and rest.has_method("wake_up"):
+					rest.call("wake_up", id)
+				var row: Variant = (live as Dictionary)[raw]
+				if row is Dictionary:
+					var actor: Variant = (row as Dictionary).get("actor")
+					if actor is Node and (actor as Node).get("sleeping") == true:
+						(actor as Node).set("sleeping", false)
+		var life: Variant = population.get("life")
+		if is_instance_valid(life) and "core" in life:
+			var core: Variant = life.get("core")
+			if core != null:
+				var state: Variant = core.get("state")
+				if state is Dictionary:
+					var residents: Variant = (state as Dictionary).get("residents")
+					if residents is Dictionary:
+						for raw: Variant in (residents as Dictionary).keys():
+							var record: Variant = (residents as Dictionary)[raw]
+							if record is Dictionary:
+								(record as Dictionary).erase("asleep")
+	if is_instance_valid(rest):
+		rest.set_physics_process(false)
 
 
 func _capture(id: String, label: String, seconds: float, profiled: bool) -> void:
@@ -1575,7 +1610,7 @@ func _report() -> Dictionary:
 			"panties": _panties,
 			"panty_kind": PANTY_KIND,
 			# What the lab turns off for its own numbers, as opposed to a shipped setting.
-			"disabled": ["time"],
+			"disabled": ["time", "sleep"],
 		},
 		"scenarios": _scenarios,
 		"errors": _errors,

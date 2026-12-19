@@ -6,9 +6,12 @@ extends SceneTree
 ## gait is still blending and a mid-step frame would be frozen into the base. It never ships:
 ## `tools/` is outside the pack, and no shipped runtime script preloads it.
 ##
-##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_bake.gd
-##   ... -- --write   # bake and write the shipped asset
-##   ... -- --check   # bake in memory and fail when the checked-in asset is stale
+##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_bake.gd \
+##     -- --bundled-dir /nonexistent
+##   ... -- --bundled-dir /nonexistent --write   # bake and write the shipped asset
+##   ... -- --bundled-dir /nonexistent --check   # bake in memory and fail when the checked-in asset is stale
+##
+## `--bundled-dir /nonexistent` keeps the game's built-in mods out of the headless boot.
 ##
 ## The static capture/compare functions are shared by the pose lab and the bake test.
 

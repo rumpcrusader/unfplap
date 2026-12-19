@@ -3,9 +3,12 @@ extends SceneTree
 ## round trip, the moved-frame runtime apply and the four size cases. It is the command-line twin
 ## of the lab's **Save pose** button.
 ##
-##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_export.gd
-##   ... -- --out user://pose_export_check.json --check   # scratch file, do not touch the asset
-##   ... -- --pose bed_facesit --check                    # check another shipped pose
+##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_export.gd \
+##     -- --bundled-dir /nonexistent
+##   ... -- --bundled-dir /nonexistent --out user://pose_export_check.json --check   # scratch file, do not touch the asset
+##   ... -- --bundled-dir /nonexistent --pose bed_facesit --check                    # check another shipped pose
+##
+## `--bundled-dir /nonexistent` keeps the game's built-in mods out of the headless boot.
 ##
 ## The shipped `poses/defs/missionary_pose.json` is only overwritten with `--out`; the check path
 ## writes a scratch file. This tool never ships: `tools/` is outside the pack.

@@ -3,7 +3,10 @@ extends SceneTree
 ## checks that the runtime path (base + overlays) lands where the pose says it should, in an
 ## arbitrary bed frame.
 ##
-##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_runtime_check.gd
+##   godot --headless --xr-mode off --path . --script res://mods/unfplap/tools/pose_runtime_check.gd \
+##     -- --bundled-dir /nonexistent
+##
+## `--bundled-dir /nonexistent` keeps the game's built-in mods out of the headless boot.
 ##
 ## It never ships: `tools/` is outside the pack.
 

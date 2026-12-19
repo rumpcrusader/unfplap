@@ -8,6 +8,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$ROOT/../.." && pwd)"
 
+# Real labs load the exported install's bundled mods; tests keep their empty fixture dir.
+BUNDLED_DIR="$HOME/HomeEquestria/mods/bundled"
+if [[ ! -d "$BUNDLED_DIR" ]]; then
+	printf 'Bundled mods directory not found: %s\n' "$BUNDLED_DIR" >&2
+	exit 1
+fi
+if [[ ! -f "$BUNDLED_DIR/bundled_mods.json" ]]; then
+	printf 'Bundled mods manifest not found: %s/bundled_mods.json\n' "$BUNDLED_DIR" >&2
+	exit 1
+fi
+
 # A local contract is an explicit opt-in by `pack_assets.sh --local`; the manual labs use it
 # automatically so an unuploaded mesh can be tested without prefixing every lab command.
 LOCAL_ASSET_CONTRACT="$ROOT/dist/asset_pack.local.json"
@@ -36,6 +47,7 @@ godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
 	-- --mod-src unfplap \
+	--bundled-dir "$BUNDLED_DIR" \
 	--skip-title \
 	--world-id unfplap-test-world \
 	--lab res://mods/unfplap/tools/lab.gd \

@@ -12,6 +12,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$ROOT/../.." && pwd)"
 
+# Real labs load the exported install's bundled mods; tests keep their empty fixture dir.
+BUNDLED_DIR="$HOME/HomeEquestria/mods/bundled"
+if [[ ! -d "$BUNDLED_DIR" ]]; then
+	printf 'Bundled mods directory not found: %s\n' "$BUNDLED_DIR" >&2
+	exit 1
+fi
+if [[ ! -f "$BUNDLED_DIR/bundled_mods.json" ]]; then
+	printf 'Bundled mods manifest not found: %s/bundled_mods.json\n' "$BUNDLED_DIR" >&2
+	exit 1
+fi
+
 BASELINE="auto"
 if [[ "${1:-}" == "--baseline" ]]; then
 	if [[ $# -lt 2 ]]; then
@@ -80,6 +91,7 @@ timeout "${PERF_TIMEOUT:-1200}" "${inhibit[@]}" godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
 	-- --mod-src unfplap \
+	--bundled-dir "$BUNDLED_DIR" \
 	--skip-title \
 	--world-id unfplap-test-perf-world \
 	--lab res://mods/unfplap/tools/lab_perf.gd \

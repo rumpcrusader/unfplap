@@ -82,11 +82,12 @@ run_self_test() {
 	log="$dir/watchdog.out"
 	# The fixture boots the project's autoloads, so it needs its own user:// like every suite: a
 	# shared data dir leaves the mod loader's per-process merge folder behind for the next run.
-	XDG_DATA_HOME="$dir/data" mkdir -p "$dir/data"
+	XDG_DATA_HOME="$dir/data" mkdir -p "$dir/data" "$dir/bundle"
 	XDG_DATA_HOME="$dir/data" UNFPLAP_SUITE_DATA="$dir/data" \
 		UNFPLAP_SUITE_RESULT="$dir/watchdog.result" timeout 10 godot --headless --xr-mode off \
 		--path "$PROJECT_ROOT" \
-		--script res://mods/unfplap/tests/support/fixtures/watchdog_hang.gd >"$log" 2>&1 || true
+		--script res://mods/unfplap/tests/support/fixtures/watchdog_hang.gd \
+		-- --bundled-dir "$dir/bundle" >"$log" 2>&1 || true
 	# The fixture exits 1 by design: the watchdog's line, its failure count and its result file are
 	# the assertion, not the process status.
 	if ! grep -qE '^FAIL .*run\(\) did not finish' "$log" \
@@ -111,9 +112,12 @@ run_smoke() {
 	fi
 	local log_file status=0 data_dir
 	data_dir="$(mktemp -d "${TMPDIR:-/tmp}/unfplap-smoke-data.XXXXXX")"
+	mkdir -p "$data_dir/bundle"
 	log_file="$(mktemp "${TMPDIR:-/tmp}/unfplap-smoke.XXXXXX")"
+	# The source smoke tests this mod alone; an empty bundled dir keeps the game's built-in mods
+	# out of the boot.
 	if XDG_DATA_HOME="$data_dir" timeout "$seconds" godot --headless --xr-mode off --path "$PROJECT_ROOT" \
-			-- --mod-src unfplap --skip-title >"$log_file" 2>&1; then
+			-- --mod-src unfplap --skip-title --bundled-dir "$data_dir/bundle" >"$log_file" 2>&1; then
 		status=0
 	else
 		status=$?
@@ -203,6 +207,9 @@ KEEP="${KEEP:-0}"
 if [[ "$KEEP" -ne 1 ]]; then
 	trap 'rm -rf "$work_dir"' EXIT
 fi
+# Suites test this mod, not the game's built-in mod set; an empty bundled dir keeps every boot
+# from mounting and recompiling those mods.
+mkdir -p "$work_dir/bundle"
 
 # One process per suite, each with a clean user:// so the player's settings and saves can never
 # change a default-value assertion and parallel runs cannot race on the same files. The base writes
@@ -222,6 +229,7 @@ run_one() {
 		UNFPLAP_SUITE_DATA="$work_dir/data-$safe" \
 		timeout -k 5 90 godot --headless --xr-mode off --path "$PROJECT_ROOT" \
 		--script "res://mods/unfplap/tests/$test_name.gd" \
+		-- --bundled-dir "$work_dir/bundle" \
 		>"$work_dir/$safe.out" 2>&1 || status=$?
 	printf '%s\n' "$status" >"$work_dir/$safe.status"
 	printf '%s\n' "$(( $(date +%s%3N) - started ))" >"$work_dir/$safe.ms"

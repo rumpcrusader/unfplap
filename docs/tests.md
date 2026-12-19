@@ -38,7 +38,9 @@ autoload node it renames.
 
 Each suite gets its own data home under the runner's temporary directory, so the player's settings,
 saves and logs can never change an assertion. The runner hands it down and the base refuses to run
-when the resolved user directory is outside it; a direct run is not checked.
+when the resolved user directory is outside it; a direct run is not checked. The runner also boots
+the suite with an empty bundled-mod directory, so the game's built-in and installed mods never load
+and a suite exercises this mod alone.
 
 A fixed path under the user directory is safe only because the suite owns that directory: keep it
 unique to the suite, remove what it writes, and never depend on another suite. A suite passes on a

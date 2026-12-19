@@ -12,7 +12,9 @@ untracked scripts, and `--static` runs the gate without Godot or the fetched ass
 that boot plus each script's preload closure once, so it must never return to one boot per file.
 
 The parse needs the full game project beside the mod, because preloads resolve against its paths. CI
-has no game checkout, so the build job gates on the static gate and the lint.
+has no game checkout, so the build job gates on the static gate and the lint. The boot is isolated
+like a suite's: an empty bundled-mod directory and a throwaway data home keep the game's built-in
+and installed mods out, so the parse measures the mod's own scripts.
 
 ## Formatting
 

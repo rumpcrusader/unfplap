@@ -85,9 +85,13 @@ run_parse() {
 	out_dir="$(mktemp -d "${TMPDIR:-/tmp}/unfplap-check.XXXXXX")"
 	trap 'rm -rf "$out_dir"' EXIT
 	log="$out_dir/check.log"
+	# Parsing only compiles the mod's scripts; an empty bundled dir disables the game's built-in
+	# mods and a throwaway user:// its installed/downloaded ones, so neither loads in the boot.
+	mkdir -p "$out_dir/bundle" "$out_dir/data"
 
-	if timeout 180 godot --headless --xr-mode off --path "$PROJECT_ROOT" \
-			--script res://mods/unfplap/tools/parse_all.gd -- "${paths[@]}" >"$log" 2>&1; then
+	if XDG_DATA_HOME="$out_dir/data" timeout 180 godot --headless --xr-mode off --path "$PROJECT_ROOT" \
+			--script res://mods/unfplap/tools/parse_all.gd -- --bundled-dir "$out_dir/bundle" \
+			"${paths[@]}" >"$log" 2>&1; then
 		status=0
 	else
 		status=$?

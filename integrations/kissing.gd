@@ -60,6 +60,12 @@ var _root_saved := false
 var _saved_root: Variant = null
 var _tap_saved := false
 var _saved_tap: Variant = null
+## The resolved nodes' property presence, probed once instead of scanning their property lists
+## every tick.
+var _has_until := false
+var _has_level := false
+var _has_root := false
+var _has_tap := false
 
 
 ## True when Kissing is active at a readable version this bridge was built for.
@@ -86,6 +92,10 @@ func begin(body: Body) -> void:
 	_beat = null
 	_skeleton = null
 	_fidgets = null
+	_has_until = false
+	_has_level = false
+	_has_root = false
+	_has_tap = false
 	_resolve_required()
 	if not available():
 		return
@@ -136,6 +146,10 @@ func reset() -> void:
 	_beat = null
 	_skeleton = null
 	_fidgets = null
+	_has_until = false
+	_has_level = false
+	_has_root = false
+	_has_tap = false
 	_full_fidgets = false
 	_fidgets_suppressed = false
 
@@ -179,6 +193,9 @@ func _resolve_required() -> void:
 		_excitement = excitement
 	if _excitement != null:
 		_beat = _excitement.get_node_or_null("Beat")
+		_has_until = _has_property(_excitement, "_until")
+	if is_instance_valid(_feelings):
+		_has_level = _has_property(_feelings, "level")
 
 
 ## The optional fidget node may appear mid-act; the typed skeleton view is re-read until it does.
@@ -210,7 +227,7 @@ func _read_cap() -> float:
 
 
 func _write_until(value: float) -> void:
-	if not is_instance_valid(_excitement) or not _has_property(_excitement, "_until"):
+	if not _has_until or not is_instance_valid(_excitement):
 		return
 	if not _until_saved:
 		_saved_until = _excitement.get("_until")
@@ -219,14 +236,13 @@ func _write_until(value: float) -> void:
 
 
 func _restore_until() -> void:
-	if _until_saved and is_instance_valid(_excitement) \
-			and _has_property(_excitement, "_until"):
+	if _until_saved and _has_until and is_instance_valid(_excitement):
 		_excitement.set("_until", _saved_until)
 	_until_saved = false
 
 
 func _write_level(value: float) -> void:
-	if not is_instance_valid(_feelings) or not _has_property(_feelings, "level"):
+	if not _has_level or not is_instance_valid(_feelings):
 		return
 	if not _level_saved:
 		_saved_level = _feelings.get("level")
@@ -235,17 +251,20 @@ func _write_level(value: float) -> void:
 
 
 func _restore_level() -> void:
-	if _level_saved and is_instance_valid(_feelings) \
-			and _has_property(_feelings, "level"):
+	if _level_saved and _has_level and is_instance_valid(_feelings):
 		_feelings.set("level", _saved_level)
 	_level_saved = false
 
 
 func _save_fidgets() -> void:
-	if _has_property(_fidgets, "_root") and not _root_saved:
+	if not is_instance_valid(_fidgets):
+		return
+	_has_root = _has_property(_fidgets, "_root")
+	_has_tap = _has_property(_fidgets, "_tap_next")
+	if _has_root and not _root_saved:
 		_saved_root = _fidgets.get("_root")
 		_root_saved = true
-	if _has_property(_fidgets, "_tap_next") and not _tap_saved:
+	if _has_tap and not _tap_saved:
 		_saved_tap = _fidgets.get("_tap_next")
 		_tap_saved = true
 
@@ -254,18 +273,18 @@ func _suppress_fidgets() -> void:
 	if not is_instance_valid(_fidgets):
 		return
 	_save_fidgets()
-	if _has_property(_fidgets, "_root"):
+	if _has_root:
 		_fidgets.set("_root", -1)
-	if _has_property(_fidgets, "_tap_next"):
+	if _has_tap:
 		_fidgets.set("_tap_next", 1.0e9)
 	_fidgets_suppressed = true
 
 
 func _restore_fidgets() -> void:
 	if is_instance_valid(_fidgets):
-		if _root_saved and _has_property(_fidgets, "_root"):
+		if _root_saved and _has_root:
 			_fidgets.set("_root", _saved_root)
-		if _tap_saved and _has_property(_fidgets, "_tap_next"):
+		if _tap_saved and _has_tap:
 			_fidgets.set("_tap_next", _saved_tap)
 
 

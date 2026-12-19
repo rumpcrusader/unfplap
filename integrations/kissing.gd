@@ -229,9 +229,14 @@ func _read_cap() -> float:
 func _write_until(value: float) -> void:
 	if not _has_until or not is_instance_valid(_excitement):
 		return
+	var current: Variant = _excitement.get("_until")
 	if not _until_saved:
-		_saved_until = _excitement.get("_until")
+		_saved_until = current
 		_until_saved = true
+	# Kissing's beat counts the cause down every beat, so a value that still equals the ask needs
+	# no write; a live cause that moved past zero is pulled back on the next fixed step.
+	if (current is float or current is int) and is_equal_approx(float(current), value):
+		return
 	_excitement.set("_until", value)
 
 
@@ -244,9 +249,12 @@ func _restore_until() -> void:
 func _write_level(value: float) -> void:
 	if not _has_level or not is_instance_valid(_feelings):
 		return
+	var current: Variant = _feelings.get("level")
 	if not _level_saved:
-		_saved_level = _feelings.get("level")
+		_saved_level = current
 		_level_saved = true
+	if (current is float or current is int) and is_equal_approx(float(current), value):
+		return
 	_feelings.set("level", value)
 
 

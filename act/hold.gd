@@ -88,6 +88,8 @@ func release_body() -> void:
 
 ## The Act keeps the current pose family here; only the standing face-turn hold reads it.
 func set_pose_family(family: String) -> void:
+	if pose_family == family:
+		return
 	pose_family = family
 
 

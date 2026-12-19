@@ -68,9 +68,8 @@ var player_pony := false
 var headset := false
 ## The meter depth the view's speed read differences, written from the step's record.
 var _meter_depth := 0.0
-## Her live vulva point and the face-sit anus target with its axis, written from the step's
-## record; zero without a live anatomy.
-var anatomy_vulva := Vector3.ZERO
+## Her face-sit anus target with its axis, written from the step's record only while the contact
+## is the face; zero without a live anatomy or face contact.
 var anatomy_anus := Vector3.ZERO
 var anatomy_axis := Vector3.ZERO
 
@@ -139,8 +138,8 @@ var look_pitch := 0.0
 ## The glance side the act last asked the game for; empty for none.
 var forced_glance := ""
 ## The kiss lean's live drop and travel, eased with the kiss amount.
-## The values the view, the hands and the pose read, refreshed with the frame the shot is drawn
-## in. The part computes them once per frame and every reader takes the same snapshot.
+## The values the view, the hands and the pose read, refreshed at the fixed step, on entry and
+## on exit. The part computes them once per step and every reader takes the same snapshot.
 var size_name := ""
 var size_scale := 1.0
 var lean_size_scale := 1.0
@@ -272,10 +271,13 @@ func _anatomy_part() -> Variant:
 
 func tick(dt: float) -> void:
 	_meter_depth = _readiness.depth() if _readiness != null else 0.0
-	var anatomy: Variant = _anatomy_part()
-	anatomy_vulva = anatomy.vulva_point() if anatomy != null else Vector3.ZERO
-	anatomy_anus = anatomy.anus_point() if anatomy != null else Vector3.ZERO
-	anatomy_axis = anatomy.anus_axis() if anatomy != null else Vector3.ZERO
+	if _pose_view != null and _pose_view.contact_kind == "face":
+		var anatomy: Variant = _anatomy_part()
+		anatomy_anus = anatomy.anus_point() if anatomy != null else Vector3.ZERO
+		anatomy_axis = anatomy.anus_axis() if anatomy != null else Vector3.ZERO
+	else:
+		anatomy_anus = Vector3.ZERO
+		anatomy_axis = Vector3.ZERO
 	update(dt)
 
 
@@ -312,7 +314,6 @@ func update(dt: float) -> void:
 func present(dt: float) -> void:
 	if not camera_owned or view == null:
 		return
-	_refresh()
 	view.clamp_look()
 	view.focus_act_eyes()
 	write_look_target()
@@ -476,6 +477,9 @@ func begin_act(family: String, pony: bool, headset_view: bool) -> bool:
 	_look_point = Vector3.ZERO
 	reset_lean_state()
 	reset_shot()
+	# The fixed step refreshes these every frame; the entry and the resume refresh here so the
+	# placement and the render boundary read the current body and config before that step runs.
+	_refresh()
 	if standing_anon != null:
 		standing_anon.reset_phase()
 	if headset_view and not pony and family == "standing":
@@ -517,7 +521,6 @@ func finish_act() -> void:
 
 ## Reset the smoothed shot and the afterglow back-off.
 func reset_shot() -> void:
-	anatomy_vulva = Vector3.ZERO
 	anatomy_anus = Vector3.ZERO
 	anatomy_axis = Vector3.ZERO
 	bob = 0.0

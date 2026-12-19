@@ -49,6 +49,8 @@ var _flutter_clock := 0.0
 var _wing_hold := false
 var _wing_flick := 0.0
 var _wing_hold_value := 1.0
+## The value the wing node was last asked to hold; an unchanged ask skips the setter call.
+var _wing_hold_sent := -1.0
 var _wing_hold_started := false
 var _wing_jitter := 0.0
 var _wing_jitter_goal := 0.0
@@ -84,6 +86,7 @@ func reset() -> void:
 	_wing_hold = false
 	_wing_flick = 0.0
 	_wing_hold_value = 1.0
+	_wing_hold_sent = -1.0
 	_wing_hold_started = false
 	_wing_jitter = 0.0
 	_wing_jitter_goal = 0.0
@@ -120,6 +123,8 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float,
 	_tick_fold(delta, family, lean_side)
 	if not _wing_hold:
 		_wing_hold = wing_view.hold("unfplap", 1.0)
+		if _wing_hold:
+			_wing_hold_sent = 1.0
 	if _wing_hold:
 		var level := sqrt(clampf(satisfaction / READINESS_MAX, 0.0, 1.0))
 		var spread_t := smoothstep(0.0, 1.0, clampf(act_seconds / WING_SPREAD_SECONDS, 0.0, 1.0))
@@ -138,7 +143,9 @@ func tick(delta: float, family: String, satisfaction: float, act_seconds: float,
 			_wing_hold_value = 1.0
 			_wing_hold_started = true
 		_wing_hold_value = move_toward(_wing_hold_value, target_hold, delta / WING_FADE_SECONDS)
-		wing_view.hold("unfplap", _wing_hold_value)
+		if not is_equal_approx(_wing_hold_value, _wing_hold_sent):
+			_wing_hold_sent = _wing_hold_value
+			wing_view.hold("unfplap", _wing_hold_value)
 		_ensure_wing_pose(family)
 		return
 	# Fallback when the half-open wing pose is unavailable.
@@ -187,12 +194,14 @@ func release() -> void:
 		_wing_return_progress = 0.0
 		_clear_wing_pose()
 		_wing_hold = false
+		_wing_hold_sent = -1.0
 		_wing_hold_started = false
 		return
 	if _wing_hold and body != null:
 		body.wings().release_hold("unfplap")
 	_clear_wing_pose()
 	_wing_hold = false
+	_wing_hold_sent = -1.0
 	_wing_hold_started = false
 
 
@@ -230,6 +239,7 @@ func begin_afterglow() -> void:
 	wing_view.set_opened(false)
 	wing_view.set_process(false)
 	_wing_hold = false
+	_wing_hold_sent = -1.0
 	_wing_hold_started = false
 
 

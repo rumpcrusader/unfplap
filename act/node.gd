@@ -61,6 +61,8 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The shape conversation's slow poll: its offer and director turn are not frame deadlines.
 const SHAPE_TALK_POLL_S := 0.25
+## The heat phase's slow poll: it moves at day rolls, setting edits and debug overrides.
+const HEAT_POLL_S := 0.25
 ## Presentation priority; see the header.
 const PRESENT_PRIORITY := 100
 
@@ -96,6 +98,15 @@ var _vr: Vr
 var _headset_view := false
 ## The shape conversation's slow poll countdown.
 var _shape_talk_left := 0.0
+## The heat phase's slow poll countdown.
+var _heat_left := 0.0
+## The kiss read feed's last written values, so a steady step skips the record write.
+var _kiss_synced := false
+var _kiss_live := false
+var _kiss_camera: Camera3D = null
+var _kiss_side := 0.0
+var _kiss_height_scale := 1.0
+var _kiss_lean_scale := 1.0
 var _lock_released := false
 ## The last emitted progress change key, so an unchanged frame emits nothing.
 var _progress_primed := false
@@ -220,7 +231,7 @@ func _physics_process(dt: float) -> void:
 		_pose_bindings.physics_delta = dt
 	PERF.begin("act_fixed_prelude")
 	PERF.begin("act_scene_sync")
-	_sync_scene()
+	_sync_scene(dt)
 	PERF.end("act_scene_sync")
 	_emit_progress(_state_name(), _pose_id())
 	_parts.input.set_phase(_state_name())
@@ -786,6 +797,10 @@ func _resume_body() -> bool:
 	if not _parts.body_session.resume_after_swap():
 		return false
 	_parts.consent.set_live(true)
+	# The new body may bring a fresh heat and anatomy node; re-read the frame's scene values on
+	# the next step rather than waiting out the slow poll.
+	_heat_left = 0.0
+	_kiss_synced = false
 	return true
 
 
@@ -966,15 +981,20 @@ func _form_status(text: String) -> void:
 	_parts.hud.anatomy_status(text)
 
 
-## The scene values the node owns and the parts read at use: the visible shaft length and whether
-## she is in heat.
-func _sync_scene() -> void:
+## The scene values the node owns and the parts read at use: whether she is in heat, the visible
+## shaft length, and the kiss part's live reads. A negative step means a start or a body change:
+## the heat phase is re-read at once, while the fixed step polls it at the slow cadence.
+func _sync_scene(step: float = -1.0) -> void:
 	PERF.begin("act_scene_state")
-	_act.heat = _in_heat()
+	if step < 0.0 or _heat_left <= 0.0:
+		_heat_left = HEAT_POLL_S
+		_act.heat = _in_heat()
+	else:
+		_heat_left = maxf(0.0, _heat_left - step)
 	_act.shaft_length = _shaft_length()
 	PERF.end("act_scene_state")
 	PERF.begin("act_scene_kiss")
-	_sync_kiss()
+	_sync_kiss(step < 0.0)
 	PERF.end("act_scene_kiss")
 
 
@@ -1028,15 +1048,26 @@ func _publish_live() -> void:
 ## The kiss part's live reads. The standing kiss is the game's; the bed kiss is the face's, so the
 ## Act keeps the body's kiss fed and the context carries whether a kiss owns the face this frame.
 ## The shown latch is Progress's alone.
-func _sync_kiss() -> void:
+func _sync_kiss(force := false) -> void:
 	if _parts.body_session == null:
 		return
 	var camera: CameraPart = _parts.camera
-	_parts.body_session.presentation().kiss_reads(_state_name() == "Progress",
-		_act.player.camera(),
-		camera.lean_view_side if camera != null else 0.0,
-		camera.anon_height_scale if camera != null else 1.0,
-		camera.standing_lean_scale if camera != null else 1.0)
+	var live := _state_name() == "Progress"
+	var cam := _act.player.camera()
+	var side := camera.lean_view_side if camera != null else 0.0
+	var height := camera.anon_height_scale if camera != null else 1.0
+	var scale := camera.standing_lean_scale if camera != null else 1.0
+	if not force and _kiss_synced and live == _kiss_live and cam == _kiss_camera \
+			and side == _kiss_side and height == _kiss_height_scale \
+			and scale == _kiss_lean_scale:
+		return
+	_kiss_synced = true
+	_kiss_live = live
+	_kiss_camera = cam
+	_kiss_side = side
+	_kiss_height_scale = height
+	_kiss_lean_scale = scale
+	_parts.body_session.presentation().kiss_reads(live, cam, side, height, scale)
 
 
 ## The act's presented form id: a borrowed form keeps its provider id, her own body reads as the

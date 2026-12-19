@@ -78,6 +78,27 @@ class FakeActBody extends Node:
 		return eye
 
 
+## The anatomy target the camera reads only during face contact; the old vulva read is gone.
+class FakeAnatomy extends RefCounted:
+	var point := Vector3(1.0, 2.0, 3.0)
+	var axis := Vector3(0.0, 0.0, 1.0)
+	var anus_calls := 0
+	var axis_calls := 0
+	var vulva_calls := 0
+
+	func anus_point() -> Vector3:
+		anus_calls += 1
+		return point
+
+	func anus_axis() -> Vector3:
+		axis_calls += 1
+		return axis
+
+	func vulva_point() -> Vector3:
+		vulva_calls += 1
+		return Vector3.ZERO
+
+
 class FakePlayer extends Node3D:
 	var camera: Variant = null
 	var _stand_eye: Variant = 1.7
@@ -303,6 +324,7 @@ func run() -> void:
 	_check_suspend_shot_phase()
 	_check_shot()
 	_check_tick()
+	_check_face_anatomy()
 	_check_bed_rig()
 	_check_bed_eye()
 	_check_bed_look_path()
@@ -566,6 +588,38 @@ func _check_tick() -> void:
 		"the fixed step keeps the smoothed side lean")
 	check(is_finite(camera.size_scale), "the fixed step keeps the size scale")
 	check(is_finite(camera.palm_scale_factor), "the fixed step keeps the palm scale")
+	_free_fixture(made)
+
+
+## The face-sit anus target is read only while the pose contact is the face; every other step
+## clears it without asking the anatomy, and the unused vulva point is never read.
+func _check_face_anatomy() -> void:
+	var made := _fixture()
+	var camera: CAMERA = made["camera"]
+	var ctx: Fixture = made["ctx"]
+	var anatomy := FakeAnatomy.new()
+	camera.bind_frame(ctx.hands_stub, ctx.input_stub, HANDS_SUPPORT.StubReadiness.new(), anatomy)
+	camera.camera_owned = false
+	ctx.pose_view.contact_kind = "opening"
+	camera.anatomy_anus = Vector3(9.0, 9.0, 9.0)
+	camera.anatomy_axis = Vector3(9.0, 0.0, 0.0)
+	camera.tick(0.05)
+	check_eq(anatomy.anus_calls, 0, "a non-face step does not read the anus point")
+	check_eq(anatomy.axis_calls, 0, "a non-face step does not read the anus axis")
+	check_eq(anatomy.vulva_calls, 0, "the camera never reads the unused vulva point")
+	check(camera.anatomy_anus == Vector3.ZERO and camera.anatomy_axis == Vector3.ZERO,
+		"a non-face step clears the stale face target")
+	ctx.pose_view.contact_kind = "face"
+	camera.tick(0.05)
+	check_eq(anatomy.anus_calls, 1, "a face step reads the anus point")
+	check_eq(anatomy.axis_calls, 1, "a face step reads the anus axis")
+	check(camera.anatomy_anus == anatomy.point and camera.anatomy_axis == anatomy.axis,
+		"a face step keeps the live anus target and axis")
+	ctx.pose_view.contact_kind = "mouth"
+	camera.tick(0.05)
+	check_eq(anatomy.anus_calls, 1, "a later non-face step stops asking the anatomy")
+	check(camera.anatomy_anus == Vector3.ZERO and camera.anatomy_axis == Vector3.ZERO,
+		"leaving face contact clears the target")
 	_free_fixture(made)
 
 

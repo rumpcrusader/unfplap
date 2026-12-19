@@ -14,10 +14,11 @@ the bed the act will give back. The capture happens once that setup has moved th
 restores them where the act began instead of mid stand-up. A failed check aborts; its first update
 enters `Finish(ABORTED)`, which writes no history.
 
-A standing act has no bed to give back; its start writes the player's own placement instead. Anon
-lands on her centreline at the pose's gap with his yaw and aim on her authored neck line, the
-footstool stack rises under him when the pose spends one, and the camera's facing lock starts from
-that spot, so the shot holds her rather than drifting with the yaw he arrived with. His eye line is
+A standing act has no bed to give back; its start stands Anon up from any bed or couch rest, then
+writes the player's own placement instead. Anon lands on her centreline at the pose's gap with his
+yaw and aim on her authored neck line, the footstool stack rises under him when the pose spends one,
+and the camera's facing lock starts from that spot, so the shot holds her rather than drifting with
+the yaw he arrived with. His eye line is
 his own standing eye scaled by the act's per-size value, with a separate value for a presented royal
 body; her rest eye and the form's entrance never move it, so a shorter or taller body changes his
 spot and his aim but not his body scale. With the anatomy

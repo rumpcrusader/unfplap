@@ -40,20 +40,29 @@ func enter(act: T.Act, parts: T.Parts) -> void:
 	if act.request.initiator == Types.Initiator.MARE and not act.request.agreed:
 		_abort = true
 		return
-	if not Checks.can_start(act, parts) or not Checks.can_place(act):
+	if not Checks.can_start(act, parts):
+		L.debug("abort: can_start")
+		_abort = true
+		return
+	if not Checks.can_place(act):
+		L.debug("abort: can_place")
 		_abort = true
 		return
 	_read_profile(act)
 	if not _take_stool(act, parts):
+		L.debug("abort: stool")
 		_abort = true
 		return
 	if not _borrow_scene(act, parts):
+		L.debug("abort: scene lease")
 		_abort = true
 		return
 	if not _run_setup(act, parts):
+		L.debug("abort: scene setup")
 		_abort = true
 		return
 	if not _build_pose(parts):
+		L.debug("abort: pose build")
 		_abort = true
 		return
 	_snapshot_scene(act, parts)
@@ -141,7 +150,8 @@ func _borrow_scene(act: T.Act, parts: T.Parts) -> bool:
 	return bool(hold.claim_nav(act.mare_id))
 
 
-## The scene's start setup: a bed act stands Anon up and takes her out of the lying posture before
+## The scene's start setup: both families stand Anon up first, because an act can begin from the
+## aftercare rejoin's bed or couch rest. A bed act also takes her out of the lying posture before
 ## the scene snapshot; a standing act keeps her where she is.
 func _run_setup(act: T.Act, _parts: T.Parts) -> bool:
 	match PoseSpecs.start_setup(act.request.pose):
@@ -158,6 +168,10 @@ func _run_setup(act: T.Act, _parts: T.Parts) -> bool:
 			if act.mare.live():
 				act.mare.request_posture("stand")
 		"standing_place":
+			# The placement skips the eye-line write for a seated rig, so a standing act that kept
+			# the rejoin's rest would put the camera at the seated line inside her.
+			if not bool(act.metrics.player_pony):
+				act.player.force_stand_up()
 			if act.mare.live():
 				act.mare.request_posture("stand")
 	return true

@@ -655,12 +655,14 @@ func _check_hold_scene_restore() -> void:
 	bed.queue_free()
 
 
-## A standing act has no bed scene to give back, so the capture is skipped outright.
+## A standing act has no bed scene to give back, so the capture is skipped outright. It still
+## stands him up first so a bed or couch rest cannot hand the placement a seated eye line.
 func _check_standing_skips_snapshot() -> void:
 	var ctx := _context(CATALOG.STANDING, null, "desktop")
 	_prepare_rig()
 	_new_start(ctx)
 	check_contains(_log, "setup", "the standing setup runs")
+	check_eq(_log.count("stand_up"), 1, "a standing setup stands Anon up once")
 	check_eq(_log.count("snapshot"), 0, "a standing act captures no bed scene")
 	check_eq(_hold.snapshots, 0, "a standing act never asks for a scene")
 

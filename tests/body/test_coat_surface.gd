@@ -45,12 +45,39 @@ func run() -> void:
 	check(drawn != null and drawn.mesh == source_body,
 		"a hidden game body falls back to the drawn source coat")
 	check(drawn != null and drawn.surface == 0, "the drawn coat surface is found")
+	# The anatomy patch and the coat line keep the near coat while the far LOD hides it; that
+	# fallback must not put the hidden game body back in front of a source body's coat.
+	var held := COAT_SURFACE.resolve(coat_pony, false)
+	check(held != null and held.mesh == source_body,
+		"the hidden fallback keeps a source body's coat over the game body")
+	source_body.visible = false
+	var all_hidden := COAT_SURFACE.resolve(coat_pony, false)
+	check(all_hidden != null and all_hidden.mesh == source_body,
+		"a source body's coat answers after the LOD hides every body")
+	source_body.visible = true
 	hidden_game_body.visible = true
 	var drawn_game := COAT_SURFACE.resolve(coat_pony)
 	check(drawn_game != null and drawn_game.mesh == hidden_game_body,
 		"a visible game body is the drawn coat")
 	coat_pony.free()
 	coat_model.queue_free()
+
+	# A game pony at the far LOD still falls back to its own hidden body; there is no source coat
+	# to answer instead.
+	var far_model := Node3D.new()
+	root.add_child(far_model)
+	var far_body := MeshInstance3D.new()
+	far_body.name = "MareBody"
+	far_body.mesh = coat_mesh
+	far_body.visible = false
+	far_model.add_child(far_body)
+	var far_pony := FakeCoatPony.new()
+	far_pony._model = far_model
+	var far := COAT_SURFACE.resolve(far_pony, false)
+	check(far != null and far.mesh == far_body,
+		"a game pony's far LOD resolves its hidden body coat")
+	far_pony.free()
+	far_model.queue_free()
 
 	# A source mesh carries several cel surfaces, and every one of them includes the coat
 	# shader; the named coat surface must win over the first include match (her teeth).
@@ -70,6 +97,12 @@ func run() -> void:
 	multi_body.mesh = multi_mesh
 	multi_body.set_surface_override_material(0, coat_material)
 	multi_model.add_child(multi_body)
+	# Her pack keeps the game body under her own, hidden; the far-LOD fallback must not take it.
+	var multi_game := MeshInstance3D.new()
+	multi_game.name = "MareBody"
+	multi_game.mesh = coat_mesh
+	multi_game.visible = false
+	multi_model.add_child(multi_game)
 	var multi_pony := FakeCoatPony.new()
 	multi_pony._model = multi_model
 	var multi := COAT_SURFACE.resolve(multi_pony)
@@ -79,6 +112,9 @@ func run() -> void:
 		"the named coat surface wins over an earlier cel surface")
 	check(COAT_SURFACE.coat_surface(multi_body) == 1,
 		"a cel surface that includes the coat shader is not the coat")
+	var multi_held := COAT_SURFACE.resolve(multi_pony, false)
+	check(multi_held != null and multi_held.mesh == multi_body and multi_held.surface == 1,
+		"a named source coat beats the hidden game body at the far LOD")
 	multi_pony.free()
 	multi_model.queue_free()
 

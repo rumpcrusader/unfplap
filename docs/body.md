@@ -146,7 +146,8 @@ place the coat looks inside the game's node tree. A source body may hide the gam
 draw its own, and the dresser puts the same coat shader on the folded wings and the dock, so a
 named coat surface wins across the drawn meshes before any shader include is trusted. The coat
 query, the anatomy patch and the coat line all take that answer instead of resolving a body of
-their own.
+their own. When the far LOD hides every body, a source body's coat still answers ahead of the
+hidden game body it replaced.
 
 ## The body-bound parts
 

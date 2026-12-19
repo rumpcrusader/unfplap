@@ -18,41 +18,67 @@ class CoatMesh extends RefCounted:
 
 
 ## The drawn body coat for this pony, or null when there is none. `visible_only` false keeps the
-## near body coat while the far LOD hides it, so the coat line and patch survive the LOD switch.
+## near body coat while the far LOD hides it, so the coat line and patch survive the LOD switch;
+## a source body's coat still answers ahead of the hidden game body it replaced.
 static func resolve(pony: Variant, visible_only := true) -> CoatMesh:
 	if pony == null or not is_instance_valid(pony):
 		return null
 	var model: Variant = pony.get("_model")
 	if not model is Node or not is_instance_valid(model):
 		return null
-	var bodies: Array[MeshInstance3D] = []
+	var drawn: Array[MeshInstance3D] = []
+	var hidden: Array[MeshInstance3D] = []
 	for node: Node in (model as Node).find_children("*", "MeshInstance3D", true, false):
 		var body := node as MeshInstance3D
 		if not is_instance_valid(body) or body.mesh == null \
-				or body.mesh.get_surface_count() == 0 \
-				or (visible_only and not body.is_visible_in_tree()) \
-				or body.layers == 0:
+				or body.mesh.get_surface_count() == 0 or body.layers == 0:
 			continue
-		bodies.append(body)
-	# The game body wins while it is the drawn one. Its surface 0 is the body even when a test
-	# scene carries no dressing material.
-	for body: MeshInstance3D in bodies:
-		if String(body.name) != "MareBody":
-			continue
-		return _entry(body, maxi(coat_surface(body), 0), pony)
+		if body.is_visible_in_tree():
+			drawn.append(body)
+		elif not visible_only:
+			hidden.append(body)
+	var found := _drawn_coat(drawn, pony, true)
+	if found != null or hidden.is_empty():
+		return found
+	# Every body is hidden by the far LOD. The game body is only one of them for a body the game
+	# draws: a source body that replaced it still owns the coat, so its own surface answers first.
+	return _drawn_coat(hidden, pony, false)
+
+
+## One candidate set's coat: the game body while it is the drawn one, else a named source coat,
+## else the include fallback on a body-named mesh. `game_first` false puts the hidden game body
+## last, behind the source body that replaced it.
+static func _drawn_coat(bodies: Array[MeshInstance3D], pony: Variant, game_first: bool) -> CoatMesh:
+	if game_first:
+		# The game body wins while it is the drawn one. Its surface 0 is the body even when a test
+		# scene carries no dressing material.
+		for body: MeshInstance3D in bodies:
+			if String(body.name) != "MareBody":
+				continue
+			return _entry(body, maxi(coat_surface(body), 0), pony)
 	# A source body's coat wins across every drawn mesh before any include match, so the wing or
-	# the dock can never take the coat on a mesh that happens to come first.
+	# the dock can never take the coat on a mesh that happens to come first. The game body was
+	# answered above, or is the hidden pass's last resort.
 	for body: MeshInstance3D in bodies:
+		if String(body.name) == "MareBody":
+			continue
 		var named := _named_coat_surface(body)
 		if named >= 0:
 			return _entry(body, named, pony)
-	# An unnamed source body: the include match is trusted only on a mesh named as a body.
+	# An unnamed source body: the include match is trusted only on a mesh named as a body. The
+	# game body is never this fallback, so a hidden one cannot take the coat from a source body.
 	for body: MeshInstance3D in bodies:
-		if not String(body.name).to_lower().contains("body"):
+		if String(body.name) == "MareBody" \
+				or not String(body.name).to_lower().contains("body"):
 			continue
 		var surface := coat_surface(body)
 		if surface >= 0:
 			return _entry(body, surface, pony)
+	if not game_first:
+		for body: MeshInstance3D in bodies:
+			if String(body.name) != "MareBody":
+				continue
+			return _entry(body, maxi(coat_surface(body), 0), pony)
 	return null
 
 

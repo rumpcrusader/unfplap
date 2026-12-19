@@ -339,17 +339,20 @@ func _climax_progress() -> float:
 ## One snapshot of the values this part computes, taken at the top of each frame it drives. The
 ## view, the hands, the anatomy and the pose read these; none of them recomputes them.
 func _refresh() -> void:
-	size_name = _size_name_now()
-	size_scale = _size_scale_now()
-	lean_size_scale = _lean_size_scale_now()
-	standing_lean_scale = _standing_lean_scale_now()
-	anon_height_scale = _anon_height_scale_now()
-	same_height_scale = _same_height_scale_now()
+	var preset := _size_name_now()
+	var height := _anon_height_scale_now()
+	size_name = preset
+	size_scale = size_scale_for(preset, height)
+	lean_size_scale = MOTION.lean_size_scale_for(size_scale)
+	standing_lean_scale = lean_size_scale * (0.8 if preset == "canon" else 1.0)
+	anon_height_scale = height
+	same_height_scale = height if preset == "same height" else 1.0
 	palm_scale_factor = _palm_scale_factor_now()
 	eye_line = _eye_line_now()
 	shot_lean = _shot_lean_now()
-	torso_forward = _torso_forward_now()
-	torso_drop = _torso_drop_now()
+	var torso := anon_torso_angle()
+	torso_forward = ANON_TORSO_LEN_M * sin(torso)
+	torso_drop = ANON_TORSO_LEN_M * (1.0 - cos(torso))
 
 
 ## Point the camera at the late-built parts it reads: the hands' reach latch, the step's input
@@ -720,32 +723,12 @@ func _shot_lean_now() -> float:
 	return clampf(lean_view_forward + lean_sway, -1.0, 1.0)
 
 
-func _lean_size_scale_now() -> float:
-	return MOTION.lean_size_scale_for(_size_scale_now())
-
-
-## Canon needs a little less travel in the standing pose than the other presets.
-func _standing_lean_scale_now() -> float:
-	var scale := _lean_size_scale_now()
-	if _size_name_now() == "canon":
-		scale *= 0.8
-	return scale
-
-
 ## The standing torso hinge angle. The head and camera follow the spine arc, and the hip counters it
 ## so the pelvis stays put.
 func anon_torso_angle() -> float:
 	if pose_family() != "standing":
 		return 0.0
 	return deg_to_rad(C.torso_angle_deg)
-
-
-func _torso_forward_now() -> float:
-	return ANON_TORSO_LEN_M * sin(anon_torso_angle())
-
-
-func _torso_drop_now() -> float:
-	return ANON_TORSO_LEN_M * (1.0 - cos(anon_torso_angle()))
 
 
 ## The rump jiggle's size travel: the camera scale, floored and capped so a tiny or huge preset
@@ -895,10 +878,6 @@ func _size_name_now() -> String:
 	return C.pony_size
 
 
-func _size_scale_now() -> float:
-	return size_scale_for(_size_name_now(), C.anon_height_scale)
-
-
 ## The preset's camera scale. Static because the reactions part reads the same table for the
 ## jiggle, and neither part keeps a second copy of it.
 static func size_scale_for(preset: String, anon_height: float) -> float:
@@ -916,12 +895,6 @@ static func size_scale_for(preset: String, anon_height: float) -> float:
 ## Anon's chosen height over the 6 ft rig every offset was tuned on (1.0 at default).
 func _anon_height_scale_now() -> float:
 	return clampf(C.anon_height_scale, 0.6, 1.4)
-
-
-## "Same height as Anon" now sizes the pony from Anon's chosen height too. Other presets keep
-## their authored sizes, so only this preset's camera/gap offsets follow the setting.
-func _same_height_scale_now() -> float:
-	return _anon_height_scale_now() if _size_name_now() == "same height" else 1.0
 
 
 ## Absolute hand scale for the current body preset, from the per-size caress setting.

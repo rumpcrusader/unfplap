@@ -351,6 +351,8 @@ class FakeModsHost extends Node:
 	var api := 1
 	var claims: Array = []
 	var releases: Array = []
+	var routed: Array = []
+	var route_result := false
 	var saves := 0
 
 	func state(id: String) -> Dictionary:
@@ -379,6 +381,10 @@ class FakeModsHost extends Node:
 
 	func release_input(mod_id: String, input: String) -> void:
 		releases.append([mod_id, input])
+
+	func route_input(event: InputEvent) -> bool:
+		routed.append(event)
+		return route_result
 
 
 ## The stock cuddle session the act ends before it takes the pose.
@@ -971,6 +977,12 @@ func _check_relationship_mods_affection() -> void:
 	mods.release_input("unfplap", "unfplap_act")
 	check(host.releases.size() == 1 and host.releases[0][1] == "unfplap_act",
 		"an input release reaches the registry")
+	var routed := InputEventKey.new()
+	host.route_result = true
+	check(mods.route_input(routed), "an input route reaches the registry")
+	check(host.routed == [routed], "the registry receives the offered event")
+	host.route_result = false
+	check(not mods.route_input(routed), "a refused input route reports false")
 	mods.save()
 	check(host.saves == 1, "the save reaches the registry")
 	root.remove_child(host)
@@ -983,6 +995,7 @@ func _check_relationship_mods_affection() -> void:
 		"no registry answers no rows and no API")
 	check(orphan.version_of("unfplap").is_empty() and not orphan.compatible("unfplap", "1.0.0"),
 		"no registry answers no version and no compatibility")
+	check(not orphan.route_input(routed), "no registry routes no input")
 
 	var affection_view := WORLD.affection()
 	check(affection_view == WORLD.affection(), "an affection view is cached for the kisser")

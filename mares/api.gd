@@ -13,6 +13,7 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 const PARTICIPATION := preload("res://mods/unfplap/shared/participation.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const AUDIO := preload("res://mods/unfplap/audio/api.gd")
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const Heat := preload("res://mods/unfplap/heat/node.gd")
 const Tails := preload("res://mods/unfplap/tails/api.gd")
@@ -91,6 +92,8 @@ var _tails: Tails = null
 var _stool: Stool = null
 ## The audio service that owns the outside-act pack smack; null until `wire()`.
 var _audio: AUDIO = null
+## The extension registry wired into each mare's anatomy node; null until wired.
+var _extensions: EXT = null
 ## False once the entry shuts the service down: every roster read answers no.
 var _live := true
 ## Shape id -> its population identity, for one world. A null entry is a shape with none.
@@ -105,14 +108,25 @@ func _init(lock: ActLock, dialogue: Dialogue, tails: Tails = null,
 	_stool = stool
 
 
-## Injects the peer that owns the outside-act pack smack; only the composition root calls this,
-## and an unwired roster hands over nothing.
-func wire(audio: AUDIO) -> void:
+## Injects the peers that own the outside-act pack smack and the per-mare anatomy overrides; only
+## the composition root calls this, and an unwired roster hands over nothing.
+func wire(audio: AUDIO, extensions: EXT = null) -> void:
 	_audio = audio
+	if extensions != null:
+		wire_extensions(extensions)
 	for value: Variant in _states.values():
 		var state := value as _MareState
 		if state != null:
 			state.audio_token = 0
+			state.applied = false
+
+
+## Injects the extension registry alone, for callers that wire it separately from the audio peer.
+func wire_extensions(extensions: Node) -> void:
+	_extensions = extensions as EXT
+	for value: Variant in _states.values():
+		var state := value as _MareState
+		if state != null:
 			state.applied = false
 
 
@@ -457,7 +471,7 @@ func _make_heat(pony: Node3D) -> Node:
 
 
 func _make_anatomy(pony: Node3D) -> Node:
-	return Anatomy.new(pony)
+	return Anatomy.new(pony, _extensions)
 
 
 ## Point the heat outputs at the anatomy node now attached. A repeated visit reuses both nodes, so

@@ -36,7 +36,9 @@ or the idle resting openness, fire the fluid burst, and answer her entrance poin
 The shell keeps the clitoris hooded at the act's resting openness and, on a wink, pushes its glans
 out through the fold surface while the hood stays tucked, so it never sits half-retracted as a
 bulb. No act type, phase, target or contact crosses that boundary, and the node reads no act and no
-heat.
+heat. Cross-mod wink and clench overrides are owner layers read through the extension registry;
+they replace the applied amounts on the final blend-shape writes while the act and heat keep
+driving the base underneath, and the node reports the applied amounts for a read.
 
 The surface is the anatomy's own: the rest depth field, the coat-line frames, the transform, the mesh
 and whether it is shown. Its field resolution is the caller's, because the clothing integration owns
@@ -49,7 +51,10 @@ The player node owns the human part directly, with no wrapper between the two. I
 mesh, places and aims the part, tracks it to one target, carries the throb multiplier
 the act writes and the pelvis handshake the pose body answers, and shows or hides the part at the act
 edges. It answers the act's typed reads — the root, the tip, the shaft profile and his girth at a
-point — and a body with no part answers the quiet zero.
+point — and a body with no part answers the quiet zero. Outside an act, an owner's extension record
+may present the part at rest on his hips under the anatomy mode's gate (`always` shows it, `during
+act only` hides it, `never` has no part), with its own throb tick and world transform; the act
+always takes presentation back while it lives.
 
 ## The act split
 

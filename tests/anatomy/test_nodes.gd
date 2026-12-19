@@ -7,6 +7,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 const MARE := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const ANON := preload("res://mods/unfplap/anatomy/anon/node.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const ACT := preload("res://mods/unfplap/anatomy/mare/shell/response.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const BODY_FORM := preload("res://mods/unfplap/body/form.gd")
@@ -31,7 +32,7 @@ class StubController extends CONTROLLER:
 	var refreshed := 0
 	var endings := 0
 
-	func setup(_pony: Node3D, _handle: BODY_HANDLE) -> void:
+	func setup(_pony: Node3D, _handle: BODY_HANDLE, _extensions: EXT = null) -> void:
 		pass
 
 	func refresh_handle(_value: BODY_HANDLE) -> void:

@@ -74,6 +74,8 @@ var _eyes_close_rewarded := false
 var _eyes_active := false
 ## Whether the kiss's expression layer is applied, so its release runs once at zero.
 var _kiss_face_on := false
+## Processed-clock end of a transient climax face; negative when none is forced.
+var _forced_climax_until := -1.0
 
 
 ## One face per act, built by `BodyPresentation` once the parts it reads exist.
@@ -89,6 +91,7 @@ func _init(body_in: Body = null, host_in: Node = null, kiss_in: Kiss = null,
 func enter() -> void:
 	phase = Phase.ACTIVE
 	_close_rewarded = false
+	_forced_climax_until = -1.0
 	glance = 0.0
 	_pose_face = ""
 	end_mood_face()
@@ -107,6 +110,7 @@ func set_smile(smile: float) -> void:
 ## Re-apply the act's own face on a retarget: the active smile and lids, without restarting the
 ## phase or the held mood face.
 func reset_act_face() -> void:
+	_forced_climax_until = -1.0
 	glance = 0.0
 	clear_face()
 	set_face(0.45, ACT_LIDS)
@@ -117,6 +121,15 @@ func reset_act_face() -> void:
 ## its expression layer and the held mood face ages. All four must run here to beat the game's own
 ## face controller.
 func update(dt: float) -> void:
+	if _forced_climax_until >= 0.0:
+		if phase == Phase.CLIMAX or _now() >= _forced_climax_until:
+			_forced_climax_until = -1.0
+			_restore_phase_face()
+		else:
+			eyes_for(Phase.CLIMAX, false, _kiss_active())
+			if is_instance_valid(mood_face):
+				mood_face.tick(dt)
+			return
 	glance = _glance_weight()
 	_glance_face_tick()
 	eyes_for(phase, _close_rewarded, _kiss_active())
@@ -130,7 +143,20 @@ func update(dt: float) -> void:
 ## Enter the climax: the wide mouth, closed lids and the released stare.
 func climax() -> void:
 	phase = Phase.CLIMAX
+	_forced_climax_until = -1.0
 	release_stare()
+	set_face(0.3, CLIMAX_LIDS)
+
+
+## Play her climax face transiently for a span without entering the climax phase. A real climax
+## owns the face and ignores the request.
+func play_climax(hold_s: float) -> void:
+	if not is_finite(hold_s) or hold_s <= 0.0 or phase == Phase.CLIMAX:
+		return
+	end_face()
+	_end_glance_face()
+	release_stare()
+	_forced_climax_until = _now() + hold_s
 	set_face(0.3, CLIMAX_LIDS)
 
 
@@ -139,6 +165,7 @@ func climax() -> void:
 func afterglow(close_rewarded: bool = false) -> void:
 	phase = Phase.AFTERGLOW
 	_close_rewarded = close_rewarded
+	_forced_climax_until = -1.0
 	release_stare()
 	set_face(0.9 if close_rewarded else 0.85,
 		AFTERGLOW_CLOSE_LIDS if close_rewarded else AFTERGLOW_LIDS)
@@ -148,6 +175,7 @@ func afterglow(close_rewarded: bool = false) -> void:
 ## the host are kept on purpose, so the post-act face still lands after the parts are released; only
 ## the act's claims stop.
 func exit() -> void:
+	_forced_climax_until = -1.0
 	var face_view := _face()
 	if face_view != null:
 		face_view.clear_viseme()
@@ -386,6 +414,7 @@ func start_upset(mood: String) -> void:
 
 ## Teardown: drop the held face and the act's own face.
 func shutdown() -> void:
+	_forced_climax_until = -1.0
 	end_face()
 	_end_glance_face()
 	_pose_face = ""
@@ -495,3 +524,17 @@ func _end_glance_face() -> void:
 		end_face()
 	_glance_face_on = false
 	_glance_face = ""
+
+
+## Restore the phase's own face after a transient climax face expires. A real climax re-asserts
+## itself through `climax()`, so it needs no restore here.
+func _restore_phase_face() -> void:
+	match phase:
+		Phase.ACTIVE:
+			set_face(0.45, ACT_LIDS)
+			_hold_pose_face()
+		Phase.AFTERGLOW:
+			set_face(0.9 if _close_rewarded else 0.85,
+				AFTERGLOW_CLOSE_LIDS if _close_rewarded else AFTERGLOW_LIDS)
+		_:
+			pass

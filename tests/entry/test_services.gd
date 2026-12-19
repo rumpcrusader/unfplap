@@ -25,8 +25,8 @@ const Types := preload("res://mods/unfplap/shared/types.gd")
 
 ## The attached services, in `_build` order; the broadcast order is the same list.
 const SERVICE_NAMES: Array[String] = [
-	"UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapPoses", "UnfplapHistory",
-	"UnfplapAnatomy", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
+	"UnfplapExtensions", "UnfplapHUD", "UnfplapDialogue", "UnfplapAudio", "UnfplapPoses",
+	"UnfplapHistory", "UnfplapAnatomy", "UnfplapTails", "UnfplapMares", "UnfplapBodyChange",
 	"UnfplapIntegrations", "UnfplapStool", "UnfplapDebug",
 ]
 
@@ -292,6 +292,8 @@ func _check_build() -> void:
 	check(entry.api != null and entry.api.get_parent() == entry, "the entry attaches its API node")
 	check(not entry.api.is_in_group(MAIN.WORLD_GROUP), "the API node is not in the world group")
 	check(not services.has(entry.api), "the API node is not in the broadcast list")
+	check(entry.extensions != null and services.has(entry.extensions),
+		"the entry builds and broadcasts the extensions registry")
 	# The act's successful start is the world integrations' act-start hook (the worn-garment
 	# undress rides it), so the entry must forward it on the factory's act.
 	var request := Types.ActStartRequest.new()

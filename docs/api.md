@@ -41,11 +41,12 @@ the capabilities and the deprecations. It is plain data and may be cached for th
 `api.supports(capability, min_version := 1)` returns true when this build has the capability at
 least at that version; an unknown capability is false. A capability's version rises when the
 surface it covers grows: `supports("registry.mare", 2)` asks whether the descriptor accepts a newer
-schema. `deprecations` lists any method a consumer should replace; it is empty in 1.4.
+schema. `deprecations` lists any method a consumer should replace; it is empty in 1.5.
 
 `schemas.mare` is the descriptor shape. A descriptor's `schema` must not exceed it; a schema this
 build does not understand is rejected. `schemas.act_progress` and `schemas.act_result` are the two
-signal payloads; each payload's `schema` is its version.
+signal payloads; `schemas.act_live`, `schemas.member` and `schemas.anatomy` are the three v1.5
+read payloads. Each payload's `schema` is its version.
 
 | Capability | Covers |
 |---|---|
@@ -54,19 +55,26 @@ signal payloads; each payload's `schema` is its version.
 | `profile.mare` | the `eligible` and `profile` descriptor keys and the matching `describe_mare` fields |
 | `act.progress` | the `act_progress` signal and its payload |
 | `act.result` | the `act_result` signal and its payload |
+| `act.live` | `read_act_live` and its payload |
+| `act.control` | `hold_depth`, `release_depth`, `play_climax_face` |
+| `player.member` | `toggle_member`, `set_member_throb`, `describe_member` |
+| `anatomy.shape` | `set_mare_wink`, `set_mare_clench`, `describe_mare_anatomy` |
 
 ```gdscript
 {
 	"provider": "unfplap",
-	"api_version": "1.4",
+	"api_version": "1.5",
 	"api_major": 1,
-	"api_minor": 4,
+	"api_minor": 5,
 	"mod_version": "<unfplap version>",
 	"game_version": "<game version>",
 	"schemas": {
 		"mare": 1,
 		"act_progress": 1,
 		"act_result": 1,
+		"act_live": 1,
+		"member": 1,
+		"anatomy": 1,
 	},
 	"capabilities": {
 		"registry.mare": 1,
@@ -74,6 +82,10 @@ signal payloads; each payload's `schema` is its version.
 		"profile.mare": 1,
 		"act.progress": 1,
 		"act.result": 1,
+		"act.live": 1,
+		"act.control": 1,
+		"player.member": 1,
+		"anatomy.shape": 1,
 	},
 	"deprecations": [],
 }
@@ -90,6 +102,10 @@ previous major is supported indefinitely. A major two or more behind the current
 removed without notice.
 
 ## Methods
+
+Every v1.5 mutating method returns only `{ok: bool, errors: Array}`. Reads return a complete
+record with a `schema` key, using `Vector3.INF` and `Transform3D.IDENTITY` when a live point or
+transform is absent. Owner-scoped records release when the owner Node leaves the tree.
 
 ### register_mare
 
@@ -287,10 +303,90 @@ keeps the original name and id for readability.
 }
 ```
 
+### read_act_live
+
+`read_act_live(act_id := 0)` returns the live act's world-space geometry and depths. `0` reads the
+live act; a nonzero id reads only that serial. With no matching live act it returns a neutral
+record with `live: false`. It is an on-demand poll for values that change every frame, not a
+replacement for `act_progress`: state, pose, identity, mood, climaxes and heat stay on the event.
+
+| Key | Meaning |
+|---|---|
+| `schema` | `schemas.act_live`. |
+| `live` | Whether a matching act is live. |
+| `act_id` | The live act serial, or the queried id when no act matches. |
+| `openings` | `in_use` (`vulva`, `anus`, `mouth` or `none`), plus world-space `vulva`, `anus` and `mouth` points (`Vector3.INF` when absent). |
+| `member` | `shown`, world-space `base` and `tip`, `depth_m`, `min_depth_m` and `max_depth_m` in metres past her lips. |
+
+`in_use` reports the active opening or contact: face-sit reports `anus`, standing oral reports
+`mouth`. `min_depth_m` includes the pull-out standoff bound.
+
+### hold_depth
+
+`hold_depth(owner, act_id, depth_m)` holds one live act's depth for `owner`. One active holder at
+a time; the same owner may update it and another owner is refused while held. A negative
+`depth_m` pulls the tip back behind her lips, bounded by `min_depth_m`; out-of-range targets
+clamp.
+
+While held, the act drives the depth toward the target through the normal stroke path, bounds
+its travel per step, suppresses mouse depth input and automatically parks auto-thrust without
+toggling it off. Releasing resumes auto from its parked phase and returns mouse control. Release
+happens through `release_depth`, the owner leaving the tree, or the act ending. A hold at the
+current depth is a pause.
+
+### release_depth
+
+`release_depth(owner, act_id)` releases the caller's depth hold on the matching live act. It
+returns `{ok, errors}`.
+
+### play_climax_face
+
+`play_climax_face(act_id, hold_s)` plays her climax face, lids and released stare transiently for
+`hold_s` seconds on the matching live act without changing the act's state, meter or climax
+count. It yields to the act's own climax, a spoken line face or the act end and restores the act
+face afterward. It returns `{ok, errors}`.
+
+### toggle_member
+
+`toggle_member(owner, shown)` sets one owner's outside-act member visibility. The latest owner
+record wins; owner exit removes it and reveals the previous record. An active act always owns the
+member; outside acts the player's anatomy setting gates presentation (`never` hides, `during act
+only` hides outside acts, `always` shows). It returns `{ok, errors}`.
+
+### set_member_throb
+
+`set_member_throb(owner, throb)` sets one owner's outside-act throb multiplier (0 still, 1 the
+configured Throb, above harder) without changing visibility. It returns `{ok, errors}`.
+
+### describe_member
+
+`describe_member()` returns `{schema, available, shown, tip, base, transform}` for the player
+member. `tip`, `base` and `transform` are world space and use `Vector3.INF`/`Transform3D.IDENTITY`
+when it is not shown. `schema` is `schemas.member`.
+
+### set_mare_wink
+
+`set_mare_wink(owner, mare_id, wink)` sets one owner's wink override (0..1) for a mare; a
+negative value clears that key and a value above 1 is an error. Later owner layers win per key;
+owner exit clears. It returns `{ok, errors}`.
+
+### set_mare_clench
+
+`set_mare_clench(owner, mare_id, clench)` sets one owner's clench override (0..1, 1 fully closed)
+for a mare; a negative value clears that key and a value above 1 is an error. Later owner layers
+win per key; owner exit clears. It returns `{ok, errors}`.
+
+### describe_mare_anatomy
+
+`describe_mare_anatomy(mare_id)` returns `{schema, id, available, wink, clench}` with the final
+applied amounts (0..1; zeros and `available: false` when no live anatomy node). `schema` is
+`schemas.anatomy`. Static anatomy placement and teat size remain on `register_mare` and
+`describe_mare`.
+
 ## Signals
 
-The two act signals are the whole act surface: no call starts, reads or replays an act. Subscribe
-after `Mods.on_node`.
+The two act signals are the whole act event surface: no call starts, reads or replays an act.
+Subscribe after `Mods.on_node`.
 
 Both signals deliver at the end of the frame and carry their own deep copy, so a consumer callback
 never re-enters the act's tick, pose write or exit and cannot change unfplap's state. Unfplap

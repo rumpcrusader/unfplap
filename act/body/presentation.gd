@@ -192,6 +192,12 @@ func face_climax() -> void:
 		_face.climax()
 
 
+## Play her climax face transiently for this many seconds without entering the climax phase.
+func face_climax_hold(hold_s: float) -> void:
+	if _face != null:
+		_face.play_climax(hold_s)
+
+
 ## Enter the held post-act: the relaxed smile and the afterglow lids, brighter on a rewarded close.
 func face_afterglow(close_rewarded: bool) -> void:
 	if _face != null:

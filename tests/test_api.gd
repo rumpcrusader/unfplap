@@ -13,9 +13,19 @@ const PLACEMENT := preload("res://mods/unfplap/shared/anatomy_placement.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const POSE_SPECS := preload("res://mods/unfplap/poses/definitions.gd")
 const ACT_EVENTS := preload("res://mods/unfplap/shared/act_events.gd")
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
+const ANATOMY := preload("res://mods/unfplap/anatomy/api.gd")
+const ANON_NODE := preload("res://mods/unfplap/anatomy/anon/node.gd")
+const MARE_NODE := preload("res://mods/unfplap/anatomy/mare/node.gd")
+const BODY_HANDLE := preload("res://mods/unfplap/body/body.gd")
+const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const ACT := preload("res://mods/unfplap/act/node.gd")
 
 ## The public v1 surface. An addition or rename must update this list and docs/api.md together.
-const METHODS := ["contract", "describe_mare", "register_mare", "supports", "unregister_mare"]
+const METHODS := ["contract", "describe_mare", "describe_mare_anatomy", "describe_member",
+	"hold_depth", "play_climax_face", "read_act_live", "register_mare", "release_depth",
+	"set_mare_clench", "set_mare_wink", "set_member_throb", "supports", "toggle_member",
+	"unregister_mare"]
 const SIGNALS := ["act_progress", "act_result"]
 const DESCRIPTOR_KEYS := [
 	"schema", "id", "source", "name",
@@ -30,6 +40,8 @@ const DESCRIPTION_KEYS := [
 
 var api: Node
 var owner: Node
+var _ext: EXT
+var _stub: StubAnatomy
 
 
 ## The Act's two signals without an act behind them, for the entry's connection lifetime.
@@ -37,9 +49,93 @@ class StandInAct extends Node:
 	signal progress(report: ACT_EVENTS.Progress)
 	signal result(report: ACT_EVENTS.Result)
 
+
+## A player anatomy node with the reads the member description consumes.
+class FakeAnon extends ANON_NODE:
+	var available_now := true
+	var showing_now := true
+	var tip := Vector3(1.0, 2.0, 3.0)
+	var base := Vector3(4.0, 5.0, 6.0)
+	var world := Transform3D(Basis.IDENTITY, Vector3(7.0, 8.0, 9.0))
+
+	func _init() -> void:
+		pass
+
+	func available() -> bool:
+		return available_now
+
+	func showing() -> bool:
+		return available_now and showing_now
+
+	func tip_world() -> Vector3:
+		return tip if showing() else Vector3.INF
+
+	func root_now() -> Vector3:
+		return base if showing() else Vector3.INF
+
+	func transform_world() -> Transform3D:
+		return world if showing() else Transform3D.IDENTITY
+
+
+## A mare anatomy node with the applied amounts the anatomy description reads.
+class FakeMare extends MARE_NODE:
+	var available_now := true
+	var wink_now := 0.25
+	var clench_now := 0.75
+
+	func _init() -> void:
+		pass
+
+	func anatomy_available() -> bool:
+		return available_now
+
+	func applied_wink() -> float:
+		return wink_now if available_now else 0.0
+
+	func applied_clench() -> float:
+		return clench_now if available_now else 0.0
+
+
+## A live act stand-in with the serial and plain-data record the facade reads.
+class FakeLiveAct extends ACT:
+	func _init() -> void:
+		pass
+
+	func serial() -> int:
+		return 21
+
+	func api_live_record() -> Dictionary:
+		return {
+			"act_id": 21,
+			"openings": {"in_use": "vulva", "vulva": Vector3(1.0, 2.0, 3.0),
+				"anus": Vector3(4.0, 5.0, 6.0), "mouth": Vector3.INF},
+			"member": {"shown": true, "base": Vector3(7.0, 8.0, 9.0),
+				"tip": Vector3(10.0, 11.0, 12.0), "depth_m": 0.12,
+				"min_depth_m": -0.025, "max_depth_m": 0.18},
+		}
+
+
+## The anatomy locator, handing the scripted nodes to the API.
+class StubAnatomy extends ANATOMY:
+	var anon := FakeAnon.new()
+	var mare_node := FakeMare.new()
+
+	func _init() -> void:
+		pass
+
+	func player(_player: PLAYER_BODY) -> ANON_NODE:
+		return anon
+
+	func mare(_body: BODY_HANDLE) -> MARE_NODE:
+		return mare_node
+
+
 func run() -> void:
 	C.reset_providers()
-	api = API.new()
+	_ext = EXT.new()
+	root.add_child(_ext)
+	_stub = StubAnatomy.new()
+	api = API.new(_ext, _stub)
 	api.name = "UnfplapApi"
 	root.add_child(api)
 	owner = Node.new()
@@ -48,6 +144,7 @@ func run() -> void:
 	_check_surface()
 	_check_contract()
 	_check_docs()
+	_check_new_api()
 	_check_base_description()
 	_check_custom_mare()
 	_check_base_provider()
@@ -60,6 +157,12 @@ func run() -> void:
 	api.call("_shutdown")
 	root.remove_child(api)
 	api.free()
+	_stub.anon.free()
+	_stub.mare_node.free()
+	_stub.free()
+	_ext.shutdown()
+	root.remove_child(_ext)
+	_ext.free()
 	root.remove_child(owner)
 	owner.free()
 	C.reset_providers()
@@ -95,23 +198,33 @@ func _check_contract() -> void:
 	var contract: Dictionary = api.contract()
 	check(str(contract.get("provider", "")) == "unfplap", "provider id")
 	check(int(contract.get("api_major", 0)) == 1, "api major")
-	check(int(contract.get("api_minor", -1)) == 4, "api minor")
-	check(str(contract.get("api_version", "")) == "1.4", "api version")
+	check(int(contract.get("api_minor", -1)) == 5, "api minor")
+	check(str(contract.get("api_version", "")) == "1.5", "api version")
 	var schemas: Dictionary = contract.get("schemas", {})
 	check(int(schemas.get("mare", 0)) == 1, "mare schema")
 	check(int(schemas.get("act_progress", 0)) == 1, "progress schema")
 	check(int(schemas.get("act_result", 0)) == 1, "result schema")
-	check(schemas.size() == 3, "one schema per payload")
+	check(int(schemas.get("act_live", 0)) == 1, "live act schema")
+	check(int(schemas.get("member", 0)) == 1, "member schema")
+	check(int(schemas.get("anatomy", 0)) == 1, "anatomy schema")
+	check(schemas.size() == 6, "one schema per payload")
 	var capabilities: Dictionary = contract.get("capabilities", {})
 	check(int(capabilities.get("registry.mare", 0)) == 1, "registry capability")
 	check(int(capabilities.get("mare.read", 0)) == 1, "read capability")
 	check(int(capabilities.get("profile.mare", 0)) == 1, "profile capability")
 	check(int(capabilities.get("act.progress", 0)) == 1, "progress capability")
 	check(int(capabilities.get("act.result", 0)) == 1, "result capability")
-	check(capabilities.size() == 5, "one version per capability")
+	check(int(capabilities.get("act.live", 0)) == 1, "live act capability")
+	check(int(capabilities.get("act.control", 0)) == 1, "act control capability")
+	check(int(capabilities.get("player.member", 0)) == 1, "player member capability")
+	check(int(capabilities.get("anatomy.shape", 0)) == 1, "anatomy shape capability")
+	check(capabilities.size() == 9, "one version per capability")
 	check((contract.get("deprecations", []) as Array).is_empty(), "no v1 deprecations")
 	check(api.supports("registry.mare"), "supports a known capability")
 	check(api.supports("act.progress") and api.supports("act.result"), "supports the act signals")
+	check(api.supports("act.live") and api.supports("act.control")
+		and api.supports("player.member") and api.supports("anatomy.shape"),
+		"supports the v1.5 capabilities")
 	check(not api.supports("registry.mare", 2), "capability version check")
 	check(not api.supports("act.progress", 2), "signal capability version check")
 	check(not api.supports("not.a.capability"), "unknown capability")
@@ -124,7 +237,8 @@ func _check_docs() -> void:
 		check(text.contains(name), "docs mention " + name)
 	for name: String in SIGNALS:
 		check(text.contains(name), "docs mention signal " + name)
-	for name: String in ["registry.mare", "mare.read", "profile.mare", "act.progress", "act.result"]:
+	for name: String in ["registry.mare", "mare.read", "profile.mare", "act.progress", "act.result",
+			"act.live", "act.control", "player.member", "anatomy.shape"]:
 		check(text.contains(name), "docs mention capability " + name)
 	for key: String in DESCRIPTOR_KEYS:
 		check(text.contains(key), "docs mention descriptor " + key)
@@ -132,11 +246,136 @@ func _check_docs() -> void:
 		check(text.contains(key), "docs mention description " + key)
 	for key: String in ["act_id", "stop_reasons", "forms", "outcome"]:
 		check(text.contains(key), "docs mention signal field " + key)
-	check(text.contains("1.4"), "docs carry the current API version")
+	check(text.contains("1.5"), "docs carry the current API version")
 	check(text.contains('"id": "fluttershy"'), "the provider example uses the stable id")
 	check(text.contains('"source": "softer_fluttershy"'),
 		"the provider example uses the stable source")
 	check(not text.contains("flustershy"), "the provider example carries no game spelling")
+
+
+## The v1.5 surface: the neutral live act record, member and anatomy reads, member/anatomy
+## mutations, owner-only results and the no-live-act control errors.
+func _check_new_api() -> void:
+	var empty_act: Dictionary = api.read_act_live()
+	check(int(empty_act.get("schema", 0)) == 1 and not bool(empty_act.get("live", true))
+		and int(empty_act.get("act_id", -1)) == 0, "no live act answers a neutral record")
+	var openings: Dictionary = empty_act.get("openings", {})
+	var member: Dictionary = empty_act.get("member", {})
+	check_eq(str(openings.get("in_use", "")), "none", "the neutral record uses no opening")
+	check((openings.get("vulva", Vector3.ZERO) as Vector3) == Vector3.INF
+		and (openings.get("anus", Vector3.ZERO) as Vector3) == Vector3.INF
+		and (openings.get("mouth", Vector3.ZERO) as Vector3) == Vector3.INF,
+		"the neutral record sends INF points")
+	check(not bool(member.get("shown", true)) and (member.get("tip", Vector3.ZERO) as Vector3)
+		== Vector3.INF and (member.get("base", Vector3.ZERO) as Vector3) == Vector3.INF,
+		"the neutral member is absent")
+	check(near(float(member.get("depth_m", -1.0)), 0.0)
+		and near(float(member.get("min_depth_m", -1.0)), 0.0)
+		and near(float(member.get("max_depth_m", -1.0)), 0.0),
+		"the neutral member depths are zero")
+	check(int(api.read_act_live(9).get("act_id", 0)) == 9, "the queried act id is echoed")
+	var actor := Node.new()
+	root.add_child(actor)
+	var result: Dictionary = api.toggle_member(actor, true)
+	check(bool(result.get("ok", false)) and result.keys().size() == 2,
+		"toggle_member returns only ok and errors")
+	check(bool(api.set_member_throb(actor, 2.0).get("ok", false)),
+		"set_member_throb forwards to the extension registry")
+	check(not bool(api.toggle_member(null, true).get("ok", true)),
+		"an invalid owner is refused")
+	var member_now: Dictionary = api.describe_member()
+	check(bool(member_now.get("available", false)) and bool(member_now.get("shown", false)),
+		"describe_member reads the live player node")
+	check(int(member_now.get("schema", 0)) == 1, "the member record carries its schema")
+	check((member_now.get("tip", Vector3.ZERO) as Vector3).is_equal_approx(
+		_stub.anon.tip), "the member tip is the node's live world tip")
+	check((member_now.get("base", Vector3.ZERO) as Vector3).is_equal_approx(
+		_stub.anon.base), "the member base is the node's live root")
+	check((member_now.get("transform", Transform3D.IDENTITY) as Transform3D).origin.is_equal_approx(
+		_stub.anon.world.origin), "the member transform is the node's live transform")
+	_stub.anon.showing_now = false
+	var hidden_member: Dictionary = api.describe_member()
+	check(bool(hidden_member.get("available", false)) and not bool(hidden_member.get("shown", true)),
+		"a hidden member stays available but is not shown")
+	check((hidden_member.get("tip", Vector3.ZERO) as Vector3) == Vector3.INF
+		and (hidden_member.get("base", Vector3.ZERO) as Vector3) == Vector3.INF,
+		"a hidden member sends INF points")
+	check(hidden_member.get("transform", null) == Transform3D.IDENTITY,
+		"a hidden member sends an identity transform")
+	_stub.anon.showing_now = true
+
+	check(bool(api.set_mare_wink(actor, "flustershy", 0.5).get("ok", false)),
+		"set_mare_wink normalizes the game id")
+	check(near(_ext.wink_override("fluttershy"), 0.5), "the wink override reaches the stable id")
+	check(bool(api.set_mare_clench(actor, "fluttershy", 0.3).get("ok", false)),
+		"set_mare_clench forwards")
+	check(not bool(api.set_mare_wink(actor, "fluttershy", 1.5).get("ok", true)),
+		"an out-of-range wink is refused")
+	check(not bool(api.set_mare_wink(actor, "", 0.5).get("ok", true)),
+		"an empty mare id is refused")
+	var anatomy: Dictionary = api.describe_mare_anatomy("flustershy")
+	check(int(anatomy.get("schema", 0)) == 1 and str(anatomy.get("id", "")) == "fluttershy",
+		"describe_mare_anatomy normalizes and carries the schema")
+	check(bool(anatomy.get("available", false)), "an attached mare anatomy is available")
+	check(near(float(anatomy.get("wink", -1.0)), 0.25)
+		and near(float(anatomy.get("clench", -1.0)), 0.75),
+		"describe_mare_anatomy reads the applied amounts")
+	_stub.mare_node.available_now = false
+	var absent: Dictionary = api.describe_mare_anatomy("fluttershy")
+	check(not bool(absent.get("available", true)) and near(float(absent.get("wink", -1.0)), 0.0)
+		and near(float(absent.get("clench", -1.0)), 0.0),
+		"an absent mare anatomy sends false and zeros")
+	_stub.mare_node.available_now = true
+
+	result = api.hold_depth(actor, 4, 0.1)
+	check(not bool(result.get("ok", true)) and result.keys().size() == 2,
+		"hold_depth without a live act returns ok and errors only")
+	result = api.release_depth(actor, 4)
+	check(not bool(result.get("ok", true)) and result.keys().size() == 2,
+		"release_depth without a live act returns ok and errors only")
+	result = api.play_climax_face(4, 1.0)
+	check(not bool(result.get("ok", true)) and result.keys().size() == 2,
+		"play_climax_face without a live act returns ok and errors only")
+
+	var act := FakeLiveAct.new()
+	api._bind_act(act)
+	var live: Dictionary = api.read_act_live()
+	check(bool(live.get("live", false)) and int(live.get("act_id", 0)) == 21,
+		"a bound live act is read by id")
+	check((live.get("openings", {}) as Dictionary).get("vulva", Vector3.ZERO)
+		== Vector3(1.0, 2.0, 3.0), "read_act_live carries the live openings")
+	var live_member: Dictionary = live.get("member", {})
+	check(bool(live_member.get("shown", false))
+		and (live_member.get("tip", Vector3.ZERO) as Vector3) == Vector3(10.0, 11.0, 12.0)
+		and near(float(live_member.get("depth_m", -1.0)), 0.12),
+		"read_act_live carries the live member and depth")
+	check(bool(api.read_act_live(21).get("live", false)), "a matching id reads the live act")
+	check(not bool(api.read_act_live(22).get("live", true))
+		and int(api.read_act_live(22).get("act_id", 0)) == 22,
+		"a mismatched id answers the neutral record")
+	check(not bool(api.hold_depth(actor, 22, 0.1).get("ok", true)),
+		"control methods refuse a mismatched act id")
+	result = api.hold_depth(actor, 21, -0.02)
+	check(bool(result.get("ok", false)) and result.keys().size() == 2,
+		"hold_depth accepts the live act and returns ok and errors only")
+	check(near(_ext.held_depth(21), -0.02), "the hold reaches the extension registry")
+	result = api.release_depth(actor, 21)
+	check(bool(result.get("ok", false)) and result.keys().size() == 2,
+		"release_depth releases the live act hold")
+	check(not bool(api.play_climax_face(21, 0.0).get("ok", true)),
+		"play_climax_face refuses a non-positive hold")
+	result = api.play_climax_face(21, 1.5)
+	check(bool(result.get("ok", false)) and result.keys().size() == 2,
+		"play_climax_face queues for the live act")
+	check(near(_ext.take_climax_face(21), 1.5), "the face request reaches the extension registry")
+	api._unbind_act(act)
+	check(not bool(api.read_act_live(21).get("live", true)),
+		"unbinding ends the live act read")
+	_ext.clear_act(21)
+	act.free()
+
+	root.remove_child(actor)
+	actor.free()
 
 
 func _check_base_description() -> void:

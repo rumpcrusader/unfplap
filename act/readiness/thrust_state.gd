@@ -95,6 +95,18 @@ func set_penetration(target_m: float, now: float) -> Array[StrokeEvent]:
 	return move(THRUST.penetration_to_depth(penetration_m, reach_m) - depth, now)
 
 
+## Hold the tip at a physical penetration, allowing the negative standoff behind her lips. The
+## tracker keeps the public depth at zero there while the physical value stays signed.
+func set_hold_penetration(target_m: float, now: float,
+		min_m: float = 0.0) -> Array[StrokeEvent]:
+	var reach_m := reach()
+	var next_m := clampf(target_m, minf(min_m, 0.0), reach_m)
+	var wanted_depth := THRUST.penetration_to_depth(maxf(next_m, 0.0), reach_m)
+	var events: Array[StrokeEvent] = move(wanted_depth - depth, now)
+	penetration_m = next_m
+	return events
+
+
 func move(amount: float, now: float) -> Array[StrokeEvent]:
 	if _tracker == null:
 		return []

@@ -185,7 +185,14 @@ func exit(parts: bool) -> void:
 	if is_instance_valid(_mare):
 		_mare.end_act()
 	if is_instance_valid(_anon):
-		_anon.exit_act()
+		if parts:
+			_anon.leave_act()
+		else:
+			_anon.exit_act()
+	elif parts and _anatomy != null and _player != null:
+		var remaining := _anatomy.player(_player)
+		if is_instance_valid(remaining):
+			remaining.leave_act()
 	_mare = null
 	_anon = null
 	_hole_ready = false
@@ -298,6 +305,41 @@ func anus_point() -> Vector3:
 
 func anus_axis() -> Vector3:
 	return _opening_axis if _contact_kind() == "face" else Vector3.ZERO
+
+
+## The opening the cross-mod live record reports for the live phase, or none outside it.
+func api_in_use() -> String:
+	if _stage.phase not in [Phase.ACTIVE, Phase.CLIMAX]:
+		return "none"
+	if _contact_kind() == "mouth" or _target == Target.MOUTH:
+		return "mouth"
+	if _contact_kind() == "face" or _target == Target.ANUS:
+		return "anus"
+	return "vulva"
+
+
+## Her live vulva point for the cross-mod live record, or INF when unavailable.
+func api_vulva_point() -> Vector3:
+	if not is_instance_valid(_mare):
+		return Vector3.INF
+	var point := _mare.vulva_point()
+	return point if point.is_finite() else Vector3.INF
+
+
+## Her live anus point for the cross-mod live record, or INF when unavailable.
+func api_anus_point() -> Vector3:
+	if not is_instance_valid(_mare):
+		return Vector3.INF
+	var point := _mare.anus_point()
+	return point if point.is_finite() else Vector3.INF
+
+
+## The pose's mouth anchor for the cross-mod live record while a mouth contact is live, or INF.
+func api_mouth_point() -> Vector3:
+	if _contact_kind() != "mouth":
+		return Vector3.INF
+	var target := _view.contact_target
+	return target if target.is_finite() else Vector3.INF
 
 
 func hole_ready() -> bool:

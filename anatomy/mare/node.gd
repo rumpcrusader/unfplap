@@ -6,6 +6,7 @@ extends Node
 ## phase, target or contact. The roster wires the heat scheduling to `wink` and `rest`, so the node
 ## reads no heat and anatomy never polls it.
 
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
 const SURFACE := preload("res://mods/unfplap/anatomy/mare/surface.gd")
 const SURFACE_FIELD := preload("res://mods/unfplap/anatomy/mare/shell/surface_field.gd")
@@ -70,6 +71,8 @@ class Surface extends RefCounted:
 
 var _pony: Node3D
 var _handle: Body = null
+## The extension registry that owns per-mare wink and clench overrides; null in bare tests.
+var _extensions: EXT = null
 ## This mare's one controller: a child of the node, created on the first presentation and freed with
 ## the node.
 var _controller: CONTROLLER = null
@@ -77,8 +80,9 @@ var _controller: CONTROLLER = null
 var _surface: Surface = null
 
 
-func _init(pony: Node3D) -> void:
+func _init(pony: Node3D, extensions: EXT = null) -> void:
 	_pony = pony
+	_extensions = extensions
 
 
 func _ready() -> void:
@@ -135,12 +139,31 @@ func _present(handle: Body = null) -> void:
 		var fresh := CONTROLLER.new()
 		fresh.name = "UnfplapAnatomyController"
 		add_child(fresh)
-		fresh.setup(_pony, handle)
+		fresh.setup(_pony, handle, _extensions)
 		_controller = fresh
 		if _surface != null:
 			_surface._bind(fresh.surface())
 	_controller.refresh()
 	_follow_body_coat()
+
+
+## True while her live controller exists and is attached.
+func anatomy_available() -> bool:
+	return is_instance_valid(_controller) and _controller.is_attached()
+
+
+## Her rendered wink amount (0..1); zero when the anatomy is absent or detached.
+func applied_wink() -> float:
+	if not anatomy_available():
+		return 0.0
+	return _controller.applied_wink()
+
+
+## Her rendered clench amount (0..1); zero when the anatomy is absent or detached.
+func applied_clench() -> float:
+	if not anatomy_available():
+		return 0.0
+	return _controller.applied_clench()
 
 
 ## The node's life is the membership: when the roster frees it, its controller, shell and surface

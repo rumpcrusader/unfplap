@@ -5,15 +5,22 @@ extends "res://mods/unfplap/shared/service.gd"
 ## knows no act, pose, phase or target.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const MareNode := preload("res://mods/unfplap/anatomy/mare/node.gd")
 const AnonNode := preload("res://mods/unfplap/anatomy/anon/node.gd")
 
+## The extension registry wired into the player node for outside-act member presentation.
+var _extensions: EXT = null
 ## The one player node this service creates and frees; its part is owned by the node.
 var _player_node: AnonNode = null
 ## The anatomy mode the player node was last refreshed for; see `player()`.
 var _player_mode := ""
+
+
+func _init(extensions: EXT = null) -> void:
+	_extensions = extensions
 
 
 # --------------------------------------------------------------------------- nodes
@@ -66,7 +73,7 @@ func on_player(body: Node) -> void:
 	var existing := body.get_node_or_null(AnonNode.NODE_NAME)
 	if existing != null:
 		existing.queue_free()
-	_player_node = AnonNode.new(PlayerBody.bound())
+	_player_node = AnonNode.new(PlayerBody.bound(), _extensions)
 	_player_node.name = AnonNode.NODE_NAME
 	body.add_child(_player_node)
 	_player_mode = C.anatomy_mode

@@ -69,6 +69,7 @@ human view.
 | `main.gd` | entry | Core | process |
 | `api.gd` | contract (cross-mod) | Core | process |
 | `config` | service | Core | process |
+| `extensions` | service | Core | process |
 | `world` | service | Core | world |
 | `body` | component | Core | body |
 | `debug` | service | Core | process |
@@ -92,7 +93,7 @@ human view.
 Lifetime values are `process` (the service or shared module is not reset on world close), `world`
 (its standing data is cleared or rebuilt on close), `act` (one live act) and `body` (one presented
 body). `body` is a Core component; its handles are world-bound and have body lifetime. The table
-has four axes. `config`, `debug`, `hud`, `audio` and `dialogue` are process-lifetime;
+has four axes. `config`, `extensions`, `debug`, `hud`, `audio` and `dialogue` are process-lifetime;
 `world`, `integrations`, `history`, `mares`, `tails`, `body_change`, `stool` and `act_lock` are
 world-lifetime.
 
@@ -101,6 +102,8 @@ world-lifetime.
 **Core**
 
 - `config` is the settings authority and the two player files.
+- `extensions` is the cross-mod extension registry: owner-scoped member and anatomy layers and
+  the act's external control claims, read by the systems that consume them.
 - `world` owns the bound world and player, the shared scene rules and the typed views around them. It
   never answers whether.
 - `hud` is the one screen surface.

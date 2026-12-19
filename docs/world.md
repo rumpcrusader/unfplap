@@ -87,8 +87,8 @@ reads her stable bond state for Feature callers and reports a completed act thro
 own intimacy note, while the older record copy is kept for the debug writer. The store-keyed members
 take the store because the pony or the store is not the receiver. The
 mods view binds the game's registry: its stable rows, declared versions and hook API number are
-typed reads, and its save and input-claim calls are forwarded. The caller that decides to save or
-claim owns that call. The affection view binds the scene's stock kisser, and passes the affection,
+typed reads, and its save, input-claim and input-route calls are forwarded. The caller that decides
+to save or claim owns that call. The affection view binds the scene's stock kisser, and passes the affection,
 pose, Beat, cuddle and reach objects its other members write.
 
 ## Base-game access and failure

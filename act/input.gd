@@ -9,6 +9,7 @@ extends RefCounted
 const T := preload("res://mods/unfplap/act/types.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const ACT_COMMANDS := preload("res://mods/unfplap/shared/act_commands.gd")
+const ACT_CONTROL := preload("res://mods/unfplap/shared/act_control.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
@@ -303,6 +304,8 @@ var _climax := false
 var _suspended := false
 ## The VR right primary reads as the act-key hold; the VR module pushes it.
 var _vr_hold := false
+## Another mod holds the live depth: the mouse and generated stroke park while the state drives it.
+var _depth_hold := false
 
 ## The act clock the depth tracker reads, advanced by `poll`.
 var _clock := 0.0
@@ -383,6 +386,7 @@ func start_act() -> void:
 	_look = Vector2.ZERO
 	_auto.on = false
 	_auto.active = false
+	_depth_hold = false
 	_generator.reset(C.pace, C.max_depth, C.curve, C.min_depth)
 	_panel.reset()
 	_sync_auto()
@@ -397,6 +401,7 @@ func start_act() -> void:
 func stop() -> void:
 	_auto.on = false
 	_auto.active = false
+	_depth_hold = false
 	_generator.stop()
 	_panel.reset()
 	_sync_auto()
@@ -433,6 +438,12 @@ func set_suspended(value: bool) -> void:
 ## The VR module's right primary, read as the act-key hold.
 func set_vr_hold(value: bool) -> void:
 	_vr_hold = value
+
+
+## Park the mouse and the generated stroke while another mod holds the live depth; auto stays on
+## and resumes from its parked phase when the hold releases.
+func set_depth_hold(value: bool) -> void:
+	_depth_hold = value
 
 
 ## The viewport the raw decode marks handled through; without it `event()` only reports.
@@ -663,6 +674,8 @@ func _shaft_length() -> float:
 
 ## The mouse's vertical travel as hip travel. Readiness owns the depth clamp at the tracker.
 func _mouse_thrust(relative_y: float) -> void:
+	if _depth_hold:
+		return
 	_thrust.frame(_shaft_length(), _pose_family())
 	var before := _thrust.depth
 	var metres := THRUST.pixels_to_metres(relative_y, C.pixels_per_cm, C.orientation == "up")
@@ -674,6 +687,8 @@ func _mouse_thrust(relative_y: float) -> void:
 ## One auto frame: the generated movement through the same tracker as the mouse.
 func _auto_advance(delta: float) -> void:
 	if not _auto.on or not _active():
+		return
+	if _depth_hold:
 		return
 	var before := _thrust.depth
 	var next := _generator.step(delta)
@@ -973,6 +988,11 @@ func _consume_event(event_in: InputEvent) -> bool:
 	if key != null and _shield() and key.physical_keycode in PASS_KEYS:
 		return false
 	var viewport := _viewport_or_root()
+	if key != null and _shield() and not _is_act_key(key) \
+			and not ACT_CONTROL.protected_key(key) and WORLD.mods().route_input(event_in):
+		if viewport != null:
+			viewport.set_input_as_handled()
+		return true
 	if viewport != null:
 		viewport.set_input_as_handled()
 	if key == null or not _shield():

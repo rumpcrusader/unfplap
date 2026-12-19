@@ -22,6 +22,7 @@ const INTEGRATIONS := preload("res://mods/unfplap/integrations/api.gd")
 const STOOL := preload("res://mods/unfplap/stool/api.gd")
 const DEBUG := preload("res://mods/unfplap/debug/api.gd")
 const API := preload("res://mods/unfplap/api.gd")
+const EXTENSIONS := preload("res://mods/unfplap/extensions/api.gd")
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
 static var L := preload("res://mods/unfplap/shared/log.gd").L("main")
@@ -58,6 +59,7 @@ var body_change: BODY_CHANGE
 var integrations: INTEGRATIONS
 var stool: STOOL
 var debug: DEBUG
+var extensions: EXTENSIONS
 ## The one live act's lock and serial. A plain object, owned but not broadcast.
 var act_lock: ACT_LOCK
 ## Cross-mod API facade.
@@ -120,26 +122,28 @@ func _on_pony(pony: Node) -> void:
 
 
 func _build() -> void:
-	api = _add_node(API.new(), API_NODE)
+	extensions = EXTENSIONS.new()
 	hud = HUD.new()
 	dialogue = DIALOGUE.new()
 	audio = AUDIO.new()
 	poses = POSES.new()
 	history = HISTORY.new()
-	anatomy = Anatomy.new()
+	anatomy = Anatomy.new(extensions)
 	tails = TAILS.new()
 	body_change = BODY_CHANGE.new()
 	integrations = INTEGRATIONS.new()
 	stool = STOOL.new()
 	debug = DEBUG.new()
+	api = _add_node(API.new(extensions, anatomy), API_NODE)
 	act_lock = ACT_LOCK.new(_make_act)
 	mares = MARES.new(act_lock, dialogue, tails, stool)
-	mares.wire(audio)
+	mares.wire(audio, extensions)
 	integrations.wire(anatomy, body_change, mares, api)
 	stool.wire(act_lock)
 	history.wire(mares)
 	dialogue.wire(history)
 	debug.wire(body_change, mares, act_lock, anatomy, hud, stool, dialogue, tails)
+	_attach(extensions, "UnfplapExtensions")
 	_attach(hud, "UnfplapHUD")
 	_attach(dialogue, "UnfplapDialogue")
 	_attach(audio, "UnfplapAudio")
@@ -183,6 +187,8 @@ func _release() -> void:
 	if is_instance_valid(_live_act):
 		var act := _live_act
 		_live_act = null
+		if api != null:
+			api._unbind_act(act)
 		act.free()
 	_remove_player_nodes()
 	for service: Node in _services:
@@ -219,7 +225,7 @@ func _remove_player_nodes() -> void:
 func _make_act(request: Types.ActStartRequest) -> Node:
 	var audio_act := AUDIO.ActAudio.new(audio)
 	var act := ACT.new(request, act_lock, mares, history, hud, dialogue, audio_act, stool, anatomy,
-		poses)
+		poses, extensions)
 	# The successful start runs the world integrations' pack hooks (the worn-garment undress).
 	act.started.connect(Callable(integrations, "act_started"))
 	act.progress.connect(api._on_progress)
@@ -227,10 +233,13 @@ func _make_act(request: Types.ActStartRequest) -> Node:
 	_live_act = act
 	act.tree_exited.connect(_on_act_exited.bind(act))
 	add_child(act)
+	api._bind_act(act)
 	return act
 
 
 func _on_act_exited(act: Node) -> void:
+	if api != null:
+		api._unbind_act(act)
 	if act == _live_act:
 		_live_act = null
 

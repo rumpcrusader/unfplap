@@ -97,6 +97,16 @@ contact, the hands, the anatomy trim, the act-body profile, the modifiers and th
 — starts clean at the target cut. A fresh pose starts the same way. Each pose declares its own hand
 path: the face-sit reads her own side instead of the missionary's crossed reach.
 
+The cross-mod extension state adds three act-side controls without changing the state machine. A
+live read returns the active opening, mouth contact, member points and depth bounds for a polled
+consumer; it never emits events, so the act progress signal remains the only state surface. A
+depth hold is one owner at a time: while held it drives the readiness penetration through the one
+stroke path at a bounded rate, accepts a negative pull-out standoff, suppresses mouse depth input
+and parks the automatic stroke without turning it off; releasing, owner exit or the act end resumes
+from the parked phase. A transient climax-face request applies her climax look for a span without
+entering the climax phase and yields to the real climax, a spoken line face or the act end. The
+input shield also lets a game-router claim take a non-act key press before it swallows the key.
+
 `Progress` is the live act. Its inner phase is active or climax; the climax is not a state. The
 progress event reports the running state's own name (`Start`, `Progress`, `Afterglow` or
 `Finish(reason)`); the stable public names live only at the API boundary.

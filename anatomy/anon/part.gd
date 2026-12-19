@@ -505,6 +505,21 @@ func _radius_at(u: float, world_scale: float) -> float:
 	return width * world_scale * profile
 
 
+## Advance the outside-act resting placement and heartbeat without an act target.
+func rest_tick(delta: float) -> void:
+	if not _in_tree() or not _mesh.visible:
+		return
+	_apply_place()
+	_throb_tick(delta, 0.0)
+
+
+## The part's world placement while it is visibly in the tree; identity when absent or hidden.
+func transform_world() -> Transform3D:
+	if not _in_tree() or not _mesh.visible:
+		return Transform3D.IDENTITY
+	return _mesh.global_transform
+
+
 func showing() -> bool:
 	return _in_tree() and _mesh.visible
 

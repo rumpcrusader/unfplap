@@ -9,6 +9,7 @@ const PoseTypes := preload("../poses/types.gd")
 const Camera := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
 const ActInput := preload("input.gd")
+const External := preload("external.gd")
 const Consent := preload("consent.gd")
 const Hold := preload("hold.gd")
 const ActLock := preload("../act_lock/api.gd")
@@ -87,6 +88,7 @@ class Parts extends RefCounted:
 	var hands: Hands
 	var readiness: Readiness
 	var input: ActInput
+	var external: External
 	var consent: Consent
 	var hold: Hold
 	var stool: Stool

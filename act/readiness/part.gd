@@ -17,6 +17,7 @@ const PREFERENCES := preload("res://mods/unfplap/shared/preferences.gd")
 const CUE := preload("res://mods/unfplap/shared/utterance_cue.gd")
 const TOLERANCE := preload("res://mods/unfplap/act/readiness/tolerance.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
+const ACT_CONTROL := preload("res://mods/unfplap/shared/act_control.gd")
 
 const READINESS_MAX := 100.0
 const PONY_CLIMAX_AT := READINESS_MAX
@@ -179,6 +180,18 @@ func set_penetration(meters: float) -> Array[THRUST_STATE.StrokeEvent]:
 		return events
 	events = _thrust.set_penetration(meters, _clock)
 	_after_move(events)
+	return events
+
+
+## Hold him at this physical penetration, including the signed standoff behind her lips. Same
+## events and scoring as a stroke, without the depth sync that would clamp the physical value to
+## zero.
+func set_hold_penetration(meters: float) -> Array[THRUST_STATE.StrokeEvent]:
+	var events: Array[THRUST_STATE.StrokeEvent] = []
+	if not _live():
+		return events
+	events = _thrust.set_hold_penetration(meters, _clock, -ACT_CONTROL.STANDOFF_M)
+	_finish_move(events)
 	return events
 
 
@@ -504,9 +517,14 @@ func _flush_tracker() -> Array[THRUST_STATE.StrokeEvent]:
 	return events
 
 
-## Mirror the act's live readout after a move: the depth scale, the impacts and the score.
+## Mirror the act's live readout after a move: sync the depth, then the scale, impacts and score.
 func _after_move(events: Array[THRUST_STATE.StrokeEvent]) -> void:
 	_thrust.sync_penetration()
+	_finish_move(events)
+
+
+## Update the readout and fan-out after a move whose physical penetration is already authoritative.
+func _finish_move(events: Array[THRUST_STATE.StrokeEvent]) -> void:
 	_sync_scale()
 	for event: THRUST_STATE.StrokeEvent in events:
 		if event.kind == "impact":

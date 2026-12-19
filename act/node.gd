@@ -25,6 +25,9 @@ const CATALOG := preload("../shared/pose_catalog.gd")
 const CameraPart := preload("camera/camera.gd")
 const Hands := preload("hands/hands.gd")
 const ActInput := preload("input.gd")
+const External := preload("external.gd")
+const ACT_CONTROL := preload("../shared/act_control.gd")
+const EXTENSIONS := preload("res://mods/unfplap/extensions/api.gd")
 const Hold := preload("hold.gd")
 const Integrations := preload("integrations.gd")
 const ConsentPart := preload("consent.gd")
@@ -90,6 +93,8 @@ var _act_lock: ActLock
 var _poses: POSES
 var _stool_service: StoolService
 var _anatomy: Anatomy
+## The cross-mod extension registry the act reads its external controls from, or null without one.
+var _extensions: EXTENSIONS = null
 ## The parts only the node drives: the anatomy stage, the optional VR part, the roster and the
 ## frame's scene values. No state reads them.
 var _anatomy_stage: AnatomyStage
@@ -154,12 +159,13 @@ const RESUME_ROSTER_GRACE_S := 1.5
 ## factory. `audio` is the per-act handle from the audio service, or null when audio is off.
 func _init(request: Types.ActStartRequest, act_lock: ActLock, mares: Mares, history: History,
 		hud: Hud, dialogue: Dialogue, audio: AudioService.ActAudio, stool_service: StoolService,
-		anatomy: Anatomy, poses: POSES) -> void:
+		anatomy: Anatomy, poses: POSES, extensions: EXTENSIONS = null) -> void:
 	process_priority = PRESENT_PRIORITY
 	_act_lock = act_lock
 	_poses = poses
 	_stool_service = stool_service
 	_anatomy = anatomy
+	_extensions = extensions
 	_act = T.Act.new()
 	_parts = T.Parts.new()
 	_parts.mares = mares
@@ -235,6 +241,8 @@ func _physics_process(dt: float) -> void:
 	_parts.input.set_phase(_state_name())
 	_parts.input.set_climaxes(_parts.readiness.climaxes())
 	_parts.input.set_suspended(_act.suspended)
+	_parts.external.poll()
+	_parts.input.set_depth_hold(_parts.external.has_hold())
 	var spent := _take_body_change(dt)
 	PERF.end("act_fixed_prelude")
 	var stepping := not spent and not _act.suspended and World.ready()
@@ -317,6 +325,8 @@ func _anatomy_step(dt: float) -> void:
 func _exit_tree() -> void:
 	set_process(false)
 	set_physics_process(false)
+	if _extensions != null:
+		_extensions.clear_act(_act.metrics.serial)
 	_release_vr()
 	# The last-resort unregister: the service holds bindings strongly, so a node freed without
 	# Finish must still drop the act's body-change binding before the graph goes.
@@ -357,6 +367,62 @@ func debug_mare_node() -> Node3D:
 ## Her id, the running state's own name and the display word the debug actions print.
 func mare_id() -> String:
 	return _act.mare_id
+
+
+## The act's serial, the id the cross-mod API and its live record are keyed by.
+func serial() -> int:
+	return _act.metrics.serial
+
+
+## The act's live opening geometry and member depths as plain data for the cross-mod API.
+func api_live_record() -> Dictionary:
+	var in_use := "none"
+	var vulva := Vector3.INF
+	var anus := Vector3.INF
+	var mouth := Vector3.INF
+	var stage: AnatomyStage = _anatomy_stage
+	if stage != null:
+		in_use = stage.api_in_use()
+		vulva = stage.api_vulva_point()
+		anus = stage.api_anus_point()
+		mouth = stage.api_mouth_point()
+	var max_depth := 0.0
+	var depth := 0.0
+	var min_depth := 0.0
+	var readiness: Readiness = _parts.readiness
+	if readiness != null:
+		max_depth = readiness.reach_m()
+		depth = readiness.penetration_m()
+		if max_depth > 0.0:
+			min_depth = -minf(ACT_CONTROL.STANDOFF_M, max_depth)
+	var anon: AnonAnatomy = null
+	if stage != null:
+		anon = stage.anon()
+	if anon == null:
+		anon = _anon_anatomy()
+	var shown := anon != null and anon.showing()
+	var base := Vector3.INF
+	var tip := Vector3.INF
+	if shown:
+		base = anon.root_now()
+		tip = anon.tip_world()
+	return {
+		"act_id": _act.metrics.serial,
+		"openings": {
+			"in_use": in_use,
+			"vulva": vulva,
+			"anus": anus,
+			"mouth": mouth,
+		},
+		"member": {
+			"shown": shown,
+			"base": base,
+			"tip": tip,
+			"depth_m": depth,
+			"min_depth_m": min_depth,
+			"max_depth_m": max_depth,
+		},
+	}
 
 
 func state_label() -> String:
@@ -538,6 +604,7 @@ func _build_parts() -> void:
 	_pose_bindings.anatomy_stage = _anatomy_stage
 	_parts.input = ActInput.new(_act.player)
 	_parts.input.bind(_parts.pose.view(), _parts.camera, _anatomy_stage)
+	_parts.external = External.new(_extensions, _act.metrics.serial)
 	_pose_bindings.input = _parts.input
 	# The hands read the camera's live outputs and the step's verbs; the late bind breaks the
 	# construction cycle without a frame record.

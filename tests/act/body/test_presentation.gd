@@ -40,6 +40,8 @@ class FakeFace extends FACE:
 		log.append("face.reset_act_face")
 	func climax() -> void:
 		log.append("face.climax")
+	func play_climax(hold_s: float) -> void:
+		log.append("face.climax_hold(%.2f)" % hold_s)
 	func afterglow(close_rewarded := false) -> void:
 		log.append("face.afterglow(%s)" % str(close_rewarded))
 	func warning_face(tolerance: String) -> void:
@@ -379,12 +381,13 @@ func _check_face_moments() -> void:
 	body.face_form(0.5)
 	body.face_enter()
 	body.face_climax()
+	body.face_climax_hold(1.5)
 	body.face_afterglow(true)
 	body.face_warning("strict")
 	body.face_upset("annoyed")
 	body.face_post_act(null, "normal", true, 55.0, 10.0)
-	check_eq(_log, ["face.smile(0.50)", "face.enter", "face.climax", "face.afterglow(true)",
-		"face.warning(strict)", "face.upset(annoyed)", "face.post_act"],
+	check_eq(_log, ["face.smile(0.50)", "face.enter", "face.climax", "face.climax_hold(1.50)",
+		"face.afterglow(true)", "face.warning(strict)", "face.upset(annoyed)", "face.post_act"],
 		"the face moments reach the module in the act's order")
 	_log.clear()
 	body.rebind_act()

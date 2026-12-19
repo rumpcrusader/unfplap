@@ -4,8 +4,10 @@ extends Node
 ## wrapper. The anatomy service creates and frees the node; the part is its private child.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 
 ## The name the entry parents it under and the Act finds it by.
 const NODE_NAME := "UnfplapAnonAnatomy"
@@ -13,18 +15,61 @@ const NODE_NAME := "UnfplapAnonAnatomy"
 ## The player body this node was created for. The part reads the live rig through the body handle
 ## itself; this field only decides whether the part may exist.
 var _player: PlayerBody
+## The extension registry whose owner layer decides outside-act visibility and throb; null in bare
+## tests, where the outside layer stays hidden.
+var _extensions: EXT = null
 var _part: PLAYER = null
 ## The part whose hidden mesh is already built, and whether a deferred warm is queued.
 var _warm_part: PLAYER = null
 var _warm_queued := false
+## True from an act's begin until its release: the act owns presentation and throb while set.
+var _act_owned := false
+## True while the outside-act member layer is presenting the part.
+var _outside_shown := false
 
 
-func _init(player: PlayerBody) -> void:
+func _init(player: PlayerBody, extensions: EXT = null) -> void:
 	_player = player
+	_extensions = extensions
 
 
 func _ready() -> void:
 	refresh()
+
+
+func _process(delta: float) -> void:
+	if _act_owned:
+		return
+	PERF.begin("anon_process")
+	_sync_outside(delta)
+	PERF.end("anon_process")
+
+
+## Outside-act presentation: only the always mode may show him, the registry's owner layer decides
+## whether and how hard, and an act owns the part while one is presented.
+func _sync_outside(delta: float) -> void:
+	if C.anatomy_mode != "always" or _extensions == null:
+		if _outside_shown:
+			if is_instance_valid(_part):
+				_part.encounter(false)
+			_outside_shown = false
+		return
+	if not _extensions.member_shown():
+		if _outside_shown:
+			if is_instance_valid(_part):
+				_part.encounter(false)
+			_outside_shown = false
+		return
+	if not _outside_shown or not is_instance_valid(_part):
+		if not is_instance_valid(_part):
+			refresh()
+		if not is_instance_valid(_part):
+			_outside_shown = false
+			return
+		_part.encounter(true)
+		_outside_shown = true
+	_part.set_throb(_extensions.member_throb())
+	_part.rest_tick(delta)
 
 
 ## Re-read the mode for the player body this node was created for; a config change and a player
@@ -34,6 +79,10 @@ func refresh() -> void:
 	if not enabled:
 		_drop_part()
 		return
+	if not _act_owned and C.anatomy_mode != "always" and _outside_shown:
+		if is_instance_valid(_part):
+			_part.encounter(false)
+		_outside_shown = false
 	if not is_instance_valid(_part):
 		_part = PLAYER.new()
 		_part.name = "UnfplapAnonPart"
@@ -52,6 +101,7 @@ func _drop_part() -> void:
 	_part = null
 	_warm_part = null
 	_warm_queued = false
+	_outside_shown = false
 
 
 func _queue_warm() -> void:
@@ -82,6 +132,18 @@ func prepare() -> bool:
 	if not is_instance_valid(_part):
 		return false
 	return _part.prepare()
+
+
+## True while this node owns a player part, shown or hidden.
+func available() -> bool:
+	return is_instance_valid(_part)
+
+
+## The part's world placement while it is visibly presented; identity when absent or hidden.
+func transform_world() -> Transform3D:
+	if not is_instance_valid(_part) or not _part.showing():
+		return Transform3D.IDENTITY
+	return _part.transform_world()
 
 
 func showing() -> bool:
@@ -171,13 +233,22 @@ func reset_pelvis() -> void:
 		_part.reset_pelvis()
 
 
-## Show the part for this act and start the ready blend.
+## Show the part for this act and start the ready blend; the act owns presentation until release.
 func enter_act() -> void:
+	_act_owned = true
+	_outside_shown = false
 	if is_instance_valid(_part):
 		_part.encounter(true)
 
 
-## Hide the part again; the next act rebuilds its placement.
+## Hide the part again for the rest of the act; used for face park, the act still owns it.
 func exit_act() -> void:
 	if is_instance_valid(_part):
 		_part.encounter(false)
+
+
+## Release the act and hand presentation back to the outside layer in the same frame.
+func leave_act() -> void:
+	exit_act()
+	_act_owned = false
+	_sync_outside(0.0)

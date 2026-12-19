@@ -3,6 +3,7 @@ extends Node
 ## other mods, persistent across acts. The mesh and textures ship with the mod.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 const SHAPES := preload("res://mods/unfplap/anatomy/mare/shell/shapes.gd")
@@ -76,11 +77,19 @@ var _dormant_clock := 0.0
 var _coat_line_on := false
 var _draw_coat_line := false
 var _anatomy_mode := ""
+## The extension registry whose per-mare wink and clench overrides shape her mesh; null bare.
+var _extensions: EXT = null
+## The revision and mare id the shape overrides were last applied for; -1 forces the next sync.
+var _shape_revision := -1
+var _shape_mare_id := ""
 
 
-func setup(pony_node: Node3D, handle_node: Body) -> void:
+func setup(pony_node: Node3D, handle_node: Body, extensions: EXT = null) -> void:
 	pony = pony_node
 	_handle = handle_node
+	_extensions = extensions
+	_shape_revision = -1
+	_shape_mare_id = ""
 	attach = ATTACH.new()
 	attach.setup(self, pony)
 	shapes = SHAPES.new()
@@ -113,6 +122,8 @@ func handle() -> Body:
 ## parts fitted to the old body. The anatomy mesh is reused; the internal act shell is not touched.
 func refresh_handle(value: Body) -> void:
 	_handle = value
+	_shape_revision = -1
+	_shape_mare_id = ""
 	# The drawn body can change under a revised form, so the surface's cached model is stale.
 	if _surface != null:
 		_surface.set_handle(value)
@@ -315,6 +326,7 @@ func _attach_stages() -> void:
 	PERF.end("anatomy_placement")
 	shapes.set_mesh(mesh)
 	coat.set_mesh(mesh, attach.skeleton)
+	_sync_shape_overrides()
 	coat_line.setup(pony, placement)
 	coat_line.set_mesh(mesh, attach.skeleton)
 	_debug_line_ensure()
@@ -359,6 +371,7 @@ func _process(delta: float) -> void:
 		_probe()
 		return
 	PERF.begin("anatomy_process")
+	_sync_shape_overrides()
 	coat.tick()
 	if shapes.tween_running():
 		coat.refresh_cut()
@@ -430,6 +443,7 @@ func _wake_and_probe() -> void:
 	_dormant_clock = ATTACH.VISIBILITY_POLL_S
 	if _visibility_clock <= 0.0:
 		_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
+	_sync_shape_overrides()
 	_probe()
 
 
@@ -566,7 +580,36 @@ func apply_live() -> void:
 	if C.placement_revision != placement.revision():
 		placement.load()
 	_apply_material()
+	_sync_shape_overrides()
 	_wake_and_probe()
+
+
+## Apply the registry's wink and clench overrides for this mare when its revision or her body
+## changed; a steady frame pays one integer compare. Without a registry the clear runs once.
+func _sync_shape_overrides() -> void:
+	if shapes == null:
+		return
+	var mare_id := _handle.id() if _handle != null else ""
+	if _extensions == null:
+		if _shape_revision == -2 and _shape_mare_id == mare_id:
+			return
+		_shape_revision = -2
+		_shape_mare_id = mare_id
+		shapes.set_overrides(-1.0, -1.0)
+		_refresh_shape_coat()
+		return
+	var revision := _extensions.anatomy_revision()
+	if revision == _shape_revision and mare_id == _shape_mare_id:
+		return
+	_shape_revision = revision
+	_shape_mare_id = mare_id
+	shapes.set_overrides(_extensions.wink_override(mare_id), _extensions.clench_override(mare_id))
+	_refresh_shape_coat()
+
+
+func _refresh_shape_coat() -> void:
+	if is_attached() and coat != null:
+		coat.refresh_shape()
 
 
 func detach() -> void:
@@ -586,6 +629,8 @@ func detach() -> void:
 		teats.clear()
 	if shapes != null:
 		shapes.clear_mesh()
+	_shape_revision = -1
+	_shape_mare_id = ""
 	if attach != null:
 		attach.detach()
 	if _surface != null:
@@ -642,6 +687,16 @@ func drive(closed: float) -> void:
 
 func animate(target: float, seconds: float) -> void:
 	shapes.animate(target, seconds)
+
+
+## Her rendered wink amount (0..1) from the live shape state; zero before setup.
+func applied_wink() -> float:
+	return shapes.applied_wink() if shapes != null else 0.0
+
+
+## Her rendered clench amount (0..1) from the live shape state; zero before setup.
+func applied_clench() -> float:
+	return shapes.applied_clench() if shapes != null else 0.0
 
 
 ## Idle heat wink. The shape module owns the tween; the first beat's peak releases the droplets.

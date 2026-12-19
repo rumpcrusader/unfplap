@@ -126,6 +126,14 @@ func release_input(mod_id: String, input: String) -> void:
 	host.call("release_input", mod_id, input)
 
 
+## Offer one input event to the registry's claimed mod inputs; true when a claim took it.
+func route_input(event: InputEvent) -> bool:
+	var host := _host_node()
+	if not is_instance_valid(host) or not host.has_method("route_input"):
+		return false
+	return bool(host.call("route_input", event))
+
+
 ## The registry's old per-mod rows; kept for the legacy reader, prefer `pack_rows()`.
 func list() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

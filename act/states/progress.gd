@@ -14,6 +14,7 @@ const Afterglow := preload("afterglow.gd")
 const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
+const ACT_CONTROL := preload("res://mods/unfplap/shared/act_control.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The inner phase. The climax changes little: scoring pauses, presentation continues.
@@ -80,7 +81,7 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	_smack_requested = _take_input(parts)
+	_smack_requested = _take_input(parts, dt)
 	if _smack_requested:
 		parts.hands.set_profile(C.char(act.mare_id).raw())
 	_take_kiss(parts)
@@ -106,6 +107,10 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
+	if parts.external != null:
+		var face_hold := parts.external.take_face_hold()
+		if face_hold > 0.0:
+			parts.body_session.presentation().face_climax_hold(face_hold)
 	parts.body_session.presentation().present(dt, act.clock)
 	return null
 
@@ -140,13 +145,30 @@ func _begin_consent(act: T.Act, parts: T.Parts) -> void:
 
 
 ## One input frame: her stroke is meter work and the auto stroke is the input part's own, so a
-## generated move arrives through the same `take_stroke` verb. The smack request is returned to the
-## caller, which hands it to the hands' own tick.
-func _take_input(parts: T.Parts) -> bool:
-	var stroke := parts.input.take_stroke()
-	if not is_zero_approx(stroke):
-		var events := _readiness.thrust(stroke)
+## generated move arrives through the same `take_stroke` verb; an external hold parks that input
+## and drives the depth itself. The smack request is returned to the caller, which hands it to the
+## hands' own tick.
+func _take_input(parts: T.Parts, dt: float = 0.0) -> bool:
+	var readiness := _readiness
+	if readiness == null:
+		readiness = parts.readiness
+	var external := parts.external
+	if external != null and external.has_hold():
+		# The hold owns the depth: drop any stale stroke and walk toward the held target at the
+		# shared rate, clamped to the signed standoff and the live reach.
+		parts.input.take_stroke()
+		var reach := readiness.reach_m()
+		var target := clampf(external.hold_target,
+			-minf(ACT_CONTROL.STANDOFF_M, reach), reach)
+		var next := move_toward(readiness.penetration_m(), target,
+			ACT_CONTROL.HOLD_RATE_MPS * dt)
+		var events := readiness.set_hold_penetration(next)
 		_dispatch(parts, events)
+	else:
+		var stroke := parts.input.take_stroke()
+		if not is_zero_approx(stroke):
+			var events := readiness.thrust(stroke)
+			_dispatch(parts, events)
 	return parts.input.take_smack()
 
 

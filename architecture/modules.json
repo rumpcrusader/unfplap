@@ -26,6 +26,15 @@
       ]
     },
     {
+      "id": "extensions",
+      "kind": "service",
+      "layer": "core",
+      "lifetime": "process",
+      "public": [
+        "extensions/api.gd"
+      ]
+    },
+    {
       "id": "world",
       "kind": "service",
       "layer": "core",

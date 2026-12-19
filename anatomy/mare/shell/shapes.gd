@@ -31,6 +31,9 @@ var _rest := 1.0
 ## The idle rest, pushed by the heat node and never read from Settings here.
 var _idle_rest_open := 0.0
 var _wink_amount := 0.0
+## External shape overrides, negative when none; the live base keeps updating underneath them.
+var _wink_override := -1.0
+var _clench_override := -1.0
 var _idle_wink := false
 var _fill := 0.0
 var _wide := 0.0
@@ -121,6 +124,8 @@ func clear_mesh() -> void:
 	_closed = 1.0
 	_rest = 1.0
 	_wink_amount = 0.0
+	_wink_override = -1.0
+	_clench_override = -1.0
 	_idle_wink = false
 	_fill = 0.0
 	_wide = 0.0
@@ -155,12 +160,34 @@ func hole_target() -> float:
 
 
 func wink_amount() -> float:
-	return _wink_amount
+	return applied_wink()
 
 
-## The authored closed weight driving the coat cut, so the hole follows the live lip band.
+## The rendered closed weight driving the coat cut: the override when set, else the live base.
 func closed_amount() -> float:
-	return _closed
+	return applied_clench()
+
+
+## Set the external shape overrides; a negative value clears that layer. The base drive, tween
+## and idle phase keep updating underneath, so clearing returns to the live state.
+func set_overrides(wink: float, clench: float) -> void:
+	_wink_override = -1.0 if wink < 0.0 else clampf(wink, 0.0, 1.0)
+	_clench_override = -1.0 if clench < 0.0 else clampf(clench, 0.0, 1.0)
+	_apply_winking_shape()
+
+
+## The wink weight currently rendered: the override when set, else the live base.
+func applied_wink() -> float:
+	if _wink_override >= 0.0:
+		return _wink_override
+	return clampf(_wink_amount, 0.0, 1.0)
+
+
+## The closed weight currently rendered: the override when set, else the live base.
+func applied_clench() -> float:
+	if _clench_override >= 0.0:
+		return _clench_override
+	return clampf(_closed, 0.0, 1.0)
 
 
 func wide() -> float:
@@ -340,18 +367,19 @@ func set_fill(fill: float) -> void:
 func _apply_winking_shape() -> void:
 	if not is_instance_valid(mesh):
 		return
+	var closed := applied_clench()
 	if _closed_shape >= 0:
-		mesh.set_blend_shape_value(_closed_shape, _closed)
+		mesh.set_blend_shape_value(_closed_shape, closed)
 	if _wink_shape >= 0:
-		mesh.set_blend_shape_value(_wink_shape, _wink_amount)
+		mesh.set_blend_shape_value(_wink_shape, applied_wink())
 	# The lips read `closed` directly; the clitoris needs its own shapes so the shared weight cannot
 	# leave it half-tucked: the open form cancels the rest, the hood adds the tucked form, and the
 	# out shape clears the fold surface while it is out.
-	var hood := smoothstep(CLIT_HOOD_FROM, CLIT_HOOD_TO, _closed)
+	var hood := smoothstep(CLIT_HOOD_FROM, CLIT_HOOD_TO, closed)
 	if _clit_open_shape >= 0:
-		mesh.set_blend_shape_value(_clit_open_shape, maxf(_closed - hood, 0.0))
+		mesh.set_blend_shape_value(_clit_open_shape, maxf(closed - hood, 0.0))
 	if _clit_hood_shape >= 0:
-		mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - _closed, 0.0))
+		mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - closed, 0.0))
 	if _clit_out_shape >= 0:
 		mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
 	_apply_winking_cut()
@@ -364,10 +392,12 @@ func _apply_winking_cut() -> void:
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	_cut = 0.0
 	if material != null:
-		# The depth cut is the act's shaft opening only. The idle wink drives `closed` too, so
-		# keep the cut fully off while the idle crossfade owns the shapes. The shader applies it
-		# only to the recessed inner wall; the clit and folds keep their true depth.
-		var open := 0.0 if _idle_wink else smoothstep(0.0, 0.4, 1.0 - _closed)
+		# The depth cut is the act's shaft opening only. The idle wink drives the base closed
+		# weight too, so keep the cut fully off while the idle crossfade owns the shapes; an
+		# explicit override owns the cut instead.
+		var override_on := _wink_override >= 0.0 or _clench_override >= 0.0
+		var open := 0.0 if _idle_wink and not override_on \
+			else smoothstep(0.0, 0.4, 1.0 - applied_clench())
 		var filled := lerpf(1.0, WINKING_CUT_FILLED, smoothstep(0.5, 1.0, _fill))
 		_cut = WINKING_CUT_DEPTH * open * filled * mesh.global_transform.basis.get_scale().x
 		material.set_shader_parameter("cut_depth", _cut)
@@ -437,7 +467,7 @@ func debug_rows() -> Array[String]:
 	if not is_instance_valid(mesh):
 		return ["shell=absent"]
 	return ["clit closed=%.2f open=%.2f hood=%.2f out=%.2f cut=%.3f" % [
-		_closed, _shape_value(_clit_open_shape), _shape_value(_clit_hood_shape),
+		applied_clench(), _shape_value(_clit_open_shape), _shape_value(_clit_hood_shape),
 		_shape_value(_clit_out_shape), _cut]]
 
 

@@ -740,20 +740,24 @@ func _reset_hold() -> void:
 func _auto_layer_tick(delta: float) -> void:
 	if not _active():
 		return
-	var x_down := Input.is_physical_key_pressed(KEY_X)
+	_auto_layer_step(delta, Input.is_physical_key_pressed(KEY_X))
+
+
+## One layer step from the sampled X state. The idle path still runs the panel so an X release
+## can return its tap toggle, but it skips the seven action-key reads the layer cannot use.
+func _auto_layer_step(delta: float, x_down: bool) -> void:
+	var actions: Array[String] = []
 	if not x_down and not _panel.open:
-		# Closed and X up: the layer ignores the seven action keys, so do not sample them.
-		_panel.tick(delta, false, _panel_keys, _auto.on)
-		_sync_auto()
-		return
-	_panel_keys[0] = Input.is_physical_key_pressed(KEY_Q)
-	_panel_keys[1] = Input.is_physical_key_pressed(KEY_A)
-	_panel_keys[2] = Input.is_physical_key_pressed(KEY_W)
-	_panel_keys[3] = Input.is_physical_key_pressed(KEY_S)
-	_panel_keys[4] = Input.is_physical_key_pressed(KEY_E)
-	_panel_keys[5] = Input.is_physical_key_pressed(KEY_D)
-	_panel_keys[6] = Input.is_physical_key_pressed(KEY_Z)
-	var actions := _panel.tick(delta, x_down, _panel_keys, _auto.on)
+		actions = _panel.tick(delta, false, _panel_keys, _auto.on)
+	else:
+		_panel_keys[0] = Input.is_physical_key_pressed(KEY_Q)
+		_panel_keys[1] = Input.is_physical_key_pressed(KEY_A)
+		_panel_keys[2] = Input.is_physical_key_pressed(KEY_W)
+		_panel_keys[3] = Input.is_physical_key_pressed(KEY_S)
+		_panel_keys[4] = Input.is_physical_key_pressed(KEY_E)
+		_panel_keys[5] = Input.is_physical_key_pressed(KEY_D)
+		_panel_keys[6] = Input.is_physical_key_pressed(KEY_Z)
+		actions = _panel.tick(delta, x_down, _panel_keys, _auto.on)
 	for action: String in actions:
 		match action:
 			"toggle":

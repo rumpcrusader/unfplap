@@ -116,6 +116,7 @@ func run() -> void:
 	_check_hold_nav_rebind()
 	_check_hold_verbs()
 	_check_auto_stroke()
+	_check_auto_keys()
 	if failures == 0:
 		print("ACT_PARTS_INPUT_PASS")
 	finish()
@@ -495,3 +496,21 @@ func _check_auto_stroke() -> void:
 	check(input.auto_readout().pace > pace, "a wheel notch speeds the auto pace")
 	input.toggle_auto()
 	check(not input.auto_readout().on, "the toggle turns auto thrust off")
+
+
+## A tap of X reaches the layer's toggle on the release edge; holding it opens the settings instead.
+func _check_auto_keys() -> void:
+	var input := _new_input()
+	input.set_phase("Progress")
+	input._auto_layer_step(0.016, false)
+	input._auto_layer_step(0.016, true)
+	input._auto_layer_step(0.016, false)
+	check(input.auto_readout().on, "an X tap turns auto thrust on")
+	input._auto_layer_step(0.016, true)
+	input._auto_layer_step(0.016, false)
+	check(not input.auto_readout().on, "a second X tap turns auto thrust off")
+	input._auto_layer_step(0.016, true)
+	input._auto_layer_step(0.016, false)
+	input._auto_layer_step(0.016, true)
+	input._auto_layer_step(0.4, true)
+	check(input.auto_readout().panel_open, "holding X opens the auto settings layer")

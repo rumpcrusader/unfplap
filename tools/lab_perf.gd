@@ -92,6 +92,7 @@ var _old_opening := ""
 var _opening_saved := false
 var _old_nearby := -1
 var _reported := false
+var _focus_wait_logged := false
 var _old_pony_size := ""
 var _debug_was := false
 var _debug_forced := false
@@ -162,17 +163,74 @@ func _print_screen() -> void:
 ## The compositor places and focuses the window asynchronously; a short wait keeps the screen
 ## query from reading the surface before its output is known. An unfocused window also aborts
 ## every act at POSING_IN, so the start and each act wait here. The bound keeps a focus-less run
-## from stalling the recording.
+## from stalling the recording; the longer first wait leaves time to click the game on Wayland.
 func _settle_window() -> bool:
 	get_window().grab_focus()
 	DisplayServer.window_move_to_foreground()
-	var deadline := Time.get_ticks_msec() + 10000
+	if not get_window().has_focus() and not _focus_wait_logged:
+		_focus_wait_logged = true
+		print("[unfplap perf] PERF_FOCUS waiting for the game window")
+	var deadline := Time.get_ticks_msec() + 30000
 	while not get_window().has_focus() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	if not get_window().has_focus():
 		return false
 	await _sleep(0.5)
 	return true
+
+
+## The act start's world gate wants the pointer captured, and focus can drop during the mare
+## prep. Re-take both immediately before the lock request instead of trusting the check that
+## opened the pose; a focused window with a visible pointer still refuses the start.
+func _focus_for_act(tag: String) -> bool:
+	var focused := await _settle_window()
+	if not focused:
+		print("[unfplap perf] PERF_FOCUS tag=%s %s" % [tag, _focus_note()])
+		return false
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		# Wayland only grants the pointer lock while it owns the cursor; put it over the game
+		# first, then give the compositor a few frames to take the request.
+		Input.warp_mouse(Vector2(get_window().size) * 0.5)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		for _frame in 30:
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				break
+			await get_tree().process_frame
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	print("[unfplap perf] PERF_FOCUS tag=%s %s" % [tag, _focus_note()])
+	return captured
+
+
+## The focus and pointer state the start gate reads, for a failed start's note and log.
+func _focus_note() -> String:
+	return "focus=%s mouse=%s" % [
+		str(get_window().has_focus()),
+		"captured" if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "visible"]
+
+
+## The player and mare state a start began with. A seated player or a sleeping mare is what turns
+## a standing act into an aborted start or an inside-the-mare shot; this row names either.
+func _report_start(tag: String) -> void:
+	var body: Node3D = null
+	if is_instance_valid(game):
+		body = game.get("player") as Node3D
+	var seated := false
+	var eye := "?"
+	if is_instance_valid(body):
+		var seat_value: Variant = body.get("seat")
+		seated = seat_value != null and (not seat_value is Node or is_instance_valid(seat_value))
+		var eye_value: Variant = body.get("_eye_height")
+		if eye_value is float or eye_value is int:
+			eye = "%.2f" % float(eye_value)
+	var sleeping := false
+	var held := false
+	if is_instance_valid(_act):
+		var mare: Variant = _act.call("mare") if _act.has_method("mare") else null
+		if mare != null:
+			sleeping = bool(mare.call("sleeping"))
+			held = bool(mare.call("is_held"))
+	print("[unfplap perf] PERF_BODY tag=%s seat=%s eye=%s sleep=%s held=%s" % [
+		tag, str(seated), eye, str(sleeping), str(held)])
 
 
 func run() -> void:
@@ -197,7 +255,7 @@ func run() -> void:
 	var focused := await _settle_window()
 	_print_screen()
 	if not focused:
-		_errors.append("the game window did not take focus; acts need the live window")
+		_errors.append("the game window did not take focus; click it and rerun")
 		_finish_lab()
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -336,6 +394,10 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 	request.is_private = WORLD.is_private(mare)
 	_perf_on()
 	await _sleep(WARMUP_S)
+	if not await _focus_for_act(tag):
+		_perf_off()
+		_errors.append("%s: the game window lost focus before the start" % tag)
+		return
 	_api_state = "IDLE"
 	_begin_capture(tag + "_start", label + " · start", true)
 	var lock: Variant = _entry.get("act_lock")
@@ -344,6 +406,7 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 		_errors.append("%s: the act lock is missing" % tag)
 		return
 	var started: Variant = null
+	var focus_lost := false
 	for attempt in 3:
 		_make_idle(mare, true)
 		started = lock.call("acquire", request)
@@ -351,17 +414,24 @@ func _run_pose(pose: String, mare_id: String, tag: String, label: String) -> voi
 			break
 		await _sleep(0.5)
 		_teleport_for(pose, mare, bed, slot)
+		if not await _focus_for_act(tag):
+			focus_lost = true
+			break
 	if not started is Node:
-		_end_capture(false, "the start was refused")
-		_errors.append("%s: the act start was refused" % tag)
+		var why := "the game window lost focus" if focus_lost else "the start was refused"
+		_end_capture(false, why)
+		_errors.append("%s: %s" % [tag, why])
 		return
 	_act = started as Node
+	_report_start(tag)
 	if not await _wait_state(["POSING_IN", "ACTIVE"], STATE_WAIT_S):
-		_end_capture(false, "the start never reached the live state")
-		_errors.append("%s: the start never reached the live state" % tag)
+		var state_note := "the start never reached the live state (%s)" % _focus_note()
+		_end_capture(false, state_note)
+		_errors.append("%s: %s" % [tag, state_note])
 		_cleanup_act()
 		return
 	await _sleep(START_S)
+	_report_start(tag + "_live")
 	_end_capture(true, "state=%s" % _state_now())
 	if not is_instance_valid(_act) or not await _wait_state(["ACTIVE"], STATE_WAIT_S):
 		_errors.append("%s: the act left the active state before the active capture" % tag)
@@ -994,11 +1064,15 @@ func _yaw_toward(from: Vector3, to: Vector3) -> float:
 ## Adapter rather than `game.arrival.place_player()`: the public hook snaps feet to the terrain
 ## height, which would drop the player from the library loft to the ground floor for the bed act,
 ## and it does not reset physics interpolation. This keeps the supplied floor point, its 0.15 m
-## lift, the facing heading, zeroed velocity and interpolation reset.
+## lift, the facing heading, zeroed velocity and interpolation reset. It first clears a bed or
+## couch rest: the aftercare rejoin can seat Anon there, and a seat keeps pulling the rig back to
+## its own exit when the next pose teleports him.
 func _place_player(at: Vector3, facing: Vector3) -> void:
 	var body := game.get("player") as Node3D
 	if not is_instance_valid(body) or not body.is_inside_tree():
 		return
+	if body.has_method("force_stand_up"):
+		body.call("force_stand_up")
 	body.global_position = at + Vector3.UP * 0.15
 	if facing.length() > 0.01:
 		body.rotation.y = atan2(-facing.x, -facing.z)
@@ -1300,6 +1374,11 @@ func _make_idle(pony: Node3D, stand: bool) -> String:
 		pony.remove_meta("active_follow")
 	if pony.get("motion_paused") == true:
 		pony.set("motion_paused", false)
+	# The pinned 09:11 can catch a scheduled nap; a sleeping body is not act-ready even after
+	# the teleport, and the act start refuses it before its setup can wake her.
+	if pony.get("sleeping") == true:
+		pony.set("sleeping", false)
+		notes.append("woke")
 	var status: Dictionary = pony.call("posture_status") if pony.has_method("posture_status") else {}
 	if stand and str(status.get("requested", "")) != "stand":
 		if pony.has_method("request_posture"):

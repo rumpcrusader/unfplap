@@ -87,12 +87,15 @@ if ! command -v godot >/dev/null 2>&1; then
 	printf 'PERF_LAB_FAIL godot is not on PATH\n' >&2
 	exit 1
 fi
+# --new-game reuses the test world's context but not its autosave: a run stopped mid-act can save
+# Anon lying or mid-change, and the next lab must start him standing.
 timeout "${PERF_TIMEOUT:-1200}" "${inhibit[@]}" godot --xr-mode off \
 	--display-driver "$display" \
 	--path "$PROJECT_ROOT" \
 	-- --mod-src unfplap \
 	--bundled-dir "$BUNDLED_DIR" \
 	--skip-title \
+	--new-game \
 	--world-id unfplap-test-perf-world \
 	--lab res://mods/unfplap/tools/lab_perf.gd \
 	--season=summer \

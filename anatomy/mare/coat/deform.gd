@@ -4,6 +4,7 @@ extends RefCounted
 ## and restores the game shaders exactly.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
+const PERF := preload("../../../shared/perf.gd")
 const GEOMETRY := preload("res://mods/unfplap/anatomy/mare/shell/geometry.gd")
 const BODY_COAT_PATCH := preload("res://mods/unfplap/anatomy/mare/coat/patch.gd")
 const BODY_COAT := preload("res://mods/unfplap/body/coat_surface.gd")
@@ -15,6 +16,16 @@ const BODY_ANAL_REACH := 0.09
 const VULVA_RELIEF_M := 0.002
 const JIGGLE_STILL_MIN_M := 0.05
 const PALETTE_ENTRIES := 32
+## The shader parameters in the order the uniform values are built.
+const UNIFORM_NAMES := [
+	"body_coat_anal_centre", "body_coat_anal_scale", "body_coat_anal_reach",
+	"body_coat_anal_out", "body_coat_anal_depth", "body_coat_anal_hole_reach",
+	"body_coat_vulva_centre", "body_coat_vulva_out", "body_coat_vulva_scale",
+	"body_coat_vulva_reach", "body_coat_vulva_depth", "body_coat_vulva_rim",
+	"body_coat_vulva_rim_margin", "body_coat_vulva_hole_open", "body_coat_still_centre",
+	"body_coat_still_radius", "body_coat_still_right", "body_coat_still_up",
+	"body_coat_still_oval", "body_coat_still_fade",
+]
 
 var pony: Node3D
 var _handle: Body = null
@@ -427,6 +438,7 @@ func _apply_uniforms() -> void:
 	if not _body_patched or not is_instance_valid(mesh) or shapes == null:
 		_uniforms_valid = false
 		return
+	PERF.begin("coat_uniform_values")
 	var scale := maxf(mesh.transform.basis.get_scale().x, 0.0001)
 	var lip: float = float(shapes.lip_radius())
 	var lip_denom := maxf(lip, 0.004)
@@ -436,11 +448,13 @@ func _apply_uniforms() -> void:
 	var depth := (spread - 1.0) * VULVA_RELIEF_M / scale
 	var hole_target := float(shapes.hole_target())
 	var margin := C.coat_cut_margin_mm / 1000.0 / scale
+	PERF.begin("coat_cut_profile")
 	var hull := GEOMETRY.vulva_lip_hull(mesh.mesh as ArrayMesh,
 		float(shapes.closed_amount()), float(shapes.wink_amount()))
 	var profile := GEOMETRY.vulva_rim_profile(hull,
 		Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
 		lip, hole_target, C.lip_vertical, margin)
+	PERF.end("coat_cut_profile")
 	var profile_ok := not profile.is_empty()
 	if not profile_ok:
 		# A mesh without the band tags still has to give the fixed-size uniform a valid array;
@@ -469,7 +483,7 @@ func _apply_uniforms() -> void:
 	# Every material takes the same values, so the set is compared once. A poll that did not move
 	# the shape, the pose scale or the visibility writes no parameter at all.
 	var values := _uniform_values
-	values.resize(20)
+	values.resize(UNIFORM_NAMES.size())
 	values[0] = anal_centre
 	values[1] = anal_scale
 	values[2] = BODY_ANAL_REACH / scale
@@ -490,34 +504,25 @@ func _apply_uniforms() -> void:
 	values[17] = Vector3.UP
 	values[18] = still_oval
 	values[19] = still_fade
+	PERF.end("coat_uniform_values")
 	if _uniforms_valid and values == _last_uniforms:
 		return
-	_last_uniforms = values.duplicate()
-	_uniforms_valid = true
+	var write_all := not _uniforms_valid or _last_uniforms.size() != values.size()
+	if _last_uniforms.size() != values.size():
+		_last_uniforms.resize(values.size())
+	PERF.begin("coat_uniform_write")
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		if not is_instance_valid(material):
 			continue
-		material.set_shader_parameter("body_coat_anal_centre", anal_centre)
-		material.set_shader_parameter("body_coat_anal_scale", anal_scale)
-		material.set_shader_parameter("body_coat_anal_reach", BODY_ANAL_REACH / scale)
-		material.set_shader_parameter("body_coat_anal_out", Vector3.BACK)
-		material.set_shader_parameter("body_coat_anal_depth", anal_depth)
-		material.set_shader_parameter("body_coat_anal_hole_reach", anal_hole)
-		material.set_shader_parameter("body_coat_vulva_centre", GEOMETRY.WINKING_OPENING)
-		material.set_shader_parameter("body_coat_vulva_out", Vector3.BACK)
-		material.set_shader_parameter("body_coat_vulva_scale", spread)
-		material.set_shader_parameter("body_coat_vulva_reach", reach)
-		material.set_shader_parameter("body_coat_vulva_depth", depth)
-		material.set_shader_parameter("body_coat_vulva_rim", profile)
-		material.set_shader_parameter("body_coat_vulva_rim_margin", margin)
-		material.set_shader_parameter("body_coat_vulva_hole_open", hole_open)
-		material.set_shader_parameter("body_coat_still_centre", still_centre)
-		material.set_shader_parameter("body_coat_still_radius", still_radius)
-		material.set_shader_parameter("body_coat_still_right", Vector3.RIGHT)
-		material.set_shader_parameter("body_coat_still_up", Vector3.UP)
-		material.set_shader_parameter("body_coat_still_oval", still_oval)
-		material.set_shader_parameter("body_coat_still_fade", still_fade)
+		for i: int in values.size():
+			if not write_all and _last_uniforms[i] == values[i]:
+				continue
+			material.set_shader_parameter(str(UNIFORM_NAMES[i]), values[i])
+	PERF.end("coat_uniform_write")
+	for i: int in values.size():
+		_last_uniforms[i] = values[i]
+	_uniforms_valid = true
 
 
 func _ensure_zone_debug() -> void:

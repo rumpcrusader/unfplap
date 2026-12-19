@@ -28,6 +28,10 @@ const VULVA_LIP_TAG := 0.84
 const VULVA_TOP_Y := 0.05
 const COAT_PROFILE_BINS := 64
 static var _vulva_lip_hulls := {}
+## Mesh resource key -> the lip-band candidates and their authored shape deltas, extracted once
+## instead of reading the mesh's arrays on every shape bucket.
+static var _vulva_hull_inputs := {}
+static var _vulva_profile_dirs := PackedVector2Array()
 ## Mesh resource key -> its measured rest lip radius; the refined winking mesh is shared by mares.
 static var _ring_radii := {}
 
@@ -217,7 +221,31 @@ static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
 			closed_index = i
 		elif name == &"wink":
 			wink_index = i
+	var candidates: Dictionary = _vulva_hull_inputs.get(source.get_instance_id(), {})
+	if candidates.is_empty():
+		candidates = _read_vulva_hull_inputs(source, closed_index, wink_index)
+		_vulva_hull_inputs[source.get_instance_id()] = candidates
+	var base: PackedVector2Array = candidates["base"]
+	var closed_delta: PackedVector2Array = candidates["closed"]
+	var wink_delta: PackedVector2Array = candidates["wink"]
 	var points: Array[Vector2] = []
+	for i in base.size():
+		var point := base[i] + closed_delta[i] * closed_weight + wink_delta[i] * wink_weight
+		if point.y >= VULVA_TOP_Y:
+			continue
+		points.append(point)
+	var hull := _convex_hull(points)
+	_vulva_lip_hulls[key] = hull
+	return hull.duplicate()
+
+
+## Extract the tagged lip-band vertices and their closed/wink deltas once per mesh resource.
+## Candidates whose three authored positions all sit above the cut top can never cross it.
+static func _read_vulva_hull_inputs(source: ArrayMesh, closed_index: int,
+		wink_index: int) -> Dictionary:
+	var base := PackedVector2Array()
+	var closed_delta := PackedVector2Array()
+	var wink_delta := PackedVector2Array()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
 		if arrays.is_empty():
@@ -234,17 +262,22 @@ static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
 		var closed_verts := _shape_verts(shape_arrays, closed_index, verts.size())
 		var wink_verts := _shape_verts(shape_arrays, wink_index, verts.size())
 		for i in verts.size():
-			var point := verts[i]
-			if not closed_verts.is_empty():
-				point += (closed_verts[i] - verts[i]) * closed_weight
-			if not wink_verts.is_empty():
-				point += (wink_verts[i] - verts[i]) * wink_weight
-			if point.y >= VULVA_TOP_Y or colors[i].g <= VULVA_LIP_TAG:
+			if colors[i].g <= VULVA_LIP_TAG:
 				continue
-			points.append(Vector2(point.x, point.y))
-	var hull := _convex_hull(points)
-	_vulva_lip_hulls[key] = hull
-	return hull.duplicate()
+			var point := verts[i]
+			var closed_xy := Vector2.ZERO
+			if not closed_verts.is_empty():
+				closed_xy = Vector2(closed_verts[i].x - point.x, closed_verts[i].y - point.y)
+			var wink_xy := Vector2.ZERO
+			if not wink_verts.is_empty():
+				wink_xy = Vector2(wink_verts[i].x - point.x, wink_verts[i].y - point.y)
+			var lowest := minf(point.y, minf(point.y + closed_xy.y, point.y + wink_xy.y))
+			if lowest >= VULVA_TOP_Y:
+				continue
+			base.append(Vector2(point.x, point.y))
+			closed_delta.append(closed_xy)
+			wink_delta.append(wink_xy)
+	return {"base": base, "closed": closed_delta, "wink": wink_delta}
 
 
 static func _shape_verts(shape_arrays: Array, index: int,
@@ -270,6 +303,11 @@ static func vulva_rim_profile(hull: PackedVector2Array, centre: Vector2,
 	var out := PackedFloat32Array()
 	if hull.size() < 3 or lip_radius <= 0.00001:
 		return out
+	if _vulva_profile_dirs.size() != COAT_PROFILE_BINS:
+		_vulva_profile_dirs.resize(COAT_PROFILE_BINS)
+		for i in COAT_PROFILE_BINS:
+			var bin_angle := -PI + (float(i) + 0.5) * TAU / COAT_PROFILE_BINS
+			_vulva_profile_dirs[i] = Vector2(cos(bin_angle), sin(bin_angle))
 	var amount := maxf(hole_target / lip_radius - 1.0, 0.0)
 	var reach := maxf(lip_radius * LIP_OUTER_FACTOR, hole_target * 1.15)
 	var spread := clampf(lip_vertical, 0.0, 1.0)
@@ -286,9 +324,7 @@ static func vulva_rim_profile(hull: PackedVector2Array, centre: Vector2,
 			(point.y - centre.y) * (1.0 + local * spread))
 	out.resize(COAT_PROFILE_BINS)
 	for i in COAT_PROFILE_BINS:
-		var angle := -PI + (float(i) + 0.5) * TAU / COAT_PROFILE_BINS
-		var direction := Vector2(cos(angle), sin(angle))
-		var radius := _hull_ray_radius(scaled, centre, direction)
+		var radius := _hull_ray_radius(scaled, centre, _vulva_profile_dirs[i])
 		out[i] = maxf(radius + margin, 0.0)
 	return out
 

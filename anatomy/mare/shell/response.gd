@@ -4,7 +4,6 @@ extends Node
 ## reads a pose view or a player part, so it cannot tell a bed act from a standing one.
 
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
-const PERF := preload("../../../shared/perf.gd")
 const CONTROLLER := preload("res://mods/unfplap/anatomy/mare/controller.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
 
@@ -157,14 +156,10 @@ func _active_tick(delta: float, shaft_radius: float, mesh: MeshInstance3D) -> vo
 	var front := _front(_hole_mix)
 	var closed := _closed_for(_fill, _hole_mix, WINKING_REST_OPEN)
 	closed = _pulse_closed(delta, closed)
-	PERF.begin("act_shell_shape")
 	anatomy.set_fill(_fill)
 	anatomy.drive(closed)
-	PERF.end("act_shell_shape")
 	var grip_world := _wide * WINKING_STRETCH_RADIUS * mesh_scale
-	PERF.begin("act_shell_grip")
 	anatomy.set_grip(grip_world * front)
-	PERF.end("act_shell_grip")
 	anatomy.set_anal_grip(grip_world * _hole_mix)
 
 

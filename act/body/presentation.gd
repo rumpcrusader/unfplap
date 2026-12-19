@@ -21,7 +21,6 @@ const BodyImpact := preload("types.gd").BodyImpact
 const AudioService := preload("../../audio/api.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("act/body/presentation")
-const PERF := preload("../../shared/perf.gd")
 
 ## The stable mare body the modules write to.
 var _mare: Body = null
@@ -81,21 +80,17 @@ func tick(dt: float, clock: float, afterglow: bool, family: String, satisfaction
 	if _mare == null:
 		return
 	if _reactions != null:
-		PERF.begin("act_body_reactions")
 		if afterglow:
 			_reactions.blush_tick(dt)
 		else:
 			_reactions.update(dt)
-		PERF.end("act_body_reactions")
 	if _kiss != null:
 		_kiss.tick(dt)
 	if _wings != null and not afterglow:
 		var pose_family := family
 		if pose_family.is_empty():
 			pose_family = _family()
-		PERF.begin("act_body_wings")
 		_wings.tick(dt, pose_family, satisfaction, clock, lean_view_side)
-		PERF.end("act_body_wings")
 
 
 ## The frame's face write. It runs after the camera's own writers, so the act's lids, the resting
@@ -233,21 +228,15 @@ func impact(event: BodyImpact) -> void:
 		return
 	var quiet := event.quiet
 	if not quiet and _reactions != null:
-		PERF.begin("act_impact_reactions")
 		_reactions.thrust(event.jiggle)
 		_reactions.tail_thrust(event.jiggle)
-		PERF.end("act_impact_reactions")
 	if _reactions != null:
 		_reactions.add_blush(event.visual)
 	if _wings != null:
 		_wings.on_thrust(event.visual)
 	if _audio != null:
-		PERF.begin("act_impact_audio")
 		_audio.impact(event.tier, event.strength, _mare.rump_point(), event.gap, not quiet)
-		PERF.end("act_impact_audio")
-		PERF.begin("act_impact_vocal")
 		_audio.vocal()
-		PERF.end("act_impact_vocal")
 	if C.debug_mode:
 		_impact_rows = ["contact=%s depth=%.3f gap=%.4f speed=%.2f tier=%s plap=%s quiet=%s slap=%s strength=%.2f" % [
 			event.contact, event.end_depth, event.gap, event.impact_speed, event.tier,

@@ -18,7 +18,6 @@ const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const ANATOMY_STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const BODY_SESSION := preload("res://mods/unfplap/act/body/session.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
-const PERF := preload("../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## Same hold length the game uses for bridal-carry initiation (interactor KEY_HOLD_SECONDS).
@@ -461,17 +460,12 @@ func poll(dt: float) -> void:
 	_keep_mouse_captured()
 	if _paused():
 		return
-	PERF.begin("act_input_act_hold")
 	_hold_act_tick(dt)
-	PERF.end("act_input_act_hold")
 	if _suspended:
 		return
 	_auto_layer_tick(dt)
-	PERF.begin("act_input_kiss")
 	_kiss_tick()
-	PERF.end("act_input_kiss")
 	_auto_advance(dt)
-
 
 ## The fixed step: the scene facts the verbs gate on, then the one poll that owns the act's keys.
 ## The caress keys, lean, mouse capture and auto freeze stay live reads for the parts that need

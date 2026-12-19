@@ -14,7 +14,6 @@ const Afterglow := preload("afterglow.gd")
 const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
-const PERF := preload("../../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The inner phase. The climax changes little: scoring pauses, presentation continues.
@@ -66,58 +65,36 @@ func enter(act: T.Act, parts: T.Parts) -> void:
 
 
 func present(dt: float, _act: T.Act, parts: T.Parts) -> void:
-	PERF.begin("act_render_hands")
 	parts.hands.present()
-	PERF.end("act_render_hands")
-	PERF.begin("act_render_hud")
 	parts.hud.card(parts.live)
-	PERF.end("act_render_hud")
-	PERF.begin("act_render_voice")
 	parts.body_session.presentation().voice_tick(dt, name(), _readiness.rate(),
 		_phase == Phase.CLIMAX)
-	PERF.end("act_render_voice")
 
 
 func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	# Read the hold every frame, in every phase: a hold that fires during the climax is spent, so
 	# the afterglow still needs a fresh press.
 	var held := _take_hold(parts)
-	PERF.begin("act_pose_step")
 	parts.pose.tick(dt)
-	PERF.end("act_pose_step")
 	if _take_cancel(parts):
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("act_stroke_step")
 	_smack_requested = _take_input(parts)
 	if _smack_requested:
 		parts.hands.set_profile(C.char(act.mare_id).raw())
-	PERF.end("act_stroke_step")
-	PERF.begin("act_kiss_step")
 	_take_kiss(parts)
-	PERF.end("act_kiss_step")
-	PERF.begin("act_meter_step")
 	var events := _readiness.tick(dt, act.shaft_length, _family(parts), act.heat)
 	_dispatch(parts, events)
-	PERF.end("act_meter_step")
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("act_hold_step")
 	_hold_frame(parts)
-	PERF.end("act_hold_step")
-	PERF.begin("act_consent_step")
 	var consent_stop := _consent_stop(parts)
-	PERF.end("act_consent_step")
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
 	_camera_frame(parts, dt)
-	PERF.begin("act_presentation_step")
 	_presentation(act, parts, dt)
-	PERF.end("act_presentation_step")
-	PERF.begin("act_dialogue_step")
 	_line_frame(parts, dt)
-	PERF.end("act_dialogue_step")
 	if _phase == Phase.ACTIVE:
 		if _readiness.climaxed():
 			_begin_climax(act, parts)
@@ -129,9 +106,7 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
-	PERF.begin("act_face_step")
 	parts.body_session.presentation().present(dt, act.clock)
-	PERF.end("act_face_step")
 	return null
 
 
@@ -171,9 +146,7 @@ func _take_input(parts: T.Parts) -> bool:
 	var stroke := parts.input.take_stroke()
 	if not is_zero_approx(stroke):
 		var events := _readiness.thrust(stroke)
-		PERF.begin("act_stroke_dispatch")
 		_dispatch(parts, events)
-		PERF.end("act_stroke_dispatch")
 	return parts.input.take_smack()
 
 
@@ -281,12 +254,8 @@ func _consent_stop(parts: T.Parts) -> bool:
 ## The fixed-step camera and hands: the camera's shot, then the hands' own verdict from it. The
 ## hands return their one-shot effects, applied here in the order the body expects.
 func _camera_frame(parts: T.Parts, dt: float) -> void:
-	PERF.begin("act_camera_step")
 	parts.camera.tick(dt)
-	PERF.end("act_camera_step")
-	PERF.begin("act_hands_step")
 	var events := parts.hands.tick(dt, _smack_requested)
-	PERF.end("act_hands_step")
 	if not events.touch_kind.is_empty():
 		_readiness.touch(events.touch_kind)
 	if events.impact:

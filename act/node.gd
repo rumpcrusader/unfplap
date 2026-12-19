@@ -230,16 +230,12 @@ func _physics_process(dt: float) -> void:
 	if _pose_bindings != null:
 		_pose_bindings.physics_delta = dt
 	PERF.begin("act_fixed_prelude")
-	PERF.begin("act_scene_sync")
 	_sync_scene(dt)
-	PERF.end("act_scene_sync")
 	_emit_progress(_state_name(), _pose_id())
 	_parts.input.set_phase(_state_name())
 	_parts.input.set_climaxes(_parts.readiness.climaxes())
 	_parts.input.set_suspended(_act.suspended)
-	PERF.begin("act_body_change_step")
 	var spent := _take_body_change(dt)
-	PERF.end("act_body_change_step")
 	PERF.end("act_fixed_prelude")
 	var stepping := not spent and not _act.suspended and World.ready()
 	if stepping:
@@ -985,17 +981,13 @@ func _form_status(text: String) -> void:
 ## shaft length, and the kiss part's live reads. A negative step means a start or a body change:
 ## the heat phase is re-read at once, while the fixed step polls it at the slow cadence.
 func _sync_scene(step: float = -1.0) -> void:
-	PERF.begin("act_scene_state")
 	if step < 0.0 or _heat_left <= 0.0:
 		_heat_left = HEAT_POLL_S
 		_act.heat = _in_heat()
 	else:
 		_heat_left = maxf(0.0, _heat_left - step)
 	_act.shaft_length = _shaft_length()
-	PERF.end("act_scene_state")
-	PERF.begin("act_scene_kiss")
 	_sync_kiss(step < 0.0)
-	PERF.end("act_scene_kiss")
 
 
 ## Fill the outward view after the fixed-step owners have settled and before the render pass reads

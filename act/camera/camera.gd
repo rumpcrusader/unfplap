@@ -10,7 +10,6 @@ const CameraView := preload("res://mods/unfplap/act/camera/view.gd")
 const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const MOTION := preload("res://mods/unfplap/shared/motion.gd")
-const PERF := preload("../../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Body := preload("res://mods/unfplap/body/body.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
@@ -286,26 +285,18 @@ func update(dt: float) -> void:
 	if not camera_owned:
 		return
 	tick_free_look()
-	PERF.begin("act_camera_lean")
 	tick_lean(dt)
-	PERF.end("act_camera_lean")
-	PERF.begin("act_camera_refresh")
 	_refresh()
-	PERF.end("act_camera_refresh")
 	if view == null:
 		return
-	PERF.begin("act_camera_view")
 	view.lock_facing()
 	view.drive_glance(dt)
 	view.clamp_look()
 	view.tick_depth(dt, _meter_depth)
 	if standing_anon != null:
 		standing_anon.tick_phase(dt)
-	PERF.end("act_camera_view")
 	if motion_ready():
-		PERF.begin("act_camera_motion")
 		apply_motion()
-		PERF.end("act_camera_motion")
 
 
 ## One render frame: the values this part owns, the look clamp, her look at this frame's point and

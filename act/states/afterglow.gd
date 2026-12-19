@@ -8,7 +8,6 @@ const T := preload("../types.gd")
 const Types := preload("../../shared/types.gd")
 const Finish := preload("finish.gd")
 const Readiness := preload("../readiness/part.gd")
-const PERF := preload("../../shared/perf.gd")
 
 var _rewarded := false
 var _readiness: Readiness
@@ -34,12 +33,8 @@ func enter(act: T.Act, parts: T.Parts) -> void:
 
 
 func present(_dt: float, _act: T.Act, parts: T.Parts) -> void:
-	PERF.begin("act_render_hands")
 	parts.hands.present()
-	PERF.end("act_render_hands")
-	PERF.begin("act_render_hud")
 	parts.hud.card(parts.live)
-	PERF.end("act_render_hud")
 
 
 func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:

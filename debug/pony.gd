@@ -151,32 +151,25 @@ static func _write_record(pony: Node3D, id: String) -> Array[String]:
 	var bonds := _bonds(pony)
 	if not is_instance_valid(bonds):
 		return ["record=refused: no bonds"]
-	var key := PONY_ID.game_id(id)
-	var row: Variant = bonds.call("record_for", key)
-	if not row is Dictionary:
-		return ["record=refused: no row"]
-	var record: Dictionary = row
-	var before := str(record.get("stage", "acquaintance"))
+	var relations := WORLD.relationship()
+	var record := relations.record(bonds, id)
+	var before := record.stage
 	if before in KEPT_STAGES:
 		out.append("record=stage %s (kept)" % before)
 	else:
-		record["stage"] = "dating"
+		record.stage = "dating"
 		out.append("record=stage %s -> dating" % before)
-	record["familiarity"] = maxf(float(record.get("familiarity", 0.0)), FAMILIARITY_FLOOR)
-	record["trust"] = maxf(float(record.get("trust", 0.0)), TRUST_FLOOR)
-	record["together_s"] = maxf(float(record.get("together_s", 0.0)), TOGETHER_FLOOR_S)
-	record["plan"] = {}
-	record["offer"] = {}
-	var cooldowns: Variant = record.get("cooldowns", {})
-	if cooldowns is Dictionary:
-		(cooldowns as Dictionary).erase("boundary")
-		(cooldowns as Dictionary).erase("dating")
-		record["cooldowns"] = cooldowns
-	else:
-		record["cooldowns"] = {}
-	bonds.call("_save", key, record)
+	record.familiarity = maxf(record.familiarity, FAMILIARITY_FLOOR)
+	record.trust = maxf(record.trust, TRUST_FLOOR)
+	record.together_s = maxf(record.together_s, TOGETHER_FLOOR_S)
+	record.plan = {}
+	record.offer = {}
+	(record.cooldowns as Dictionary).erase("boundary")
+	(record.cooldowns as Dictionary).erase("dating")
+	if not relations.save_record(bonds, id, record):
+		return ["record=refused: no save"]
 	if bonds.has_method("mark_met"):
-		bonds.call("mark_met", key)
+		bonds.call("mark_met", PONY_ID.game_id(id))
 	return out
 
 

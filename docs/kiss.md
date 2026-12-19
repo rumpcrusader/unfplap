@@ -9,7 +9,8 @@ and sideways travel and the over-the-shoulder yaw. The body's face module owns t
 expression layer. The
 body's standing kiss module alone calls the game's own kiss and holds her forelegs so they cannot
 slide under it. The kiss touch reaches her score, and the anatomy reacts, at the one call site that
-starts it.
+starts it. The stock affection reports every kiss it begins to the game's bond store itself, so the
+act does not report the kiss again.
 
 ## The decision
 

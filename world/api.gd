@@ -66,7 +66,7 @@ class Affection extends AFFECTION_VIEW:
 	func _init(n: Node) -> void:
 		super(n)
 
-## One cached world-context bond row: whether the cache holds her, and its love level.
+## One pony's stable bond level: whether the runtime answered, and her love level.
 class BondLevel:
 	var found := false
 	var love := -1
@@ -507,12 +507,12 @@ static func headset_view() -> bool:
 	return _headset_view()
 
 
-## The game's per-pony love level from the world context, with the cache's own -1 kept distinct
-## from a row the cache does not hold.
+## The game's per-pony love level through its stable bond-state read, with `found` false while no
+## runtime answers.
 static func bond_level(id: String) -> BondLevel:
 	if not is_instance_valid(_game):
 		return BondLevel.new()
-	return _bond_level(PONY_ID.game_id(id))
+	return _bond_level(id)
 
 
 ## The dock rump height for one body name and vertex height; NAN for an unknown body name.
@@ -922,22 +922,12 @@ static func _headset_view() -> bool:
 	return _game.get("headset_view") == true
 
 
-## Her cached bond row in the world context; an absent row reads unfound.
+## Her stable bond state through the relationship view; no runtime reads unfound.
 static func _bond_level(id: String) -> BondLevel:
 	var out := BondLevel.new()
-	var context := _world_context()
-	if not is_instance_valid(context) or id.is_empty():
-		return out
-	var state: Variant = context.get("state")
-	if not state is Dictionary:
-		return out
-	var levels: Variant = (state as Dictionary).get("bond_levels")
-	if not levels is Dictionary:
-		return out
-	var cached: Variant = (levels as Dictionary).get(id)
-	if cached is Dictionary:
-		out.found = true
-		out.love = int((cached as Dictionary).get("love", -1))
+	var state := relationship().bond_state(id)
+	out.found = state.found
+	out.love = state.love_level
 	return out
 
 

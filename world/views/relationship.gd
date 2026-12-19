@@ -1,6 +1,8 @@
 extends RefCounted
 ## The scene's relationship runtime and its bond store, with the runtime already bound. The mod's
-## stable ids cross into the game's own spellings here, at the runtime calls.
+## stable ids cross into the game's own spellings here, at the runtime calls. Reads use the game's
+## stable bond-state row; the older record copy is kept only for the debug writer that has no
+## public write op.
 
 const PONY_ID := preload("../../shared/pony_id.gd")
 
@@ -34,7 +36,61 @@ class Ladder:
 		return out
 
 
-## One pony's bond row: the fields the mod reads, with the untouched row kept so a key it does not
+## One pony's stable bond state as typed fields: the game's version-1 read, plus the live anger the
+## store computes from her mood. `found` is the runtime's answer, not the truth of any one field.
+class BondState:
+	var found := false
+	var version := 0
+	var stage := "acquaintance"
+	var committed := false
+	var romance_allowed := false
+	var love_level := -1
+	var love_name := ""
+	var love_xp := 0
+	var friend_level := 0
+	var friend_name := ""
+	var trust := 0.0
+	var familiarity := 0.0
+	var devotion := 0.0
+	var welcomes_kiss := false
+	var wary := false
+	var mood := "neutral"
+	var kisses := 0
+	var casual := 0
+	var committed_intimacy := 0
+	var rushed := 0
+	var partner_elsewhere := false
+	var flings_this_week := 0
+	var anger := 0.0
+
+	static func from_dict(row: Dictionary) -> BondState:
+		var out := BondState.new()
+		out.found = not row.is_empty()
+		out.version = int(row.get("version", 0))
+		out.stage = str(row.get("stage", "acquaintance"))
+		out.committed = bool(row.get("committed", false))
+		out.romance_allowed = bool(row.get("romance_allowed", false))
+		out.love_level = int(row.get("love_level", -1))
+		out.love_name = str(row.get("love_name", ""))
+		out.love_xp = int(row.get("love_xp", 0))
+		out.friend_level = int(row.get("friend_level", 0))
+		out.friend_name = str(row.get("friend_name", ""))
+		out.trust = float(row.get("trust", 0.0))
+		out.familiarity = float(row.get("familiarity", 0.0))
+		out.devotion = float(row.get("devotion", 0.0))
+		out.welcomes_kiss = bool(row.get("welcomes_kiss", false))
+		out.wary = bool(row.get("wary", false))
+		out.mood = str(row.get("mood", "neutral"))
+		out.kisses = int(row.get("kisses", 0))
+		out.casual = int(row.get("casual", 0))
+		out.committed_intimacy = int(row.get("committed_intimacy", 0))
+		out.rushed = int(row.get("rushed", 0))
+		out.partner_elsewhere = bool(row.get("partner_elsewhere", false))
+		out.flings_this_week = int(row.get("flings_this_week", 0))
+		return out
+
+
+## One pony's bond row: the fields the mod writes, with the untouched row kept so a key it does not
 ## model survives the write back.
 class BondRecord:
 	var stage := "acquaintance"
@@ -102,6 +158,27 @@ func bonds() -> Object:
 		return null
 	var bonds: Variant = runtime.get("bonds")
 	return bonds as Object if is_instance_valid(bonds) else null
+
+
+## Her stable bond state through the game's own read; an empty view without a runtime or the op.
+func bond_state(id: String) -> BondState:
+	var runtime := _runtime_node()
+	if not is_instance_valid(runtime) or not runtime.has_method("bond_state") or id.is_empty():
+		return BondState.new()
+	var game_id := PONY_ID.game_id(id)
+	var row: Variant = runtime.call("bond_state", game_id)
+	var out := BondState.from_dict(row if row is Dictionary else {})
+	out.anger = _anger(bonds(), game_id)
+	return out
+
+
+## Report one completed act through the game's stable note op; false without a runtime or the op.
+func note_intimacy(id: String, kind: String = "intimacy") -> bool:
+	var runtime := _runtime_node()
+	if not is_instance_valid(runtime) or not runtime.has_method("note_intimacy") or id.is_empty():
+		return false
+	runtime.call("note_intimacy", PONY_ID.game_id(id), kind)
+	return true
 
 
 ## Her friendship and love ladder as a typed view; an empty view without a reader.

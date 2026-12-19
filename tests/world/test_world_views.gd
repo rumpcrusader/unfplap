@@ -229,13 +229,22 @@ class FakeStoryStore extends RefCounted:
 		return seen.slice(0, limit)
 
 
-## The scene's relationship runtime: one bond store and one ladder row per pony.
+## The scene's relationship runtime: one bond store, one ladder row and one stable state per pony.
 class FakeRelationRuntime extends Node:
 	var bonds: Variant = null
 	var ladders: Dictionary = {}
+	var states: Dictionary = {}
+	var intimacy_calls: Array = []
 
 	func ladder(id: String) -> Dictionary:
 		return ladders.get(id, {})
+
+	func bond_state(id: String) -> Dictionary:
+		return states.get(id, {})
+
+	func note_intimacy(id: String, kind := "intimacy") -> Dictionary:
+		intimacy_calls.append([id, kind])
+		return bond_state(id)
 
 
 ## The bond store: the record, the romance test, the welcome, the day and the two writes.
@@ -486,7 +495,6 @@ func _check_director_and_story() -> void:
 	context.story = journal
 	context.impressions = impressions
 	context.events = [{"id": "e1", "kind": "intimacy", "text": "one"}]
-	context.state = {"bond_levels": {"charity": {"friendship": 3, "love": 0}}}
 	root.add_child(context)
 	root.add_child(impressions)
 
@@ -507,10 +515,6 @@ func _check_director_and_story() -> void:
 	var boop := FakeKissBoop.new()
 	root.add_child(boop)
 	WORLD.bind_world(game)
-	check(WORLD.bond_level("rarity").found and WORLD.bond_level("rarity").love == 0,
-		"the facade reads the world's cached bond level")
-	check(not WORLD.bond_level("fluttershy").found,
-		"a pony the cache does not hold reads unfound")
 
 	var view := WORLD.director()
 	check(view == WORLD.director(), "a director view is cached per bound director")
@@ -629,6 +633,10 @@ func _check_relationship_mods_affection() -> void:
 	runtime.bonds = bonds
 	runtime.ladders["charity"] = {"friendship": {"name": "close", "level": 3},
 		"love": {"name": "dating", "level": 2}}
+	runtime.states["charity"] = {"stage": "dating", "committed": true, "love_level": 2,
+		"love_name": "Marefriend", "friend_level": 3, "friend_name": "Friend",
+		"trust": 55.0, "familiarity": 60.0, "mood": "happy", "kisses": 2, "casual": 1,
+		"committed_intimacy": 3}
 	root.add_child(runtime)
 	bonds.rows["charity"] = {"stage": "dating", "experiences": {"first": 1}, "affection": 7}
 	bonds.anger_now = 40.0
@@ -648,6 +656,21 @@ func _check_relationship_mods_affection() -> void:
 	check(relations == WORLD.relationship(), "a relationship view is cached per runtime")
 	check(relations.runtime() == runtime, "the view reads the scene's runtime")
 	check(relations.bonds() == bonds, "the view reads the runtime's bond store")
+	var level := WORLD.bond_level("rarity")
+	check(level.found and level.love == 2, "the facade reads the stable bond level")
+	check(not WORLD.bond_level("fluttershy").found, "a pony without a bond state reads unfound")
+	var state := relations.bond_state("rarity")
+	check(state.found and state.stage == "dating" and state.committed
+		and state.love_level == 2 and state.love_name == "Marefriend"
+		and state.friend_level == 3 and state.friend_name == "Friend"
+		and is_equal_approx(state.trust, 55.0) and is_equal_approx(state.familiarity, 60.0)
+		and state.mood == "happy" and state.kisses == 2 and state.casual == 1
+		and state.committed_intimacy == 3,
+		"the view reads the typed stable bond state")
+	check(relations.note_intimacy("rarity", "intimacy")
+		and runtime.intimacy_calls == [["charity", "intimacy"]],
+		"the intimacy report reaches the runtime in the game's spelling")
+	check(not relations.note_intimacy("", "intimacy"), "an empty id reports nothing")
 	var ladder := relations.ladder("rarity")
 	check(ladder.friendship_found and ladder.love_found and ladder.love_name == "dating",
 		"the view reads one pony's ladder")
@@ -783,6 +806,9 @@ func _check_relationship_mods_affection() -> void:
 	var bare := WORLD.relationship()
 	check(bare.runtime() == null and bare.bonds() == null and not bare.ladder("rarity").love_found,
 		"an unbound relationship answers no runtime, store or ladder")
+	check(not bare.bond_state("rarity").found, "an unbound relationship answers no bond state")
+	check(not bare.note_intimacy("rarity"), "an unbound relationship reports no intimacy")
+	check(not WORLD.bond_level("rarity").found, "an unbound facade has no bond level")
 	check(bare.bonds_of(pony) == bonds and bare.love_name(pony, "rarity") == "dating",
 		"the pony-keyed reads still answer while she carries the store")
 	var empty := bare.record(null, "rarity")

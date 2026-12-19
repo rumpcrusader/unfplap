@@ -60,47 +60,6 @@ static func form_reveal_peak_text() -> String:
 	return "Anon asked to see the real me, and I let him."
 
 
-## The event-id fragment for one stop reason.
-static func stop_name(reason: int) -> String:
-	match reason:
-		FACTS.StopReason.UNWILLING:
-			return "unwilling"
-		FACTS.StopReason.PICKED_UP:
-			return "picked up"
-		FACTS.StopReason.INTERRUPTED:
-			return "interrupted"
-		FACTS.StopReason.FORM_CHANGE:
-			return "form change"
-		FACTS.StopReason.WITHDREW:
-			return "withdrew"
-		_:
-			return ""
-
-
-static func cancel_text() -> String:
-	return "Anon stopped before she climaxed."
-
-
-static func climax_text() -> String:
-	return "You and Anon made love, and she climaxed."
-
-
-static func stop_text(reason: int) -> String:
-	match reason:
-		FACTS.StopReason.UNWILLING:
-			return "She did not want to keep going, so it stopped."
-		FACTS.StopReason.PICKED_UP:
-			return "Anon picked her up, and the act ended."
-		FACTS.StopReason.INTERRUPTED:
-			return "Something interrupted them, and the act ended."
-		FACTS.StopReason.FORM_CHANGE:
-			return "Anon changed form, and the act ended."
-		FACTS.StopReason.WITHDREW:
-			return "Anon kept doing something she did not like, so she stopped it."
-		_:
-			return "The act ended."
-
-
 static func apology_text() -> String:
 	return "Anon apologized for last time."
 

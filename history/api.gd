@@ -61,7 +61,9 @@ func commit(impression: Impression) -> void:
 
 ## Store one finished act's verdict: the row, the save, her impression, and the peak only when the
 ## grade was positive. Nothing is decided here — the Act graded it. Called once at Finish. Skipped
-## acts write nothing.
+## acts write nothing. A completed act also reports itself once to the game's bond store through
+## its stable note op; the store's call/event handshake keeps a later intimacy event from counting
+## the same act again. A stop or an early end is not completed intimacy and is not reported.
 func commit_summary(summary: Types.ActSummary) -> void:
 	if summary == null or summary.skipped:
 		return
@@ -87,6 +89,8 @@ func commit_summary(summary: Types.ActSummary) -> void:
 		peak.text = summary.peak_text
 		peak.score = summary.peak_score
 		record_peak(peak)
+	if summary.ending == Types.FinishReason.COMPLETED:
+		WORLD.relationship().note_intimacy(id, "intimacy")
 
 
 func _summary_outcome(summary: Types.ActSummary) -> Dictionary:
@@ -107,8 +111,12 @@ func _summary_outcome(summary: Types.ActSummary) -> Dictionary:
 	}
 
 
-## Write one fixed-wording world event.
-func note(kind: int, id: String, event_id: String, reason := 0) -> void:
+## Write one fixed-wording world event. Only the apology writes: the retired cancelled, climax and
+## stop values stay in the enum for older callers, but an intimacy event from them would be counted
+## as an act by the game's dynamic bond store; the completion path reports through note_intimacy.
+func note(kind: int, id: String, event_id: String, _reason := 0) -> void:
+	if kind != NoteKind.APOLOGY:
+		return
 	if id.is_empty() or event_id.is_empty():
 		return
 	var game := _game()
@@ -116,19 +124,8 @@ func note(kind: int, id: String, event_id: String, reason := 0) -> void:
 		return
 	var witnesses: Array = [id, "player"]
 	var subjects: Array = [id, "player"]
-	match kind:
-		NoteKind.CANCELLED:
-			MEMORY_WORLD.record(game, "intimacy", TEXT.cancel_text(), witnesses, subjects,
-				event_id + ":cancel")
-		NoteKind.CLIMAXED:
-			MEMORY_WORLD.record(game, "intimacy", TEXT.climax_text(), witnesses, subjects,
-				event_id + ":pony_climax")
-		NoteKind.STOPPED:
-			MEMORY_WORLD.record(game, "intimacy", TEXT.stop_text(reason), witnesses, subjects,
-				event_id + ":stop:" + TEXT.stop_name(reason))
-		NoteKind.APOLOGY:
-			MEMORY_WORLD.record(game, "relationship", TEXT.apology_text(), witnesses, subjects,
-				"apology:%s:%d" % [id, Time.get_ticks_usec()])
+	MEMORY_WORLD.record(game, "relationship", TEXT.apology_text(), witnesses, subjects,
+		"apology:%s:%d" % [id, Time.get_ticks_usec()])
 
 
 ## Keep the strongest clean act per mare. `memory/store.gd` owns the record and its save.

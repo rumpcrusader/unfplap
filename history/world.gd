@@ -39,21 +39,17 @@ static func cue_facts(game: Node, id: String, event_id: String) -> Dictionary:
 	var out: Dictionary = {}
 	if game == null:
 		return out
-	var runtime := WORLD.relationship().runtime()
-	if runtime == null:
+	var state := WORLD.relationship().bond_state(id)
+	if not state.found:
 		return out
-	var ladder := WORLD.relationship().ladder(id)
-	if ladder.friendship_found:
-		out["friendship"] = ladder.friendship_name
-		out["friendship_level"] = ladder.friendship_level
-	if ladder.love_found:
-		out["love"] = ladder.love_name
-		out["love_level"] = ladder.love_level
-	var bonds := WORLD.relationship().bonds()
-	if bonds != null:
-		var record := WORLD.relationship().record(bonds, id)
-		out["stage"] = record.stage
-		out["anger"] = record.anger
+	if not state.friend_name.is_empty():
+		out["friendship"] = state.friend_name
+		out["friendship_level"] = state.friend_level
+	if not state.love_name.is_empty():
+		out["love"] = state.love_name
+		out["love_level"] = state.love_level
+	out["stage"] = state.stage
+	out["anger"] = state.anger
 	var prior := 0
 	var ctx := context(game)
 	if ctx != null:

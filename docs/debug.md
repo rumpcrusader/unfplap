@@ -9,8 +9,9 @@ the same prefix; a normal view action the tools use keeps its name.
 
 The service is Core with process lifetime, so its Debug blocks work in the main menu as well as in
 a world. Its host reads the game's player, world root, inventory, mods registry, world context and
-impressions directly, and the sex-ready helper reads and writes her bond row and mood directly; the
-scene rules it must not duplicate — bed/rest, the
+impressions directly, while the sex-ready helper reads her bond store and writes its record through
+the world's relationship view, because the game has no public write for that cheat, and commits her
+mood directly; the scene rules it must not duplicate — bed/rest, the
 navigator lease, camera, interactor and the menu gate — stay with `world`. It reads a live act
 through `act_lock` and that act's typed `debug_*` commands; the old offer, initiation and negotiation
 actions are gone.

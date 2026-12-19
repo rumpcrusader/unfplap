@@ -83,10 +83,10 @@ player form change starts a new epoch; a veto or new allowance then takes effect
 her, within one roster cycle. A replacement body also withdraws the nodes the replaced body carried,
 so Heat, Anatomy and the initiator never outlive the body they were built for while a provider keeps
 it in the tree but hidden. The Heat and Anatomy nodes read the estrus and anatomy-mode settings
-themselves, so changing either does not recreate them. Her love level is the world's cached bond row;
-when that row is missing, the base game's ladder is resolved once for that id and the game's row wins
-when it appears. The shape identities used for a body that is not spawned are cached for one world
-and cleared with it.
+themselves, so changing either does not recreate them. Her love level is the world's stable bond
+state; when the runtime answers no state, the base game's ladder is resolved once for that id and
+the stable state wins when it appears. The shape identities used for a body that is not spawned are
+cached for one world and cleared with it.
 
 ## Boundary
 

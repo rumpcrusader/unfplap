@@ -10,10 +10,10 @@ enum LineKind { REACTION, UTTERANCE, BYSTANDER }
 ## unset zero value.
 enum Reaction { NONE, END_EARLY, HISTORY_REFUSAL, HISTORY_REMINDER, HISTORY_COMPLAINT,
 		TOLERANCE_WARNING, TOLERANCE_STOP, FORM_OFFER }
-## A world-context event with fixed wording.
+## A world-context event with fixed wording. Only the apology still writes: an act's other end
+## states reach the world as the summary's own relationship event. The end-state values stay so
+## older callers keep their enum; their writes are retired no-ops.
 enum NoteKind { CANCELLED, CLIMAXED, STOPPED, APOLOGY }
-## Why an act stopped. Only reachable reasons are listed.
-enum StopReason { NONE, UNWILLING, PICKED_UP, INTERRUPTED, FORM_CHANGE, WITHDREW }
 ## The impression slot, which owns the idempotent event-id suffix.
 enum ImpressionSlot { ACT, ACT_EARLY, STAY_CLOSE, FORM_REVEAL }
 ## How an observer perceived the act.

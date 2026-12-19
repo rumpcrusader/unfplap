@@ -627,16 +627,13 @@ func _relationship_ok(pony: Node3D, id: String) -> bool:
 	return _level_ok(str(C.promiscuity), _love_level(id))
 
 
-## Her love level from the level cache the game keeps current. A missing row is resolved once
-## from the base game's ladder and kept until the game's own row appears; the game's row always
-## wins, so a relationship change needs no separate invalidation here.
-## Her love level from the level cache the game keeps current. A missing row is resolved once
-## from the base game's ladder and kept until the game's own row appears; the game's row always
-## wins, so a relationship change needs no separate invalidation here.
+## Her love level from the world's stable bond state. A runtime with no state is resolved once
+## from the base game's ladder and kept until the state appears; the state always wins, so a
+## relationship change needs no separate invalidation here.
 func _love_level(id: String) -> int:
-	var cached := WORLD.bond_level(id)
-	if cached.found:
-		return cached.love
+	var state := WORLD.bond_level(id)
+	if state.found:
+		return state.love
 	if _love_memo.has(id):
 		return _love_memo[id]
 	var ladder := WORLD.relationship().ladder(id)

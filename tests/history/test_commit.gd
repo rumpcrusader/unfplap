@@ -49,8 +49,22 @@ class FakeContext extends Node:
 			"subjects": subjects, "event_id": event_id})
 
 
+## The game's stable relationship read and note op: one row per id, one intimacy call per act.
+class FakeRelationRuntime extends Node:
+	var states: Dictionary = {}
+	var intimacy_calls: Array = []
+
+	func bond_state(id: String) -> Dictionary:
+		return states.get(id, {})
+
+	func note_intimacy(id: String, kind := "intimacy") -> Dictionary:
+		intimacy_calls.append([id, kind])
+		return bond_state(id)
+
+
 class FakeWorld extends Node:
 	var world_context: Node = null
+	var relationship_runtime: Node = null
 
 
 ## The scene director the history reads through; only its group membership matters.
@@ -61,6 +75,7 @@ class FakeDirector extends Node:
 var _context: FakeContext
 var _world: FakeWorld
 var _director: FakeDirector
+var _runtime: FakeRelationRuntime
 var _history: HISTORY
 
 
@@ -68,9 +83,13 @@ func before() -> void:
 	_context = FakeContext.new()
 	_context.impressions = FakeImpressions.new()
 	_context.add_child(_context.impressions)
+	_runtime = FakeRelationRuntime.new()
+	_runtime.states[PONY] = {"stage": "acquaintance", "love_level": -1}
 	_world = FakeWorld.new()
 	_world.world_context = _context
+	_world.relationship_runtime = _runtime
 	_world.add_child(_context)
+	_world.add_child(_runtime)
 	root.add_child(_world)
 	_director = FakeDirector.new()
 	_director.add_to_group("conversation_director")
@@ -87,9 +106,9 @@ func teardown() -> void:
 	var mods: Node = root.get_node_or_null("Mods")
 	if mods != null:
 		mods.set("game", null)
-	for node: Node in [_world, _director, _history]:
+	for node: Variant in [_world, _director, _history]:
 		if is_instance_valid(node):
-			node.free()
+			(node as Node).free()
 
 
 func run() -> void:
@@ -98,6 +117,7 @@ func run() -> void:
 	_check_repeated_event_id()
 	_check_early_end()
 	_check_mood_reaches_impression()
+	_check_apology_note()
 	if failures == 0:
 		print("HISTORY_COMMIT_PASS")
 	finish()
@@ -153,6 +173,13 @@ func _check_complete_act() -> void:
 	check_eq(str(_context.events[0].get("kind", "")), "relationship", "the event kind is the row's")
 	check_eq(_context.events[0].get("subjects", []), [PONY, "player"],
 		"the event names both of them")
+	check_eq(_runtime.intimacy_calls, [[PONY, "intimacy"]],
+		"a completed act reports intimacy once")
+	var intimacy_events := 0
+	for event: Dictionary in _context.events:
+		if str(event.get("kind", "")) == "intimacy":
+			intimacy_events += 1
+	check_eq(intimacy_events, 0, "the summary emits no duplicate intimacy event")
 
 	var peak := STORE.peak(PONY)
 	check_eq(str(peak.get("text", "")), "Anon made you feel completely wanted.",
@@ -168,6 +195,7 @@ func _check_skipped_act() -> void:
 	var before_impressions := _impressions().rows.size()
 	var before_events := _context.events.size()
 	var before_peak := STORE.peak(PONY)
+	var before_calls := _runtime.intimacy_calls.size()
 	var summary := _summary("act_skipped", "neutral", false)
 	summary.skipped = true
 	summary.peak_score = 0.9
@@ -177,6 +205,7 @@ func _check_skipped_act() -> void:
 	check_eq(_impressions().rows.size(), before_impressions, "a skipped act writes no impression")
 	check_eq(_context.events.size(), before_events, "a skipped act writes no event")
 	check_eq(STORE.peak(PONY), before_peak, "a skipped act keeps no peak")
+	check_eq(_runtime.intimacy_calls.size(), before_calls, "a skipped act reports no intimacy")
 
 
 ## The same event id twice reaches neither store twice, and never lowers the peak.
@@ -204,6 +233,7 @@ func _check_repeated_event_id() -> void:
 
 ## An early end keeps the early slot, which is its own impression suffix.
 func _check_early_end() -> void:
+	var before_calls := _runtime.intimacy_calls.size()
 	var summary := _summary("act_early_end", "neutral", false)
 	summary.ending = Types.FinishReason.EARLY
 	summary.quality = 0.2
@@ -214,6 +244,7 @@ func _check_early_end() -> void:
 			found = true
 	check(found, "an early end writes the early slot's impression id")
 	check(bool(_row(PONY).get("last_quality", -1.0) < 0.5), "the early end keeps its quality")
+	check_eq(_runtime.intimacy_calls.size(), before_calls, "an early end reports no intimacy")
 
 
 ## Her lasting mood is the base game's: the summary's mood and romance reach the impression commit
@@ -230,18 +261,40 @@ func _check_mood_reaches_impression() -> void:
 		"the early end's sad mood reaches the impression")
 	check(not early_row.has("anger"), "the mod writes no anger of its own")
 
+	var before_calls := _runtime.intimacy_calls.size()
 	var stopped := _summary("act_mood_stopped", "bad", false)
 	stopped.ending = Types.FinishReason.STOPPED
 	stopped.quality = 0.0
 	stopped.mood = "annoyed"
 	stopped.romance = -1
 	_history.commit_summary(stopped)
+	check_eq(_runtime.intimacy_calls.size(), before_calls, "a stopped act reports no intimacy")
 	var stopped_row := _impression("act_mood_stopped:summary")
 	check(not stopped_row.is_empty(), "a forced stop commits her impression")
 	check_eq(str(stopped_row.get("mood", "")), "annoyed",
 		"the forced stop's annoyed mood reaches the impression")
 	check_eq(int(stopped_row.get("romance", 0)), -1,
 		"the forced stop's lost romance reaches the impression")
+
+
+## The apology note still writes its relationship event; the retired end-state values stay for old
+## callers but write nothing, so no intimacy event can be counted as an act.
+func _check_apology_note() -> void:
+	check(HISTORY.NoteKind.has("CANCELLED") and HISTORY.NoteKind.has("CLIMAXED")
+		and HISTORY.NoteKind.has("STOPPED"), "the end-state values stay for older callers")
+	check(HISTORY.NoteKind.has("APOLOGY"), "the apology note stays")
+	for kind: int in [HISTORY.NoteKind.CANCELLED, HISTORY.NoteKind.CLIMAXED,
+			HISTORY.NoteKind.STOPPED]:
+		var retired_before := _context.events.size()
+		_history.note(kind, PONY, "act_retired", 1)
+		check_eq(_context.events.size(), retired_before, "a retired end-state note writes nothing")
+	var before := _context.events.size()
+	_history.note(HISTORY.NoteKind.APOLOGY, PONY, "act_apology")
+	check_eq(_context.events.size(), before + 1, "the apology writes one world event")
+	var event: Dictionary = _context.events[_context.events.size() - 1]
+	check_eq(str(event.get("kind", "")), "relationship", "the apology is a relationship event")
+	check(str(event.get("event_id", "")).begins_with("apology:"),
+		"the apology keeps its own event id")
 
 
 ## One impression's data for an event id, or empty.

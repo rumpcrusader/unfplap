@@ -41,11 +41,15 @@ class FakeBonds extends RefCounted:
 class FakeRuntime extends Node:
 	var bonds: Object = FakeBonds.new()
 	var ladders: Dictionary = {}
+	var states: Dictionary = {}
 	var ladder_total := 0
 
 	func ladder(id: String) -> Dictionary:
 		ladder_total += 1
 		return ladders.get(id, {})
+
+	func bond_state(id: String) -> Dictionary:
+		return states.get(id, {})
 
 
 class FakeContext extends Node:
@@ -123,12 +127,12 @@ var _made := 0
 
 func before() -> void:
 	_context = FakeContext.new()
-	_context.state = {"bond_levels": {MARE_ID: {"love": 4}}}
 	_world = FakeWorld.new()
 	_world.world_context = _context
 	_world.add_child(_context)
 	_runtime = FakeRuntime.new()
 	_runtime.ladders["memo_mare"] = {"friendship": {}, "love": {"level": 2}}
+	_runtime.states[MARE_ID] = {"love_level": 4}
 	_world.relationship_runtime = _runtime
 	_world.add_child(_runtime)
 	root.add_child(_world)
@@ -228,20 +232,24 @@ func _check_durable_readiness() -> void:
 	pony.free()
 
 
-## A missing level row resolves the base game's ladder once; the game's own row then wins, and a
-## world close drops the memo.
+## The stable bond state wins when the runtime answers; without one, the base game's ladder is
+## resolved once, the game's own row then wins, and a world close drops the memo.
 func _check_love_memo() -> void:
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
-		"a missing level row resolves the base game's ladder")
 	var calls := _runtime.ladder_total
+	check_eq(int(_mares.call("_love_level", MARE_ID)), 4,
+		"the stable bond state answers the love level")
+	check_eq(_runtime.ladder_total, calls, "a bond state never calls the ladder")
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
+		"a pony without a bond state resolves the base game's ladder")
+	calls = _runtime.ladder_total
 	check_eq(int(_mares.call("_love_level", "memo_mare")), 2, "the memo repeats the same level")
 	check_eq(_runtime.ladder_total, calls, "a repeated lookup stops at the memo")
-	_context.state.bond_levels["memo_mare"] = {"love": 4}
-	check_eq(int(_mares.call("_love_level", "memo_mare")), 4, "the game's own row wins")
-	check_eq(_runtime.ladder_total, calls, "a game row never calls the ladder")
-	_context.state.bond_levels.erase("memo_mare")
+	_runtime.states["memo_mare"] = {"love_level": 4}
+	check_eq(int(_mares.call("_love_level", "memo_mare")), 4, "the stable bond state wins")
+	check_eq(_runtime.ladder_total, calls, "a bond state never calls the ladder")
+	_runtime.states.erase("memo_mare")
 	check_eq(int(_mares.call("_love_level", "memo_mare")), 2,
-		"the memo answers while no game row exists")
+		"the memo answers while no bond state exists")
 	check_eq(_runtime.ladder_total, calls, "the memo is still the only source")
 	check_eq(int(_mares.call("_love_level", "empty_ladder_mare")), -1,
 		"an empty ladder is not a level")
@@ -350,10 +358,9 @@ func _check_one_mare_per_tick() -> void:
 	_scan_roster(0.0)
 	check_size(_mares.all_act_ready(), 1, "the first cycle publishes her row")
 	var fresh: Array[FakePony] = []
-	var levels: Dictionary = _context.state["bond_levels"]
 	for i: int in 6:
 		var id := "slice_%d" % i
-		levels[id] = {"love": 4}
+		_runtime.states[id] = {"love_level": 4}
 		fresh.append(_pony(id))
 	_world.mares = fresh
 	_mares._physics_process(1.0 / 60.0)

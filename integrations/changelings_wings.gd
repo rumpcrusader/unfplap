@@ -1,9 +1,9 @@
 extends RefCounted
 ## The changelings queen's own wings in a standing act: her single insect-wing mesh is split into
-## a left and right clone so each side can lower to her sides. The clones share the original skin
-## and material; the original is hidden for the act and restored on release. The wing is skinned
-## to her spine, so the hinge is the mesh-space rest root and the skin carries the rotated wing
-## with the body. A borrowed shape, another body or a missing pack mesh is a quiet no-op.
+## a left and right clone so each side can lower to her sides. The clones share the original skin,
+## material and metadata; the original is hidden for the act and restored on release. The wing is
+## skinned to her spine, so the hinge is the mesh-space rest root and the skin carries the rotated
+## wing with the body. A borrowed shape, another body or a missing pack mesh is a quiet no-op.
 
 const ID := "chrysalis"
 const WING_SURFACE := "cq_Wings"
@@ -231,6 +231,10 @@ func _clone(original: MeshInstance3D, side_mesh: ArrayMesh, material: Material,
 	clone.extra_cull_margin = original.extra_cull_margin
 	clone.material_override = original.material_override
 	clone.set_surface_override_material(0, material)
+	# Her body's periodic hide pass removes every visible mesh without her ownership marker, so a
+	# clone has to stand in for the original's metadata too.
+	for key: StringName in original.get_meta_list():
+		clone.set_meta(key, original.get_meta(key))
 	original.get_parent().add_child(clone)
 	return clone
 

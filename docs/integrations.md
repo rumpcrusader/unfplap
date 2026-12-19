@@ -91,9 +91,10 @@ section, and reports her as an installed mare so the Characters selector can sho
 she is away. Her own body gets
 a princess-profile fit, the pack's ownership marker and the spring tail chain; a disguise borrows
 the copied pony's fit and keeps the marker. The marker matters because her hide pass removes every
-mesh that lacks it, and the anatomy's visibility poll stores the hidden state, so nothing re-shows
-it later. A source-owned tail is wrapped by the adapter and moved by the resolved tail offset,
-while the act modifiers rotate and restore the chain inside the wrapper.
+mesh that lacks it: the anatomy carries it, and so do the act's split wing clones. The anatomy's
+visibility poll stores the hidden state, so nothing re-shows it later. A source-owned tail is
+wrapped by the adapter and moved by the resolved tail offset, while the act modifiers rotate and
+restore the chain inside the wrapper.
 
 The provider observes the pack's own state at its cadence and pushes a change; the base service
 never polls. It captures the old body before the pack moves it, so an act can suspend on the body

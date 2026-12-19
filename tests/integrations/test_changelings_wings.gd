@@ -8,6 +8,8 @@ const WINGS := preload("res://mods/unfplap/integrations/changelings_wings.gd")
 
 const OWN_ID := "chrysalis"
 const OTHER_ID := "fluttershy"
+## The pack's ownership marker: its hide pass removes every visible mesh without it.
+const OWN_META := "chrysalis_own"
 
 
 class FakePony extends Node3D:
@@ -78,6 +80,7 @@ func _build(pony_name: String) -> Rig:
 	rig.mesh = MeshInstance3D.new()
 	rig.mesh.name = "Wings"
 	rig.mesh.mesh = _wing_mesh()
+	rig.mesh.set_meta(OWN_META, true)
 	rig.skeleton.add_child(rig.mesh)
 	return rig
 
@@ -117,6 +120,9 @@ func _check_attach() -> void:
 		"the negative clone keeps the original material")
 	check_same(positive.get_active_material(0), _rig.mesh.get_active_material(0),
 		"the positive clone keeps the original material")
+	_hide_unowned(_rig.skeleton)
+	check(negative.visible, "the negative clone survives her body's hide pass")
+	check(positive.visible, "the positive clone survives her body's hide pass")
 
 
 ## Two seconds at the lower's rate reach the pure lowered angle and hold there.
@@ -191,6 +197,15 @@ func _check_inert() -> void:
 	helper.afterglow_tick(0.1)
 	helper.release()
 	check(not helper.active(), "an unattached helper stays inert")
+
+
+## The pack's hide pass: every visible mesh under her model without the ownership marker goes.
+func _hide_unowned(skeleton: Skeleton3D) -> void:
+	for node: Node in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.has_meta(OWN_META) or not mesh.visible:
+			continue
+		mesh.visible = false
 
 
 func _side(rig: Rig, node_name: String) -> MeshInstance3D:

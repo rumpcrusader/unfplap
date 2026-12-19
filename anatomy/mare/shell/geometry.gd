@@ -32,6 +32,8 @@ static var _vulva_lip_hulls := {}
 ## instead of reading the mesh's arrays on every shape bucket.
 static var _vulva_hull_inputs := {}
 static var _vulva_profile_dirs := PackedVector2Array()
+static var _vulva_profile_angles := PackedFloat32Array()
+static var _vulva_profile_step := 0.0
 ## Mesh resource key -> its measured rest lip radius; the refined winking mesh is shared by mares.
 static var _ring_radii := {}
 
@@ -300,14 +302,16 @@ static func _shape_verts(shape_arrays: Array, index: int,
 static func vulva_rim_profile(hull: PackedVector2Array, centre: Vector2,
 		lip_radius: float, hole_target: float, lip_vertical: float,
 		margin: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
 	if hull.size() < 3 or lip_radius <= 0.00001:
-		return out
+		return PackedFloat32Array()
 	if _vulva_profile_dirs.size() != COAT_PROFILE_BINS:
 		_vulva_profile_dirs.resize(COAT_PROFILE_BINS)
+		_vulva_profile_angles.resize(COAT_PROFILE_BINS)
 		for i in COAT_PROFILE_BINS:
 			var bin_angle := -PI + (float(i) + 0.5) * TAU / COAT_PROFILE_BINS
+			_vulva_profile_angles[i] = bin_angle
 			_vulva_profile_dirs[i] = Vector2(cos(bin_angle), sin(bin_angle))
+		_vulva_profile_step = TAU / float(COAT_PROFILE_BINS)
 	var amount := maxf(hole_target / lip_radius - 1.0, 0.0)
 	var reach := maxf(lip_radius * LIP_OUTER_FACTOR, hole_target * 1.15)
 	var spread := clampf(lip_vertical, 0.0, 1.0)
@@ -322,10 +326,51 @@ static func vulva_rim_profile(hull: PackedVector2Array, centre: Vector2,
 		var local := amount * weight
 		scaled[i] = centre + Vector2((point.x - centre.x) * (1.0 + local),
 			(point.y - centre.y) * (1.0 + local * spread))
+	return _radial_profile(scaled, centre, margin)
+
+
+## The convex hull's polar order around the interior opening lets one cursor walk the edge for each
+## increasing ray angle, instead of scanning every edge for every bin.
+static func _radial_profile(hull: PackedVector2Array, centre: Vector2,
+		margin: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	out.resize(COAT_PROFILE_BINS)
+	var count := hull.size()
+	var verts := PackedVector2Array()
+	verts.resize(count * 2 + 1)
+	var angles := PackedFloat32Array()
+	angles.resize(count * 2 + 1)
+	var previous := -INF
+	for i in count:
+		var offset := hull[i] - centre
+		var angle := atan2(offset.y, offset.x)
+		while angle < previous:
+			angle += TAU
+		verts[i] = hull[i]
+		angles[i] = angle
+		previous = angle
+	for i in count:
+		verts[count + i] = hull[i]
+		angles[count + i] = angles[i] + TAU
+	verts[count * 2] = hull[0]
+	angles[count * 2] = angles[count] + TAU
+	var ray := angles[0] + fposmod(_vulva_profile_angles[0] - angles[0], TAU)
+	var cursor := 0
 	for i in COAT_PROFILE_BINS:
-		var radius := _hull_ray_radius(scaled, centre, _vulva_profile_dirs[i])
+		while cursor + 1 < count * 2 and angles[cursor + 1] < ray:
+			cursor += 1
+		var a := verts[cursor]
+		var b := verts[cursor + 1]
+		var edge := b - a
+		var direction := _vulva_profile_dirs[i]
+		var denominator := direction.cross(edge)
+		var radius := 0.0
+		if absf(denominator) > 0.0000001:
+			radius = (a - centre).cross(edge) / denominator
+		elif radius <= 0.0:
+			radius = _hull_ray_radius(hull, centre, direction)
 		out[i] = maxf(radius + margin, 0.0)
+		ray += _vulva_profile_step
 	return out
 
 

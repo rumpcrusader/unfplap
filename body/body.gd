@@ -969,6 +969,26 @@ func set_near_mesh(on: bool) -> void:
 	_node.set_near_mesh(on)
 
 
+## Keep a body on the game's rig meshes without building its merged near or far LOD. A borrowed
+## disguise body has a fresh geometry key, so its first merged-mesh gather reads every source
+## surface from the GPU on the main thread and stalls for seconds; her own body disables both
+## switches for the same reason. Call it before the body asks for either merged mesh.
+func use_rig_meshes() -> void:
+	use_rig_meshes_on(_node)
+
+
+## Keep a raw body node on the game's rig meshes before it has a committed handle. A provider
+## calls this from the node-ready hook, before the new body's first process asks for its merged
+## near or far mesh; a node without either game switch is left alone.
+static func use_rig_meshes_on(node: Node3D) -> void:
+	if not is_instance_valid(node):
+		return
+	if node.has_method("set_near_mesh"):
+		node.call("set_near_mesh", false)
+	if node.get("far_mesh_enabled") != null:
+		node.set("far_mesh_enabled", false)
+
+
 ## Rebuild the merged LOD after geometry changed through the game's public variant hook.
 func forget_far_mesh() -> void:
 	refresh_lod()

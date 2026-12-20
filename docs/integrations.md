@@ -65,7 +65,12 @@ bridge runs only while the pack is active at its verified build with its mane se
 has a live body and the debug thrust switch is on, and debug controls tune the pack motion choice,
 mane bend pattern and the springs' strength and duration. A missing, older or switched-off pack
 leaves the reactions alone. The bridge writes nothing to the pack and has nothing to restore at
-act end.
+act end. At the act boundaries the bridge also keeps the pack's existing mane chains on her hair
+skeleton's current modifier mode: Lively copies that mode only when it builds a chain, so a chain
+built while the body was parked could otherwise stay manual after the hair skeleton resumes. It
+follows the parent's mode instead of forcing one, and leaves unrelated skeletons alone. A borrowed
+body is kept out of the pack's mane-chain builder before its first pass, since that build scans and
+re-skins the whole hair mesh on the main thread; the pack's tail layer still runs on the body.
 
 ## Pantyhose and Panties
 
@@ -106,9 +111,12 @@ It registers one provider layer with her profile and placement, without a settin
 section, and reports her as an installed mare so the Characters selector can show her even while
 she is away. Her own body gets
 a princess-profile fit, the pack's ownership marker and the spring tail chain; a disguise borrows
-the copied pony's fit and keeps the marker. The marker matters because her hide pass removes every
-mesh that lacks it: the anatomy carries it, and so do the act's split wing clones. The anatomy's
-visibility poll stores the hidden state, so nothing re-shows it later. A source-owned tail is
+the copied pony's fit and keeps the marker. A borrowed shape stays on the game's rig meshes like
+her own body instead of building merged near or far meshes: its fresh geometry key would otherwise
+pay the game's main-thread surface gather on first display, and the rig switches off as the new
+body becomes ready before its first process. The marker matters because her hide pass removes
+every mesh that lacks it: the anatomy carries it, and so do the act's split wing clones. The
+anatomy's visibility poll stores the hidden state, so nothing re-shows it later. A source-owned tail is
 wrapped by the adapter and moved by the resolved tail offset, while the act modifiers rotate and
 restore the chain inside the wrapper.
 

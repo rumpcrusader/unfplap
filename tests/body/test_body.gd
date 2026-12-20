@@ -44,6 +44,8 @@ class FakePony extends Node3D:
 	var head_width_factor := 1.0
 	var reference_face_enabled := false
 	var shading_version := 0
+	var near_mesh_enabled := true
+	var far_mesh_enabled := true
 	var near_calls: Array[bool] = []
 	var far_mesh: MeshInstance3D = null
 	var impostor: MeshInstance3D = null
@@ -83,6 +85,7 @@ class FakePony extends Node3D:
 
 	func set_near_mesh(on: bool) -> void:
 		near_calls.append(on)
+		near_mesh_enabled = on
 
 	func listen_point() -> Vector3:
 		return global_position + Vector3.UP * 1.6
@@ -451,6 +454,15 @@ func _check_lod() -> void:
 	form.fit_id = "shape_a"
 	form.rig_id = "shape_a"
 	var body := BODY.new(pony, "lod", form)
+	body.use_rig_meshes()
+	check(not pony.near_mesh_enabled, "use_rig_meshes switches off the game's near mesh")
+	check(not pony.far_mesh_enabled, "use_rig_meshes switches off the game's far mesh")
+	check(pony.near_calls.has(false), "use_rig_meshes goes through the game's near-mesh switch")
+	pony.near_mesh_enabled = true
+	pony.far_mesh_enabled = true
+	BODY.use_rig_meshes_on(pony)
+	check(not pony.near_mesh_enabled and not pony.far_mesh_enabled,
+		"the static rig-mesh helper switches off the node's merged LOD")
 	body.refresh_lod()
 	var first_variant := str(pony.get_meta("geometry_variant", ""))
 	check(first_variant.begins_with("changeling=applejack|wardrobe-hat|unfplap="),

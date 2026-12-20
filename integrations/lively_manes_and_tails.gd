@@ -24,6 +24,8 @@ const MIN_WEIGHT := 0.05
 ## act's own tail pose instead of being overwritten by it.
 const LAYER_NAME := "LivelyManesAndTailsLayer"
 const LAYER_PRIORITY := 21
+## The mane-chain skeletons the pack builds under a pony's hair skeleton.
+const MANE_CHAIN := "LMTMane_*"
 
 var _gate_checked := false
 var _compatible := false
@@ -46,6 +48,52 @@ static func motion_for(weight: float) -> String:
 	if weight >= MEDIUM_AT:
 		return MEDIUM_MOTION
 	return LIGHT_MOTION
+
+
+## Keep the pack's mane-chain builder off a borrowed body before its first pass: its first build
+## scans and re-skins the whole hair mesh on the main thread, which stalls for seconds on a body
+## swap. The tail layer stays on the body. A missing or older pack, or a missing chain node, is a
+## quiet no-op.
+static func skip_mane_chains(pony: Node3D) -> void:
+	if not is_instance_valid(pony) or not compatible():
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var mod := tree.get_first_node_in_group(MOD_ID)
+	if mod == null:
+		return
+	var chains: Variant = mod.get("chains")
+	if chains is Node and is_instance_valid(chains) and (chains as Node).has_method("forget"):
+		(chains as Node).call("forget", pony)
+
+
+## Lively copies the hair skeleton's modifier callback mode onto a new mane chain only when it
+## builds the chain. A chain built while the game has parked her keeps that manual mode after the
+## hair skeleton resumes, so its ManeRig stays at rest while her body moves. Mirror the parent's
+## current mode onto the existing chains; never force a mode over the parent's own choice. A
+## missing, older or switched-off pack is a quiet no-op.
+static func sync_mane_chain_modes(hair: Skeleton3D) -> void:
+	if not is_instance_valid(hair) or not compatible():
+		return
+	_apply_mane_chain_modes(hair)
+
+
+## The same act-boundary repair through the bridge's cached pack gate, so a thrust after it does
+## not re-read the pack rows.
+func repair_mane_chains(hair: Skeleton3D) -> void:
+	if not is_instance_valid(hair) or not _is_compatible():
+		return
+	_apply_mane_chain_modes(hair)
+
+
+static func _apply_mane_chain_modes(hair: Skeleton3D) -> void:
+	var mode := hair.modifier_callback_mode_process
+	var found := hair.find_children(MANE_CHAIN, "Skeleton3D", true, false)
+	for node: Node in found:
+		var chain := node as Skeleton3D
+		if chain != null and chain.modifier_callback_mode_process != mode:
+			chain.modifier_callback_mode_process = mode
 
 
 ## Drop the cached pack gate, node and tracked pony; call when the pack or live settings change.

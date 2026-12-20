@@ -87,7 +87,7 @@ func _check_pins() -> void:
 	check_eq(PANTYHOSE.VERIFIED_VERSION, "0.1.2", "the Pantyhose pin is the verified build")
 	check_eq(LIVELY_MANES_AND_TAILS.VERIFIED_VERSION, "2.0.0",
 		"the Lively Manes and Tails pin is the verified build")
-	check_eq(CHANGELINGS.VERIFIED_VERSION, "0.2.12",
+	check_eq(CHANGELINGS.VERIFIED_VERSION, "0.2.16",
 		"the body-change provider names its verified build")
 	check_eq(IDLE_STRETCH.VERIFIED_VERSION, "1.5.1", "the Idle Life pin is the verified build")
 
@@ -145,10 +145,10 @@ func _check_lively_manes_and_tails() -> void:
 
 
 func _check_changelings() -> void:
-	check_eq(_changelings_gate("0.2.11"), false, "an older changelings pack stays off")
-	check_eq(_changelings_gate("0.2.12"), true, "the verified changelings pack runs")
-	check_eq(_changelings_gate("0.2.13"), true, "a newer changelings pack keeps running")
-	check_eq(_changelings_gate("0.2.12", false), false,
+	check_eq(_changelings_gate("0.2.15"), false, "an older changelings pack stays off")
+	check_eq(_changelings_gate("0.2.16"), true, "the verified changelings pack runs")
+	check_eq(_changelings_gate("0.2.17"), true, "a newer changelings pack keeps running")
+	check_eq(_changelings_gate("0.2.16", false), false,
 		"a switched-off changelings pack stays off")
 	check_eq(_changelings_gate(""), false,
 		"a changelings pack with no readable version stays off")

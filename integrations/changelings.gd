@@ -11,10 +11,11 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
+const LIVELY_MANES_AND_TAILS := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 
 const MOD_ID := "changelings"
 ## The pack version this body-change provider was built against; an older pack stays off.
-const VERIFIED_VERSION := "0.2.12"
+const VERIFIED_VERSION := "0.2.16"
 const GROUP := "changelings_mod"
 const ID := "chrysalis"
 ## Her hair script puts one attachment per part on the game rig; the visible tail root is the
@@ -229,13 +230,7 @@ func presented_form_id(body: Node3D) -> String:
 	var shape := _shape_of(body)
 	if not shape.is_empty():
 		return shape
-	var mod := _source_mod()
-	if mod == null:
-		return ""
-	var actor: Variant = mod.get("actor")
-	if actor is Node and is_instance_valid(actor) and actor == body:
-		return PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
-	return ""
+	return _reported_shape(_source_mod(), body)
 
 
 ## The shape she wears now; empty for her own form. The new body's geometry variant is exact
@@ -264,9 +259,18 @@ func request_own_form(body: Node3D, origin: BODY_CHANGE.Origin) -> bool:
 	return _start_own_form(body, origin)
 
 
+## True when the pack can accept a request now; refused requests must not begin a change.
+func _can_request(mod: Node) -> bool:
+	if not active() or _changing or mod == null or bool(mod.get("busy")):
+		return false
+	if mod.has_method("at_cabinet") and bool(mod.call("at_cabinet")):
+		return false
+	return true
+
+
 func _start_own_form(body: Node3D, origin: BODY_CHANGE.Origin) -> bool:
 	var mod := _source_mod()
-	if not active() or _changing or mod == null:
+	if not _can_request(mod):
 		return false
 	var current: Variant = mod.get("actor")
 	if not current is Node3D or not is_instance_valid(current):
@@ -282,14 +286,15 @@ func _start_own_form(body: Node3D, origin: BODY_CHANGE.Origin) -> bool:
 func _start_shape(body: Node3D, shape_id: String, origin: BODY_CHANGE.Origin) -> bool:
 	var shape := shape_id.strip_edges()
 	var mod := _source_mod()
-	if not active() or _changing or mod == null or shape.is_empty():
+	if not _can_request(mod) or shape.is_empty() or not _copyable(shape) \
+			or not C.chars.has(shape):
 		return false
 	var current: Variant = mod.get("actor")
 	if not current is Node3D or not is_instance_valid(current):
 		return false
 	var old: Node = body if is_instance_valid(body) else current as Node
 	_begin_change(old, shape, origin)
-	mod.call("disguise", shape)
+	mod.call("disguise", PONY_ID.game_id(shape))
 	return true
 
 
@@ -446,7 +451,15 @@ func prepare_body(body: Node3D, change: BODY_CHANGE) -> BODY_FORM.BodyForm:
 		return null
 	if change != null and change.state == BODY_CHANGE.State.REQUESTED:
 		change.state = BODY_CHANGE.State.PREPARING
-	var form := _build_form(body, _form_shape_for(body, change))
+	var shape := _form_shape_for(body, change)
+	# Ready fires before the new body's first process, so this lands before the game asks to
+	# gather a merged near or far mesh for the copied shape's fresh geometry key.
+	if not shape.is_empty():
+		Body.use_rig_meshes_on(body)
+		# The pack's mane-chain builder scans and re-skins a new body's hair mesh in its next
+		# process callback; keeping the borrowed body out of it avoids a multi-second stall.
+		LIVELY_MANES_AND_TAILS.skip_mane_chains(body)
+	var form := _build_form(body, shape)
 	var signature := _form_signature(form)
 	var previous := str(_form_signatures.get(body, ""))
 	var revision := int(_form_revisions.get(body, 0))
@@ -741,10 +754,15 @@ func _pack_shape(pony: Node, mod: Node) -> String:
 	var shape := _shape_of(pony)
 	if not shape.is_empty():
 		return shape
+	return _reported_shape(mod, pony)
+
+
+## Her `disguised_as` when `pony` is the pack's current actor, converted to the stable id.
+func _reported_shape(mod: Node, pony: Node) -> String:
 	if mod == null:
 		return ""
 	var actor: Variant = mod.get("actor")
-	if actor is Node and is_instance_valid(actor) and pony == actor:
+	if actor is Node and is_instance_valid(actor) and actor == pony:
 		return PONY_ID.original_id(str(mod.get("disguised_as")).strip_edges())
 	return ""
 

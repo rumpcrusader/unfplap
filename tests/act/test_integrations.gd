@@ -164,6 +164,7 @@ func run() -> void:
 	_check_mod_old_version()
 	_check_feature_off()
 	_check_lively_thrust()
+	_check_lively_chain_modes()
 	if failures == 0:
 		print("INTEGRATIONS_SERVICE_PASS")
 	finish()
@@ -463,6 +464,52 @@ func _check_lively_thrust() -> void:
 	part.thrust(0.6)
 	check_empty(pose.jolts, "a missing Lively pack leaves the mane spring jolt alone")
 	check_empty(pose.tail_jolts, "a missing Lively pack leaves the tail spring alone")
+	C._set_value("lively_manes_and_tails_thrust_jiggle", previous)
+	_set_mod_active(false)
+
+
+## The act boundary repairs Lively's copied mane-chain mode even with the thrust reactions off,
+## re-syncs at exit, and follows a body swap to the new hair skeleton.
+func _check_lively_chain_modes() -> void:
+	var scene := _build()
+	var pony: FakePony = scene["pony"]
+	var hair := Skeleton3D.new()
+	hair.name = "HairSkeleton"
+	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	pony.add_child(hair)
+	pony.hair_skeleton = hair
+	var chain := Skeleton3D.new()
+	chain.name = "LMTMane_mane"
+	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	hair.add_child(chain)
+	var previous := C.lively_manes_and_tails_thrust_jiggle
+	C._set_value("lively_manes_and_tails_thrust_jiggle", false)
+	_set_lively_active("2.0.0")
+	var part := _part(scene)
+	part.begin()
+	check_eq(chain.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
+		"act begin repairs a parked mane chain with the reactions off")
+	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	part.reset()
+	check_eq(chain.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
+		"act exit puts the mane chain back on the hair skeleton's mode")
+	var changed := Skeleton3D.new()
+	changed.name = "ChangedHair"
+	changed.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	pony.add_child(changed)
+	var changed_chain := Skeleton3D.new()
+	changed_chain.name = "LMTMane_mane"
+	changed_chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	changed.add_child(changed_chain)
+	pony.hair_skeleton = changed
+	part.begin()
+	check_eq(changed_chain.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
+		"a body rebind repairs the new hair skeleton's mane chain")
+	part.reset()
 	C._set_value("lively_manes_and_tails_thrust_jiggle", previous)
 	_set_mod_active(false)
 

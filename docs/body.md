@@ -53,7 +53,10 @@ also carries the world-visible flags the act sets
 on her — the sex marker and the aftercare beat — so no part writes the game node's metadata
 itself. Undressing her is the handle's job as well: a provider names the kinds, and the handle
 finds the wardrobe, reads what it wants on her and has the remainder put back on. It writes her
-velocity and re-arms the merged LOD after a shape change. The handle also carries the shape
+velocity and re-arms the merged LOD after a shape change. It can also keep a body on the game's
+rig meshes, switching off the merged near and far LOD before either is built; a provider uses that
+when a borrowed body has no shared merged-mesh cache and its first gather would stall on the main
+thread. The handle also carries the shape
 gateway: the act's shape conversation asks it for the provider policy, the player line and the
 request, and the body-change service installs the live implementation. The gateway exposes no
 provider object and no change record. The handle announces the transition:

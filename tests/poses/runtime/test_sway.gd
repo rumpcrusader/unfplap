@@ -77,12 +77,26 @@ class FakeStage extends ACT_STAGE:
 		return opening_point
 
 
+## The registry row the Lively bridge's pack gate reads for the mane-chain repair.
+class FakeLivelyModsHost extends Node:
+	func pack_rows() -> Array[Dictionary]:
+		return [{"ids": ["lively_manes_and_tails"], "version": "2.0.0", "mounted": true,
+			"declared": {"lively_manes_and_tails": {"version": "2.0.0"}}}]
+
+	func is_active(query: String) -> bool:
+		return query == "lively_manes_and_tails"
+
+	func api_of(query: String) -> int:
+		return 1 if query == "lively_manes_and_tails" else 0
+
+
 func run() -> void:
 	_check_body_sway()
 	_check_prone_sway()
 	_check_ride_sway()
 	_check_facesit_sway()
 	_check_hair_jolt()
+	_check_hair_jolt_modes()
 	_check_tail_wave()
 	_check_tail_wave_skip()
 	_check_standing_life()
@@ -401,6 +415,52 @@ func _check_hair_jolt() -> void:
 	hair.free()
 	body.free()
 	mare.free()
+
+
+## The mane-chain scan and a parent-mode change keep Lively's chain on her hair skeleton's mode.
+func _check_hair_jolt_modes() -> void:
+	var real_mods := root.get_node_or_null("Mods")
+	if real_mods != null:
+		real_mods.name = "ModsTestHidden"
+	var host := FakeLivelyModsHost.new()
+	host.name = "Mods"
+	root.add_child(host)
+	var mare := Node3D.new()
+	var hair := Skeleton3D.new()
+	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	var chain := Skeleton3D.new()
+	chain.name = "LMTMane_mane"
+	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	hair.add_child(chain)
+	var other := Skeleton3D.new()
+	other.name = "OtherMane"
+	other.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	hair.add_child(other)
+	root.add_child(mare)
+	root.add_child(hair)
+	var jolt: Variant = HAIR_JOLT.new()
+	jolt.mare = mare
+	hair.add_child(jolt)
+	jolt.call("_sync_helpers")
+	check_eq(chain.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
+		"the mane-chain scan repairs a parked chain before attaching the wave")
+	check_eq(other.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
+		"the mane-chain scan leaves an unrelated skeleton alone")
+	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	jolt.call("_physics_process", 0.016)
+	check_eq(chain.modifier_callback_mode_process,
+		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
+		"a hair-mode change re-syncs the installed mane chain")
+	root.remove_child(hair)
+	root.remove_child(mare)
+	hair.free()
+	mare.free()
+	root.remove_child(host)
+	host.free()
+	if is_instance_valid(real_mods):
+		real_mods.name = "Mods"
 
 
 ## The unfplap tail spring: a thrust bends the visible tail chain progressively from the planted

@@ -18,6 +18,7 @@ const ATTACH := preload("res://mods/unfplap/anatomy/mare/shell/attach.gd")
 const SURFACE := preload("res://mods/unfplap/anatomy/mare/surface.gd")
 const FLUID := preload("res://mods/unfplap/anatomy/mare/shell/fluid.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
 
 const ASSET_DIR := "res://mods/unfplap/assets/anatomy/mare/"
 const MARE_BITS_PATH := ASSET_DIR + "mare_bits_v2.scn"
@@ -75,6 +76,7 @@ var _dormant := false
 var _dormant_clock := 0.0
 ## The frame-path toggles, read on setup/refresh/apply_live. A live edit applies there.
 var _coat_line_on := false
+var _coat_line_range_m := 0.0
 var _draw_coat_line := false
 var _anatomy_mode := ""
 ## The extension registry whose per-mare wink and clench overrides shape her mesh; null bare.
@@ -288,6 +290,7 @@ func _enabled() -> bool:
 ## reads Settings.
 func _read_toggles() -> void:
 	_coat_line_on = C.coat_line
+	_coat_line_range_m = C.coat_line_range_m
 	_draw_coat_line = C.draw_coat_line
 	_anatomy_mode = C.anatomy_mode
 
@@ -377,7 +380,7 @@ func _process(delta: float) -> void:
 		coat.refresh_cut()
 	coat.debug_tick()
 	placement.tick(_missionary_place(), _pose_depth(), _bed_frame_value())
-	coat_line.set_enabled(_coat_line_on)
+	coat_line.set_enabled(_coat_line_on and _coat_line_in_range())
 	coat_line.tick(attach.visible())
 	_debug_line_tick(delta)
 	_visibility_clock -= delta
@@ -411,7 +414,7 @@ func _probe() -> bool:
 		return false
 	_apply_place()
 	shapes.refresh_anal()
-	coat_line.set_enabled(_coat_line_on)
+	coat_line.set_enabled(_coat_line_on and _coat_line_in_range())
 	# After visibility, so the vulva coat cut opens and closes with the mesh in the same poll.
 	_apply_body_coat()
 	if _dormant:
@@ -445,6 +448,18 @@ func _wake_and_probe() -> void:
 		_visibility_clock = ATTACH.VISIBILITY_POLL_S * _next_poll_phase()
 	_sync_shape_overrides()
 	_probe()
+
+
+## The debug coat-line range gate. A zero range keeps the line everywhere; before the camera is
+## bound the line stays on, so a headless or early frame never disables it by accident.
+func _coat_line_in_range() -> bool:
+	if _coat_line_range_m <= 0.0 or not is_instance_valid(pony):
+		return true
+	var camera := WORLD.camera()
+	if not is_instance_valid(camera):
+		return true
+	return camera.global_position.distance_squared_to(pony.global_position) \
+		<= _coat_line_range_m * _coat_line_range_m
 
 
 ## integration: the visibility pill. `always` shows while the roster presents her; `act` keeps the

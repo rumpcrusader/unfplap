@@ -289,6 +289,14 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Bend the anatomy shell around the coat line. Off keeps the mesh rigid.",
 		ANATOMY, "").as_debug())
 
+	## The debug range gate around the coat line: farther than this from the viewer, the line is not
+	## built and the shell stays rigid.
+	out.append(TYPES.num("coat_line_range_m", "anatomy.coat_line_range_m",
+		"Coat line range",
+		"Only compute and bend the coat line within this distance of the camera. "
+		+ "0 applies it everywhere.", ANATOMY, "") \
+		.with_unit("m").with_step(1.0).with_range(0.0, 100.0).as_debug())
+
 	## Draws the sampled rest line, the live bent line and a cross-section marker at each
 	## sample; it is a debug overlay only.
 	out.append(TYPES.flag("draw_coat_line", "anatomy.draw_coat_line",

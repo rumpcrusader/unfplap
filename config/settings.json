@@ -8,6 +8,7 @@
 		"clitoris_color": "d87690ff",
 		"coat_cut_margin_mm": 0.5,
 		"coat_line": true,
+		"coat_line_range_m": 10.0,
 		"coat_spread": 1.0,
 		"dock_style": "genitals",
 		"draw_coat_line": false,

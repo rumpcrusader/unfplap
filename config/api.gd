@@ -167,6 +167,7 @@ var still_fade: float = 0.0
 var still_height_mm: float = 0.0
 var draw_still_zones: bool = false
 var coat_line: bool = true
+var coat_line_range_m: float = 0.0
 var draw_coat_line: bool = false
 var promiscuity: String = ""
 var estrus_cycle: bool = false

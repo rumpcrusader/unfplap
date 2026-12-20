@@ -47,7 +47,6 @@ func begin() -> void:
 	_begun = true
 	_afterglow = false
 	_lively_manes_and_tails.refresh()
-	_sync_lively_mane_chains()
 	if _mare == null or not KISSING.compatible():
 		return
 	_start()
@@ -104,24 +103,12 @@ func apply_live_settings() -> void:
 
 ## Restore every saved value, give the Beat back and forget the act. Idempotent.
 func reset() -> void:
-	if _begun or _held:
-		_sync_lively_mane_chains()
 	_lively_manes_and_tails.clear()
 	if not _begun and not _held:
 		return
 	_stop()
 	_begun = false
 	_afterglow = false
-
-
-## Keep Lively's mane chains following her hair skeleton's current callback mode at the act
-## boundaries, including after a shape swap and after the pose restore.
-func _sync_lively_mane_chains() -> void:
-	if _mare == null:
-		return
-	var hair := _mare.hair_skeleton()
-	if hair != null:
-		_lively_manes_and_tails.repair_mane_chains(hair)
 
 
 func _start() -> bool:

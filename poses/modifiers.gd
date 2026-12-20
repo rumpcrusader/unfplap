@@ -15,6 +15,7 @@ const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
+static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const NO_OWNERS: Array[String] = []
 const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "facesit_sway", "ear_twitch",
@@ -315,6 +316,8 @@ func install_ear_twitch() -> void:
 
 
 func install_hair_jolt() -> void:
+	if not C.lively_manes_and_tails_thrust_jiggle:
+		return
 	var pony: Node3D = _session._pony()
 	if not is_instance_valid(pony):
 		return
@@ -452,6 +455,8 @@ func _owner_feature(owner: String) -> bool:
 	match owner:
 		"ear_twitch":
 			return _session._feature("thrust_ear_twitch")
+		"hair_jolt":
+			return C.lively_manes_and_tails_thrust_jiggle
 	return true
 
 

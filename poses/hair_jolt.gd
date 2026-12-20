@@ -6,7 +6,6 @@ extends Node
 const MANE_WAVE := preload("res://mods/unfplap/poses/mane_wave.gd")
 const POSE_VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
-const LIVELY_MANES_AND_TAILS := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 const MANE_SKELETON := "LMTMane_*"
@@ -17,13 +16,11 @@ const WAVE_PRIORITY := 20
 var mare: Node3D
 var _helpers: Array = []
 var _scan_wait := 0.0
-var _hair_mode := -1
 
 
 func _physics_process(delta: float) -> void:
 	PERF.begin("hair_jolt")
 	_prune()
-	_sync_mode()
 	if _helpers.is_empty():
 		_scan_wait -= delta
 		if _scan_wait <= 0.0:
@@ -66,8 +63,6 @@ func _sync_helpers() -> void:
 	var hair := get_parent() as Skeleton3D
 	if hair == null or not is_instance_valid(mare):
 		return
-	_hair_mode = hair.modifier_callback_mode_process
-	LIVELY_MANES_AND_TAILS.sync_mane_chain_modes(hair)
 	var found := hair.find_children(MANE_SKELETON, "Skeleton3D", true, false)
 	for node: Node in found:
 		var chain := node as Skeleton3D
@@ -87,19 +82,6 @@ func _prune() -> void:
 	for i: int in range(_helpers.size() - 1, -1, -1):
 		if not is_instance_valid(_helpers[i]):
 			_helpers.remove_at(i)
-
-
-func _sync_mode() -> void:
-	if _helpers.is_empty():
-		return
-	var hair := get_parent() as Skeleton3D
-	if hair == null:
-		return
-	var mode := hair.modifier_callback_mode_process
-	if mode == _hair_mode:
-		return
-	_hair_mode = mode
-	LIVELY_MANES_AND_TAILS.sync_mane_chain_modes(hair)
 
 
 func _push_settings() -> void:

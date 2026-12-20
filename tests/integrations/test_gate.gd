@@ -85,7 +85,7 @@ func _check_pins() -> void:
 		"the Lively Manes and Tails catalog pin matches the bridge")
 	check_eq(KISSING.VERIFIED_VERSION, "1.2.18", "the Kissing pin is the verified build")
 	check_eq(PANTYHOSE.VERIFIED_VERSION, "0.1.2", "the Pantyhose pin is the verified build")
-	check_eq(LIVELY_MANES_AND_TAILS.VERIFIED_VERSION, "2.0.0",
+	check_eq(LIVELY_MANES_AND_TAILS.VERIFIED_VERSION, "2.0.1",
 		"the Lively Manes and Tails pin is the verified build")
 	check_eq(CHANGELINGS.VERIFIED_VERSION, "0.2.16",
 		"the body-change provider names its verified build")
@@ -128,13 +128,13 @@ func _pantyhose_gate(version: String, active := true) -> bool:
 
 
 func _check_lively_manes_and_tails() -> void:
-	_install("lively_manes_and_tails", "1.9.9")
-	check(not LIVELY_MANES_AND_TAILS.compatible(), "an older Lively pack stays off")
 	_install("lively_manes_and_tails", "2.0.0")
-	check(LIVELY_MANES_AND_TAILS.compatible(), "the verified Lively pack runs")
+	check(not LIVELY_MANES_AND_TAILS.compatible(), "an older Lively pack stays off")
 	_install("lively_manes_and_tails", "2.0.1")
+	check(LIVELY_MANES_AND_TAILS.compatible(), "the verified Lively pack runs")
+	_install("lively_manes_and_tails", "2.0.2")
 	check(LIVELY_MANES_AND_TAILS.compatible(), "a newer Lively pack keeps running")
-	_install("lively_manes_and_tails", "2.0.0", false)
+	_install("lively_manes_and_tails", "2.0.1", false)
 	check(not LIVELY_MANES_AND_TAILS.compatible(), "a switched-off Lively pack stays off")
 	_install("lively_manes_and_tails", "")
 	check(not LIVELY_MANES_AND_TAILS.compatible(),

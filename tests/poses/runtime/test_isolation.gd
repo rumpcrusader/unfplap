@@ -35,11 +35,24 @@ class FakeAvatar extends Node3D:
 	var desktop_pose_driver: Node = null
 
 
+var _previous_jiggle := false
+
+
+func before() -> void:
+	_previous_jiggle = C.lively_manes_and_tails_thrust_jiggle
+	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
+
+
+func teardown() -> void:
+	C._set_value("lively_manes_and_tails_thrust_jiggle", _previous_jiggle)
+
+
 func run() -> void:
 	_check_transition_equals_fresh_face_sit()
 	_check_cowgirl_to_facesit()
 	_check_fresh_cowgirl_installs_target_only()
 	_check_no_hair_skips_jolt()
+	_check_hair_jolt_off()
 	if failures == 0:
 		print("POSE_ISOLATION_PASS")
 	finish()
@@ -264,6 +277,21 @@ func _check_no_hair_skips_jolt() -> void:
 	hair_mods.remove_extras()
 	check(not is_instance_valid(hair_mods._tail_jolt), "removing extras drops the tail spring")
 	_free_bed_session(with_hair)
+
+
+## The Lively mane jolt stays off unless its swap is enabled, so an act does not scan or touch
+## Lively's chains by default.
+func _check_hair_jolt_off() -> void:
+	C._set_value("lively_manes_and_tails_thrust_jiggle", false)
+	var made := _bed_session()
+	var session: POSES = made["session"]
+	check(session.request(CATALOG.MISSIONARY), "an act still enters with the Lively jolt off")
+	session.update(0.2)
+	var mods: Variant = session._engine._mods
+	check(not is_instance_valid(mods._hair_jolt),
+		"the Lively jolt stays off until its debug switch is enabled")
+	_free_bed_session(made)
+	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
 
 
 ## Dirty the camera, the contact, the facing and the pose-node overlay of a live source pose.

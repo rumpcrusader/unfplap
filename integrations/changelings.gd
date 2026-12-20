@@ -11,7 +11,6 @@ const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const MARES := preload("res://mods/unfplap/mares/api.gd")
 const BODY_CHANGE_SERVICE := preload("res://mods/unfplap/body_change/api.gd")
 const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
-const LIVELY_MANES_AND_TAILS := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 
 const MOD_ID := "changelings"
 ## The pack version this body-change provider was built against; an older pack stays off.
@@ -456,9 +455,6 @@ func prepare_body(body: Node3D, change: BODY_CHANGE) -> BODY_FORM.BodyForm:
 	# gather a merged near or far mesh for the copied shape's fresh geometry key.
 	if not shape.is_empty():
 		Body.use_rig_meshes_on(body)
-		# The pack's mane-chain builder scans and re-skins a new body's hair mesh in its next
-		# process callback; keeping the borrowed body out of it avoids a multi-second stall.
-		LIVELY_MANES_AND_TAILS.skip_mane_chains(body)
 	var form := _build_form(body, shape)
 	var signature := _form_signature(form)
 	var previous := str(_form_signatures.get(body, ""))

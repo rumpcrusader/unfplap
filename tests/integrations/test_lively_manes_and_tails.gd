@@ -10,7 +10,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The game's registry autoload: one installed Lively pack row and its active switch.
 class FakeModsHost extends Node:
-	var version := "2.0.0"
+	var version := "2.0.1"
 	var active := true
 	var pack_rows_calls := 0
 
@@ -40,7 +40,6 @@ class FakeLively extends Node:
 	var tracked: Array = []
 	var accept := true
 	var ponies_calls := 0
-	var chains: Node = null
 
 	func force(pony: Node, motion: String) -> bool:
 		calls.append([pony, motion])
@@ -49,13 +48,6 @@ class FakeLively extends Node:
 	func ponies() -> Array:
 		ponies_calls += 1
 		return tracked
-
-
-class FakeChains extends Node:
-	var forgotten: Array = []
-
-	func forget(pony: Node) -> void:
-		forgotten.append(pony)
 
 
 var _host: FakeModsHost
@@ -97,22 +89,20 @@ func run() -> void:
 	_check_thrust()
 	_check_cache_recovery()
 	_check_gates()
-	_check_skip_mane_chains()
-	_check_mane_chain_modes()
 	if failures == 0:
 		print("LIVELY_MANES_AND_TAILS_PASS")
 	finish()
 
 
 func _check_compatible() -> void:
-	check_eq(BRIDGE.VERIFIED_VERSION, "2.0.0", "the bridge pins the pack build it was verified with")
+	check_eq(BRIDGE.VERIFIED_VERSION, "2.0.1", "the bridge pins the pack build it was verified with")
 	_host.version = "1.9.9"
 	check(not BRIDGE.compatible(), "an older Lively pack stays off")
-	_host.version = "2.0.0"
-	check(BRIDGE.compatible(), "the verified Lively pack runs")
 	_host.version = "2.0.1"
+	check(BRIDGE.compatible(), "the verified Lively pack runs")
+	_host.version = "2.0.2"
 	check(BRIDGE.compatible(), "a newer Lively pack keeps running")
-	_host.version = "2.0.0"
+	_host.version = "2.0.1"
 	_host.active = false
 	check(not BRIDGE.compatible(), "a switched-off Lively pack stays off")
 	_host.active = true
@@ -120,7 +110,7 @@ func _check_compatible() -> void:
 	check(not BRIDGE.compatible(), "a Lively pack with no readable version stays off")
 	_host.version = "dev"
 	check(not BRIDGE.compatible(), "a Lively pack with an unreadable version stays off")
-	_host.version = "2.0.0"
+	_host.version = "2.0.1"
 
 
 func _check_motion() -> void:
@@ -176,7 +166,7 @@ func _free_scene() -> void:
 
 
 func _check_thrust() -> void:
-	_host.version = "2.0.0"
+	_host.version = "2.0.1"
 	_host.active = true
 	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
 	_build_scene()
@@ -220,7 +210,7 @@ func _check_thrust() -> void:
 
 
 func _check_cache_recovery() -> void:
-	_host.version = "2.0.0"
+	_host.version = "2.0.1"
 	_host.active = true
 	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
 	_build_scene()
@@ -277,103 +267,6 @@ func _check_cache_recovery() -> void:
 	check_eq(_mod.calls.back()[0], _pony, "the replacement node reaches her pony")
 
 
-## A freshly spawned borrowed body stays out of the pack's mane-chain builder; the pack's gate
-## and a missing chain node leave the call a quiet no-op.
-func _check_skip_mane_chains() -> void:
-	_host.version = "2.0.0"
-	_host.active = true
-	_build_scene()
-	var chains := FakeChains.new()
-	chains.name = "LivelyManesAndTailsChains"
-	_mod.add_child(chains)
-	_mod.chains = chains
-	BRIDGE.skip_mane_chains(_pony)
-	check_eq(chains.forgotten.size(), 1, "a borrowed body is dropped from the mane-chain builder")
-	check_same(chains.forgotten[0], _pony, "the pack is asked to forget that borrowed body")
-	chains.forgotten.clear()
-	_host.version = "1.9.9"
-	BRIDGE.skip_mane_chains(_pony)
-	check_empty(chains.forgotten, "an older Lively pack is not asked to forget the body")
-	_host.version = "2.0.0"
-	_host.active = false
-	BRIDGE.skip_mane_chains(_pony)
-	check_empty(chains.forgotten, "a switched-off Lively pack is not asked to forget the body")
-	_host.active = true
-	_mod.chains = null
-	BRIDGE.skip_mane_chains(_pony)
-	_mod.remove_from_group("lively_manes_and_tails")
-	_mod.chains = chains
-	BRIDGE.skip_mane_chains(_pony)
-	check_empty(chains.forgotten, "a missing pack node leaves the body alone")
-
-
-## A chain Lively built while the game had parked her follows the hair skeleton's mode again,
-## without forcing a mode over the parent or touching unrelated skeletons.
-func _check_mane_chain_modes() -> void:
-	_host.version = "2.0.0"
-	_host.active = true
-	_build_scene()
-	var hair := _pony.hair_skeleton
-	var chain := Skeleton3D.new()
-	chain.name = "LMTMane_mane"
-	hair.add_child(chain)
-	var other := Skeleton3D.new()
-	other.name = "OtherMane"
-	hair.add_child(other)
-	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
-	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	other.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	BRIDGE.sync_mane_chain_modes(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
-		"a parked mane chain follows a resumed hair skeleton")
-	check_eq(other.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
-		"an unrelated skeleton keeps its mode")
-	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
-	BRIDGE.sync_mane_chain_modes(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
-		"the chain follows a parent parked again")
-	var bridge := BRIDGE.new()
-	bridge.refresh()
-	hair.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
-	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	var rows_before := _host.pack_rows_calls
-	bridge.repair_mane_chains(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
-		"the act-boundary repair follows the parent's mode")
-	check_eq(_host.pack_rows_calls, rows_before + 1, "the act-boundary repair reads the pack gate once")
-	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	_host.version = "1.9.9"
-	bridge.refresh()
-	bridge.repair_mane_chains(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
-		"an older Lively pack leaves the chain alone")
-	check_eq(_host.pack_rows_calls, rows_before + 2, "a refresh re-reads the pack gate once")
-	bridge.repair_mane_chains(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
-		"the cached off gate keeps the chain alone")
-	check_eq(_host.pack_rows_calls, rows_before + 2,
-		"the cached off gate keeps the chain alone without a reread")
-	_host.version = "2.0.0"
-	BRIDGE.sync_mane_chain_modes(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS,
-		"a static repair checks the live pack gate")
-	chain.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	_host.active = false
-	BRIDGE.sync_mane_chain_modes(hair)
-	check_eq(chain.modifier_callback_mode_process,
-		Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
-		"a switched-off pack leaves the chain alone")
-	_host.active = true
-
-
 func _check_gates() -> void:
 	_build_scene()
 	var bridge := BRIDGE.new()
@@ -386,7 +279,7 @@ func _check_gates() -> void:
 	bridge.refresh()
 	check(not bridge.thrust(hair, 0.5), "an older pack stays off")
 	var rows_before := _host.pack_rows_calls
-	_host.version = "2.0.0"
+	_host.version = "2.0.1"
 	check(not bridge.thrust(hair, 0.5), "the gate stays cached until refreshed")
 	check_eq(_host.pack_rows_calls, rows_before, "a cached off gate calls no pack rows again")
 	_host.active = false

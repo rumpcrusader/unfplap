@@ -65,12 +65,7 @@ bridge runs only while the pack is active at its verified build with its mane se
 has a live body and the debug thrust switch is on, and debug controls tune the pack motion choice,
 mane bend pattern and the springs' strength and duration. A missing, older or switched-off pack
 leaves the reactions alone. The bridge writes nothing to the pack and has nothing to restore at
-act end. At the act boundaries the bridge also keeps the pack's existing mane chains on her hair
-skeleton's current modifier mode: Lively copies that mode only when it builds a chain, so a chain
-built while the body was parked could otherwise stay manual after the hair skeleton resumes. It
-follows the parent's mode instead of forcing one, and leaves unrelated skeletons alone. A borrowed
-body is kept out of the pack's mane-chain builder before its first pass, since that build scans and
-re-skins the whole hair mesh on the main thread; the pack's tail layer still runs on the body.
+act end. A borrowed body receives the same Lively mane and tail reactions as her own body.
 
 ## Pantyhose and Panties
 

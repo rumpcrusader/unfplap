@@ -30,7 +30,7 @@ const ENTRIES := {
 		"mod_id": "lively_manes_and_tails",
 		"mod_name": "Lively Manes and Tails",
 		"author": "modChad",
-		"verified_version": "2.0.0",
+		"verified_version": "2.0.1",
 		"features": [],
 	},
 }
@@ -83,10 +83,10 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"Show hull", "Draw the depth field over the anatomy as a heatmap.",
 		INTEGRATIONS, "Pantyhose").as_debug())
 
-	## Drives the Lively Manes and Tails thrust reaction through the bridge; a debug kill switch.
+	## Drives the Lively Manes and Tails thrust reaction through the bridge; an opt-in debug switch.
 	out.append(TYPES.flag("lively_manes_and_tails_thrust_jiggle",
 		"debug.lively_manes_and_tails_thrust_jiggle", "Thrust jiggle",
-		"Lively Manes and Tails' tail and mane bounce with each thrust during the act.",
+		"Enable Lively Manes and Tails' tail and mane bounce with each thrust during the act.",
 		INTEGRATIONS, "Lively Manes and Tails").as_debug())
 
 	## Overrides the pack's tail motion on each thrust; Auto keeps the weight-band choice.

@@ -4,6 +4,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 const THRUST_STATE := preload("res://mods/unfplap/act/readiness/thrust_state.gd")
+const INPUT := preload("res://mods/unfplap/act/input.gd")
 const PREF := preload("res://mods/unfplap/shared/preferences.gd")
 
 ## Only the events of one kind: `impact` is the bottom of a stroke, `stroke` its close.
@@ -248,6 +249,82 @@ func run() -> void:
 		and (slow_impacts[0] as THRUST_STATE.StrokeEvent).tier == "soft",
 		"a slow full-depth arrival still plaps soft at the bottom")
 
+	# The contact window is a tiny floating-point tolerance around the deepest point: it admits a
+	# residue gap and still rejects a real shortfall.
+	var near_contact := THRUST_STATE.new()
+	near_contact.frame(0.2, "bed")
+	var contact_reach := near_contact.reach()
+	var inside_hits: Array = []
+	near_contact.move(1.0 - THRUST_STATE.CONTACT_GAP_M * 0.5 / contact_reach, 0.0)
+	for event: THRUST_STATE.StrokeEvent in near_contact.move(-0.1, 0.1):
+		if event.kind == "impact":
+			inside_hits.append(event)
+	check(inside_hits.size() == 1
+		and (inside_hits[0] as THRUST_STATE.StrokeEvent).plap,
+		"a gap inside the floating-point contact window still plaps")
+	var short_contact := THRUST_STATE.new()
+	short_contact.frame(0.2, "bed")
+	var outside_hits: Array = []
+	short_contact.move(1.0 - THRUST_STATE.CONTACT_GAP_M * 2.0 / contact_reach, 0.0)
+	for event: THRUST_STATE.StrokeEvent in short_contact.move(-0.1, 0.1):
+		if event.kind == "impact":
+			outside_hits.append(event)
+	check(outside_hits.size() == 1
+		and not (outside_hits[0] as THRUST_STATE.StrokeEvent).plap,
+		"a gap past the floating-point contact window stays silent")
+
+	_check_auto_full_depth()
+
 	if failures == 0:
 		print("THRUST_PASS")
 	finish()
+
+
+## Feed one auto generator into the readiness depth scale and return its impact events.
+func _auto_impacts(gen: RefCounted, frames: int) -> Array[THRUST_STATE.StrokeEvent]:
+	var tracker: RefCounted = THRUST_STATE.new()
+	tracker.frame(0.2, "bed")
+	tracker.move(0.2, 0.0)
+	var impacts: Array[THRUST_STATE.StrokeEvent] = []
+	var now := 0.0
+	for _i in frames:
+		now += 1.0 / 60.0
+		var depth: float = gen.step(1.0 / 60.0)
+		var movement: float = depth - tracker.depth
+		if is_zero_approx(movement):
+			continue
+		for event: THRUST_STATE.StrokeEvent in tracker.move(movement, now):
+			if event.kind == "impact":
+				impacts.append(event)
+	return impacts
+
+
+## Auto thrust at a 100% peak must land on the exact bottom: the contact gate otherwise rejects
+## a waveform peak that falls between physics frames. A live max-depth nudge must settle there.
+func _check_auto_full_depth() -> void:
+	for shape: String in INPUT.AutoStroke.SHAPES:
+		for pace: float in [1.25, 3.75]:
+			var gen: RefCounted = INPUT.AutoStroke.new()
+			gen.reset(pace, 1.0, shape, 0.2)
+			gen.begin(0.2)
+			var impacts := _auto_impacts(gen, 240)
+			check(not impacts.is_empty(),
+				"auto %s at pace %.2f reaches an impact" % [shape, pace])
+			var bottomed := true
+			for event: THRUST_STATE.StrokeEvent in impacts:
+				bottomed = bottomed and near(event.end_depth, 1.0, 0.000001) \
+					and near(event.gap, 0.0, 0.000001) and event.plap
+			check(bottomed, "auto %s at pace %.2f lands on the full-depth plap" % [shape, pace])
+
+	for shape: String in INPUT.AutoStroke.SHAPES:
+		var gen: RefCounted = INPUT.AutoStroke.new()
+		gen.reset(1.25, 0.7, shape, 0.2)
+		gen.begin(0.2)
+		gen.nudge_depth(0.3)
+		var impacts := _auto_impacts(gen, 180)
+		var bottomed := false
+		for event: THRUST_STATE.StrokeEvent in impacts:
+			if near(event.end_depth, 1.0, 0.000001) \
+					and near(event.gap, 0.0, 0.000001) and event.plap:
+				bottomed = true
+		check(bottomed, "nudging max depth to 100%% settles the %s auto stroke" % shape)

@@ -48,8 +48,11 @@ class AutoStroke extends RefCounted:
 	const DEPTH_MIN := 0.20
 	const DEPTH_MAX := 1.0
 	## Low-pass on the requested peak depth. The shape already eases the ends of a stroke; this only
-	## keeps a mouse depth change from stepping the current depth in one frame.
+	## keeps a mouse depth change from stepping the current depth in one frame. Once within
+	## `DEPTH_SNAP` of the target the filter lands on it, so a full-depth peak reaches the exact
+	## contact depth instead of approaching it forever.
 	const DEPTH_SMOOTH_S := 0.18
+	const DEPTH_SNAP := 0.001
 	## Phase samples used to enter a running shape at the hand's depth without a jump.
 	const PHASE_SAMPLES := 64
 	## Every supported stroke waveform.
@@ -101,10 +104,16 @@ class AutoStroke extends RefCounted:
 		if not active:
 			return _depth
 		var alpha := 1.0 - exp(-delta / maxf(DEPTH_SMOOTH_S, 0.001))
-		_low = lerpf(_low, min_depth, alpha)
-		_amplitude = lerpf(_amplitude, max_depth - min_depth, alpha)
-		_phase = fposmod(_phase + pace * delta, 1.0)
-		_depth = _low + maxf(_amplitude, 0.0) * wave(shape, _phase)
+		_low = _settle(lerpf(_low, min_depth, alpha), min_depth)
+		var top := max_depth - min_depth
+		_amplitude = _settle(lerpf(_amplitude, top, alpha), top)
+		var from_phase := _phase
+		var advanced := from_phase + pace * delta
+		_phase = fposmod(advanced, 1.0)
+		var factor := wave(shape, _phase)
+		if _crosses_peak(shape, from_phase, advanced):
+			factor = 1.0
+		_depth = clampf(_low + maxf(_amplitude, 0.0) * factor, 0.0, DEPTH_MAX)
 		return _depth
 
 	func stop() -> void:
@@ -147,6 +156,32 @@ class AutoStroke extends RefCounted:
 			"hold":
 				return _hold(p)
 		return 0.5 - 0.5 * cos(TAU * p)
+
+	## The phase span where a waveform is at its top: a single-point apex has equal ends, while
+	## `hold` keeps a plateau.
+	static func _peak_span(name: String) -> Vector2:
+		match name:
+			"thrust":
+				return Vector2(0.35, 0.35)
+			"tease":
+				return Vector2(0.65, 0.65)
+			"hold":
+				return Vector2(0.30, 0.50)
+		return Vector2(0.5, 0.5)
+
+	## True when the forward phase arc from `from_phase` to `to_phase` covers the waveform's top.
+	## Sampling the top explicitly keeps a physics frame from stepping over the apex, which would
+	## leave a 100% stroke just short of the full-depth contact the body slap requires.
+	static func _crosses_peak(name: String, from_phase: float, to_phase: float) -> bool:
+		var span := _peak_span(name)
+		if to_phase - from_phase >= 1.0:
+			return true
+		if to_phase <= 1.0:
+			return to_phase >= span.x and from_phase < span.y
+		return from_phase < span.y or to_phase - 1.0 >= span.x
+
+	static func _settle(value: float, target: float) -> float:
+		return target if absf(value - target) <= DEPTH_SNAP else value
 
 	## One eased stroke. `duty` is the share of the cycle spent going in, so `thrust` drives in fast
 	## and out slow, `tease` the other way, and 0.5 is the symmetric cosine.

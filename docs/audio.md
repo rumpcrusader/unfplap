@@ -23,9 +23,9 @@ no per-handle player.
 
 The bottom of a stroke is the body slap, the bed or fabric layer and the inward slide. A plap tier
 arrives from the stroke tracker; the slap needs both a tier and a real skin gap inside the contact
-window, and a window of zero matches only full contact. The tracker picks firm or rough from the
-bottom speed; a slow arrival that still reaches full depth gets a soft tier, which plays the firm cue
-gently instead of staying silent.
+window, whose tiny tolerance only absorbs floating-point residue around full contact. The tracker
+picks firm or rough from the bottom speed; a slow arrival that still reaches full depth gets a soft
+tier, which plays the firm cue gently instead of staying silent.
 
 The bound bed decides the surface: a bed-bound act gets the bed layer, a bed-less act gets none, and
 only a couch, sofa or cloth surface adds the fabric layer. The pose view's impact profile is

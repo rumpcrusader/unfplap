@@ -153,6 +153,16 @@ func run() -> void:
 	check(int(_played(mixer).get("played", 0)) - mark == 3, "true contact plays the plap")
 	mixer.call("reset_world")
 	mark = int(_played(mixer).get("played", 0))
+	audio.impact("rough", 0.7, Vector3.ZERO, CATALOGUE.CONTACT_GAP_M, true)
+	check(int(_played(mixer).get("played", 0)) - mark == 3,
+		"a gap inside the floating-point contact window plays the plap")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
+	audio.impact("rough", 0.7, Vector3.ZERO, CATALOGUE.CONTACT_GAP_M * 2.0, true)
+	check(int(_played(mixer).get("played", 0)) - mark == 2,
+		"a gap past the floating-point contact window has no plap")
+	mixer.call("reset_world")
+	mark = int(_played(mixer).get("played", 0))
 	audio.impact("", 0.7, Vector3.ZERO, 0.0, true)
 	check(int(_played(mixer).get("played", 0)) - mark == 2, "an untiered bottom emits no plap")
 	check(CATALOGUE.cue_for_plap("soft") == CATALOGUE.Cue.PLAP_FIRM,

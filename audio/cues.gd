@@ -107,8 +107,9 @@ const CUES := {
 	},
 }
 
-## The defaulted-plap argument's contact window: his skin must reach her coat.
-const CONTACT_GAP_M := 0.0
+## The defaulted-plap argument's contact window: his skin must reach her coat. The small
+## tolerance only absorbs floating-point residue around the deepest point.
+const CONTACT_GAP_M := 0.00001
 ## The withdraw cue fires when the depth crosses back out.
 const WITHDRAW_DEPTH := 0.22
 ## Full-strength cue level is lowered by this much at strength 0.

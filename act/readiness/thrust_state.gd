@@ -9,8 +9,9 @@ const THRUST := preload("res://mods/unfplap/act/readiness/thrust.gd")
 ## The shaft length used for the depth scale when the anatomy part is not showing, so the mouse
 ## feel is the same with the anatomy off. Close to the default part's visible length.
 const NOMINAL_SHAFT_M := 0.2
-## The body slap fires only when his skin has actually reached her coat.
-const CONTACT_GAP_M := 0.0
+## The body slap fires only when his skin has actually reached her coat; the small tolerance
+## only absorbs floating-point residue around the deepest point.
+const CONTACT_GAP_M := 0.00001
 ## Strength to visual response: slow or shallow strokes stay light, hard ones saturate.
 const THRUST_IMPACT_GAIN := 2.0
 

@@ -50,7 +50,10 @@ garment setting. A caller that changes the resolution asks the node to rebuild.
 The player node owns the human part directly, with no wrapper between the two. It builds the hidden
 mesh, places and aims the part, tracks it to one target, carries the throb multiplier
 the act writes and the pelvis handshake the pose body answers, and shows or hides the part at the act
-edges. It answers the act's typed reads — the root, the tip, the shaft profile and his girth at a
+edges. Its shader palette and the Rainbow cycle read the config: the pole and tip colours are set
+from the settings, each shadow tone derives from its own colour, Rainbow advances its hue on the
+part's own visible tick, and a palette edit reaches a live part without rebuilding its mesh. It
+answers the act's typed reads — the root, the tip, the shaft profile and his girth at a
 point — and a body with no part answers the quiet zero. Outside an act, an owner's extension record
 may present the part at rest on his hips under the anatomy mode's gate (`always` shows it, `during
 act only` hides it, `never` has no part), with its own throb tick and world transform; the act

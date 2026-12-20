@@ -49,15 +49,6 @@ static func declarations() -> Array[TYPES.Declaration]:
 		"0% - same color as mare's coat, 100% - dark", ANATOMY, "Mare") \
 		.with_unit("%").with_step(1.0).with_scale(100.0).with_range(0.0, 1.0).with_slider())
 
-	## Tint of the inner folds; it is applied per material build.
-	out.append(TYPES.color("vulva_inner_color", "anatomy.vulva_inner_color", "Inner folds colour",
-		"", ANATOMY, "Mare"))
-
-	## Tint of the clitoris; the fold-colouring hack overrides both colours during
-	## missionary.
-	out.append(TYPES.color("clitoris_color", "anatomy.clitoris_color", "Clitoris colour",
-		"", ANATOMY, "Mare"))
-
 	## Patches the rig coat shader at runtime so the area under the vulva stays still and the
 	## coat spreads; off leaves the game shader untouched.
 	out.append(TYPES.flag("body_coat_deform", "features.body_coat_deform",

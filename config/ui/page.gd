@@ -2,17 +2,21 @@ extends RefCounted
 ## Draws the Unfplap settings tabs from the declarations and injects the tab into the game's page.
 ##
 ## The only file allowed to create a declaration-drawn setting widget: a row that needs one is
-## declared, never hand-built. The Characters form and the Integrations tab have their own
-## builders. The page never preloads the facade: it reads the context the service builds.
+## declared, never hand-built. The Characters form, the Color tab and the Integrations tab have
+## their own builders. The page never preloads the facade: it reads the context the service builds.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
 const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
 const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
+const COLOR_UI := preload("res://mods/unfplap/config/ui/color.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const STYLE := preload("res://world/ui/menu_style.gd")
+
+## The note a tab shows while the anatomy visibility pill is Never and its rows are dimmed.
+const ANATOMY_GATE_NOTE := "Choose During act only or Always to configure the anatomy."
 
 ## General's last player row: Enable debug governs the Debug blocks and is drawn after the tab's
 ## sections.
@@ -50,6 +54,8 @@ static var _listener := func() -> void: refresh_debug_visibility()
 static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		ctx: Dictionary, actions_builder := Callable(), debug_only := false) -> Control:
 	_context = ctx
+	if tab == TYPES.COLOR:
+		return COLOR_UI.build(list, font_size, page, ctx)
 	var player: Array[TYPES.Declaration] = []
 	var debug: Array[TYPES.Declaration] = []
 	for setting: TYPES.Declaration in decls_for(ctx, tab):
@@ -59,7 +65,6 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	if debug_only:
 		player.clear()
 	var gate: VBoxContainer = null
-	var gate_note: Label = null
 	if tab == TYPES.ANATOMY:
 		# The visibility pill stays interactive; everything it governs sits in one container.
 		for index: int in range(player.size() - 1, -1, -1):
@@ -68,17 +73,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 				player.remove_at(index)
 				WIDGETS.add_row(list, setting, font_size, page, ctx)
 				break
-		gate_note = STYLE.label(
-			"Choose During act only or Always to configure the anatomy.", "Faint",
-			font_size - 5)
-		gate_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		gate_note.visible = _anatomy_enabled() == false
-		list.add_child(gate_note)
-		gate = VBoxContainer.new()
-		gate.name = "AnatomyGateContent"
-		gate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gate.add_theme_constant_override("separation", 6)
-		list.add_child(gate)
+		gate = anatomy_gate(list, font_size, ANATOMY_GATE_NOTE)
 	_build_sections(gate if gate != null else list, tab, "", player, font_size, page, ctx)
 	var host: VBoxContainer = gate if gate != null else list
 	# Build the debug body first: a tab can carry no debug rows and only actions, and a tab with
@@ -92,7 +87,7 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	if body.get_child_count() == 0:
 		body.free()
 		if gate != null:
-			_register_anatomy_gate(gate, gate_note)
+			arm_anatomy_gate(gate)
 		return null
 	if host.get_child_count() > 0:
 		host.add_child(HSeparator.new())
@@ -111,8 +106,36 @@ static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 	debug_section.add_child(body)
 	host.add_child(debug_section)
 	if gate != null:
-		_register_anatomy_gate(gate, gate_note)
+		arm_anatomy_gate(gate)
 	return debug_section
+
+
+## Create the dimmed content container and its Never note for a tab the anatomy pill governs.
+## The caller arms it with `arm_anatomy_gate` once the content exists, so Never disables every
+## row that was built underneath.
+static func anatomy_gate(list: VBoxContainer, font_size: int, note_text: String) -> VBoxContainer:
+	var note := STYLE.label(note_text, "Faint", font_size - 5)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.visible = _anatomy_enabled() == false
+	list.add_child(note)
+	var gate := VBoxContainer.new()
+	gate.name = "AnatomyGateContent"
+	gate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gate.add_theme_constant_override("separation", 6)
+	list.add_child(gate)
+	gate.set_meta("unfplap_gate_note", note)
+	return gate
+
+
+## Register an anatomy-gated content container after its rows exist, and apply the current state.
+static func arm_anatomy_gate(gate: VBoxContainer) -> void:
+	if gate == null:
+		return
+	var stored: Variant = gate.get_meta("unfplap_gate_note", null)
+	var note: Label = null
+	if stored is Label:
+		note = stored as Label
+	_register_anatomy_gate(gate, note)
 
 
 ## The declarations of one tab, in page order.
@@ -498,6 +521,9 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 		ctx.debug_builder))
 	var anatomy_list := _settings_tab_list("Anatomy", tabs_box)
 	_collect_debug_section(build(anatomy_list, TYPES.ANATOMY, font_size, page, ctx,
+		ctx.debug_builder))
+	var color_list := _settings_tab_list("Color", tabs_box)
+	_collect_debug_section(build(color_list, TYPES.COLOR, font_size, page, ctx,
 		ctx.debug_builder))
 	var poses_list := _settings_tab_list("Poses", tabs_box)
 	_collect_debug_section(build(poses_list, TYPES.POSES, font_size, page, ctx,

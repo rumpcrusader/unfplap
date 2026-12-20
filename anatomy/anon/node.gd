@@ -8,6 +8,7 @@ const EXT := preload("res://mods/unfplap/extensions/api.gd")
 const PLAYER := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 const PERF := preload("res://mods/unfplap/shared/perf.gd")
+const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 
 ## The name the entry parents it under and the Act finds it by.
 const NODE_NAME := "UnfplapAnonAnatomy"
@@ -34,6 +35,13 @@ func _init(player: PlayerBody, extensions: EXT = null) -> void:
 
 
 func _ready() -> void:
+	CHANGE.on_changed(Callable(self, "_on_config_changed"))
+	refresh()
+
+
+## A settings edit applies live to the part this node already owns, without rebuilding its mesh;
+## a mode change drops or builds the part through the same refresh.
+func _on_config_changed() -> void:
 	refresh()
 
 
@@ -123,6 +131,7 @@ func _warm_now() -> void:
 
 ## The part is the node's own, and it dies with the node.
 func _exit_tree() -> void:
+	CHANGE.off_changed(Callable(self, "_on_config_changed"))
 	_drop_part()
 	_player = null
 

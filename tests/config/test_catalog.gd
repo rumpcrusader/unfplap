@@ -19,6 +19,7 @@ func run() -> void:
 	_check_shipped_schema()
 	_check_page_order()
 	_check_tab_placement()
+	_check_color_tab()
 	_check_groups()
 	if failures == 0:
 		print("CONFIG_CATALOG_PASS")
@@ -43,8 +44,8 @@ func _check_field_parity() -> void:
 		declared[setting.name] = true
 		paths[setting.path] = true
 		check(fields.has(setting.name), "declaration %s has a field" % setting.name)
-		check(setting.tab in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
-			TYPES.INTEGRATIONS], "declaration %s names a tab" % setting.name)
+		check(setting.tab in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES,
+			TYPES.WORLD, TYPES.INTEGRATIONS], "declaration %s names a tab" % setting.name)
 		check(not setting.label.is_empty(), "declaration %s has a label" % setting.name)
 	for name: String in fields:
 		check(declared.has(name), "field %s has a declaration" % name)
@@ -101,10 +102,16 @@ func _check_shipped_schema() -> void:
 ## The catalogue's page order: every tab has rows and a declaration keeps its tab.
 func _check_page_order() -> void:
 	var tabs: Dictionary = {}
+	var order: Array[String] = []
 	for setting: TYPES.Declaration in C._decl_order:
 		tabs[setting.tab] = int(tabs.get(setting.tab, 0)) + 1
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD, TYPES.INTEGRATIONS]:
+		if not order.has(setting.tab):
+			order.append(setting.tab)
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD,
+			TYPES.INTEGRATIONS]:
 		check(int(tabs.get(tab, 0)) > 0, "%s tab has settings" % tab)
+	check_eq(order, [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD,
+		TYPES.INTEGRATIONS], "the catalogue keeps the panel tab order")
 
 
 ## A row belongs to the tab its behaviour belongs to: pose rows to Poses, Auto Thrust to General,
@@ -147,6 +154,46 @@ func _check_tab_placement() -> void:
 	check(_decl_by_path("features.hud_readouts") != null, "a setting is reachable by path")
 
 
+## The Color tab holds the hidden hand-drawn player palette and the two mare colour rows; the
+## mare rows keep their original paths so a saved value carries over.
+func _check_color_tab() -> void:
+	var hidden := {
+		"part_color": "anatomy.part_color",
+		"part_tip_color": "anatomy.part_tip_color",
+		"part_rainbow": "anatomy.part_rainbow",
+	}
+	for name: String in hidden:
+		var row: Variant = C._decl(name)
+		check(row != null, "the Color tab declares %s" % name)
+		if row == null:
+			continue
+		var setting := row as TYPES.Declaration
+		check_eq(setting.path, hidden[name], "%s keeps its path" % name)
+		check_eq(setting.tab, TYPES.COLOR, "%s belongs to Color" % name)
+		check(bool(setting.hidden), "%s is drawn by hand" % name)
+		check(not bool(setting.debug), "%s is a player declaration" % name)
+		check(setting.group.is_empty(), "%s is ungrouped" % name)
+		check_eq(setting.kind, TYPES.KIND_FLAG if name == "part_rainbow" \
+			else TYPES.KIND_COLOR, "%s keeps its kind" % name)
+		check(setting.default != null, "%s has a shipped default" % name)
+	var moved := {
+		"vulva_inner_color": "anatomy.vulva_inner_color",
+		"clitoris_color": "anatomy.clitoris_color",
+	}
+	for name: String in moved:
+		var row: Variant = C._decl(name)
+		check(row != null, "the Color tab keeps %s" % name)
+		if row == null:
+			continue
+		var setting := row as TYPES.Declaration
+		check_eq(setting.path, moved[name], "%s keeps its saved path" % name)
+		check_eq(setting.tab, TYPES.COLOR, "%s moved to Color" % name)
+		check_eq(setting.kind, TYPES.KIND_COLOR, "%s stays a colour" % name)
+		check(not bool(setting.hidden) and not bool(setting.debug),
+			"%s is a drawn player row" % name)
+		check(setting.group.is_empty(), "%s sits without a heading" % name)
+
+
 ## A group needs at least three related settings. Fewer, and the setting belongs directly in the
 ## tab (or its Debug block) with no heading; a subgroup that small merges into its parent. A pose
 ## feature flag moved to Poses keeps its pose section. The internal face-sit pose has one tuning
@@ -155,7 +202,7 @@ const ONE_ROW_SECTIONS := ["Face-sit"]
 
 
 func _check_groups() -> void:
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD]:
 		for debug: bool in [false, true]:
 			var sections := {}
 			var subs := {}

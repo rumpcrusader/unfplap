@@ -128,6 +128,9 @@ var anatomy_fluid: bool = false
 var vulva_height: float = 0.0
 var anal_scale: float = 0.0
 var skin_tone: float = 0.0
+var part_color: Color
+var part_tip_color: Color
+var part_rainbow: bool = false
 var vulva_inner_color: Color
 var clitoris_color: Color
 var body_coat_deform: bool = false

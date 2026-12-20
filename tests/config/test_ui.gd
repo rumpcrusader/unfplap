@@ -56,6 +56,7 @@ func run() -> void:
 	_check_panels()
 	_check_pose_tab_visibility()
 	_check_anatomy_gate()
+	_check_color_gate()
 	_check_section_folding()
 	_check_native_pages_hidden()
 	_check_settings_tab_switch()
@@ -201,10 +202,10 @@ func _check_general_tail() -> void:
 func _check_panels() -> void:
 	var debug_before := C.debug_mode
 	C._set_value("debug_mode", false)
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD]:
 		_check_panel_tab(tab, false)
 	C._set_value("debug_mode", true)
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD]:
 		_check_panel_tab(tab, true)
 	C._set_value("debug_mode", debug_before)
 
@@ -238,22 +239,58 @@ func _check_anatomy_gate() -> void:
 	list.free()
 
 
-## The Poses tab is always in the bar, injected after Anatomy. Only its Debug block follows debug
-## mode; the two pose switches must stay reachable with debug off.
+## The Color tab follows the Anatomy Never gate: its player palette and mare colour rows dim and
+## disable together, with the same note the Anatomy tab shows.
+func _check_color_gate() -> void:
+	var before := C.anatomy_mode
+	C._set_value("anatomy_mode", "never")
+	var list := VBoxContainer.new()
+	SETTINGS_UI.build(list, TYPES.COLOR, 16, null, _context())
+	SETTINGS_UI.refresh_debug_visibility()
+	var gate: Variant = _find_named(list, "AnatomyGateContent")
+	check(gate is VBoxContainer, "the Color tab has a gated content container")
+	var note := _find_label_text(list, SETTINGS_UI.ANATOMY_GATE_NOTE)
+	check(note != null and note.visible, "Never shows the Color gate note")
+	if gate is VBoxContainer:
+		var content := gate as VBoxContainer
+		check(is_equal_approx(content.modulate.a, 0.75), "Never dims the Color content to 75%")
+		var preset := _find_any_button(content)
+		check(preset != null and preset.disabled, "Never disables the Color swatches")
+		var reset := _find_button_text(content, "Reset to default")
+		check(reset != null and reset.disabled, "Never disables the Color reset button")
+		C._set_value("anatomy_mode", "always")
+		SETTINGS_UI.refresh_debug_visibility()
+		check(is_equal_approx(content.modulate.a, 1.0),
+			"Act or Always restores the Color content")
+		check(preset != null and not preset.disabled,
+			"Act or Always re-enables the Color swatches")
+		check(note != null and not note.visible, "Act or Always hides the Color gate note")
+	C._set_value("anatomy_mode", before)
+	SETTINGS_UI.refresh_debug_visibility()
+	list.free()
+
+
+## The Poses tab is always in the bar, injected after Anatomy and Color. Only its Debug block
+## follows debug mode; the two pose switches must stay reachable with debug off.
 func _check_pose_tab_visibility() -> void:
 	var before := C.debug_mode
 	var tabs := TabContainer.new()
 	root.add_child(tabs)
 	SETTINGS_UI._settings_tab_list("General", tabs)
 	SETTINGS_UI._settings_tab_list("Anatomy", tabs)
+	var color_list := SETTINGS_UI._settings_tab_list("Color", tabs)
+	SETTINGS_UI.build(color_list, TYPES.COLOR, 16, null, _context())
 	var poses_list := SETTINGS_UI._settings_tab_list("Poses", tabs)
 	SETTINGS_UI.build(poses_list, TYPES.POSES, 16, null, _context())
 	SETTINGS_UI._settings_tab_list("World", tabs)
+	var color := color_list.get_parent().get_parent() as ScrollContainer
 	var poses := poses_list.get_parent().get_parent() as ScrollContainer
+	check(color != null, "the Color tab has its scroll page")
 	check(poses != null, "the Poses tab has its scroll page")
-	if poses != null:
+	if color != null and poses != null:
 		var index := poses.get_index()
-		check(index == 2, "the Poses tab sits after Anatomy")
+		check(color.get_index() == 2, "the Color tab sits after Anatomy")
+		check(index == 3, "the Poses tab sits after Color")
 		C._set_value("debug_mode", false)
 		SETTINGS_UI.refresh_debug_visibility()
 		check(not tabs.is_tab_hidden(index), "the Poses title stays with debug off")
@@ -334,7 +371,12 @@ func _check_panel_tab(tab: String, debug_on: bool) -> void:
 	if tab == TYPES.WORLD:
 		check(debug_section == null, "the World tab has no Debug block")
 	elif debug_section == null:
-		check(_decls_in(tab).is_empty(), "%s has no Debug block without debug settings" % tab)
+		var debug_rows: Array = []
+		for setting: Variant in _decls_in(tab):
+			if bool(setting.debug):
+				debug_rows.append(setting.path)
+		check(debug_rows.is_empty(),
+			"%s has no Debug block without debug settings (%s)" % [tab, str(debug_rows)])
 	else:
 		check(debug_section.visible == debug_on, "%s Debug block follows debug mode" % tab)
 		if debug_on:
@@ -409,6 +451,26 @@ func _find_button_text(node: Node, text: String) -> Button:
 		return node as Button
 	for child: Node in node.get_children():
 		var found := _find_button_text(child, text)
+		if found != null:
+			return found
+	return null
+
+
+func _find_any_button(node: Node) -> Button:
+	if node is Button:
+		return node as Button
+	for child: Node in node.get_children():
+		var found := _find_any_button(child)
+		if found != null:
+			return found
+	return null
+
+
+func _find_label_text(node: Node, text: String) -> Label:
+	if node is Label and (node as Label).text.strip_edges() == text:
+		return node as Label
+	for child: Node in node.get_children():
+		var found := _find_label_text(child, text)
 		if found != null:
 			return found
 	return null

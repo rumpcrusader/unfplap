@@ -129,6 +129,7 @@ func run() -> void:
 	_check_act()
 	_check_no_controller()
 	_check_player_node()
+	_check_config_palette()
 	if failures == 0:
 		print("ANATOMY_NODES_PASS")
 	finish()
@@ -230,6 +231,58 @@ func _check_no_controller() -> void:
 	check(node.opening_axis() == Vector3.ZERO, "a missing controller's axis is zero")
 	check(node.surface().field(8, 8, 0) == null, "a missing controller has no field")
 	node.free()
+
+
+## A config edit reaches the player node's live part without rebuilding it, and with the anatomy
+## off it builds nothing.
+func _check_config_palette() -> void:
+	var mode := C.anatomy_mode
+	var saved_pole := C.part_color
+	var saved_tip := C.part_tip_color
+	var saved_rainbow := C.part_rainbow
+	C._set_value("anatomy_mode", "never")
+	C._set_value("part_color", Color("336699"))
+	var body := PLAYER_BODY.new(_player, _player)
+	var node := ANON.new(body)
+	node.name = ANON.NODE_NAME
+	_player.add_child(node)
+	C._set_value("part_tip_color", Color("996633"))
+	check_null(node._part, "a config edit with anatomy Never builds no part")
+	C._set_value("anatomy_mode", "always")
+	node.refresh()
+	var part := node._part
+	check(part != null, "the player node creates its part for the palette check")
+	if part != null:
+		var host := Node3D.new()
+		root.add_child(host)
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = BoxMesh.new()
+		var material := ShaderMaterial.new()
+		mesh.set_surface_override_material(0, material)
+		host.add_child(mesh)
+		part.set("_mesh", mesh)
+		C._set_value("part_color", Color("112233"))
+		C._set_value("part_tip_color", Color("445566"))
+		check_same(node._part, part, "a palette edit keeps the live part")
+		var color: Variant = material.get_shader_parameter("color")
+		check(color is Color and (color as Color).is_equal_approx(Color("112233")),
+			"a live palette edit reaches the part material")
+		var tip: Variant = material.get_shader_parameter("tip_color")
+		check(tip is Color and (tip as Color).is_equal_approx(Color("445566")),
+			"a live tip edit reaches the part material")
+		var shadow: Variant = material.get_shader_parameter("shadow_color")
+		check(shadow is Color
+			and (shadow as Color).is_equal_approx(Color("112233").darkened(0.2)),
+			"a live palette edit derives the shadow tone")
+		part.set("_mesh", null)
+		root.remove_child(host)
+		host.free()
+	_player.remove_child(node)
+	node.free()
+	C._set_value("part_color", saved_pole)
+	C._set_value("part_tip_color", saved_tip)
+	C._set_value("part_rainbow", saved_rainbow)
+	C._set_value("anatomy_mode", mode)
 
 
 ## The player's node lives as the player body's child and owns its part; the mode decides whether

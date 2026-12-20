@@ -251,6 +251,137 @@ func _check_pelvis_reset() -> void:
 	part.free()
 
 
+## The shader palette reads the config fields and derives each shadow tone from its own colour;
+## a live edit paints the existing material without touching the shaping uniforms.
+func _check_palette() -> void:
+	var saved_pole := C.part_color
+	var saved_tip := C.part_tip_color
+	var saved_rainbow := C.part_rainbow
+	check_eq(C.part_color.to_html(false), "57a857", "the pole colour ships at its default")
+	check_eq(C.part_tip_color.to_html(false), "9ebd6b", "the tip colour ships at its default")
+	check(not C.part_rainbow, "Rainbow ships off")
+	var host := Node3D.new()
+	root.add_child(host)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	var material := ShaderMaterial.new()
+	mesh.set_surface_override_material(0, material)
+	host.add_child(mesh)
+	var part: Node = PLAYER_PART.new()
+	part.set("_mesh", mesh)
+	part.call("apply_live")
+	_check_palette_uniforms(material, C.part_color, C.part_tip_color, "defaults")
+	var pole := Color("336699")
+	var tip := Color("996633")
+	C._set_value("part_color", pole)
+	C._set_value("part_tip_color", tip)
+	part.call("apply_live")
+	_check_palette_uniforms(material, pole, tip, "config edit")
+	material.set_shader_parameter("bend_turn", Vector3(1.0, 2.0, 3.0))
+	part.call("_apply_palette")
+	var bend: Variant = material.get_shader_parameter("bend_turn")
+	check(bend is Vector3 and (bend as Vector3).is_equal_approx(Vector3(1.0, 2.0, 3.0)),
+		"the palette leaves the shaping uniforms alone")
+	root.remove_child(host)
+	host.free()
+	part.free()
+	C._set_value("part_color", saved_pole)
+	C._set_value("part_tip_color", saved_tip)
+	C._set_value("part_rainbow", saved_rainbow)
+
+
+## Rainbow steps the hue at its own rate from the visible part ticks, starts again at zero when
+## switched on and returns to the configured colours when switched off.
+func _check_rainbow() -> void:
+	var saved_pole := C.part_color
+	var saved_tip := C.part_tip_color
+	var saved_rainbow := C.part_rainbow
+	var host := Node3D.new()
+	root.add_child(host)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	var material := ShaderMaterial.new()
+	mesh.set_surface_override_material(0, material)
+	host.add_child(mesh)
+	var part: Node = PLAYER_PART.new()
+	part.set("_mesh", mesh)
+	var pole := Color("4080c0")
+	var tip := Color("c08040")
+	C._set_value("part_color", pole)
+	C._set_value("part_tip_color", tip)
+	C._set_value("part_rainbow", false)
+	part.call("apply_live")
+	_check_palette_uniforms(material, pole, tip, "Rainbow off")
+	C._set_value("part_rainbow", true)
+	part.call("apply_live")
+	_check_palette_uniforms(material, Color.from_hsv(0.0, 0.75, 1.0),
+		Color.from_hsv(0.08, 0.6, 1.0), "Rainbow start")
+	mesh.visible = true
+	part.call("rest_tick", 0.02)
+	part.call("rest_tick", 0.02)
+	check_approx(float(part.get("_rainbow_hue")), 0.0,
+		"Rainbow waits below its step rate", 0.00001)
+	part.call("rest_tick", 0.03)
+	var hue := 0.07 * 0.08
+	check_approx(float(part.get("_rainbow_hue")), hue,
+		"Rainbow advances its hue on its step", 0.00001)
+	_check_palette_uniforms(material, Color.from_hsv(hue, 0.75, 1.0),
+		Color.from_hsv(fposmod(hue + 0.08, 1.0), 0.6, 1.0), "Rainbow step")
+	var before_hue := float(part.get("_rainbow_hue"))
+	var before_color: Variant = material.get_shader_parameter("color")
+	mesh.visible = false
+	part.call("rest_tick", 1.0)
+	check_approx(float(part.get("_rainbow_hue")), before_hue,
+		"a hidden part does not advance Rainbow at rest", 0.00001)
+	check_eq(material.get_shader_parameter("color"), before_color,
+		"a hidden part keeps its palette colour at rest")
+	mesh.visible = true
+	part.set("_rainbow_accum", 0.0)
+	before_hue = float(part.get("_rainbow_hue"))
+	part.call("track", Vector3(0.0, 0.3, 0.2), Vector3.BACK, 0.05, 0.07)
+	var tracked_hue := fposmod(before_hue + 0.07 * 0.08, 1.0)
+	check_approx(float(part.get("_rainbow_hue")), tracked_hue,
+		"track advances Rainbow on its step", 0.00001)
+	_check_palette_uniforms(material, Color.from_hsv(tracked_hue, 0.75, 1.0),
+		Color.from_hsv(fposmod(tracked_hue + 0.08, 1.0), 0.6, 1.0), "Rainbow track")
+	mesh.visible = false
+	before_hue = float(part.get("_rainbow_hue"))
+	part.call("track", Vector3(0.0, 0.3, 0.2), Vector3.BACK, 0.05, 1.0)
+	check_approx(float(part.get("_rainbow_hue")), before_hue,
+		"a hidden part does not advance Rainbow in track", 0.00001)
+	mesh.visible = true
+	C._set_value("part_rainbow", false)
+	part.call("apply_live")
+	_check_palette_uniforms(material, pole, tip, "Rainbow off again")
+	C._set_value("part_rainbow", true)
+	part.call("apply_live")
+	_check_palette_uniforms(material, Color.from_hsv(0.0, 0.75, 1.0),
+		Color.from_hsv(0.08, 0.6, 1.0), "Rainbow restart")
+	root.remove_child(host)
+	host.free()
+	part.free()
+	C._set_value("part_color", saved_pole)
+	C._set_value("part_tip_color", saved_tip)
+	C._set_value("part_rainbow", saved_rainbow)
+
+
+func _check_palette_uniforms(material: ShaderMaterial, pole: Color, tip: Color,
+		context: String) -> void:
+	_check_material_color(material, "color", pole, "%s pole" % context)
+	_check_material_color(material, "shadow_color", pole.darkened(0.2),
+		"%s pole shadow" % context)
+	_check_material_color(material, "tip_color", tip, "%s tip" % context)
+	_check_material_color(material, "tip_shadow", tip.darkened(0.1),
+		"%s tip shadow" % context)
+
+
+func _check_material_color(material: ShaderMaterial, name: String, want: Color,
+		label: String) -> void:
+	var value: Variant = material.get_shader_parameter(name)
+	check(value is Color and (value as Color).is_equal_approx(want),
+		"%s uniform matches the colour" % label)
+
+
 ## The internal shell: a shaft radius fills and grips, the anus follows the hole mix, a no-opening
 ## frame relaxes, the wink pulse overlays the live drive and the fluid uses the old climax values.
 func _check_shell() -> void:
@@ -332,6 +463,8 @@ func run() -> void:
 	_check_normal_source()
 	_check_pitch_axis()
 	_check_pelvis_reset()
+	_check_palette()
+	_check_rainbow()
 	_check_shaft_mask()
 	_check_hole_target()
 	_check_shape_math()

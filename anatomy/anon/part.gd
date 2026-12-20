@@ -5,11 +5,6 @@ const PlayerBody := preload("res://mods/unfplap/body/player_body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 static var L := preload("res://mods/unfplap/shared/log.gd").L("anatomy/anon/part")
 
-const SKIN := Color(0.34, 0.66, 0.34)
-const SKIN_SHADE := Color(0.27, 0.54, 0.28)
-const TIP := Color(0.62, 0.74, 0.42)
-const TIP_SHADE := Color(0.46, 0.57, 0.3)
-
 const PIVOT := Vector3(0.0, 0.8226, 0.122)
 const TIP_POINT := Vector3(0.0, 0.974, 0.76)
 ## The visible glans tip sits slightly above the centre-line tip point; aim the debug point there.
@@ -43,6 +38,16 @@ const THROB_DEPTH := 0.018
 ## How far the tip rises on a beat while the shaft is out of her, as a fraction of its visible
 ## length. Full thrust fades the rise to nothing.
 const THROB_LIFT := 0.02
+## Rainbow: a full hue turn takes 1 / RAINBOW_SPEED seconds; the tip runs a little ahead of the
+## pole, and the hue only steps at RAINBOW_HZ so a slow sweep stays smooth on the Quest.
+const RAINBOW_HZ := 15.0
+const RAINBOW_SPEED := 0.08
+const RAINBOW_TIP_LEAD := 0.08
+const RAINBOW_POLE_SAT := 0.75
+const RAINBOW_TIP_SAT := 0.6
+## The shader's shadow tones are derived from the pole and tip rather than stored separately.
+const SHADOW_DARKEN := 0.2
+const TIP_SHADOW_DARKEN := 0.1
 
 const MESH_PATH := "res://mods/unfplap/assets/anatomy/anon/anon_part.scn"
 const ALBEDO_PATH := "res://mods/unfplap/assets/anatomy/anon/anon_part_albedo.png"
@@ -81,6 +86,16 @@ var _written_bend := Vector3.INF
 var _written_squish_at := -INF
 var _written_squish := -INF
 var _written_compress := INF
+## The last palette uniforms written, so a steady tick leaves the material alone.
+var _palette_ready := false
+var _written_pole := Color()
+var _written_pole_shade := Color()
+var _written_tip := Color()
+var _written_tip_shade := Color()
+## Rainbow runtime phase; it is never persisted and starts again when Rainbow is switched on.
+var _rainbow_active := false
+var _rainbow_hue := 0.0
+var _rainbow_accum := 0.0
 var _tween: Tween
 ## The player handle the part was built on, so the legs it changed are restored on the same body.
 var _body: PlayerBody = null
@@ -161,6 +176,9 @@ func _drop_mesh() -> void:
 		_tween.kill()
 		_tween = null
 	_throb_scale = 1.0
+	_rainbow_active = false
+	_rainbow_hue = 0.0
+	_rainbow_accum = 0.0
 	if _body != null:
 		_body.set_bare_legs(false)
 	_body = null
@@ -180,15 +198,12 @@ func _invalidate_shader_cache() -> void:
 	_written_squish_at = -INF
 	_written_squish = -INF
 	_written_compress = INF
+	_palette_ready = false
 
 
 func _apply_material() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://mods/unfplap/shaders/player.gdshader")
-	mat.set_shader_parameter("color", SKIN)
-	mat.set_shader_parameter("shadow_color", SKIN_SHADE)
-	mat.set_shader_parameter("tip_color", TIP)
-	mat.set_shader_parameter("tip_shadow", TIP_SHADE)
 	mat.set_shader_parameter("shaft_root", PIVOT)
 	mat.set_shader_parameter("shaft_axis", (TIP_POINT - PIVOT).normalized())
 	mat.set_shader_parameter("shaft_length", _part_length())
@@ -207,6 +222,73 @@ func _apply_material() -> void:
 	_mesh.set_surface_override_material(0, mat)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_invalidate_shader_cache()
+	_apply_palette(mat)
+
+
+## Write the four palette uniforms for a pole and a tip, skipping colours the material already
+## shows. The shadow tones are derived from the chosen colours, not stored separately.
+func _write_palette(material: ShaderMaterial, pole: Color, tip: Color) -> void:
+	var pole_shade := pole.darkened(SHADOW_DARKEN)
+	var tip_shade := tip.darkened(TIP_SHADOW_DARKEN)
+	if not _palette_ready or _written_pole != pole:
+		_written_pole = pole
+		material.set_shader_parameter("color", pole)
+	if not _palette_ready or _written_pole_shade != pole_shade:
+		_written_pole_shade = pole_shade
+		material.set_shader_parameter("shadow_color", pole_shade)
+	if not _palette_ready or _written_tip != tip:
+		_written_tip = tip
+		material.set_shader_parameter("tip_color", tip)
+	if not _palette_ready or _written_tip_shade != tip_shade:
+		_written_tip_shade = tip_shade
+		material.set_shader_parameter("tip_shadow", tip_shade)
+	_palette_ready = true
+
+
+## Apply the configured palette, or the Rainbow frame when Rainbow is on. Switching Rainbow on
+## resets the hue; switching it off puts the configured static colours back.
+func _apply_palette(material: ShaderMaterial = null) -> void:
+	if material == null:
+		if not is_instance_valid(_mesh):
+			return
+		material = _mesh.get_surface_override_material(0) as ShaderMaterial
+	if material == null:
+		return
+	if not C.part_rainbow:
+		_rainbow_active = false
+		_rainbow_accum = 0.0
+		_write_palette(material, C.part_color, C.part_tip_color)
+		return
+	if not _rainbow_active:
+		_rainbow_active = true
+		_rainbow_hue = 0.0
+		_rainbow_accum = 0.0
+	var pole := Color.from_hsv(_rainbow_hue, RAINBOW_POLE_SAT, 1.0)
+	var tip := Color.from_hsv(fposmod(_rainbow_hue + RAINBOW_TIP_LEAD, 1.0),
+		RAINBOW_TIP_SAT, 1.0)
+	_write_palette(material, pole, tip)
+
+
+## Advance the Rainbow hue on the part's own visible tick, stepping at RAINBOW_HZ.
+func _rainbow_tick(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	if not C.part_rainbow:
+		if _rainbow_active:
+			_rainbow_active = false
+			_rainbow_accum = 0.0
+			_apply_palette()
+		return
+	if not _rainbow_active:
+		_rainbow_active = true
+		_rainbow_hue = 0.0
+		_rainbow_accum = 0.0
+	_rainbow_accum += delta
+	if _rainbow_accum < 1.0 / RAINBOW_HZ:
+		return
+	_rainbow_hue = fposmod(_rainbow_hue + _rainbow_accum * RAINBOW_SPEED, 1.0)
+	_rainbow_accum = 0.0
+	_apply_palette()
 
 
 func _apply_ready() -> void:
@@ -329,6 +411,7 @@ func _smooth_penetration(penetration_m: float, delta: float, target: Vector3) ->
 func apply_live() -> void:
 	_read_settings()
 	_load_place()
+	_apply_palette()
 	if _in_tree():
 		_apply_place()
 		_apply_girth()
@@ -339,6 +422,7 @@ func apply_live() -> void:
 func track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -> void:
 	if not _in_tree() or not _mesh.visible:
 		return
+	_rainbow_tick(delta)
 	_throb_tick(delta, penetration_m / maxf(shaft_length_m(), 0.001))
 	var shown := _smooth_penetration(penetration_m, delta, target)
 	_aim_part(target, shown)
@@ -548,6 +632,7 @@ func rest_tick(delta: float) -> void:
 	if not _in_tree() or not _mesh.visible:
 		return
 	_apply_place()
+	_rainbow_tick(delta)
 	_throb_tick(delta, 0.0)
 
 

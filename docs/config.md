@@ -38,14 +38,18 @@ declarations, the merged record and the provider result are typed.
 
 ## Panels
 
-The panel order is General, Anatomy, Poses, World, Characters and Integrations. A declaration's
-position in the catalogue is its position on the page, and a section starts where it first appears.
-Poses is injected after Anatomy and is always present: its player rows are the oral and anal
-enables, and its tuning rows live in its Debug block. Turning on Enable debug adds one collapsed
-Debug section at the end of a tab that has debug rows or debug actions, keeping the same group
-names. The Anatomy rows dim while the anatomy pill is Never. The act key is a hidden physical-key
-setting drawn by hand because a key capture is not one of the generic widgets. Each section
-remembers its open state by tab and group.
+The panel order is General, Anatomy, Color, Poses, World, Characters and Integrations. A
+declaration's position in the catalogue is its position on the page, and a section starts where it
+first appears. Poses is injected after Color and is always present: its player rows are the oral
+and anal enables, and its tuning rows live in its Debug block. Turning on Enable debug adds one
+collapsed Debug section at the end of a tab that has debug rows or debug actions, keeping the same
+group names. The Anatomy and Color tab content dims while the anatomy pill is Never. The Color tab
+holds the player part palette: Hue and Saturation pickers for the pole and tip with brightness
+locked, the preset swatches, Rainbow and Reset, stored as declared settings with the mare colour
+rows beneath. Choosing or editing a colour turns Rainbow off, and Reset returns the three player
+declarations to their shipped defaults. The act key is a hidden physical-key setting drawn by
+hand because a key capture is not one of the generic widgets. Each section remembers its open
+state by tab and group.
 
 ## Characters
 

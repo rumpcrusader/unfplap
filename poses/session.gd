@@ -349,6 +349,16 @@ func trigger_ear_twitch(impact: float) -> void:
 	_engine.trigger_ear_twitch(impact)
 
 
+## One thrust's mane spring impulse; a released pose ignores it.
+func hair_jolt(weight: float) -> void:
+	_engine.hair_jolt(weight)
+
+
+## One thrust's tail spring impulse; a released pose ignores it.
+func tail_jolt(weight: float) -> void:
+	_engine.tail_jolt(weight)
+
+
 ## The authored stance's neck midpoint, for the start's one aim measurement.
 func stance_neck_point() -> Vector3:
 	return _engine.stance_neck_point()

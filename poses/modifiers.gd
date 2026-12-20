@@ -9,6 +9,8 @@ const PRONE_SWAY := preload("res://mods/unfplap/poses/prone_sway.gd")
 const RIDE_SWAY := preload("res://mods/unfplap/poses/ride_sway.gd")
 const FACESIT_SWAY := preload("res://mods/unfplap/poses/facesit_sway.gd")
 const EAR_TWITCH := preload("res://mods/unfplap/poses/ear_twitch.gd")
+const HAIR_JOLT := preload("res://mods/unfplap/poses/hair_jolt.gd")
+const TAIL_WAVE := preload("res://mods/unfplap/poses/tail_wave.gd")
 const POSE_SPEC := preload("res://mods/unfplap/poses/pose_spec.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
@@ -16,10 +18,13 @@ const Body := preload("res://mods/unfplap/body/body.gd")
 
 const NO_OWNERS: Array[String] = []
 const MODIFIER_ORDER := ["body_sway", "prone_sway", "ride_sway", "facesit_sway", "ear_twitch",
-	"tail", "tail_lay"]
+	"tail", "tail_lay", "hair_jolt", "tail_jolt"]
 ## The pose evaluator runs at priority 5. A sway that caches a bone base or a hoof plant must see
 ## the authored pose, so it runs just after it; the hand scale (10) and tails (20) still follow.
 const AFTER_POSE_PRIORITY := 6
+## The act tail pose and lay run at 20 and Lively Manes and Tails' tail layer at 21; the tail
+## spring runs last so its bend layers on top of both.
+const TAIL_JOLT_PRIORITY := 22
 
 var _session: Variant = null
 var _tail: TAIL = null
@@ -29,6 +34,8 @@ var _prone_sway: PRONE_SWAY = null
 var _ride_sway: RIDE_SWAY = null
 var _facesit_sway: FACESIT_SWAY = null
 var _ear_twitch: EAR_TWITCH = null
+var _hair_jolt: HAIR_JOLT = null
+var _tail_jolt: TAIL_WAVE = null
 var _profiles: Dictionary = {}
 
 
@@ -85,6 +92,12 @@ func remove_extras() -> void:
 	if is_instance_valid(_ear_twitch):
 		_session._drop(_ear_twitch)
 	_ear_twitch = null
+	if is_instance_valid(_hair_jolt):
+		_session._drop(_hair_jolt)
+	_hair_jolt = null
+	if is_instance_valid(_tail_jolt):
+		_session._drop(_tail_jolt)
+	_tail_jolt = null
 
 
 ## Release the bed tail lay for a pose-start leave; the standing tail stays.
@@ -120,7 +133,6 @@ func apply_render(skeleton: Skeleton3D, family: String) -> void:
 		if is_instance_valid(_facesit_sway):
 			_facesit_sway.apply_render(skeleton)
 
-
 ## The tail handle's one write: the lift/flick weight the afterglow sets. A bed act's visible tail is
 ## the lay, which carries the same two motions, so whichever tail the profile installed takes it.
 func tail_target(value: float) -> void:
@@ -141,6 +153,18 @@ func flick(count: int) -> void:
 func thrust(weight: float) -> void:
 	if is_instance_valid(_tail):
 		_tail.thrust(weight)
+
+
+## One thrust's mane spring impulse, scaled by the caller; a profile without it ignores the call.
+func bone_jolt(weight: float) -> void:
+	if is_instance_valid(_hair_jolt):
+		_hair_jolt.thrust(weight)
+
+
+## One thrust's tail spring impulse, scaled by the caller; a profile without it ignores the call.
+func tail_jolt(weight: float) -> void:
+	if is_instance_valid(_tail_jolt):
+		_tail_jolt.thrust(weight)
 
 
 ## One thrust's ear flick; a released pose or a disabled feature ignores it.
@@ -290,6 +314,39 @@ func install_ear_twitch() -> void:
 	head.add_child(_ear_twitch)
 
 
+func install_hair_jolt() -> void:
+	var pony: Node3D = _session._pony()
+	if not is_instance_valid(pony):
+		return
+	var hair_value: Variant = pony.get("hair_skeleton")
+	var hair := hair_value as Skeleton3D
+	if hair == null:
+		return
+	_hair_jolt = HAIR_JOLT.new()
+	_hair_jolt.name = "UnfplapHairJolt"
+	_hair_jolt.process_priority = AFTER_POSE_PRIORITY
+	_hair_jolt.mare = pony
+	hair.add_child(_hair_jolt)
+
+
+func install_tail_jolt() -> void:
+	var mare := _body()
+	if mare == null:
+		return
+	var pony: Node3D = _session._pony()
+	if not is_instance_valid(pony):
+		return
+	var hair_value: Variant = pony.get("hair_skeleton")
+	var hair := hair_value as Skeleton3D
+	if hair == null:
+		return
+	_tail_jolt = TAIL_WAVE.new()
+	_tail_jolt.name = "UnfplapTailJolt"
+	_tail_jolt.process_priority = TAIL_JOLT_PRIORITY
+	_tail_jolt.mare = mare
+	hair.add_child(_tail_jolt)
+
+
 ## The owner list of an authored profile. An unknown profile is the empty set.
 func _owners(profile: String) -> Array:
 	var value: Variant = _profiles.get(profile, NO_OWNERS)
@@ -370,6 +427,24 @@ func _sync_owner(owner: String, wanted: bool, retarget: bool, skeleton: Skeleton
 				_tail_lay.restore_tail()
 				_session._drop(_tail_lay)
 				_tail_lay = null
+		"hair_jolt":
+			if keep:
+				if not is_instance_valid(_hair_jolt):
+					install_hair_jolt()
+				elif retarget:
+					_hair_jolt.pose_changed(_session._view)
+			elif is_instance_valid(_hair_jolt):
+				_session._drop(_hair_jolt)
+				_hair_jolt = null
+		"tail_jolt":
+			if keep:
+				if not is_instance_valid(_tail_jolt):
+					install_tail_jolt()
+				elif retarget:
+					_tail_jolt.pose_changed(_session._view)
+			elif is_instance_valid(_tail_jolt):
+				_session._drop(_tail_jolt)
+				_tail_jolt = null
 
 
 ## The feature gate an owner installs behind. The body, prone and ride sways and the tails have none.

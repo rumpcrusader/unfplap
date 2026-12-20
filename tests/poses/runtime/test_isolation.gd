@@ -27,6 +27,7 @@ class FakeGame extends Node:
 
 class FakePony extends Node3D:
 	var skeleton: Variant = null
+	var hair_skeleton: Skeleton3D = null
 	var body_scale := 0.66
 
 
@@ -38,6 +39,7 @@ func run() -> void:
 	_check_transition_equals_fresh_face_sit()
 	_check_cowgirl_to_facesit()
 	_check_fresh_cowgirl_installs_target_only()
+	_check_no_hair_skips_jolt()
 	if failures == 0:
 		print("POSE_ISOLATION_PASS")
 	finish()
@@ -45,7 +47,7 @@ func run() -> void:
 
 ## A live missionary session on a bed: her with a body skeleton, Anon's parked avatar and the bed
 ## the pose frame is seeded from.
-func _bed_session() -> Dictionary:
+func _bed_session(with_hair := true) -> Dictionary:
 	var game := FakeGame.new()
 	root.add_child(game)
 	WORLD.bind_world(game)
@@ -71,6 +73,16 @@ func _bed_session() -> Dictionary:
 	pony.add_child(pony_skeleton)
 	pony_skeleton.add_bone("pony_hips")
 	pony.skeleton = pony_skeleton
+	if with_hair:
+		var hair := Skeleton3D.new()
+		hair.name = "HairSkeleton"
+		pony.add_child(hair)
+		var hair_chest := hair.add_bone("mChest")
+		var hair_neck := hair.add_bone("mNeck")
+		hair.set_bone_parent(hair_neck, hair_chest)
+		var hair_head := hair.add_bone("mHead")
+		hair.set_bone_parent(hair_head, hair_neck)
+		pony.hair_skeleton = hair
 	var bed := Node3D.new()
 	root.add_child(bed)
 	var bindings := BINDINGS.new()
@@ -229,6 +241,31 @@ func _check_fresh_cowgirl_installs_target_only() -> void:
 	_free_bed_session(made)
 
 
+## A pony without a hair skeleton still enters and runs without the mane or tail spring jolts; a
+## pony with hair installs the tail spring and dropping the extras removes it.
+func _check_no_hair_skips_jolt() -> void:
+	var made := _bed_session(false)
+	var session: POSES = made["session"]
+	check(session.request(CATALOG.MISSIONARY), "a pony without hair still enters missionary")
+	session.update(0.2)
+	var mods: Variant = session._engine._mods
+	check(not is_instance_valid(mods._hair_jolt),
+		"a missing hair skeleton skips the mane spring jolt safely")
+	check(not is_instance_valid(mods._tail_jolt),
+		"a missing hair skeleton skips the tail spring safely")
+	_free_bed_session(made)
+
+	var with_hair := _bed_session()
+	var hair_session: POSES = with_hair["session"]
+	check(hair_session.request(CATALOG.MISSIONARY), "a pony with hair enters missionary")
+	hair_session.update(0.2)
+	var hair_mods: Variant = hair_session._engine._mods
+	check(is_instance_valid(hair_mods._tail_jolt), "a pony with hair installs the tail spring")
+	hair_mods.remove_extras()
+	check(not is_instance_valid(hair_mods._tail_jolt), "removing extras drops the tail spring")
+	_free_bed_session(with_hair)
+
+
 ## Dirty the camera, the contact, the facing and the pose-node overlay of a live source pose.
 func _dirty(session: POSES, made: Dictionary) -> void:
 	var camera_part: CAMERA = made["bindings"].camera
@@ -259,6 +296,8 @@ func _check_profile(session: POSES, profile: String, anon_profile: String, label
 	var prone: bool = is_instance_valid(mods._prone_sway)
 	var ride: bool = is_instance_valid(mods._ride_sway)
 	var body_sway: bool = is_instance_valid(mods._body_sway)
+	var hair_jolt: bool = is_instance_valid(mods._hair_jolt)
+	var tail_jolt: bool = is_instance_valid(mods._tail_jolt)
 	var pose_node: Variant = session._engine._pose_node
 	if is_instance_valid(pose_node):
 		for node_value: Variant in [mods._body_sway, mods._prone_sway, mods._ride_sway]:
@@ -276,5 +315,7 @@ func _check_profile(session: POSES, profile: String, anon_profile: String, label
 			check(not ride and not body_sway, label)
 		_:
 			check(false, label)
+	check(hair_jolt, label + " installs the mane spring jolt")
+	check(tail_jolt, label + " installs the tail spring")
 	check_eq(str(session.act_body().node().get("anon_profile")), anon_profile,
 		label + " act body")

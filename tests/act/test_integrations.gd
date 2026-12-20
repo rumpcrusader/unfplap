@@ -9,6 +9,8 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 
@@ -16,6 +18,7 @@ static var C := preload("res://mods/unfplap/config/api.gd").CFG
 class FakePony extends Node3D:
 	var excitement: Node = null
 	var skeleton: Node = null
+	var hair_skeleton: Skeleton3D = null
 
 
 ## The game's excitement cause; its `_until` is the value the bridge writes and restores.
@@ -67,15 +70,45 @@ class FakeView extends RefCounted:
 class FakeModsHost extends Node:
 	var rows: Array[Dictionary] = []
 	var active := false
+	var active_id := KISSING.MOD_ID
+	var pack_rows_calls := 0
 
 	func pack_rows() -> Array[Dictionary]:
+		pack_rows_calls += 1
 		return rows
 
 	func is_active(id: String) -> bool:
-		return active and id == KISSING.MOD_ID
+		return active and id == active_id
 
 	func api_of(_id: String) -> int:
 		return 1
+
+
+## The pack node Lively Manes and Tails puts in the tree; the bridge calls its public force.
+class FakeLively extends Node:
+	var calls: Array = []
+	var tracked: Array = []
+	var ponies_calls := 0
+
+	func force(pony: Node, motion: String) -> bool:
+		calls.append([pony, motion])
+		return true
+
+	func ponies() -> Array:
+		ponies_calls += 1
+		return tracked
+
+
+## The pose handle the act's Lively seam asks for the mane and tail spring jolts.
+class JoltPose extends FAKE_POSE.FakePose:
+	var jolts: Array[float] = []
+	var tail_jolts: Array[float] = []
+
+	func hair_jolt(weight: float) -> void:
+		jolts.append(weight)
+
+	func tail_jolt(weight: float) -> void:
+		tail_jolts.append(weight)
 
 
 var _scene: Dictionary = {}
@@ -111,6 +144,7 @@ func teardown() -> void:
 ## The game's registry is the bridge's one enable read: the suite installs the row the loader
 ## would carry for an installed and enabled Kissing pack.
 func _set_mod_active(active: bool, version := "1.2.18") -> void:
+	_host.active_id = KISSING.MOD_ID
 	_host.active = active
 	_host.rows = []
 	if version.is_empty():
@@ -129,6 +163,7 @@ func run() -> void:
 	_check_mod_inactive()
 	_check_mod_old_version()
 	_check_feature_off()
+	_check_lively_thrust()
 	if failures == 0:
 		print("INTEGRATIONS_SERVICE_PASS")
 	finish()
@@ -198,9 +233,9 @@ func _free_scene() -> void:
 
 
 ## One integrations part bound to the scene's typed handles, as the Act node binds it.
-func _part(scene: Dictionary) -> PART:
+func _part(scene: Dictionary, pose: PT.Pose = null) -> PART:
 	var part := PART.new()
-	part.bind(scene["readiness"], scene["mare"], _hold)
+	part.bind(scene["readiness"], scene["mare"], _hold, pose)
 	return part
 
 
@@ -360,3 +395,86 @@ func _check_feature_off() -> void:
 	part.apply_live_settings()
 	check_approx(excitement._until, 0.0, "a live enable starts the flagged bridge")
 	part.reset()
+
+
+## One thrust reaches the unedited Lively pack's force and the pose's mane and tail spring jolts; the
+## debug flag and a missing pack leave all three alone.
+func _check_lively_thrust() -> void:
+	var scene := _build()
+	var pony: FakePony = scene["pony"]
+	var hair := Skeleton3D.new()
+	hair.name = "HairSkeleton"
+	pony.add_child(hair)
+	pony.hair_skeleton = hair
+	var pose := JoltPose.new()
+	var part := _part(scene, pose)
+	var previous := C.lively_manes_and_tails_thrust_jiggle
+	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
+	_set_lively_active("2.0.0")
+	var lively := FakeLively.new()
+	lively.name = "LivelyManesAndTails"
+	lively.add_to_group("lively_manes_and_tails")
+	lively.tracked = [pony]
+	root.add_child(lively)
+	var rows_before := _host.pack_rows_calls
+	var ponies_before := lively.ponies_calls
+	part.begin()
+	part.thrust(0.6)
+	check_eq(lively.calls.size(), 1, "a thrust calls the Lively pack once")
+	check_eq(lively.calls[0][1], "swish_slow", "the bridge uses the pack's medium swish")
+	check_eq(pose.jolts.size(), 1, "a thrust asks the pose for the mane spring jolt")
+	check_approx(pose.jolts[0], 0.6, "the mane spring jolt takes the thrust weight")
+	check_eq(pose.tail_jolts.size(), 1, "a thrust asks the pose for the tail spring")
+	check_approx(pose.tail_jolts[0], 0.6, "the tail spring takes the thrust weight")
+	check_eq(_host.pack_rows_calls - rows_before, 1,
+		"the first thrust reads the Lively pack gate once")
+	check_eq(lively.ponies_calls - ponies_before, 1,
+		"the first thrust resolves the Lively pony once")
+	part.thrust(0.6)
+	part.thrust(0.6)
+	check_eq(_host.pack_rows_calls - rows_before, 1,
+		"repeated thrusts reuse the Lively pack gate")
+	check_eq(lively.ponies_calls - ponies_before, 1,
+		"repeated thrusts reuse the tracked Lively pony")
+	check_eq(lively.calls.size(), 3, "every repeated thrust still reaches the pack")
+	part.apply_live_settings()
+	part.thrust(0.6)
+	check_eq(_host.pack_rows_calls - rows_before, 2,
+		"a live settings edit refreshes the Lively pack gate")
+	check_eq(lively.ponies_calls - ponies_before, 2,
+		"a live settings edit refreshes the tracked Lively pony")
+	part.reset()
+	part.thrust(0.6)
+	check_eq(_host.pack_rows_calls - rows_before, 3,
+		"reset clears the cached Lively pack gate")
+	check_eq(lively.ponies_calls - ponies_before, 3,
+		"reset clears the cached Lively pony")
+	lively.calls.clear()
+	pose.jolts.clear()
+	pose.tail_jolts.clear()
+	C._set_value("lively_manes_and_tails_thrust_jiggle", false)
+	part.thrust(0.6)
+	check_empty(lively.calls, "the debug switch stops the Lively reaction")
+	check_empty(pose.jolts, "the debug switch stops the mane spring jolt")
+	check_empty(pose.tail_jolts, "the debug switch stops the tail spring")
+	C._set_value("lively_manes_and_tails_thrust_jiggle", true)
+	lively.get_parent().remove_child(lively)
+	lively.free()
+	part.thrust(0.6)
+	check_empty(pose.jolts, "a missing Lively pack leaves the mane spring jolt alone")
+	check_empty(pose.tail_jolts, "a missing Lively pack leaves the tail spring alone")
+	C._set_value("lively_manes_and_tails_thrust_jiggle", previous)
+	_set_mod_active(false)
+
+
+## The game's registry row for the Lively pack, matching its own active id.
+func _set_lively_active(version: String, active := true) -> void:
+	_host.active_id = "lively_manes_and_tails"
+	_host.active = active
+	_host.rows = []
+	if version.is_empty():
+		return
+	_host.rows.append({
+		"ids": ["lively_manes_and_tails"], "version": version, "mounted": true,
+		"declared": {"lively_manes_and_tails": {"version": version}},
+	})

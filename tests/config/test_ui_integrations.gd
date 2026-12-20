@@ -70,6 +70,18 @@ func _check_integrations_panel() -> void:
 	check(debug_labels.has("Hull height"), "the Debug block draws the hull height row")
 	check(debug_labels.has("Min hull margin"), "the Debug block draws the min hull margin row")
 	check(debug_labels.has("Show hull"), "the Debug block draws the Show hull row")
+	check(debug_labels.has("Thrust jiggle"),
+		"the Debug block draws the Lively Manes and Tails thrust row")
+	check(debug_labels.has("Tail motion"),
+		"the Debug block draws the Lively Manes and Tails tail motion row")
+	check(debug_labels.has("Mane jolt pattern"),
+		"the Debug block draws the Lively Manes and Tails mane jolt pattern row")
+	check(debug_labels.has("Mane jolt strength"),
+		"the Debug block draws the Lively Manes and Tails mane jolt strength row")
+	check(debug_labels.has("Tail jolt strength"),
+		"the Debug block draws the Lively Manes and Tails tail jolt strength row")
+	check(debug_labels.has("Jolt duration"),
+		"the Debug block draws the Lively Manes and Tails jolt duration row")
 	debug_list.free()
 	C._set_value("debug_mode", debug_before)
 

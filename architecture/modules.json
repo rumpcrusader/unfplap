@@ -90,7 +90,8 @@
       "public": [
         "integrations/api.gd",
         "integrations/changelings_wings.gd",
-        "integrations/kissing.gd"
+        "integrations/kissing.gd",
+        "integrations/lively_manes_and_tails.gd"
       ]
     },
     {

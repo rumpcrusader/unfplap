@@ -13,6 +13,9 @@ const PROGRESS := preload("res://mods/unfplap/act/states/progress.gd")
 const T := preload("res://mods/unfplap/act/types.gd")
 const CAMERA := preload("res://mods/unfplap/act/camera/camera.gd")
 const CAMERA_VIEW := preload("res://mods/unfplap/act/camera/view.gd")
+const INTEGRATIONS := preload("res://mods/unfplap/act/integrations.gd")
+const BODY_IMPACT := preload("res://mods/unfplap/act/body/types.gd").BodyImpact
+const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 const FIXTURE := preload("res://mods/unfplap/tests/support/fakes/fake_parts_fixture.gd")
 
 const StubReadiness := FIXTURE.StubReadiness
@@ -60,6 +63,23 @@ class StubPresentation extends PRESENTATION:
 	func anatomy_react() -> void:
 		calls.append("anatomy_react")
 
+	func impact(_event: Variant) -> void:
+		calls.append("impact")
+
+
+## The integrations seam as the impact fan-out reaches it: only the thrust weight is recorded.
+class StubIntegrations extends INTEGRATIONS:
+	var weights: Array[float] = []
+
+	func _init() -> void:
+		pass
+
+	func thrust(weight: float) -> void:
+		weights.append(weight)
+		calls.append("thrust(%.2f)" % weight)
+
+	var calls: Array[String] = []
+
 
 ## The body session the progress state reads: the presentation it holds and no actions behind it.
 class StubSession extends SESSION:
@@ -106,6 +126,7 @@ class StubHands extends HANDS:
 func run() -> void:
 	_check_smack_request()
 	_check_camera_frame_fan_out()
+	_check_impact_reaches_integrations()
 	_check_progress_interrupted()
 	_check_kiss_touch()
 	if failures == 0:
@@ -177,6 +198,37 @@ func _check_camera_frame_fan_out() -> void:
 	hands.touch = ""
 	progress.call("_camera_frame", parts, 0.05)
 	check_eq(presentation.calls.size(), 2, "a spent fan-out fires nothing on the next step")
+
+
+## A non-quiet impact hands its jiggle to the integrations seam after the body impact; a quiet
+## mouth or face contact skips it.
+func _check_impact_reaches_integrations() -> void:
+	var pose := FAKE_POSE.FakePose.new()
+	pose.handle.contact_kind = "opening"
+	var presentation := StubPresentation.new()
+	var session := StubSession.new()
+	session.body_presentation = presentation
+	var integrations := StubIntegrations.new()
+	var parts := T.Parts.new()
+	parts.pose = pose
+	parts.body_session = session
+	parts.integrations = integrations
+	var progress := PROGRESS.new()
+	var event := BODY_IMPACT.new()
+	event.jiggle = 0.7
+	event.visual = 0.8
+	progress.call("_impact", parts, event)
+	check_eq(presentation.calls, ["impact"], "the body impact presents the impact")
+	check_eq(integrations.weights, [0.7], "the non-quiet impact hands its jiggle to the seam")
+	presentation.calls.clear()
+	integrations.calls.clear()
+	pose.handle.contact_kind = "face"
+	progress.call("_impact", parts, event)
+	check_eq(presentation.calls, ["impact"], "a quiet face contact still presents the body impact")
+	check_empty(integrations.calls, "a quiet face contact skips the integrations seam")
+	pose.handle.contact_kind = "mouth"
+	progress.call("_impact", parts, event)
+	check_empty(integrations.calls, "a quiet mouth contact skips the integrations seam")
 
 
 ## The interruption rule: a body with no stock affection at all is never an interruption, and a

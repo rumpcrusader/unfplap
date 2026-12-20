@@ -1,14 +1,18 @@
 extends RefCounted
 ## The act's integrations part: the one seam that calls the Kissing bridge in the act's fixed order
-## and owns the act-level Beat hold. One per act, driven by the Act's fixed step.
+## and forwards thrusts to Lively Manes and Tails. It owns the act-level Beat hold. One per act,
+## driven by the Act's fixed step.
 ##
-## The typed handles arrive once in `bind`: her stable body, the meter the bridge reads and the
-## scene lease whose Beat the bridge takes. The part never sees the Act's context.
+## The typed handles arrive once in `bind`: her stable body, the meter the bridge reads, the
+## scene lease whose Beat the bridge takes and the pose whose mane and tail springs answer the
+## thrust. The part never sees the Act's context.
 
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
+const LIVELY_MANES_AND_TAILS := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
+const PT := preload("res://mods/unfplap/poses/types.gd")
 
 ## Her stable body handle: the bridge resolves its nodes through it.
 var _mare: BODY = null
@@ -16,7 +20,10 @@ var _mare: BODY = null
 var _readiness: READINESS = null
 ## The scene lease whose Beat the bridge takes and gives back.
 var _hold: HOLD = null
+## The pose whose mane and tail springs answer a thrust for Lively's reactions.
+var _pose: PT.Pose = null
 var _bridge := KISSING.new()
+var _lively_manes_and_tails := LIVELY_MANES_AND_TAILS.new()
 var _frame := KISSING.Frame.new()
 var _begun := false
 var _active := false
@@ -26,10 +33,11 @@ var _afterglow := false
 
 ## Bind the act's typed handles once, before `begin`. A missing meter or lease is a quiet no-op
 ## row, not a refused start.
-func bind(readiness: READINESS, mare: BODY, hold: HOLD) -> void:
+func bind(readiness: READINESS, mare: BODY, hold: HOLD, pose: PT.Pose = null) -> void:
 	_readiness = readiness
 	_mare = mare
 	_hold = hold
+	_pose = pose
 
 
 ## Start the bridge for a new act. Idempotent.
@@ -38,6 +46,7 @@ func begin() -> void:
 		return
 	_begun = true
 	_afterglow = false
+	_lively_manes_and_tails.refresh()
 	if _mare == null or not KISSING.compatible():
 		return
 	_start()
@@ -64,10 +73,25 @@ func afterglow() -> void:
 	_bridge.afterglow()
 
 
+## One thrust's Lively reaction: the pack's existing tail motion and the act's mane and tail
+## spring jolts layered on the current pose. All stay gated by the integration bridge's own pack
+## and debug checks.
+func thrust(weight: float) -> void:
+	if _mare == null or not _mare.live():
+		return
+	var hair := _mare.hair_skeleton()
+	if hair == null:
+		return
+	if _lively_manes_and_tails.thrust(hair, weight) and _pose != null:
+		_pose.hair_jolt(weight)
+		_pose.tail_jolt(weight)
+
+
 ## Re-read the mod state and the feature flag, and start or stop the bridge live.
 func apply_live_settings() -> void:
 	if not _begun:
 		return
+	_lively_manes_and_tails.refresh()
 	if _mare == null:
 		return
 	var wanted := KISSING.compatible()
@@ -79,6 +103,7 @@ func apply_live_settings() -> void:
 
 ## Restore every saved value, give the Beat back and forget the act. Idempotent.
 func reset() -> void:
+	_lively_manes_and_tails.clear()
 	if not _begun and not _held:
 		return
 	_stop()

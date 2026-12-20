@@ -82,6 +82,12 @@
 		"act_key": 54.0
 	},
 	"debug": {
+		"lively_manes_and_tails_thrust_duration": 2.0,
+		"lively_manes_and_tails_thrust_jiggle": true,
+		"lively_manes_and_tails_thrust_mane_pattern": "edge_sway",
+		"lively_manes_and_tails_thrust_mane_strength": 10.0,
+		"lively_manes_and_tails_thrust_motion": "auto",
+		"lively_manes_and_tails_thrust_tail_strength": 0.5,
 		"pantyhose_hull_height": 128.0,
 		"pantyhose_hull_margin_mm": 4.0,
 		"pantyhose_hull_min_margin_mm": 4.0,

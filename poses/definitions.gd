@@ -23,10 +23,10 @@ const NO_SCENE := {
 const NO_START := {"setup": ""}
 
 const MODIFIER_PROFILES := {
-	"missionary": ["prone_sway", "tail_lay"],
-	"standing": ["body_sway", "ear_twitch", "tail"],
-	"facesit": ["facesit_sway", "tail"],
-	"cowgirl": ["ride_sway", "tail"],
+	"missionary": ["prone_sway", "tail_lay", "hair_jolt", "tail_jolt"],
+	"standing": ["body_sway", "ear_twitch", "tail", "hair_jolt", "tail_jolt"],
+	"facesit": ["facesit_sway", "tail", "hair_jolt", "tail_jolt"],
+	"cowgirl": ["ride_sway", "tail", "hair_jolt", "tail_jolt"],
 }
 
 static var _rows: Dictionary = {}

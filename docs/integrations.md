@@ -11,7 +11,7 @@ The catalog is the single source for the tab: a mod's identity, the version it w
 and its feature names. A verified version is the oldest installed version its bridge runs with; a
 newer version of the same pack runs as well, and the tab still reports neither the installed
 version nor a mismatch. Each section is collapsible, and the tab's one Debug block carries the
-garment field rows.
+garment field rows and the Lively Manes and Tails controls.
 
 Every optional bridge reads the registry's stable pack rows and runs only while its pack is active
 at a readable version no older than the verified one. A missing, switched-off, older or unreadable
@@ -29,10 +29,12 @@ wrote. It also owns the policy that turns the act's readiness into Kissing's lev
 The Beat hold belongs to the act: the seam takes the shared act-level excitement hold when the
 bridge starts and gives it back on stop or reset, so the kiss and the act can hold it together and
 only the last release restores the original pause. The bridge only says that it wants the hold.
+The seam also forwards every non-quiet thrust to the Lively Manes and Tails bridge.
 
-The Kissing bridge and the changeling wing helper are the service's public per-act extension:
-the act composes them, while their own field names, node lookups and restores stay private. A future
-per-act integration is another bridge and one call in the same seam, not a catalog row.
+The Kissing bridge, the changeling wing helper and the Lively Manes and Tails bridge are the
+service's public per-act extension: the act composes them, while their own field names, node
+lookups and restores stay private. A future per-act integration is another bridge and one call in
+the same seam, not a catalog row.
 
 ## Kissing
 
@@ -50,6 +52,20 @@ The optional fidgets stay suppressed through the act because they move the skele
 planted hoof; her climax restores them for its duration and they are suppressed again afterwards.
 The horn, wing and earth-pony tail/ear families are the reactions in scope, and the act's own wing
 controller creates the open-wing node the shiver needs.
+
+## Lively Manes and Tails
+
+The Lively Manes and Tails bridge drives the pack's reactions through an act without editing the
+pack. On each non-quiet thrust it asks the pack's existing forced tail motion to swish and fires
+the act's own mane and tail springs, which bend their chains progressively from the planted root
+toward the tips and carry displacement from one thrust into the next while the body's neck and
+head stay still. The tail spring runs after the act's tail pose and the pack's tail layer, so it
+composes with the standing aside or bed lay; quiet mouth and face contacts skip the reactions. The
+bridge runs only while the pack is active at its verified build with its mane setting on, the act
+has a live body and the debug thrust switch is on, and debug controls tune the pack motion choice,
+mane bend pattern and the springs' strength and duration. A missing, older or switched-off pack
+leaves the reactions alone. The bridge writes nothing to the pack and has nothing to restore at
+act end.
 
 ## Pantyhose and Panties
 

@@ -9,6 +9,9 @@ const BODY_SWAY := preload("res://mods/unfplap/poses/body_sway.gd")
 const PRONE_SWAY := preload("res://mods/unfplap/poses/prone_sway.gd")
 const RIDE_SWAY := preload("res://mods/unfplap/poses/ride_sway.gd")
 const FACESIT_SWAY := preload("res://mods/unfplap/poses/facesit_sway.gd")
+const HAIR_JOLT := preload("res://mods/unfplap/poses/hair_jolt.gd")
+const TAIL_WAVE := preload("res://mods/unfplap/poses/tail_wave.gd")
+const BODY := preload("res://mods/unfplap/body/body.gd")
 const RECIPE := preload("res://mods/unfplap/poses/defs/standing.gd")
 const RIG := preload("res://mods/unfplap/body/pose_rig.gd")
 const VIEW := preload("res://mods/unfplap/shared/pose_view.gd")
@@ -28,6 +31,12 @@ class FakeReadiness extends READINESS:
 
 	func depth() -> float:
 		return depth_value
+
+
+## A pony node carrying the skeletons the tail view resolves the visible tail chain from.
+class FakeTailPony extends Node3D:
+	var skeleton: Variant = null
+	var hair_skeleton: Variant = null
 
 
 ## The live anatomy node as the ride reads it: a visible shaft and an opening without a shell
@@ -73,6 +82,9 @@ func run() -> void:
 	_check_prone_sway()
 	_check_ride_sway()
 	_check_facesit_sway()
+	_check_hair_jolt()
+	_check_tail_wave()
+	_check_tail_wave_skip()
 	_check_standing_life()
 	finish()
 
@@ -218,6 +230,348 @@ func _check_prone_sway() -> void:
 	root.remove_child(mare)
 	skeleton.free()
 	mare.free()
+
+
+## The mane spring jolt: a thrust bends Lively Manes and Tails' mane chain progressively from a
+## planted root to the tips, leaves the body's neck and head still, integrates overlapping
+## thrusts without a reset snap, follows the pattern setting, and honors live strength/duration.
+func _check_hair_jolt() -> void:
+	var mare := Node3D.new()
+	var body := Skeleton3D.new()
+	var hair := Skeleton3D.new()
+	var chain := Skeleton3D.new()
+	chain.name = "LMTMane_mane"
+	root.add_child(mare)
+	root.add_child(body)
+	root.add_child(hair)
+	hair.add_child(chain)
+	_add_rest(body, "pony_neck2", "", Vector3(0.0, 0.2, 0.0))
+	_add_rest(body, "pony_head", "pony_neck2", Vector3(0.0, 0.1, 0.0))
+	body.reset_bone_poses()
+	_add_rest(chain, "mane_0_0_0", "", Vector3.ZERO)
+	_add_rest(chain, "mane_0_0_1", "mane_0_0_0", Vector3(0.0, 0.08, 0.0))
+	_add_rest(chain, "mane_0_0_2", "mane_0_0_1", Vector3(0.0, 0.08, 0.0))
+	chain.reset_bone_poses()
+	var jolt: Variant = HAIR_JOLT.new()
+	jolt.mare = mare
+	hair.add_child(jolt)
+	var root_bone := chain.find_bone("mane_0_0_0")
+	var mid_bone := chain.find_bone("mane_0_0_1")
+	var tip_bone := chain.find_bone("mane_0_0_2")
+	var chain_base := _bone_poses(chain)
+	var base_root := chain_base[root_bone]
+	var base_mid := chain_base[mid_bone]
+	var base_tip := chain_base[tip_bone]
+	var base_tip_at := chain.get_bone_global_pose(tip_bone).origin
+	var body_poses := _bone_poses(body)
+	var strength_before := float(C.lively_manes_and_tails_thrust_mane_strength)
+	var duration_before := float(C.lively_manes_and_tails_thrust_duration)
+	var pattern_before := str(C.lively_manes_and_tails_thrust_mane_pattern)
+	C._set_value("lively_manes_and_tails_thrust_mane_strength", 1.0)
+	C._set_value("lively_manes_and_tails_thrust_duration", 1.0)
+	C._set_value("lively_manes_and_tails_thrust_mane_pattern", "edge_bounce")
+	jolt.thrust(0.8)
+	var wave := chain.get_node_or_null("UnfplapManeWave") as SkeletonModifier3D
+	check(wave != null, "a thrust attaches the wave modifier to Lively's mane chain")
+	check(wave != null and wave.process_priority > 0, "the wave runs after the chain's ManeRig")
+	if wave == null:
+		jolt.free()
+		root.remove_child(hair)
+		root.remove_child(body)
+		root.remove_child(mare)
+		hair.free()
+		body.free()
+		mare.free()
+		return
+	_restore_bones(chain, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	var mid_angle := _rotation_angle(base_mid, chain.get_bone_pose(mid_bone))
+	var tip_angle := _rotation_angle(base_tip, chain.get_bone_pose(tip_bone))
+	check(chain.get_bone_pose(root_bone).is_equal_approx(base_root),
+		"the mane chain root stays planted")
+	check(mid_angle > 0.001 and tip_angle > mid_angle,
+		"the mane edge bends more than the lower joint")
+	check(chain.get_bone_global_pose(tip_bone).origin.distance_to(base_tip_at) > 0.0001,
+		"the mane edge moves visibly")
+	check(_poses_equal(_bone_poses(body), body_poses),
+		"the mane-chain jolt leaves the body neck and head untouched")
+	check_approx(float(wave.get("_yaw_vel")), 0.0, "edge bounce has no side impulse")
+	check(float(wave.get("_pitch_vel")) != 0.0, "edge bounce drives the pitch spring")
+
+	# A second thrust while the mane edge is displaced must add an impulse, not reset the pose.
+	var before_q := (base_tip.basis.inverse() \
+		* chain.get_bone_pose(tip_bone).basis).get_rotation_quaternion()
+	jolt.thrust(0.8)
+	_restore_bones(chain, chain_base)
+	wave.call("_process_modification_with_delta", 0.001)
+	var after_q := (base_tip.basis.inverse() \
+		* chain.get_bone_pose(tip_bone).basis).get_rotation_quaternion()
+	check(before_q.angle_to(after_q) < 0.05,
+		"a second thrust continues the current pose instead of snapping")
+	check(_rotation_angle(base_tip, chain.get_bone_pose(tip_bone)) > 0.001,
+		"the mane edge stays displaced across the second thrust")
+	_restore_bones(chain, chain_base)
+	wave.call("_process_modification_with_delta", 0.8)
+	check(wave.call("is_moving"), "the spring is still moving after most of a second")
+	check(_poses_equal(_bone_poses(body), body_poses),
+		"the wave keeps the body neck and head untouched")
+
+	# Pattern choices change the direction of the impulses.
+	C._set_value("lively_manes_and_tails_thrust_mane_pattern", "edge_sway")
+	jolt.call("_push_settings")
+	wave.call("reset")
+	jolt.thrust(0.8)
+	check_approx(float(wave.get("_pitch_vel")), 0.0, "edge sway has no pitch impulse")
+	var sway_vel := float(wave.get("_yaw_vel"))
+	check(sway_vel > 0.0, "edge sway drives the yaw spring in one direction")
+	jolt.thrust(0.8)
+	check(float(wave.get("_yaw_vel")) > sway_vel, "edge sway keeps the same side on every thrust")
+	C._set_value("lively_manes_and_tails_thrust_mane_pattern", "alternate")
+	jolt.call("_push_settings")
+	wave.call("reset")
+	jolt.thrust(0.8)
+	var alternate_vel := float(wave.get("_yaw_vel"))
+	check(alternate_vel > 0.0 and float(wave.get("_pitch_vel")) > 0.0,
+		"alternate drives both spring axes")
+	jolt.thrust(0.8)
+	check(float(wave.get("_yaw_vel")) < alternate_vel,
+		"alternate flips the side on the next thrust")
+	C._set_value("lively_manes_and_tails_thrust_mane_pattern", "edge_bounce")
+	jolt.call("_push_settings")
+
+	# The live strength setting scales the spring output; the debug setting is unclamped.
+	C._set_value("lively_manes_and_tails_thrust_mane_strength", 2.0)
+	jolt.call("_push_settings")
+	check_approx(float(wave.get("gain")), 2.0, "the wave reads the live strength setting")
+	C._set_value("lively_manes_and_tails_thrust_mane_strength", 5.5)
+	jolt.call("_push_settings")
+	check_approx(float(wave.get("gain")), 5.5, "the debug strength setting is not clamped")
+	wave.call("reset")
+	_restore_bones(chain, chain_base)
+	jolt.thrust(0.8)
+	wave.call("_process_modification_with_delta", 0.04)
+	var strong_angle := _rotation_angle(base_tip, chain.get_bone_pose(tip_bone))
+	check(strong_angle > tip_angle, "a higher strength increases the jolt amplitude")
+	C._set_value("lively_manes_and_tails_thrust_mane_strength", 1.0)
+	jolt.call("_push_settings")
+
+	# The live duration setting scales the spring time, so a longer jolt outlives the shipped one.
+	C._set_value("lively_manes_and_tails_thrust_duration", 1.0)
+	wave.call("reset")
+	_restore_bones(chain, chain_base)
+	jolt.thrust(0.8)
+	wave.call("_process_modification_with_delta", 1.5)
+	check(not wave.call("is_moving"), "the shipped duration settles by the same elapsed time")
+	_restore_bones(chain, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	check(_poses_equal(_bone_poses(chain), chain_base),
+		"a settled spring leaves the chain at its ManeRig base")
+	C._set_value("lively_manes_and_tails_thrust_duration", 2.5)
+	jolt.call("_push_settings")
+	wave.call("reset")
+	_restore_bones(chain, chain_base)
+	jolt.thrust(0.8)
+	wave.call("_process_modification_with_delta", 1.5)
+	check(wave.call("is_moving"),
+		"a longer duration keeps the spring alive past the shipped wave time")
+	_restore_bones(chain, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	check(not chain.get_bone_pose(tip_bone).is_equal_approx(base_tip),
+		"the longer spring still displaces the mane edge")
+
+	# A profile change drops the running spring.
+	var view: RefCounted = VIEW.new()
+	view.family = "bed"
+	view.modifiers = {"profile": "missionary"}
+	jolt.pose_changed(view)
+	check(not wave.call("is_moving"), "a profile change drops the mane spring")
+
+	# Leaving the tree removes the wave modifier from Lively's chain.
+	jolt.thrust(0.8)
+	hair.remove_child(jolt)
+	check(not chain.has_meta(&"unfplap_mane_wave"), "tree exit releases the mane-chain claim")
+	jolt.free()
+
+	C._set_value("lively_manes_and_tails_thrust_mane_strength", strength_before)
+	C._set_value("lively_manes_and_tails_thrust_duration", duration_before)
+	C._set_value("lively_manes_and_tails_thrust_mane_pattern", pattern_before)
+	root.remove_child(hair)
+	root.remove_child(body)
+	root.remove_child(mare)
+	hair.free()
+	body.free()
+	mare.free()
+
+
+## The unfplap tail spring: a thrust bends the visible tail chain progressively from the planted
+## root to the tip, keeps overlapping thrusts continuous without a reset snap, follows the live
+## strength and duration settings, settles back onto the base tail pose, and drops its spring on a
+## profile change.
+func _check_tail_wave() -> void:
+	var pony := FakeTailPony.new()
+	var body := Skeleton3D.new()
+	body.add_bone("pony_hips")
+	var hair := Skeleton3D.new()
+	for i: int in range(1, 7):
+		var bone := hair.add_bone("mTail%d" % i)
+		if i > 1:
+			hair.set_bone_parent(bone, hair.find_bone("mTail%d" % (i - 1)))
+		var rest := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.08))
+		hair.set_bone_rest(bone, rest)
+		hair.set_bone_pose(bone, rest)
+	hair.reset_bone_poses()
+	pony.skeleton = body
+	pony.hair_skeleton = hair
+	root.add_child(pony)
+	root.add_child(hair)
+	var handle := BODY.new(pony, "tail_wave", null)
+	var wave: SkeletonModifier3D = TAIL_WAVE.new()
+	wave.mare = handle
+	wave.process_priority = 22
+	hair.add_child(wave)
+	check(wave.process_priority > 21, "the tail spring runs after the act tail and Lively's layer")
+	var root_bone := hair.find_bone("mTail1")
+	var mid_bone := hair.find_bone("mTail2")
+	var tip_bone := hair.find_bone("mTail6")
+	var chain_base := _bone_poses(hair)
+	var base_root := chain_base[root_bone]
+	var base_mid := chain_base[mid_bone]
+	var base_tip := chain_base[tip_bone]
+	var base_tip_at := hair.get_bone_global_pose(tip_bone).origin
+	var strength_before := float(C.lively_manes_and_tails_thrust_tail_strength)
+	var duration_before := float(C.lively_manes_and_tails_thrust_duration)
+	C._set_value("lively_manes_and_tails_thrust_tail_strength", 1.0)
+	C._set_value("lively_manes_and_tails_thrust_duration", 1.0)
+	wave.thrust(0.8)
+	check(float(wave.get("_pitch_vel")) > 0.0 and absf(float(wave.get("_yaw_vel"))) > 0.0,
+		"a thrust drives both the pitch and yaw tail springs")
+	_restore_bones(hair, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	var mid_angle := _rotation_angle(base_mid, hair.get_bone_pose(mid_bone))
+	var tip_angle := _rotation_angle(base_tip, hair.get_bone_pose(tip_bone))
+	check(hair.get_bone_pose(root_bone).is_equal_approx(base_root),
+		"the tail chain root stays planted")
+	check(mid_angle > 0.001 and tip_angle > mid_angle,
+		"the lower tail joint turns less than the tip")
+	check(hair.get_bone_global_pose(tip_bone).origin.distance_to(base_tip_at) > 0.0001,
+		"the tail tip moves visibly")
+
+	# A second thrust while the tail is displaced must add an impulse, not reset the pose.
+	var before_q := (base_tip.basis.inverse() \
+		* hair.get_bone_pose(tip_bone).basis).get_rotation_quaternion()
+	var pitch_before := float(wave.get("_pitch"))
+	var yaw_before := float(wave.get("_yaw"))
+	wave.thrust(0.8)
+	check_approx(float(wave.get("_pitch")), pitch_before,
+		"a second thrust keeps the current tail spring displacement")
+	check_approx(float(wave.get("_yaw")), yaw_before,
+		"a second thrust keeps the current tail yaw displacement")
+	_restore_bones(hair, chain_base)
+	wave.call("_process_modification_with_delta", 0.001)
+	var after_q := (base_tip.basis.inverse() \
+		* hair.get_bone_pose(tip_bone).basis).get_rotation_quaternion()
+	check(before_q.angle_to(after_q) < 0.05,
+		"a second thrust continues the current tail pose instead of snapping")
+	check(_rotation_angle(base_tip, hair.get_bone_pose(tip_bone)) > 0.001,
+		"the tail tip stays displaced across the second thrust")
+	_restore_bones(hair, chain_base)
+	wave.call("_process_modification_with_delta", 0.8)
+	check(wave.call("is_moving"), "the tail spring is still moving after most of a second")
+
+	# The live strength setting scales the spring output; the debug setting is unclamped.
+	C._set_value("lively_manes_and_tails_thrust_tail_strength", 2.0)
+	wave.call("reset")
+	_restore_bones(hair, chain_base)
+	wave.thrust(0.8)
+	wave.call("_process_modification_with_delta", 0.04)
+	var strong_tip := _rotation_angle(base_tip, hair.get_bone_pose(tip_bone))
+	check(strong_tip > tip_angle, "the live strength setting scales the tail spring")
+	C._set_value("lively_manes_and_tails_thrust_tail_strength", 5.5)
+	wave.call("reset")
+	_restore_bones(hair, chain_base)
+	wave.thrust(0.8)
+	wave.call("_process_modification_with_delta", 0.04)
+	var debug_tip := _rotation_angle(base_tip, hair.get_bone_pose(tip_bone))
+	check(debug_tip > strong_tip, "the debug strength setting is not clamped")
+	C._set_value("lively_manes_and_tails_thrust_tail_strength", 1.0)
+
+	# The live duration setting scales the spring time, so a longer wave outlives the shipped one.
+	C._set_value("lively_manes_and_tails_thrust_duration", 1.0)
+	wave.call("reset")
+	_restore_bones(hair, chain_base)
+	wave.thrust(0.8)
+	wave.call("_process_modification_with_delta", 1.5)
+	check(not wave.call("is_moving"), "the shipped duration settles by the same elapsed time")
+	_restore_bones(hair, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	check(_poses_equal(_bone_poses(hair), chain_base),
+		"a settled tail spring leaves the chain at its base pose")
+	C._set_value("lively_manes_and_tails_thrust_duration", 2.5)
+	wave.call("reset")
+	_restore_bones(hair, chain_base)
+	wave.thrust(0.8)
+	wave.call("_process_modification_with_delta", 1.5)
+	check(wave.call("is_moving"),
+		"a longer duration keeps the tail spring alive past the shipped wave time")
+	_restore_bones(hair, chain_base)
+	wave.call("_process_modification_with_delta", 0.04)
+	check(not hair.get_bone_pose(tip_bone).is_equal_approx(base_tip),
+		"the longer tail spring still displaces the tail tip")
+
+	# A profile change drops the running spring.
+	var view: RefCounted = VIEW.new()
+	view.family = "bed"
+	view.modifiers = {"profile": "missionary"}
+	wave.pose_changed(view)
+	check(not wave.call("is_moving"), "a profile change drops the tail spring")
+
+	C._set_value("lively_manes_and_tails_thrust_tail_strength", strength_before)
+	C._set_value("lively_manes_and_tails_thrust_duration", duration_before)
+	hair.remove_child(wave)
+	wave.free()
+	root.remove_child(hair)
+	root.remove_child(pony)
+	hair.free()
+	body.free()
+	pony.free()
+
+
+## A pony without a tail chain skips the tail spring safely, leaving the skeleton untouched.
+func _check_tail_wave_skip() -> void:
+	var pony := FakeTailPony.new()
+	var body := Skeleton3D.new()
+	body.add_bone("pony_hips")
+	var hair := Skeleton3D.new()
+	hair.add_bone("mChest")
+	hair.add_bone("mHead")
+	pony.skeleton = body
+	pony.hair_skeleton = hair
+	root.add_child(pony)
+	root.add_child(hair)
+	var handle := BODY.new(pony, "tail_wave_skip", null)
+	var wave: SkeletonModifier3D = TAIL_WAVE.new()
+	wave.mare = handle
+	hair.add_child(wave)
+	var base := _bone_poses(hair)
+	wave.thrust(0.8)
+	_restore_bones(hair, base)
+	wave.call("_process_modification_with_delta", 0.04)
+	var cached: Variant = wave.get("_bones")
+	check(cached is Array and (cached as Array).is_empty(),
+		"a missing tail chain leaves no cached tail bones")
+	check(_poses_equal(_bone_poses(hair), base),
+		"a missing tail chain leaves the skeleton untouched")
+	hair.remove_child(wave)
+	wave.free()
+	root.remove_child(hair)
+	root.remove_child(pony)
+	hair.free()
+	body.free()
+	pony.free()
+
+
+func _rotation_angle(base: Transform3D, posed: Transform3D) -> float:
+	return absf((base.basis.inverse() * posed.basis).get_rotation_quaternion().get_angle())
 
 
 ## The face-sit body sway: her pelvis carries the 5 mm lateral sway and sinks on the debug travel,

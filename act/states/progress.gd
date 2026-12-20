@@ -15,6 +15,7 @@ const PoseView := preload("res://mods/unfplap/shared/pose_view.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
 const ACT_CONTROL := preload("res://mods/unfplap/shared/act_control.gd")
+const PERF := preload("../../shared/perf.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
 ## The inner phase. The climax changes little: scoring pauses, presentation continues.
@@ -75,43 +76,74 @@ func present(dt: float, _act: T.Act, parts: T.Parts) -> void:
 func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	# Read the hold every frame, in every phase: a hold that fires during the climax is spent, so
 	# the afterglow still needs a fresh press.
+	PERF.begin("act_progress_hold")
 	var held := _take_hold(parts)
+	PERF.end("act_progress_hold")
+	PERF.begin("act_progress_pose")
 	parts.pose.tick(dt)
+	PERF.end("act_progress_pose")
 	if _take_cancel(parts):
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("act_progress_input")
 	_smack_requested = _take_input(parts, dt)
 	if _smack_requested:
 		parts.hands.set_profile(C.char(act.mare_id).raw())
+	PERF.end("act_progress_input")
+	PERF.begin("act_progress_kiss")
 	_take_kiss(parts)
+	PERF.end("act_progress_kiss")
+	PERF.begin("act_progress_readiness")
 	var events := _readiness.tick(dt, act.shaft_length, _family(parts), act.heat)
+	PERF.end("act_progress_readiness")
+	PERF.begin("act_progress_dispatch")
 	_dispatch(parts, events)
+	PERF.end("act_progress_dispatch")
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("act_progress_hold_frame")
 	_hold_frame(parts)
+	PERF.end("act_progress_hold_frame")
+	PERF.begin("act_progress_consent")
 	var consent_stop := _consent_stop(parts)
+	PERF.end("act_progress_consent")
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
+	PERF.begin("act_progress_camera")
 	_camera_frame(parts, dt)
+	PERF.end("act_progress_camera")
+	PERF.begin("act_progress_presentation")
 	_presentation(act, parts, dt)
+	PERF.end("act_progress_presentation")
+	PERF.begin("act_progress_line")
 	_line_frame(parts, dt)
+	PERF.end("act_progress_line")
+	PERF.begin("act_progress_phase")
+	var next_state: T.State = null
 	if _phase == Phase.ACTIVE:
 		if _readiness.climaxed():
 			_begin_climax(act, parts)
 		elif held and _readiness.climaxes() > 0:
-			return Afterglow.new()
+			next_state = Afterglow.new()
 	elif _advance_climax(act, parts, dt):
-		return Afterglow.new()
+		next_state = Afterglow.new()
+	PERF.end("act_progress_phase")
+	if next_state != null:
+		return next_state
+	PERF.begin("act_progress_scene")
 	var scene_ok := _scene_step(act, parts, dt)
+	PERF.end("act_progress_scene")
 	if not scene_ok:
 		return Finish.new(Types.FinishReason.EARLY)
+	PERF.begin("act_progress_present")
 	# Her lids answer the phase last, so the camera's own writers cannot beat the face.
 	if parts.external != null:
 		var face_hold := parts.external.take_face_hold()
 		if face_hold > 0.0:
 			parts.body_session.presentation().face_climax_hold(face_hold)
 	parts.body_session.presentation().present(dt, act.clock)
+	PERF.end("act_progress_present")
 	return null
 
 
@@ -237,7 +269,9 @@ func _dispatch(parts: T.Parts, events: Array) -> void:
 	for event: Variant in events:
 		if str(event.kind) != "impact":
 			continue
+		PERF.begin("act_progress_impact")
 		_impact(parts, event)
+		PERF.end("act_progress_impact")
 
 
 func _impact(parts: T.Parts, event: Variant) -> void:
@@ -253,7 +287,13 @@ func _impact(parts: T.Parts, event: Variant) -> void:
 	_hit.plap = bool(event.plap)
 	_hit.contact = contact
 	_hit.quiet = contact == "mouth" or contact == "face"
+	PERF.begin("act_progress_impact_present")
 	parts.body_session.presentation().impact(_hit)
+	PERF.end("act_progress_impact_present")
+	if not _hit.quiet and parts.integrations != null:
+		PERF.begin("act_progress_integrations_thrust")
+		parts.integrations.thrust(_hit.jiggle)
+		PERF.end("act_progress_integrations_thrust")
 
 
 ## The scene lease, kept every frame: the navigator, her attention and the face turn.

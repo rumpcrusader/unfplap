@@ -6,6 +6,7 @@ extends "res://mods/unfplap/tests/support/suite.gd"
 
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
 const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
+const LIVELY_MANES_AND_TAILS := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const IDLE_STRETCH := preload("res://mods/unfplap/debug/idle_stretch.gd")
 const INTEGRATIONS_CATALOG := preload("res://mods/unfplap/config/catalog/integrations.gd")
@@ -56,6 +57,7 @@ func run() -> void:
 	_check_pins()
 	_check_kissing()
 	_check_pantyhose()
+	_check_lively_manes_and_tails()
 	_check_changelings()
 	_check_idle_life()
 	if failures == 0:
@@ -78,8 +80,13 @@ func _check_pins() -> void:
 		"the Kissing catalog pin matches the bridge")
 	check_eq(str(versions.get("pantyhose", "")), PANTYHOSE.VERIFIED_VERSION,
 		"the Pantyhose catalog pin matches the adapter")
+	check_eq(str(versions.get("lively_manes_and_tails", "")),
+		LIVELY_MANES_AND_TAILS.VERIFIED_VERSION,
+		"the Lively Manes and Tails catalog pin matches the bridge")
 	check_eq(KISSING.VERIFIED_VERSION, "1.2.18", "the Kissing pin is the verified build")
 	check_eq(PANTYHOSE.VERIFIED_VERSION, "0.1.2", "the Pantyhose pin is the verified build")
+	check_eq(LIVELY_MANES_AND_TAILS.VERIFIED_VERSION, "2.0.0",
+		"the Lively Manes and Tails pin is the verified build")
 	check_eq(CHANGELINGS.VERIFIED_VERSION, "0.2.12",
 		"the body-change provider names its verified build")
 	check_eq(IDLE_STRETCH.VERIFIED_VERSION, "1.5.1", "the Idle Life pin is the verified build")
@@ -118,6 +125,23 @@ func _pantyhose_gate(version: String, active := true) -> bool:
 	adapter.shutdown()
 	adapter.free()
 	return open
+
+
+func _check_lively_manes_and_tails() -> void:
+	_install("lively_manes_and_tails", "1.9.9")
+	check(not LIVELY_MANES_AND_TAILS.compatible(), "an older Lively pack stays off")
+	_install("lively_manes_and_tails", "2.0.0")
+	check(LIVELY_MANES_AND_TAILS.compatible(), "the verified Lively pack runs")
+	_install("lively_manes_and_tails", "2.0.1")
+	check(LIVELY_MANES_AND_TAILS.compatible(), "a newer Lively pack keeps running")
+	_install("lively_manes_and_tails", "2.0.0", false)
+	check(not LIVELY_MANES_AND_TAILS.compatible(), "a switched-off Lively pack stays off")
+	_install("lively_manes_and_tails", "")
+	check(not LIVELY_MANES_AND_TAILS.compatible(),
+		"a Lively pack with no readable version stays off")
+	_install("lively_manes_and_tails", "dev")
+	check(not LIVELY_MANES_AND_TAILS.compatible(),
+		"a Lively pack with an unreadable version stays off")
 
 
 func _check_changelings() -> void:

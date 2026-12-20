@@ -1260,6 +1260,20 @@ func trigger_ear_twitch(impact: float) -> void:
 	_mods.ear_twitch(impact)
 
 
+## One thrust's mane spring impulse; a released pose ignores it.
+func hair_jolt(weight: float) -> void:
+	if _released:
+		return
+	_mods.bone_jolt(weight)
+
+
+## One thrust's tail spring impulse; a released pose ignores it.
+func tail_jolt(weight: float) -> void:
+	if _released:
+		return
+	_mods.tail_jolt(weight)
+
+
 ## The pose frame the live family reads: the bed frame or the ground frame.
 func follow_space(family: String) -> void:
 	if _released:

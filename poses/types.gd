@@ -363,6 +363,14 @@ class Pose extends RefCounted:
 	@abstract
 	func trigger_ear_twitch(impact: float) -> void
 
+	## One thrust's mane spring impulse; a released pose ignores it.
+	func hair_jolt(_weight: float) -> void:
+		pass
+
+	## One thrust's tail spring impulse; a released pose ignores it.
+	func tail_jolt(_weight: float) -> void:
+		pass
+
 	@abstract
 	func stance_neck_point() -> Vector3
 

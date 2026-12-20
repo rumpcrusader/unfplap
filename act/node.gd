@@ -620,8 +620,8 @@ func _build_parts() -> void:
 	_parts.readiness = Readiness.new()
 	_pose_bindings.readiness = _parts.readiness
 	_parts.camera.bind_frame(_parts.hands, _parts.input, _parts.readiness, _anatomy_stage)
-	# The bridge reads the meter and the scene lease, so it binds once both exist.
-	_parts.integrations.bind(_parts.readiness, _act.mare, _parts.hold)
+	# The bridge reads the meter, the scene lease and the pose, so it binds once all exist.
+	_parts.integrations.bind(_parts.readiness, _act.mare, _parts.hold, _parts.pose)
 	var stool_part := Stool.new()
 	stool_part.bind(_stool_service, _act.mare, _act.player, _anatomy)
 	_parts.stool = stool_part

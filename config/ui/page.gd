@@ -2,15 +2,16 @@ extends RefCounted
 ## Draws the Unfplap settings tabs from the declarations and injects the tab into the game's page.
 ##
 ## The only file allowed to create a declaration-drawn setting widget: a row that needs one is
-## declared, never hand-built. The Characters form, the Color tab and the Integrations tab have
-## their own builders. The page never preloads the facade: it reads the context the service builds.
+## declared, never hand-built. The Characters form, the preset swatches and the Integrations tab
+## have their own builders. The page never preloads the facade: it reads the context the service
+## builds.
 
 const TYPES := preload("res://mods/unfplap/config/types.gd")
 const WIDGETS := preload("res://mods/unfplap/config/ui/widgets.gd")
 const KEY_CAPTURE := preload("res://mods/unfplap/config/ui/key_capture.gd")
 const CHARACTERS_UI := preload("res://mods/unfplap/config/ui/characters.gd")
 const INTEGRATIONS_UI := preload("res://mods/unfplap/config/ui/integrations.gd")
-const COLOR_UI := preload("res://mods/unfplap/config/ui/color.gd")
+const PRESETS_UI := preload("res://mods/unfplap/config/ui/presets.gd")
 const CHANGE := preload("res://mods/unfplap/shared/config_change.gd")
 const ACT_KEYS := preload("res://mods/unfplap/shared/act_keys.gd")
 const STYLE := preload("res://world/ui/menu_style.gd")
@@ -54,8 +55,6 @@ static var _listener := func() -> void: refresh_debug_visibility()
 static func build(list: VBoxContainer, tab: String, font_size: int, page: Node,
 		ctx: Dictionary, actions_builder := Callable(), debug_only := false) -> Control:
 	_context = ctx
-	if tab == TYPES.COLOR:
-		return COLOR_UI.build(list, font_size, page, ctx)
 	var player: Array[TYPES.Declaration] = []
 	var debug: Array[TYPES.Declaration] = []
 	for setting: TYPES.Declaration in decls_for(ctx, tab):
@@ -295,6 +294,8 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		list.add_child(rows)
 		if group == TYPES.MISSIONARY_SIZE_GROUP:
 			_build_missionary_size(rows, font_size, page, ctx)
+		elif tab == TYPES.ANATOMY and prefix.is_empty() and group == "You":
+			_build_anon_rows(rows, settings, group, font_size, page, ctx)
 		else:
 			for setting: TYPES.Declaration in _settings_in(settings, group):
 				WIDGETS.add_row(rows, setting, font_size, page, ctx)
@@ -302,6 +303,34 @@ static func _build_sections(list: VBoxContainer, tab: String, prefix: String,
 		if index == 0 and list.get_child_count() > 0:
 			list.add_child(HSeparator.new())
 		WIDGETS.add_row(list, tail[index], font_size, page, ctx)
+
+
+## The Anatomy player rows draw as the generic widgets; the colour rows also clear Rainbow when
+## edited and hand the colour pickers to the preset swatches beneath them.
+static func _build_anon_rows(parent: VBoxContainer, settings: Array[TYPES.Declaration],
+		group: String, font_size: int, page: Node, ctx: Dictionary) -> void:
+	var pole_setting := decl(ctx, "part_color")
+	var tip_setting := decl(ctx, "part_tip_color")
+	var rainbow_setting := decl(ctx, "part_rainbow")
+	var pole_picker: ColorPickerButton = null
+	var tip_picker: ColorPickerButton = null
+	for setting: TYPES.Declaration in _settings_in(settings, group):
+		var control := WIDGETS.add_row(parent, setting, font_size, page, ctx)
+		if setting.name == "part_color" and control is ColorPickerButton:
+			pole_picker = control as ColorPickerButton
+			pole_picker.color_changed.connect(_clear_rainbow.bind(rainbow_setting, ctx, page))
+		elif setting.name == "part_tip_color" and control is ColorPickerButton:
+			tip_picker = control as ColorPickerButton
+			tip_picker.color_changed.connect(_clear_rainbow.bind(rainbow_setting, ctx, page))
+	if pole_picker != null and tip_picker != null:
+		PRESETS_UI.build(parent, font_size, page, ctx, pole_setting, tip_setting,
+			rainbow_setting, pole_picker, tip_picker)
+
+
+static func _clear_rainbow(_color: Color, rainbow_setting: TYPES.Declaration,
+		ctx: Dictionary, page: Node) -> void:
+	if rainbow_setting != null and rainbow_setting.get_bool():
+		WIDGETS.store(ctx, rainbow_setting, false, page)
 
 
 ## One dropdown picks which pony size's preset the geometry rows below edit; the act itself always
@@ -521,9 +550,6 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 		ctx.debug_builder))
 	var anatomy_list := _settings_tab_list("Anatomy", tabs_box)
 	_collect_debug_section(build(anatomy_list, TYPES.ANATOMY, font_size, page, ctx,
-		ctx.debug_builder))
-	var color_list := _settings_tab_list("Color", tabs_box)
-	_collect_debug_section(build(color_list, TYPES.COLOR, font_size, page, ctx,
 		ctx.debug_builder))
 	var poses_list := _settings_tab_list("Poses", tabs_box)
 	_collect_debug_section(build(poses_list, TYPES.POSES, font_size, page, ctx,

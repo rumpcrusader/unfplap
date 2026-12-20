@@ -19,7 +19,7 @@ func run() -> void:
 	_check_shipped_schema()
 	_check_page_order()
 	_check_tab_placement()
-	_check_color_tab()
+	_check_color_rows()
 	_check_groups()
 	if failures == 0:
 		print("CONFIG_CATALOG_PASS")
@@ -44,8 +44,8 @@ func _check_field_parity() -> void:
 		declared[setting.name] = true
 		paths[setting.path] = true
 		check(fields.has(setting.name), "declaration %s has a field" % setting.name)
-		check(setting.tab in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES,
-			TYPES.WORLD, TYPES.INTEGRATIONS], "declaration %s names a tab" % setting.name)
+		check(setting.tab in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
+			TYPES.INTEGRATIONS], "declaration %s names a tab" % setting.name)
 		check(not setting.label.is_empty(), "declaration %s has a label" % setting.name)
 	for name: String in fields:
 		check(declared.has(name), "field %s has a declaration" % name)
@@ -107,10 +107,10 @@ func _check_page_order() -> void:
 		tabs[setting.tab] = int(tabs.get(setting.tab, 0)) + 1
 		if not order.has(setting.tab):
 			order.append(setting.tab)
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD,
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
 			TYPES.INTEGRATIONS]:
 		check(int(tabs.get(tab, 0)) > 0, "%s tab has settings" % tab)
-	check_eq(order, [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD,
+	check_eq(order, [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD,
 		TYPES.INTEGRATIONS], "the catalogue keeps the panel tab order")
 
 
@@ -154,44 +154,43 @@ func _check_tab_placement() -> void:
 	check(_decl_by_path("features.hud_readouts") != null, "a setting is reachable by path")
 
 
-## The Color tab holds the hidden hand-drawn player palette and the two mare colour rows; the
-## mare rows keep their original paths so a saved value carries over.
-func _check_color_tab() -> void:
-	var hidden := {
-		"part_color": "anatomy.part_color",
-		"part_tip_color": "anatomy.part_tip_color",
-		"part_rainbow": "anatomy.part_rainbow",
+## The player colour settings live as ordinary rows in the Anatomy You section, and the mare colour
+## rows returned to their original Mare section and paths.
+func _check_color_rows() -> void:
+	var expected := {
+		"part_color": ["anatomy.part_color", "You", TYPES.KIND_COLOR],
+		"part_tip_color": ["anatomy.part_tip_color", "You", TYPES.KIND_COLOR],
+		"part_rainbow": ["anatomy.part_rainbow", "You", TYPES.KIND_FLAG],
+		"vulva_inner_color": ["anatomy.vulva_inner_color", "Mare", TYPES.KIND_COLOR],
+		"clitoris_color": ["anatomy.clitoris_color", "Mare", TYPES.KIND_COLOR],
 	}
-	for name: String in hidden:
+	for name: String in expected:
 		var row: Variant = C._decl(name)
-		check(row != null, "the Color tab declares %s" % name)
+		check(row != null, "the Anatomy tab declares %s" % name)
 		if row == null:
 			continue
 		var setting := row as TYPES.Declaration
-		check_eq(setting.path, hidden[name], "%s keeps its path" % name)
-		check_eq(setting.tab, TYPES.COLOR, "%s belongs to Color" % name)
-		check(bool(setting.hidden), "%s is drawn by hand" % name)
-		check(not bool(setting.debug), "%s is a player declaration" % name)
-		check(setting.group.is_empty(), "%s is ungrouped" % name)
-		check_eq(setting.kind, TYPES.KIND_FLAG if name == "part_rainbow" \
-			else TYPES.KIND_COLOR, "%s keeps its kind" % name)
-		check(setting.default != null, "%s has a shipped default" % name)
-	var moved := {
-		"vulva_inner_color": "anatomy.vulva_inner_color",
-		"clitoris_color": "anatomy.clitoris_color",
-	}
-	for name: String in moved:
-		var row: Variant = C._decl(name)
-		check(row != null, "the Color tab keeps %s" % name)
-		if row == null:
-			continue
-		var setting := row as TYPES.Declaration
-		check_eq(setting.path, moved[name], "%s keeps its saved path" % name)
-		check_eq(setting.tab, TYPES.COLOR, "%s moved to Color" % name)
-		check_eq(setting.kind, TYPES.KIND_COLOR, "%s stays a colour" % name)
+		var spec: Array = expected[name]
+		check_eq(setting.path, spec[0], "%s keeps its saved path" % name)
+		check_eq(setting.tab, TYPES.ANATOMY, "%s belongs to Anatomy" % name)
+		check_eq(setting.group, spec[1], "%s sits in its section" % name)
+		check_eq(setting.kind, spec[2], "%s keeps its kind" % name)
 		check(not bool(setting.hidden) and not bool(setting.debug),
 			"%s is a drawn player row" % name)
-		check(setting.group.is_empty(), "%s sits without a heading" % name)
+		check(setting.default != null, "%s has a shipped default" % name)
+	var names := _decls_in(TYPES.ANATOMY)
+	var mare := names.find(C._decl("skin_tone"))
+	var inner := names.find(C._decl("vulva_inner_color"))
+	var clitoris := names.find(C._decl("clitoris_color"))
+	var coat := names.find(C._decl("body_coat_deform"))
+	check(mare < inner and inner < clitoris and clitoris < coat,
+		"the mare colour rows keep their old order in Mare")
+	var throb := names.find(C._decl("part_throb"))
+	var pole := names.find(C._decl("part_color"))
+	var tip := names.find(C._decl("part_tip_color"))
+	var rainbow := names.find(C._decl("part_rainbow"))
+	check(throb < pole and pole < tip and tip < rainbow,
+		"the player colour rows follow Throb in You")
 
 
 ## A group needs at least three related settings. Fewer, and the setting belongs directly in the
@@ -202,7 +201,7 @@ const ONE_ROW_SECTIONS := ["Face-sit"]
 
 
 func _check_groups() -> void:
-	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.COLOR, TYPES.POSES, TYPES.WORLD]:
+	for tab: String in [TYPES.GENERAL, TYPES.ANATOMY, TYPES.POSES, TYPES.WORLD]:
 		for debug: bool in [false, true]:
 			var sections := {}
 			var subs := {}

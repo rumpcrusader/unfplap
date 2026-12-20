@@ -5,7 +5,6 @@ extends RefCounted
 ## The page's tabs, in panel order. A declaration names one of these as its tab.
 const GENERAL := "general"
 const ANATOMY := "anatomy"
-const COLOR := "color"
 const POSES := "poses"
 const WORLD := "world"
 const INTEGRATIONS := "integrations"

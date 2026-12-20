@@ -27,9 +27,9 @@ static func heading(text: String, font_size: int, sub: bool, open := true) -> Bu
 
 
 static func add_row(parent: VBoxContainer, setting: TYPES.Declaration, font_size: int,
-		page: Node, ctx: Dictionary) -> void:
+		page: Node, ctx: Dictionary) -> Control:
 	if setting == null:
-		return
+		return null
 	var card := PanelContainer.new()
 	var idle := row_box(page, false)
 	var hover := row_box(page, true)
@@ -60,20 +60,22 @@ static func add_row(parent: VBoxContainer, setting: TYPES.Declaration, font_size
 		var help := STYLE.label(setting.help, "Faint", font_size - 5)
 		help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		texts.add_child(help)
+	var control: Control = null
 	match setting.kind:
 		TYPES.KIND_FLAG:
-			row.add_child(check(setting, font_size, page, ctx))
+			control = check(setting, font_size, page, ctx)
 		TYPES.KIND_NUM:
-			if setting.slider:
-				row.add_child(slider(setting, font_size, page, ctx))
-			else:
-				row.add_child(spin(setting, font_size, page, ctx))
+			control = slider(setting, font_size, page, ctx) if setting.slider \
+				else spin(setting, font_size, page, ctx)
 		TYPES.KIND_CHOICE:
-			row.add_child(choice(setting, font_size, page, ctx))
+			control = choice(setting, font_size, page, ctx)
 		TYPES.KIND_COLOR:
-			row.add_child(color(setting, font_size, page, ctx))
+			control = color(setting, font_size, page, ctx)
 		TYPES.KIND_LIST:
 			add_list(block, setting, font_size, page, ctx)
+	if control != null:
+		row.add_child(control)
+	return control
 
 
 ## A row's card: the page's own idle/hover box when it exposes them (it stores both at setup),

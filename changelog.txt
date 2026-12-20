@@ -1,3 +1,9 @@
+v0.9.0
+- New: player part colours in the Anatomy tab — pick a preset or edit the pole and tip colours, with Rainbow cycling the hue live.
+- New: Lively Manes and Tails thrust reactions — each thrust swishes her tail and bends her mane and tail springs behind the Thrust jiggle switch in Integrations' Debug block, requiring Lively Manes and Tails 2.0.1.
+- Changed: changelings support is updated to 0.2.16, and Queen Chrysalis's borrowed shapes stay on the game rig meshes instead of stalling on first display.
+- Fixed: less per-frame work in the act's anatomy, pose, coat and integrations.
+
 v0.8.0
 - New: the cowgirl — she rides you
 - New: the face-sit — she sits on Anon's face

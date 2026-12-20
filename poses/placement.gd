@@ -323,7 +323,8 @@ func _place_bed() -> bool:
 	if not _bindings().player.live() or not _bindings().body.live() or _bindings().pose == null:
 		return false
 	# The start runs before the first render frame, so the body the eye comes from has to be placed
-	# here: the same render write the frame will make, on the live bed frame.
+	# here: the same render write the frame will make on the live bed frame. The write never advances
+	# the skeleton; the frame's one pass is the Act's, after its last render writer.
 	_bindings().pose.write_render_frame(_body_scale())
 	var act_body: Variant = _bindings().pose.act_body()
 	if act_body == null or not bool(act_body.live()):

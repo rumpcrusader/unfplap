@@ -66,9 +66,19 @@ func apply_base(rig, sk: Skeleton3D, weight: float, state: Dictionary) -> bool:
 		return false
 	authored.apply_pony(sk, weight, frame as Transform3D, float(state.get("body_scale", 1.0)),
 		str(state.get("size_name", "")))
-	sk.force_update_all_bone_transforms()
+	_settle_body(rig, sk)
 	_apply_difference(rig, sk, weight)
 	return true
+
+
+## Settle the global poses the live difference reads after the authored base wrote every bone. The
+## body root carries the whole stance, so its subtree is the narrow update; a rig that has not
+## cached its hips yet falls back to the whole skeleton.
+static func _settle_body(rig, sk: Skeleton3D) -> void:
+	if rig.hips >= 0:
+		sk.force_update_bone_child_transform(rig.hips)
+	else:
+		sk.force_update_all_bone_transforms()
 
 
 ## The live settings as deltas from the reference. The head is not in the asset, so it gets the
@@ -222,7 +232,7 @@ func _chin_neck(rig, sk: Skeleton3D, weight: float, chin_deg: float, neck_deg: f
 		for i: int in neck_count:
 			rig.rotate(sk, rig.neck[i], axis, -per)
 	# The head's global pose must see the neck it hangs from, before the chin is applied.
-	sk.force_update_all_bone_transforms()
+	sk.force_update_bone_child_transform(rig.neck[0])
 	var head: int = rig.neck[rig.neck.size() - 1]
 	rig.rotate(sk, head, axis, deg_to_rad(chin_deg) * weight)
 
@@ -304,7 +314,7 @@ func _rebase_glance_neck(rig, sk: Skeleton3D, amount: float) -> void:
 		var rest := sk.get_bone_rest(bone).basis.get_rotation_quaternion()
 		var current := sk.get_bone_pose_rotation(bone)
 		sk.set_bone_pose_rotation(bone, current.slerp(rest, amount))
-	sk.force_update_all_bone_transforms()
+	sk.force_update_bone_child_transform(rig.neck[0])
 
 
 ## The look passes up the frame: a small spine turn, then a larger neck turn, with the head's own

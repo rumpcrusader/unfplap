@@ -23,6 +23,11 @@ const MODE_BLEND := 1
 const ENTER_SECONDS := 0.1
 const EXIT_SECONDS := 0.4
 
+## The skeleton's physics order while the act holds its pass manual, and this node's one slot before
+## it. The base locomotion re-selects a rig mode on its own beat, so the live act re-asserts the hold
+## after every game writer and before the skeleton's own physics step.
+const HOLD_PHYSICS_PRIORITY := 1000
+
 const MISSIONARY_PATH := "poses/defs/missionary.gd"
 const COWGIRL_PATH := "poses/defs/cowgirl.gd"
 const FACESIT_PATH := "poses/defs/bed_facesit.gd"
@@ -130,6 +135,7 @@ var _diag_wrote_hips := Quaternion.IDENTITY
 func _init() -> void:
 	driver_objects[MISSIONARY_PATH] = _missionary
 	driver_objects[STANDING_PATH] = _standing
+	process_physics_priority = HOLD_PHYSICS_PRIORITY - 1
 
 
 ## The service's resolved pair, configs by reference; a same-pair call keeps the same objects.
@@ -215,6 +221,18 @@ func _cache() -> void:
 			_rig.cache_body(body, sk)
 		else:
 			_rig.cache(mare, sk)
+
+
+## Hold the skeleton's modifier pass manual one slot before its own physics step. The engine raises
+## the skeleton to `HOLD_PHYSICS_PRIORITY` for the act and restores both on release; when the base
+## rig has selected its own mode since the last render write, this disables the pass before Godot
+## can queue one, so the act's render-time advance stays the frame's only pass.
+func _physics_process(_delta: float) -> void:
+	PERF.begin("skeleton_hold")
+	var sk := get_skeleton()
+	if sk != null:
+		sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	PERF.end("skeleton_hold")
 
 
 func _process_modification_with_delta(delta: float) -> void:

@@ -99,6 +99,9 @@ class FakePose extends PT.Pose:
 	func write_render_frame(_body_scale: float) -> void:
 		pass
 
+	func advance_render(_dt: float) -> void:
+		pass
+
 	func follow_space(_family: String) -> void:
 		pass
 

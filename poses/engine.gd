@@ -99,6 +99,19 @@ var _saved_hair: Array[Transform3D] = []
 var _saved_skeleton: Skeleton3D
 var _saved_hair_skeleton: Skeleton3D
 
+## The skeleton whose modifier pass the act drives itself, the callback mode and physics order it
+## ran before the pose took it over and whether they are saved. The act advances it once per
+## displayed frame, after every writer, so the pose and the sway run once instead of the skeleton
+## also running a pass of its own and a second dirty pass behind the render write.
+var _skeleton_update: Skeleton3D = null
+var _skeleton_update_mode := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+var _skeleton_physics_priority := 0
+var _skeleton_update_saved := false
+## The rendered frame whose one skeleton advance is already queued. Godot accumulates the delta and
+## runs the modifier pass in its deferred update, so a second advance in the same frame would move
+## the pose ramp and the sway twice.
+var _advanced_frame := -1
+
 ## The Act's typed handles and scene values, filled once after the body-bound parts exist. The
 ## engine keeps no other way back to the Act: a null handle is the part this act does not run. The
 ## record is held weakly, so the engine never keeps the act graph alive after the node is freed.
@@ -296,6 +309,7 @@ func _begin(start: PT.PoseStart) -> bool:
 	# stay after the pose.
 	_pose_node.process_priority = 5
 	(skeleton as Skeleton3D).add_child(_pose_node)
+	_drive_skeleton(skeleton as Skeleton3D)
 	var family := str(_view.family)
 	if family == "bed":
 		_mods.install_prone_sway(skeleton)
@@ -948,6 +962,7 @@ func unmount_body() -> void:
 	if is_instance_valid(_pose_node):
 		_drop(_pose_node)
 	_pose_node = null
+	_restore_skeleton_update()
 	if _mods != null:
 		_mods.release()
 		_mods.remove_extras()
@@ -998,6 +1013,7 @@ func release_pose() -> void:
 	if is_instance_valid(_pose_node):
 		_drop(_pose_node)
 	_pose_node = null
+	_restore_skeleton_update()
 	_from_asset = null
 	_target_asset = null
 	_mods.release()
@@ -1027,6 +1043,7 @@ func release() -> void:
 ## the engine's own fields. The bone snapshot stays: `restore_bones()` still has to run after the
 ## flush route, and it is the only thing that clears it.
 func _release_graph() -> void:
+	_restore_skeleton_update()
 	_tail_handle._release_graph()
 	_act_body_handle._release_graph()
 	_readiness._release_graph()
@@ -1102,6 +1119,75 @@ func _apply_render(skeleton: Skeleton3D) -> void:
 		_pose_node.apply_render(skeleton)
 
 
+## Take the skeleton's modifier pass over for the act: save the mode and physics order the game runs
+## and switch to MANUAL, so the render write advances it once per displayed frame after every writer
+## instead of the skeleton also running its own process pass and a second dirty pass behind it.
+func _drive_skeleton(sk: Skeleton3D) -> void:
+	if not is_instance_valid(sk):
+		return
+	if _skeleton_update_saved and _skeleton_update == sk:
+		_hold_manual()
+		return
+	_restore_skeleton_update()
+	_skeleton_update = sk
+	_skeleton_update_mode = sk.modifier_callback_mode_process
+	_skeleton_physics_priority = sk.process_physics_priority
+	_skeleton_update_saved = true
+	_hold_manual()
+
+
+## The act's hold on the skeleton: MANUAL mode and the last physics slot, one slot after the pose
+## node's own hold. The base locomotion selects a rig mode on its own beat, so this is re-asserted
+## at every render write and the pose node re-asserts the mode just before the skeleton's step.
+func _hold_manual() -> void:
+	if not is_instance_valid(_skeleton_update):
+		return
+	_skeleton_update.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_skeleton_update.process_physics_priority = POSE.HOLD_PHYSICS_PRIORITY
+
+
+## Give the skeleton's modifier pass and physics order back to the game on the instance the pose
+## took them from. Safe to repeat, and after a body the engine no longer holds; a rebuild saves the
+## new skeleton's own values.
+func _restore_skeleton_update() -> void:
+	if _skeleton_update_saved and is_instance_valid(_skeleton_update):
+		_skeleton_update.modifier_callback_mode_process = _skeleton_update_mode
+		_skeleton_update.process_physics_priority = _skeleton_physics_priority
+	_skeleton_update_saved = false
+	_skeleton_update = null
+	_advanced_frame = -1
+
+
+## Queue this rendered frame's one modifier pass, once the Act's last render writer has run. Godot
+## accumulates the delta and runs the modifiers in its deferred update, so a second request in the
+## same process frame would move the pose ramp and the sway twice; a zero delta never advances.
+func advance_render(dt: float) -> void:
+	if _released or not is_instance_valid(_skeleton_update) or dt <= 0.0:
+		return
+	var frame := Engine.get_process_frames()
+	if frame == _advanced_frame:
+		return
+	_advanced_frame = frame
+	_hold_manual()
+	_skeleton_update.advance(dt)
+
+
+## Settle the posed bone chains the presentation reads after the render write: her body root, which
+## carries the hips, spine, neck and head, and both hand chains. The rest of the skeleton keeps the
+## pose its own last pass left.
+static func _settle_presentation(sk: Skeleton3D) -> void:
+	var hips := sk.find_bone("pony_hips")
+	if hips >= 0:
+		sk.force_update_bone_child_transform(hips)
+	var neck := sk.find_bone("pony_neck1")
+	if neck >= 0:
+		sk.force_update_bone_child_transform(neck)
+	for side: String in ["L", "R"]:
+		var upper := sk.find_bone("pony_upperArm_" + side)
+		if upper >= 0:
+			sk.force_update_bone_child_transform(upper)
+
+
 ## The authored stance's neck midpoint in world space, for the start's one aim measurement. It
 ## writes the live pose at its target amount for the read and puts the entrance amount back.
 func stance_neck_point() -> Vector3:
@@ -1130,7 +1216,9 @@ func stance_neck_point() -> Vector3:
 
 
 ## The render-time step for one frame, in order: sync the live space, place the act's own Anon
-## body, write her pose and replay the sway; the live view reads his posed head after it.
+## body, write her pose and replay the sway, settle the standing chains the presentation reads, and
+## hold the manual pass. The frame's one skeleton modifier pass is queued later, after every act
+## render writer; the live view reads his posed head after this write.
 func write_render_frame(body_scale: float) -> void:
 	if _released:
 		return
@@ -1138,6 +1226,7 @@ func write_render_frame(body_scale: float) -> void:
 	if not is_instance_valid(pony):
 		return
 	_sync_pose_live()
+	_hold_manual()
 	var family := str(_view.family)
 	if family == "standing":
 		# Same order as the bed family: sync the ground frame, write the pose after every writer of
@@ -1145,11 +1234,13 @@ func write_render_frame(body_scale: float) -> void:
 		_space.sync("ground")
 		var standing_sk: Variant = pony.get("skeleton")
 		if is_instance_valid(_pose_node) and standing_sk is Skeleton3D:
-			_apply_render(standing_sk as Skeleton3D)
-			_mods.apply_render(standing_sk as Skeleton3D, "standing")
-			# The presentation parts read bone global poses after this write; settle them now, so a
-			# live lean or glance moves the palm, kiss and anatomy touches with the rendered body.
-			(standing_sk as Skeleton3D).force_update_all_bone_transforms()
+			var standing := standing_sk as Skeleton3D
+			_apply_render(standing)
+			_mods.apply_render(standing, "standing")
+			# The presentation parts read bone global poses after this write; settle only the chains
+			# they touch, so a live lean or glance moves the palm, kiss and anatomy touches with the
+			# rendered body without a full-skeleton pass.
+			_settle_presentation(standing)
 		return
 	if family != "bed":
 		return

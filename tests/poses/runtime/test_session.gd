@@ -182,8 +182,8 @@ func _check_cowgirl_fanout() -> void:
 	_free_bed_session(made)
 
 
-## The Act's fixed step and render pass: `tick` advances the live view, and `present` writes the
-## render frame from it without rewriting the step's values.
+## The Act's fixed step and render pass: `tick` advances the live view, `present` writes the render
+## frame from it without rewriting the step's values, and the advance follows the writers.
 func _check_tick_present() -> void:
 	var made := _bed_session()
 	var session: POSES = made["session"]
@@ -192,6 +192,7 @@ func _check_tick_present() -> void:
 	check_eq(str(session.view().family), "bed", "the fixed step keeps the pose family")
 	var published := float(session.view().weight)
 	session.present()
+	session.advance_render(0.016)
 	check_approx(float(session.view().weight), published,
 		"the render pass reads the live view, not a copy")
 	_free_bed_session(made)

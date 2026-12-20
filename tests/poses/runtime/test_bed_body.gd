@@ -24,6 +24,7 @@ const PLAYER_PART := preload("res://mods/unfplap/anatomy/anon/part.gd")
 const STAGE := preload("res://mods/unfplap/act/anatomy_stage.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const PLAYER_BODY := preload("res://mods/unfplap/body/player_body.gd")
+const SKELETON_POSE := preload("res://mods/unfplap/poses/skeleton_pose.gd")
 
 const PLAYER_AT := Vector3(5.0, 0.0, 5.0)
 const PONY_AT := Vector3(2.0, 0.0, 2.0)
@@ -222,6 +223,7 @@ func _bed_body(fan_out := true) -> Dictionary:
 		"processing": avatar.is_processing(),
 		"top_level": avatar.top_level,
 		"transform": avatar.transform,
+		"skeleton_priority": pony_skeleton.process_physics_priority,
 	}
 	var bindings := _bindings_of(ctx)
 	var session: POSES = POSES.new(pony, bindings, host)
@@ -232,6 +234,7 @@ func _bed_body(fan_out := true) -> Dictionary:
 	if fan_out:
 		session.pose_changed()
 	session.write_render_frame(float(pony.body_scale))
+	session.advance_render(0.016)
 	return {
 		"session": session, "pony": pony, "player": player, "avatar": avatar,
 		"bed": bed, "host": host, "game": game, "ctx": ctx, "writers": writers,
@@ -301,6 +304,24 @@ func _check_body(made: Dictionary) -> void:
 	check(avatar.desktop_pose_driver == null, "the pose driver is detached")
 	check(not avatar.transform.is_equal_approx(made["writers"]["transform"]),
 		"the body is placed at the authored spot, not left standing")
+	var skeleton: Skeleton3D = pony.skeleton
+	check(skeleton.modifier_callback_mode_process
+		== Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
+		"the live pose drives the skeleton's modifier pass itself")
+	check(skeleton.process_physics_priority == SKELETON_POSE.HOLD_PHYSICS_PRIORITY,
+		"the held skeleton runs after every game physics writer")
+	var keeper: Node = skeleton.get_node_or_null("UnfplapPose")
+	check(keeper != null
+		and keeper.process_physics_priority == SKELETON_POSE.HOLD_PHYSICS_PRIORITY - 1,
+		"the pose node holds the pass one slot before the skeleton's own physics step")
+	# The base locomotion can select its own mode between renders; the pose node takes the pass back
+	# before the skeleton's step, without an advance.
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+	if keeper != null:
+		keeper.call("_physics_process", 0.016)
+	check(skeleton.modifier_callback_mode_process
+		== Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL,
+		"the pose node re-holds the skeleton manual before its physics step")
 
 
 ## The act gives every writer back: the parked process, IK, leg hide, pose driver, top level and
@@ -322,6 +343,12 @@ func _check_writers_restored(made: Dictionary) -> void:
 	check(avatar.top_level == bool(writers["top_level"]), "the body's top level is restored")
 	check(avatar.transform.is_equal_approx(writers["transform"]),
 		"the body's transform is restored")
+	var skeleton: Skeleton3D = (made["pony"] as Node3D).get("skeleton")
+	check(skeleton.modifier_callback_mode_process
+		== Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE,
+		"the pose release gives the skeleton's own modifier pass back")
+	check(skeleton.process_physics_priority == int(writers["skeleton_priority"]),
+		"the pose release gives the skeleton's own physics order back")
 
 
 ## The live bed framing against her real posed body: the placement puts his own body on the bed,
@@ -389,6 +416,7 @@ func _check_bed_framing() -> void:
 	var frame: Transform3D = session.view().bed_frame
 	var to_frame := frame.affine_inverse()
 	session.write_render_frame(float(pony.body_scale))
+	session.advance_render(0.016)
 	var asset: Variant = AUTHORED.new()
 	check(str(asset.call("load_file", MISSIONARY_PATH)).is_empty(),
 		"the missionary asset loads for the framing check")

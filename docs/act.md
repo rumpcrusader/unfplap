@@ -190,7 +190,9 @@ The Act node owns the frame. `T.Act` is its own data: the request, the identity,
 phase words, this step's scene reads and the one verdict. `T.Parts` is the live handle record the
 Act fills once and the states drive; a part receives its typed handles at construction or bind.
 The fixed step gives the state both, and the render pass runs the pose write, then the camera, then
-the state's own present. A part takes the values it reads as arguments and returns its own one-shot
+the state's own present, then the pose's one skeleton advance; the act holds that pass manual so
+the later presentation writes land in it. A part takes the values it reads as arguments and returns
+its own one-shot
 result; another part's values are read through the owner's typed reads, never a shared record. The
 hands package keeps its own step record for its caress, reach and smack controllers. The pose
 service gets its own bounded host record, owned by `poses`, and never reads the Act's data.

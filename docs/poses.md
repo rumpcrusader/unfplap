@@ -31,6 +31,11 @@ service for the published frame. Starting a pose constructs that pose's scope; t
 pose node, modifiers, contact driver, act-body adapter, space and placement, and its disposal is
 the one exit path.
 
+The live session owns the skeleton's modifier pass while the act presents. It holds the mare
+skeleton manual, keeps that hold in a late physics step, and queues the frame's one modifier advance
+at the end of the act render pass, after the camera and the state's own present. A bone write after
+that advance is a second pass, and the pose, sway and coat work then run twice.
+
 The Act never reads a transition document. A state asks the handle for the plan it needs, and the
 presentation parts read the published frame. Each pose and transition has its own suite directory
 under `tests/poses/`; the shared definition, asset, contact and runtime suites sit beside them.

@@ -253,7 +253,7 @@ class Pose extends RefCounted:
 	@abstract
 	func tick(dt: float) -> void
 
-	## One render frame. It reads the live view the tick settled.
+	## One render frame. It reads the live view the tick settled and writes the pose.
 	@abstract
 	func present() -> void
 
@@ -342,9 +342,14 @@ class Pose extends RefCounted:
 	@abstract
 	func restore_bones() -> void
 
-	## The render-time operations the camera and the presentation call.
+	## The render-time operations the camera and the presentation call. The write alone never
+	## advances the skeleton; the Act asks for that once every render writer has run.
 	@abstract
 	func write_render_frame(body_scale: float) -> void
+
+	## Queue this rendered frame's one skeleton modifier pass, after every act render writer.
+	@abstract
+	func advance_render(dt: float) -> void
 
 	@abstract
 	func follow_space(family: String) -> void

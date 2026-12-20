@@ -215,7 +215,7 @@ func _process(dt: float) -> void:
 	_publish_live()
 	PERF.end("act_render_publish")
 	# The render-order prefix exists once: the pose bone write, then the camera shot, then the
-	# state's own render work.
+	# state's own render work, then the frame's one skeleton advance.
 	PERF.begin("act_render_pose")
 	_parts.pose.present()
 	PERF.end("act_render_pose")
@@ -225,6 +225,11 @@ func _process(dt: float) -> void:
 	PERF.begin("act_render_state")
 	_state.present(dt, _act, _parts)
 	PERF.end("act_render_state")
+	# The pass is queued after every act render writer, so the deferred modifier run reads the pose
+	# they all left behind and the frame gets exactly one.
+	PERF.begin("act_render_advance")
+	_parts.pose.advance_render(dt)
+	PERF.end("act_render_advance")
 	PERF.end("act_render")
 
 

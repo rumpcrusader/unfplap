@@ -324,6 +324,11 @@ func write_render_frame(body_scale: float) -> void:
 	_engine.write_render_frame(body_scale)
 
 
+## Queue the frame's one skeleton modifier pass; the Act calls it after every render writer.
+func advance_render(dt: float) -> void:
+	_engine.advance_render(dt)
+
+
 ## The live pose frame the camera and hands read: the bed frame or the ground frame.
 func follow_space(family: String) -> void:
 	_engine.follow_space(family)

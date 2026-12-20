@@ -59,6 +59,8 @@ var _enabled := false
 var _hidden := true
 ## True once the signal has supplied a final (modifier-applied) pose.
 var _pose_ready := false
+## The rendered frame whose final pose the line has already read.
+var _computed_frame := -1
 
 
 func setup(pony_node: Node3D, placement_node: RefCounted) -> void:
@@ -81,6 +83,7 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 	_enabled = false
 	_hidden = true
 	_pose_ready = false
+	_computed_frame = -1
 	_reset_frames()
 
 
@@ -117,6 +120,7 @@ func clear() -> void:
 	_enabled = false
 	_hidden = true
 	_pose_ready = false
+	_computed_frame = -1
 	_frames.active = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
@@ -179,11 +183,17 @@ func tick(visible: bool) -> void:
 
 ## The skeleton's final pose, after every `SkeletonModifier3D`. Outside this signal the skeleton
 ## reports its unmodified pose, so the coat's own stretch and fidget rotations would be missed.
+## Godot restores that pose once the signal returns, so the compute runs here and now. A second
+## update in the same rendered frame reuses the result instead of rebuilding the line again.
 func _on_skeleton_updated() -> void:
 	if _hidden:
 		return
-	_compute_frames()
 	_pose_ready = true
+	var frame := Engine.get_process_frames()
+	if frame == _computed_frame:
+		return
+	_computed_frame = frame
+	_compute_frames()
 
 
 ## Skin every coat sample with its full body influence and build the line frames. The wrapper

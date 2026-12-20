@@ -15,6 +15,15 @@ class FakePlacement extends RefCounted:
 		return base
 
 
+## A line that counts the frame computes it runs, so the signal's coalescing is visible.
+class CountingLine extends "res://mods/unfplap/anatomy/mare/coat/line.gd":
+	var computes := 0
+
+	func _compute_frames_body() -> void:
+		super()
+		computes += 1
+
+
 ## A body coat the line can scan: one skinned surface with two bones, plus the skeleton.
 class FakeBody extends Node3D:
 	var skeleton: Skeleton3D
@@ -99,6 +108,33 @@ func run() -> void:
 	line.tick(true)
 	check(line.get("_sample") != sample, "a rest placement change resamples the line")
 	check(line.rebuild(), "the resampled line still builds")
+	# The signal's compute runs at once, while the skeleton still holds the modifiers' final pose;
+	# a duplicate update in the same rendered frame reuses it.
+	var counted := CountingLine.new()
+	counted.setup(pony, placement)
+	counted.set_mesh(anatomy, pony.skeleton)
+	counted.set_material(ShaderMaterial.new())
+	counted.set_enabled(true)
+	check(counted.rebuild(), "the counting line builds")
+	counted.tick(true)
+	var before := counted.computes
+	counted.call("_on_skeleton_updated")
+	check_eq(counted.computes, before + 1,
+		"the first pose signal computes the coat line immediately")
+	counted.call("_on_skeleton_updated")
+	check_eq(counted.computes, before + 1,
+		"a duplicate pose signal in the same rendered frame reuses the compute")
+	counted.clear()
+	# A pose written just before the signal must bend the line at once; a deferred compute would
+	# run after Godot restores the pre-modifier pose and leave the line where it was.
+	var probe := Vector3(0.02, 0.0, 0.0)
+	var before_pose := line.deform_point(probe)
+	pony.skeleton.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, 0.6))
+	line.call("_on_skeleton_updated")
+	var after_pose := line.deform_point(probe)
+	check(after_pose.distance_to(before_pose) > 0.0001,
+		"the coat line bends with the pose the signal reported")
+	pony.skeleton.set_bone_pose_rotation(1, Quaternion.IDENTITY)
 	line.clear()
 	anatomy.queue_free()
 	pony.queue_free()

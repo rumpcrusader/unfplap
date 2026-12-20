@@ -71,6 +71,8 @@ stage relaxes the shell with the none opening whenever nothing is thrust into it
 The body coat around her entrance follows the anatomy: it stretches as the lips part and a hole opens
 behind them. The deform belongs to the body she draws, never to a wing or the dock. The anatomy shell
 follows the drawn coat's midline, so each cross-section bends and stretches with the carried line.
+The coat line rebuilds from the skeleton's final modified pose on the first update of a rendered
+frame; a duplicate update in that frame reuses the result instead of scanning the coat again.
 
 Heat is the heat node's, pushed into the mare node: the roster wires its scheduled wink burst and its
 resting openness to the node, and anatomy neither reads Heat nor polls it. Tails is the tails

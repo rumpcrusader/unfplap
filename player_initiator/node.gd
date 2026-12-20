@@ -115,12 +115,16 @@ func _physics_process(dt: float) -> void:
 		_drop_offer()
 		_clear_hint()
 	else:
+		PERF.begin("player_offer")
 		_offer_step()
+		PERF.end("player_offer")
 		_poll_left -= dt
 		if _poll_left <= 0.0:
+			PERF.begin("player_hint")
 			_poll_left = HINT_POLL_S
 			var proposal := _target()
 			_write_hint(_hint_text_for(proposal), _hint_key_for(proposal))
+			PERF.end("player_hint")
 	PERF.end("player_physics")
 
 

@@ -16,6 +16,7 @@ const PlayerBody := preload("../body/player_body.gd")
 const Types := preload("res://mods/unfplap/shared/types.gd")
 const CATALOG := preload("res://mods/unfplap/shared/pose_catalog.gd")
 const Mares := preload("res://mods/unfplap/mares/api.gd")
+const PERF := preload("res://mods/unfplap/shared/perf.gd")
 const PLACE := preload("place.gd")
 const SENSOR := preload("sensor.gd")
 
@@ -163,7 +164,10 @@ static func _lying(mares: Mares) -> Proposal:
 static func _standing(mares: Mares) -> Proposal:
 	var view := SENSOR.view()
 	var sensor := SENSOR.new()
-	for row: Types.ActReady in sensor.fan(mares, view.eye):
+	PERF.begin("player_scan")
+	var rows := sensor.fan(mares, view.eye)
+	PERF.end("player_scan")
+	for row: Types.ActReady in rows:
 		var handle := SENSOR.handle(row)
 		if handle == null:
 			continue

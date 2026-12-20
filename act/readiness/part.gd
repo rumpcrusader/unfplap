@@ -99,6 +99,10 @@ var _impacts: Array[float] = []
 var _tolerance: TOLERANCE = null
 ## The act's stroke and penetration state. Its tracker is the only stroke authority.
 var _thrust := THRUST_STATE.new()
+## The idle return used by every route that closes no event, so a steady tick allocates nothing.
+var _empty_events: Array[THRUST_STATE.StrokeEvent] = []
+## True when a cue input changed since the last published cue; a steady tick skips the rebuild.
+var _cue_dirty := true
 
 
 ## Start one act: her stored preferences, a clean meter and the tracker at rest. No scoring yet;
@@ -146,6 +150,7 @@ func start(id: String, metrics: Types.ActMetrics) -> void:
 	_published_text = ""
 	_published_override = false
 	_cue_changed_pending = false
+	_cue_dirty = true
 	_last_stroke.clear()
 	_stroke_window.clear()
 	_impacts.clear()
@@ -164,35 +169,32 @@ func activate() -> void:
 ## His hand moved by this share of his reach. The strokes it bottomed or closed come back for the
 ## act's fan-out; the scoring, the impacts and the counters happen here.
 func thrust(move: float) -> Array[THRUST_STATE.StrokeEvent]:
-	var events: Array[THRUST_STATE.StrokeEvent] = []
 	if not _live() or is_zero_approx(move):
-		return events
-	events = _thrust.move(move, _clock)
+		return _empty_events
+	var events := _thrust.move(move, _clock)
 	_after_move(events)
-	return events
+	return _empty_events if events.is_empty() else events
 
 
 ## Put him at this physical penetration, from a hand or the anatomy bridge. Same events and same
 ## scoring as `thrust`, in metres.
 func set_penetration(meters: float) -> Array[THRUST_STATE.StrokeEvent]:
-	var events: Array[THRUST_STATE.StrokeEvent] = []
 	if not _live():
-		return events
-	events = _thrust.set_penetration(meters, _clock)
+		return _empty_events
+	var events := _thrust.set_penetration(meters, _clock)
 	_after_move(events)
-	return events
+	return _empty_events if events.is_empty() else events
 
 
 ## Hold him at this physical penetration, including the signed standoff behind her lips. Same
 ## events and scoring as a stroke, without the depth sync that would clamp the physical value to
 ## zero.
 func set_hold_penetration(meters: float) -> Array[THRUST_STATE.StrokeEvent]:
-	var events: Array[THRUST_STATE.StrokeEvent] = []
 	if not _live():
-		return events
-	events = _thrust.set_hold_penetration(meters, _clock, -ACT_CONTROL.STANDOFF_M)
+		return _empty_events
+	var events := _thrust.set_hold_penetration(meters, _clock, -ACT_CONTROL.STANDOFF_M)
 	_finish_move(events)
-	return events
+	return _empty_events if events.is_empty() else events
 
 
 ## One real touch, already applied by the hands part: `caress`, `kiss` or `smack`. A held caress
@@ -317,6 +319,7 @@ func end_climax() -> void:
 	_receptive_until = 0.0
 	_climax_signalled = false
 	_stroke_window.clear()
+	_cue_dirty = true
 
 
 ## The act is over: the meter, the input and the tracker stop, and her satisfaction drains on its
@@ -332,6 +335,7 @@ func end_act() -> void:
 	_cue_override = false
 	_overwhelmed_left = 0.0
 	_cue_until = 0.0
+	_cue_dirty = true
 	_thrust.reset()
 	_sync_scale()
 
@@ -348,30 +352,35 @@ func tick(dt: float, shaft_length: float, family: String, heat_now: bool) -> Arr
 ## The step's own work: the clock, the tolerance decay, the run-down and any stroke an idle step
 ## closed. Split out so every route through `tick` writes the frame's meter group.
 func _advance(dt: float) -> Array[THRUST_STATE.StrokeEvent]:
-	var events: Array[THRUST_STATE.StrokeEvent] = []
 	if not _started:
-		return events
+		return _empty_events
 	_clock += maxf(0.0, dt)
 	if _ended:
 		_drain(dt)
-		return events
+		return _empty_events
 	_tolerance_controller().tick(dt)
 	_sync_tolerance()
 	if not _active:
 		_sync_scale()
-		return events
+		return _empty_events
 	if not _in_climax:
 		_seconds_since_stroke = maxf(0.0, _clock - _last_stroke_at)
 		if _seconds_since_stroke > STROKE_MEMORY_S:
-			_last_intensity = ""
-			_last_pattern = ""
-			_stroke_window.clear()
+			if not _last_intensity.is_empty() or not _last_pattern.is_empty() \
+					or not _stroke_window.is_empty():
+				_last_intensity = ""
+				_last_pattern = ""
+				_stroke_window.clear()
+				_cue_dirty = true
 		if _overwhelmed_left > 0.0:
-			_overwhelmed_left = maxf(0.0, _overwhelmed_left - dt)
+			var next_overwhelmed := maxf(0.0, _overwhelmed_left - dt)
+			if next_overwhelmed != _overwhelmed_left:
+				_overwhelmed_left = next_overwhelmed
+				_cue_dirty = true
 		_sync_scale()
 	if _in_climax:
-		return events
-	events = _flush_tracker()
+		return _empty_events
+	var events := _flush_tracker()
 	_publish_cue()
 	if not _climax_signalled and _satisfaction >= PONY_CLIMAX_AT:
 		_signal_climax()
@@ -510,9 +519,11 @@ func _scoring() -> bool:
 ## A held bottom or a timed-out stroke closes here; the Act fans the batch out.
 func _flush_tracker() -> Array[THRUST_STATE.StrokeEvent]:
 	_count_rate()
-	var events: Array[THRUST_STATE.StrokeEvent] = _thrust.tick(_clock)
+	if not _thrust.tracking():
+		return _empty_events
+	var events := _thrust.tick(_clock)
 	if events.is_empty():
-		return events
+		return _empty_events
 	_after_move(events)
 	return events
 
@@ -541,6 +552,9 @@ func _note_impact() -> void:
 
 
 func _count_rate() -> void:
+	if _impacts.is_empty():
+		_rate = 0.0
+		return
 	var in_window := 0
 	for at: float in _impacts:
 		if _clock - at <= 1.0:
@@ -569,6 +583,7 @@ func _score_stroke(event: THRUST_STATE.StrokeEvent) -> void:
 	# impact value. Keeping the two axes independent lets the player choose depth and tempo.
 	_last_intensity = PREFERENCES.intensity_for_travel(event.travel)
 	_last_pattern = PREFERENCES.pattern_for(_stroke_window)
+	_cue_dirty = true
 	_score_axes()
 
 
@@ -622,10 +637,17 @@ func _write_satisfaction(value: float) -> void:
 	_satisfaction = clampf(value, 0.0, READINESS_MAX)
 	if _satisfaction > _meter.peak_satisfaction:
 		_meter.peak_satisfaction = _satisfaction
+	_cue_dirty = true
 
 
 ## Her mood and cue from the meter and the live axes; the Act hears it only when it changes.
 func _publish_cue() -> void:
+	if _cue_override and _clock >= _cue_until:
+		_cue_override = false
+		_cue_dirty = true
+	if not _cue_dirty:
+		return
+	_cue_dirty = false
 	var mood := CUE.mood_for(_satisfaction, _overwhelmed_left)
 	var override := _cue_override and _clock < _cue_until
 	var text := _cue_text
@@ -650,6 +672,7 @@ func _write_cue(text: String, seconds: float) -> void:
 	_cue_override = not text.is_empty()
 	_cue_until = _clock + maxf(0.0, seconds)
 	_cue_changed_pending = true
+	_cue_dirty = true
 
 
 func _observe_dislike(kind: String) -> void:

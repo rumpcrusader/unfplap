@@ -25,11 +25,13 @@ const MIN_WEIGHT := 0.05
 const LAYER_NAME := "LivelyManesAndTailsLayer"
 const LAYER_PRIORITY := 21
 
-var _gate_checked := false
-var _compatible := false
-var _mod_node: Node = null
-var _tracked_pony: Node = null
-var _tracked_hair: Skeleton3D = null
+## The world/settings-scoped cache shared by every act's bridge; refresh() clears it on a
+## settings edit and the integrations service clears it when a world opens or closes.
+static var _gate_checked := false
+static var _compatible := false
+static var _mod_node: Node = null
+static var _tracked_pony: Node = null
+static var _tracked_hair: Skeleton3D = null
 
 ## The pinned pack and the live pack row are one gate for every caller.
 static func compatible() -> bool:
@@ -50,16 +52,40 @@ static func motion_for(weight: float) -> String:
 
 ## Drop the cached pack gate, node and tracked pony; call when the pack or live settings change.
 func refresh() -> void:
-	clear()
+	_reset_cache()
 
 
-## Drop every cached lookup so the next thrust re-reads the pack; call when an act ends.
+## Drop every cached lookup so the next thrust re-reads the pack.
 func clear() -> void:
+	_reset_cache()
+
+
+## World-scoped invalidation: one world or settings change drops the shared cache.
+static func _reset_cache() -> void:
 	_gate_checked = false
 	_compatible = false
 	_mod_node = null
 	_tracked_pony = null
 	_tracked_hair = null
+
+
+## Warm the pack's public motion path for one tracked pony once at act start, then stop it so no
+## entrance motion survives. Uses only the pack's public force()/stop(); inactive or missing packs
+## are a quiet no-op.
+func _warm(hair: Skeleton3D) -> void:
+	if not C.lively_manes_and_tails_thrust_jiggle or not _is_compatible():
+		return
+	if not is_instance_valid(hair):
+		return
+	var mod := _cached_mod()
+	if mod == null or not mod.has_method("force") or not mod.has_method("ponies"):
+		return
+	var pony := _cached_pony_for(mod, hair)
+	if pony == null:
+		return
+	_raise_layer(hair)
+	if bool(mod.call("force", pony, motion_for(MIN_WEIGHT))) and mod.has_method("stop"):
+		mod.call("stop", pony)
 
 
 ## Play one thrust's Lively tail swish for the tracked pony carrying `hair`. True when the act's

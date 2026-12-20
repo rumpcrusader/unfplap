@@ -2,6 +2,7 @@ extends "res://mods/unfplap/shared/service.gd"
 ## The optional pack integrations: the two pack modules and the act-start undress hook.
 
 const PANTYHOSE := preload("res://mods/unfplap/integrations/pantyhose.gd")
+const LIVELY := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 const CHANGELINGS := preload("res://mods/unfplap/integrations/changelings.gd")
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
@@ -60,6 +61,7 @@ func act_started(body: Body) -> void:
 
 
 func on_world(host: Node) -> void:
+	LIVELY._reset_cache()
 	if is_instance_valid(_pantyhose):
 		_pantyhose.on_world(host)
 	if is_instance_valid(_changelings):
@@ -67,6 +69,7 @@ func on_world(host: Node) -> void:
 
 
 func on_world_closed() -> void:
+	LIVELY._reset_cache()
 	if is_instance_valid(_pantyhose):
 		_pantyhose.on_world_closed()
 	if is_instance_valid(_changelings):

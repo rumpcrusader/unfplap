@@ -61,6 +61,10 @@ var _hidden := true
 var _pose_ready := false
 ## The rendered frame whose final pose the line has already read.
 var _computed_frame := -1
+## The live samples of the last uploaded frame set, so an unchanged pose skips the fill and upload.
+var _uploaded_live := PackedVector3Array()
+var _uploaded_active := false
+var _uploaded_valid := false
 
 
 func setup(pony_node: Node3D, placement_node: RefCounted) -> void:
@@ -84,6 +88,9 @@ func set_mesh(mesh_node: MeshInstance3D, skeleton_node: Skeleton3D) -> void:
 	_hidden = true
 	_pose_ready = false
 	_computed_frame = -1
+	_uploaded_live = PackedVector3Array()
+	_uploaded_active = false
+	_uploaded_valid = false
 	_reset_frames()
 
 
@@ -97,6 +104,7 @@ func set_material(material_node: ShaderMaterial) -> void:
 	_pose_ready = false
 	_upload_static()
 	_reset_frames()
+	_uploaded_valid = false
 	_upload_frames()
 
 
@@ -122,6 +130,9 @@ func clear() -> void:
 	_pose_ready = false
 	_computed_frame = -1
 	_frames.active = false
+	_uploaded_live = PackedVector3Array()
+	_uploaded_active = false
+	_uploaded_valid = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
 	_rest_body = PackedVector3Array()
@@ -144,6 +155,7 @@ func set_enabled(enabled: bool) -> void:
 	_pose_ready = false
 	if not enabled:
 		_hidden = true
+		_uploaded_valid = false
 		_reset_frames()
 		_upload_frames()
 	_upload_static()
@@ -226,12 +238,28 @@ func _compute_frames_body() -> void:
 			skinned += (_bone_matrices[slots[k]] * _rest_body[i]) * weights[k]
 		_raw_live[i] = to_local * skinned
 	LINE_MATH.coat_line_total_length(_rest_local, _raw_live, _live)
+	var active := _enabled and _line_count >= 2
+	var same := _uploaded_valid and _uploaded_active == active \
+		and _uploaded_live.size() == _live.size()
+	if same:
+		for i: int in _live.size():
+			if _live[i] != _uploaded_live[i]:
+				same = false
+				break
+	if same:
+		return
+	if _uploaded_live.size() != _live.size():
+		_uploaded_live.resize(_live.size())
+	for i: int in _live.size():
+		_uploaded_live[i] = _live[i]
+	_uploaded_active = active
+	_uploaded_valid = true
 	LINE_MATH.fill_line_frames(_rest_local, _live, _frames.basis_x, _frames.basis_y,
 		_frames.basis_z, _frames.origin)
 	var last := _line_count - 1
-	for i in LINE_SAMPLES:
+	for i: int in LINE_SAMPLES:
 		_frames.live_y[i] = _live[mini(i, last)].y
-	_frames.active = _enabled and _line_count >= 2
+	_frames.active = active
 	_upload_frames()
 
 
@@ -244,6 +272,9 @@ func rebuild() -> bool:
 	_line_count = 0
 	_pose_ready = false
 	_frames.active = false
+	_uploaded_live = PackedVector3Array()
+	_uploaded_active = false
+	_uploaded_valid = false
 	_rest_local = PackedVector3Array()
 	_live = PackedVector3Array()
 	_raw_live = PackedVector3Array()
@@ -276,6 +307,7 @@ func rebuild() -> bool:
 		_body_mesh_id = found.mesh.mesh.get_instance_id() if found.mesh.mesh != null else 0
 	_built = true
 	_retry_at_msec = 0
+	_uploaded_valid = false
 	_reset_frames()
 	_upload_static()
 	_upload_frames()
@@ -386,6 +418,7 @@ func _upload_frames() -> void:
 	if not is_instance_valid(material):
 		return
 	_ensure_upload_arrays()
+	_frames.revision += 1
 	material.set_shader_parameter("line_basis_x", _frames.basis_x)
 	material.set_shader_parameter("line_basis_y", _frames.basis_y)
 	material.set_shader_parameter("line_basis_z", _frames.basis_z)

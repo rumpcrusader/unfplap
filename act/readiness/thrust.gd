@@ -53,6 +53,8 @@ var _progress_time := 0.0
 ## True once this stroke's impact has fired (or when it is an outward stroke that needs none).
 var _impact_fired := true
 var _samples: Array[Vector2] = []
+## The idle answer, reused so a still hand allocates no event array per tick.
+var _empty_events: Array[Dictionary] = []
 
 
 ## Vertical mouse motion as hip travel in metres. `pixels_per_cm` is the player's sensitivity, so
@@ -115,15 +117,20 @@ func reset() -> void:
 	_samples.clear()
 
 
+## True while a stroke is open and can time out or fire its stall impact.
+func is_active() -> bool:
+	return _direction != 0
+
+
 func move(amount: float, now: float) -> Array[Dictionary]:
-	var events: Array[Dictionary] = []
 	if absf(amount) < MIN_MOVE:
-		return events
+		return _empty_events
 	var before := depth
 	var after := clampf(before + amount, 0.0, 1.0)
 	var applied := after - before
 	if absf(applied) < MIN_MOVE:
-		return events
+		return _empty_events
+	var events: Array[Dictionary] = []
 	var direction := 1 if applied > 0.0 else -1
 
 	if _direction != 0 and direction != _direction:
@@ -195,9 +202,9 @@ func live_strength(now: float) -> float:
 
 
 func tick(now: float) -> Array[Dictionary]:
-	var events: Array[Dictionary] = []
 	if _direction == 0:
-		return events
+		return _empty_events
+	var events: Array[Dictionary] = []
 	# A held bottom fires the impact after the short stall, long before the stroke times out.
 	if _direction > 0 and not _impact_fired and now - _progress_time >= IMPACT_STALL_S:
 		var impact := _impact_event()

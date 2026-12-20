@@ -68,7 +68,7 @@ func tick(frame: HT.Frame) -> void:
 	if hands == null:
 		return
 	var body := frame.body
-	if body == null or frame.pose_family not in ["bed", "standing"]:
+	if body == null or (frame.pose_family != "bed" and frame.pose_family != "standing"):
 		end()
 		_oral_was_active = false
 		return
@@ -79,11 +79,10 @@ func tick(frame: HT.Frame) -> void:
 		_measure(frame)
 		warm(frame)
 	# Hold-X auto settings owns A/D, so the keys freeze while the layer is open.
-	var keys: Array[bool] = [frame.caress_left, frame.caress_right]
 	for index in 2:
 		var side := MODEL.side_at(index)
 		if not frame.frozen:
-			var held: bool = keys[index]
+			var held: bool = frame.caress_right if index == 1 else frame.caress_left
 			var pressed := held and not _key_down[index]
 			_key_down[index] = held
 			if pressed:
@@ -195,7 +194,7 @@ func any_active() -> bool:
 func warm(frame: HT.Frame) -> void:
 	if _warm_sides.is_empty():
 		return
-	if frame.pose_family not in ["bed", "standing"]:
+	if frame.pose_family != "bed" and frame.pose_family != "standing":
 		return
 	# The background fit fills the cache one area per tick; build each hand only when it is ready.
 	var body := frame.body

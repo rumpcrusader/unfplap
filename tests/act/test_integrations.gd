@@ -9,6 +9,7 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const KISSING := preload("res://mods/unfplap/integrations/kissing.gd")
+const LIVELY := preload("res://mods/unfplap/integrations/lively_manes_and_tails.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const FAKE_POSE := preload("res://mods/unfplap/tests/support/fakes/fake_pose.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
@@ -87,12 +88,16 @@ class FakeModsHost extends Node:
 ## The pack node Lively Manes and Tails puts in the tree; the bridge calls its public force.
 class FakeLively extends Node:
 	var calls: Array = []
+	var stops := 0
 	var tracked: Array = []
 	var ponies_calls := 0
 
 	func force(pony: Node, motion: String) -> bool:
 		calls.append([pony, motion])
 		return true
+
+	func stop(_pony: Node) -> void:
+		stops += 1
 
 	func ponies() -> Array:
 		ponies_calls += 1
@@ -144,6 +149,7 @@ func teardown() -> void:
 ## The game's registry is the bridge's one enable read: the suite installs the row the loader
 ## would carry for an installed and enabled Kissing pack.
 func _set_mod_active(active: bool, version := "1.2.18") -> void:
+	PART._reset_gates()
 	_host.active_id = KISSING.MOD_ID
 	_host.active = active
 	_host.rows = []
@@ -419,6 +425,11 @@ func _check_lively_thrust() -> void:
 	var rows_before := _host.pack_rows_calls
 	var ponies_before := lively.ponies_calls
 	part.begin()
+	check_eq(lively.calls.size(), 1, "act start warms the Lively pack once")
+	check_eq(lively.calls[0][1], "swish_quick", "the act-start warm plays the light swish")
+	check_eq(lively.stops, 1, "the act-start warm stops the motion before Progress")
+	lively.calls.clear()
+	lively.stops = 0
 	part.thrust(0.6)
 	check_eq(lively.calls.size(), 1, "a thrust calls the Lively pack once")
 	check_eq(lively.calls[0][1], "swish_slow", "the bridge uses the pack's medium swish")
@@ -445,10 +456,10 @@ func _check_lively_thrust() -> void:
 		"a live settings edit refreshes the tracked Lively pony")
 	part.reset()
 	part.thrust(0.6)
-	check_eq(_host.pack_rows_calls - rows_before, 3,
-		"reset clears the cached Lively pack gate")
-	check_eq(lively.ponies_calls - ponies_before, 3,
-		"reset clears the cached Lively pony")
+	check_eq(_host.pack_rows_calls - rows_before, 2,
+		"reset keeps the world-cached Lively pack gate")
+	check_eq(lively.ponies_calls - ponies_before, 2,
+		"reset keeps the world-cached Lively pony")
 	lively.calls.clear()
 	pose.jolts.clear()
 	pose.tail_jolts.clear()
@@ -469,6 +480,7 @@ func _check_lively_thrust() -> void:
 
 ## The game's registry row for the Lively pack, matching its own active id.
 func _set_lively_active(version: String, active := true) -> void:
+	LIVELY._reset_cache()
 	_host.active_id = "lively_manes_and_tails"
 	_host.active = active
 	_host.rows = []

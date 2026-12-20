@@ -13,6 +13,13 @@ const READINESS := preload("res://mods/unfplap/act/readiness/part.gd")
 const BODY := preload("res://mods/unfplap/body/body.gd")
 const HOLD := preload("res://mods/unfplap/act/hold.gd")
 const PT := preload("res://mods/unfplap/poses/types.gd")
+const WORLD := preload("res://mods/unfplap/world/api.gd")
+
+## The Kissing compatibility gate is world-scoped: one read per world, refreshed by a live
+## settings edit or a world change.
+static var _kissing_gate_world := 0
+static var _kissing_gate_checked := false
+static var _kissing_gate_value := false
 
 ## Her stable body handle: the bridge resolves its nodes through it.
 var _mare: BODY = null
@@ -46,10 +53,28 @@ func begin() -> void:
 		return
 	_begun = true
 	_afterglow = false
-	_lively_manes_and_tails.refresh()
-	if _mare == null or not KISSING.compatible():
+	_lively_manes_and_tails._warm(_mare.hair_skeleton() if _mare != null else null)
+	if _mare == null or not _kissing_compatible():
 		return
 	_start()
+
+
+## The Kissing pack gate, read once per world and refreshed by a settings edit.
+func _kissing_compatible(force := false) -> bool:
+	var root := WORLD.world_root()
+	var world_id := root.get_instance_id() if is_instance_valid(root) else 0
+	if force or not _kissing_gate_checked or world_id != _kissing_gate_world:
+		_kissing_gate_checked = true
+		_kissing_gate_world = world_id
+		_kissing_gate_value = KISSING.compatible()
+	return _kissing_gate_value
+
+
+## Drop the cached world gate; tests and a world lifecycle edit use it.
+static func _reset_gates() -> void:
+	_kissing_gate_checked = false
+	_kissing_gate_world = 0
+	_kissing_gate_value = false
 
 
 ## Per-tick bridge facts and one bridge tick. Idempotent and allocation-free after the first tick.
@@ -94,7 +119,7 @@ func apply_live_settings() -> void:
 	_lively_manes_and_tails.refresh()
 	if _mare == null:
 		return
-	var wanted := KISSING.compatible()
+	var wanted := _kissing_compatible(true)
 	if _active and (not wanted or not _bridge.available()):
 		_stop()
 	elif not _active and wanted:
@@ -103,7 +128,6 @@ func apply_live_settings() -> void:
 
 ## Restore every saved value, give the Beat back and forget the act. Idempotent.
 func reset() -> void:
-	_lively_manes_and_tails.clear()
 	if not _begun and not _held:
 		return
 	_stop()

@@ -74,8 +74,13 @@ var _eyes_close_rewarded := false
 var _eyes_active := false
 ## Whether the kiss's expression layer is applied, so its release runs once at zero.
 var _kiss_face_on := false
+## The last kiss expression amount written, so a steady kiss does not rewrite the mouth every tick.
+var _kiss_face_applied := -1.0
 ## Processed-clock end of a transient climax face; negative when none is forced.
 var _forced_climax_until := -1.0
+## The last stare state applied to the face controller: -1 unknown, 0 released, 1 lids on.
+var _eyes_applied_on := -1
+var _eyes_applied_lids := -1.0
 
 
 ## One face per act, built by `BodyPresentation` once the parts it reads exist.
@@ -194,6 +199,10 @@ func bind(body_in: Body, host_in: Node) -> void:
 	end_mood_face()
 	body = body_in
 	host = host_in
+	_eyes_applied_on = -1
+	_eyes_applied_lids = -1.0
+	_kiss_face_on = false
+	_kiss_face_applied = -1.0
 
 
 ## The act's smile and lids.
@@ -203,6 +212,9 @@ func set_face(smile: float, lids: float) -> void:
 		return
 	face_view.touch("unfplap_state", smile, 0.0)
 	face_view.stare(true, lids)
+	_eyes_applied_on = 1
+	_eyes_applied_lids = lids
+	act_eyes_released = false
 
 
 ## Clear the act's smile and lids.
@@ -213,6 +225,8 @@ func clear_face() -> void:
 		return
 	face_view.stare(false)
 	face_view.release_touch("unfplap_state")
+	_eyes_applied_on = 0
+	_eyes_applied_lids = -1.0
 
 
 ## The act's lids for the live phase; the Act sets the phase at every transition and the part's
@@ -229,10 +243,13 @@ func _eyes_tick() -> void:
 	var face_view := _face()
 	if face_view == null:
 		return
-	if _eyes_active or _now() < stare_release_until or _glance_face_on:
-		if not act_eyes_released:
+	var release_timer := stare_release_until > 0.0 and _now() < stare_release_until
+	if _eyes_active or release_timer or _glance_face_on:
+		if not act_eyes_released or _eyes_applied_on != 0:
 			face_view.stare(false)
 			act_eyes_released = true
+			_eyes_applied_on = 0
+			_eyes_applied_lids = -1.0
 		return
 	act_eyes_released = false
 	var lids := -1.0
@@ -245,7 +262,11 @@ func _eyes_tick() -> void:
 			lids = AFTERGLOW_CLOSE_LIDS if _eyes_close_rewarded else AFTERGLOW_LIDS
 	if lids < 0.0:
 		return
+	if _eyes_applied_on == 1 and is_equal_approx(_eyes_applied_lids, lids):
+		return
 	face_view.stare(true, lids)
+	_eyes_applied_on = 1
+	_eyes_applied_lids = lids
 
 
 ## The kiss's expression layer, applied and released by its own amount: the smile source the act
@@ -261,11 +282,15 @@ func kiss_face(amount: float) -> void:
 		face_view.set_expression("pout", 0.0)
 		face_view.set_expression("open_soft", 0.0)
 		_kiss_face_on = false
+		_kiss_face_applied = -1.0
+		return
+	if _kiss_face_on and is_equal_approx(_kiss_face_applied, amount):
 		return
 	face_view.touch("affection", 0.25 * amount, 0.95 * amount)
 	face_view.set_expression("pout", 0.18 * amount)
 	face_view.set_expression("open_soft", 0.025 * amount)
 	_kiss_face_on = true
+	_kiss_face_applied = amount
 
 
 ## The consent warning's displeasure face, held for the warning's own span. A forgiving mare reads
@@ -470,14 +495,24 @@ func _hold_pose_face() -> void:
 		return
 	var wanted := _pose_face_for()
 	if wanted == _pose_face:
-		if not wanted.is_empty() and dialogue_face().is_empty():
-			set_act_face(wanted, 0.0)
+		if wanted.is_empty():
+			return
+		var face_view := _face()
+		if face_view == null:
+			return
+		var current := face_view.dialogue_face()
+		# Already held or a spoken line owns the expression: no write this tick.
+		if current == wanted or not current.is_empty():
+			return
+		set_act_face(wanted, 0.0)
 		return
 	if not _pose_face.is_empty() and act_face == _pose_face:
 		end_face()
 	_pose_face = wanted
-	if not wanted.is_empty() and dialogue_face().is_empty():
-		set_act_face(wanted, 0.0)
+	if not wanted.is_empty():
+		var face_view := _face()
+		if face_view != null and face_view.dialogue_face().is_empty():
+			set_act_face(wanted, 0.0)
 
 
 func _kiss_active() -> bool:

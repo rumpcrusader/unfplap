@@ -82,6 +82,13 @@ func enter(family: String, span_seconds: float) -> void:
 	configure(tuning)
 	apply_radius()
 	begin_act()
+	if pose_family == "standing":
+		# The decal is hidden until a strong thrust brightens it; creating it now keeps the
+		# first strong impact from paying the node and texture setup.
+		_ensure_rump_decal()
+	# Warm the flank jiggle targets and body coat registration with a zero impulse; the first real
+	# impact then only updates the already-built surfaces.
+	thrust(0.0)
 	clear_stock_marks()
 
 
@@ -121,6 +128,9 @@ func begin_act() -> void:
 	_heart_index = 0
 	_heart_times.clear()
 	_heart_counts.clear()
+	if is_instance_valid(_rump_decal):
+		_rump_decal.visible = false
+		_rump_decal.albedo_mix = 0.0
 
 
 ## Teardown: free the decal, drop the tail and put the stock radius back.
@@ -236,7 +246,8 @@ func blush_tick(delta: float) -> void:
 	if not is_instance_valid(_rump_decal):
 		return
 	if rump_blush <= 0.001:
-		_rump_decal.visible = false
+		if _rump_decal.visible:
+			_rump_decal.visible = false
 		return
 	if body == null:
 		return
@@ -247,8 +258,10 @@ func blush_tick(delta: float) -> void:
 		return
 	var basis := Basis(across, back, across.cross(back)).orthonormalized()
 	_rump_decal.global_transform = Transform3D(basis, point + back * 0.015)
-	_rump_decal.albedo_mix = rump_blush
-	_rump_decal.visible = true
+	if _rump_decal.albedo_mix != rump_blush:
+		_rump_decal.albedo_mix = rump_blush
+	if not _rump_decal.visible:
+		_rump_decal.visible = true
 
 
 func _ensure_rump_decal() -> void:

@@ -53,7 +53,14 @@ func _fill(sk: Skeleton3D) -> void:
 		var upper := sk.find_bone("pony_upperArm_" + side)
 		var lower := sk.find_bone("pony_lowerArm_" + side)
 		if upper >= 0 and lower >= 0:
-			fore.append({"upper": upper, "lower": lower, "side": side})
+			var tip := sk.find_bone("pony_finger_" + side)
+			if tip < 0:
+				tip = sk.find_bone("pony_finger_" + side + "_end")
+			if tip < 0:
+				tip = sk.find_bone("pony_wrist_" + side)
+			if tip < 0:
+				tip = lower
+			fore.append({"upper": upper, "lower": lower, "side": side, "tip": tip})
 	hind.clear()
 	for side: String in ["L", "R"]:
 		var femur := sk.find_bone("pony_femur_" + side)

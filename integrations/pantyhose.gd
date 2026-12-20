@@ -4,6 +4,7 @@ extends "res://mods/unfplap/shared/service.gd"
 
 const WORLD := preload("res://mods/unfplap/world/api.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
+const PONY_ID := preload("res://mods/unfplap/shared/pony_id.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 const Anatomy := preload("res://mods/unfplap/anatomy/api.gd")
 const COAT_FRAMES := preload("res://mods/unfplap/shared/coat_line_frames.gd")
@@ -54,6 +55,13 @@ class Applied:
 	var hull_id := 0
 	var scale := -1.0
 	var margin_revision := -1
+	## The hull transform last written to the node's instance uniforms.
+	var hull_xform_valid := false
+	var hull_xform := Transform3D.IDENTITY
+	## The coat-line state last written to the surface materials.
+	var line_active_valid := false
+	var line_active := false
+	var line_revision := -1
 	## True while the hull uniforms say the lift is on.
 	var hull_on := false
 	## True while the six cloth-jiggle uniforms are this adapter's, so every restore clears them.
@@ -464,12 +472,14 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		if original != null:
 			source_id = original.get_instance_id()
 		var compat: ShaderMaterial = null
+		var fresh_compat := false
 		if i < applied.compat.size() and applied.sources[i] == source_id:
 			compat = applied.compat[i] as ShaderMaterial
 		else:
 			compat = _compat_material(original, pony)
 			applied.compat[i] = compat
 			applied.sources[i] = source_id
+			fresh_compat = true
 			hull_changed = true
 		if compat == null:
 			var saved: Variant = applied.originals[i] if i < applied.originals.size() else null
@@ -484,7 +494,7 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 			compat.set_shader_parameter("hull_texture", texture)
 			compat.set_shader_parameter("hull_domain", domain_vec)
 			compat.set_shader_parameter("hull_z_range", z_range)
-		_apply_line(compat, line)
+		_apply_line(compat, line, applied, fresh_compat)
 		if i < applied.overrides.size() and applied.overrides[i] == compat:
 			any = true
 			continue
@@ -498,19 +508,22 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		return
 	if hull != null:
 		var basis := xform.basis
-		var inverse := Basis.IDENTITY
-		if absf(basis.determinant()) > 0.0000001:
-			inverse = basis.inverse()
 		if not applied.hull_on:
 			node.set_instance_shader_parameter("hull_on", 1.0)
 			applied.hull_on = true
-		node.set_instance_shader_parameter("hull_origin", xform.origin)
-		node.set_instance_shader_parameter("hull_basis_x", basis.x)
-		node.set_instance_shader_parameter("hull_basis_y", basis.y)
-		node.set_instance_shader_parameter("hull_basis_z", basis.z)
-		node.set_instance_shader_parameter("hull_basis_inv_x", inverse.x)
-		node.set_instance_shader_parameter("hull_basis_inv_y", inverse.y)
-		node.set_instance_shader_parameter("hull_basis_inv_z", inverse.z)
+		if not applied.hull_xform_valid or applied.hull_xform != xform:
+			var inverse := Basis.IDENTITY
+			if absf(basis.determinant()) > 0.0000001:
+				inverse = basis.inverse()
+			node.set_instance_shader_parameter("hull_origin", xform.origin)
+			node.set_instance_shader_parameter("hull_basis_x", basis.x)
+			node.set_instance_shader_parameter("hull_basis_y", basis.y)
+			node.set_instance_shader_parameter("hull_basis_z", basis.z)
+			node.set_instance_shader_parameter("hull_basis_inv_x", inverse.x)
+			node.set_instance_shader_parameter("hull_basis_inv_y", inverse.y)
+			node.set_instance_shader_parameter("hull_basis_inv_z", inverse.z)
+			applied.hull_xform = xform
+			applied.hull_xform_valid = true
 		var scale := (basis * Vector3(0.0, 0.0, 1.0)).length()
 		if not is_equal_approx(scale, applied.scale) \
 				or applied.margin_revision != _margin_revision:
@@ -524,6 +537,7 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 		if applied.hull_on:
 			node.set_instance_shader_parameter("hull_on", 0.0)
 			applied.hull_on = false
+		applied.hull_xform_valid = false
 		applied.scale = -1.0
 		applied.margin_revision = -1
 	if _jiggle.sample(pony):
@@ -535,10 +549,21 @@ func _apply_node(node: MeshInstance3D, pony: Node3D, hull: Variant, xform: Trans
 
 
 ## The coat line frames are per pony, so they live on the per-pony copied material. An inactive
-## line clears the flag and the shader takes the rest-only path.
-func _apply_line(compat: ShaderMaterial, line: COAT_FRAMES) -> void:
-	if line == null or not line.active:
+## line clears the flag and the shader takes the rest-only path. A fresh copy always receives the
+## full state; a steady frame writes only when the line's revision or activity changed.
+func _apply_line(compat: ShaderMaterial, line: COAT_FRAMES, applied: Applied,
+		force := false) -> void:
+	var active := line != null and line.active
+	if not active:
+		if not force and applied.line_active_valid and not applied.line_active:
+			return
 		compat.set_shader_parameter("hull_line_on", false)
+		applied.line_active_valid = true
+		applied.line_active = false
+		applied.line_revision = -1
+		return
+	if not force and applied.line_active_valid and applied.line_active \
+			and applied.line_revision == line.revision:
 		return
 	compat.set_shader_parameter("hull_line_on", true)
 	compat.set_shader_parameter("hull_line_basis_x", line.basis_x)
@@ -546,6 +571,9 @@ func _apply_line(compat: ShaderMaterial, line: COAT_FRAMES) -> void:
 	compat.set_shader_parameter("hull_line_basis_z", line.basis_z)
 	compat.set_shader_parameter("hull_line_origin", line.origin)
 	compat.set_shader_parameter("hull_line_live_y", line.live_y)
+	applied.line_active_valid = true
+	applied.line_active = true
+	applied.line_revision = line.revision
 
 
 ## Millimetres as anatomy-local units. The shader scales the push back, so the slider reads
@@ -694,12 +722,13 @@ func _take_off_action(body: Body, kinds: Array[String]) -> bool:
 	if not is_inside_tree():
 		return false
 	var director := WORLD.director()
-	if not director.present() or not director.has_action_executor(body.id()):
+	var game_id := PONY_ID.game_id(body.id())
+	if not director.present() or not director.has_action_executor(game_id):
 		return false
 	var actions: Array = []
 	for kind: String in kinds:
 		actions.append({"id": "undress_" + kind, "type": "take_off", "kind": kind})
-	var error := director.commit_action(body.id(), actions, director.action_turn())
+	var error := director.commit_action(game_id, actions, director.action_turn())
 	if not error.is_empty():
 		return false
 	return _worn_hosiery(body.worn()).is_empty()

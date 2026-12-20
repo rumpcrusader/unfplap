@@ -7,8 +7,23 @@ extends "res://mods/unfplap/shared/service.gd"
 const PT := preload("res://mods/unfplap/poses/types.gd")
 const BINDINGS := preload("res://mods/unfplap/poses/host.gd")
 const SESSION := preload("res://mods/unfplap/poses/session.gd")
+const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
+const SPECS := preload("res://mods/unfplap/poses/definitions.gd")
 
 var _sessions: Dictionary[int, PT.Pose] = {}
+
+
+## World open: parse every offered pose asset and the spec table once at world load rather than
+## on the first act's pose build. The shared caches survive later world opens.
+func on_world(_host: Node) -> void:
+	SPECS.table()
+	for id: String in SPECS.ids():
+		var row := SPECS.spec(id)
+		if str(row.get("frame", "")) != "bed":
+			continue
+		var path := str(row.get("asset", ""))
+		if not path.is_empty():
+			AUTHORED.shared(path)
 
 
 ## One live pose session bound to the Act's host record. The Act keeps the returned handle and

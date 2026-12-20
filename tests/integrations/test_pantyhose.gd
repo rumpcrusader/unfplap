@@ -161,6 +161,32 @@ func run() -> void:
 	integration.scan()
 	check(first_node.get_surface_override_material(0) == first_material,
 		"a steady pass reuses the copied material")
+	# A steady frame leaves the per-pony line uniforms alone; a new line revision rewrites them.
+	if first_material != null:
+		first_material.set_shader_parameter("hull_line_origin", PackedVector3Array())
+		integration.scan()
+		check((first_material.get_shader_parameter("hull_line_origin") as PackedVector3Array).is_empty(),
+			"an unchanged coat line revision is not rewritten every frame")
+		first_line.origin[0] = Vector3(0.5, 0.0, 0.0)
+		first_line.revision += 1
+		integration.scan()
+		check(first_material.get_shader_parameter("hull_line_origin") == first_line.origin,
+			"a new coat line revision reaches the copied material")
+	# Inactive lines clear the flag once; a steady frame does not rewrite it.
+	first_line.active = false
+	integration.scan()
+	check(not bool(first_material.get_shader_parameter("hull_line_on")),
+		"an inactive line clears the lift before the steady check")
+	if first_material != null:
+		first_material.set_shader_parameter("hull_line_on", true)
+		integration.scan()
+		check(bool(first_material.get_shader_parameter("hull_line_on")),
+			"a steady inactive line does not rewrite the flag")
+		first_line.active = true
+		first_line.revision += 1
+		integration.scan()
+		check(bool(first_material.get_shader_parameter("hull_line_on")),
+			"a reactivated line turns the lift back on")
 
 	# A precision rebuild reaches each tracked pony's own mare node, not one shared service cache.
 	check_eq(str(integration.rebuild_hull()), "Garment hull rebuilt.",

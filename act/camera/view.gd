@@ -112,48 +112,51 @@ func _cam() -> CameraPart:
 ## thrust ask for.
 func tick() -> void:
 	_sync()
-	if _cam() == null or not is_instance_valid(camera):
+	var owner := _cam()
+	if owner == null or not is_instance_valid(camera):
 		return
 	if _pose_family() == "bed":
-		_bed_look()
+		_bed_look(owner)
 		return
-	var lean_scale := _cam().standing_lean_scale
-	_set_camera_offsets(
-		_cam().bob - _cam().lean_drop_m - _cam().torso_drop,
-		_cam().lean - _cam().back + MOTION.lean_distance(
-			_cam().lean_view_forward, lean_scale)
-		+ _cam().lean_distance_m + _cam().torso_forward
-		+ C.camera_forward_m, _lateral_offset(lean_scale))
+	var lean_scale := owner.standing_lean_scale
+	_set_camera_offsets(owner,
+		owner.bob - owner.lean_drop_m - owner.torso_drop,
+		owner.lean - owner.back + MOTION.lean_distance(
+			owner.lean_view_forward, lean_scale)
+		+ owner.lean_distance_m + owner.torso_forward
+		+ C.camera_forward_m, _lateral_offset(owner, lean_scale))
 	# The offsets are final here, so one look write serves the rig and the camera from the eye the
 	# player actually has this step. A second pitch computed before the offsets would alternate
 	# with this one on the render clamp.
-	apply_lean_look()
+	_apply_lean_look(owner)
 
 
 ## A bed lean drives the authored shot: the blended row's origin places the camera, its basis
 ## carries the aim. The basis is global because the rig's yaw is his facing rather than the shot's;
 ## the thrust bob is the additive dip on the shot.
-func _bed_look() -> void:
-	if not _cam().free_camera_active:
+func _bed_look(owner: CameraPart = null) -> void:
+	var cam := owner if owner != null else _cam()
+	if cam == null or not cam.free_camera_active:
 		return
 	var at := camera.global_position
-	var basis := _shot_basis(at, camera.global_basis)
+	var basis := _shot_basis(at, camera.global_basis, cam)
 	if _base_saved:
 		var asset: Variant = _pose_view.authored if _pose_view != null else null
 		var frame_value: Variant = _pose_view.bed_frame if _pose_view != null else null
 		var face := _face_contact()
+		var body_scale := _missionary_body_scale()
 		if face and _shot_valid and asset != null and frame_value is Transform3D:
 			var frame: Transform3D = frame_value
 			var placed: Variant = asset.place_origin(frame * _shot_origin_bed, frame,
-				_missionary_body_scale())
-			at = placed if placed is Vector3 else _bed_eye()
+				body_scale)
+			at = placed if placed is Vector3 else _bed_eye(cam)
 		else:
-			at = _bed_eye()
+			at = _bed_eye(cam)
 			if _shot_valid and frame_value is Transform3D:
 				var frame: Transform3D = frame_value
-				at += frame.basis * (_shot_offset_bed * _missionary_body_scale())
+				at += frame.basis * (_shot_offset_bed * body_scale)
 		if face:
-			var thrust := _cam().depth_share()
+			var thrust := cam.depth_share()
 			if thrust > 0.0001:
 				var pitch := deg_to_rad(FACE_LICK_PITCH_DEG) * thrust
 				basis = Basis(basis.x.normalized(), pitch) * basis
@@ -161,13 +164,13 @@ func _bed_look() -> void:
 				at += basis.y.normalized() * (FACE_LICK_UP_M * thrust)
 			_applied_bob = 0.0
 		else:
-			var bob := _cam().bob
+			var bob := cam.bob
 			at += basis.y.normalized() * bob
 			_applied_bob = bob
 		# A bed kiss turns his eye onto her lips; the authored shot only frames the lean.
-		var kiss := clampf(_kiss_amount(), 0.0, 1.0)
+		var kiss := clampf(_kiss_amount(cam), 0.0, 1.0)
 		if kiss > 0.001:
-			var target := _kiss_target()
+			var target := _kiss_target(cam)
 			if target.is_finite():
 				var frame_basis := camera.global_basis
 				if _pose_view != null and _pose_view.bed_frame is Transform3D:
@@ -200,9 +203,9 @@ func _face_contact() -> bool:
 
 ## The kiss look's target on the bed: the face-sit kisses her vulva; the other bed poses aim at
 ## her mouth, or her face when the stock mouth cannot answer. INF when the target is unavailable.
-func _kiss_target() -> Vector3:
+func _kiss_target(owner: CameraPart = null) -> Vector3:
 	if _face_contact():
-		var cam := _cam()
+		var cam := owner if owner != null else _cam()
 		var anus: Vector3 = cam.anatomy_anus if cam != null else Vector3.ZERO
 		var axis: Vector3 = cam.anatomy_axis if cam != null else Vector3.ZERO
 		if not anus.is_finite() or anus.length_squared() < 0.000001:
@@ -222,7 +225,7 @@ func _kiss_target() -> Vector3:
 ## The eye the bed write starts from, chosen by the pose row's `camera.eye`. `act_body` reads the
 ## live act body's cached eye once the pose settles, so an act-body pose starts on his face; an
 ## edge keeps the rig base until the target cut. Other rows keep the rig the placement shaped.
-func _bed_eye() -> Vector3:
+func _bed_eye(owner: CameraPart = null) -> Vector3:
 	var mode := ""
 	if _pose_view != null:
 		mode = str(_pose_view.camera.get("eye", ""))
@@ -235,14 +238,15 @@ func _bed_eye() -> Vector3:
 					return (value as Transform3D).origin
 	if _player == null or not _player.live():
 		return camera.global_position
-	return _player.rig_transform() * Vector3(_base_local.x, _cam().eye_line,
-		_base_local.z)
+	var cam := owner if owner != null else _cam()
+	var eye_line := cam.eye_line if cam != null else 0.0
+	return _player.rig_transform() * Vector3(_base_local.x, eye_line, _base_local.z)
 
 
 ## Blend the authored look path for this lean: the bases and the absolute shot point in bed
 ## space. A missing asset or frame keeps the current aim and reports no path. Shots are read live
 ## through `active_shots()`, so the live variant and a reload land on the next tick.
-func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
+func _shot_basis(at: Vector3, fallback: Basis, owner: CameraPart = null) -> Basis:
 	_shot_valid = false
 	_shot_origin_bed = Vector3.ZERO
 	_shot_offset_bed = Vector3.ZERO
@@ -261,8 +265,9 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 		start_origin = (start as Transform3D).origin
 	if _shot_weights.size() != SHOT_IDS.size():
 		_shot_weights.resize(SHOT_IDS.size())
-	var forward := clampf(_cam().shot_lean, -1.0, 1.0)
-	var side := clampf(_cam().lean_view_side, -1.0, 1.0)
+	var cam := owner if owner != null else _cam()
+	var forward := clampf(cam.shot_lean if cam != null else 0.0, -1.0, 1.0)
+	var side := clampf(cam.lean_view_side if cam != null else 0.0, -1.0, 1.0)
 	var tf := absf(forward)
 	var ts := absf(side)
 	var total := maxf(1.0, tf + ts)
@@ -274,9 +279,27 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 	if ts > 0.0001:
 		_shot_weights[4 if side < 0.0 else 3] = ts / total
 	var frame_basis: Basis = (frame as Transform3D).basis
+	# One-hot shots (no lean, or a pure forward/back/side lean) need one authored basis and point;
+	# rows are still read live so a moved authored row lands on the next tick.
+	var only_index := -1
+	for i in SHOT_IDS.size():
+		var weight := _shot_weights[i]
+		if weight <= 0.0001:
+			continue
+		if only_index >= 0:
+			only_index = -2
+			break
+		only_index = i
+	if only_index >= 0 and _shot_weights[only_index] >= 0.9999:
+		var only_shot: Variant = rows.get(SHOT_IDS[only_index])
+		if only_shot is Transform3D:
+			var shot_transform := only_shot as Transform3D
+			_shot_origin_bed = shot_transform.origin
+			_shot_offset_bed = shot_transform.origin - start_origin
+			_shot_valid = true
+			return (frame_basis * shot_transform.basis).orthonormalized()
 	var aim := Vector3.INF
-	if _mare != null:
-		aim = _mare.face_point(MOTION.FACE_FORWARD_SHARE)
+	var aim_ready := false
 	var reference := Quaternion.IDENTITY
 	var have_reference := false
 	var qsum := Quaternion(0.0, 0.0, 0.0, 0.0)
@@ -294,6 +317,12 @@ func _shot_basis(at: Vector3, fallback: Basis) -> Basis:
 			origin_sum += (shot as Transform3D).origin * weight
 			offset_sum += ((shot as Transform3D).origin - start_origin) * weight
 		else:
+			# Only a row with no authored shot needs her face point; the authored path stays off
+			# the skeleton.
+			if not aim_ready:
+				aim_ready = true
+				if _mare != null:
+					aim = _mare.face_point(MOTION.FACE_FORWARD_SHARE)
 			basis = _aimed_basis(at, aim, frame_basis, fallback)
 		var q := basis.get_rotation_quaternion()
 		if not have_reference:
@@ -333,22 +362,23 @@ static func _aimed_basis(at: Vector3, aim: Vector3, frame_basis: Basis, fallback
 
 
 ## The camera's side travel: the lean's own offset crossfading into the kiss's as it blends in.
-func _lateral_offset(lean_scale: float) -> float:
-	return MOTION.kiss_lateral_offset(_cam().lean_view_side, _kiss_side(),
-		_kiss_amount(), lean_scale, _kiss_side_m())
+func _lateral_offset(owner: CameraPart, lean_scale: float) -> float:
+	return MOTION.kiss_lateral_offset(owner.lean_view_side, _kiss_side(owner),
+		_kiss_amount(owner), lean_scale, _kiss_side_m(owner))
 
 
 ## The kiss's lateral distance at Anon's height.
-func _kiss_side_m() -> float:
-	return C.lean_side * _cam().anon_height_scale
+func _kiss_side_m(owner: CameraPart = null) -> float:
+	var cam := owner if owner != null else _cam()
+	return C.lean_side * (cam.anon_height_scale if cam != null else 1.0)
 
 
 ## The standing look's pitch: his held look and the lean, as in the pose without a kiss. The kiss
 ## moves him with its own travel and yaw, but never tilts his view to chase her mouth.
-func _standing_pitch(lean_scale: float) -> float:
+func _standing_pitch(owner: CameraPart, lean_scale: float) -> float:
 	return clampf(
-		_cam().look_pitch - deg_to_rad(MOTION.LEAN_PITCH_DEG) \
-			* absf(_cam().lean_view_forward) * lean_scale
+		owner.look_pitch - deg_to_rad(MOTION.LEAN_PITCH_DEG) \
+			* absf(owner.lean_view_forward) * lean_scale
 		+ deg_to_rad(C.camera_pitch_deg),
 		-1.5, 1.5)
 
@@ -551,30 +581,44 @@ func tick_depth(delta: float, depth: float) -> void:
 ## camera together. `tick` calls it once after the camera offsets, so both read the same eye; the
 ## render clamp must never write this pitch again.
 func apply_lean_look() -> void:
-	if _player == null or _cam() == null:
+	_apply_lean_look(_cam())
+
+
+func _apply_lean_look(owner: CameraPart = null) -> void:
+	var cam := owner if owner != null else _cam()
+	if _player == null or cam == null:
 		return
-	if not _cam().free_camera_active or _pose_family() != "standing" \
-			or _cam().player_pony or _cam().headset:
+	if not cam.free_camera_active or _pose_family() != "standing" \
+			or cam.player_pony or cam.headset:
 		return
 	if not WORLD.ready() or not _player.live():
 		return
-	var lean_scale := _cam().standing_lean_scale
-	var yaw := _cam().look_yaw + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
-		* _cam().lean_view_side * lean_scale
+	var lean_scale := cam.standing_lean_scale
+	var yaw := cam.look_yaw + deg_to_rad(MOTION.LEAN_SIDE_YAW_DEG) \
+		* cam.lean_view_side * lean_scale
 	# Turn a little further toward her while kissing, over the shoulder.
-	yaw += deg_to_rad(_kiss_camera_yaw_deg()) * _kiss_amount() \
-		* _kiss_side()
-	var pitch := _standing_pitch(lean_scale)
-	_player.set_rig_yaw(yaw)
-	_player.set_pitch(pitch)
+	yaw += deg_to_rad(_kiss_camera_yaw_deg()) * _kiss_amount(cam) \
+		* _kiss_side(cam)
+	var pitch := _standing_pitch(cam, lean_scale)
+	# Write only what changed: a steady look keeps the rig and camera untouched.
+	if not is_equal_approx(_player.rig_yaw(), yaw):
+		_player.set_rig_yaw(yaw)
+	var current_pitch := _player.pitch()
+	if is_nan(current_pitch) or not is_equal_approx(current_pitch, pitch):
+		_player.set_pitch(pitch)
 	# A form driver applies its own view limit and pitch to its camera; a plain human camera is
 	# the one the act writes.
 	if _player.form_driver() == null:
 		var view: Camera3D = _player.camera()
 		if is_instance_valid(view):
-			view.rotation.z = (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * _cam().lean_view_side \
-				+ deg_to_rad(MOTION.LEAN_ROLL_DEG) * _cam().lean_view_forward) * lean_scale
-			view.rotation.x = pitch
+			var roll := (-deg_to_rad(MOTION.LEAN_SIDE_ROLL_DEG) * cam.lean_view_side \
+				+ deg_to_rad(MOTION.LEAN_ROLL_DEG) * cam.lean_view_forward) * lean_scale
+			var rotation := view.rotation
+			if not is_equal_approx(rotation.z, roll):
+				rotation.z = roll
+			if not is_equal_approx(rotation.x, pitch):
+				rotation.x = pitch
+			view.rotation = rotation
 
 
 func lock_facing() -> void:
@@ -585,14 +629,28 @@ func lock_facing() -> void:
 	if not _pose_live():
 		return
 	var body := _mare
-	if body == null or not body.live() or body.navigator() == null:
+	if body == null or not body.live():
+		return
+	var nav := body.navigator()
+	if nav == null:
 		return
 	# The basis write keeps her placed origin and her live scale, and never resets her motion.
-	body.set_basis((_facing_override if _facing_override_on else _facing_basis)
-		.scaled(body.basis().get_scale()))
+	var wanted := (_facing_override if _facing_override_on else _facing_basis) \
+		.scaled(body.basis().get_scale())
+	if not body.basis().is_equal_approx(wanted):
+		body.set_basis(wanted)
 	# stay() clears the route, but conversation facing still writes face_point and can make
-	# her take a turn step. Clear both late in the tick so the act owns the body facing.
-	body.navigator().clear_facing()
+	# her take a turn step. Clear both late in the tick so the act owns the body facing, skipping
+	# the game's child loop when both are already clear.
+	var nav_node := nav.node()
+	if nav_node == null:
+		return
+	var face: Variant = nav_node.get("face_point")
+	var dirty := face is Vector3 and (face as Vector3).is_finite()
+	if not dirty and nav_node.get("_conversation_target") != null:
+		dirty = true
+	if dirty:
+		nav.clear_facing()
 
 
 func hold_glance() -> void:
@@ -610,11 +668,11 @@ func clear_glance() -> void:
 		float(_pose_cfg["glance_max"]))
 
 
-func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> void:
+func _set_camera_offsets(owner: CameraPart, vertical: float, forward: float, side: float = 0.0) -> void:
 	if not is_instance_valid(camera):
 		return
 	var seated := _player != null and _player.seat() != null
-	var eye_height := _cam().eye_line
+	var eye_height := owner.eye_line
 	if _base_saved and not camera.top_level and not seated:
 		camera.position = Vector3(
 			_base_local.x + side,
@@ -649,28 +707,31 @@ func _set_camera_offsets(vertical: float, forward: float, side: float = 0.0) -> 
 ## standing adds the optional `head_back` throw-back and a small torso turn, both eased so they do
 ## not snap. The mouth contact and the kiss hold the torso still.
 func drive_glance(delta: float) -> void:
-	if not _has_facing or _pose_family() != "standing" or _cam() == null:
+	var cam := _cam()
+	if not _has_facing or _pose_family() != "standing" or cam == null:
 		return
 	var body := _mare
 	if body == null or not body.live():
 		return
 	# The base kiss owns the head and gaze while it runs or releases. Clear the shoulder reach's
 	# forced over-the-shoulder look so the two head poses do not fight and clip.
-	if _kiss_active():
+	if _kiss_active(cam):
 		if _pose_live() and _pose != null:
-			_glance_head_back = move_toward(_glance_head_back, 0.0, delta / MOTION.GLANCE_BACK_FADE)
-			_pose.set_head_back(_glance_head_back)
+			var next_back := move_toward(_glance_head_back, 0.0, delta / MOTION.GLANCE_BACK_FADE)
+			if not is_equal_approx(next_back, _glance_head_back):
+				_glance_head_back = next_back
+				_pose.set_head_back(_glance_head_back)
 		_ease_glance_turn(delta, 0.0)
 		_ease_glance_face(delta, 0.0)
-		_cam().note_forced_glance("")
+		cam.note_forced_glance("")
 		_glance_left = 0.0
 		_glance_back = false
 		return
 	# A full forward W lean (no side lean, no kiss) makes her throw her head fully back and
 	# look up at Anon instead of waiting for a random glance.
-	var lean_up: bool = _cam().lean_forward >= 0.95 \
-		and absf(_cam().lean_side) <= 0.2 and not _kiss_active()
-	var forced := str(_cam().forced_glance)
+	var lean_up: bool = cam.lean_forward >= 0.95 \
+		and absf(cam.lean_side) <= 0.2 and not _kiss_active(cam)
+	var forced := cam.forced_glance
 	var glancing := not forced.is_empty() or lean_up or _glance_left > 0.0
 	var look_back := not forced.is_empty() or lean_up or (_glance_left > 0.0 and _glance_back)
 	# Every glance throws the head back; a side glance takes most of the throw, a look-back all of
@@ -679,9 +740,11 @@ func drive_glance(delta: float) -> void:
 	if glancing:
 		throw_target = 1.0 if look_back else 0.75
 	if _pose_live() and _pose != null:
-		_glance_head_back = move_toward(_glance_head_back, throw_target,
+		var next_back := move_toward(_glance_head_back, throw_target,
 			delta / MOTION.GLANCE_BACK_FADE)
-		_pose.set_head_back(_glance_head_back)
+		if not is_equal_approx(next_back, _glance_head_back):
+			_glance_head_back = next_back
+			_pose.set_head_back(_glance_head_back)
 	var turn_locked := _mouth_contact()
 	_ease_glance_face(delta, 0.0 if turn_locked or not glancing else 1.0)
 	# The forced, lean-up and random glances all read the pose config. The standing placement can
@@ -735,22 +798,31 @@ func drive_glance(delta: float) -> void:
 ## The torso share of a glance, eased with the same fade as the head-back. The pose overlay owns
 ## the spine write; this only publishes the signed value it reads.
 func _ease_glance_turn(delta: float, target: float) -> void:
-	_glance_turn = move_toward(_glance_turn, clampf(target, -1.0, 1.0),
+	var next := move_toward(_glance_turn, clampf(target, -1.0, 1.0),
 		delta / MOTION.GLANCE_BACK_FADE)
+	if is_equal_approx(next, _glance_turn):
+		return
+	_glance_turn = next
 	_publish_glance()
 
 
 ## The look-back face weight, eased with the same fade as the head-back. The face reads it; the
 ## camera never writes an expression.
 func _ease_glance_face(delta: float, target: float) -> void:
-	_glance_face = move_toward(_glance_face, clampf(target, 0.0, 1.0),
+	var next := move_toward(_glance_face, clampf(target, 0.0, 1.0),
 		delta / MOTION.GLANCE_BACK_FADE)
+	if is_equal_approx(next, _glance_face):
+		return
+	_glance_face = next
 	_publish_glance()
 
 
 func _publish_glance() -> void:
-	if _pose_view != null:
+	if _pose_view == null:
+		return
+	if _pose_view.glance_turn != _glance_turn:
 		_pose_view.glance_turn = _glance_turn
+	if _pose_view.glance_face != _glance_face:
 		_pose_view.glance_face = _glance_face
 
 
@@ -825,18 +897,20 @@ func clamp_look() -> void:
 		# The authored look path owns the bed camera's orientation; clamping the player camera here
 		# would overwrite the path's pitch on the render frame.
 		return
-	if not WORLD.ready() or _player == null or not _player.live() or _cam() == null:
+	var cam := _cam()
+	if not WORLD.ready() or _player == null or not _player.live() or cam == null:
 		return
 	# AnonPony lying/sitting has her own body-yaw limit; never widen it.
 	_player.clamp_view()
-	var yaw_delta := angle_difference(_cam().look_yaw, _player.rig_yaw())
+	var yaw_delta := angle_difference(cam.look_yaw, _player.rig_yaw())
 	if absf(yaw_delta) > LOOK_YAW_LIMIT:
-		_player.set_rig_yaw(_cam().look_yaw
+		_player.set_rig_yaw(cam.look_yaw
 			+ clampf(yaw_delta, -LOOK_YAW_LIMIT, LOOK_YAW_LIMIT))
 
 
 func _sync() -> void:
-	camera = _cam().camera if _cam() != null else null
+	var cam := _cam()
+	camera = cam.camera if cam != null else null
 	var view: Variant = _pose_view
 	var group := str(view.settings_group) if view != null else ""
 	var key := str(view.id) if view != null else ""
@@ -850,22 +924,25 @@ func _sync() -> void:
 
 
 ## The kiss's eased amount: the camera ramps it and this view blends its yaw and travel against it.
-func _kiss_amount() -> float:
-	return _cam().kiss_amount() if _cam() != null else 0.0
+func _kiss_amount(owner: CameraPart = null) -> float:
+	var cam := owner if owner != null else _cam()
+	return cam.kiss_amount() if cam != null else 0.0
 
 
-func _kiss_side() -> float:
-	return _cam().kiss_side() if _cam() != null else 0.0
+func _kiss_side(owner: CameraPart = null) -> float:
+	var cam := owner if owner != null else _cam()
+	return cam.kiss_side() if cam != null else 0.0
 
 
 ## True while the act's kiss owns her head: the act latch, or the stock kiss still easing out.
-func _kiss_active() -> bool:
-	return _cam() != null and _cam().kiss_active()
+func _kiss_active(owner: CameraPart = null) -> bool:
+	var cam := owner if owner != null else _cam()
+	return cam != null and cam.kiss_active()
 
 
 ## The pose family the view drives: `bed` and `standing` are the two views.
 func _pose_family() -> String:
-	return str(_pose_view.family) if _pose_view != null else ""
+	return _pose_view.family if _pose_view != null else ""
 
 
 ## True while a pose is live; the glance's head write only lands on one.

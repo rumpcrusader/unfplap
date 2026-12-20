@@ -344,6 +344,12 @@ static func _push_point(out: Array[MODEL.AnchorPoint], seen: Dictionary, region:
 	out.append(MODEL.AnchorPoint.new(region, point))
 
 
+## Parse both shipped documents once ahead of the first hands tick.
+static func _warm_documents() -> void:
+	_authored()
+	_areas()
+
+
 ## The authored chain document. A read that fails is not cached, so a document that appears later
 ## is read on the next call instead of pinning the hands to the procedural fallback.
 static func _authored() -> Dictionary:

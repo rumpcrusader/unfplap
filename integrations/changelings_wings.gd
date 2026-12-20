@@ -33,6 +33,8 @@ var _root_positive := Vector3.ZERO
 var _rest_visible := true
 var _active := false
 var _entering := 0.0
+## True once the lowered pose reached its settled angle, so steady ticks write no transforms.
+var _lower_settled := false
 ## The afterglow settle's duration, or a negative value while none is running.
 var _settle := -1.0
 var _settle_progress := 0.0
@@ -87,6 +89,7 @@ func attach(skeleton: Skeleton3D, identity_id: String) -> bool:
 	_rest_visible = was_visible
 	_active = true
 	_entering = 0.0
+	_lower_settled = false
 	_settle = -1.0
 	_settle_progress = 0.0
 	return true
@@ -104,16 +107,24 @@ func tick(delta: float) -> void:
 	if not _live():
 		release()
 		return
-	var step := maxf(delta, 0.0)
-	_entering = minf(1.0, _entering + step / LOWER_SECONDS)
+	if _lower_settled:
+		return
+	var before := _entering
+	_entering = minf(1.0, _entering + maxf(delta, 0.0) / LOWER_SECONDS)
+	if _entering == before and _entering >= 1.0:
+		_lower_settled = true
+		return
 	var amount := smoothstep(0.0, 1.0, _entering)
 	_apply(deg_to_rad(LOWER_DEG) * amount)
+	if _entering >= 1.0:
+		_lower_settled = true
 
 
 ## Start the afterglow's return to the folded rest pose over `seconds`. Safe to repeat.
 func begin_afterglow(seconds: float) -> void:
 	if not _active or _settle >= 0.0:
 		return
+	_lower_settled = false
 	_settle = maxf(seconds, 0.001)
 	_settle_progress = 0.0
 
@@ -270,6 +281,7 @@ func _restore() -> void:
 	_original = null
 	_skeleton = null
 	_active = false
+	_lower_settled = false
 	_settle = -1.0
 	_settle_progress = 0.0
 

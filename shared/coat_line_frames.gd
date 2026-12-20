@@ -8,6 +8,8 @@ extends RefCounted
 
 ## True while the line is enabled and has at least two samples.
 var active := false
+## Bumped whenever the line writes a new frame set, so a consumer can skip unchanged uniforms.
+var revision := 0
 ## The padded per-sample basis columns and origin, anatomy-local.
 var basis_x := PackedVector3Array()
 var basis_y := PackedVector3Array()

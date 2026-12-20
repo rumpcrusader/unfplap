@@ -59,6 +59,11 @@ var _paths_body: Body = null
 ## The resolved driver its palm frames are written to; the body, player, pose family, path,
 ## contact, delta and scale arrive on the frame every tick and render.
 var _driver: Node = null
+## The cached body scale, re-read on a body change, pose change or reset rather than every tick.
+var _scale_body: Body = null
+var _scale_node_id := 0
+var _scale_ready := false
+var _scale_value := 1.0
 ## The frame last written per hand, so a hold that did not move visibly is not written again.
 var _held: Dictionary[String, Transform3D] = {}
 ## The last pose-change path and contact the hook saw, so a steady hook call does nothing.
@@ -143,7 +148,7 @@ func tick(dt: float, smack: bool) -> HT.Events:
 	frame.touch_kind = ""
 	frame.impact = false
 	frame.smack_started = false
-	_sync()
+	_sync(view)
 	_reach.tick(frame)
 	_consume_lean(frame)
 	frame.reach_active = _reach.active()
@@ -166,7 +171,7 @@ func tick(dt: float, smack: bool) -> HT.Events:
 func present() -> void:
 	if _caress == null:
 		return
-	_sync()
+	_sync(_pose.view() if _pose != null else null)
 	_caress.present(_frame)
 
 
@@ -201,10 +206,15 @@ func exit() -> void:
 	_player = null
 	_pose = null
 	_lean_side = MODEL.Side.NONE
+	_scale_body = null
+	_scale_node_id = 0
+	_scale_ready = false
+	_scale_value = 1.0
 
 
 ## Retarget on a pose or contact change; the standing ↔ oral pair keeps holds.
 func pose_changed(view: POSE_VIEW) -> void:
+	_scale_ready = false
 	if view == null or _caress == null:
 		return
 	var path := str(view.hands.get("path", ""))
@@ -261,6 +271,10 @@ func reset() -> void:
 	_hook_path = ""
 	_hook_contact = ""
 	_lean_side = MODEL.Side.NONE
+	_scale_ready = false
+	_scale_body = null
+	_scale_node_id = 0
+	_scale_value = 1.0
 
 
 ## The shoulder reach this step latched, read by the camera's own lean action.
@@ -382,19 +396,32 @@ func _smack_request(frame: HT.Frame) -> void:
 
 ## Read the frame's scene values and the typed handles once. A body or player on the frame is the
 ## freshest stable handle; the part's own copies are the fallback outside a stepping Act.
-func _sync() -> void:
-	var scale := _body.scale() if _body != null and _body.live() else 1.0
-	_frame.scale = clampf(scale, 0.5, 2.0)
-	var family := ""
-	var view: POSE_VIEW = _pose.view() if _pose != null else null
-	if view != null:
-		family = str(view.family)
+func _sync(view: POSE_VIEW = null) -> void:
+	_frame.scale = clampf(_scale_now(), 0.5, 2.0)
+	var family := str(view.family) if view != null else ""
 	if family == "bed":
 		# The pose part owns the act body; the bed palms are written to its live driver node.
 		var act_body := _pose.act_body() if _pose != null else null
 		_driver = act_body.node() if act_body != null and act_body.live() else null
 		return
 	_driver = _player.pose_driver() if _player != null else null
+
+
+## The presented body's scale, cached until a body retarget, pose change or reset. Validation
+## checks the live node so a form or body replacement is read on its next tick.
+func _scale_now() -> float:
+	if _scale_ready and _body != null and _body == _scale_body and _body.live() \
+			and _body.presented_id() == _scale_node_id:
+		return _scale_value
+	_scale_body = _body
+	_scale_ready = _body != null and _body.live()
+	if not _scale_ready:
+		_scale_node_id = 0
+		_scale_value = 1.0
+		return _scale_value
+	_scale_node_id = _body.presented_id()
+	_scale_value = _body.scale()
+	return _scale_value
 
 
 ## Bind the three path providers once per presented body; their own presented-id cache resets a

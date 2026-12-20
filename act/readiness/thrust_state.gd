@@ -47,6 +47,8 @@ var _shaft_frame := 0.0
 var _family_frame := ""
 
 var _tracker: RefCounted = THRUST.new()
+## The idle return for an empty tracker answer, reused so a steady tick allocates nothing.
+var _empty_events: Array[StrokeEvent] = []
 
 
 func reset() -> void:
@@ -74,9 +76,14 @@ func shaft_length_m() -> float:
 ## a live edit reaches the next sample.
 func reach() -> float:
 	var length := shaft_length_m()
-	if _family_frame in ["standing", "bed"]:
+	if _family_frame == "standing" or _family_frame == "bed":
 		return maxf(length - C.pelvis_gap_m, 0.02)
 	return maxf(length, 0.02)
+
+
+## True while a stroke is open; an idle tracker has nothing to close or fire.
+func tracking() -> bool:
+	return _tracker != null and _tracker.is_active()
 
 
 func live_strength(now: float) -> float:
@@ -110,21 +117,27 @@ func set_hold_penetration(target_m: float, now: float,
 
 func move(amount: float, now: float) -> Array[StrokeEvent]:
 	if _tracker == null:
-		return []
-	var events: Array[StrokeEvent] = []
-	for raw: Dictionary in _tracker.move(amount, now):
-		events.append(_event(raw))
+		return _empty_events
+	var raw_events: Array[Dictionary] = _tracker.move(amount, now)
 	depth = _tracker.depth
+	if raw_events.is_empty():
+		return _empty_events
+	var events: Array[StrokeEvent] = []
+	for raw: Dictionary in raw_events:
+		events.append(_event(raw))
 	return events
 
 
 func tick(now: float) -> Array[StrokeEvent]:
-	if _tracker == null:
-		return []
-	var events: Array[StrokeEvent] = []
-	for raw: Dictionary in _tracker.tick(now):
-		events.append(_event(raw))
+	if _tracker == null or not _tracker.is_active():
+		return _empty_events
+	var raw_events: Array[Dictionary] = _tracker.tick(now)
 	depth = _tracker.depth
+	if raw_events.is_empty():
+		return _empty_events
+	var events: Array[StrokeEvent] = []
+	for raw: Dictionary in raw_events:
+		events.append(_event(raw))
 	return events
 
 

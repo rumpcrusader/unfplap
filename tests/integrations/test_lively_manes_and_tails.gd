@@ -70,6 +70,7 @@ func before() -> void:
 	_host = FakeModsHost.new()
 	_host.name = "Mods"
 	root.add_child(_host)
+	BRIDGE._reset_cache()
 
 
 func teardown() -> void:
@@ -136,6 +137,7 @@ func _check_motion() -> void:
 
 func _build_scene() -> void:
 	_free_scene()
+	BRIDGE._reset_cache()
 	_pony = FakePony.new()
 	_pony.name = "LivelyMare"
 	var hair := Skeleton3D.new()

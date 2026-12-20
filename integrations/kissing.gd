@@ -66,6 +66,9 @@ var _has_until := false
 var _has_level := false
 var _has_root := false
 var _has_tap := false
+## The last level and cause values this bridge wrote, so a steady tick skips the node reads.
+var _level_written := NAN
+var _until_written := NAN
 
 
 ## True when Kissing is active at a readable version this bridge was built for.
@@ -96,6 +99,8 @@ func begin(body: Body) -> void:
 	_has_level = false
 	_has_root = false
 	_has_tap = false
+	_level_written = NAN
+	_until_written = NAN
 	_resolve_required()
 	if not available():
 		return
@@ -121,8 +126,11 @@ func tick(delta: float, frame: Frame) -> void:
 	if frame.climax:
 		rate = CLIMAX_RATE
 	_level = move_toward(_level, target, rate * maxf(0.0, delta))
-	_write_level(_level)
-	_write_until(0.5 if _level > 0.001 else 0.0)
+	if not is_equal_approx(_level, _level_written):
+		_write_level(_level)
+	var until_value := 0.5 if _level > 0.001 else 0.0
+	if until_value != 0.0 or _until_written != 0.0:
+		_write_until(until_value)
 
 
 ## Let Kissing's own hold and fade run.
@@ -150,6 +158,8 @@ func reset() -> void:
 	_has_level = false
 	_has_root = false
 	_has_tap = false
+	_level_written = NAN
+	_until_written = NAN
 	_full_fidgets = false
 	_fidgets_suppressed = false
 
@@ -227,6 +237,7 @@ func _read_cap() -> float:
 
 
 func _write_until(value: float) -> void:
+	_until_written = value
 	if not _has_until or not is_instance_valid(_excitement):
 		return
 	var current: Variant = _excitement.get("_until")
@@ -244,9 +255,11 @@ func _restore_until() -> void:
 	if _until_saved and _has_until and is_instance_valid(_excitement):
 		_excitement.set("_until", _saved_until)
 	_until_saved = false
+	_until_written = NAN
 
 
 func _write_level(value: float) -> void:
+	_level_written = value
 	if not _has_level or not is_instance_valid(_feelings):
 		return
 	var current: Variant = _feelings.get("level")
@@ -262,6 +275,7 @@ func _restore_level() -> void:
 	if _level_saved and _has_level and is_instance_valid(_feelings):
 		_feelings.set("level", _saved_level)
 	_level_saved = false
+	_level_written = NAN
 
 
 func _save_fidgets() -> void:

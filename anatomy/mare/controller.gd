@@ -322,6 +322,17 @@ func _attach_stages() -> void:
 		return
 	var mesh: MeshInstance3D = attach.mesh
 	var current := handle()
+	# Claim the body materials and warm the coat-cut geometry once at attach rather than on the
+	# first act frame or impact.
+	if current != null:
+		current.claim_body_materials()
+	var source_mesh := mesh.mesh as ArrayMesh
+	if source_mesh != null:
+		var warm_hull := GEOMETRY.vulva_lip_hull(source_mesh, 1.0, 0.0, false)
+		if not warm_hull.is_empty():
+			GEOMETRY.vulva_rim_profile(warm_hull,
+				Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
+				GEOMETRY.WINKING_LIP_RADIUS, 0.0, C.lip_vertical, 0.0)
 	PERF.begin("anatomy_placement")
 	placement.set_mesh(mesh, attach.bone_inverse, current.rig_id())
 	placement.load(current.fit_id())
@@ -343,6 +354,7 @@ func _attach_stages() -> void:
 	teats.attach_parts()
 	_apply_material()
 	coat_line.rebuild()
+	_warm_cloth_field()
 	set_process(true)
 	PERF.begin("anatomy_coat")
 	_wake_and_probe()
@@ -378,8 +390,10 @@ func _process(delta: float) -> void:
 	coat.tick()
 	if shapes.tween_running():
 		coat.refresh_cut()
-	coat.debug_tick()
-	placement.tick(_missionary_place(), _pose_depth(), _bed_frame_value())
+	if coat.debug_active():
+		coat.debug_tick()
+	if _missionary_place():
+		placement.tick(true, _pose_depth(), _bed_frame_value())
 	coat_line.set_enabled(_coat_line_on and _coat_line_in_range())
 	coat_line.tick(attach.visible())
 	_debug_line_tick(delta)
@@ -597,6 +611,21 @@ func apply_live() -> void:
 	_apply_material()
 	_sync_shape_overrides()
 	_wake_and_probe()
+
+
+## Build the rest-surface depth field at attach when the cloth pack is active, so the first
+## garment frame outside the act does not pay the one-time raster.
+func _warm_cloth_field() -> void:
+	if _surface == null or not is_attached():
+		return
+	if not WORLD.mods().active("pantyhose"):
+		return
+	var width := int(C.pantyhose_hull_width)
+	var height := int(C.pantyhose_hull_height)
+	var smoothing := int(C.pantyhose_hull_smoothing)
+	if width <= 0 or height <= 0:
+		return
+	_surface.field(width, height, smoothing)
 
 
 ## Apply the registry's wink and clench overrides for this mare when its revision or her body

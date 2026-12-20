@@ -71,6 +71,16 @@ var _throb_amount := 0.0
 ## The beat's upward rise, in local units before the ready blend; only while the shaft is out.
 var _throb_lift := 0.0
 var _ready_amount := 0.0
+## Reused shaft radius buffer, so sampling the part allocates nothing per act step.
+var _radii_out := PackedFloat32Array()
+## The last shaping shader values written, so a steady step skips unchanged uniforms.
+var _written_throb := NAN
+var _written_throb_lift := NAN
+var _written_throb_up := Vector3.INF
+var _written_bend := Vector3.INF
+var _written_squish_at := -INF
+var _written_squish := -INF
+var _written_compress := INF
 var _tween: Tween
 ## The player handle the part was built on, so the legs it changed are restored on the same body.
 var _body: PlayerBody = null
@@ -158,6 +168,18 @@ func _drop_mesh() -> void:
 		_mesh.queue_free()
 	_mesh = null
 	_skeleton = null
+	_invalidate_shader_cache()
+
+
+## Force the next shaping step to write its uniforms, after a material or mesh rebuild.
+func _invalidate_shader_cache() -> void:
+	_written_throb = NAN
+	_written_throb_lift = NAN
+	_written_throb_up = Vector3.INF
+	_written_bend = Vector3.INF
+	_written_squish_at = -INF
+	_written_squish = -INF
+	_written_compress = INF
 
 
 func _apply_material() -> void:
@@ -184,6 +206,7 @@ func _apply_material() -> void:
 	mat.set_shader_parameter("normal_texture", load(NRM_PATH))
 	_mesh.set_surface_override_material(0, mat)
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_invalidate_shader_cache()
 
 
 func _apply_ready() -> void:
@@ -242,9 +265,17 @@ func _apply_throb() -> void:
 	var material := _mesh.get_surface_override_material(0) as ShaderMaterial
 	if material == null:
 		return
-	material.set_shader_parameter("throb", _throb_amount)
-	material.set_shader_parameter("throb_lift", _throb_lift * _ready_amount)
-	material.set_shader_parameter("throb_up", _throb_up())
+	if not is_equal_approx(_written_throb, _throb_amount):
+		_written_throb = _throb_amount
+		material.set_shader_parameter("throb", _throb_amount)
+	var lift := _throb_lift * _ready_amount
+	if not is_equal_approx(_written_throb_lift, lift):
+		_written_throb_lift = lift
+		material.set_shader_parameter("throb_lift", lift)
+	var up := _throb_up()
+	if not _written_throb_up.is_equal_approx(up):
+		_written_throb_up = up
+		material.set_shader_parameter("throb_up", up)
 
 
 ## World up in the mesh's frame: the bed placement lays the shaft flat, so a fixed local axis
@@ -336,10 +367,16 @@ func track(target: Vector3, rear: Vector3, penetration_m: float, delta: float) -
 	var material := _mesh.get_surface_override_material(0) as ShaderMaterial
 	if material != null:
 		var at := root.distance_to(target) / _world_scale()
-		material.set_shader_parameter("squish_at", at)
-		material.set_shader_parameter("squish", near
-			* clampf((_part_length() - at) / (_part_length() * 0.12), 0.0, 1.0))
-		material.set_shader_parameter("compress", _squash)
+		if not is_equal_approx(_written_squish_at, at):
+			_written_squish_at = at
+			material.set_shader_parameter("squish_at", at)
+		var squish := near * clampf((_part_length() - at) / (_part_length() * 0.12), 0.0, 1.0)
+		if not is_equal_approx(_written_squish, squish):
+			_written_squish = squish
+			material.set_shader_parameter("squish", squish)
+		if not is_equal_approx(_written_compress, _squash):
+			_written_compress = _squash
+			material.set_shader_parameter("compress", _squash)
 
 
 ## A slight heartbeat that rises with depth, two lobes so it reads as a pulse.
@@ -480,7 +517,8 @@ func _clear_motion() -> void:
 
 func _set_bend(turn: Vector3) -> void:
 	var material := _mesh.get_surface_override_material(0) as ShaderMaterial
-	if material != null:
+	if material != null and not _written_bend.is_equal_approx(turn):
+		_written_bend = turn
 		material.set_shader_parameter("bend_turn", turn)
 
 
@@ -542,12 +580,12 @@ func tip_center() -> Vector3:
 ## shader projects any vulva vertex inside this swept circle onto its surface.
 func shaft_radii() -> PackedFloat32Array:
 	const COUNT := 8
-	var out := PackedFloat32Array()
-	out.resize(COUNT)
+	if _radii_out.size() != COUNT:
+		_radii_out.resize(COUNT)
 	var scale := _world_scale()
 	for i: int in COUNT:
-		out[i] = _radius_at(float(i) / float(COUNT - 1), scale)
-	return out
+		_radii_out[i] = _radius_at(float(i) / float(COUNT - 1), scale)
+	return _radii_out
 
 
 func root_now() -> Vector3:
@@ -615,6 +653,11 @@ func reset_state() -> void:
 		material.set_shader_parameter("compress", 0.0)
 		material.set_shader_parameter("throb", 0.0)
 		material.set_shader_parameter("throb_lift", 0.0)
+		_written_squish = 0.0
+		_written_squish_at = 0.0
+		_written_compress = 0.0
+		_written_throb = 0.0
+		_written_throb_lift = 0.0
 
 
 func encounter(on: bool) -> void:

@@ -16,6 +16,13 @@ const WAVE_PRIORITY := 20
 var mare: Node3D
 var _helpers: Array = []
 var _scan_wait := 0.0
+## The config generation the helpers last received their settings from, so a steady physics frame
+## only compares one integer instead of pushing every setting into every helper.
+var _settings_generation := -1
+
+
+func _ready() -> void:
+	_sync_helpers()
 
 
 func _physics_process(delta: float) -> void:
@@ -27,7 +34,7 @@ func _physics_process(delta: float) -> void:
 			_scan_wait = 0.5
 			_sync_helpers()
 	else:
-		_push_settings()
+		_apply_settings_if_changed()
 	PERF.end("hair_jolt")
 
 
@@ -41,10 +48,10 @@ func thrust(weight: float) -> void:
 		return
 	if _helpers.is_empty():
 		_sync_helpers()
-	_push_settings()
+	_apply_settings_if_changed()
 	if _helpers.is_empty() and weight > 0.0:
 		_sync_helpers()
-		_push_settings()
+		_apply_settings_if_changed()
 	for helper: Variant in _helpers:
 		if is_instance_valid(helper):
 			helper.call("thrust", weight)
@@ -84,7 +91,14 @@ func _prune() -> void:
 			_helpers.remove_at(i)
 
 
+func _apply_settings_if_changed() -> void:
+	if C.generation == _settings_generation:
+		return
+	_push_settings()
+
+
 func _push_settings() -> void:
+	_settings_generation = C.generation
 	var gain := float(C.lively_manes_and_tails_thrust_mane_strength)
 	var duration := float(C.lively_manes_and_tails_thrust_duration)
 	var pattern := str(C.lively_manes_and_tails_thrust_mane_pattern)
@@ -96,6 +110,7 @@ func _push_settings() -> void:
 
 
 func _clear_helpers() -> void:
+	_settings_generation = -1
 	for helper: Variant in _helpers:
 		if not is_instance_valid(helper):
 			continue

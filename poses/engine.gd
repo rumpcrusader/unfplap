@@ -107,6 +107,12 @@ var _skeleton_update: Skeleton3D = null
 var _skeleton_update_mode := Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 var _skeleton_physics_priority := 0
 var _skeleton_update_saved := false
+## The presentation-settle bone indices, resolved once per skeleton.
+var _settle_skeleton_id := 0
+var _settle_hips := -1
+var _settle_neck := -1
+var _settle_upper_l := -1
+var _settle_upper_r := -1
 ## The rendered frame whose one skeleton advance is already queued. Godot accumulates the delta and
 ## runs the modifier pass in its deferred update, so a second advance in the same frame would move
 ## the pose ramp and the sway twice.
@@ -178,22 +184,33 @@ func _pony_id() -> String:
 
 
 ## Push the live per-tick pose values onto the pose node before it writes. The view stays the
-## authority; the pose node only carries the values the overlay reads.
-func _sync_pose_live() -> void:
-	if is_instance_valid(_pose_node):
-		_pose_node.contact_kind = str(_view.contact_kind)
-		_pose_node.glance_turn = float(_view.glance_turn)
-		_pose_node.kiss_amount = float(_view.kiss_amount)
-		_view.debug_kiss_lean_deg = _pose_node.debug_kiss_lean_deg()
-		_pose_node.satisfaction = _satisfaction_level()
+## authority; the pose node only carries the values the overlay reads. Steady values skip the
+## property write and the diagnostics read the debug lean directly when asked.
+func _sync_pose_live(satisfaction: float = NAN, bindings: BINDINGS = null) -> void:
+	if not is_instance_valid(_pose_node):
+		return
+	var contact := str(_view.contact_kind)
+	if _pose_node.contact_kind != contact:
+		_pose_node.contact_kind = contact
+	var glance := float(_view.glance_turn)
+	if _pose_node.glance_turn != glance:
+		_pose_node.glance_turn = glance
+	var kiss := float(_view.kiss_amount)
+	if _pose_node.kiss_amount != kiss:
+		_pose_node.kiss_amount = kiss
+	var level := satisfaction if not is_nan(satisfaction) else _satisfaction_level(bindings)
+	if _pose_node.satisfaction != level:
+		_pose_node.satisfaction = level
+	if _pose_node.breath_clock != _breath_clock:
 		_pose_node.breath_clock = _breath_clock
 
 
 ## The live meter as a 0..1 share, or zero before the readiness part exists.
-func _satisfaction_level() -> float:
-	if _bindings() == null or _bindings().readiness == null:
+func _satisfaction_level(bindings: BINDINGS = null) -> float:
+	var live := bindings if bindings != null else _bindings()
+	if live == null or live.readiness == null:
 		return 0.0
-	return _bindings().readiness.satisfaction_level()
+	return live.readiness.satisfaction_level()
 
 
 ## The entrance ramp has settled, so the pose is fully applied.
@@ -594,13 +611,17 @@ func _fill_transition_view() -> void:
 func tick(delta: float) -> void:
 	if _released:
 		return
-	_breath_clock += maxf(delta, 0.0) * MOTION.breath_scales(_satisfaction_level()).x
-	_sync_pose_live()
-	if _bindings() != null:
-		var auto: Variant = _bindings().input.auto_readout() if _bindings().input != null else null
+	var bindings := _bindings()
+	var satisfaction := _satisfaction_level(bindings)
+	_breath_clock += maxf(delta, 0.0) * MOTION.breath_scales(satisfaction).x
+	_sync_pose_live(satisfaction, bindings)
+	var oral_active := _oral_turn.active
+	if oral_active and bindings != null and bindings.input != null:
+		var auto: Variant = bindings.input.auto_readout()
 		_oral_turn.pace = auto.pace if auto != null else 0.0
 	if _run == null:
-		_oral_turn.tick(maxf(delta, 0.0), _view, 1.0)
+		if oral_active:
+			_oral_turn.tick(maxf(delta, 0.0), _view, 1.0)
 		_face_tick(delta)
 		return
 	_run.tick(maxf(delta, 0.0))
@@ -611,7 +632,8 @@ func tick(delta: float) -> void:
 	# The Anon channel follows the edge weight every tick, so his pelvis hands the stroke over to
 	# the rider smoothly instead of jumping when the edge settles.
 	_act_body_host.apply_channel(_view)
-	_oral_turn.tick(maxf(delta, 0.0), _view, _view.weight)
+	if oral_active:
+		_oral_turn.tick(maxf(delta, 0.0), _view, _view.weight)
 	_absorb_switches()
 	_face_tick(delta)
 	_absorb_events()
@@ -1156,6 +1178,7 @@ func _restore_skeleton_update() -> void:
 	_skeleton_update_saved = false
 	_skeleton_update = null
 	_advanced_frame = -1
+	_settle_skeleton_id = 0
 
 
 ## Queue this rendered frame's one modifier pass, once the Act's last render writer has run. Godot
@@ -1175,17 +1198,22 @@ func advance_render(dt: float) -> void:
 ## Settle the posed bone chains the presentation reads after the render write: her body root, which
 ## carries the hips, spine, neck and head, and both hand chains. The rest of the skeleton keeps the
 ## pose its own last pass left.
-static func _settle_presentation(sk: Skeleton3D) -> void:
-	var hips := sk.find_bone("pony_hips")
-	if hips >= 0:
-		sk.force_update_bone_child_transform(hips)
-	var neck := sk.find_bone("pony_neck1")
-	if neck >= 0:
-		sk.force_update_bone_child_transform(neck)
-	for side: String in ["L", "R"]:
-		var upper := sk.find_bone("pony_upperArm_" + side)
-		if upper >= 0:
-			sk.force_update_bone_child_transform(upper)
+func _settle_presentation(sk: Skeleton3D) -> void:
+	var skeleton_id := sk.get_instance_id()
+	if skeleton_id != _settle_skeleton_id:
+		_settle_skeleton_id = skeleton_id
+		_settle_hips = sk.find_bone("pony_hips")
+		_settle_neck = sk.find_bone("pony_neck1")
+		_settle_upper_l = sk.find_bone("pony_upperArm_L")
+		_settle_upper_r = sk.find_bone("pony_upperArm_R")
+	if _settle_hips >= 0:
+		sk.force_update_bone_child_transform(_settle_hips)
+	if _settle_neck >= 0:
+		sk.force_update_bone_child_transform(_settle_neck)
+	if _settle_upper_l >= 0:
+		sk.force_update_bone_child_transform(_settle_upper_l)
+	if _settle_upper_r >= 0:
+		sk.force_update_bone_child_transform(_settle_upper_r)
 
 
 ## The authored stance's neck midpoint in world space, for the start's one aim measurement. It
@@ -1225,7 +1253,8 @@ func write_render_frame(body_scale: float) -> void:
 	var pony := _pony()
 	if not is_instance_valid(pony):
 		return
-	_sync_pose_live()
+	var bindings := _bindings()
+	_sync_pose_live(_satisfaction_level(bindings), bindings)
 	_hold_manual()
 	var family := str(_view.family)
 	if family == "standing":

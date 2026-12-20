@@ -150,6 +150,10 @@ var shot_lean := 0.0
 ## The standing torso hinge's forward shift and drop, refreshed with the shot.
 var torso_forward := 0.0
 var torso_drop := 0.0
+## The last torso angle and its sin/cos, so a steady tick skips the trigonometry.
+var _torso_angle_cached := NAN
+var _torso_sin := 0.0
+var _torso_cos := 1.0
 ## The standing eye line the view places the player camera at: the placement writes it once at the
 ## start, then the part refreshes it from the live avatar each frame.
 var eye_line := 0.0
@@ -339,12 +343,20 @@ func _refresh() -> void:
 	standing_lean_scale = lean_size_scale * (0.8 if preset == "canon" else 1.0)
 	anon_height_scale = height
 	same_height_scale = height if preset == "same height" else 1.0
-	palm_scale_factor = _palm_scale_factor_now()
+	palm_scale_factor = _palm_scale_for(preset)
 	eye_line = _eye_line_now()
 	shot_lean = _shot_lean_now()
 	var torso := anon_torso_angle()
-	torso_forward = ANON_TORSO_LEN_M * sin(torso)
-	torso_drop = ANON_TORSO_LEN_M * (1.0 - cos(torso))
+	if torso == 0.0:
+		torso_forward = 0.0
+		torso_drop = 0.0
+	else:
+		if is_nan(_torso_angle_cached) or not is_equal_approx(_torso_angle_cached, torso):
+			_torso_angle_cached = torso
+			_torso_sin = sin(torso)
+			_torso_cos = cos(torso)
+		torso_forward = ANON_TORSO_LEN_M * _torso_sin
+		torso_drop = ANON_TORSO_LEN_M * (1.0 - _torso_cos)
 
 
 ## Point the camera at the late-built parts it reads: the hands' reach latch, the step's input
@@ -414,21 +426,50 @@ func write_look_target() -> void:
 	if is_instance_valid(eye):
 		if pose_family() == "bed":
 			var gaze := gaze_point()
-			# Fade the mouth in with the kiss; the raw point would snap on the first frame.
-			var mouth := _missionary_mouth()
-			if mouth.is_finite() and gaze.is_finite():
-				point = gaze.lerp(mouth, amount)
+			# Fade the mouth in with the kiss; without one there is no mouth or head work to do.
+			if amount > 0.001:
+				var mouth := _missionary_mouth()
+				if mouth.is_finite() and gaze.is_finite():
+					point = gaze.lerp(mouth, amount)
+				else:
+					point = gaze
+				# A close kiss target can sit inside her head; keep the aim a finite direction so
+				# the neck solve cannot flip around a near-zero vector.
+				if view != null and view.has_method("head_look_point_at"):
+					point = view.head_look_point_at(point)
 			else:
 				point = gaze
-			# A close kiss target can sit inside her head; keep the aim a finite direction so
-			# the neck solve cannot flip around a near-zero vector.
-			if amount > 0.001 and view != null and view.has_method("head_look_point_at"):
-				point = view.head_look_point_at(point)
 		else:
 			point = eye.global_position
 	_look_point = point
 	if _pose != null:
 		_pose.aim_look(point, shot == Shot.CLIMAX)
+
+
+## The preset's gaze offset in millimetres, read directly so the steady render allocates nothing.
+func _gaze_offset_mm() -> float:
+	match C.pony_size:
+		"mounting":
+			return C.gaze_offset_mm_mounting
+		"same height":
+			return C.gaze_offset_mm_same_height
+		"hoers":
+			return C.gaze_offset_mm_hoers
+	return C.gaze_offset_mm_canon
+
+
+## The preset's palm scale, read directly so the steady refresh allocates nothing.
+func _palm_scale_for(preset: String) -> float:
+	match preset:
+		"canon":
+			return C.canon
+		"mounting":
+			return C.mounting
+		"same height":
+			return C.same_height
+		"hoers":
+			return C.hoers
+	return 1.0
 
 
 ## Her missionary gaze target: the act body's eye, or ZERO.
@@ -442,7 +483,7 @@ func gaze_point() -> Vector3:
 		var eye: Variant = body.eye_transform()
 		if eye is Transform3D and (eye as Transform3D).origin.is_finite():
 			var aim := (eye as Transform3D).origin
-			aim.y += C.missionary_size().gaze_offset_mm / 1000.0
+			aim.y += _gaze_offset_mm() / 1000.0
 			if view != null and view.has_method("head_look_point_at"):
 				return view.head_look_point_at(aim)
 	return Vector3.INF
@@ -581,14 +622,17 @@ func tick_lean(dt: float) -> void:
 	if not at_actions_allowed():
 		lean_idle()
 		return
-	if not free_camera_active or player_pony or headset \
-			or WORLD.paused() or not bool(_input_part().mouse_captured()):
+	if not free_camera_active or player_pony or headset or WORLD.paused():
+		lean_idle()
+		return
+	var input: Variant = _input_part()
+	if input == null or not bool(input.mouse_captured()):
 		lean_idle()
 		return
 	if mouth_contact() or lean_profile() == "none":
 		neutral_lean_tick(dt)
 		return
-	if bool(_input_part().frozen()):
+	if bool(input.frozen()):
 		# Hold-X auto settings: hold the shot exactly where it is. Do not write `lean_view_*`
 		# here: the idle sway leaves it ahead of `lean_forward`, so copying the base value in
 		# snapped the camera by about a sway step. Freezing both values leaves nothing to jump.
@@ -596,8 +640,9 @@ func tick_lean(dt: float) -> void:
 		end_lean_action()
 		return
 	var profile := lean_profile()
+	var lean_input: Vector2 = input.lean()
 	var targets := MOTION.lean_targets(
-		0.0 if profile == "forward" else _input_part().lean().x, _input_part().lean().y)
+		0.0 if profile == "forward" else lean_input.x, lean_input.y)
 	if profile == "forward":
 		# The bed face-sit and cowgirl take the full W/S press but drop Q/E and the side fold; the
 		# held side returns to rest instead of waiting for another lean.
@@ -661,10 +706,20 @@ func _kiss_ramp(delta: float) -> void:
 	if session == null:
 		return
 	var active: bool = session.kiss_shown()
-	var amount := move_toward(session.kiss_amount(), 1.0 if active else 0.0,
+	var current := session.kiss_amount()
+	if not active and current <= 0.0:
+		# No kiss and nothing left to fade: a steady tick leaves the session, view and shot alone.
+		if lean_drop_m != 0.0 or lean_distance_m != 0.0:
+			lean_drop_m = 0.0
+			lean_distance_m = 0.0
+		if _pose_view != null and _pose_view.kiss_amount != 0.0:
+			_pose_view.kiss_amount = 0.0
+		return
+	var amount := move_toward(current, 1.0 if active else 0.0,
 		delta / maxf(KISS_FADE_IN if active else KISS_FADE_OUT, 0.001))
-	session.kiss_set_amount(amount)
-	if _pose_view != null:
+	if amount != current:
+		session.kiss_set_amount(amount)
+	if _pose_view != null and _pose_view.kiss_amount != amount:
 		_pose_view.kiss_amount = amount
 	var drop := MOTION.KISS_LEAN_DROP_M
 	var forward := MOTION.KISS_LEAN_M
@@ -672,8 +727,12 @@ func _kiss_ramp(delta: float) -> void:
 		drop = C.lean_drop
 		forward = C.lean_forward
 	var height := _anon_height_scale_now()
-	lean_drop_m = drop * height * amount
-	lean_distance_m = forward * height * amount
+	var next_drop := drop * height * amount
+	var next_distance := forward * height * amount
+	if next_drop != lean_drop_m:
+		lean_drop_m = next_drop
+	if next_distance != lean_distance_m:
+		lean_distance_m = next_distance
 
 
 ## No input this frame: release the pose action, but keep the lean position. The player's release
@@ -893,7 +952,7 @@ func _anon_height_scale_now() -> float:
 
 ## Absolute hand scale for the current body preset, from the per-size caress setting.
 func _palm_scale_factor_now() -> float:
-	return C.missionary_size().palm_scale
+	return _palm_scale_for(C.pony_size)
 
 
 func _eye_line_now() -> float:

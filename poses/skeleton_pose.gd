@@ -107,14 +107,21 @@ var _pre: Array[Transform3D] = []
 var _from_pose: Array[Transform3D] = []
 var _to_pose: Array[Transform3D] = []
 var _clock := 0.0
+## The driver state record, reused so a steady write allocates nothing; drivers read it during
+## the call and never keep it.
+var _write_state: Dictionary = {}
 # Act diagnostics: frames run, last weight and base, and hips drift since the last write. A near
 # zero readback means our writes survive the next modification pass. Anything else means another
-# writer overwrote the pose in between.
+# writer overwrote the pose in between. Both angle reads are computed only when diagnostics ask.
 var diag_frames := 0
-var diag_readback_deg := 0.0
+var diag_readback_deg: float:
+	get:
+		return _diag_readback()
 ## Angle between the authored hips rotation and what the skeleton holds immediately after the
 ## modifier wrote it. Near zero means the write landed; large means the write itself is not taking.
-var diag_after_write_deg := 0.0
+var diag_after_write_deg: float:
+	get:
+		return _diag_after_write()
 ## Placement trace: the armature bone and the hips in world space, before our write, right after
 ## it and again at render time. The readings are carried into the live bed frame, so they compare.
 var diag_root := -1
@@ -255,8 +262,6 @@ func _apply(delta: float) -> void:
 	_clock += delta
 	diag_frames += 1
 	diag_last_weight = weight
-	if _diag_wrote and _rig.hips >= 0:
-		diag_readback_deg = rad_to_deg(_diag_wrote_hips.angle_to(sk.get_bone_pose_rotation(_rig.hips)))
 	_write(sk, weight, true)
 
 
@@ -279,31 +284,31 @@ func apply_render(sk: Skeleton3D) -> void:
 
 func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 	var mare_scale: Variant = mare.get("body_scale")
-	var state := {
-		"look_point": look_point,
-		"head_back": head_back,
-		"kiss_amount": kiss_amount,
-		"contact_kind": contact_kind,
-		"glance_turn": glance_turn,
-		"satisfaction": satisfaction,
-		"breath_clock": breath_clock,
-		"climaxing": climaxing,
-		"clock": _clock,
-		"config": _from_config,
-		"authored": authored,
-		"contact_offset": contact_offset,
-		"bed_frame": bed_frame,
-		"ground_frame": ground_frame,
-		"size_name": size_name,
-		"body_scale": float(mare_scale) if mare_scale != null else 1.0,
-	}
+	var state := _write_state
+	state["look_point"] = look_point
+	state["head_back"] = head_back
+	state["kiss_amount"] = kiss_amount
+	state["contact_kind"] = contact_kind
+	state["glance_turn"] = glance_turn
+	state["satisfaction"] = satisfaction
+	state["breath_clock"] = breath_clock
+	state["climaxing"] = climaxing
+	state["clock"] = _clock
+	state["config"] = _from_config
+	state["authored"] = authored
+	state["contact_offset"] = contact_offset
+	state["bed_frame"] = bed_frame
+	state["ground_frame"] = ground_frame
+	state["size_name"] = size_name
+	state["body_scale"] = float(mare_scale) if mare_scale != null else 1.0
+	var frame: Variant = _frame()
 	if mode == MODE_SINGLE:
-		diag_last_base = "authored" if authored != null and _frame() is Transform3D \
+		diag_last_base = "authored" if authored != null and frame is Transform3D \
 			and authored.available else "none"
 	else:
 		diag_last_base = "blend"
 	var tracing := mode == MODE_SINGLE and trace and diag_trace < 3 and weight > 0.9 \
-		and authored != null and authored.available and _frame() is Transform3D
+		and authored != null and authored.available and frame is Transform3D
 	if tracing:
 		_trace_before(sk, state)
 	if mode == MODE_SINGLE:
@@ -313,19 +318,37 @@ func _write(sk: Skeleton3D, weight: float, trace: bool) -> void:
 	if _rig.hips >= 0:
 		_diag_wrote_hips = sk.get_bone_pose_rotation(_rig.hips)
 		_diag_wrote = true
-		if authored != null and authored.available:
-			var entries := authored.pony_bones
-			var entry: Variant = entries.get("pony_hips") if entries is Dictionary else null
-			if entry is Dictionary:
-				var rest := sk.get_bone_rest(_rig.hips).basis
-				var expected := (rest * Basis((entry as Dictionary)["rotation"])) \
-					.get_rotation_quaternion()
-				diag_after_write_deg = rad_to_deg(_diag_wrote_hips.angle_to(expected))
 	if tracing:
 		var g := sk.global_transform
 		if diag_root >= 0:
 			diag_root_after = g * sk.get_bone_global_pose(diag_root)
 		diag_trace += 1
+
+
+## The last write's hips drift against the pose the skeleton holds now, computed on read.
+func _diag_readback() -> float:
+	if not _diag_wrote or _rig.hips < 0:
+		return 0.0
+	var sk := get_skeleton()
+	if sk == null:
+		return 0.0
+	return rad_to_deg(_diag_wrote_hips.angle_to(sk.get_bone_pose_rotation(_rig.hips)))
+
+
+## The authored hips rotation against the last written hips quaternion, computed on read.
+func _diag_after_write() -> float:
+	if not _diag_wrote or _rig.hips < 0 or authored == null or not authored.available:
+		return 0.0
+	var sk := get_skeleton()
+	if sk == null:
+		return 0.0
+	var entries := authored.pony_bones
+	var entry: Variant = entries.get("pony_hips") if entries is Dictionary else null
+	if not entry is Dictionary:
+		return 0.0
+	var rest := sk.get_bone_rest(_rig.hips).basis
+	var expected := (rest * Basis((entry as Dictionary)["rotation"])).get_rotation_quaternion()
+	return rad_to_deg(_diag_wrote_hips.angle_to(expected))
 
 
 ## The one-driver fast path: the recipe's whole-pose `apply()` with the pose ramp, unless the pose

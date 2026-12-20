@@ -86,16 +86,17 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 		return Finish.new(Types.FinishReason.EARLY)
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
+	var family := _family(parts)
 	PERF.begin("act_progress_input")
 	_smack_requested = _take_input(parts, dt)
 	if _smack_requested:
 		parts.hands.set_profile(C.char(act.mare_id).raw())
 	PERF.end("act_progress_input")
 	PERF.begin("act_progress_kiss")
-	_take_kiss(parts)
+	_take_kiss(parts, family)
 	PERF.end("act_progress_kiss")
 	PERF.begin("act_progress_readiness")
-	var events := _readiness.tick(dt, act.shaft_length, _family(parts), act.heat)
+	var events := _readiness.tick(dt, act.shaft_length, family, act.heat)
 	PERF.end("act_progress_readiness")
 	PERF.begin("act_progress_dispatch")
 	_dispatch(parts, events)
@@ -103,18 +104,16 @@ func update(dt: float, act: T.Act, parts: T.Parts) -> T.State:
 	if _readiness.stopped():
 		return Finish.new(Types.FinishReason.STOPPED)
 	PERF.begin("act_progress_hold_frame")
-	_hold_frame(parts)
+	_hold_frame(parts, family)
 	PERF.end("act_progress_hold_frame")
 	PERF.begin("act_progress_consent")
 	var consent_stop := _consent_stop(parts)
 	PERF.end("act_progress_consent")
 	if consent_stop:
 		return Finish.new(Types.FinishReason.STOPPED)
-	PERF.begin("act_progress_camera")
 	_camera_frame(parts, dt)
-	PERF.end("act_progress_camera")
 	PERF.begin("act_progress_presentation")
-	_presentation(act, parts, dt)
+	_presentation(act, parts, dt, family)
 	PERF.end("act_progress_presentation")
 	PERF.begin("act_progress_line")
 	_line_frame(parts, dt)
@@ -207,9 +206,10 @@ func _take_input(parts: T.Parts, dt: float = 0.0) -> bool:
 ## One kiss frame. The input part decided whether the player asked; the state owns the kiss latch and
 ## the state every reader follows, so a refused stock kiss is no kiss and no score. The stock
 ## affection can end itself underneath the act (a hug release); the act's kiss goes with it.
-func _take_kiss(parts: T.Parts) -> void:
+func _take_kiss(parts: T.Parts, family := "") -> void:
 	var body := parts.body_session.presentation()
-	if _kiss_on and _family(parts) == "standing" and not body.kiss_active():
+	if _kiss_on and (family if not family.is_empty() else _family(parts)) == "standing" \
+			and not body.kiss_active():
 		_end_kiss(parts)
 	var intent := parts.input.take_kiss()
 	if intent != null:
@@ -297,8 +297,8 @@ func _impact(parts: T.Parts, event: Variant) -> void:
 
 
 ## The scene lease, kept every frame: the navigator, her attention and the face turn.
-func _hold_frame(parts: T.Parts) -> void:
-	parts.hold.set_pose_family(_family(parts))
+func _hold_frame(parts: T.Parts, family := "") -> void:
+	parts.hold.set_pose_family(family if not family.is_empty() else _family(parts))
 	parts.hold.keep_nav()
 	parts.hold.keep_attention()
 	parts.hold.pause_face_turn(false)
@@ -316,7 +316,10 @@ func _consent_stop(parts: T.Parts) -> bool:
 ## The fixed-step camera and hands: the camera's shot, then the hands' own verdict from it. The
 ## hands return their one-shot effects, applied here in the order the body expects.
 func _camera_frame(parts: T.Parts, dt: float) -> void:
+	PERF.begin("act_progress_camera")
 	parts.camera.tick(dt)
+	PERF.end("act_progress_camera")
+	PERF.begin("act_progress_hands")
 	var events := parts.hands.tick(dt, _smack_requested)
 	if not events.touch_kind.is_empty():
 		_readiness.touch(events.touch_kind)
@@ -324,12 +327,14 @@ func _camera_frame(parts: T.Parts, dt: float) -> void:
 		parts.body_session.presentation().smack()
 	if events.smack_started:
 		parts.body_session.presentation().anatomy_react()
+	PERF.end("act_progress_hands")
 
 
 ## The act's own presentation: her reaction surfaces, the kiss and the wings through one typed
 ## handle. The cue edge is the meter's, read once after it stepped.
-func _presentation(act: T.Act, parts: T.Parts, dt: float) -> void:
-	parts.body_session.presentation().tick(dt, act.clock, false, _family(parts),
+func _presentation(act: T.Act, parts: T.Parts, dt: float, family := "") -> void:
+	parts.body_session.presentation().tick(dt, act.clock, false,
+		family if not family.is_empty() else _family(parts),
 		_readiness.satisfaction(), parts.camera.lean_view_side)
 	_kiss_sound_tick(parts, dt)
 	parts.integrations.tick(dt, _phase == Phase.CLIMAX)

@@ -27,10 +27,12 @@ const LIP_OUTER_FACTOR := 3.0
 const VULVA_LIP_TAG := 0.84
 const VULVA_TOP_Y := 0.05
 const COAT_PROFILE_BINS := 64
+## Mesh resource key -> bucket table of cached hulls; the hot path avoids building string keys.
 static var _vulva_lip_hulls := {}
 ## Mesh resource key -> the lip-band candidates and their authored shape deltas, extracted once
 ## instead of reading the mesh's arrays on every shape bucket.
 static var _vulva_hull_inputs := {}
+const HULL_BUCKETS := 21
 static var _vulva_profile_dirs := PackedVector2Array()
 static var _vulva_profile_angles := PackedFloat32Array()
 static var _vulva_profile_step := 0.0
@@ -206,15 +208,25 @@ static func _clit_out_shape(arrays: Array) -> Array:
 ## above the vulva split and keeps its existing body deform. The two authored weights bend the
 ## band to the live shape, so the cut stays under the closed lips instead of exposing the skin.
 static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
-		wink := 0.0) -> PackedVector2Array:
+		wink := 0.0, duplicate_result := true) -> PackedVector2Array:
 	if source == null:
 		return PackedVector2Array()
 	var closed_weight := clampf(closed, 0.0, 1.0)
 	var wink_weight := clampf(wink, 0.0, 1.0)
-	var bucket := "%d:%d" % [roundi(closed_weight * 20.0), roundi(wink_weight * 20.0)]
-	var key := "%d:%s" % [source.get_instance_id(), bucket]
-	if _vulva_lip_hulls.has(key):
-		return (_vulva_lip_hulls[key] as PackedVector2Array).duplicate()
+	var bucket := roundi(closed_weight * 20.0) * HULL_BUCKETS \
+		+ roundi(wink_weight * 20.0)
+	var source_id := source.get_instance_id()
+	var hulls_value: Variant = _vulva_lip_hulls.get(source_id)
+	var hulls: Dictionary
+	if hulls_value is Dictionary:
+		hulls = hulls_value as Dictionary
+		var cached_value: Variant = hulls.get(bucket)
+		if cached_value is PackedVector2Array:
+			var cached := cached_value as PackedVector2Array
+			return cached.duplicate() if duplicate_result else cached
+	else:
+		hulls = {}
+		_vulva_lip_hulls[source_id] = hulls
 	var closed_index := -1
 	var wink_index := -1
 	for i in source.get_blend_shape_count():
@@ -223,10 +235,13 @@ static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
 			closed_index = i
 		elif name == &"wink":
 			wink_index = i
-	var candidates: Dictionary = _vulva_hull_inputs.get(source.get_instance_id(), {})
-	if candidates.is_empty():
+	var candidates_value: Variant = _vulva_hull_inputs.get(source_id)
+	var candidates: Dictionary
+	if candidates_value is Dictionary:
+		candidates = candidates_value as Dictionary
+	else:
 		candidates = _read_vulva_hull_inputs(source, closed_index, wink_index)
-		_vulva_hull_inputs[source.get_instance_id()] = candidates
+		_vulva_hull_inputs[source_id] = candidates
 	var base: PackedVector2Array = candidates["base"]
 	var closed_delta: PackedVector2Array = candidates["closed"]
 	var wink_delta: PackedVector2Array = candidates["wink"]
@@ -237,8 +252,8 @@ static func vulva_lip_hull(source: ArrayMesh, closed := 1.0,
 			continue
 		points.append(point)
 	var hull := _convex_hull(points)
-	_vulva_lip_hulls[key] = hull
-	return hull.duplicate()
+	hulls[bucket] = hull
+	return hull.duplicate() if duplicate_result else hull
 
 
 ## Extract the tagged lip-band vertices and their closed/wink deltas once per mesh resource.

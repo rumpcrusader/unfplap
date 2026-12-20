@@ -146,10 +146,17 @@ func clear_travel(travel: Node) -> void:
 		travel.call("clear", _pony)
 
 
-## Keep `target` as her conversation aim; the hold keeps it across ticks.
+## Keep `target` as her conversation aim; the hold keeps it across ticks. Clearing an already
+## clear aim skips the game's child walk.
 func set_conversation_target(target: Node3D, hold: bool) -> void:
-	if is_instance_valid(_pony) and _pony.has_method("set_conversation_target"):
-		_pony.call("set_conversation_target", target, hold)
+	if not is_instance_valid(_pony) or not _pony.has_method("set_conversation_target"):
+		return
+	if target == null and not hold:
+		var current: Variant = _pony.get("conversation_target")
+		var nav := _nav()
+		if current == null and (nav == null or nav.get("_conversation_target") == null):
+			return
+	_pony.call("set_conversation_target", target, hold)
 
 
 ## Drop both stale navigator writes that would face her away.

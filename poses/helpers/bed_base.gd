@@ -6,7 +6,14 @@ const AUTHORED := preload("res://mods/unfplap/poses/authored_pose.gd")
 const Body := preload("res://mods/unfplap/body/body.gd")
 static var C := preload("res://mods/unfplap/config/api.gd").CFG
 
+const GLANCE_SHARES := [0.30, 0.36, 0.34]
+
 var _config: Dictionary = {}
+## Per-skeleton bone lookups, dropped when the skeleton changes.
+var _bone_skeleton := 0
+var _head_bone := -1
+var _spine_bone := -1
+var _root_bone := -1
 ## A pose that keeps her head steady disables the live nuzzle and gaze overlay; the bed base still
 ## writes the authored neck and neutral head every pass.
 var hold_head := false
@@ -39,9 +46,27 @@ func apply_base(_rig, sk: Skeleton3D, weight: float, state: Dictionary) -> bool:
 		return false
 	authored.apply_pony(sk, weight, frame as Transform3D, float(state.get("body_scale", 1.0)),
 		str(state.get("size_name", "")))
+	_ensure_bones(sk)
 	_apply_contact_offset(sk, weight, state)
 	_neutral_head(sk, weight)
 	return true
+
+
+## Resolve the three fixed bone lookups once per skeleton.
+func _ensure_bones(sk: Skeleton3D) -> void:
+	var skeleton_id := sk.get_instance_id()
+	if skeleton_id == _bone_skeleton:
+		return
+	_bone_skeleton = skeleton_id
+	_head_bone = sk.find_bone("pony_head")
+	_spine_bone = sk.find_bone("pony_spine1")
+	var root := sk.find_bone("pony_hips")
+	while root >= 0:
+		var parent := sk.get_bone_parent(root)
+		if parent < 0:
+			break
+		root = parent
+	_root_bone = root
 
 
 ## Move her armature root by the driver's world-space residual: the authored placement already sits
@@ -53,12 +78,7 @@ func _apply_contact_offset(sk: Skeleton3D, weight: float, state: Dictionary) -> 
 	var offset: Vector3 = value
 	if not offset.is_finite() or offset.length_squared() < 0.0000001:
 		return
-	var root := sk.find_bone("pony_hips")
-	while root >= 0:
-		var parent := sk.get_bone_parent(root)
-		if parent < 0:
-			break
-		root = parent
+	var root := _root_bone
 	if root < 0:
 		return
 	var pose := sk.get_bone_global_pose(root)
@@ -96,7 +116,8 @@ func _lean_into_kiss(_rig, sk: Skeleton3D, weight: float, state: Dictionary,
 	var max_deg := absf(C.cowgirl_kiss_lean_deg)
 	if max_deg <= 0.001:
 		return
-	var spine := sk.find_bone("pony_spine1")
+	_ensure_bones(sk)
+	var spine := _spine_bone
 	if spine < 0:
 		return
 	var origin := (sk.global_transform * sk.get_bone_global_pose(spine)).origin
@@ -129,7 +150,7 @@ func _lean_into_kiss(_rig, sk: Skeleton3D, weight: float, state: Dictionary,
 ## The head bone's own rotation comes from the game's lie animation and is not part of the authored
 ## pose. Reset it so the gaze solve shapes the face from a neutral head.
 func _neutral_head(sk: Skeleton3D, weight: float) -> void:
-	var head := sk.find_bone("pony_head")
+	var head := _head_bone
 	if head < 0:
 		return
 	var rest := sk.get_bone_rest(head).basis.get_rotation_quaternion()
@@ -244,7 +265,6 @@ func _aim_gaze(rig, sk: Skeleton3D, weight: float, look_point: Vector3) -> void:
 	# Blend target: at full weight the residual is zero. Keep the per-frame budget so an early
 	# pose blend under-aims instead of snapping the head straight to Anon.
 	var desired := forward.angle_to(to) * (1.0 - clampf(weight, 0.0, 1.0))
-	var shares: Array[float] = [0.30, 0.36, 0.34]
 	# The head origin moves as the neck bends, so one shortest-arc correction leaves a few
 	# degrees behind. Re-read the body head + link offset and mop up that residual here; the head
 	# skeleton has not updated yet inside this modifier.
@@ -267,7 +287,7 @@ func _aim_gaze(rig, sk: Skeleton3D, weight: float, look_point: Vector3) -> void:
 		var step_angle := error - desired
 		for i: int in rig.neck.size():
 			rig.rotate_free(sk, rig.neck[i], axis,
-				step_angle * shares[mini(i, shares.size() - 1)])
+				step_angle * GLANCE_SHARES[mini(i, GLANCE_SHARES.size() - 1)])
 	_level_head(rig, sk, weight)
 
 
@@ -293,11 +313,11 @@ func _level_head(rig, sk: Skeleton3D, weight: float) -> void:
 		return
 	# Spread the roll down the neck the same way the aim is spread: rolling the head alone leaves the
 	# neck joint twisted (a crooked neck), and three small turns read as one soft tilt.
-	var shares: Array[float] = [0.30, 0.36, 0.34]
 	var axis := (sk.global_basis.inverse() * forward).normalized()
 	var total: float = angle * clampf(weight, 0.0, 1.0)
 	for i: int in rig.neck.size():
-		rig.rotate_free(sk, rig.neck[i], axis, total * shares[mini(i, shares.size() - 1)])
+		rig.rotate_free(sk, rig.neck[i], axis,
+			total * GLANCE_SHARES[mini(i, GLANCE_SHARES.size() - 1)])
 
 
 ## A small off-target look for the nuzzle pulse, expressed as an angle at the target distance.

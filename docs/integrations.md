@@ -63,7 +63,9 @@ head stay still. The tail spring runs after the act's tail pose and the pack's t
 composes with the standing aside or bed lay; quiet mouth and face contacts skip the reactions. The
 bridge runs only while the pack is active at its verified build with its mane setting on, the act
 has a live body and the debug thrust switch is on, and debug controls tune the pack motion choice,
-mane bend pattern and the springs' strength and duration. A missing, older or switched-off pack
+mane bend pattern and the springs' strength and duration. At act start it warms the pack's forced
+motion path and asks it to stop, so the first impact does not pay the pack setup; the pack's own
+crossfade lets a brief entrance motion fade out. A missing, older or switched-off pack
 leaves the reactions alone. The bridge writes nothing to the pack and has nothing to restore at
 act end. A borrowed body receives the same Lively mane and tail reactions as her own body.
 
@@ -77,11 +79,11 @@ the coat line the anatomy follows: the cloth's live point is mapped back through
 the field is sampled there, and the lift is mapped forward on the same line, so a moving coat takes
 the cloth with it. The field covers the closed body only, so the opened shapes would show through
 the cloth; the piece is gone by then because the act takes it off. While the pony is within the
-game's far LOD, the adapter updates the hull transform, the line and every per-node uniform each
-frame; a farther piece rests with its original material, and the per-frame pass stops while the pack
-is inactive. It re-discovers the worn nodes on a slower fallback, and overrides only the worn node,
-so two mares never share a transform or a line. When neither the lift nor the wobble needs the
-copied shader, the original material comes back.
+game's far LOD, the adapter keeps the hull transform, the line and every per-node uniform current
+each frame, writing only what changed; a farther piece rests with its original material, and the
+per-frame pass stops while the pack is inactive. It re-discovers the worn nodes on a slower
+fallback, and overrides only the worn node, so two mares never share a transform or a line. When
+neither the lift nor the wobble needs the copied shader, the original material comes back.
 
 Cloth jiggle follows the game's own wobble rather than running a second simulator. It reads the
 live field from the first reference pair that carries one and whose mesh is visible, otherwise from

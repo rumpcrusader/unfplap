@@ -21,6 +21,17 @@ const LIFE_BREATH_NECK := 0.008
 const LIFE_LEAN_PERIOD_S := 9.7
 const LIFE_LEAN_DRIFT_S := 19.3
 const LIFE_LEAN_ARCH := 0.0045
+const NECK_ANGLES := [-0.08, -0.06, -0.04]
+const SPINE_ANGLES := [-0.05, -0.06, -0.04]
+const HEAD_ANGLES := [0.24, 0.22, 0.18]
+const REFERENCE_CONFIG := {
+	"bow": STANDING_BOW,
+	"foreleg": STANDING_FORELEG,
+	"foreleg_spread": STANDING_FORELEG_SPREAD,
+	"hind_spread": STANDING_HIND_SPREAD,
+	"chin_up_deg": STANDING_CHIN_UP_DEG,
+	"neck_down_deg": STANDING_NECK_DOWN_DEG,
+}
 
 var _config: Dictionary = {}
 
@@ -28,14 +39,7 @@ var _config: Dictionary = {}
 ## The effective reference config the standing base is baked at: the act defaults, not
 ## `default.poses.standing`. The bake writes it into the asset and the bake test pins it.
 static func reference_config() -> Dictionary:
-	return {
-		"bow": STANDING_BOW,
-		"foreleg": STANDING_FORELEG,
-		"foreleg_spread": STANDING_FORELEG_SPREAD,
-		"hind_spread": STANDING_HIND_SPREAD,
-		"chin_up_deg": STANDING_CHIN_UP_DEG,
-		"neck_down_deg": STANDING_NECK_DOWN_DEG,
-	}
+	return REFERENCE_CONFIG.duplicate()
 
 
 ## The full reference recipe: the bake and the parity baseline. It is never called by the shipped
@@ -84,16 +88,15 @@ static func _settle_body(rig, sk: Skeleton3D) -> void:
 ## The live settings as deltas from the reference. The head is not in the asset, so it gets the
 ## absolute chin and only the neck is a difference.
 func _apply_difference(rig, sk: Skeleton3D, weight: float) -> void:
-	var reference := reference_config()
-	_bow_body(rig, sk, weight, _value("bow") - float(reference["bow"]))
+	var bow := _value("bow")
+	var foreleg := _value("foreleg")
+	_bow_body(rig, sk, weight, bow - STANDING_BOW)
 	# The head is not in the asset: apply its full reference bow and chin.
-	_bow_head(rig, sk, weight * _value("bow"))
-	_bend_forelegs(rig, sk, weight, _value("foreleg") - float(reference["foreleg"]))
-	_spread_hind(rig, sk, weight,
-		_value("hind_spread") - float(reference["hind_spread"]))
-	_chin_neck(rig, sk, weight,
-		_value("chin_up_deg"),
-		_value("neck_down_deg") - float(reference["neck_down_deg"]))
+	_bow_head(rig, sk, weight * bow)
+	_bend_forelegs(rig, sk, weight, foreleg - STANDING_FORELEG)
+	_spread_hind(rig, sk, weight, _value("hind_spread") - STANDING_HIND_SPREAD)
+	_chin_neck(rig, sk, weight, _value("chin_up_deg"),
+		_value("neck_down_deg") - STANDING_NECK_DOWN_DEG)
 	_spread_fore(rig, sk, weight, _value("foreleg_spread"))
 
 
@@ -151,10 +154,10 @@ func _bow_body(rig, sk: Skeleton3D, weight: float, scale: float) -> void:
 	if rig.neck.is_empty():
 		return
 	var axis: Vector3 = rig.right_axis(sk)
-	var neck_angles: Array[float] = [-0.08, -0.06, -0.04]
 	var neck_count := maxi(0, rig.neck.size() - 1)
 	for i: int in neck_count:
-		rig.rotate(sk, rig.neck[i], axis, neck_angles[mini(i, neck_angles.size() - 1)] * weight * scale)
+		rig.rotate(sk, rig.neck[i], axis,
+			NECK_ANGLES[mini(i, NECK_ANGLES.size() - 1)] * weight * scale)
 
 
 ## The bow's share on the head (`pony_head`), the same last neck angle.
@@ -167,9 +170,9 @@ func _bow_head(rig, sk: Skeleton3D, weight: float) -> void:
 
 func _spine_bow(rig, sk: Skeleton3D, weight: float, scale: float) -> void:
 	var axis: Vector3 = rig.right_axis(sk)
-	var spine_angles: Array[float] = [-0.05, -0.06, -0.04]
 	for i: int in rig.spine.size():
-		rig.rotate(sk, rig.spine[i], axis, spine_angles[mini(i, spine_angles.size() - 1)] * weight * scale)
+		rig.rotate(sk, rig.spine[i], axis,
+			SPINE_ANGLES[mini(i, SPINE_ANGLES.size() - 1)] * weight * scale)
 
 
 func _bend_forelegs(rig, sk: Skeleton3D, weight: float, scale: float) -> void:
@@ -194,12 +197,7 @@ func _spread_fore(rig, sk: Skeleton3D, weight: float, target: float) -> void:
 		var upper := int(leg.upper)
 		if upper < 0:
 			continue
-		var side := str(leg.get("side", ""))
-		var tip := sk.find_bone("pony_finger_%s" % side)
-		if tip < 0:
-			tip = sk.find_bone("pony_finger_%s_end" % side)
-		if tip < 0:
-			tip = sk.find_bone("pony_wrist_%s" % side)
+		var tip := int(leg.get("tip", -1))
 		if tip < 0:
 			tip = int(leg.get("lower", -1))
 		if tip < 0:
@@ -259,9 +257,9 @@ func _spread_hind(rig, sk: Skeleton3D, weight: float, angle: float) -> void:
 
 func _raise_head(rig, sk: Skeleton3D, weight: float) -> void:
 	var axis: Vector3 = rig.right_axis(sk)
-	var angles: Array[float] = [0.24, 0.22, 0.18]
 	for i: int in rig.neck.size():
-		rig.rotate(sk, rig.neck[i], axis, angles[mini(i, angles.size() - 1)] * weight)
+		rig.rotate(sk, rig.neck[i], axis,
+			HEAD_ANGLES[mini(i, HEAD_ANGLES.size() - 1)] * weight)
 
 
 ## The chest rise and fall: the loins lift the back a hair and the withers level it again, so the

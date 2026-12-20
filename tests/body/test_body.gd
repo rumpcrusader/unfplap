@@ -828,6 +828,19 @@ func _check_wardrobe() -> void:
 	check(not remaining.has("pantyhose_sheer"), "a removed kind is no longer worn")
 	check_eq(wardrobe.season_reads, 3, "the season is read once per wardrobe read and removal")
 	check(not body.undress([]), "an empty kind list takes nothing off")
+	# A canonical id reaches the game wardrobe by its game-facing spelling, so the act-start
+	# undress taps the same gifts and taken-off rows the game itself reads.
+	var canon := BODY.new(pony, "fluttershy")
+	wardrobe.wanted_ids.clear()
+	wardrobe.removals.clear()
+	var canon_worn := canon.worn()
+	check_eq(canon_worn.size(), 1, "the canonical body reads the game wardrobe's worn kinds")
+	check_eq(str(wardrobe.wanted_ids), str(["flustershy"]),
+		"the game-facing wardrobe is asked with the game id")
+	check(canon.undress(["socks"]), "the canonical body takes the worn kind off")
+	check_eq(str(wardrobe.removals), str(["flustershy socks false"]),
+		"the canonical body removes the kind under the game id")
+	check_eq(wardrobe.dress_id, "flustershy", "the re-dress uses the game id")
 	root.remove_child(wardrobe)
 	wardrobe.free()
 	var gone := _make_pony()

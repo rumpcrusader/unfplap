@@ -69,6 +69,10 @@ var _wing_return_from_half := 0.0
 ## The integration's own-mesh wings; null while the act drives the game wing node.
 var _custom: CustomWings = null
 var _custom_tried := false
+## The values last written to the wing pose modifier, so a steady tick writes nothing.
+var _pose_amount := -1.0
+var _pose_fold := -1.0
+var _pose_fold_side := -1.0
 
 
 ## One wing part per act, bound to the body handle, the act clock and the body's kiss.
@@ -97,6 +101,9 @@ func reset() -> void:
 	_wing_returning = false
 	_wing_return_done = false
 	_wing_return_progress = 0.0
+	_pose_amount = -1.0
+	_pose_fold = -1.0
+	_pose_fold_side = -1.0
 	_clear_wing_pose()
 
 
@@ -314,32 +321,41 @@ func _ensure_wing_pose(family: String) -> void:
 		skeleton.add_child(pose)
 		pose.setup(skeleton, WING_SWEEP_DEG, offsets)
 		_wing_pose = pose
+		_pose_amount = -1.0
+		_pose_fold = -1.0
+		_pose_fold_side = -1.0
 	var last := skeleton.get_child_count() - 1
 	if _wing_pose.get_index() != last:
 		skeleton.move_child(_wing_pose, last)
-	_wing_pose.amount = 1.0
-	_wing_pose.fold = _fold
-	_wing_pose.fold_side = _fold_side
-	_tick_fold_mesh()
+	if _pose_amount != 1.0:
+		_wing_pose.amount = 1.0
+		_pose_amount = 1.0
+	if _pose_fold != _fold:
+		_wing_pose.fold = _fold
+		_pose_fold = _fold
+	if _pose_fold_side != _fold_side:
+		_wing_pose.fold_side = _fold_side
+		_pose_fold_side = _fold_side
+	_tick_fold_mesh(body.wings())
 
 
 ## The game's own hold shows both open meshes every tick, so the selected side's folded mesh is
 ## reapplied here while the tuck is at its end.
-func _tick_fold_mesh() -> void:
+func _tick_fold_mesh(wing_view: Variant = null) -> void:
 	if body == null:
 		return
-	var wing_view := body.wings()
-	if not wing_view.live():
+	var view: Variant = wing_view if wing_view != null else body.wings()
+	if not bool(view.live()):
 		return
 	if _folded_side != 0.0:
 		if _fold <= WING_FOLD_HIDE:
 			_clear_side_fold()
 		else:
-			wing_view.set_side_folded(_folded_side, true)
+			view.set_side_folded(_folded_side, true)
 		return
 	if _fold >= WING_FOLD_SHOW and absf(_fold_side) > 0.5:
 		_folded_side = _fold_side
-		wing_view.set_side_folded(_folded_side, true)
+		view.set_side_folded(_folded_side, true)
 
 
 func _clear_side_fold() -> void:
@@ -353,6 +369,9 @@ func _clear_wing_pose() -> void:
 	if is_instance_valid(_wing_pose):
 		_wing_pose.queue_free()
 	_wing_pose = null
+	_pose_amount = -1.0
+	_pose_fold = -1.0
+	_pose_fold_side = -1.0
 
 
 ## Try the own-mesh flutter once for this act; a failed attach leaves the stock path in place.

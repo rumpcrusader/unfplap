@@ -114,11 +114,11 @@ func admit_cue(now: float) -> String:
 func tick() -> void:
 	if _live == null or _live.state in ["IDLE", "Start"]:
 		return
-	_release_finished_utterance()
 	var lines = scheduler()
 	var key: String = lines.pending_key()
 	if key.is_empty():
 		return
+	_release_finished_utterance()
 	var at := _now()
 	var line: int = HISTORY.LineState.UNKNOWN
 	if _game_ok():
@@ -332,10 +332,10 @@ func _utterance_done(key: String) -> void:
 ## The director can report a line finished before its final voice chunk has stopped. Keep the
 ## slot reserved until `busy()` is false, otherwise the next line can cut it off.
 func _release_finished_utterance() -> void:
-	if _speech_busy():
-		return
 	var lines = scheduler()
 	if not lines.release_ready(_now()):
+		return
+	if _speech_busy():
 		return
 	lines.release()
 

@@ -42,6 +42,8 @@ var token := ""
 var nav_old_wander := true
 var face_turn_rate_owned := false
 var face_turn_rate_saved := -1.0
+## True once the owned hold has read the rate this body carries, so a steady tick is a field read.
+var _face_turn_checked := false
 var locked_player := false
 ## The value the game had before this lease took `controls_locked`, and whether the take happened.
 var controls_owned := false
@@ -156,13 +158,20 @@ func _claim(owner_id: String) -> bool:
 ## Re-assert the lease on every tick if another system changed the owner.
 func keep_nav() -> void:
 	# The view the claim recorded, not the live body read: a teardown that lost the body still
-	# has to give the lease back.
+	# has to give the lease back. The stored node answers the raw fields, so a steady tick writes
+	# nothing and an external owner change is re-asserted.
 	if _nav_view == null or _nav_node == null or not is_instance_valid(_nav_node):
 		return
-	if _nav_view.owner() != token:
-		_nav_view.stay()
-		_nav_view.set_owner(token)
-		_nav_view.set_wander(false)
+	var owner_now := str(_nav_node.get("command_owner"))
+	var wander_now: bool = _nav_node.get("wander_enabled") == true
+	if owner_now == token and not wander_now:
+		return
+	if owner_now != token:
+		if _nav_node.has_method("stay"):
+			_nav_node.call("stay")
+		_nav_node.set("command_owner", token)
+	if wander_now:
+		_nav_node.set("wander_enabled", false)
 
 
 ## Give the navigator back and restore the wander flag it had before the act.
@@ -172,9 +181,10 @@ func release_nav() -> void:
 		_nav_node = null
 		token = ""
 		return
-	if _nav_view.owner() == token:
-		_nav_view.set_owner("")
-	_nav_view.set_wander(nav_old_wander)
+	if str(_nav_node.get("command_owner")) == token:
+		_nav_node.set("command_owner", "")
+	if "wander_enabled" in _nav_node:
+		_nav_node.set("wander_enabled", nav_old_wander)
 	_nav_view = null
 	_nav_node = null
 	token = ""
@@ -185,10 +195,9 @@ func release_nav() -> void:
 func pause_face_turn(force: bool = false) -> void:
 	if (not force and pose_family != "standing") or body == null or not body.live():
 		return
-	if face_turn_rate_owned:
-		if absf(body.face_turn_rate()) > 0.0001:
-			body.set_face_turn_rate(0.0)
+	if face_turn_rate_owned or _face_turn_checked:
 		return
+	_face_turn_checked = true
 	var rate := body.face_turn_rate()
 	if is_nan(rate):
 		return
@@ -203,6 +212,7 @@ func restore_face_turn() -> void:
 		body.set_face_turn_rate(face_turn_rate_saved)
 	face_turn_rate_owned = false
 	face_turn_rate_saved = -1.0
+	_face_turn_checked = false
 
 
 ## Drop the conversation listener while the act owns her attention, so another speaker cannot turn

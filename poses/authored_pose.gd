@@ -77,6 +77,10 @@ static var _shared: Dictionary = {}
 static var _clearance: Dictionary = {}   # "<body mesh rid>|<pose>|<variant>|<revision>" -> lift
 
 var _indices: Dictionary = {}
+var _index_bones := PackedInt32Array()
+var _index_names := PackedStringArray()
+var _rest_by_bone: Array[Transform3D] = []
+var _root_index := -1
 var _index_skeleton := 0
 var _selected_name := ""
 var _selected: Dictionary = {}
@@ -177,6 +181,10 @@ func _reset() -> void:
 	variants = {}
 	variant = ""
 	_indices = {}
+	_index_bones = PackedInt32Array()
+	_index_names = PackedStringArray()
+	_rest_by_bone = []
+	_root_index = -1
 	_index_skeleton = 0
 	_selected_name = ""
 	_selected = {}
@@ -303,7 +311,8 @@ func apply_pony(sk: Skeleton3D, weight: float, world_frame: Transform3D, body_sc
 	if not available or sk == null:
 		return false
 	_select(size_name, body_scale)
-	var root_index := root_bone(sk)
+	_cache_indices(sk)
+	var root_index := _root_index
 	if root_index >= 0:
 		var wanted := placed_root(world_frame, body_scale)
 		# A bigger body (the princesses' own) sits lower from its armature root, so the mare's
@@ -314,14 +323,13 @@ func apply_pony(sk: Skeleton3D, weight: float, world_frame: Transform3D, body_sc
 		var desired := sk.global_transform.affine_inverse() * wanted
 		var current := sk.get_bone_global_pose(root_index)
 		sk.set_bone_global_pose(root_index, current.interpolate_with(desired, weight))
-	_cache_indices(sk)
 	var bones := active_bones()
-	for key: Variant in _indices:
-		var name := str(key)
-		var entry: Variant = bones.get(name)
+	for i: int in _index_bones.size():
+		var entry: Variant = bones.get(_index_names[i])
 		if not entry is Dictionary:
 			continue
-		_write_bone(sk, int(_indices[key]), entry, weight)
+		var bone := _index_bones[i]
+		_write_bone(sk, bone, _rest_by_bone[bone], entry, weight)
 	return true
 
 
@@ -415,12 +423,12 @@ func apply_bones(sk: Skeleton3D, bones: Dictionary, weight: float) -> bool:
 	if sk == null or bones.is_empty():
 		return false
 	_cache_indices(sk)
-	for key: Variant in _indices:
-		var name := str(key)
-		var entry: Variant = bones.get(name)
+	for i: int in _index_bones.size():
+		var entry: Variant = bones.get(_index_names[i])
 		if not entry is Dictionary:
 			continue
-		_write_bone(sk, int(_indices[key]), entry, weight)
+		var bone := _index_bones[i]
+		_write_bone(sk, bone, _rest_by_bone[bone], entry, weight)
 	return true
 
 
@@ -432,6 +440,8 @@ func _select(size_name: String, body_scale: float) -> void:
 			_selected = {}
 			_selected_name = ""
 			variant = ""
+			_indices.clear()
+			_index_skeleton = 0
 		return
 	var chosen := str(size_name)
 	if not variants.has(chosen):
@@ -451,34 +461,52 @@ func _select(size_name: String, body_scale: float) -> void:
 	_selected_name = chosen
 	_selected = (variants[chosen] as Dictionary) if variants.has(chosen) else {}
 	variant = chosen
+	_indices.clear()
+	_index_skeleton = 0
 
 
-func _write_bone(sk: Skeleton3D, bone: int, entry: Dictionary, weight: float) -> void:
+func _write_bone(sk: Skeleton3D, bone: int, rest: Transform3D, entry: Dictionary,
+		weight: float) -> void:
 	var rotation: Quaternion = entry["rotation"]
 	var position: Vector3 = entry["position"]
-	var rest := sk.get_bone_rest(bone)
-	var basis := rest.basis * Basis(rotation)
-	position = rest.basis * position + rest.origin
+	var rest_basis := rest.basis
+	var basis := rest_basis * Basis(rotation)
+	position = rest_basis * position + rest.origin
 	rotation = basis.get_rotation_quaternion().normalized()
 	sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(rotation, weight))
 	sk.set_bone_pose_position(bone, sk.get_bone_pose_position(bone).lerp(position, weight))
 	# Reset the scale to the rig's rest. The proportion and part-hiding modifiers multiply it every
 	# pass and lean on the animation to reset it; this write replaced that animation, so the factor
 	# would compound and stretch her neck and head.
-	sk.set_bone_pose_scale(bone, sk.get_bone_rest(bone).basis.get_scale())
+	sk.set_bone_pose_scale(bone, rest_basis.get_scale())
 
 
-## Bone indices are stable for the life of the skeleton, so resolve the names once per skeleton.
+## Bone indices and rest transforms are stable for the life of the skeleton, so resolve them once
+## per skeleton.
 func _cache_indices(sk: Skeleton3D) -> void:
 	var skeleton_id := sk.get_instance_id()
 	if skeleton_id == _index_skeleton and not _indices.is_empty():
 		return
 	_indices.clear()
+	_index_bones.resize(0)
+	_index_names.resize(0)
 	for key: Variant in active_bones():
 		var name := str(key)
 		var bone := sk.find_bone(name)
 		if bone >= 0:
 			_indices[name] = bone
+			_index_bones.append(bone)
+			_index_names.append(name)
+	_root_index = -1
+	for i: int in sk.get_bone_count():
+		if sk.get_bone_parent(i) < 0:
+			_root_index = i
+			break
+	var count := sk.get_bone_count()
+	if _rest_by_bone.size() != count:
+		_rest_by_bone.resize(count)
+	for i: int in count:
+		_rest_by_bone[i] = sk.get_bone_rest(i)
 	_index_skeleton = skeleton_id
 
 

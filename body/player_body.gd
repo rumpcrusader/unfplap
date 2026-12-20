@@ -12,6 +12,10 @@ const PlayerHandle := preload("player_body.gd")
 var _rig: Node3D = null
 ## The avatar/body the game shows for him, else the rig itself.
 var _visible: Node3D = null
+## The desktop AnonBody found under the rig, cached while it stays valid under the same rig.
+var _avatar: Node3D = null
+## The live form driver found in the form group for the rig, cached while it stays valid and bound.
+var _form_driver: Node = null
 ## The player's XR rig view, rebuilt on a retarget like the player view.
 var _xr_view: XrView = null
 ## The desktop legs the Anon part changes, and the visibility they had before the act.
@@ -57,6 +61,8 @@ func _bind_player(rig: Node3D, body: Node3D) -> void:
 	var was_live := live()
 	_rig = rig if is_instance_valid(rig) else null
 	_visible = body if is_instance_valid(body) else _rig
+	_avatar = null
+	_form_driver = null
 	_xr_view = XrView.new(_rig)
 	_bind(_visible, BodyForm.default_form(_visible))
 	if was_live:
@@ -182,9 +188,13 @@ func visible_body() -> Node3D:
 ## drive. It is not the handle's presented body, which `visible_body()` answers.
 func avatar() -> Node3D:
 	if not is_instance_valid(_rig):
+		_avatar = null
 		return null
+	if is_instance_valid(_avatar) and _rig.is_ancestor_of(_avatar):
+		return _avatar
 	var found: Variant = _rig.find_child("AnonBody", true, false)
-	return found if found is Node3D and is_instance_valid(found) else null
+	_avatar = found if found is Node3D and is_instance_valid(found) else null
+	return _avatar
 
 
 ## The collision body the game moves for him is the rig, like every other rig-targeted write.
@@ -399,11 +409,15 @@ func set_controls_locked(locked: bool) -> void:
 ## is the driver, not the `BodyForm` record `form()` answers.
 func form_driver() -> Node:
 	if not is_instance_valid(_rig):
+		_form_driver = null
 		return null
-	var driver: Node = PonyForm.find(_tree())
-	if not is_instance_valid(driver):
-		return null
-	return driver if driver.get("rig") == _rig else null
+	if is_instance_valid(_form_driver) and _form_driver.is_inside_tree() \
+			and _form_driver.is_in_group(PonyForm.GROUP) and _form_driver.get("rig") == _rig:
+		return _form_driver
+	_form_driver = PonyForm.find(_tree())
+	if not is_instance_valid(_form_driver) or _form_driver.get("rig") != _rig:
+		_form_driver = null
+	return _form_driver
 
 
 ## Let the live form driver apply its own view limit; a plain body keeps the camera as it is.

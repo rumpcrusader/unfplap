@@ -9,6 +9,7 @@ const Types := preload("../../shared/types.gd")
 const PoseSpecs := preload("res://mods/unfplap/poses/definitions.gd")
 const Checks := preload("../checks.gd")
 const Stool := preload("../stool.gd")
+const ANCHORS := preload("../hands/paths/anchors.gd")
 const Progress := preload("progress.gd")
 const Finish := preload("finish.gd")
 const World := preload("res://mods/unfplap/world/api.gd")
@@ -34,6 +35,7 @@ func enter(act: T.Act, parts: T.Parts) -> void:
 	_abort = false
 	_pose_in_left = POSE_IN_SECONDS
 	act.climax = false
+	ANCHORS._warm_documents()
 	parts.set_pose_presentation(false, false)
 	parts.input.start_act()
 	# One mare's proposal without her yes never starts; the player's press is its own agreement.

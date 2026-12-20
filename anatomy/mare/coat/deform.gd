@@ -58,6 +58,17 @@ var _material_key := PackedInt64Array()
 var _uniform_values: Array = []
 var _last_uniforms: Array = []
 var _uniforms_valid := false
+## The last cut-profile inputs and their profile, so a steady frame skips the hull and rim math.
+var _cut_valid := false
+var _cut_mesh_id := 0
+var _cut_closed := -1.0
+var _cut_wink := -1.0
+var _cut_lip := -1.0
+var _cut_hole := -1.0
+var _cut_vertical := -1.0
+var _cut_margin := -1.0
+var _cut_scale := -1.0
+var _cut_profile := PackedFloat32Array()
 
 
 func setup(pony_node: Node3D, shapes_node: RefCounted, handle_node: Body = null) -> void:
@@ -181,6 +192,7 @@ func restore() -> void:
 	_materials.clear()
 	_material_key.clear()
 	_uniforms_valid = false
+	_cut_valid = false
 	if is_instance_valid(_zone_debug):
 		_zone_debug.queue_free()
 	_zone_debug = null
@@ -218,9 +230,15 @@ func tick() -> void:
 				or not target.is_visible_in_tree():
 			continue
 		var body_to_anatomy := anatomy_inverse * target.global_transform
-		material.set_shader_parameter("body_coat_anatomy_inverse", body_to_anatomy)
-		material.set_shader_parameter("body_coat_anatomy_to_body",
-			body_to_anatomy.affine_inverse())
+		if item.size() >= 5 and bool(item[4]) and item[2] == body_to_anatomy:
+			continue
+		if item.size() < 5:
+			item.resize(5)
+		item[2] = body_to_anatomy
+		item[3] = body_to_anatomy.affine_inverse()
+		item[4] = true
+		material.set_shader_parameter("body_coat_anatomy_inverse", item[2])
+		material.set_shader_parameter("body_coat_anatomy_to_body", item[3])
 
 
 ## Re-publish the cut profile during a shape tween. The visibility poll is too coarse for a wink:
@@ -240,6 +258,11 @@ func refresh_shape() -> void:
 		apply()
 		return
 	_apply_uniforms()
+
+
+## Debug only: whether the still-zone overlay exists and is enabled this frame.
+func debug_active() -> bool:
+	return _draw_still_zones and is_instance_valid(_zone_debug)
 
 
 ## Debug-only rings for the still zone.
@@ -423,15 +446,18 @@ func _rebuild_materials() -> void:
 	if not _body_patched:
 		return
 	if is_instance_valid(_body_material) and is_instance_valid(_body_mesh):
-		_materials.append([_body_material, _body_mesh])
+		_materials.append([_body_material, _body_mesh, Transform3D.IDENTITY,
+			Transform3D.IDENTITY, false])
 		if is_instance_valid(_body_outline):
-			_materials.append([_body_outline, _body_mesh])
+			_materials.append([_body_outline, _body_mesh, Transform3D.IDENTITY,
+				Transform3D.IDENTITY, false])
 	for entry_v: Variant in _near_entries.values():
 		var entry := entry_v as Dictionary
 		var material := entry.get("material") as ShaderMaterial
 		var target := entry.get("mesh") as MeshInstance3D
 		if is_instance_valid(material) and is_instance_valid(target):
-			_materials.append([material, target])
+			_materials.append([material, target, Transform3D.IDENTITY,
+				Transform3D.IDENTITY, false])
 
 
 func _apply_uniforms() -> void:
@@ -442,23 +468,43 @@ func _apply_uniforms() -> void:
 	var scale := maxf(mesh.transform.basis.get_scale().x, 0.0001)
 	var lip: float = float(shapes.lip_radius())
 	var lip_denom := maxf(lip, 0.004)
-	var spread := maxf(float(shapes.hole_target()) / lip_denom, 1.0)
+	var hole_target := float(shapes.hole_target())
+	var spread := maxf(hole_target / lip_denom, 1.0)
 	spread = 1.0 + (spread - 1.0) * C.coat_spread
 	var reach := maxf(lip * GEOMETRY.LIP_OUTER_FACTOR * 1.1, 0.02 / scale)
 	var depth := (spread - 1.0) * VULVA_RELIEF_M / scale
-	var hole_target := float(shapes.hole_target())
 	var margin := C.coat_cut_margin_mm / 1000.0 / scale
-	PERF.begin("coat_cut_profile")
-	PERF.begin("coat_lip_hull")
-	var hull := GEOMETRY.vulva_lip_hull(mesh.mesh as ArrayMesh,
-		float(shapes.closed_amount()), float(shapes.wink_amount()))
-	PERF.end("coat_lip_hull")
-	PERF.begin("coat_rim_profile")
-	var profile := GEOMETRY.vulva_rim_profile(hull,
-		Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
-		lip, hole_target, C.lip_vertical, margin)
-	PERF.end("coat_rim_profile")
-	PERF.end("coat_cut_profile")
+	var lip_vertical := C.lip_vertical
+	var closed_now := float(shapes.closed_amount())
+	var wink_now := float(shapes.wink_amount())
+	var source := mesh.mesh as ArrayMesh
+	var mesh_id := source.get_instance_id() if source != null else 0
+	var profile: PackedFloat32Array
+	if _cut_valid and mesh_id == _cut_mesh_id and closed_now == _cut_closed \
+			and wink_now == _cut_wink and lip == _cut_lip and hole_target == _cut_hole \
+			and lip_vertical == _cut_vertical and margin == _cut_margin and scale == _cut_scale:
+		profile = _cut_profile
+	else:
+		PERF.begin("coat_cut_profile")
+		PERF.begin("coat_lip_hull")
+		var hull := GEOMETRY.vulva_lip_hull(source, closed_now, wink_now, false)
+		PERF.end("coat_lip_hull")
+		PERF.begin("coat_rim_profile")
+		profile = GEOMETRY.vulva_rim_profile(hull,
+			Vector2(GEOMETRY.WINKING_OPENING.x, GEOMETRY.WINKING_OPENING.y),
+			lip, hole_target, lip_vertical, margin)
+		PERF.end("coat_rim_profile")
+		PERF.end("coat_cut_profile")
+		_cut_valid = true
+		_cut_mesh_id = mesh_id
+		_cut_closed = closed_now
+		_cut_wink = wink_now
+		_cut_lip = lip
+		_cut_hole = hole_target
+		_cut_vertical = lip_vertical
+		_cut_margin = margin
+		_cut_scale = scale
+		_cut_profile = profile
 	var profile_ok := not profile.is_empty()
 	if not profile_ok:
 		# A mesh without the band tags still has to give the fixed-size uniform a valid array;
@@ -509,21 +555,28 @@ func _apply_uniforms() -> void:
 	values[18] = still_oval
 	values[19] = still_fade
 	PERF.end("coat_uniform_values")
-	if _uniforms_valid and values == _last_uniforms:
+	var dirty := 0
+	if not _uniforms_valid or _last_uniforms.size() != values.size():
+		dirty = (1 << values.size()) - 1
+		if _last_uniforms.size() != values.size():
+			_last_uniforms.resize(values.size())
+	else:
+		for i: int in values.size():
+			if _last_uniforms[i] != values[i]:
+				dirty |= 1 << i
+	if dirty == 0:
 		return
-	var write_all := not _uniforms_valid or _last_uniforms.size() != values.size()
-	if _last_uniforms.size() != values.size():
-		_last_uniforms.resize(values.size())
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		if not is_instance_valid(material):
 			continue
 		for i: int in values.size():
-			if not write_all and _last_uniforms[i] == values[i]:
+			if (dirty & (1 << i)) == 0:
 				continue
-			material.set_shader_parameter(str(UNIFORM_NAMES[i]), values[i])
+			material.set_shader_parameter(UNIFORM_NAMES[i], values[i])
 	for i: int in values.size():
-		_last_uniforms[i] = values[i]
+		if (dirty & (1 << i)) != 0:
+			_last_uniforms[i] = values[i]
 	_uniforms_valid = true
 
 

@@ -56,8 +56,18 @@ var _ponut_scale_shape := -1
 var _stretch_cleared := false
 ## The last anal radius applied to the mesh; a repeated radius writes nothing.
 var _anal_local_valid := false
+## The last main blend-shape values written; a repeated drive writes no blend shape.
+var _closed_written := -1.0
+var _wink_written := -1.0
+var _hole_written := -1.0
+var _hole_material_id := 0
 ## The live depth-cut value applied to the inner wall; the clit/folds keep true raster depth.
 var _cut := 0.0
+var _cut_written := -1.0
+var _cut_material_id := 0
+## The published shaft mask state, so repeated clears write nothing.
+var _shaft_on := false
+var _zero_radii := PackedFloat32Array()
 var _tween: Tween
 ## The grip and anal tuning, read on setup/live and never on the per-frame shape drive.
 var _vulva_hug_mm := 0.0
@@ -97,6 +107,13 @@ func set_mesh(mesh_node: MeshInstance3D) -> void:
 	_ponut_scale_shape = mesh.find_blend_shape_by_name("ponut_scale")
 	_stretch_cleared = false
 	_anal_local_valid = false
+	_closed_written = -1.0
+	_wink_written = -1.0
+	_hole_written = -1.0
+	_hole_material_id = 0
+	_cut_written = -1.0
+	_cut_material_id = 0
+	_shaft_on = false
 	_apply_winking_shape()
 	_apply_anal_shape(0.0)
 	_anal_local_valid = true
@@ -121,6 +138,13 @@ func clear_mesh() -> void:
 	_stretch_cleared = false
 	_anal_local_valid = false
 	_cut = 0.0
+	_cut_written = -1.0
+	_cut_material_id = 0
+	_closed_written = -1.0
+	_wink_written = -1.0
+	_hole_written = -1.0
+	_hole_material_id = 0
+	_shaft_on = false
 	_closed = 1.0
 	_rest = 1.0
 	_wink_amount = 0.0
@@ -200,6 +224,10 @@ func tween_running() -> bool:
 
 ## Reapply the blend shapes and the shader cut after the material is rebuilt.
 func refresh_winking() -> void:
+	_closed_written = -1.0
+	_wink_written = -1.0
+	_cut_written = -1.0
+	_cut_material_id = 0
 	_apply_winking_shape()
 
 
@@ -331,7 +359,14 @@ func set_grip(shaft_radius: float) -> void:
 		_stretch_cleared = true
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
 	if material == null:
+		_hole_material_id = 0
+		_hole_written = -1.0
 		return
+	var material_id := material.get_instance_id()
+	if _hole_material_id == material_id and is_equal_approx(_hole_written, local):
+		return
+	_hole_material_id = material_id
+	_hole_written = local
 	material.set_shader_parameter("hole_target", local)
 
 
@@ -341,6 +376,7 @@ func set_shaft(pivot: Vector3, axis: Vector3, length: float, radii: PackedFloat3
 	_shaft_axis = axis
 	_shaft_length = length
 	_shaft_radii = radii
+	_shaft_on = true
 	if not is_instance_valid(mesh):
 		return
 	var material := mesh.get_surface_override_material(0) as ShaderMaterial
@@ -353,9 +389,24 @@ func set_shaft(pivot: Vector3, axis: Vector3, length: float, radii: PackedFloat3
 
 
 func clear_shaft() -> void:
-	var zeros := PackedFloat32Array()
-	zeros.resize(8)
-	set_shaft(Vector3.ZERO, Vector3.ZERO, 0.0, zeros)
+	if not _shaft_on:
+		return
+	_shaft_on = false
+	_shaft_pivot = Vector3.ZERO
+	_shaft_axis = Vector3.ZERO
+	_shaft_length = 0.0
+	if _zero_radii.size() != 8:
+		_zero_radii.resize(8)
+	_shaft_radii = _zero_radii
+	if not is_instance_valid(mesh):
+		return
+	var material := mesh.get_surface_override_material(0) as ShaderMaterial
+	if material == null:
+		return
+	material.set_shader_parameter("shaft_pivot", Vector3.ZERO)
+	material.set_shader_parameter("shaft_axis", Vector3.ZERO)
+	material.set_shader_parameter("shaft_length", 0.0)
+	material.set_shader_parameter("shaft_radii", _zero_radii)
 
 
 func set_fill(fill: float) -> void:
@@ -368,20 +419,25 @@ func _apply_winking_shape() -> void:
 	if not is_instance_valid(mesh):
 		return
 	var closed := applied_clench()
-	if _closed_shape >= 0:
-		mesh.set_blend_shape_value(_closed_shape, closed)
-	if _wink_shape >= 0:
-		mesh.set_blend_shape_value(_wink_shape, applied_wink())
 	# The lips read `closed` directly; the clitoris needs its own shapes so the shared weight cannot
 	# leave it half-tucked: the open form cancels the rest, the hood adds the tucked form, and the
 	# out shape clears the fold surface while it is out.
-	var hood := smoothstep(CLIT_HOOD_FROM, CLIT_HOOD_TO, closed)
-	if _clit_open_shape >= 0:
-		mesh.set_blend_shape_value(_clit_open_shape, maxf(closed - hood, 0.0))
-	if _clit_hood_shape >= 0:
-		mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - closed, 0.0))
-	if _clit_out_shape >= 0:
-		mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
+	if not is_equal_approx(_closed_written, closed):
+		_closed_written = closed
+		if _closed_shape >= 0:
+			mesh.set_blend_shape_value(_closed_shape, closed)
+		var hood := smoothstep(CLIT_HOOD_FROM, CLIT_HOOD_TO, closed)
+		if _clit_open_shape >= 0:
+			mesh.set_blend_shape_value(_clit_open_shape, maxf(closed - hood, 0.0))
+		if _clit_hood_shape >= 0:
+			mesh.set_blend_shape_value(_clit_hood_shape, maxf(hood - closed, 0.0))
+		if _clit_out_shape >= 0:
+			mesh.set_blend_shape_value(_clit_out_shape, maxf(1.0 - hood, 0.0))
+	var wink := applied_wink()
+	if not is_equal_approx(_wink_written, wink):
+		_wink_written = wink
+		if _wink_shape >= 0:
+			mesh.set_blend_shape_value(_wink_shape, wink)
 	_apply_winking_cut()
 
 
@@ -400,6 +456,11 @@ func _apply_winking_cut() -> void:
 			else smoothstep(0.0, 0.4, 1.0 - applied_clench())
 		var filled := lerpf(1.0, WINKING_CUT_FILLED, smoothstep(0.5, 1.0, _fill))
 		_cut = WINKING_CUT_DEPTH * open * filled * mesh.global_transform.basis.get_scale().x
+		var material_id := material.get_instance_id()
+		if _cut_material_id == material_id and is_equal_approx(_cut_written, _cut):
+			return
+		_cut_material_id = material_id
+		_cut_written = _cut
 		material.set_shader_parameter("cut_depth", _cut)
 
 

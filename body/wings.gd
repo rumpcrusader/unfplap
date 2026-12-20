@@ -12,6 +12,10 @@ var _owner_ref: WeakRef = null
 ## The Beat and the wing node it owns for the current body; a retarget or a freed node resets them.
 var _beat: GameBeat = null
 var _wing: GameWing = null
+## The body token the cached Beat came from, so a retarget re-resolves it once.
+var _beat_body_id := 0
+## Cached open/folded mesh pair per wing side, keyed "L"/"R".
+var _side_cache: Dictionary = {}
 
 
 ## `body` is the owning Body/PlayerBody; stored weakly so the pair can collect.
@@ -30,12 +34,19 @@ func _beat_now() -> GameBeat:
 	if owner == null:
 		_beat = null
 		_wing = null
+		_beat_body_id = 0
+		_side_cache.clear()
 		return null
+	var body_id := int(owner.presented_id())
+	if is_instance_valid(_beat) and body_id == _beat_body_id:
+		return _beat
 	var raw: Node = owner.physical().excitement()
 	var excitement := raw as GameBeat if is_instance_valid(raw) else null
 	if excitement != _beat or not is_instance_valid(_beat):
 		_beat = excitement
 		_wing = null
+		_side_cache.clear()
+	_beat_body_id = body_id
 	return _beat
 
 
@@ -173,12 +184,25 @@ func set_side_folded(side: float, folded: bool) -> void:
 	if wing == null or absf(side) < 0.5:
 		return
 	var suffix := "_L" if side > 0.0 else "_R"
-	var open_mesh := _side_mesh(wing.meshes, suffix)
-	var folded_mesh := _side_mesh(wing.folded, suffix)
-	if open_mesh == null or folded_mesh == null:
-		return
-	open_mesh.visible = not folded
-	folded_mesh.visible = folded
+	var pair: Variant = _side_cache.get(suffix)
+	if not pair is Array or (pair as Array).size() != 2:
+		pair = [_side_mesh(wing.meshes, suffix), _side_mesh(wing.folded, suffix)]
+		_side_cache[suffix] = pair
+	var rows := pair as Array
+	var open_mesh := rows[0] as MeshInstance3D
+	var folded_mesh := rows[1] as MeshInstance3D
+	if not is_instance_valid(open_mesh) or not is_instance_valid(folded_mesh):
+		pair = [_side_mesh(wing.meshes, suffix), _side_mesh(wing.folded, suffix)]
+		_side_cache[suffix] = pair
+		rows = pair as Array
+		open_mesh = rows[0] as MeshInstance3D
+		folded_mesh = rows[1] as MeshInstance3D
+		if not is_instance_valid(open_mesh) or not is_instance_valid(folded_mesh):
+			return
+	if open_mesh.visible != (not folded):
+		open_mesh.visible = not folded
+	if folded_mesh.visible != folded:
+		folded_mesh.visible = folded
 
 
 func _side_mesh(rows: Array[MeshInstance3D], suffix: String) -> MeshInstance3D:

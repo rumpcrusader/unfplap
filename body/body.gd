@@ -79,6 +79,8 @@ var _navigator: World.Navigator = null
 var _limits: Object = null
 ## The face view is rebuilt with the node, so a retarget never writes through the old body.
 var _face: Face = null
+## The stock Affection child, resolved once while it stays under the presented node.
+var _affection: Node = null
 ## One passive physical sub-view, one coat view, one tail view and one wing view for the pair's
 ## whole life; all read the node at use.
 var _physical: BodyPhysical = null
@@ -172,6 +174,7 @@ func _bind(node: Node3D, form: BodyForm.BodyForm) -> void:
 	_navigator = World.navigator(_node) if _node != null else null
 	_limits = null
 	_face = Face.new(_node) if _node != null else null
+	_affection = null
 	if _shape != null:
 		_shape.bind_body(_node)
 	if _coat != null:
@@ -192,6 +195,7 @@ func _clear() -> void:
 	_navigator = null
 	_limits = null
 	_face = null
+	_affection = null
 	if _shape != null:
 		_shape.bind_body(null)
 	if _coat != null:
@@ -1342,7 +1346,8 @@ func worn() -> Array[String]:
 	var wardrobe := _wardrobe()
 	if wardrobe == null or _id.is_empty():
 		return kinds
-	for kind: Variant in wardrobe.wanted(_id, _season(wardrobe)).keys():
+	var game_id := PonyId.game_id(_id)
+	for kind: Variant in wardrobe.wanted(game_id, _season(wardrobe)).keys():
 		kinds.append(str(kind))
 	return kinds
 
@@ -1355,9 +1360,10 @@ func undress(kinds: Array[String]) -> bool:
 	var wardrobe := _wardrobe()
 	if wardrobe == null:
 		return false
+	var game_id := PonyId.game_id(_id)
 	for kind: String in kinds:
-		wardrobe.set_worn(_id, kind, false)
-	wardrobe.dress(_node, _id, _season(wardrobe))
+		wardrobe.set_worn(game_id, kind, false)
+	wardrobe.dress(_node, game_id, _season(wardrobe))
 	return true
 
 
@@ -1382,8 +1388,12 @@ func _wardrobe() -> Wardrobe:
 ## not a second body-handle escape; node() stays the only presented-body escape.
 func affection() -> Node:
 	if not is_instance_valid(_node):
+		_affection = null
 		return null
-	return _node.get_node_or_null("Affection")
+	if is_instance_valid(_affection) and _affection.get_parent() == _node:
+		return _affection
+	_affection = _node.get_node_or_null("Affection")
+	return _affection
 
 
 ## The stock Affection kind, or "".

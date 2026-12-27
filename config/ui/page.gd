@@ -27,7 +27,7 @@ const GENERAL_TAIL := ["debug_mode"]
 ## card outside the scroll; any native tab can show one without a sidebar press reaching the mod.
 const NATIVE_PAGES := [
 	"_scroll", "provider", "prompts", "names_page", "feedback_notes", "controls_map",
-	"_mods_warning",
+	"lorebooks", "_mods_warning",
 ]
 
 ## The page's builder requires a live callback; the caller connects the handler it switches with.

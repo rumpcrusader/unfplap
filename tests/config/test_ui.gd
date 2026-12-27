@@ -27,6 +27,7 @@ class FakeNativePage extends Node:
 	var names_page := Control.new()
 	var feedback_notes := Control.new()
 	var controls_map := Control.new()
+	var lorebooks := Control.new()
 	var _mods_warning := Control.new()
 	var _tab_title := Label.new()
 	var _tab_icon := FakeIcon.new()
@@ -34,7 +35,7 @@ class FakeNativePage extends Node:
 	var _redraws := 0
 
 	func _init() -> void:
-		for control: Control in [_scroll, provider, prompts, names_page, feedback_notes, controls_map, _mods_warning, _tab_title, _tab_icon]:
+		for control: Control in [_scroll, provider, prompts, names_page, feedback_notes, controls_map, lorebooks, _mods_warning, _tab_title, _tab_icon]:
 			add_child(control)
 
 	func _redraw() -> void:
@@ -46,6 +47,7 @@ class FakeNativePage extends Node:
 		prompts.visible = false
 		feedback_notes.visible = false
 		controls_map.visible = false
+		lorebooks.visible = false
 		_mods_warning.visible = false
 		names_page.visible = true
 
@@ -72,12 +74,13 @@ func _check_native_pages_hidden() -> void:
 	SETTINGS_UI._set_native_settings_visible(page, false)
 	check(not page._scroll.visible and not page.provider.visible and not page.prompts.visible \
 		and not page.names_page.visible and not page.feedback_notes.visible \
-		and not page.controls_map.visible and not page._mods_warning.visible,
+		and not page.controls_map.visible and not page.lorebooks.visible \
+		and not page._mods_warning.visible,
 		"the unfplap tab hides every native page")
 	SETTINGS_UI._set_native_settings_visible(page, true)
 	check(page._scroll.visible and page.provider.visible and page.prompts.visible \
 		and page.names_page.visible and page.feedback_notes.visible \
-		and page.controls_map.visible and page._mods_warning.visible,
+		and page.controls_map.visible and page.lorebooks.visible and page._mods_warning.visible,
 		"native pages come back together")
 	page.free()
 

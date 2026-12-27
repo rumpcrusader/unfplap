@@ -28,10 +28,10 @@ const AFTERGLOW_CLOSE_LIDS := 0.95
 ## How long the consent warning's displeasure face holds before the act's own face returns.
 const WARNING_HOLD_S := 3.0
 
-## The game's affection line face: heart eyes, a warm smile and her blush. The missionary act holds
-## it through the active strokes and the standing glance wears it; the game's line-face table decides
-## whether a build ships the name.
-const AFFECTIONATE_FACE := "affectionate"
+## The act's heart-eyed face: the base game's smile with the persistent heart shine and blush. The
+## missionary act holds it through the active strokes and the standing glance wears it; the game's
+## line-face table decides whether a build ships the name.
+const AFFECTIONATE_FACE := "smitten"
 const MISSIONARY_FACE := AFFECTIONATE_FACE
 
 ## The stable body the face writes to. It is a handle, so the bind seam re-points it without a
@@ -62,7 +62,7 @@ var _close_rewarded := false
 ## The look-back's live face weight. The pose view publishes it; it stays zero outside the glance
 ## and never takes the expression from a spoken line.
 var glance := 0.0
-## True while the glance's affectionate face is applied, so its release runs once.
+## True while the glance's heart-eyed face is applied, so its release runs once.
 var _glance_face_on := false
 ## The exact face the glance put, so its release never clears the pose's same-named resting face.
 var _glance_face := ""
@@ -480,7 +480,7 @@ func _pose_id() -> String:
 	return pose.pose_id() if pose != null else ""
 
 
-## The face this pose wears between beats: the lying and riding bed poses keep the game's affection
+## The face this pose wears between beats: the lying and riding bed poses keep the heart-eyed
 ## face; every other pose keeps only the act's own smile.
 func _pose_face_for() -> String:
 	var id := _pose_id()
@@ -529,7 +529,7 @@ func _glance_weight() -> float:
 	return clampf(float(view.glance_face), 0.0, 1.0)
 
 
-## The glance wears the game's affectionate face. A kiss, a spoken line or a non-active phase
+## The glance wears the act's heart-eyed face. A kiss, a spoken line or a non-active phase
 ## keeps the glance from taking the expression; clearing the glance returns the act's own face.
 func _glance_face_tick() -> void:
 	var active := glance > 0.001 and phase == Phase.ACTIVE and not _kiss_active()

@@ -1764,7 +1764,7 @@ func _check_view_writes() -> void:
 	check(pose.head_back > 0.6 and pose.head_back < 0.9,
 		"a normal side glance takes most of the throw-back")
 	check(pose_view.glance_face > 0.5,
-		"a normal side glance also wears the affectionate face")
+		"a normal side glance also wears the heart-eyed face")
 	view.clear_glance()
 	for _i: int in 6:
 		view.call("drive_glance", 0.2)

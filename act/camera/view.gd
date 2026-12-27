@@ -735,7 +735,7 @@ func drive_glance(delta: float) -> void:
 	var glancing := not forced.is_empty() or lean_up or _glance_left > 0.0
 	var look_back := not forced.is_empty() or lean_up or (_glance_left > 0.0 and _glance_back)
 	# Every glance throws the head back; a side glance takes most of the throw, a look-back all of
-	# it. The affectionate face is a glance cue on every glance.
+	# it. The heart-eyed face is a glance cue on every glance.
 	var throw_target := 0.0
 	if glancing:
 		throw_target = 1.0 if look_back else 0.75

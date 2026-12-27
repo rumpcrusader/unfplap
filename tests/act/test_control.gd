@@ -406,7 +406,7 @@ func _check_face_play_climax() -> void:
 	var face := _new_face()
 	face.enter()
 	check_eq(face.phase, FACE.Phase.ACTIVE, "the face starts active")
-	check_eq(face.act_face, "affectionate", "the missionary face holds the resting face")
+	check_eq(face.act_face, "smitten", "the missionary face holds the resting face")
 	var stares_before := _face_expressions.stares.size()
 	face.play_climax(0.0)
 	face.play_climax(-1.0)
@@ -431,7 +431,7 @@ func _check_face_play_climax() -> void:
 	_face_clock_now = 13.6
 	face.update(0.016)
 	check(face._forced_climax_until < 0.0, "the span expiry clears the forced face")
-	check_eq(face.act_face, "affectionate", "the resting face returns after expiry")
+	check_eq(face.act_face, "smitten", "the resting face returns after expiry")
 	check_eq(_face_expressions.stares.back(), "true:0.45", "the active lids return after expiry")
 	face.afterglow(false)
 	face.play_climax(0.5)

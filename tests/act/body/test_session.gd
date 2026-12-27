@@ -415,6 +415,7 @@ func _check_enter() -> void:
 		"camera.enter", "placement.place", "presentation.reset_wings", "audio.begin_act",
 		"integrations.begin"], "enter runs the presentation's order")
 	check(_mare_node.has_meta("sex_active"), "the act marks her body active")
+	check(_mare_node.has_meta("affection_active"), "the act marks the scene as affection")
 
 
 func _check_suspend_resume() -> void:
@@ -454,6 +455,8 @@ func _check_suspend_resume() -> void:
 	check_eq(_forms, 1, "a resume emits the form once")
 	check(_mare_node.has_meta("sex_active") or _other_node.has_meta("sex_active"),
 		"the resumed body is marked active")
+	check(_mare_node.has_meta("affection_active") or _other_node.has_meta("affection_active"),
+		"the resumed body keeps the scene marked as affection")
 	check(not session.resume_after_swap(), "a resumed session is not suspended")
 
 
@@ -526,6 +529,7 @@ func _check_exit() -> void:
 	check_eq(_log, ["placement.release", "presentation.release_modules", "camera.exit",
 		"hands.exit", "stage.exit(true)", "stool.release"], "exit_parts runs the scene's order")
 	check(not _mare_node.has_meta("sex_active"), "the exit drops her act flag")
+	check(not _mare_node.has_meta("affection_active"), "the exit drops the affection marker")
 	_log.clear()
 	session.exit_end()
 	check_eq(_log, ["audio.end_act", "integrations.reset"],

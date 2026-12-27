@@ -141,8 +141,8 @@ func _check_enter() -> void:
 	check_eq(_expressions.stares.back(), "true:0.45", "the act's lids are applied")
 	check_eq(face.phase, FACE.Phase.ACTIVE, "the face enters its active phase")
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "the missionary act sets its resting face")
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
-	check_eq(face.act_face, "affectionate", "the act holds the resting face")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "the resting face is the heart eyes")
+	check_eq(face.act_face, "smitten", "the act holds the resting face")
 	face.climax()
 	check_eq(_expressions.stares.back(), "true:0.00", "the climax closes the lids")
 	check_eq(face.phase, FACE.Phase.CLIMAX, "the face enters the climax phase")
@@ -194,7 +194,7 @@ func _check_mouth_exit() -> void:
 	check(_mouth.visemes.is_empty(), "an exited act face leaves no held viseme to re-assert")
 
 
-## A glance wears the game's affectionate face without the act's stare covering its eyes. A spoken
+## A glance wears the act's heart-eyed face without the act's stare covering its eyes. A spoken
 ## line owns the expression; clearing the glance returns the act's own face and lids.
 func _check_glance_face() -> void:
 	_pose.pose = "standing"
@@ -203,9 +203,9 @@ func _check_glance_face() -> void:
 	var face := _face()
 	face.enter()
 	face.update(0.016)
-	check(_expressions.dialogue_set.has("affectionate"),
-		"the glance wears the affectionate face")
-	check_eq(face.act_face, "affectionate", "the glance owns the affectionate face")
+	check(_expressions.dialogue_set.has("smitten"),
+		"the glance wears the heart-eyed face")
+	check_eq(face.act_face, "smitten", "the glance owns the heart-eyed face")
 	check(face.act_eyes_released, "the glance releases the act's stare for the expression")
 	var sets_before := _expressions.dialogue_set.size()
 	_expressions.dialogue_face = "happy"
@@ -221,8 +221,8 @@ func _check_glance_face() -> void:
 	_pose.handle.glance_face = 1.0
 	face.update(0.016)
 	face.exit()
-	check_eq(face.act_face, "", "exit drops the glance's affectionate face")
-	check_eq(_expressions.dialogue_face, "", "exit clears the affectionate dialogue face")
+	check_eq(face.act_face, "", "exit drops the glance's heart-eyed face")
+	check_eq(_expressions.dialogue_face, "", "exit clears the heart-eyed dialogue face")
 	_pose.handle.glance_face = 0.0
 	_pose.pose = "missionary"
 	_pose.handle.family = "bed"
@@ -237,7 +237,7 @@ func _check_pose_face() -> void:
 	var sets := _expressions.dialogue_set.size()
 	face.enter()
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "the active act sets its resting face")
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "the resting face is the heart eyes")
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "a held resting face is written once")
 	# A spoken line owns the expression for its hold; the heart eyes return after it ends.
@@ -247,19 +247,19 @@ func _check_pose_face() -> void:
 	_expressions.dialogue_face = ""
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), sets + 2, "the resting face returns after a line")
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "the returned face is the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "the returned face is the heart eyes")
 	# A warning owns the act face for its hold; the heart eyes come back when it clears.
 	check(face.set_act_face("annoyed", 3.0), "a warning takes the act face")
 	face.update(0.016)
 	check_eq(face.act_face, "annoyed", "the resting face does not overwrite the warning")
 	_expressions.dialogue_face = ""
 	face.update(0.016)
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "the heart eyes return after a warning")
 	# The cowgirl inherits the same resting face as the lying missionary.
 	_pose.pose = "cowgirl"
 	var cowgirl := _face()
 	cowgirl.enter()
-	check_eq(_expressions.dialogue_set.back(), "affectionate",
+	check_eq(_expressions.dialogue_set.back(), "smitten",
 		"the cowgirl wears the heart eyes")
 	# The climax and the afterglow name their own faces.
 	face.climax()
@@ -272,17 +272,17 @@ func _check_pose_face() -> void:
 	check_eq(_expressions.dialogue_set.size(), closed, "the afterglow does not re-hold the heart eyes")
 	# The active act restores it, and a pose change drops only this part's face.
 	face.enter()
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "the active act restores the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "the active act restores the heart eyes")
 	face.reset_act_face()
-	check_eq(face.act_face, "affectionate", "a retarget keeps the resting face")
+	check_eq(face.act_face, "smitten", "a retarget keeps the resting face")
 	# The glance and the resting face share a name; the glance release must not clear the resting
 	# claim or the face would depend on a later re-hold.
 	_pose.handle.glance_face = 1.0
 	face.update(0.016)
 	_pose.handle.glance_face = 0.0
 	face.update(0.016)
-	check_eq(face.act_face, "affectionate", "the glance release keeps the resting face")
-	check_eq(_expressions.dialogue_face, "affectionate",
+	check_eq(face.act_face, "smitten", "the glance release keeps the resting face")
+	check_eq(_expressions.dialogue_face, "smitten",
 		"the resting face stays on the controller after the glance")
 	_pose.pose = "bed_facesit"
 	face.update(0.016)
@@ -290,7 +290,7 @@ func _check_pose_face() -> void:
 	check_eq(_expressions.dialogue_face, "", "the face-sit drop clears the face it owned")
 	_pose.pose = "missionary"
 	face.update(0.016)
-	check_eq(_expressions.dialogue_set.back(), "affectionate", "missionary restores the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "smitten", "missionary restores the heart eyes")
 	face.exit()
 	# A standing act holds no resting face.
 	_pose.pose = "standing"

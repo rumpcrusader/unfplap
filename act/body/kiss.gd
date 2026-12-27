@@ -102,6 +102,11 @@ func tick(delta: float) -> void:
 		var releasing := _base_kiss_affection
 		if not is_instance_valid(releasing) or float(releasing.get("amount")) <= 0.001:
 			_restore_base_kiss_pose()
+	# The stock affection can end itself (sleep, a hold, speech) and takes the scene marker with
+	# it. The act owns the marker for its whole span, so close the stock kiss and put it back.
+	if _base_kiss_active and is_instance_valid(_base_kiss_affection) \
+			and str(_base_kiss_affection.get("kind")).is_empty():
+		_end_base_kiss()
 	if not _base_kiss_active:
 		return
 	_kiss_gap_clock -= delta
@@ -341,6 +346,10 @@ func _end_base_kiss() -> void:
 		affection_view.cancel_afterglow(affection)
 	if is_instance_valid(World.world_root()):
 		World.affection().clear_kisser()
+	# PonyAffection._release removes the stock marker. A live act still owns the scene, so put it
+	# back before the stock pose finishes easing out.
+	if reads.live and body != null and body.live():
+		body.set_flag("affection_active", true)
 	if _player != null and _player.live() and reads.live:
 		_player.set_kiss_hold(true)
 	_base_kiss_releasing = is_instance_valid(_base_kiss_pose)

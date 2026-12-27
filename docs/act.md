@@ -14,6 +14,11 @@ the bed the act will give back. The capture happens once that setup has moved th
 restores them where the act began instead of mid stand-up. A failed check aborts; its first update
 enters `Finish(ABORTED)`, which writes no history.
 
+While the act is live her body carries the game's `affection_active` marker beside the act's own
+`sex_active`, so the world treats her as in an affectionate scene: crowd detail, idle flicks, AI
+actions, desktop cheek and nose gestures, and cuddle or bed invitations stand back. The stock kiss
+removes that marker when it ends, so the act puts it back while it is live; `Finish` clears it.
+
 A standing act has no bed to give back; its start stands Anon up from any bed or couch rest, then
 writes the player's own placement instead. Anon lands on her centreline at the pose's gap with his
 yaw and aim on her authored neck line, the footstool stack rises under him when the pose spends one,
@@ -43,7 +48,7 @@ look past it. Every glance throws her head back toward Anon and lifts her chin, 
 neck and head so no joint takes it all; a look-back takes the full lift and turns the chain much
 farther, while a side glance takes its share. Her eyes and the game's attention focus on Anon for
 the glance, and the bed pose holds that focus for the whole act. The missionary and cowgirl poses
-wear the game's affectionate face while a spoken line still owns the expression; the face-sit keeps
+wear the act's heart-eyed face while a spoken line still owns the expression; the face-sit keeps
 the act's own smile. The glance first eases the neck and head back from the
 standing curve, so the fresh throw-back and chin have room instead of clamping against the standing
 pose's used range. The standing oral contact holds the layer still, so the oral anchor is not

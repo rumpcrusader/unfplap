@@ -188,6 +188,7 @@ func enter_act() -> void:
 	if _mare != null:
 		_mare.wake()
 		_mare.set_flag("sex_active", true)
+		_mare.set_flag("affection_active", true)
 
 
 ## Run the release plan. The old body may already be gone; this is cleanup, not a live-body
@@ -235,6 +236,7 @@ func resume_after_swap() -> bool:
 		_stool.rebind(_mare, _player, _anatomy)
 	_mare.wake()
 	_mare.set_flag("sex_active", true)
+	_mare.set_flag("affection_active", true)
 	var family := _family()
 	_enter_anatomy(family)
 	_pose.apply_live_settings()
@@ -350,6 +352,7 @@ func exit_parts() -> void:
 		_stool.release()
 	if _mare != null:
 		_mare.set_flag("sex_active", false)
+		_mare.set_flag("affection_active", false)
 
 
 ## Release the body-bound parts that follow the scene give-back: the voice and the integrations

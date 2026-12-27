@@ -31,8 +31,8 @@ class FakeContext extends Node:
 	func valid_id(_id: String) -> bool:
 		return true
 
-	func record(kind: String, text: String, witnesses: Array, subjects: Array,
-			event_id: String, place := "") -> String:
+	func record(kind: String, text: String, witnesses: Array = [], subjects: Array = [],
+			event_id := "", place := "") -> String:
 		for row: Dictionary in events:
 			if str(row.get("id", "")) == event_id:
 				return ""
@@ -160,6 +160,14 @@ func _teardown_world() -> void:
 func _check_legacy() -> void:
 	var state := WORLD.relationship().bond_state(PONY)
 	check(state.found and state.stage == "acquaintance", "the stable read answers a new record")
+	check(not WORLD.relationship().friends_only(_bonds, PONY),
+		"a fresh bond is not friendship-only")
+	check(_bonds.choose_friendship(GAME_ID, true), "the player can choose friendship only")
+	check(WORLD.relationship().friends_only(_bonds, PONY),
+		"the relationship view reads the friendship-only choice")
+	check(_bonds.choose_friendship(GAME_ID, false), "the player can reopen friendship")
+	check(not WORLD.relationship().friends_only(_bonds, PONY),
+		"the relationship view follows the reopened choice")
 	var events_before := _context.events.size()
 	_history.commit_summary(_summary("legacy_complete", Types.FinishReason.COMPLETED))
 	var rows: int = (_states().get("player_bonds", {}) as Dictionary).get("records", {}).size()

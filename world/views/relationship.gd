@@ -235,6 +235,14 @@ func eligible_for_romance(store: Object, id: String) -> bool:
 	return bool(store.call("eligible_for_romance", PONY_ID.game_id(id)))
 
 
+## Whether the player has chosen friendship only with her, which bars every romantic advance.
+## A store without the op answers false, the older behaviour.
+func friends_only(store: Object, id: String) -> bool:
+	if not is_instance_valid(store) or not store.has_method("friends_only"):
+		return false
+	return bool(store.call("friends_only", PONY_ID.game_id(id)))
+
+
 ## Whether the store accepts one kind of advance from her; false without its op.
 func welcomes(store: Object, id: String, kind: String) -> bool:
 	if not is_instance_valid(store) or not store.has_method("welcomes"):

@@ -54,10 +54,16 @@ class StubAudio extends AUDIO:
 		handed.append(pony)
 
 
-## Her bond store: every scripted body is romance-eligible, and a world day.
+## Her bond store: every scripted body is romance-eligible unless the test chooses friendship only,
+## and a world day.
 class FakeBonds extends RefCounted:
+	var only_friends := false
+
 	func eligible_for_romance(_pony_id: String) -> bool:
 		return true
+
+	func friends_only(_pony_id: String) -> bool:
+		return only_friends
 
 	func day() -> float:
 		return 30.0
@@ -242,6 +248,10 @@ func _check_durable_readiness() -> void:
 	_world.mares = [pony]
 	_scan_roster(0.0)
 	check(_mares.act_ready(MARE_ID), "an adult participant with a bond is act-ready")
+	var bonds := _runtime.bonds as FakeBonds
+	bonds.only_friends = true
+	check(not _mares.act_ready(MARE_ID), "a friendship-only bond is not act-ready")
+	bonds.only_friends = false
 	check(not _mares.act_ready("nobody"), "an unknown id is not act-ready")
 	pony.sleeping = true
 	check(_mares.act_ready(MARE_ID), "a sleeping mare is still durably act-ready")

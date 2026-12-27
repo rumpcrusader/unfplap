@@ -696,14 +696,15 @@ func _shape_identity(id: String) -> Resource:
 	return identity
 
 
-## The live relationship runtime, romance eligibility and the Promiscuity floor. Willingness,
-## history, cycle, player form and consent are the Act's rows, not readiness's.
+## The live relationship runtime, romance eligibility, the player's friendship-only choice and the
+## Promiscuity floor. Willingness, history, cycle, player form and consent are the Act's rows, not
+## readiness's.
 func _relationship_ok(pony: Node3D, id: String) -> bool:
 	var relations := WORLD.relationship()
 	var bonds: Object = relations.bonds_of(pony)
 	if bonds == null:
 		return false
-	if not relations.eligible_for_romance(bonds, id):
+	if not relations.eligible_for_romance(bonds, id) or relations.friends_only(bonds, id):
 		return false
 	return _level_ok(str(C.promiscuity), _love_level(id))
 

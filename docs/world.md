@@ -83,8 +83,9 @@ while the store a slot row reads and the bar a visibility call asks about are pa
 binds the world root for the named panels. The sound view has no bound receiver: it passes an
 owner's catalogue and spatial event playback to the game's bounded interaction-sound mixer. The
 relationship view binds the relationship runtime; it
-reads her stable bond state for Feature callers and reports a completed act through the runtime's
-own intimacy note, while the older record copy is kept for the debug writer. The store-keyed members
+reads her stable bond state and her friendship-only choice for Feature callers and reports a
+completed act through the runtime's own intimacy note, while the older record copy is kept for the
+debug writer. The store-keyed members
 take the store because the pony or the store is not the receiver. The
 mods view binds the game's registry: its stable rows, declared versions and hook API number are
 typed reads, and its save, input-claim and input-route calls are forwarded. The caller that decides

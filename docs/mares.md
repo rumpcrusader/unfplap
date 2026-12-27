@@ -9,9 +9,10 @@ a hook is still found. A provider id with no live body keeps no row.
 ## Readiness
 
 `act_ready(id)` is the durable predicate: the identity gate (adult, participant, provider assertion)
-and the relationship row (romance eligible and the love level meeting the Promiscuity floor).
-`Body.available()` is the transient half for the world-side initiative and the Act's stable handle:
-awake and not held. The world gate is `world`'s; "an act is live" is `act_lock`'s.
+and the relationship row (romance eligible, not friendship-only, and the love level meeting the
+Promiscuity floor). `Body.available()` is the transient half for the world-side initiative and the
+Act's stable handle: awake and not held. The world gate is `world`'s; "an act is live" is
+`act_lock`'s.
 
 The roster evaluates a mare for readiness and offers only while she is near Anon, within the debug
 roster range. A far mare still keeps her body, Heat and any enabled Anatomy node, tail seat and

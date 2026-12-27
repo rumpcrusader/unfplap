@@ -1,3 +1,9 @@
+v0.9.1
+- Changed: the mod now requires Home: Equestria 0.5.0.
+- Fixed: the act keeps its heart-eyed face and the world's affection marker, so idle flicks, AI actions, desktop cheek and nose gestures, and cuddle or bed invitations stay out of a live act.
+- Fixed: a mare the player keeps as friendship-only no longer offers or accepts an act.
+- Fixed: the Unfplap settings tab hides the new Lorebooks page.
+
 v0.9.0
 - New: player part colours in the Anatomy tab — pick a preset or edit the pole and tip colours, with Rainbow cycling the hue live.
 - New: Lively Manes and Tails thrust reactions — each thrust swishes her tail and bends her mane and tail springs behind the Thrust jiggle switch in Integrations' Debug block, requiring Lively Manes and Tails 2.0.1.

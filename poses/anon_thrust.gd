@@ -20,6 +20,20 @@ func apply_torso_pose(hip: Node3D, facing: Basis) -> void:
 		session.apply_anon_lean(hip, facing)
 
 
+## The game's animated-step path asks its desktop driver whether an action owns him, and so whether
+## the act's stride helper may leave the arms to the clip. Keep both answers on the original.
+func is_busy() -> bool:
+	if original != null and original.has_method("is_busy"):
+		return bool(original.call("is_busy"))
+	return false
+
+
+func free_stride_arms() -> bool:
+	if original != null and original.has_method("free_stride_arms"):
+		return bool(original.call("free_stride_arms"))
+	return false
+
+
 func set_rest_hand_targets(left: Node3D, right: Node3D) -> void:
 	if player != null:
 		player.set_rest_hand_targets(original, left, right)

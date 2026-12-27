@@ -38,9 +38,17 @@ class Driver extends Node:
 	var kinds: Array[String] = []
 	var released: Array[String] = []
 	var torso := 0
+	var busy := false
+	var arms_free := false
 
 	func apply_torso_pose(_hip: Node3D, _facing: Basis) -> void:
 		torso += 1
+
+	func is_busy() -> bool:
+		return busy
+
+	func free_stride_arms() -> bool:
+		return arms_free
 
 	func set_hold_target(side: String, _frame: Transform3D, kind := "hold") -> void:
 		holds.append(side)
@@ -283,6 +291,15 @@ func _check_standing_driver() -> void:
 	check_eq(part.leans, 1, "the wrapper runs the act's lean")
 	check(wrapper.player == player, "the wrapper carries the act's player handle")
 	check_eq(original.torso, 1, "the wrapper writes his torso pose through the player's driver")
+	original.busy = true
+	original.arms_free = true
+	check(wrapper.is_busy(), "the wrapper forwards the game's busy read")
+	check(wrapper.free_stride_arms(), "the wrapper forwards the game's stride-arm read")
+	original.busy = false
+	original.arms_free = false
+	check(not wrapper.is_busy() and not wrapper.free_stride_arms(),
+		"the wrapper's stride gates follow the original both ways")
+	original.busy = false
 	wrapper.player = null
 	wrapper.apply_torso_pose(hip, Basis.IDENTITY)
 	check_eq(original.torso, 1, "a wrapper without a player handle writes nothing")

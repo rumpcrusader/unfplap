@@ -606,8 +606,59 @@ func run() -> void:
 	near_coat.call("_apply_uniforms")
 	check(palette2.get_shader_parameter("body_coat_vulva_scale") is float,
 		"a material added to the set receives the values")
+	# The game swaps its near table without a signal. A tick must follow the swap immediately,
+	# restore the retired palette, and never read a target the game removed from the tree.
+	var retired_mesh := MeshInstance3D.new()
+	retired_mesh.mesh = BoxMesh.new()
+	near_pony.add_child(retired_mesh)
+	var retired_material := ShaderMaterial.new()
+	retired_material.shader = near_coat_source
+	var retired_hull := ShaderMaterial.new()
+	retired_hull.shader = near_coat_source
+	retired_material.next_pass = retired_hull
+	near_pony._near = {"groups": [{"mi": retired_mesh,
+		"group": {"variants": {"full": {"outputs": [{"entries": entries}]}}},
+		"built": {"full": {"materials": [retired_material]}}}]}
+	near_coat.tick()
+	check(retired_material.shader != near_coat_source and retired_hull.shader != near_coat_source,
+		"a near swap on tick patches the new palette without waiting for the poll")
+	check(retired_material.get_shader_parameter("body_coat_vulva_scale") is float,
+		"a near swap on tick publishes the coat uniforms")
+	check(palette.shader == near_coat_source and palette2.shader == near_coat_source,
+		"a near swap on tick restores the retired palette")
+	var sentinel := Transform3D(Basis.from_scale(Vector3(2.0, 3.0, 4.0)), Vector3(1.0, 2.0, 3.0))
+	retired_material.set_shader_parameter("body_coat_anatomy_inverse", sentinel)
+	near_pony.remove_child(retired_mesh)
+	near_coat.tick()
+	check(retired_material.get_shader_parameter("body_coat_anatomy_inverse") == sentinel,
+		"tick skips a target removed from the tree while the near table still lists it")
+	near_pony.add_child(retired_mesh)
+	near_pony._near = {}
+	near_coat.tick()
+	check(retired_material.shader == near_coat_source and retired_hull.shader == near_coat_source,
+		"tick restores the near palette when the game clears the near table")
+	check(near_coat.targets().is_empty(),
+		"a cleared near table leaves no retired near target in the material set")
+	var fresh_mesh := MeshInstance3D.new()
+	fresh_mesh.mesh = BoxMesh.new()
+	near_pony.add_child(fresh_mesh)
+	var fresh_material := ShaderMaterial.new()
+	fresh_material.shader = near_coat_source
+	near_pony._near = {"groups": [{"mi": fresh_mesh,
+		"group": {"variants": {"full": {"outputs": [{"entries": entries}]}}},
+		"built": {"full": {"materials": [fresh_material]}}}]}
+	near_coat.tick()
+	check(fresh_material.shader != near_coat_source,
+		"tick patches a near table that arrives after a clear")
+	check(fresh_material.get_shader_parameter("body_coat_anatomy_inverse") is Transform3D,
+		"tick advances the new near target's coat matrix")
+	near_pony.remove_child(fresh_mesh)
+	fresh_mesh.free()
+	near_pony.remove_child(retired_mesh)
+	retired_mesh.free()
 	near_coat.call("restore")
-	check(palette.shader == near_coat_source and hull.shader == near_coat_source,
+	check(palette.shader == near_coat_source and hull.shader == near_coat_source
+		and fresh_material.shader == near_coat_source,
 		"the near palette shaders restore exactly")
 	# A mesh re-set rebuilds the material, and the fold hack is scoped to one material build.
 	var appearance_pony := FakeAppearancePony.new()

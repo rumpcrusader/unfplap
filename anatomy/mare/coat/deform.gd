@@ -219,15 +219,20 @@ func _body_drawn() -> bool:
 
 ## Advance the body-to-anatomy matrices used by the cut and the still zone. The static uniforms
 ## are rewritten on the visibility poll; these two follow the pose and the act trims every frame.
+## The game swaps its near table without a signal, so the table is also checked here: a retired
+## mesh must stop receiving transforms and its material must be restored before the next poll.
 func tick() -> void:
-	if not _body_patched or not is_instance_valid(mesh) or _materials.is_empty():
+	if not _body_patched or not is_instance_valid(mesh) or not mesh.is_inside_tree():
+		return
+	_sync_near()
+	if _materials.is_empty():
 		return
 	var anatomy_inverse := mesh.global_transform.affine_inverse()
 	for item: Array in _materials:
 		var material := item[0] as ShaderMaterial
 		var target := item[1] as MeshInstance3D
 		if not is_instance_valid(material) or not is_instance_valid(target) \
-				or not target.is_visible_in_tree():
+				or not target.is_inside_tree() or not target.is_visible_in_tree():
 			continue
 		var body_to_anatomy := anatomy_inverse * target.global_transform
 		if item.size() >= 5 and bool(item[4]) and item[2] == body_to_anatomy:
@@ -271,7 +276,7 @@ func debug_tick() -> void:
 		_zone_debug = null
 		return
 	var show := _draw_still_zones and _body_patched \
-		and _body_coat_deform and is_instance_valid(mesh)
+		and _body_coat_deform and is_instance_valid(mesh) and mesh.is_inside_tree()
 	if not show:
 		_zone_debug.visible = false
 		return
@@ -279,6 +284,20 @@ func debug_tick() -> void:
 	# missionary trims, so the rings land on the same opening the shader tests.
 	_zone_debug.update(mesh.global_transform, _zone_vulva_centre,
 		_zone_vulva_radius, _zone_oval, _zone_fade)
+
+
+func _sync_near() -> void:
+	if not is_instance_valid(pony):
+		return
+	var near_v: Variant = pony.get("_near")
+	if near_v is Dictionary:
+		if is_same(near_v, _near_state):
+			return
+	elif _near_entries.is_empty():
+		return
+	_refresh_near()
+	_rebuild_materials()
+	_apply_uniforms()
 
 
 func _refresh_near() -> void:
@@ -291,7 +310,9 @@ func _refresh_near() -> void:
 		return
 	var near := near_v as Dictionary
 	if near.is_empty():
-		_restore_near()
+		if not _near_entries.is_empty():
+			_restore_near()
+		_near_state = near
 		return
 	if is_same(near, _near_state):
 		return
@@ -310,6 +331,8 @@ func _refresh_near() -> void:
 					or not built_v is Dictionary:
 				continue
 			var near_mesh := near_mesh_v as MeshInstance3D
+			if not is_instance_valid(near_mesh) or not near_mesh.is_inside_tree():
+				continue
 			var plan := plan_v as Dictionary
 			var built := built_v as Dictionary
 			var variants_v: Variant = plan.get("variants")
@@ -461,7 +484,8 @@ func _rebuild_materials() -> void:
 
 
 func _apply_uniforms() -> void:
-	if not _body_patched or not is_instance_valid(mesh) or shapes == null:
+	if not _body_patched or not is_instance_valid(mesh) or not mesh.is_inside_tree() \
+			or shapes == null:
 		_uniforms_valid = false
 		return
 	PERF.begin("coat_uniform_values")

@@ -14,6 +14,22 @@ const FACE_POSES := preload("res://world/characters/hybrid_mare/face_poses.gd")
 const ActFace := preload("../shared/act_face.gd")
 const SELF := preload("face.gd")
 
+## The act's heart-eyed overlay over the stock affectionate line face: the heart-eye lid/iris
+## sculpt, persistent heart shines and blush. Kept in the mod so no game build needs a special
+## face name for the act.
+const HEART_EYE_SCULPT := {
+	"lid_flat_L": .92, "lid_flat_R": .92,
+	"lid_sad_L": .7, "lid_sad_R": .7,
+	"lid_low_L": .1, "lid_low_R": .1,
+	"cheek_raise_L": .3, "cheek_raise_R": .3,
+}
+const HEART_EYE_SHAPE := Vector2(1.07, 1.07)
+const HEART_EYE_IRIS_DROP := .09
+const HEART_EYE_SHINE_DROP := .18
+const HEART_EYE_PUPIL := 1.2
+const HEART_EYE_HEARTS := 1.0
+const HEART_EYE_BLUSH := 1.0
+
 var _pony: Node
 ## The viseme letter held while her mouth is open; empty when the mouth is released.
 var _held_viseme := ""
@@ -90,6 +106,23 @@ func sustain_blush(amount: float) -> void:
 	var boop := _boop()
 	if boop != null:
 		boop.sustain_blush(amount)
+
+
+## Hold the act's heart-eyed look on top of the stock line face: the mod's eye sculpt, iris,
+## pupil, heart shines and blush. Called each face pass while the act owns the face; a head or
+## controller that cannot answer is a quiet no-op.
+func hold_heart_face() -> void:
+	var head := _head()
+	if head != null:
+		if head.get("iris_drop") != null:
+			head.set("iris_drop", HEART_EYE_IRIS_DROP)
+		if head.has_method("set_eye_details"):
+			head.call("set_eye_details", HEART_EYE_PUPIL, HEART_EYE_HEARTS, HEART_EYE_SHINE_DROP)
+		if head.has_method("set_face_sculpt"):
+			head.call("set_face_sculpt", HEART_EYE_SCULPT, HEART_EYE_SHAPE)
+	var expressions := _controller()
+	if expressions != null:
+		expressions.blush_weight = HEART_EYE_BLUSH
 
 
 ## Fire her blush sustainer's own heart burst; false without the op.

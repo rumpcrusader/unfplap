@@ -28,10 +28,9 @@ const AFTERGLOW_CLOSE_LIDS := 0.95
 ## How long the consent warning's displeasure face holds before the act's own face returns.
 const WARNING_HOLD_S := 3.0
 
-## The act's heart-eyed face: the base game's smile with the persistent heart shine and blush. The
-## missionary act holds it through the active strokes and the standing glance wears it; the game's
-## line-face table decides whether a build ships the name.
-const AFFECTIONATE_FACE := "smitten"
+## The stock game line face the act wears over the body's mod-owned heart-eyed overlay. The
+## missionary act holds it through the active strokes and the standing glance wears it.
+const AFFECTIONATE_FACE := "affectionate"
 const MISSIONARY_FACE := AFFECTIONATE_FACE
 
 ## The stable body the face writes to. It is a handle, so the bind seam re-points it without a
@@ -104,6 +103,7 @@ func enter() -> void:
 	clear_face()
 	set_face(0.45, ACT_LIDS)
 	_hold_pose_face()
+	_hold_heart_face()
 
 
 ## The act's own smile, with the lids the act wears outside a kiss. The form call names only how
@@ -120,6 +120,7 @@ func reset_act_face() -> void:
 	clear_face()
 	set_face(0.45, ACT_LIDS)
 	_hold_pose_face()
+	_hold_heart_face()
 
 
 ## One fixed step: the lids answer the phase, the pose's resting face is held, the bed kiss writes
@@ -139,6 +140,7 @@ func update(dt: float) -> void:
 	_glance_face_tick()
 	eyes_for(phase, _close_rewarded, _kiss_active())
 	_hold_pose_face()
+	_hold_heart_face()
 	if _pose_family() == "bed":
 		kiss_face(_kiss_amount())
 	if is_instance_valid(mood_face):
@@ -513,6 +515,17 @@ func _hold_pose_face() -> void:
 		var face_view := _face()
 		if face_view != null and face_view.dialogue_face().is_empty():
 			set_act_face(wanted, 0.0)
+
+
+## The heart-eyed look layers the mod's eye and blush recipe over the stock affectionate face
+## while this part owns that face in the active phase; a spoken line, warning or non-active phase
+## lets the game's own face show.
+func _hold_heart_face() -> void:
+	if phase != Phase.ACTIVE or dialogue_face() != AFFECTIONATE_FACE:
+		return
+	var face_view := _face()
+	if face_view != null:
+		face_view.hold_heart_face()
 
 
 func _kiss_active() -> bool:

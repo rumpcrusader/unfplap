@@ -5,9 +5,18 @@ extends RefCounted
 const GAME_BOOP := preload("res://world/characters/hybrid_mare/hybrid_boop.gd")
 
 
-## The head a pony's mouth hangs under.
+## The head a pony's mouth hangs under, with the show-eye scalars the face overlay writes.
 class FakeHead extends Node:
 	var mouth: Variant = null
+	var iris_drop := 0.0
+	var eye_details: Array = []
+	var sculpts: Array = []
+
+	func set_eye_details(pupil: float, hearts: float, shine_offset: float) -> void:
+		eye_details.append([pupil, hearts, shine_offset])
+
+	func set_face_sculpt(weights: Dictionary, shape := Vector2.ONE) -> void:
+		sculpts.append([weights.duplicate(), shape])
 
 
 ## The blush sustainer: the sustained amount, its own heart burst and the nose the mouth point reads.

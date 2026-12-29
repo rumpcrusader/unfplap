@@ -60,6 +60,7 @@ var _ponies: Array[FakePony] = []
 func run() -> void:
 	_check_body_view()
 	_check_methods()
+	_check_heart_face()
 	_check_react()
 	_check_relationship_id()
 	if failures == 0:
@@ -234,6 +235,37 @@ func _check_methods() -> void:
 	check((bare.mouth_point(0.03) as Vector3) == Vector3.INF,
 		"an absent body has no mouth point")
 	check_eq(bare.dialogue_face(), "", "every absent-body write leaves the typed empty answers")
+
+
+## The mod-owned heart-eyed look: the show-eye head gets the heart sculpt, iris, pupil and shine,
+## and the blush sustainer is held, without depending on a game-added line-face name.
+func _check_heart_face() -> void:
+	var pony := _make_pony("HeartFace")
+	var view := FACE.new(pony)
+	var head := pony.head as FakeHead
+	var expressions := _expressions_of(pony)
+	head.eye_details.clear()
+	head.sculpts.clear()
+	view.hold_heart_face()
+	check_approx(head.iris_drop, FACE.HEART_EYE_IRIS_DROP, "the heart face drops the iris")
+	check_eq(head.eye_details.size(), 1, "the heart face sets the eye details")
+	check_eq(head.eye_details.back(), [FACE.HEART_EYE_PUPIL, FACE.HEART_EYE_HEARTS,
+		FACE.HEART_EYE_SHINE_DROP], "the details carry the dilated pupil, hearts and shine drop")
+	check_eq(head.sculpts.size(), 1, "the heart face sets its eye sculpt")
+	check_eq(head.sculpts.back()[0], FACE.HEART_EYE_SCULPT, "the old heart-eye sculpt is applied")
+	check_eq(head.sculpts.back()[1], FACE.HEART_EYE_SHAPE, "the heart-eye iris shape is applied")
+	check_approx(expressions.blush_weight, FACE.HEART_EYE_BLUSH,
+		"the heart face holds the expression blush")
+	view.hold_heart_face()
+	check_eq(head.eye_details.size(), 2, "the held heart face writes again on the next pass")
+
+	pony.head = null
+	view.hold_heart_face()
+	check_eq(head.eye_details.size(), 2, "a missing head is a quiet no-op")
+	expressions.blush_weight = 0.0
+	pony.expressions = null
+	view.hold_heart_face()
+	check_approx(expressions.blush_weight, 0.0, "a missing controller is a quiet no-op")
 
 
 func _check_react() -> void:

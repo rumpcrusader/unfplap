@@ -141,8 +141,12 @@ func _check_enter() -> void:
 	check_eq(_expressions.stares.back(), "true:0.45", "the act's lids are applied")
 	check_eq(face.phase, FACE.Phase.ACTIVE, "the face enters its active phase")
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "the missionary act sets its resting face")
-	check_eq(_expressions.dialogue_set.back(), "smitten", "the resting face is the heart eyes")
-	check_eq(face.act_face, "smitten", "the act holds the resting face")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
+	check_eq(face.act_face, "affectionate", "the act holds the resting face")
+	check_eq(_head.eye_details.size(), 1, "the resting heart face layers the heart eye details")
+	check_eq(_head.sculpts.size(), 1, "the resting heart face layers the heart eye sculpt")
+	check_approx(_head.iris_drop, BODY_FACE.HEART_EYE_IRIS_DROP,
+		"the heart face drops the iris")
 	face.climax()
 	check_eq(_expressions.stares.back(), "true:0.00", "the climax closes the lids")
 	check_eq(face.phase, FACE.Phase.CLIMAX, "the face enters the climax phase")
@@ -201,11 +205,13 @@ func _check_glance_face() -> void:
 	_pose.handle.family = "standing"
 	_pose.handle.glance_face = 1.0
 	var face := _face()
+	var start := _head.eye_details.size()
 	face.enter()
 	face.update(0.016)
-	check(_expressions.dialogue_set.has("smitten"),
+	check(_expressions.dialogue_set.has("affectionate"),
 		"the glance wears the heart-eyed face")
-	check_eq(face.act_face, "smitten", "the glance owns the heart-eyed face")
+	check_eq(face.act_face, "affectionate", "the glance owns the heart-eyed face")
+	check_eq(_head.eye_details.size(), start + 1, "the glance layers the heart overlay")
 	check(face.act_eyes_released, "the glance releases the act's stare for the expression")
 	var sets_before := _expressions.dialogue_set.size()
 	_expressions.dialogue_face = "happy"
@@ -235,71 +241,94 @@ func _check_pose_face() -> void:
 	_pose.handle.family = "bed"
 	var face := _face()
 	var sets := _expressions.dialogue_set.size()
+	var start := _head.eye_details.size()
 	face.enter()
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "the active act sets its resting face")
-	check_eq(_expressions.dialogue_set.back(), "smitten", "the resting face is the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the resting face is the heart eyes")
+	check_eq(_head.eye_details.size(), start + 1, "the active act layers the heart overlay")
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "a held resting face is written once")
+	var details := _head.eye_details.size()
+	check_eq(details, start + 2, "a held resting face keeps the heart eyes layered")
 	# A spoken line owns the expression for its hold; the heart eyes return after it ends.
 	_expressions.dialogue_face = "happy"
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), sets + 1, "a spoken line keeps the resting face off")
+	check_eq(_head.eye_details.size(), details, "a spoken line keeps the heart overlay off")
 	_expressions.dialogue_face = ""
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), sets + 2, "the resting face returns after a line")
-	check_eq(_expressions.dialogue_set.back(), "smitten", "the returned face is the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the returned face is the heart eyes")
+	check_eq(_head.eye_details.size(), details + 1, "the returned face restores the heart overlay")
+	details = _head.eye_details.size()
 	# A warning owns the act face for its hold; the heart eyes come back when it clears.
 	check(face.set_act_face("annoyed", 3.0), "a warning takes the act face")
 	face.update(0.016)
 	check_eq(face.act_face, "annoyed", "the resting face does not overwrite the warning")
+	check_eq(_head.eye_details.size(), details, "a warning keeps the heart overlay off")
 	_expressions.dialogue_face = ""
 	face.update(0.016)
-	check_eq(_expressions.dialogue_set.back(), "smitten", "the heart eyes return after a warning")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the heart eyes return after a warning")
+	check_eq(_head.eye_details.size(), details + 1, "the warning clear restores the heart overlay")
+	details = _head.eye_details.size()
 	# The cowgirl inherits the same resting face as the lying missionary.
 	_pose.pose = "cowgirl"
 	var cowgirl := _face()
 	cowgirl.enter()
-	check_eq(_expressions.dialogue_set.back(), "smitten",
+	check_eq(_expressions.dialogue_set.back(), "affectionate",
 		"the cowgirl wears the heart eyes")
+	details = _head.eye_details.size()
 	# The climax and the afterglow name their own faces.
 	face.climax()
 	var climaxed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), climaxed, "the climax does not re-hold the heart eyes")
+	check_eq(_head.eye_details.size(), details, "the climax keeps the heart overlay off")
 	face.afterglow(false)
 	var closed := _expressions.dialogue_set.size()
 	face.update(0.016)
 	check_eq(_expressions.dialogue_set.size(), closed, "the afterglow does not re-hold the heart eyes")
+	check_eq(_head.eye_details.size(), details, "the afterglow keeps the heart overlay off")
 	# The active act restores it, and a pose change drops only this part's face.
 	face.enter()
-	check_eq(_expressions.dialogue_set.back(), "smitten", "the active act restores the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "the active act restores the heart eyes")
+	check_eq(_head.eye_details.size(), details + 1, "the active act restores the heart overlay")
+	details = _head.eye_details.size()
 	face.reset_act_face()
-	check_eq(face.act_face, "smitten", "a retarget keeps the resting face")
+	check_eq(face.act_face, "affectionate", "a retarget keeps the resting face")
+	check_eq(_head.eye_details.size(), details + 1, "a retarget keeps the heart overlay")
 	# The glance and the resting face share a name; the glance release must not clear the resting
 	# claim or the face would depend on a later re-hold.
 	_pose.handle.glance_face = 1.0
 	face.update(0.016)
 	_pose.handle.glance_face = 0.0
 	face.update(0.016)
-	check_eq(face.act_face, "smitten", "the glance release keeps the resting face")
-	check_eq(_expressions.dialogue_face, "smitten",
+	check_eq(face.act_face, "affectionate", "the glance release keeps the resting face")
+	check_eq(_expressions.dialogue_face, "affectionate",
 		"the resting face stays on the controller after the glance")
+	details = _head.eye_details.size()
 	_pose.pose = "bed_facesit"
 	face.update(0.016)
 	check_eq(face.act_face, "", "the internal face-sit drops the heart eyes")
 	check_eq(_expressions.dialogue_face, "", "the face-sit drop clears the face it owned")
+	check_eq(_head.eye_details.size(), details, "the face-sit keeps the heart overlay off")
 	_pose.pose = "missionary"
 	face.update(0.016)
-	check_eq(_expressions.dialogue_set.back(), "smitten", "missionary restores the heart eyes")
+	check_eq(_expressions.dialogue_set.back(), "affectionate", "missionary restores the heart eyes")
+	check_eq(_head.eye_details.size(), details + 1, "missionary restores the heart overlay")
+	details = _head.eye_details.size()
 	face.exit()
+	check_eq(_head.eye_details.size(), details, "exit writes no more heart overlays")
 	# A standing act holds no resting face.
 	_pose.pose = "standing"
 	_pose.handle.family = "standing"
 	face = _face()
 	var standing := _expressions.dialogue_set.size()
+	details = _head.eye_details.size()
 	face.enter()
 	check_eq(_expressions.dialogue_set.size(), standing, "a standing act sets no resting face")
 	check_eq(face.act_face, "", "a standing act holds no face")
+	check_eq(_head.eye_details.size(), details, "a standing act layers no heart overlay")
 	face.exit()
 	_pose.pose = "missionary"
 	_pose.handle.family = "bed"

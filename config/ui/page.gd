@@ -30,7 +30,7 @@ const NATIVE_PAGES := [
 	"lorebooks", "_mods_warning",
 ]
 
-## The group custom mod pages share so opening one hides the others; Queen Chrysalis uses the
+## The group custom mod pages share so opening one hides the others; another mod uses the
 ## same name, so the two tabs cannot draw over each other.
 const MOD_TAB_GROUP := "mod_settings_tab"
 

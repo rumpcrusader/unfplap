@@ -30,6 +30,10 @@ const NATIVE_PAGES := [
 	"lorebooks", "_mods_warning",
 ]
 
+## The group custom mod pages share so opening one hides the others; Queen Chrysalis uses the
+## same name, so the two tabs cannot draw over each other.
+const MOD_TAB_GROUP := "mod_settings_tab"
+
 ## The page's builder requires a live callback; the caller connects the handler it switches with.
 static var _unbound := func() -> void: pass
 
@@ -538,6 +542,8 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 	ui.add_theme_constant_override("separation", 10)
 	ui.visible = false
 	content.add_child(ui)
+	ui.add_to_group(MOD_TAB_GROUP)
+	ui.set_meta("tab_button", button)
 	# The page's title row already reads "Unfplap" with its heart icon, so the panel starts with
 	# the sub-tabs instead of a second heading or intro card.
 	var tabs_box := TabContainer.new()
@@ -576,9 +582,11 @@ static func _inject_now(page: Node, ctx: Dictionary) -> void:
 	page.set_meta("unfplap_tab", true)
 	page.set_meta("unfplap_ui", ui)
 	page.set_meta("unfplap_button", button)
+	_register_tab(page, button)
 	_injected.append({"page": page, "button": button, "ui": ui})
 	# The Debug blocks follow `debug_mode` from now on, without asking the entry.
 	CHANGE.on_changed(_listener)
+	_refresh_mod_manager(page)
 	_debug(ctx, "settings tab injected")
 
 
@@ -659,6 +667,7 @@ static func _show_settings_tab(page: Node) -> void:
 		return
 	_switch_guard = true
 	_set_native_settings_visible(page, false)
+	_hide_other_mod_tabs(page, ui as Control)
 	(ui as Control).visible = true
 	var title: Variant = page.get("_tab_title")
 	if title is Label:
@@ -710,6 +719,44 @@ static func _native_settings_shown(page: Node) -> void:
 			return
 
 
+## The page's tab order is what the mod manager scans for each mod's Settings button; keeping the
+## button off the indexed `_tabs` and `_lists` leaves the game's own tab switches alone.
+static func _register_tab(page: Node, button: Button) -> void:
+	var order: Variant = page.get("_tab_order")
+	if order is Array and not (order as Array).has(button):
+		(order as Array).append(button)
+
+
+static func _unregister_tab(page: Node, button: Button) -> void:
+	var order: Variant = page.get("_tab_order")
+	if order is Array:
+		(order as Array).erase(button)
+
+
+## The mod manager builds its Installed rows before another mod injects its tab; its own rebuild
+## callback is the only way to make the new Settings button appear without reopening the page.
+static func _refresh_mod_manager(page: Node) -> void:
+	var rebuild: Variant = page.get("mm_rebuild")
+	if rebuild is Callable and rebuild.is_valid():
+		rebuild.call()
+
+
+## Other mod pages use the same group to hide one another; opening this one drops those panels
+## and their pressed tab buttons.
+static func _hide_other_mod_tabs(page: Node, ui: Control) -> void:
+	var tree := page.get_tree()
+	if tree == null:
+		return
+	for other: Node in tree.get_nodes_in_group(MOD_TAB_GROUP):
+		if other == ui or not page.is_ancestor_of(other):
+			continue
+		if other is Control:
+			(other as Control).visible = false
+		var other_button: Variant = other.get_meta("tab_button", null)
+		if other_button is Button and is_instance_valid(other_button):
+			(other_button as Button).set_pressed_no_signal(false)
+
+
 ## The game's native pages, the Mods warning card included, share the injected tab's visibility
 ## switch so no native content can stay above it.
 static func _set_native_settings_visible(page: Node, value: bool) -> void:
@@ -726,6 +773,8 @@ static func clear_pages() -> void:
 		var page: Variant = entry.get("page")
 		var ui: Variant = entry.get("ui")
 		var button: Variant = entry.get("button")
+		if is_instance_valid(page) and button is Button:
+			_unregister_tab(page, button as Button)
 		if is_instance_valid(ui) and (ui as Node).get_parent() != null:
 			(ui as Node).queue_free()
 		if is_instance_valid(button) and (button as Node).get_parent() != null:

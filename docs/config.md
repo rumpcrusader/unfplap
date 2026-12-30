@@ -47,7 +47,9 @@ names. The Anatomy rows dim while the anatomy pill is Never. In its You section 
 pole and tip colours and Rainbow are declared rows beside the preset swatches and Reset; choosing a
 preset or editing a colour turns Rainbow off, and Reset returns those settings to their shipped
 defaults. The act key is a hidden physical-key setting drawn by hand because a key capture is not
-one of the generic widgets. Each section remembers its open state by tab and group.
+one of the generic widgets. Each section remembers its open state by tab and group. The Unfplap
+page is listed by the mod manager's Mods page with a Settings button, and custom mod pages sharing
+the settings page hide one another when opened.
 
 ## Characters
 

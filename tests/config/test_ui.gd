@@ -52,6 +52,39 @@ class FakeNativePage extends Node:
 		names_page.visible = true
 
 
+## A settings page with the pieces injection builds on, plus the Mod Manager's rebuild callback.
+class FakeSettingsPage extends Node:
+	var _side_scroll := ScrollContainer.new()
+	var _content := VBoxContainer.new()
+	var _tabs: Array = []
+	var _scroll := ScrollContainer.new()
+	var _tab_title := Label.new()
+	var _tab_icon := FakeIcon.new()
+	var _tab_order: Array[Button] = []
+	var _side := VBoxContainer.new()
+	var _redraws := 0
+	var _rebuilds := 0
+	var mm_rebuild := Callable()
+
+	func _init() -> void:
+		_side_scroll.add_child(_side)
+		for control: Control in [_side_scroll, _content, _scroll, _tab_title, _tab_icon]:
+			add_child(control)
+		mm_rebuild = _on_rebuild
+
+	func _on_rebuild() -> void:
+		_rebuilds += 1
+
+	func _button(parent: Node, text: String, _pressed: Callable) -> Button:
+		var button := Button.new()
+		button.text = text
+		parent.add_child(button)
+		return button
+
+	func _redraw() -> void:
+		_redraws += 1
+
+
 func run() -> void:
 	_check_act_key()
 	_check_general_tail()
@@ -61,6 +94,7 @@ func run() -> void:
 	_check_section_folding()
 	_check_native_pages_hidden()
 	_check_settings_tab_switch()
+	_check_injected_tab()
 	_check_redraw()
 	if failures == 0:
 		print("CONFIG_UI_PASS")
@@ -115,6 +149,45 @@ func _check_settings_tab_switch() -> void:
 		"the unfplap tab can be opened again after Names")
 	check(page._redraws == 2, "switching back to unfplap repaints again")
 	page.free()
+
+
+## Injection puts the Unfplap button in the page's tab order for the Mod Manager, refreshes its
+## Installed list once, and keeps custom mod tabs from drawing over one another.
+func _check_injected_tab() -> void:
+	SETTINGS_UI.clear_pages()
+	var page := FakeSettingsPage.new()
+	root.add_child(page)
+	SETTINGS_UI._inject_now(page, _context())
+	var button: Variant = page.get("unfplap_button")
+	var ui: Variant = page.get("unfplap_ui")
+	check(button is Button and page._tab_order.has(button),
+		"injection puts the button in the page tab order")
+	check(page._tab_order.count(button) == 1, "the tab is listed once")
+	check(page._rebuilds == 1, "injection refreshes the Mod Manager's installed list once")
+	check(ui is Control and (ui as Control).is_in_group(SETTINGS_UI.MOD_TAB_GROUP),
+		"the injected panel joins the custom mod tab group")
+	check(ui is Control and (ui as Control).get_meta("tab_button", null) == button,
+		"the injected panel carries its tab button")
+	SETTINGS_UI._inject_now(page, _context())
+	check(page._tab_order.count(button) == 1 and page._rebuilds == 1,
+		"injecting again changes nothing")
+
+	var other_ui := Control.new()
+	var other_button := Button.new()
+	other_button.toggle_mode = true
+	other_button.button_pressed = true
+	other_ui.set_meta("tab_button", other_button)
+	other_ui.add_to_group(SETTINGS_UI.MOD_TAB_GROUP)
+	other_ui.add_child(other_button)
+	page.add_child(other_ui)
+	SETTINGS_UI._show_settings_tab(page)
+	check(ui is Control and (ui as Control).visible and not other_ui.visible
+		and not other_button.button_pressed,
+		"opening Unfplap hides another mod tab and its pressed button")
+
+	SETTINGS_UI.clear_pages()
+	check(not page._tab_order.has(button), "clearing pages removes the tab from the page order")
+	page.queue_free()
 
 
 ## The shared repaint helper asks the game page's own private redraw method, which exists even

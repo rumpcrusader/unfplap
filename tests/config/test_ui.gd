@@ -54,6 +54,8 @@ class FakeNativePage extends Node:
 
 ## A settings page with the pieces injection builds on, plus the Mod Manager's rebuild callback.
 class FakeSettingsPage extends Node:
+	var font_size := 20
+	var xr := false
 	var _side_scroll := ScrollContainer.new()
 	var _content := VBoxContainer.new()
 	var _tabs: Array = []
@@ -158,8 +160,8 @@ func _check_injected_tab() -> void:
 	var page := FakeSettingsPage.new()
 	root.add_child(page)
 	SETTINGS_UI._inject_now(page, _context())
-	var button: Variant = page.get("unfplap_button")
-	var ui: Variant = page.get("unfplap_ui")
+	var button: Variant = page.get_meta("unfplap_button")
+	var ui: Variant = page.get_meta("unfplap_ui")
 	check(button is Button and page._tab_order.has(button),
 		"injection puts the button in the page tab order")
 	check(page._tab_order.count(button) == 1, "the tab is listed once")

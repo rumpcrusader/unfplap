@@ -720,7 +720,7 @@ static func _native_settings_shown(page: Node) -> void:
 
 
 ## The page's tab order is what the mod manager scans for each mod's Settings button; keeping the
-## button off the indexed `_tabs` and `_lists` leaves the game's own tab switches alone.
+## button off the page's indexed tab and list arrays leaves the game's own tab switches alone.
 static func _register_tab(page: Node, button: Button) -> void:
 	var order: Variant = page.get("_tab_order")
 	if order is Array and not (order as Array).has(button):
